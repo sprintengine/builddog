@@ -2,8 +2,11 @@ import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import {
   PROMPT_CACHE_NOTICE_TOKENS,
+  promptCacheAutoCompactCopy,
+  promptCacheAutoCompactNoticeLine,
   promptCacheCopy,
   promptCacheMarkClock,
+  promptCacheMarkTone,
   promptCacheNeedsAttention,
   promptCacheNoticeLine,
   promptCacheState,
@@ -98,4 +101,39 @@ test('a mark’s clock runs only while what it draws can still change', () => {
   // Cold: says how long ago where cold is shown, and is never drawn where it is not.
   assert.deepEqual(clock({ ttl: '1h', expiresAt: NOW - MINUTE, recacheTokens: big }, false, true), { kind: 'tick' })
   assert.deepEqual(clock({ ttl: '1h', expiresAt: NOW - MINUTE, recacheTokens: big }, false, false), { kind: 'still' })
+})
+
+test('a chat that compacts by itself wears the blue tone only while its cache is about to go, and only past the size floor', () => {
+  const reading = (left: number, recacheTokens: number | null = 310_000) => ({
+    ttl: '1h' as const,
+    expiresAt: NOW + left,
+    recacheTokens,
+  })
+  const tone = (r: ReturnType<typeof reading>, autoCompact: boolean) => {
+    const state = promptCacheState(r, NOW)
+    assert.ok(promptCacheNeedsAttention(state))
+    return promptCacheMarkTone(state, r, autoCompact)
+  }
+  assert.equal(tone(reading(8 * MINUTE), true), 'auto')
+  assert.equal(tone(reading(8 * MINUTE), false), 'warn', 'Auto compact off: the warning, as before')
+  // Marked from 50k, compacted from 100k: in between, Auto compact leaves it, so the mark still warns.
+  assert.equal(tone(reading(8 * MINUTE, 80_000), true), 'warn')
+  assert.equal(tone(reading(-MINUTE), true), 'cold', 'gone cold anyway: the ordinary cold mark')
+  assert.equal(tone(reading(-MINUTE), false), 'cold')
+  // No lifetime reported: Auto compact cannot time a compaction, so it promises none.
+  const noTtl = { ttl: null, expiresAt: NOW + MINUTE, recacheTokens: 310_000 }
+  const state = promptCacheState(noTtl, NOW)
+  assert.ok(promptCacheNeedsAttention(state))
+  assert.equal(promptCacheMarkTone(state, noTtl, true), 'warn')
+})
+
+test('the blue mark and its tray line say the chat compacts by itself, and when the cache goes', () => {
+  const state = promptCacheState({ ttl: '1h', expiresAt: NOW + 8 * MINUTE, recacheTokens: 310_000 }, NOW)
+  assert.equal(state?.kind, 'expiring')
+  if (state?.kind !== 'expiring') return
+  assert.deepEqual(promptCacheAutoCompactCopy(state), {
+    label: 'Compacts by itself before the cache goes cold',
+    detail: 'Cache expires in 8m. Auto compact is on for this chat.',
+  })
+  assert.equal(promptCacheAutoCompactNoticeLine(state), 'Compacts by itself before the cache goes cold · expires in 8m')
 })

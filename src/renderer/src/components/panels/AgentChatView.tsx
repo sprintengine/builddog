@@ -37,6 +37,7 @@ import type {
 import type { MeshQueuedMessage } from '../../../../shared/tailnet-mesh'
 import { apiKeyBillingNotice } from '../../../../shared/conversation/apiKeySource'
 import { PromptCacheComposerNotice } from './agentChat/promptCacheNotice'
+import { useChatCompactsByItself } from '../workspace/chatAutoCompact'
 import type { ConversationProviderListEntry, ConversationProviderModel } from '../../../../shared/plugin-manifest'
 import type { CliPermissionPreset } from '../../../../shared/workspace'
 import { useWorkspaceStore } from '../../store/workspaceStore'
@@ -2841,6 +2842,9 @@ export function ConversationChatBody({ workspaceId, agentId, binding }: Props & 
   // picker's trailing row exactly as they do for a terminal launch.
   // A chat on another machine brings that machine's row for its CLI.
   const chatCli = hostEngine?.value ?? cliForConversationProvider(conversation.providerId)
+  // Whether Auto compact takes this chat before its cache goes cold, so the
+  // cache notice says it will rather than asking for a compaction.
+  const compactsByItself = useChatCompactsByItself(workspaceId, conversation.providerId)
   const chatModel = conversation.modelId === CONVERSATION_DEFAULT_MODEL_ID ? undefined : conversation.modelId
   const chatCliOption: CliRuntimeOption | null = chatCli
     ? (hostEngine ??
@@ -4651,6 +4655,7 @@ export function ConversationChatBody({ workspaceId, agentId, binding }: Props & 
                     <PromptCacheComposerNotice
                       reading={projection.promptCache}
                       busy={composerBusy}
+                      autoCompact={compactsByItself}
                       onCompact={() => void sendTurn('/compact')}
                       onHandoff={handoffEnabled ? () => void handoff() : undefined}
                     />

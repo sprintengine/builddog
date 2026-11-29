@@ -55,6 +55,7 @@ import { ArtifactsSettingsTab } from './ArtifactsSettingsTab'
 import { AgentClisSection, AgentsMachineSwitcher, useAgentCliRuns } from './AgentClisSection'
 import { ConversationApprovalSettings } from './ConversationApprovalSettings'
 import { FollowUpBehaviorSetting } from './FollowUpBehaviorSetting'
+import { AutoCompactChatsSetting } from './AutoCompactChatsSetting'
 import { StudioSkillsSettings } from './StudioSkillsSettings'
 import {
   agentsMachines,
@@ -1486,6 +1487,9 @@ export default function SettingsPanel({
             <UsageLimitResumeSettings />
             {/* What Enter does while a chat's agent works: queue, or steer. */}
             <FollowUpBehaviorSetting />
+            {/* Whether an idle chat compacts by itself before its cache expires,
+                for every chat that has not been switched by hand. */}
+            <AutoCompactChatsSetting />
           </SettingCard>
           <AgentClisSection
             runs={agentCliRuns}

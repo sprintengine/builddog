@@ -8,6 +8,8 @@ const {
   promptCacheCopy,
   promptCacheLine,
   promptCacheReadingKey,
+  promptCacheCompactsByItself,
+  promptCacheAutoCompactLine,
   formatTokenCount,
 } = require("../../../.mobile-test-build/mobile/src/features/conversations/promptCache.js");
 
@@ -72,4 +74,16 @@ test("the composer's tray says the reading in one line, as the desktop's does", 
   assert.equal(promptCacheLine(cold, 100_000 + 13 * 60_000), "Cache expired 13m ago · ~198k tokens uncached");
   const unknown = promptCacheState({ ttl: null, expiresAt: null, recacheTokens: null }, 0);
   assert.equal(promptCacheLine(unknown, 0), "Cache cold");
+});
+
+test("a chat the desktop compacts by itself is told so while its cache is about to go, past the size floor only", () => {
+  const reading = { ttl: "1h", expiresAt: 3_600_000, recacheTokens: 310_000 };
+  const expiring = promptCacheState(reading, 3_600_000 - 8 * 60_000);
+  assert.equal(promptCacheCompactsByItself(expiring, reading, true), true);
+  assert.equal(promptCacheAutoCompactLine(expiring), "Compacts by itself before the cache goes cold · expires in 8m");
+  assert.equal(promptCacheCompactsByItself(expiring, reading, false), false, "Auto compact off: the warning, as before");
+  const small = { ...reading, recacheTokens: 80_000 };
+  assert.equal(promptCacheCompactsByItself(promptCacheState(small, 3_600_000 - 8 * 60_000), small, true), false);
+  const cold = promptCacheState(reading, 3_700_000);
+  assert.equal(promptCacheCompactsByItself(cold, reading, true), false, "gone cold anyway: the ordinary notice");
 });

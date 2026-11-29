@@ -1,7 +1,7 @@
 import type { ConversationSessionSummary } from '../shared/conversation-runtime'
 import { cliForConversationProvider } from '../shared/conversation-harness'
 import { conversationSessionWorking } from '../shared/conversation/phase'
-import type { PromptCacheTtl } from '../shared/prompt-cache'
+import { AUTO_COMPACT_MIN_TOKENS, type PromptCacheTtl } from '../shared/prompt-cache'
 
 // Auto compact: a Claude chat that sits idle is compacted by Studio itself
 // just before its prompt cache expires, so the person coming back later does
@@ -22,8 +22,9 @@ import type { PromptCacheTtl } from '../shared/prompt-cache'
 // are scheduled, and a chat that went cold while the app was closed simply
 // offers its handoff. A machine waking from sleep is looked at again at once.
 
-/** Below this a cold resume is cheaper than a warm compaction is worth: an absolute count, since windows are 1M. */
-export const AUTO_COMPACT_MIN_TOKENS = 100_000
+// Its size floor, AUTO_COMPACT_MIN_TOKENS, lives beside the prompt cache's
+// reading (shared/prompt-cache.ts), where the marks that say a chat compacts
+// by itself read it too.
 
 /**
  * How long before the cache expires a compaction is sent, by its lifetime. A

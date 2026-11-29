@@ -300,7 +300,7 @@ export type AppSettings = {
   worktreeBranchPrefix: string
   /**
    * Auto compact for every chat whose own menu leaves it unset (Settings ▸
-   * Settled chats): off unless switched on. A read model of main's launch
+   * Agents, "Auto compact chats by default"): off unless switched on. A read model of main's launch
    * settings, since main runs the compaction with no window open.
    */
   autoCompactChats: boolean
@@ -943,8 +943,9 @@ export type Workspace = {
   // Auto compact, from the chat's menu: Studio compacts the chat by itself
   // while it sits idle, just before its prompt cache expires. `true` or
   // `false` is the person's choice for this chat; absent or null follows the
-  // app-wide default (Settings ▸ Settled chats, `autoCompactChats`), which is
-  // off. Read in main (conversation-auto-compact.ts), never by a window.
+  // app-wide default (Settings ▸ Agents, `autoCompactChats`), which is off.
+  // Acted on in main (conversation-auto-compact.ts); a window reads it only to
+  // say a chat will compact by itself (chatAutoCompact.ts).
   autoCompactEnabled?: boolean | null
   // When set, the chat is asleep until this instant: it renders in its folder's
   // Snoozed shelf rather than in the active list, wearing the countdown to its
