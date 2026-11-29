@@ -2021,6 +2021,60 @@ export function renderAgentStatePluginTemplate(template: string, socketPath: str
 }
 
 // =============================================================================
+// Whole files written under the app's former name
+//
+// The owned-json and plugin-file kinds own a whole file, named after the app:
+// `.grok/hooks/sprintengine-agent-state.json`,
+// `.opencode/plugin/sprintengine-agent-state.js`. Before the rename the same
+// files were `multicode-agent-state.*`, and the rename changed only the name
+// written next time, so the old file stayed beside the new one and the CLI
+// loaded both: every hook fired twice. Wherever the current file is written or
+// taken out, the former-name file beside it goes too, when its content is still
+// recognisably ours (a person's own file of that name stays). The stems keep
+// the former name on purpose, like LEGACY_AGENT_STATE_TOML_MARKERS: they are
+// the names on people's disks.
+// =============================================================================
+
+const AGENT_STATE_FILE_STEM = 'sprintengine-agent-state'
+const LEGACY_AGENT_STATE_FILE_STEMS: readonly string[] = ['multicode-agent-state']
+
+// Every OpenCode plugin this app has shipped reads its socket from an
+// `<APP>_AGENT_STATE_SOCKET` variable, under either name.
+const AGENT_STATE_PLUGIN_SIGNATURE = /\b(?:SPRINTENGINE|MULTICODE)_AGENT_STATE_SOCKET\b/u
+
+function ownedAgentStateFileIsOurs(raw: string, kind: 'owned-json' | 'plugin-file'): boolean {
+  return kind === 'plugin-file' ? AGENT_STATE_PLUGIN_SIGNATURE.test(raw) : ownedJsonIsOurs(raw)
+}
+
+/** The former-name files that would sit beside an owned registration file. */
+function legacyAgentStateFilePaths(path: string, kind: PluginAgentStateSpec['registration']['kind']): string[] {
+  if (kind !== 'owned-json' && kind !== 'plugin-file') return []
+  const name = basename(path)
+  if (!name.startsWith(`${AGENT_STATE_FILE_STEM}.`)) return []
+  const extension = name.slice(AGENT_STATE_FILE_STEM.length)
+  return LEGACY_AGENT_STATE_FILE_STEMS.map((stem) => join(dirname(path), `${stem}${extension}`))
+}
+
+/** Delete the former-name files beside `path` that are ours; returns the ones deleted. */
+async function removeLegacyAgentStateFiles(
+  path: string,
+  kind: PluginAgentStateSpec['registration']['kind'],
+): Promise<string[]> {
+  if (kind !== 'owned-json' && kind !== 'plugin-file') return []
+  const removed: string[] = []
+  for (const legacy of legacyAgentStateFilePaths(path, kind)) {
+    const raw = await readTextIfExists(legacy).catch(() => null)
+    if (raw === null || !ownedAgentStateFileIsOurs(raw, kind)) continue
+    const gone = await rm(legacy, { force: true }).then(
+      () => true,
+      () => false,
+    )
+    if (gone) removed.push(legacy)
+  }
+  return removed
+}
+
+// =============================================================================
 // Install / uninstall — one dispatcher over the spec's registration kind
 //
 // The caller (the Electron-bound service) resolves the bundled reporter script
@@ -2091,6 +2145,7 @@ export async function installAgentStateReporter(
       if (registration.kind === 'plugin-file') {
         const template = await readFile(options.sourceScriptPath, 'utf8')
         await writeFileAtomically(targetPath, renderAgentStatePluginTemplate(template, options.socketPath))
+        await removeLegacyAgentStateFiles(targetPath, registration.kind)
         recordIntegrationWrite({
           kind: 'agent-state-hooks',
           path: targetPath,
@@ -2166,6 +2221,7 @@ export async function installAgentStateReporter(
         }
         case 'owned-json':
           await writeFileAtomically(targetPath, renderOwnedJsonAgentStateHooksConfig(command, events))
+          await removeLegacyAgentStateFiles(targetPath, registration.kind)
           break
       }
       recordIntegrationWrite(
@@ -2252,12 +2308,18 @@ export async function removeWorkspaceAgentStateRegistration(
   if (registration.scope === 'user') return changed
   if (registration.kind !== 'settings-json') {
     const path = resolveRegistrationPath(root, registration, homedir())
-    if (!existsSync(path)) return changed
-    const tracked = await gitTracksFile(dirname(path), basename(path))
+    const hadCurrent = existsSync(path)
+    const legacy = legacyAgentStateFilePaths(path, registration.kind).filter((candidate) => existsSync(candidate))
+    if (!hadCurrent && legacy.length === 0) return changed
+    const tracked = hadCurrent ? await gitTracksFile(dirname(path), basename(path)) : false
     const outcome = await removeAgentStateRegistrationAt(path, registration.kind, { deleteIfEmpty: !tracked }).catch(
       () => 'skipped' as const,
     )
-    if (outcome === 'removed') changed.push(registration.path)
+    if (outcome === 'removed' && hadCurrent) changed.push(registration.path)
+    const directory = registration.path.split('/').slice(0, -1).join('/')
+    for (const candidate of legacy) {
+      if (!existsSync(candidate)) changed.push(`${directory}/${basename(candidate)}`)
+    }
     return changed
   }
 
@@ -2392,7 +2454,8 @@ export type AgentStateRemoval = 'removed' | 'absent' | 'skipped'
  *     is put back), every other key untouched;
  *   - `flat-hooks-json`: our entries;
  *   - `toml-block` / `toml-array-block`: the marked block;
- *   - `owned-json` / `plugin-file`: the file, when it is still recognisably ours.
+ *   - `owned-json` / `plugin-file`: the file, when it is still recognisably ours,
+ *     and the file under the app's former name beside it, when that is ours.
  *
  * A file this leaves with nothing in it is deleted only when `deleteIfEmpty`
  * says the app created it; otherwise it is written back empty. 'skipped' means
@@ -2406,11 +2469,16 @@ export async function removeAgentStateRegistrationAt(
   return withConfigFileLock(path, async (): Promise<AgentStateRemoval> => {
     const raw = await readTextIfExists(path).catch(() => undefined)
     if (raw === undefined) return 'skipped'
-    if (raw === null) return 'absent'
     if (kind === 'owned-json' || kind === 'plugin-file') {
-      const ours = kind === 'plugin-file' ? raw.includes('SPRINTENGINE_AGENT_STATE') : ownedJsonIsOurs(raw)
-      if (!ours) return 'skipped'
-      await rm(path, { force: true })
+      // The former-name file goes whatever the current one turns out to be:
+      // it is a second registration on its own.
+      const legacyRemoved = (await removeLegacyAgentStateFiles(path, kind)).length > 0
+      if (raw === null) {
+        if (!legacyRemoved) return 'absent'
+      } else {
+        if (!ownedAgentStateFileIsOurs(raw, kind)) return 'skipped'
+        await rm(path, { force: true })
+      }
       // `.grok/hooks`, `.opencode/plugin` and their parents, when this was all
       // they held — the install made them. Never a directory with anything left.
       if (
@@ -2423,6 +2491,7 @@ export async function removeAgentStateRegistrationAt(
       }
       return 'removed'
     }
+    if (raw === null) return 'absent'
     if (kind === 'toml-block' || kind === 'toml-array-block') {
       if (!hasManagedBlock(raw, ALL_AGENT_STATE_TOML_MARKERS)) return 'absent'
       const next = replaceTomlAgentStateBlock(raw, '')

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
 import { existsSync } from 'node:fs'
-import { mkdtemp, mkdir, readFile, writeFile } from 'node:fs/promises'
+import { mkdtemp, mkdir, readdir, readFile, writeFile } from 'node:fs/promises'
 import { createServer } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join, sep } from 'node:path'
@@ -2372,4 +2372,79 @@ test('a Claude hook entry written under the former name is replaced on install',
       },
     ],
   })
+})
+
+// Grok's hook file and OpenCode's plugin were `multicode-agent-state.*` before
+// the rename, and the old file stayed beside the new one, loaded too.
+async function bundledGrokSpec(): Promise<PluginAgentStateSpec> {
+  const manifestPath = join(process.cwd(), 'resources', 'plugins', 'grok', 'plugin.json')
+  return (JSON.parse(await readFile(manifestPath, 'utf8')) as { agentStateSpec: PluginAgentStateSpec }).agentStateSpec
+}
+const LEGACY_GROK_FILE = JSON.stringify({
+  hooks: {
+    Stop: [
+      {
+        hooks: [
+          { type: 'command', command: 'node "/Users/dev/repo/.multicode/hooks/agent-state.mjs" --socket "/s.sock"' },
+        ],
+      },
+    ],
+  },
+})
+const THEIR_GROK_FILE = JSON.stringify({ hooks: { Stop: [{ hooks: [{ type: 'command', command: 'say done' }] }] } })
+
+async function grokHomeInstall(legacy: string | null): Promise<{ home: string; legacyPath: string }> {
+  const root = await mkdtemp(join(tmpdir(), 'sprintengine-agent-state-legacy-file-'))
+  const home = join(root, 'home')
+  const legacyPath = join(home, '.grok', 'hooks', 'multicode-agent-state.json')
+  if (legacy !== null) {
+    await mkdir(join(home, '.grok', 'hooks'), { recursive: true })
+    await writeFile(legacyPath, legacy, 'utf8')
+  }
+  const reporter = join(root, 'reporter.mjs')
+  await writeFile(reporter, '// reporter\n', 'utf8')
+  const installed = await installAgentStateReporter(join(root, 'repo'), await bundledGrokSpec(), {
+    sourceScriptPath: reporter,
+    socketPath: join(root, 's.sock'),
+    homeDir: home,
+  })
+  assert.equal(installed.ok, true, installed.ok ? '' : installed.message)
+  assert.ok(existsSync(join(home, '.grok', 'hooks', 'sprintengine-agent-state.json')))
+  return { home, legacyPath }
+}
+
+test("installing Grok's hook file removes the one the app wrote under its former name", async () => {
+  const { legacyPath } = await grokHomeInstall(LEGACY_GROK_FILE)
+  assert.equal(existsSync(legacyPath), false)
+})
+
+test("a person's own file under the former name is left where it is", async () => {
+  const { legacyPath } = await grokHomeInstall(THEIR_GROK_FILE)
+  assert.equal(await readFile(legacyPath, 'utf8'), THEIR_GROK_FILE)
+})
+
+test('with no file under the former name, the install writes only its own', async () => {
+  const { home } = await grokHomeInstall(null)
+  assert.deepEqual(await readdir(join(home, '.grok', 'hooks')), ['sprintengine-agent-state.json'])
+})
+
+test('removing the registration takes the former-name file too, even with the current one gone', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'sprintengine-agent-state-legacy-remove-'))
+  const current = join(root, '.opencode', 'plugin', 'sprintengine-agent-state.js')
+  const legacy = join(root, '.opencode', 'plugin', 'multicode-agent-state.js')
+  await mkdir(join(root, '.opencode', 'plugin'), { recursive: true })
+  await writeFile(current, 'process.env.SPRINTENGINE_AGENT_STATE_SOCKET\n', 'utf8')
+  await writeFile(legacy, "const BAKED_SOCKET = '/s.sock'\nprocess.env.MULTICODE_AGENT_STATE_SOCKET\n", 'utf8')
+  assert.equal(await removeAgentStateRegistrationAt(current, 'plugin-file'), 'removed')
+  assert.equal(existsSync(join(root, '.opencode')), false, 'both files and the folders the install made are gone')
+
+  await mkdir(join(root, '.opencode', 'plugin'), { recursive: true })
+  await writeFile(legacy, 'process.env.MULTICODE_AGENT_STATE_SOCKET\n', 'utf8')
+  assert.equal(await removeAgentStateRegistrationAt(current, 'plugin-file'), 'removed')
+  assert.equal(existsSync(legacy), false)
+
+  await mkdir(join(root, '.opencode', 'plugin'), { recursive: true })
+  await writeFile(legacy, 'export const Mine = async () => ({})\n', 'utf8')
+  assert.equal(await removeAgentStateRegistrationAt(current, 'plugin-file'), 'absent')
+  assert.equal(existsSync(legacy), true, 'a plugin of their own keeps its place')
 })
