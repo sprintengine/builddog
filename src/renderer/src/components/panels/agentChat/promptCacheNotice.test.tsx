@@ -31,12 +31,13 @@ afterEach(() => {
 const cold: PromptCacheReading = { ttl: '5m', expiresAt: Date.now() - 3 * 24 * 60 * 60_000, recacheTokens: 221_000 }
 const expiring: PromptCacheReading = { ttl: '5m', expiresAt: Date.now() + 60_000, recacheTokens: 221_000 }
 
-function render(reading: PromptCacheReading, handoff = true) {
+function render(reading: PromptCacheReading, handoff = true, autoCompact = false) {
   act(() =>
     root.render(
       <PromptCacheComposerNotice
         reading={reading}
         busy={false}
+        autoCompact={autoCompact}
         onCompact={() => calls.push('compact')}
         onHandoff={handoff ? () => calls.push('handoff') : undefined}
       />,
@@ -92,4 +93,22 @@ test('the × sets the notice aside', () => {
   render(cold)
   act(() => named('Dismiss')!.click())
   expect(host.textContent).toBe('')
+})
+
+test('a chat that compacts by itself is told so while its cache is about to go, with nothing to press', () => {
+  render(expiring, true, true)
+  const row = host.querySelector<HTMLElement>('[data-tray-tone]')
+  expect(row?.dataset.trayTone).toBe('neutral')
+  expect(host.textContent).toContain('Compacts by itself before the cache goes cold · expires in')
+  expect(host.textContent).not.toContain('tokens cached')
+  expect(labelled('Compact')).toBeUndefined()
+  expect(host.querySelector('.text-\\[color\\:var\\(--tone-info\\)\\]')).not.toBeNull()
+  act(() => named('Dismiss')!.click())
+  expect(host.textContent).toBe('')
+})
+
+test('once its cache has gone cold anyway, a chat that compacts by itself gets the ordinary notice', () => {
+  render(cold, true, true)
+  expect(host.querySelector<HTMLElement>('[data-tray-tone]')?.dataset.trayTone).toBe('warn')
+  expect(named('Hand off to a new session')).toBeDefined()
 })

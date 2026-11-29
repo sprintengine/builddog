@@ -1,0 +1,52 @@
+import { expect, test } from 'vitest'
+
+import { chatCompactsByItself, usePairedAutoCompactStore } from './chatAutoCompact'
+
+// Whether a chat compacts by itself, as its marks read it: the chat's own
+// switch, else the app-wide default; a paired machine's word for its own
+// chats; never for a chat that is not Claude's or is settled, as main's
+// runner passes those over.
+
+const chat = (
+  overrides: { autoCompactEnabled?: boolean | null; settledAt?: number | null; remote?: boolean } = {},
+) => ({
+  autoCompactEnabled: overrides.autoCompactEnabled ?? null,
+  settledAt: overrides.settledAt ?? null,
+  ...(overrides.remote ? { remoteOrigin: { connectionId: 'c', machineName: 'mac-mini' } as never } : {}),
+})
+
+test('a chat that left the switch unset follows the default', () => {
+  expect(chatCompactsByItself(chat(), 'claude-agent', true)).toBe(true)
+  expect(chatCompactsByItself(chat(), 'claude-agent', false)).toBe(false)
+})
+
+test('a chat’s own choice beats the default either way', () => {
+  expect(chatCompactsByItself(chat({ autoCompactEnabled: false }), 'claude-agent', true)).toBe(false)
+  expect(chatCompactsByItself(chat({ autoCompactEnabled: true }), 'claude-agent', false)).toBe(true)
+})
+
+test('only a Claude chat that is not settled compacts by itself', () => {
+  expect(chatCompactsByItself(chat({ autoCompactEnabled: true }), 'codex-agent', true)).toBe(false)
+  expect(chatCompactsByItself(chat({ autoCompactEnabled: true }), null, true)).toBe(false)
+  expect(chatCompactsByItself(chat({ autoCompactEnabled: true, settledAt: 1 }), 'claude-agent', true)).toBe(false)
+  expect(chatCompactsByItself(null, 'claude-agent', true)).toBe(false)
+})
+
+test('a paired machine’s chat reads that machine’s switch, never this one’s default', () => {
+  expect(chatCompactsByItself(chat({ remote: true }), 'claude-agent', true)).toBe(false)
+  expect(chatCompactsByItself(chat({ remote: true }), 'claude-agent', false, true)).toBe(true)
+  expect(chatCompactsByItself(chat({ remote: true, autoCompactEnabled: true }), 'claude-agent', true, false)).toBe(
+    false,
+  )
+  expect(chatCompactsByItself(chat({ remote: true }), 'codex-agent', true, true)).toBe(false)
+})
+
+test('the paired switches are published only when they change', () => {
+  const { publish } = usePairedAutoCompactStore.getState()
+  publish(new Map([['ws-1', true]]))
+  const first = usePairedAutoCompactStore.getState().byWorkspace
+  publish(new Map([['ws-1', true]]))
+  expect(usePairedAutoCompactStore.getState().byWorkspace).toBe(first)
+  publish(new Map([['ws-1', false]]))
+  expect(usePairedAutoCompactStore.getState().byWorkspace.get('ws-1')).toBe(false)
+})

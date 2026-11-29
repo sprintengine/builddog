@@ -5,10 +5,28 @@ import React, { useEffect, useState } from 'react'
 import { useRelativeNow } from '../../hooks/useRelativeNow'
 import { CompactGlyph } from '../panels/agentChat/toolRows/ToolKindGlyph'
 import type { PromptCacheReading } from '../../../../shared/prompt-cache'
-import { promptCacheCopy, promptCacheMarkClock, promptCacheNeedsAttention, promptCacheState } from './promptCacheState'
+import type { WorkspaceId } from '../../../../shared/workspace'
+import { useChatCompactsByItself } from './chatAutoCompact'
+import {
+  promptCacheAutoCompactCopy,
+  promptCacheCopy,
+  promptCacheMarkClock,
+  promptCacheMarkTone,
+  promptCacheNeedsAttention,
+  promptCacheState,
+  type PromptCacheMarkTone,
+} from './promptCacheState'
 
 // A minute is the finest a cache's time left is ever said in.
 const CLOCK_MS = 30_000
+
+// Blue for a cache a chat will compact before it goes (nothing to do), warn
+// ink for one about to go otherwise, quiet once it has.
+const TONE_INK: Readonly<Record<PromptCacheMarkTone, string>> = {
+  auto: 'text-[color:var(--tone-info)]',
+  warn: 'text-[color:var(--tone-warn)]',
+  cold: 'text-[color:var(--text-subtle)]',
+}
 
 /**
  * The time a mark reads, kept current only while it can change what the mark
@@ -44,6 +62,11 @@ function usePromptCacheMarkNow(
  * working (every request refreshes the cache), for a warm cache, or for a
  * conversation too small for re-caching it to matter.
  *
+ * `autoCompact` says the chat compacts by itself (`useChatCompactsByItself`):
+ * then a cache about to go cold, on a conversation big enough for Auto
+ * compact to take it, is drawn blue and says it will compact by itself
+ * rather than asking for it.
+ *
  * `includeCold` is off where a cold mark would be on every old chat in a list
  * (the sidebar): there only the cache about to go is worth interrupting for.
  */
@@ -51,28 +74,51 @@ export function PromptCacheMark({
   reading,
   working,
   includeCold = true,
+  autoCompact = false,
   className,
 }: {
   reading: PromptCacheReading | null | undefined
   working: boolean
   includeCold?: boolean
+  autoCompact?: boolean
   className?: string
 }): React.ReactElement | null {
   const now = usePromptCacheMarkNow(reading, working, includeCold)
   if (working) return null
   const state = promptCacheState(reading, now)
   if (!promptCacheNeedsAttention(state) || (state.kind === 'cold' && !includeCold)) return null
-  const { label, detail } = promptCacheCopy(state, now)
+  const tone = promptCacheMarkTone(state, reading, autoCompact)
+  const { label, detail } =
+    tone === 'auto' && state.kind === 'expiring' ? promptCacheAutoCompactCopy(state) : promptCacheCopy(state, now)
   return (
     <span
       role="img"
       aria-label={`${label}. ${detail}`}
       title={`${label}\n${detail}`}
-      className={`flex shrink-0 items-center ${
-        state.kind === 'expiring' ? 'text-[color:var(--tone-warn)]' : 'text-[color:var(--text-subtle)]'
-      } ${className ?? ''}`}
+      data-tone={tone}
+      className={`flex shrink-0 items-center ${TONE_INK[tone]} ${className ?? ''}`}
     >
       <CompactGlyph className="icon-xs" />
     </span>
   )
+}
+
+/**
+ * The mark for one chat that reads for itself whether the chat compacts by
+ * itself: for a surface that knows the chat, not its record, such as its tab.
+ */
+export function ChatPromptCacheMark({
+  workspaceId,
+  providerId,
+  ...mark
+}: {
+  reading: PromptCacheReading | null | undefined
+  working: boolean
+  workspaceId: WorkspaceId
+  providerId: string | null | undefined
+  includeCold?: boolean
+  className?: string
+}): React.ReactElement | null {
+  const autoCompact = useChatCompactsByItself(workspaceId, providerId)
+  return <PromptCacheMark {...mark} autoCompact={autoCompact} />
 }
