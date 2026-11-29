@@ -15,8 +15,8 @@ works too. Odd-numbered releases (23, 25) are short-lived and are left out of
 the fix is to switch to 22 or 24 rather than to widen the range.
 
 ```
-git clone https://github.com/sprintengine/sprintengine.git
-cd sprintengine
+git clone https://github.com/sprintengine/builddog.git
+cd builddog
 npm ci
 npm run dev
 ```

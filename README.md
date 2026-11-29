@@ -161,8 +161,8 @@ and their contract in `src/shared/cli-plugin-manifest.ts`.
 You need **Node 22** (there is a `.nvmrc`) and npm.
 
 ```
-git clone https://github.com/sprintengine/sprintengine.git
-cd sprintengine
+git clone https://github.com/sprintengine/builddog.git
+cd builddog
 npm ci
 npm run dev
 ```
