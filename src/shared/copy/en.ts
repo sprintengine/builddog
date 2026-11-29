@@ -3365,9 +3365,9 @@ export const en = {
       install: 'Install',
       updateAvailable: (displayName: unknown, latestVersion: unknown) =>
         `${displayName} — update available: ${latestVersion}`,
-      update: 'Update',
-      didNotUpdate: (displayName: unknown) => `${displayName} did not update.`,
-      updateOutput: (displayName: unknown) => `${displayName} update output`,
+      update: 'Update now',
+      howToUpdate: 'How to update',
+      updateAvailableChip: (latestVersion: unknown) => `Update available · ${latestVersion}`,
       commandOverride: 'Command override',
       commandOverrideOn: (displayName: unknown, label: unknown) => `${displayName} command override on ${label}`,
       commandOverride2: (displayName: unknown) => `${displayName} command override`,
@@ -3376,6 +3376,24 @@ export const en = {
       pasteAPIKey: 'Paste API key',
       setByAnEnvironmentVariable: 'Set by an environment variable. Change it there.',
       keptUntilTheAppQuits: 'BuildDog keeps this key only until you quit the app.',
+    },
+    // src/renderer/src/components/settings/CliUpdatePanel.tsx
+    cliUpdatePanel: {
+      updating: (displayName: unknown) => `Updating ${displayName}…`,
+      progress: (displayName: unknown) => `${displayName} update progress`,
+      starting: 'Starting…',
+      updateOutput: (displayName: unknown) => `${displayName} update output`,
+      retry: 'Retry',
+      copyCommand: (displayName: unknown) => `Copy the command that updates ${displayName}`,
+      runItYourselfTitle: (displayName: unknown) => `Update ${displayName} yourself`,
+      stillOutOfDate: (displayName: unknown) => `${displayName} is still out of date`,
+      didNotUpdate: (displayName: unknown) => `${displayName} did not update`,
+      didNotFinish: 'The update did not finish.',
+      alreadyUpToDate: (displayName: unknown, version: unknown) =>
+        version ? `${displayName} is already up to date (${version}).` : `${displayName} is already up to date.`,
+      cannotRunIt: (displayName: unknown, latest: unknown) =>
+        `${latest} is out. BuildDog cannot update this copy of ${displayName}; run this yourself:`,
+      orRunItYourself: 'Or run this yourself:',
     },
     // src/renderer/src/components/settings/AgentNotificationsSetting.tsx
     agentNotificationsSetting: {
@@ -5900,6 +5918,10 @@ export const en = {
         updating: (name: unknown) => `Updating ${name}…`,
         updatedTo: (name: unknown, trim: unknown) => `${name} updated to ${trim}`,
         didNotUpdate: (name: unknown) => `${name} did not update`,
+        alreadyUpToDate: (name: unknown) => `${name} is already up to date`,
+        stillOutOfDate: (name: unknown) => `${name} is still out of date`,
+        updateItYourself: (name: unknown) => `Update ${name} yourself`,
+        settingsHasTheCommand: 'Settings › Agents has the command to run.',
       },
       // src/renderer/src/components/workspace/manager/worktreeInstallToast.ts
       worktreeInstallToast: {

@@ -434,6 +434,14 @@ plugins from the marketplace). Doc: `resources/marketplace/README.md`.
 
 **Settings**: `src/renderer/src/components/settings/SettingsPanel.tsx`, one tab per file beside it.
 
+**Agent CLIs** (Settings ▸ Agents: detecting, installing and updating each CLI): detection and installs in
+`src/main/cli-runtime-install.ts`, the update chosen by where a CLI's file lives in `src/main/cli-update-plan.ts`,
+version checks in `src/main/cli-version-advisory.ts`, served by `src/main/cli-runtimes.ts`. The rows in
+`src/renderer/src/components/settings/AgentClisSection.tsx` and `CliUpdatePanel.tsx`, the toast in
+`src/renderer/src/components/workspace/manager/cliUpdateToast.ts`. Wire: `cliRuntimes.*`, `cliVersions.*`
+(`packages/studio-protocol/src/agent-settings.ts`). Tests: `src/main/cli-update-plan.test.ts`,
+`src/main/cli-update-settle.test.ts`, `src/renderer/src/components/settings/CliUpdatePanel.test.tsx`.
+
 **Usage**: `src/main/usage/usage-service.ts`, `src/renderer/src/components/usage/UsageDashboard.tsx`.
 
 **Design system** (every visual change): `design-system/` (`design-system/USAGE.md`, one

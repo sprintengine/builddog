@@ -932,6 +932,14 @@ can run is `providers:read`; a title or a commit message is
 `command` (in `cliRuntimes` or `runtime`), and names a commit message's
 checkout only inside the folders the BuildDog knows. The desktop's own windows,
 Settings included, reach all of them only this way: their window IPC is gone.
+An update's answer (`cliRuntimes.update`) carries optional members since
+2026-11-29: `outcome` (`updated`, `up_to_date`, `unchanged`, `manual`,
+`failed`), the `command` that ran, the `manualCommand` to run by hand, and
+`previousVersion` and `latestVersion`. An advisory's `updateCommand` may say
+`manual: true`, and its `kind` may name `pnpm`, `bun`, `yarn`, `volta`, `mise`
+or `manual`. All additive: a client that does not read them shows `ok` and
+`error` as before, and a BuildDog built before them leaves them out, which a
+client reads as the answer it always got.
 `agent-setup` (2026-11-12) adds what a BuildDog's agents are set up with beyond
 their CLIs: `knowledge.resolveRoot` (where a project's knowledge folder is,
 the one a launch points its agent at), `mcp.sync`,

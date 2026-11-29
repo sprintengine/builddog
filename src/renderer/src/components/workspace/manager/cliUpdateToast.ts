@@ -127,14 +127,20 @@ function presentCliUpdateToast(advisory: CliVersionAdvisory): void {
           useWorkspaceStore.getState().openSettingsOverlay({ initialTab: 'agents', agentsMachine: advisory.hostId })
         },
       },
-      {
-        id: 'update',
-        label: copy.workspace.manager.cliUpdateToast.update,
-        primary: true,
-        run: () => {
-          void runCliUpdateFromToast(advisory, machine ? `${name} (${machine})` : name, id)
-        },
-      },
+      // An update the person has to run themselves has nothing to press
+      // here: Settings shows the command.
+      ...(advisory.updateCommand?.manual
+        ? []
+        : [
+            {
+              id: 'update',
+              label: copy.workspace.manager.cliUpdateToast.update,
+              primary: true,
+              run: () => {
+                void runCliUpdateFromToast(advisory, machine ? `${name} (${machine})` : name, id)
+              },
+            },
+          ]),
     ],
   })
 }
@@ -194,7 +200,26 @@ export async function runCliUpdateFromToast(
   const failure = (description: string): string => withLastOutputLine(description, output.latest())
   try {
     const result = await api.cliUpdate(cli, runtime)
-    if (result.ok && result.version && result.version.trim() !== (before ?? '').trim()) {
+    const words = copy.workspace.manager.cliUpdateToast
+    if (result.outcome === 'up_to_date') {
+      showToast({ id, tone: 'good', cli, title: words.alreadyUpToDate(name) })
+    } else if (result.outcome === 'manual') {
+      showToast({
+        id,
+        tone: 'warn',
+        cli,
+        title: words.updateItYourself(name),
+        description: `${result.error ?? ''} ${words.settingsHasTheCommand}`.trim(),
+      })
+    } else if (result.outcome === 'unchanged') {
+      showToast({
+        id,
+        tone: 'warn',
+        cli,
+        title: words.stillOutOfDate(name),
+        description: failure(result.error ?? words.settingsHasTheCommand),
+      })
+    } else if (result.ok && result.version && result.version.trim() !== (before ?? '').trim()) {
       showToast({
         id,
         tone: 'good',

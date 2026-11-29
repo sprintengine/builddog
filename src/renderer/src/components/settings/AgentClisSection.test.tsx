@@ -304,7 +304,7 @@ test('a CLI with a newer release wears its count beside its Update button', asyn
   behindCodex()
   await renderSection(LOCAL, null, new Set(['codex']))
   const codexRow = nameSpan('Codex').closest('li')!
-  const update = Array.from(codexRow.querySelectorAll('button')).find((button) => button.textContent === 'Update')
+  const update = Array.from(codexRow.querySelectorAll('button')).find((button) => button.textContent === 'Update now')
   expect(update).toBeTruthy()
   const badge = codexRow.querySelector('[role="status"][aria-label="Codex — update available: 0.41.0"]')
   expect(badge?.textContent).toBe('1')
@@ -319,7 +319,9 @@ test('a dismissed update keeps its Update button and loses only the badge', asyn
   behindCodex()
   await renderSection(LOCAL, null, new Set())
   const codexRow = nameSpan('Codex').closest('li')!
-  expect(Array.from(codexRow.querySelectorAll('button')).some((button) => button.textContent === 'Update')).toBe(true)
+  expect(Array.from(codexRow.querySelectorAll('button')).some((button) => button.textContent === 'Update now')).toBe(
+    true,
+  )
   expect(codexRow.querySelector('[role="status"]')).toBe(null)
 })
 
@@ -327,7 +329,7 @@ test('this PC’s update runs this PC’s command and reads the result back with
   behindCodex()
   await renderSection(LOCAL, null, new Set(['codex']))
   const codexRow = nameSpan('Codex').closest('li')!
-  const update = Array.from(codexRow.querySelectorAll('button')).find((button) => button.textContent === 'Update')
+  const update = Array.from(codexRow.querySelectorAll('button')).find((button) => button.textContent === 'Update now')
   await act(async () => update!.click())
   expect(updateCalls).toEqual([['codex', { command: '' }]])
   // Main recorded what the update found; nothing here forces a probe.
@@ -347,9 +349,9 @@ test('a WSL machine’s own advisories: its rows offer Update, wear their badge,
   })
   await renderSection(UBUNTU, ubuntuProbe, new Set(['claude']))
   const claudeRow = nameSpan('Claude Code').closest('li')!
-  expect(claudeRow.textContent).toContain('0.41.0 available')
+  expect(claudeRow.textContent).toContain('Update available · 0.41.0')
   expect(claudeRow.querySelector('[role="status"][aria-label="Claude Code — update available: 0.41.0"]')).toBeTruthy()
-  const buttons = Array.from(host.querySelectorAll('button')).filter((button) => button.textContent === 'Update')
+  const buttons = Array.from(host.querySelectorAll('button')).filter((button) => button.textContent === 'Update now')
   expect(buttons).toHaveLength(1)
   // Codex is not installed on Ubuntu, so this PC's advisory for it does not leak in.
   expect(nameSpan('Codex').closest('li')!.textContent).not.toContain('available')

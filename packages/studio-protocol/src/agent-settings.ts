@@ -78,6 +78,15 @@ export type CliInstallMethodInfo = {
 
 export type CliInstallInput = { cli: AgentCli; methodId: string }
 
+/**
+ * How an update ended, beside `ok`. `up_to_date`: the registry had nothing
+ * newer, so nothing ran. `unchanged`: it ran and the version did not move
+ * (`ok` is false). `manual`: nothing ran, because the Studio could not tell
+ * what installed the CLI or could not run what did; `manualCommand` is what to
+ * run by hand. Absent from a Studio built before it, and on an install.
+ */
+export type CliUpdateOutcome = 'updated' | 'up_to_date' | 'unchanged' | 'manual' | 'failed'
+
 export type CliInstallResult = {
   ok: boolean
   cli: AgentCli
@@ -86,6 +95,14 @@ export type CliInstallResult = {
   resolvedPath: string | null
   log: string
   error: string | null
+  outcome?: CliUpdateOutcome
+  /** What ran, as a person would type it. */
+  command?: string
+  /** The command to run by hand when the outcome is `manual`; null when none can be named. */
+  manualCommand?: string | null
+  /** The version found before an update, and the newest the registry published (null when it did not answer). */
+  previousVersion?: string | null
+  latestVersion?: string | null
 }
 
 /** Where one CLI's update stands. */
@@ -121,8 +138,18 @@ export type CliRuntimeTarget = Pick<Partial<CliRuntimeSettings>, 'command' | 'ho
  */
 export type CliVersionAdvisoryStatus = 'current' | 'behind_latest' | 'unknown'
 
-/** What an Update runs, chosen by the Studio from the manifest and where the binary is; a client shows it. */
-export type CliUpdateCommand = { kind: 'cli-updater' | 'brew' | 'npm' | 'install-method'; command: string }
+/**
+ * What an Update runs, chosen by the Studio from the manifest and where the
+ * binary is; a client shows it. `manual`: the Studio will not run it, and a
+ * client offers it to copy instead of an Update button. The package managers
+ * past npm and `manual` are later than the rest; a client reads `kind` as a
+ * label at most.
+ */
+export type CliUpdateCommand = {
+  kind: 'cli-updater' | 'brew' | 'npm' | 'install-method' | 'pnpm' | 'bun' | 'yarn' | 'volta' | 'mise' | 'manual'
+  command: string
+  manual?: boolean
+}
 
 export type CliVersionAdvisory = {
   cli: AgentCli
