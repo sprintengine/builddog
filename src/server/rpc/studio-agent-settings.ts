@@ -31,10 +31,10 @@ export type StudioAgentSettingsHandlerOptions = {
   mayName(path: string, asking: Asking): Promise<boolean>
 }
 
-const UNKNOWN_FOLDER = 'That folder is not one Studio knows.'
+const UNKNOWN_FOLDER = 'That folder is not one Code Dog knows.'
 
 const unserved = (method: StudioAgentSettingsMethod) =>
-  ({ ok: false, error: { code: 'unavailable', message: `This Studio does not serve ${method}.` } }) as const
+  ({ ok: false, error: { code: 'unavailable', message: `This Code Dog does not serve ${method}.` } }) as const
 
 function ok<T>(result: T): { ok: true; result: T } {
   return { ok: true, result }

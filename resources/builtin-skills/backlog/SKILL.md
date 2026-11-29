@@ -1,6 +1,6 @@
 ---
 name: backlog
-description: Work, create, or triage Studio Backlog items and epics. Use when the user invokes this skill, drags a backlog/ file into an agent terminal, or asks to pick up, add, or triage backlog work.
+description: Work, create, or triage Code Dog Backlog items and epics. Use when the user invokes this skill, drags a backlog/ file into an agent terminal, or asks to pick up, add, or triage backlog work.
 ---
 
 # Backlog

@@ -66,18 +66,18 @@ if (!existsSync(packagePath)) {
       const sdk = await import(pathToFileURL(indexPath).href)
       const installed = JSON.parse(readFileSync(join(dirname(indexPath), '..', 'package.json'), 'utf8')).version
       ok(
-        `@sprintengine/extension-sdk ${installed} installed (extension.json from Studio ${sdk.EXTENSION_MANIFEST_SINCE})`,
+        `@sprintengine/extension-sdk ${installed} installed (extension.json from Code Dog ${sdk.EXTENSION_MANIFEST_SINCE})`,
       )
       const manifestPath = join(projectDir, 'extension', 'extension.json')
       if (!existsSync(manifestPath)) {
-        bad('extension/extension.json is missing: it is what Studio installs.')
+        bad('extension/extension.json is missing: it is what Code Dog installs.')
       } else {
         const result = sdk.validateExtensionManifest(JSON.parse(readFileSync(manifestPath, 'utf8')), {
           authoring: true,
         })
         if (result.ok)
           ok(
-            `extension/extension.json is valid (${result.manifest.tier} tier, Studio ${result.manifest.engines.studio})`,
+            `extension/extension.json is valid (${result.manifest.tier} tier, Code Dog ${result.manifest.engines.studio})`,
           )
         else bad(`extension/extension.json is not valid; run \`npm run validate\` for the details.`)
       }
@@ -97,8 +97,8 @@ if (!existsSync(packagePath)) {
 // ── Where Studio looks ───────────────────────────────────────────────────────
 
 const extensionsRoot = process.env.SPRINTENGINE_USER_EXTENSION_ROOT || join(homedir(), '.sprintengine', 'extensions')
-if (existsSync(extensionsRoot)) ok(`Studio's extensions folder: ${extensionsRoot}`)
-else note(`${extensionsRoot} does not exist yet; Studio creates it on first launch.`)
+if (existsSync(extensionsRoot)) ok(`Code Dog's extensions folder: ${extensionsRoot}`)
+else note(`${extensionsRoot} does not exist yet; Code Dog creates it on first launch.`)
 
 const keysDir = join(homedir(), '.sprintengine', 'keys')
 if (existsSync(keysDir)) ok(`signing keys folder: ${keysDir}`)

@@ -261,7 +261,7 @@ test('a first lease makes a slot on the freshly fetched default branch, whatever
   assert.equal(await git(leased.path, 'rev-parse', 'HEAD'), pushed)
   assert.equal(await git(leased.path, 'branch', '--show-current'), 'agent/fix-login')
   assert.equal(await exists(join(leased.path, 'local.txt')), false, 'nothing of the checkout’s branch')
-  assert.match((await lockReason(leased.path)) ?? '', /^agent agent-fix-login \(SprintEngine Studio profile /)
+  assert.match((await lockReason(leased.path)) ?? '', /^agent agent-fix-login \(Code Dog profile /)
   assert.equal((await slotAt(harness, 'app-01')).state, 'leased')
 })
 
@@ -309,7 +309,7 @@ test('a branch named like the first part of the prefix refuses the lease up fron
   assert.equal(leased.ok ? null : leased.reason, 'branch-exists')
   assert.match(
     leased.ok ? '' : leased.message,
-    /A branch named “jane” in this repository blocks Studio’s jane\/… branches/,
+    /A branch named “jane” in this repository blocks Code Dog’s jane\/… branches/,
   )
   assert.equal(await exists(join(container, 'app-01')), false, 'no slot was made for a lease that cannot finish')
 })

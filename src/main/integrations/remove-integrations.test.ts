@@ -458,7 +458,7 @@ test('at quit, an entry the repository committed stays, and so does the launcher
   await git(repo, '-c', 'user.email=dev@example.com', '-c', 'user.name=dev', 'commit', '-q', '-m', 'mcp')
   const report = await removeIntegrations(deps(ledger), { kinds: SESSION_INTEGRATION_KINDS, keepCommitted: true })
   assert.equal(report.failed, 0)
-  assert.match(report.outcomes.find((outcome) => outcome.label.startsWith('Studio MCP'))?.reason ?? '', /committed/u)
+  assert.match(report.outcomes.find((outcome) => outcome.label.startsWith('Code Dog MCP'))?.reason ?? '', /committed/u)
   assert.equal(await git(repo, 'status', '--porcelain', '--', '.mcp.json'), '', 'the checkout is left as committed')
   assert.equal(existsSync(join(home, '.sprintengine', 'bin', 'studio-run')), true)
 })
@@ -565,7 +565,7 @@ test('a launch skill copy another Studio sharing the home has since made its own
 
     const report = await removeIntegrations({ ledger, scan: false }, { kinds: SESSION_INTEGRATION_KINDS })
     assert.equal(existsSync(join(copy!, 'SKILL.md')), true)
-    assert.match(report.outcomes.find((outcome) => outcome.path === copy)?.reason ?? '', /another Studio/u)
+    assert.match(report.outcomes.find((outcome) => outcome.path === copy)?.reason ?? '', /another Code Dog/u)
   } finally {
     installIntegrationLedger(null)
   }

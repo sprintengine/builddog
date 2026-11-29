@@ -1,3 +1,4 @@
+import { STUDIO_PRODUCT_NAME } from '../../shared/product-identity'
 import type { StudioTerminalAgents } from '../../server/terminals/terminal-agents'
 import type { FileViews } from '../../server/file-views/file-views'
 import type { StudioEditorSaveHooks } from '../../server/rpc/studio-file-system'
@@ -294,7 +295,7 @@ export type StudioRpcServiceOptions = {
 
 /** The grant the desktop's own shell holds: the owner's, under the app's name. */
 function shellGrant(): StudioGrant {
-  return { clientId: 'owner', name: 'SprintEngine Studio', owner: true, scopes: [...STUDIO_SCOPES], ceiling: 'bypass' }
+  return { clientId: 'owner', name: STUDIO_PRODUCT_NAME, owner: true, scopes: [...STUDIO_SCOPES], ceiling: 'bypass' }
 }
 
 export function createStudioRpcService(options: StudioRpcServiceOptions): StudioRpcService {
@@ -406,7 +407,7 @@ export function createStudioRpcService(options: StudioRpcServiceOptions): Studio
           ? { ok: true, grant }
           : {
               ok: false,
-              message: 'This app is not paired with Studio, or its pairing was revoked. Pair it again in Settings.',
+              message: 'This app is not paired with Code Dog, or its pairing was revoked. Pair it again in Settings.',
             }
       },
       grantFor: (clientId) => apps.grantFor(clientId),
@@ -467,7 +468,7 @@ export function createStudioRpcService(options: StudioRpcServiceOptions): Studio
       },
       result: entry.ok
         ? toolSuccess({ ok: true })
-        : toolError(entry.code ?? 'refused', 'The Studio RPC request was not carried out.'),
+        : toolError(entry.code ?? 'refused', 'The Code Dog RPC request was not carried out.'),
     })
   }
 
@@ -476,7 +477,7 @@ export function createStudioRpcService(options: StudioRpcServiceOptions): Studio
   // under it, and its codes could never be redeemed here.
   function assertServing(): void {
     if (!server?.isRunning())
-      throw new Error('This Studio is not serving the local app socket, so it cannot pair or revoke apps.')
+      throw new Error('This Code Dog is not serving the local app socket, so it cannot pair or revoke apps.')
   }
 
   // The access family: the gateway's half as the caller gives it, and the

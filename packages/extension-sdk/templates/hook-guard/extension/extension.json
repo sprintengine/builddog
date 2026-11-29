@@ -8,7 +8,7 @@
   },
   "tier": "worker",
   "name": "{{displayName}}",
-  "description": "{{displayName}}, an extension for SprintEngine Studio.",
+  "description": "{{displayName}}, an extension for Code Dog.",
   "main": "src/main.ts",
   "contributes": {
     "hooks": [{ "point": "agent.tool.before", "onError": "deny" }, { "point": "agent.tool.after" }]

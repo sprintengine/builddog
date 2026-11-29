@@ -1,13 +1,13 @@
 ---
 name: studio-extensions
-description: Build, change, debug or ship a SprintEngine Studio extension (a folder with an extension.json, written against @sprintengine/extension-sdk) through the extension_create, extension_guide, extension_dev_load, extension_dev_events and visual_extension_shot tools or the sprintengine-extension CLI. Use when asked to make a Studio extension, panel, door, settings section, custom editor, command, hook or MCP tool for Studio, to fix one that will not load, approve or run, to read what its frames and worker logged, or to pack and sign one for others.
+description: Build, change, debug or ship a Code Dog extension (a folder with an extension.json, written against @sprintengine/extension-sdk) through the extension_create, extension_guide, extension_dev_load, extension_dev_events and visual_extension_shot tools or the sprintengine-extension CLI. Use when asked to make a Code Dog extension, panel, door, settings section, custom editor, command, hook or MCP tool for Code Dog, to fix one that will not load, approve or run, to read what its frames and worker logged, or to pack and sign one for others.
 ---
 
-# Studio extensions
+# Code Dog extensions
 
 An extension is a folder holding `extension.json` and its source. There is no
-build step: Studio loads the TypeScript and JavaScript as written, and reads
-it again on every save. You write the code, Studio runs it, and the person
+build step: Code Dog loads the TypeScript and JavaScript as written, and reads
+it again on every save. You write the code, Code Dog runs it, and the person
 approves what it may do.
 
 ## 1. Start from a template
@@ -20,7 +20,7 @@ approves what it may do.
   `manifest`, `permissions`, `rules`, `api-renderer`, `api-main`, `hooks`,
   `styling`,
   `troubleshooting`, `publishing`, and `dev-loop` for every CLI flag and
-  answer). Without Studio's tools the same topics are in
+  answer). Without Code Dog's tools the same topics are in
   `node_modules/@sprintengine/extension-sdk/guide/`.
 - Read `IDEA.md` in the project: it is the person's brief.
 - Pick the smallest surface and the lowest `tier` that do the job, and ask
@@ -29,8 +29,8 @@ approves what it may do.
 
 ### A panel: components or a page of its own
 
-A panel with `"ui": "components"` renders a tree of Studio's own components
-(the `components` template, and the `components` guide topic); Studio draws
+A panel with `"ui": "components"` renders a tree of Code Dog's own components
+(the `components` template, and the `components` guide topic); Code Dog draws
 it with its own controls, in light and dark, with its keyboard and focus
 rules. Choose it for lists, forms, tables, trees, status and settings-like
 panels: that is most panels, and there is no HTML, CSS or theme to get
@@ -39,12 +39,12 @@ the `styling` topic) only for what the catalogue cannot draw: a canvas, a
 chart, a custom widget.
 
 - The entry (`src/panel.tsx`) default-exports a component and imports
-  `@sprintengine/extension-sdk/components`, which Studio provides; Studio
+  `@sprintengine/extension-sdk/components`, which Code Dog provides; Code Dog
   compiles its JSX for that module. State lives in atoms (`atom`, `read`,
   `set`, `update`); key one with `persist: 'plugin' | 'workspace'` to keep it,
   or keep it in memory and keyed so a save's reload keeps it.
 - Test it whole: `mountPanel` from `@sprintengine/extension-sdk/testing`
-  boots it against the fake Studio, `type`, `press`, `toggle`, `select`, …
+  boots it against the fake Code Dog, `type`, `press`, `toggle`, `select`, …
   act as the person, and `find`, `valueOf`, `persisted`, `errors`,
   `warnings` and `refusals` read back. Import `test` and `assert` from the
   runner.
@@ -62,11 +62,11 @@ npx sprintengine-extension dev watch extension --check --shot extension/.sprinte
 ```
 
 (`npm run dev -- --json` in a project from a template.) It registers
-`extension/` with the running Studio as a development folder and prints one
+`extension/` with the running Code Dog as a development folder and prints one
 JSON object per line. Act on its `type`:
 
-- `loaded`: registered. Studio reads the folder again on every save.
-- `waiting`: waiting for approval in Studio. Its window is asking the person
+- `loaded`: registered. Code Dog reads the folder again on every save.
+- `waiting`: waiting for approval in Code Dog. Its window is asking the person
   now; tell them, and keep the watch running: it goes on by itself once they
   approve (`approved`).
 - `reloaded`: your save is live: the worker restarted, every open surface
@@ -85,7 +85,7 @@ JSON object per line. Act on its `type`:
 
 Without a watch: `npx sprintengine-extension dev load extension --json` once,
 `dev logs extension --json` to read what happened, `shot extension --json` for
-one PNG. Agents with Studio's tools can call `extension_dev_load`,
+one PNG. Agents with Code Dog's tools can call `extension_dev_load`,
 `extension_dev_events`, `extension_dev_list`, `extension_dev_unload` and
 `visual_extension_shot` instead.
 
@@ -101,11 +101,11 @@ git URL[#ref] | folder link | release page | key> [--ref <ref>] [--catalogue
 <id> | --editor <file>] --json` (or `extension_install`, `extension_update`,
 `extension_open`). Anything but a content extension or one from the official
 catalogue exits 3 (`approval_required`) until the person approves it in
-Studio's window. An installed extension is refused (`already_installed`):
+Code Dog's window. An installed extension is refused (`already_installed`):
 update it instead. An update that asks for more is held for the person, and a
 community release listed under 12 hours ago is `held_back`; `update --all`
 exits 3 or 1 when any row was not updated. `open` is the person's to ask for
-when you run on a capped preset (`not_permitted`), and with no Studio window
+when you run on a capped preset (`not_permitted`), and with no Code Dog window
 here it fails `no_window`.
 
 ## 3. Branch on `error.code`
@@ -113,7 +113,7 @@ here it fails `no_window`.
 With `--json` a failure is `{ "ok": false, "error": { "code", "message",
 "data", "nextSteps" } }`. Branch on the code, never the words:
 
-- `approval_required` (exit 3): waiting for approval in Studio. Studio's
+- `approval_required` (exit 3): waiting for approval in Code Dog. Code Dog's
   window is asking the person; tell them what it asks for (`npx
   sprintengine-extension inspect extension --json`), and run the command
   again once they approved it (or use `dev watch`, which waits).
@@ -123,7 +123,7 @@ With `--json` a failure is `{ "ok": false, "error": { "code", "message",
   load; the message is at `file:line:col`.
 - `extension_tests_failed`: read the test output and fix the code, not the
   test.
-- `studio_unavailable`: Studio is not running here; ask the person to start
+- `studio_unavailable`: Code Dog is not running here; ask the person to start
   it (or pass `--data-dir` for another profile).
 - `not_found`: load the folder first (`dev load`).
 - `shot_failed`: a shot needs the desktop app running.
@@ -131,9 +131,9 @@ With `--json` a failure is `{ "ok": false, "error": { "code", "message",
 
 ## 4. Approval: never on the person's behalf
 
-- Never approve an extension yourself, and never edit Studio's approval or
+- Never approve an extension yourself, and never edit Code Dog's approval or
   extension files to get around it. Nothing on the command line or over
-  Studio's tools approves: the person does, with a click in Studio's window
+  Code Dog's tools approves: the person does, with a click in Code Dog's window
   (or Settings → Extensions). Every development folder asks once.
 - A folder with the same id as an installed extension replaces it only once
   the person approves that; the installed one keeps running until then.
@@ -157,7 +157,7 @@ With `--json` a failure is `{ "ok": false, "error": { "code", "message",
 - The worker's TypeScript is types only: no `enum`, `namespace` or parameter
   properties, no JSX.
 - A frame cannot import CSS: keep styles in a string and append a `<style>`
-  in `mount`. Use the theme's custom properties and Studio's `se-*` classes,
+  in `mount`. Use the theme's custom properties and Code Dog's `se-*` classes,
   never hex colours.
 - Nothing type-checks at load: run `npm run typecheck`.
 
@@ -167,6 +167,6 @@ With `--json` a failure is `{ "ok": false, "error": { "code", "message",
    passes.
 2. The last reload printed a passing `check`, no error `log` lines, and a PNG
    that shows what the person asked for.
-3. Tell the person what to click in Studio and what they should see.
+3. Tell the person what to click in Code Dog and what they should see.
 4. When they want to hand it over: `npm run pack`; to sign it, the
    `publishing` topic. Never commit or pack a `*.key` or `*.pem`.

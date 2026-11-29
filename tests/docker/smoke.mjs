@@ -14,6 +14,9 @@ import { join } from 'node:path'
 
 const require = createRequire(import.meta.url)
 const REPLY_MS = 60_000
+// The product a health answer names: the current name, and the one an image
+// built before the rename still answers with.
+const PRODUCT_NAMES = ['Code Dog', 'SprintEngine Studio']
 
 function exec(container, command) {
   const run = spawnSync('docker', ['exec', '-u', 'tester', container, 'sh', '-c', command], { encoding: 'utf8' })
@@ -116,9 +119,10 @@ export async function smoke(info, pairingLink) {
         await browser.close()
       }
     })
-    await step(`${desktop.name}: Studio's tailnet listener answers on the server port`, async () => {
+    await step(`${desktop.name}: Code Dog's tailnet listener answers on the server port`, async () => {
       const health = await (await fetch(`${desktop.server}/tailnet/v1/health`)).json()
-      if (!String(health.product).startsWith('SprintEngine Studio')) throw new Error(JSON.stringify(health))
+      if (!PRODUCT_NAMES.some((name) => String(health.product).startsWith(name)))
+        throw new Error(JSON.stringify(health))
     })
   }
 
@@ -158,11 +162,12 @@ export async function smoke(info, pairingLink) {
 
   if (info.desktops.length > 1) {
     for (const desktop of info.desktops) {
-      await step(`${desktop.name}: sees every other desktop's Studio on the stand-in tailnet`, async () => {
+      await step(`${desktop.name}: sees every other desktop's Code Dog on the stand-in tailnet`, async () => {
         const status = JSON.parse(exec(desktop.container, 'tailscale status --json').out)
         for (const peer of Object.values(status.Peer)) {
           const run = exec(desktop.container, `curl -s -m 5 http://${peer.TailscaleIPs[0]}:8471/tailnet/v1/health`)
-          if (!run.out.includes('SprintEngine Studio')) throw new Error(`${peer.HostName}: ${run.out || 'no answer'}`)
+          if (!PRODUCT_NAMES.some((name) => run.out.includes(name)))
+            throw new Error(`${peer.HostName}: ${run.out || 'no answer'}`)
         }
       })
     }

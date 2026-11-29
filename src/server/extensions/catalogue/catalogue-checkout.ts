@@ -110,7 +110,7 @@ export async function checkOutExtension(input: {
           code: 'git_auth_failed',
           message: `This machine's git credentials cannot read ${input.url}: ${why} Sign git in to that host (the credentials \`git\` uses here), or check that the repository exists.`,
         }
-      : { ok: false, message: `Studio could not fetch ${input.url} at ${input.ref}: ${why}` }
+      : { ok: false, message: `Code Dog could not fetch ${input.url} at ${input.ref}: ${why}` }
   }
   const staging = await mkdtemp(join(tmpdir(), 'sprintengine-extension-install-'))
   const dir = join(staging, 'extension')
@@ -181,7 +181,7 @@ export async function checkOutExtension(input: {
     }
   } catch (error) {
     await dispose()
-    return { ok: false, message: `Studio could not check the extension out: ${(error as Error).message}` }
+    return { ok: false, message: `Code Dog could not check the extension out: ${(error as Error).message}` }
   } finally {
     await fetched.dispose()
   }

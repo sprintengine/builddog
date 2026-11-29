@@ -133,7 +133,7 @@ test('agent-state-service', async () => {
       (await readFile(join(wslRoot, '.codex', 'config.toml'), 'utf8')).includes(nativeLauncher),
       "without the distribution's server nothing is written for WSL",
     )
-    assert.ok(wslWarnings.some((line) => line.includes('Studio server in WSL was not running')))
+    assert.ok(wslWarnings.some((line) => line.includes('Code Dog server in WSL was not running')))
     const node = '/home/dev/.local/share/sprintengine-studio/runtime/node-v24.21.0/bin/node'
     await wslSvc.installForWorkspace(wslRoot, 'codex', {
       pathStyle: 'wsl',

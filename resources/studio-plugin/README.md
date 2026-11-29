@@ -1,7 +1,7 @@
-# The SprintEngine Studio marketplace
+# The Code Dog marketplace
 
 This directory is a Claude-format **marketplace**, and it carries only what
-SprintEngine Studio itself authors: the plugin the app installs into every
+Code Dog itself authors: the plugin the app installs into every
 workspace it opens. The studio does not author
 or bundle skills or MCP servers for somebody else's tool — it points people at
 the external sources that do, which are GitHub repositories in this same
@@ -23,7 +23,7 @@ resources/studio-plugin/
 installed into every workspace the app opens, because they are how an agent
 reaches the running app at all. Its area skills are **not** (owner ruling
 2026-09-28): each is opt-in, machine-wide, offered by its own surface the first
-time it is opened and switched in Settings › Agents › Studio skills — see
+time it is opened and switched in Settings › Agents › Code Dog skills — see
 [The skills](#the-skills).
 
 This marketplace used to list a second plugin, `studio-skills`: nine general
@@ -165,9 +165,9 @@ person's choice (`src/shared/studio-area-skills.ts`):
 
 One per area: `studio-backlog`, `studio-scheduled-agents`, `studio-canvas`,
 `studio-diff-tours`, `studio-workspaces`, `studio-extensions` (build, debug
-and ship a Studio extension: the no-build dev loop, the person's approval and
+and ship a Code Dog extension: the no-build dev loop, the person's approval and
 the guide's topics), `studio-ship` (push, open the pull request, set it to
-merge, and have Studio watch it) and `studio-design-system` — eight. (`studio-review` left
+merge, and have Code Dog watch it) and `studio-design-system` — eight. (`studio-review` left
 with the Reviews module, which ships it itself and is no longer bundled. `sprintengine-extension-builder`,
 the module SDK's skill that the Extensions home used to offer, left on
 2026-10-30: the gateway's `extension.create` and `extension.guide` tools teach

@@ -44,9 +44,9 @@ export type ExtensionOpenTarget = {
  */
 export const EXTENSION_OPEN_WAIT_MS = 3_000
 
-export const NO_WINDOW_MESSAGE = 'No Studio window is open on this machine: open Studio and try again.'
+export const NO_WINDOW_MESSAGE = 'No Code Dog window is open on this machine: open Code Dog and try again.'
 export const NO_WORKSPACE_MESSAGE =
-  'No Studio window on this machine is showing a workspace: open a workspace in Studio and try again.'
+  'No Code Dog window on this machine is showing a workspace: open a workspace in Code Dog and try again.'
 
 export type ExtensionOpenBrokerDeps = {
   /** The workspace windows: never an aux window, the splash or a worker window. */

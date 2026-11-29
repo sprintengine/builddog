@@ -90,7 +90,7 @@ export function createPluginTools(deps: PluginToolsDeps): McpToolRegistration[] 
   const search: McpToolRegistration = {
     name: PLUGIN_SEARCH_TOOL,
     description:
-      'Search the plugins the person can install from the sources in Studio’s Extensions door (plugin ' +
+      'Search the plugins the person can install from the sources in Code Dog’s Extensions door (plugin ' +
       'marketplaces such as claude-plugins-official, and any they added). A plugin bundles skills and MCP ' +
       'servers that connect you to a service. Answers each match’s sourceId and pluginId, which plugin.offer ' +
       'takes. Installs nothing.',

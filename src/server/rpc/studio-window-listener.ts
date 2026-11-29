@@ -120,7 +120,7 @@ export function createStudioWindowListener(options: StudioWindowListenerOptions)
     const held = (connections.get(windowKey) ?? []).filter((entry) => !entry.isClosed())
     held.push(connection)
     while (held.length > MAX_CONNECTIONS_PER_WINDOW) {
-      held.shift()?.bye('revoked', 'This window opened a newer connection to Studio.')
+      held.shift()?.bye('revoked', 'This window opened a newer connection to Code Dog.')
     }
     connections.set(windowKey, held)
   }
@@ -191,10 +191,10 @@ export function createStudioWindowListener(options: StudioWindowListenerOptions)
   return {
     async ticket(request) {
       // A server on its way out mints nothing: the window asks again, and finds its successor.
-      if (stopped) throw new Error('Studio is closing, so this window cannot connect to it now.')
+      if (stopped) throw new Error('Code Dog is closing, so this window cannot connect to it now.')
       const listeningOn = await listen()
       // Stopped while it started listening: no ticket for a listener that is gone.
-      if (stopped) throw new Error('Studio is closing, so this window cannot connect to it now.')
+      if (stopped) throw new Error('Code Dog is closing, so this window cannot connect to it now.')
       prune()
       const ticket = mintStudioTicket()
       outstanding.set(hashTicket(ticket), { windowKey: request.windowKey, origin: request.origin, mintedAt: now() })
@@ -221,7 +221,7 @@ export function createStudioWindowListener(options: StudioWindowListenerOptions)
       // Main names each document afresh, so a key once revoked is never asked for again.
       for (const [hash, entry] of outstanding) if (entry.windowKey === windowKey) outstanding.delete(hash)
       for (const connection of connections.get(windowKey) ?? [])
-        connection.bye('revoked', 'This window has closed its connection to Studio.')
+        connection.bye('revoked', 'This window has closed its connection to Code Dog.')
       connections.delete(windowKey)
     },
     address: () => (port === null ? null : `ws://127.0.0.1:${port}`),

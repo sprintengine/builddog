@@ -45,7 +45,7 @@ export type StudioPhoneReadsHandlerOptions<A extends Asking = Asking> = {
 }
 
 const unserved = (method: keyof Map) =>
-  ({ ok: false, error: { code: 'unavailable', message: `This Studio does not serve ${method}.` } }) as const
+  ({ ok: false, error: { code: 'unavailable', message: `This Code Dog does not serve ${method}.` } }) as const
 
 function answer<T>(outcome: { ok: true; value: T } | { ok: false; code: Code; message: string }): Answer<T> {
   return outcome.ok
@@ -65,7 +65,7 @@ function read<T>(
 }
 
 const SSH_FOLDER = 'A backlog on an SSH machine is not served from here yet.'
-const UNKNOWN_FOLDER = 'That folder is not one of the projects Studio holds.'
+const UNKNOWN_FOLDER = 'That folder is not one of the projects Code Dog holds.'
 
 export function createStudioPhoneReadsHandlers<A extends Asking>(
   options: StudioPhoneReadsHandlerOptions<A>,

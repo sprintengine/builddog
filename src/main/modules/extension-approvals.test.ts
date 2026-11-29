@@ -278,7 +278,7 @@ test('a command that takes over one of Studio’s actions is access growth, and 
   const next = extensionAccess(manifest(commands))
   assert.deepEqual(next.actions, ['notes.back=replaces:workspace.history.back'])
   assert.deepEqual(accessGrowth(approved, next), [
-    'the command "notes.back" running in place of Studio\'s "workspace.history.back"',
+    'the command "notes.back" running in place of Code Dog\'s "workspace.history.back"',
   ])
   assert.deepEqual(accessGrowth(next, next), [])
   assert.deepEqual(accessGrowth(next, approved), [], 'giving it up is no growth')

@@ -130,7 +130,7 @@ export async function followRelayedAgentState(
     } catch (error) {
       if (ended || connection.owner.state === 'closed') return
       log(
-        `The Studio server in ${connection.distro} did not relay its terminal agents' reports: ${error instanceof Error ? error.message : String(error)}`,
+        `The Code Dog server in ${connection.distro} did not relay its terminal agents' reports: ${error instanceof Error ? error.message : String(error)}`,
       )
       await new Promise((resolve) => setTimeout(resolve, reopenMs).unref?.())
       continue

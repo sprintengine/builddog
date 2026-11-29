@@ -51,7 +51,7 @@ export type WebDevicesStatus = { devices: WebDevice[]; requests: WebPairRequest[
 
 /** Why the paired browsers are an owner's. */
 export const STUDIO_WEB_DEVICES_OWNER =
-  'It lists, lets in and removes the browsers that reach this Studio over its web listener.'
+  'It lists, lets in and removes the browsers that reach this Code Dog over its web listener.'
 
 type Commanded<P> = P & { commandId: string }
 

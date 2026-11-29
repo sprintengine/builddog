@@ -60,21 +60,21 @@ export function pullRequestWatchSentence(view: PullRequestWatchView): string {
   if (view.waiting) return `The watch is waiting: ${view.waiting}. It reads the pull request again once it can.`
   switch (view.waitingOn) {
     case 'checks':
-      return `Studio is watching it while its checks run. ${wakes}`
+      return `Code Dog is watching it while its checks run. ${wakes}`
     case 'checks-failed':
-      return 'Studio is watching it: a check failed, and the agent was woken to fix it.'
+      return 'Code Dog is watching it: a check failed, and the agent was woken to fix it.'
     case 'behind':
     case 'conflicts':
-      return `Studio is watching it: its branch needs ${view.base?.trim() || 'its base'} merged in, and the agent was woken to do it.`
+      return `Code Dog is watching it: its branch needs ${view.base?.trim() || 'its base'} merged in, and the agent was woken to do it.`
     case 'changes-requested':
-      return 'Studio is watching it: a reviewer asked for changes, and the agent was woken to make them.'
+      return 'Code Dog is watching it: a reviewer asked for changes, and the agent was woken to make them.'
     case 'review':
-      return `Studio is watching it until someone reviews it. ${wakes}`
+      return `Code Dog is watching it until someone reviews it. ${wakes}`
     case 'merge':
       return view.autoMerge
-        ? 'Studio is watching it: GitHub merges it on its own once it may.'
-        : 'Studio is watching it: it is ready to merge, and the agent was woken to merge it.'
+        ? 'Code Dog is watching it: GitHub merges it on its own once it may.'
+        : 'Code Dog is watching it: it is ready to merge, and the agent was woken to merge it.'
     default:
-      return `Studio is watching it. ${wakes}`
+      return `Code Dog is watching it. ${wakes}`
   }
 }

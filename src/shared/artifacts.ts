@@ -51,7 +51,7 @@ export const CLOUDFLARE_TOKEN_URL =
   'https://dash.cloudflare.com/profile/api-tokens?permissionGroupKeys=' +
   encodeURIComponent(JSON.stringify([{ key: 'page', type: 'edit' }])) +
   '&name=' +
-  encodeURIComponent('SprintEngine Studio artifacts')
+  encodeURIComponent('Code Dog artifacts')
 
 export const EMPTY_ARTIFACTS_SETTINGS: ArtifactsSettings = {
   provider: null,
@@ -90,7 +90,7 @@ function ownerAndName(path: string): { owner: string; name: string } | null {
 }
 
 const SIGN_IN_REFUSED =
-  'Leave the sign-in out of the address. Studio uses the credentials this machine already has for the host (gh, or git’s own).'
+  'Leave the sign-in out of the address. Code Dog uses the credentials this machine already has for the host (gh, or git’s own).'
 
 const REPOSITORY_HELP =
   'Enter the repository’s address, such as https://github.com/acme/artifacts, git@github.com:acme/artifacts.git, or acme/artifacts on github.com.'

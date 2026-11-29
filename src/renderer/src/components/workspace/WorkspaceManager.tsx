@@ -1907,7 +1907,7 @@ export default function WorkspaceManager() {
   useEffect(() => {
     const windowName = activeWorkspace?.name?.trim()
     const projectName = activeWorkspace?.folderPath ? folderName(activeWorkspace.folderPath) : null
-    document.title = [windowName, projectName, 'SprintEngine Studio'].filter(Boolean).join(' - ')
+    document.title = [windowName, projectName, 'Code Dog'].filter(Boolean).join(' - ')
   }, [activeWorkspace?.folderPath, activeWorkspace?.name])
 
   useEffect(() => {

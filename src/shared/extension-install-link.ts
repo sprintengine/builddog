@@ -50,7 +50,7 @@ export function extensionLinkFromArgv(argv: readonly string[]): string | null {
 const refused = (message: string): ExtensionInstallLink => ({ ok: false, message })
 
 export function parseExtensionInstallLink(value: string): ExtensionInstallLink {
-  const malformed = 'That extension link is not one Studio can open.'
+  const malformed = 'That extension link is not one Code Dog can open.'
   if (value.length > EXTENSION_LINK_MAX_LENGTH) return refused('That extension link is too long.')
   if (!isExtensionInstallLinkArgument(value)) return refused(malformed)
   let url: URL
@@ -78,6 +78,6 @@ export function parseExtensionInstallLink(value: string): ExtensionInstallLink {
   else return refused('That extension link names a catalogue that is not an HTTPS or SSH git URL.')
   // A reserved name from any other catalogue is a spoof.
   if (catalogue !== 'official' && isReservedInstallKey(id))
-    return refused(`${id} is a name only Studio’s official catalogue lists.`)
+    return refused(`${id} is a name only Code Dog’s official catalogue lists.`)
   return { ok: true, id, catalogue }
 }

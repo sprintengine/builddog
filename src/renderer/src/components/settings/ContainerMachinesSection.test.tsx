@@ -163,7 +163,7 @@ test('a container Studio could not look inside says so before it is deleted', as
   await act(async () => button('Delete container')!.click())
   await flush()
   expect(document.body.textContent).toContain(
-    'Studio could not look inside it for work that exists only there: Docker is not running on build-box.',
+    'Code Dog could not look inside it for work that exists only there: Docker is not running on build-box.',
   )
   await act(async () => button('Cancel')?.click())
   await flush()
@@ -175,8 +175,10 @@ test('nothing found is said as what was looked at, not as everything pushed', as
   await renderDetail()
   await act(async () => button('Delete container')!.click())
   await flush()
-  expect(document.body.textContent).toContain('Studio found no commit on no remote, no uncommitted change and no stash')
-  expect(document.body.textContent).toContain('Studio could not ask its server whether a chat is running in it.')
+  expect(document.body.textContent).toContain(
+    'Code Dog found no commit on no remote, no uncommitted change and no stash',
+  )
+  expect(document.body.textContent).toContain('Code Dog could not ask its server whether a chat is running in it.')
   expect(document.body.textContent).not.toContain('Every branch')
 })
 
@@ -209,7 +211,7 @@ test('a container Docker cannot remove may have only its record forgotten', asyn
 test("an SSH machine's containers are each deleted the same way before it is forgotten", async () => {
   unpushed = { ok: true, ...nothing, branches: [{ repo: '/home/node/work/app', branch: 'agent/fix', commits: 1 }] }
   forgetAnswers = [
-    { ok: false, message: 'build-box has a container Studio made (sandbox).', containers: ['0123456789abcdef'] },
+    { ok: false, message: 'build-box has a container Code Dog made (sandbox).', containers: ['0123456789abcdef'] },
   ]
   const { SshMachineDetail } = await import('./SshMachinesSection')
   await act(async () =>

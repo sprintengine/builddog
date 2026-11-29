@@ -39,6 +39,14 @@ test("the row leaves out the name Studio's words open with, and nothing else", (
   assert.equal(withoutStudioNoticePrefix("[SprintEngine] hello"), "[SprintEngine] hello");
 });
 
+test("a notice from before the product was renamed loses its old name too", () => {
+  assert.equal(STUDIO_NOTICE_PREFIX, "[Code Dog]");
+  assert.equal(
+    withoutStudioNoticePrefix("[SprintEngine Studio] Continue where you left off — your usage limit has reset."),
+    "Continue where you left off — your usage limit has reset.",
+  );
+});
+
 test("Studio's message is its own row, never the person's bubble", () => {
   const events = [
     ...exchange("t1", 100, 110, { text: "Launch an agent to audit pairing." }),

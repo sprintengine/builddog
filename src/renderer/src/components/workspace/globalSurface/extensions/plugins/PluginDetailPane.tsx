@@ -540,7 +540,7 @@ function describeOrigin(plugin: ScannedPlugin, source: SkillSource, shape: Sourc
       </span>
     )
   }
-  if (origin.kind === 'registry') return 'SprintEngine marketplace'
+  if (origin.kind === 'registry') return 'Code Dog marketplace'
   return (
     <span>
       {source.repo ? <span className="font-mono">{skillRepoLabel(source.repo)}</span> : source.name}

@@ -109,10 +109,10 @@ afterEach(async () => {
   await act(async () => root.unmount())
 })
 
-test('a stable build is the bare "se", with no tile', async () => {
+test('a stable build is the bare dog, with no tile', async () => {
   install(stateFor('0.5.2', 'stable', 'stable'))
   await mount()
-  assert.equal(mark().textContent, 'se')
+  assert.ok(mark().querySelector('img'))
   assert.equal(mark().dataset.build, 'stable')
   assert.equal(container.querySelector('.brand-night-tile'), null)
   assert.equal(await hoverTooltip(), 'Open the GitHub repository')
@@ -128,7 +128,7 @@ test('a nightly build wears the night tile, and its tooltip names the version an
   install(stateFor(NIGHTLY, 'nightly', 'nightly'))
   await mount()
   assert.equal(mark().dataset.build, 'nightly')
-  assert.equal(container.querySelector('.brand-night-tile')?.textContent, 'se')
+  assert.ok(container.querySelector('.brand-night-tile img'))
   const tip = await hoverTooltip()
   assert.equal(tip, `Open the GitHub repository. Nightly build ${NIGHTLY}. Updates from the nightly channel.`)
 })

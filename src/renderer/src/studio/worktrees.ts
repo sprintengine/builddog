@@ -79,7 +79,7 @@ export type WorktreesApi = {
   deleteSettledChats(workspaceIds: string[]): Promise<SettledChatDeletionOutcome[]>
 }
 
-const UNSERVED = 'This Studio does not serve its worktrees to this window.'
+const UNSERVED = 'This copy of Code Dog does not serve its worktrees to this window.'
 
 function randomId(): string {
   const crypto = (globalThis as { crypto?: { randomUUID?: () => string } }).crypto

@@ -1,6 +1,6 @@
 # Chats: the conversation service and chat drafts
 
-Studio runs agents as chats on the agent runtimes installed on the machine
+Code Dog runs agents as chats on the agent runtimes installed on the machine
 (Claude Code, Codex, and the rest). An extension works with agents in these
 ways, and only these:
 
@@ -197,7 +197,7 @@ else if (generated.code === 'busy') retryLater()
 It runs the person's own agent CLI headless (`claude-code` or `codex`), under
 the sign-in it already holds: no workspace, no tab, nothing in their history.
 With no `cli`, it answers on the runtime and model the person chose for
-Studio's text generation in Settings, and on Claude Code's small model when
+Code Dog's text generation in Settings, and on Claude Code's small model when
 they chose none. Declare `agents:generate`. Each extension gets two calls at once
 and eight waiting; past that, or past thirty a minute, a call answers `busy`
 at once. Failures: `not_permitted`, `invalid_input`, `unsupported` (a

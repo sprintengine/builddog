@@ -493,7 +493,7 @@ jobs:
           # promotion that is the nightly's commit, which is how the stable tag
           # lands on it.
           gh release create "$TAG" --repo "$REPO" --target "$REF" --draft "${flags[@]}" \
-            --title "SprintEngine Studio ${VERSION}" \
+            --title "Code Dog ${VERSION}" \
             --notes-file release-notes.md \
             release-assets/*
           gh release edit "$TAG" --repo "$REPO" --draft=false "$latest"

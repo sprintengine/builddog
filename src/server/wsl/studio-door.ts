@@ -55,7 +55,7 @@ export function readTicket(stream: Duplex, timeoutMs = 10_000): Promise<string> 
       if (error) reject(error)
       else resolve(ticket!)
     }
-    const onClose = () => done(new Error('The Studio server closed the connection before it gave a ticket.'))
+    const onClose = () => done(new Error('The Code Dog server closed the connection before it gave a ticket.'))
     const onReadable = () => {
       let chunk: Buffer | null
       while ((chunk = stream.read() as Buffer | null) !== null) {
@@ -69,12 +69,12 @@ export function readTicket(stream: Duplex, timeoutMs = 10_000): Promise<string> 
           if (line.t !== 'ticket' || typeof line.ticket !== 'string') throw new Error('no ticket')
           done(null, line.ticket)
         } catch {
-          done(new Error('The Studio server did not give a ticket.'))
+          done(new Error('The Code Dog server did not give a ticket.'))
         }
         return
       }
     }
-    const timer = setTimeout(() => done(new Error('The Studio server gave no ticket in time.')), timeoutMs)
+    const timer = setTimeout(() => done(new Error('The Code Dog server gave no ticket in time.')), timeoutMs)
     timer.unref?.()
     stream.on('readable', onReadable)
     stream.once('close', onClose)

@@ -207,12 +207,12 @@ export function createGatewayAuditStore(options: {
         }
         line = `${JSON.stringify(record)}\n`
       } catch (error) {
-        options.log?.(`Studio MCP mutation audit write failed: ${message(error)}`)
+        options.log?.(`Code Dog MCP mutation audit write failed: ${message(error)}`)
         return
       }
       queue = queue.then(() =>
         writeLine(line).catch(async (error: unknown) => {
-          options.log?.(`Studio MCP mutation audit write failed: ${message(error)}`)
+          options.log?.(`Code Dog MCP mutation audit write failed: ${message(error)}`)
           // Drop the stream: the next record reopens it rather than writing
           // into one that has already failed.
           await closeStream().catch(() => undefined)

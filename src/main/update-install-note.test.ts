@@ -51,7 +51,7 @@ test('a failure says why when the app knew, and names the permission an all-user
     '0.6.0',
     NOW,
   )
-  assert.equal(reason?.message, 'The installer could not be started: EACCES. SprintEngine Studio is still on 0.6.0.')
+  assert.equal(reason?.message, 'The installer could not be started: EACCES. Code Dog is still on 0.6.0.')
   const admin = installOutcomeFromNote(note({ requiresAdmin: true }), '0.6.0', NOW)
   assert.match(admin?.message ?? '', /C:\\Program Files\\SprintEngine Studio needs administrator permission/)
 })

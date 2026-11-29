@@ -119,7 +119,7 @@ test('the guide’s code table lists every kept code, and only those', () => {
   assert.deepEqual([...listed].sort(), [...CLI_ERROR_CODES].sort())
 })
 
-test('validate and inspect answer what Studio would load and what it asks for', () => {
+test('validate and inspect answer what Code Dog would load and what it asks for', () => {
   const dir = extension('cli-good', GOOD)
   const valid = run(['validate', dir])
   assert.equal(valid.status, 0)
@@ -132,7 +132,7 @@ test('validate and inspect answer what Studio would load and what it asks for', 
   assert.match(String(inspected.answer.result?.contentHash), /^[0-9a-f]{64}$/u)
 })
 
-test('an extension Studio cannot load is extension_invalid, exit 2, with each issue at its file and line', () => {
+test('an extension Code Dog cannot load is extension_invalid, exit 2, with each issue at its file and line', () => {
   const dir = extension('cli-broken', {
     ...GOOD,
     'src/panel.ts': "import React from 'react'\nexport function mount(root: HTMLElement {\n}\n",
@@ -189,7 +189,7 @@ function componentsExtension(name: string, files: Record<string, string>): strin
   )
 }
 
-test('check renders a components panel once, or once per scenario, and says what it drew and what Studio would refuse', () => {
+test('check renders a components panel once, or once per scenario, and says what it drew and what Code Dog would refuse', () => {
   const plain = run(['check', componentsExtension('cli-components', { 'src/panel.tsx': PANEL })])
   assert.equal(plain.status, 0, JSON.stringify(plain.answer))
   const panels = plain.answer.result?.panels as {
@@ -339,7 +339,7 @@ test('validate takes the manifest file itself, as well as its folder', () => {
   assert.equal(valid.answer.result?.key, 'local.cli-manifest-file')
 })
 
-test('a skill folder Studio would refuse fails validate and check, as it fails loading', () => {
+test('a skill folder Code Dog would refuse fails validate and check, as it fails loading', () => {
   const over = {
     contributes: {
       panels: [{ id: 'p', title: 'P', entry: 'src/panel.ts' }],
@@ -404,7 +404,7 @@ test('validate checks the host calls written out, at their file and line', () =>
   assert.equal(checked.status, 2)
 })
 
-test('test runs .tsx and .jsx tests, their JSX removed as Studio removes it', () => {
+test('test runs .tsx and .jsx tests, their JSX removed as Code Dog removes it', () => {
   const dir = extension('cli-jsx-tests', GOOD)
   writeFileSync(
     join(dir, 'src', 'view.tsx'),
@@ -495,7 +495,7 @@ test('test compiles a components panel’s module graph for the components modul
   assert.equal(answer.answer.result?.runner, 'vitest')
 }, 60_000)
 
-test('with no Studio running, dev and shot are studio_unavailable, exit 1', () => {
+test('with no Code Dog running, dev and shot are studio_unavailable, exit 1', () => {
   const answer = run(['dev', 'list'])
   assert.equal(answer.status, 1)
   assert.equal(answer.answer.error?.code, 'studio_unavailable')

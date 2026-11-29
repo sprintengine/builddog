@@ -201,7 +201,7 @@ export function createAutomationService(options: AutomationServiceOptions) {
   function auditStore(): GatewayAuditStore {
     audit ??= createGatewayAuditStore({
       resolveUserDataDir: options.resolveUserDataDir,
-      log: (text) => warn('Studio MCP audit', text),
+      log: (text) => warn('Code Dog MCP audit', text),
     })
     return audit
   }
@@ -316,7 +316,7 @@ export function createAutomationService(options: AutomationServiceOptions) {
   function httpTokenStore(): McpHttpTokenStore {
     httpTokens ??= createMcpHttpTokenStore({
       file: join(options.resolveUserDataDir(), MCP_HTTP_FILE),
-      log: (text) => warn('Studio MCP over HTTP', text),
+      log: (text) => warn('Code Dog MCP over HTTP', text),
     })
     return httpTokens
   }
@@ -338,7 +338,7 @@ export function createAutomationService(options: AutomationServiceOptions) {
           return
         auditStore().record({ connection: context.metadata, tool, args, durationMs, result, error, servedBy })
       },
-      log: (text) => warn('Studio MCP over HTTP', text),
+      log: (text) => warn('Code Dog MCP over HTTP', text),
     })
     return httpServer
   }
@@ -356,7 +356,7 @@ export function createAutomationService(options: AutomationServiceOptions) {
       httpError = null
     } catch (error) {
       httpError = `The HTTP endpoint did not start: ${message(error)}`
-      warn('Studio MCP over HTTP', httpError)
+      warn('Code Dog MCP over HTTP', httpError)
     }
   }
 

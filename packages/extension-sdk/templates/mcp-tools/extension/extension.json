@@ -8,7 +8,7 @@
   },
   "tier": "worker",
   "name": "{{displayName}}",
-  "description": "{{displayName}}, an extension for SprintEngine Studio.",
+  "description": "{{displayName}}, an extension for Code Dog.",
   "permissions": ["tools:contribute", "workspace:read"],
   "main": "src/main.ts",
   "contributes": {
@@ -25,7 +25,7 @@
       },
       {
         "name": "{{toolPrefix}}_open_workspaces",
-        "description": "List the workspaces open in SprintEngine Studio, with the folder each one works in.",
+        "description": "List the workspaces open in Code Dog, with the folder each one works in.",
         "access": "read",
         "inputSchema": { "type": "object", "properties": {} }
       }

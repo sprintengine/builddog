@@ -35,7 +35,7 @@ export type ShellBridgeDeps = {
   integrationsReady: () => Promise<void>
 }
 
-const LAUNCHES_NOT_READY = 'Studio is still starting, so this agent’s launch could not be prepared yet.'
+const LAUNCHES_NOT_READY = 'Code Dog is still starting, so this agent’s launch could not be prepared yet.'
 
 export function createShellBridge(deps: ShellBridgeDeps): ShellBridge {
   return {

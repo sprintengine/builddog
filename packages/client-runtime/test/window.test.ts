@@ -194,7 +194,7 @@ test('a transport’s own credential says each hello, a fresh one for every conn
   const target = window()
   const client = await connected(target)
   assert.equal(client.grant.owner, true)
-  assert.equal(client.grant.name, 'Studio window')
+  assert.equal(client.grant.name, 'Code Dog window')
   target.drop()
   await until(() => target.tickets.length === 2 && client.state === 'open')
   const hellos = target.sent.filter((frame) => frame.t === 'hello')

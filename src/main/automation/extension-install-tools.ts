@@ -48,7 +48,7 @@ function refusedRemote(context: McpConnectionContext | undefined): McpToolResult
   return context?.metadata.kind === 'remote-tailnet'
     ? toolError(
         'not_permitted',
-        'Installing and opening extensions acts on the machine Studio runs on; a paired device cannot.',
+        'Installing and opening extensions acts on the machine Code Dog runs on; a paired device cannot.',
       )
     : null
 }
@@ -56,7 +56,7 @@ function refusedRemote(context: McpConnectionContext | undefined): McpToolResult
 function lifecycleOf(deps: ExtensionInstallToolsDeps): ModuleLifecycle | McpToolResult {
   return (
     deps.backend()?.lifecycle() ??
-    toolError('unavailable', 'This Studio’s extensions have not loaded yet; try again in a moment.')
+    toolError('unavailable', 'This Code Dog’s extensions have not loaded yet; try again in a moment.')
   )
 }
 
@@ -69,7 +69,7 @@ function stringArg(args: Record<string, unknown>, key: string, max = 4096): stri
 }
 
 const NOTHING_APPROVES =
-  "Nothing over this connection approves an extension: the person approves it in Studio's window."
+  "Nothing over this connection approves an extension: the person approves it in Code Dog's window."
 
 export function createExtensionInstallTools(deps: ExtensionInstallToolsDeps): McpToolRegistration[] {
   return [
@@ -82,14 +82,14 @@ export function createExtensionInstallTools(deps: ExtensionInstallToolsDeps): Mc
         '(`#<ref>` for a ref), a link to a folder in a repository (`…/tree/<ref>/<folder>`, a branch holding `/` ' +
         'included), or a release’s or tag’s page (`…/releases/tag/<tag>`). `ref` names the ref apart; with none, ' +
         'the newest vX.Y.Z tag is installed, else the default branch, and the answer says which (`ref`). A ' +
-        'repository this machine’s git credentials cannot read is refused with `git_auth_failed`. Studio checks the owner, the kill list and the release lock first; ' +
+        'repository this machine’s git credentials cannot read is refused with `git_auth_failed`. Code Dog checks the owner, the kill list and the release lock first; ' +
         'a private repository is fetched with this machine’s own git credentials. An extension installed already is ' +
         'refused (`already_installed`): update it, or the person removes it in Settings first; while another ' +
         'install of the key runs, `install_in_progress`. A pull request’s ' +
         'ref, or another no publisher released, is refused. A content extension, and one from ' +
-        "Studio's official catalogue, is ready at once. Anything else installs waiting for approval " +
+        "Code Dog's official catalogue, is ready at once. Anything else installs waiting for approval " +
         '(`approval.state: pending`), even skills and hosted MCP servers that Settings installs without asking: ' +
-        "Studio's window asks the person now, and nothing in it runs or reaches an agent until they approve " +
+        "Code Dog's window asks the person now, and nothing in it runs or reaches an agent until they approve " +
         'it there. Nothing here approves it. Poll `extension.list` to see it approved.',
       inputSchema: {
         type: 'object',
@@ -178,7 +178,7 @@ export function createExtensionInstallTools(deps: ExtensionInstallToolsDeps): Mc
         'Update an installed extension now (`moduleId`), or every one installed from a catalogue (`all: true`), to ' +
         'the newer release its catalogue lists, with the same checks as an install. One row per extension: ' +
         '`updated` (from, to), `up_to_date`, `held` or `refused` with why. A release that asks for more than was ' +
-        "approved is held for the person's review in Studio's window, and the version installed keeps running; " +
+        "approved is held for the person's review in Code Dog's window, and the version installed keeps running; " +
         'nothing here approves it. A community or added catalogue’s release installs only once it has been listed ' +
         'for 12 hours, so a takedown can land first: until then it is `refused` with `held_back` and the time left.',
       inputSchema: {
@@ -208,8 +208,8 @@ export function createExtensionInstallTools(deps: ExtensionInstallToolsDeps): Mc
       name: 'extension.open',
       description:
         "Show one of an installed extension's panels (`panel`, its first when neither is named) in the workspace " +
-        "a Studio window of this machine shows, or open a file there in the extension's custom editor (`editor`: an " +
-        'absolute path). It never brings the window forward. Refused with `no_window` when no Studio window is ' +
+        "a Code Dog window of this machine shows, or open a file there in the extension's custom editor (`editor`: an " +
+        'absolute path). It never brings the window forward. Refused with `no_window` when no Code Dog window is ' +
         'open here, and `no_workspace` when none shows a workspace. What it opens answers its calls as the person, ' +
         'in their window, so an agent on a capped preset is refused (`not_permitted`): ask the person to open it.',
       inputSchema: {
@@ -237,9 +237,9 @@ export function createExtensionInstallTools(deps: ExtensionInstallToolsDeps): Mc
         if (isResult(lifecycle)) return lifecycle
         const view = (await lifecycle.installed()).modules.find((module) => module.manifest.id === moduleId)
         if (!view || view.development?.waiting) return toolError('not_found', `${moduleId} is not installed here.`)
-        if (view.killed) return toolError('extension_unavailable', `Studio’s kill list switched ${moduleId} off.`)
+        if (view.killed) return toolError('extension_unavailable', `Code Dog’s kill list switched ${moduleId} off.`)
         if (view.approval.state === 'pending')
-          return toolError('approval_required', `${moduleId} waits for the person to approve it in Studio’s window.`)
+          return toolError('approval_required', `${moduleId} waits for the person to approve it in Code Dog’s window.`)
         if (lifecycle.list().some((module) => module.id === moduleId && !module.enabled))
           return toolError('extension_unavailable', `${moduleId} is switched off.`)
         const contributes = view.extension.contributes
@@ -263,7 +263,7 @@ export function createExtensionInstallTools(deps: ExtensionInstallToolsDeps): Mc
             )
           request = { moduleId, panel: panel.id, title: panel.title }
         }
-        if (!deps.openInWindow) return toolError('no_window', 'No Studio window is open on this machine.')
+        if (!deps.openInWindow) return toolError('no_window', 'No Code Dog window is open on this machine.')
         const outcome = await deps.openInWindow(request)
         if (!outcome.ok) return toolError(outcome.code, outcome.message)
         return toolSuccess({

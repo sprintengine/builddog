@@ -94,7 +94,7 @@ test('later in the message only the rows that do something there are offered', (
 test('each source has its own quiet label, and the CLI is named', () => {
   expect(
     (['app', 'cli', 'custom', 'skill'] as const).map((source) => commandSourceLabel(source, 'Claude Code')),
-  ).toEqual(['Studio', 'Claude Code', 'Custom', 'Skill'])
+  ).toEqual(['Code Dog', 'Claude Code', 'Custom', 'Skill'])
 })
 
 async function renderMenu(
@@ -215,13 +215,13 @@ test('a failed listing shows the error', async () => {
 test('the footer points at $ for Studio skills where the chat takes them', async () => {
   const withSkills = await renderMenu({ rows: [command('compact')], skillsHint: true })
   try {
-    expect(withSkills.body.textContent).toContain('Type $ to pick a Studio skill.')
+    expect(withSkills.body.textContent).toContain('Type $ to pick a Code Dog skill.')
   } finally {
     await withSkills.unmount()
   }
   const without = await renderMenu({ rows: [command('compact')] })
   try {
-    expect(without.body.textContent).not.toContain('Studio skill')
+    expect(without.body.textContent).not.toContain('Code Dog skill')
   } finally {
     await without.unmount()
   }
@@ -238,7 +238,7 @@ test('the listbox holds the rows alone; the status line and the skills hint sit 
     expect(listbox.id).toBe('commands')
     expect(Array.from(listbox.children).every((child) => child.getAttribute('role') === 'option')).toBe(true)
     expect(listbox.querySelector('[role="status"]')).toBeNull()
-    expect(listbox.textContent).not.toContain('Studio skill')
+    expect(listbox.textContent).not.toContain('Code Dog skill')
   } finally {
     await menu.unmount()
   }

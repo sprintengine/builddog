@@ -17,7 +17,7 @@ import { readExtensionOpenOutcome } from '../../shared/extension-open-ipc'
  */
 export const EXTENSION_OPEN_ANSWER_MS = 60_000
 
-const NO_SHELL_MESSAGE = 'No Studio window is open on this machine: open Studio and try again.'
+const NO_SHELL_MESSAGE = 'No Code Dog window is open on this machine: open Code Dog and try again.'
 
 /** The server's half: the shell's windows, asked over the control channel. */
 export function shellExtensionOpenOverControl(rpc: Pick<ControlRpc, 'call'> | null): ExtensionOpener {

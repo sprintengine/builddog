@@ -29,7 +29,7 @@ function install(api: Api) {
 function resultFor(channel: AppUpdateTrack): AppUpdateCheckResult {
   return {
     ok: true,
-    message: 'SprintEngine is up to date.',
+    message: 'Code Dog is up to date.',
     state: {
       status: 'not_available',
       version: '0.5.2',

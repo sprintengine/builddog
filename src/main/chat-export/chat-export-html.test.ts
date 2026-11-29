@@ -41,7 +41,7 @@ test('the PDF page is the chat as one document: header, then each message under 
   assert.ok(html.startsWith('<!doctype html>'))
   assert.match(html, /<h1>Release &lt;b&gt;SprintEngine&lt;\/b&gt; Studio<\/h1>/u)
   assert.match(html, /<dt>Project<\/dt><dd>acme-app<\/dd><dt>Agent<\/dt><dd>Claude Code · claude-sonnet-4-5<\/dd>/u)
-  assert.match(html, /Exported from SprintEngine Studio on 20 Oct 2026, 11:00/u)
+  assert.match(html, /Exported from Code Dog on 20 Oct 2026, 11:00/u)
   assert.equal(html.match(/<article class="message user">/gu)?.length, 2)
   assert.equal(html.match(/<article class="message assistant">/gu)?.length, 2)
   assert.match(html, /<h2 class="author">You · 20 Oct 2026, 09:12<\/h2>/u)

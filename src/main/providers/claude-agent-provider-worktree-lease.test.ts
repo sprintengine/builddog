@@ -143,7 +143,7 @@ test('a chat with the gateway in a git checkout is told to lease, before the pro
   await run('ls')
   const append = systemPrompt().append ?? ''
   expect(append).toMatch(
-    /^To work in a separate git worktree, call the SprintEngine Studio tool `mcp__sprintengine-studio__worktree_lease`/u,
+    /^To work in a separate git worktree, call the Code Dog tool `mcp__sprintengine-studio__worktree_lease`/u,
   )
   expect(append).toContain(`\n\n${VISUALS_INSTRUCTION}\n\n`)
   expect(append).toContain('(project instructions):\n\nRun npm test before you commit.')

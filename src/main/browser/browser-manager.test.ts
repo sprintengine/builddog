@@ -276,6 +276,7 @@ test('two captures within the same second are both kept, the second numbered', a
 
 test('user agent: a packaged build loses its space-less productName token', () => {
   assert.equal(stripUserAgent(electronUserAgent('SprintEngineStudio/0.4.0')), CHROME_UA)
+  assert.equal(stripUserAgent(electronUserAgent('CodeDog/0.4.0')), CHROME_UA)
 })
 
 test('user agent: a dev build loses its package-name token', () => {

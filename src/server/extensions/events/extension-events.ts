@@ -138,7 +138,7 @@ export function createExtensionEvents(options: { log?: (line: string) => void } 
     emitTo(moduleId, event, payload, invoker) {
       const worker = sink?.deliverEventTo
         ? sink.deliverEventTo(moduleId, event, payload, invoker)
-        : 'this Studio has no workers to tell'
+        : 'this Code Dog has no workers to tell'
       const withheld = invoker ? narrowerThanThePerson(invoker) : null
       if (withheld)
         return {
@@ -166,7 +166,7 @@ export function createExtensionEvents(options: { log?: (line: string) => void } 
         return {
           ok: false,
           code: EXTENSION_HOST_REFUSALS.approvalRequired,
-          message: `Extension "${moduleId}" is not running on this Studio: its extensions have not loaded.`,
+          message: `Extension "${moduleId}" is not running on this Code Dog: its extensions have not loaded.`,
         }
       return gateExtensionHostCall({
         extensionId: moduleId,

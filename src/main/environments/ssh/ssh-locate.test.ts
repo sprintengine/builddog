@@ -73,7 +73,7 @@ test('the refusals say which side to update', () => {
   const newer = locateServer(probe(server('2.0.0', [5, 4])), APP, 'build-box')
   assert.match(
     newer.action === 'blocked' ? newer.reason : '',
-    /needs a newer Studio than this app \(1\.5\.0\)\. Update this app/u,
+    /needs a newer Code Dog than this app \(1\.5\.0\)\. Update this app/u,
   )
   const external = locateServer(probe(server('1.0.0', [1, 1], { origin: 'cli' })), APP, 'build-box')
   assert.match(external.action === 'blocked' ? external.reason : '', /started outside this app.*Update it to connect/u)
@@ -90,7 +90,7 @@ test('a failed update to this version is not tried again on its own: the row say
   assert.deepEqual(fellBack, {
     action: 'blocked',
     reason:
-      'Updating the Studio server on build-box to 1.5.0 failed, so 1.4.0 runs again: The Studio server did not start. EADDRINUSE',
+      'Updating the Code Dog server on build-box to 1.5.0 failed, so 1.4.0 runs again: The Studio server did not start. EADDRINUSE',
     offerUpgrade: true,
     failedUpdate: failed,
   })

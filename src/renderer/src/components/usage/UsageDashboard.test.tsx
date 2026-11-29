@@ -171,7 +171,7 @@ test('the other machines fill in behind this one’s figures, each with its part
   expect(rows()[0]).toContain('This machine')
   expect(rows()[1]).toContain('Asking…')
   expect(rows()[2]).toContain('Asking… (figures from Oct 19')
-  expect(rows()[3]).toContain('Update Studio on old-box to include its usage')
+  expect(rows()[3]).toContain('Update Code Dog on old-box to include its usage')
 
   await act(async () => release({ ok: true, report: { ...REPORT, machines: MACHINES, sharedSessions: 2 } }))
   expect(rows()[1]).toContain('$234.50')

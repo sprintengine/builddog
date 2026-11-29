@@ -1,7 +1,7 @@
-# Components panels: Studio's own controls
+# Components panels: Code Dog's own controls
 
 A components panel describes its UI as data. Its module runs hidden and
-sandboxed and renders a tree of Studio's components; Studio checks the tree
+sandboxed and renders a tree of Code Dog's components; Code Dog checks the tree
 and draws it with its own controls, so the panel matches the app in light and
 dark, follows its keyboard and focus rules, and needs no HTML and no CSS. Use
 one for lists, forms, tables, trees and status: most panels an extension
@@ -31,14 +31,14 @@ A panel with `"ui": "components"`. Its `entry` is the module: `.tsx`, `.ts`,
 ```
 
 It asks for no permission of its own. Persisted atoms need none either; what
-it calls Studio for needs what that call needs (`storage:own` for storage,
+it calls Code Dog for needs what that call needs (`storage:own` for storage,
 `settings:own` for Settings values, `secrets:own` for secrets).
 
 ## Writing a panel
 
 The entry's default export is a component: a function returning JSX of the
 catalogue's components, which it imports by name from
-`@sprintengine/extension-sdk/components`. Studio provides that module when it
+`@sprintengine/extension-sdk/components`. Code Dog provides that module when it
 loads the panel; the panel never bundles it.
 
 ```tsx
@@ -56,14 +56,14 @@ export default function Counter() {
 }
 ```
 
-- Studio compiles the `.tsx` with the automatic JSX runtime, its import source
+- Code Dog compiles the `.tsx` with the automatic JSX runtime, its import source
   `@sprintengine/extension-sdk/components`. For TypeScript to check it the
   same way, the project's tsconfig.json has `"jsx": "react-jsx"` and
   `"jsxImportSource": "@sprintengine/extension-sdk/components"` (the template
   has them).
 - There are no lowercase tags: a components panel never draws HTML. Your own
   function components are fine; they are called while rendering, and only
-  the catalogue's components reach Studio.
+  the catalogue's components reach Code Dog.
 - `mount(Component)` from the same module draws a component too, for an entry
   that does not default-export one. It is drawn where a default export is:
   after the stored atoms load and `setup` runs.
@@ -72,7 +72,7 @@ export default function Counter() {
 - A `key` on an element keeps its identity across renders (`list.map((item)
   => <ListItem key={item.id} …/>)`); two siblings with the same key refuse the
   render.
-- An event handler is a prop (`onPress`, `onChange`, …). Studio runs the one
+- An event handler is a prop (`onPress`, `onChange`, …). Code Dog runs the one
   bound in the tree the person saw, never one a newer render moved.
 
 ## State: atoms
@@ -97,16 +97,16 @@ A named atom's `persist` says where its value lives:
 | `persist` | Kept | Read by |
 | --- | --- | --- |
 | `memory` (the default) | This run. A development folder's reload hands keyed memory atoms to the next run, so half-typed text survives a save | The panel |
-| `plugin` | Every run, the same in every workspace, stored by Studio for the extension | The panel |
+| `plugin` | Every run, the same in every workspace, stored by Code Dog for the extension | The panel |
 | `workspace` | Every run, per workspace | The panel |
 | `storage` | The extension's storage under the atom's key (needs `storage:own`) | The panel, and the worker with `getModuleStorage` |
 
-Studio reads the `plugin` and `workspace` atoms before the first render, and
+Code Dog reads the `plugin` and `workspace` atoms before the first render, and
 stores a change about 400 ms after it, or at once when the panel is hidden or
 closes. Values are plain JSON: a value that is not is refused with an error
 and kept for this run only. A value is at most 512 KiB (about its size as
 JSON), and each scope's atoms together at most 1 MiB; past either, the error
-says so and the value is kept for this run only. A write Studio turned away
+says so and the value is kept for this run only. A write Code Dog turned away
 for coming too often is sent again shortly, with the atom's value then. A
 `workspace` atom in a panel opened outside a workspace is kept for the run
 alone.
@@ -139,12 +139,12 @@ the key again with `storage.get`.
 
 A run starts when the panel opens and ends when it closes (or, in a
 development folder, when a save reloads it). In order: the module loads,
-Studio hands over the persisted atoms, `setup` runs, then the first render.
+Code Dog hands over the persisted atoms, `setup` runs, then the first render.
 
 An optional named export `setup(ctx)` runs once per run, before the first
 render, and may return a cleanup function, which runs when the run ends.
 
-The module's top level runs before Studio starts the panel: `on()`,
+The module's top level runs before Code Dog starts the panel: `on()`,
 `worker.on()` and `host.call()` there throw an error that says so. Call them
 from `setup` or a handler.
 
@@ -167,10 +167,10 @@ export function setup(ctx: PanelContext) {
 }
 ```
 
-## Talking to Studio
+## Talking to Code Dog
 
-The same module exports what a panel reaches Studio with. Each call goes
-through the window to Studio's gate, as a frame's calls do, and is checked
+The same module exports what a panel reaches Code Dog with. Each call goes
+through the window to Code Dog's gate, as a frame's calls do, and is checked
 against the permissions in extension.json and against whoever opened the
 panel.
 
@@ -178,23 +178,23 @@ panel.
 | --- | --- |
 | `host.call(method, params, { signal?, timeoutMs? })`, `host.has(method)` | Any frame host method (the `api-renderer` topic): `workspace.list`, `files.read`, `chat.draft`, `toast`, … typed as a frame's `studio.host.call` is. A refusal rejects with its `code` |
 | `api.version` | The version of this module's shape (now 1), as a frame's `studio.api.version` |
-| `env.locale`, `env.theme`, `env.client` | Studio's language; `{ colorScheme }` (reading it while rendering draws again when the person switches light and dark); `'desktop'` (a local or paired desktop window) or `'web'` |
-| `ui.catalog`, `ui.has(component, prop?)` | The catalogue version this Studio draws (now 4), and whether it draws a component or takes a prop on it |
+| `env.locale`, `env.theme`, `env.client` | Code Dog's language; `{ colorScheme }` (reading it while rendering draws again when the person switches light and dark); `'desktop'` (a local or paired desktop window) or `'web'` |
+| `ui.catalog`, `ui.has(component, prop?)` | The catalogue version this Code Dog draws (now 4), and whether it draws a component or takes a prop on it |
 | `storage.get(key)`, `.set(key, value)`, `.delete(key)`, `.keys({ prefix })` | The extension's storage, each taking `{ workspaceId }` for a workspace's (`storage:own`) |
-| `settings.get(key?)`, `settings.set(key, value)`, `settings.onDidChange(handler)` | Its Settings values (`settings:own`). `onDidChange` hears them change, in Studio's Settings or by any other writer, and is handed the values as they are now; whoever opened the panel must be able to read them |
+| `settings.get(key?)`, `settings.set(key, value)`, `settings.onDidChange(handler)` | Its Settings values (`settings:own`). `onDidChange` hears them change, in Code Dog's Settings or by any other writer, and is handed the values as they are now; whoever opened the panel must be able to read them |
 | `secrets.has(key)`, `secrets.set(key, value, { allowedOrigins })`, `secrets.delete(key)` | Its secrets (`secrets:own`). The value goes in and never comes back to a panel: only whether one is set does. The worker sends it, with `fetchWithSecret`, to the origins given |
 | `worker.read(method, params)`, `worker.operate(method, params)` | Its worker's declared methods (`registerMethods`), as `read` or `operate` |
 | `worker.on(topic, handler)` | The worker's events (`studio.emit(topic, payload)`); `'*'` hears every topic as `{ topic, payload }` |
-| `on(event, handler)` | Studio's events (`workspace.changed`, …, the `events` topic), with each event's read permission, and `'theme'` |
+| `on(event, handler)` | Code Dog's events (`workspace.changed`, …, the `events` topic), with each event's read permission, and `'theme'` |
 | `shell.openExternal(url)` | Open an `https:`, `http:` or `mailto:` URL in the system browser of the machine the window is on, after a press (below) |
 
 **The gesture rule.** Opening a URL needs the person: a press on one of
-Studio's own controls (a `Button`, `IconButton`, `ListItem` or `Link`) grants
+Code Dog's own controls (a `Button`, `IconButton`, `ListItem` or `Link`) grants
 the panel one `shell.openExternal`, and only when that control has stood still
 for 500 ms: the same place in the tree, the same type, label and target, and
 the same position on screen. Anything that moves it, a sibling growing above
 it included, starts the wait again, so a panel cannot slide a control under
-the pointer just before a click. Scrolling the panel is not a move. Studio
+the pointer just before a click. Scrolling the panel is not a move. Code Dog
 asks the person before a web address opens. A `Link` with an `href`, and a
 link in `Markdown`, open the same way without a handler. There is no file save
 dialog: write a workspace's file with `files.write` (`workspace-files:write`),
@@ -203,7 +203,7 @@ or hand the data to the worker.
 ## Hot reload
 
 In a development folder (`npm run dev`), a save starts a new run of the panel
-and Studio keeps the old tree on screen until the new one draws:
+and Code Dog keeps the old tree on screen until the new one draws:
 
 - keyed memory atoms are handed to the new run, so what was typed, the tab
   shown and the row picked stay (plain JSON only; another value, or a changed
@@ -219,10 +219,10 @@ survive one.
 
 ## No build step, or a bundle
 
-Studio loads the `.tsx` as written, compiling its types and JSX away with every
+Code Dog loads the `.tsx` as written, compiling its types and JSX away with every
 line kept, so an error's line is your line. To bundle instead (a library of
 your own, many files into one), bundle to a `.js` or `.mjs` entry with the
-components module left out of the bundle, so the panel uses the one Studio
+components module left out of the bundle, so the panel uses the one Code Dog
 provides:
 
 ```sh
@@ -232,16 +232,16 @@ esbuild src/panel.tsx --bundle --format=esm --outfile=extension/dist/panel.js \
 ```
 
 A bundle that includes its own copy of the module draws nothing: its atoms and
-components belong to a runtime Studio never started.
+components belong to a runtime Code Dog never started.
 
 ## Testing
 
 `mountPanel` from `@sprintengine/extension-sdk/testing` boots the panel as
-Studio does, in Node with no window: the panel's own module on the real
-components runtime, against the SDK's fake Studio (which refuses what Studio
-refuses), each render checked as Studio checks it. `npm test`
+Code Dog does, in Node with no window: the panel's own module on the real
+components runtime, against the SDK's fake Code Dog (which refuses what Code Dog
+refuses), each render checked as Code Dog checks it. `npm test`
 (`sprintengine-extension test`) runs `test/*.test.ts` and `.tsx` with `node
---test`, or the project's own Vitest, the panel's JSX compiled as Studio
+--test`, or the project's own Vitest, the panel's JSX compiled as Code Dog
 compiles it and the components module and the testing kit the SDK's own
 copies, so the panel and the test share one runtime. Import `test` and
 `assert` from the runner (`node:test`, `node:assert/strict`, or Vitest): the
@@ -264,7 +264,7 @@ test('an item typed and added is kept for the workspace', async () => {
 })
 ```
 
-`mountPanel(module | Component, options)` takes the fake Studio's options
+`mountPanel(module | Component, options)` takes the fake Code Dog's options
 (`manifest`, `settings`, `secrets`, `results` by host method, `workspaces`,
 `files`, `backlogItems`, `invoker`, `main` for a worker from
 `createFakeMainHost`), or `studio` (one made beforehand), and `panelId`
@@ -279,23 +279,23 @@ stored; `stored(value, version)` stores one as an older version did, to test
 | `press`, `type(target, text, { replace?, submit? })`, `submit`, `toggle`, `select(target, value)`, `slide(target, value)` | Act as the person: a press on a Button, IconButton, Link or ListItem; typing one edit per character; a Switch, Checkbox or Collapsible; a Select, RadioGroup or Tabs |
 | `sort(table, column)`, `selectRows(table, keys)`, `activateRow(table, key)`, `loadMore(table)` | A Table |
 | `expand(tree, key)`, `collapse`, `selectItem`, `activateItem` | A Tree |
-| `valueOf(target)`, `rowsOf(table)`, `expandedOf(tree)`, `tree()` | What Studio shows: a control's value by the edit protocol, a Table's rows in the order drawn, a Tree's open items, the whole tree with handlers as `'[handler]'` |
-| `errors`, `warnings`, `refusals` | What the panel threw and the renders Studio would refuse; the props and components it would drop; every call it refused, even one the panel caught |
+| `valueOf(target)`, `rowsOf(table)`, `expandedOf(tree)`, `tree()` | What Code Dog shows: a control's value by the edit protocol, a Table's rows in the order drawn, a Tree's open items, the whole tree with handlers as `'[handler]'` |
+| `errors`, `warnings`, `refusals` | What the panel threw and the renders Code Dog would refuse; the props and components it would drop; every call it refused, even one the panel caught |
 | `persisted` | `{ plugin, workspace, storage }` as stored |
-| `emit(event, payload)`, `post(topic, payload)`, `setVisible(visible)` | Studio's event or the theme; the worker's event; whether the person can see it |
+| `emit(event, payload)`, `post(topic, payload)`, `setVisible(visible)` | Code Dog's event or the theme; the worker's event; whether the person can see it |
 | `rerender()`, `settled()`, `unmount()` | Render again; wait for renders, calls and stored writes; end the run (`setup`'s cleanup runs) |
-| `studio` | The fake Studio behind it: its `calls`, `toasts`, `undeclared`, … |
+| `studio` | The fake Code Dog behind it: its `calls`, `toasts`, `undeclared`, … |
 
 A `results` entry may be a function of the params that throws
 `hostError(code)` (from the same module), to see the panel handle a refusal.
-Every press grants a gesture: the 500 ms stationary rule is Studio's window's,
+Every press grants a gesture: the 500 ms stationary rule is Code Dog's window's,
 and the test kit does not apply it.
 
 ## Check scenarios
 
 `sprintengine-extension check` (and `npm run check`, and `npm run dev`'s
 `--check` after every save) renders each components panel against the fake
-Studio: once against an empty Studio, or once per scenario when the entry has
+Code Dog: once against an empty Code Dog, or once per scenario when the entry has
 a `<entry-stem>.check.ts` beside it (`src/panel.check.ts` for
 `src/panel.tsx`). Its default export is `defineCheck({ … })`, scenarios by
 name:
@@ -319,8 +319,8 @@ activated first, so `worker.read` reaches its methods.
 For each scenario `check` prints a few lines of what was drawn (headings,
 notices, empty states, tables and trees with their row counts, the tab
 selected, loading, placeholders), then its errors, which fail the check (a
-throw, at its `file:line:column`; a render Studio would refuse), and its
-warnings, which do not (props and components Studio would drop, and calls it
+throw, at its `file:line:column`; a render Code Dog would refuse), and its
+warnings, which do not (props and components Code Dog would drop, and calls it
 would refuse). `--json` answers them in `panels` (`{ ok, panels: [{ id,
 entry, scenarios?, results: [{ name, summary, errors, warnings, refusals, tree
 }] }], logs }`), the tree included.
@@ -328,14 +328,14 @@ entry, scenarios?, results: [{ name, summary, errors, warnings, refusals, tree
 ## Shots
 
 `sprintengine-extension shot` (and `npm run dev`'s `--shot`) draws a
-components panel's tree with Studio's own renderer, as the window draws it, in
+components panel's tree with Code Dog's own renderer, as the window draws it, in
 the theme asked for: open the PNG to see the panel. Its host calls are
-answered by Studio. `shot <dir> --scenario <name>` pictures the panel in one
+answered by Code Dog. `shot <dir> --scenario <name>` pictures the panel in one
 of its `.check.ts` scenarios instead: rendered on this machine as `check`
-renders it, then drawn by Studio from that tree, so the scenario never
+renders it, then drawn by Code Dog from that tree, so the scenario never
 reaches the live panel or its worker.
 
-## Inputs: Studio owns what is typed
+## Inputs: Code Dog owns what is typed
 
 A value control (`Input`, `Textarea`, `Switch`, `Checkbox`, `Select`,
 `RadioGroup`, `Slider`, `Tabs`, `Collapsible`, a Table's selection, a Tree's
@@ -343,27 +343,27 @@ selected item) is either:
 
 - **controlled**: `value` (or `checked`, `open`, `selected`) and its change
   handler. The panel holds the value in an atom and sets it in the handler.
-  Studio owns what the person types while they type: each edit goes to the
+  Code Dog owns what the person types while they type: each edit goes to the
   panel numbered, and a render that has not caught up with the person's
   typing is an echo and leaves the text alone, so no keystroke is lost to a
   slow render. A render that has seen every edit is the panel's word: setting
   the atom to `''` after a submit clears the box. A `value` with no handler is
   read-only.
 - **uncontrolled**: `defaultValue` (`defaultChecked`, …), with or without a
-  handler. Studio keeps the value; the panel hears it change. Studio keeps it
+  handler. Code Dog keeps the value; the panel hears it change. Code Dog keeps it
   across a development reload too, as a keyed atom's draft is kept: what was
   typed stays while the control stays on screen.
 
 `Input`'s `onSubmit` is Enter; `Textarea`'s is Cmd+Enter (Ctrl+Enter off
-macOS). A Table's sort is the panel's: Studio draws the column a click asked
+macOS). A Table's sort is the panel's: Code Dog draws the column a click asked
 for and reports it with `onSortChange`, and the panel hands the rows over in
 that order.
 
 ## The catalogue
 
 Props are semantic only: tones, sizes and gaps, never classes, styles or
-colours. `ui.has` says what this Studio draws; the catalogue version a
-component arrived in is in the table. A prop Studio does not know, or a value
+colours. `ui.has` says what this Code Dog draws; the catalogue version a
+component arrived in is in the table. A prop Code Dog does not know, or a value
 it refuses, is dropped with a warning; a component it does not know, or one
 missing a required prop, is drawn as a neutral placeholder. The types in
 `@sprintengine/extension-sdk/components` are the authority on each prop.
@@ -426,7 +426,7 @@ warning).
 | `RelativeTime` | 3 | nothing | `at: number` · `format?: RelativeTimeFormat` · `tone?: Tone` · `muted?: boolean` |
 | `Box` | 4 | any component | `direction?: 'row' \| 'column'` · `gap?: Gap` · `padding?: Gap` · `paddingX?: Gap` · `paddingY?: Gap` · `margin?: Gap` · `align?: Align` · `justify?: Justify` · `wrap?: boolean` · `grow?: boolean` · `shrink?: boolean` · `width?: BoxLength` · `height?: BoxLength` · `minWidth?: BoxLength` · `minHeight?: BoxLength` · `maxWidth?: BoxLength` · `maxHeight?: BoxLength` · `columns?: number` · `scroll?: 'x' \| 'y' \| 'both'` · `border?: boolean \| Tone` · `radius?: 'none' \| 'sm' \| 'md' \| 'lg' \| 'full'` · `background?: 'none' \| 'muted' \| 'card' \| Tone` |
 
-More of the shapes, as Studio checks them:
+More of the shapes, as Code Dog checks them:
 
 - `SelectOption` is `{ value, label, disabled? }`; `RadioOption` adds
   `description?`. `TableColumn` is `{ key, label, align?, width?, minWidth?,
@@ -441,7 +441,7 @@ More of the shapes, as Studio checks them:
   1–10.
 - A `Slider` has at most 1001 stops: a `step` finer than that over its range
   is widened.
-- `CodeView` takes `lineNumbers`, and Studio does not draw line numbers yet.
+- `CodeView` takes `lineNumbers`, and Code Dog does not draw line numbers yet.
 - `Link`'s `href` is `https:`, `http:` or `mailto:`. `Image`'s `src` is a
   PNG, JPEG or WebP file in the extension (a relative path, never a URL), at
   most 8 MiB.
@@ -451,7 +451,7 @@ More of the shapes, as Studio checks them:
 
 ## Limits
 
-One render is checked whole before Studio draws it. Structure and these limits
+One render is checked whole before Code Dog draws it. Structure and these limits
 refuse a render, and then the last good one stays on screen and the panel's
 log says why (a test's `errors`):
 
@@ -478,22 +478,22 @@ placeholder, with a warning, and the rest of the panel draws:
 
 Renders are sent at most about once a frame, and share a budget of 640 KiB a
 message and 200 messages every 10 seconds. Stored atoms have a budget of their
-own, 640 KiB a write and 60 writes every 10 seconds; Studio splits a large
+own, 640 KiB a write and 60 writes every 10 seconds; Code Dog splits a large
 change across writes to fit.
 
 ## Isolation
 
 The panel's module runs in a hidden, sandboxed frame of its own, as every
-surface does: no network, no Node, nothing of Studio's window, and no DOM it
+surface does: no network, no Node, nothing of Code Dog's window, and no DOM it
 can show. The frame is not drawn at all, so nothing in it can take the
 keyboard; its timers are kept by the window, so they run on time though the
 frame is not drawn. Peer connections (WebRTC) are not there to build, in the
-frame or in a frame it makes, and a frame it makes runs no script. All it hands Studio is the tree, which comes from the extension's
-code and so is untrusted: Studio checks every render against the catalogue,
+frame or in a frame it makes, and a frame it makes runs no script. All it hands Code Dog is the tree, which comes from the extension's
+code and so is untrusted: Code Dog checks every render against the catalogue,
 keeps only the props it knows, and draws them with its own controls. A press
 runs only a handler bound in the tree on screen; links open only in the system
 browser, after the gesture rule; images are only the extension's own files.
-What the panel calls is checked at Studio's gate as the extension and as
+What the panel calls is checked at Code Dog's gate as the extension and as
 whoever opened the panel.
 
 ## Clients
@@ -502,6 +502,6 @@ A components panel draws in the desktop window and in a paired desktop's
 window, by the same path as every extension frame. `shell.openExternal` opens
 on the machine the window is on. `env.client` says `'desktop'`, or `'web'` in
 a browser tab: the web client draws extension surfaces by the same path, but
-only from a Studio that hosts extensions, and the standalone web server does
+only from a Code Dog that hosts extensions, and the standalone web server does
 not host them yet, so a browser tab served by it shows none. The phone does
 not show extension panels.

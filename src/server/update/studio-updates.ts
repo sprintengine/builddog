@@ -40,7 +40,7 @@ export type StudioUpdates = {
 
 /** The words a standalone server's clients are told: someone started it, and updates it. */
 export const MANUAL_UPDATE_WORDS =
-  'This Studio server was started by hand. Update SprintEngine Studio on its machine and start the server again.'
+  'This Code Dog server was started by hand. Update Code Dog on its machine and start the server again.'
 
 /** A host nothing here can update: `manual` or `bootstrap`, with the words that say how to. */
 export function externalStudioUpdates(method: 'manual' | 'bootstrap', words: string): StudioUpdates {

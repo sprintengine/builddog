@@ -52,7 +52,7 @@ export function createWslEnvironmentClients(deps: {
         return {
           ok: false,
           code: 'outdated',
-          message: `The Studio server in ${label(parsed.distro)} is older than this app. Restart it in Settings › Machines.`,
+          message: `The Code Dog server in ${label(parsed.distro)} is older than this app. Restart it in Settings › Machines.`,
         }
       const spelling = spellingOfConnection(route, connection)
       return spelling

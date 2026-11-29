@@ -168,7 +168,7 @@ test('a browser on the tailnet is held to the folders Studio knows, and an SSH m
   const { ask, tailnet } = rig([root])
   const refused = await ask('backlog.location', { workspaceRoot: '/Users/dev/elsewhere' }, { context: tailnet })
   assert.equal(codeOf(refused), 'invalid_params')
-  assert.match(refused.error!.message, /not one of the projects Studio holds/u)
+  assert.match(refused.error!.message, /not one of the projects Code Dog holds/u)
 
   // Nor may it point a known project's backlog at a folder it could not name.
   const elsewhere = await ask(

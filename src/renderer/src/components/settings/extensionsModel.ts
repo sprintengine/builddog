@@ -39,7 +39,7 @@ export const RUN_STATE_LABEL: Record<ExtensionRunState, string> = {
   off: 'Off',
   waiting: 'Waiting to start',
   failed: 'Couldn’t start',
-  killed: 'Switched off by Studio',
+  killed: 'Switched off by Code Dog',
 }
 
 export type ExtensionProblem =
@@ -78,7 +78,7 @@ export function problemText(problem: ExtensionProblem): string {
     case 'error':
       return problem.message
     case 'killed':
-      return `Studio switched it off: its kill list removed this version. ${problem.reason}${problem.advisoryUrl ? ` (${problem.advisoryUrl})` : ''}`
+      return `Code Dog switched it off: its kill list removed this version. ${problem.reason}${problem.advisoryUrl ? ` (${problem.advisoryUrl})` : ''}`
   }
 }
 
@@ -137,8 +137,8 @@ export function modulesAwaitingRestart(
 export function restartBannerTitle(waiting: readonly Pick<ThirdPartyModuleView, 'manifest'>[]): string | null {
   if (waiting.length === 0) return null
   return waiting.length === 1
-    ? `Restart Studio to start ${waiting[0]!.manifest.displayName}`
-    : `Restart Studio to start ${waiting.length} extensions`
+    ? `Restart Code Dog to start ${waiting[0]!.manifest.displayName}`
+    : `Restart Code Dog to start ${waiting.length} extensions`
 }
 
 // ── Identity ─────────────────────────────────────────────────────────────

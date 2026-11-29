@@ -2,7 +2,7 @@
 <html lang="en" data-mode="dark">
   <head>
     <meta charset="UTF-8" />
-    <title>sprintengine</title>
+    <title>Code Dog</title>
     <!--
       The launch plate. A SECOND renderer entry, deliberately standalone: no
       module script, no index.css, no import of anything under src/renderer/src.
@@ -193,8 +193,8 @@
         text-align: center;
       }
 
-      /* The wordmark, set the way SprintEngineWordmark.tsx sets it: Inter
-         semibold, -0.011em tracking, "engine" in the accent as ink and never a
+      /* The wordmark, set the way the phone's wordmark sets it: Inter
+         semibold, -0.011em tracking, "dog" in the accent as ink and never a
          fill. Larger here than the sidebar's 14px because this is the brand
          moment rather than chrome. */
       .wordmark {
@@ -231,10 +231,10 @@
         justify-self: start;
       }
 
-      /* The mark on its tile: the application icon's "se", set live in the
-         wordmark's own type (as sprintengine-se-mark.source.html sets it) so
-         it waits on no image and stays sharp at any scale factor. Nightly
-         only — the stable plate keeps the wordmark as its one figure. */
+      /* The mark on its tile: the application icon's dog, cut out of its
+         card (the figure scripts/generate-icons.js writes for the in-app
+         marks). Nightly only — the stable plate keeps the wordmark as its one
+         figure. */
       .mark,
       .channel {
         display: none;
@@ -251,24 +251,13 @@
         border: 1px solid var(--border-strong);
         border-radius: var(--radius-shell-lg);
         box-shadow: var(--shadow-modal);
-        font-size: 28px;
-        font-weight: 600;
-        letter-spacing: -0.06em;
-        line-height: 1;
-        color: var(--text-strong);
         animation: settle var(--motion-normal) var(--ease) var(--motion-deliberate) both;
       }
 
-      .mark i {
-        font-style: normal;
-        color: var(--accent-primary);
-      }
-
-      /* Lowercase has no ascenders, so the pair is lifted to the tile's
-         optical centre, as the icon's source does. */
-      .mark span {
+      .mark img {
         display: block;
-        transform: translateY(-6%);
+        width: 40px;
+        height: 40px;
       }
 
       /* "Nightly" in the wordmark's type — its weight and tracking, a step
@@ -337,9 +326,9 @@
     <div class="plate plate--night"></div>
     <div class="scrim"></div>
     <div class="body">
-      <div class="mark" aria-hidden="true"><span>s<i>e</i></span></div>
+      <div class="mark" aria-hidden="true"><img src="./src/assets/brand/code-dog-figure.png" alt="" /></div>
       <div class="lockup">
-        <div class="wordmark">sprint<i>engine</i></div>
+        <div class="wordmark">code<i>dog</i></div>
         <div class="channel">Nightly</div>
       </div>
       <!-- The static default covers the few frames before the first progress

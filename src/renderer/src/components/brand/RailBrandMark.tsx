@@ -1,12 +1,12 @@
 // The brand at the foot of the app rail, below Settings (owner ruling
-// 2026-10-30): the application icon's "se" and nothing else, and a click opens
-// the project's GitHub repository. It replaced the "sprintengine" wordmark and
-// the Nightly chip that sat at the top of the sidebar's chrome row.
+// 2026-10-30): the application icon's dog and nothing else, and a click opens
+// the project's GitHub repository. It replaced the wordmark and the Nightly
+// chip that sat at the top of the sidebar's chrome row.
 //
-// A nightly build wears the icon's night ground behind the letters — a small
+// A nightly build wears the icon's night ground behind the dog — a small
 // rounded tile, the same square the nightly application icon is drawn on — and
-// a stable build wears no ground at all: the letters stand on the rail's own
-// canvas, the way the stable icon's letters stand on its dark card.
+// a stable build wears no ground at all: the dog stands on the rail's own
+// canvas, the way the stable icon's dog stands on its dark card.
 //
 // It says what the BUILD is, never what the updater follows. Main reads both
 // (`AppUpdateState.buildChannel` from the version it was cut with, `channel`
@@ -20,7 +20,7 @@ import type { AppUpdateState } from '../../../../shared/electron-api'
 import { REPOSITORY_URL } from '../../../../shared/releases-repo'
 import { IconButton } from '../ui/Buttons'
 import { Tooltip } from '../ui/Tooltip'
-import SprintEngineMonogram from './SprintEngineMonogram'
+import CodeDogMark from './CodeDogMark'
 
 type BuildIdentity = Pick<AppUpdateState, 'version' | 'channel' | 'buildChannel'>
 
@@ -83,10 +83,10 @@ export function RailBrandMark() {
         >
           {nightly ? (
             <span className="brand-night-tile flex size-control-sm items-center justify-center rounded-sm">
-              <SprintEngineMonogram inks="icon" />
+              <CodeDogMark className="icon-lg" />
             </span>
           ) : (
-            <SprintEngineMonogram />
+            <CodeDogMark className="icon-lg" />
           )}
         </IconButton>
       </Tooltip>

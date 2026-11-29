@@ -143,7 +143,7 @@ export function createWebUploads(options: { dataDir: string; now?: () => number 
       try {
         mkdirSync(dir, { recursive: true, mode: 0o700 })
       } catch {
-        return { ok: false, status: 500, message: 'Studio could not make a place for the upload.' }
+        return { ok: false, status: 500, message: 'Code Dog could not make a place for the upload.' }
       }
       return new Promise<WebUploadAnswer>((resolve) => {
         let bytes = 0
@@ -173,7 +173,7 @@ export function createWebUploads(options: { dataDir: string; now?: () => number 
         })
         request.on('aborted', () => fail({ ok: false, status: 400, message: 'The upload was cut off.' }))
         request.on('error', () => fail({ ok: false, status: 400, message: 'The upload was cut off.' }))
-        out.on('error', () => fail({ ok: false, status: 500, message: 'Studio could not save the upload.' }))
+        out.on('error', () => fail({ ok: false, status: 500, message: 'Code Dog could not save the upload.' }))
         out.on('finish', () => {
           if (settled) return
           settled = true

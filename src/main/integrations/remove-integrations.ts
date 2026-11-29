@@ -199,17 +199,17 @@ function describe(entry: IntegrationLedgerEntry): string {
     case 'hook-script':
       return 'Copied hook script'
     case 'mcp-gateway':
-      return `Studio MCP server entry${cli}`
+      return `Code Dog MCP server entry${cli}`
     case 'mcp-approval':
-      return 'Studio MCP server approval'
+      return 'Code Dog MCP server approval'
     case 'studio-plugin-copy':
-      return 'Studio plugin copy'
+      return 'Code Dog plugin copy'
     case 'claude-plugin-setting':
-      return `Studio plugin setting (${entry.marker.split('.')[0]})`
+      return `Code Dog plugin setting (${entry.marker.split('.')[0]})`
     case 'claude-known-marketplace':
-      return 'Studio marketplace in Claude Code’s plugin list'
+      return 'Code Dog marketplace in Claude Code’s plugin list'
     case 'skill-copy':
-      return `Studio skill ${basename(entry.path)}`
+      return `Code Dog skill ${basename(entry.path)}`
     case 'git-exclude':
       return entry.marker === 'owned' ? 'Worktree git excludes' : 'Git exclude lines'
     case 'worktree-lock':
@@ -219,9 +219,9 @@ function describe(entry: IntegrationLedgerEntry): string {
     case 'protocol-handler':
       return `${entry.marker}:// link handler`
     case 'launcher':
-      return 'Studio launcher'
+      return 'Code Dog launcher'
     case 'wsl-data':
-      return 'Studio’s files in the distribution'
+      return 'Code Dog’s files in the distribution'
   }
 }
 
@@ -263,7 +263,7 @@ type Result = { status: 'removed' } | { status: 'skipped'; reason: string } | { 
 const removed: Result = { status: 'removed' }
 const skip = (reason: string): Result => ({ status: 'skipped', reason })
 const ALREADY_GONE = 'Already gone.'
-const NOT_OURS_BY_PATH = 'That path is not one Studio writes, so it was left alone.'
+const NOT_OURS_BY_PATH = 'That path is not one Code Dog writes, so it was left alone.'
 const TRACKED = 'The repository has it committed, so it was left for the project to remove.'
 const COMMITTED = 'The repository has this entry committed, so it was left for the project to change.'
 
@@ -436,7 +436,7 @@ const LAUNCHER_TEMP_FILE = new RegExp(
  * A ledger entry naming any other directory is refused outright.
  */
 async function removeOwnedLauncherDir(dir: string): Promise<Result> {
-  if (!isLauncherDirPath(dir)) return skip('That is not a Studio launcher folder, so it was left alone.')
+  if (!isLauncherDirPath(dir)) return skip('That is not a Code Dog launcher folder, so it was left alone.')
   const names = await readdir(dir).catch(() => null)
   if (names === null) return skip(ALREADY_GONE)
   for (const name of names) {
@@ -446,7 +446,7 @@ async function removeOwnedLauncherDir(dir: string): Promise<Result> {
   // `~/.sprintengine` itself only when this leaves it empty: it also holds the
   // person's own extensions and skills.
   await rmdir(dirname(dir)).catch(() => undefined)
-  return existsSync(dir) ? skip('Files that are not Studio’s are in the folder, so it was kept.') : removed
+  return existsSync(dir) ? skip('Files that are not Code Dog’s are in the folder, so it was kept.') : removed
 }
 
 async function removeGitExclude(entry: IntegrationLedgerEntry, runGit: RunGit): Promise<Result> {
@@ -555,14 +555,14 @@ async function removeLaunchSkillCopy(entry: IntegrationLedgerEntry): Promise<Res
   const { path } = entry
   if (!existsSync(path)) return skip(ALREADY_GONE)
   const manifest = await readManagedSkillManifest(path)
-  if (!manifest || manifest.id !== basename(path)) return skip('It is no longer Studio’s copy.')
+  if (!manifest || manifest.id !== basename(path)) return skip('It is no longer Code Dog’s copy.')
   // A Studio sharing the home with this one (a release and a dev build) may
   // have replaced it with a copy of its own since: that one is left alone.
   const owner = entry.detail?.owner
   if (typeof owner === 'string' && manifest.owner !== owner)
-    return skip('It is another Studio’s copy now, so it was left alone.')
+    return skip('It is another Code Dog’s copy now, so it was left alone.')
   const current = await hashSkillDirectory(path, new Set([MANAGED_SKILL_MANIFEST_FILE]))
-  if (current !== manifest.installedSkillHash) return skip('It was changed since Studio copied it, so it was kept.')
+  if (current !== manifest.installedSkillHash) return skip('It was changed since Code Dog copied it, so it was kept.')
   await rm(path, { recursive: true, force: true })
   return removed
 }
@@ -576,7 +576,7 @@ async function removeUrlHandlerEntry(entry: IntegrationLedgerEntry): Promise<Res
   if (!isAbsolute(entry.path)) return skip(NOT_OURS_BY_PATH)
   const text = await readFile(entry.path, 'utf8').catch(() => null)
   if (text === null) return skip(ALREADY_GONE)
-  if (!isOwnUrlHandlerEntry(text)) return skip('It is no longer Studio’s link handler, so it was left alone.')
+  if (!isOwnUrlHandlerEntry(text)) return skip('It is no longer Code Dog’s link handler, so it was left alone.')
   await rm(entry.path, { force: true })
   return removed
 }
@@ -681,7 +681,7 @@ async function removeEntry(
     case 'skill-copy': {
       if (entry.marker === LAUNCH_SKILL_COPY_MARKER) return removeLaunchSkillCopy(entry)
       if ((await readSkillProvenance(entry.path))?.sourceId !== STUDIO_PLUGIN_SOURCE_ID) {
-        return skip(existsSync(entry.path) ? 'It is no longer Studio’s copy.' : ALREADY_GONE)
+        return skip(existsSync(entry.path) ? 'It is no longer Code Dog’s copy.' : ALREADY_GONE)
       }
       if (await isTrackedByGit(entry.path, runGit)) return skip(TRACKED)
       await rm(entry.path, { recursive: true, force: true })

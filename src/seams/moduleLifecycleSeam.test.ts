@@ -452,7 +452,7 @@ test('only an owner changes what runs: a paired client granted modules may list,
     await lifecycle.install(source),
   ]) {
     assert.equal(refused.ok, false)
-    assert.match(refused.ok ? '' : refused.message, /owner|Studio’s own/i)
+    assert.match(refused.ok ? '' : refused.message, /owner|Code Dog’s own/i)
   }
   assert.deepEqual(readModuleOverridesSync(dataDir), {}, 'nothing it asked for was written')
 })

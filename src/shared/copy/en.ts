@@ -41,8 +41,8 @@ export const en = {
     confirmTitle: (version: string | null) => (version ? `Update to ${version}?` : 'Install the update?'),
     confirmBody: (requiresAdmin: boolean) =>
       requiresAdmin
-        ? 'Studio restarts on the new version, interrupting working agents. Windows will ask for administrator permission.'
-        : 'Studio restarts on the new version, interrupting working agents.',
+        ? 'Code Dog restarts on the new version, interrupting working agents. Windows will ask for administrator permission.'
+        : 'Code Dog restarts on the new version, interrupting working agents.',
     confirmLabel: 'Restart to update',
     checkFailedToast: 'Couldn’t check for updates',
     updateFailedToast: 'Update failed',
@@ -573,13 +573,13 @@ export const en = {
     },
     // src/renderer/src/components/environments/SshPromptDialog.tsx
     sshPromptDialog: {
-      studioHasnTConnectedTo: "Studio hasn't connected to ",
+      studioHasnTConnectedTo: "Code Dog hasn't connected to ",
       beforeCheckThisFingerprintWith: ' before. Check this fingerprint with its owner before trusting it.',
       host: 'Host',
       keyFingerprint: ' key fingerprint',
       sshOr: 'ssh or ',
       thisComputerSOpenSSHIs:
-        "This computer's OpenSSH is older than 8.4, so Studio can't tell if this comes from ssh here or from",
+        "This computer's OpenSSH is older than 8.4, so Code Dog can't tell if this comes from ssh here or from",
       answerOnlyIfYouExpected: '. Answer only if you expected it.',
       touchYourSecurityKeyTo: 'Touch your security key to sign in to ',
       openInBrowser: 'Open in browser',
@@ -768,7 +768,7 @@ export const en = {
       onlyAnAbsoluteHttpS: 'Only an absolute http(s) URL can be opened.',
       thisWindowCannotOpenLinks: 'This window cannot open links yet.',
       couldNotOpenTheLink: 'Could not open the link.',
-      thisWindowHasNoStudio: 'This window has no Studio connection for extension calls.',
+      thisWindowHasNoStudio: 'This window has no Code Dog connection for extension calls.',
     },
   },
   onboarding: {
@@ -816,7 +816,7 @@ export const en = {
     },
     // src/renderer/src/components/onboarding/useConversationImportScan.ts
     useConversationImportScan: {
-      thisWindowReachesNoStudio: 'This window reaches no Studio.',
+      thisWindowReachesNoStudio: "This window can't reach Code Dog.",
     },
   },
   palette: {
@@ -1242,7 +1242,7 @@ export const en = {
         unsaved: 'Not saved yet',
         readOnly: 'Read only',
         readOnlyHere: 'This view cannot change the chat, so the file is read only here.',
-        cannotSaveHere: 'This Studio cannot save files shown in a chat. Update it to edit them here.',
+        cannotSaveHere: 'This copy of Code Dog cannot save files shown in a chat. Update it to edit them here.',
         changedOnDisk: 'This file changed on disk since you opened it. Your edits are not saved.',
         goneOnDisk: 'This file is gone from disk. Your edits are not saved.',
         reload: 'Load the file from disk',
@@ -1300,7 +1300,7 @@ export const en = {
       },
       // src/renderer/src/components/panels/agentChat/RemoteConversationPanel.tsx
       remoteConversationPanel: {
-        updateStudioOnToDrive: (machineName: unknown) => `Update Studio on ${machineName} to drive its chats.`,
+        updateStudioOnToDrive: (machineName: unknown) => `Update Code Dog on ${machineName} to drive its chats.`,
         connectingTo: (machineName: unknown) => `Connecting to ${machineName}.`,
         isnTAnsweringShowingWhat: (machineName: unknown) =>
           `${machineName} isn't answering. Showing what it last said.`,
@@ -1352,7 +1352,7 @@ export const en = {
         sendsItAsTyped: '”. ⏎ sends it as typed.',
         reportedNoCommands: ' reported no commands',
         commands: 'Commands',
-        forStudioSkills: 'Type $ to pick a Studio skill.',
+        forStudioSkills: 'Type $ to pick a Code Dog skill.',
       },
       // src/renderer/src/components/panels/agentChat/storedAttachments.tsx
       storedAttachments: {
@@ -1362,7 +1362,7 @@ export const en = {
       },
       // src/renderer/src/components/panels/agentChat/studioChat.ts
       studioChat: {
-        thisStudioCanTOpen: "This Studio can't open a terminal to resume in.",
+        thisStudioCanTOpen: "This copy of Code Dog can't open a terminal to resume in.",
         forkedButCouldnTFind: "Forked, but couldn't find it. Reload the window.",
       },
       // src/renderer/src/components/panels/agentChat/SubagentChatHost.tsx
@@ -1526,7 +1526,7 @@ export const en = {
       theChatSSessionEnded: 'The chat’s session ended. Ask again to start it.',
       thisChatCannotBeRestarted: 'This chat cannot be restarted from here',
       thisWindowMayReadThis: 'This window can read this chat but not send to it.',
-      updateStudioOnToRestart: (label: unknown) => `Update Studio on ${label} to restart its chats.`,
+      updateStudioOnToRestart: (label: unknown) => `Update Code Dog on ${label} to restart its chats.`,
       itsServerDoesnTSupport: "Its server doesn't support restarts.",
       theAgentIsStillWorking: 'The agent is still working',
       stopItFirstThenRestart: 'Stop it first, then restart the session.',
@@ -2162,7 +2162,7 @@ export const en = {
         didNotAnswer: (machine: unknown) => `${machine} did not answer.`,
         isTailscaleUpOnBoth: 'Is Tailscale up on both devices?',
         cannotStartChatAgentsYet: (machine: unknown) => `${machine} cannot start chat agents yet.`,
-        updateStudioThereFirst: 'Update Studio there first.',
+        updateStudioThereFirst: 'Update Code Dog there first.',
         chat: 'Chat',
         tookTooLongToStart: (machine: unknown) => `${machine} took too long to start the chat.`,
         ifItStartedItIs: 'If it started, it is under Chats.',
@@ -2273,7 +2273,7 @@ export const en = {
       // mobile/src/features/canvas/canvasLogic.ts
       canvasLogic: {
         thisBoardSProjectIs: (machine: unknown) =>
-          `This board's project is gone from ${machine}. Update Studio there, or continue from a chat on ${machine}.`,
+          `This board's project is gone from ${machine}. Update Code Dog there, or continue from a chat on ${machine}.`,
       },
       // mobile/src/features/canvas/CanvasesScreen.tsx
       canvasesScreen: {
@@ -2396,13 +2396,13 @@ export const en = {
       sidePanel: {
         close: (title: unknown) => `Close ${title}`,
       },
-      // mobile/src/components/SprintEngineMonogram.tsx
+      // mobile/src/components/CodeDogMark.tsx
       sprintEngineMonogram: {
-        sprintEngine: 'SprintEngine',
+        sprintEngine: 'Code Dog',
       },
-      // mobile/src/components/SprintEngineWordmark.tsx
+      // mobile/src/components/CodeDogWordmark.tsx
       sprintEngineWordmark: {
-        sprintEngine: 'Sprint Engine',
+        sprintEngine: 'Code Dog',
       },
       // mobile/src/components/StaleSnapshotBanner.tsx
       staleSnapshotBanner: {
@@ -2485,7 +2485,7 @@ export const en = {
         cancel: 'Cancel',
         chooseProject: 'Choose project',
         readingTheDesktopsProjects: "Reading the desktops' projects",
-        noProjectsOpenOnA: 'No projects open on a paired desktop. Open one in Studio to see it here.',
+        noProjectsOpenOnA: 'No projects open on a paired desktop. Open one in Code Dog to see it here.',
         on: (projectName: unknown, name: unknown) => `${projectName} on ${name}`,
       },
       // mobile/src/features/conversations/composerOptions.ts
@@ -2527,7 +2527,7 @@ export const en = {
         openTheChatToFollow: 'Open the chat to follow its subagents.',
         noSubagentsYet: 'No subagents yet',
         olderSubagentsAreInEarlier: 'Older subagents are in earlier turns. Load them in the chat.',
-        updateTheDesktopToSee: 'Update the desktop to see subagents started with Studio.',
+        updateTheDesktopToSee: 'Update the desktop to see subagents started with Code Dog.',
       },
       // mobile/src/features/conversations/ConversationChangesScreen.tsx
       conversationChangesScreen: {
@@ -2869,11 +2869,11 @@ export const en = {
         couldNotOpen: 'Could not open this file.',
         tryAgain: 'Try again',
         theDesktop: 'the desktop',
-        editOnDesktop: (desktop: unknown) => `To edit it, open this chat in Studio on ${desktop}.`,
+        editOnDesktop: (desktop: unknown) => `To edit it, open this chat in Code Dog on ${desktop}.`,
         plugin: (name: unknown) => `Plugin ${name}`,
         from: (source: unknown) => `From ${source}`,
         installOnDesktop: (desktop: unknown) =>
-          `Install it in Studio on ${desktop}. A plugin is installed on the computer the chat runs on, not from a phone.`,
+          `Install it in Code Dog on ${desktop}. A plugin is installed on the computer the chat runs on, not from a phone.`,
       },
       // mobile/src/features/conversations/snoozeLogic.ts
       snoozeLogic: {
@@ -2962,7 +2962,7 @@ export const en = {
     pairing: {
       // mobile/src/features/pairing/pairingPayload.ts
       pairingPayload: {
-        pasteThePairingLinkFrom: 'Paste the pairing link from Sprint Engine Studio.',
+        pasteThePairingLinkFrom: 'Paste the pairing link from Code Dog on your desktop.',
         thePairingLinkHasNo: 'The pairing link has no endpoint.',
         thePairingLinkHasNo2: 'The pairing link has no pairing code.',
         thePairingLinkSEndpoint: "The pairing link's endpoint isn't a valid host and port.",
@@ -2970,20 +2970,20 @@ export const en = {
       // mobile/src/features/pairing/PairingScanner.tsx
       pairingScanner: {
         cameraAccess: 'Camera access',
-        scansTheSquareInStudio: 'The camera is used to scan the square in Studio → Settings → Remote.',
+        scansTheSquareInStudio: 'The camera is used to scan the square in Code Dog → Settings → Remote.',
         allowCamera: 'Allow camera',
         openSettings: 'Open Settings',
         enterTheLinkInstead: 'Enter the link instead',
-        pointAtTheSquareIn: 'Point at the square in Studio → Settings → Remote',
+        pointAtTheSquareIn: 'Point at the square in Code Dog → Settings → Remote',
       },
       // mobile/src/features/pairing/PairingScreen.tsx
       pairingScreen: {
         pairThisPhone: 'Pair this phone',
         scanTheSquareInStudio:
-          'Scan the square in Studio → Settings → Remote, or tap or paste its link. Both devices need Tailscale.',
+          'Scan the square in Code Dog → Settings → Remote, or tap or paste its link. Both devices need Tailscale.',
         pairingLink: 'Pairing link',
         sprintengineTailnetPair: 'sprintengine-tailnet://pair?…',
-        scanStudioSCode: 'Scan Studio’s code',
+        scanStudioSCode: 'Scan the desktop’s code',
         pairing: 'Pairing…',
         pairPhone: 'Pair phone',
         cancel: 'Cancel',
@@ -2994,8 +2994,8 @@ export const en = {
       },
       // mobile/src/features/pairing/WelcomeScreen.tsx
       welcomeScreen: {
-        sprintEngine: 'Sprint Engine',
-        pairWithStudioOnA: 'Pair with Studio on a desktop in your tailnet.',
+        sprintEngine: 'Code Dog',
+        pairWithStudioOnA: 'Pair with Code Dog on a desktop in your tailnet.',
         pairWithADesktop: 'Pair with a desktop',
       },
     },
@@ -3032,7 +3032,7 @@ export const en = {
       pullRequestScreen: {
         thisDesktopIsNoLonger: 'This desktop is no longer paired with this phone.',
         theDesktop: 'the desktop',
-        updateStudioOnToRead: (value: unknown) => `Update Studio on ${value} to read pull requests here.`,
+        updateStudioOnToRead: (value: unknown) => `Update Code Dog on ${value} to read pull requests here.`,
         theDesktopDidNotAnswer: 'The desktop did not answer.',
         pullRequest: 'Pull request',
         back: 'Back',
@@ -3224,7 +3224,7 @@ export const en = {
         theDownloadWasDamagedOr: 'The download was damaged or altered, so it was deleted. Try again.',
         theUpdateWasnTThe: "The update wasn't the build it said it was",
         deletedWithoutOpeningItTry: 'Deleted without opening it. Try again later.',
-        theUpdateIsnTSigned: "The update isn't signed by Sprint Engine",
+        theUpdateIsnTSigned: "The update isn't signed by Code Dog",
         itWasDeletedWithoutBeing: 'It was deleted without being opened.',
         notEnoughSpaceToInstall: 'Not enough space to install',
         freeSomeStorageOnThe: 'Free some storage on the phone, then try again.',
@@ -3375,7 +3375,7 @@ export const en = {
       aPIKey: ' API key',
       pasteAPIKey: 'Paste API key',
       setByAnEnvironmentVariable: 'Set by an environment variable. Change it there.',
-      keptUntilTheAppQuits: 'Studio keeps this key only until you quit the app.',
+      keptUntilTheAppQuits: 'Code Dog keeps this key only until you quit the app.',
     },
     // src/renderer/src/components/settings/AgentNotificationsSetting.tsx
     agentNotificationsSetting: {
@@ -3390,15 +3390,15 @@ export const en = {
     },
     // src/renderer/src/components/settings/AppVersionRow.tsx
     appVersionRow: {
-      sprintEngineStudio: 'SprintEngine Studio ',
+      sprintEngineStudio: 'Code Dog ',
       releaseNotes: 'Release notes',
-      downloadSprintEngineStudio: (next: unknown) => `Download SprintEngine Studio ${next}`,
+      downloadSprintEngineStudio: (next: unknown) => `Download Code Dog ${next}`,
       downloadTheUpdate: 'Download the update',
       download: 'Download',
       retryCheck: 'Retry check',
       checkForUpdates: 'Check for updates',
       retryTheUpdateCheck: 'Retry the update check',
-      downloadingSprintEngineStudio: (next: unknown) => `Downloading SprintEngine Studio ${next}`,
+      downloadingSprintEngineStudio: (next: unknown) => `Downloading Code Dog ${next}`,
       downloadingTheUpdate: 'Downloading the update',
     },
     // src/renderer/src/components/settings/ArtifactsSettingsTab.tsx
@@ -3417,7 +3417,7 @@ export const en = {
         'Anyone can open the site, even when the repository is private, unless GitHub Enterprise Cloud limits it. Private repositories need a paid plan.',
       aPIToken: 'API token',
       needsCloudflarePagesEditPermission: 'The token needs the Cloudflare Pages Edit permission.',
-      keptForThisSession: 'Secure storage is unavailable, so Studio keeps the token for this session only.',
+      keptForThisSession: 'Secure storage is unavailable, so Code Dog keeps the token for this session only.',
       createAToken: 'Create a token',
       pagesEditToken: 'Pages Edit token',
       cancel: 'Cancel',
@@ -3430,7 +3430,7 @@ export const en = {
       sourceRepository: 'Source repository',
       gitGithubComAcmeArtifacts: 'git@github.com:acme/artifacts.git',
       studioKeepsTheSiteSource:
-        'Studio keeps the site’s source and history in this repository. Without one, the source stays on this computer.',
+        'Code Dog keeps the site’s source and history in this repository. Without one, the source stays on this computer.',
       theSiteIsPublicTo:
         'The site is public. To require sign-in, add a self-hosted app in Zero Trust ▸ Access ▸ Applications for',
       pagesDev: '.pages.dev',
@@ -3533,39 +3533,39 @@ export const en = {
       clone: 'Clone',
       ownerRepoOrAddress: 'owner/repo or a git address',
       theFirstContainerOn: 'The first container on ',
-      buildsStudioSImageWhich: ' builds Studio’s image, which takes a few minutes.',
+      buildsStudioSImageWhich: ' builds Code Dog’s image, which takes a few minutes.',
       makeContainer: 'Make container',
       makingTheContainer: 'Making the container',
-      studioCouldNotLookInside: 'Studio could not look inside it for work that exists only there: ',
+      studioCouldNotLookInside: 'Code Dog could not look inside it for work that exists only there: ',
       deletingItRemovesItsRepositories: 'Deleting it removes its repositories and everything else in it.',
       onNoRemote: ' on no remote',
       changedAndNotCommitted: ' changed and not committed',
       onADetachedHEADOn: ' on a detached HEAD, on no branch or remote',
       thisExistsOnlyInThe: 'This exists only in the container, and goes with it:',
       inItsRepositoriesInThe:
-        'In its repositories (in the home, four folders deep) and their worktrees, Studio found no commit on no remote, no uncommitted change and no stash. Anything else in it is removed too.',
+        'In its repositories (in the home, four folders deep) and their worktrees, Code Dog found no commit on no remote, no uncommitted change and no stash. Anything else in it is removed too.',
       whatStaysIsOnThis:
         "What stays is on this machine's logins volume, which every container here shares: each agent's sign-in, history, sessions and settings, and git's and the GitHub CLI's configuration.",
       delete: (label: unknown) => `Delete ${label}?`,
       deleteContainer: 'Delete container',
       forgetOnlySRecord: (label: unknown) => `Forget only ${label}'s record?`,
       forgettingItsRecordLeavesWhatever: (message: unknown) =>
-        `${message} Forgetting its record leaves whatever Docker has untouched, and Studio stops listing it.`,
+        `${message} Forgetting its record leaves whatever Docker has untouched, and Code Dog stops listing it.`,
       forgetItsRecord: 'Forget its record',
       rebuild: (label: unknown) => `Rebuild ${label}?`,
-      studioCouldNotAskIts: 'Studio could not ask its server whether a chat is running in it.',
+      studioCouldNotAskIts: 'Code Dog could not ask its server whether a chat is running in it.',
       n1ChatIs: '1 chat is',
       chatsAre: (running: unknown) => `${running} chats are`,
       runningInItNowAnd: (value: unknown) => `${value} running in it now, and stop when it is made again.`,
       noChatIsRunningIn: 'No chat is running in it.',
       itsRepositoriesWorktreesStudioS: (value: unknown) =>
-        `${value} Its repositories, worktrees, Studio's server and the logins are kept; anything installed outside its home goes with the old container.`,
+        `${value} Its repositories, worktrees, Code Dog's server and the logins are kept; anything installed outside its home goes with the old container.`,
       rebuild2: 'Rebuild',
       dockerName: 'Docker name',
       image: 'Image',
       signIn: 'Sign in',
       gitHub: 'GitHub',
-      studioServer: 'Studio server',
+      studioServer: 'Code Dog server',
       cloneARepository: 'Clone a repository',
       diagnostics: 'Diagnostics',
     },
@@ -3631,7 +3631,7 @@ export const en = {
       adds: 'Adds',
       takesOver: 'Takes over',
       runsInPlaceOf: (command: unknown, builtIn: unknown) => `${command} runs in place of ${builtIn}`,
-      letItTakeOver: 'Let it take over Studio’s actions',
+      letItTakeOver: 'Let it take over Code Dog’s actions',
       hooks: 'Hooks',
       hooksThisComputerOnly: 'Applies to chats on this computer only, not to chats in WSL or on SSH machines',
       forAgents: 'For your agents and chats',
@@ -3732,7 +3732,7 @@ export const en = {
       startNewChatsWithA: 'Start new chats with a prompt and skills.',
       giveAgentsToolsFromThis: 'Give agents tools from this app',
       offerToolsThatRunIn: 'Offer tools that run in the app. Each call follows the chat’s permissions.',
-      updateStudio: 'Update Studio',
+      updateStudio: 'Update Code Dog',
       installUpdatesAndRestartRunning: 'Install updates and restart. Running turns finish first.',
       changeSettings: 'Change settings',
       setOrRemoveAPIKeys: 'Set or remove API keys, and revoke auto-approve rules.',
@@ -3808,7 +3808,7 @@ export const en = {
       environment: 'Environment',
       environment2: (label: unknown) => `${label} environment`,
       nAMEValue: 'NAME=value, one per line',
-      studioServer: 'Studio server',
+      studioServer: 'Code Dog server',
       serverConnection: (label: unknown) => `Server connection, ${label}`,
     },
     // src/renderer/src/components/settings/McpHttpSettings.tsx
@@ -3897,7 +3897,7 @@ export const en = {
       conversationProviders: 'Conversation providers',
       aPIKeyIsSaved: (displayName: unknown) => `${displayName} API key is saved`,
       setFromTheEnvironment: 'Set from the environment.',
-      keptForThisSessionOnly: 'Studio keeps this key only until you quit the app.',
+      keptForThisSessionOnly: 'Code Dog keeps this key only until you quit the app.',
       aPIKey: ' API key',
       pasteAPIKey: 'Paste API key',
     },
@@ -4055,23 +4055,23 @@ export const en = {
       disconnect2: 'Disconnect',
       retryTheUpdate: (label: unknown) => `Retry the update, ${label}`,
       retryUpdate: 'Retry update',
-      updateTheStudioServer: (label: unknown) => `Update the Studio server, ${label}`,
-      updateTheStudioServerOn: (label: unknown) => `Update the Studio server on ${label}?`,
+      updateTheStudioServer: (label: unknown) => `Update the Code Dog server, ${label}`,
+      updateTheStudioServerOn: (label: unknown) => `Update the Code Dog server on ${label}?`,
       itWasStartedOutsideThis:
         'It was started outside this app and may serve other clients. Its chats get a minute to finish first.',
       updateIt: 'Update it',
       update: 'Update',
       reachedAs: 'Reached as',
-      studioServer: 'Studio server',
+      studioServer: 'Code Dog server',
       keepTheServerRunning: 'Keep the server running',
       browserTabsNetwork: "Browser tabs' network",
       browserTabTrafficThrough: (label: unknown) => `Browser tab traffic through ${label}`,
       downloadNodeJsOnThe: 'Download Node.js on the machine',
       installDirectory: 'Install directory',
       setThisOnlyWhenNoexec:
-        'Set this only when the machine’s home folder is mounted noexec. Studio then installs its runtime and server here.',
+        'Set this only when the machine’s home folder is mounted noexec. Code Dog then installs its runtime and server here.',
       localShareSprintengineStudio: '~/.local/share/sprintengine-studio',
-      stopTheStudioServerOn: (label: unknown) => `Stop the Studio server on ${label}?`,
+      stopTheStudioServerOn: (label: unknown) => `Stop the Code Dog server on ${label}?`,
       runningChatsGetAMinute: 'Running chats get a minute to finish.',
       stopIt: 'Stop it',
       stopServerOn: 'Stop server on ',
@@ -4091,7 +4091,7 @@ export const en = {
       aliasOrUserHostPort: 'SSH alias or user@host:port',
       check: 'Check',
       fromYourSSHConfig: 'From your SSH config:',
-      studioWillConnectTo: 'Studio will connect to',
+      studioWillConnectTo: 'Code Dog will connect to',
       sSHWillShowItsFingerprint: '. SSH will show its fingerprint to check on first connect.',
       add: 'Add ',
     },
@@ -4099,17 +4099,17 @@ export const en = {
     studioServerSettings: {
       sSHMachinesPreview: 'SSH machines (preview)',
       restartNow: 'Restart now',
-      studioServer: 'Studio server',
+      studioServer: 'Code Dog server',
       openLog: 'Open log',
       restartServer: 'Restart server',
     },
     // src/renderer/src/components/settings/StudioSkillsSettings.tsx
     studioSkillsSettings: {
-      studioSkills: 'Studio skills',
+      studioSkills: 'Code Dog skills',
       skillsThatTeachAgentsTo: 'An agent picks up changes here the next time it launches.',
       thatChangeWasNotSaved: 'That change was not saved.',
       switchItAgainToRetry: 'Switch it again to retry.',
-      loadingStudioSkills: 'Loading Studio skills',
+      loadingStudioSkills: 'Loading Code Dog skills',
     },
     // src/renderer/src/components/settings/SystemThemeRows.tsx
     systemThemeRows: {
@@ -4130,7 +4130,7 @@ export const en = {
       notListening: 'Not listening',
       onButTheListenerDidn: 'On, but the listener didn’t start.',
       listening: 'Listening',
-      pairedDevicesReachStudioAt: (endpoint: unknown) => `Paired devices reach Studio at ${endpoint}.`,
+      pairedDevicesReachStudioAt: (endpoint: unknown) => `Paired devices reach Code Dog at ${endpoint}.`,
     },
     // src/renderer/src/components/settings/TextGenerationSettingsSection.tsx
     textGenerationSettingsSection: {
@@ -4182,12 +4182,12 @@ export const en = {
       newInThisVersion: 'New in this version',
       opensFiles: 'Opens your files in its own editor',
       editorOpens: (editor: unknown, files: unknown) => `${editor}: ${files}`,
-      hooks: 'Hooks into what your agents and Studio do',
+      hooks: 'Hooks into what your agents and Code Dog do',
       hooksFailClosed: 'If it fails or is slow, it refuses rather than lets the action through',
       hooksThisComputerOnly: 'Applies to chats on this computer only, not to chats in WSL or on SSH machines',
       takesOver: 'Takes over',
       runsInPlaceOf: (command: unknown, builtIn: unknown) => `${command} runs in place of ${builtIn}`,
-      takesOverFallsBack: 'If it fails or is slow, Studio runs its own',
+      takesOverFallsBack: 'If it fails or is slow, Code Dog runs its own',
       forAgents: 'For your agents and chats',
       needsCare: 'Needs care',
       also: 'Also',
@@ -4336,7 +4336,7 @@ export const en = {
       free: ' · free ',
       showFolder: 'Show folder',
       copyPath: 'Copy path',
-      anotherCopyOfStudioManages: 'Another copy of Studio manages this pool',
+      anotherCopyOfStudioManages: 'Another copy of Code Dog manages this pool',
       changeItsWorktreesFromThat: 'Change its worktrees from that copy',
       worktreesOf: (name: unknown) => `Worktrees of ${name}`,
       select: 'Select',
@@ -4395,7 +4395,7 @@ export const en = {
     // src/renderer/src/store/workspaceSyncClient.ts
     workspaceSyncClient: {
       unknownError: 'unknown error',
-      studioDidnTAnswer: (value: unknown) => `Studio didn't answer: ${value}.`,
+      studioDidnTAnswer: (value: unknown) => `Code Dog didn't answer: ${value}.`,
       failedToReplayMissedWorkspace: 'Failed to replay missed workspace sync events after a sequence gap.',
       workspaceSyncReplayAfterSequence: (previousSequence: unknown, sequence: unknown) =>
         `Workspace sync replay after sequence ${previousSequence} did not include a contiguous path to event ${sequence}.`,
@@ -4416,7 +4416,7 @@ export const en = {
       thisWindowHasNoMain: 'This window has no main process to ask.',
       mainRefusedA: (kind: unknown, code: unknown, message: unknown) => `Main refused a ${kind} (${code}): ${message}`,
       aGotNoAnswer: (kind: unknown, value: unknown) => `A ${kind} got no answer: ${value}.`,
-      couldnTReachStudioTry: "Couldn't reach Studio. Try again.",
+      couldnTReachStudioTry: "Couldn't reach Code Dog. Try again.",
     },
   },
   studio: {
@@ -4438,7 +4438,7 @@ export const en = {
     },
     // src/renderer/src/studio/artifacts.ts
     artifacts: {
-      thisStudioDoesNotPublish: 'This Studio does not publish artifacts.',
+      thisStudioDoesNotPublish: 'This copy of Code Dog does not publish artifacts.',
     },
     // src/renderer/src/studio/chatStores.double.ts
     chatStoresDouble: {
@@ -4450,61 +4450,62 @@ export const en = {
     },
     // src/renderer/src/studio/moduleMethods.ts
     moduleMethods: {
-      thisStudioDoesNotServe: 'This Studio does not serve extension methods.',
-      thisWindowHasNoStudio: 'This window has no Studio connection.',
+      thisStudioDoesNotServe: 'This copy of Code Dog does not serve extension methods.',
+      thisWindowHasNoStudio: 'This window has no Code Dog connection.',
     },
     // src/renderer/src/studio/pairedCanvas.ts
     pairedCanvas: {
       thatMachineIsNotPaired: 'That machine is not paired here.',
       canTShareItsBoards: (machineName: unknown) =>
-        `${machineName} can't share its boards here yet. Update Studio there.`,
+        `${machineName} can't share its boards here yet. Update Code Dog there.`,
       isnTOfferingItsBoards: (machineName: unknown) =>
-        `${machineName} isn't offering its boards. Open Studio there and try again.`,
+        `${machineName} isn't offering its boards. Open Code Dog there and try again.`,
       nameTheWorkspaceWhoseBoards: 'Name the workspace whose boards to list.',
       nameTheBoardToShow: 'Name the board to show.',
     },
     // src/renderer/src/studio/pairedChats.ts
     pairedChats: {
       canTFromHereYet: (machineName: unknown, doing: unknown) =>
-        `${machineName} can’t ${doing} from here yet. Update Studio there.`,
-      canTListItsChats: (machineName: unknown) => `${machineName} can’t list its chats here yet. Update Studio there.`,
+        `${machineName} can’t ${doing} from here yet. Update Code Dog there.`,
+      canTListItsChats: (machineName: unknown) =>
+        `${machineName} can’t list its chats here yet. Update Code Dog there.`,
       nameTheRemoteChat: 'Name the remote chat.',
       canTStopWatchingPull: (machineName: unknown) =>
-        `${machineName} can’t stop watching pull requests from here yet. Update Studio there.`,
+        `${machineName} can’t stop watching pull requests from here yet. Update Code Dog there.`,
       thatIsNotAChange: 'That is not a change a chat takes.',
       canTFromHereYet2: (machineName: unknown, ask: unknown) =>
-        `${machineName} can’t ${ask} from here yet. Update Studio there.`,
+        `${machineName} can’t ${ask} from here yet. Update Code Dog there.`,
       canTDeleteItsChats: (machineName: unknown) =>
-        `${machineName} can’t delete its chats from here yet. Update Studio there.`,
+        `${machineName} can’t delete its chats from here yet. Update Code Dog there.`,
       searchForToCharacters: (STUDIO_CHAT_SEARCH_MIN_CHARS: unknown, STUDIO_CHAT_SEARCH_MAX_CHARS: unknown) =>
         `Search for ${STUDIO_CHAT_SEARCH_MIN_CHARS} to ${STUDIO_CHAT_SEARCH_MAX_CHARS} characters.`,
       canTSearchItsChats: (machineName: unknown) =>
-        `${machineName} can’t search its chats from here yet. Update Studio there.`,
+        `${machineName} can’t search its chats from here yet. Update Code Dog there.`,
       doesnTShareItsChat: (machineName: unknown) =>
-        `${machineName} doesn’t share its chat permissions yet. Update Studio there.`,
+        `${machineName} doesn’t share its chat permissions yet. Update Code Dog there.`,
       nameTheRule: 'Name the rule.',
       chat: 'Chat',
     },
     // src/renderer/src/studio/environmentDiscovery.ts
     environmentDiscovery: {
       updateToStartInAFolder: (machineName: unknown) =>
-        `${machineName} can't start a chat in a folder named from here yet. Update Studio there, or pick one of its projects.`,
+        `${machineName} can't start a chat in a folder named from here yet. Update Code Dog there, or pick one of its projects.`,
       thisPairingMayNotRead: "This pairing may not read that machine's workspaces.",
       nameTheWorkspaceWhoseCheckout: 'Name the workspace whose checkout to read.',
       nameTheWorkspaceWhoseSkills: 'Name the workspace whose skills to list.',
       canTTakeSkillsFrom: (machineName: unknown) =>
-        `${machineName} can't take skills from here yet. Update Studio there, or remove the skills.`,
+        `${machineName} can't take skills from here yet. Update Code Dog there, or remove the skills.`,
       nameTheRemoteWorkspaceTo: 'Name the remote workspace to start the chat in.',
       nameTheWorktreeToStart: 'Name the worktree to start the chat in.',
       canTStartChatAgents: (machineName: unknown) =>
-        `${machineName} can't start chat agents from here yet. Update Studio there.`,
+        `${machineName} can't start chat agents from here yet. Update Code Dog there.`,
       itsFirstMessageDidNot: (first: unknown) => `Its first message did not go: ${first}`,
       chat: 'Chat',
     },
     // src/renderer/src/studio/pairedSchedules.ts
     pairedSchedules: {
       canTTakeSchedulesFrom: (machineName: unknown) =>
-        `${machineName} can't take schedules from here yet. Update Studio there.`,
+        `${machineName} can't take schedules from here yet. Update Code Dog there.`,
       didnTAnswerInTime: (machineName: unknown, done: unknown) =>
         `${machineName} didn't answer in time. It may still be ${done}; retrying won't do it twice.`,
       isnTConnectedNothingWas: (machineName: unknown, done: unknown) =>
@@ -4529,9 +4530,9 @@ export const en = {
     },
     // src/renderer/src/components/studioServer/studioServerWords.ts
     studioServerWords: {
-      startingStudioServer: 'Starting Studio server…',
-      reconnectingToStudioServer: 'Reconnecting to Studio server…',
-      studioServerStopped: (value: unknown) => `Studio server stopped.${value}`,
+      startingStudioServer: 'Starting Code Dog server…',
+      reconnectingToStudioServer: 'Reconnecting to Code Dog server…',
+      studioServerStopped: (value: unknown) => `Code Dog server stopped.${value}`,
     },
   },
   studioSkills: {
@@ -5109,7 +5110,7 @@ export const en = {
     },
     // src/renderer/src/web/webBuildWatch.ts
     webBuildWatch: {
-      studioWasUpdated: 'Studio was updated',
+      studioWasUpdated: 'Code Dog was updated',
       later: 'Later',
       reload: 'Reload',
     },
@@ -5658,7 +5659,7 @@ export const en = {
         home: {
           // src/renderer/src/components/workspace/globalSurface/extensions/home/cardArt.tsx
           cardArt: {
-            sprintEngineStudio: 'SprintEngine Studio',
+            sprintEngineStudio: 'Code Dog',
             designSystemFoundationsTokensCss: 'design-system / foundations / tokens.css',
           },
           // src/renderer/src/components/workspace/globalSurface/extensions/home/CardGoPicker.tsx
@@ -5870,9 +5871,9 @@ export const en = {
       sharedOnYourTailnetLink: 'Shared on your tailnet — link copied',
       couldNotShareThisServer: 'Could not share this server',
       tailscaleDidNotSayWhere: 'Tailscale did not say where it is published.',
-      studioCouldNotReachTailscale: 'Studio could not reach Tailscale on this machine.',
+      studioCouldNotReachTailscale: 'Code Dog could not reach Tailscale on this machine.',
       couldNotAskBeforeRunning: 'Could not ask before running it',
-      runItAgainFromThe: 'Run it again from the Studio window.',
+      runItAgainFromThe: 'Run it again from the Code Dog window.',
       on: 'On ',
     },
     manager: {
@@ -5888,8 +5889,8 @@ export const en = {
         restartFromTheUpdateButton: 'Restart from the update button on the rail.',
         releaseNotes: 'Release notes',
         installingUpdate: 'Installing update',
-        windowsAsksForAdminPermission: 'Windows asks for admin permission, then Studio restarts.',
-        studioWillRestartInA: 'Studio will restart in a moment…',
+        windowsAsksForAdminPermission: 'Windows asks for admin permission, then Code Dog restarts.',
+        studioWillRestartInA: 'Code Dog will restart in a moment…',
         updateNotInstalled: 'Update not installed',
       },
       // src/renderer/src/components/workspace/manager/cliUpdateToast.ts
@@ -6100,12 +6101,12 @@ export const en = {
           noAgentIsRunningA: 'No agent is running a dev server yet.',
           chooseADevServerTo: 'Choose a dev server to preview it here.',
           previewsCanTReachStudio:
-            'Previews can’t reach Studio. Calls to localhost hit this browser’s machine, not the server; use relative URLs or the dev server’s proxy.',
+            'Previews can’t reach Code Dog. Calls to localhost hit this browser’s machine, not the server; use relative URLs or the dev server’s proxy.',
           preview2: 'Preview ',
         },
         // src/renderer/src/components/workspace/pane/browser/useTailnetShares.ts
         useTailnetShares: {
-          studioCouldNotReachTailscale: 'Studio could not reach Tailscale on this machine.',
+          studioCouldNotReachTailscale: 'Code Dog could not reach Tailscale on this machine.',
         },
       },
       canvas: {
@@ -6397,7 +6398,8 @@ export const en = {
         pairAgainWith: (machine: unknown) => `Pair again with ${machine} in Settings`,
         refusedThisDevice: (machine: unknown) => `${machine} no longer accepts this device.`,
         noLongerPaired: (machine: unknown) => `${machine} is no longer paired with this device.`,
-        shareNoProtocol: (machine: unknown) => `${machine} runs a Studio this app cannot read; update one of them.`,
+        shareNoProtocol: (machine: unknown) =>
+          `${machine} runs a copy of Code Dog this app cannot read; update one of them.`,
         isNotAnswering: (machine: unknown) => `${machine} is not answering.`,
         readAt: (ago: unknown) => `This is its list of chats from ${ago}.`,
         readEarlier: 'This is its list of chats from an earlier read.',
@@ -6649,9 +6651,9 @@ export const en = {
         processes: 'Processes',
         nothingRunning: 'Nothing agents started is running',
         nothingRunningBody: 'When an agent leaves a program or browser tab open, it will be listed here.',
-        notOnWindows: 'Studio cannot list the programs its agents start on Windows yet.',
+        notOnWindows: 'Code Dog cannot list the programs its agents start on Windows yet.',
         couldNotRead: 'Could not read this machine’s programs',
-        couldNotReadBody: 'Studio will try again in a moment.',
+        couldNotReadBody: 'Code Dog will try again in a moment.',
         browserTabs: 'Browser tabs',
         programs: 'Programs agents started',
         chatNoLongerOpen: 'Chat no longer open',
@@ -6683,7 +6685,7 @@ export const en = {
         confirmStopButton: (count: number) => `Stop ${count}`,
         cancel: 'Cancel',
         notAllowed: 'This connection cannot read this machine’s programs',
-        notAllowedBody: 'Only Studio’s owner, on this machine’s own windows and clients, can list or stop them.',
+        notAllowedBody: 'Only Code Dog’s owner, on this machine’s own windows and clients, can list or stop them.',
         close: 'Close',
         closeNamed: (name: unknown) => `Close ${name}`,
         couldNotStop: (count: number) =>
@@ -6695,14 +6697,16 @@ export const en = {
     },
     // src/renderer/src/components/workspace/useConversationPullRequests.ts
     useConversationPullRequests: {
-      pullRequestOpenedButThis: (url: unknown) => `Pull request opened (${url}), but this Studio can't record it.`,
+      pullRequestOpenedButThis: (url: unknown) =>
+        `Pull request opened (${url}), but this copy of Code Dog can't record it.`,
       pullRequestOpenedButCouldn: (url: unknown, value: unknown) =>
         `Pull request opened (${url}), but couldn't record it: ${value}`,
-      thisStudioCannotStopThe: 'This Studio cannot stop the watch.',
+      thisStudioCannotStopThe: 'This copy of Code Dog cannot stop the watch.',
     },
     // src/renderer/src/components/workspace/useLocalServers.ts
     useLocalServers: {
-      theServerThisStudioCan: (failed: unknown) => `The server ${failed}: this Studio can't manage local servers.`,
+      theServerThisStudioCan: (failed: unknown) =>
+        `The server ${failed}: this copy of Code Dog can't manage local servers.`,
       theServer: (failed: unknown, value: unknown) => `The server ${failed}: ${value}`,
     },
     // src/renderer/src/components/workspace/WindowControls.tsx
@@ -6930,7 +6934,7 @@ export const en = {
       remove2: 'Remove',
       releaseTheAgentLock: 'Release the agent lock?',
       isLockedByAnAgent:
-        ' is locked by an agent in another Studio profile. Release it only if that profile no longer uses it.',
+        ' is locked by an agent in another Code Dog profile. Release it only if that profile no longer uses it.',
       releaseLock: 'Release lock',
       worktrees: 'Worktrees',
       worktreeListActions: 'Worktree list actions',

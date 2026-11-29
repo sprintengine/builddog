@@ -222,12 +222,12 @@ function run(
   })
 }
 
-test('dev load exits 3 while the folder waits for approval in Studio, with nothing to copy that approves it', async () => {
+test('dev load exits 3 while the folder waits for approval in Code Dog, with nothing to copy that approves it', async () => {
   const { status, lines } = await run(['dev', 'load', folder])
   assert.equal(status, 3)
   const error = (lines.at(-1) as { error: { code: string; message: string; nextSteps?: string[] } }).error
   assert.equal(error.code, 'approval_required')
-  assert.match(error.message, /waiting for approval in Studio/)
+  assert.match(error.message, /waiting for approval in Code Dog/)
   assert.ok(!JSON.stringify(lines).includes('--approve'), 'no approve line')
   const refused = await run(['dev', 'load', folder, '--approve', 'sha256-x'])
   assert.equal(refused.status, 1)
@@ -247,14 +247,14 @@ test('dev watch waits for the approval, goes on once given, and Ctrl-C takes bac
   assert.ok(!calls.some((call) => 'approve' in call.args))
 })
 
-test('shot --scenario renders the scenario here and hands Studio its tree, never running the live panel', async () => {
+test('shot --scenario renders the scenario here and hands Code Dog its tree, never running the live panel', async () => {
   calls.splice(0)
   const { status, lines } = await run(['shot', counter, '--scenario', 'clicked before', '--theme', 'light'])
   assert.equal(status, 0, JSON.stringify(lines))
   assert.deepEqual(
     calls.map((call) => call.name),
     ['extension.dev.list', 'visual.extension_shot'],
-    'only the shot itself reaches Studio',
+    'only the shot itself reaches Code Dog',
   )
   const args = calls[1]!.args as { id: string; point: string; out: string; scenario: string; tree: unknown }
   assert.equal(args.point, 'panels')

@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto'
 import { mkdir, readFile, readdir, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 
+import { STUDIO_PRODUCT_NAME } from '../../shared/product-identity'
 import { isRecord } from '../../shared/records'
 
 // The artifacts repository's layout, which is also its website: GitHub Pages
@@ -145,13 +146,24 @@ async function writeIfChanged(path: string, content: string): Promise<void> {
 }
 
 /** The last line of a README Studio wrote: one carrying it is Studio's to rewrite as the address changes. */
-const README_MARKER = '<!-- Written by SprintEngine Studio; edit it and Studio leaves it alone. -->'
+const README_MARKER = '<!-- Written by Code Dog; edit it and Code Dog leaves it alone. -->'
+
+/**
+ * The marker builds wrote before the app was called Code Dog. A README that
+ * carries it is still the app's own, so it is rewritten (with the new marker)
+ * rather than left behind as though a person had edited it.
+ */
+const LEGACY_README_MARKERS = ['<!-- Written by SprintEngine Studio; edit it and Studio leaves it alone. -->']
+
+function isAppWrittenReadme(readme: string): boolean {
+  return readme.includes(README_MARKER) || LEGACY_README_MARKERS.some((marker) => readme.includes(marker))
+}
 
 export function renderArtifactsReadme(settings: { repository: string; siteUrl: string }): string {
   return [
     '# Artifacts',
     '',
-    `Pages, mockups and prototypes published by agents in SprintEngine Studio, to open from any device.`,
+    `Pages, mockups and prototypes published by agents in Code Dog, to open from any device.`,
     '',
     `**Open the gallery: ${settings.siteUrl}**`,
     '',
@@ -171,7 +183,7 @@ export function renderArtifactsReadme(settings: { repository: string; siteUrl: s
     '| `site-files.json` | Every file of the site with its SHA-256, for rebuilding a copy elsewhere. |',
     '',
     'The site is static and served from `main` as it is: there is no build step.',
-    'Studio writes this repository with git, one commit per change, so the history',
+    'Code Dog writes this repository with git, one commit per change, so the history',
     'is the record of what was published, changed or removed, and when.',
     '',
     `Source: \`${settings.repository}\``,
@@ -195,7 +207,7 @@ export async function writeArtifactsSite(
   for (const [name, content] of template.assets) await writeIfChanged(join(checkout, 'assets', name), content)
   await writeIfChanged(join(checkout, '.nojekyll'), '')
   const readme = await readText(join(checkout, 'README.md'))
-  if (readme === null || readme.includes(README_MARKER)) {
+  if (readme === null || isAppWrittenReadme(readme)) {
     await writeIfChanged(join(checkout, 'README.md'), renderArtifactsReadme(settings))
   }
   for (const slug of await listArtifactSlugs(checkout)) {
@@ -267,7 +279,7 @@ export async function writeArtifactsManifest(checkout: string): Promise<Artifact
   const records = await readArtifactRecords(checkout)
   const manifest: ArtifactsManifest = {
     schema: ARTIFACTS_SCHEMA,
-    generator: 'SprintEngine Studio',
+    generator: STUDIO_PRODUCT_NAME,
     updatedAt: records[0]?.updatedAt ?? new Date(0).toISOString(),
     artifacts: records.map(summarizeArtifact),
   }

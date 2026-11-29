@@ -156,7 +156,7 @@ test('each machine says where its figures came from, and why one is not counted'
   assert.deepEqual(line({ status: 'cached' }, true), ['Asking… (figures from t2)', 'muted', true])
   assert.deepEqual(line({ status: 'offline', fetchedAt: null }), ['Offline, never counted here yet', 'warn', false])
   assert.deepEqual(line({ status: 'offline' }, true), ['Asking…', 'muted', true])
-  assert.deepEqual(line({ status: 'unsupported' }), ['Update Studio on mac-mini to include its usage', 'warn', false])
+  assert.deepEqual(line({ status: 'unsupported' }), ['Update Code Dog on mac-mini to include its usage', 'warn', false])
   assert.deepEqual(line({ status: 'unauthorized' }), ['This pairing may not read its usage', 'warn', false])
   assert.deepEqual(line({ status: 'error' }), ['Its usage could not be read', 'warn', false])
 })

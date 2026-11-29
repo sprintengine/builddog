@@ -86,7 +86,7 @@ stable. The renderer never parses the version to decide.
 
 - **At launch, the splash plate.** A night sky that comes in from the left and
   right edges toward the centre (`motion.duration.deliberate`, standing down
-  under reduced motion), the application icon's "se" on a raised tile built
+  under reduced motion), the application icon's dog on a raised tile built
   from the shell's own vocabulary — `radius.shell-lg`, `color.border-strong`,
   `shadow.modal` — and the word "Nightly" beside the wordmark, in the
   wordmark's weight and tracking, a step down and in `text.muted`. The splash
@@ -94,9 +94,9 @@ stable. The renderer never parses the version to decide.
   launch of the icon's application; product UI still never does. The plate is
   generated (`scripts/brand/night-sky.js`) rather than painted.
 - **In the window, the brand mark's night tile** (owner ruling 2026-10-30).
-  The application icon's "se" at the foot of the app rail, below Settings
+  The application icon's dog at the foot of the app rail, below Settings
   (`brand/RailBrandMark.tsx`), sits on a small rounded tile of the nightly
-  icon's own night ground; a stable build's "se" stands on the rail with no
+  icon's own night ground; a stable build's dog stands on the rail with no
   ground at all. This is no longer a micro chip — the chip retired with the
   wordmark it rode beside. The mark's tooltip names the version and the
   channel the build now follows; that detail also lives in Settings, so the

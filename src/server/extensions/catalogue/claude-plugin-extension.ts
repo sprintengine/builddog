@@ -84,7 +84,8 @@ function mcpServersOf(entries: McpServerEntry[]): { servers: Array<Record<string
     if (typeof value.url === 'string') {
       if (isRecord(value.headers) && Object.keys(value.headers).length > 0)
         leftOut.push(`the HTTP headers of MCP server "${name}"`)
-      if (value.type === 'sse') leftOut.push(`the SSE transport of MCP server "${name}" (Studio reaches it over HTTP)`)
+      if (value.type === 'sse')
+        leftOut.push(`the SSE transport of MCP server "${name}" (Code Dog reaches it over HTTP)`)
       servers.push({ id, name: name.slice(0, 64), transport: 'http', url: value.url })
       continue
     }
@@ -143,7 +144,7 @@ export async function convertClaudePlugin(folder: string): Promise<ClaudePluginC
   const name = typeof plugin.name === 'string' ? plugin.name : ''
   const id = slug(name, 63)
   if (!id)
-    return { kind: 'refused', message: 'The Claude Code plugin’s plugin.json has no name Studio can use as an id.' }
+    return { kind: 'refused', message: 'The Claude Code plugin’s plugin.json has no name Code Dog can use as an id.' }
   const version =
     typeof plugin.version === 'string' && /^\d+\.\d+\.\d+$/.test(plugin.version) ? plugin.version : '0.0.0'
 
@@ -177,7 +178,7 @@ export async function convertClaudePlugin(folder: string): Promise<ClaudePluginC
   if (skills.length === 0 && mcpServers.length === 0)
     return {
       kind: 'refused',
-      message: 'The Claude Code plugin holds no skills or MCP servers, which is what Studio installs of one.',
+      message: 'The Claude Code plugin holds no skills or MCP servers, which is what Code Dog installs of one.',
     }
 
   const manifest = {

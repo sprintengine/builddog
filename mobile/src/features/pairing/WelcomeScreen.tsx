@@ -1,7 +1,7 @@
 import { Image, StyleSheet, Text, View } from "react-native";
 
-import seMark from "../../assets/brand/se-mark.png";
-import { SprintEngineWordmark } from "../../components/SprintEngineWordmark";
+import iconCard from "../../assets/brand/code-dog-card.png";
+import { CodeDogWordmark } from "../../components/CodeDogWordmark";
 import { PrimaryButton } from "../../components/PrimaryButton";
 import { useThemedStyles } from "../../theme/ThemeProvider";
 import { space, type Theme, typography } from "../../theme/tokens";
@@ -22,14 +22,14 @@ export function WelcomeScreen({ onStartPairing }: { onStartPairing: () => void }
     <View style={styles.root}>
       <View style={styles.centre}>
         {/* The one place the app draws a mark, and it is the app icon itself:
-            the se card SprintEngine Studio wears on the Mac, cut from the same
-            master by scripts/generate-brand-icons.mjs. It is the same dark
+            the dog on its card that Code Dog wears on the Mac, cut from the
+            same master by scripts/generate-brand-icons.mjs. It is the same dark
             card in both themes, as the icon is. The wordmark under it is the
             name, live text as everywhere else. */}
         <View accessibilityLabel={copy.phone.pairing.welcomeScreen.sprintEngine} accessible style={styles.markGroup}>
-          <Image source={seMark} style={styles.mark} accessibilityIgnoresInvertColors />
+          <Image source={iconCard} style={styles.mark} accessibilityIgnoresInvertColors />
           <View style={styles.wordmarkRow}>
-            <SprintEngineWordmark size="header" />
+            <CodeDogWordmark size="header" />
           </View>
         </View>
       </View>

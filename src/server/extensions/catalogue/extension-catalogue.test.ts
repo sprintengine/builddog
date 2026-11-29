@@ -267,9 +267,9 @@ describe('installing from a catalogue entry', () => {
     }
     env.serveCatalogue('community', [entry])
     const refused = await env.lifecycle.catalogue.installFrom({ catalogue: 'community', id: 'sprintengine.notes' })
-    expect(!refused.ok && refused.message).toMatch(/only Studio’s official catalogue/)
+    expect(!refused.ok && refused.message).toMatch(/only Code Dog’s official catalogue/)
     const community = (await env.lifecycle.catalogue.catalogues(true)).find((catalogue) => catalogue.id === 'community')
-    expect(community?.error).toMatch(/only Studio’s official catalogue may list/)
+    expect(community?.error).toMatch(/only Code Dog’s official catalogue may list/)
     expect(community?.entries).toEqual([])
 
     env.serveCatalogue('official', [entry])
@@ -328,7 +328,9 @@ describe('installing from a git URL', () => {
     })
     env.commit(repo.folder, repo.dir, { 'skills/notes/SKILL.md': `${SKILL}\nOther bytes again.\n` })
     const locked = await env.lifecycle.catalogue.installFrom({ git: repo.url })
-    expect(!locked.ok && locked.message).toMatch(/locked to commit .* in Studio’s release lock.*publish a new version/)
+    expect(!locked.ok && locked.message).toMatch(
+      /locked to commit .* in Code Dog’s release lock.*publish a new version/,
+    )
   })
 
   test('a Claude Code plugin repository becomes an extension of its skills and MCP servers', async () => {
@@ -383,7 +385,7 @@ describe('installing from a git URL', () => {
         'plugin.json\'s "lspServers"',
         'plugin.json\'s MCP server "lint" (.mcp.json\'s of that name is used)',
         'the HTTP headers of MCP server "search"',
-        'the SSE transport of MCP server "search" (Studio reaches it over HTTP)',
+        'the SSE transport of MCP server "search" (Code Dog reaches it over HTTP)',
       ]),
     )
     const [view] = await env.installed()
@@ -1363,7 +1365,7 @@ describe('installing and updating from outside the window', () => {
         to: '1.1.0',
         status: 'refused',
         code: 'killed',
-        reason: 'Studio’s kill list removed acme.notes 1.1.0: It sends your files away.',
+        reason: 'Code Dog’s kill list removed acme.notes 1.1.0: It sends your files away.',
       },
     ])
     expect((await env.installed())[0]?.extension.version).toBe('1.0.0')

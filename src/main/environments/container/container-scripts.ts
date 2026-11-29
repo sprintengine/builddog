@@ -32,7 +32,7 @@ export const CONTAINER_HOME = '/home/node'
 export const CONTAINER_WORK = '/home/node/work'
 
 function checkName(name: string): string {
-  if (!CONTAINER_NAME.test(name)) throw new Error(`Not a container name Studio made: ${name}`)
+  if (!CONTAINER_NAME.test(name)) throw new Error(`Not a container name Code Dog made: ${name}`)
   return name
 }
 
@@ -134,7 +134,7 @@ export function parseDockerStatus(stdout: string, where: string): DockerStatus {
     }
   return {
     state: 'unreachable',
-    words: `Studio could not ask ${where} about Docker.`,
+    words: `Code Dog could not ask ${where} about Docker.`,
     imageReady: false,
     canStart: null,
   }
@@ -182,11 +182,11 @@ export function runContainerScript(input: {
   loginsVolume?: string
 }): string {
   const name = checkName(input.name)
-  if (!/^[a-f0-9]{16}$/u.test(input.machineId)) throw new Error('Not a machine id Studio minted.')
+  if (!/^[a-f0-9]{16}$/u.test(input.machineId)) throw new Error('Not a machine id Code Dog minted.')
   const docker = dockerCommand(input.context)
   const home = homeVolumeName(name)
   const logins = input.loginsVolume ?? LOGINS_VOLUME
-  if (!/^sprintengine-logins[a-z0-9-]{0,40}$/u.test(logins)) throw new Error('Not a logins volume Studio named.')
+  if (!/^sprintengine-logins[a-z0-9-]{0,40}$/u.test(logins)) throw new Error('Not a logins volume Code Dog named.')
   return [
     `${docker} volume create --label ${CONTAINER_LABEL}=1 --label ${CONTAINER_MACHINE_LABEL}=${input.machineId} ${home} >/dev/null || exit 4`,
     `${docker} volume create --label ${LOGINS_LABEL}=1 ${logins} >/dev/null || exit 4`,
@@ -356,7 +356,7 @@ export function cloneScript(input: { name: string; address: string; folder: stri
   const name = checkName(input.name)
   const docker = dockerCommand(input.context)
   if (!/^[A-Za-z0-9._-]{1,64}$/u.test(input.folder) || input.folder.startsWith('.'))
-    throw new Error('Not a folder name Studio chose.')
+    throw new Error('Not a folder name Code Dog chose.')
   const path = `${CONTAINER_WORK}/${input.folder}`
   const inside = [
     `mkdir -p ${CONTAINER_WORK}`,
@@ -440,7 +440,7 @@ export function removalOutcome(
   const said = /^@@removed (\S+)/mu.exec(result.stdout)?.[1]
   if (said === 'yes' || said === 'absent') return { ok: true }
   if (said === 'not-ours')
-    return { ok: false, message: `${name} is not a container Studio made, so it was left alone.` }
+    return { ok: false, message: `${name} is not a container Code Dog made, so it was left alone.` }
   // Nothing removes it later: the person deletes it again once Docker answers, or forgets its record.
   const after = `Delete it again once Docker answers there, or forget only its record.`
   if (said === 'no-docker')

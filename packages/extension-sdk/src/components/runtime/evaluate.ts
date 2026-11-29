@@ -129,7 +129,7 @@ export function evaluateTree(
 
   function hostNode(type: string, props: Props, key: string, parentPath: string, depth: number): WireNode {
     if (!/^[A-Z]/u.test(type))
-      throw new TypeError(`<${type.slice(0, 64)}> is not a Studio component: a components panel never draws HTML.`)
+      throw new TypeError(`<${type.slice(0, 64)}> is not a Code Dog component: a components panel never draws HTML.`)
     const path = `${parentPath}/${key}`
     const wire: Record<string, unknown> = {}
     for (const [name, value] of Object.entries(props)) {

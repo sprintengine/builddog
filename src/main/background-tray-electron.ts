@@ -9,6 +9,7 @@ import { join } from 'path'
 
 import { runBackgroundTrayAction, type BackgroundTrayItem } from '../shared/background-mode'
 import type { BackgroundTrayActions, BackgroundTrayHandle } from './background-presence'
+import { STUDIO_PRODUCT_NAME } from '../shared/product-identity'
 
 // Menu-bar / notification-area icons render at 16 px (32 px @2x); the shipped
 // app icon is a 1024 px PNG, so it is resized here rather than at paint time.
@@ -51,7 +52,7 @@ export function createElectronBackgroundTray(): BackgroundTrayHandle | null {
   // An empty image is an invisible menu-bar item — a presence the user cannot
   // find is the same as no presence. macOS renders a text title beside (or in
   // place of) the icon, so fall back to one rather than shipping a ghost.
-  if (image.isEmpty() && process.platform === 'darwin') tray.setTitle('SprintEngine')
+  if (image.isEmpty() && process.platform === 'darwin') tray.setTitle(STUDIO_PRODUCT_NAME)
   return {
     setToolTip: (text) => tray.setToolTip(text),
     setContextMenu: (menu) => tray.setContextMenu(menu as Menu),

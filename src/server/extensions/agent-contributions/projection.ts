@@ -232,7 +232,9 @@ async function projectExtension(
   // of is left out alone, and the rest of the extension is still handed out.
   const usableProviders = extension.contributes.providers.filter((provider) => {
     if (!protectedProviderIds?.has(provider.id)) return true
-    warn?.(`Extension "${key}": its provider "${provider.id}" takes the id of one of Studio’s own, so it is left out.`)
+    warn?.(
+      `Extension "${key}": its provider "${provider.id}" takes the id of one of Code Dog’s own, so it is left out.`,
+    )
     return false
   })
   const mcpServers = extension.contributes.mcpServers.map((server) => projectedServer(key, moduleRoot, server))

@@ -20,23 +20,23 @@ test('starting is said only once it has taken a moment; reconnecting always', ()
   assert.equal(studioServerNotice({ ...base, phase: 'starting' }, { showStarting: false }), null)
   assert.deepEqual(studioServerNotice({ ...base, phase: 'starting' }, { showStarting: true }), {
     tone: 'warn',
-    message: 'Starting Studio server…',
+    message: 'Starting Code Dog server…',
     recoverable: false,
   })
   assert.equal(
     studioServerNotice({ ...base, phase: 'reconnecting' }, { showStarting: false })?.message,
-    'Reconnecting to Studio server…',
+    'Reconnecting to Code Dog server…',
   )
 })
 
 test('a server that could not start says why and can be retried: there is nowhere else for it to run', () => {
   const stopped = studioServerNotice(
-    { ...base, phase: 'stopped', reason: 'The Studio server failed to start 3 times.' },
+    { ...base, phase: 'stopped', reason: 'The Code Dog server failed to start 3 times.' },
     { showStarting: false },
   )
   assert.equal(stopped?.tone, 'error')
   assert.equal(stopped?.recoverable, true)
-  assert.match(stopped?.message ?? '', /stopped\. The Studio server failed to start 3 times\./)
+  assert.match(stopped?.message ?? '', /stopped\. The Code Dog server failed to start 3 times\./)
   assert.doesNotMatch(stopped?.message ?? '', /inside the app/)
 })
 

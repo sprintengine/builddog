@@ -366,7 +366,7 @@ export async function mountPanel(
     const at = payload.revision as number
     const checked = parseComponentTree(payload.tree)
     if (!checked.ok) {
-      errors.push({ message: `Studio would not draw this render: ${checked.error}` })
+      errors.push({ message: `Code Dog would not draw this render: ${checked.error}` })
       send(M.ack, { document: payload.document, revision: at, accepted: false })
       return
     }

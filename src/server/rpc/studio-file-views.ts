@@ -34,7 +34,7 @@ export type StudioFileViewsHandlerOptions<A extends Asking = Asking> = {
 
 const unserved = (method: StudioFileViewsMethod): Refusal => ({
   ok: false,
-  error: { code: 'unavailable', message: `This Studio does not serve ${method}.` },
+  error: { code: 'unavailable', message: `This Code Dog does not serve ${method}.` },
 })
 
 export function createStudioFileViewsHandlers<A extends Asking>(

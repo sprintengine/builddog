@@ -37,8 +37,8 @@ test('a real call is still found, at its line and column, inside a template expr
   assert.deepEqual(
     issues.map((issue) => [issue.line, issue.column, issue.message]),
     [
-      [2, 6, 'studio.host.call("nope.method") names no host method Studio offers.'],
-      [3, 20, 'studio.host.call("other.nope") names no host method Studio offers.'],
+      [2, 6, 'studio.host.call("nope.method") names no host method Code Dog offers.'],
+      [3, 20, 'studio.host.call("other.nope") names no host method Code Dog offers.'],
     ],
   )
 })

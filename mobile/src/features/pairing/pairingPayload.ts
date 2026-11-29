@@ -57,7 +57,7 @@ export function parsePairingPayload(payload: string): PairingParseResult {
 }
 
 const NOT_A_PAIRING_LINK =
-  "That is not a Studio pairing link. Scan the square in Studio → Settings → Remote, or paste its sprintengine-tailnet:// link.";
+  "That is not a Code Dog pairing link. Scan the square in Code Dog → Settings → Remote, or paste its sprintengine-tailnet:// link.";
 
 /**
  * Is this URL the desktop handing us a pairing, as opposed to an auth callback,

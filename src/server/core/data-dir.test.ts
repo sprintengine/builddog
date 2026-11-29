@@ -56,7 +56,7 @@ test('one core holds the lock; a second is refused by name until the first relea
   assert.equal(second.ok, false)
   assert.ok(!second.ok)
   assert.deepEqual({ role: second.holder.role, pid: second.holder.pid }, { role: 'desktop', pid: 100 })
-  assert.match(second.message, /SprintEngine Studio \(pid 100 on build-box\) has this data directory open/)
+  assert.match(second.message, /Code Dog \(pid 100 on build-box\) has this data directory open/)
 
   first.lock.release()
   first.lock.release()

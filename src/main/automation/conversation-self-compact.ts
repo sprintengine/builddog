@@ -111,14 +111,14 @@ export function createConversationSelfCompact(deps: SelfCompactDeps) {
         ok: false,
         code: 'not_a_chat',
         message:
-          'Your conversation is not a chat here (an agent in a terminal, or a chat that has ended), so Studio cannot compact it. Run your CLI’s own compaction instead, if it has one.',
+          'Your conversation is not a chat here (an agent in a terminal, or a chat that has ended), so Code Dog cannot compact it. Run your CLI’s own compaction instead, if it has one.',
       }
     const cli = cliForConversationProvider(session.providerId) ?? session.providerId
     if (!SELF_COMPACT_CLIS.has(cli))
       return {
         ok: false,
         code: 'cannot_compact',
-        message: `This chat runs ${cli}, which has no compaction Studio can run. Only Claude Code and Codex chats compact.`,
+        message: `This chat runs ${cli}, which has no compaction Code Dog can run. Only Claude Code and Codex chats compact.`,
       }
     const answer = { workspaceId: caller.workspaceId, agentId: caller.agentId, cli }
     // Mid-turn, as an agent asking always is: held for the turn's end. The

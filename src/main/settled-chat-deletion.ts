@@ -350,7 +350,7 @@ function keptDetail(worktree: SettledChatWorktreePlan): string {
     case 'shared':
       return 'Another chat works in it.'
     case 'not-made-here':
-      return 'Studio did not make it.'
+      return 'Code Dog did not make it.'
     case 'other-machine':
       return 'It is on another machine.'
     default:

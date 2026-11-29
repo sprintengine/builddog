@@ -8,7 +8,7 @@
   },
   "tier": "worker",
   "name": "{{displayName}}",
-  "description": "{{displayName}}, an extension for SprintEngine Studio.",
+  "description": "{{displayName}}, an extension for Code Dog.",
   "permissions": ["conversation:own", "chat:draft", "notifications:show"],
   "main": "src/main.ts",
   "background": true,

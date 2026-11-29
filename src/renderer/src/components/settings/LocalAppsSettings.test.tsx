@@ -149,12 +149,12 @@ test('a Studio that is not serving the socket shows its apps but offers no pair 
   status = {
     ...status,
     running: false,
-    lastError: 'The local app socket did not start: Another Studio is already serving this data directory.',
+    lastError: 'The local app socket did not start: Another Code Dog is already serving this data directory.',
   }
   await render()
   expect(button('Pair an app').disabled).toBe(true)
   expect(button('Revoke').disabled).toBe(true)
-  expect(host.textContent).toContain('Pair and revoke apps from the Studio that is serving it.')
+  expect(host.textContent).toContain('Pair and revoke apps from the copy of Code Dog that is serving it.')
 })
 
 test('an app that may give agents tools shows what it offers and how far its tools reach', async () => {

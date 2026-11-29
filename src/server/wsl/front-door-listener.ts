@@ -43,7 +43,7 @@ const MAX_POSIX_SOCKET_PATH = 90
 export function assertFrontDoorBindAddress(host: string): void {
   if (host !== FRONT_DOOR_LOOPBACK_HOST) {
     throw new Error(
-      `The Studio server's front door listens on ${FRONT_DOOR_LOOPBACK_HOST} only; it refused to bind ${JSON.stringify(host)}.`,
+      `The Code Dog server's front door listens on ${FRONT_DOOR_LOOPBACK_HOST} only; it refused to bind ${JSON.stringify(host)}.`,
     )
   }
 }

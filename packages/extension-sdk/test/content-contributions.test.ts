@@ -86,19 +86,19 @@ test('a syntax names a JSON grammar, a dotted scope unique in the extension, and
   ])
 })
 
-test('a keybinding is a modified key bound to an own command or a Studio action', () => {
+test('a keybinding is a modified key bound to an own command or a Code Dog action', () => {
   expect(keybindingProblem('Mod+Shift+K')).toBeNull()
   expect(keybindingProblem('Ctrl+Alt+Enter')).toBeNull()
   expect(keybindingProblem('F6')).toBeNull()
   expect(keybindingProblem('Mod+Alt++')).toBeNull()
   expect(keybindingProblem('K')).toMatch(/modifier other than Shift/)
   expect(keybindingProblem('Shift+K')).toMatch(/modifier other than Shift/)
-  expect(keybindingProblem('Hyper+K')).toMatch(/modifier Studio does not know/)
+  expect(keybindingProblem('Hyper+K')).toMatch(/modifier Code Dog does not know/)
   expect(keybindingProblem('Mod+Mod+K')).toMatch(/twice/)
   expect(keybindingProblem('Mod+KK')).toMatch(/one key/)
 
   expect(issues(manifest({ keybindings: [{ command: 'notes.clear', key: 'Mod+K' }] }))).toEqual([
-    'contributes.keybindings[0].command: names neither a contributed command nor a Studio command action: notes.clear.',
+    'contributes.keybindings[0].command: names neither a contributed command nor a Code Dog command action: notes.clear.',
   ])
   // An own command is declarative, so the extension is declarative too.
   const own = manifest(

@@ -180,7 +180,7 @@ function refuseAnotherChat(context: McpConnectionContext | undefined, key: ChatK
     'forbidden',
     own
       ? "An agent works on its own chat's pull request only, and this names another chat."
-      : 'Only an agent SprintEngine Studio started works on a pull request here, and only on its own chat.',
+      : 'Only an agent Code Dog started works on a pull request here, and only on its own chat.',
   )
 }
 

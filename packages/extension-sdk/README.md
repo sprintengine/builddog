@@ -1,12 +1,12 @@
 # @sprintengine/extension-sdk
 
-The contract, templates and authoring CLI for building **SprintEngine Studio
+The contract, templates and authoring CLI for building **Code Dog
 extensions**: the `extension.json` manifest, its validator and JSON Schema,
 the `mount` / `activate` entry contract, chat conversations with the app's
 agents, brokered secrets and GitHub access, scheduled agents, storage,
 notifications, and signing.
 
-Studio is a home for agent runtimes — Claude Code, Codex and the ACP agents —
+Code Dog is a home for agent runtimes — Claude Code, Codex and the ACP agents —
 and an extension reaches those agents one way: **as chats**. An extension
 starts, drives and reads chat conversations it owns, opens a chat for the
 person with a drafted prompt, or runs a background companion agent. It never
@@ -31,12 +31,12 @@ alone. Node 22.15 or newer.
 npx -p @sprintengine/extension-sdk sprintengine-extension init my-extension --template panel
 cd my-extension
 npm install
-npm run dev          # load extension/ into Studio; it reloads on every save
+npm run dev          # load extension/ into Code Dog; it reloads on every save
 npm run check        # typecheck, tests, then validate and check the extension
 ```
 
 `init <dir> --template <id> [--with <part,...>] [--id <id>] [--name <display name>]`
-scaffolds a project that already loads in Studio and passes its own tests. There is no build step.
+scaffolds a project that already loads in Code Dog and passes its own tests. There is no build step.
 `--sdk-tarball <file>` depends on a local SDK build instead of the npm release
 (for working on the SDK itself). Templates:
 
@@ -44,15 +44,15 @@ scaffolds a project that already loads in Studio and passes its own tests. There
 | --- | --- | --- |
 | `blank` | One small panel: the smallest extension that draws something | `ui` |
 | `panel` | A notes panel, saved in the extension's app state | `ui` |
-| `components` | A checklist panel drawn with Studio's own controls (`"ui": "components"`), kept for each workspace, with its tests and `check` scenarios | `ui` |
+| `components` | A checklist panel drawn with Code Dog's own controls (`"ui": "components"`), kept for each workspace, with its tests and `check` scenarios | `ui` |
 | `door` | A full-window door listing the open workspaces | `ui` |
-| `editor` | A custom editor for `.kv` files: a form of keys and values Studio opens, saves and keeps in step with disk | `ui` |
+| `editor` | A custom editor for `.kv` files: a form of keys and values Code Dog opens, saves and keeps in step with disk | `ui` |
 | `chat-companion` | A worker that starts and follows chats of its own, and a panel to drive it | `worker` |
 | `top-bar-item` | A top bar button opening a focus-timer door | `ui` |
 | `settings-section` | A section in Settings, and a command that opens Settings | `ui` |
 | `backlog-action` | A Backlog item menu command whose worker starts a planning chat per item | `worker` |
 | `file-action` | A Files-tree menu command whose worker files a Backlog item naming the files | `worker` |
-| `mcp-tools` | A worker serving declared tools to any agent through Studio's MCP server | `worker` |
+| `mcp-tools` | A worker serving declared tools to any agent through Code Dog's MCP server | `worker` |
 | `hook-guard` | A worker hooking agents' tool calls: refuses one that matches a rule, and logs each that finishes | `worker` |
 
 Templates combine. `--with` adds parts on top of the one you start from, and
@@ -71,14 +71,14 @@ scripts and devDependencies to `package.json`, and wires an MCP part into
 `activate` in `src/main.ts`. When `activate` is not one of the shapes the
 templates write, `add` says what to call instead.
 
-Studio can do the same from the Extensions door: **Build your own extension**
+Code Dog can do the same from the Extensions door: **Build your own extension**
 opens New chat in extension mode. You name the extension, pick the project it
 goes in and describe it (or start from one of the ideas, one per template);
-Studio scaffolds `<project>/<name>` from the `blank` template and opens a chat
+Code Dog scaffolds `<project>/<name>` from the `blank` template and opens a chat
 on it with the agent you pick, which adds what your description needs. The app
 ships this SDK beside itself, so such a project depends on its own copy,
 `vendor/sprintengine-extension-sdk-<version>.tgz`, by `file:`: `npm install`
-needs no registry, and the project builds against the SDK of the Studio that
+needs no registry, and the project builds against the SDK of the Code Dog that
 made it. Commit `vendor/` with the project.
 
 ### The extension guide
@@ -86,23 +86,23 @@ made it. Commit `vendor/` with the project.
 The working method for an agent building an extension — the project layout,
 which contribution or API to reach for, choosing a tier and permissions, the
 check / side-load loop, signing, and what "waits for approval", "tampered" and "needs
-a newer Studio" mean — is a set of topics in the package's `guide/` folder
+a newer Code Dog" mean — is a set of topics in the package's `guide/` folder
 (`start`, `surfaces`, `manifest`, `permissions`, `rules`, `api-renderer`,
 `api-main`, `conversations`, `brokers`, `styling`, `troubleshooting`,
 `publishing`), listed by `EXTENSION_GUIDE_TOPICS` in
 `@sprintengine/extension-sdk/guide`.
 
-An agent Studio serves reads them with Studio's `extension.guide` tool, and
+An agent Code Dog serves reads them with Code Dog's `extension.guide` tool, and
 `extension.create` makes a new project the way `init` does, answering with the
 `start` topic. A scaffolded project's `AGENTS.md` sends its agent to the
-guide, and to `node_modules/@sprintengine/extension-sdk/guide/` when Studio's
+guide, and to `node_modules/@sprintengine/extension-sdk/guide/` when Code Dog's
 tools are not to hand. Projects carry no copy of it, so they never hold a
 stale one.
 
 ### Project layout
 
 ```
-extension/extension.json  the manifest; extension/ is the folder Studio loads
+extension/extension.json  the manifest; extension/ is the folder Code Dog loads
 extension/src/<name>.ts   a surface, exporting mount(root, studio), loaded as written
 extension/src/main.ts     the worker, exporting activate(studio) (templates that have one)
 test/manifest.ts          extension.json, validated, for your tests
@@ -113,8 +113,8 @@ IDEA.md                   the brief
 
 The scripts: `typecheck`, `test` (`sprintengine-extension test`), `validate`,
 `check` (typecheck, test, then `sprintengine-extension check extension`), `dev`
-(`sprintengine-extension dev watch extension --check --shot …`: Studio loads
-the folder where it is and again on every save), `pack` and `keygen`. Studio
+(`sprintengine-extension dev watch extension --check --shot …`: Code Dog loads
+the folder where it is and again on every save), `pack` and `keygen`. Code Dog
 transpiles TypeScript and JSX as it reads them; a surface imports only its own
 files by relative paths (guide topic `dev-loop`).
 
@@ -143,7 +143,7 @@ in it is relative to that folder.
 ```
 
 - **`tier`** is the most authority the extension needs: `content` (a name and
-  images), `declarative` (commands that run Studio's own commands, menu items
+  images), `declarative` (commands that run Code Dog's own commands, menu items
   and top bar items for them, and the skills, MCP servers and model providers
   it hands agents and chats), `ui` (panels, doors and settings sections drawn
   by its own code, and permissions), `worker` (`main`, background code). Each
@@ -156,9 +156,9 @@ in it is relative to that folder.
   reserved and must be empty.
 - **A ui entry** (`panels[].entry`, `doors[].entry`,
   `settingsSections[].entry`) is a self-contained ESM bundle exporting
-  `mount(root, studio)`. Studio draws the surface in a sandboxed frame of its
+  `mount(root, studio)`. Code Dog draws the surface in a sandboxed frame of its
   own and loads the bundle there, so it bundles everything it imports, React
-  included; Studio shares no React or UI kit with it. `mount` draws into
+  included; Code Dog shares no React or UI kit with it. `mount` draws into
   `root`, calls `studio.ready()` once drawn, and may return a cleanup.
 - **The worker** (`main`) is a CommonJS bundle loaded with Node's `require`,
   exporting `activate(studio)` as a named export or its default. It registers
@@ -166,27 +166,27 @@ in it is relative to that folder.
 - **A command without `action`** runs the worker method of its name
   (`registerMethods`, access `operate`), with an `ExtensionCommandContext`
   saying where it ran and what it was picked on. One with an `action` runs a
-  Studio command and no extension code.
+  Code Dog command and no extension code.
 
-`validateExtensionManifest(raw, { authoring })` is the one validator — Studio,
+`validateExtensionManifest(raw, { authoring })` is the one validator — Code Dog,
 the CLI and the templates all call it. Unknown keys are refused at every
 level. With `authoring: true`, `engines.studio` must cover the newest field
-the manifest uses; extension.json is read from Studio 0.13.0
+the manifest uses; extension.json is read from Code Dog 0.13.0
 (`EXTENSION_MANIFEST_SINCE`). The JSON Schema and the guide's `manifest` topic
 are generated from the validator's field table.
 
-**Install keys.** Studio installs an extension under `<publisher>.<id>`; a
+**Install keys.** Code Dog installs an extension under `<publisher>.<id>`; a
 folder install is `local.<id>`, in `~/.sprintengine/extensions/local.<id>/`
 (`SPRINTENGINE_USER_EXTENSION_ROOT` moves the root). The key is
 `studio.moduleId`, and what approval and storage are keyed by. Ids starting
-`studio-` or `sprintengine-` install only from Studio's own catalogue.
+`studio-` or `sprintengine-` install only from Code Dog's own catalogue.
 
 **Approval.** Anything beyond content runs only once the person approves it in
 Settings → Extensions. The approval names a fingerprint over its permissions,
 tier, worker, background and the digests of every file, so different bytes
 under the same key never inherit it; a new version keeps it when it asks for no
 more access, and asks again when it does. A signature (`extension.sig`) is a
-badge: by a publisher key Studio trusts it shows as verified, and the person
+badge: by a publisher key Code Dog trusts it shows as verified, and the person
 still approves. Changed after signing, it is refused.
 
 ## Testing
@@ -252,8 +252,8 @@ const html = await renderToHtml(createElement(Notes, { studio }))
   `setChatRuntimes` what `listChatRuntimes` answers. `emitted`,
   `notifications`, `startup()` and `shutdown()` cover the rest.
 - **`createFakeFrameStudio({ manifest, main? })`** is the `studio` a surface
-  is handed in its frame, with a fake Studio behind `host.call`: every call is
-  checked as Studio checks it, against the manifest's permissions and against
+  is handed in its frame, with a fake Code Dog behind `host.call`: every call is
+  checked as Code Dog checks it, against the manifest's permissions and against
   what whoever opened the surface holds (`invoker`, every permission unless
   given), and carried out against the same fakes. `studio(surface)` is what
   one `mount` is handed; `mount(entry, surface, root)` runs a ui entry into a
@@ -267,14 +267,14 @@ const html = await renderToHtml(createElement(Notes, { studio }))
   components. It is a server render: no effects run.
 
 A scaffolded project's tests are TypeScript: `npm test` runs every
-`*.test.ts` with `node --test`, TypeScript loaded as written, as Studio loads
+`*.test.ts` with `node --test`, TypeScript loaded as written, as Code Dog loads
 it. `sprintengine-extension check` validates extension.json, builds each
 surface's modules and checks its `mount` export, and activates the worker
 against the fake main host, saying where anything fails at its file and line.
 
 ## What the host provides
 
-Which Studio an extension needs is `engines.studio`. What the running Studio
+Which Code Dog an extension needs is `engines.studio`. What the running Code Dog
 provides *today* is a separate question, and both `studio` objects answer it:
 
 ```ts
@@ -292,7 +292,7 @@ extension may probe for capabilities newer than its SDK.
 ## Permissions
 
 Ask for what the extension touches in `permissions`; only the `ui` and
-`worker` tiers hold any. Studio checks every call your code makes into it at
+`worker` tiers hold any. Code Dog checks every call your code makes into it at
 the host, against two things, and a call goes through only when both hold:
 the permissions the person approved, and what whoever set the call off may do
 themselves (the person, a paired device, another app, an agent). A refused
@@ -500,7 +500,7 @@ if (answer.ok) console.log(answer.text, answer.usage, answer.model)
 `generate` answers one prompt through the person's own agent CLI, headless and
 under its own sign-in: no workspace, no chat tab, nothing in their history.
 `cli` is `claude-code` or `codex`; absent, the runtime the person chose for
-Studio's text generation in Settings, else `claude-code`. `model` absent takes
+Code Dog's text generation in Settings, else `claude-code`. `model` absent takes
 the person's chosen model on their chosen runtime, else the runtime's small
 default (`claude-haiku-5-5`, `gpt-5.6-luna`); `maxOutputTokens` caps the
 answer on Claude Code (Codex has no output cap and ignores it). Declare `agents:generate` and check
@@ -577,9 +577,9 @@ five idle minutes, unless extension.json says `background: true`, which
 starts it when the extension is switched on and keeps it running. A listener
 (`watch`, `subscribe`, `onStatus`, `watchModuleAppState`) lasts only while the
 worker runs: to keep listening across idle periods, set `background: true`.
-Work a call into your worker sets going (a timer) may call Studio only while
+Work a call into your worker sets going (a timer) may call Code Dog only while
 that call lasts; a background worker's own work, from `activate` and its
-startup hooks on, may at any time. Every call into Studio crosses to Studio's
+startup hooks on, may at any time. Every call into Code Dog crosses to Code Dog's
 process: one that answers data answers a promise, and one that answers an
 unsubscriber answers it at once.
 
@@ -591,7 +591,7 @@ unsubscriber answers it at once.
   an `action` run: each with its access (`read` or `operate`), a params
   validator and a handler. Your own methods need no permission.
 - `registerMcpTools(tools)` — serve the tools extension.json declares in
-  `contributes.mcpTools` on Studio's MCP server. A tool not declared is
+  `contributes.mcpTools` on Code Dog's MCP server. A tool not declared is
   refused, and the declaration's `description` and `access` are what agents
   see. Declare `tools:contribute`. An off extension's tools stay listed and answer an
   enable error instead of running.
@@ -609,7 +609,7 @@ unsubscriber answers it at once.
   open is kept and filed when one opens. Check `supports('notifications')`.
 - `emit(topic, payload?)` — an event to your surfaces (below).
 - `ensureSkillInstalled(workspaceRoot, skillId)` / `getSkillStatus(…)` — put
-  one of Studio's own skills in a workspace, or ask without writing. An
+  one of Code Dog's own skills in a workspace, or ask without writing. An
   extension's own skills are `contributes.skills` in its extension.json.
 - `getModuleAppState(key)` (a promise) / `watchModuleAppState(cb)` — the
   extension's app state (what its surfaces and settings section write),
@@ -639,13 +639,13 @@ when a launch token or the tailnet proved who is calling
 ## A surface's `studio`
 
 A panel, door or settings section runs in a sandboxed frame of its own, on
-every client: no Node, no network, and nothing of Studio's window. Its
+every client: no Node, no network, and nothing of Code Dog's window. Its
 `mount(root, studio)` is handed the frame's root and an `ExtensionMountStudio`:
 
 - **`surface`**: `{ point, id, workspaceId? }`, which contribution this is, and
   a panel's workspace.
-- **`host.call(method, params, { signal }?)`**: ask Studio to do one thing.
-  Studio checks each call against the extension's approved permissions and
+- **`host.call(method, params, { signal }?)`**: ask Code Dog to do one thing.
+  Code Dog checks each call against the extension's approved permissions and
   against what the person, device or browser that opened the surface may do;
   a refusal rejects with an `Error` whose `code` says why. The methods
   (`ExtensionFrameMethods`, and their requirements in `EXTENSION_FRAME_METHODS`):
@@ -655,7 +655,7 @@ every client: no Node, no network, and nothing of Studio's window. Its
   `.set`; `files.read` / `.stat` / `.search` / `.write` (inside a workspace's
   folder only, never through a link out of it); `notify`; `toast`;
   `chat.draft`; `tabs.focus`; `doors.open`.
-- **`host.has(method)`**: whether this Studio offers it.
+- **`host.has(method)`**: whether this Code Dog offers it.
 - **`methods<Contract>()`**: the worker's declared methods (below).
 - **`on('push' | 'theme', fn)`** and **`theme`**: the worker's events, and the
   person's theme.
@@ -719,7 +719,7 @@ if (!answer.ok) await studio.host.call('toast', { tone: 'error', message: answer
   menu).
 
 They travel from the frame through the window that drew it to the server the
-extension runs on (`extension.call` on the Studio protocol), as the
+extension runs on (`extension.call` on the Code Dog protocol), as the
 connection of that window.
 
 ## Events (worker → surfaces)
@@ -728,7 +728,7 @@ The worker's `studio.emit(topic, payload?)` pushes to your open surfaces,
 which hear it with `studio.on('push', ({ topic, payload }) => …)`. Only your extension's subscribers receive
 it; one emit reaches every open window, in order per extension. **Nothing is
 replayed**: keep the durable answer readable through a `read` method and let
-the event say "read it again". Payloads must be JSON (they ride the Studio
+the event say "read it again". Payloads must be JSON (they ride the Code Dog
 protocol's `extension.events` stream); delivery pauses while your extension is off.
 
 ## Storage
@@ -813,7 +813,7 @@ write API.
 ## Token usage
 
 `getUsageService(studio).query({ from, to, groupBy })` answers token usage of
-every agent session on this machine: Studio's chats, and the Claude Code and
+every agent session on this machine: Code Dog's chats, and the Claude Code and
 Codex sessions a person ran in a terminal (read from the CLIs' own session
 logs). The twin in a surface is `studio.queryUsage(query)`.
 
@@ -828,12 +828,12 @@ const off = usage.onChanged(() => refreshMyView())
 
 - `groupBy` is any of `day` (local calendar day), `model`, `provider`,
   `workspace` and `session`; without it the query answers one total row.
-- A session a Studio chat ran is counted once: from the CLI's own log when this
+- A session a Code Dog chat ran is counted once: from the CLI's own log when this
   machine has it, under the chat's workspace, agent id and title. A terminal
   session is attributed to the open workspace whose folder holds it (a
   worktree is followed to its repository); `workspaceId` is null otherwise.
 - The service returns tokens; pricing them is your extension's job.
-  `reportedCostUsd` is set only for turns whose tokens come from a Studio
+  `reportedCostUsd` is set only for turns whose tokens come from a Code Dog
   transcript, where the runtime reported a cost.
 - Usage is kept to the hour, so a window is too.
 - Nothing is read at startup. The first query waits for the first read of the
@@ -846,7 +846,7 @@ every agent session on this machine"); check `studio.supports('usage')`.
 
 ## The person's chats (activity)
 
-`getActivityService(studio)` reads the person's Studio chats in every open
+`getActivityService(studio)` reads the person's Code Dog chats in every open
 workspace, read-only:
 
 - `listChats({ from?, to?, workspaceId? })` → `{ workspaceId, agentId, title,
@@ -860,7 +860,7 @@ workspace, read-only:
 It never returns tool calls, tool output, reasoning or attachments, and every
 event is redacted the way the conversation service redacts what it hands
 extensions. Messages the app sent on the person's behalf are not theirs and are
-left out. Chats in closed workspaces, and agent sessions outside Studio, are
+left out. Chats in closed workspaces, and agent sessions outside Code Dog, are
 not covered.
 
 Declare `conversation:read`. Its consent prompt says "Read every chat on
@@ -933,13 +933,13 @@ it does not recognise. `hasFileDropData` is the `dragover`-safe presence check;
 ## Styling a surface
 
 A surface draws with what it bundles: React, another library, or plain DOM.
-Studio puts the person's theme in its frame as CSS custom properties
+Code Dog puts the person's theme in its frame as CSS custom properties
 (`THEME_TOKENS`: `--bg-surface`, `--text-default`, `--text-muted`,
 `--border-subtle`, `--accent-primary` and the rest) and updates them in place,
 plus a small kit stylesheet (`se-heading`, `se-muted`, `se-button`,
 `se-input`, `se-list`, `se-list-row`). Only the names are contract; never copy
 a value as hex. The frame is the surface's own document, so its CSS touches
-nothing of Studio's. The guide's `styling` topic has the details.
+nothing of Code Dog's. The guide's `styling` topic has the details.
 
 ## Signing and packaging
 
@@ -965,9 +965,9 @@ The pieces are exported for tooling: `signExtensionFiles`,
 
 ## Installing
 
-`npm run dev` registers `extension/` with the Studio on this machine as a
-development folder: Studio loads it from where it is, with no copy, and again
-on every save. Studio waits for you to approve it once in Settings →
+`npm run dev` registers `extension/` with the Code Dog on this machine as a
+development folder: Code Dog loads it from where it is, with no copy, and again
+on every save. Code Dog waits for you to approve it once in Settings →
 Extensions; a save keeps the approval unless it asks for more. To install a
 copy instead, `npm run pack` and install the packed folder from Settings →
 Extensions; an update installed that way keeps its approval when it asks for
@@ -990,8 +990,8 @@ always valid for the app:
 ## Versioning
 
 Semver; `4.0.0-beta.1` is the first release of the extension.json format (see
-`CHANGELOG.md`). Which Studio an extension needs is its `engines.studio`,
-not the package version; each field of extension.json says the first Studio
+`CHANGELOG.md`). Which Code Dog an extension needs is its `engines.studio`,
+not the package version; each field of extension.json says the first Code Dog
 that reads it. In the app repository a drift guard
 (`drift/sdk-drift-guard.ts`, `npm run test:sdk:drift`) fails the build
 whenever these declarations diverge from the app's own contracts, and
