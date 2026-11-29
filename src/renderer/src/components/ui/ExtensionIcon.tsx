@@ -44,8 +44,8 @@ export function ExtensionIcon({
    */
   glyph?: string
   /**
-   * A mark we ship ourselves, drawn rather than fetched — SprintEngine's own
-   * extensions wear the frond. It outranks every other source: an id we
+   * A mark we ship ourselves rather than fetch — the app's own extensions
+   * wear the dog. It outranks every other source: an id we
    * recognise is a stronger answer than any URL, and it needs no network.
    */
   mark?: React.ReactNode

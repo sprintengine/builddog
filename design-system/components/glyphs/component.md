@@ -1,8 +1,8 @@
 # Glyphs
 
 The product's icon language: one concept per glyph, drawn in `currentColor`
-line work, sized only by the `--sem-icon-size-*` ramp. The eighty-five SVGs in
-`glyphs/` (close, search, spinner, sprintengine-mark, git-branch, remote-machine,
+line work, sized only by the `--sem-icon-size-*` ramp. The eighty-four SVGs in
+`glyphs/` (close, search, spinner, git-branch, remote-machine,
 schedule, wsl-machine,
 the four `device-*` marks, the six `machine-*` kinds, the composer's six —
 plus, conversation, terminal-agent, attach, plugins, send —
@@ -116,15 +116,19 @@ the registry to point at:
 | `AutomationsWorkspaceTypeIcon` | Schedule dial around a lightning bolt — "on a schedule, do work"        |
 | `FolderTypeIcon`               | The project folder, optionally wearing a workspace's own logo           |
 
-### Product mark (`brand/SprintEngineFrond.tsx`)
+### Product mark (`brand/CodeDogMark.tsx`)
 
-`SprintEngineFrond` is the SprintEngine frond, copied path-for-path from the
-mobile app's generated icon so both products carry one drawing. Two tones:
-`brand` keeps the mark's own ink and rust leaflet, for the fixed-light icon
-chip; `current` draws it in `currentColor` for chrome that inks its own glyphs.
-It is a brand mark, not a workspace type, so the dispatcher never resolves to
-it. The brand accent tokens `--tool-sprintengine` and `--tool-sprintengine-ink`
-stay defined for brand ink on themed chrome; the frond does not read them.
+`CodeDogMark` is the dog from the application icon, cut out of its card: the
+icon's own pixels, not a redrawing, generated with the icons from
+`resources/brand/code-dog.png` by `scripts/generate-icons.js`. It is the one
+mark in the product that is an image rather than `currentColor` line work. The
+art is pixel-styled but not on a true grid, so a vector trace would be a
+second drawing of the same dog, and the figure stays legible down to
+`icon-xs`. A brand mark is not themed: the dog keeps its black fur and white
+strokes in both modes. It is not a workspace type, so the dispatcher never
+resolves to it. The brand accent tokens `--tool-sprintengine` and
+`--tool-sprintengine-ink` stay defined for brand ink on themed chrome; the mark
+does not read them.
 
 ### Device identity (16-grid — `AppIcons.tsx`)
 
@@ -191,7 +195,7 @@ two colours a few pixels apart clash and the line is about the project.
 | `tower`     | `MachineTowerGlyph`     | `glyphs/machine-tower.svg`     | A tall case with two bays                            | A paired Mac Pro                                                |
 | `server`    | `MachineServerGlyph`    | `glyphs/machine-server.svg`    | Three units in one rack, each with its light         | An SSH machine                                                  |
 | `cloud`     | `MachineCloudGlyph`     | `glyphs/machine-cloud.svg`     | A cloud                                              | Chosen by hand                                                  |
-| `container` | `MachineContainerGlyph` | `glyphs/machine-container.svg` | A cube                                               | A container Studio made                                         |
+| `container` | `MachineContainerGlyph` | `glyphs/machine-container.svg` | A cube                                               | A container Code Dog made                                       |
 | `board`     | `MachineBoardGlyph`     | `glyphs/machine-board.svg`     | A board with its chip and two pins                   | Chosen by hand                                                  |
 | `wsl`       | `WslMachineGlyph`       | `glyphs/wsl-machine.svg`       | A window with a title bar and a prompt               | A WSL distribution                                              |
 

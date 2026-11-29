@@ -3,7 +3,7 @@ import React from 'react'
 import type { AppUpdateState } from '../../../../shared/electron-api'
 import { formatRelativeMsAgo } from '../../utils/relativeTime'
 import { ReleaseNotesIcon } from '../AppIcons'
-import SprintEngineFrond from '../brand/SprintEngineFrond'
+import CodeDogMark from '../brand/CodeDogMark'
 import { IconButton, PrimaryButton, RefreshIcon, Spinner, Tooltip } from '../ui'
 import { copy } from '../../../../shared/copy'
 
@@ -122,7 +122,7 @@ export function AppVersionRow({
           a hairline immediately above it was two rules saying one boundary. */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex min-w-0 items-center gap-2.5">
-          <SprintEngineFrond tone="current" className="icon-md shrink-0" />
+          <CodeDogMark className="icon-md shrink-0" />
           <div className="min-w-0">
             <div className="text-body font-medium text-[color:var(--text-strong)]">
               {copy.settings.appVersionRow.sprintEngineStudio}

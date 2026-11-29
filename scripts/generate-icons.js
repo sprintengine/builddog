@@ -2,27 +2,23 @@
 /**
  * Generates app icon files for electron-builder using only Node.js built-ins.
  *
- * Renders the SprintEngine Studio mark: the "se" pair (paper `s`, green `e`)
- * on the app's dark card. The mark itself is NOT drawn here — text needs a font
- * rasterizer, which this script deliberately does not depend on. It is read
- * from `resources/brand/sprintengine-se-mark-1024.png`, the committed master
- * exported from `sprintengine-se-mark.source.html` beside it.
+ * Renders the Code Dog icon: the pixel-art dog at its laptop, on the app's dark
+ * card. The art is `resources/brand/code-dog.png`, committed as it was drawn;
+ * everything else is derived from it here, so changing the icon is replacing
+ * that file (and re-measuring ART_DOG_BOX) and running this script.
  *
- * The master is RGB with the card's rounded corners sitting on the source
- * HTML's `#888` page background — an app icon needs real transparency there, or
- * macOS shows a grey square in the Dock. So the rounded rect is re-cut here:
- * coverage is supersampled 4×, fully-inside pixels keep the master's colour,
- * boundary pixels take the card colour at partial alpha, and outside goes fully
- * transparent. The corners are solid card everywhere the mask bites, so no grey
- * fringe survives.
- *
- * Sizes are area-averaged down from the 1024 master in PREMULTIPLIED alpha, so
- * the corner edges stay clean instead of dark-fringed at 16px.
+ * The art is laid onto the card (see artCoverage), the card is cut to the
+ * icon's rounded square with real transparency outside it — or macOS shows a
+ * square in the Dock — and sizes are area-averaged down from the 1024 master
+ * in PREMULTIPLIED alpha, so the corner edges stay clean instead of
+ * dark-fringed at 16px.
  *
  * Output: resources/icon.png (512px), resources/icon.ico (16…256px),
  *         resources/icon.icns (16…1024px), and the same three again as
- *         resources/icon-nightly.* — the mark on a night sky, for the nightly
- *         channel (see buildNightlyMaster).
+ *         resources/icon-nightly.* — the dog on a night sky, for the nightly
+ *         channel (see buildNightlyMaster). Also the full-bleed master the
+ *         phone's icons are cut from, and the cut-out figure the in-app marks
+ *         draw (see the outputs listed under Main).
  */
 
 'use strict'
@@ -66,51 +62,98 @@ function inRoundedRect(x, y, x1, y1, x2, y2, r) {
   return true
 }
 
-// ── Master: the brand PNG with real rounded-corner alpha ──────────────────────
-// The card colour, matching `#0c0c10` in the mark's source HTML. Boundary
-// pixels are painted with this rather than the master's own, whose corner
-// anti-aliasing is blended toward the source page's #888.
-const CARD = [0x0c, 0x0c, 0x10]
-const RADIUS_RATIO = 236 / 1024 // border-radius from the mark's source HTML
+// ── Master: the dog on the app's card ───────────────────────────────────────
+// The art is a 1254 square, white and grey pixel strokes on a near-black ground
+// that is not quite the card's colour. It is cropped around the dog, scaled so
+// the dog spans OCCUPANCY of the icon's width (the share the old lettered mark
+// took, a little more because the dog is a busier figure), and re-laid onto
+// the card: each pixel's brightness above the art's own ground becomes the
+// share of paper ink over the card. That keeps the strokes' greys and leaves
+// no seam where the art's ground met the card.
+const CARD = [0x0c, 0x0c, 0x10] // ref ink-900, the card the old mark stood on
+const PAPER_INK = [0xec, 0xec, 0xec] // paper-100
+const RADIUS_RATIO = 236 / 1024 // the icon's corner, unchanged by the rebrand
 const SS = 4 // coverage supersampling
+const MASTER_SIZE = 1024
+// Where the dog sits in the art: its ink's bounding box, from the ear tips to
+// the desk line, measured once. Moving the art means measuring this again.
+const ART_DOG_BOX = { x0: 213, x1: 1041, y0: 242, y1: 998 }
+const OCCUPANCY = 0.7
+// The art's ground (it wanders up to 11, so 12 clamps all of it to the card)
+// and its brightest ink, as brightness (the largest channel).
+const ART_GROUND = 12
+const ART_INK = 240
 
-function buildMaster(srcPath) {
-  const { width, height, bpp, pixels } = decodePNG(fs.readFileSync(srcPath))
-  if (width !== height) throw new Error(`master must be square, got ${width}×${height}`)
-  const n = width
+// Brightness of the art, area-averaged into a MASTER_SIZE square cut from the
+// art around the dog. Partial source pixels are weighted, as in `resample`.
+function artCoverage(art) {
+  const { width, bpp, pixels } = art
+  const box = ART_DOG_BOX
+  const side = (box.x1 - box.x0) / OCCUPANCY
+  const left = (box.x0 + box.x1) / 2 - side / 2
+  const top = (box.y0 + box.y1) / 2 - side / 2
+  const scale = side / MASTER_SIZE
+  const bright = (sx, sy) => {
+    if (sx < 0 || sy < 0 || sx >= width || sy >= width) return ART_GROUND
+    const i = (sy * width + sx) * bpp
+    return Math.max(pixels[i], pixels[i + 1], pixels[i + 2])
+  }
+  const cov = new Float32Array(MASTER_SIZE * MASTER_SIZE)
+  for (let y = 0; y < MASTER_SIZE; y++) {
+    const y0 = top + y * scale
+    const y1 = y0 + scale
+    for (let x = 0; x < MASTER_SIZE; x++) {
+      const x0 = left + x * scale
+      const x1 = x0 + scale
+      let sum = 0
+      let weight = 0
+      for (let sy = Math.floor(y0); sy < Math.ceil(y1); sy++) {
+        const wy = Math.min(y1, sy + 1) - Math.max(y0, sy)
+        for (let sx = Math.floor(x0); sx < Math.ceil(x1); sx++) {
+          const w = (Math.min(x1, sx + 1) - Math.max(x0, sx)) * wy
+          if (w <= 0) continue
+          sum += bright(sx, sy) * w
+          weight += w
+        }
+      }
+      const v = (sum / weight - ART_GROUND) / (ART_INK - ART_GROUND)
+      cov[y * MASTER_SIZE + x] = Math.min(1, Math.max(0, v))
+    }
+  }
+  return cov
+}
+
+// The dog laid on the card, as a full-bleed RGB square: what the phone's icons
+// are cut from (the iOS icon wants exactly this, iOS cuts its own corners).
+function cardPixels(cov) {
+  const n = MASTER_SIZE
+  const rgb = Buffer.alloc(n * n * 3)
+  for (let i = 0; i < n * n; i++) {
+    for (let c = 0; c < 3; c++) rgb[i * 3 + c] = Math.round(CARD[c] + cov[i] * (PAPER_INK[c] - CARD[c]))
+  }
+  return rgb
+}
+
+// The card cut to the icon's rounded square: fully-inside pixels keep the
+// master's colour, boundary pixels take the card colour at partial alpha, and
+// outside goes fully transparent.
+function buildMaster(rgb) {
+  const n = MASTER_SIZE
   const r = RADIUS_RATIO * n
   const rgba = Buffer.alloc(n * n * 4)
-
   for (let y = 0; y < n; y++) {
     for (let x = 0; x < n; x++) {
       let covered = 0
       for (let sy = 0; sy < SS; sy++) {
         for (let sx = 0; sx < SS; sx++) {
-          const px = x + (sx + 0.5) / SS
-          const py = y + (sy + 0.5) / SS
-          if (inRoundedRect(px, py, 0, 0, n, n, r)) covered++
+          if (inRoundedRect(x + (sx + 0.5) / SS, y + (sy + 0.5) / SS, 0, 0, n, n, r)) covered++
         }
       }
+      if (covered === 0) continue
       const o = (y * n + x) * 4
-      if (covered === 0) {
-        rgba[o] = 0
-        rgba[o + 1] = 0
-        rgba[o + 2] = 0
-        rgba[o + 3] = 0
-        continue
-      }
-      if (covered === SS * SS) {
-        const i = (y * n + x) * bpp
-        rgba[o] = pixels[i]
-        rgba[o + 1] = pixels[i + 1]
-        rgba[o + 2] = pixels[i + 2]
-        rgba[o + 3] = 255
-      } else {
-        rgba[o] = CARD[0]
-        rgba[o + 1] = CARD[1]
-        rgba[o + 2] = CARD[2]
-        rgba[o + 3] = Math.round((covered / (SS * SS)) * 255)
-      }
+      const full = covered === SS * SS
+      for (let c = 0; c < 3; c++) rgba[o + c] = full ? rgb[(y * n + x) * 3 + c] : CARD[c]
+      rgba[o + 3] = Math.round((covered / (SS * SS)) * 255)
     }
   }
   return { size: n, rgba }
@@ -196,35 +239,99 @@ function buildICNS(icons) {
   return Buffer.concat([magic, fileLen, body])
 }
 
-// ── Nightly: the same mark on a night sky ────────────────────────────────────
+// ── Nightly: the same dog on a night sky ─────────────────────────────────────
 // A nightly build updates itself several times a day and can sit on the same
 // machine as a stable one, so it is worth telling apart in the Dock or the
-// taskbar at a glance. The mark, the silhouette and the icon grid are the
-// stable icon's, untouched; only the card's ground changes, from the flat ink
-// card to the night sky the nightly splash opens on (scripts/brand/night-sky.js).
+// taskbar at a glance. The dog, the silhouette and the icon grid are the stable
+// icon's, untouched; only the card's ground changes, from the flat ink card to
+// the night sky the nightly splash opens on (scripts/brand/night-sky.js).
 //
-// The master is the mark's letters anti-aliased onto the flat card, so each
-// pixel is `card + a·(ink − card)` for one of the two inks. Recovering `a`
-// lets the card be swapped for the sky without re-rasterising the letters:
-// `out = pixel + (1 − a)·(sky − card)`, which leaves a letter's solid pixels
-// exactly as they were and moves an edge pixel by the share of card in it.
-const PAPER_INK = [0xec, 0xec, 0xec] // the `s`, paper-100
-const GREEN_INK = [0x3f, 0x94, 0x68] // the `e`, green-500
+// The dog is drawn in light strokes over a dark body, and the body is the
+// card's own colour, so the sky cannot simply replace every card pixel: it
+// would show through the dog's black fur and the laptop's screen. The sky goes
+// only outside the dog's silhouette: its ink closed with a disc of
+// SILHOUETTE_CLOSE pixels (enough to bridge the gaps between strands of fur)
+// and with its holes filled.
+const SILHOUETTE_INK = 0.4 // coverage above which a pixel is the dog's ink
+const SILHOUETTE_CLOSE = 40
 
-function letterCoverage(r, g, b) {
-  const dr = r - CARD[0],
-    dg = g - CARD[1],
-    db = b - CARD[2]
-  if (dr <= 0 && dg <= 0 && db <= 0) return 0
-  // The green ink lifts green well past red; the paper ink lifts all three.
-  const green = dg > 4 && dg - dr > 0.35 * dg
-  const coverage = green
-    ? dg / (GREEN_INK[1] - CARD[1])
-    : (dr + dg + db) / (PAPER_INK[0] - CARD[0] + PAPER_INK[1] - CARD[1] + PAPER_INK[2] - CARD[2])
-  return Math.min(1, Math.max(0, coverage))
+// Squared Euclidean distance from every pixel to the nearest `seed` pixel:
+// the separable lower-envelope transform, one pass over columns, one over rows.
+function squaredDistance(seed, n) {
+  const INF = 1e20
+  const d = new Float64Array(n * n)
+  for (let i = 0; i < n * n; i++) d[i] = seed[i] ? 0 : INF
+  const f = new Float64Array(n)
+  const out = new Float64Array(n)
+  const v = new Int32Array(n)
+  const z = new Float64Array(n + 1)
+  const pass = (get, set) => {
+    for (let q = 0; q < n; q++) f[q] = get(q)
+    let k = 0
+    v[0] = 0
+    z[0] = -INF
+    z[1] = INF
+    for (let q = 1; q < n; q++) {
+      let s = (f[q] + q * q - (f[v[k]] + v[k] * v[k])) / (2 * q - 2 * v[k])
+      while (s <= z[k]) {
+        k--
+        s = (f[q] + q * q - (f[v[k]] + v[k] * v[k])) / (2 * q - 2 * v[k])
+      }
+      k++
+      v[k] = q
+      z[k] = s
+      z[k + 1] = INF
+    }
+    k = 0
+    for (let q = 0; q < n; q++) {
+      while (z[k + 1] < q) k++
+      out[q] = (q - v[k]) ** 2 + f[v[k]]
+    }
+    for (let q = 0; q < n; q++) set(q, out[q])
+  }
+  for (let x = 0; x < n; x++)
+    pass(
+      (q) => d[q * n + x],
+      (q, val) => (d[q * n + x] = val),
+    )
+  for (let y = 0; y < n; y++)
+    pass(
+      (q) => d[y * n + q],
+      (q, val) => (d[y * n + q] = val),
+    )
+  return d
 }
 
-function buildNightlyMaster(master) {
+function dogSilhouette(cov) {
+  const n = MASTER_SIZE
+  const r2 = SILHOUETTE_CLOSE * SILHOUETTE_CLOSE
+  const ink = new Uint8Array(n * n)
+  for (let i = 0; i < n * n; i++) ink[i] = cov[i] > SILHOUETTE_INK ? 1 : 0
+  // Closing: dilate (within r of ink), then erode (farther than r from outside).
+  const toInk = squaredDistance(ink, n)
+  const outside = new Uint8Array(n * n)
+  for (let i = 0; i < n * n; i++) outside[i] = toInk[i] > r2 ? 1 : 0
+  const toOutside = squaredDistance(outside, n)
+  const body = new Uint8Array(n * n)
+  for (let i = 0; i < n * n; i++) body[i] = ink[i] || toOutside[i] > r2 ? 1 : 0
+  // Fill holes: whatever the canvas edge cannot reach without crossing the body.
+  const reached = new Uint8Array(n * n)
+  const stack = []
+  for (let i = 0; i < n; i++) stack.push(i, (n - 1) * n + i, i * n, i * n + n - 1)
+  while (stack.length) {
+    const i = stack.pop()
+    if (reached[i] || body[i]) continue
+    reached[i] = 1
+    const x = i % n
+    if (x > 0) stack.push(i - 1)
+    if (x < n - 1) stack.push(i + 1)
+    if (i >= n) stack.push(i - n)
+    if (i < n * n - n) stack.push(i + n)
+  }
+  return reached
+}
+
+function buildNightlyMaster(master, outsideDog) {
   const { size: n, rgba } = master
   // Fewer, larger stars than the splash plate: at 1024 they are a sky, and the
   // brightest still leave a point at the Dock's 128px.
@@ -232,19 +339,74 @@ function buildNightlyMaster(master) {
   const out = Buffer.from(rgba)
   for (let i = 0; i < n * n; i++) {
     const o = i * 4
-    if (out[o + 3] === 0) continue
+    if (out[o + 3] === 0 || !outsideDog[i]) continue
+    // Outside the dog the pixel is card plus a trace of stray ink, if any; the
+    // sky takes the card's place under that trace.
     const s = i * 3
-    const share = 1 - letterCoverage(out[o], out[o + 1], out[o + 2])
     for (let c = 0; c < 3; c++) {
-      out[o + c] = Math.max(0, Math.min(255, Math.round(out[o + c] + share * (sky[s + c] - CARD[c]))))
+      out[o + c] = Math.max(0, Math.min(255, out[o + c] + sky[s + c] - CARD[c]))
     }
   }
   return { size: n, rgba: out }
 }
 
+// ── The figure: the dog alone, for marks inside the apps ─────────────────────
+// The in-app marks stand the dog on whatever ground they sit on (the rail's
+// canvas, the nightly tile, a list row), the way the old lettered mark stood
+// its letters there, so they want the dog without its card: the card's pixels
+// inside the silhouette, transparent outside, cropped square around the dog.
+function buildFigure(card, outsideDog) {
+  const n = MASTER_SIZE
+  let x0 = n,
+    y0 = n,
+    x1 = 0,
+    y1 = 0
+  for (let y = 0; y < n; y++) {
+    for (let x = 0; x < n; x++) {
+      if (outsideDog[y * n + x]) continue
+      x0 = Math.min(x0, x)
+      x1 = Math.max(x1, x)
+      y0 = Math.min(y0, y)
+      y1 = Math.max(y1, y)
+    }
+  }
+  const side = Math.max(x1 - x0, y1 - y0) + 1
+  const left = Math.round((x0 + x1 + 1 - side) / 2)
+  const top = Math.round((y0 + y1 + 1 - side) / 2)
+  const rgba = Buffer.alloc(side * side * 4)
+  for (let y = 0; y < side; y++) {
+    for (let x = 0; x < side; x++) {
+      const sx = left + x
+      const sy = top + y
+      if (sx < 0 || sy < 0 || sx >= n || sy >= n || outsideDog[sy * n + sx]) continue
+      const i = sy * n + sx
+      const o = (y * side + x) * 4
+      for (let c = 0; c < 3; c++) rgba[o + c] = card[i * 3 + c]
+      rgba[o + 3] = 255
+    }
+  }
+  return { size: side, rgba }
+}
+
 // ── Main ──────────────────────────────────────────────────────────────────────
-const outDir = path.join(__dirname, '..', 'resources')
-const srcPng = path.join(outDir, 'brand', 'sprintengine-se-mark-1024.png')
+const root = path.join(__dirname, '..')
+const outDir = path.join(root, 'resources')
+const artPng = path.join(outDir, 'brand', 'code-dog.png')
+// The dog on the card as a full-bleed square, written beside the art and
+// copied byte for byte to the phone app, whose icons are cut from it
+// (mobile/scripts/generate-brand-icons.mjs).
+const masterOutputs = [
+  path.join(outDir, 'brand', 'code-dog-card-1024.png'),
+  path.join(root, 'mobile', 'scripts', 'brand', 'code-dog-card-1024.png'),
+]
+// The figure at the sizes the apps draw it: the desktop's rail and chips
+// (one file, the browser scales it down) and the phone's header, at 1x–3x.
+const figureOutputs = [
+  { file: path.join(root, 'src', 'renderer', 'src', 'assets', 'brand', 'code-dog-figure.png'), size: 128 },
+  { file: path.join(root, 'mobile', 'src', 'assets', 'brand', 'code-dog-figure.png'), size: 28 },
+  { file: path.join(root, 'mobile', 'src', 'assets', 'brand', 'code-dog-figure@2x.png'), size: 56 },
+  { file: path.join(root, 'mobile', 'src', 'assets', 'brand', 'code-dog-figure@3x.png'), size: 84 },
+]
 fs.mkdirSync(outDir, { recursive: true })
 
 // One ladder: `<name>.png` (512, Linux and the tray), `<name>.ico` (Windows,
@@ -288,11 +450,25 @@ function writeIconSet(master, name) {
   process.stdout.write(`  ✓ resources/${name}.icns  (16, 32, 64, 128, 256, 512, 1024px)\n`)
 }
 
-process.stdout.write(`Generating icons from ${path.relative(path.join(__dirname, '..'), srcPng)}…\n`)
-const master = buildMaster(srcPng)
+process.stdout.write(`Generating icons from ${path.relative(root, artPng)}…\n`)
+const cov = artCoverage(decodePNG(fs.readFileSync(artPng)))
+const card = cardPixels(cov)
+const cardPng = encodePNG(MASTER_SIZE, MASTER_SIZE, card, { channels: 3, filter: 'adaptive' })
+for (const file of masterOutputs) {
+  fs.writeFileSync(file, cardPng)
+  process.stdout.write(`  ✓ ${path.relative(root, file)}  (${MASTER_SIZE}×${MASTER_SIZE}, no alpha)\n`)
+}
+const master = buildMaster(card)
 writeIconSet(master, 'icon')
 // The nightly channel's set. The release workflow puts it in place of the
 // stable set before it packages a nightly (scripts/release/use-channel-icons.mjs).
-writeIconSet(buildNightlyMaster(master), 'icon-nightly')
+const outsideDog = dogSilhouette(cov)
+writeIconSet(buildNightlyMaster(master, outsideDog), 'icon-nightly')
+const figure = buildFigure(card, outsideDog)
+for (const { file, size } of figureOutputs) {
+  fs.mkdirSync(path.dirname(file), { recursive: true })
+  fs.writeFileSync(file, resample(figure, size))
+  process.stdout.write(`  ✓ ${path.relative(root, file)}  (${size}×${size})\n`)
+}
 
 process.stdout.write('Done.\n')

@@ -15,10 +15,9 @@ const WORDMARK_SIZE: Record<WordmarkSize, { fontSize: number; lineHeight: number
 };
 
 /**
- * The product wordmark. The RN counterpart of the desktop's
- * `SprintEngineWordmark` (../multicode/src/renderer/src/components/brand/), which
- * the marketing site also renders, so all three set the name the same way:
- * lowercase, one word, semibold, tight tracking, "engine" in the accent.
+ * The product wordmark. The desktop's launch plate (src/renderer/splash.html)
+ * and the phone's native splash images set the name the same way: lowercase,
+ * one word, semibold, tight tracking, "dog" in the accent.
  *
  * Three properties are load-bearing and are ported deliberately:
  *
@@ -32,10 +31,10 @@ const WORDMARK_SIZE: Record<WordmarkSize, { fontSize: number; lineHeight: number
  *   an image cut from the icon's master, never a mark redrawn beside the name.
  *
  * It appears under the icon on the welcome screen. The chat list's top bar,
- * where it wrapped onto two lines at phone width, wears the "se" monogram
- * instead (`SprintEngineMonogram`), as the desktop's rail does.
+ * where it wrapped onto two lines at phone width, wears the dog instead
+ * (`CodeDogMark`), as the desktop's rail does.
  */
-export function SprintEngineWordmark({ style, size = "title" }: { style?: TextStyle; size?: WordmarkSize }) {
+export function CodeDogWordmark({ style, size = "title" }: { style?: TextStyle; size?: WordmarkSize }) {
   const { colors } = useTheme();
 
   return (
@@ -53,8 +52,8 @@ export function SprintEngineWordmark({ style, size = "title" }: { style?: TextSt
         style,
       ]}
     >
-      sprint
-      <Text style={{ color: colors.accentPrimary }}>engine</Text>
+      code
+      <Text style={{ color: colors.accentPrimary }}>dog</Text>
     </Text>
   );
 }
