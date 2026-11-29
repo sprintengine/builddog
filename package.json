@@ -9,10 +9,10 @@
   "homepage": "https://sprintengine.ai",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/sprintengine/sprintengine.git"
+    "url": "git+https://github.com/sprintengine/builddog.git"
   },
   "bugs": {
-    "url": "https://github.com/sprintengine/sprintengine/issues"
+    "url": "https://github.com/sprintengine/builddog/issues"
   },
   "engines": {
     "node": "^22.13.0 || ^24.0.0 || >=26.0.0"
@@ -291,7 +291,7 @@
     "publish": {
       "provider": "github",
       "owner": "sprintengine",
-      "repo": "sprintengine",
+      "repo": "builddog",
       "releaseType": "release"
     },
     "protocols": [
