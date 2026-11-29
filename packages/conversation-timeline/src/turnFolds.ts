@@ -1,18 +1,15 @@
 import type { TranscriptEntry, TranscriptToolEntry } from './conversationProjection.js'
 import { flattenToolEntries } from './conversationTimeline.js'
 import { stepWentWrong } from './stepOutcome.js'
-import { formatStepDuration } from './stepDuration.js'
-import { proseShownToUser } from './shownProse.js'
 
-// A turn's work rests folded behind one line, the turn now running included:
-// the steps are how the reply was reached, and what is happening now is the
-// working line's to say. Two things are never in it: the agents a turn sent
-// off, which are cards of their own under it (`turnAgentLanes`), and whatever
-// the agent made for the person to look at (`turnShownWork`), which a fold
-// would hide from the one it was made for (owner ruling 2026-10-02).
-export type TurnFold = { kind: 'turn-fold'; id: string; label: string }
-
-type IntermediateText = { text: string; beforeToolUseId: string }
+// A turn reads in the order it happened: what the agent said and thought
+// between its steps is drawn where it said it, and each run of steps between
+// two of those rests folded behind its own line (owner ruling 2026-11-29: the
+// words between steps often carry the answer, and a fold over the whole turn
+// hid them). Two things are never folded with a run: the agents a turn sent
+// off, which are cards of their own (`turnAgentLanes`), and whatever the agent
+// made for the person to look at (`stepShownToUser`), which a fold would hide
+// from the one it was made for (owner ruling 2026-10-02).
 
 /**
  * A step whose result is for the person to look at, not for the agent to work
@@ -52,93 +49,21 @@ export function isFileView(tool: Pick<TranscriptToolEntry, 'name' | 'serverName'
   return studio && /(?:^|__|[./])file[._]view$/u.test(tool.name)
 }
 
-export { proseShownToUser }
-
-/** The agents a turn spawned, drawn as cards outside its fold. */
+/** The agents a turn spawned, drawn as cards outside its runs' folds. */
 export function turnAgentLanes(tools: readonly TranscriptToolEntry[]): TranscriptToolEntry[] {
   return tools.filter((tool) => tool.subagentLane)
 }
 
-/** The turn's steps the fold holds: everything but its agents and what it showed. */
+/** The turn's steps its runs' folds hold: everything but its agents and what it showed. */
 export function turnFoldedSteps(tools: readonly TranscriptToolEntry[]): TranscriptToolEntry[] {
   return tools.filter((tool) => !tool.subagentLane && !stepShownToUser(tool))
 }
 
-/** The prose between steps the fold holds: everything but what shows a picture. */
-export function turnFoldedProse(parts: readonly IntermediateText[] | undefined): IntermediateText[] | undefined {
-  return parts?.filter((part) => !proseShownToUser(part.text))
-}
-
-export type ShownWork =
-  { kind: 'step'; id: string; tool: TranscriptToolEntry } | { kind: 'prose'; id: string; text: string }
-
 /**
- * What the agent made for the person to see while it worked, drawn outside the
- * fold in the order it came: the pictures it generated, and the prose between
- * its steps that carries one.
- */
-export function turnShownWork(
-  tools: readonly TranscriptToolEntry[],
-  parts: readonly IntermediateText[] | undefined,
-): ShownWork[] {
-  const shown: ShownWork[] = []
-  for (const tool of tools) {
-    parts?.forEach((part, index) => {
-      if (part.beforeToolUseId === tool.id && proseShownToUser(part.text))
-        shown.push({ kind: 'prose', id: `prose:${tool.id}:${index}`, text: part.text })
-    })
-    if (!tool.subagentLane && stepShownToUser(tool)) shown.push({ kind: 'step', id: tool.id, tool })
-  }
-  return shown
-}
-
-export function deriveTurnFold(
-  entry: Extract<TranscriptEntry, { kind: 'assistant' }>,
-  tools: TranscriptToolEntry[],
-): TurnFold | null {
-  const steps = turnFoldedSteps(tools)
-  const rows =
-    steps.length +
-    (entry.reasoning.trim() ? 1 : 0) +
-    (entry.reasoningSegments?.length ?? 0) +
-    (turnFoldedProse(entry.intermediateText)?.length ?? 0)
-  // Thinking alone is already one line that opens; folding it would only put a
-  // second line in front of it.
-  if (!steps.length && rows <= 1) return null
-  // An entry without both ends has no honest duration; a missing start read as
-  // 0 would claim the turn ran since 1970.
-  const elapsedMs =
-    entry.startedAt !== undefined && entry.completedAt !== undefined
-      ? entry.completedAt - entry.startedAt
-      : entry.durationMs
-  const duration = elapsedMs === undefined ? '' : formatStepDuration(Math.max(0, elapsedMs))
-  // A turn still running has the working line under it counting its time, so
-  // its fold says only that it is working.
-  const label =
-    entry.status === 'streaming'
-      ? 'Working'
-      : entry.status === 'failed'
-        ? duration
-          ? `Failed after ${duration}`
-          : 'Failed'
-        : entry.status === 'interrupted'
-          ? duration
-            ? `You stopped after ${duration}`
-            : 'You stopped'
-          : duration
-            ? `Worked for ${duration}`
-            : 'Worked'
-  return {
-    kind: 'turn-fold',
-    id: `fold:${entry.turnId}`,
-    label: `${label}${steps.length ? ` · ${steps.length} ${steps.length === 1 ? 'step' : 'steps'}` : ''}`,
-  }
-}
-
-/**
- * How many of the fold's steps went wrong, so a failure inside it still shows
- * on it. Apart from the label because it reads every step: the turn running
- * now is drawn on every token, and its steps change only when a step does.
+ * How many of the turn's folded steps went wrong, so its footer can say so
+ * beside its step count. Apart from the count because it reads every step: the
+ * turn running now is drawn on every token, and its steps change only when a
+ * step does.
  */
 export function turnFoldFailures(tools: readonly TranscriptToolEntry[]): number {
   return flattenToolEntries(turnFoldedSteps(tools).filter((tool) => tool.status !== 'running')).filter(stepWentWrong)

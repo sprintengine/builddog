@@ -41,14 +41,12 @@ import { CHAT_FIND_SEGMENT_ATTRIBUTE, chatFindSegmentKey } from './chatFindSegme
 import { presentToolItem, summarizeToolGroup } from '../../../../../shared/conversation/presentation'
 import type { ConversationToolKind } from '../../../../../shared/conversation-runtime'
 import {
-  deriveTurnFold,
   isFileView,
   isPluginOffer,
+  stepShownToUser,
   turnAgentLanes,
-  turnFoldedProse,
   turnFoldedSteps,
   turnFoldFailures,
-  turnShownWork,
 } from './turnFolds'
 import { formatStepDuration } from './stepDuration'
 import { useLiveRowMotion } from './liveVisibility'
@@ -498,9 +496,10 @@ function UserMessageBody({ id, text }: { id: string; text: string }) {
   )
 }
 
-// One assistant turn: the fold over its work (the steps, and the reasoning and
-// prose that came between them) → what it made for the person to see → the
-// agents it sent off → decisions → prose → meta line. Glyph-led, no avatar bubble; the reading text gets real size,
+// One assistant turn, in the order it happened: what the agent thought and
+// said between its steps, each run of steps folded behind its own line, the
+// agents it sent off, the thinking since its last step → decisions → the reply
+// → meta line. Glyph-led, no avatar bubble; the reading text gets real size,
 // chrome stays small and quiet.
 export function AssistantTurnBlock({
   entry,
@@ -515,41 +514,20 @@ export function AssistantTurnBlock({
   chrome: TimelineChrome
   modelSwitched?: boolean
 }) {
-  const context = useConversationLinkContext()
-  const derivedFold = deriveTurnFold(entry, tools)
-  // Folded until asked for, the turn running now included: the steps are how
-  // the reply was reached, and the working line already says what is
-  // happening (owner ruling 2026-10-02).
-  const [workOpen, setWorkOpen] = useConversationDisclosure(
-    `${context?.workspaceId ?? ''}:${context?.agentId ?? ''}`,
-    `fold:${entry.turnId}`,
-    false,
-  )
-  const foldRegionId = useId()
   // Kept while the tools are, so the cards are not redrawn for each token.
   const lanes = useMemo(() => turnAgentLanes(tools), [tools])
   const failed = useMemo(() => turnFoldFailures(tools), [tools])
-  const foldedSteps = useMemo(() => turnFoldedSteps(tools).length, [tools])
-  const foldedProse = useMemo(() => turnFoldedProse(entry.intermediateText), [entry.intermediateText])
-  const shown = useMemo(() => turnShownWork(tools, entry.intermediateText), [tools, entry.intermediateText])
+  const steps = useMemo(() => turnFoldedSteps(tools).length, [tools])
   const settledReply = entry.status !== 'streaming' && hasReply(entry)
-  // While the turn works its thinking is shown in the open, in one box above
-  // the reply; once it settles the box goes and the thoughts are the fold's.
   const working = entry.status === 'streaming'
-  const thoughts = useMemo(
-    () =>
-      working
-        ? [...(entry.reasoningSegments ?? []).map((segment) => segment.text), entry.reasoning].filter((text) =>
-            text.trim(),
-          )
-        : [],
-    [working, entry.reasoningSegments, entry.reasoning],
-  )
-  const boxed = thoughts.length > 0
-  // The box holds the thinking, so a fold with nothing else under it (its
-  // steps all shown to the person) would open onto nothing: there is none.
-  const fold = boxed && !foldedSteps && !foldedProse?.length ? null : derivedFold
-  const open = !fold || workOpen
+  // While the turn works, its newest stretch of thinking is open in a box
+  // where it happened (owner ruling 2026-11-20): it often says what the agent
+  // is about to do, and what follows assumes the person read it. That is the
+  // thinking since the last step, else the stretch before the latest step that
+  // had one, with the steps after it below. Once the turn settles every stretch
+  // rests closed as "Thought for …".
+  const trailing = entry.reasoning.trim() ? entry.reasoning : ''
+  const boxedSegment = working && !trailing ? latestThoughtBefore(entry.reasoningSegments) : undefined
   const copy = useMessageCopyMenu(
     settledReply
       ? {
@@ -566,61 +544,28 @@ export function AssistantTurnBlock({
       {/* No byline: the tab already says which agent this is, as it does for a
           terminal agent, and the model is on the composer's engine chip. The
           meta line under the reply names it again only after a switch. */}
-      {fold ? (
-        <GhostButton
-          size="inline"
-          tone="subtle"
-          aria-expanded={workOpen}
-          aria-controls={foldRegionId}
-          aria-label={failed ? appCopy.panels.agentChat.timelineRows.failed(fold.label, failed) : undefined}
-          onClick={() => setWorkOpen(!workOpen)}
-          className="group/fold"
-        >
-          {fold.label}
-          {failed ? <span className="text-[color:var(--tone-error)]">· {failed} failed</span> : null}
-          {/* The same turn-to-open chevron every other disclosure in the
-              transcript carries, so the fold reads as one before it is tried. */}
-          <ChevronRightGlyph
-            className={`icon-xs shrink-0 text-[color:var(--text-disabled)] transition-transform group-hover/fold:text-[color:var(--text-subtle)] ${workOpen ? 'rotate-90' : ''}`}
-          />
-        </GhostButton>
+      {tools.length ? (
+        <WorkTimeline
+          tools={tools}
+          live={working}
+          intermediateText={entry.intermediateText}
+          reasoning={entry.reasoningSegments}
+          turnId={entry.turnId}
+          boxedThought={boxedSegment}
+          inTurn
+        />
       ) : null}
-      {/* What the fold opens and closes. The agents and what the agent showed
-          are drawn under it, so the timeline inside leaves them out. */}
-      <div id={foldRegionId}>
-        {open && (foldedSteps || foldedProse?.length || (!boxed && entry.reasoningSegments?.length)) ? (
-          <WorkTimeline
-            tools={tools}
-            live={entry.status === 'streaming'}
-            intermediateText={foldedProse}
-            reasoning={boxed ? undefined : entry.reasoningSegments}
-            turnId={entry.turnId}
-            foldedOnly
-          />
-        ) : null}
-        {/* Thinking since the last step: the whole turn's when it ran none. */}
-        {open && !boxed && entry.reasoning.trim() ? (
-          <ReasoningBlock
-            text={entry.reasoning}
-            duration={
-              entry.reasoningDurationMs !== undefined ? formatStepDuration(entry.reasoningDurationMs) : undefined
-            }
-            live={entry.status === 'streaming' && entry.reasoningLive === true}
-            disclosureId={entry.turnId}
-          />
-        ) : null}
-      </div>
-      {boxed ? <ReasoningBox texts={thoughts} live={entry.reasoningLive === true} disclosureId={entry.turnId} /> : null}
-      {shown.map((item) =>
-        item.kind === 'step' ? (
-          <WorkTimelineStep key={item.id} tool={item.tool} />
-        ) : (
-          <div key={item.id} className="mb-2 min-w-0" {...{ [QUOTE_SOURCE_ATTRIBUTE]: entry.turnId }}>
-            <ConversationMarkdown text={item.text} />
-          </div>
-        ),
-      )}
       {lanes.length > 0 ? <AgentLaneCards lanes={lanes} /> : null}
+      {/* Thinking since the last step: the whole turn's when it ran none. */}
+      {trailing && working ? (
+        <ReasoningBox texts={[trailing]} live={entry.reasoningLive === true} disclosureId={entry.turnId} />
+      ) : trailing ? (
+        <ReasoningBlock
+          text={entry.reasoning}
+          duration={entry.reasoningDurationMs !== undefined ? formatStepDuration(entry.reasoningDurationMs) : undefined}
+          disclosureId={entry.turnId}
+        />
+      ) : null}
       <ResolvedDecisions rows={decisions} className={entry.text.trim() ? 'mb-3' : undefined} />
       {entry.text.trim() ? (
         // The pane's full width, as the composer below it: the column's edges
@@ -647,6 +592,14 @@ export function AssistantTurnBlock({
         // words, never "42s · 10:15" trailing after them.
         <div data-copy-exclude="" className="flex items-center gap-2 text-meta text-[color:var(--text-muted)]">
           {entry.durationMs !== undefined ? <span>{formatStepDuration(entry.durationMs)}</span> : null}
+          {/* What the turn's runs of steps add up to, and what went wrong in
+              them, now that no single line folds the whole turn. */}
+          {steps ? (
+            <span>
+              {steps} {steps === 1 ? 'step' : 'steps'}
+              {failed ? <span className="text-[color:var(--tone-error)]"> · {failed} failed</span> : null}
+            </span>
+          ) : null}
           <TurnMeta entry={entry} modelSwitched={modelSwitched} />
           <MessageTimestamp at={entry.startedAt} />
           {settledReply ? (
@@ -692,10 +645,19 @@ export function AssistantTurnBlock({
   )
 }
 
-// The reply is the answer: the prose after the turn's last step, which is what
-// a person reads as what the agent said. The prose between steps narrates the
-// work, as the steps and the reasoning do, so it stays out with them; a turn
-// that ran no steps is all answer. A follow-up Codex suggests is its label, as
+// The step before which the turn's newest stretch of thinking came, when it
+// has one with words in it.
+function latestThoughtBefore(segments: readonly ReasoningSegment[] | undefined): string | undefined {
+  for (let index = (segments?.length ?? 0) - 1; index >= 0; index--) {
+    if (segments![index].text.trim()) return segments![index].beforeToolUseId
+  }
+  return undefined
+}
+
+// The reply is what a copy of the turn takes: the prose after the turn's last
+// step. The prose between steps is drawn in place, where the agent said it,
+// and copied as any text on the page is; a turn that ran no steps is all
+// answer. A follow-up Codex suggests is its label, as
 // the page shows it. Built when it is copied, not on every render.
 function replyText(entry: Extract<TranscriptEntry, { kind: 'assistant' }>): string {
   return showCodexFollowupLabels(entry.text)
@@ -756,7 +718,8 @@ export const WorkTimeline = memo(function WorkTimeline({
   intermediateText,
   reasoning,
   turnId = '',
-  foldedOnly = false,
+  inTurn = false,
+  boxedThought,
 }: {
   tools: TranscriptToolEntry[]
   live: boolean
@@ -766,10 +729,13 @@ export const WorkTimeline = memo(function WorkTimeline({
   reasoning?: ReasoningSegment[]
   // Scopes each reasoning block's open state to its turn.
   turnId?: string
-  // Inside a turn's fold: its agents and what it showed the person are drawn
-  // under the fold, so their rows are left out, while the prose and reasoning
-  // written before them stay in place.
-  foldedOnly?: boolean
+  // A turn's own work: its agents are cards drawn under it, so their rows are
+  // left out; what it showed the person stands between its runs of steps,
+  // never folded into one; its prose quotes as the turn's.
+  inTurn?: boolean
+  // The step before which the stretch of thinking drawn as the working turn's
+  // open Reasoning box came.
+  boxedThought?: string
 }) {
   const parts = useMemo(
     () => partitionWorkTimeline(tools, intermediateText, reasoning),
@@ -786,23 +752,62 @@ export const WorkTimeline = memo(function WorkTimeline({
     <div className="mb-2" aria-busy={live}>
       {parts.map((part) => (
         <React.Fragment key={part.tools[0].id}>
-          {part.reasoning?.map((segment) => (
-            <ReasoningBlock
-              key={`thought:${segment.beforeToolUseId}`}
-              text={segment.text}
-              duration={segment.durationMs !== undefined ? formatStepDuration(segment.durationMs) : undefined}
-              disclosureId={`${turnId}:${segment.beforeToolUseId}`}
+          {part.reasoning?.map((segment) =>
+            segment.beforeToolUseId === boxedThought ? (
+              <ReasoningBox key={`thought:${segment.beforeToolUseId}`} texts={[segment.text]} disclosureId={turnId} />
+            ) : (
+              <ReasoningBlock
+                key={`thought:${segment.beforeToolUseId}`}
+                text={segment.text}
+                duration={segment.durationMs !== undefined ? formatStepDuration(segment.durationMs) : undefined}
+                disclosureId={`${turnId}:${segment.beforeToolUseId}`}
+              />
+            ),
+          )}
+          {part.text.map((text, index) => (
+            <TimedProse
+              key={index}
+              text={text}
+              at={timesBefore.get(part.tools[0].id)?.[index]}
+              quoteSource={inTurn ? turnId : undefined}
             />
           ))}
-          {part.text.map((text, index) => (
-            <TimedProse key={index} text={text} at={timesBefore.get(part.tools[0].id)?.[index]} />
-          ))}
-          <WorkTimelineGroup tools={foldedOnly ? turnFoldedSteps(part.tools) : part.tools} />
+          {inTurn ? (
+            turnRuns(part.tools).map((run) =>
+              run.shown ? (
+                <WorkTimelineStep key={run.shown.id} tool={run.shown} />
+              ) : (
+                <WorkTimelineGroup key={run.tools[0].id} tools={run.tools} />
+              ),
+            )
+          ) : (
+            <WorkTimelineGroup tools={part.tools} />
+          )}
         </React.Fragment>
       ))}
     </div>
   )
 })
+
+// A part of a turn's steps as it is drawn: its agents left out (they are
+// cards under the turn), and what it showed the person standing on its own
+// between the runs folded around it.
+function turnRuns(
+  tools: readonly TranscriptToolEntry[],
+): ({ shown: TranscriptToolEntry; tools?: never } | { shown?: never; tools: TranscriptToolEntry[] })[] {
+  const runs: ({ shown: TranscriptToolEntry; tools?: never } | { shown?: never; tools: TranscriptToolEntry[] })[] = []
+  for (const tool of tools) {
+    if (tool.subagentLane) continue
+    if (stepShownToUser(tool)) {
+      runs.push({ shown: tool })
+      continue
+    }
+    const last = runs.at(-1)
+    if (last?.tools) last.tools.push(tool)
+    else runs.push({ tools: [tool] })
+  }
+  return runs
+}
 
 // What a collapsed group says about itself: the kind of step it is mostly made
 // of (its glyph) and how many of its steps went wrong, a lane's own steps and a
@@ -909,7 +914,7 @@ export const WorkTimelineStep = memo(function WorkTimelineStep({ tool }: { tool:
   return <ToolRow tool={tool} />
 })
 
-// The agents a turn sent off, one card each, outside the turn's fold: the
+// The agents a turn sent off, one card each, outside its runs of steps: the
 // fan-out is the part of the work worth seeing at a glance. A card opens the
 // agent as a chat of its own in the chat's place, a chat on another machine's
 // as well. Where it cannot be opened, each agent is its lane, which opens in
@@ -1402,16 +1407,9 @@ export function WorkingTimelineRow({
   const detailsId = useId()
   useLiveRowMotion(ref, true)
   const openSubagents = useOpenSubagentsPanel()
-  const context = useConversationLinkContext()
-  // The same disclosure the running turn's fold keeps. Opened, the thinking
-  // and the prose between steps are on screen in full, and the line under the
-  // label would only repeat the newest of them.
-  const [foldOpen] = useConversationDisclosure(
-    `${context?.workspaceId ?? ''}:${context?.agentId ?? ''}`,
-    `fold:${row.turnId ?? ''}`,
-    false,
-  )
-  const thought = foldOpen ? undefined : row.latestThought
+  // Only ever the agent's thinking: what it said between its steps is in the
+  // turn above, in its own words.
+  const thought = row.latestThought
   return (
     <div ref={ref} className="pb-2 pl-0.5 text-meta text-[color:var(--text-muted)]">
       <div className="flex items-baseline gap-2">
@@ -1478,19 +1476,23 @@ export function TimedProse({
   text,
   at,
   className = 'mb-2 min-w-0',
+  quoteSource,
 }: {
   text: string
   at?: number
   className?: string
+  // The turn a passage quoted out of it belongs to.
+  quoteSource?: string
 }) {
+  const quote = quoteSource === undefined ? {} : { [QUOTE_SOURCE_ATTRIBUTE]: quoteSource }
   if (at === undefined)
     return (
-      <div className={className}>
+      <div className={className} {...quote}>
         <ConversationMarkdown text={text} />
       </div>
     )
   return (
-    <div className={`group/conversation ${className}`}>
+    <div className={`group/conversation ${className}`} {...quote}>
       <ConversationMarkdown text={text} />
       <div className="mt-0.5 flex">
         <MessageTimestamp at={at} />

@@ -3,13 +3,12 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 
 import { CliLogo } from "../../components/glyphs/CliLogo";
 import { useSecondsClock } from "../../components/useNow";
-import { MarkdownDocument, type QuoteMark } from "../../components/document/MarkdownDocument";
+import { MarkdownDocument } from "../../components/document/MarkdownDocument";
 import { useTheme, useThemedStyles } from "../../theme/ThemeProvider";
 import { monoFontFamily } from "../../theme/fonts";
 import { fontWeight, iconSize, radius, space, typography, type Theme } from "../../theme/tokens";
 import type {
   AgentLane,
-  FoldPart,
   RowTool,
 } from "../../../../packages/conversation-timeline/src/public";
 import {
@@ -280,13 +279,14 @@ export const ThinkingRow = memo(function ThinkingRow({
 });
 
 /**
- * The thinking of a turn still working, out in the open as the desktop's
- * Reasoning box (owner ruling 2026-11-20): an agent's thinking often says what
- * it is about to do, and its later words assume the person read it. A
- * labelled box of its own, so it never reads as the reply, open until tapped
- * shut; it follows the newest words down unless the person has scrolled up to
- * read. Once the turn settles it is gone, and its stretches rest folded with
- * the steps they led to.
+ * The newest thinking of a turn still working, out in the open where it
+ * happened, as the desktop's Reasoning box (owner ruling 2026-11-20): an
+ * agent's thinking often says what it is about to do, and its later words
+ * assume the person read it. The steps after it come in below it. A labelled
+ * box of its own, so it never reads as the reply, open until tapped shut; it
+ * follows the newest words down unless the person has scrolled up to read.
+ * Once a newer stretch begins, or the turn settles, it rests in its place as a
+ * thinking row.
  */
 export const ReasoningBox = memo(function ReasoningBox({
   texts,
@@ -483,113 +483,6 @@ export function AgentNoticeRow({
           </View>
         </View>
       ) : null}
-    </View>
-  );
-}
-
-/**
- * A turn's work behind one line: "Worked for 2m 14s · 12 steps", with how
- * many steps went wrong in error ink, closed until tapped. Open, it is the
- * turn as it happened: each run of steps, and what the agent said between
- * them. Closed, the pictures the agent generated still show under the line,
- * and so does the step running now, so a working turn is never a blank line.
- */
-export function TurnFold({
-  label,
-  failed,
-  parts,
-  source,
-  live = false,
-  marks,
-}: {
-  label: string;
-  failed: number;
-  parts: FoldPart[];
-  source: StepDetailSource;
-  /** Passages quotes mark in what the turn said. */
-  marks?: readonly QuoteMark[];
-  /** The turn is still running: what it said may still be arriving. */
-  live?: boolean;
-}) {
-  const styles = useThemedStyles(createStyles);
-  const { colors } = useTheme();
-  const [open, setOpen] = useState(false);
-  // Held, so an open turn's prose is not parsed again each time its fold
-  // takes another step.
-  const { onNotice } = source;
-  const onLinkBlocked = useCallback(() => onNotice(copy.phone.conversations.conversationParts.linkCannotBeOpened), [onNotice]);
-  // What the agent showed the person stays out of the fold, a card under its
-  // line whether the fold is open or not, as the desktop draws it.
-  const all = parts.flatMap((part) => (part.kind === "tools" ? part.tools : []));
-  const cards = all.filter((tool) => drawsAsCard(tool, source));
-  const steps = cards.length ? all.filter((tool) => !cards.includes(tool)) : all;
-  const folded = cards.length
-    ? parts
-        .map((part) => (part.kind === "tools" ? { ...part, tools: part.tools.filter((tool) => !cards.includes(tool)) } : part))
-        .filter((part) => part.kind !== "tools" || part.tools.length > 0)
-    : parts;
-  const group = describeToolGroup(steps);
-  const running = steps.filter((tool) => tool.status === "running");
-  return (
-    <View style={styles.steps}>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={failed ? copy.phone.conversations.conversationParts.failed2(label, failed) : label}
-        accessibilityState={{ expanded: open }}
-        hitSlop={space.xs}
-        onPress={() => setOpen(!open)}
-        style={({ pressed }) => [styles.step, pressed ? styles.pressed : null]}
-      >
-        <ToolKindGlyph kind={group.kind} color={failed ? colors.toneError : colors.textSubtle} />
-        <Text numberOfLines={1} style={styles.groupHead}>
-          {label}
-          {failed ? <Text style={styles.errorInk}> · {failed} failed</Text> : null}
-        </Text>
-        <View style={styles.end}>
-          <DisclosureGlyph open={open} color={colors.textDisabled} />
-        </View>
-      </Pressable>
-      {open ? (
-        <View style={styles.rail}>
-          {folded.map((part) =>
-            part.kind === "tools" ? (
-              <ToolGroup key={part.id} tools={part.tools} source={source} />
-            ) : part.kind === "reasoning" ? (
-              // Thinking folded with the work it led to: a step came after it,
-              // so it is never still arriving.
-              <ThinkingRow key={part.id} text={part.text} live={false} onNotice={onNotice} />
-            ) : (
-              <View key={part.id} style={styles.prose}>
-                <MarkdownDocument
-                  body={part.text}
-                  variant="chat"
-                  reply
-                  streaming={live}
-                  onLinkBlocked={onLinkBlocked}
-                  marks={marks}
-                />
-              </View>
-            ),
-          )}
-        </View>
-      ) : (
-        <>
-          {source.images
-            ? steps.map((tool) => {
-                const picture = toolPicture(tool);
-                return picture?.placement === "inline" && source.images ? (
-                  <ConversationPicture key={tool.id} images={source.images} picture={picture} toolUseId={tool.id} />
-                ) : null;
-              })
-            : null}
-          {running.map((tool) => (
-            <ToolStepRow key={tool.id} tool={tool} source={source} />
-          ))}
-        </>
-      )}
-      {cards.map((tool) => (
-        <ShownStepCard key={tool.id} tool={tool} source={source} />
-      ))}
     </View>
   );
 }

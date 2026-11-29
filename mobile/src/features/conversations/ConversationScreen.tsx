@@ -113,7 +113,6 @@ import {
   AgentNoticeRow,
   SideQuestionRow,
   ReasoningBox,
-  TurnFold,
   type StepDetailSource,
 } from "./conversationParts";
 import { markUnreadOffered } from "./chatLifecycleLogic";
@@ -1275,7 +1274,7 @@ export function ConversationScreen({
           onOpenQuote={item.kind === "message" && item.role === "user" ? openSentQuote : undefined}
           onQuoteReply={item.kind === "meta" && canOperate ? quoteReply : undefined}
           marks={
-            (item.kind === "message" && item.role === "assistant") || item.kind === "fold"
+            item.kind === "message" && item.role === "assistant"
               ? item.turn
                 ? marksByTurn.get(item.turn)
                 : undefined
@@ -2163,10 +2162,6 @@ const ConversationItem = memo(function ConversationItem({
       </View>
     );
   }
-  if (row.kind === "fold")
-    return (
-      <TurnFold label={row.label} failed={row.failed} parts={row.parts} source={source} live={streaming} marks={marks} />
-    );
   if (row.kind === "agent")
     return (
       <AgentLaneCard

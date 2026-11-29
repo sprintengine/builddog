@@ -1415,7 +1415,6 @@ export const en = {
         folder: (path: unknown) => `Folder: ${path}`,
         attachedFiles: 'Attached files',
         copyReply: 'Copy reply',
-        failed: (label: unknown, failed: unknown) => `${label}, ${failed} failed`,
         interrupted: 'Interrupted',
         failed2: (summary: unknown, failed: unknown) => `${summary}, ${failed} failed`,
         agents: 'Agents',
@@ -2585,7 +2584,6 @@ export const en = {
         answerTooLongToKeep: 'Answer too long to keep; showing the start.',
         itsReply: (title: unknown) => `${title}. Its reply`,
         itsStartWasCutTo: "Its start was cut to fit; the agent's own chat has the whole reply.",
-        failed2: (label: unknown, failed: unknown) => `${label}, ${failed} failed`,
       },
       // mobile/src/features/conversations/ConversationPlanScreen.tsx
       conversationPlanScreen: {

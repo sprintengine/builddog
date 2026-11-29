@@ -9,11 +9,11 @@
 //
 // What is searched, per row the chat has loaded:
 //   - what the person wrote (their messages, not Studio's notices);
-//   - each reply's final prose, the text under the turn's fold;
+//   - each reply's final prose, the text after the turn's last step;
 //   - each plan the agent proposed, as its card shows it.
 // What is not, in this first cut:
-//   - the steps a turn took and what they printed, and the prose and thinking
-//     written between them, which all live behind the turn's fold;
+//   - the steps a turn took and what they printed, which rest folded, and the
+//     prose and thinking written between them;
 //   - older history the chat has not paged in yet ("Load earlier"). Paging it
 //     all in to answer a keystroke would fetch the whole log on every find; a
 //     person who wants an old turn loads it, and the find picks it up.

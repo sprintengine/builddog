@@ -39,11 +39,8 @@ test("rows come in the order the agent first touched each thing, the Library las
   assert.deepEqual(activity.steps.map((step) => step.tool.id), ["g1"]);
 });
 
-test("a step inside a folded turn counts, and an edit still running is live", () => {
-  const activity = phoneChatActivity(
-    [{ kind: "fold", id: "f1", turn: "t1", label: "Worked", failed: 0, live: true, parts: [{ kind: "tools", id: "p1", tools: [tool("e1", "Write", { kind: "file_write", status: "running", input: { file_path: "a.ts" } })] }] }],
-    [],
-  );
+test("an edit still running is live", () => {
+  const activity = phoneChatActivity([tools("p1", [tool("e1", "Write", { kind: "file_write", status: "running", input: { file_path: "a.ts" } })])], []);
   assert.deepEqual(activity.order, ["changes"]);
   assert.equal(activity.editing, true);
 });
