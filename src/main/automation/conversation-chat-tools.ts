@@ -496,5 +496,5 @@ function headedMessage(chats: ConversationChatControl, context: McpConnectionCon
     title ? `"${title}"` : 'another chat',
     `(workspaceId ${metadata.workspaceId ?? 'unknown'}, agentId ${metadata.agentId})`,
   ].join(' ')
-  return `[Sent by the agent in ${from} through Code Dog, not by the person.]\n\n${message}`
+  return `[Sent by the agent in ${from} through Build Dog, not by the person.]\n\n${message}`
 }

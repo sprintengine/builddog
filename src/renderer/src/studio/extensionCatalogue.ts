@@ -13,7 +13,7 @@ import { windowStudioClient } from './windowStudioClient'
 async function client() {
   const connected = await windowStudioClient()
   if (!connected.supports(STUDIO_EXTENSION_HOST_CAPABILITY))
-    throw new Error('This copy of Code Dog does not run extensions.')
+    throw new Error('This copy of Build Dog does not run extensions.')
   return connected
 }
 

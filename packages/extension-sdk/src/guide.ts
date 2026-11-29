@@ -25,7 +25,7 @@ export const EXTENSION_GUIDE_TOPICS: readonly ExtensionGuideTopic[] = [
   {
     id: 'start',
     summary:
-      'Read first: what an extension is, the project layout, the first steps, the no-build dev loop (npm run dev, approve once, save and read what came back), testing without Code Dog, and what done means.',
+      'Read first: what an extension is, the project layout, the first steps, the no-build dev loop (npm run dev, approve once, save and read what came back), testing without Build Dog, and what done means.',
   },
   {
     id: 'dev-loop',
@@ -35,12 +35,12 @@ export const EXTENSION_GUIDE_TOPICS: readonly ExtensionGuideTopic[] = [
   {
     id: 'surfaces',
     summary:
-      'Which contribution or API adds what to Code Dog (panel, door, command, menu, MCP tool, chat, …), and its tier and permission.',
+      'Which contribution or API adds what to Build Dog (panel, door, command, menu, MCP tool, chat, …), and its tier and permission.',
   },
   {
     id: 'components',
     summary:
-      'Components panels: a panel drawn with Code Dog’s own controls from the tree its module renders. Atoms and persistence, setup, talking to Code Dog, hot reload, testing with mountPanel, check scenarios, the catalogue and its limits.',
+      'Components panels: a panel drawn with Build Dog’s own controls from the tree its module renders. Atoms and persistence, setup, talking to Build Dog, hot reload, testing with mountPanel, check scenarios, the catalogue and its limits.',
   },
   { id: 'manifest', summary: 'extension.json, field by field: tiers, contributions, ids, versions, paths.' },
   { id: 'permissions', summary: 'Every permission, what it allows, and which the host enforces.' },
@@ -60,28 +60,28 @@ export const EXTENSION_GUIDE_TOPICS: readonly ExtensionGuideTopic[] = [
   {
     id: 'hooks',
     summary:
-      'Agent hooks: checking, changing or refusing what agents and Code Dog are about to do (tool calls, prompts, launches, saves), and hearing what they did.',
+      'Agent hooks: checking, changing or refusing what agents and Build Dog are about to do (tool calls, prompts, launches, saves), and hearing what they did.',
   },
   {
     id: 'events',
     summary:
-      "Code Dog's events (workspaces made, removed or changed, agents' status) in a worker and a surface, and the person's terminals from a worker: send, create, read, close, list.",
+      "Build Dog's events (workspaces made, removed or changed, agents' status) in a worker and a surface, and the person's terminals from a worker: send, create, read, close, list.",
   },
   { id: 'conversations', summary: "The extension's own chats, and one-shot text generation." },
   { id: 'brokers', summary: 'API keys and GitHub through the host, never a token in the extension.' },
   {
     id: 'styling',
-    summary: 'Drawing a surface in its frame: plain DOM or JSX, the theme properties, Code Dog’s kit, your own CSS.',
+    summary: 'Drawing a surface in its frame: plain DOM or JSX, the theme properties, Build Dog’s kit, your own CSS.',
   },
   {
     id: 'troubleshooting',
-    summary: 'Code Dog does not list, trust or run the extension: what it shows, the cause, the fix.',
+    summary: 'Build Dog does not list, trust or run the extension: what it shows, the cause, the fix.',
   },
   { id: 'publishing', summary: 'Signing with extension.sig, packing, and handing an extension to others.' },
   {
     id: 'catalogue',
     summary:
-      'Listing an extension in a catalogue: the format, release entries, what Code Dog checks at install, updates, the kill list and install links.',
+      'Listing an extension in a catalogue: the format, release entries, what Build Dog checks at install, updates, the kill list and install links.',
   },
 ]
 

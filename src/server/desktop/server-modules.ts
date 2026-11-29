@@ -90,14 +90,18 @@ export function createServerModules(deps: {
       : {
           ok: false,
           code: 'extension_unavailable',
-          message: `Extension "${request.moduleId}" is not running on this Code Dog.`,
+          message: `Extension "${request.moduleId}" is not running on this Build Dog.`,
         },
   )
   // The host calls an extension's frames make, over the Studio RPC's `extension.call`.
   hub.serveFrameCallsFrom(async (request) =>
     load
       ? load.kernel.callFrameMethod(request)
-      : { ok: false, code: 'unavailable', message: `Extension "${request.moduleId}" is not running on this Code Dog.` },
+      : {
+          ok: false,
+          code: 'unavailable',
+          message: `Extension "${request.moduleId}" is not running on this Build Dog.`,
+        },
   )
   let load: LoadMainModulesResult | null = null
   let gateway: StudioGateway | null = null

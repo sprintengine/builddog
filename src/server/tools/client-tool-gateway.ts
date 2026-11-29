@@ -179,7 +179,7 @@ export function createClientToolGateway(options: {
     const description = definition.builtIn
       ? definition.tool.description
       : [
-          `[From ${definition.title}, an app connected to Code Dog.]`,
+          `[From ${definition.title}, an app connected to Build Dog.]`,
           definition.description,
           definition.tool.description,
         ]

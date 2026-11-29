@@ -27,7 +27,7 @@ export type FileOpener = {
 export function createFilesystemReadHandlers(options: { opener?: FileOpener; projectLogoIo?: ProjectLogoIo } = {}) {
   const { opener } = options
   const os = (): FileOpener => {
-    if (!opener) throw new Error('Opening a file on screen is the desktop window’s, not the Code Dog server’s.')
+    if (!opener) throw new Error('Opening a file on screen is the desktop window’s, not the Build Dog server’s.')
     return opener
   }
   // One resolver per handler set, so the hit cache outlives a single project
@@ -60,7 +60,7 @@ export function createFilesystemReadHandlers(options: { opener?: FileOpener; pro
       }
       if (targetStats.size > MAX_TEXT_FILE_READ_BYTES) {
         throw new Error(
-          `File is too large to open in Code Dog (${formatBytes(targetStats.size)}; limit ${formatBytes(MAX_TEXT_FILE_READ_BYTES)}).`,
+          `File is too large to open in Build Dog (${formatBytes(targetStats.size)}; limit ${formatBytes(MAX_TEXT_FILE_READ_BYTES)}).`,
         )
       }
 
@@ -88,7 +88,7 @@ export function createFilesystemReadHandlers(options: { opener?: FileOpener; pro
       }
       if (targetStats.size > MAX_IMAGE_DATA_URL_BYTES) {
         throw new Error(
-          `Image is too large to preview in Code Dog (${formatBytes(targetStats.size)}; limit ${formatBytes(MAX_IMAGE_DATA_URL_BYTES)}).`,
+          `Image is too large to preview in Build Dog (${formatBytes(targetStats.size)}; limit ${formatBytes(MAX_IMAGE_DATA_URL_BYTES)}).`,
         )
       }
       const content = await readFile(filePath)

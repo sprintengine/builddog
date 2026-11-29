@@ -47,7 +47,7 @@ export type CloudflareDeployResult =
 
 /**
  * Every deployment Studio makes says so first, so a project it finds can be told apart from someone else's.
- * It keeps the name the app had before it was called Code Dog: a machine still on an older build reads
+ * It keeps the name the app had before it was called Build Dog: a machine still on an older build reads
  * the same project, and would take a deployment under the new name for someone else's site.
  */
 export const STUDIO_DEPLOYMENT_PREFIX = 'SprintEngine Studio artifacts'

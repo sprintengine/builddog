@@ -752,7 +752,7 @@ export function createMainKernel(options: MainKernelOptions = {}): MainKernel {
       return {
         ok: false,
         code: 'extension_unavailable',
-        message: `Extension "${request.moduleId}" is not running on this Code Dog: it is not installed, is switched off, or did not load.`,
+        message: `Extension "${request.moduleId}" is not running on this Build Dog: it is not installed, is switched off, or did not load.`,
       }
     }
     if (workers?.serves(request.moduleId)) return workers.callMethod(request)
@@ -1285,13 +1285,13 @@ export function createMainKernel(options: MainKernelOptions = {}): MainKernel {
       },
       registerHooks() {
         throw new Error(
-          `Module "${moduleId}" registered hooks in Code Dog's own process: only an extension's worker serves hooks.`,
+          `Module "${moduleId}" registered hooks in Build Dog's own process: only an extension's worker serves hooks.`,
         )
       },
       events: {
         on() {
           throw new Error(
-            `Module "${moduleId}" listened for Code Dog's events in Code Dog's own process: only an extension's worker hears them.`,
+            `Module "${moduleId}" listened for Build Dog's events in Build Dog's own process: only an extension's worker hears them.`,
           )
         },
       },
@@ -1457,7 +1457,7 @@ export function createMainKernel(options: MainKernelOptions = {}): MainKernel {
       },
       async runCommand(action) {
         if (!isStudioAction(action))
-          throw new Error(`"${String(action)}" is not one of Code Dog's actions an extension may run.`)
+          throw new Error(`"${String(action)}" is not one of Build Dog's actions an extension may run.`)
         // The window whose call this is: the person's, or a paired window, where
         // the action is; and which of its replacement calls asked, when one did.
         const { connectionId, replacementCall } = currentInvoker()
@@ -1471,7 +1471,7 @@ export function createMainKernel(options: MainKernelOptions = {}): MainKernel {
         )
           throw Object.assign(
             new Error(
-              `Extension "${moduleId}" asked to run "${action}" for work no Code Dog window set off, so there is no window to run it in.`,
+              `Extension "${moduleId}" asked to run "${action}" for work no Build Dog window set off, so there is no window to run it in.`,
             ),
             { code: 'no_window' },
           )

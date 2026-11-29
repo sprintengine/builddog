@@ -123,7 +123,7 @@ test('hooks are approved as applying to chats on this computer only', () => {
   const module = view('worker', [])
   ;(module.extension.contributes as Record<string, unknown>).hooks = [{ point: 'agent.tool.before', onError: 'deny' }]
   const text = shown(module)
-  expect(text).toContain('Hooks into what your agents and Code Dog do')
+  expect(text).toContain('Hooks into what your agents and Build Dog do')
   expect(text).toContain('Applies to chats on this computer only, not to chats in WSL or on SSH machines')
 })
 
@@ -136,7 +136,7 @@ test('a command that takes over one of Studio’s actions is named beside the ac
   const text = shown(module)
   expect(text).toContain('Takes over')
   expect(text).toContain('Back through notes runs in place of Go back (recent workspace)')
-  expect(text).toContain('If it fails or is slow, Code Dog runs its own')
+  expect(text).toContain('If it fails or is slow, Build Dog runs its own')
   expect(text).not.toContain('Clear notes runs in place of')
 })
 

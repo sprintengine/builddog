@@ -16,7 +16,7 @@ export class StudioDatabaseError extends Error {
 export class StudioDatabaseDamagedError extends StudioDatabaseError {
   constructor(path: string, cause: unknown) {
     super(
-      `Code Dog's database at ${path} is damaged or is not a SQLite database, so Code Dog cannot start. To recover, quit Code Dog and move that file, with any -wal and -shm files beside it, out of the folder; or put back a copy (the latest one Code Dog kept is in ${dirname(path)}/database-copies). Code Dog makes a new database at the next start.`,
+      `Build Dog's database at ${path} is damaged or is not a SQLite database, so Build Dog cannot start. To recover, quit Build Dog and move that file, with any -wal and -shm files beside it, out of the folder; or put back a copy (the latest one Build Dog kept is in ${dirname(path)}/database-copies). Build Dog makes a new database at the next start.`,
       { cause },
     )
     this.name = 'StudioDatabaseDamagedError'
@@ -27,7 +27,7 @@ export class StudioDatabaseDamagedError extends StudioDatabaseError {
 export class StudioDatabaseFolderError extends StudioDatabaseError {
   constructor(path: string, detail: string, cause?: unknown) {
     super(
-      `Code Dog cannot keep its database in ${dirname(path)}: ${detail}. That usually means the folder is on a network drive or a share. Start Code Dog with a data folder on a local disk: for the desktop app, set SPRINTENGINE_USER_DATA_DIR before it starts; for a Code Dog server, pass --data-dir.`,
+      `Build Dog cannot keep its database in ${dirname(path)}: ${detail}. That usually means the folder is on a network drive or a share. Start Build Dog with a data folder on a local disk: for the desktop app, set SPRINTENGINE_USER_DATA_DIR before it starts; for a Build Dog server, pass --data-dir.`,
       cause === undefined ? undefined : { cause },
     )
     this.name = 'StudioDatabaseFolderError'
@@ -38,7 +38,7 @@ export class StudioDatabaseFolderError extends StudioDatabaseError {
 export class StudioDatabaseTooNewError extends StudioDatabaseError {
   constructor(path: string, detail: string) {
     super(
-      `Code Dog's database at ${path} was changed by a newer Code Dog (${detail}). Update this Code Dog, or move the database aside to go back to the records as they were before it.`,
+      `Build Dog's database at ${path} was changed by a newer Build Dog (${detail}). Update this Build Dog, or move the database aside to go back to the records as they were before it.`,
     )
     this.name = 'StudioDatabaseTooNewError'
   }

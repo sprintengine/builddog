@@ -57,7 +57,7 @@ async function refuseUnknownGitHubHost(deps: PullRequestToolsDeps, url: string):
   if (await deps.isSignedInGitHubHost(host).catch(() => false)) return null
   return toolError(
     'unknown_github_host',
-    `${host} is not github.com, and the GitHub CLI is not signed in to it on this machine, so Code Dog does not ` +
+    `${host} is not github.com, and the GitHub CLI is not signed in to it on this machine, so Build Dog does not ` +
       `read pull requests there. If it is your company's GitHub, sign in with \`gh auth login --hostname ${host}\` ` +
       'and link it again.',
   )
@@ -120,11 +120,11 @@ export function createPullRequestTools(deps: PullRequestToolsDeps): McpToolRegis
     {
       name: PULL_REQUEST_LINK_TOOL,
       description:
-        "Record a pull request or merge request you just opened as this conversation's, so Code Dog " +
+        "Record a pull request or merge request you just opened as this conversation's, so Build Dog " +
         'shows it on the conversation and follows it until it merges. Call this right after you create one, on any ' +
         'forge (GitHub, GitLab, Gitea, Forgejo, Codeberg, Bitbucket, Azure DevOps, self-hosted or not), with the URL ' +
         'the forge gave you. Link only what you opened: one another conversation linked first stays with it. ' +
-        'Code Dog notices `gh pr create` and `glab mr create` on its own, and linking after those is harmless. ' +
+        'Build Dog notices `gh pr create` and `glab mr create` on its own, and linking after those is harmless. ' +
         'A GitHub address on a host other than github.com is read with the GitHub CLI, so it is accepted only ' +
         'where `gh` is signed in to that host on this machine.',
       inputSchema: {
@@ -151,7 +151,7 @@ export function createPullRequestTools(deps: PullRequestToolsDeps): McpToolRegis
         if (!conversation) {
           return toolError(
             'not_a_conversation',
-            'Only an agent Code Dog started can link a pull request: it is recorded as that ' +
+            'Only an agent Build Dog started can link a pull request: it is recorded as that ' +
               "agent's conversation's.",
           )
         }
@@ -186,7 +186,7 @@ export function createPullRequestTools(deps: PullRequestToolsDeps): McpToolRegis
     {
       name: PULL_REQUEST_WATCH_TOOL,
       description:
-        "Have Code Dog babysit one of this chat's GitHub pull requests. Code Dog reads it every two " +
+        "Have Build Dog babysit one of this chat's GitHub pull requests. Build Dog reads it every two " +
         'minutes and wakes this chat with a message when it needs you: a check failed, all required checks passed, ' +
         'the branch fell behind or conflicts with its base, someone else reviewed or commented (an approval or ' +
         'changes requested is said as such), or it merged or closed. Use this instead of polling, sleeping, ' +
@@ -210,14 +210,14 @@ export function createPullRequestTools(deps: PullRequestToolsDeps): McpToolRegis
         if (!conversation) {
           return toolError(
             'not_a_conversation',
-            'Only an agent Code Dog started can have a pull request watched: the watch wakes that ' + "agent's chat.",
+            'Only an agent Build Dog started can have a pull request watched: the watch wakes that ' + "agent's chat.",
           )
         }
         const key = { workspaceId: conversation.workspaceId, agentId: conversation.agentId }
         if (!deps.isChat(key)) {
           return toolError(
             'not_a_chat',
-            'Code Dog wakes a chat with a watch’s news, and this agent runs in a terminal, which Code Dog does not ' +
+            'Build Dog wakes a chat with a watch’s news, and this agent runs in a terminal, which Build Dog does not ' +
               'type into. Check the pull request with `gh pr checks` and `gh pr view` when you need to.',
           )
         }
@@ -232,14 +232,14 @@ export function createPullRequestTools(deps: PullRequestToolsDeps): McpToolRegis
           watching: true,
           alreadyWatching: outcome.alreadyWatching,
           pullRequest: { url: pullRequest.url, number: pullRequest.number, repository: pullRequest.repoKey },
-          next: 'End your turn now. Code Dog wakes this chat when the pull request needs you.',
+          next: 'End your turn now. Build Dog wakes this chat when the pull request needs you.',
         })
       },
     },
     {
       name: PULL_REQUEST_UNWATCH_TOOL,
       description:
-        "Stop Code Dog watching one of this chat's pull requests (see pull_request.watch). Call it when " +
+        "Stop Build Dog watching one of this chat's pull requests (see pull_request.watch). Call it when " +
         'you hand the work back to the person, so the chat stops waiting on the pull request. The pull request ' +
         "stays the chat's. Leave out the pull request to stop every watch this chat has.",
       inputSchema: {
@@ -253,7 +253,7 @@ export function createPullRequestTools(deps: PullRequestToolsDeps): McpToolRegis
         if (!conversation) {
           return toolError(
             'not_a_conversation',
-            'Only an agent Code Dog started can stop a watch: a watch is its chat’s.',
+            'Only an agent Build Dog started can stop a watch: a watch is its chat’s.',
           )
         }
         const key = { workspaceId: conversation.workspaceId, agentId: conversation.agentId }

@@ -113,7 +113,7 @@ export function installTypeScriptHooks(root: string, options: TypeScriptHookOpti
           const subpath = specifier === name ? '.' : `.${specifier.slice(name.length)}`
           if (FALLBACK_REFUSED_SUBPATHS.has(subpath))
             throw new Error(
-              `${specifier} needs the SDK's own dependencies, which the copy Code Dog lends a worker leaves out: add ${name} to the extension's dependencies to use it.`,
+              `${specifier} needs the SDK's own dependencies, which the copy Build Dog lends a worker leaves out: add ${name} to the extension's dependencies to use it.`,
             )
           const file = packageFile(dir, subpath)
           if (file && isFile(file)) return { url: pathToFileURL(file).href, shortCircuit: true }

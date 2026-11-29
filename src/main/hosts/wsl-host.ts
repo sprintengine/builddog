@@ -303,7 +303,7 @@ export function createWslHost(distro: string, deps: WslHostDeps): ExecutionHost 
 
   async function readHome(): Promise<HostHome> {
     if (!deps.machine) {
-      throw new WslSetupError(`This process cannot reach the Code Dog server in ${distro}.`, {
+      throw new WslSetupError(`This process cannot reach the Build Dog server in ${distro}.`, {
         fatal: true,
         code: 'start',
       })
@@ -412,7 +412,7 @@ export function createWslHost(distro: string, deps: WslHostDeps): ExecutionHost 
   async function distributionServer(): Promise<PreparedServer> {
     if (!deps.distribution) {
       throw new WslSetupError(
-        `WSL terminals start where Code Dog's server runs; this process cannot start one in ${distro}.`,
+        `WSL terminals start where Build Dog's server runs; this process cannot start one in ${distro}.`,
         {
           fatal: true,
           code: 'start',
@@ -423,13 +423,13 @@ export function createWslHost(distro: string, deps: WslHostDeps): ExecutionHost 
       await deps.distribution.connect(distro)
     if (!agentStateSocket) {
       throw new WslSetupError(
-        `The Code Dog server in ${distro} could not open the socket its terminal agents report to, so a terminal agent there would not show what it is doing.`,
+        `The Build Dog server in ${distro} could not open the socket its terminal agents report to, so a terminal agent there would not show what it is doing.`,
         { fatal: false, code: 'start' },
       )
     }
     if (!sessionDir || !pidDir) {
       throw new WslSetupError(
-        `The Code Dog server in ${distro} could not make the private directory a terminal's startup script is written to, so nothing can be started there.`,
+        `The Build Dog server in ${distro} could not make the private directory a terminal's startup script is written to, so nothing can be started there.`,
         { fatal: false, code: 'start' },
       )
     }
@@ -542,7 +542,7 @@ export function createWslHost(distro: string, deps: WslHostDeps): ExecutionHost 
       if (files.length === 0) return
       const server = preparedServer()
       const host = await terminalHost(true)
-      if (!server || !host) throw new Error(`The Code Dog server in ${distro} is not ready for a terminal.`)
+      if (!server || !host) throw new Error(`The Build Dog server in ${distro} is not ready for a terminal.`)
       const write = files.map((file) => {
         const path = sessionRelative(server.sessionDir, file.path)
         if (!path) throw new Error(`${file.path} is not inside the launch directory in ${distro}.`)
@@ -650,7 +650,7 @@ export function createWslHost(distro: string, deps: WslHostDeps): ExecutionHost 
       const probes = requests.map(({ cli, runtime }) => cliProbeRequest(cli, { ...runtime, hostId: id }))
       const asked = probes.flatMap((probe) => ('error' in probe ? [] : [probe]))
       let answers: StudioCliProbeAnswer[] = []
-      let failure: string | null = deps.machine ? null : `This process cannot reach the Code Dog server in ${distro}.`
+      let failure: string | null = deps.machine ? null : `This process cannot reach the Build Dog server in ${distro}.`
       if (asked.length > 0 && deps.machine) {
         try {
           answers = await deps.machine.detectClis(
@@ -667,7 +667,7 @@ export function createWslHost(distro: string, deps: WslHostDeps): ExecutionHost 
         if ('error' in probe) return detectResultFromProbe(probe, { error: probe.error }, id)
         const answer = failure
           ? { error: failure }
-          : (answers[next] ?? { error: `The Code Dog server in ${distro} gave no answer.` })
+          : (answers[next] ?? { error: `The Build Dog server in ${distro} gave no answer.` })
         next += 1
         return detectResultFromProbe(probe, answer, id)
       })

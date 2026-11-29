@@ -32,7 +32,7 @@ test('this machine and a paired one offer no pairing', () => {
 test('a machine with no Studio answering says to turn Remote on there', () => {
   assert.deepEqual(pairRoute(machine({ studio: false })), {
     route: 'unavailable',
-    reason: "Code Dog isn't answering — turn on Remote there",
+    reason: "Build Dog isn't answering — turn on Remote there",
   })
 })
 

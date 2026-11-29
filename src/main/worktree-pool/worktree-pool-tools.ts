@@ -23,7 +23,7 @@ export const WORKTREE_RELEASE_TOOL = 'worktree.release'
 /** The worktree-name rule `agentWorktreePaths` applies, said to the agent. */
 const NAME_DESCRIPTION =
   'A short name for the work, e.g. "fix-login-redirect". The worktree is put on the branch `<prefix>/<name>`, ' +
-  'the prefix being the one set in Code Dog’s Settings ▸ Worktrees (`agent` unless changed, possibly none); the ' +
+  'the prefix being the one set in Build Dog’s Settings ▸ Worktrees (`agent` unless changed, possibly none); the ' +
   'lease answers with the branch it made. It must not exist yet.'
 
 export type WorktreePoolToolsDeps = {
@@ -69,7 +69,7 @@ function callingAgent(context: Parameters<McpToolRegistration['handler']>[1]) {
 }
 
 const NOT_AN_AGENT =
-  'Only an agent Code Dog started can lease a worktree: the worktree is held for that agent and goes ' +
+  'Only an agent Build Dog started can lease a worktree: the worktree is held for that agent and goes ' +
   'back to the pool when the agent is gone.'
 
 export function createWorktreePoolTools(deps: WorktreePoolToolsDeps): McpToolRegistration[] {
@@ -81,11 +81,11 @@ export function createWorktreePoolTools(deps: WorktreePoolToolsDeps): McpToolReg
         '(origin/main, fetched now). Use this instead of `git worktree add` whenever you want to work apart from ' +
         'the checkout you were started in. The worktree may be one an earlier agent used: it is clean and on the ' +
         "default branch, but its ignored files (node_modules, build output, a virtual environment) are that agent's. " +
-        'When the project has turned dependency installs on, Code Dog runs the install before answering if the ' +
+        'When the project has turned dependency installs on, Build Dog runs the install before answering if the ' +
         'lockfile changed; the answer says whether it did, and otherwise run the project install yourself if ' +
         'dependencies are missing or the lockfile changed. Work in the returned path; the worktree stays yours ' +
         'while you exist, and you can give it back early with worktree.release. Once it has sat clean, with ' +
-        'every commit pushed and nothing running in it, while your chat is idle, Code Dog may take it back for ' +
+        'every commit pushed and nothing running in it, while your chat is idle, Build Dog may take it back for ' +
         'another agent: your branch is kept, and if the path is gone when you return, lease a worktree again and ' +
         'check your branch out there.',
       inputSchema: {

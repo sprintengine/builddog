@@ -1,6 +1,6 @@
 # @sprintengine/conversation-timeline
 
-A Code Dog conversation as the rows a view draws, with no React,
+A Build Dog conversation as the rows a view draws, with no React,
 DOM or Electron in it.
 
 - **The projection** folds a conversation's events (the conversation
@@ -8,11 +8,11 @@ DOM or Electron in it.
   steps, the agents a turn spawned, approvals and questions.
 - **The timeline** groups those entries into rows: one per user turn, one
   per reply with its steps and decisions, and the notes between them.
-- **The follower** keeps both current over a Code Dog connection: give it what
+- **The follower** keeps both current over a Build Dog connection: give it what
   follows a conversation (an `@sprintengine/agent-sdk` client's
   `conversations`) and the conversation's address, and read its state.
 
-It is the same code Code Dog's own chat view runs, so a conversation reads the
+It is the same code Build Dog's own chat view runs, so a conversation reads the
 same here as in the app.
 
 ## Use

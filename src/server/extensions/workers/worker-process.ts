@@ -316,7 +316,7 @@ export function startWorkerProcess(options: WorkerProcessOptions): Promise<Worke
                   t: 'host-answer',
                   id,
                   ok: false,
-                  error: { message: `Code Dog's answer could not be sent to the worker: ${String(error)}` },
+                  error: { message: `Build Dog's answer could not be sent to the worker: ${String(error)}` },
                 })
               }
             },

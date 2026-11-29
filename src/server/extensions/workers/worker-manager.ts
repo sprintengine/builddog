@@ -493,7 +493,7 @@ export class ExtensionWorkers implements KernelWorkerPort {
     if (!standing) return `Extension "${id}" is no longer installed, so its worker stopped.`
     if (!standing.runnable) return `Extension "${id}" changed and waits for your approval, so its worker stopped.`
     if (standing.fingerprint !== entry.spec.fingerprint)
-      return `Extension "${id}" changed since its worker started, so the worker stopped; Code Dog loads it again as it is now.`
+      return `Extension "${id}" changed since its worker started, so the worker stopped; Build Dog loads it again as it is now.`
     return null
   }
 
@@ -503,7 +503,7 @@ export class ExtensionWorkers implements KernelWorkerPort {
     if (!entry || this.closed)
       return Promise.reject(
         new Error(
-          `Extension "${moduleId}" is not running on this Code Dog: it is not installed, is switched off, or did not load.`,
+          `Extension "${moduleId}" is not running on this Build Dog: it is not installed, is switched off, or did not load.`,
         ),
       )
     if (entry.state === 'errored' || entry.state === 'stopped')
@@ -522,7 +522,7 @@ export class ExtensionWorkers implements KernelWorkerPort {
     this.backgroundPool.close()
     await Promise.all(
       [...this.entries.values()].map((entry) =>
-        this.stop(entry, 'stopped', 'Code Dog is shutting down, so the worker stopped.'),
+        this.stop(entry, 'stopped', 'Build Dog is shutting down, so the worker stopped.'),
       ),
     )
   }
@@ -570,7 +570,7 @@ export class ExtensionWorkers implements KernelWorkerPort {
     if (!record)
       return `Extension "${entry.spec.extensionId}" is no longer approved (or was uninstalled), so its worker stopped.`
     if (record.fingerprint !== entry.spec.fingerprint)
-      return `Extension "${entry.spec.extensionId}" changed since its worker started, so the worker stopped; Code Dog loads it again as it is now.`
+      return `Extension "${entry.spec.extensionId}" changed since its worker started, so the worker stopped; Build Dog loads it again as it is now.`
     return null
   }
 
@@ -624,8 +624,8 @@ export class ExtensionWorkers implements KernelWorkerPort {
           entry,
           'waiting',
           resident(spec)
-            ? `Waiting to start: ${pool.capacity} extensions already run in the background, the most Code Dog runs at once (one that hooks Code Dog's actions is kept running there too). ${spec.background ? '' : 'Until it starts, its hooks pass, or refuse where it says it refuses when it fails. '}It starts when one of them is switched off.`
-            : `Waiting to start: ${pool.capacity} extension workers are running, the most Code Dog runs at once. It starts when one of them stops.`,
+            ? `Waiting to start: ${pool.capacity} extensions already run in the background, the most Build Dog runs at once (one that hooks Build Dog's actions is kept running there too). ${spec.background ? '' : 'Until it starts, its hooks pass, or refuse where it says it refuses when it fails. '}It starts when one of them is switched off.`
+            : `Waiting to start: ${pool.capacity} extension workers are running, the most Build Dog runs at once. It starts when one of them stops.`,
         )
       entry.slot = await pool.acquire(signal)
     }
@@ -797,7 +797,7 @@ export class ExtensionWorkers implements KernelWorkerPort {
     if (!Array.isArray(points)) throw new Error('registerHooks takes the points it serves.')
     const batch = new Set<string>()
     for (const point of points) {
-      if (!isExtensionHookPoint(point)) throw new Error(`"${String(point)}" is not a hook point Code Dog has.`)
+      if (!isExtensionHookPoint(point)) throw new Error(`"${String(point)}" is not a hook point Build Dog has.`)
       if (!(entry.spec.declaredHooks ?? []).some((hook) => hook.point === point))
         throw new Error(
           `Hook "${point}" from extension "${id}" is not listed in its extension.json (contributes.hooks).`,
@@ -1074,7 +1074,7 @@ export class ExtensionWorkers implements KernelWorkerPort {
       // goes with it. The log keeps the whole of it.
       const body = sanitizeNotificationText(
         message,
-        `Extension "${id}"'s worker stopped after it crashed ${entry.restarts === 0 ? 'once' : `${entry.restarts + 1} times`}. Its log, in Code Dog's logs folder under extensions, says why. Switch it off and on again to try once more.`,
+        `Extension "${id}"'s worker stopped after it crashed ${entry.restarts === 0 ? 'once' : `${entry.restarts + 1} times`}. Its log, in Build Dog's logs folder under extensions, says why. Switch it off and on again to try once more.`,
       )
       this.options.notify(id, { severity: 'error', title: `${entry.spec.displayName} stopped working`, body })
       return null
@@ -1117,7 +1117,7 @@ export class ExtensionWorkers implements KernelWorkerPort {
     this.setState(entry, state, message)
     const stopping = (async () => {
       if (proc && session) {
-        const shutdown = session.begin(ownerInvoker(null, 'Code Dog, stopping it'))
+        const shutdown = session.begin(ownerInvoker(null, 'Build Dog, stopping it'))
         await proc.stop(
           shutdown,
           message ?? `Extension "${entry.spec.extensionId}"'s worker was stopped before it answered.`,

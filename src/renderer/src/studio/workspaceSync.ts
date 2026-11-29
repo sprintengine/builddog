@@ -64,7 +64,7 @@ export function workspaceSyncReachable(_member: keyof WorkspaceSyncApi): boolean
   return windowHasStudio()
 }
 
-const UNSERVED = 'This copy of Code Dog does not serve its workspace registry to this window.'
+const UNSERVED = 'This copy of Build Dog does not serve its workspace registry to this window.'
 
 function randomId(): string {
   const crypto = (globalThis as { crypto?: { randomUUID?: () => string } }).crypto

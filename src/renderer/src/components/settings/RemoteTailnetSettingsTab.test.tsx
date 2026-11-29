@@ -81,7 +81,7 @@ test('RemoteTailnetSettingsTab', async () => {
       online: true,
       isSelf: true,
       lastSeenAt: null,
-      studio: { product: 'Code Dog MCP', transportVersion: 1, protocolVersions: [] },
+      studio: { product: 'Build Dog MCP', transportVersion: 1, protocolVersions: [] },
     },
     {
       id: 'n1',
@@ -92,7 +92,7 @@ test('RemoteTailnetSettingsTab', async () => {
       online: true,
       isSelf: false,
       lastSeenAt: SECONDS_AGO_30,
-      studio: { product: 'Code Dog MCP', transportVersion: 1, protocolVersions: [] },
+      studio: { product: 'Build Dog MCP', transportVersion: 1, protocolVersions: [] },
     },
     {
       id: 'n2',

@@ -43,7 +43,7 @@ function performExtensionOpen(
       return {
         ok: false,
         code: 'not_found',
-        message: 'The workspace this Code Dog window shows has no room for another tab: close one and try again.',
+        message: 'The workspace this Build Dog window shows has no room for another tab: close one and try again.',
       }
     }
     return { ok: true, workspaceId: plan.workspaceId }
@@ -76,7 +76,7 @@ export function useExtensionOpenRequests(activeWorkspaceId: string | null): void
         outcome = {
           ok: false,
           code: 'not_found',
-          message: `This Code Dog window could not open it: ${error instanceof Error ? error.message : String(error)}`,
+          message: `This Build Dog window could not open it: ${error instanceof Error ? error.message : String(error)}`,
         }
       }
       window.api.ackExtensionOpen({ requestId: request.requestId, outcome })

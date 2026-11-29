@@ -1085,7 +1085,7 @@ test("the desktop's toolsets are offered to the WSL server, and a second connect
     browser.tools.map((tool) => tool.wireName),
     ['browser.navigate'],
   )
-  assert.equal(browser.offeredBy[0]?.clientName, 'Code Dog (Windows)')
+  assert.equal(browser.offeredBy[0]?.clientName, 'Build Dog (Windows)')
 })
 
 /**
@@ -1163,7 +1163,7 @@ test('a killed server is not taken for a loopback that failed, says it was kille
   await waitFor(() => wsl.status('Ubuntu').state === 'unavailable', 15_000)
   assert.equal(
     wsl.status('Ubuntu').reason,
-    'The Code Dog server in Ubuntu stopped unexpectedly (killed). It starts again with the next message.',
+    'The Build Dog server in Ubuntu stopped unexpectedly (killed). It starts again with the next message.',
   )
   assert.deepEqual(
     logs.filter((line) => /loopback did not work|stdio bridge|reconnecting/u.test(line)),

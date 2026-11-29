@@ -8,7 +8,7 @@
   },
   "tier": "worker",
   "name": "{{displayName}}",
-  "description": "{{displayName}}, an extension for Code Dog.",
+  "description": "{{displayName}}, an extension for Build Dog.",
   "permissions": ["backlog:read", "conversation:own"],
   "main": "src/main.ts",
   "contributes": {

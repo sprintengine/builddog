@@ -49,7 +49,7 @@ function commandId(): string {
 async function served() {
   const client = await windowStudioClient()
   if (!client.supports(STUDIO_ACCESS_CAPABILITY))
-    throw new Error('This copy of Code Dog does not say who may reach it.')
+    throw new Error('This copy of Build Dog does not say who may reach it.')
   return client
 }
 

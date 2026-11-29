@@ -196,7 +196,7 @@ async function openChecked(
   if (writing && inGitFolder(root, real))
     throw new ExtensionFileRefusal(
       'not_permitted',
-      `${shown} is in a .git folder, which Code Dog does not write for an extension.`,
+      `${shown} is in a .git folder, which Build Dog does not write for an extension.`,
     )
   let checked: Stats
   try {
@@ -313,7 +313,7 @@ export async function writeExtensionFile(
     throw new ExtensionFileRefusal('invalid_params', '"content" is base64.')
   let bytes = Buffer.from(content, as)
   const tooLarge = () =>
-    new ExtensionFileRefusal('invalid_params', 'A file Code Dog writes for an extension is at most 4 MiB.')
+    new ExtensionFileRefusal('invalid_params', 'A file Build Dog writes for an extension is at most 4 MiB.')
   if (bytes.byteLength > EXTENSION_FILE_MAX_BYTES) throw tooLarge()
   const parts = partsOf(path)
   const shown = parts.join('/')
@@ -322,7 +322,7 @@ export async function writeExtensionFile(
   if (parts.some((part) => part.toLowerCase() === '.git'))
     throw new ExtensionFileRefusal(
       'not_permitted',
-      `${shown} is in a .git folder, which Code Dog does not write for an extension.`,
+      `${shown} is in a .git folder, which Build Dog does not write for an extension.`,
     )
   const { root, forbidden } = await realRoot(scope)
   // The folder it goes in, by its real path, inside the workspace.
@@ -336,7 +336,7 @@ export async function writeExtensionFile(
   if (inGitFolder(root, folder) || basename(shown).toLowerCase() === '.git')
     throw new ExtensionFileRefusal(
       'not_permitted',
-      `${shown} is in a .git folder, which Code Dog does not write for an extension.`,
+      `${shown} is in a .git folder, which Build Dog does not write for an extension.`,
     )
   let folderChecked: Stats
   try {

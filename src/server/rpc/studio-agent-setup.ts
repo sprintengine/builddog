@@ -30,10 +30,10 @@ export type StudioAgentSetupHandlerOptions = {
   mayName(path: string, asking: Asking): Promise<boolean>
 }
 
-const UNKNOWN_FOLDER = 'That folder is not one Code Dog knows.'
+const UNKNOWN_FOLDER = 'That folder is not one Build Dog knows.'
 
 function onMachine(method: string): string {
-  return `Not available for SSH machines yet (Code Dog's ${method}).`
+  return `Not available for SSH machines yet (Build Dog's ${method}).`
 }
 
 type Refused<C extends 'unavailable' | 'not_found'> = { ok: false; error: { code: C; message: string } }
@@ -49,7 +49,7 @@ function ok<T>(result: T): { ok: true; result: T } {
 
 export function createStudioAgentSetupHandlers(options: StudioAgentSetupHandlerOptions): StudioAgentSetupHandlers {
   const { setup } = options
-  const unserved = (method: StudioAgentSetupMethod) => refuse('unavailable', `This Code Dog does not serve ${method}.`)
+  const unserved = (method: StudioAgentSetupMethod) => refuse('unavailable', `This Build Dog does not serve ${method}.`)
 
   /**
    * Answer from the domain about a workspace the asker may name, or why not.

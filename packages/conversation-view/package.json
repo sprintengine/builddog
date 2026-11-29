@@ -1,7 +1,7 @@
 {
   "name": "@sprintengine/conversation-view",
   "version": "0.1.0",
-  "description": "A Code Dog conversation, read-only, as a React component another app renders over its own Code Dog connection.",
+  "description": "A Build Dog conversation, read-only, as a React component another app renders over its own Build Dog connection.",
   "license": "MIT",
   "type": "module",
   "repository": {

@@ -172,7 +172,7 @@ export function createEmbedStore(options: {
       if (ttl === null) return { ok: false, message: 'An embed lives for a positive number of milliseconds.' }
       // A frozen embed (a snapshot taken at minting) is not built yet.
       if (input.live === false) return { ok: false, message: 'Only live embeds are available in this version.' }
-      if (embeds.length >= MAX_EMBEDS) return { ok: false, message: `Code Dog holds ${MAX_EMBEDS} embeds already.` }
+      if (embeds.length >= MAX_EMBEDS) return { ok: false, message: `Build Dog holds ${MAX_EMBEDS} embeds already.` }
       const token = `mcemb_${randomBytes(32).toString('base64url')}`
       const at = now()
       const stored: StoredEmbed = {

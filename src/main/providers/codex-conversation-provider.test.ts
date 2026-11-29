@@ -2082,7 +2082,7 @@ async function gitCheckout() {
   return root
 }
 const LEASE_LINE =
-  'To work in a separate git worktree, call the Code Dog tool `worktree.lease` from its ' +
+  'To work in a separate git worktree, call the Build Dog tool `worktree.lease` from its ' +
   '`sprintengine-studio` MCP server (and `worktree.release` when done) instead of running `git worktree add`: it ' +
   'gives you a pooled worktree on a fresh branch off the default branch, with dependencies installed when the ' +
   'project has turned that on.'

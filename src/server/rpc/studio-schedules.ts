@@ -45,7 +45,7 @@ export type StudioSchedulesHandlerOptions<A extends Asking = Asking> = {
 }
 
 const unserved = (method: StudioSchedulesMethod) =>
-  ({ ok: false, error: { code: 'unavailable', message: `This Code Dog does not serve ${method}.` } }) as const
+  ({ ok: false, error: { code: 'unavailable', message: `This Build Dog does not serve ${method}.` } }) as const
 
 function answer<T, R, C extends Code>(outcome: StudioSchedulesAnswer<T, C>, shape: (value: T) => R): Answer<R, C> {
   return outcome.ok

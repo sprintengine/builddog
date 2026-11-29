@@ -32,7 +32,7 @@ export type StudioChatStoresHandlerOptions<A extends Asking = Asking> = {
 }
 
 const unserved = (method: StudioChatStoresMethod) =>
-  ({ ok: false, error: { code: 'unavailable', message: `This Code Dog does not serve ${method}.` } }) as const
+  ({ ok: false, error: { code: 'unavailable', message: `This Build Dog does not serve ${method}.` } }) as const
 
 function ok<T>(result: T): { ok: true; result: T } {
   return { ok: true, result }

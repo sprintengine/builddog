@@ -102,7 +102,7 @@ test('catalogueTabs', async () => {
     assert.deepEqual(
       tabs.map((tab) => tab.id),
       [INSTALLED_TAB_ID, STUDIO_SKILL_SOURCE_ID, OFFICIAL_PLUGINS_SKILL_SOURCE_ID, 'github:acme/skills', FOLDER.id],
-      'Installed · Code Dog · Anthropic · the sources you added, in the order you added them',
+      'Installed · Build Dog · Anthropic · the sources you added, in the order you added them',
     )
   })
 

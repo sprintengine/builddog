@@ -158,7 +158,7 @@ const LOCATION_SCHEMA = {
 
 const WORKSPACE_SCHEMA = {
   type: 'string',
-  description: "Only for a connection that is not an agent's own; a Code Dog agent is bound to its workspace.",
+  description: "Only for a connection that is not an agent's own; a Build Dog agent is bound to its workspace.",
 } as const
 
 /**

@@ -50,7 +50,7 @@ export function gateExtensionHostCall(call: ExtensionHostCall): ExtensionHostDec
     return {
       ok: false,
       code: EXTENSION_HOST_REFUSALS.approvalRequired,
-      message: `Extension "${extensionId}" is not approved as it is now, so Code Dog refused "${method}". Approve it in Settings → Extensions.`,
+      message: `Extension "${extensionId}" is not approved as it is now, so Build Dog refused "${method}". Approve it in Settings → Extensions.`,
     }
   if (requirement.extension !== null && !grant.includes(requirement.extension))
     return {

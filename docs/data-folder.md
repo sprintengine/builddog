@@ -1,6 +1,6 @@
 # The data folder and its database
 
-Each Code Dog server keeps its records in its data folder: the desktop's own
+Each Build Dog server keeps its records in its data folder: the desktop's own
 server, each WSL distribution's, each SSH machine's, each standalone server and
 each profile (`data-<profileId>`) has its own. Only the server that holds the
 folder's run lock (`run/studio.lock`) opens it, so there is one writer.
@@ -14,7 +14,7 @@ in `src/server/db/`.
 | Since format | Records                                                                                                                               |
 | ------------ | ------------------------------------------------------------------------------------------------------------------------------------- |
 | 2            | a launched chat's first message, the "always allow" approval rules, the launch notices, the prompts a person sent each terminal agent |
-| 3            | the devices paired with this Code Dog and the machines it is paired with, browser sessions, embeds, linked local servers, apps' toolsets, file views, extension approvals |
+| 3            | the devices paired with this Build Dog and the machines it is paired with, browser sessions, embeds, linked local servers, apps' toolsets, file views, extension approvals |
 | 4            | chat history: each chat's events and command receipts, the chat list's rows, search, the list of turns a stop may have left open, and tools' details and streamed output |
 | 5            | the chat records (the workspace registry: a row per chat, and one for its windows, active chat and revision), the schedules with their runs, scheduled messages, usage-limit resumes |
 
@@ -47,9 +47,9 @@ pool of readers, so a slow disk delays writes without holding up the server.
   and start again.
 - **Migrations.** The layout is a numbered list (`src/server/db/migrations.ts`),
   each run in its own transaction at open and recorded, so a start a crash cut
-  short carries on after the last one that finished. A database a newer Code Dog
+  short carries on after the last one that finished. A database a newer Build Dog
   migrated is refused rather than written on.
-- **One copy.** Before a format step changes the database, Code Dog copies it to
+- **One copy.** Before a format step changes the database, Build Dog copies it to
   `database-copies/studio-before-format-<n>.sqlite` (`VACUUM INTO`), and keeps
   only that latest copy. A step that fails, or that a crash cuts short, is put
   back from it before anything reads the data. The step that makes the database
@@ -120,7 +120,7 @@ you remove them by hand.
 
 An older build is also what switching a nightly install to the stable channel
 can install (the updater allows that one downgrade). A build from before a
-format it does not read either refuses the folder (a Code Dog server) or, for a
+format it does not read either refuses the folder (a Build Dog server) or, for a
 desktop from before the database (format 2), runs on the files the upgrade
 left behind: it cannot be told otherwise, since it was built before the
 database. What it writes to those files is not read when the newer build
@@ -128,7 +128,7 @@ returns, because the newer build reads its database. So after such a
 downgrade, either stay on the older build, or treat what you did there as
 lost when you update again; the steps below are the same either way.
 
-1. Quit Code Dog (or stop the server).
+1. Quit Build Dog (or stop the server).
 2. Move `studio.sqlite`, and any `studio.sqlite-wal` and `studio.sqlite-shm`
    beside it, out of the data folder.
 3. Edit `format.json` to say the format the older build reads, for example

@@ -474,7 +474,7 @@ test('a host with no distribution server prepares no launch, and still reads the
     listed: () => undefined,
     machine: stubWslMachine({ home: () => ({ home: '/home/dev', env: {} }) }),
   })
-  await assert.rejects(host.prepare(), /WSL terminals start where Code Dog's server runs/u)
+  await assert.rejects(host.prepare(), /WSL terminals start where Build Dog's server runs/u)
   assert.equal(host.agentIntegration(), null)
   assert.equal((await host.homeDir())?.host, '/home/dev', 'the home needs no launch')
 })

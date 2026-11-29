@@ -27,7 +27,7 @@ export type CapabilityPermission = string
 // Plain, sentence-case descriptions for the approval: what the person allows.
 const PERMISSION_DESCRIPTIONS: Record<string, string> = {
   'workspace:read': 'See your workspaces, their folders, branches and remotes',
-  'workspace:operate': 'Make workspaces and put Code Dog’s skills in them',
+  'workspace:operate': 'Make workspaces and put Build Dog’s skills in them',
   'conversation:read': 'Read every chat on this machine, including what you and the agents wrote (broad)',
   'backlog:read': 'Read Backlog items',
   'backlog:operate': 'Create Backlog items and change their status, triage, links and metadata',
@@ -130,11 +130,11 @@ function tierApprovalCopy(tier: ExtensionTier, permissions: readonly string[]): 
     case 'content':
       return 'It only carries content, and runs nothing.'
     case 'declarative':
-      return 'It adds commands, menu items and buttons to Code Dog that run Code Dog’s own actions. It runs no code of its own.'
+      return 'It adds commands, menu items and buttons to Build Dog that run Build Dog’s own actions. It runs no code of its own.'
     case 'ui':
-      return 'Its code runs isolated and can do only what you allow below: it has no network of its own, and everything else goes through Code Dog, which checks every call.'
+      return 'Its code runs isolated and can do only what you allow below: it has no network of its own, and everything else goes through Build Dog, which checks every call.'
     case 'worker':
-      return 'Its code runs on this machine with full access: your files, your programs, your network and your accounts. Code Dog checks the calls it makes into Code Dog against what you allow below; its own code is not limited.'
+      return 'Its code runs on this machine with full access: your files, your programs, your network and your accounts. Build Dog checks the calls it makes into Build Dog against what you allow below; its own code is not limited.'
   }
 }
 

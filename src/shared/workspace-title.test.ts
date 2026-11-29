@@ -101,7 +101,7 @@ test('workspace-title', async () => {
       'Build the settings page.',
       '',
       '<host-context>',
-      'The following was supplied by Code Dog, the application hosting this session. It is context about the machine and the project, not part of the user’s request.',
+      'The following was supplied by Build Dog, the application hosting this session. It is context about the machine and the project, not part of the user’s request.',
       '</host-context>',
     ].join('\n')
     assert.equal(deriveWorkspaceTitle(prompt), 'Build the settings page')

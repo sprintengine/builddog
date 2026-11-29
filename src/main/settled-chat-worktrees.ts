@@ -48,7 +48,7 @@ export function createSettledChatWorktreeOps(deps: {
       if (outcome === 'held') {
         return { result: 'kept', detail: 'It has changes, so the pool holds it for you in Settings ▸ Worktrees.' }
       }
-      if (outcome === 'busy') return { result: 'kept', detail: 'Another Code Dog is using its pool.' }
+      if (outcome === 'busy') return { result: 'kept', detail: 'Another Build Dog is using its pool.' }
       return { result: 'kept', detail: 'Something still runs in it; the next cleanup returns it.' }
     },
     removeWorktree: (input) => deps.inventory.removeOther(input),

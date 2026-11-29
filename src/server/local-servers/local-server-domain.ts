@@ -560,7 +560,7 @@ export function createLocalServerDomain(options: LocalServerDomainOptions): Loca
         return {
           ok: false,
           code: 'conflict',
-          message: 'Code Dog did not start this run of the server; the agent that started it can stop it.',
+          message: 'Build Dog did not start this run of the server; the agent that started it can stop it.',
         }
       return { ok: true, stopped: await stopRun(server.id, timing.stopGraceMs) }
     },

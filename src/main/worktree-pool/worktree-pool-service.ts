@@ -318,7 +318,7 @@ export function catchUpResult(outcome: CatchUpOutcome): WorktreePoolActionResult
   if (outcome.kind === 'current') return { ok: true, message: outcome.note }
   if (outcome.kind === 'worked-in') return { ok: true, message: 'Left as it is: it has been worked in.' }
   if (outcome.kind === 'not-found') return { ok: false, message: 'No such lease.' }
-  if (outcome.kind === 'busy') return { ok: false, message: 'Another Code Dog is using this pool.' }
+  if (outcome.kind === 'busy') return { ok: false, message: 'Another Build Dog is using this pool.' }
   return { ok: false, message: outcome.message }
 }
 
@@ -509,7 +509,7 @@ export function createWorktreePoolService(deps: WorktreePoolServiceDeps) {
       holder: 'unreadable lock',
     }))
     pool.instance = result.ok ? 'held' : 'foreign'
-    if (!result.ok) log(`${pool.record.repoRoot}: pool held by another Code Dog (${result.holder})`)
+    if (!result.ok) log(`${pool.record.repoRoot}: pool held by another Build Dog (${result.holder})`)
     else startHeartbeat()
     return result.ok
   }
@@ -613,7 +613,7 @@ export function createWorktreePoolService(deps: WorktreePoolServiceDeps) {
     if (input.kind === 'catch-up') return catchUpResult(await catchUp(ctx, input.leaseId))
     const pool = await poolFor(input.repoRoot, false)
     if (!pool) return { ok: false, message: 'This repository has no worktree pool.' }
-    if (!(await ready(pool))) return { ok: false, message: 'Another Code Dog is using this pool.' }
+    if (!(await ready(pool))) return { ok: false, message: 'Another Build Dog is using this pool.' }
     const slot = slotById(pool, input.slotId)
     if (!slot) return { ok: false, message: 'No such worktree in the pool.' }
     if (input.kind === 'evict') {
@@ -630,7 +630,7 @@ export function createWorktreePoolService(deps: WorktreePoolServiceDeps) {
     if (outcome === 'returned') return { ok: true, message: 'Returned to the pool.' }
     if (outcome === 'held') return { ok: true, message: 'Held: it has changes a person should look at.' }
     if (outcome === 'not-found') return { ok: false, message: 'No such lease.' }
-    if (outcome === 'busy') return { ok: false, message: 'Another Code Dog is using this pool.' }
+    if (outcome === 'busy') return { ok: false, message: 'Another Build Dog is using this pool.' }
     return { ok: false, message: 'Something is running or starting in it; the next sweep returns it.' }
   }
 

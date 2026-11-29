@@ -1209,7 +1209,7 @@ function WorktreeTableRow({
       },
     )
   }
-  const foreign = row.keptBecause?.startsWith('Another copy of Code Dog') === true
+  const foreign = row.keptBecause?.startsWith('Another copy of Build Dog') === true
 
   return (
     <>

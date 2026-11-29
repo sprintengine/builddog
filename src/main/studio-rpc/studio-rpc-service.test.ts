@@ -99,7 +99,7 @@ test('a Studio whose socket is not the live one neither pairs nor revokes', asyn
   await second.start()
   cleanups.push(() => second.stop())
   assert.equal(second.getStatus().running, false)
-  assert.match(second.getStatus().lastError ?? '', /Another Code Dog is already serving/)
+  assert.match(second.getStatus().lastError ?? '', /Another Build Dog is already serving/)
   assert.throws(() => second.offer({ name: 'x', scopes: ['conversation:read'], ceiling: 'manual' }), /not serving/)
   assert.throws(() => second.revoke('sla_1'), /not serving/)
 })

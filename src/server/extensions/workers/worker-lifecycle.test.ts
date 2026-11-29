@@ -106,7 +106,7 @@ test('background workers start when switched on, are not reaped, and past the ca
   await until(() => harness!.workers.status('local.late')?.state === 'waiting', 5_000, 'the second to wait')
   assert.match(
     harness.workers.status('local.late')?.message ?? '',
-    /1 extensions already run in the background, the most Code Dog runs at once/,
+    /1 extensions already run in the background, the most Build Dog runs at once/,
   )
   await harness.workers.reapIdle(Date.now() + 60_000)
   assert.equal(harness.workers.status('local.early')?.state, 'running', 'a background worker is never reaped')

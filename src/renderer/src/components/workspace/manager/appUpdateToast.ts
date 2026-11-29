@@ -28,7 +28,7 @@ export const APP_UPDATE_TOAST_ID = 'app-update:ready'
 // start-up check raised in the same breath.
 export const APP_UPDATE_OUTCOME_TOAST_ID = 'app-update:outcome'
 
-const APP_NAME = 'Code Dog'
+const APP_NAME = 'Build Dog'
 
 type Phase = 'ready' | 'installing' | 'refused'
 

@@ -603,7 +603,7 @@ test('a Studio this client cannot talk to is still reached for its updates, and 
       assert.deepEqual(error.studio, { protocolVersion: 3, minProtocolVersion: 2 })
       assert.deepEqual(presentStudioFailure(error), {
         kind: 'client-outdated',
-        message: 'This Code Dog needs Code Dog protocol 2 or newer, and this app speaks 1. Update this app.',
+        message: 'This Build Dog needs Build Dog protocol 2 or newer, and this app speaks 1. Update this app.',
       })
       return true
     },

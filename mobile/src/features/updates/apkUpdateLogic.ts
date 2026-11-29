@@ -39,7 +39,7 @@
 
 import { copy as appCopy } from "../../../../src/shared/copy";
 
-export const APP_NAME = "Code Dog";
+export const APP_NAME = "Build Dog";
 export const PACKAGE_NAME = "ai.sprintengine.mobile";
 
 /** The repository and the one release tag the phone build is published on. */
@@ -52,14 +52,14 @@ export const UPDATE_MANIFEST_URL = `${UPDATE_DOWNLOAD_PREFIX}${UPDATE_MANIFEST_N
 
 /**
  * The repositories whose release may serve the APK. The repository is being
- * renamed to sprintengine/codedog, and from then on the publish job writes
+ * renamed to sprintengine/builddog, and from then on the publish job writes
  * download URLs under the new name, which a phone that knew only the old one
  * would refuse, so it never updated again. GitHub redirects the old name, so
  * the manifest is still fetched from UPDATE_MANIFEST_URL. Two names, spelled
  * out: a pattern over the owner or the repository would let in a release
  * someone else publishes.
  */
-export const UPDATE_DOWNLOAD_REPOSITORIES = ["sprintengine/sprintengine", "sprintengine/codedog"] as const;
+export const UPDATE_DOWNLOAD_REPOSITORIES = ["sprintengine/sprintengine", "sprintengine/builddog"] as const;
 export const UPDATE_DOWNLOAD_PREFIXES = UPDATE_DOWNLOAD_REPOSITORIES.map(
   (repository) => `https://github.com/${repository}/releases/download/${UPDATE_TAG}/`,
 );

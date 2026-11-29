@@ -108,7 +108,7 @@ export type AgentSkillsApi = {
 }
 
 const UNSERVED =
-  'This copy of Code Dog is older than this app and does not serve skills, design systems or cards. Update it to use them here.'
+  'This copy of Build Dog is older than this app and does not serve skills, design systems or cards. Update it to use them here.'
 
 function randomId(): string {
   const crypto = (globalThis as { crypto?: { randomUUID?: () => string } }).crypto

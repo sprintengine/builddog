@@ -1,8 +1,8 @@
-# Code Dog in Docker, for test agents
+# Build Dog in Docker, for test agents
 
-Independent instances of Code Dog, each in its own container with its own data, for agents
+Independent instances of Build Dog, each in its own container with its own data, for agents
 that test the app by driving its window over the Chrome DevTools Protocol (CDP), several at a time.
-Containers also stand in for the machines Code Dog reaches: an SSH machine, and a second desktop on a
+Containers also stand in for the machines Build Dog reaches: an SSH machine, and a second desktop on a
 tailnet to pair with.
 
 Nothing here is used by the app or its test suites; it is a tool for hands-on testing.
@@ -46,7 +46,7 @@ For each desktop `up` prints:
 
 - **CDP**: `http://127.0.0.1:<port>`, for `chromium.connectOverCDP`. The primary window is the page
   whose URL has `windowId=primary`.
-- **server**: Code Dog's tailnet listener, the Code Dog protocol endpoint phones and paired desktops use
+- **server**: Build Dog's tailnet listener, the Build Dog protocol endpoint phones and paired desktops use
   (`/tailnet/v1/health` answers without a token). It is on in every topology.
 - **main inspector**: the Electron main process's Node inspector, for stubbing what the window
   cannot reach (a native dialog, a notification).
@@ -89,7 +89,7 @@ may use 1.5 GB and 2 CPUs (`STUDIO_DOCKER_MEMORY`, `STUDIO_DOCKER_CPUS` when run
 ### Chats without an account
 
 No container gets any credential. Chats run on a stand-in agent CLI, `tests/docker/bin/opencode`,
-which Code Dog finds on the PATH as OpenCode and drives over the Agent Client Protocol as it drives
+which Build Dog finds on the PATH as OpenCode and drives over the Agent Client Protocol as it drives
 the real one. New chat offers it as the engine. It answers:
 
 | Message | Reply |
@@ -111,19 +111,19 @@ harness never sets one itself.
 `build-box` is on the stack's network. In the desktop, Settings ▸ Agents ▸ SSH machines is already on
 (`ssh-machines-preview.json` in the profile), so Settings ▸ Machines takes `dev@build-box`. The
 desktop's own key is admitted there, and `known_hosts` is empty, so the first connection asks to
-trust the machine, as it would for a person. The password `devpass` works too. Code Dog installs its
+trust the machine, as it would for a person. The password `devpass` works too. Build Dog installs its
 server on the machine, which fetches the pinned Node runtime from the internet, so the VM needs
 network access. `/home/dev/proj` is a repository with one commit, and the stand-in agent is
 installed there, so a chat on the machine answers like a local one.
 
 ### Paired desktops (`paired`)
 
-Code Dog's tailnet features need two things a container has no real way to get: an interface that is
+Build Dog's tailnet features need two things a container has no real way to get: an interface that is
 Tailscale's, and the `tailscale` CLI. The stack's network is a /24 inside `100.64.0.0/10` (Tailscale's
 range), each desktop's interface on it is named `tailscale0` (the container has `NET_ADMIN` for the
 rename, then drops to the `tester` user), and `tests/docker/bin/tailscale` answers `status --json`,
 `whois --json`, `ip` and `version` from the stack's node list, under the MagicDNS suffix
-`example.ts.net`. Code Dog's own code does the rest: its listener binds `tailscale0`, discovery
+`example.ts.net`. Build Dog's own code does the rest: its listener binds `tailscale0`, discovery
 probes the peers, and pairing, the code check and chats on the other desktop run as on a real
 tailnet. `tailscale serve` (HTTPS) is refused.
 
@@ -140,13 +140,13 @@ browser names, so its port is the same inside the container and on this machine.
 
 ## What it cannot do
 
-- **WSL.** Code Dog offers WSL distributions only on Windows (`src/main/hosts/host-registry.ts` lists
+- **WSL.** Build Dog offers WSL distributions only on Windows (`src/main/hosts/host-registry.ts` lists
   none elsewhere), so a Linux container cannot show one in the app. The WSL server tree is the one
   `ssh` installs on `build-box`; the cross-client gate (`npm run test:cross-client`) drives a WSL
   distribution with `sh` standing in for `wsl.exe`.
 - **The phone.** No phone app runs here. Its protocol is the one the **server** port serves; the
   cross-client gate drives the phone's own protocol client.
-- **A real tailnet.** The stand-in covers what Code Dog asks the CLI. Tailscale Serve, MagicDNS
+- **A real tailnet.** The stand-in covers what Build Dog asks the CLI. Tailscale Serve, MagicDNS
   resolution and real node keys are not simulated.
 - **macOS and Windows behaviour.** The app runs as its Linux build (arm64 on an Apple-silicon Mac).
 - `docker stats` may show 0 B for these containers; the VM's cgroup files have the figures

@@ -250,7 +250,7 @@ export function LocalAppsSettings() {
         {empty ? (
           <SettingsRow
             label={copy.settings.localAppsSettings.noAppsArePaired}
-            help="When a script or app built with @sprintengine/agent-sdk pairs with Code Dog, it will be listed here."
+            help="When a script or app built with @sprintengine/agent-sdk pairs with Build Dog, it will be listed here."
           >
             <span className="text-body text-[color:var(--text-muted)]">{status.running ? 'Ready' : 'Off'}</span>
           </SettingsRow>
@@ -339,7 +339,7 @@ export function LocalAppsSettings() {
       {status.lastError ? (
         <InlineNotice tone="error">
           {elsewhere
-            ? `${status.lastError} Pair and revoke apps from the copy of Code Dog that is serving it.`
+            ? `${status.lastError} Pair and revoke apps from the copy of Build Dog that is serving it.`
             : status.lastError}
         </InlineNotice>
       ) : null}

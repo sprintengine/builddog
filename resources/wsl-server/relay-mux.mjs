@@ -352,7 +352,7 @@ function sameProof(expected, presented) {
  * and never answered the front door: alive, but not answering. The desktop
  * tells this apart by these words (an older relay says the same).
  */
-export const FRONT_DOOR_TIMED_OUT = 'The handshake with the Code Dog server timed out.'
+export const FRONT_DOOR_TIMED_OUT = 'The handshake with the Build Dog server timed out.'
 
 /**
  * The front door's half of the mutual proof (front-door-proof.ts, which
@@ -402,7 +402,7 @@ export function enterFrontDoorAsRelay(socket, { token, purpose, via, client, tim
           if (!message || message.t !== 'challenge' || !expected || !sameProof(expected, message.proof)) {
             finish(
               new Error(
-                'Whatever holds the socket is not the Code Dog server: it could not prove it holds the owner token.',
+                'Whatever holds the socket is not the Build Dog server: it could not prove it holds the owner token.',
               ),
             )
             return
@@ -414,7 +414,7 @@ export function enterFrontDoorAsRelay(socket, { token, purpose, via, client, tim
           continue
         }
         if (!message || message.t !== 'admitted') {
-          finish(new Error('The Code Dog server did not admit the relay.'))
+          finish(new Error('The Build Dog server did not admit the relay.'))
           return
         }
         finish(null)
@@ -484,18 +484,18 @@ export function serveRelay({ input, output, runDir, via = 'ssh-relay', client = 
           throw refusal('refused', 'That is not a purpose the server serves.')
         const record = readServerRecord(runDir)
         if (!record || typeof record.socketPath !== 'string')
-          throw refusal('no-server', 'No Code Dog server is running on this machine.')
+          throw refusal('no-server', 'No Build Dog server is running on this machine.')
         let token
         try {
           token = readFileSync(join(runDir, 'owner-token'), 'utf8').trim()
         } catch {
-          throw refusal('no-server', 'The Code Dog server left no owner token to prove the relay with.')
+          throw refusal('no-server', 'The Build Dog server left no owner token to prove the relay with.')
         }
         const socket = await new Promise((resolve, reject) => {
           const opened = connect({ path: record.socketPath, allowHalfOpen: true })
           opened.once('connect', () => resolve(opened))
           opened.once('error', (error) =>
-            reject(refusal('no-server', `The Code Dog server's socket refused: ${error.message}`)),
+            reject(refusal('no-server', `The Build Dog server's socket refused: ${error.message}`)),
           )
         })
         await enterFrontDoorAsRelay(socket, { token, purpose, via, client }).catch((error) => {

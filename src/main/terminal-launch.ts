@@ -849,7 +849,7 @@ const OSC133_ZSH_HOOK: string = [
  */
 export function buildShellIntegrationZshShim(fileName: '.zshenv' | '.zprofile' | '.zshrc' | '.zlogin'): string {
   const lines = [
-    '# Code Dog shell integration (OSC 7 working directory, OSC 133 prompt marks).',
+    '# Build Dog shell integration (OSC 7 working directory, OSC 133 prompt marks).',
     '# Generated — rewritten on every terminal launch, so do not edit.',
     '#',
     "# This directory stands in front of the user's $ZDOTDIR and hands each stage",
@@ -1078,7 +1078,7 @@ function wslStartupScript(
 function requireWslSessionDir(host: WslLaunchTarget): string {
   if (host.sessionDir) return host.sessionDir
   throw new Error(
-    `The Code Dog server in ${host.distro ?? 'this distribution'} is not running, so nothing can be started there. ` +
+    `The Build Dog server in ${host.distro ?? 'this distribution'} is not running, so nothing can be started there. ` +
       'Try again in a moment; if it keeps failing, Settings ▸ Machines says why.',
   )
 }

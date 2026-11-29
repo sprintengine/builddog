@@ -56,10 +56,10 @@ export type ClientSource = () => Promise<StudioClient>
 const lostConnection = (error: unknown): boolean =>
   error instanceof StudioError && (error.code === 'unauthorized' || presentStudioFailure(error).kind === 'connection')
 const FORK_NEEDS_NEWER_STUDIO =
-  'This copy of Code Dog is older than this window and cannot fork a chat. Update it, then try again.'
+  'This copy of Build Dog is older than this window and cannot fork a chat. Update it, then try again.'
 const FILE_VIEWS_NEED_NEWER_STUDIO =
-  'The copy of Code Dog this chat runs on is older than this window and cannot open files shown in a chat. Update it to edit them here.'
-const CONNECTION_LOST = 'This window lost its connection to Code Dog. It reconnects by itself; try again in a moment.'
+  'The copy of Build Dog this chat runs on is older than this window and cannot open files shown in a chat. Update it to edit them here.'
+const CONNECTION_LOST = 'This window lost its connection to Build Dog. It reconnects by itself; try again in a moment.'
 
 // Anything else in the words the runtime gives it: a version refusal names
 // the side to update, not the socket's "this end" or "the other end".
@@ -419,7 +419,7 @@ export function createStudioChatServices(
       stat: async (path) => {
         // Asked by an absolute path, a stat is answered in the path's shape.
         const { stat } = await ask(client, 'files.stat', { path })
-        if (!('isFile' in stat)) throw new Error('Code Dog answered that stat in another shape.')
+        if (!('isFile' in stat)) throw new Error('Build Dog answered that stat in another shape.')
         return stat
       },
       readImage: async (path) => (await ask(client, 'files.readImage', { path })).dataUrl,
@@ -507,11 +507,11 @@ export function createStudioConversationParts(
     // A Studio that does not read `files` would drop them without a word and
     // send the message as if nothing were attached; better the send says so.
     if (files?.length && !sendsUp && !(await client()).supports(STUDIO_SESSION_FILES_CAPABILITY))
-      throw new Error('This copy of Code Dog cannot take attached files. Remove them, or update it, and send again.')
+      throw new Error('This copy of Build Dog cannot take attached files. Remove them, or update it, and send again.')
     // Nor is a path on this disk any use to another machine.
     if (sendsUp && !(await client()).supports(STUDIO_SESSION_FILE_UPLOADS_CAPABILITY))
       throw new Error(
-        'Code Dog on that machine cannot take files from this computer. Update it in Settings › Machines, or remove them, and send again.',
+        'Build Dog on that machine cannot take files from this computer. Update it in Settings › Machines, or remove them, and send again.',
       )
     // What this send staged, given back if the send cannot go: Studio would
     // otherwise hold it against this window's budget until it expires. One
@@ -687,7 +687,7 @@ export function createStudioConversationParts(
     queue: (input) =>
       commanded(async () => {
         if (input.attachments?.length || input.files?.length)
-          throw new Error('This copy of Code Dog holds a queued message as words only.')
+          throw new Error('This copy of Build Dog holds a queued message as words only.')
         // One command id for every try: a hold whose answer was lost is held
         // there once, not once there and again here when the view keeps it.
         return askUntilAnswered(client, 'conversation.send', {

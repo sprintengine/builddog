@@ -121,7 +121,7 @@ export async function syncStudioMcpConfig(
     const studioServer: McpServerConfig = {
       id: STUDIO_MCP_SERVER_ID,
       name: STUDIO_MCP_SERVER_NAME,
-      description: 'Always-on local control surface for Code Dog.',
+      description: 'Always-on local control surface for Build Dog.',
       transport: 'stdio',
       command: studioGateway.command,
       args: studioGateway.args,

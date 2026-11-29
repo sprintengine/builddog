@@ -101,7 +101,7 @@ function optionalAbsolutePath(
   if (!isAbsolute(value)) {
     return toolError(
       'invalid_arguments',
-      `"${key}" must be an absolute path (got "${value}"); a relative path would be read from Code Dog's folder, not yours.`,
+      `"${key}" must be an absolute path (got "${value}"); a relative path would be read from Build Dog's folder, not yours.`,
     )
   }
   return value
@@ -111,11 +111,11 @@ export function createExtensionTools(deps: ExtensionToolsDeps): McpToolRegistrat
   const create: McpToolRegistration = {
     name: EXTENSION_CREATE_TOOL,
     description:
-      'Create a new Code Dog extension (one that adds panels, pages, commands, menu items, Settings ' +
-      'sections, MCP tools, chats and more to Code Dog) as a project ready to build: extension/extension.json, ' +
+      'Create a new Build Dog extension (one that adds panels, pages, commands, menu items, Settings ' +
+      'sections, MCP tools, chats and more to Build Dog) as a project ready to build: extension/extension.json, ' +
       'TypeScript source that loads with no build step, tests against the SDK fake hosts, and the check and dev-loop ' +
       'scripts, and IDEA.md holding the brief. Use it whenever you are asked to build an extension, plugin or ' +
-      'module for Code Dog, rather than writing those files yourself. It never writes over anything: ' +
+      'module for Build Dog, rather than writing those files yourself. It never writes over anything: ' +
       'the folder must be new or empty, and one that already holds an extension is handed back untouched. The ' +
       'answer says where the project is and carries the guide’s `start` topic: how to install, check, try and ' +
       'finish it. Read the other topics with extension.guide.',
@@ -126,7 +126,7 @@ export function createExtensionTools(deps: ExtensionToolsDeps): McpToolRegistrat
           type: 'string',
           description:
             'The extension’s id: lowercase letters, digits and single hyphens, e.g. "pr-radar". It is the ' +
-            'manifest id, the new folder’s name, and (as local.<id>) the key Code Dog installs it under.',
+            'manifest id, the new folder’s name, and (as local.<id>) the key Build Dog installs it under.',
         },
         folder: {
           type: 'string',
@@ -151,7 +151,7 @@ export function createExtensionTools(deps: ExtensionToolsDeps): McpToolRegistrat
           description:
             'What the project starts as. "blank" (the default) is the smallest project that runs: start there ' +
             'unless one of the others is plainly the surface asked for. The others: panel (a panel in a ' +
-            'workspace’s pane that draws its own page), components (a panel drawn with Code Dog’s own controls ' +
+            'workspace’s pane that draws its own page), components (a panel drawn with Build Dog’s own controls ' +
             'from the tree its module renders: lists, forms, tables and trees with no HTML or CSS), door (a page of its own in the Extensions drawer), chat-companion (an agent ' +
             'working in chats it starts), top-bar-item, settings-section, backlog-action, ' +
             'file-action, mcp-tools (tools agents call).',
@@ -160,7 +160,7 @@ export function createExtensionTools(deps: ExtensionToolsDeps): McpToolRegistrat
           type: 'array',
           items: { type: 'string', enum: [...EXTENSION_PART_IDS] },
           description:
-            'Parts to add on top of the template: main (the worker, Node code that Code Dog runs for it), mcp (MCP tools ' +
+            'Parts to add on top of the template: main (the worker, Node code that Build Dog runs for it), mcp (MCP tools ' +
             'from it), settings (a Settings section), door (a page of its own). The same as running ' +
             '`npx sprintengine-extension add <part>` in the project later.',
         },
@@ -226,7 +226,7 @@ export function createExtensionTools(deps: ExtensionToolsDeps): McpToolRegistrat
           nextSteps: [
             `Work in ${made.folder}: read IDEA.md, then follow the guide below.`,
             'npm install, then node scripts/check-toolchain.mjs, then npm run check (a fresh project passes).',
-            'npm run dev in a background terminal: it loads extension/ into Code Dog as a development folder and reloads it on every save. If it prints waiting, Code Dog’s window is asking the person to approve it: tell them, and let it run; it goes on once they approve.',
+            'npm run dev in a background terminal: it loads extension/ into Build Dog as a development folder and reloads it on every save. If it prints waiting, Build Dog’s window is asking the person to approve it: tell them, and let it run; it goes on once they approve.',
             'Change the project toward the brief. Each save prints reloaded, a check and a PNG of the panel to read; fix every log line at file:line. Run npm run check before you finish.',
           ],
           topics: topicIndex(),
@@ -239,10 +239,10 @@ export function createExtensionTools(deps: ExtensionToolsDeps): McpToolRegistrat
   const guide: McpToolRegistration = {
     name: EXTENSION_GUIDE_TOOL,
     description:
-      'Read the guide to building Code Dog extensions with @sprintengine/extension-sdk, one topic at a ' +
+      'Read the guide to building Build Dog extensions with @sprintengine/extension-sdk, one topic at a ' +
       'time: how to start and the dev loop with no build step (start, dev-loop), which API adds which surface (surfaces), the ' +
       'manifest, permissions, the rules that bite, the renderer and main host APIs, chats, brokers, the UI kit, ' +
-      'troubleshooting a module Code Dog will not list, trust or run, and publishing. Read `start` before working ' +
+      'troubleshooting a module Build Dog will not list, trust or run, and publishing. Read `start` before working ' +
       'on an extension project; without a topic the answer lists them all.',
     inputSchema: {
       type: 'object',

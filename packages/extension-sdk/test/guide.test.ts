@@ -30,7 +30,7 @@ test('every topic is a file in guide/, and every file a topic', () => {
 })
 
 test('a topic is read by its id only, never by a path', () => {
-  assert.match(readExtensionGuideTopic('start') ?? '', /^# Building a Code Dog extension/)
+  assert.match(readExtensionGuideTopic('start') ?? '', /^# Building a Build Dog extension/)
   for (const id of ['../package', 'start.md', '/etc/passwd', '', 'Start']) {
     assert.equal(isExtensionGuideTopic(id), false, id)
     assert.equal(readExtensionGuideTopic(id), null, id)

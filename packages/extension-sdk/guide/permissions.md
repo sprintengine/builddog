@@ -1,8 +1,8 @@
 # Permissions
 
 `permissions` in `extension/extension.json` is what the person reads before
-approving the extension, and what Code Dog holds its calls to. Every call your
-code makes into Code Dog is checked at the host against two things, and goes
+approving the extension, and what Build Dog holds its calls to. Every call your
+code makes into Build Dog is checked at the host against two things, and goes
 through only when both hold:
 
 - the permissions the person approved for your extension;
@@ -17,7 +17,7 @@ now), in the method's own failure shape where it has one, or throws.
 
 What your code can do beyond that depends on where it runs. A `ui`
 extension's code runs in sandboxed frames with no network and no reach into
-Code Dog's window or this machine, so its permissions are all it can do, and the
+Build Dog's window or this machine, so its permissions are all it can do, and the
 approval says so. A `worker` extension's code runs on this machine with full
 access, and the approval tells the person exactly that.
 
@@ -44,7 +44,7 @@ Rules:
   for more asks the person again, and shows them what is new.
 - A development folder (the `dev-loop` topic) is approved once, for that
   folder and for what it may do, not for its code: its permissions, tier,
-  worker and background, its MCP tools and their access, the Code Dog actions
+  worker and background, its MCP tools and their access, the Build Dog actions
   its commands run, its custom editors and hooks, its local MCP servers'
   command, arguments and environment, and its providers' key origins. Saves
   keep the approval; a save that asks for more of any of those waits for the
@@ -54,12 +54,12 @@ Rules:
   forgets its approval. It never covers an installed extension with the same
   key, nor the installed one's the folder.
 - Only the person approves. An agent asks them to approve in Settings →
-  Extensions; Code Dog refuses an approval from an agent it launched.
+  Extensions; Build Dog refuses an approval from an agent it launched.
 
 | Permission | The approval says | Ask for it when you use | Whoever set the call off needs |
 | --- | --- | --- | --- |
 | `workspace:read` | See your workspaces, their folders, branches and remotes | `WorkspaceContextToken`, `getWorkspaceGitInfo`, `getSkillStatus`, a surface's `workspace.list`, `workspace.get`, the workspace events (`workspace.created`, `.removed`, `.changed`) | `workspace:read` |
-| `workspace:operate` | Make workspaces and put Code Dog’s skills in them | `WorkspaceServiceToken`, `ensureSkillInstalled` | `workspace:operate` |
+| `workspace:operate` | Make workspaces and put Build Dog’s skills in them | `WorkspaceServiceToken`, `ensureSkillInstalled` | `workspace:operate` |
 | `conversation:read` | Read every chat on this machine, including what you and the agents wrote (broad) | `getActivityService`, the `agent.status.changed` event | `conversation:read` |
 | `backlog:read` | Read Backlog items | `getBacklogService` reads, a surface's `backlog.list`, `backlog.location` | `backlog:read` |
 | `backlog:operate` | Create Backlog items and change their status, triage, links and metadata | `getBacklogService` writes, a surface's `backlog.create`, `.updateStatus`, `.updateTriage`, `.addLink`, `.updateModuleMetadata` | `backlog:operate` |
@@ -68,7 +68,7 @@ Rules:
 | `workspace-files:write` | Change and create files in your workspaces’ folders | a surface's `files.write`; saving a custom editor's file | `filesystem:write` |
 | `usage:read` | See token usage and cost of every agent session on this machine | `getUsageService`, a surface's `usage.query` | `workspace:read` |
 | `storage:own` | Save its own data | `getModuleStorage`, `getModuleDataDir`, a surface's `storage.*` | `extension:read` / `extension:operate` |
-| `settings:own` | Read the values of its own Settings section | `getModuleAppState`, `watchModuleAppState`, a surface's `settings.get`, `settings.set` | `extension:read` to read; `settings:write` to change one, as Code Dog's own settings need |
+| `settings:own` | Read the values of its own Settings section | `getModuleAppState`, `watchModuleAppState`, a surface's `settings.get`, `settings.set` | `extension:read` to read; `settings:write` to change one, as Build Dog's own settings need |
 | `secrets:own` | Store API keys and send them to the sites it names | `getSecretsService` | `extension:operate` |
 | `notifications:show` | Show notifications in the bell | `notify` | `extension:operate` |
 | `conversation:own` | Start chats of its own with your agents, send them messages, read them and stop them | `getConversationService`, allowing a companion's tool call | `conversation:create` / `operate` / `read` |

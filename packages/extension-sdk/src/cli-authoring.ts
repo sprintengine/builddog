@@ -222,7 +222,7 @@ export function validateExtensionFolder(dir: string): ValidatedExtension {
   const issues: Issue[] = []
   const warnings: string[] = []
   if (isReservedExtensionId(manifest.id))
-    issues.push({ path: 'id', message: `"${manifest.id}" is kept for Code Dog's own extensions; choose another id.` })
+    issues.push({ path: 'id', message: `"${manifest.id}" is kept for Build Dog's own extensions; choose another id.` })
   const scan = computeModuleFileDigestsSync(root, { walk: 'development' })
   if (!scan.ok) issues.push(...scan.issues)
   for (const { path, file } of declaredExtensionFiles(manifest)) {
@@ -268,7 +268,7 @@ export function validateExtensionFolder(dir: string): ValidatedExtension {
   if (issues.length > 0)
     throw new CliError(
       'extension_invalid',
-      `${root} is not an extension Code Dog can load (${issues.length} issue${issues.length === 1 ? '' : 's'}).`,
+      `${root} is not an extension Build Dog can load (${issues.length} issue${issues.length === 1 ? '' : 's'}).`,
       {
         issues,
       },
@@ -607,7 +607,7 @@ export function panelCheckWords(check: PanelsCheck): string[] {
       for (const error of result.errors) lines.push(`  error: ${error.message}`)
       for (const warning of result.warnings) lines.push(`  warning: ${warning}`)
       for (const refusal of result.refusals)
-        lines.push(`  warning: Code Dog would refuse ${refusal.method} (${refusal.code}): ${refusal.message}`)
+        lines.push(`  warning: Build Dog would refuse ${refusal.method} (${refusal.code}): ${refusal.message}`)
       for (const line of result.summary) lines.push(`  ${line}`)
     }
   }

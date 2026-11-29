@@ -3,11 +3,11 @@
 The worker is the extension's background code: `main` in extension.json, a
 module (`.ts`, `.mts`, `.cts`, `.js`, `.mjs` or `.cjs`) loaded as written,
 with no build. It exports `activate`, as a named export or its default.
-Code Dog runs it in a Node process of its own, one per extension, with a clean
-environment (none of Code Dog's variables or the shell's credentials), strips
+Build Dog runs it in a Node process of its own, one per extension, with a clean
+environment (none of Build Dog's variables or the shell's credentials), strips
 its TypeScript types in place (Node's own transpiler, every line and column
 kept), loads `main` there and calls `activate` with a `studio` object. Its
-output goes to the extension's log, in Code Dog's logs folder under
+output goes to the extension's log, in Build Dog's logs folder under
 `extensions/`, and to `sprintengine-extension dev watch` as `[worker]` lines.
 A worker that fails to activate says where: `src/greet.ts:4:7 message`.
 
@@ -28,16 +28,16 @@ When it runs:
   two seconds and five; after a fourth crash it stays stopped, shown as failed
   in Settings and in the bell, until it is switched off and on again.
 - **Restarted on the new code** when a development folder it comes from is
-  saved, or an update is installed or approved: Code Dog loads it again live,
-  without a restart of Code Dog.
+  saved, or an update is installed or approved: Build Dog loads it again live,
+  without a restart of Build Dog.
 - **Stopped** when it is switched off or uninstalled, or its approval changes
   (an update installed): it has two seconds for its `onShutdown` hooks, then
   it is ended. A call still running fails with words that say why.
 
-Every call into Code Dog crosses to Code Dog's process. A call that answers data
+Every call into Build Dog crosses to Build Dog's process. A call that answers data
 answers a promise (`getModuleAppState`, a conversation service's `list`, a
 companion's `attach` and `status`); one that answers an unsubscriber answers it
-at once, and a refusal of it is written to the extension's log. Code Dog holds
+at once, and a refusal of it is written to the extension's log. Build Dog holds
 each call to whoever set off the work it is part of: a call made from work
 left running after that call ended (a timer, say) is refused. A
 `background: true` worker's own work, which is everything `activate` and its
@@ -69,7 +69,7 @@ property needs code, so it fails to load, and there is no JSX. Relative imports
 may leave out the extension (`./methods` finds `methods.ts`, and `./methods.js`
 does too). A worker runs as plain Node: `electron` is never there to require.
 `@sprintengine/extension-sdk` resolves from the extension's own
-`node_modules` when it has one, else from the SDK of the Code Dog running it; a
+`node_modules` when it has one, else from the SDK of the Build Dog running it; a
 packed extension has no `node_modules`, so copy any other package into the
 extension or bundle it and import the bundle. It may start worker threads from
 other files it ships: ship each as JavaScript and start it with
@@ -106,35 +106,35 @@ export function activate(studio: MainHost): void {
 ```
 
 `npm run check` lists the methods the worker registered: a command without an
-`action` needs an `operate` method of its name there, and in Code Dog it does
+`action` needs an `operate` method of its name there, and in Build Dog it does
 nothing useful without one.
 
-### Taking over one of Code Dog's actions
+### Taking over one of Build Dog's actions
 
 A worker command may declare `"replaces": "<action>"`: any of the command
 actions a declarative command may run (the manifest topic lists them), but
 Settings and the command palette, which lead the person back to the switch
 that turns a replacement off. When the person fires that action from its shortcut, the palette or a
-menu, Code Dog runs the command instead, with `where: 'replaces'` and
+menu, Build Dog runs the command instead, with `where: 'replaces'` and
 `replaces` naming the action. If the worker fails, or has not answered within
-2 seconds, Code Dog runs its own, and the extension's log says why. The person
+2 seconds, Build Dog runs its own, and the extension's log says why. The person
 sees each replacement before approving the extension, and it counts as access:
 adding one asks again. They can switch replacements off on the extension's
 page. When two extensions replace one action, the one installed first does,
 and the other's log says so. An extension that is switched off, killed or not
 approved replaces nothing. Every palette row for an action, its menu item and
-its shortcut go to the replacement; the buttons Code Dog draws for an action run
-Code Dog's own (the sidebar's toggle and its back and forward arrows, the pane's
+its shortcut go to the replacement; the buttons Build Dog draws for an action run
+Build Dog's own (the sidebar's toggle and its back and forward arrows, the pane's
 and panels' toggle buttons, a new chat or terminal button, the open palette's
 own Go to file tab), as does a chat's send-and-new.
 
-To wrap Code Dog's action rather than replace it, call `studio.runCommand(action)`
-(needs `workspace:operate`): it runs Code Dog's own in the window whose call set
+To wrap Build Dog's action rather than replace it, call `studio.runCommand(action)`
+(needs `workspace:operate`): it runs Build Dog's own in the window whose call set
 the command off, never a replacement, so it cannot call your command back. Work
 no window set off (an event, a background worker) is refused `no_window`.
-Code Dog's action still runs once: when Code Dog already ran its own because your
+Build Dog's action still runs once: when Build Dog already ran its own because your
 command was past its 2 seconds, your `runCommand` of that action is not run
-again (the log says so), and when your command ran it and then fails, Code Dog
+again (the log says so), and when your command ran it and then fails, Build Dog
 does not run it a second time.
 
 ```ts
@@ -157,14 +157,14 @@ does not run it a second time.
 | `listChatRuntimes()` | `Promise<[{ id, label, available, models, lastSelected }]>`: the agent runtimes a chat can run on, with missing ones `available: false`. `id` is the runtime id every `cli` takes. May probe (cached a minute). `supports('chat-runtimes')`. `providers:read`. |
 | `registerMethods<Contract>(methods)` | Methods the surfaces call with `studio.methods<Contract>()`, and the methods your commands run: each `{ access: 'read' \| 'operate', params, handler }`. `params` validates what was sent (`{ ok: true, params }` or `{ ok: false, message }`, answered `invalid_params`); the handler gets `(params, { clientId, commandId? })` and answers `{ ok: true, result }` (JSON) or `{ ok: false, code, message }`. Names: a lower-case letter, then letters, digits, dots, dashes. Needs no permission. |
 | `emit(topic, payload?)` | Push a signal to every open surface (`studio.on('push', cb)`). No replay. |
-| `events.on(event, handler)` | Hear one of the Code Dog events extension.json lists (`contributes.events`): `{ dispose() }`. A worker that is not running is started to hear one. Each needs its permission; the `events` topic has the table. `supports('events')`. |
+| `events.on(event, handler)` | Hear one of the Build Dog events extension.json lists (`contributes.events`): `{ dispose() }`. A worker that is not running is started to hear one. Each needs its permission; the `events` topic has the table. `supports('events')`. |
 | `registerMcpTools(tools)` | Serve the MCP tools extension.json declares (`contributes.mcpTools`). A tool not declared there is refused; the declaration's `description` and `access` are what agents see. Needs `tools:contribute`. |
-| `ensureSkillInstalled(root, id)` / `getSkillStatus(root, id)` | Put one of Code Dog's own skills in a workspace, or check without writing (below). `workspace:operate` / `workspace:read`. |
+| `ensureSkillInstalled(root, id)` / `getSkillStatus(root, id)` | Put one of Build Dog's own skills in a workspace, or check without writing (below). `workspace:operate` / `workspace:read`. |
 | `getModuleAppState(key)` / `watchModuleAppState(cb)` | Your extension's app state (what its surfaces and its settings section write), read-only, with no window open. `settings:own`. |
 | `getWorkspaceGitInfo(workspaceId)` | `{ ok, branch, remotes: [{ name, url, github? }] }`, read by git from the workspace's folder. Checked: `workspace:read`. |
 | `getModuleDataDir()` | A private directory under user data for data past the 1 MB value limit; removed at uninstall. `storage:own`. |
 | `getAssetPath(relative)` | Absolute path of a file your extension ships (a worker thread, WASM, a data table); verified files only. |
-| `runCommand(action)`                                             | One of Code Dog's actions (a command `action` or `replaces` names), run in the window whose call set this code off: always Code Dog's own, never a replacement. Refused `no_window` for work no window set off. `workspace:operate`.                                                                                                                                                                                                                                                                                                                                                                                                               |
+| `runCommand(action)`                                             | One of Build Dog's actions (a command `action` or `replaces` names), run in the window whose call set this code off: always Build Dog's own, never a replacement. Refused `no_window` for work no window set off. `workspace:operate`.                                                                                                                                                                                                                                                                                                                                                                                                               |
 | `notify({ severity, title, body?, target? })` | A row in the bell of every open window, under the extension's name. The bell is for what went wrong: only `warning` and `error` reach it, and an `info` notify files nothing (say routine news with `toast` from a surface). `target: { surfaceId }` (one of your own doors) gives the row an Open that lands there. Dropped: an identical repeat within 10 s, or more than 20 rows in 10 s — fold a burst into one row. Rows sent before a window opens are kept (last 50). A `notification` menu item in extension.json adds a command to your rows. `supports('notifications')` is false where no window can show it. `notifications:show`. |
 | `onStartup(hook)` / `onShutdownBegin(hook)` / `onShutdown(hook)` | Start watchers on startup; stop loops at shutdown begin; release everything at shutdown. |
 | `requireService(token)` / `getService(token)` | Host services by token (below). `requireService` throws when absent. |
@@ -189,7 +189,7 @@ its own data.
 | `getBacklogService(studio)` | `backlog:read` / `backlog:operate` | List, locate, create and change Backlog items through the app — below |
 | `getUsageService(studio)` | `usage:read` | Token usage of every agent session on the machine — below |
 | `getTerminalService(studio)` | `terminals:send`, `terminals:read` | The person's terminals: `send`, `create`, `read`, `close`, `list` — the `events` topic |
-| `getActivityService(studio)` | `conversation:read` | The person's Code Dog chats and prompts, read-only — below |
+| `getActivityService(studio)` | `conversation:read` | The person's Build Dog chats and prompts, read-only — below |
 
 ## Settings in the worker
 
@@ -252,7 +252,7 @@ studio.registerMcpTools([
   `schedule`, `tailnet`, `workspace`, `worktree`, `studio`, `sprintengine`,
   `app`): new core tools land there.
 - `context.metadata` says who is calling. `verified: true` means a launch token
-  or the tailnet proved it; a chat Code Dog launched is always `studio-agent`,
+  or the tailnet proved it; a chat Build Dog launched is always `studio-agent`,
   verified, with `workspaceId` and `agentId`, and `agentName` / `cliId` when
   the launch recorded them. Anything else declared its identity: never label
   that as verified authorship.
@@ -310,7 +310,7 @@ project's mutation lane; `create` uses the app's create path and answers
 yourself, and never derive the Backlog root: `getLocation` answers it.
 
 **Usage.** `getUsageService(studio).query({ from, to, groupBy })` sums tokens
-(`input`, `output`, `cacheRead`, `cacheWrite`) and requests over Code Dog chats
+(`input`, `output`, `cacheRead`, `cacheWrite`) and requests over Build Dog chats
 and terminal Claude Code / Codex sessions, each request once. `groupBy`:
 `day`, `model`, `provider`, `workspace`, `session`. Tokens only — price them
 yourself. The first query waits for the first read of the logs; `onChanged`
@@ -348,7 +348,7 @@ however you like; it is per machine and never synced.
 ## Skills
 
 An extension ships its own skills with `contributes.skills` in extension.json
-(the `manifest` topic). The worker can also put one of Code Dog's own skills in a workspace before it starts a chat that
+(the `manifest` topic). The worker can also put one of Build Dog's own skills in a workspace before it starts a chat that
 uses it. `ensureSkillInstalled(root, id)` writes it; `getSkillStatus(root, id)`
 answers the same question without writing, for a door that shows "installed
 in this project". Both never throw and answer a `ModuleSkillStatus`

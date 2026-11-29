@@ -1,9 +1,9 @@
 {
   "name": "sprintengine-studio",
-  "description": "Drive Code Dog from an agent: backlog, scheduled agents, workspaces and terminals, canvas boards, review. Ships the stdio bridge to the running app and one skill per area.",
+  "description": "Drive Build Dog from an agent: backlog, scheduled agents, workspaces and terminals, canvas boards, review. Ships the stdio bridge to the running app and one skill per area.",
   "version": "1.6.0",
   "author": {
-    "name": "Code Dog"
+    "name": "Build Dog"
   },
   "homepage": "https://github.com/sprintengine/studio-releases",
   "keywords": ["sprintengine", "studio", "backlog", "scheduled-agents", "canvas"]

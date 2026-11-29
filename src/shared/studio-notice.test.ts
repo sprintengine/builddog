@@ -8,7 +8,7 @@ import { test } from 'vitest'
 import { STUDIO_NOTICE_PREFIX, withoutStudioNoticePrefix } from './studio-notice'
 
 test('a notice loses the name it opens with', () => {
-  assert.equal(STUDIO_NOTICE_PREFIX, '[Code Dog]')
+  assert.equal(STUDIO_NOTICE_PREFIX, '[Build Dog]')
   assert.equal(
     withoutStudioNoticePrefix(`${STUDIO_NOTICE_PREFIX} Continue where you left off.`),
     'Continue where you left off.',
@@ -16,11 +16,12 @@ test('a notice loses the name it opens with', () => {
   assert.equal(withoutStudioNoticePrefix(`  ${STUDIO_NOTICE_PREFIX}\nAgent audit finished.`), 'Agent audit finished.')
 })
 
-test('a notice recorded before the rename loses the old name too', () => {
+test('a notice recorded under an earlier name loses that name too', () => {
   assert.equal(
     withoutStudioNoticePrefix('[SprintEngine Studio] Continue where you left off.'),
     'Continue where you left off.',
   )
+  assert.equal(withoutStudioNoticePrefix('[Code Dog] Continue where you left off.'), 'Continue where you left off.')
 })
 
 test('the name anywhere but the start, or another bracket, stays', () => {

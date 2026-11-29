@@ -1,4 +1,4 @@
-# Phase 6: the local Code Dog server out of process
+# Phase 6: the local Build Dog server out of process
 
 Status: scoping spec, 2026-10-01; implemented behind the flag on 2026-10-02,
 section 6.3's toolsets on 2026-10-03 once phase 5 merged (see
@@ -73,7 +73,7 @@ Not built yet:
 
 ## 1. What phase 6 delivers
 
-The desktop app starts a separate **Code Dog server process** for its own
+The desktop app starts a separate **Build Dog server process** for its own
 machine. These move into that process:
 
 - the conversation core that phases 3 and 4 made Electron-free and reachable
@@ -152,7 +152,7 @@ Each fact was measured or read in this tree (section 13 has the numbers):
   and the managed npm shims all run `process.execPath` with
   `ELECTRON_RUN_AS_NODE=1`.
 - **`utilityProcess` was already used**, by the design-system bundle scripts (they
-  now run in a child process of the Code Dog server, `design-system/bundle-script-process.ts`).
+  now run in a child process of the Build Dog server, `design-system/bundle-script-process.ts`).
   - It cannot be forked before `ready`.
   - Its `process.execPath` is the **Helper** binary, not the app binary.
   - `require('electron')` inside it returns only `{ net, systemPreferences }`.
@@ -187,7 +187,7 @@ before it unlinks anything (section 7.3).
 The MCP stdio bridge (`resources/automation/mcp-stdio-bridge.mjs`) exits when
 its socket closes. Today a gateway restart is an app restart, so this has
 never mattered. **With a restartable server, every running agent, terminal
-agents included, would lose its Code Dog tools for the rest of its session**
+agents included, would lose its Build Dog tools for the rest of its session**
 (section 6.5).
 
 ### 2.4 IPC, broadcasts and window identity
@@ -304,7 +304,7 @@ transport-agnostic after phase 3. Only `src/server/bootstrap/` differs.
 │ tour, terminal (offered over the control channel, phase 5's mechanism)     │
 └──────┬───────────────── parentPort (control channel) ─────────────┬───────┘
        │                                                            │
-       │  ┌─────────── utilityProcess: Code Dog server ─────────────┐│
+       │  ┌─────────── utilityProcess: Build Dog server ─────────────┐│
        │  │ StudioCore: conversations, providers, checkpoints,      ││
        │  │ thread index, workspace registry, launch settings,      ││
        │  │ secrets (sealed via the shell), backlog, board files,   ││
@@ -332,7 +332,7 @@ There are three channels, all of them process-private:
 2. **One window port per renderer.** Main creates a `MessageChannelMain`. It
    sends `port1` to the server with `{ attachClient: { clientId, windowId,
 kind: 'desktop-window' } }` and `port2` to that window's preload. The frames
-   are the Code Dog protocol of `studio-server.md` section 5, as structured
+   are the Build Dog protocol of `studio-server.md` section 5, as structured
    clones instead of JSON text, plus the legacy IPC tunnel (section 6.2).
 3. **The existing listeners**, now opened by the server: `automation.sock` or
    the named pipe, and the tailnet listener. Phase 6 adds **no** loopback TCP
@@ -383,7 +383,7 @@ Notes:
 ### 5.1 As built (amended at implementation, 2026-10-02)
 
 - **Module enablement and trust are written by the server.** Settings
-  switches, installs, trusts and uninstalls an extension through the Code Dog
+  switches, installs, trusts and uninstalls an extension through the Build Dog
   protocol (`module.setEnabled`, `.install`, `.setTrust`, `.uninstall`,
   `src/main/modules/module-lifecycle.ts`), so the server writes
   `module-enablement.json` and `trusted-modules.json` and applies a switch
@@ -412,7 +412,7 @@ Notes:
   the server's git and model discovery for that machine (and no second
   helper is ever started). WSL servers (phase 7) bring it back.
   _Superseded on 2026-11-14: the helper and that refusal are gone. A WSL
-  chat is its distribution's own Code Dog's in either mode, and that Code Dog
+  chat is its distribution's own Build Dog's in either mode, and that Build Dog
   detects and runs the machine's CLIs itself (`environment-machine`)._
 
 ### 5.2 The pull request record moves to the server (2026-10-03)
@@ -422,11 +422,11 @@ then came only from a branch lookup; since 2026-10-04 a conversation owns the
 pull requests its agent opened, design section 6.8.) The record is composed by
 the core (`createStudioCore`, `src/server/pull-requests/`), so the in-process
 and out-of-process modes build the same one, and the shell builds none. It is
-a server domain with no tunnelled channel: clients read it through the Code Dog
+a server domain with no tunnelled channel: clients read it through the Build Dog
 protocol's `pullRequests.*` (design section 6.8). The shell keeps its
 terminals, so it tells the server where each terminal agent works
 (`pullRequests.noteWork`) and forwards the tool calls their reporters saw
-(`pullRequests.noteToolCall`) over a Code Dog client of its own, the same in both
+(`pullRequests.noteToolCall`) over a Build Dog client of its own, the same in both
 modes, and puts the lists the server answers on the terminal snapshot. The one
 shell channel left is `pullRequest:refreshForSession`, a hover on a terminal
 line, which the shell forwards as `pullRequests.refresh`. At quit the server
@@ -527,7 +527,7 @@ held, not dropped.
 
 ### 6.2 The legacy IPC tunnel
 
-Phase 4 moved the chat view onto Code Dog protocol methods. Phase 6 moves
+Phase 4 moved the chat view onto Build Dog protocol methods. Phase 6 moves
 domains that still speak `window.api` IPC channels: workspace sync, launch
 settings, hosts, tailnet and mesh admin, backlog, scheduled agents, module
 bridge, credentials, model discovery, automation admin. Rewriting their 100+
@@ -580,7 +580,7 @@ interface CallerContext {
   not register (`src/main/ipc-inventory.test.ts`). This is the same
   rule as `STUDIO_METHOD_SCOPES` in the design. Every channel, the shell's
   included, also has a row in the IPC inventory (`src/shared/ipc-inventory.ts`),
-  which says whether it stays with the shell or moves to the Code Dog protocol.
+  which says whether it stays with the shell or moves to the Build Dog protocol.
 - **Before the port arrives**, invokes on server channels queue in the preload.
   The queue holds at most 256 entries, and each times out after 30 s with
   `ServerUnavailable`. Listeners for server push channels are kept locally and
@@ -606,7 +606,7 @@ interface CallerContext {
   app-frame-only), through an injected check, because `ipc-sender.ts` imports
   Electron.
 - **Ports.** The tunnel has a port of its own per window (`kind:
-'desktop-window'`). The chat view's Code Dog protocol connections are not
+'desktop-window'`). The chat view's Build Dog protocol connections are not
   ports: each is a WebSocket to the server's window listener on 127.0.0.1,
   admitted by a ticket main asks the server for (`studio.window-ticket` on the
   control channel) on the window's behalf, good once within thirty seconds
@@ -654,9 +654,9 @@ launch. The bullets below are the phase-6 shape:
   way to start a terminal: for those three and the two internal service
   tokens (12.2).
 - **How the shell reaches the server.** The control channel carries frames
-  of its own, so the shell's Code Dog client gets a port: main creates a
+  of its own, so the shell's Build Dog client gets a port: main creates a
   `MessageChannelMain`, posts one end with `attach-client { kind: 'shell' }`,
-  and asks `studio.connect-shell`, which attaches it to the server's Code Dog
+  and asks `studio.connect-shell`, which attaches it to the server's Build Dog
   RPC with the shell role and answers a ticket good once. The control channel
   is process-private, so whatever asks there is the shell. Each reconnect
   brokers a new port and a new ticket.
@@ -757,7 +757,7 @@ info file's `pid` changed or the socket reappears within 30 s.
    `notifications/initialized` that followed.
 2. On reconnect it resends the `sprintengine.studio/connect` frame, replays
    `initialize`, and swallows the duplicate response.
-3. It answers in-flight requests with an MCP error ("Code Dog restarted; retry").
+3. It answers in-flight requests with an MCP error ("Build Dog restarted; retry").
 4. It then sends `notifications/tools/list_changed`.
 
 Bridges already running in a CLI session started before the update cannot
@@ -767,14 +767,14 @@ As built (`resources/automation/mcp-stdio-bridge.mjs`, local mode): the
 bridge now reads the client's lines instead of piping them, so it can hold
 what the client sent before the first socket connected (the connect frame has
 to be first), answer every request that was waiting when the socket closed,
-and answer at once anything sent while Code Dog is away. The replayed
+and answer at once anything sent while Build Dog is away. The replayed
 `initialize` carries an id of the bridge's own, whose answer it keeps from
-the client. A bridge never gives up on its Code Dog while its client is there:
+the client. A bridge never gives up on its Build Dog while its client is there:
 it looks again with a backoff of 250 ms doubling to 5 s, for as long as it
 takes (an app that crashed or quit may be started again minutes later), and
 leaves with code 0 only when its client closes stdin. An MCP client marks a
 stdio server that exits "not connected" for the rest of its session, so a
-bridge that left on its own would cut the agent off from a Code Dog that came
+bridge that left on its own would cut the agent off from a Build Dog that came
 back.
 
 ## 7. Process lifecycle
@@ -827,10 +827,10 @@ back.
   services in the failing session instead would have made it the second
   writer the rule forbids.
 - **In words** (`src/renderer/src/components/studioServer/`): a strip across
-  the top of a workspace window says "Starting Code Dog server…" (only after
-  1.5 s), "Reconnecting to Code Dog server…", or "Code Dog server stopped." with
+  the top of a workspace window says "Starting Build Dog server…" (only after
+  1.5 s), "Reconnecting to Build Dog server…", or "Build Dog server stopped." with
   the reason, Retry and Restart in compatibility mode. Settings → Agents →
-  Code Dog server holds the Advanced toggle (restart required), the phase, the
+  Build Dog server holds the Advanced toggle (restart required), the phase, the
   process's id, uptime and memory, Open log and Restart server. This is also
   the Diagnostics section of 10: it lives in Settings beside the gateway and
   the paired apps, which the Diagnostics window does not show.
@@ -890,7 +890,7 @@ message that names the file to remove, which is the safe side of a guess.
    - the supervisor forks immediately;
    - the splash and the deferred main window are created **in parallel**,
      without waiting for the server;
-   - the splash shows "Starting Code Dog server" as one more progress row.
+   - the splash shows "Starting Build Dog server" as one more progress row.
 4. The server becomes ready (about 40 ms plus composition, E5). The supervisor
    then:
    - sends the shell session (capabilities and hints);
@@ -901,7 +901,7 @@ message that names the file to remove, which is the safe side of a guess.
    budget. The cli, editors and updates legs are unchanged.
 6. **Reveal is as today.** If the server is not ready by the 10 s reveal
    timeout, the window reveals anyway. Chat and other server-backed panes then
-   show "Starting Code Dog server…" in words, never a status dot. Everything the
+   show "Starting Build Dog server…" in words, never a status dot. Everything the
    shell owns works meanwhile: terminals, the git panel, the file explorer and
    Settings sections that do not read server state.
 7. **Deferred boot jobs** (WSL CLI detection, the checkpoint sweep, the plugin
@@ -959,7 +959,7 @@ t1  both done (or server SIGKILLed at its budget)
   - In-flight turns end as interrupted. The transcript reader already closes an
     open turn on load. Its text, "The app closed while this turn was
     streaming.", stays accurate for a quit.
-  - A server crash gets its own text: "Code Dog server stopped while this turn
+  - A server crash gets its own text: "Build Dog server stopped while this turn
     was streaming."
   - Stateful providers resume from their cursors on the next turn.
 
@@ -967,7 +967,7 @@ t1  both done (or server SIGKILLed at its budget)
 
 | Scenario                                                            | Behaviour                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
 | ------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Server crashes while the UI is up**                               | The ports close, and every window shows "Reconnecting to Code Dog server" (words). The supervisor restarts with backoff. On `ready`, new ports are brokered, and chat views resubscribe from their cursors (phase 4). In-flight IPC invokes reject; idempotent reads retry once. Agent CLIs that were children of the server lose their stdin and exit, and their turns read as interrupted. Composer drafts live in the renderer and survive. Pending permission prompts are lost with their turn. Terminal agents keep running in the shell; their MCP bridges reconnect (6.5). |
+| **Server crashes while the UI is up**                               | The ports close, and every window shows "Reconnecting to Build Dog server" (words). The supervisor restarts with backoff. On `ready`, new ports are brokered, and chat views resubscribe from their cursors (phase 4). In-flight IPC invokes reject; idempotent reads retry once. Agent CLIs that were children of the server lose their stdin and exit, and their turns read as interrupted. Composer drafts live in the renderer and survive. Pending permission prompts are lost with their turn. Terminal agents keep running in the shell; their MCP bridges reconnect (6.5). |
 | **Server hangs** (a synchronous loop, a deadlock on a sync fs call) | The shell stays responsive, which is an improvement on today, where the same hang freezes every window. After 15 s the watchdog kills the server, restarts it, and records a diagnostic with the last event-loop lag.                                                                                                                                                                                                                                                                                                                                                           |
 | **A renderer crashes or reloads**                                   | `render-process-gone` or `did-start-navigation` makes main send `detachClient` for that window. The server releases that client's subscriptions. On `did-finish-load` main brokers a new port. Nothing else is affected.                                                                                                                                                                                                                                                                                                                                                        |
 | **Main crashes or is force-quit**                                   | The utility process dies with it (E3). Server-side transcript buffers not yet flushed are lost, as they are today when main dies. The next launch recovers: the run lock is stale, the socket is unlinked by the new lock holder, and open turns are closed as interrupted.                                                                                                                                                                                                                                                                                                     |
@@ -1159,10 +1159,10 @@ member:
 
 | Member                                                             | In the server                                                                                                                                                                                                                                                                                                                 |
 | ------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `registerMethods(methods)` (host API 2; it replaced `registerIpc`) | The Code Dog RPC's `module.read` and `module.operate`, served by the kernel through the module hub. A handler is told the calling client and, for an operate, its namespaced command id. No module IPC is tunnelled.                                                                                                            |
-| `emit(topic, payload)`                                             | The Code Dog RPC's `module.events` stream (a JSON payload). Nothing is buffered, as today.                                                                                                                                                                                                                                      |
+| `registerMethods(methods)` (host API 2; it replaced `registerIpc`) | The Build Dog RPC's `module.read` and `module.operate`, served by the kernel through the module hub. A handler is told the calling client and, for an operate, its namespaced command id. No module IPC is tunnelled.                                                                                                            |
+| `emit(topic, payload)`                                             | The Build Dog RPC's `module.events` stream (a JSON payload). Nothing is buffered, as today.                                                                                                                                                                                                                                      |
 | `registerMcpTools`                                                 | The server's gateway, unchanged.                                                                                                                                                                                                                                                                                              |
-| `notify`                                                           | Flood-bounded as today, then the Code Dog RPC's `module.notifications` stream, which sends the kept rows first.                                                                                                                                                                                                                 |
+| `notify`                                                           | Flood-bounded as today, then the Build Dog RPC's `module.notifications` stream, which sends the kept rows first.                                                                                                                                                                                                                 |
 | `provideService` / `getService` / `requireService`                 | Unchanged and still synchronous: every service a module can reach is in the server process. The two shell-side internal tokens (`core.terminal-runtime`, `core.agent-launch-service`) are provided as async proxies over `ShellBridge.terminals`. Neither token is on the third-party ACL, and no module consumes them today. |
 | `registerSkills`, `ensureSkillInstalled`                           | Unchanged, on the same disk.                                                                                                                                                                                                                                                                                                  |
 | `registerSidecar`                                                  | Unchanged. Lifecycles start after `COMPOSING` and stop during `DRAINING`.                                                                                                                                                                                                                                                     |
@@ -1257,10 +1257,10 @@ them kept. They are not committed with this document.
 | O5  | Local render host (D5)                                          | **Superseded (2026-10-02).** No render host anywhere. The shell's worker and pane are its `canvas` and `browser` toolsets (phase 5) on every server.                                                                                                                                                                                      |
 | O6  | The phase 6 domain cut (D7, section 5)                          | Approve the table. Git panel, file explorer, skills, marketplace, tours, memory, PRs and design stay in the shell until phase 10.                                                                                                                                                                                                         |
 | O7  | Confirm before quitting with running chat turns                 | **No**: parity with today. Revisit when the server can outlive the app.                                                                                                                                                                                                                                                                   |
-| O8  | Default and rollback                                            | Flag **off** for the phase 6 release. A Settings → Advanced toggle ("Run Code Dog server in its own process", restart required) plus `SPRINTENGINE_SERVER_MODE`. Default on only after a release of dogfooding with zero `FAILED` reports and R6 verified. The in-process path stays for **at least two releases after** the default flips. |
+| O8  | Default and rollback                                            | Flag **off** for the phase 6 release. A Settings → Advanced toggle ("Run Build Dog server in its own process", restart required) plus `SPRINTENGINE_SERVER_MODE`. Default on only after a release of dogfooding with zero `FAILED` reports and R6 verified. The in-process path stays for **at least two releases after** the default flips. |
 | O9  | Automatic fallback when the server cannot start                 | **At boot only**: three failed boots means the session runs in process, with a notice in words and a Diagnostics entry. Never fall back mid-session (two writers).                                                                                                                                                                        |
 | O10 | Server heap cap                                                 | `--max-old-space-size=4096`. A crash and restart beats a machine-wide memory squeeze.                                                                                                                                                                                                                                                     |
-| O11 | MCP bridge reconnect (6.5)                                      | **Yes**, in phase 6. Without it, every server restart silently removes Code Dog tools from running agents.                                                                                                                                                                                                                                  |
+| O11 | MCP bridge reconnect (6.5)                                      | **Yes**, in phase 6. Without it, every server restart silently removes Build Dog tools from running agents.                                                                                                                                                                                                                                  |
 | O12 | Third-party `electron` modules (D10)                            | The capability, the manifest field and the require interceptor. **No host API bump.**                                                                                                                                                                                                                                                     |
 | O13 | Who writes the launcher pointer and integrations on the desktop | **The shell**, in phase 6. Headless servers write their own host's pointer (phases 7 and 8).                                                                                                                                                                                                                                              |
 | O14 | Keep the experiment scripts in the tree                         | Optional: `scripts/experiments/server-process/`.                                                                                                                                                                                                                                                                                          |

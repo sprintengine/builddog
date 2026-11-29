@@ -540,7 +540,7 @@ test('globalDoorsIntegration', async () => {
         name: STUDIO_SKILL_SOURCE_NAME,
         repo: STUDIO_SKILL_SOURCE_REPO,
         monogram: 'SS',
-        blurb: 'The plugin and the skills Code Dog ships.',
+        blurb: 'The plugin and the skills Build Dog ships.',
         commitSha: '',
         scannedAt: '',
       }
@@ -593,7 +593,7 @@ test('globalDoorsIntegration', async () => {
         Array.from(container.querySelectorAll('[role="tab"]')).map((tab) => tab.textContent?.trim() ?? '')
       assert.deepEqual(
         tabLabels().map((label) => label.replace(/\d+$/, '')),
-        ['Installed', 'Code Dog', 'acme/skills'],
+        ['Installed', 'Build Dog', 'acme/skills'],
         'Installed leads, the app’s own catalogue is the first source, and it is named for the product',
       )
       const plus = container.querySelector('button[aria-label="Add source"]')
@@ -679,7 +679,7 @@ test('globalDoorsIntegration', async () => {
         degradedText.includes('The marketplace is unavailable.'),
         'the failure is stated where the rows would be',
       )
-      assert.ok(!/Code Dog\s*0/.test(degradedText), 'a half-down catalogue never renders as a zero count')
+      assert.ok(!/Build Dog\s*0/.test(degradedText), 'a half-down catalogue never renders as a zero count')
       await act(async () => {
         degradedRoot.unmount()
       })

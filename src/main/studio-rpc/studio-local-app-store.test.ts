@@ -112,7 +112,7 @@ test('the owner token is minted in memory for this run only and grants everythin
   assert.equal(store.ownerToken(), token)
   assert.deepEqual(store.authenticate(token), {
     clientId: 'owner',
-    name: 'Code Dog',
+    name: 'Build Dog',
     owner: true,
     scopes: [...STUDIO_SCOPES],
     ceiling: 'bypass',

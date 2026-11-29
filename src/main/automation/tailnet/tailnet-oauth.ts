@@ -579,7 +579,7 @@ export function readRegistration(
         ok: false,
         error: 'invalid_redirect_uri',
         description:
-          'Every redirect URI must be http on a loopback address (localhost, 127.0.0.1 or [::1]), with no fragment. Code Dog is on your tailnet only, so it signs in clients running on a machine there.',
+          'Every redirect URI must be http on a loopback address (localhost, 127.0.0.1 or [::1]), with no fragment. Build Dog is on your tailnet only, so it signs in clients running on a machine there.',
       }
     redirectUris.push(uri as string)
   }

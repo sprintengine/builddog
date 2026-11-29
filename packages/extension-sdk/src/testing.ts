@@ -882,7 +882,7 @@ export function createFakeMainHost(options: FakeMainHostOptions): FakeMainHost {
       const listed = options.manifest?.contributes?.hooks
       const entries = Object.entries(handlers)
       for (const [point, handler] of entries) {
-        if (!isExtensionHookPoint(point)) throw new Error(`"${point}" is not a hook point Code Dog has.`)
+        if (!isExtensionHookPoint(point)) throw new Error(`"${point}" is not a hook point Build Dog has.`)
         if (listed && !listed.some((entry) => entry.point === point))
           throw new Error(
             `Hook "${point}" from extension "${moduleId}" is not listed in its extension.json (contributes.hooks).`,
@@ -1003,7 +1003,7 @@ export function createFakeMainHost(options: FakeMainHostOptions): FakeMainHost {
     async runCommand(action) {
       use('runCommand')
       if (!(EXTENSION_COMMAND_ACTIONS as readonly string[]).includes(action))
-        throw new Error(`"${String(action)}" is not one of Code Dog's actions an extension may run.`)
+        throw new Error(`"${String(action)}" is not one of Build Dog's actions an extension may run.`)
       fake.commandRuns.push(action)
     },
     emit(topic, payload) {
@@ -1219,7 +1219,7 @@ function frameError(code: ExtensionFrameErrorCode, message: string): ExtensionFr
 
 /** A refusal as Studio makes it, for a stubbed answer (`results`) to throw. */
 export function hostError(code: ExtensionFrameErrorCode, message?: string): ExtensionFrameError {
-  return frameError(code, message ?? `Code Dog refused the call (${code}).`)
+  return frameError(code, message ?? `Build Dog refused the call (${code}).`)
 }
 
 async function sha256Hex(bytes: Uint8Array): Promise<string> {
@@ -1464,7 +1464,7 @@ export function createFakeFrameStudio(options: FakeFrameStudioOptions): FakeFram
       if (!/^(https?:\/\/|mailto:)/iu.test(url))
         throw frameError('invalid_params', 'Only an https:, http: or mailto: URL opens.')
       if (clock() > gestureUntil)
-        throw frameError('not_permitted', 'Opening a URL needs a press on one of Code Dog’s controls first.')
+        throw frameError('not_permitted', 'Opening a URL needs a press on one of Build Dog’s controls first.')
       gestureUntil = 0
       fake.openedUrls.push(url)
       return { opened: true }
@@ -1599,7 +1599,7 @@ export function createFakeFrameStudio(options: FakeFrameStudioOptions): FakeFram
     'events.subscribe': (p) => {
       const event = p.event
       if (!isExtensionFrameEventName(event))
-        throw frameError('invalid_params', '"event" names one of Code Dog\'s events.')
+        throw frameError('invalid_params', '"event" names one of Build Dog\'s events.')
       const spec = EXTENSION_EVENT_SPECS[event]
       if (spec.permission !== null && !permissions.has(spec.permission)) {
         fake.undeclared.push({ what: `events.subscribe ${event}`, needs: [spec.permission] })

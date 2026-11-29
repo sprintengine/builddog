@@ -78,7 +78,7 @@ export function createStudioAreaSkillStore(deps: {
         // The choice stands for this run; only the record failed.
         deps.logDiagnostic?.({
           level: 'warning',
-          title: 'Code Dog skill choice not saved',
+          title: 'Build Dog skill choice not saved',
           message: 'The choice applies until the app quits, and is asked again after that.',
           details: error instanceof Error ? error.message : String(error),
         })

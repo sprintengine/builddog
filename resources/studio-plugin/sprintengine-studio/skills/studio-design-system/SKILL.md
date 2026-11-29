@@ -1,20 +1,20 @@
 ---
 name: studio-design-system
-description: Create, maintain and enforce a project's design system through Code Dog's Design door - the bundle format, the project lint that makes it stick, and the before/after page that proves a change. Use when a project has or wants a design system, or when UI changes against one.
+description: Create, maintain and enforce a project's design system through Build Dog's Design door - the bundle format, the project lint that makes it stick, and the before/after page that proves a change. Use when a project has or wants a design system, or when UI changes against one.
 ---
 
 # The Design System feature
 
 A design system is **a folder in the project** — any name, versioned in the
 project's own repo — built to the bundle format below and registered in the
-Code Dog's **Design door**, which points at it and reads it live, never writing
+Build Dog's **Design door**, which points at it and reads it live, never writing
 there. The door renders it, previews components in light and dark, and runs the
 bundle's own lint; agents read it before building UI, as its `AGENTS.md` tells
 any that never opened this skill.
 
 Two specifications meet in the folder:
 
-- **The Code Dog design-system bundle format, schemaVersion 1** — the
+- **The Build Dog design-system bundle format, schemaVersion 1** — the
   manifest `design-system.json` (`name`, semver `version`, `modes`,
   `namingGrammar`, `contents`, `derived`, `provenance`) over `foundations/`, one
   kebab-case folder per component, `patterns/`, `glyphs/`, `assets/`, and the

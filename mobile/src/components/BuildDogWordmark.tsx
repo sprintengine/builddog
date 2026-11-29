@@ -32,9 +32,9 @@ const WORDMARK_SIZE: Record<WordmarkSize, { fontSize: number; lineHeight: number
  *
  * It appears under the icon on the welcome screen. The chat list's top bar,
  * where it wrapped onto two lines at phone width, wears the dog instead
- * (`CodeDogMark`), as the desktop's rail does.
+ * (`BuildDogMark`), as the desktop's rail does.
  */
-export function CodeDogWordmark({ style, size = "title" }: { style?: TextStyle; size?: WordmarkSize }) {
+export function BuildDogWordmark({ style, size = "title" }: { style?: TextStyle; size?: WordmarkSize }) {
   const { colors } = useTheme();
 
   return (
@@ -52,7 +52,7 @@ export function CodeDogWordmark({ style, size = "title" }: { style?: TextStyle; 
         style,
       ]}
     >
-      code
+      build
       <Text style={{ color: colors.accentPrimary }}>dog</Text>
     </Text>
   );

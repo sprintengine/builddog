@@ -51,8 +51,8 @@ export function createExtensionShotTool(
   return {
     name: 'visual.extension_shot',
     description:
-      'Save a PNG of one of an extension’s surfaces (a panel, a door or a settings section) as Code Dog draws it: ' +
-      'its own frame document, with its host calls answered by Code Dog now, in a hidden window of this desktop. ' +
+      'Save a PNG of one of an extension’s surfaces (a panel, a door or a settings section) as Build Dog draws it: ' +
+      'its own frame document, with its host calls answered by Build Dog now, in a hidden window of this desktop. ' +
       'Waits for the surface to call `studio.ready()` and its calls to be answered. Read the PNG at `path` to see ' +
       'what you built; `errors` lists what it threw or logged, at its files and lines.',
     inputSchema: {
@@ -100,7 +100,7 @@ export function createExtensionShotTool(
         if (point !== 'panels') return toolError('invalid_arguments', '"tree" is drawn for a components panel only.')
         // Checked here, as the window checks a tree a panel posts, before anything draws it.
         const checked = parseComponentTree(args.tree)
-        if (!checked.ok) return toolError('invalid_arguments', `"tree" is not one Code Dog draws: ${checked.error}`)
+        if (!checked.ok) return toolError('invalid_arguments', `"tree" is not one Build Dog draws: ${checked.error}`)
       } else if (args.scenario !== undefined)
         return toolError('invalid_arguments', '"scenario" names the scenario "tree" was drawn in.')
       const size = (value: unknown, fallback: number, low: number) =>

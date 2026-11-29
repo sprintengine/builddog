@@ -233,7 +233,7 @@ async function projectExtension(
   const usableProviders = extension.contributes.providers.filter((provider) => {
     if (!protectedProviderIds?.has(provider.id)) return true
     warn?.(
-      `Extension "${key}": its provider "${provider.id}" takes the id of one of Code Dog’s own, so it is left out.`,
+      `Extension "${key}": its provider "${provider.id}" takes the id of one of Build Dog’s own, so it is left out.`,
     )
     return false
   })

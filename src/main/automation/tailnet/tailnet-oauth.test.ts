@@ -317,7 +317,7 @@ test('the resource and server metadata name this origin throughout', async () =>
         authorization_servers: [gateway.origin],
         scopes_supported: [...TAILNET_SCOPES],
         bearer_methods_supported: ['header'],
-        resource_name: 'Code Dog',
+        resource_name: 'Build Dog',
       })
     }
     const server = await http(gateway.port, 'GET', '/.well-known/oauth-authorization-server')

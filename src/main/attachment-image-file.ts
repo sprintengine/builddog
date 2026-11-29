@@ -80,7 +80,7 @@ async function privateImagesRoot(): Promise<string> {
   const info = await lstat(root)
   const uid = process.getuid?.()
   if (!info.isDirectory() || info.isSymbolicLink() || (uid !== undefined && info.uid !== uid))
-    throw new Error('Code Dog’s folder for images is not this user’s own, so the image was not saved.')
+    throw new Error('Build Dog’s folder for images is not this user’s own, so the image was not saved.')
   if ((info.mode & 0o077) !== 0) await chmod(root, 0o700)
   return root
 }

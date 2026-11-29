@@ -140,12 +140,12 @@ export async function startWebFrontDoor(input: {
     browse: async (clientId, request) =>
       onLoopback(clientId)
         ? browseFolders(request)
-        : { ok: false, message: 'Folders are browsed from a browser on the machine Code Dog runs on.' },
+        : { ok: false, message: 'Folders are browsed from a browser on the machine Build Dog runs on.' },
     ports: async (clientId) => (onLoopback(clientId) ? previews.list() : { ports: [] }),
     open: async (clientId, request) => {
       const sessionId = sessionOfClient(clientId)
       if (!sessionId || !onLoopback(clientId))
-        return { ok: false, message: 'Previews open in a browser on the machine Code Dog runs on.' }
+        return { ok: false, message: 'Previews open in a browser on the machine Build Dog runs on.' }
       return previews.open({ port: request.port, sessionId, typed: request.typed === true, name: request.host })
     },
     close: async (clientId, previewId) => {

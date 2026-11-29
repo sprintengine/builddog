@@ -72,8 +72,8 @@ test('prereleaseVersion orders by date then run number, on a known train only', 
 
 test('release notes say which train a build is on', () => {
   const notes = (channel) => buildReleaseNotes({ version: '0.5.0', channel, sourceRepo: 'o/r', sha: SHA, sourcePrivate: true })
-  assert.match(notes('nightly'), /^Nightly build of Code Dog 0\.5\.0\./)
-  assert.match(notes('latest'), /^Code Dog 0\.5\.0\.\n/)
+  assert.match(notes('nightly'), /^Nightly build of Build Dog 0\.5\.0\./)
+  assert.match(notes('latest'), /^Build Dog 0\.5\.0\.\n/)
   assert.match(notes('preview'), /retired preview train/)
 })
 

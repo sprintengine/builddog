@@ -96,6 +96,6 @@ export function bestConversationHit<T extends Pick<ConversationSearchHit, 'seq' 
 export function snippetSpeaker(from: ConversationSearchHit['from']): string | null {
   if (from === 'person') return 'You'
   if (from === 'agent') return 'Agent'
-  if (from === 'studio') return 'Code Dog'
+  if (from === 'studio') return 'Build Dog'
   return null
 }

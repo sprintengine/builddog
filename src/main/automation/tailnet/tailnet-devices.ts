@@ -726,7 +726,7 @@ export function createTailnetDeviceStore(options: {
           ok: false,
           code: 'approve_in_window',
           message:
-            'An MCP client signing in is approved in the Code Dog window, not by a tool: an agent able to approve one could open the sign-in page, read its code and let itself in.',
+            'An MCP client signing in is approved in the Build Dog window, not by a tool: an agent able to approve one could open the sign-in page, read its code and let itself in.',
         }
       }
       // The typed code. Digits only, so "481 972" read off a screen with a

@@ -134,7 +134,7 @@ test("an older desktop, an unpaired phone, and a desktop that does not answer", 
     ok: false,
     failure: "unsupported",
     title: "mac-mini cannot start chat agents yet.",
-    message: "Update Code Dog there first.",
+    message: "Update Build Dog there first.",
   });
   const unpaired = fakeDesktopStudio({ answer: () => ({}), ticketStatus: () => 401 });
   assert.equal(

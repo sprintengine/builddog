@@ -56,8 +56,8 @@ test('a chat agent’s notice, a failure with its reason, a wait and a stop read
 
 test('a notice opened by the product’s current name reads back like one opened by its old name', () => {
   const words = 'Agent Scout, which you launched, stopped: its session ended.'
-  assert.deepEqual(agentNoticeFromText(`[Code Dog] ${words}`), agentNoticeFromText(`[SprintEngine Studio] ${words}`))
-  assert.equal(agentNoticeFromText(`[Code Dog] ${words}`)?.kind, 'stopped')
+  assert.deepEqual(agentNoticeFromText(`[Build Dog] ${words}`), agentNoticeFromText(`[SprintEngine Studio] ${words}`))
+  assert.equal(agentNoticeFromText(`[Build Dog] ${words}`)?.kind, 'stopped')
 })
 
 test('words that are not one agent’s notice stay as words', () => {

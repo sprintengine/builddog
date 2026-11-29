@@ -170,7 +170,7 @@ const PAGE_PROPERTIES = {
   thumbnail: {
     type: 'string',
     description:
-      'Absolute path to a PNG, JPEG or WebP picture to show on its card. Code Dog takes a screenshot of the page when left out.',
+      'Absolute path to a PNG, JPEG or WebP picture to show on its card. Build Dog takes a screenshot of the page when left out.',
   },
 }
 
@@ -211,7 +211,7 @@ export function createArtifactsTools(deps: {
     if (roots && roots.length > 0) return roots
     return toolError(
       'forbidden',
-      'Only an agent Code Dog started publishes a page here, and only from its own chat’s folders.',
+      'Only an agent Build Dog started publishes a page here, and only from its own chat’s folders.',
     )
   }
   return [
@@ -424,8 +424,8 @@ function createSetupTool(setup: ArtifactsSetupToolDeps | undefined): McpToolRegi
       'Set up where artifacts are published, when the other artifacts tools answer "not_configured": GitHub Pages from a repository ' +
       '(its address, on github.com or a GitHub Enterprise Server), or Cloudflare Pages from an API token with the Cloudflare Pages Edit permission. ' +
       `Offer it to the person (the other way is ${ARTIFACTS_SETTINGS_PAGE}, which they open themselves), and ask them for the repository or the token. ` +
-      'Code Dog shows the person what will be done and asks them to confirm; nothing is changed or saved until they do, and a refusal is final for this call. ' +
-      'GitHub: Code Dog turns Pages on if it is off and answers the site address GitHub gives. Cloudflare: Code Dog finds the account (when the token ' +
+      'Build Dog shows the person what will be done and asks them to confirm; nothing is changed or saved until they do, and a refusal is final for this call. ' +
+      'GitHub: Build Dog turns Pages on if it is off and answers the site address GitHub gives. Cloudflare: Build Dog finds the account (when the token ' +
       'sees several it answers them, to ask the person which, and call again with "accountId") and finds or makes the project. ' +
       'The token goes to secret storage and is never answered back; do not repeat it in the conversation.',
     inputSchema: {

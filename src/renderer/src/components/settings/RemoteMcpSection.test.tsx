@@ -185,7 +185,7 @@ test('a sign-in card names the client and where its access goes, and opens on re
   const { host, unmount } = await mount(<PairRequestCard request={request} now={Date.now()} />)
   try {
     const text = host.textContent ?? ''
-    assert.match(text, /Codex wants access to this copy of Code Dog/u)
+    assert.match(text, /Codex wants access to this copy of Build Dog/u)
     assert.match(text, /Access goes to/u)
     assert.match(text, /An MCP client on dev-macbook-air\.example\.ts\.net \(127\.0\.0\.1\)/u)
     assert.match(text, /Only allow a sign-in you just started/u)

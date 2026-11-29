@@ -563,7 +563,7 @@ const page = [
   `<style>${PAGE_CSS}</style>`,
   `<main class="rp">`,
   `<header class="masthead">
-<div><p class="eyebrow">Code Dog - design system${opts.sha ? ` - <span class="sha">${esc(opts.sha)}</span>` : ''}</p>
+<div><p class="eyebrow">Build Dog - design system${opts.sha ? ` - <span class="sha">${esc(opts.sha)}</span>` : ''}</p>
 <h1>${esc(opts.title)}</h1></div>
 <div><p class="stand">${esc(
     opts.lede ??

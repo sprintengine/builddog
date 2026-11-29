@@ -1200,7 +1200,7 @@ export class ConversationRuntime {
       if (this.handedToTerminal.has(chat))
         return {
           ok: false,
-          message: 'This conversation continues in a terminal, so Code Dog did not send it this message.',
+          message: 'This conversation continues in a terminal, so Build Dog did not send it this message.',
         }
     } else this.handedToTerminal.delete(chat)
     if (session.status === 'stopped') return { ok: false, message: 'Conversation session is stopped.' }

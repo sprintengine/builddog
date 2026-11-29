@@ -45,7 +45,7 @@ function wait(waiting: Waiting): void {
   } catch {
     // A reload then asks again.
   }
-  say('Waiting for Code Dog to let this browser in…', false)
+  say('Waiting for Build Dog to let this browser in…', false)
   if (codeSection) codeSection.hidden = false
   if (digits) digits.textContent = `${waiting.code.slice(0, 3)} ${waiting.code.slice(3)}`
   const poll = async () => {
@@ -65,13 +65,13 @@ function wait(waiting: Waiting): void {
     }
     if (codeSection) codeSection.hidden = true
     if (state === 'approved') {
-      say('Paired. Opening Code Dog…', false)
+      say('Paired. Opening Build Dog…', false)
       window.location.replace('./')
       return
     }
     say(
       state === 'declined'
-        ? 'Code Dog declined this browser.'
+        ? 'Build Dog declined this browser.'
         : typeof answer.body.message === 'string'
           ? answer.body.message
           : 'The request expired. Ask again.',
@@ -95,9 +95,9 @@ askForm?.addEventListener('submit', (event) => {
         wait({ requestId: answer.body.requestId, collect: answer.body.collect, code: answer.body.code })
         return
       }
-      say(typeof answer.body.message === 'string' ? answer.body.message : 'Code Dog did not take the request.', true)
+      say(typeof answer.body.message === 'string' ? answer.body.message : 'Build Dog did not take the request.', true)
     })
-    .catch(() => say('Code Dog could not be reached from this browser.', true))
+    .catch(() => say('Build Dog could not be reached from this browser.', true))
     .finally(() => {
       if (askButton) askButton.disabled = false
     })
@@ -131,7 +131,7 @@ async function pair(): Promise<void> {
   if (!code) {
     const waiting = waitingRequest()
     if (waiting) wait(waiting)
-    else say('This browser is not paired with Code Dog yet.', true)
+    else say('This browser is not paired with Build Dog yet.', true)
     return
   }
   say('Pairing this browser…', false)
@@ -145,13 +145,13 @@ async function pair(): Promise<void> {
     })
     const body = (await response.json().catch(() => ({}))) as { ok?: boolean; message?: string }
     if (response.ok && body.ok) {
-      say('Paired. Opening Code Dog…', false)
+      say('Paired. Opening Build Dog…', false)
       window.location.replace('./')
       return
     }
     say(body.message ?? 'This pairing link was used or has expired.', true)
   } catch {
-    say('Code Dog could not be reached from this browser. Check that it is still running.', true)
+    say('Build Dog could not be reached from this browser. Check that it is still running.', true)
   }
 }
 

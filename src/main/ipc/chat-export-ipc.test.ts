@@ -21,7 +21,7 @@ function setup(options: { foreign?: boolean } = {}) {
       return { ok: true, kind: 'copied' }
     },
     assertSender: () => {
-      if (options.foreign) throw new Error('This request did not come from a Code Dog window.')
+      if (options.foreign) throw new Error('This request did not come from a Build Dog window.')
     },
   })
   const handler = handlers.get(CHAT_EXPORT_CHANNEL)
@@ -105,7 +105,7 @@ test('a picture that is not one is left out, not passed on', async () => {
 
 test('only the app’s own window is answered', async () => {
   const { invoke, runs } = setup({ foreign: true })
-  await assert.rejects(invoke({ action: 'pdf', source }), /Code Dog window/u)
+  await assert.rejects(invoke({ action: 'pdf', source }), /Build Dog window/u)
   assert.equal(runs.length, 0)
 })
 

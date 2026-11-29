@@ -39,7 +39,7 @@ export async function spliceToEnvironment(
     stream = await open()
   } catch (error) {
     log(
-      `A connection to the machine's Code Dog could not be carried: ${error instanceof Error ? error.message : String(error)}`,
+      `A connection to the machine's Build Dog could not be carried: ${error instanceof Error ? error.message : String(error)}`,
     )
     socket.destroy()
     return

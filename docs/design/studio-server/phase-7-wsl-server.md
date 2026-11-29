@@ -1,11 +1,11 @@
-# Phase 7 — the Code Dog server inside a WSL distribution
+# Phase 7 — the Build Dog server inside a WSL distribution
 
 Status: scoped, 2026-10-01; built behind the per-distribution switch
 (default off) on 2026-10-03, with the parts not built listed in section 14.
 Superseded in part on 2026-11-13 (design-wsl-ssh-direct PR 3c): the switch,
 the front door's router and the private backend wire are gone. Every WSL
-distribution is an environment of its own: its Code Dog holds its chats, the
-desktop reaches it on the Code Dog protocol over its owner connection and a
+distribution is an environment of its own: its Build Dog holds its chats, the
+desktop reaches it on the Build Dog protocol over its owner connection and a
 loopback route per window, and the chats that ran one process each were
 handed over to it (`environment.adopt`). WSL 1 chats are refused with the
 conversion command (R70). The per-process path (one `wsl.exe` per chat,
@@ -13,7 +13,7 @@ section 7's release plan) was deleted in the PR after. Where this file
 describes the router, the switch, the backend wire or the per-process path,
 it is history. The WSL helper (`resources/wsl-helper/`, its client and its
 install payload) was retired in design-wsl-ssh-direct PR 4 (2026-11-14): what
-it did for this desktop is the distribution's own Code Dog's, asked over the
+it did for this desktop is the distribution's own Build Dog's, asked over the
 owner connection (`environment.launchFiles`, `.terminalProcesses`,
 `.pluginCopy`, `.git`, `.home`, `.detectClis`, `.run`, the `agent-state`
 front-door purpose and `files.watchPath`), and its shared modules live in
@@ -22,7 +22,7 @@ history.
 Owner rulings of 2026-10-02 (decisions R70–R74, R78, R87) and of 2026-10-03
 (R88: any folder runs on the machine picked) are applied throughout. This file hardens
 phase 7 of `docs/design/studio-server.md` (sections 10.2 and 13) and assumes
-phases 1–6 have landed: an Electron-free core (`createStudioCore`), the Code Dog
+phases 1–6 have landed: an Electron-free core (`createStudioCore`), the Build Dog
 protocol and `@sprintengine/agent-sdk`, and a Windows-side local server running
 out of process. Where this file disagrees with the parent design, section 12
 lists the change the parent needs.
@@ -41,7 +41,7 @@ checklist the phase must pass before its default changes.
 ## 1. Summary
 
 - On Windows, each WSL distribution that has a workspace in use gets its own
-  Code Dog server. It runs the server bundle on the pinned Linux Node that Code Dog
+  Build Dog server. It runs the server bundle on the pinned Linux Node that Build Dog
   already installs, from the same install pipeline as the helper, under
   `~/.local/share/sprintengine-studio/`.
 - **Agents, git and files for that workspace are native Linux.** Agents are
@@ -81,7 +81,7 @@ checklist the phase must pass before its default changes.
 | ------------- | ---------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | Pinned Node   | `hosts/wsl-node-runtime.ts`                                                                          | `v24.21.0`, four SHA-256 sums (x64/arm64 × xz/gz), downloaded and verified on Windows, glibc floor 2.28                                                                                                                                                | Reused unchanged as the server's runtime                                                                                                                                             |
 | Install       | `hosts/wsl-install.ts`, `wsl-helper-runtime.ts`                                                      | Launch script reports `@@SPRINTENGINE_NEED`. Archives are streamed over `wsl.exe` stdin into `tar` in a private stage, then committed under `flock` with a digest marker and `mv -T`. Pruning skips any tree a live process names in `/proc/*/cmdline` | Gains a `server` tree and a launch-script `entry` (3.2)                                                                                                                              |
-| Helper        | `resources/wsl-helper/*`, `hosts/wsl-helper-client.ts`                                               | NDJSON over one `wsl.exe` stdio: `boot` then `hello`, CLI detection, `run`, `git`, watches. Idles out 120 s after its last request. Restarts with backoff and a fatal hold | Being retired (design-wsl-ssh-direct PR 4): a WSL terminal agent's hooks report to the distribution's Code Dog server, which relays them on its front door's `agent-state` purpose, and its MCP bridge reaches that server's own gateway, proven by a launch token the desktop tells it by digest (`environment.launchTokens`); a WSL terminal's startup files are written, and its processes read and ended, by that server (`environment.launchFiles`, `environment.terminalProcesses`), which also builds its agent's plugin copy (`environment.pluginCopy`); git on a WSL folder, the home and git-directory watches are that server's too (`environment.git`, `environment.home`, `files.watchPath`) |
+| Helper        | `resources/wsl-helper/*`, `hosts/wsl-helper-client.ts`                                               | NDJSON over one `wsl.exe` stdio: `boot` then `hello`, CLI detection, `run`, `git`, watches. Idles out 120 s after its last request. Restarts with backoff and a fatal hold | Being retired (design-wsl-ssh-direct PR 4): a WSL terminal agent's hooks report to the distribution's Build Dog server, which relays them on its front door's `agent-state` purpose, and its MCP bridge reaches that server's own gateway, proven by a launch token the desktop tells it by digest (`environment.launchTokens`); a WSL terminal's startup files are written, and its processes read and ended, by that server (`environment.launchFiles`, `environment.terminalProcesses`), which also builds its agent's plugin copy (`environment.pluginCopy`); git on a WSL folder, the home and git-directory watches are that server's too (`environment.git`, `environment.home`, `files.watchPath`) |
 | Distro access | `hosts/wsl-distro.ts`                                                                                | `-d <distro>` always. Scripts go on stdin (`--exec sh -s`), runs start with `--cd ~`, output is decoded as UTF-16LE or UTF-8, the list and default are cached                                                                                          | Reused for every `wsl.exe` the server path starts                                                                                                                                    |
 | Host          | `hosts/wsl-host.ts`, `host-registry.ts`                                                              | One `ExecutionHost` per distro, `toHostPath`/`toNativePath`, `runGit` through the helper, `nativeGitOutput` respelling                                                                                                                                 | Unchanged for the shell's own uses                                                                                                                                                   |
 | Chat child    | `providers/cli-host-child.ts`, `claude-wsl-child.ts`                                                 | `wsl.exe … bash -c 'set -f;IFS=;eval $(echo <b64>                                                                                                                                                                                                      | base64 -d)'`through a login`bash -lic`, with stdio parked on fds 57/58 while the profile runs                                                                                        | Fallback path only (section 7) |
@@ -109,7 +109,7 @@ Three facts from that reading shape this phase:
    `conversation-service.ts` (then `ipc/conversation-ipc.ts`). If WSL chats moved out without a seam under all
    of them, the phone, scheduled agents and gateway tools would lose WSL chats
    that work today. Section 5 is that seam.
-3. **WSL chats had no Code Dog gateway.** A launch's MCP channel token was
+3. **WSL chats had no Build Dog gateway.** A launch's MCP channel token was
    issued only for WSL _terminal_ launches (`terminal-runtime.ts`,
    `issueChannelToken`), so the helper's relay dropped a chat agent's channel.
    This is **fixed on `main`** (#133 and its follow-ups): a WSL chat is issued
@@ -147,7 +147,7 @@ Three facts from that reading shape this phase:
   copied.
 - The helper and the server are separate processes in phase 7. The helper is
   version-locked to the app over a private wire. The server speaks the
-  versioned Code Dog protocol. Folding the helper into the server is phase 10
+  versioned Build Dog protocol. Folding the helper into the server is phase 10
   work (D8).
 
 As built (2026-10-03): the server tree is `server-<appVersion>/` beside the
@@ -597,12 +597,12 @@ So on loopback:
   approval prompt from one.
 
 As built (2026-10-03), the exchange is a preamble on the front door's own
-doors, before whatever the connection is for, and not a change to the Code Dog
+doors, before whatever the connection is for, and not a change to the Build Dog
 protocol's `hello`: `front-door` (version, purpose, nonce), `challenge`
 (server nonce, proof), `prove`, `admitted`. The proofs are
 `HMAC-SHA256(sha256(ownerToken), side ‖ nonces ‖ purpose)`, so the server
 holds only the token's hash (the envelope's existing `owner.tokenHash`), and
-a proof for one purpose is not one for the other. A Code Dog protocol
+a proof for one purpose is not one for the other. A Build Dog protocol
 connection that follows says hello with a ticket the server mints for it.
 
 Renderers that hold no token get `{ ticket, nonce, expectedProof }` from main,
@@ -616,7 +616,7 @@ It costs nothing there and keeps one handshake.
 - **No tailnet listener in WSL.** In mirrored networking mode, Windows' own
   network interfaces, including the Tailscale one, appear inside the
   distribution. The tailnet bind check (`isAllowedTailnetBindAddress`) would
-  accept a `100.x` address there, and two Code Dog tailnet listeners would
+  accept a `100.x` address there, and two Build Dog tailnet listeners would
   contend for one address. The envelope forces `tailnet: false`. The server
   also refuses to start a tailnet listener when it detects WSL
   (`/proc/sys/fs/binfmt_misc/WSLInterop` or `WSL_DISTRO_NAME`) unless started
@@ -624,7 +624,7 @@ It costs nothing there and keeps one handshake.
   Windows lane and the router (5.3).
 - **Mirrored mode and `0.0.0.0`.** In mirrored mode, a Linux listener on
   `0.0.0.0` is a listener on the PC's LAN interfaces, subject only to the
-  Hyper-V firewall. The bind guard makes this impossible for the Code Dog server.
+  Hyper-V firewall. The bind guard makes this impossible for the Build Dog server.
   Agents' own dev servers are the person's business, as today.
 - `Host` must be a loopback name and any `Origin` must be the server's own on
   the loopback listener (parent 9.2). Tests cover both, including DNS-rebinding
@@ -773,7 +773,7 @@ ruling 2026-10-03, R88).**
 - `hostId: 'local'` (any folder) goes to the Windows local server, natively,
   with Windows git. That includes a folder inside a distribution: its agents
   run on Windows with the `\\wsl.localhost\…` folder as their working
-  directory, and Code Dog's git for it is Git for Windows, told by `-c
+  directory, and Build Dog's git for it is Git for Windows, told by `-c
 safe.directory` (never the person's global config) that the Linux-owned
   repository is theirs.
 - `hostId: 'wsl:<distro>'` goes to that distro's server, whether the folder is
@@ -837,7 +837,7 @@ The mirror line, "In Ubuntu — slow from Windows. Run on WSL: Ubuntu for full
 speed.", is shown for This PC in a folder inside a distribution, with or
 without the switch, since that chat never involves the server (R88).
 
-Code Dog's own git on a `C:\` folder from WSL (the server's checkpoints, turn
+Build Dog's own git on a `C:\` folder from WSL (the server's checkpoints, turn
 diffs and revert over `/mnt/c`, and the Git pane through the helper) runs with
 `-c core.checkStat=minimal` (`DRIVE_MOUNT_GIT_CONFIG`, R89). Measured on a
 3,875-file repository: `git status` took 0.1 s from Windows and 30 s from WSL,
@@ -849,7 +849,7 @@ stays the agents' git, so a checkpoint and a revert see the bytes the agent
 sees.
 With the switch off New chat is as it was. Settings › Machines shows, in each
 distribution's detail, where its chats run (one process per chat, or a
-Code Dog server in the distribution, marked preview), the server's state in
+Build Dog server in the distribution, marked preview), the server's state in
 words, and how Windows reaches it (loopback else the bridge, or always the
 bridge). Out of process the shell's machine list has no view of the
 server's WSL servers, so these rows are not shown there (section 14).
@@ -1094,7 +1094,7 @@ the results recorded in the release notes for release N:
 | In-process consumers bypass the router               | The phone, scheduled agents or gateway lose WSL chats         | The seam lands first as a refactor (commit 1–2). A guard test fails if any file outside the backend modules imports `ConversationRuntime`      |
 | Two writers on a sidecar during a flip               | Corrupt thread index or transcript                            | Per-distro owner, flips only with no live session, a receipt per workspace, and a test that the losing side refuses writes after the flip      |
 | Token sent to an impostor on Windows loopback        | Credential theft, fake prompts                                | Mutual proof before any secret (4.2)                                                                                                           |
-| `0.0.0.0` or tailnet exposure in mirrored mode       | A Code Dog listener on the LAN                                  | Bind guard before `listen`, `tailnet: false` forced, WSL detection refusing a tailnet listener                                                 |
+| `0.0.0.0` or tailnet exposure in mirrored mode       | A Build Dog listener on the LAN                                  | Bind guard before `listen`, `tailnet: false` forced, WSL detection refusing a tailnet listener                                                 |
 | Instance stopped under a server                      | Lost turns                                                    | The lease is a real `wsl.exe` session. The drain budget fits the window. The event log survives torn writes                                    |
 | `/mnt/c` performance regression for `C:\` workspaces | Slow mentions, stale changed files                            | UI file reads stay on Windows (5.3), watch hints, a measured benchmark (V4) before the default flips                                           |
 | Migration loses attachments, plans or rules          | Missing context in old chats                                  | Copy, then confirm, then remove. Reverse migration. Receipts. Tests both ways                                                                  |

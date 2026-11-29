@@ -905,7 +905,7 @@ function noticesTurns(): ConversationEvent[] {
       "user_message",
       {
         text:
-          '[Code Dog] Agent pairing-audit, which you launched, finished its turn. It last said: "The pairing code is checked twice; ' +
+          '[Build Dog] Agent pairing-audit, which you launched, finished its turn. It last said: "The pairing code is checked twice; ' +
           'the second check can go." (workspaceId "ws-audit", agentId "agent-audit")',
         origin: { kind: "studio", reason: "agent-notice" },
       },
@@ -928,7 +928,7 @@ function noticesTurns(): ConversationEvent[] {
       "notices-resume",
       "user_message",
       {
-        text: "[Code Dog] Continue where you left off — your usage limit has reset.",
+        text: "[Build Dog] Continue where you left off — your usage limit has reset.",
         origin: { kind: "studio", reason: "usage-resume" },
       },
       2 * day + 2 * minutes,

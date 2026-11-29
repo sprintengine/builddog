@@ -54,7 +54,7 @@ export async function installTree(
   runner: WslRunner = wslExeRunner,
 ): Promise<void> {
   const id = stageId()
-  const what = input.kind === 'node' ? 'Node.js' : 'the Code Dog server'
+  const what = input.kind === 'node' ? 'Node.js' : 'the Build Dog server'
   const staged = await runner.runScript(distro, buildStageScript(id), { timeoutMs: INSTALL_SCRIPT_TIMEOUT_MS })
   if (!staged.stdout.includes(STAGED_MARKER)) {
     throw new WslSetupError(
@@ -86,7 +86,7 @@ export async function installTree(
       nodeRun
         ? `Couldn't set up WSL: Node.js ${WSL_NODE_VERSION} does not run in ${distro} (${reason}). It needs glibc 2.28 or later.`
         : serverRun
-          ? `Couldn't set up WSL: the Code Dog server does not load in ${distro} (${reason}).`
+          ? `Couldn't set up WSL: the Build Dog server does not load in ${distro} (${reason}).`
           : `Couldn't set up WSL: installing into ${distro} failed (${reason || `exit ${committed.code}`}).`,
       { fatal: !committed.timedOut, code: nodeRun || serverRun ? 'node-run' : 'install' },
     )
@@ -111,7 +111,7 @@ export async function installNodeInto(
   const arch = wslNodeArch(report.arch)
   if (!arch) {
     throw new WslSetupError(
-      `Couldn't set up WSL: ${distro} runs on ${report.arch || 'an unknown processor'}, and Code Dog ships Node.js for x86_64 and arm64 only.`,
+      `Couldn't set up WSL: ${distro} runs on ${report.arch || 'an unknown processor'}, and Build Dog ships Node.js for x86_64 and arm64 only.`,
       { fatal: true, code: 'unsupported-arch' },
     )
   }

@@ -16,10 +16,10 @@ async function siteWithReadme(readme: string): Promise<string> {
   return readFile(join(checkout, 'README.md'), 'utf8')
 }
 
-test('the README the app writes names it Code Dog and carries its marker', () => {
+test('the README the app writes names it Build Dog and carries its marker', () => {
   const readme = renderArtifactsReadme(settings)
-  assert.match(readme, /published by agents in Code Dog/)
-  assert.match(readme, /<!-- Written by Code Dog; edit it and Code Dog leaves it alone\. -->/)
+  assert.match(readme, /published by agents in Build Dog/)
+  assert.match(readme, /<!-- Written by Build Dog; edit it and Build Dog leaves it alone\. -->/)
   assert.doesNotMatch(readme, /SprintEngine/)
 })
 
@@ -32,6 +32,11 @@ test('a README an older build wrote is still the app’s, and is rewritten under
     '<!-- Written by SprintEngine Studio; edit it and Studio leaves it alone. -->',
     '',
   ].join('\n')
+  assert.equal(await siteWithReadme(old), renderArtifactsReadme(settings))
+})
+
+test('a README a build called Code Dog wrote is still the app’s', async () => {
+  const old = '# Artifacts\n\n<!-- Written by Code Dog; edit it and Code Dog leaves it alone. -->\n'
   assert.equal(await siteWithReadme(old), renderArtifactsReadme(settings))
 })
 

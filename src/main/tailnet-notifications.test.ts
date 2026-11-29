@@ -213,7 +213,7 @@ test('an MCP client signing in is announced as one, never with its code', () => 
     live: { revision: 1, devices: [] },
   })
   assert.ok(notice)
-  assert.equal(notice.title, 'Claude Code wants access to Code Dog')
+  assert.equal(notice.title, 'Claude Code wants access to Build Dog')
   assert.match(notice.body, /sign-in page/u)
   assert.doesNotMatch(notice.body, /\d{6}/u)
 })

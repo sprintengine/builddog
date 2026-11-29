@@ -95,7 +95,7 @@ export function createProtocolCanvasFs(
 ): ProtocolCanvasFs {
   const locate = (path: string) => {
     const location = protocolCanvasLocation(path)
-    if (!location) throw enoent(path, 'outside every root this Code Dog serves')
+    if (!location) throw enoent(path, 'outside every root this Build Dog serves')
     return location
   }
   /** A request, with the protocol's not-found read as a missing file, as Node's fs says it. */
@@ -181,7 +181,7 @@ export function createProtocolCanvasFs(
       if (!written.ok) throw new Error(`${path} changed while it was being written.`)
     },
     async rename(from) {
-      throw new Error(`A Code Dog's files are written in place; ${from} cannot be renamed over the protocol.`)
+      throw new Error(`A Build Dog's files are written in place; ${from} cannot be renamed over the protocol.`)
     },
     // The server creates a written file's folders.
     async mkdir() {},

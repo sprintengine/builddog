@@ -495,7 +495,7 @@ export function createStudioRpcServer(options: StudioRpcServerOptions): StudioRp
   return {
     ...listener,
     async stop(retryAfterMs = 1_000) {
-      for (const connection of [...attached]) connection.bye('shutting_down', 'Code Dog is closing.', retryAfterMs)
+      for (const connection of [...attached]) connection.bye('shutting_down', 'Build Dog is closing.', retryAfterMs)
       attached.clear()
       await listener.stop(retryAfterMs)
       router.close()

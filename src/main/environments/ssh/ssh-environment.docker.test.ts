@@ -135,7 +135,7 @@ test.skipIf(!DOCKER_TESTS)(
         'the host key once (ssh wrote it), the passphrase once per session',
       )
       assert.ok(
-        changes.some((line) => /^installing: Installing Code Dog server .* on build-box \(\d+ MB\)/u.test(line)),
+        changes.some((line) => /^installing: Installing Build Dog server .* on build-box \(\d+ MB\)/u.test(line)),
       )
       assert.match(env.summary().diagnostics.noise, /Welcome to build-box/u)
       const serverPid = Number(
@@ -299,7 +299,7 @@ test.skipIf(!DOCKER_TESTS)(
         ),
       )
     const words =
-      'The Code Dog server on build-box is running but not answering. Stop it there, or restart build-box. Code Dog keeps trying.'
+      'The Build Dog server on build-box is running but not answering. Stop it there, or restart build-box. Build Dog keeps trying.'
     try {
       await env.connect({ interactive: true })
       const pid = serverPid()

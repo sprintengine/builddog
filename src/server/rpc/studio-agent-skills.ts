@@ -40,7 +40,7 @@ export type StudioAgentSkillsHandlerOptions = {
   mayName(path: string, asking: Asking): Promise<boolean>
 }
 
-const UNKNOWN_FOLDER = 'That folder is not one Code Dog knows.'
+const UNKNOWN_FOLDER = 'That folder is not one Build Dog knows.'
 
 /** The folder a source stands for: a local source's (its id is the prefix and the path); none for a repository. */
 function sourceFolder(sourceId: string): string | null {
@@ -105,11 +105,11 @@ export function createStudioAgentSkillsHandlers(options: StudioAgentSkillsHandle
     asking: Asking,
     answer: (domain: StudioAgentSkills) => Promise<T> | T,
   ): Promise<{ ok: true; result: T } | Refused<'unavailable' | 'not_found'>> {
-    if (!skills) return refuse('unavailable', `This Code Dog does not serve ${method}.`)
+    if (!skills) return refuse('unavailable', `This Build Dog does not serve ${method}.`)
     for (const folder of folders) {
       if (folder === null || folder === undefined) continue
       if (isMachinePath(folder))
-        return refuse('unavailable', `Not available for SSH machines yet (Code Dog's ${method}).`)
+        return refuse('unavailable', `Not available for SSH machines yet (Build Dog's ${method}).`)
       if (!(await options.mayName(folder, asking))) return refuse('not_found', UNKNOWN_FOLDER)
     }
     return ok(await answer(skills))
@@ -120,7 +120,7 @@ export function createStudioAgentSkillsHandlers(options: StudioAgentSkillsHandle
     method: StudioAgentSkillsMethod,
     answer: (domain: StudioAgentSkills) => Promise<T> | T,
   ): Promise<{ ok: true; result: T } | Refused<'unavailable'>> {
-    if (!skills) return refuse('unavailable', `This Code Dog does not serve ${method}.`)
+    if (!skills) return refuse('unavailable', `This Build Dog does not serve ${method}.`)
     return ok(await answer(skills))
   }
 
@@ -240,7 +240,7 @@ export function createStudioAgentSkillsHandlers(options: StudioAgentSkillsHandle
       at('designSystem.register', [folder], asking, (d) => d.designSystem.register(folder)),
     // A library entry is the folder it was registered at: forgetting it is naming that folder.
     'designSystem.forget': async ({ id }, asking) => {
-      if (!skills) return refuse('unavailable', 'This Code Dog does not serve designSystem.forget.')
+      if (!skills) return refuse('unavailable', 'This Build Dog does not serve designSystem.forget.')
       return at('designSystem.forget', [await libraryFolder(skills, id)], asking, (d) => d.designSystem.forget(id))
     },
     'designSystem.read': ({ bundleFolder }, asking) =>
@@ -257,7 +257,7 @@ export function createStudioAgentSkillsHandlers(options: StudioAgentSkillsHandle
         )
       // A library entry is the folder it was registered at: that folder is
       // what the attach copies from, so it is what the asker must be able to name.
-      if (!skills) return refuse('unavailable', 'This Code Dog does not serve designSystem.attach.')
+      if (!skills) return refuse('unavailable', 'This Build Dog does not serve designSystem.attach.')
       return at('designSystem.attach', [await libraryFolder(skills, source.id), workspaceFolder], asking, (d) =>
         d.designSystem.attach({ kind: 'library', id: source.id }, workspaceFolder),
       )

@@ -168,13 +168,13 @@ export class ContainerMachines {
   ): Promise<string | null> {
     if (docker.imageReady) return null
     const where = this.deps.hostLabel(host)
-    step(`Building Code Dog's container image on ${where} (the first time takes a few minutes)…`)
+    step(`Building Build Dog's container image on ${where} (the first time takes a few minutes)…`)
     const built = await this.run(
       host,
       buildImageScript(image.tag, image.dockerfile, docker.context ?? null),
       this.timing.buildMs,
     )
-    return built.code === 0 ? null : `Code Dog's container image did not build on ${where}: ${lastLine(built)}`
+    return built.code === 0 ? null : `Build Dog's container image did not build on ${where}: ${lastLine(built)}`
   }
 
   /** Start Colima where it is installed and stopped, with its own saved settings. */
@@ -273,7 +273,7 @@ export class ContainerMachines {
         recorded = false
         return { ok: false, message: unprepared }
       }
-      step(`Installing Code Dog's server in the container…`)
+      step(`Installing Build Dog's server in the container…`)
       const connected = await this.deps.machines.connect(id)
       if (!connected.ok) {
         await this.deps.machines.forget(id)
@@ -340,7 +340,7 @@ export class ContainerMachines {
           ok: false,
           message:
             said === 'not-ours'
-              ? `${container.name} on ${where} is not a container Code Dog made, so it was left alone.`
+              ? `${container.name} on ${where} is not a container Build Dog made, so it was left alone.`
               : said === 'no-image'
                 ? `The new image is not on ${where}, so ${saved.label} was left as it is.`
                 : `${saved.label} was not made again on ${where}: ${lastLine(replaced) || 'Docker said nothing.'} Its repositories and logins are kept on their volumes; Rebuild again once Docker answers.`,
@@ -350,7 +350,7 @@ export class ContainerMachines {
       if (unprepared) return { ok: false, message: `${unprepared} Rebuild again to retry.` }
       // Only now is it on the new image: a failure above leaves Rebuild offered.
       this.deps.machines.updateContainer(id, { image: image.tag, agents: image.agents.map((agent) => agent.cli) })
-      step(`Starting Code Dog's server in the container…`)
+      step(`Starting Build Dog's server in the container…`)
       return await this.deps.machines.connect(id)
     } catch (error) {
       return { ok: false, message: error instanceof Error ? error.message : String(error) }
@@ -401,7 +401,7 @@ export class ContainerMachines {
       if (!work)
         return {
           ok: false,
-          message: `Code Dog could not look inside the container on ${where}${lastLine(result) ? `: ${lastLine(result)}` : '.'}`,
+          message: `Build Dog could not look inside the container on ${where}${lastLine(result) ? `: ${lastLine(result)}` : '.'}`,
         }
       return { ok: true, ...work, chatsRunning: await this.chatsRunning(id) }
     } catch (error) {

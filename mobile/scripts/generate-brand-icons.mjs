@@ -1,14 +1,14 @@
 #!/usr/bin/env node
-// Cuts every launcher icon and the in-app mark from the Code Dog icon.
+// Cuts every launcher icon and the in-app mark from the Build Dog icon.
 //
 //   node scripts/generate-brand-icons.mjs      (or: npm run brand:icons)
 //
 // The phone wears the same icon as the desktop app: the pixel-art dog at its
 // laptop on the near-black card. The dog is not drawn here. It is read from
-// scripts/brand/code-dog-card-1024.png, the dog laid on the card as a
+// scripts/brand/build-dog-card-1024.png, the dog laid on the card as a
 // full-bleed square, which the desktop's icon generator
 // (scripts/generate-icons.js at the repository root) writes byte for byte from
-// the art in resources/brand/code-dog.png. To change the icon, change the art
+// the art in resources/brand/build-dog.png. To change the icon, change the art
 // there, run that generator, then run this one; never edit an output.
 //
 // The master is RGB and square, card to its edges. Every output cuts its own
@@ -31,9 +31,9 @@
 //                                    FOREGROUND below
 //        The adaptive background is the card colour, @color/ic_launcher_background
 //        in res/values/colors.xml, which must stay equal to CARD_HEX.
-//   App  src/assets/brand/code-dog-card{,@2x,@3x}.png — the rounded card at
+//   App  src/assets/brand/build-dog-card{,@2x,@3x}.png — the rounded card at
 //        128pt, the mark the welcome screen draws. (The header's cut-out dog,
-//        code-dog-figure*.png, comes from the desktop generator, which has the
+//        build-dog-figure*.png, comes from the desktop generator, which has the
 //        dog's silhouette.)
 //   Expo mirrors (inert while ios/ and android/ are checked in, kept honest):
 //        src/assets/brand/app-icon.png, android-adaptive-foreground.png.
@@ -46,7 +46,7 @@ import { fileURLToPath } from 'node:url'
 import { decodePNG, encodePNG } from './brand/png.mjs'
 
 const repoRoot = fileURLToPath(new URL('..', import.meta.url))
-const MASTER = join(repoRoot, 'scripts/brand/code-dog-card-1024.png')
+const MASTER = join(repoRoot, 'scripts/brand/build-dog-card-1024.png')
 const RES = join(repoRoot, 'android/app/src/main/res')
 const IOS_ICON = join(repoRoot, 'ios/SprintEngine/Images.xcassets/AppIcon.appiconset/App-Icon-1024x1024@1x.png')
 const BRAND = join(repoRoot, 'src/assets/brand')
@@ -265,7 +265,7 @@ function main() {
   }
 
   for (const [suffix, factor] of [['', 1], ['@2x', 2], ['@3x', 3]]) {
-    write(join(BRAND, `code-dog-card${suffix}.png`), rounded, 128 * factor)
+    write(join(BRAND, `build-dog-card${suffix}.png`), rounded, 128 * factor)
   }
 
   write(join(BRAND, 'app-icon.png'), square, 1024, { opaque: true })

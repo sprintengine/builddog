@@ -218,13 +218,13 @@ test('data newer than this build reads is refused to a server and to the desktop
     () => takeDataDir(platformAt(newer), 'server'),
     (error: unknown) =>
       error instanceof StudioDataDirUnusableError &&
-      /written by Code Dog 9\.0\.0.*Update this server/u.test(error.message),
+      /written by Build Dog 9\.0\.0.*Update this server/u.test(error.message),
   )
   assert.equal(existsSync(join(newer, 'run', 'studio.lock')), false, 'the lock is let go on refusal')
   assert.throws(
     () => takeDataDir(platformAt(newer), 'desktop', { log: () => undefined }),
     (error: unknown) =>
-      error instanceof StudioDataDirUnusableError && /written by Code Dog 9\.0\.0/u.test(error.message),
+      error instanceof StudioDataDirUnusableError && /written by Build Dog 9\.0\.0/u.test(error.message),
   )
   assert.equal(existsSync(join(newer, 'run', 'studio.lock')), false, 'the desktop lets it go too')
 

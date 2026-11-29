@@ -63,7 +63,7 @@ export function resolveDevFolder(path: string, refused: readonly string[] = []):
     return {
       ok: false,
       code: 'invalid_argument',
-      message: `${path} is not an absolute path. Name the folder as an absolute path on the machine Code Dog runs on.`,
+      message: `${path} is not an absolute path. Name the folder as an absolute path on the machine Build Dog runs on.`,
     }
   let real: string
   try {
@@ -74,7 +74,7 @@ export function resolveDevFolder(path: string, refused: readonly string[] = []):
     return {
       ok: false,
       code: 'invalid_argument',
-      message: `${path} is not a folder on the machine Code Dog runs on.`,
+      message: `${path} is not a folder on the machine Build Dog runs on.`,
     }
   }
   const inside = insideRefusedRoot(real, refused)
@@ -82,7 +82,7 @@ export function resolveDevFolder(path: string, refused: readonly string[] = []):
     return {
       ok: false,
       code: 'invalid_argument',
-      message: `${path} is inside ${inside}, which Code Dog keeps for itself. Develop the extension in a folder of your own.`,
+      message: `${path} is inside ${inside}, which Build Dog keeps for itself. Develop the extension in a folder of your own.`,
     }
   return { ok: true, path: real }
 }

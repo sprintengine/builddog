@@ -133,7 +133,7 @@ export function createSignIns(deps: SignInDeps) {
 
   async function start(cli: string): Promise<SignInStarted> {
     const flow = SIGN_IN_FLOWS[cli]
-    if (!flow) return { ok: false, message: `${cli} has no sign-in Code Dog can run without a terminal.` }
+    if (!flow) return { ok: false, message: `${cli} has no sign-in Build Dog can run without a terminal.` }
     const binary = await deps.resolve(flow.binary)
     if (!binary) return { ok: false, message: `${flow.binary} is not installed on this machine.` }
     const child = spawnChild(binary, [...flow.args], {

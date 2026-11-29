@@ -65,7 +65,7 @@ and, for a CLI that runs inside WSL, reads the user folders from the WSL home
 - App and test typechecks, project lint, formatting, unused-dependency checks,
   design-system lint, SDK/package checks, seed checks, and release tests passed
   individually, except the SDK drift gate described below.
-- The real React inventory was rendered with the app stylesheet in the Code Dog
+- The real React inventory was rendered with the app stylesheet in the Build Dog
   browser using fixture installations. The grouped list and filtering were
   checked visually. Main-process discovery was also exercised read-only against
   the local Codex, Claude Code, and Grok inventories, without removing skills.

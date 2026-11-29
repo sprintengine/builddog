@@ -257,7 +257,7 @@ export function createStudioLocalAppStore(options: {
       // One answer for a wrong code and a spent or expired one, and a wrong
       // guess never burns an outstanding code.
       if (!offer)
-        return { ok: false, message: 'That pairing code is not valid. Mint a new one in Code Dog’s Settings.' }
+        return { ok: false, message: 'That pairing code is not valid. Mint a new one in Build Dog’s Settings.' }
       const token = `sest_${randomBytes(32).toString('base64url')}`
       const earlier = offer.appId ? apps.find((candidate) => candidate.id === offer.appId) : undefined
       const app: StoredApp = earlier

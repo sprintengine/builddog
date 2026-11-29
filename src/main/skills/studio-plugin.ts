@@ -278,26 +278,26 @@ export async function readStudioPluginTemplate(
   try {
     raw = await readFile(manifestPath, 'utf8')
   } catch {
-    return { ok: false, message: `The Code Dog plugin is missing from this build (${manifestPath}).` }
+    return { ok: false, message: `The Build Dog plugin is missing from this build (${manifestPath}).` }
   }
   let parsed: unknown
   try {
     parsed = JSON.parse(raw)
   } catch (error) {
-    return { ok: false, message: `The Code Dog plugin manifest is not valid JSON: ${describe(error)}` }
+    return { ok: false, message: `The Build Dog plugin manifest is not valid JSON: ${describe(error)}` }
   }
   if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
-    return { ok: false, message: 'The Code Dog plugin manifest is not a JSON object.' }
+    return { ok: false, message: 'The Build Dog plugin manifest is not a JSON object.' }
   }
   const manifest = parsed as Record<string, unknown>
   if (manifest.name !== STUDIO_PLUGIN_ID) {
     return {
       ok: false,
-      message: `The Code Dog plugin manifest names "${String(manifest.name)}"; it must name "${STUDIO_PLUGIN_ID}".`,
+      message: `The Build Dog plugin manifest names "${String(manifest.name)}"; it must name "${STUDIO_PLUGIN_ID}".`,
     }
   }
   const version = typeof manifest.version === 'string' ? manifest.version : ''
-  if (version === '') return { ok: false, message: 'The Code Dog plugin manifest declares no version.' }
+  if (version === '') return { ok: false, message: 'The Build Dog plugin manifest declares no version.' }
   return {
     ok: true,
     template: {
@@ -383,7 +383,7 @@ export async function materialiseStudioPluginInto(input: {
     return { ok: true, root: destination }
   } catch (error) {
     await rm(staging, { recursive: true, force: true }).catch(() => undefined)
-    return { ok: false, message: `The Code Dog plugin could not be written: ${describe(error)}` }
+    return { ok: false, message: `The Build Dog plugin could not be written: ${describe(error)}` }
   }
 }
 
@@ -710,7 +710,7 @@ export async function installStudioPlugin(options: StudioPluginInstallOptions): 
   // earlier build left behind (absolute machine paths and all) is removed.
   const shippedSkillDirs = await listStudioPluginSkillDirs(template)
   if (shippedSkillDirs.length === 0) {
-    return { ok: false, message: 'The Code Dog plugin ships no skills in this build.' }
+    return { ok: false, message: 'The Build Dog plugin ships no skills in this build.' }
   }
   const chosen = new Set(options.enabledSkillDirs)
   const skillDirs = shippedSkillDirs.filter((dirName) => chosen.has(dirName))
@@ -781,7 +781,7 @@ export async function installStudioPlugin(options: StudioPluginInstallOptions): 
   // Only a failure when something was chosen and none of it landed: with
   // nothing chosen, the bridge and the hook are the whole install.
   if (skillDirs.length > 0 && copied.length === 0) {
-    return { ok: false, message: warnings[0] ?? 'No Code Dog skill could be copied into this workspace.' }
+    return { ok: false, message: warnings[0] ?? 'No Build Dog skill could be copied into this workspace.' }
   }
   warnings.push(...(await pruneStudioSkillCopies(workspaceRoot, skillDirs)))
 

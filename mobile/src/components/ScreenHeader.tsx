@@ -6,7 +6,7 @@ import { useThemedStyles } from "../theme/ThemeProvider";
 import { space, typography, type Theme, fontWeight } from "../theme/tokens";
 import { ChevronIcon, iconSize } from "./glyphs";
 import { IconButton } from "./IconButton";
-import { CodeDogMark } from "./CodeDogMark";
+import { BuildDogMark } from "./BuildDogMark";
 import { copy as appCopy } from "../../../src/shared/copy";
 
 interface ScreenHeaderProps {
@@ -94,7 +94,7 @@ export function ScreenHeader({
             </View>
           ) : null}
           <View style={styles.copy}>
-            {monogram ? <CodeDogMark /> : null}
+            {monogram ? <BuildDogMark /> : null}
             {eyebrow ? (
               <Text numberOfLines={1} style={styles.eyebrow}>
                 {eyebrow}

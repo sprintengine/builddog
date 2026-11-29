@@ -1026,7 +1026,7 @@ export default function SettingsPanel({
       setGithubTokenStatus(status)
       setGithubTokenDraft('')
       setGithubTokenEditing(false)
-      setGithubTokenMessage('Saved. Code Dog can now read private GitHub repositories.')
+      setGithubTokenMessage('Saved. Build Dog can now read private GitHub repositories.')
     } catch (error) {
       setGithubTokenMessage(error instanceof Error ? error.message : 'Could not save the GitHub token.')
     } finally {

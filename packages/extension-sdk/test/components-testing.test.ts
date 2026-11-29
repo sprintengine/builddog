@@ -177,7 +177,7 @@ test('a Table sorts, selects, activates and loads more; a Tree expands and selec
   await view.unmount()
 })
 
-test('finders see what Code Dog draws: the selected tab, an open Collapsible', async () => {
+test('finders see what Build Dog draws: the selected tab, an open Collapsible', async () => {
   const view = await mountPanel(
     () =>
       jsx('Stack', {
@@ -234,7 +234,7 @@ test('a switched tab unmounts its controls: what was typed in one tab is not in 
   await view.unmount()
 })
 
-test('errors, warnings and refusals: what Code Dog would refuse, drop, or the panel threw', async () => {
+test('errors, warnings and refusals: what Build Dog would refuse, drop, or the panel threw', async () => {
   const boom = atom(false)
   const Panel = () => {
     if (read(boom)) throw new Error('kaboom')
@@ -263,7 +263,7 @@ test('errors, warnings and refusals: what Code Dog would refuse, drop, or the pa
   await view.unmount()
 
   const refused = await mountPanel(() => jsx('Text', { children: jsx('Button', { children: 'no' }) }), { manifest })
-  assert.match(refused.errors[0]?.message ?? '', /Code Dog would not draw this render/)
+  assert.match(refused.errors[0]?.message ?? '', /Build Dog would not draw this render/)
   await refused.unmount()
 })
 
@@ -357,7 +357,7 @@ test('a module that mounts its panel with mount() draws in every mountPanel of t
   }
 })
 
-test('settings.onDidChange hands the values as they are now, each time Code Dog says they changed', async () => {
+test('settings.onDidChange hands the values as they are now, each time Build Dog says they changed', async () => {
   let values: Record<string, unknown> = { greeting: 'hi' }
   const greeting = atom('greeting-live', '')
   const view = await mountPanel(

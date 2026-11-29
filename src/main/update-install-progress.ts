@@ -34,7 +34,7 @@ export function updateInstallProgress(stage: UpdateInstallStage): SplashProgress
     case 'starting-installer':
       return { status: 'Starting the installer…', progress: STARTING_INSTALLER }
     case 'handing-over': {
-      const name = stage.version ? `Code Dog ${stage.version}` : 'the update'
+      const name = stage.version ? `Build Dog ${stage.version}` : 'the update'
       // On Windows the installer's own progress window follows this one; on
       // macOS the bundle is swapped in place and the app reopens by itself.
       return {

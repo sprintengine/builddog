@@ -41,7 +41,7 @@ test('anything that is not the top-level app document is refused', () => {
   assert.equal(isAppSender(event(PACKAGED_URL.replace('index.html', 'canvas-worker.html'))), false)
   assert.equal(isAppSender(event('https://example.com/renderer/index.html')), false)
   assert.equal(isAppSender(undefined), false)
-  assert.throws(() => assertAppSender(event('https://example.com/')), /did not come from a Code Dog window/)
+  assert.throws(() => assertAppSender(event('https://example.com/')), /did not come from a Build Dog window/)
 })
 
 test('under the dev server only its origin is the app', () => {

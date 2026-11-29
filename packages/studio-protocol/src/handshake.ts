@@ -598,12 +598,12 @@ export function checkStudioProtocolVersion(
     case 'server-outdated':
       return {
         ok: false,
-        message: `The other end speaks Code Dog protocol ${peerVersion}, and this one needs ${STUDIO_PROTOCOL_MIN_SUPPORTED} or newer. Update the other end.`,
+        message: `The other end speaks Build Dog protocol ${peerVersion}, and this one needs ${STUDIO_PROTOCOL_MIN_SUPPORTED} or newer. Update the other end.`,
       }
     case 'client-outdated':
       return {
         ok: false,
-        message: `The other end needs Code Dog protocol ${peerMinVersion} or newer, and this one speaks ${STUDIO_PROTOCOL_VERSION}. Update this end.`,
+        message: `The other end needs Build Dog protocol ${peerMinVersion} or newer, and this one speaks ${STUDIO_PROTOCOL_VERSION}. Update this end.`,
       }
     default:
       return { ok: true, version: Math.min(peerVersion, STUDIO_PROTOCOL_VERSION) }
