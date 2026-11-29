@@ -85,6 +85,7 @@
   --sem-color-status-warn: var(--ref-color-amber-800);
   --sem-color-status-danger: var(--ref-color-clay-700);
   --sem-color-status-merged: var(--ref-color-violet-500);
+  --sem-color-status-info: var(--ref-color-blue-600);
   --sem-color-status-neutral-soft: rgba(100, 108, 120, 0.14);
   --sem-color-status-good-soft: rgba(70, 124, 88, 0.20);
   --sem-color-status-warn-soft: rgba(204, 132, 0, 0.20);
@@ -230,6 +231,7 @@
   --sem-color-status-good: var(--ref-color-sage-400);
   --sem-color-status-warn: var(--ref-color-amber-400);
   --sem-color-status-danger: var(--ref-color-clay-400);
+  --sem-color-status-info: var(--ref-color-blue-400);
   --sem-color-status-neutral-soft: rgba(160, 160, 160, 0.18);
   --sem-color-status-good-soft: rgba(114, 186, 136, 0.18);
   --sem-color-status-warn-soft: rgba(252, 192, 48, 0.18);

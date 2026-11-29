@@ -374,6 +374,12 @@
      themes, and staying constant keeps "merged" recognisable across themes the
      way GitHub keeps it constant across light/dark. */
   --tone-merged: var(--sem-color-status-merged);
+  /* Something that will happen by itself, so nothing needs doing: the calm
+     counterpart of warn (the prompt cache mark on a chat that compacts by
+     itself). Blue in every theme, one value per mode like merged above, so it
+     never reads as the accent, which is blue in some themes and green in
+     others. */
+  --tone-info: var(--sem-color-status-info);
   /* Categorical chart series, published to modules as THEME_TOKENS. Declared
      once, here, and never per theme: the `--sem-color-chart-*` values follow
      `data-mode`, and each mode's eight were chosen to clear 3:1 against the
