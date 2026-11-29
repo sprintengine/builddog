@@ -1,40 +1,40 @@
 #!/usr/bin/env node
-// Cuts every launcher icon and the in-app mark from the SprintEngine se mark.
+// Cuts every launcher icon and the in-app mark from the BuildDog icon.
 //
 //   node scripts/generate-brand-icons.mjs      (or: npm run brand:icons)
 //
-// The phone wears the same mark as SprintEngine Studio's Mac icon:
-// lowercase "se" on the near-black card, the "s" in paper and the
-// "e" in the brand green. The mark is not drawn here, because text needs a font
-// rasteriser this script deliberately does without. It is read from
-// scripts/brand/sprintengine-se-mark-1024.png, a byte-for-byte copy of the
-// desktop's committed master (resources/brand/ in the desktop repo), exported
-// from sprintengine-se-mark.source.html beside it. To move the mark, replace
-// that master with the desktop's and run this again; never edit an output.
+// The phone wears the same icon as the desktop app: the pixel-art dog at its
+// laptop on the near-black card. The dog is not drawn here. It is read from
+// scripts/brand/build-dog-card-1024.png, the dog laid on the card as a
+// full-bleed square, which the desktop's icon generator
+// (scripts/generate-icons.js at the repository root) writes byte for byte from
+// the art in resources/brand/build-dog.png. To change the icon, change the art
+// there, run that generator, then run this one; never edit an output.
 //
-// The master is RGB, with the card's rounded corners sitting on the source
-// page's #888. Every output re-cuts the silhouette the way the desktop's own
-// icon generator does: coverage is supersampled 4x, fully covered pixels keep
-// the master's colour, boundary pixels take the card colour at partial alpha,
-// and outside is transparent, so no grey survives into a corner. Sizes are
-// area-averaged from the master in premultiplied alpha, which keeps edges clean
-// at sizes that do not divide 1024 evenly.
+// The master is RGB and square, card to its edges. Every output cuts its own
+// silhouette: coverage is supersampled 4x, fully covered pixels keep the
+// master's colour, boundary pixels take the card colour at partial alpha, and
+// outside is transparent. Sizes are area-averaged from the master in
+// premultiplied alpha, which keeps edges clean at sizes that do not divide 1024
+// evenly.
 //
 // Outputs (all committed):
 //
 //   iOS  ios/SprintEngine/Images.xcassets/AppIcon.appiconset/App-Icon-1024x1024@1x.png
 //        Full-bleed square, RGB with no alpha channel. iOS applies its own
-//        corner mask, and App Store Connect rejects an icon with transparency,
-//        so the card fills the square and the #888 corners become card.
+//        corner mask, and App Store Connect rejects an icon with transparency.
 //   Android  android/app/src/main/res/mipmap-<density>/
 //        ic_launcher.png             the rounded card, as on the Mac (API < 26)
 //        ic_launcher_round.png       the card clipped to a circle (API < 26)
-//        ic_launcher_foreground.png  the adaptive icon's foreground: the glyphs
-//                                    alone on transparency, see FOREGROUND below
+//        ic_launcher_foreground.png  the adaptive icon's foreground: the dog's
+//                                    light strokes alone on transparency, see
+//                                    FOREGROUND below
 //        The adaptive background is the card colour, @color/ic_launcher_background
 //        in res/values/colors.xml, which must stay equal to CARD_HEX.
-//   App  src/assets/brand/se-mark{,@2x,@3x}.png — the rounded card at 128pt, the
-//        mark the welcome screen draws.
+//   App  src/assets/brand/build-dog-card{,@2x,@3x}.png — the rounded card at
+//        128pt, the mark the welcome screen draws. (The header's cut-out dog,
+//        build-dog-figure*.png, comes from the desktop generator, which has the
+//        dog's silhouette.)
 //   Expo mirrors (inert while ios/ and android/ are checked in, kept honest):
 //        src/assets/brand/app-icon.png, android-adaptive-foreground.png.
 
@@ -46,27 +46,27 @@ import { fileURLToPath } from 'node:url'
 import { decodePNG, encodePNG } from './brand/png.mjs'
 
 const repoRoot = fileURLToPath(new URL('..', import.meta.url))
-const MASTER = join(repoRoot, 'scripts/brand/sprintengine-se-mark-1024.png')
+const MASTER = join(repoRoot, 'scripts/brand/build-dog-card-1024.png')
 const RES = join(repoRoot, 'android/app/src/main/res')
 const IOS_ICON = join(repoRoot, 'ios/SprintEngine/Images.xcassets/AppIcon.appiconset/App-Icon-1024x1024@1x.png')
 const BRAND = join(repoRoot, 'src/assets/brand')
 
-// The card, `#0c0c10` (ref ink-900) in the mark's source HTML, and the two inks
-// the letters are set in. Boundary pixels are painted with CARD rather than the
-// master's own, whose corner anti-aliasing is blended toward the page's #888.
+// The card, `#0c0c10` (ref ink-900), and the one ink the dog's strokes are
+// laid in; both are the desktop generator's.
 const CARD = [0x0c, 0x0c, 0x10]
 const CARD_HEX = '#0c0c10'
-const PAPER_INK = [0xec, 0xec, 0xec] // the "s", paper-100
-const GREEN_INK = [0x3f, 0x94, 0x68] // the "e", green-500
-const RADIUS_RATIO = 236 / 1024 // border-radius from the mark's source HTML
+const PAPER_INK = [0xec, 0xec, 0xec] // paper-100
+const RADIUS_RATIO = 236 / 1024 // the desktop icon's corner
 const SS = 4 // coverage supersampling
 
 // FOREGROUND. An adaptive icon is a 108dp square of which launchers show at most
 // the central 72dp, masked to a shape of their choosing, and only the central
 // 66dp circle is guaranteed to survive every mask. The Mac icon's card maps onto
-// that visible 72dp: the glyphs keep exactly the size and position they have on
-// the Mac card, and their bounding box sits well inside the 66dp circle (its far
-// corner is ~24dp from centre), so no launcher mask can clip them.
+// that visible 72dp, shrunk by FOREGROUND_SCALE: at the Mac's own size the
+// dog's far corners (the desk line's ends) sit ~33.3dp from centre, a hair past
+// the circle, and at 0.92 they sit ~30.6dp in, so no launcher mask can clip
+// them.
+const FOREGROUND_SCALE = 0.92
 const ADAPTIVE_CANVAS_DP = 108
 const ADAPTIVE_VISIBLE_DP = 72
 
@@ -123,7 +123,7 @@ function readMaster() {
 
 /**
  * The master cut to a silhouette. Pixels the silhouette wholly covers keep the
- * master's colour (off the card they take CARD, so the #888 page never shows);
+ * master's colour (off the card they take CARD);
  * boundary pixels are CARD at partial alpha. `inside` of null is the full square.
  */
 function cardLayer(master, inside) {
@@ -143,46 +143,32 @@ function cardLayer(master, inside) {
 }
 
 /**
- * The letters alone, lifted off the card. Each master pixel is the card with
- * some share of each ink laid over it: pixel = card + p·(paper − card) +
- * g·(green − card). Solving for p and g (least squares over the three channels)
- * recovers both shares, including at the seam where the "s" meets the "e", so
- * the glyphs come out with their anti-aliasing intact and no card fringe.
+ * The dog's strokes alone, lifted off the card. Each master pixel is the card
+ * with some share of the paper ink laid over it: pixel = card + p·(paper −
+ * card). Recovering p gives the strokes with their greys and anti-aliasing
+ * intact and no card fringe; the dog's dark body is the card itself, which the
+ * adaptive icon's background (the same colour) supplies.
  */
 function glyphLayer(master) {
   const { n, rgb, onCard } = master
   const u = PAPER_INK.map((v, c) => v - CARD[c])
-  const v = GREEN_INK.map((w, c) => w - CARD[c])
   const uu = u.reduce((s, x) => s + x * x, 0)
-  const vv = v.reduce((s, x) => s + x * x, 0)
-  const uv = u.reduce((s, x, c) => s + x * v[c], 0)
-  const det = uu * vv - uv * uv
   const out = new Float32Array(n * n * 4)
   let worst = 0
   for (let i = 0; i < n * n; i++) {
     if (!onCard[i]) continue
     const d = [0, 1, 2].map((c) => rgb[i * 3 + c] - CARD[c])
-    if (d[0] === 0 && d[1] === 0 && d[2] === 0) continue
-    const du = d.reduce((s, x, c) => s + x * u[c], 0)
-    const dv = d.reduce((s, x, c) => s + x * v[c], 0)
-    let p = Math.max(0, (du * vv - dv * uv) / det)
-    let g = Math.max(0, (dv * uu - du * uv) / det)
-    const total = p + g
-    if (total > 1) {
-      p /= total
-      g /= total
-    }
-    const a = p + g
-    if (a === 0) continue
+    const p = Math.min(1, Math.max(0, d.reduce((s, x, c) => s + x * u[c], 0) / uu))
+    if (p === 0) continue
     for (let c = 0; c < 3; c++) {
-      out[i * 4 + c] = p * PAPER_INK[c] + g * GREEN_INK[c]
-      worst = Math.max(worst, Math.abs(CARD[c] + p * u[c] + g * v[c] - rgb[i * 3 + c]))
+      out[i * 4 + c] = p * PAPER_INK[c]
+      worst = Math.max(worst, Math.abs(CARD[c] + p * u[c] - rgb[i * 3 + c]))
     }
-    out[i * 4 + 3] = a
+    out[i * 4 + 3] = p
   }
-  // The unmixing is exact for a master that really is two inks on the card; a
-  // large residual means the master changed shape and the inks above are stale.
-  if (worst > 12) throw new Error(`glyph unmixing residual ${worst.toFixed(1)}: the inks no longer match the master`)
+  // The unmixing is exact for a master that really is one ink on the card; a
+  // large residual means the master changed shape and the ink above is stale.
+  if (worst > 12) throw new Error(`stroke unmixing residual ${worst.toFixed(1)}: the ink no longer matches the master`)
   return { size: n, px: out }
 }
 
@@ -264,7 +250,10 @@ function main() {
   const square = cardLayer(master, null)
   const rounded = cardLayer(master, (x, y) => inRoundedRect(x, y, n, radius))
   const round = cardLayer(master, (x, y) => inCircle(x, y, n))
-  const foreground = padLayer(glyphLayer(master), Math.round((n * ADAPTIVE_CANVAS_DP) / ADAPTIVE_VISIBLE_DP))
+  const foreground = padLayer(
+    glyphLayer(master),
+    Math.round((n * ADAPTIVE_CANVAS_DP) / ADAPTIVE_VISIBLE_DP / FOREGROUND_SCALE),
+  )
 
   write(IOS_ICON, square, 1024, { opaque: true })
 
@@ -276,7 +265,7 @@ function main() {
   }
 
   for (const [suffix, factor] of [['', 1], ['@2x', 2], ['@3x', 3]]) {
-    write(join(BRAND, `se-mark${suffix}.png`), rounded, 128 * factor)
+    write(join(BRAND, `build-dog-card${suffix}.png`), rounded, 128 * factor)
   }
 
   write(join(BRAND, 'app-icon.png'), square, 1024, { opaque: true })
@@ -284,7 +273,7 @@ function main() {
 
   const colors = readFileSync(join(RES, 'values/colors.xml'), 'utf8')
   if (!colors.includes(`<color name="ic_launcher_background">${CARD_HEX}</color>`)) {
-    throw new Error(`res/values/colors.xml: ic_launcher_background must be ${CARD_HEX}, the card the glyphs sit on`)
+    throw new Error(`res/values/colors.xml: ic_launcher_background must be ${CARD_HEX}, the card the dog sits on`)
   }
   process.stdout.write('Done.\n')
 }

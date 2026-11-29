@@ -705,7 +705,7 @@ test('a chat still waiting on its worktree when the app went away comes back fai
   try {
     await chat.act(async () => new Promise((resolve) => setTimeout(resolve, 0)))
     expect(chat.host.textContent, 'not stuck preparing').toContain('The worktree couldn’t be made')
-    expect(chat.host.textContent).toContain('Studio closed before this chat’s worktree was made.')
+    expect(chat.host.textContent).toContain('BuildDog closed before this chat’s worktree was made.')
     expect(chat.draft()).toBe('fix the login')
     expect(worktree.createGitWorktree).not.toHaveBeenCalled()
 
@@ -1309,7 +1309,7 @@ test('a send a reload cut off comes back to the composer with a notice, and goes
     expect(turn.calls).toMatchObject([{ message: 'Deploy the staging branch' }])
     expect(
       composerDraftStore().getState().readSend('workspace', 'agent')?.commandId,
-      'sent again under its own id: a late copy Studio still runs is answered from its receipt',
+      'sent again under its own id: a late copy BuildDog still runs is answered from its receipt',
     ).toBe('cmd-cut-off')
   } finally {
     turn.release()
@@ -2883,7 +2883,7 @@ test('Retry after a failed resume from Studio asks again as the person, without 
     events: [
       event('user_message', {
         turnId: 't1',
-        text: '[SprintEngine Studio] Continue where you left off — your usage limit has reset.',
+        text: '[BuildDog] Continue where you left off — your usage limit has reset.',
         origin: { kind: 'studio', reason: 'usage-resume' },
       }),
       event('turn_started', { turnId: 't1' }),
@@ -2910,7 +2910,7 @@ test('Retry after a failed turn on a launched agent’s news asks to carry on, r
     events: [
       event('user_message', {
         turnId: 't1',
-        text: '[SprintEngine Studio] Agent Builder, which you launched, finished its turn.',
+        text: '[BuildDog] Agent Builder, which you launched, finished its turn.',
         origin: { kind: 'studio', reason: 'agent-notice' },
       }),
       event('turn_started', { turnId: 't1' }),

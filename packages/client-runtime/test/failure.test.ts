@@ -10,21 +10,21 @@ test('a version refusal names the side to update from the Studio window, never f
   // A Studio's words are written from its own end: "Update this end" means the Studio.
   const refused = new StudioError(
     'unsupported_protocol_version',
-    'The other end speaks Studio protocol 1, and this one needs 2 or newer. Update the other end.',
+    'The other end speaks BuildDog protocol 1, and this one needs 2 or newer. Update the other end.',
     undefined,
     undefined,
     newer,
   )
   assert.deepEqual(presentStudioFailure(refused), {
     kind: 'client-outdated',
-    message: `This Studio needs Studio protocol ${newer.minProtocolVersion} or newer, and this app speaks ${STUDIO_PROTOCOL_VERSION}. Update this app.`,
+    message: `This BuildDog needs BuildDog protocol ${newer.minProtocolVersion} or newer, and this app speaks ${STUDIO_PROTOCOL_VERSION}. Update this app.`,
   })
   // Its version, once it has said it, is named too.
   const welcomed = new StudioError('unsupported_protocol_version', '', undefined, undefined, {
     ...newer,
     version: '9.0.0',
   })
-  assert.match(presentStudioFailure(welcomed).message, /^This Studio \(9\.0\.0\) needs/)
+  assert.match(presentStudioFailure(welcomed).message, /^This BuildDog \(9\.0\.0\) needs/)
   // A Studio that did not say its window: neither side is blamed.
   const unsaid = presentStudioFailure(new StudioError('unsupported_protocol_version', 'Update this end.'))
   assert.equal(unsaid.kind, 'incompatible')
@@ -44,7 +44,7 @@ test('every other failure is read into the kind a client acts on', () => {
   })
   assert.deepEqual(presentStudioFailure(new StudioError('unknown_method', 'Unknown method "x.y".')), {
     kind: 'server-outdated',
-    message: 'This Studio is older than this app and does not serve this. Update the Studio.',
+    message: 'This BuildDog is older than this app and does not serve this. Update that BuildDog.',
   })
   assert.deepEqual(['unauthorized', 'revoked', 'peer_mismatch'].map(kindOf), Array(3).fill('unauthorized'))
   assert.deepEqual(['scope_required', 'owner_required'].map(kindOf), ['forbidden', 'forbidden'])

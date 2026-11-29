@@ -359,7 +359,7 @@ export function ExtensionCataloguePage({
       </header>
 
       {entry.killed ? (
-        <InlineNotice tone="error" title="Studio’s kill list removed this version">
+        <InlineNotice tone="error" title="BuildDog’s kill list removed this version">
           {entry.killed.reason}
           {entry.killed.advisoryUrl ? ` (${entry.killed.advisoryUrl})` : ''}
         </InlineNotice>

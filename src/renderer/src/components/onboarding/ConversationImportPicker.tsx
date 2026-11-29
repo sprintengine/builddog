@@ -38,7 +38,7 @@ export function useConversationImportSelection(folders: readonly ConversationImp
     setImporting(true)
     try {
       const stores = windowChatStores()
-      if (!stores) throw new Error('This window reaches no Studio.')
+      if (!stores) throw new Error("This window can't reach BuildDog.")
       const result = await stores.importConversations({ sessions })
       showToast(describeImportResult(result))
       return result.ok && result.imported.length > 0

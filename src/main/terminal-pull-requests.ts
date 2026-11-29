@@ -5,6 +5,7 @@ import {
   STUDIO_PULL_REQUESTS_CAPABILITY,
 } from '../../packages/studio-protocol/src/public'
 import type { BranchPullRequest } from '../shared/git/pull-request'
+import { STUDIO_PRODUCT_NAME } from '../shared/product-identity'
 
 // The pull request marks of the desktop's terminal agents, read from the
 // Studio server like every other client reads them (owner ruling 2026-10-03:
@@ -179,7 +180,7 @@ export function createTerminalPullRequests(options: {
     const connected = await connect({
       transport: options.transport,
       client: {
-        name: 'SprintEngine Studio terminals',
+        name: `${STUDIO_PRODUCT_NAME} terminals`,
         kind: 'desktop',
         ...(options.version ? { version: options.version } : {}),
       },

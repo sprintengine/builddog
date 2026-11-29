@@ -62,7 +62,7 @@ export function createWslMachineAccess(
       within(
         (await connect(distro)).owner.request('environment.git', ask),
         ask.timeoutMs === null ? null : ask.timeoutMs + ANSWER_SLACK_MS,
-        `The Studio server in ${distro}`,
+        `The BuildDog server in ${distro}`,
       ),
     home: async (distro) => (await connect(distro)).owner.request('environment.home', {}),
     detectClis: async (distro, requests, force) =>
@@ -70,14 +70,14 @@ export function createWslMachineAccess(
         await within(
           (await connect(distro)).owner.request('environment.detectClis', { requests, ...(force ? { force } : {}) }),
           DETECT_TIMEOUT_MS,
-          `The Studio server in ${distro}`,
+          `The BuildDog server in ${distro}`,
         )
       ).results,
     run: async (distro, ask) =>
       within(
         (await connect(distro)).owner.request('environment.run', ask),
         ask.timeoutMs + ANSWER_SLACK_MS,
-        `The Studio server in ${distro}`,
+        `The BuildDog server in ${distro}`,
       ),
     watchPath(distro, path, recursive, listener, onError) {
       let closed = false

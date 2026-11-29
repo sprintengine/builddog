@@ -34,7 +34,7 @@ function socketTransport(url: string): Promise<StudioTransport> {
     const socket = new WebSocket(url)
     const messages: Array<(frame: string) => void> = []
     const closes: Array<(error?: Error) => void> = []
-    socket.addEventListener('error', () => reject(new Error('Studio could not be reached.')), { once: true })
+    socket.addEventListener('error', () => reject(new Error('BuildDog could not be reached.')), { once: true })
     socket.addEventListener('message', (event) => {
       if (typeof event.data === 'string') for (const listener of messages) listener(event.data)
     })

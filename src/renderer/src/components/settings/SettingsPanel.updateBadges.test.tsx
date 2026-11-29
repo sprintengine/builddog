@@ -290,7 +290,7 @@ test('an app update badges General and fills the version row; it clears when ins
   expect(navBadge('general')?.textContent).toBe('1')
   expect(navBadge('agents')).toBe(null)
   expect(host.textContent).toContain('0.7.0 available')
-  expect(host.querySelector('button[aria-label="Download SprintEngine Studio 0.7.0"]')).toBeTruthy()
+  expect(host.querySelector('button[aria-label="Download BuildDog 0.7.0"]')).toBeTruthy()
 
   // Downloading, then ready: the badge stays through both.
   await act(async () =>
@@ -330,7 +330,7 @@ test('an app update badges General and fills the version row; it clears when ins
   await act(async () => useNotificationStore.setState({ dismissedUpdates: [] }))
   await act(async () => pushState?.(appState({ version: '0.7.0' })))
   expect(navBadge('general')).toBe(null)
-  expect(host.textContent).toContain('SprintEngine Studio 0.7.0')
+  expect(host.textContent).toContain('BuildDog 0.7.0')
 })
 
 test('a download that failed keeps General badged and the row offers Download again', async () => {
@@ -338,7 +338,7 @@ test('a download that failed keeps General badged and the row offers Download ag
   await act(async () => root.render(<Panel initialTab="general" />))
   await settle()
   expect(navBadge('general')?.textContent).toBe('1')
-  expect(host.querySelector('button[aria-label="Download SprintEngine Studio 0.7.0"]')).toBeTruthy()
+  expect(host.querySelector('button[aria-label="Download BuildDog 0.7.0"]')).toBeTruthy()
   // The offer waved off: gone until the next step or the next release.
   await act(async () => useNotificationStore.getState().dismissUpdate('app@0.7.0:offer'))
   expect(navBadge('general')).toBe(null)

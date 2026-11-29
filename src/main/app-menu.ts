@@ -1,6 +1,7 @@
 import { BrowserWindow, Menu, type IpcMain } from 'electron'
 import type { AppMenuAcceleratorUpdate, AppMenuAcceleratorUpdateResult } from '../shared/electron-api'
 import { readStudioEnv } from '../shared/studio-env'
+import { STUDIO_PRODUCT_NAME } from '../shared/product-identity'
 
 const MENU_ACCELERATOR_COMMAND_IDS = new Set([
   'app.settings.open',
@@ -145,7 +146,9 @@ export function createAppMenu(platform: NodeJS.Platform = process.platform): Men
         // because an item there carries it; without this item the chord did
         // nothing and quitting took the Dock or the tray. The quit it raises
         // goes through `before-quit`, so it is asked about like any other.
-        { role: 'quit' },
+        // The role's own macOS label names the app by Electron's name, which
+        // stays the one the install had (app-instance.ts).
+        platform === 'darwin' ? { role: 'quit', label: `Quit ${STUDIO_PRODUCT_NAME}` } : { role: 'quit' },
       ],
     },
     {
@@ -274,7 +277,7 @@ export function createAppMenu(platform: NodeJS.Platform = process.platform): Men
           click: (_, win) => sendMenuCommand(win ?? BrowserWindow.getFocusedWindow(), 'app.updates.check'),
         },
         {
-          label: 'About SprintEngine Studio',
+          label: `About ${STUDIO_PRODUCT_NAME}`,
           click: (_, win) => sendMenuCommand(win ?? BrowserWindow.getFocusedWindow(), 'show-about'),
         },
       ],

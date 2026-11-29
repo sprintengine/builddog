@@ -1,12 +1,12 @@
 {
   "name": "@sprintengine/agent-sdk",
   "version": "0.1.0",
-  "description": "Drive SprintEngine Studio's agents from your own code: start chats, follow them as they run, answer their approvals and questions, over Studio's local socket or in process.",
+  "description": "Drive BuildDog's agents from your own code: start chats, follow them as they run, answer their approvals and questions, over BuildDog's local socket or in process.",
   "license": "MIT",
   "type": "module",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/sprintengine/sprintengine.git",
+    "url": "git+https://github.com/sprintengine/builddog.git",
     "directory": "packages/agent-sdk"
   },
   "publishConfig": {

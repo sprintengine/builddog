@@ -373,7 +373,7 @@ export function UnsupportedView({ name }: { name: string }): JSX.Element {
       data-component-placeholder={name}
       className="rounded-sm border border-dashed border-[color:var(--border-default)] px-2 py-1 text-meta text-[color:var(--text-muted)]"
     >
-      {`${name} is not available in this Studio.`}
+      {`${name} is not available in this copy of BuildDog.`}
     </div>
   )
 }

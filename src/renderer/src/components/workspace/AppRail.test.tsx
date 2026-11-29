@@ -125,7 +125,8 @@ test('AppRail', async () => {
     'Open the GitHub repository',
     'the brand mark is the last thing in the rail, where it sits below the account cluster',
   )
-  assert.equal(brand?.textContent, 'se', 'the brand is the icon’s "se", never the full wordmark')
+  assert.ok(brand?.querySelector('img'), 'the brand is the icon’s dog, never the full wordmark')
+  assert.equal((brand?.textContent ?? '').trim(), '', 'the brand carries no text')
   assert.ok((brand?.getAttribute('class') ?? '').includes('size-control-lg'), 'the mark sits on a rail square')
   assert.deepEqual(
     buttons().map((b) => b.getAttribute('aria-label')),

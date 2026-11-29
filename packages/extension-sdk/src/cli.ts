@@ -46,7 +46,7 @@ import {
   type ExtensionSignature,
 } from './signing.js'
 
-const USAGE = `sprintengine-extension — pack, sign, and verify SprintEngine Studio extensions
+const USAGE = `sprintengine-extension — pack, sign, and verify BuildDog extensions
 
 Usage:
   sprintengine-extension init <dir> --template <id> [--with <part,...>] [--id <module-id>] [--name <name>] [--sdk-tarball <file>] [--force]
@@ -95,7 +95,7 @@ it too. Run it with no part to list them.
 
 validate, inspect, test and check work on an extension folder (the one
 holding extension.json; a project's extension/ is found from the project)
-without Studio. With --json each prints one object, {ok, result} or {ok:false,
+without BuildDog. With --json each prints one object, {ok, result} or {ok:false,
 error:{code, message, data?, nextSteps?}}: branch on error.code. Exit codes: 0
 ok, 1 an error, 2 the extension is invalid (extension_invalid), 3 it needs
 approval (approval_required); test exits with the runner's
@@ -104,34 +104,34 @@ folders and the host calls its code writes out (an unknown studio.host.call
 method, one its permissions or tier cannot use) at their file and line. test
 runs every *.test.ts, .tsx, .mts, .js, .jsx and .mjs with the project's own
 Vitest when it has one installed, else node --test; TypeScript and JSX load
-as Studio loads them. test and check run the extension's code on this machine, outside
-Studio: only on code you trust. release-entry prints the release entry a
+as BuildDog loads them. test and check run the extension's code on this machine, outside
+BuildDog: only on code you trust. release-entry prints the release entry a
 catalogue lists for the committed HEAD of the repository holding the folder:
-its commit, the content hash Studio checks at install, its tier, the Studio it
+its commit, the content hash BuildDog checks at install, its tier, the BuildDog it
 needs, its permissions and its contributions; and the folder's path in the
 repository when it is not the root. Uncommitted changes are not in it.
 
-dev and shot drive the SprintEngine Studio running on this machine (found in
+dev and shot drive the BuildDog running on this machine (found in
 its data folder; --data-dir names another). dev load registers the folder as
-a development folder: Studio loads it from where it is, with no build, and
+a development folder: BuildDog loads it from where it is, with no build, and
 again on every save. Nothing in it runs until the person approves it in
-Studio's window, which asks them as soon as it is registered (also Settings >
+BuildDog's window, which asks them as soon as it is registered (also Settings >
 Extensions); nothing on the command line approves, so an agent can register a
 folder but never approve one. One whose key an installed extension has
 replaces it only once approved; the installed one runs until then. dev load
 exits 3 (approval_required) while it waits. dev watch loads it, prints
-"waiting for approval in Studio" and waits, then prints what happens:
+"waiting for approval in BuildDog" and waits, then prints what happens:
 reloaded, log lines (errors at file:line:col), status, approval, and with
---check a check (the folder offline, and how Studio runs it now), with --shot
+--check a check (the folder offline, and how BuildDog runs it now), with --shot
 a fresh PNG, after each save. Ctrl-C removes the folder again if the watch
 added it. dev reload reads one development folder, or every one, again now.
 dev request, hook, emit and shot reach development folders only. list and
 logs cover installed extensions too. shot --scenario renders a components
 panel in one of its .check.ts scenarios on this machine, as check does, and
-Studio draws the tree it drew: the live panel and its worker never see the
+BuildDog draws the tree it drew: the live panel and its worker never see the
 scenario.
 
-install, update and open act on published extensions through the Studio
+install, update and open act on published extensions through the BuildDog
 running on this machine, by the path Settings > Extensions takes: the owner,
 the kill list and the release lock are checked first, and a private repository
 is fetched with this machine's own git credentials. install takes a catalogue
@@ -141,14 +141,14 @@ a git URL (#<ref> for a ref), a link to a folder in a repository
 (.../tree/<ref>/<folder>) or a release's or tag's page
 (.../releases/tag/<tag>). --ref names the ref apart; with none, the newest
 vX.Y.Z tag is installed, else the default branch. A content extension, or one
-from Studio's official catalogue, is ready at once; anything else installs
-waiting for approval, Studio's window asks the person, and install exits 3
+from BuildDog's official catalogue, is ready at once; anything else installs
+waiting for approval, BuildDog's window asks the person, and install exits 3
 (approval_required). update moves one extension, or every one installed from
 a catalogue (--all), to the newer release its catalogue lists; one that asks
-for more is held for the person's review in Studio and keeps running as it
+for more is held for the person's review in BuildDog and keeps running as it
 is. With --json it prints one row per extension: from, to, or why not. open
 shows one of an extension's panels (--panel, else its first), or opens a file
-in its custom editor (--editor), in a Studio window here without bringing it
+in its custom editor (--editor), in a BuildDog window here without bringing it
 forward; with no window it fails with no_window.
 
 keygen writes an ed25519 private key (PKCS#8 PEM) to --out
@@ -292,7 +292,7 @@ function pack(args: string[]): void {
         })),
       )
   })
-  if (content.length > 0) fail(`Content files in ${sourceDir} are not ones Studio can use:`, content)
+  if (content.length > 0) fail(`Content files in ${sourceDir} are not ones BuildDog can use:`, content)
 
   // A pack whose files no longer match the signed digests would install as
   // tampered; say so here, where signing again is one command away.
@@ -455,7 +455,7 @@ async function init(args: string[]): Promise<void> {
     `Created ${id} from the ${values.template} template${withParts} in ${target} (${result.files.length} files).`,
   )
   for (const note of result.notes ?? []) console.log(`To do: ${note}`)
-  console.log('Next: npm install, then npm run dev: Studio loads it from where it is and again on every save.')
+  console.log('Next: npm install, then npm run dev: BuildDog loads it from where it is and again on every save.')
 }
 
 async function add(args: string[]): Promise<void> {

@@ -24,10 +24,10 @@ Owner defaults this scope is built on (2026-10-01):
 ## 1. What this phase delivers
 
 A person adds `build-box` (an alias from their own `~/.ssh/config`, or
-`dev@build-box.example.com:2222`) as an environment. Studio:
+`dev@build-box.example.com:2222`) as an environment. BuildDog:
 
 1. resolves the alias with the system `ssh -G`, connects with the person's own
-   config, agent and keys, and asks in a Studio dialog for anything ssh needs
+   config, agent and keys, and asks in a BuildDog dialog for anything ssh needs
    to ask (a host key on first connect, a passphrase, a password, a one-time
    code);
 2. finds out what the machine is (OS, CPU, libc, home, free space, whether its
@@ -39,7 +39,7 @@ A person adds `build-box` (an alias from their own `~/.ssh/config`, or
 4. starts a **managed** server there, or attaches to one that is already
    running (a server the app started earlier, or an **external** one somebody
    started by hand or as a service);
-5. carries the Studio protocol over the SSH session's own stdio to the server's
+5. carries the BuildDog protocol over the SSH session's own stdio to the server's
    owner socket. The server listens on no TCP port at all, and the desktop
    opens no local port or socket for it;
 6. shows the machine as one more environment in the sidebar, the New chat
@@ -87,7 +87,7 @@ servers, the web client (phase 9).
   reachability model; it does not need pairing, because an SSH login already
   proves who the person is on that host.
 - **Sign-in** opens a terminal today: `conversation-sign-in.ts` builds the
-  line a plain Studio terminal runs (`claude auth login`).
+  line a plain BuildDog terminal runs (`claude auth login`).
 
 ## 3. Experiments and what they showed
 
@@ -104,7 +104,7 @@ not in the tree; each result below names what it changes.
 | E1.3         | Same, askpass answers `yes`                                                                                                                   | "Permanently added … to the list of known hosts", connected, one line in `known_hosts`                                                                                                                                                                                                                                                                                   | Acceptance is written by ssh itself, to the file the person's config names                                               |
 | E1.4         | `BatchMode=yes` and an unknown host                                                                                                           | No prompt, exit 255, "Host key verification failed."                                                                                                                                                                                                                                                                                                                     | `BatchMode=yes` is the right mode for background reconnects; it never hangs on a prompt                                  |
 | E1.5         | A key with a passphrase, answered by askpass; a wrong one                                                                                     | Right: connected. Wrong: "Permission denied (publickey)", exit 255. The prompt text is truncated by ssh for long key paths                                                                                                                                                                                                                                               | Classify prompts by their shape, never by parsing the key path out of them                                               |
-| E1.7         | A config with `RemoteCommand`, `RequestTTY yes` and `LocalForward`                                                                            | Plain: "Cannot execute command-line and remote command.", exit 255. With `-o RemoteCommand=none -o RequestTTY=no -o ClearAllForwardings=yes`: works                                                                                                                                                                                                                      | Every session we open must neutralise those three, or a person's tmux-attach alias breaks Studio                         |
+| E1.7         | A config with `RemoteCommand`, `RequestTTY yes` and `LocalForward`                                                                            | Plain: "Cannot execute command-line and remote command.", exit 255. With `-o RemoteCommand=none -o RequestTTY=no -o ClearAllForwardings=yes`: works                                                                                                                                                                                                                      | Every session we open must neutralise those three, or a person's tmux-attach alias breaks BuildDog                       |
 | E1.8         | `ClearAllForwardings=yes` with a command-line `-L`                                                                                            | The `-L` is cleared too                                                                                                                                                                                                                                                                                                                                                  | Port forwarding and "ignore the person's LocalForward lines" cannot be combined; a stdio transport needs neither         |
 | E1.8         | A unix-socket `-L` under a long directory                                                                                                     | "AF_UNIX path too long"; `ControlPath too long (… >= 104 bytes)`                                                                                                                                                                                                                                                                                                         | macOS caps socket paths at 104 bytes. Any local socket or ControlPath we create must live in a short directory           |
 | E1.9         | `-L <local.sock>:<remote.sock>`                                                                                                               | Works; local socket created `srw-------` with `StreamLocalBindMask=0177`                                                                                                                                                                                                                                                                                                 | Viable on macOS/Linux clients, not needed if stdio is the transport                                                      |
@@ -182,7 +182,7 @@ shows it once and uses whichever route is up.
   the Remote band lists environments, not only paired desktops.
 - **New chat's machine menu** lists the environments with their state.
 - **State in words, never a dot** (AGENTS.md): "Connected", "Connecting…",
-  "Asking for your passphrase", "Installing Studio server 1.9.0 (34 MB)",
+  "Asking for your passphrase", "Installing BuildDog server 1.9.0 (34 MB)",
   "Reconnecting — last reached 2 min ago", "Needs an update: this machine runs
   1.6.0, this app speaks 1.8–1.9", "Can't run here: Alpine (musl) is not
   supported yet". The working mark shows only while a step is running.
@@ -199,7 +199,7 @@ As built (2026-10-03):
   `environment: { kind: 'ssh', id, label }` and the folder as that machine
   spells it; `hostId` stays absent (this computer's `local`), as change 1 in
   section 12 asks. Since design-wsl-ssh-direct PR 1d such a workspace's
-  chats are the machine's Studio's, its record here a copy the machine feeds
+  chats are the machine's BuildDog's, its record here a copy the machine feeds
   (see "The machine's own chats" below); the core's router no longer sends
   them anywhere.
 - Settings › Machines shows on every platform now, with an "SSH machines"
@@ -213,11 +213,11 @@ As built (2026-10-03):
   Picking one replaces the project picker with a field for the folder's full
   path on that machine; only a chat can start there. Where that folder is a
   git repository there, the Worktree chip is offered as for a folder here:
-  the machine's own Studio cuts the chat's worktree from its own pool (made
+  the machine's own BuildDog cuts the chat's worktree from its own pool (made
   while the person types, else on the first send, the chat waiting on it and
   saying why if it cannot be made), and lists, brings back, sweeps and
   removes it, each asked of that machine by the window (`studio/worktrees.ts`
-  routes every step to the Studio of the machine its folders are on, as the
+  routes every step to the BuildDog of the machine its folders are on, as the
   Files and Git panes do).
 - The sidebar files an SSH machine's chats under that machine's folder, with
   the machine's name, as a paired machine's are; nothing on this computer
@@ -254,7 +254,7 @@ ssh -T
   `StrictHostKeyChecking`, `ControlMaster`/`ControlPath`. The person's config
   decides. If their config has `StrictHostKeyChecking no`, that is their
   choice, and Settings says so on that machine.
-- **Overridden, because Studio would break otherwise (E1.7):** `RemoteCommand`,
+- **Overridden, because BuildDog would break otherwise (E1.7):** `RemoteCommand`,
   `RequestTTY`, `ClearAllForwardings`. **Overridden for safety:**
   `ForwardAgent=no` (a long-lived server would hold a forwarded agent socket
   that dies with the session anyway), `ForwardX11=no`.
@@ -470,7 +470,7 @@ Main classifies the prompt (E1.2, E1.5) and shows one dialog per kind:
 | `WARNING: REMOTE HOST IDENTIFICATION HAS CHANGED` (stderr, exit 255)                             | No prompt (ssh does not ask). An error naming both the host and the `known_hosts` line, with the `ssh-keygen -R` command to copy. No button that removes it for the person           | —                                                                                    |
 | `Enter passphrase for key …`                                                                     | Passphrase field. The key path is not parsed out of the text (ssh truncates long ones)                                                                                               | No; the person's `ssh-agent` (or macOS `UseKeychain`) is the way to stop being asked |
 | `…'s password:`                                                                                  | Password field                                                                                                                                                                       | No (decision D6)                                                                     |
-| anything else (keyboard-interactive: `Verification code:`, `Passcode or option (1-3):`)          | The remote's text, shown verbatim inside a frame that says "build-box asks:", so a server cannot impersonate a Studio prompt                                                         | No                                                                                   |
+| anything else (keyboard-interactive: `Verification code:`, `Passcode or option (1-3):`)          | The remote's text, shown verbatim inside a frame that says "build-box asks:", so a server cannot impersonate a BuildDog prompt                                                       | No                                                                                   |
 | `Allow use of key …? Key fingerprint …` (agent confirm / security key touch)                     | Confirm, or "Touch your security key" with no input                                                                                                                                  | —                                                                                    |
 
 A dialog waits up to three minutes, then answers nothing (ssh fails, and the
@@ -495,7 +495,7 @@ As built (2026-10-03), `src/main/environments/ssh/askpass.ts` and
   dialog. On OpenSSH before 8.4 there is no prefix (Windows 10's own ssh is
   8.1), so main reads `ssh -V` once, and on such a client (or one it cannot
   read) a passphrase or password question is shown verbatim in a frame
-  titled "ssh or build-box asks", saying Studio cannot tell who asks. Such
+  titled "ssh or build-box asks", saying BuildDog cannot tell who asks. Such
   clients are not refused.
 - `SSH_ASKPASS_PROMPT=none` (a security key's touch) shows a notice with only
   Cancel, taken down when ssh kills the shim; `confirm` is Allow / Cancel.
@@ -538,7 +538,7 @@ never run two bootstraps at once.
 | -------------- | --------------------------------------------------------- | ------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Resolving      | `ssh -G` output                                           | 5 s                                                                      | "build-box isn't in your SSH config and isn't a host name"                                                                                                            |
 | Authenticating | first marker                                              | `ConnectTimeout` 20 s + time in dialogs                                  | classified from stderr: unknown host refused, host key changed, permission denied (which methods), name not resolved, connection refused/timed out, jump host failure |
-| Probing        | `@@SPRINTENGINE_PROBE end`                                | 30 s                                                                     | "Studio couldn't read build-box's setup" + the discarded pre-marker output                                                                                            |
+| Probing        | `@@SPRINTENGINE_PROBE end`                                | 30 s                                                                     | "BuildDog couldn't read build-box's setup" + the discarded pre-marker output                                                                                          |
 | Installing     | `@@SPRINTENGINE_COMMITTED`                                | 15 min overall, 60 s without progress                                    | space, quota, noexec, digest mismatch, node won't run (glibc) — each its own sentence                                                                                 |
 | Locating       | `server.json` + lock + `relay --probe`                    | 10 s                                                                     | —                                                                                                                                                                     |
 | Starting       | `@@SPRINTENGINE_READY` from the new server                | 30 s                                                                     | the server log's last 40 lines, shown in diagnostics                                                                                                                  |
@@ -560,7 +560,7 @@ As built (2026-10-03), `src/main/environments/ssh/ssh-environment.ts`:
   `needs-sign-in`, "build-box needs you to sign in.", and no background
   attempt runs until the person connects. A changed host key stops at
   `failed` with the `ssh-keygen -R` line.
-- The window is the Studio protocol's (2026-11, design-server-update): the
+- The window is the BuildDog protocol's (2026-11, design-server-update): the
   server's record carries its `protocolVersion` and `minProtocolVersion`, and
   `locateServer` reads `studioCompatibility` from them. A server whose window
   meets this app's is attached whatever its version, except an older managed
@@ -568,7 +568,7 @@ As built (2026-10-03), `src/main/environments/ssh/ssh-environment.ts`:
   this app"; an older external one: an Update button that asks first, R31). A
   record without a window reads as `unknown`, and is decided by version
   order alone. The private backend wire is no input: since the machine's
-  chats are its own Studio's (design-wsl-ssh-direct), main opens no backend
+  chats are its own BuildDog's (design-wsl-ssh-direct), main opens no backend
   on an SSH machine, and the relay opens only `studio` and `ws`.
 - A failed upgrade is recovered: when the new server does not start after the
   old one drained, `start --detach --replace` writes `run/update-failed.json`
@@ -600,7 +600,7 @@ Locating decides between four outcomes:
 | a server of this desktop's version                                                         | **Attach**                                                                                                                                                                 |
 | an older **managed** server (`origin: 'bootstrap'`), inside or outside the window          | **Upgrade**: the new bundle is already installed beside it; drain, then start                                                                                              |
 | an older **external** server (`origin: 'cli'`, `'systemd'`, `'launchd'`)                   | Attach if inside the window, with "build-box runs 1.8.0; update it to get …" and an Update button that asks first; outside the window, VersionBlocked with the same button |
-| a **newer** server (any origin)                                                            | Attach if inside the window; outside it, VersionBlocked: "build-box runs Studio server 2.1; this app speaks 1.8–1.9. Update this app." Never downgraded, never stopped     |
+| a **newer** server (any origin)                                                            | Attach if inside the window; outside it, VersionBlocked: "build-box runs BuildDog server 2.1; this app speaks 1.8–1.9. Update this app." Never downgraded, never stopped   |
 | a server on this data directory whose `server.json` names another host (a shared NFS home) | VersionBlocked-style refusal naming that host (6.5)                                                                                                                        |
 
 The "never replace a newer server" rule is what stops two desktops on
@@ -662,7 +662,7 @@ detached-start.ts`), run by the connect script with stdin on `/dev/null`.
   it stops itself.
 - No systemd unit is used: decision R29 rules that out unasked, so the managed
   server is always the detached process, with the caveat of 6.4.
-- The "protocol window" is the Studio protocol's: the `protocolVersion` and
+- The "protocol window" is the BuildDog protocol's: the `protocolVersion` and
   `minProtocolVersion` the server's record carries, read with
   `studioCompatibility` (5.6, as built). Until 2026-11-13 it was the private
   backend wire's version (`BACKEND_WIRE_VERSION`) together with the app
@@ -684,7 +684,7 @@ detached-start.ts`), run by the connect script with stdin on `/dev/null`.
   `lstat`, so a planted symlink is refused).
 - `server.json` gains `hostId` (`/etc/machine-id` or `hostname` + boot id),
   `origin`, `protocolWindow`, and `startedBy` (the client label, for "started
-  by Studio on dev-macbook-air").
+  by BuildDog on dev-macbook-air").
 
 ### 6.2 Multiple users on one host
 
@@ -703,7 +703,7 @@ already in use" cannot happen for the SSH route; the only shared resource is
   at once can both succeed.
 - A home shared by several machines means one data directory for all of them.
   One server per data directory is enforced by the lock, and `server.json`'s
-  `hostId` lets a second machine say "Studio server is already running for
+  `hostId` lets a second machine say "BuildDog server is already running for
   this home on build-box-2" instead of failing to connect to a socket that
   lives on another kernel. Whether to give each host its own data directory
   automatically is decision D5.
@@ -807,7 +807,7 @@ listener. Where the text below still says SOCKS5, read this paragraph and the
  the dev server on build-box's 127.0.0.1:5173 (or any host build-box can reach)
 ```
 
-**Why the relay and not `ssh -D`.** Every session Studio opens runs with
+**Why the relay and not `ssh -D`.** Every session BuildDog opens runs with
 `ClearAllForwardings=yes`, because a person's `LocalForward` lines otherwise
 break it (E1.7, E1.8), and that also clears a `-D`. A second session just for
 `-D` would cost a second authentication, which Windows OpenSSH cannot share
@@ -824,10 +824,10 @@ is a small addition that needs no forwarding and no new authentication.
   with a 10 s deadline, and answers `opened` or `refused { code }`
   (`refused`, `unreachable`, `timeout`, `limit`).
 - Half-close is carried both ways, and each stream has its own credit window,
-  so a stalled page cannot hold up the Studio protocol beside it.
+  so a stalled page cannot hold up the BuildDog protocol beside it.
 - At most 256 `tcp` streams per relay. The relay counts streams, targets and
   bytes for diagnostics; it records no content.
-- The Studio server takes no part: the relay opens the connection. The pane's
+- The BuildDog server takes no part: the relay opens the connection. The pane's
   network keeps working while the server restarts or upgrades, for as long as
   the session lives.
 
@@ -934,7 +934,7 @@ one per SSH environment, in main:
   "Browser traffic for build-box goes through build-box" on that machine, and
   `paneTraffic: 'off'` turns it off.
 - **The page is untrusted**, exactly as a local dev page in today's pane: the
-  pane's guest isolation is unchanged, and the partition holds no Studio
+  pane's guest isolation is unchanged, and the partition holds no BuildDog
   credential.
 
 **As built (2026-10-03), by decision R75.**
@@ -1022,7 +1022,7 @@ pane-forward.ts`): an HTTP proxy bound to the literal `127.0.0.1` on a port
   the tunnel is applied once.
 - **The server's own liveness**: keepalive only says the path to the machine
   is up. Main also holds an owner connection to the server itself (the
-  `studio` door, the Studio protocol), and the machine is lost when that
+  `studio` door, the BuildDog protocol), and the machine is lost when that
   connection or the chats' wire closes, or when a `server.ping` sent after
   10 s with nothing heard goes unanswered for 10 s more, while the SSH session
   is up. A server killed, crashed or hung under a live session is then
@@ -1031,7 +1031,7 @@ pane-forward.ts`): an HTTP proxy bound to the literal `127.0.0.1` on a port
   A server that is still running but never answers (hung or deadlocked) is
   attached to again on each try, since the probe finds it alive, and cannot
   be replaced from here: when an attach hears nothing (the front door's
-  deadline, or the handshake's), the machine's state says "The Studio server
+  deadline, or the handshake's), the machine's state says "The BuildDog server
   on <machine> is running but not answering. Stop it there, or restart
   <machine>." on every try until it answers or a start replaces it.
 - **Mid-stream death**: the relay dies with the session; the server sees its
@@ -1051,29 +1051,29 @@ and transcripts; the integrity of what runs on the remote (Node, server).
 
 ### 8.2 Threats and mitigations
 
-| Threat                                                                                                          | Mitigation                                                                                                                                                                                                                                                                                      |
-| --------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **MITM on first connect**                                                                                       | Host key TOFU only through the New machine dialog with the SHA-256 fingerprint (E1.2); never `StrictHostKeyChecking=no` or `accept-new` set by Studio; a changed key is a hard failure with no override button                                                                                  |
-| **Argument injection** through a destination (`-oProxyCommand=…`)                                               | `--` before the destination; the destination validator (5.1); the destination comes only from the person's own typing or their config, never from a deep link without a confirmation that shows it                                                                                              |
-| **A secret in a remote argv** (visible to all users, E1.15)                                                     | No secret in any remote argv; the envelope travels on stdin after a marker; the relay reads the token file itself                                                                                                                                                                               |
-| **A secret executed as shell text** and echoed into a log (E5)                                                  | The marker handshake before any stdin payload; scripts are a single compound command ending in `exit`; a test that the envelope is never written before the marker                                                                                                                              |
-| **Other users on the remote**                                                                                   | No TCP listener; run dir 0700, socket and token 0600; `/tmp` fallback ownership-checked with `lstat`; the owner token required on the socket regardless (parent 9.1)                                                                                                                            |
-| **Other users on the desktop**                                                                                  | No local listener for the protocol (5.4); the askpass socket in a 0700 directory with a per-spawn token; the pane forward's SOCKS listener only on loopback, only while a tab needs it, uid-checked on Linux, and decision D13 for the rest (6.8)                                               |
-| **Phishing through prompts**: a server crafting keyboard-interactive text that looks like a Studio or OS prompt | Remote text shown only inside "build-box asks:"; the host-key and passphrase dialogs are recognised from ssh's own fixed strings, never from remote text                                                                                                                                        |
-| **Leaked SSH secrets**                                                                                          | Answers go from the dialog to the shim over the socket and nowhere else: not in an env var, a file, a log or memory beyond the dialog's life                                                                                                                                                    |
-| **Agent forwarding abused by remote root**                                                                      | `ForwardAgent=no` on Studio's sessions, whatever the config says                                                                                                                                                                                                                                |
-| **A tampered Node or server**                                                                                   | Node pinned by SHA-256 (as for WSL), the bundle by the manifest in the signed app; the remote download checks the digest the desktop sends; markers hold the digest and a later start trusts only a matching one                                                                                |
-| **A stolen laptop**                                                                                             | The desktop holds no remote token (5.4). Revoking is revoking the SSH key on the remote; `studio-server token --rotate` on the remote ends every owner connection, including relays                                                                                                             |
-| **Binding a public interface**                                                                                  | The SSH route binds nothing but the owner socket. A server flag that binds anything other than loopback or a tailnet address does not exist (parent 9.1); the bind guard from `tailnet-interface.ts` moves into the server's listener factory and a test asserts `0.0.0.0` and `::` are refused |
-| **Audit gaps**                                                                                                  | Every owner connection is logged with `connection.kind: 'ssh-relay'`, the client address from `SSH_CONNECTION`, the relay pid and the client's `hello.client` name; mutations only, no message text (parent 9.4)                                                                                |
+| Threat                                                                                                            | Mitigation                                                                                                                                                                                                                                                                                      |
+| ----------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **MITM on first connect**                                                                                         | Host key TOFU only through the New machine dialog with the SHA-256 fingerprint (E1.2); never `StrictHostKeyChecking=no` or `accept-new` set by BuildDog; a changed key is a hard failure with no override button                                                                                |
+| **Argument injection** through a destination (`-oProxyCommand=…`)                                                 | `--` before the destination; the destination validator (5.1); the destination comes only from the person's own typing or their config, never from a deep link without a confirmation that shows it                                                                                              |
+| **A secret in a remote argv** (visible to all users, E1.15)                                                       | No secret in any remote argv; the envelope travels on stdin after a marker; the relay reads the token file itself                                                                                                                                                                               |
+| **A secret executed as shell text** and echoed into a log (E5)                                                    | The marker handshake before any stdin payload; scripts are a single compound command ending in `exit`; a test that the envelope is never written before the marker                                                                                                                              |
+| **Other users on the remote**                                                                                     | No TCP listener; run dir 0700, socket and token 0600; `/tmp` fallback ownership-checked with `lstat`; the owner token required on the socket regardless (parent 9.1)                                                                                                                            |
+| **Other users on the desktop**                                                                                    | No local listener for the protocol (5.4); the askpass socket in a 0700 directory with a per-spawn token; the pane forward's SOCKS listener only on loopback, only while a tab needs it, uid-checked on Linux, and decision D13 for the rest (6.8)                                               |
+| **Phishing through prompts**: a server crafting keyboard-interactive text that looks like a BuildDog or OS prompt | Remote text shown only inside "build-box asks:"; the host-key and passphrase dialogs are recognised from ssh's own fixed strings, never from remote text                                                                                                                                        |
+| **Leaked SSH secrets**                                                                                            | Answers go from the dialog to the shim over the socket and nowhere else: not in an env var, a file, a log or memory beyond the dialog's life                                                                                                                                                    |
+| **Agent forwarding abused by remote root**                                                                        | `ForwardAgent=no` on BuildDog's sessions, whatever the config says                                                                                                                                                                                                                              |
+| **A tampered Node or server**                                                                                     | Node pinned by SHA-256 (as for WSL), the bundle by the manifest in the signed app; the remote download checks the digest the desktop sends; markers hold the digest and a later start trusts only a matching one                                                                                |
+| **A stolen laptop**                                                                                               | The desktop holds no remote token (5.4). Revoking is revoking the SSH key on the remote; `studio-server token --rotate` on the remote ends every owner connection, including relays                                                                                                             |
+| **Binding a public interface**                                                                                    | The SSH route binds nothing but the owner socket. A server flag that binds anything other than loopback or a tailnet address does not exist (parent 9.1); the bind guard from `tailnet-interface.ts` moves into the server's listener factory and a test asserts `0.0.0.0` and `::` are refused |
+| **Audit gaps**                                                                                                    | Every owner connection is logged with `connection.kind: 'ssh-relay'`, the client address from `SSH_CONNECTION`, the relay pid and the client's `hello.client` name; mutations only, no message text (parent 9.4)                                                                                |
 
 ### 8.3 Revoking access
 
 - On the remote: remove the key from `authorized_keys` (ends future
   connections) and run `studio-server token --rotate` (ends current ones).
-- In Studio: Settings → Machines → build-box → Forget, which deletes the saved
+- In BuildDog: Settings → Machines → build-box → Forget, which deletes the saved
   environment and its cached snapshot, and does not touch the remote unless
-  "Also stop and remove Studio server on build-box" is ticked.
+  "Also stop and remove BuildDog server on build-box" is ticked.
 - `auth.devices.*` (parent 5.2) covers tailnet pairings; SSH sessions appear in
   `auth.sessions.list` (owner) so another client can see and end them.
 
@@ -1273,7 +1273,7 @@ features, VersionBlocked with both numbers named.
 11. **8.1 (2026-10-02)**: the pane's traffic for an SSH environment goes
     through the relay's `tcp` streams, on that environment's own partition
     with `proxyBypassRules: '<-loopback>'` (6.8). Not `ssh -D`, which every
-    Studio session's `ClearAllForwardings=yes` rules out.
+    BuildDog session's `ClearAllForwardings=yes` rules out.
 12. **2, goal 4 (2026-10-02)**: the pane forward's SOCKS listener is the one
     local listener this phase adds, and it cannot be authenticated (D13). Say
     which way goal 4 is kept.
@@ -1327,7 +1327,7 @@ stderr classification`** — pure modules with golden tests; `ssh -G`
 
 ## 14. Implementation status (2026-10-03)
 
-Built behind a preview switch, off by default (Settings › Agents › Studio
+Built behind a preview switch, off by default (Settings › Agents › BuildDog
 server › "SSH machines (preview)", or `SPRINTENGINE_SSH_MACHINES=on|off`),
 read once at launch like the server's own process switch. With it off no SSH
 code runs: main builds no machines, no askpass broker, no pane partitions
@@ -1357,8 +1357,8 @@ workspace keeps its folder spelled `ssh://<saved id>/home/dev/repo`
 (`shared/machine-paths.ts`), so nothing on this computer can mistake it for
 one of its own folders. Since design-wsl-ssh-direct PR 2 the window's Files
 and Git panes, the editor, the diff view, the previews and @-mentions ask the
-machine's own Studio for them, with the same `files.*` and `git.*` methods
-every Studio serves for its own disk, on the window's client of that machine
+machine's own BuildDog for them, with the same `files.*` and `git.*` methods
+every BuildDog serves for its own disk, on the window's client of that machine
 (`src/renderer/src/studio/paneStudio.ts` over `environmentStudio.ts`, the
 client the chat view uses) and with the window's own grant there. The paths
 are respelled at that edge (`machinePanePathsIn` / `machinePanePathsOut` in
@@ -1367,9 +1367,9 @@ coming back in the members that name a file or folder and in path-keyed maps,
 never in file contents or a person's text (a file saved, a commit message, a
 search). One ask naming two machines, or a machine and this computer, is
 refused in words. A machine's folders and checkouts are not watched: the
-views refresh by asking again. This desktop's own Studio refuses a path
+views refresh by asking again. This desktop's own BuildDog refuses a path
 spelled for a machine in words ("That path is on an SSH machine: its own
-Studio answers for it."), as do the shell's reveal and open channels, and
+BuildDog answers for it."), as do the shell's reveal and open channels, and
 this process's own runtime refuses a chat whose folder is spelled for a
 machine, so turning the preview off never makes this computer read or write
 a folder named after one (`machine-files.test.ts` against the real relay and
@@ -1379,7 +1379,7 @@ there and back.
 
 Signing a chat's CLI in on an SSH machine, with no terminal (decision R34,
 `src/server/machine/machine-sign-in.ts`): the chat's Sign in runs the CLI's
-own login on the machine as a plain child of its server (the Studio
+own login on the machine as a plain child of its server (the BuildDog
 protocol's `providers.signInStart`, `.signInPaste`, `.signInWait` and
 `.signInCancel` on main's owner connection; until 2026-11-13 it was
 `backend.sign-in` on the backend wire), read for its link, its one-time
@@ -1397,14 +1397,14 @@ desktop's server asks main for each relay stream it needs
 (`shell.ssh.open { key, purpose }`); main opens it on the machine's session
 and hands the server a message port spliced onto it (an `ssh-stream`
 attach), over which the server opens its owner client of the machine's
-Studio (`src/server/desktop/shell-environment-clients.ts`). The desktop's
+BuildDog (`src/server/desktop/shell-environment-clients.ts`). The desktop's
 browser and canvas toolsets are offered to the machine's agents on a `studio`
 stream of their own while that owner connection lasts (`sshRelayTarget` in
 `src/server/wsl/wsl-tool-relay.ts`; in process, on main's owner connection).
 Main tells the server when a machine connects or reconnects (`ssh.connected`).
 
 **The machine's own chats** (design-wsl-ssh-direct PR 1d). The machine's
-Studio owns its chats' records and runs their background work. The desktop
+BuildDog owns its chats' records and runs their background work. The desktop
 hands over what it kept for them once, on the first connect after upgrading
 (`environment.adopt`, journal `environment-migration.json`): the workspace
 records, schedules in the machine's folders, scheduled and held messages with
@@ -1422,7 +1422,7 @@ another desktop) do not see these chats (`workspaces.list` leaves copies
 out), and do not reach the machine: an SSH machine is reached only from the
 desktop that holds its connection. (A device route through the desktop,
 built on 2026-11-13, was removed on 2026-11-14.) A settled chat of the machine is deleted by the
-machine's own Studio (`settledChats.*` on the window's client of it), and a
+machine's own BuildDog (`settledChats.*` on the window's client of it), and a
 schedule handed over takes the pictures its prompt names.
 
 The jump-host and password variants of 9.3 ran against containers' sshd
@@ -1473,15 +1473,15 @@ Not built yet:
   not driven through them.
 - **Files**: no watch on a machine's folder (the views refresh when asked
   again). Since design-wsl-ssh-direct PR 2 the Files and Git panes ask the
-  machine's own Studio with the full `files.*` and `git.*` methods, and a
-  chat's worktree is that Studio's `worktrees.*`; agent skills and agent setup
+  machine's own BuildDog with the full `files.*` and `git.*` methods, and a
+  chat's worktree is that BuildDog's `worktrees.*`; agent skills and agent setup
   on a machine still answer "Not available for SSH machines yet", and
   terminals are not reached from another computer.
 - **Worktrees**: Settings ▸ Worktrees lists a machine's projects from that
   machine and keeps their install choice in its pool's settings, but the
   pool-wide switches on that page (reuse on or off, the limits) are this
   computer's pool's. The pool's and installs' streams are followed on this
-  computer's Studio only, so a machine's rows refresh when the page or the
+  computer's BuildDog only, so a machine's rows refresh when the page or the
   Worktree manager reads again, and an install running there shows no
   progress row in the chat.
 - `auth.sessions.list` for SSH sessions, `server.logs.tail` in Diagnostics

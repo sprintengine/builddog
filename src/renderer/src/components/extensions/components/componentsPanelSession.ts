@@ -144,7 +144,7 @@ export function createComponentsPanelSession(options: {
       change({
         refused:
           refused === 'too_large'
-            ? 'The panel drew more than Studio draws at once (about 512 KiB); its last good view stays.'
+            ? 'The panel drew more than BuildDog draws at once (about 512 KiB); its last good view stays.'
             : 'The panel drew too often; its last good view stays.',
       })
       return
@@ -152,7 +152,7 @@ export function createComponentsPanelSession(options: {
     const checked = parseComponentTree(fieldOf(payload, 'tree'))
     if (!checked.ok) {
       ack(false)
-      change({ refused: `Studio did not draw the panel’s last view: ${checked.error}` })
+      change({ refused: `BuildDog did not draw the panel’s last view: ${checked.error}` })
       return
     }
     const warnings = [...state.warnings]

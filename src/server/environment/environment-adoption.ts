@@ -432,7 +432,7 @@ export function createEnvironmentAdoption(deps: {
         if (!kept.ok) return kept
         for (const file of read.chat.files) for (const part of file.parts) usedParts.add(part)
         return kept.kept.length
-          ? { ok: false, reason: `This Studio keeps its own ${kept.kept.join(', ')}, and kept them.`, exists: true }
+          ? { ok: false, reason: `This BuildDog keeps its own ${kept.kept.join(', ')}, and kept them.`, exists: true }
           : { ok: true }
       }
       case 'approval-rule': {
@@ -566,7 +566,7 @@ export function createEnvironmentAdoption(deps: {
           conflicts.push({
             kind: record.kind,
             id: record.id,
-            reason: 'This Studio already keeps another copy of it, and keeps that one.',
+            reason: 'This BuildDog already keeps another copy of it, and keeps that one.',
           })
         continue
       }
@@ -587,7 +587,7 @@ export function createEnvironmentAdoption(deps: {
           conflicts.push({
             kind: record.kind,
             id: record.id,
-            reason: 'This Studio already keeps another copy of it, and keeps that one.',
+            reason: 'This BuildDog already keeps another copy of it, and keeps that one.',
           })
         continue
       }
@@ -613,7 +613,7 @@ export function createEnvironmentAdoption(deps: {
     usedParts.clear()
     if (conflicts.length || refused.length)
       deps.log?.(
-        `A hand-over kept ${held.length} records, left ${conflicts.length} as this Studio has them and did not take ${refused.length}.`,
+        `A hand-over kept ${held.length} records, left ${conflicts.length} as this BuildDog has them and did not take ${refused.length}.`,
       )
     return { held, conflicts, refused }
   }

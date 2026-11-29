@@ -10,7 +10,7 @@ import { isPathInsideOrEqual } from './path-containment'
 // and not a link to another one.
 
 export const SAVE_TARGET_OUTSIDE_PROJECT =
-  'That file is a link to somewhere outside this project, so Studio did not save over it.'
+  'That file is a link to somewhere outside this project, so BuildDog did not save over it.'
 export const SAVE_TARGET_IS_LINK = 'That file is a link to another file; open the file it points to and save it there.'
 
 async function lstatOrNull(path: string) {

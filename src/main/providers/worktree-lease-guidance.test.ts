@@ -17,7 +17,7 @@ test('Claude Code is told the pool tools by the names it files the gateway tools
     release: 'mcp__sprintengine-studio__worktree_release',
   })
   expect(worktreeLeaseInstruction(CLAUDE_WORKTREE_LEASE_TOOLS)).toBe(
-    'To work in a separate git worktree, call the SprintEngine Studio tool ' +
+    'To work in a separate git worktree, call the BuildDog tool ' +
       '`mcp__sprintengine-studio__worktree_lease` (and `mcp__sprintengine-studio__worktree_release` when done) ' +
       'instead of running `git worktree add`: it gives you a pooled worktree on a fresh branch off the default ' +
       'branch, with dependencies installed when the project has turned that on.',
@@ -26,7 +26,7 @@ test('Claude Code is told the pool tools by the names it files the gateway tools
 
 test('Codex is told the gateway names and the server they are on', () => {
   expect(worktreeLeaseInstruction(GATEWAY_WORKTREE_LEASE_TOOLS)).toContain(
-    'call the SprintEngine Studio tool `worktree.lease` from its `sprintengine-studio` MCP server ' +
+    'call the BuildDog tool `worktree.lease` from its `sprintengine-studio` MCP server ' +
       '(and `worktree.release` when done) instead of running `git worktree add`',
   )
 })

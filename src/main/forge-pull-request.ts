@@ -153,7 +153,7 @@ export function createForgePullRequests(deps: ForgePullRequestDeps = {}) {
       return {
         ok: false,
         hold: true,
-        reason: `This tea (${major}.x) changed its commands, and Studio opens pull requests with tea 0.x so far.`,
+        reason: `This tea (${major}.x) changed its commands, and BuildDog opens pull requests with tea 0.x so far.`,
       }
     }
     const listed = await tea.run(['logins', 'list', '--output=json'], { timeoutMs: READ_TIMEOUT_MS })
@@ -243,7 +243,7 @@ export function createForgePullRequests(deps: ForgePullRequestDeps = {}) {
     text: { title: string; body: string },
   ): Promise<ForgeCreateOutcome> {
     const { remote, branch, base, gitRoot } = target
-    if (!isDriven(remote.forge)) return { kind: 'unavailable', reason: 'Studio has no CLI to drive for this forge.' }
+    if (!isDriven(remote.forge)) return { kind: 'unavailable', reason: 'BuildDog has no CLI to drive for this forge.' }
     const cli = cliOf(remote.forge)
     const noun = pullRequestNoun(remote.forge)
     const pushedTo = target.pushedTo ?? null

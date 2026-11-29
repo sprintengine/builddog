@@ -278,7 +278,7 @@ test('a machine whose Studio serves no boards: the pane says to update it there'
   assert.match(access.reason ?? '', /mac-mini can't share its boards here yet/u)
   const opened = await here.lane.open(here.viewer(1), here.board('plan'))
   assert.ok(!opened.ok)
-  assert.match(opened.error.message, /Update Studio there/u)
+  assert.match(opened.error.message, /Update BuildDog there/u)
 })
 
 test('the link drops and comes back: what was drawn meanwhile is saved, and the windows are told', async () => {

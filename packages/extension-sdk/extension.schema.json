@@ -2,13 +2,13 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://sprintengine.dev/schemas/extension.schema.json",
   "type": "object",
-  "title": "SprintEngine Studio extension manifest",
+  "title": "BuildDog extension manifest",
   "additionalProperties": false,
   "properties": {
     "$schema": {
       "type": "string",
       "maxLength": 2048,
-      "description": "JSON Schema URL for editor completion. Studio ignores it.",
+      "description": "JSON Schema URL for editor completion. BuildDog ignores it.",
       "x-since": "0.13.0"
     },
     "manifestVersion": {
@@ -21,7 +21,7 @@
       "minLength": 1,
       "maxLength": 63,
       "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
-      "description": "Extension id, kebab-case. Studio installs it under `<publisher>.<id>`, the publisher derived from where it came from (`local` for a folder). Ids starting `studio-` or `sprintengine-` install only from Studio’s own catalogue.",
+      "description": "Extension id, kebab-case. BuildDog installs it under `<publisher>.<id>`, the publisher derived from where it came from (`local` for a folder). Ids starting `studio-` or `sprintengine-` install only from BuildDog’s own catalogue.",
       "x-since": "0.13.0",
       "examples": [
         "notes"
@@ -47,7 +47,7 @@
           "minLength": 1,
           "maxLength": 32,
           "pattern": "^>=(0|[1-9]\\d*)\\.(0|[1-9]\\d*)\\.(0|[1-9]\\d*)$",
-          "description": "The oldest Studio it runs on, as `>=x.y.z`: at least the newest “since” of any field it uses.",
+          "description": "The oldest BuildDog it runs on, as `>=x.y.z`: at least the newest “since” of any field it uses.",
           "x-since": "0.13.0",
           "examples": [
             ">=0.13.0"
@@ -57,7 +57,7 @@
       "required": [
         "studio"
       ],
-      "description": "The Studio versions it runs on.",
+      "description": "The BuildDog versions it runs on.",
       "x-since": "0.13.0"
     },
     "tier": {
@@ -69,7 +69,7 @@
         "ui",
         "worker"
       ],
-      "description": "The most authority it needs, least first: `content` (syntaxes, keybindings, status bar items, settings: data Studio draws, no approval asked), `declarative` (commands, menus, top bar items, and the skills, MCP servers and model providers it hands agents and chats), `ui` (panels, doors, settings sections, custom editors, drawn by its own code), `worker` (`main`, running in the background). Each carries what the ones below it do; a contribution above it fails validation.",
+      "description": "The most authority it needs, least first: `content` (syntaxes, keybindings, status bar items, settings: data BuildDog draws, no approval asked), `declarative` (commands, menus, top bar items, and the skills, MCP servers and model providers it hands agents and chats), `ui` (panels, doors, settings sections, custom editors, drawn by its own code), `worker` (`main`, running in the background). Each carries what the ones below it do; a contribution above it fails validation.",
       "x-since": "0.13.0",
       "examples": [
         "ui"
@@ -274,7 +274,7 @@
                   "terminal.new",
                   "usage.show"
                 ],
-                "description": "A Studio command this command runs. A command with an `action` is declarative and runs no extension code; one without needs the worker tier.",
+                "description": "A BuildDog command this command runs. A command with an `action` is declarative and runs no extension code; one without needs the worker tier.",
                 "x-since": "0.13.0",
                 "examples": [
                   "panel.backlog.toggle"
@@ -301,7 +301,7 @@
                   "terminal.new",
                   "usage.show"
                 ],
-                "description": "A Studio action this worker command runs in place of, when the person fires that action from its shortcut, the palette or a menu. If the worker fails, or has not answered within 2 s, Studio runs its own. A command that calls `studio.runCommand(<action>)` (needs `workspace:operate`) always runs Studio’s own, never a replacement. The person sees the replacement before approving the extension and can switch it off on the extension’s page; when two extensions replace one action, the one installed first does. Every command action may be replaced but `app.settings.open` and `commandPalette.open`, which lead the person back to that switch.",
+                "description": "A BuildDog action this worker command runs in place of, when the person fires that action from its shortcut, the palette or a menu. If the worker fails, or has not answered within 2 s, BuildDog runs its own. A command that calls `studio.runCommand(<action>)` (needs `workspace:operate`) always runs BuildDog’s own, never a replacement. The person sees the replacement before approving the extension and can switch it off on the extension’s page; when two extensions replace one action, the one installed first does. Every command action may be replaced but `app.settings.open` and `commandPalette.open`, which lead the person back to that switch.",
                 "x-since": "0.13.0",
                 "examples": [
                   "workspace.history.back"
@@ -353,7 +353,7 @@
               "command"
             ]
           },
-          "description": "Items in Studio’s own menus.",
+          "description": "Items in BuildDog’s own menus.",
           "x-since": "0.13.0",
           "x-tier": "declarative"
         },
@@ -452,7 +452,7 @@
                 "type": "string",
                 "minLength": 1,
                 "maxLength": 64,
-                "description": "What Studio calls it.",
+                "description": "What BuildDog calls it.",
                 "x-since": "0.13.0",
                 "examples": [
                   "Notes"
@@ -486,7 +486,7 @@
                 "minLength": 1,
                 "maxLength": 1024,
                 "pattern": "^(?!/)(?!.*(?:^|/)\\.{1,2}(?:/|$))(?!.*//)[^\\\\:<>\"|?*\\u0000-\\u001f]+(?:\\.[Jj][Ss]|\\.[Mm][Jj][Ss]|\\.[Tt][Ss]|\\.[Mm][Tt][Ss]|\\.[Tt][Ss][Xx]|\\.[Jj][Ss][Xx])$",
-                "description": "What the panel draws, as a tab in a workspace’s pane. A module (`.js`, `.mjs`, or `.ts`, `.mts`, `.tsx`, `.jsx` loaded as written) that imports only its own files, by relative paths. With `ui` `html` it exports `mount(root, studio)`, which draws into `root` and may return a cleanup function; with `ui` `components` its default export is the panel’s component, and it may import `@sprintengine/extension-sdk/components`, which Studio provides.",
+                "description": "What the panel draws, as a tab in a workspace’s pane. A module (`.js`, `.mjs`, or `.ts`, `.mts`, `.tsx`, `.jsx` loaded as written) that imports only its own files, by relative paths. With `ui` `html` it exports `mount(root, studio)`, which draws into `root` and may return a cleanup function; with `ui` `components` its default export is the panel’s component, and it may import `@sprintengine/extension-sdk/components`, which BuildDog provides.",
                 "x-since": "0.13.0",
                 "examples": [
                   "dist/notes.js"
@@ -499,7 +499,7 @@
                   "html",
                   "components"
                 ],
-                "description": "How the panel is drawn. `html` (the default): its entry draws its own page in a sandboxed frame. `components`: its entry runs hidden and sandboxed and renders a tree of Studio’s components, which Studio draws with its own controls, in light and dark, with its keyboard and focus rules.",
+                "description": "How the panel is drawn. `html` (the default): its entry draws its own page in a sandboxed frame. `components`: its entry runs hidden and sandboxed and renders a tree of BuildDog’s components, which BuildDog draws with its own controls, in light and dark, with its keyboard and focus rules.",
                 "x-since": "0.13.0",
                 "examples": [
                   "components"
@@ -539,7 +539,7 @@
                 "type": "string",
                 "minLength": 1,
                 "maxLength": 64,
-                "description": "What Studio calls it.",
+                "description": "What BuildDog calls it.",
                 "x-since": "0.13.0",
                 "examples": [
                   "Notes"
@@ -613,7 +613,7 @@
                 "type": "string",
                 "minLength": 1,
                 "maxLength": 64,
-                "description": "What Studio calls it.",
+                "description": "What BuildDog calls it.",
                 "x-since": "0.13.0",
                 "examples": [
                   "Notes"
@@ -735,7 +735,7 @@
                   "maxLength": 64,
                   "pattern": "^\\.[A-Za-z0-9_+-][A-Za-z0-9_.+-]*$"
                 },
-                "description": "File-name suffixes the editor opens in this language, ignoring case. A longer suffix wins over a shorter one, and one of Studio’s own languages that drives completions (TypeScript, JavaScript, JSON, CSS, SCSS, Less, HTML, Markdown) is never replaced.",
+                "description": "File-name suffixes the editor opens in this language, ignoring case. A longer suffix wins over a shorter one, and one of BuildDog’s own languages that drives completions (TypeScript, JavaScript, JSON, CSS, SCSS, Less, HTML, Markdown) is never replaced.",
                 "x-since": "0.13.0",
                 "examples": [
                   [
@@ -829,7 +829,7 @@
                 "minLength": 1,
                 "maxLength": 1024,
                 "pattern": "^(?!/)(?!.*(?:^|/)\\.{1,2}(?:/|$))(?!.*//)[^\\\\:<>\"|?*\\u0000-\\u001f]+(?:\\.[Jj][Ss]|\\.[Mm][Jj][Ss]|\\.[Tt][Ss]|\\.[Mm][Tt][Ss]|\\.[Tt][Ss][Xx]|\\.[Jj][Ss][Xx])$",
-                "description": "What the editor draws, in a frame of its own in the file’s tab: a `.js` or `.mjs` module whose `mount(root, studio)` draws into `root`. Its `studio.document` holds the file’s content and takes its edits; Studio keeps the unsaved state, saves and watches the file, and the frame never gets a path.",
+                "description": "What the editor draws, in a frame of its own in the file’s tab: a `.js` or `.mjs` module whose `mount(root, studio)` draws into `root`. Its `studio.document` holds the file’s content and takes its edits; BuildDog keeps the unsaved state, saves and watches the file, and the frame never gets a path.",
                 "x-since": "0.13.0",
                 "examples": [
                   "dist/todo.js"
@@ -876,7 +876,7 @@
                   "default",
                   "option"
                 ],
-                "description": "`default` (the default) opens matching files in this editor; `option` opens them in Studio’s text editor and offers this one under Open with. A file Studio’s own editor has a language for (`.json`, `.ts`, `.py`, `.md`, `package.json` and the like) or shows as an image is always `option`, whether the editor names it by suffix or by name, so installing an extension never changes how a person’s code opens. Either way the person can reopen the file in the text editor.",
+                "description": "`default` (the default) opens matching files in this editor; `option` opens them in BuildDog’s text editor and offers this one under Open with. A file BuildDog’s own editor has a language for (`.json`, `.ts`, `.py`, `.md`, `package.json` and the like) or shows as an image is always `option`, whether the editor names it by suffix or by name, so installing an extension never changes how a person’s code opens. Either way the person can reopen the file in the text editor.",
                 "x-since": "0.13.0"
               },
               "contentKind": {
@@ -913,7 +913,7 @@
                 "minLength": 1,
                 "maxLength": 100,
                 "pattern": "^[a-z][A-Za-z0-9]*(?:[.-][A-Za-z0-9]+)*$",
-                "description": "The command the key runs. Either a command this extension contributes in `contributes.commands`, or one of Studio’s own command actions (listed below), which a content extension may bind without any code.",
+                "description": "The command the key runs. Either a command this extension contributes in `contributes.commands`, or one of BuildDog’s own command actions (listed below), which a content extension may bind without any code.",
                 "x-since": "0.13.0",
                 "examples": [
                   "panel.git.toggle"
@@ -923,7 +923,7 @@
                 "type": "string",
                 "minLength": 1,
                 "maxLength": 64,
-                "description": "The key chord: modifiers and one key joined by `+`. `Mod` is Cmd on macOS and Ctrl elsewhere. It can be changed or removed in Settings ▸ Shortcuts like any of Studio’s.",
+                "description": "The key chord: modifiers and one key joined by `+`. `Mod` is Cmd on macOS and Ctrl elsewhere. It can be changed or removed in Settings ▸ Shortcuts like any of BuildDog’s.",
                 "x-since": "0.13.0",
                 "examples": [
                   "Mod+Alt+G"
@@ -1010,7 +1010,7 @@
                 "minLength": 1,
                 "maxLength": 100,
                 "pattern": "^[a-z][A-Za-z0-9]*(?:[.-][A-Za-z0-9]+)*$",
-                "description": "The command pressing the item runs. Without one, the item only shows. Either a command this extension contributes in `contributes.commands`, or one of Studio’s own command actions (listed below), which a content extension may bind without any code.",
+                "description": "The command pressing the item runs. Without one, the item only shows. Either a command this extension contributes in `contributes.commands`, or one of BuildDog’s own command actions (listed below), which a content extension may bind without any code.",
                 "x-since": "0.13.0",
                 "examples": [
                   "panel.git.toggle"
@@ -1144,7 +1144,7 @@
               "type"
             ]
           },
-          "description": "Settings Studio shows under the extension in Settings, with no code of its own; the extension’s code reads their values with `settings:own`.",
+          "description": "Settings BuildDog shows under the extension in Settings, with no code of its own; the extension’s code reads their values with `settings:own`.",
           "x-since": "0.13.0",
           "x-tier": "content"
         },
@@ -1161,7 +1161,7 @@
                 "minLength": 1,
                 "maxLength": 64,
                 "pattern": "^[a-z][a-z0-9_]*$",
-                "description": "The tool’s name on Studio’s MCP server. The worker serves it with `registerMcpTools`; a tool it registers that is not declared here is refused.",
+                "description": "The tool’s name on BuildDog’s MCP server. The worker serves it with `registerMcpTools`; a tool it registers that is not declared here is refused.",
                 "x-since": "0.13.0",
                 "examples": [
                   "notes_search"
@@ -1218,7 +1218,7 @@
               "inputSchema"
             ]
           },
-          "description": "Tools agents reach through Studio’s MCP server. Needs the `tools:contribute` permission.",
+          "description": "Tools agents reach through BuildDog’s MCP server. Needs the `tools:contribute` permission.",
           "x-since": "0.13.0",
           "x-tier": "worker"
         },
@@ -1243,7 +1243,7 @@
                   "workspace.create.after",
                   "editor.save.before"
                 ],
-                "description": "Where Studio asks the worker, which serves it with `registerHooks`. A `.before` point may refuse or change what Studio is about to do; an `.after` point only hears what it did. The guide’s hooks topic says what each one carries.",
+                "description": "Where BuildDog asks the worker, which serves it with `registerHooks`. A `.before` point may refuse or change what BuildDog is about to do; an `.after` point only hears what it did. The guide’s hooks topic says what each one carries.",
                 "x-since": "0.13.0",
                 "examples": [
                   "agent.tool.before"
@@ -1264,7 +1264,7 @@
               "point"
             ]
           },
-          "description": "Hooks the worker runs before (or after) Studio acts: Studio calls them in order, the installed extensions by install key and then the development folders in the order they were registered, waiting at most 2 s on each. The approval names each point in plain words, and an update that adds one asks again.",
+          "description": "Hooks the worker runs before (or after) BuildDog acts: BuildDog calls them in order, the installed extensions by install key and then the development folders in the order they were registered, waiting at most 2 s on each. The approval names each point in plain words, and an update that adds one asks again.",
           "x-since": "0.13.0",
           "x-tier": "worker"
         },
@@ -1296,7 +1296,7 @@
               "on"
             ]
           },
-          "description": "Events Studio delivers to the worker, at most 5. A worker that is not running is started to hear one. Each event needs its permission, and an extension switched off, stopped or not approved as it is hears none.",
+          "description": "Events BuildDog delivers to the worker, at most 5. A worker that is not running is started to hear one. Each event needs its permission, and an extension switched off, stopped or not approved as it is hears none.",
           "x-since": "0.13.0",
           "x-tier": "worker"
         },
@@ -1336,7 +1336,7 @@
               "path"
             ]
           },
-          "description": "Skills the person’s agents can use, in every workspace on this machine. Studio copies each into a folder of its own and hands it to agents at launch; it never writes into a project. Listed when the extension is installed; no approval is asked for them.",
+          "description": "Skills the person’s agents can use, in every workspace on this machine. BuildDog copies each into a folder of its own and hands it to agents at launch; it never writes into a project. Listed when the extension is installed; no approval is asked for them.",
           "x-since": "0.13.0",
           "x-tier": "declarative"
         },
@@ -1427,7 +1427,7 @@
                     "value": {
                       "type": "string",
                       "maxLength": 1024,
-                      "description": "Its value, as written: Studio reads none from its own environment, and a value naming a variable (`${…}`, `{env:…}`) is refused, since an agent would fill it in from the person’s machine. `${extensionPath}` stands for the installed folder.",
+                      "description": "Its value, as written: BuildDog reads none from its own environment, and a value naming a variable (`${…}`, `{env:…}`) is refused, since an agent would fill it in from the person’s machine. `${extensionPath}` stands for the installed folder.",
                       "x-since": "0.13.0"
                     }
                   },
@@ -1456,7 +1456,7 @@
               "transport"
             ]
           },
-          "description": "MCP servers the person’s agents get, in every workspace on this machine. A `stdio` server’s command, arguments, environment and the extension’s files are part of what the person approves at install, so an update that changes any of them asks again; an `http` server is listed when the extension is installed in Settings and asks nothing there (installed from outside Studio’s window, by an agent or the command line, it waits for the person’s approval like code, unless it comes from the official catalogue).",
+          "description": "MCP servers the person’s agents get, in every workspace on this machine. A `stdio` server’s command, arguments, environment and the extension’s files are part of what the person approves at install, so an update that changes any of them asks again; an `http` server is listed when the extension is installed in Settings and asks nothing there (installed from outside BuildDog’s window, by an agent or the command line, it waits for the person’s approval like code, unless it comes from the official catalogue).",
           "x-since": "0.13.0",
           "x-tier": "declarative"
         },
@@ -1473,7 +1473,7 @@
                 "minLength": 1,
                 "maxLength": 63,
                 "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
-                "description": "Id, unique among this extension’s providers. Studio knows it, and keeps its key, as `<publisher>.<id>/<provider id>`.",
+                "description": "Id, unique among this extension’s providers. BuildDog knows it, and keeps its key, as `<publisher>.<id>/<provider id>`.",
                 "x-since": "0.13.0",
                 "examples": [
                   "acme-models"
@@ -1627,7 +1627,7 @@
           "x-since": "0.13.0"
         }
       },
-      "description": "What it adds to Studio. Every point defaults to empty.",
+      "description": "What it adds to BuildDog. Every point defaults to empty.",
       "x-since": "0.13.0"
     }
   },

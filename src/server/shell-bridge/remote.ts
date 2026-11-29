@@ -108,6 +108,6 @@ export function createRemoteShellBridge(rpc: ControlRpc): ShellBridge {
 /** Why the shell could not do its part, in words a launch can report. */
 function shellFailure(error: unknown): string {
   if (error instanceof ControlRpcError && error.code !== 'failed')
-    return 'Studio’s window process is not answering, so the agent’s launch could not be prepared.'
+    return 'BuildDog’s window process is not answering, so the agent’s launch could not be prepared.'
   return error instanceof Error ? error.message : String(error)
 }

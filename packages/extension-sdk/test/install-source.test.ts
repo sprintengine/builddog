@@ -86,7 +86,7 @@ test('what is none of them is refused, with the forms', () => {
     assert.equal(readExtensionInstallSource(text).ok, false, text)
 })
 
-test('a folder link whose branch holds / is handed on whole, for Studio to split where a ref ends', () => {
+test('a folder link whose branch holds / is handed on whole, for BuildDog to split where a ref ends', () => {
   const read = readExtensionInstallSource('https://github.com/acme/tools/tree/feature/x/notes')
   assert.deepEqual(read, {
     ok: true,

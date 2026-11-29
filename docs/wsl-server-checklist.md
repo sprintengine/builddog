@@ -1,7 +1,7 @@
-# The Studio server in WSL: the manual checklist
+# The BuildDog server in WSL: the manual checklist
 
 These checks need a real Windows PC with WSL 2. Every WSL distribution's
-chats run on a Studio server inside it: there is no switch and no
+chats run on a BuildDog server inside it: there is no switch and no
 one-process-per-chat path (design-wsl-ssh-direct PR 3c). The phase 7 spec asks
 for this checklist (`docs/design/studio-server/phase-7-wsl-server.md`, section
 9.3); this file turns it into steps. Owner ruling 2026-10-02 (decision R72):
@@ -36,7 +36,7 @@ Commands marked **PowerShell** run in a Windows terminal. Commands marked
    and `build.json` exist.
    - To use a dev build instead, run `npm run build:server:wsl` first. If you
      skip it, a chat on the server fails with "this build shipped without the
-     Studio server for WSL".
+     BuildDog server for WSL".
 5. Know where the logs are.
    - Windows: `%APPDATA%\sprintengine-studio\logs\diagnostics-YYYY-MM-DD.jsonl`.
      Search for `WSL server`.
@@ -77,7 +77,7 @@ watch a pull request in another if you can.
 3. Send a message in each.
    **Expect:** a reply. **distro:** `ps -ef | grep -E 'claude|codex'`: the
    agents run in the distribution, children of `server.cjs`, with the
-   Studio tools listed (ask the agent). **PowerShell:** no `claude`/`node`
+   BuildDog tools listed (ask the agent). **PowerShell:** no `claude`/`node`
    process for them on Windows, and no `wsl.exe` per chat:
    `Get-CimInstance Win32_Process -Filter "Name='wsl.exe'" | Select CommandLine`
    shows none with `eval $(echo`.
@@ -90,7 +90,7 @@ watch a pull request in another if you can.
 6. **distro:** `ls ~/.local/share/sprintengine-studio/data/environment-adoptions/parts/*/`.
    **Expect:** empty or absent.
 7. Settings › Machines › WSL: Ubuntu-24.04: expand it.
-   **Expect:** no "Chats run in" control. A "Studio server" row reads
+   **Expect:** no "Chats run in" control. A "BuildDog server" row reads
    "Running, reached over loopback."
 8. Start a new chat in the workspace and send a message.
    **Expect:** a reply; still exactly one server process.
@@ -108,7 +108,7 @@ watch a pull request in another if you can.
 ## B. Transports and the front door (spec V1, V3)
 
 1. NAT mode, which is the default. Start a server chat.
-   **Expect:** the Studio server row says "over loopback". Write down the
+   **Expect:** the BuildDog server row says "over loopback". Write down the
    time from sending to the first reply.
 2. **distro:** `ss -ltnp | grep node`.
    **Expect:** the server's port is bound to `127.0.0.1` only. Never
@@ -199,7 +199,7 @@ watch a pull request in another if you can.
    **Expect:** the folder dialog opens at
    `\\wsl.localhost\Ubuntu-24.04\home\<you>\Documents`, or at
    `…\home\<you>` when there is no Documents folder (the distribution's own
-   Studio says where).
+   BuildDog says where).
 6. **distro:** add `[automount]` and `root = /win/` to `/etc/wsl.conf`.
    **PowerShell:** `wsl --terminate Ubuntu-24.04`. Send in a `C:\`
    workspace's server chat.
@@ -211,10 +211,10 @@ watch a pull request in another if you can.
 
 ## E. Agents, tools and sign-in (spec V7, V10)
 
-1. In a server chat, ask the agent to list Studio's tools.
+1. In a server chat, ask the agent to list BuildDog's tools.
    **Expect:** the core's tools, plus `browser` and `canvas`. Ask it which
    agent CLIs it can launch and which workspaces it has.
-   **Expect:** the CLIs and workspaces of the distribution's own Studio
+   **Expect:** the CLIs and workspaces of the distribution's own BuildDog
    (`cli.runtime.list`, `workspace.list`), not the Windows desktop's.
 2. Ask the agent to open a page in the browser pane.
    **Expect:** the Windows pane opens it.
@@ -266,23 +266,23 @@ watch a pull request in another if you can.
 
 ## G. The desktop's server process
 
-The desktop's Studio server always runs in a process of its own; every
+The desktop's BuildDog server always runs in a process of its own; every
 section above runs there.
 
-1. Open Settings › Agents › Studio server.
+1. Open Settings › Agents › BuildDog server.
    **Expect:** "Running", with the server's process id and uptime.
 2. End that process (Task Manager), with a WSL chat open.
    **Expect:** every window says it is reconnecting, then the chat carries
    on: the restarted server supervises the distribution's server again.
 3. Open Settings › Machines.
-   **Expect:** the "Studio server" row for each distribution.
+   **Expect:** the "BuildDog server" row for each distribution.
 
 ## H. Files, Git and terminals of a WSL workspace
 
 1. In a `\\wsl.localhost\…` workspace, open the Files pane, open and save a
    file, and open the Git pane: stage, commit, and look at a diff.
    **Expect:** each works; **distro:** the commit is there. (The panes ask
-   the distribution's own Studio for a folder in its share.)
+   the distribution's own BuildDog for a folder in its share.)
 2. Do the same in a `C:\` workspace bound to the distribution.
    **Expect:** each works (this desktop reads the drive; its git runs in the
    distribution, decision R89).
@@ -303,7 +303,7 @@ section above runs there.
 ## J. WSL terminal agents, without the helper
 
 The WSL helper is retired: each step below checks a job it did, now the
-distribution's own Studio server's. Run every step that is listed.
+distribution's own BuildDog server's. Run every step that is listed.
 
 1. Start an agent in a terminal of a WSL workspace and give it a task.
    **Expect:** the sidebar shows it working, then waiting, as on this PC.
@@ -318,11 +318,11 @@ distribution's own Studio server's. Run every step that is listed.
    sent, and the agent's next state change shows in the sidebar.
 4. Close the terminal. Wait ten minutes with no chat.
    **Expect:** the server has stopped.
-5. Start an agent in a WSL terminal and ask it to list Studio's tools, then
+5. Start an agent in a WSL terminal and ask it to list BuildDog's tools, then
    to list the chats in this workspace.
-   **Expect:** it lists them: its tools are the distribution's own Studio's
+   **Expect:** it lists them: its tools are the distribution's own BuildDog's
    (its chats, workspaces, CLIs, files and git), plus the browser, canvas,
-   editor and tour this desktop offers that Studio. **distro:** read the
+   editor and tour this desktop offers that BuildDog. **distro:** read the
    agent's MCP config: its `SPRINTENGINE_USER_DATA_DIR` is the server's data
    directory (`~/.local/share/sprintengine-studio/data*`), and no token is in
    it.
@@ -351,7 +351,7 @@ distribution's own Studio server's. Run every step that is listed.
     **Expect:** nothing the terminal started is left running. Start the app
     again with a stray session left on purpose (`kill -9` the app instead of
     quitting): the first WSL launch after the restart ends it.
-12. Turn on a Studio skill in Settings (for example the canvas one), then
+12. Turn on a BuildDog skill in Settings (for example the canvas one), then
     start a Claude agent in a WSL terminal. **distro:**
     `ls ~/.local/share/sprintengine-studio/data/terminal-plugin/sprintengine-studio/skills/`
     and `cat ~/.sprintengine/bin/current`.
@@ -367,7 +367,7 @@ distribution's own Studio server's. Run every step that is listed.
     WSL machine.
     **Expect:** it lists what that CLI has installed in the distribution (its
     `CLAUDE_CONFIG_DIR` or `CODEX_HOME` respected), and the distribution's
-    Studio server was started to answer.
+    BuildDog server was started to answer.
 15. Quit the app, start it again, and repeat 13 and 14.
     **Expect:** the same.
 16. In a WSL distribution's terminal, install or remove an agent CLI (for
@@ -378,7 +378,7 @@ distribution's own Studio server's. Run every step that is listed.
     `<version>/` folder holding `wsl-helper/` once the server was installed
     again, and `pgrep -af helper.mjs` lists nothing.
 17. Settings › Agents › Re-check, and the GitHub status of a WSL workspace.
-    **Expect:** both answer for the distribution, with "Run Studio server in
+    **Expect:** both answer for the distribution, with "Run BuildDog server in
     its own process" on and off.
 
 ## Throughput

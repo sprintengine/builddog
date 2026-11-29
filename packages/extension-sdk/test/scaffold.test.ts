@@ -418,7 +418,7 @@ test('the templates on offer, what no template or part carries, and the refusals
 
 // ── Every template ─────────────────────────────────────────────────────────
 for (const template of templates) {
-  test(`template "${template.id}" scaffolds a project Studio loads from source, and its tests pass`, async () => {
+  test(`template "${template.id}" scaffolds a project BuildDog loads from source, and its tests pass`, async () => {
     const id = `demo-${template.id}`
     const dir = join(work, template.id)
     const idea = template.id === 'panel' ? '# My idea\n\nA scratchpad.' : undefined

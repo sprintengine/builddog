@@ -1,15 +1,15 @@
-# SprintEngine Studio
+# <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/readme/logo-dark.png"><img alt="BuildDog" src="docs/images/readme/logo-light.png" height="64"></picture>
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
-**One desktop app for every coding agent you already use.** Studio runs Claude
+**One desktop app for every coding agent you already use.** BuildDog runs Claude
 Code, Codex, Cursor, OpenCode and others side by side against the same
 repository, keeps every session when you close the window, and gives the agents
 a backlog, a canvas, a browser and a pool of worktrees to work with.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/readme/hero-dark.png">
-  <img alt="A chat in SprintEngine Studio: the sidebar lists chats by project beside the app rail, and the reply explains a symplectic integrator with typeset maths" src="docs/images/readme/hero-light.png">
+  <img alt="A chat in BuildDog: the sidebar lists chats by project beside the app rail, and the reply explains a symplectic integrator with typeset maths" src="docs/images/readme/hero-light.png">
 </picture>
 
 ## A look around
@@ -99,17 +99,18 @@ process.
 
 ## Running it
 
-Build it from source — see [CONTRIBUTING.md](CONTRIBUTING.md) for the toolchain
-and `npm run dev`. No account is needed to run it.
-
-Prebuilt installers for macOS, Windows and Linux are not published yet.
+Installers for macOS, Windows and Linux are on the
+[Releases](https://github.com/sprintengine/builddog/releases) page, and an
+installed app keeps itself up to date. Or build it from source — see
+[CONTRIBUTING.md](CONTRIBUTING.md) for the toolchain and `npm run dev`. No
+account is needed to run it.
 
 ## Phone companion
 
-The companion app pairs with Studio over your own tailnet and puts every chat on
+The companion app pairs with BuildDog over your own tailnet and puts every chat on
 every paired computer in your pocket: read along, reply or steer an agent while
 it works, and start a new chat on any project. There is no account and no server
-in between; the phone talks straight to Studio over Tailscale.
+in between; the phone talks straight to BuildDog over Tailscale.
 
 <p>
   <img alt="A chat on the phone in dark mode: four subagent cards, two still working, and a follow-up queued on the desktop until the turn ends" src="docs/images/mobile/chat-subagents-queued-dark.png" width="24%">
@@ -122,7 +123,7 @@ It is built from source for now, for iOS and Android, from [`mobile/`](mobile);
 [mobile/README.md](mobile/README.md) covers the toolchain, signing and the
 checks. With Tailscale running on the computer and the phone:
 
-1. In Studio, open **Settings → Remote** and turn on **Remote control over your
+1. In BuildDog, open **Settings → Remote** and turn on **Remote control over your
    tailnet**.
 2. Click **Pair a device**, pick **A phone or another device — make a link**,
    and click **Create link**.
@@ -161,8 +162,8 @@ and their contract in `src/shared/cli-plugin-manifest.ts`.
 You need **Node 22** (there is a `.nvmrc`) and npm.
 
 ```
-git clone https://github.com/sprintengine/sprintengine.git
-cd studio
+git clone https://github.com/sprintengine/builddog.git
+cd builddog
 npm ci
 npm run dev
 ```
@@ -189,7 +190,7 @@ one needs network access and takes a while.
 | `src/renderer` | The React user interface. |
 | `src/shared` | Types and contracts shared across processes, including the IPC contract and the plugin and skill manifest schemas. Deliberately free of Node APIs. |
 | `packages/extension-sdk` | The published SDK for building capability modules and BYO-CLI plugins: manifest and permission types, host contribution points, and bundle signing. MIT licensed. |
-| `resources/` | Everything bundled with the app rather than compiled into it: the agent CLI plugin manifests, the marketplace registry, MCP definitions, hooks, the studio plugin and its skills, the fetched agent runtimes, and the app icons. |
+| `resources/` | Everything bundled with the app rather than compiled into it: the agent CLI plugin manifests, the marketplace registry, MCP definitions, hooks, the BuildDog plugin and its skills, the fetched agent runtimes, and the app icons. |
 | `design-system/` | A self-contained, framework-neutral design system — tokens, components, patterns and a catalog — with its own lint that the app's build gates enforce. |
 | `mobile/` | The phone companion, a React Native (Expo) app for iOS and Android. Its own package, with its own lockfile and checks (`npm run ci` inside it); the desktop build and its gates leave it alone. |
 
@@ -207,7 +208,7 @@ The app is meant to be built on rather than only used.
   launch it, how to write its MCP config, how to install skills for it, and how
   to tell when a turn is finished. The manifests the app ships are in
   [resources/plugins/](resources/plugins/).
-- **The studio's own agent-facing surface** — the `sprintengine-studio` plugin
+- **BuildDog's own agent-facing surface** — the `sprintengine-studio` plugin
   the app installs into every workspace it opens, the stdio bridge to the
   running app, and the opt-in skills that teach an agent to drive it — is documented in
   [resources/studio-plugin/README.md](resources/studio-plugin/README.md).
@@ -217,19 +218,19 @@ Both kinds of extension are built against
 
 ## Uninstalling
 
-There is nothing to do before you delete Studio. So the agent CLIs it launches
-can report to it, Studio writes hooks and an MCP server entry into the
+There is nothing to do before you delete BuildDog. So the agent CLIs it launches
+can report to it, BuildDog writes hooks and an MCP server entry into the
 repositories you open, and a small launcher at `~/.sprintengine/bin` that they
 run. It writes them when an agent needs them and takes them back out every time
 it quits, leaving your own hooks, servers and settings around them as they
-were. If Studio does not get to quit cleanly (a crash, a force quit), the next
+were. If BuildDog does not get to quit cleanly (a crash, a force quit), the next
 quit takes them out, and until then the launcher makes any leftover a quiet
 no-op rather than an error in your CLI.
 
-A few things are kept across quits because they do their job while Studio is
+A few things are kept across quits because they do their job while BuildDog is
 closed: locks on agent worktrees, `tailscale serve` mappings for ports you
-shared, and Studio's runtime inside any WSL distribution it ran agents in. On Windows the
-uninstaller removes these as well, and asks whether to delete Studio's settings
+shared, and BuildDog's runtime inside any WSL distribution it ran agents in. On Windows the
+uninstaller removes these as well, and asks whether to delete BuildDog's settings
 and logs.
 
 ## Licence

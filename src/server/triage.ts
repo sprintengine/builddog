@@ -4,6 +4,7 @@ import { arch, homedir, release } from 'node:os'
 import { join, posix, win32 } from 'node:path'
 
 import { redactSecrets } from '../main/redact-secrets'
+import { STUDIO_PRODUCT_NAME } from '../shared/product-identity'
 
 // `studio-server triage`: gather what Studio wrote about itself on this
 // computer, and hand it to the person's own agent CLI with a prompt to work out
@@ -36,21 +37,32 @@ export type TriageFacts = {
   arch: string
 }
 
-/** The folders Studio's diagnostics are written in on this computer: the desktop app's, then the server's own. */
+/**
+ * The folders Studio's diagnostics are written in on this computer: the desktop app's, then the server's own.
+ * The desktop's folder is named after the app, and the app was renamed: an install from before keeps
+ * writing under its old name, so both are looked in (a folder that is not there reads as empty).
+ */
 export function triageLogDirectories(input: {
   platform: NodeJS.Platform
   home: string
   env: NodeJS.ProcessEnv
   serverLogsDir: string
 }): string[] {
-  const app = 'SprintEngine Studio'
-  const desktop =
+  const desktop = (app: string) =>
     input.platform === 'darwin'
       ? posix.join(input.home, 'Library', 'Logs', app)
       : input.platform === 'win32'
         ? win32.join(input.env.APPDATA?.trim() || win32.join(input.home, 'AppData', 'Roaming'), app, 'logs')
         : posix.join(input.env.XDG_CONFIG_HOME?.trim() || posix.join(input.home, '.config'), app, 'logs')
-  return [...new Set([desktop, input.serverLogsDir])]
+  return [
+    ...new Set([
+      desktop('SprintEngine Studio'),
+      desktop('Code Dog'),
+      desktop('Build Dog'),
+      desktop(STUDIO_PRODUCT_NAME),
+      input.serverLogsDir,
+    ]),
+  ]
 }
 
 /** A string with this computer's home folder written `~`, and its secrets redacted. */
@@ -108,12 +120,12 @@ export async function readTriageEntries(
 /** What the agent is asked, with the facts and the entries in it. */
 export function triagePrompt(facts: TriageFacts, entries: readonly string[]): string {
   return [
-    'You are helping someone work out what is wrong with their SprintEngine Studio install, an Electron app that runs agent CLIs (Claude Code, Codex and others) in chats and terminals.',
-    'Below are the versions on this computer and the newest entries from the diagnostics log Studio writes. Read them, say what looks wrong and why, most likely cause first, and suggest the steps to fix it. Ask before running any command that changes something; reading and checking is fine.',
+    'You are helping someone work out what is wrong with their BuildDog install, an Electron app that runs agent CLIs (Claude Code, Codex and others) in chats and terminals.',
+    'Below are the versions on this computer and the newest entries from the diagnostics log BuildDog writes. Read them, say what looks wrong and why, most likely cause first, and suggest the steps to fix it. Ask before running any command that changes something; reading and checking is fine.',
     'If nothing in the log points at a problem, say so, and ask the person what they saw.',
     '',
     '## This computer',
-    `- SprintEngine Studio ${facts.studioVersion}`,
+    `- BuildDog ${facts.studioVersion}`,
     `- Node ${facts.node}`,
     `- ${facts.platform} ${facts.osRelease} (${facts.arch})`,
     '',

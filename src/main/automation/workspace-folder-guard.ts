@@ -101,7 +101,7 @@ export function workspaceFolderRefusal(folder: string, guard: WorkspaceFolderGua
   for (const data of guard.dataDirs) {
     const dir = comparable(data, guard)
     if (isInside(path, dir, paths) || isInside(dir, path, paths)) {
-      return `${shown} holds SprintEngine Studio's own data, not a project.`
+      return `${shown} holds BuildDog's own data, not a project.`
     }
   }
   const drive = paths.parse(path).root

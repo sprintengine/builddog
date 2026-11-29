@@ -242,7 +242,7 @@ const PARKING_CODES: ReadonlySet<string> = new Set(['unauthorized', 'revoked'])
  * not, nobody can now say, and sent again it could be carried out twice.
  */
 const UNKNOWN_OUTCOME_MESSAGE =
-  'Studio restarted before it answered, so whether this was done is unknown. Check, and try again if it was not.'
+  'BuildDog restarted before it answered, so whether this was done is unknown. Check, and try again if it was not.'
 const BUSY_RETRIES = 5
 // A stream whose consumer has this many frames waiting stops the connection
 // reading until it is down to the lower mark.
@@ -532,7 +532,7 @@ export async function connect(options: ConnectOptions): Promise<StudioClient> {
             if (requests.get(id) !== pending) return
             requests.delete(id)
             stopTimers(pending)
-            reject(new StudioError('timeout', 'Studio did not answer in time.'))
+            reject(new StudioError('timeout', 'BuildDog did not answer in time.'))
           }, readTimeoutMs),
         )
       requests.set(id, pending)
@@ -811,7 +811,7 @@ export async function connect(options: ConnectOptions): Promise<StudioClient> {
       next.close()
     })
     const timer = setTimeout(
-      () => refused?.(new StudioError('hello_timeout', 'Studio did not answer the hello in time.')),
+      () => refused?.(new StudioError('hello_timeout', 'BuildDog did not answer the hello in time.')),
       options.helloTimeoutMs ?? DEFAULT_HELLO_TIMEOUT_MS,
     )
     const route = (frame: StudioParsedServerFrame): void => {
@@ -911,7 +911,7 @@ export async function connect(options: ConnectOptions): Promise<StudioClient> {
       ended = true
       const failure =
         (bye as StudioError | null) ??
-        new StudioError('disconnected', error?.message ?? 'The connection to Studio closed.')
+        new StudioError('disconnected', error?.message ?? 'The connection to BuildDog closed.')
       refused?.(failure)
       if (transport === next) disconnected()
       // The supervisor decides what a loss means; one it has moved on from is ignored.
@@ -953,7 +953,7 @@ export async function connect(options: ConnectOptions): Promise<StudioClient> {
       opened.close()
       throw new StudioError(
         'environment_changed',
-        `This connection reached a different Studio (${frame.environment.id}) from the one this client follows (${environmentId}).`,
+        `This connection reached a different BuildDog (${frame.environment.id}) from the one this client follows (${environmentId}).`,
       )
     }
     environmentId = frame.environment.id
@@ -1035,7 +1035,7 @@ export async function connect(options: ConnectOptions): Promise<StudioClient> {
     if (offline()) return { kind: 'wait-for-wake' }
     attempts++
     if (attempts > maxAttempts) {
-      givenUp = new StudioError('disconnected', `Studio could not be reached after ${maxAttempts} attempts.`)
+      givenUp = new StudioError('disconnected', `BuildDog could not be reached after ${maxAttempts} attempts.`)
       return { kind: 'fatal' }
     }
     return { kind: 'transient', ...(failure.retryAfterMs === undefined ? {} : { retryAfterMs: failure.retryAfterMs }) }
@@ -1071,7 +1071,7 @@ export async function connect(options: ConnectOptions): Promise<StudioClient> {
         setState('reconnecting')
         return
       case 'waiting-for-wake':
-        park(new StudioError('offline', 'This device is offline; Studio is reached again once it is back.'))
+        park(new StudioError('offline', 'This device is offline; BuildDog is reached again once it is back.'))
         return
       case 'needs-sign-in':
         park(asStudioError(connection.lastError))

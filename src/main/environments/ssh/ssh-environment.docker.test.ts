@@ -134,7 +134,9 @@ test.skipIf(!DOCKER_TESTS)(
         ['host-key', 'passphrase', 'passphrase'],
         'the host key once (ssh wrote it), the passphrase once per session',
       )
-      assert.ok(changes.some((line) => /^installing: Installing Studio server .* on build-box \(\d+ MB\)/u.test(line)))
+      assert.ok(
+        changes.some((line) => /^installing: Installing BuildDog server .* on build-box \(\d+ MB\)/u.test(line)),
+      )
       assert.match(env.summary().diagnostics.noise, /Welcome to build-box/u)
       const serverPid = Number(
         fixture.exec(
@@ -297,7 +299,7 @@ test.skipIf(!DOCKER_TESTS)(
         ),
       )
     const words =
-      'The Studio server on build-box is running but not answering. Stop it there, or restart build-box. Studio keeps trying.'
+      'The BuildDog server on build-box is running but not answering. Stop it there, or restart build-box. BuildDog keeps trying.'
     try {
       await env.connect({ interactive: true })
       const pid = serverPid()

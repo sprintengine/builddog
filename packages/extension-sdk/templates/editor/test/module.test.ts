@@ -24,7 +24,7 @@ test('a file’s pairs read and write back the same', () => {
   assert.equal(formatPairs([{ key: 'name', value: 'Ada' }]), 'name = Ada\n')
 })
 
-test('a change reaches Studio as an edit, and Studio saves it', async () => {
+test('a change reaches BuildDog as an edit, and BuildDog saves it', async () => {
   const frame = createFakeFrameStudio({ manifest, document: { text: 'name = Ada\n' } })
   const session = await frame.studio(surface).document!.session<Pair[]>(codec)
   session.change([...session.value, { key: 'city', value: 'London' }])

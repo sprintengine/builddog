@@ -176,7 +176,7 @@ function refusal(code: string, detail: string, machine: string): CreateConversat
     case "scope_required":
       return refused(`This phone may not start chats on ${machine}.`, "Pair again with chat control to start one here.");
     case "unknown_workspace":
-      return refused(`That project is no longer open on ${machine}.`, "Open it in Studio there, then try again.");
+      return refused(`That project is no longer open on ${machine}.`, "Open it in BuildDog there, then try again.");
     case "workspace_folder_missing":
       return refused(`That project has no folder on ${machine}, so there is nowhere to start the chat.`);
     case "no_cli_selected":

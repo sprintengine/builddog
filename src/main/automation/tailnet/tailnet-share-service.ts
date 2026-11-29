@@ -97,7 +97,7 @@ export function createTailnetShareService(deps: TailscaleServeDeps = {}): Tailne
       // mapping someone configured by hand — the tailnet front door included —
       // is not Studio's to take down.
       if (!SERVE_PORT_LADDER.includes(servePort)) {
-        return refuse('That port was not shared from Studio, so Studio will not stop it.')
+        return refuse('That port was not shared from BuildDog, so BuildDog will not stop it.')
       }
       const result = await unshareServePort({ servePort }, deps)
       if (!result.ok) return refuse(result.message)

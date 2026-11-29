@@ -1,12 +1,12 @@
 {
   "name": "@sprintengine/conversation-protocol",
   "version": "0.3.0",
-  "description": "The conversation contract SprintEngine Studio speaks to everything that follows or drives its chats: events, commands, frames, capabilities and their validators.",
+  "description": "The conversation contract BuildDog speaks to everything that follows or drives its chats: events, commands, frames, capabilities and their validators.",
   "license": "MIT",
   "type": "module",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/sprintengine/sprintengine.git",
+    "url": "git+https://github.com/sprintengine/builddog.git",
     "directory": "packages/conversation-protocol"
   },
   "publishConfig": {

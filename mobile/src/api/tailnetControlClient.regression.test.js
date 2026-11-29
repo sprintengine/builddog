@@ -133,7 +133,7 @@ test("readTailnetIdentity carries the bearer token, keeps the declaration, and r
       deviceId: "tnd_phone1",
       deviceName: "Test phone",
       scopes: ["conversation:read"],
-      serverInfo: { name: "SprintEngine Studio MCP", version: "1.2.3" },
+      serverInfo: { name: "BuildDog MCP", version: "1.2.3" },
       transportVersion: 3,
       protocolVersions: ["2025-06-18"],
     });

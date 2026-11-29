@@ -116,8 +116,8 @@ function takeForDesktop(
       const server = taken.displaced?.role === 'server' && taken.displaced.pid > 0 ? taken.displaced : null
       if (server) {
         report(
-          'A Studio server had this data directory open',
-          `A Studio server (pid ${server.pid}) was running against this app's data directory. ` +
+          'A BuildDog server had this data directory open',
+          `A BuildDog server (pid ${server.pid}) was running against this app's data directory. ` +
             'The app has taken it over; the server stops, and the app waits for it before reading the data.',
         )
         // Kept until its exit is seen, by this start or a later one.
@@ -129,7 +129,7 @@ function takeForDesktop(
   } catch (error) {
     report(
       'Data directory lock not taken',
-      'The app runs without its data directory lock, so a Studio server started against it is not refused.',
+      'The app runs without its data directory lock, so a BuildDog server started against it is not refused.',
       error,
     )
   }
@@ -145,8 +145,8 @@ function takeForDesktop(
     const sealedBy = (deps.readSecrets ?? readDataDirSecrets)(dataDir)
     if (sealedBy === 'server-key') {
       report(
-        'Secrets sealed by a Studio server',
-        "This data directory's secrets were sealed by a standalone Studio server, which the app's keychain cannot open. Saved keys read as not set here.",
+        'Secrets sealed by a BuildDog server',
+        "This data directory's secrets were sealed by a standalone BuildDog server, which the app's keychain cannot open. Saved keys read as not set here.",
       )
     } else {
       ;(deps.record ?? recordDataDirSecrets)(dataDir, 'desktop-keychain')
@@ -251,6 +251,6 @@ function waitForDisplaced(dataDir: string, deps: TakeDataDirDeps): DataDirHolder
 
 function stillRunning(dataDir: string, server: DataDirHolder): string {
   return server.pid > 0
-    ? `A Studio server (pid ${server.pid}) still has the data directory ${dataDir} open after it was asked to stop. Stop it, then retry.`
-    : `${join(dataDir, DISPLACED_SERVER_FILE)} names a Studio server this app took the directory from, and does not read. Make sure no Studio server runs on ${dataDir}, delete that file, then retry.`
+    ? `A BuildDog server (pid ${server.pid}) still has the data directory ${dataDir} open after it was asked to stop. Stop it, then retry.`
+    : `${join(dataDir, DISPLACED_SERVER_FILE)} names a BuildDog server this app took the directory from, and does not read. Make sure no BuildDog server runs on ${dataDir}, delete that file, then retry.`
 }

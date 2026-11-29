@@ -367,20 +367,21 @@ export function assessProbe(
 ): Assessment {
   const notes: string[] = []
   const label = input.label
-  if (probe.proto !== PROBE_PROTO) return { supported: false, reason: `Studio couldn't read ${label}'s setup.`, notes }
+  if (probe.proto !== PROBE_PROTO)
+    return { supported: false, reason: `BuildDog couldn't read ${label}'s setup.`, notes }
   let os: 'linux' | 'darwin'
   if (probe.os === 'Linux') os = 'linux'
   else if (probe.os === 'Darwin') os = 'darwin'
   else if (/^(MINGW|MSYS|CYGWIN|Windows)/iu.test(probe.os) || !probe.os)
     return {
       supported: false,
-      reason: `Can't run here: ${label} runs Windows. Studio servers run on Linux and macOS; on a Windows PC, use WSL.`,
+      reason: `Can't run here: ${label} runs Windows. BuildDog servers run on Linux and macOS; on a Windows PC, use WSL.`,
       notes,
     }
   else
     return {
       supported: false,
-      reason: `Can't run here: ${label} runs ${probe.os}, and Studio servers run on Linux and macOS.`,
+      reason: `Can't run here: ${label} runs ${probe.os}, and BuildDog servers run on Linux and macOS.`,
       notes,
     }
   const arch =
@@ -392,14 +393,14 @@ export function assessProbe(
   if (!arch)
     return {
       supported: false,
-      reason: `Can't run here: ${label} is a ${probe.machine} machine, and Studio runs on x64 and arm64.`,
+      reason: `Can't run here: ${label} is a ${probe.machine} machine, and BuildDog runs on x64 and arm64.`,
       notes,
     }
   if (os === 'linux') {
     if (probe.libc === 'musl')
       return {
         supported: false,
-        reason: `Can't run here: ${label} uses musl (as Alpine does), and Studio's runtime needs glibc. Use a glibc distribution.`,
+        reason: `Can't run here: ${label} uses musl (as Alpine does), and BuildDog's runtime needs glibc. Use a glibc distribution.`,
         notes,
       }
     const glibc = /^glibc-(\d+)\.(\d+)/u.exec(probe.libc)
@@ -408,16 +409,16 @@ export function assessProbe(
       if (major < GLIBC_FLOOR[0] || (major === GLIBC_FLOOR[0] && minor < GLIBC_FLOOR[1]))
         return {
           supported: false,
-          reason: `Can't run here: ${label} has glibc ${major}.${minor}, and Studio's runtime needs ${GLIBC_FLOOR.join('.')} or later.`,
+          reason: `Can't run here: ${label} has glibc ${major}.${minor}, and BuildDog's runtime needs ${GLIBC_FLOOR.join('.')} or later.`,
           notes,
         }
     }
     if (probe.killUserProcesses === 'yes')
       notes.push(
-        `${label} ends every process of yours when you log out (KillUserProcesses=yes), so its Studio server and any running agent stop when the connection does. An administrator can keep them running with: loginctl enable-linger ${probe.user || '<you>'}`,
+        `${label} ends every process of yours when you log out (KillUserProcesses=yes), so its BuildDog server and any running agent stop when the connection does. An administrator can keep them running with: loginctl enable-linger ${probe.user || '<you>'}`,
       )
     if (probe.fstype === 'nfs')
-      notes.push(`${label}'s home is on NFS: one Studio server serves it, whichever machine shares it.`)
+      notes.push(`${label}'s home is on NFS: one BuildDog server serves it, whichever machine shares it.`)
   } else
     notes.push(
       `On macOS, a CLI that keeps its sign-in in the keychain can't read it over SSH; use its token or API-key sign-in on ${label}.`,
@@ -448,7 +449,7 @@ export function spaceFor(probe: Probe, unpackedBytes: number, label: string): st
   if (probe.freeKb === null) return null
   const needKb = Math.ceil((unpackedBytes * 1.2) / 1024)
   if (probe.freeKb >= needKb) return null
-  return `Not enough space on ${label}: Studio needs ${Math.ceil(needKb / 1024)} MB and ${probe.baseExisting || probe.base} has ${Math.floor(probe.freeKb / 1024)} MB free.`
+  return `Not enough space on ${label}: BuildDog needs ${Math.ceil(needKb / 1024)} MB and ${probe.baseExisting || probe.base} has ${Math.floor(probe.freeKb / 1024)} MB free.`
 }
 
 // ── What to do about a running server (spec 5.6, Locating) ────────────────
@@ -527,7 +528,7 @@ function failedUpdateWords(failed: FailedUpdateRecord, label: string, running: s
       : running === failed.from
         ? `so ${failed.from} runs again`
         : `and ${running} runs now`
-  return `Updating the Studio server on ${label} to ${failed.to} failed, ${outcome}: ${failed.reason}`
+  return `Updating the BuildDog server on ${label} to ${failed.to} failed, ${outcome}: ${failed.reason}`
 }
 
 /**
@@ -562,13 +563,13 @@ export function locateServer(
   if (otherHost)
     return {
       action: 'blocked',
-      reason: `A Studio server is already running for this home on ${otherHost}. One server serves one home.`,
+      reason: `A BuildDog server is already running for this home on ${otherHost}. One server serves one home.`,
       offerUpgrade: false,
     }
   if (!record)
     return {
       action: 'blocked',
-      reason: `${label} runs a Studio server that was started another way, and this app can only reach one a desktop started. Stop it on ${label} to let Studio start its own.`,
+      reason: `${label} runs a BuildDog server that was started another way, and this app can only reach one a desktop started. Stop it on ${label} to let BuildDog start its own.`,
       offerUpgrade: false,
     }
   const version = typeof record.version === 'string' ? record.version : '?'
@@ -584,26 +585,26 @@ export function locateServer(
   if (compatibility === 'client-outdated')
     return {
       action: 'blocked',
-      reason: `${label} runs Studio server ${version}, which needs a newer Studio than this app (${app.version}). Update this app to use it.`,
+      reason: `${label} runs BuildDog server ${version}, which needs a newer BuildDog than this app (${app.version}). Update this app to use it.`,
       offerUpgrade: false,
     }
   // A version this app cannot place is never replaced: it may be the newer one.
   if (order === null)
     return {
       action: 'blocked',
-      reason: `${label} runs a Studio server whose version (${version}) this app (${app.version}) cannot compare with its own, so Studio left it alone.`,
+      reason: `${label} runs a BuildDog server whose version (${version}) this app (${app.version}) cannot compare with its own, so BuildDog left it alone.`,
       offerUpgrade: false,
     }
   if (order > 0)
     return {
       action: 'blocked',
-      reason: `${label} runs Studio server ${version}; this app is ${app.version}. Update this app to use it.`,
+      reason: `${label} runs BuildDog server ${version}; this app is ${app.version}. Update this app to use it.`,
       offerUpgrade: false,
     }
   if (origin === 'bootstrap') return upgrade()
   return {
     action: 'blocked',
-    reason: `${label} runs Studio server ${version}, started outside this app, which this app (${app.version}) cannot use. Update it to connect.`,
+    reason: `${label} runs BuildDog server ${version}, started outside this app, which this app (${app.version}) cannot use. Update it to connect.`,
     offerUpgrade: true,
   }
 }

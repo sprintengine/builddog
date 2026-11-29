@@ -45,7 +45,7 @@ const manifestOf = (overrides = {}) => {
 test("the manifest and the APK come from the phone's one release on github.com", () => {
   assert.equal(
     UPDATE_MANIFEST_URL,
-    "https://github.com/sprintengine/sprintengine/releases/download/mobile-android/android-update.json",
+    "https://github.com/sprintengine/builddog/releases/download/mobile-android/android-update.json",
   );
   // Not a vX.Y.Z tag: release.yml triggers on `v*` tags, the desktop's
   // scripts parse only those, and electron-updater skips a tag that is not semver.
@@ -110,6 +110,31 @@ test("the APK must sit on the same release: no other host, release, path or quer
     `${UPDATE_DOWNLOAD_PREFIX}.apk`,
     `${UPDATE_DOWNLOAD_PREFIX}a.apk.exe`,
     "https://github.com.example.com/sprintengine/sprintengine/releases/download/mobile-android/a.apk",
+  ]) {
+    assert.equal(isTrustedApkUrl(url), false, url);
+    assert.equal(parseUpdateManifest({ ...published, url }).ok, false, url);
+  }
+});
+
+test("the APK may sit on the phone's release under the repository's name", () => {
+  const url = "https://github.com/sprintengine/builddog/releases/download/mobile-android/sprintengine-mobile-1251.apk";
+  assert.equal(isTrustedApkUrl(url), true);
+  assert.equal(parseUpdateManifest({ ...published, url }).ok, true);
+});
+
+test("a manifest published before the rename, naming the old repository, is still trusted", () => {
+  const url = "https://github.com/sprintengine/sprintengine/releases/download/mobile-android/sprintengine-mobile-1250.apk";
+  assert.equal(isTrustedApkUrl(url), true);
+  assert.equal(parseUpdateManifest({ ...published, url }).ok, true);
+});
+
+test("an APK on any other repository's release is refused, however close its name", () => {
+  for (const url of [
+    "https://github.com/sprintengine/other/releases/download/mobile-android/a.apk",
+    "https://github.com/sprintengine/builddog-fork/releases/download/mobile-android/a.apk",
+    "https://github.com/someone/builddog/releases/download/mobile-android/a.apk",
+    "https://github.com/sprintengine/builddog/releases/download/v0.11.0/a.apk",
+    "http://github.com/sprintengine/builddog/releases/download/mobile-android/a.apk",
   ]) {
     assert.equal(isTrustedApkUrl(url), false, url);
     assert.equal(parseUpdateManifest({ ...published, url }).ok, false, url);
@@ -222,9 +247,9 @@ test("the glyph is there only while there is something to take, and says what a 
 
 test("the reinstall message says to pair again and what to check a hand-installed APK against", () => {
   const message = reinstallMessage(manifestOf());
-  assert.match(message, /Uninstall Sprint Engine once/);
+  assert.match(message, /Uninstall BuildDog once/);
   assert.match(message, /pair with your desktop again/);
-  assert.match(message, /mobile-android release on github\.com\/sprintengine\/sprintengine/);
+  assert.match(message, /mobile-android release on github\.com\/sprintengine\/builddog/);
   assert.match(message, /commit 0123abc/);
   assert.match(message, /SHA-256 starting aaaaaaaaaaaa/);
 });

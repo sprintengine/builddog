@@ -19,8 +19,12 @@ import { hostIdForPath, recordIntegrationWrite } from './integrations/ledger'
  *
  * The reason names the owner and the profile that placed it:
  *
- *     agent <owner> (SprintEngine Studio profile <tag>)
+ *     agent <owner> (BuildDog profile <tag>)
  *
+ * Builds from before the app was called BuildDog wrote `Build Dog profile`,
+ * `Code Dog profile` or `SprintEngine Studio profile` there, and those locks
+ * are still in repositories, so every one of those names is read as an agent
+ * lock.
  * `<tag>` is a short hash of the profile's user-data directory, so two profiles
  * on one machine never mistake each other's locks for their own, and no path
  * is written into the repository's metadata. A lock this profile placed is
@@ -30,7 +34,7 @@ import { hostIdForPath, recordIntegrationWrite } from './integrations/ledger'
  * placed by hand, is never touched.
  */
 
-const LOCK_REASON = /^agent (\S+) \(SprintEngine Studio profile ([0-9a-f]{6,})\)$/
+const LOCK_REASON = /^agent (\S+) \((?:BuildDog|Build Dog|Code Dog|SprintEngine Studio) profile ([0-9a-f]{6,})\)$/
 
 let profileTag: string | null = null
 
@@ -48,7 +52,7 @@ function currentProfileTag(): string {
 
 export function agentWorktreeLockReason(owner: string): string {
   const safeOwner = owner.trim().replace(/\s+/g, '-') || 'unnamed'
-  return `agent ${safeOwner} (SprintEngine Studio profile ${currentProfileTag()})`
+  return `agent ${safeOwner} (BuildDog profile ${currentProfileTag()})`
 }
 
 export type AgentWorktreeLockOwner = 'this-profile' | 'other-profile'

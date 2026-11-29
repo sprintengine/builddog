@@ -126,7 +126,7 @@ Usage: studio-server embed --workspace <id> --agent <id> [--frame-origin <url>].
 
 Usage: studio-server triage [--agent claude|codex] [--logs-dir <dir>] [--print]
 
-  Gather Studio's diagnostics log, its version and this computer's OS, with the
+  Gather BuildDog's diagnostics log, its version and this computer's OS, with the
   home folder and secrets taken out, and start Claude Code (or Codex) in this
   terminal with a prompt to work out what is wrong with the install. --print
   prints the prompt instead. Nothing is sent anywhere but to that agent.
@@ -139,7 +139,7 @@ Usage: studio-server start --detach --data-dir <dir> [options]
   --idle-ms <n>              Stop after this long with no client and no work: no chat working, no
                              schedule, pull request watch or message to send (default 5 minutes)
   --keep-running             Never stop for being idle
-  --started-by-b64 <label>   Who started it, base64url, for Settings ("Studio on dev-macbook-air")
+  --started-by-b64 <label>   Who started it, base64url, for Settings ("BuildDog on dev-macbook-air")
   --replace                  Drain and stop a running server first (an upgrade)
   --channel <latest|nightly> The release channel of the client that starts it
 `
@@ -360,7 +360,7 @@ async function mintEmbed(command: Extract<Command, { kind: 'embed' }>): Promise<
   const run = readWebRunFile(command.dataDir)
   if (!run) {
     say(
-      `No Studio server with its web listener on is running on ${command.dataDir}. Start one with: studio-server serve --web`,
+      `No BuildDog server with its web listener on is running on ${command.dataDir}. Start one with: studio-server serve --web`,
     )
     return EXIT_FAILED
   }
@@ -401,7 +401,7 @@ async function manageEmbeds(
   const run = readWebRunFile(command.dataDir)
   if (!run) {
     say(
-      `No Studio server with its web listener on is running on ${command.dataDir}. Start one with: studio-server serve --web`,
+      `No BuildDog server with its web listener on is running on ${command.dataDir}. Start one with: studio-server serve --web`,
     )
     return EXIT_FAILED
   }
@@ -486,12 +486,12 @@ async function mintMcpToken(dataDir: string, name: string): Promise<number> {
 export function noWebListener(command: 'pair' | 'mcp-token', dataDir: string, holder: DataDirHolder | null): string {
   const needs = `studio-server ${command} asks the server's web listener`
   if (holder?.role === 'server')
-    return `The Studio server running on ${dataDir} (pid ${holder.pid}) was started without --web, and ${needs}. Stop it and start it again with: studio-server serve --web`
+    return `The BuildDog server running on ${dataDir} (pid ${holder.pid}) was started without --web, and ${needs}. Stop it and start it again with: studio-server serve --web`
   if (holder?.role === 'desktop') {
     const instead = command === 'mcp-token' ? ' Make the token in the app, in Settings > MCPs.' : ''
-    return `Studio's desktop app has ${dataDir} open without a web listener, and ${needs}.${instead}`
+    return `BuildDog's desktop app has ${dataDir} open without a web listener, and ${needs}.${instead}`
   }
-  return `No Studio server is running on ${dataDir}, and ${needs}. Start one with: studio-server serve --web`
+  return `No BuildDog server is running on ${dataDir}, and ${needs}. Start one with: studio-server serve --web`
 }
 
 /** `studio-server pair`: a one-time pairing link from the server running on a data directory. */
@@ -663,7 +663,7 @@ async function main(argv: string[]): Promise<number> {
   }
   process.on('uncaughtException', (error) => {
     say(`uncaught: ${error.stack ?? error.message}`)
-    void writeDiagnosticLog({ level: 'error', source: 'workspace', title: 'Studio server', message: error.message })
+    void writeDiagnosticLog({ level: 'error', source: 'workspace', title: 'BuildDog server', message: error.message })
     stop('uncaught exception', EXIT_FAILED)
   })
   process.on('unhandledRejection', (reason) => {
@@ -691,7 +691,7 @@ async function main(argv: string[]): Promise<number> {
       ...command.options,
       // The desktop app opened this data directory and took its lock: it is the
       // one writer there now, and waits for this process to go.
-      onDataDirLost: () => stop('SprintEngine Studio opened this data directory', EXIT_DATA_DIR_BUSY),
+      onDataDirLost: () => stop('BuildDog opened this data directory', EXIT_DATA_DIR_BUSY),
       log: say,
     })
   } catch (error) {

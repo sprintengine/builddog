@@ -70,7 +70,7 @@ test('a cold cache offers Handoff first, with Compact in its menu saying what it
 
 test('Handoff says what it does on hover, with the real count', () => {
   expect(handoffTooltip(221_000)).toBe(
-    'Start a fresh agent session instead of re-reading ~221k tokens uncached. Studio saves this chat’s messages (no tool calls) to a file and points the new session at it with your next message. Your history here stays; a divider marks the handoff.',
+    'Start a fresh agent session instead of re-reading ~221k tokens uncached. BuildDog saves this chat’s messages (no tool calls) to a file and points the new session at it with your next message. Your history here stays; a divider marks the handoff.',
   )
 })
 

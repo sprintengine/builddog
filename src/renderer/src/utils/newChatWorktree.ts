@@ -172,7 +172,7 @@ export function pendingNewChatWorktreeFailure(
   pending: PendingNewChatWorktree,
 ): string | null {
   if (attempts.has(workspaceId)) return null
-  return pending.failure ?? 'Studio closed before this chat’s worktree was made.'
+  return pending.failure ?? 'BuildDog closed before this chat’s worktree was made.'
 }
 
 /**

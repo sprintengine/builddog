@@ -95,12 +95,12 @@ async function studioHost() {
             ? {
                 ...created,
                 recorded: false,
-                recordMessage: `The pull request is open (${created.url}), but it could not be recorded: no Studio here.`,
+                recordMessage: `The pull request is open (${created.url}), but it could not be recorded: no BuildDog here.`,
               }
             : created
         }
         default:
-          throw new Error(`Not asked of Studio here: ${method}`)
+          throw new Error(`Not asked of BuildDog here: ${method}`)
       }
     },
   }
@@ -459,7 +459,7 @@ test('a watched pull request says what it waits on, in words, and offers Stop wa
   )
   const button = strip.container.querySelector<HTMLButtonElement>('[data-panel-pull-request]')
   expect(button?.textContent).toContain('#12 · Check failed')
-  expect(button?.getAttribute('aria-label')).toMatch(/Check failed\. Studio is watching it: a check failed/)
+  expect(button?.getAttribute('aria-label')).toMatch(/Check failed\. BuildDog is watching it: a check failed/)
   const chevron = strip.container.querySelector<HTMLButtonElement>('button[aria-label$="and Stop watching"]')
   expect(chevron).not.toBe(null)
   await strip.act(async () => chevron?.click())

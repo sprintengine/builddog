@@ -76,7 +76,7 @@ const LIST_POLL_MS = 15_000;
 
 /**
  * Home: chats across every paired desktop, in the desktop sidebar's shape
- * (design 2026-09-29-desktop-chat-parity, part five). The "se" monogram leads
+ * (design 2026-09-29-desktop-chat-parity, part five). The dog mark leads
  * the top bar, with search, the bell and Settings beside it; New floats over the
  * list. Search grows out of its button across the bar (`ExpandingSearch`),
  * so the list starts right under the bar. Grouping by project or by date is a
@@ -370,7 +370,7 @@ export function ConversationsScreen({
         ListEmptyComponent={
           <Text style={styles.empty}>
             {!streamingDesktops
-              ? "Update Studio and pair over your tailnet with conversation access to read chats here."
+              ? "Update BuildDog on the desktop and pair over your tailnet with conversation access to read chats here."
               : !loaded
                 ? "Loading chats…"
                 : trimmed
@@ -379,7 +379,7 @@ export function ConversationsScreen({
                     ? null
                     : canStart
                       ? "No chats yet. Start one with New."
-                      : "No chats yet. Start one in Studio and it appears here."}
+                      : "No chats yet. Start one in BuildDog on your desktop and it appears here."}
           </Text>
         }
         ListHeaderComponent={

@@ -11,7 +11,7 @@ import { STUDIO_MCP_SERVER_ID } from '../../../../../shared/product-identity'
 import { useWorkspaceStore } from '../../../store/workspaceStore'
 import { ensureSkillForAgent } from '../../../utils/skillInvocation'
 import { CheckIcon } from '../../AppIcons'
-import SprintEngineFrond from '../../brand/SprintEngineFrond'
+import BuildDogMark from '../../brand/BuildDogMark'
 import { sourceAvatarUrl } from '../globalSurface/extensions/catalogue/SourceAvatar'
 import { EXTENSIONS_BROWSE_DEEPLINK } from '../../settings/extensionsRoute'
 import { EXTENSIONS_DRAWER_VIEWS } from '../globalSurface/extensions/extensionsSurfaceTarget'
@@ -854,17 +854,17 @@ function PickerRowView({
 
 const ROW_ICON_SIZE = 20
 
-// Where the row came from, by its face: the app's own frond on what the app
+// Where the row came from, by its face: the app's own dog on what the app
 // ships, the source owner's avatar on a skill installed from a source, the
 // service's logo on an MCP server, and its letters when there is nothing else.
 function RowIcon({ row, sourceRepo }: { row: PickerRow; sourceRepo?: Pick<SkillSource, 'kind' | 'repo'> }) {
   if (row.kind === 'mcp') {
     if (row.state === 'included')
-      return <ExtensionIcon name={row.name} size={ROW_ICON_SIZE} mark={<SprintEngineFrond className="icon-xs" />} />
+      return <ExtensionIcon name={row.name} size={ROW_ICON_SIZE} mark={<BuildDogMark className="icon-sm" />} />
     return <ExtensionIcon slug={mcpIconSlug(row.id)} name={row.name} icon={row.icon} size={ROW_ICON_SIZE} />
   }
   if (row.skill.source === 'builtin')
-    return <ExtensionIcon name={row.skill.name} size={ROW_ICON_SIZE} mark={<SprintEngineFrond className="icon-xs" />} />
+    return <ExtensionIcon name={row.skill.name} size={ROW_ICON_SIZE} mark={<BuildDogMark className="icon-sm" />} />
   const avatar = sourceRepo ? sourceAvatarUrl(sourceRepo, ROW_ICON_SIZE) : null
   return (
     <ExtensionIcon name={row.skill.name} size={ROW_ICON_SIZE} {...(avatar ? { icon: avatar, iconPlated: true } : {})} />

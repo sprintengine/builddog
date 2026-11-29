@@ -132,7 +132,7 @@ export function prepareDataFormat(
   let format = found?.format ?? 1
   if (format > known)
     throw new StudioDataTooNewError(
-      `This data was written by Studio ${found?.writtenBy ?? 'a newer version'} (data format ${format}); this Studio server (${options.version}) reads format ${known} or older. Update this server.`,
+      `This data was written by BuildDog ${found?.writtenBy ?? 'a newer version'} (data format ${format}); this BuildDog server (${options.version}) reads format ${known} or older. Update this server.`,
     )
   const migrated: number[] = []
   for (const step of steps) {
@@ -165,7 +165,7 @@ function readFormat(dataDir: string): { format: number; writtenBy: string | null
   }
   // Read as format 1 it could let an older server rewrite newer data; refused, in words.
   throw new StudioDataMigrationError(
-    `${path} does not say which format this data is in. Move it aside to start; Studio then reads the data as format 1.`,
+    `${path} does not say which format this data is in. Move it aside to start; BuildDog then reads the data as format 1.`,
   )
 }
 
@@ -209,7 +209,7 @@ function runStep(dataDir: string, from: number, step: DataFormatStep, version: s
         // Nothing has changed yet; the copies of a step that never started go.
         rmSync(backup, { recursive: true, force: true })
         throw new StudioDataMigrationError(
-          `Studio could not copy its database before moving this data from format ${from} to ${step.to}, so nothing was changed: ${messageOf(error)}`,
+          `BuildDog could not copy its database before moving this data from format ${from} to ${step.to}, so nothing was changed: ${messageOf(error)}`,
         )
       }
     }
@@ -262,7 +262,7 @@ function restoreInterrupted(dataDir: string): boolean {
     if (!Array.isArray(marker.files)) throw new Error('no files')
   } catch {
     throw new StudioDataMigrationError(
-      `An interrupted format change left ${backup}, whose marker does not read. Studio will not start on this data until it is put back by hand.`,
+      `An interrupted format change left ${backup}, whose marker does not read. BuildDog will not start on this data until it is put back by hand.`,
     )
   }
   restore(dataDir, marker)
@@ -284,7 +284,7 @@ function restore(dataDir: string, marker: Marker): void {
   ].filter((path) => !existsSync(path))
   if (missing.length > 0)
     throw new StudioDataMigrationError(
-      `An interrupted format change cannot be undone: ${missing.join(', ')} is missing. Nothing was changed; Studio will not start on this data until it is put back by hand.`,
+      `An interrupted format change cannot be undone: ${missing.join(', ')} is missing. Nothing was changed; BuildDog will not start on this data until it is put back by hand.`,
     )
   for (const file of marker.files) {
     const path = inside(file.path)

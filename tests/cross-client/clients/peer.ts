@@ -71,7 +71,7 @@ export async function peerClient(input: {
   return {
     id: 'peer',
     label: 'Paired desktop',
-    transport: "the window's client of /tailnet/v1/studio (Studio protocol), keyed commands",
+    transport: "the window's client of /tailnet/v1/studio (BuildDog protocol), keyed commands",
     simulated: [
       'the tailnet: the listener is bound to loopback and no Tailscale whois names the peer',
       "the peer's keychain: its pairing is sealed with the server platform's data-key cipher",

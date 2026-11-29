@@ -60,7 +60,7 @@ export function createDesktopSsh(deps: {
     resourcesDir: app.isPackaged ? process.resourcesPath : null,
     appRoot: app.getAppPath(),
     isDefaultProfile: app.isPackaged && !readStudioEnv('SPRINTENGINE_USER_DATA_DIR')?.trim(),
-    startedBy: `Studio on ${hostname()}`,
+    startedBy: `BuildDog on ${hostname()}`,
     fetch: (url, init) => net.fetch(url, init),
     broadcast: (channel, payload) => broadcastToAllWindows(channel, payload),
     onForget: (saved, options) =>
@@ -79,7 +79,7 @@ export function createDesktopSsh(deps: {
   const agentImage = async (): Promise<ContainerImage> => {
     const installed = await detectAgentCliAvailability().catch((error: unknown) => {
       throw new Error(
-        `Studio could not tell which agents are set up on this computer (${error instanceof Error ? error.message : String(error)}), so it cannot work out a container's image. Try again in a moment.`,
+        `BuildDog could not tell which agents are set up on this computer (${error instanceof Error ? error.message : String(error)}), so it cannot work out a container's image. Try again in a moment.`,
       )
     })
     return imageForSetUp(listPluginRegistryEntries(), installed)
@@ -168,7 +168,7 @@ function serveSshToServer(server: ShellServerLink, environments: SshEnvironments
     if (!server.attachSshPort?.(clientId, port2)) {
       stream.destroy()
       port1.close()
-      throw new Error('Studio server is restarting.')
+      throw new Error('BuildDog server is restarting.')
     }
     splicePort(port1, stream)
     return { clientId, label }

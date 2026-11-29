@@ -41,7 +41,7 @@ const COLOR_EXEMPT = [
   'src/features/backlog/backlogLogic.ts',
 ]
 
-// Green is brand, not accent: it inks the wordmark, the focus ring and a live
+// Green is brand, not accent: it inks the focus ring and a live
 // mark, and fills only a control whose whole point is "on" or "go" (see
 // the note atop src/theme/tokens.ts). Every other fill
 // is the neutral `buttonBg`. Without this rule the exception widens one

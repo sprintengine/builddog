@@ -79,7 +79,7 @@ jobs:
         id: upload
         uses: actions/upload-artifact@v7
         with:
-          name: SprintEngine-Studio-${{ steps.version.outputs.version }}-mac-arm64
+          name: BuildDog-${{ steps.version.outputs.version }}-mac-arm64
           path: dist/*.dmg
           if-no-files-found: error
           retention-days: 7
@@ -116,7 +116,7 @@ jobs:
               '',
               'Unsigned build. Clear quarantine before opening:',
               '```sh',
-              `xattr -dr com.apple.quarantine "/Applications/SprintEngine Studio.app"`,
+              `xattr -dr com.apple.quarantine "/Applications/BuildDog.app"`,
               '```',
             ].join('\n')
             const { owner, repo } = context.repo

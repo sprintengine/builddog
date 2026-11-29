@@ -25,7 +25,7 @@ test('the section greets with what was saved', async () => {
   assert.deepEqual(frame.undeclared, [], 'everything it used is declared in extension/extension.json')
 })
 
-test('what the section saves Studio keeps, and an emptied name is cleared', async () => {
+test('what the section saves BuildDog keeps, and an emptied name is cleared', async () => {
   const frame = createFakeFrameStudio({ manifest })
   const studio = frame.studio(surface)
   await saveGreeting(studio, 'tone', 'warm')

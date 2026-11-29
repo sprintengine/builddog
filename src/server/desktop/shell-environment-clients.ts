@@ -1,5 +1,6 @@
 import type { Duplex } from 'node:stream'
 
+import { STUDIO_PRODUCT_NAME } from '../../shared/product-identity'
 import { connect, type StudioClient } from '../../../packages/client-runtime/src/public'
 import { parseEnvironmentRoute } from '../../../packages/studio-protocol/src/environment'
 import type { StudioCapability } from '../../../packages/studio-protocol/src/handshake'
@@ -74,7 +75,7 @@ export function createShellEnvironmentClients(deps: ShellEnvironmentClientsDeps)
         label = opened.label
         return lineTransport(opened.stream, await readTicket(opened.stream, HELLO_MS))
       },
-      client: { name: 'SprintEngine Studio', kind: 'desktop' },
+      client: { name: STUDIO_PRODUCT_NAME, kind: 'desktop' },
       reconnect: false,
       helloTimeoutMs: HELLO_MS,
       heartbeat: { intervalMs: PING_MS, timeoutMs: PING_MS },
@@ -111,7 +112,7 @@ export function createShellEnvironmentClients(deps: ShellEnvironmentClientsDeps)
           return {
             ok: false,
             code: 'outdated',
-            message: `The Studio server on ${owner.label} is older than this app. Update it in Settings › Machines.`,
+            message: `The BuildDog server on ${owner.label} is older than this app. Update it in Settings › Machines.`,
           }
         return { ok: true, client: routeStudioClient(owner.client, route), name: owner.label }
       } catch (error) {

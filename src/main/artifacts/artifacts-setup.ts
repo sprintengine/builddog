@@ -231,7 +231,7 @@ async function setUpCloudflare(
   }
   if (!steps.some((step) => step.label === 'Project')) {
     if (found.project.sourceType) {
-      const message = `A Pages project named ${name} already exists and deploys from its own ${found.project.sourceType} connection, so it takes no upload from Studio. ${elsewhere}`
+      const message = `A Pages project named ${name} already exists and deploys from its own ${found.project.sourceType} connection, so it takes no upload from BuildDog. ${elsewhere}`
       steps.push({ label: 'Project', status: 'fail', detail: message })
       return fail(steps, message, 'cloudflare.projectName')
     }
@@ -241,7 +241,7 @@ async function setUpCloudflare(
       return fail(steps, latest.message)
     }
     if (latest.deployed && !latest.studios) {
-      const message = `A Pages project named ${name} already holds a site Studio did not publish, which publishing would replace. ${elsewhere}`
+      const message = `A Pages project named ${name} already holds a site BuildDog did not publish, which publishing would replace. ${elsewhere}`
       steps.push({ label: 'Project', status: 'fail', detail: message })
       return fail(steps, message, 'cloudflare.projectName')
     }

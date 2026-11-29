@@ -895,7 +895,7 @@ test('a stream Studio cannot read is told to a client in stable words with an id
   owner.send({ t: 'sub', id: 'o', topic: 'conversation.session', params: { key } })
   const told = await owner.next(isT('subFailed'))
   assert.ok(told.t === 'subFailed')
-  assert.equal(told.message, 'Studio could not read this conversation just now.')
+  assert.equal(told.message, 'BuildDog could not read this conversation just now.')
   assert.equal(told.retryable, true)
   assert.ok(logs.some((line) => line.includes(`[${told.errorId}]`) && line.includes('EACCES')))
   const window = await windowClient(server)

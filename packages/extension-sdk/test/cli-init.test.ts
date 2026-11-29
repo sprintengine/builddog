@@ -106,7 +106,7 @@ describe('sprintengine-extension init', () => {
     assert.equal(existsSync(join(workDir, 'unknown')), false)
   })
 
-  test('refuses a folder with files in it unless --force, and an id Studio keeps for itself', () => {
+  test('refuses a folder with files in it unless --force, and an id BuildDog keeps for itself', () => {
     const dir = join(workDir, 'occupied')
     mkdirSync(dir)
     writeFileSync(join(dir, 'notes.txt'), 'mine')
@@ -120,7 +120,7 @@ describe('sprintengine-extension init', () => {
 
     const reserved = runCli(['init', join(workDir, 'reserved'), '--template', 'blank', '--id', 'studio-notes'])
     assert.equal(reserved.status, 1)
-    assert.match(reserved.stderr, /kept for Studio’s own extensions/)
+    assert.match(reserved.stderr, /kept for BuildDog’s own extensions/)
   })
 
   test('carries no skill: its agent instructions send the agent to the extension guide', () => {

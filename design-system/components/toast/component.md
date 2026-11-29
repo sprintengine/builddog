@@ -105,9 +105,9 @@ step of the update, so the corner always says where the update is:
 
 | Step        | Title                                                                      | Actions                                            |
 | ----------- | -------------------------------------------------------------------------- | -------------------------------------------------- |
-| Found       | "SprintEngine Studio 0.7.0 is available" (accent mark)                     | **Later** (ghost), **Download** (primary)          |
-| Downloading | "Downloading SprintEngine Studio 0.7.0", the percentage as its description | none                                               |
-| Ready       | "SprintEngine Studio 0.7.0 is ready" (good mark)                           | **Later** (ghost), **Restart to update** (primary) |
+| Found       | "BuildDog 0.7.0 is available" (accent mark)                     | **Later** (ghost), **Download** (primary)          |
+| Downloading | "Downloading BuildDog 0.7.0", the percentage as its description | none                                               |
+| Ready       | "BuildDog 0.7.0 is ready" (good mark)                           | **Later** (ghost), **Restart to update** (primary) |
 | Installing  | "Installing update"                                                        | **Restarting…**, busy                              |
 | Refused     | "Update not installed", and why (warn mark)                                | **Later** (ghost), **Restart to update** (primary) |
 
@@ -128,7 +128,7 @@ beside its label. It is the answer to "did the press go through?" for the few
 seconds before the update's progress window takes over, and the one place in a
 toast a spinner may appear: the process it marks is live, named, and the one
 the person just started. At the start after an update the toast reports how it
-went — "Updated to SprintEngine Studio 0.7.0" (good) or "Update to 0.7.0 did
+went — "Updated to BuildDog 0.7.0" (good) or "Update to 0.7.0 did
 not install" (warn, with the reason) — without buttons.
 These two were the only toasts with buttons until the third below.
 
@@ -177,7 +177,7 @@ system with buttons.
 **In a browser tab (2026-10-03).** A web tab has no installer: the server it
 talks to is updated, and the tab is a reload away from the new version. So the
 app-update toast there has one step, shown when the tab finds the server
-serving a newer bundle than the one it loaded: "Studio was updated" (good
+serving a newer bundle than the one it loaded: "BuildDog was updated" (good
 mark), "Reload this tab to use the new version. Until then it keeps working as
 it is." with **Later** (ghost) and **Reload** (primary). It is the same
 consumer in its browser form, not a third, and like the desktop's it stays

@@ -74,7 +74,7 @@ export function createDataKeySecretCipher(key: Buffer): SecretCipher {
     open(sealed) {
       const header = MAGIC.length + IV_BYTES + TAG_BYTES
       if (sealed.length < header || !sealed.subarray(0, MAGIC.length).equals(MAGIC)) {
-        throw new Error('This value was not sealed with a Studio data key.')
+        throw new Error('This value was not sealed with a BuildDog data key.')
       }
       const iv = sealed.subarray(MAGIC.length, MAGIC.length + IV_BYTES)
       const tag = sealed.subarray(MAGIC.length + IV_BYTES, header)

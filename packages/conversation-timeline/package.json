@@ -1,12 +1,12 @@
 {
   "name": "@sprintengine/conversation-timeline",
   "version": "0.1.0",
-  "description": "A SprintEngine Studio conversation as rows a view draws: the projection of its events, the timeline, and a follower that keeps both current over a Studio connection. No React, DOM or Electron.",
+  "description": "A BuildDog conversation as rows a view draws: the projection of its events, the timeline, and a follower that keeps both current over a BuildDog connection. No React, DOM or Electron.",
   "license": "MIT",
   "type": "module",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/sprintengine/sprintengine.git",
+    "url": "git+https://github.com/sprintengine/builddog.git",
     "directory": "packages/conversation-timeline"
   },
   "publishConfig": {

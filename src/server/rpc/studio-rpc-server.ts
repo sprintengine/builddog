@@ -1,4 +1,5 @@
 import type { FileViews } from '../file-views/file-views'
+import { STUDIO_PRODUCT_NAME } from '../../shared/product-identity'
 import type { StudioEditorSaveHooks } from './studio-file-system'
 import { randomUUID } from 'node:crypto'
 import type { DistributionTerminalHost } from '../wsl/distribution-terminal-host'
@@ -315,7 +316,7 @@ export function createStudioRpcServer(options: StudioRpcServerOptions): StudioRp
   const welcome = (): Omit<StudioWelcomeFrame, 't' | 'grant' | 'pairing'> => ({
     protocolVersion: options.protocol?.protocolVersion ?? STUDIO_PROTOCOL_VERSION,
     minProtocolVersion: options.protocol?.minProtocolVersion ?? STUDIO_PROTOCOL_MIN_SUPPORTED,
-    server: { name: 'SprintEngine Studio', version: options.version },
+    server: { name: STUDIO_PRODUCT_NAME, version: options.version },
     bootId,
     environment: {
       id: options.environmentId,
@@ -500,7 +501,7 @@ export function createStudioRpcServer(options: StudioRpcServerOptions): StudioRp
   return {
     ...listener,
     async stop(retryAfterMs = 1_000) {
-      for (const connection of [...attached]) connection.bye('shutting_down', 'Studio is closing.', retryAfterMs)
+      for (const connection of [...attached]) connection.bye('shutting_down', 'BuildDog is closing.', retryAfterMs)
       attached.clear()
       await listener.stop(retryAfterMs)
       router.close()

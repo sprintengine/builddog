@@ -166,7 +166,7 @@ export function createStudioAgentSkills(platform: StudioPlatform, deps: StudioAg
   const installedSkills = createInstalledSkillsService({
     listPlugins: listPluginRegistryEntries,
     trashItem: async (path) => {
-      if (!trash) throw new Error(`This Studio cannot move ${path} to the Trash on its machine; remove it by hand.`)
+      if (!trash) throw new Error(`This BuildDog cannot move ${path} to the Trash on its machine; remove it by hand.`)
       await trash(path)
     },
     // The machine's distribution's home (else the default's), cached for a minute.

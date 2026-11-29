@@ -20,9 +20,9 @@
 //
 //   - The manifest comes from one fixed URL on github.com over HTTPS. It is
 //     only advice: it names a newer build, its size and its SHA-256.
-//   - The APK must be served from the same release (the URL prefix below), be
-//     exactly that size and hash, and be this app's package at the version the
-//     manifest named, or it is deleted unopened.
+//   - The APK must be served from the same release (one of the URL prefixes
+//     below), be exactly that size and hash, and be this app's package at the
+//     version the manifest named, or it is deleted unopened.
 //   - It must be signed with the release key, whose certificate is pinned here
 //     (RELEASE_CERT_SHA256), not taken from the manifest. A manifest naming
 //     any other certificate is refused outright.
@@ -39,16 +39,28 @@
 
 import { copy as appCopy } from "../../../../src/shared/copy";
 
-export const APP_NAME = "Sprint Engine";
+export const APP_NAME = "BuildDog";
 export const PACKAGE_NAME = "ai.sprintengine.mobile";
 
 /** The repository and the one release tag the phone build is published on. */
-export const UPDATE_REPOSITORY = "sprintengine/sprintengine";
+export const UPDATE_REPOSITORY = "sprintengine/builddog";
 export const UPDATE_TAG = "mobile-android";
 export const UPDATE_MANIFEST_NAME = "android-update.json";
 
 export const UPDATE_DOWNLOAD_PREFIX = `https://github.com/${UPDATE_REPOSITORY}/releases/download/${UPDATE_TAG}/`;
 export const UPDATE_MANIFEST_URL = `${UPDATE_DOWNLOAD_PREFIX}${UPDATE_MANIFEST_NAME}`;
+
+/**
+ * The repositories whose release may serve the APK: the repository's name,
+ * and the one it had before it was renamed (GitHub redirects it), which a
+ * manifest published before the rename still names. Two names, spelled out:
+ * a pattern over the owner or the repository would let in a release someone
+ * else publishes.
+ */
+export const UPDATE_DOWNLOAD_REPOSITORIES = ["sprintengine/builddog", "sprintengine/sprintengine"] as const;
+export const UPDATE_DOWNLOAD_PREFIXES = UPDATE_DOWNLOAD_REPOSITORIES.map(
+  (repository) => `https://github.com/${repository}/releases/download/${UPDATE_TAG}/`,
+);
 
 /**
  * SHA-256 of the release signing certificate, uppercase hex without colons
@@ -94,8 +106,10 @@ function normalizeSha256(value: unknown): string | null {
  * `..`, so the URL cannot walk to another release or another host.
  */
 export function isTrustedApkUrl(url: unknown): url is string {
-  if (typeof url !== "string" || !url.startsWith(UPDATE_DOWNLOAD_PREFIX)) return false;
-  const name = url.slice(UPDATE_DOWNLOAD_PREFIX.length);
+  if (typeof url !== "string") return false;
+  const prefix = UPDATE_DOWNLOAD_PREFIXES.find((each) => url.startsWith(each));
+  if (!prefix) return false;
+  const name = url.slice(prefix.length);
   return /^[A-Za-z0-9][A-Za-z0-9._-]*\.apk$/.test(name) && !name.includes("..");
 }
 

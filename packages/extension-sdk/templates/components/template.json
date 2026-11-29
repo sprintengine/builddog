@@ -1,7 +1,7 @@
 {
   "id": "components",
   "title": "Components panel",
-  "summary": "A checklist panel drawn with Studio's own controls, kept for each workspace, with no HTML or CSS.",
+  "summary": "A checklist panel drawn with BuildDog's own controls, kept for each workspace, with no HTML or CSS.",
   "permissions": [],
   "capabilities": [
     "panel",

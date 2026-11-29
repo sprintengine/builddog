@@ -38,7 +38,7 @@ test('a dropped connection is told in words after a moment, and the words go onc
   const host = document.createElement('div')
   const root = createRoot(host)
   const client = await windowStudioClient(win.api as never)
-  const parkedWords = 'This window lost its connection to Studio. It tries again the next time you use the chat.'
+  const parkedWords = 'This window lost its connection to BuildDog. It tries again the next time you use the chat.'
   try {
     await act(async () => root.render(createElement(StudioConnectionNotice, { graceMs: 150 })))
     expect(host.textContent).toBe('')
@@ -46,12 +46,12 @@ test('a dropped connection is told in words after a moment, and the words go onc
     // Studio stops answering: after the grace, the chat says it is reconnecting.
     const connect = win.api.studioWindowTicket as Ticket
     win.api.studioWindowTicket = async () => {
-      throw new Error('Studio server is not running yet, so this window cannot reach its chats yet.')
+      throw new Error('BuildDog server is not running yet, so this window cannot reach its chats yet.')
     }
     await act(async () => loopback.drop())
     expect(host.textContent, 'a blip says nothing').toBe('')
     await until(() => host.textContent !== '', 'the reconnecting row')
-    expect(host.textContent).toBe('Reconnecting to Studio…')
+    expect(host.textContent).toBe('Reconnecting to BuildDog…')
     expect(host.querySelector('[role="status"]')).not.toBeNull()
 
     // Back: the row goes.
@@ -85,7 +85,7 @@ test('a page with no connection, or one that is open or still connecting, draws 
 test('a window that could not reach Studio says when it tries again, not that it is reconnecting', async () => {
   const { studioConnectionWords } = await import('./studioConnectionNotice')
   expect(studioConnectionWords('unavailable')).toBe(
-    'This window could not reach Studio. It tries again the next time you use the chat.',
+    'This window could not reach BuildDog. It tries again the next time you use the chat.',
   )
 })
 

@@ -1,3 +1,4 @@
+import { STUDIO_PRODUCT_NAME } from '../../shared/product-identity'
 import { randomBytes } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -87,7 +88,7 @@ export type StudioLocalAppStore = {
 function ownerGrant(): StudioGrant {
   return {
     clientId: OWNER_CLIENT_ID,
-    name: 'SprintEngine Studio',
+    name: STUDIO_PRODUCT_NAME,
     owner: true,
     scopes: [...STUDIO_SCOPES],
     ceiling: 'bypass',
@@ -255,7 +256,8 @@ export function createStudioLocalAppStore(options: {
       const offer = [...pending.values()].find((candidate) => secretsMatch(presented, candidate.codeHash))
       // One answer for a wrong code and a spent or expired one, and a wrong
       // guess never burns an outstanding code.
-      if (!offer) return { ok: false, message: 'That pairing code is not valid. Mint a new one in Studio’s Settings.' }
+      if (!offer)
+        return { ok: false, message: 'That pairing code is not valid. Mint a new one in BuildDog’s Settings.' }
       const token = `sest_${randomBytes(32).toString('base64url')}`
       const earlier = offer.appId ? apps.find((candidate) => candidate.id === offer.appId) : undefined
       const app: StoredApp = earlier

@@ -27,8 +27,8 @@ test('a paired machine that reads Manual and Auto as No flag is not offered eith
   assert.deepEqual(
     chatPermissionRefusals({ cli: 'codex', allowed: undefined, permissionModes: false, machineName: 'mac-mini' }),
     {
-      manual: 'mac-mini needs a newer Studio for this.',
-      auto: 'mac-mini needs a newer Studio for this.',
+      manual: 'mac-mini needs a newer version of BuildDog for this.',
+      auto: 'mac-mini needs a newer version of BuildDog for this.',
     },
   )
 })

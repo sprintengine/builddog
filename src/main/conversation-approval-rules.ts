@@ -102,7 +102,7 @@ export class ConversationApprovalRuleStore {
     const rule = migrateConversationApprovalRule(value)
     // Kept only as it was given: one this build would narrow comes back as
     // another object (as `load` reads it), and is not this rule.
-    if (!rule || rule !== value) return { ok: false, reason: 'It is not a rule this Studio keeps.' }
+    if (!rule || rule !== value) return { ok: false, reason: 'It is not a rule this BuildDog keeps.' }
     if (this.persistent.some((entry) => entry.id === rule.id))
       return { ok: false, reason: 'A rule with that id is already here.', exists: true }
     await this.mutate((rules) => (rules.some((entry) => entry.id === rule.id) ? rules : [...rules, rule]))

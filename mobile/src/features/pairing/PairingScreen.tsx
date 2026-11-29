@@ -225,7 +225,7 @@ export function PairingScreen({ onCancel, onConnected, initialPairingLink }: Pai
   );
 }
 
-const defaultDeviceName = `Sprint Engine ${Platform.OS === "ios" ? "iPhone" : Platform.OS === "android" ? "Android" : "Mobile"}`;
+const defaultDeviceName = `BuildDog ${Platform.OS === "ios" ? "iPhone" : Platform.OS === "android" ? "Android" : "Mobile"}`;
 
 const createStyles = ({ colors }: Theme) =>
   StyleSheet.create({

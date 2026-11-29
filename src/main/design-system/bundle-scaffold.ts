@@ -43,7 +43,7 @@ export function kebabCaseBundleName(value: string): string {
 
 function manifestSummary(raw: string): string {
   const collapsed = raw.replace(/\s+/g, ' ').trim()
-  if (!collapsed) return 'Design system authored in SprintEngine.'
+  if (!collapsed) return 'Design system authored in BuildDog.'
   return collapsed.length > 160 ? `${collapsed.slice(0, 159).trimEnd()}…` : collapsed
 }
 

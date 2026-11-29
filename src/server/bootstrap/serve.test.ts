@@ -296,7 +296,7 @@ test('a server that has to leave on its own stops and exits with its reason', as
   })
   fake.post({ t: 'envelope', envelope: ENVELOPE })
   await fake.frame('ready')
-  leave(66, 'SprintEngine Studio opened this data directory.')
+  leave(66, 'BuildDog opened this data directory.')
   assert.equal(await exit, SERVER_EXIT.dataDirBusy)
   assert.deepEqual(server.stops, [{ drain: true }])
 })

@@ -446,7 +446,7 @@ export async function lease(ctx: PoolContext, input: WorktreePoolLeaseInput): Pr
   const pool = await ctx.poolFor(repo.repoRoot, true)
   if (!pool) return { ok: false, reason: 'not-a-repo', message: 'Not a git repository.' }
   if (!(await ctx.ready(pool))) {
-    return { ok: false, reason: 'other-instance', message: 'Another Studio is using this repository’s pool.' }
+    return { ok: false, reason: 'other-instance', message: 'Another BuildDog is using this repository’s pool.' }
   }
   const format = await ctx.git(pool.record.repoRoot, ['check-ref-format', '--branch', branch])
   if (!format.ok) return { ok: false, reason: 'invalid-name', message: `"${branch}" is not a valid branch name.` }
@@ -786,7 +786,7 @@ export async function reclaim(
   )
   if (!pool) return null
   if (!(await ctx.ready(pool))) {
-    return { ok: false, message: 'Another SprintEngine Studio is using this repository’s worktree pool.' }
+    return { ok: false, message: 'Another BuildDog is using this repository’s worktree pool.' }
   }
   const branch = input.branch
   const began = await ctx.withPool(pool, async () => {

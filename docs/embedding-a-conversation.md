@@ -1,12 +1,12 @@
 # Embedding a conversation
 
-Another app can show a Studio conversation, read-only, in two ways. Both read
+Another app can show a BuildDog conversation, read-only, in two ways. Both read
 and never act: nothing in an embedded conversation sends a message, answers an
 approval or opens a file.
 
 ## An iframe, for any page
 
-The Studio server serves one conversation as a page of its own, which any
+The BuildDog server serves one conversation as a page of its own, which any
 page can frame. It needs the server's web listener (`studio-server serve
 --web`).
 
@@ -72,7 +72,7 @@ window.addEventListener('message', (event) => {
 
 ## A React component, for an app with its own connection
 
-An app that already reaches Studio with `@sprintengine/agent-sdk` (a paired
+An app that already reaches BuildDog with `@sprintengine/agent-sdk` (a paired
 local app, or a desktop shell of its own) can draw a conversation itself with
 `@sprintengine/conversation-view`, over that connection:
 
@@ -88,5 +88,5 @@ and `packages/conversation-view/examples/ReadOnlyConversation.tsx` a
 complete component. For rows without React, `@sprintengine/conversation-timeline`
 follows a conversation and folds it into the rows the view draws.
 
-A page that does not hold a Studio credential uses the iframe: it is the
+A page that does not hold a BuildDog credential uses the iframe: it is the
 security boundary, and the component is for apps trusted with a connection.

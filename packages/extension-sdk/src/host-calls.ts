@@ -155,7 +155,7 @@ export function surfaceHostCallIssues(
       ? EXTENSION_FRAME_METHODS[method as keyof typeof EXTENSION_FRAME_METHODS]
       : undefined
     if (!requirement) {
-      if (!detected.has(method)) at(match.index, `${named}("${method}") names no host method Studio offers.`)
+      if (!detected.has(method)) at(match.index, `${named}("${method}") names no host method BuildDog offers.`)
       continue
     }
     if (!asks(manifest, requirement.extension))

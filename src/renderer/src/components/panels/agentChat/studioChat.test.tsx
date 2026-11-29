@@ -179,7 +179,7 @@ test('a picture goes up in pieces and reaches the runtime whole; the socket’s 
     const refused = await transport.services.providers.list({})
     expect(refused).toEqual({
       ok: false,
-      message: 'This window lost its connection to Studio. It reconnects by itself; try again in a moment.',
+      message: 'This window lost its connection to BuildDog. It reconnects by itself; try again in a moment.',
     })
   } finally {
     restore()
@@ -546,7 +546,7 @@ test('a queued message whose answer was lost with the connection is asked again 
   lose = Number.POSITIVE_INFINITY
   const gaveUp = await parts.queue!({ key, message: 'And the tests.' })
   expect(gaveUp.ok).toBe(false)
-  expect(!gaveUp.ok && gaveUp.message).toMatch(/lost its connection to Studio/)
+  expect(!gaveUp.ok && gaveUp.message).toMatch(/lost its connection to BuildDog/)
   expect(asked).toHaveLength(4)
   expect(new Set(asked.map((entry) => entry.commandId)).size).toBe(1)
 
@@ -574,7 +574,7 @@ test('a push stream that cannot be followed waits longer each time, and a minute
     const client = async () => {
       attempts.push(Date.now() - start)
       if (fail === 'refused') throw new StudioError('unavailable', 'The machine did not answer.')
-      if (fail === 'outdated') throw new StudioError('outdated', 'That Studio is older than the protocol.')
+      if (fail === 'outdated') throw new StudioError('outdated', 'That BuildDog is older than the protocol.')
       // A client that opens, and whose connection then closes for good under the stream.
       const connected = {
         state: 'open',
@@ -582,7 +582,7 @@ test('a push stream that cannot be followed waits longer each time, and a minute
           connected.state = 'closed'
           handlers.onEnd?.(
             fail === 'closes-outdated'
-              ? new StudioError('outdated', 'That Studio is older than the protocol.')
+              ? new StudioError('outdated', 'That BuildDog is older than the protocol.')
               : new StudioError('closed', 'The client is closed.'),
           )
           return () => undefined

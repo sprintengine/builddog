@@ -189,7 +189,7 @@ test('Restart to update shows the press at once, before main is asked, with the 
   // Synchronously, before main has been asked anything.
   assert.equal(installs, 0)
   assert.equal(toast()?.title, 'Installing update')
-  assert.equal(toast()?.description, 'Studio will restart in a moment…')
+  assert.equal(toast()?.description, 'BuildDog will restart in a moment…')
   assert.deepEqual(actions(), [{ id: 'restart', label: 'Restarting…', primary: true, busy: true }])
   // A second press on the busy button does nothing.
   press('restart')
@@ -207,7 +207,7 @@ test('a restart main refuses turns into a warning that says why, and can be pres
       message: 'Windows did not get administrator permission, so the update was not installed.',
     })
   void restartToUpdateFromToast({ installRequiresAdmin: true })
-  assert.equal(toast()?.description, 'Windows asks for admin permission, then Studio restarts.')
+  assert.equal(toast()?.description, 'Windows asks for admin permission, then BuildDog restarts.')
   await settle()
   assert.equal(toast()?.tone, 'warn')
   assert.equal(toast()?.title, 'Update not installed')
@@ -221,13 +221,13 @@ test('the start after an update says how it went', () => {
   const outcome = () => useToastStore.getState().toasts.find((entry) => entry.id === APP_UPDATE_OUTCOME_TOAST_ID)
   showAppUpdateOutcomeToast({ kind: 'updated', version: '0.7.0', fromVersion: '0.6.0', message: null })
   assert.equal(outcome()?.tone, 'good')
-  assert.equal(outcome()?.title, 'Updated to SprintEngine Studio 0.7.0')
+  assert.equal(outcome()?.title, 'Updated to BuildDog 0.7.0')
   assert.deepEqual(diagnostics.published, [], 'an update that went fine files nothing')
   showAppUpdateOutcomeToast({
     kind: 'failed',
     version: '0.7.0',
     fromVersion: '0.6.0',
-    message: 'The installer did not finish, so SprintEngine Studio is still on 0.6.0.',
+    message: 'The installer did not finish, so BuildDog is still on 0.6.0.',
   })
   assert.equal(outcome()?.tone, 'warn')
   assert.equal(outcome()?.title, 'Update to 0.7.0 did not install')
@@ -236,7 +236,7 @@ test('the start after an update says how it went', () => {
     [{ title: 'Update to 0.7.0 did not install', source: 'update' }],
     'one that failed is a report',
   )
-  assert.equal(outcome()?.description, 'The installer did not finish, so SprintEngine Studio is still on 0.6.0.')
+  assert.equal(outcome()?.description, 'The installer did not finish, so BuildDog is still on 0.6.0.')
 })
 
 test('a refused install going back to downloaded is not announced again', async () => {

@@ -80,7 +80,7 @@ export type LocalServerAction = {
 }
 
 /** Why "Run again" is off for a server whose agent gave no command. */
-export const NO_COMMAND_REASON = "The agent didn't say how to start it, so Studio can't run it again."
+export const NO_COMMAND_REASON = "The agent didn't say how to start it, so BuildDog can't run it again."
 
 /**
  * Whether a server's address names the machine it runs on and nothing else:
@@ -144,7 +144,7 @@ export function localServerActions(
         id: 'share-tailnet',
         label: appCopy.workspace.localServersMenu.shareOnTailnet,
         disabled: true,
-        reason: 'Every tailnet port Studio can publish on is taken. Stop sharing another server first.',
+        reason: 'Every tailnet port BuildDog can publish on is taken. Stop sharing another server first.',
       })
     else actions.push({ id: 'share-tailnet', label: appCopy.workspace.localServersMenu.shareOnTailnet })
   }

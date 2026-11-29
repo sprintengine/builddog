@@ -2,7 +2,7 @@
   "name": "{{id}}",
   "version": "0.1.0",
   "private": true,
-  "description": "{{displayName}} — a SprintEngine Studio extension ({{templateTitle}} template).",
+  "description": "{{displayName}} — a BuildDog extension ({{templateTitle}} template).",
   "type": "module",
   "engines": {
     "node": ">=22.15"

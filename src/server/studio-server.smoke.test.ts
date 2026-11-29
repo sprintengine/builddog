@@ -129,7 +129,7 @@ test('the bundle carries nothing of Electron and serves the gateway under plain 
   const second = serve(['--data-dir', dataDir, '--logs-dir', join(scratch, 'serve', 'logs-2')], env)
   const { fatal } = await firstLine(second)
   assert.equal(fatal?.code, 66)
-  assert.match(fatal.message, new RegExp(`A Studio server \\(pid ${ready.pid}`))
+  assert.match(fatal.message, new RegExp(`A BuildDog server \\(pid ${ready.pid}`))
   assert.equal(await second.exited, 66)
 
   // The gateway answers MCP, lists the core's tool, and runs it against the
@@ -233,7 +233,7 @@ test('a server stops when the desktop app takes its data directory, and leaves t
   const desktop = acquireDataDirLock(dataDir, 'desktop', { takeOver: () => true })
   assert.ok(desktop.ok && desktop.displaced?.pid === ready.pid)
   assert.equal(await served.exited, 66, served.stderr())
-  assert.match(served.stderr(), /SprintEngine Studio opened this data directory/)
+  assert.match(served.stderr(), /BuildDog opened this data directory/)
   assert.equal(desktop.lock.isHeld(), true, "the server's stop leaves the desktop's lock alone")
   assert.equal(existsSync(join(dataDir, 'sprintengine-studio-mcp-info.json')), false)
   desktop.lock.release()

@@ -8,7 +8,7 @@ change.
 ## What it is
 
 A container is a machine. It is exactly like an SSH machine, except that
-Studio reaches it with `docker exec` rather than `ssh`. A person makes one
+BuildDog reaches it with `docker exec` rather than `ssh`. A person makes one
 with **New container**, on this computer or on any SSH machine that has
 Docker (Colima on a Mac is just a Docker host). It is listed in Settings ›
 Machines and in New chat's machine picker. Repositories are cloned inside it,
@@ -45,7 +45,7 @@ machine), a name, and optionally a repository to clone into
 this Mac, but it is stopped." with a **Start Colima** button, "Docker was not
 found on build-box.").
 
-Then Studio:
+Then BuildDog:
 
 1. builds the image on that machine if it is not there yet (below);
 2. saves the container as a machine (`SavedSshEnvironment.container` in
@@ -56,7 +56,7 @@ no-new-privileges`, as the image's unprivileged `node` user, on Docker's
    default network (full network), labelled `sprintengine.studio.container=1`,
    with the container's own home on a volume (`sprintengine-<id>-home` at
    `/home/node`), and the machine's logins (below);
-4. installs and connects Studio's server in it, as for an SSH machine;
+4. installs and connects BuildDog's server in it, as for an SSH machine;
 5. clones the repository, if one was given.
 
 If any step after the start fails, the container and its home volume are
@@ -68,9 +68,9 @@ context show` then), and that context is named on every later call. A
 container Docker stopped (a restart, Colima stopped overnight) is started
 again by the next connection.
 
-## How Studio reaches it
+## How BuildDog reaches it
 
-A container runs Studio's own server, as an SSH machine does. Everything the
+A container runs BuildDog's own server, as an SSH machine does. Everything the
 SSH machines built works on it unchanged: the probe, the install of the
 pinned Node and the server tree, the managed server, the relay, reconnects,
 window tickets, the pane's traffic, the sign-in dialog, worktrees from the
@@ -84,8 +84,8 @@ machine's own pool. Only the exec channel differs:
 
 Every other Docker action is a short POSIX shell script run on the
 container's host (`container/docker-host.ts`, `container/container-scripts.ts`).
-Values from outside Studio are single-quoted; container, volume and image
-names are Studio's and checked before they are spelled.
+Values from outside BuildDog are single-quoted; container, volume and image
+names are BuildDog's and checked before they are spelled.
 
 A container's chats are recorded as `environment: { kind: 'ssh', id }` and
 reached by the `ssh:<id>` route. The route kind `ssh` names "a machine this
@@ -99,13 +99,13 @@ sessions.
 
 One Docker volume per Docker host, `sprintengine-logins` (labelled
 `sprintengine.studio.logins=1`), is mounted at `/studio-logins` in every
-container Studio makes on that host. It holds every agent's login and the git
+container BuildDog makes on that host. It holds every agent's login and the git
 and GitHub credentials, so signing in once on a host serves every container
 there, and a container that is deleted or made again keeps them. Each CLI is
 pointed there by its own variable, set on the container, read from where that
 CLI really writes inside the image (`container/container-logins.ts`). Each
 is the CLI's whole folder, not only its login (see Threat model). Once a
-container is made or made again, Studio readies the volume: every folder, the
+container is made or made again, BuildDog readies the volume: every folder, the
 first files (Claude Code's first-run answers, `gh` as git's credential helper)
 only where none is yet, and the home's links; a failure there fails the make
 or the Rebuild, in words:
@@ -125,20 +125,20 @@ or the Rebuild, in words:
 Signing in uses the machine sign-in dialog (`providers.signInStart`,
 `server/machine/machine-sign-in.ts`), from a container's Sign in row in
 Settings › Machines or a chat's sign-in failure: each CLI's own login runs
-inside the container and its link and code show in Studio (a device code, or
+inside the container and its link and code show in BuildDog (a device code, or
 a code pasted back), as does GitHub's (`gh auth login --web`). OpenCode has
-no login Studio can run without a terminal; it is told the command. No
+no login BuildDog can run without a terminal; it is told the command. No
 credential on the host is ever copied in.
 
 ## The image
 
-Written by Studio (`container/container-image.ts`) from the agent CLIs set
+Written by BuildDog (`container/container-image.ts`) from the agent CLIs set
 up on this computer (what Settings › Agents shows as installed), and built on
 the container's host. A base layer (Node 22 pinned by digest, git, ripgrep,
 and the GitHub CLI checked against its published digest), then one layer per
 agent in a fixed order, so a changed set rebuilds only from its first
 difference. Claude Code, Codex, OpenCode and Grok are npm packages at the
-versions this build of Studio pins. Cursor, Kimi Code and Muse install only
+versions this build of BuildDog pins. Cursor, Kimi Code and Muse install only
 with their own scripts, which take the newest build when the image is built:
 New container says so beside them. Each script installs under `/opt`, outside
 the home volume, which a new image would never reach. An agent with no Linux
@@ -150,7 +150,7 @@ guess.
 
 A container made before the set or a version changed says so in its detail,
 and **Rebuild** makes it again on the new image, keeping its home volume
-(repositories, worktrees, Studio's server) and the logins. It first says
+(repositories, worktrees, BuildDog's server) and the logins. It first says
 whether a chat is running in it (one would stop) and asks. The new image must
 be there, under the container's own Docker context, before the old container
 is removed; the record names the new image only once the new container runs
@@ -166,7 +166,7 @@ and every worktree of it, branches with commits no remote has, uncommitted or
 untracked changes, commits on a detached HEAD on no branch or remote, and
 stashes; and whether a chat is running in it. It says only what it looked
 at. Deleting removes the container and its home volume, only when they carry
-Studio's label. The host's logins volume stays: other containers there use
+BuildDog's label. The host's logins volume stays: other containers there use
 it. When Docker cannot remove it (not running, the machine away) the record
 is kept and the person may forget only the record, which touches nothing in
 Docker. A container whose start did not answer in time keeps its record too,
@@ -194,7 +194,7 @@ for them.
   Every container on that host mounts it, so an agent in any of them can read
   and change all of it (and send it anywhere: the network is full), and it
   stays when a container is deleted. Delete says so.
-- **Known gap:** the agent and Studio's server run as the same user, so an
+- **Known gap:** the agent and BuildDog's server run as the same user, so an
   agent can drive its own container's server. The desktop already holds that
   server to what it holds an SSH machine's server to.
 

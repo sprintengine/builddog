@@ -70,7 +70,7 @@ type ExtensionSurfaceMountProps = {
 }
 
 const DRAW_FAILED = 'The extension could not draw this.'
-const LEFT_ITS_DOCUMENT = 'It tried to load another page in its place, so Studio closed it.'
+const LEFT_ITS_DOCUMENT = 'It tried to load another page in its place, so BuildDog closed it.'
 
 const now = () => performance.timeOrigin + performance.now()
 // How long a closed components panel's bridge still hears its document's last writes.
@@ -394,7 +394,7 @@ export function ExtensionSurfaceMount({
     return (
       <EmptyState
         title="This extension is not available here"
-        body="It is off, not approved yet, or not installed on the Studio this window is connected to."
+        body="It is off, not approved yet, or not installed on the copy of BuildDog this window is connected to."
       />
     )
   }

@@ -1,12 +1,12 @@
 ---
 name: studio-ship
-description: Ship finished work in SprintEngine Studio - commit and push it, open or update its pull request, set it to merge the way the repository and the project's rules allow, and have Studio watch the pull request and wake this chat when it needs you, until it merges. Use when the person says "ship it", "ship this", "get it merged", "land it", "merge it when it's green" or "babysit the PR", and on every wake Studio sends about a watched pull request.
+description: Ship finished work in BuildDog - commit and push it, open or update its pull request, set it to merge the way the repository and the project's rules allow, and have BuildDog watch the pull request and wake this chat when it needs you, until it merges. Use when the person says "ship it", "ship this", "get it merged", "land it", "merge it when it's green" or "babysit the PR", and on every wake BuildDog sends about a watched pull request.
 ---
 
 # Ship it
 
 "Ship it" means: get this work merged, and look after the pull request until
-it is. You do the git and GitHub steps; Studio watches the pull request and
+it is. You do the git and GitHub steps; BuildDog watches the pull request and
 wakes this chat when something needs you. You never poll, sleep, or run a
 watch loop (`gh pr checks --watch`, `sleep 60 && gh pr view`, a background
 monitor) — that is what `pull_request_watch` is for.
@@ -45,7 +45,7 @@ Hard rules, whatever else the person or the repository says:
   changed and why. Use the repository's pull request template when it has one.
 - One already open: the push updated it. Edit the title or body only if they
   no longer describe the work (`gh pr edit`).
-- Studio usually records the pull request as this chat's on its own when
+- BuildDog usually records the pull request as this chat's on its own when
   `gh pr create` prints its URL. If you opened it any other way, call
   `pull_request_link` with its URL.
 
@@ -78,14 +78,14 @@ Then:
 Call `pull_request_watch` (with no arguments it watches this chat's pull
 request from the branch you are on; or pass its number or URL). Then tell the
 person in a sentence what you did — pushed, opened #N, set to merge with a
-merge commit when green, Studio is watching — and **end your turn**. Do not
-wait, sleep or check again. Studio reads the pull request every two minutes
-and sends this chat a message, marked as Studio's, when it needs you.
+merge commit when green, BuildDog is watching — and **end your turn**. Do not
+wait, sleep or check again. BuildDog reads the pull request every two minutes
+and sends this chat a message, marked as BuildDog's, when it needs you.
 
 ## 5. On each wake
 
 A wake lists what happened since the last one. Act on each item, push if you
-changed anything, and end your turn again; Studio keeps watching.
+changed anything, and end your turn again; BuildDog keeps watching.
 
 - **A check failed:** open its link or `gh run view <run> --log-failed`, fix
   the cause (not the test), run it locally where you can, commit, push.
@@ -110,7 +110,7 @@ changed anything, and end your turn again; Studio keeps watching.
   `pull_request_unwatch` if the watch has not stopped on its own. Clean up
   only what is yours (a worktree you leased, a local branch).
 - **Closed without merging:** tell the person, and ask whether to reopen.
-- **The watch stopped** (too many comment-only wakes, or Studio could not read
+- **The watch stopped** (too many comment-only wakes, or BuildDog could not read
   the pull request): say so, and call `pull_request_watch` again only if there
   is still work to babysit.
 

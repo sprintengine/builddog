@@ -21,7 +21,7 @@ function setup(options: { foreign?: boolean } = {}) {
       return { ok: true, kind: 'copied' }
     },
     assertSender: () => {
-      if (options.foreign) throw new Error('This request did not come from a SprintEngine Studio window.')
+      if (options.foreign) throw new Error('This request did not come from a BuildDog window.')
     },
   })
   const handler = handlers.get(CHAT_EXPORT_CHANNEL)
@@ -105,7 +105,7 @@ test('a picture that is not one is left out, not passed on', async () => {
 
 test('only the app’s own window is answered', async () => {
   const { invoke, runs } = setup({ foreign: true })
-  await assert.rejects(invoke({ action: 'pdf', source }), /SprintEngine Studio window/u)
+  await assert.rejects(invoke({ action: 'pdf', source }), /BuildDog window/u)
   assert.equal(runs.length, 0)
 })
 

@@ -147,7 +147,7 @@ async function takeStartLock(
       continue
     }
     if (Date.now() > deadline)
-      throw new DetachedStartError('busy', 'Another start of the Studio server here has not finished.')
+      throw new DetachedStartError('busy', 'Another start of the BuildDog server here has not finished.')
     await sleep(250)
   }
 }
@@ -175,7 +175,10 @@ async function replaceServer(
   }
   for (let waited = 0; waited < 5_000 && isRunning(pid); waited += 250) await sleep(250)
   if (isRunning(pid))
-    throw new DetachedStartError('replace', `The old Studio server (pid ${pid}) did not stop, so it was not replaced.`)
+    throw new DetachedStartError(
+      'replace',
+      `The old BuildDog server (pid ${pid}) did not stop, so it was not replaced.`,
+    )
 }
 
 function envelopeFor(options: DetachedStartOptions, tree: ServerTree, tokenHash: string): ServerBootstrapEnvelope {
@@ -280,7 +283,7 @@ export async function startDetached(options: DetachedStartOptions): Promise<numb
       if (record && record.hostId !== readHostId() && holder.hostname !== hostname())
         return fail(
           'other-host',
-          `A Studio server is already running for this home on ${holder.hostname}. One server serves one home; give this machine its own data directory to run another.`,
+          `A BuildDog server is already running for this home on ${holder.hostname}. One server serves one home; give this machine its own data directory to run another.`,
         )
       if (isRunning(holder.pid)) {
         if (!options.replace) {
@@ -340,8 +343,8 @@ async function fallBack(
   return fail(
     'update-failed',
     again.ok
-      ? `Studio server ${update.to} did not start, so ${update.from} runs again. ${update.reason}`
-      : `Studio server ${update.to} did not start, and ${update.from} did not start again either. ${update.reason} ${again.message}`,
+      ? `BuildDog server ${update.to} did not start, so ${update.from} runs again. ${update.reason}`
+      : `BuildDog server ${update.to} did not start, and ${update.from} did not start again either. ${update.reason} ${again.message}`,
   )
 }
 
@@ -385,7 +388,7 @@ async function launchServer(options: DetachedStartOptions, tree: ServerTree): Pr
   )
   if (!boot) {
     child.kill('SIGKILL')
-    return { ok: false, message: `The Studio server did not start. ${logTail(logPath)}` }
+    return { ok: false, message: `The BuildDog server did not start. ${logTail(logPath)}` }
   }
   stdin.write(`${JSON.stringify(envelopeFor(options, tree, tokenHash))}\n`)
   const ready = await nextFrame(
@@ -397,7 +400,7 @@ async function launchServer(options: DetachedStartOptions, tree: ServerTree): Pr
   if (!ready || ready.t !== 'ready') {
     child.kill('SIGKILL')
     const said = ready && typeof ready.message === 'string' ? ready.message : logTail(logPath)
-    return { ok: false, message: `The Studio server did not become ready. ${said}` }
+    return { ok: false, message: `The BuildDog server did not become ready. ${said}` }
   }
   // Let it go: the server's own session, nothing of ours holding it.
   stdout.destroy()

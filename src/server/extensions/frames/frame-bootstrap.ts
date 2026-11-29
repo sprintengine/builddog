@@ -226,7 +226,7 @@ export function frameBootstrapScript(input: FrameBootstrapInput): string {
       var timer = setTimeout(function () {
         if (!pending.delete(id)) return
         post({ kind: 'cancel', id: id })
-        reject(failure('timeout', 'Studio did not answer in time.', true))
+        reject(failure('timeout', 'BuildDog did not answer in time.', true))
       }, C.deadlineMs)
       function abort() {
         clearTimeout(timer)
@@ -391,7 +391,7 @@ export function frameBootstrapScript(input: FrameBootstrapInput): string {
     get theme() { return { colorScheme: theme.colorScheme } },
     on: function (name, listener) {
       if (!Object.prototype.hasOwnProperty.call(listeners, name) || typeof listener !== 'function')
-        throw new TypeError('studio.on takes "theme", "push" or one of the Studio events (' + C.studioEvents.join(', ') + '), and a function.')
+        throw new TypeError('studio.on takes "theme", "push" or one of the BuildDog events (' + C.studioEvents.join(', ') + '), and a function.')
       var entry = function (payload) { listener(payload) }
       if (C.studioEvents.indexOf(name) >= 0 && listeners[name].size === 0) {
         call('events.subscribe', { event: name }).catch(function (error) { console.error(error) })
@@ -426,7 +426,7 @@ export function frameBootstrapScript(input: FrameBootstrapInput): string {
     })
     if (C.components) {
       var runtimeUrl = Object.keys(studioModules)[0]
-      if (!runtimeUrl) return fail(new Error('This Studio could not load the components module.'))
+      if (!runtimeUrl) return fail(new Error('This BuildDog could not load the components module.'))
       Promise.all([import(runtimeUrl), import(urls[urls.length - 1])]).then(function (loaded) {
         return loaded[0].bootComponentsPanel(componentsBridge, loaded[1])
       }).catch(fail)

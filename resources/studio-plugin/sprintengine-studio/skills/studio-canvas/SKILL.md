@@ -1,6 +1,6 @@
 ---
 name: studio-canvas
-description: Draw, read and revise diagrams on a SprintEngine Studio Canvas board through the canvas_* tools, with the layout craft and the describe-edit-lint-screenshot loop behind a board worth looking at. Use when asked to draw, sketch, diagram, whiteboard, or visualise an architecture, a flow, a sequence or a data model; when asked to read or react to what the person drew on a Canvas board; or when a prompt names a `.excalidraw` file.
+description: Draw, read and revise diagrams on a BuildDog Canvas board through the canvas_* tools, with the layout craft and the describe-edit-lint-screenshot loop behind a board worth looking at. Use when asked to draw, sketch, diagram, whiteboard, or visualise an architecture, a flow, a sequence or a data model; when asked to read or react to what the person drew on a Canvas board; or when a prompt names a `.excalidraw` file.
 ---
 
 # Drawing on a Canvas board

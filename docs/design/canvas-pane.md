@@ -9,7 +9,7 @@ the same change.
 
 A **Canvas** tab in the workspace pane: a hand-drawn-style whiteboard the person
 can draw on, and that an agent can read, edit and screenshot through a new
-`canvas.*` tool family on the Studio MCP gateway.
+`canvas.*` tool family on the BuildDog MCP gateway.
 
 The editor is the open-source `@excalidraw/excalidraw` package (MIT), pulled in as
 a dependency and lazy-loaded. Nothing of the editor is reimplemented.
@@ -539,12 +539,12 @@ project's working tree unless the person puts it there.
   reason to refuse the board.
 - **Paired machines.** A paired chat's Canvas pane is the same pane on the boards
   of the machine the chat runs on (owner request 2026-11-07), reached over that
-  machine's Studio protocol (`canvas.*`, `canvas-boards`). The picker lists that
+  machine's BuildDog protocol (`canvas.*`, `canvas-boards`). The picker lists that
   machine's boards through `canvas.list` there, offers New board, and opens a
   board in the same editor, through the same calls: `canvasBoardSource.ts` hands
   the tab and the editor a client that is this machine's `canvas:*` IPC for a chat
   here and, for a paired one, the window's own coordinator of that machine's
-  boards (`src/renderer/src/studio/pairedCanvas.ts`) on the window's own Studio
+  boards (`src/renderer/src/studio/pairedCanvas.ts`) on the window's own BuildDog
   connection to it (`environmentStudio.ts`, its tickets bought by main). Following `canvas.board` there opens the board as a
   subscriber of that machine's canvas service, which pushes notices (a revision,
   the agent's presence) and an agent's `canvas.open` (`canvas.openRequests`);
@@ -560,11 +560,11 @@ project's working tree unless the person puts it there.
   from another device is held to where the board's file really is, every link
   followed (`confineBoard`, through `canvas-remote-subscribers.ts`): a link
   inside a project or a store that leads out of it is answered `not_found`, as
-  `files.*` answers a path outside the folders Studio knows. This machine's
+  `files.*` answers a path outside the folders BuildDog knows. This machine's
   windows and agents still name a board by its path as written. Export writes the
   window's copy into a folder picked here (`canvas:export-scene`); Reveal file is left out, as the file
   is on the other machine. Where the pane cannot edit (a browser tab, or a
-  machine whose Studio does not serve boards) a board is drawn as a picture from
+  machine whose BuildDog does not serve boards) a board is drawn as a picture from
   `canvas.picture` (`CanvasFarBoard`), with its reason, and a new chat there is
   offered. The phone lists every board on a paired desktop and shows each as a
   picture (`mobile/docs/canvases.md`).

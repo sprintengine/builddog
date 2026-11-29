@@ -1,3 +1,4 @@
+import { STUDIO_PRODUCT_NAME } from '../../shared/product-identity'
 import type { ForkOptions, MessagePortMain, UtilityProcess } from 'electron'
 
 import type { ServerLog } from './server-log'
@@ -26,7 +27,7 @@ export type UtilityServerOptions = {
 }
 
 /** What `getAppMetrics` lists the server as. */
-export const SERVER_SERVICE_NAME = 'Studio Server'
+export const SERVER_SERVICE_NAME = `${STUDIO_PRODUCT_NAME} Server`
 
 export function forkUtilityServer(options: UtilityServerOptions): ServerChild {
   const child = options.utilityProcess.fork(options.modulePath, [], {

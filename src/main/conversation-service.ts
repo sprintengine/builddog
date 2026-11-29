@@ -305,7 +305,7 @@ export function createConversationService(
             // picker can say WHY it is unavailable (spawn defaults skip it).
             listed.push({
               ...provider,
-              unavailable: `The ${provider.displayName} CLI wasn’t found from the app. Launch SprintEngine from a terminal, or set a command override in Settings → CLI runtimes.`,
+              unavailable: `The ${provider.displayName} CLI wasn’t found from the app. Launch BuildDog from a terminal, or set a command override in Settings → CLI runtimes.`,
             })
             continue
           }

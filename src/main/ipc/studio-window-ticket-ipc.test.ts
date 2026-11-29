@@ -61,11 +61,11 @@ test('an app window gets a ticket for its own origin, under one name for the lif
 
 test('a subframe, a page the window navigated to, or a guest is given no ticket', async () => {
   const { ask, asked } = await register()
-  await assert.rejects(ask(windowEvent(1, { parent: {} })), /did not come from a SprintEngine Studio window/)
-  await assert.rejects(ask(windowEvent(2, { url: 'https://example.com/' })), /SprintEngine Studio window/)
+  await assert.rejects(ask(windowEvent(1, { parent: {} })), /did not come from a BuildDog window/)
+  await assert.rejects(ask(windowEvent(2, { url: 'https://example.com/' })), /BuildDog window/)
   const guest = windowEvent(3)
   ;(guest.sender as { window?: object }).window = undefined
-  await assert.rejects(ask(guest), /SprintEngine Studio window/)
+  await assert.rejects(ask(guest), /BuildDog window/)
   assert.equal(asked.length, 0)
 })
 

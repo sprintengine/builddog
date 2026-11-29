@@ -992,7 +992,7 @@ export function createPullRequestRecord(options: PullRequestRecordOptions): Pull
       return {
         ok: false,
         code: 'not_github',
-        message: 'Studio reads pull requests on GitHub only, so it cannot watch one on another forge.',
+        message: 'BuildDog reads pull requests on GitHub only, so it cannot watch one on another forge.',
       }
     }
     // A state read once already (`stateAt`) that says it landed: nothing is left to watch.

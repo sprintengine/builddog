@@ -248,7 +248,7 @@ function chatIds(value: Fields): StudioParsed<{ workspaceIds: string[] }> {
 // ── Grants ──────────────────────────────────────────────────────────────────
 
 const POOL =
-  'It is the pool of worktrees Studio’s agents run in on this machine: it hands them out, takes them back, installs in them and decides what they hold.'
+  'It is the pool of worktrees BuildDog’s agents run in on this machine: it hands them out, takes them back, installs in them and decides what they hold.'
 
 const owners = (reason: string, scope: StudioScope, mutation: boolean) =>
   ({ scope, mutation, capability: STUDIO_WORKTREES_CAPABILITY, owner: reason }) as const

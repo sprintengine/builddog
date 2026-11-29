@@ -338,7 +338,7 @@ export async function buildCursorLaunchIntegration(input: CursorLaunchInput): Pr
     // Last, so a half-written directory is never taken for a finished one.
     await writeFileAtomic(
       join(staging, '.cursor-plugin', 'plugin.json'),
-      `${JSON.stringify({ name: CURSOR_PLUGIN_DIR_NAME, description: 'SprintEngine Studio, for this launch.', version: '1.0.0' }, null, 2)}\n`,
+      `${JSON.stringify({ name: CURSOR_PLUGIN_DIR_NAME, description: 'BuildDog, for this launch.', version: '1.0.0' }, null, 2)}\n`,
       { mode: 0o600, exactMode: true },
     )
     await rm(root, { recursive: true, force: true })

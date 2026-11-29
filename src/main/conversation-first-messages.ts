@@ -265,18 +265,18 @@ export async function recoverFirstMessages(deps: {
         .then(async (sent) => {
           if (!(await firstMessageSettled(sent, () => deps.answered(chat, commandId)))) {
             deps.warn(
-              `The first message of chat "${chat.agentId}", cut off by Studio stopping, could not be sent yet; it is sent again at the next start: ${sent.ok ? '' : sent.message}`,
+              `The first message of chat "${chat.agentId}", cut off by BuildDog stopping, could not be sent yet; it is sent again at the next start: ${sent.ok ? '' : sent.message}`,
             )
             return
           }
           if (!sent.ok)
             deps.warn(
-              `The first message of chat "${chat.agentId}", cut off by Studio stopping, was refused: ${sent.message}`,
+              `The first message of chat "${chat.agentId}", cut off by BuildDog stopping, was refused: ${sent.message}`,
             )
           await deps.store.done(commandId)
         })
         .catch((error: unknown) =>
-          deps.warn(`A first message cut off by Studio stopping could not be finished: ${describe(error)}`),
+          deps.warn(`A first message cut off by BuildDog stopping could not be finished: ${describe(error)}`),
         ),
     )
   }

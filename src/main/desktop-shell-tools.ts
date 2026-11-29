@@ -5,6 +5,7 @@ import {
   type OfferedToolset,
 } from '../../packages/client-runtime/src/public'
 import type { McpToolRegistration } from '../shared/modules/mcp-tools'
+import { STUDIO_PRODUCT_NAME } from '../shared/product-identity'
 import { offerGatewayTools } from './automation/offer-gateway-tools'
 
 // The desktop's shell as a client of its own server: it offers the toolsets
@@ -117,7 +118,7 @@ export function createDesktopShellTools(options: {
     const connected = await connect({
       transport: options.transport,
       client: {
-        name: 'SprintEngine Studio',
+        name: STUDIO_PRODUCT_NAME,
         kind: 'desktop',
         ...(options.version ? { version: options.version } : {}),
       },

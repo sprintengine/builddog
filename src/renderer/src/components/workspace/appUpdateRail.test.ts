@@ -94,7 +94,7 @@ test('a downloaded release asks to restart, including after a refused restart', 
 test('the restart is asked first, and says Windows will ask when it will', () => {
   assert.deepEqual(appUpdateInstallConfirmation({ updateVersion: '0.7.0', installRequiresAdmin: false }), {
     title: 'Update to 0.7.0?',
-    body: 'Studio restarts on the new version, interrupting working agents.',
+    body: 'BuildDog restarts on the new version, interrupting working agents.',
     confirmLabel: 'Restart to update',
   })
   assert.match(
