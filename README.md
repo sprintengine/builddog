@@ -1,4 +1,4 @@
-# BuildDog
+# <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/readme/logo-dark.png"><img alt="BuildDog" src="docs/images/readme/logo-light.png" height="64"></picture>
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
@@ -99,10 +99,11 @@ process.
 
 ## Running it
 
-Build it from source — see [CONTRIBUTING.md](CONTRIBUTING.md) for the toolchain
-and `npm run dev`. No account is needed to run it.
-
-Prebuilt installers for macOS, Windows and Linux are not published yet.
+Installers for macOS, Windows and Linux are on the
+[Releases](https://github.com/sprintengine/builddog/releases) page, and an
+installed app keeps itself up to date. Or build it from source — see
+[CONTRIBUTING.md](CONTRIBUTING.md) for the toolchain and `npm run dev`. No
+account is needed to run it.
 
 ## Phone companion
 
