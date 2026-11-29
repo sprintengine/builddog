@@ -1,4 +1,4 @@
-# SprintEngine Studio Release Checklist
+# Code Dog Release Checklist
 
 A merge to main publishes nothing. Main feeds a nightly train, cut on a
 schedule when there is something new to ship, and a stable release is a manual
@@ -111,7 +111,7 @@ of the first release that ships it, then delete the line.
   could require, a chip variant only its step rows used, and the backlog header
   action only its own start entry supplied.
 
-- Third-party skills and MCP servers, 2026-09-08: the studio no longer
+- Third-party skills and MCP servers, 2026-09-08: Code Dog no longer
   ships anybody else's software. The bundled MCP catalogue
   (`resources/mcps/catalog.json`, sixteen servers) is deleted with its reader,
   and with it the whole `catalog` population of the Extensions door: the browse
@@ -129,7 +129,7 @@ of the first release that ships it, then delete the line.
   18 rows now (13 agent CLIs, 5 automation starters) and carries no signed
   component at all.
 - Plugin-source update cadence, 2026-09-08: without a GitHub token the
-  studio checks each plugin source for updates **once a day** rather than once an
+  app checks each plugin source for updates **once a day** rather than once an
   hour, because anonymous GitHub allows 60 requests an hour for the whole
   machine. With a token configured the hourly cadence is unchanged. The cadence
   in force is stated beside the token field in Settings → GitHub, and a new
@@ -342,14 +342,14 @@ hand-over. Read it first when an update misbehaves.
 What the person should see, in order:
 
 1. **Offered.** Help -> Check For Updates, or the hourly check: the toast
-   "SprintEngine Studio X is available" with Later and Download,
+   "Code Dog X is available" with Later and Download,
    and Settings -> General shows "X available" with a Download button. Nothing
    downloads yet (no progress bar in Settings).
 2. **Downloading.** Press Download. The same toast becomes "Downloading
-   SprintEngine Studio X" and counts up ("42% downloaded"); the Settings row
+   Code Dog X" and counts up ("42% downloaded"); the Settings row
    shows a filling bar. Later on the offer instead leaves it offered; the next
    hourly check does not offer the same version again in that window.
-3. **Ready.** The toast becomes "SprintEngine Studio X is ready" with Later and
+3. **Ready.** The toast becomes "Code Dog X is ready" with Later and
    Restart to update. On a Windows all-users installation its description says
    Windows will ask for administrator permission.
 4. **Restart pressed.** At once, before anything else happens: the toast reads
@@ -360,14 +360,14 @@ What the person should see, in order:
    window appears in the centre of the screen: "Getting ready to update…", then
    "Saving your work…" with the bar at its foot advancing as each part of the
    app shuts down (terminals are the long step), then "Starting the
-   installer…", then "Installing SprintEngine Studio X…" (Windows) or
-   "Restarting into SprintEngine Studio X…" (macOS). It takes at most about
+   installer…", then "Installing Code Dog X…" (Windows) or
+   "Restarting into Code Dog X…" (macOS). It takes at most about
    ten seconds, however many terminals are open.
 6. **Installer (Windows).** The small one-click installer window with the app
    icon and a progress bar: no wizard, nothing to click. No UAC prompt for a
    per-user installation. It closes itself when done.
 7. **Back.** The app starts again on its own with the normal launch plate, and
-   once it is up the toast "Updated to SprintEngine Studio X" appears. Settings
+   once it is up the toast "Updated to Code Dog X" appears. Settings
    shows version X. If it came back on the old version, the
    toast is "Update to X did not install" with the reason instead.
 
@@ -404,13 +404,16 @@ installation.
 Run every row on a Windows 10 or 11 VM with a fresh snapshot per row. Install
 0.6.0 from its GitHub release, start it, let it offer the candidate, and update
 through Restart to update. Then check every column; "one entry" means Settings
--> Apps -> Installed apps lists SprintEngine Studio exactly once.
+-> Apps -> Installed apps lists the app exactly once. 0.6.0 was published as
+SprintEngine Studio and the candidate is Code Dog: an update keeps the folder
+it was installed in, so the old folder name is expected and a `Code Dog`
+folder beside it is a failure.
 
 | Row | Install 0.6.0 as                                                          | UAC                                                                                               | Version launched afterwards                                         | `%LOCALAPPDATA%\Programs`                                                                                  | Apps & features                          | Shortcuts                                                                           |
 | --- | ------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- | ---------------------------------------- | ----------------------------------------------------------------------------------- |
-| a   | Only for me, default folder                                               | None                                                                                              | The candidate, relaunched by the installer                          | Only the original `SprintEngine Studio` folder, now holding the candidate; no `sprintengine-studio` folder | One entry, candidate version             | Start menu and desktop start the candidate                                          |
-| b   | Only for me, a custom folder (for example `D:\Tools\SprintEngine Studio`) | None                                                                                              | The candidate, from the custom folder                               | No `SprintEngine Studio` or `sprintengine-studio` folder created                                           | One entry, candidate version             | Start menu and desktop start `D:\Tools\SprintEngine Studio\SprintEngine Studio.exe` |
-| c   | Anyone who uses this computer (Program Files)                             | One prompt, from the installer that 0.6.0 started, naming "SprintEngine Studio" and its publisher | The candidate, from `C:\Program Files\SprintEngine Studio`          | No `SprintEngine Studio` or `sprintengine-studio` folder created                                           | One entry (all users), candidate version | The all-users Start menu and Public Desktop shortcuts start the Program Files copy  |
+| a   | Only for me, default folder                                               | None                                                                                              | The candidate, relaunched by the installer                          | Only the original `SprintEngine Studio` folder, now holding the candidate; no `Code Dog` or `sprintengine-studio` folder | One entry, candidate version             | Start menu and desktop start the candidate                                          |
+| b   | Only for me, a custom folder (for example `D:\Tools\SprintEngine Studio`) | None                                                                                              | The candidate, from the custom folder                               | No `Code Dog`, `SprintEngine Studio` or `sprintengine-studio` folder created                                           | One entry, candidate version             | Start menu and desktop start `D:\Tools\SprintEngine Studio\SprintEngine Studio.exe` |
+| c   | Anyone who uses this computer (Program Files)                             | One prompt, from the installer that 0.6.0 started, naming "Code Dog" and its publisher | The candidate, from `C:\Program Files\SprintEngine Studio`          | No `Code Dog`, `SprintEngine Studio` or `sprintengine-studio` folder created                                           | One entry (all users), candidate version | The all-users Start menu and Public Desktop shortcuts start the Program Files copy  |
 | d   | As (c), and answer No on the UAC prompt                                   | Declined                                                                                          | 0.6.0 again, restarted by the installer; it offers the update again | Nothing created                                                                                            | One entry, 0.6.0                         | Unchanged                                                                           |
 
 Then, from the candidate itself (the path this build's app takes), install

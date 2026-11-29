@@ -104,7 +104,7 @@ different questions and they get two different places:
   them. It is the same pip the app rail's squares wear, so "there is news here"
   is one drawing wherever the product says it.
 
-A tab can carry both, and a tab reading "SprintEngine Studio 10 ③" is saying
+A tab can carry both, and a tab reading "Code Dog 10 ③" is saying
 two true things. What it must not do is draw the badge at zero: a counter
 reading "0" is a counter spent saying there is no news. Nor may a tab spend
 the badge on a fact it cannot count — where a source is known to have moved on
@@ -113,8 +113,8 @@ the two never show together on one tab.
 
 **A badged tab names itself.** The counter is a named live region — it has to
 be, the number moves while the reader is elsewhere — and a named child inside a
-button joins that button's name-from-contents, so the tab announces as "Studio:
-3 updates available Studio 10". Give a badged tab an explicit accessible name:
+button joins that button's name-from-contents, so the tab announces as "Code Dog:
+3 updates available Code Dog 10". Give a badged tab an explicit accessible name:
 an explicit name wins over name-from-contents, the tab says its piece once, and
 the counter goes on announcing its own changes.
 

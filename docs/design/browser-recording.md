@@ -29,7 +29,7 @@ While it runs, the tab's toolbar says **Recording 0:12**, with a Stop button.
 
 ## 2. Where the browser is, and where the agent is
 
-The browser is always on the client: the desktop app. The Studio server has no
+The browser is always on the client: the desktop app. The Code Dog server has no
 browser by owner ruling (studio-server.md, section 1.1, ruling f). The pane is
 an Electron `<webview>` in a workspace window, and main drives it. The
 `browser.*` tools are a toolset the desktop's shell offers to the server, which
@@ -65,7 +65,7 @@ reference (a file it wrote through `files.*`, or a URL) and a summary".
   agent in the distribution reads the same folder; the answer gives the file
   relative to the workspace and as a Linux path.
 - **An SSH machine.** Nothing on the desktop can write a file into a folder on
-  the machine yet: its Studio is reached on the Studio protocol, and
+  the machine yet: its Code Dog is reached on the Code Dog protocol, and
   `files.write` writes canvas boards only, under roots its own (empty)
   workspace registry knows. A recording kept on the desktop would be a path the
   agent cannot open. So `browser.record_start` answers
@@ -164,7 +164,7 @@ hop at a time, so each server only ever writes its own disk:
    server) does the same at each hop: the relay is the client of the remote
    server, so it re-stages the bytes it received there.
 
-It is a change to the published Studio protocol (a capability flag, the
+It is a change to the published Code Dog protocol (a capability flag, the
 compatibility policy in `docs/compatibility.md`), to the SDK, the client-tool
 registry and the relay, and it serves any client tool that produces a file
 (the canvas's exports, a future screenshot to disk), not only recordings. That
@@ -230,7 +230,7 @@ thing to grant an agent, and is left out:
 - **The design if it is wanted:** a `screen.record_start` that always asks the
   person, through the system picker where there is one
   (`setDisplayMediaRequestHandler` with `useSystemPicker` on macOS 15 and
-  later) or Studio's own picker over `desktopCapturer.getSources` elsewhere,
+  later) or Code Dog's own picker over `desktopCapturer.getSources` elsewhere,
   then runs through the same encoder, output and indicator as a tab, with the
   indicator in the window chrome rather than a pane. The entitlements file
   needs nothing new; the signing does not change.

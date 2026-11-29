@@ -1,6 +1,6 @@
 # Backlog Plugin API
 
-Backlog is the studio's local intake surface for candidate work under
+Backlog is Code Dog's local intake surface for candidate work under
 `backlog/`. Capability modules can extend it from the renderer through two host
 registries:
 
@@ -268,7 +268,7 @@ rather than part of this plugin contract.
 ## Permissions
 
 Bundled modules are first-party. An extension asks for `backlog:read` to read
-the Backlog and `backlog:operate` to change it, and Studio checks every call at
+the Backlog and `backlog:operate` to change it, and Code Dog checks every call at
 the host against what the person approved and against what whoever set the call
 off may do themselves (a paired device or app needs `backlog:read` or
 `backlog:operate` of its own). The renderer's `listBacklogItems` and
@@ -277,5 +277,5 @@ off may do themselves (a paired device or app needs `backlog:read` or
 `docs/extension-authors/permissions.md`.
 
 A permission does not limit an extension's own code, which runs with full
-access to this machine; describe it to users as what Studio checks, never as a
+access to this machine; describe it to users as what Code Dog checks, never as a
 sandbox around a module's code.
