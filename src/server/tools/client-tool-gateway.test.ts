@@ -189,7 +189,7 @@ test('the shell’s toolsets come first, apps’ last, and an app’s descriptio
   const listed = (await caller.request('tools/list')).result as { tools: Array<{ name: string; description: string }> }
   assert.equal(
     listed.tools.find((tool) => tool.name === 'game.spawn_enemy')?.description,
-    '[From Acme Game, an app connected to Build Dog.] Controls the level. spawn_enemy does a thing.',
+    '[From Acme Game, an app connected to BuildDog.] Controls the level. spawn_enemy does a thing.',
   )
   // A built-in's description is passed through unchanged.
   assert.equal(listed.tools.find((tool) => tool.name === 'browser.status')?.description, 'status does a thing.')

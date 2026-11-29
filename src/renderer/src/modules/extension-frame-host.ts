@@ -244,7 +244,7 @@ export function createExtensionFrameHost(options: ExtensionFrameHostOptions): Ex
     if (method === 'shell.openExternal' && !options.components?.takeGesture())
       return answer(id, {
         code: 'not_permitted',
-        message: 'Opening a URL needs a press on one of Build Dog’s controls, in a components panel.',
+        message: 'Opening a URL needs a press on one of BuildDog’s controls, in a components panel.',
       })
     const answered = await options.call(method, params)
     if (!answered.ok) return answer(id, { code: answered.code, message: answered.message })

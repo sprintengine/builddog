@@ -453,7 +453,7 @@ export function createStudioAgentTerminals(deps: StudioAgentTerminalsDeps) {
     const chat =
       session?.workspaceId && session.agentId ? { workspaceId: session.workspaceId, agentId: session.agentId } : null
     return hookTerminalPrompt(deps.extensionHooks, session ?? { sessionId }, text, hookAs, () =>
-      chat && deps.chatInvoker ? deps.chatInvoker(chat) : ownerInvoker(null, 'Build Dog'),
+      chat && deps.chatInvoker ? deps.chatInvoker(chat) : ownerInvoker(null, 'BuildDog'),
     )
   }
 

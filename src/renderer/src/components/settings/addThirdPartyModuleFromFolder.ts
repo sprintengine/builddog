@@ -39,7 +39,7 @@ export async function addThirdPartyModuleFromFolder(
 
     const devLoad = lifecycle.devLoad
     if (as === 'development' && !devLoad)
-      return { status: 'failed', message: 'This copy of Build Dog cannot load development folders.' }
+      return { status: 'failed', message: 'This copy of BuildDog cannot load development folders.' }
     const result =
       as === 'development' && devLoad
         ? await devLoad(folder).then((answer) => (answer.ok ? { ...answer, strippedLinks: [] as string[] } : answer))

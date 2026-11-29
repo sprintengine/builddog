@@ -966,7 +966,7 @@ export const STUDIO_CHAT_METHODS: StudioMethodTable<StudioChatMethodMap> = {
       if (value.root === undefined)
         return isStudioPath(value.path)
           ? studioParams({ path: value.path })
-          : refuse('"path" is a path on Build Dog’s disk.')
+          : refuse('"path" is a path on BuildDog’s disk.')
       const root = parseStudioFileRoot(value.root)
       if (!root) return refuse('"root" is { kind: "boards" | "workspace" | "store", workspaceId }.')
       if (!isStudioRelativePath(value.path)) return refuse('"path" is relative to its root, with "/" between parts.')
@@ -976,12 +976,12 @@ export const STUDIO_CHAT_METHODS: StudioMethodTable<StudioChatMethodMap> = {
   'files.readImage': {
     ...files,
     params: (value) =>
-      isStudioPath(value.path) ? studioParams({ path: value.path }) : refuse('"path" is a path on Build Dog’s disk.'),
+      isStudioPath(value.path) ? studioParams({ path: value.path }) : refuse('"path" is a path on BuildDog’s disk.'),
   },
   'files.repoRoot': {
     ...files,
     params: (value) => {
-      if (!isStudioPath(value.folderPath)) return refuse('"folderPath" is a folder on Build Dog’s disk.')
+      if (!isStudioPath(value.folderPath)) return refuse('"folderPath" is a folder on BuildDog’s disk.')
       if (!optional(value.hostId, id)) return refuse('"hostId" names the machine.')
       return studioParams({
         folderPath: value.folderPath,
@@ -1072,7 +1072,7 @@ export const STUDIO_CHAT_METHODS: StudioMethodTable<StudioChatMethodMap> = {
   },
   'session.terminalHandoff': {
     ...held('conversation:operate', STUDIO_TERMINAL_HANDOFF_CAPABILITY, true),
-    owner: 'It opens a terminal on the screen of the machine Build Dog runs on.',
+    owner: 'It opens a terminal on the screen of the machine BuildDog runs on.',
     params: (value) => {
       if (!id(value.commandId)) return refuse(COMMAND_ID)
       if (value.sessionId !== undefined) {
@@ -1119,7 +1119,7 @@ export const STUDIO_CHAT_METHODS: StudioMethodTable<StudioChatMethodMap> = {
   },
   'providers.signIn': {
     ...held('providers:read', STUDIO_PROVIDER_SETTINGS_CAPABILITY, false),
-    owner: 'It answers a command line to run in a terminal on the machine Build Dog runs on.',
+    owner: 'It answers a command line to run in a terminal on the machine BuildDog runs on.',
     params: (value) => {
       const provider = providerId(value)
       if (!provider.ok) return provider

@@ -37,7 +37,7 @@ export function remoteShellTerminals(rpc: Pick<ControlRpc, 'on' | 'call'>): Shel
     if (Array.isArray(payload)) sessions = payload as TerminalSessionSnapshot[]
   })
   const unanswered = (error: unknown): string =>
-    `The Build Dog server did not answer: ${error instanceof Error ? error.message : String(error)}`
+    `The BuildDog server did not answer: ${error instanceof Error ? error.message : String(error)}`
   return {
     list: () => sessions,
     write: (sessionId, data) => {

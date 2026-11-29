@@ -163,7 +163,7 @@ test('an id only Studio’s own catalogue installs is refused from a folder', as
       const install = await installModuleFolder(src, root, EMPTY_TRUST)
       assert.equal(install.ok, false, `${id} is refused`)
       if (install.ok) return
-      assert.match(install.message, /only Build Dog’s own catalogue installs/)
+      assert.match(install.message, /only BuildDog’s own catalogue installs/)
       assert.equal(install.rejected.issues[0]!.path, 'id')
     }
     assert.equal(existsSync(root), false, 'nothing was written')
@@ -297,7 +297,7 @@ test('an extension written for a newer Studio is refused by install and by disco
     const install = await installModuleFolder(src, join(dir, 'extensions'), EMPTY_TRUST)
     assert.equal(install.ok, false)
     if (!install.ok) {
-      assert.match(install.message, new RegExp(`needs Build Dog ${NEXT_STUDIO.replaceAll('.', '\\.')} or newer`))
+      assert.match(install.message, new RegExp(`needs BuildDog ${NEXT_STUDIO.replaceAll('.', '\\.')} or newer`))
       assert.equal(install.rejected.issues[0]!.path, 'engines.studio')
     }
 
@@ -307,7 +307,7 @@ test('an extension written for a newer Studio is refused by install and by disco
     assert.deepEqual(listed.modules, [])
     assert.equal(listed.rejected.length, 1)
     assert.equal(listed.rejected[0]!.issues[0]!.path, 'engines.studio')
-    assert.match(listed.rejected[0]!.issues[0]!.message, /needs Build Dog/)
+    assert.match(listed.rejected[0]!.issues[0]!.message, /needs BuildDog/)
   })
 })
 

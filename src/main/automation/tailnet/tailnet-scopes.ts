@@ -175,7 +175,7 @@ export function localOnlyGatewayToolReason(toolName: string): string | null {
     return `"${toolName}" offers the person at this machine a plugin to install, in the calling agent's chat, and a paired device is not an agent. Run it from an agent on that machine.`
   }
   if (toolName.startsWith('file.')) {
-    return `"${toolName}" shows files in the calling agent's own chat, and a paired device is not an agent. A paired device opens and saves the files a chat showed through this machine's Build Dog (\`fileViews.*\`) instead.`
+    return `"${toolName}" shows files in the calling agent's own chat, and a paired device is not an agent. A paired device opens and saves the files a chat showed through this machine's BuildDog (\`fileViews.*\`) instead.`
   }
   if (toolName === 'conversation.compact') {
     return `"${toolName}" compacts the calling agent's own chat once its turn ends, and a paired device is not an agent. Run it from an agent on that machine.`
@@ -184,7 +184,7 @@ export function localOnlyGatewayToolReason(toolName: string): string | null {
     return `"${toolName}" hands the calling agent a worktree on this machine and holds it for that agent, and a paired device is not an agent. Run it from an agent on that machine.`
   }
   if (CHAT_TO_CHAT_TOOLS.has(toolName)) {
-    return `"${toolName}" lets an agent on this machine drive another chat here. A paired device follows and drives this machine's chats through this machine's Build Dog (\`conversation.*\`) instead.`
+    return `"${toolName}" lets an agent on this machine drive another chat here. A paired device follows and drives this machine's chats through this machine's BuildDog (\`conversation.*\`) instead.`
   }
   if (toolName.startsWith('browser.')) {
     return `"${toolName}" drives the in-app browser pane on this machine, which holds the person's own pages and sign-ins, and is served only on its local socket. Run it from an agent on that machine.`
@@ -193,13 +193,13 @@ export function localOnlyGatewayToolReason(toolName: string): string | null {
     return `"${toolName}" draws an agent's visual in a hidden window on this machine, for a reply it is writing here. Run it from an agent on that machine.`
   }
   if (CHAT_LIFECYCLE_TOOLS.has(toolName)) {
-    return `"${toolName}" is an agent's way to a chat's record here. A paired device settles, marks, snoozes and highlights this machine's chats through this machine's Build Dog (\`conversation.settle\`, \`conversation.markUnread\` and the rest) instead.`
+    return `"${toolName}" is an agent's way to a chat's record here. A paired device settles, marks, snoozes and highlights this machine's chats through this machine's BuildDog (\`conversation.settle\`, \`conversation.markUnread\` and the rest) instead.`
   }
   if (toolName.startsWith('schedule.')) {
-    return `"${toolName}" is an agent's way to this machine's scheduled agents. A paired device lists and changes them through this machine's Build Dog (\`schedules.*\`) instead.`
+    return `"${toolName}" is an agent's way to this machine's scheduled agents. A paired device lists and changes them through this machine's BuildDog (\`schedules.*\`) instead.`
   }
   if (toolName.startsWith('canvas.')) {
-    return `"${toolName}" is an agent's way to this machine's boards. A paired device lists, shows and draws on them through this machine's Build Dog (\`canvas.*\`) instead.`
+    return `"${toolName}" is an agent's way to this machine's boards. A paired device lists, shows and draws on them through this machine's BuildDog (\`canvas.*\`) instead.`
   }
   if (toolName.startsWith('terminal.')) {
     return `"${toolName}" reads the terminals on this machine, and terminals are not served over the tailnet. A paired device follows this machine's chats instead; run it from an agent on that machine.`

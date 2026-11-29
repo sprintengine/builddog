@@ -472,7 +472,7 @@ test('a provider that takes a built-in’s id is refused', async () => {
   const { start, source } = setup(['openrouter'])
   const result = await start().install(source({ providers: [{ ...provider(), id: 'openrouter' }] }))
   expect(result.ok).toBe(false)
-  if (!result.ok) expect(result.message).toMatch(/contributes\.providers\[0\]\.id .*Build Dog’s own/)
+  if (!result.ok) expect(result.message).toMatch(/contributes\.providers\[0\]\.id .*BuildDog’s own/)
 })
 
 test('a provider a later Studio’s own takes the id of is left out alone; the rest of its extension is still handed out', async () => {
@@ -494,7 +494,7 @@ test('a provider a later Studio’s own takes the id of is left out alone; the r
   })
   expect(projectedProviders(dataDir)).toEqual([])
   expect(launchExtensionContributions(dataDir).skills.map((skill) => skill.name)).toEqual([REVIEW])
-  expect(warnings.join('\n')).toMatch(/provider "acme" takes the id of one of Build Dog’s own, so it is left out/)
+  expect(warnings.join('\n')).toMatch(/provider "acme" takes the id of one of BuildDog’s own, so it is left out/)
 })
 
 test('a projection a crash interrupted is never read half done, and the next start puts it right', async () => {

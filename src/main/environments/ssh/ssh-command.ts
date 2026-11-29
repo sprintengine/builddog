@@ -249,7 +249,7 @@ export function resolveDestination(
     child.stderr.on('data', (chunk: Buffer) => (stderr += chunk.toString('utf8')))
     child.on('error', (error) => {
       clearTimeout(timer)
-      resolve({ ok: false, message: `Build Dog couldn't run ssh (${error.message}). Is OpenSSH installed?` })
+      resolve({ ok: false, message: `BuildDog couldn't run ssh (${error.message}). Is OpenSSH installed?` })
     })
     child.on('close', (code) => {
       clearTimeout(timer)
@@ -320,7 +320,7 @@ export function classifySshFailure(stderr: string, label: string, options: { bat
     return {
       code: 'host-key-changed',
       message:
-        `${label}'s host key has changed since you last connected, so Build Dog did not connect: someone may be ` +
+        `${label}'s host key has changed since you last connected, so BuildDog did not connect: someone may be ` +
         `intercepting the connection, or the machine was reinstalled. Check with whoever runs it. If the new key is ` +
         `right, remove the old one (${knownHosts}) with: ssh-keygen -R ${host ?? '<its host name>'}`,
       detail: knownHosts,
@@ -332,7 +332,7 @@ export function classifySshFailure(stderr: string, label: string, options: { bat
         code: 'needs-sign-in',
         message: `${label} isn't a known host yet. Connect to check its fingerprint.`,
       }
-    return { code: 'host-key-refused', message: `${label}'s host key was not trusted, so Build Dog did not connect.` }
+    return { code: 'host-key-refused', message: `${label}'s host key was not trusted, so BuildDog did not connect.` }
   }
   if (/Permission denied \(([^)]*)\)/u.test(text)) {
     const methods = /Permission denied \(([^)]*)\)/u.exec(text)![1]!
@@ -348,7 +348,7 @@ export function classifySshFailure(stderr: string, label: string, options: { bat
   if (/channel \d+: open failed|UNKNOWN port 65535/u.test(text))
     return {
       code: 'jump-failed',
-      message: `The jump host on the way to ${label} did not let Build Dog through: ${last}`,
+      message: `The jump host on the way to ${label} did not let BuildDog through: ${last}`,
     }
   if (/Could not resolve hostname|Name or service not known|nodename nor servname provided/u.test(text))
     return {
@@ -370,7 +370,7 @@ export function classifySshFailure(stderr: string, label: string, options: { bat
   if (/Cannot execute command-line and remote command/u.test(text))
     return {
       code: 'remote-command',
-      message: `${label}'s SSH config runs a command of its own (RemoteCommand) that Build Dog could not turn off.`,
+      message: `${label}'s SSH config runs a command of its own (RemoteCommand) that BuildDog could not turn off.`,
     }
   if (/stdio forwarding failed/u.test(text))
     return {
@@ -379,7 +379,7 @@ export function classifySshFailure(stderr: string, label: string, options: { bat
     }
   if (/Connection closed|Connection reset|Broken pipe|closed by remote host/u.test(text))
     return { code: 'closed', message: `The connection to ${label} was lost.` }
-  return { code: 'unknown', message: `Build Dog could not reach ${label}${last ? `: ${last}` : '.'}` }
+  return { code: 'unknown', message: `BuildDog could not reach ${label}${last ? `: ${last}` : '.'}` }
 }
 
 /** What a spawned session needs from the askpass broker (askpass.ts), kept structural here. */

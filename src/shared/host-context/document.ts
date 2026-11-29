@@ -155,7 +155,7 @@ export const CURSOR_HOST_CONTEXT_PLUGIN_NAME = 'sprintengine-host-context'
 export function buildCursorHostContextRuleFile(document: string): string {
   return [
     '---',
-    'description: Standing instructions from Build Dog about this machine and project.',
+    'description: Standing instructions from BuildDog about this machine and project.',
     'alwaysApply: true',
     '---',
     '',
@@ -169,7 +169,7 @@ export function buildCursorHostContextPluginManifest(): string {
   return `${JSON.stringify(
     {
       name: CURSOR_HOST_CONTEXT_PLUGIN_NAME,
-      description: 'Per-session host context from Build Dog. Not part of the user request.',
+      description: 'Per-session host context from BuildDog. Not part of the user request.',
       version: '1.0.0',
     },
     null,

@@ -1,9 +1,9 @@
 # Conversation protocol
 
-The conversation contract Build Dog speaks to everything that follows or drives
+The conversation contract BuildDog speaks to everything that follows or drives
 its chats: its windows, a paired phone or desktop, and the module SDK. Events,
 commands, frames, capabilities and their validators are declared once, here.
-The Build Dog protocol ([`@sprintengine/studio-protocol`](../studio-protocol/README.md))
+The BuildDog protocol ([`@sprintengine/studio-protocol`](../studio-protocol/README.md))
 carries them on its connection, unchanged, and re-exports this package. This
 package has no transport of its own.
 
@@ -13,7 +13,7 @@ and writes `ConversationEvent`s in a vocabulary no provider owns
 Everything this package describes is the second, public layer. A client skips
 an event type or payload member it does not know.
 
-Following a conversation (`conversation.session` on the Build Dog protocol)
+Following a conversation (`conversation.session` on the BuildDog protocol)
 receives a bounded snapshot before `synchronized`, followed by live events.
 Every mutation has a stable `commandId`. This package contains portable frame
 types, input validation, tool classification and presentation, without
@@ -88,25 +88,25 @@ the chat has none. Draw a `kind` or `color` you do not know as your fallback,
 since a newer desktop may add one. `parseConversationServerFrame` keeps both,
 and drops one it cannot read without dropping the row.
 
-Grants are read live: the Build Dog protocol judges every method and stream
+Grants are read live: the BuildDog protocol judges every method and stream
 against the client's grant as it stands at that request. A client whose grant
 loses `conversation:operate` has further commands refused with
 `conversation_operate_required`, and a removed device's connection is closed.
 
-A client reads this contract's version and capabilities from the Build Dog
+A client reads this contract's version and capabilities from the BuildDog
 protocol's welcome (`welcome.conversation`). Ask capabilities, not the
 version, whether a feature is there.
 
 One message a person sends a chat is `ConversationSendRequest`, and an answer
 to a permission request `ConversationApprovalDecision`, whichever way either
-travels: the Build Dog protocol and a desktop's runtime both derive from them.
+travels: the BuildDog protocol and a desktop's runtime both derive from them.
 `ConversationLaneSend` is the request as a client sends it, with its pictures
 and files by upload id, its skills by id and its flags `true` or absent;
 `LANE_CARRIAGE` in `send.ts` says how it carries each part.
 
 Where an entry below names a request frame (`watchSubagents`,
 `getChangesDiff`, `askSideQuestion` and the like), it describes the lane that
-first carried it; this package no longer reads those frames. The Build Dog
+first carried it; this package no longer reads those frames. The BuildDog
 protocol serves the same answer as a method or stream of its own
 (`conversation.subagents`, `conversation.changesDiff`,
 `conversation.askSideQuestion`, …), listed in its README.
@@ -268,7 +268,7 @@ under their `requestId`, as it answers `watchQueued`.
   as the token the desktop keeps it in, a Markdown link with a scheme of its
   own, and both ends must say so. The desktop advertises it, and expands a
   token in a message it is sent into what its agent reads, so write one only
-  where it is listed. The Build Dog protocol sends every client a chat as it is
+  where it is listed. The BuildDog protocol sends every client a chat as it is
   kept, tokens included, in the `text` of `user_message` events and held and
   scheduled messages.
 - `conversation-agent-message`: `messageSubagent` passes the person's words to
@@ -318,11 +318,11 @@ chat's folder whose names match, each by its path relative to that folder
 (`ConversationFileSearchAnswer`); what a client picks goes back in a send's
 `mentions`. The command list answers the slash commands the chat's CLI runs
 there (`ConversationCommandsAnswer`, read with
-`parseConversationCommandsAnswer`), Build Dog's own never among them; asking the
+`parseConversationCommandsAnswer`), BuildDog's own never among them; asking the
 CLI again needs `conversation:operate`.
 
 `ConversationCreateRequest` is what starting a conversation takes, with
 `allowedTools` — tools the chat may use without asking — beside the preset.
-Validate one with `parseConversationCreateRequest`. The Build Dog protocol's
+Validate one with `parseConversationCreateRequest`. The BuildDog protocol's
 `conversation.create` takes it; `@sprintengine/agent-sdk` is the client for
 it.

@@ -59,14 +59,14 @@ export const STUDIO_TAILNET_OWNER =
 
 /** Why letting someone in over the tailnet is Studio's own windows'. */
 export const STUDIO_TAILNET_WINDOW =
-  'It lets someone reach this machine over the tailnet, or answers a pairing code: turning the listener or HTTPS on, offering or approving a pairing, widening a device, sharing a dev server or finding a machine to pair with, so it is decided at Build Dog’s own desktop window; a browser session or a paired app cannot make the next way in.'
+  'It lets someone reach this machine over the tailnet, or answers a pairing code: turning the listener or HTTPS on, offering or approving a pairing, widening a device, sharing a dev server or finding a machine to pair with, so it is decided at BuildDog’s own desktop window; a browser session or a paired app cannot make the next way in.'
 
 /** Why the machines this one drives are an owner's. */
 export const STUDIO_MESH_OWNER = 'It lists and forgets the machines this one is paired to drive.'
 
 /** Why pairing with another machine is Studio's own windows'. */
 export const STUDIO_MESH_WINDOW =
-  'It pairs this machine with another, and shows the code read out to the person there while it waits, so it is decided at Build Dog’s own desktop window.'
+  'It pairs this machine with another, and shows the code read out to the person there while it waits, so it is decided at BuildDog’s own desktop window.'
 
 type Commanded<P> = P & { commandId: string }
 

@@ -345,11 +345,11 @@ test("a WSL launch with no launch directory says the distribution's server is no
   mkdirSync(cwd, { recursive: true })
   assert.throws(
     () => launchInWsl(cwd, 'sid-none', { kind: 'wsl', distro: 'Ubuntu', env: {}, sessionDir: undefined }),
-    /The Build Dog server in Ubuntu is not running/u,
+    /The BuildDog server in Ubuntu is not running/u,
   )
   assert.throws(
     () => getPlainShellLaunchConfig(cwd, 'plain-none', { kind: 'wsl', distro: 'Ubuntu', env: {} }),
-    /The Build Dog server in Ubuntu is not running/u,
+    /The BuildDog server in Ubuntu is not running/u,
   )
 })
 

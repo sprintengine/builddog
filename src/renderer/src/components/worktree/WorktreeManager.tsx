@@ -278,7 +278,7 @@ export default function WorktreeManager({
             locked: worktree.locked && worktree.agentLock !== 'this-profile',
             lockedReason:
               worktree.agentLock === 'other-profile'
-                ? 'In use by an agent in another Build Dog profile'
+                ? 'In use by an agent in another BuildDog profile'
                 : worktree.agentLock === 'this-profile'
                   ? null
                   : worktree.lockedReason,

@@ -120,8 +120,8 @@ export function refuseOtherEnvironments(
   }
   const message = (route: string) =>
     route.startsWith('wsl:')
-      ? `This chat is WSL: ${route.slice('wsl:'.length)}'s, and runs on that distribution's own Build Dog server.`
-      : 'This chat is on an SSH machine. Turn SSH machines on (Settings › Agents › Build Dog server) to open it.'
+      ? `This chat is WSL: ${route.slice('wsl:'.length)}'s, and runs on that distribution's own BuildDog server.`
+      : 'This chat is on an SSH machine. Turn SSH machines on (Settings › Agents › BuildDog server) to open it.'
   // One wrapper per member, so a member read twice is the same function (a
   // listener handed in and later taken out again is found).
   const wrapped = new Map<PropertyKey, { of: unknown; fn: (...args: unknown[]) => unknown }>()

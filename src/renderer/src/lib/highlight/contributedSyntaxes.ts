@@ -108,7 +108,7 @@ export function contributedSyntaxContent(entry: ContributedSyntax): Promise<Cont
     promise = extensionsApi
       .extensionContent({ moduleId: entry.extensionId, kind: 'syntax', id: entry.syntax.id })
       .then((content) => {
-        if (content.kind !== 'syntax') throw new Error('Build Dog served something other than a syntax.')
+        if (content.kind !== 'syntax') throw new Error('BuildDog served something other than a syntax.')
         return content
       })
     // A failed fetch is tried again the next time something needs it.

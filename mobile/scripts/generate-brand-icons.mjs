@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Cuts every launcher icon and the in-app mark from the Build Dog icon.
+// Cuts every launcher icon and the in-app mark from the BuildDog icon.
 //
 //   node scripts/generate-brand-icons.mjs      (or: npm run brand:icons)
 //

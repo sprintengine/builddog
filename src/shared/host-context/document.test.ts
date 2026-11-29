@@ -39,7 +39,7 @@ test('document', async () => {
     assert.equal(doc.split('\n')[0], HOST_CONTEXT_BOUNDARY_LINE)
     // It says who is speaking and that this is not the user talking — the whole
     // reason a flag-delivered document still needs a preamble.
-    assert.match(HOST_CONTEXT_BOUNDARY_LINE, /Build Dog/)
+    assert.match(HOST_CONTEXT_BOUNDARY_LINE, /BuildDog/)
     assert.match(HOST_CONTEXT_BOUNDARY_LINE, /not part of the user/)
   })
 

@@ -49,7 +49,7 @@ export function createKillListService(deps: {
       if (Date.parse(next.generatedAt) > now() + KILL_LIST_FUTURE_SKEW_MS)
         throw new Error('The kill list is dated too far ahead, so it was refused.')
       if (previous && Date.parse(next.generatedAt) < Date.parse(previous.generatedAt))
-        throw new Error('The kill list is older than the one Build Dog has, so it was refused.')
+        throw new Error('The kill list is older than the one BuildDog has, so it was refused.')
       if (previous && JSON.stringify(previous) === JSON.stringify(next)) return previous
       await writeKillListCache(deps.dataDir, next)
       await deps.changed(previous, next)

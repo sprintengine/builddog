@@ -482,19 +482,19 @@ test('one piece of news is one plain sentence, saying what to do next', () => {
         ],
       }),
     ]),
-    "[Build Dog] Pull request #234: 2 checks failed on a1b2c3d — Build (macos-latest) https://github.com/acme/app/actions/runs/1/job/2, JS tests (timed out). Fix them, push, and end your turn. I'll keep watching and wake you on the next change. A wake is news, not a merge decision: check the pull request is approved and green before you merge it. When you hand the work back to the person, call pull_request.unwatch first.",
+    "[BuildDog] Pull request #234: 2 checks failed on a1b2c3d — Build (macos-latest) https://github.com/acme/app/actions/runs/1/job/2, JS tests (timed out). Fix them, push, and end your turn. I'll keep watching and wake you on the next change. A wake is news, not a merge decision: check the pull request is approved and green before you merge it. When you hand the work back to the person, call pull_request.unwatch first.",
   )
   assert.match(
     composePullRequestWake([wake({ news: [{ kind: 'behind' }] })]),
-    /^\[Build Dog\] Pull request #234 is behind main: run `gh pr update-branch 234 --repo acme\/app` \(or merge main in and push\), then end your turn\./,
+    /^\[BuildDog\] Pull request #234 is behind main: run `gh pr update-branch 234 --repo acme\/app` \(or merge main in and push\), then end your turn\./,
   )
   assert.equal(
     composePullRequestWake([wake({ news: [{ kind: 'merged' }], stop: 'merged' })]),
-    '[Build Dog] Pull request #234 merged into main. The watch has stopped: tell the person it landed.',
+    '[BuildDog] Pull request #234 merged into main. The watch has stopped: tell the person it landed.',
   )
   assert.match(
     composePullRequestWake([wake({ news: [{ kind: 'no-checks', minutes: 16 }] })]),
-    /^\[Build Dog\] Pull request #234: No checks have reported on a1b2c3d after 16 minutes, so none may be set up to run on this change\. That is not a pass: if checks should run, find out why they did not\./,
+    /^\[BuildDog\] Pull request #234: No checks have reported on a1b2c3d after 16 minutes, so none may be set up to run on this change\. That is not a pass: if checks should run, find out why they did not\./,
   )
 })
 

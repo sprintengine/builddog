@@ -34,7 +34,7 @@ In scope:
   `src/`, and its packaging and update path.
 - **The module SDK** in `packages/extension-sdk/`, including module manifest
   parsing, the permission model, and module and plugin signature verification.
-- **The Build Dog plugin** in `resources/studio-plugin/`, and the MCP surface it
+- **The BuildDog plugin** in `resources/studio-plugin/`, and the MCP surface it
   exposes to agents.
 
 Findings that are especially welcome: sandbox or permission escapes from a

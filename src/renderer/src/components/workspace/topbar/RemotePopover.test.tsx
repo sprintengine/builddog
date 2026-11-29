@@ -161,7 +161,7 @@ test('RemotePopover', async () => {
   function device(overrides: Partial<TailnetLiveDevice> = {}): TailnetLiveDevice {
     return {
       deviceId: 'd1',
-      deviceName: 'Build Dog Android',
+      deviceName: 'BuildDog Android',
       connected: true,
       connectedSince: Date.now() - 12 * 60_000,
       lastActivityAt: Date.now() - 3 * 60_000,
@@ -432,7 +432,7 @@ test('RemotePopover', async () => {
         assert.doesNotMatch(row.innerHTML, /rounded-full/, 'no status dot on a machine row — the glyph is the status')
       }
       assert.match(markup, /data-tailnet-listening="true"/)
-      assert.match(markup, /Build Dog Android/)
+      assert.match(markup, /BuildDog Android/)
       assert.match(markup, /Connected for 12m/, 'connected-for from connectedSince')
       assert.match(markup, /tabular-nums/, 'durations in tabular figures')
       // Connected is green and steady: amber is this app's word for "someone has
@@ -442,7 +442,7 @@ test('RemotePopover', async () => {
       assert.ok(connectedGlyph, 'the connected device is announced on its glyph')
       assert.match(connectedGlyph?.innerHTML ?? '', /--tone-good/, 'and the glyph is green')
       assert.ok(
-        buttonLabelled(mounted, /^Revoke Build Dog Android$/),
+        buttonLabelled(mounted, /^Revoke BuildDog Android$/),
         'a red X revokes the device — the word is in its name and tooltip',
       )
       // The card: the proven node and the declared name, each labelled.
@@ -601,7 +601,7 @@ test('RemotePopover', async () => {
     await flush()
     const toast = useToastStore.getState().toasts[0]
     assert.equal(toast?.tone, 'error')
-    assert.match(toast?.title ?? '', /Could not revoke Build Dog Android/)
+    assert.match(toast?.title ?? '', /Could not revoke BuildDog Android/)
     assert.equal(toast?.description, 'IPC went away')
     bridge.revokeFail = null
     unmount()

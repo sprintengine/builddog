@@ -60,7 +60,7 @@ test.runIf(posix)('a socket a crashed run left behind is replaced; a live one is
     backend: first.backend,
     authenticator: first.auth,
   })
-  await assert.rejects(second.start(), /Another Build Dog is already serving/)
+  await assert.rejects(second.start(), /Another BuildDog is already serving/)
   // The first is untouched by the attempt.
   assert.equal(await probeStudioSocket(first.path), 'live')
 
@@ -96,7 +96,7 @@ test.runIf(posix)('a run directory that is a symlink, or open to others, is not 
   cleanups.push(() => rm(root, { recursive: true, force: true }))
   await mkdir(join(root, 'elsewhere'))
   await symlink(join(root, 'elsewhere'), join(root, 'linked'))
-  assert.throws(() => ensurePrivateDirectory(join(root, 'linked')), /not a directory Build Dog can keep private/)
+  assert.throws(() => ensurePrivateDirectory(join(root, 'linked')), /not a directory BuildDog can keep private/)
   await mkdir(join(root, 'open'), { mode: 0o755 })
   ensurePrivateDirectory(join(root, 'open'))
   assert.equal(statSync(join(root, 'open')).mode & 0o777, 0o700)

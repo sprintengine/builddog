@@ -111,7 +111,7 @@ test('tailnet-share-service', async () => {
     const result = await service.unshare(443)
     assert.equal(result.ok, false)
     if (result.ok) return
-    assert.match(result.message, /not shared from Build Dog/i)
+    assert.match(result.message, /not shared from BuildDog/i)
   })
 
   check('a nonsense port is refused before Tailscale is ever run', async () => {

@@ -195,7 +195,7 @@ export function fakePairedStudios(
       const ask = async (method: string, params: Record<string, unknown> = {}) => {
         double.calls.push({ connectionId, method, params })
         const answer = double.answers[method]
-        if (!answer) throw new StudioError('unknown_method', `This copy of Build Dog does not serve ${method}.`)
+        if (!answer) throw new StudioError('unknown_method', `This copy of BuildDog does not serve ${method}.`)
         return answer(params, connectionId)
       }
       const sayWelcome = () => ({

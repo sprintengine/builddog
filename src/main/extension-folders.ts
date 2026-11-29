@@ -12,10 +12,10 @@ import { defaultUserModuleRoot } from './modules/user-module-registry'
 
 const EXTENSION_README_FILENAME = 'README.md'
 
-export const MODULE_FOLDER_README = `# Build Dog extensions
+export const MODULE_FOLDER_README = `# BuildDog extensions
 
-Build Dog keeps the extensions it installed here, one folder each, named by
-its install key: the publisher Build Dog derived from where it came from
+BuildDog keeps the extensions it installed here, one folder each, named by
+its install key: the publisher BuildDog derived from where it came from
 (\`local\` for a folder you installed), then its id.
 
 ## Layout

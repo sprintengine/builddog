@@ -4,15 +4,15 @@ Started from the **{{templateTitle}}** template. Replace this page with what the
 extension is for: the person it helps, what they do with it, and what "working"
 looks like. The agent building it reads this first.
 
-To see it in Build Dog as it is now: `npm install`, then `npm run dev`. That
-loads `extension/` into the running Build Dog, with no build step, and reloads it
+To see it in BuildDog as it is now: `npm install`, then `npm run dev`. That
+loads `extension/` into the running BuildDog, with no build step, and reloads it
 on every save; approve it once in Settings → Extensions.
 
 ## What it does
 
 -
 
-## What it needs from Build Dog
+## What it needs from BuildDog
 
 - Which surface: a panel, a door in the Extensions drawer, a top bar button, a
   command, a Backlog or Files action, an MCP tool, a scheduled agent, a chat it

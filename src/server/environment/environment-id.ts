@@ -107,7 +107,7 @@ function resolve(path: string, log: ((message: string) => void) | undefined): st
     if (found.kind === 'id') return found.id
     if (found.kind === 'unreadable') {
       log?.(
-        `This Build Dog's id could not be read (${describe(found.error)}); this run goes by a temporary one, and the next reads it again.`,
+        `This BuildDog's id could not be read (${describe(found.error)}); this run goes by a temporary one, and the next reads it again.`,
       )
       return randomUUID()
     }
@@ -117,7 +117,7 @@ function resolve(path: string, log: ((message: string) => void) | undefined): st
         renameSync(path, aside)
       } catch (error) {
         if ((error as NodeJS.ErrnoException).code !== 'ENOENT') {
-          log?.(`This Build Dog's id file held no id and could not be moved aside (${describe(error)}).`)
+          log?.(`This BuildDog's id file held no id and could not be moved aside (${describe(error)}).`)
           return randomUUID()
         }
       }
@@ -132,7 +132,7 @@ function resolve(path: string, log: ((message: string) => void) | undefined): st
         } catch (error) {
           if ((error as NodeJS.ErrnoException).code === 'EEXIST') {
             // A third process holds the name now: read its id below.
-            log?.(`A Build Dog id another process minted was left at ${aside}; this run reads the one in place.`)
+            log?.(`A BuildDog id another process minted was left at ${aside}; this run reads the one in place.`)
             continue
           }
           // No hard links here: a rename puts it back, over nothing, since
@@ -146,13 +146,13 @@ function resolve(path: string, log: ((message: string) => void) | undefined): st
         }
       }
       if (moved.kind === 'malformed')
-        log?.(`This Build Dog's id file held no id; it was moved to ${aside} and a new id minted.`)
+        log?.(`This BuildDog's id file held no id; it was moved to ${aside} and a new id minted.`)
     }
     const id = randomUUID()
     try {
       if (createExclusive(path, `${JSON.stringify({ id }, null, 2)}\n`)) return id
     } catch (error) {
-      log?.(`This Build Dog's id could not be saved (${describe(error)}); this run goes by a temporary one.`)
+      log?.(`This BuildDog's id could not be saved (${describe(error)}); this run goes by a temporary one.`)
       return id
     }
     // Another process minted one first: read it on the next pass.

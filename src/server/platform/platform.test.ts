@@ -21,7 +21,7 @@ afterEach(() => {
 
 test('reading the platform before one is installed is a wiring bug, said out loud', () => {
   assert.equal(installedStudioPlatform(), null)
-  assert.throws(() => studioPlatform(), /No Build Dog platform is installed/)
+  assert.throws(() => studioPlatform(), /No BuildDog platform is installed/)
 })
 
 test('the node platform seals with a key file in the data directory and fans out to local listeners', () => {

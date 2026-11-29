@@ -5,13 +5,13 @@ so it installs without an approval prompt:
 
 - a TextMate grammar for `.tally` files, which highlights them in the editor
   and highlights a chat code block fenced as `tally`;
-- a keyboard shortcut, `Mod+Alt+U`, bound to one of Build Dog's own commands
+- a keyboard shortcut, `Mod+Alt+U`, bound to one of BuildDog's own commands
   (show usage);
 - a status item that opens the command palette;
 - two settings, shown under the extension in Settings.
 
 Install it from this folder in Settings ▸ Extensions, or with
-`sprintengine-extension pack` and then the packed folder. Build Dog's tests
+`sprintengine-extension pack` and then the packed folder. BuildDog's tests
 install it the same way.
 
 ```tally

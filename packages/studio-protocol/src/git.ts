@@ -234,7 +234,7 @@ function commanded<P>(read: (value: Record<string, unknown>) => StudioParsed<P>)
 
 const REPO = [isStudioPath, '"repoRoot" is the repository’s folder.'] as const
 const CHECKOUT = [isStudioPath, '"checkoutPath" is the checkout’s folder.'] as const
-const FOLDER = [isStudioPath, '"folderPath" is a folder on Build Dog’s machine.'] as const
+const FOLDER = [isStudioPath, '"folderPath" is a folder on BuildDog’s machine.'] as const
 const PATH = [relative, '"path" names a file in the repository.'] as const
 const PATHS = [paths, '"paths" lists files in the repository.'] as const
 const COMMIT = [ref, '"commit" is a commit, never starting with "-".'] as const
@@ -296,12 +296,12 @@ function newProjectInput(value: unknown): value is NewProjectInput {
 }
 
 const MOVES_WORK =
-  'It moves a branch, rewrites history or discards work in a checkout, which only Build Dog’s own connections may.'
+  'It moves a branch, rewrites history or discards work in a checkout, which only BuildDog’s own connections may.'
 const USES_REMOTE = 'It reaches the repository’s remote with this machine’s git credentials.'
 /** Why removing or unlocking the agents' worktrees is an owner's; `worktrees.ts` gives the same reason. */
-export const STUDIO_AGENT_WORKTREES_OWNER = 'It removes or unlocks the worktrees Build Dog’s agents run in.'
+export const STUDIO_AGENT_WORKTREES_OWNER = 'It removes or unlocks the worktrees BuildDog’s agents run in.'
 const AGENT_WORKTREES = STUDIO_AGENT_WORKTREES_OWNER
-const GITHUB_ACCOUNT = 'It is this Build Dog’s GitHub account: its token, and what that account can see and create.'
+const GITHUB_ACCOUNT = 'It is this BuildDog’s GitHub account: its token, and what that account can see and create.'
 
 const held = (scope: StudioScope, mutation: boolean) =>
   ({ scope, mutation, capability: STUDIO_GIT_CAPABILITY }) as const

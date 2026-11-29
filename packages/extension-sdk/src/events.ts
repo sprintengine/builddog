@@ -168,7 +168,7 @@ export const EXTENSION_EVENT_SPECS: Readonly<Record<ExtensionFrameEventName, Ext
     invoker: 'workspace:read',
     heard: 'worker',
     summary:
-      'A workspace changed: renamed, its branch or folder changed, or a terminal in it opened or closed. Build Dog has no one focused workspace (each window has its own), so it says which. A worker hears every workspace as it is when it starts, and a surface when it subscribes, before any change.',
+      'A workspace changed: renamed, its branch or folder changed, or a terminal in it opened or closed. BuildDog has no one focused workspace (each window has its own), so it says which. A worker hears every workspace as it is when it starts, and a surface when it subscribes, before any change.',
     payload: `{ workspace: ${WORKSPACE.slice(0, -2)}; terminals: { id: string; title: string | null }[] } }`,
   },
   'editor.typography.changed': {
@@ -185,7 +185,7 @@ export const EXTENSION_EVENT_SPECS: Readonly<Record<ExtensionFrameEventName, Ext
     invoker: 'extension:read',
     heard: 'frame',
     summary:
-      'One of the extension’s own Settings values changed, from Build Dog’s Settings or any other writer, and once more after the window reconnects. A surface hears it from its window and reads the values again with `settings.get`, as reading them needs; a worker watches them with `watchModuleAppState`.',
+      'One of the extension’s own Settings values changed, from BuildDog’s Settings or any other writer, and once more after the window reconnects. A surface hears it from its window and reads the values again with `settings.get`, as reading them needs; a worker watches them with `watchModuleAppState`.',
     payload: '{}',
   },
 }

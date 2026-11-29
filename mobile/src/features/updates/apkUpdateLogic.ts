@@ -39,7 +39,7 @@
 
 import { copy as appCopy } from "../../../../src/shared/copy";
 
-export const APP_NAME = "Build Dog";
+export const APP_NAME = "BuildDog";
 export const PACKAGE_NAME = "ai.sprintengine.mobile";
 
 /** The repository and the one release tag the phone build is published on. */

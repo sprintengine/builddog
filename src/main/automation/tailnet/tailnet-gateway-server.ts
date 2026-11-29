@@ -517,7 +517,7 @@ export function createTailnetGatewayServer(options: TailnetGatewayServerOptions)
       const servedPath = pathOf(request.url)
       if (!oauthHttp || !oauthHttp.originFor(request, 'serve')) {
         writeJson(response, 421, {
-          error: { code: 'host_not_allowed', message: 'This Build Dog does not answer to that host name here.' },
+          error: { code: 'host_not_allowed', message: 'This BuildDog does not answer to that host name here.' },
         })
         return
       }
@@ -526,7 +526,7 @@ export function createTailnetGatewayServer(options: TailnetGatewayServerOptions)
           error: {
             code: 'not_served_over_https',
             message:
-              'Over HTTPS this Build Dog serves MCP sign-in and the MCP endpoint only. Paired apps use its tailnet address.',
+              'Over HTTPS this BuildDog serves MCP sign-in and the MCP endpoint only. Paired apps use its tailnet address.',
           },
         })
         return
@@ -1083,7 +1083,7 @@ export function createTailnetGatewayServer(options: TailnetGatewayServerOptions)
         presented: true,
         code: 'oauth_required_here',
         message:
-          'Over HTTPS the MCP endpoint takes OAuth sign-ins only. A paired device uses this Build Dog’s tailnet address.',
+          'Over HTTPS the MCP endpoint takes OAuth sign-ins only. A paired device uses this BuildDog’s tailnet address.',
       }
     }
     if (looksLikePairingSecret(token)) {
@@ -1114,7 +1114,7 @@ export function createTailnetGatewayServer(options: TailnetGatewayServerOptions)
           ok: false,
           presented: true,
           code: 'wrong_resource',
-          message: 'That access token was issued for an address this Build Dog no longer answers to. Sign in again.',
+          message: 'That access token was issued for an address this BuildDog no longer answers to. Sign in again.',
         }
       }
       const device = options.devices.listDevices().find((entry) => entry.id === check.deviceId)
@@ -1667,7 +1667,7 @@ const JSONRPC_SESSION_NOT_FOUND = -32001
 
 const UNAUTHORIZED_MESSAGE =
   'A paired device token or an OAuth access token is required. An MCP client that signs in with OAuth finds how ' +
-  'from resource_metadata in WWW-Authenticate, and the person at this Build Dog approves it there. Anything else pairs ' +
+  'from resource_metadata in WWW-Authenticate, and the person at this BuildDog approves it there. Anything else pairs ' +
   'in Settings → Remote.'
 
 /**
@@ -1677,7 +1677,7 @@ const UNAUTHORIZED_MESSAGE =
 const PAIRING_CODE_AS_BEARER_MESSAGE =
   'That is a pairing code, not a token. Redeem it once: POST /tailnet/v1/pair with {"pairingToken": "<the code>", ' +
   '"deviceName": "<a name>"} answers with a deviceToken, which is what goes after "Bearer". An MCP client that signs in ' +
-  "with OAuth needs no code at all: give it this endpoint's URL, and approve it in Build Dog when it asks. Do not paste " +
+  "with OAuth needs no code at all: give it this endpoint's URL, and approve it in BuildDog when it asks. Do not paste " +
   'a pairing code anywhere else; anyone holding it can pair once.'
 
 function looksLikePairingSecret(token: string): boolean {
@@ -1764,7 +1764,7 @@ function serveRefusal(request: IncomingMessage): { code: string; message: string
   if (headerOf(request, 'tailscale-funnel-request') !== null)
     return {
       code: 'funnel_not_allowed',
-      message: 'This Build Dog is not served over Tailscale Funnel. Reach it from your tailnet.',
+      message: 'This BuildDog is not served over Tailscale Funnel. Reach it from your tailnet.',
     }
   if (!forwardedPeerAddress(request))
     return {

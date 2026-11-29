@@ -50,7 +50,7 @@ export function createWslEnvironmentAccess(deps: {
       route = createLoopbackRoute({
         open: async () => {
           const connection = deps.manager.current(distro)
-          if (!connection) throw new Error(`The Build Dog server in ${label(distro)} is not running.`)
+          if (!connection) throw new Error(`The BuildDog server in ${label(distro)} is not running.`)
           return connection.open('ws')
         },
         log,
@@ -72,7 +72,7 @@ export function createWslEnvironmentAccess(deps: {
         return {
           ok: false,
           code: 'outdated',
-          message: `The Build Dog server in ${label(distro)} is older than this app. Restart the app to update it.`,
+          message: `The BuildDog server in ${label(distro)} is older than this app. Restart the app to update it.`,
         }
       try {
         const minted = await connection.owner.request('environment.windowTicket', request)

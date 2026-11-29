@@ -1,6 +1,6 @@
 # Product usage data
 
-Build Dog can send anonymous product usage events to PostHog. This
+BuildDog can send anonymous product usage events to PostHog. This
 page is the whole of it: what goes out, what never does, how to turn it off, and
 how to point a build at a project.
 

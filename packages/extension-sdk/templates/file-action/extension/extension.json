@@ -8,7 +8,7 @@
   },
   "tier": "worker",
   "name": "{{displayName}}",
-  "description": "{{displayName}}, an extension for Build Dog.",
+  "description": "{{displayName}}, an extension for BuildDog.",
   "permissions": ["backlog:operate"],
   "main": "src/main.ts",
   "contributes": {

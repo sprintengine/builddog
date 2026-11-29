@@ -12,7 +12,7 @@ const refusedByNewer = () =>
   new StudioError('unsupported_protocol_version', 'Update the other end.', undefined, undefined, newer)
 
 test('a Studio ahead of this app is not blamed: the window and main say to update this app', () => {
-  const words = `This Build Dog needs Build Dog protocol ${newer.minProtocolVersion} or newer, and this app speaks ${STUDIO_PROTOCOL_VERSION}. Update this app.`
+  const words = `This BuildDog needs BuildDog protocol ${newer.minProtocolVersion} or newer, and this app speaks ${STUDIO_PROTOCOL_VERSION}. Update this app.`
   assert.deepEqual(environmentRefusal({ name: 'build-box' }, refusedByNewer()), {
     kind: 'incompatible',
     code: 'unsupported_protocol_version',
@@ -29,7 +29,7 @@ test('a Studio older than what was asked is still the machine to update, and a m
   assert.deepEqual(environmentRefusal({ name: 'build-box' }, new StudioError('outdated', '')), {
     kind: 'outdated',
     code: 'outdated',
-    message: 'Update Build Dog on build-box to use this here.',
+    message: 'Update BuildDog on build-box to use this here.',
   })
   assert.equal(environmentRefusal({ name: 'build-box' }, new StudioError('unknown_method', 'No.')).kind, 'outdated')
   assert.equal(peerRefusal({ machineName: 'build-box' }, new StudioError('unknown_method', 'No.')).kind, 'outdated')

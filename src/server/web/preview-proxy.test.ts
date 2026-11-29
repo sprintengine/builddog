@@ -141,7 +141,7 @@ test('an entry code expires after sixty seconds', async () => {
 test('without the preview cookie the listener answers 401 and the dev server hears nothing', async () => {
   const answer = await ask('/', { Cookie: 'se_s_057639145fa0=studio-session' })
   expect(answer.status).toBe(401)
-  expect(answer.body).toContain('Open this preview from Build Dog.')
+  expect(answer.body).toContain('Open this preview from BuildDog.')
   expect(seen).toHaveLength(0)
 })
 

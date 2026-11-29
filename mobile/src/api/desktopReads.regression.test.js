@@ -102,7 +102,7 @@ test("a desktop past this app's protocol is said as this app to update, not the 
   const refused = await readDesktopSnapshot(target(), { fetchImpl: desktop.fetchImpl, WebSocket: desktop.WebSocket });
   assert.equal(refused.ok, false);
   assert.equal(refused.errorCode, "command_not_supported");
-  assert.match(refused.message, /needs Build Dog protocol 98 or newer.*Update this app\./);
+  assert.match(refused.message, /needs BuildDog protocol 98 or newer.*Update this app\./);
   closeDesktopStudios();
 });
 

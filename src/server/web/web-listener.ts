@@ -503,7 +503,7 @@ export function createWebListener(options: WebListenerOptions): WebListener {
       stopRevocations()
       const current = server
       server = null
-      for (const set of socketsBySession.values()) for (const peer of set) peer.close(1001, 'Build Dog is closing.')
+      for (const set of socketsBySession.values()) for (const peer of set) peer.close(1001, 'BuildDog is closing.')
       socketsBySession.clear()
       if (!current) return
       await new Promise<void>((resolve) => {

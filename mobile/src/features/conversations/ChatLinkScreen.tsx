@@ -102,7 +102,7 @@ export function ChatLinkScreen({
               </Text>
               <Text style={styles.notice}>
                 {streamingDesktops === 0
-                  ? "No paired desktop shares its chats with this phone. Update Build Dog there, or pair again with chat access."
+                  ? "No paired desktop shares its chats with this phone. Update BuildDog there, or pair again with chat access."
                   : failures.length
                     ? `${failures.join(", ")} didn't answer, so it may be there.`
                     : "It may have been settled, or it is on a desktop this phone has not paired with."}

@@ -249,7 +249,7 @@ test("the glyph is there only while there is something to take, and says what a 
 
 test("the reinstall message says to pair again and what to check a hand-installed APK against", () => {
   const message = reinstallMessage(manifestOf());
-  assert.match(message, /Uninstall Build Dog once/);
+  assert.match(message, /Uninstall BuildDog once/);
   assert.match(message, /pair with your desktop again/);
   assert.match(message, /mobile-android release on github\.com\/sprintengine\/sprintengine/);
   assert.match(message, /commit 0123abc/);

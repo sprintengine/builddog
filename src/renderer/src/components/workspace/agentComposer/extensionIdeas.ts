@@ -66,7 +66,7 @@ export const EXTENSION_IDEAS: readonly ExtensionIdea[] = [
     title: copy.workspace.agentComposer.extensionIdeas.featureFlagSwitches,
     description: copy.workspace.agentComposer.extensionIdeas.turnThisProjectsFlagsOnAndOff,
     prompt:
-      'A panel drawn with Build Dog’s own controls that lists the feature flags in this project’s flags file as switches, with a search box to find one.',
+      'A panel drawn with BuildDog’s own controls that lists the feature flags in this project’s flags file as switches, with a search box to find one.',
   },
   {
     id: 'hook-guard',

@@ -185,7 +185,7 @@ export function runCommandForWorker(run: { moduleId: string; action: string; cal
     if (call.fellBack) {
       logLine(
         run.moduleId,
-        `asked to run Build Dog's "${run.action}" after Build Dog had already run it in its place; it was not run again.`,
+        `asked to run BuildDog's "${run.action}" after BuildDog had already run it in its place; it was not run again.`,
       )
       return false
     }
@@ -218,12 +218,12 @@ async function runReplacement(replacement: ExtensionReplacement, runBuiltIn: () 
     if (call.workerRan) {
       logLine(
         replacement.key,
-        `"${replacement.commandId}" ${reason}, after running Build Dog's "${replacement.action}" itself; Build Dog did not run it again.`,
+        `"${replacement.commandId}" ${reason}, after running BuildDog's "${replacement.action}" itself; BuildDog did not run it again.`,
       )
       return
     }
     call.fellBack = true
-    logLine(replacement.key, `Build Dog ran its own "${replacement.action}": "${replacement.commandId}" ${reason}.`)
+    logLine(replacement.key, `BuildDog ran its own "${replacement.action}": "${replacement.commandId}" ${reason}.`)
     runBuiltIn()
   }
   timer = setTimeout(

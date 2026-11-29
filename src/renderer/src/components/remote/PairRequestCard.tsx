@@ -93,7 +93,7 @@ export function PairRequestCard({
         <span className="min-w-0 flex-1 truncate font-medium text-[color:var(--text-default)]">
           {signIn ? signIn.clientName : asker}{' '}
           <span className="font-normal text-[color:var(--text-subtle)]">
-            {signIn ? 'wants access to this copy of Build Dog' : 'asks to pair'}
+            {signIn ? 'wants access to this copy of BuildDog' : 'asks to pair'}
           </span>
         </span>
       </div>

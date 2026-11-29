@@ -248,7 +248,7 @@ export function createStudioFileSystem(options: StudioFileSystemOptions): Studio
     },
     async trash(path) {
       if (!options.trash)
-        throw new Error('This Build Dog cannot reach a Trash on its machine. Remove the file there by hand.')
+        throw new Error('This BuildDog cannot reach a Trash on its machine. Remove the file there by hand.')
       await options.trash(path)
     },
 

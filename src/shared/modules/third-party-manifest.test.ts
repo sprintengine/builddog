@@ -59,7 +59,7 @@ test('Studio reads a manifest written for it or older, and refuses one written f
   const newer = `${major}.${minor + 1}.0`
   const refused = studioReadsManifest(parsed({ engines: { studio: `>=${newer}` } }))
   assert.equal(refused.ok, false)
-  assert.match(!refused.ok ? refused.message : '', new RegExp(`needs Build Dog ${newer.replaceAll('.', '\\.')}`))
+  assert.match(!refused.ok ? refused.message : '', new RegExp(`needs BuildDog ${newer.replaceAll('.', '\\.')}`))
 })
 
 test('an install key is <publisher>.<id>, and nothing else parses as one', () => {

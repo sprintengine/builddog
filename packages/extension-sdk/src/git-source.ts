@@ -106,7 +106,7 @@ async function folderBytes(dir: string): Promise<number> {
 }
 
 const tooLarge = (maxBytes: number) =>
-  `The repository is larger than Build Dog downloads (${Math.round(maxBytes / 1024 / 1024)} MiB).`
+  `The repository is larger than BuildDog downloads (${Math.round(maxBytes / 1024 / 1024)} MiB).`
 
 /** Stop a git run and every process it started (the transport helper, ssh, index-pack). */
 function killTree(pid: number | undefined): void {
@@ -264,7 +264,7 @@ export async function fetchGitCommit(
       .toString('utf8')
       .trim()
     if (!SHA1_RE.test(commit))
-      throw new Error('Git resolved a commit id Build Dog cannot use (only SHA-1 repositories).')
+      throw new Error('Git resolved a commit id BuildDog cannot use (only SHA-1 repositories).')
     if (SHA1_RE.test(ref) && commit !== ref) throw new Error('Git fetched another commit than the one asked for.')
     return { repository, commit, dispose }
   } catch (error) {
@@ -294,7 +294,7 @@ function parseTree(bytes: Buffer): { blobs: TreeBlob[]; links: string[]; leftOut
   for (const record of text.split('\0')) {
     if (!record) continue
     const match = /^(\d{6}) (blob|commit|tree) ([0-9a-f]{40}) +(-|\d+)\t(.+)$/s.exec(record)
-    if (!match) throw new Error('Git listed the tree in a form Build Dog does not read.')
+    if (!match) throw new Error('Git listed the tree in a form BuildDog does not read.')
     const [, mode, type, object, size, path] = match as unknown as [string, string, string, string, string, string]
     if (!isSafeManifestRelativePath(path) || path.split('/').some((segment) => portableIdentity(segment) === '.git'))
       throw new Error(`The commit holds a path an extension cannot have: ${path}`)

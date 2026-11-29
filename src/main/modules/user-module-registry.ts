@@ -151,7 +151,7 @@ function validateInstalledManifestSource(
       rejection: {
         path: manifestPath,
         issues: [
-          { path: '', message: `"${folderName}" is not a key Build Dog installs an extension from a folder under.` },
+          { path: '', message: `"${folderName}" is not a key BuildDog installs an extension from a folder under.` },
         ],
       },
     }
@@ -264,7 +264,7 @@ export function readDevelopmentFolder(
     rejection: { path: manifestPath, issues: [{ path: '', message }] },
   })
   const inside = insideRefusedRoot(folder, [root, ...(ctx.dataDir ? [ctx.dataDir] : [])])
-  if (inside) return refuse(`${folder} is inside ${inside}, which Build Dog keeps for itself; remove it.`)
+  if (inside) return refuse(`${folder} is inside ${inside}, which BuildDog keeps for itself; remove it.`)
   const still = devFolderStillResolves(folder)
   if (!still.ok)
     return refuse(
@@ -350,7 +350,7 @@ export function loadDevelopmentManifest(folder: string): LoadedManifest {
         ok: false,
         rejection: {
           path: manifestPath,
-          issues: [{ path: '', message: 'extension.json is a symbolic link; Build Dog reads regular files only.' }],
+          issues: [{ path: '', message: 'extension.json is a symbolic link; BuildDog reads regular files only.' }],
         },
       }
     source = readFileSync(manifestPath, 'utf8')
@@ -364,7 +364,7 @@ export function loadDevelopmentManifest(folder: string): LoadedManifest {
       ok: false,
       rejection: {
         path: manifestPath,
-        issues: [{ path: 'id', message: `"${result.manifest.id}" is an id only Build Dog’s own catalogue installs.` }],
+        issues: [{ path: 'id', message: `"${result.manifest.id}" is an id only BuildDog’s own catalogue installs.` }],
       },
     }
   const readable = studioReadsManifest(result.manifest)
@@ -473,7 +473,7 @@ export async function installModuleFolder(
     }
   }
   if (isReservedExtensionId(extension.id) && !options.official) {
-    const message = `"${extension.id}" is an id only Build Dog’s own catalogue installs; choose another id.`
+    const message = `"${extension.id}" is an id only BuildDog’s own catalogue installs; choose another id.`
     return { ok: false, rejected: { path: manifestPath, issues: [{ path: 'id', message }] }, message }
   }
 
@@ -493,7 +493,7 @@ export async function installModuleFolder(
     return {
       ok: false,
       rejected: { path: manifestPath, issues: contentIssues },
-      message: 'A file the extension’s extension.json names is not one Build Dog can use.',
+      message: 'A file the extension’s extension.json names is not one BuildDog can use.',
     }
   }
   // What it hands agents, checked as the projection will use it.
@@ -544,7 +544,7 @@ export async function installModuleFolder(
     }
     if (standing.killed) {
       await rm(staging, { recursive: true, force: true })
-      const message = `Build Dog’s kill list removed ${key} ${extension.version}: ${standing.killed.reason}`
+      const message = `BuildDog’s kill list removed ${key} ${extension.version}: ${standing.killed.reason}`
       return { ok: false, rejected: { path: manifestPath, issues: [{ path: '', message }] }, message }
     }
     if (standing.contentDigest === undefined) {

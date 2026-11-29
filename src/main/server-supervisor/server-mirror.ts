@@ -166,7 +166,7 @@ export function createServerStateMirror(deps: {
     heldWrites.push(params)
     if (heldWrites.length > MAX_HELD_WRITES) {
       heldWrites.shift()
-      deps.log?.('agent record dropped: too many waiting for Build Dog server')
+      deps.log?.('agent record dropped: too many waiting for BuildDog server')
     }
   }
   const sendWrite = (params: Record<string, unknown>): Promise<void> =>

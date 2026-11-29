@@ -570,12 +570,12 @@ export function createClientToolRegistry(options: ClientToolRegistryOptions) {
     }
     const name = toolset.name
     // A name Studio serves itself is no one's to shadow, its own shell's included.
-    if (servedHere(name)) return refuse('reserved_name', `Build Dog serves "${name}" tools itself.`)
+    if (servedHere(name)) return refuse('reserved_name', `BuildDog serves "${name}" tools itself.`)
     const clash = flattenedClash(toolset)
-    if (clash) return refuse('reserved_name', `Build Dog serves a tool agents may see as "${clash}" itself.`)
+    if (clash) return refuse('reserved_name', `BuildDog serves a tool agents may see as "${clash}" itself.`)
     const builtIn = reserved(name)
     if (builtIn && !mayOfferReserved(instance.shell, name))
-      return refuse('reserved_name', `"${name}" is reserved for Build Dog's own tools.`)
+      return refuse('reserved_name', `"${name}" is reserved for BuildDog's own tools.`)
     const retryAfterMs = rateLimited(instance)
     if (retryAfterMs !== null) return refuse('busy', OFFER_RATE_MESSAGE, retryAfterMs)
     // The bound is on a client's own toolsets. The reserved names the shell
@@ -596,7 +596,7 @@ export function createClientToolRegistry(options: ClientToolRegistryOptions) {
         options.store.bind(name, instance.clientId, title)
       } catch (error) {
         options.log?.(`A toolset name could not be bound: ${error instanceof Error ? error.message : String(error)}`)
-        return refuse('unavailable', 'Build Dog could not record that toolset.')
+        return refuse('unavailable', 'BuildDog could not record that toolset.')
       }
     }
     const reach: StudioToolReach = builtIn
@@ -841,7 +841,7 @@ export function createClientToolRegistry(options: ClientToolRegistryOptions) {
     if (isStudioBuiltInToolset(toolset))
       return failure(
         'client_unavailable',
-        `Open Build Dog on a desktop and connect it to this machine to use ${noun(toolset, title)}.`,
+        `Open BuildDog on a desktop and connect it to this machine to use ${noun(toolset, title)}.`,
       )
     return failure('client_unavailable', `${title} is not running. Start it to use ${wireName}.`)
   }
@@ -979,7 +979,7 @@ export function createClientToolRegistry(options: ClientToolRegistryOptions) {
   }): Promise<ClientToolCallOutcome> {
     const { caller, toolset, tool } = input
     const wireName = studioToolWireName(toolset, tool)
-    if (closed) return Promise.resolve({ result: failure('client_unavailable', 'Build Dog is shutting down.') })
+    if (closed) return Promise.resolve({ result: failure('client_unavailable', 'BuildDog is shutting down.') })
     if (!reaches(toolset, caller)) {
       const title = titleOf(toolset)
       return Promise.resolve({
@@ -1081,7 +1081,7 @@ export function createClientToolRegistry(options: ClientToolRegistryOptions) {
     if (!call || !instance || call.instance !== instance) return
     finish(
       call,
-      failure('invalid_result', `${instance.clientName} answered ${call.wireName} in a shape Build Dog cannot read.`),
+      failure('invalid_result', `${instance.clientName} answered ${call.wireName} in a shape BuildDog cannot read.`),
     )
   }
 
@@ -1141,7 +1141,7 @@ export function createClientToolRegistry(options: ClientToolRegistryOptions) {
       options.store.setGranted(toolset, conversation, granted)
     } catch (error) {
       options.log?.(`A toolset grant could not be saved: ${error instanceof Error ? error.message : String(error)}`)
-      return { ok: false, code: 'unavailable', message: 'Build Dog could not record that.' }
+      return { ok: false, code: 'unavailable', message: 'BuildDog could not record that.' }
     }
     changed()
     return { ok: true, grants: options.store.grantsOf(conversation) }
@@ -1161,7 +1161,7 @@ export function createClientToolRegistry(options: ClientToolRegistryOptions) {
       if (instance.connection) byConnection.delete(instance.connection.connectionId)
       for (const entry of [...calls.values()])
         if (entry.instance === instance)
-          finish(entry, failure('client_unavailable', `${instance.clientName} is no longer paired with Build Dog.`))
+          finish(entry, failure('client_unavailable', `${instance.clientName} is no longer paired with BuildDog.`))
     }
     for (const key of [...departed.keys()]) if (key.startsWith(`${clientId}\u0000`)) departed.delete(key)
     let names: string[] = []
@@ -1201,7 +1201,7 @@ export function createClientToolRegistry(options: ClientToolRegistryOptions) {
     if (closed) return
     closed = true
     for (const entry of [...calls.values()])
-      cancel(entry, 'shutting_down', failure('client_unavailable', 'Build Dog is shutting down.'))
+      cancel(entry, 'shutting_down', failure('client_unavailable', 'BuildDog is shutting down.'))
     for (const instance of instances.values()) {
       if (instance.graceTimer) clearTimeout(instance.graceTimer)
       if (instance.staleTimer) clearTimeout(instance.staleTimer)

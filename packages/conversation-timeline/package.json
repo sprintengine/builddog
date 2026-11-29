@@ -1,7 +1,7 @@
 {
   "name": "@sprintengine/conversation-timeline",
   "version": "0.1.0",
-  "description": "A Build Dog conversation as rows a view draws: the projection of its events, the timeline, and a follower that keeps both current over a Build Dog connection. No React, DOM or Electron.",
+  "description": "A BuildDog conversation as rows a view draws: the projection of its events, the timeline, and a follower that keeps both current over a BuildDog connection. No React, DOM or Electron.",
   "license": "MIT",
   "type": "module",
   "repository": {

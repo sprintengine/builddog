@@ -319,10 +319,10 @@ export type StudioRpcRouterOptions = {
 // How many answers to the chat surface's conversation-level mutations are kept.
 const MAX_KEPT_ANSWERS = 256
 
-const OWNER_ONLY = 'This is served to Build Dog’s own connections only.'
-const SHELL_ONLY = 'This is served only to the desktop that holds this Build Dog.'
-const FOLDER_OWNER_ONLY = 'Only Build Dog’s own connections may name a conversation by its folder.'
-const COMMAND_OWNER_ONLY = 'Only Build Dog’s own connections may name the program a CLI runs.'
+const OWNER_ONLY = 'This is served to BuildDog’s own connections only.'
+const SHELL_ONLY = 'This is served only to the desktop that holds this BuildDog.'
+const FOLDER_OWNER_ONLY = 'Only BuildDog’s own connections may name a conversation by its folder.'
+const COMMAND_OWNER_ONLY = 'Only BuildDog’s own connections may name the program a CLI runs.'
 const NO_CONTEXT: StudioRequestContext = { connectionId: '', slot: 0, ownWindow: false }
 
 /** The codes a failure below the router is told in: each has one stable sentence. */
@@ -354,9 +354,9 @@ type Voice = {
  * client; a code with no sentence here is answered as `unavailable`.
  */
 const STABLE_MESSAGES: Readonly<Record<StableCode, string>> = {
-  unavailable: 'Build Dog could not carry that out.',
-  not_found: 'Build Dog has no such record for this conversation.',
-  invalid_params: 'Build Dog could not read that request.',
+  unavailable: 'BuildDog could not carry that out.',
+  not_found: 'BuildDog has no such record for this conversation.',
+  invalid_params: 'BuildDog could not read that request.',
   unsupported_model: "That model is not one this chat's agent offers here.",
   unknown_workspace: 'There is no workspace with that id here.',
   workspace_folder_missing: 'That workspace has no project folder.',
@@ -369,7 +369,7 @@ const STABLE_MESSAGES: Readonly<Record<StableCode, string>> = {
   command_id_conflict: 'That command id was already used for a different command. Send this one under a new id.',
   // Another send to the chat is being prepared: the client tries again after
   // `retryAfterMs` (the SDK does so by itself), rather than failing for good.
-  busy: 'Build Dog is busy with another message for this chat. Try again shortly.',
+  busy: 'BuildDog is busy with another message for this chat. Try again shortly.',
 }
 
 function stableCode(code: string | undefined): StableCode {
@@ -579,7 +579,7 @@ export function createStudioRpcRouter(options: StudioRpcRouterOptions): StudioRp
     retryAfterMs?: number,
   ): Refused<C> => {
     const errorId = studioErrorId()
-    options.log?.(`Build Dog RPC ${context} refused (${code}) [${errorId}]: ${detail || STABLE_MESSAGES[code]}`)
+    options.log?.(`BuildDog RPC ${context} refused (${code}) [${errorId}]: ${detail || STABLE_MESSAGES[code]}`)
     return {
       ok: false,
       error: { code, message: STABLE_MESSAGES[code], errorId, ...retryAfter(code, retryAfterMs) },
@@ -868,7 +868,7 @@ export function createStudioRpcRouter(options: StudioRpcRouterOptions): StudioRp
       minProtocolVersion: info.minProtocolVersion,
     })
   }
-  const unserved = (method: StudioMethod) => refuse('unavailable', `This Build Dog does not serve ${method}.`)
+  const unserved = (method: StudioMethod) => refuse('unavailable', `This BuildDog does not serve ${method}.`)
   /** Whether a request may name a folder: any, for an owner's own connection; otherwise one Studio knows. */
   const mayName = async (path: string, asking: PathAsker): Promise<boolean> => {
     if (namesAnyPath(asking)) return true
@@ -970,14 +970,14 @@ export function createStudioRpcRouter(options: StudioRpcRouterOptions): StudioRp
       keptId(method, context.grant, commandId),
       async (): Promise<{ ok: true; result: R } | Refused<'unavailable'>> => {
         const lifecycle = modules.lifecycle()
-        if (!lifecycle) return refuse('unavailable', 'This Build Dog’s modules have not loaded yet.')
+        if (!lifecycle) return refuse('unavailable', 'This BuildDog’s modules have not loaded yet.')
         return { ok: true, result: await work(lifecycle) }
       },
       context.voice,
       method,
     )
   }
-  const UNKNOWN_FOLDER = 'That folder is not one Build Dog knows.'
+  const UNKNOWN_FOLDER = 'That folder is not one BuildDog knows.'
 
   /** The chat surface, or why this Studio does not serve one now. */
   function chatOr(method: StudioMethod): StudioChatBackend | Refused<'unavailable'> {
@@ -1175,7 +1175,7 @@ export function createStudioRpcRouter(options: StudioRpcRouterOptions): StudioRp
     asking: Asking,
   ): Promise<StagedSend> {
     const stage = followed.stageUploads
-    if (!stage) return refuse('unavailable', 'This Build Dog does not take pictures or files on a send.')
+    if (!stage) return refuse('unavailable', 'This BuildDog does not take pictures or files on a send.')
     const { grant } = asking
     const at = now()
     for (const [id, kept] of stagedSends) if (at - kept.at > STAGED_SEND_TTL_MS) stagedSends.delete(id)
@@ -1527,7 +1527,7 @@ export function createStudioRpcRouter(options: StudioRpcRouterOptions): StudioRp
       }
       if (fileUploadIds?.length && receipt === 'none') {
         const keepFile = followed.keepFile
-        if (!keepFile) return refuse('unavailable', 'This Build Dog cannot keep files sent with a message.')
+        if (!keepFile) return refuse('unavailable', 'This BuildDog cannot keep files sent with a message.')
         const spent = uploads.spend(grant.clientId, fileUploadIds, id, 'attachment')
         if (!spent.ok) return refused(spent)
         try {
@@ -1765,7 +1765,7 @@ export function createStudioRpcRouter(options: StudioRpcRouterOptions): StudioRp
     'files.stat': async ({ path, root }, asking) => {
       // By root it is the board files' family, served with or without a chat surface.
       if (root !== undefined) {
-        if (!options.files) return refuse('unavailable', 'This Build Dog does not serve files by root.')
+        if (!options.files) return refuse('unavailable', 'This BuildDog does not serve files by root.')
         const found = await options.files.stat(root, path)
         return found.ok ? { ok: true, result: { stat: found.stat } } : refused(found)
       }
@@ -2758,7 +2758,7 @@ function withFolderNamesOnly(installed: ThirdPartyModuleListResult): ThirdPartyM
           ...issue,
           message: sanitizeEntryMessage(
             folder ? issue.message.replaceAll(folder, name) : issue.message,
-            'Build Dog could not read this folder.',
+            'BuildDog could not read this folder.',
           ),
         })),
       }

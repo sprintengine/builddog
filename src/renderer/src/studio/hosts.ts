@@ -32,7 +32,7 @@ export type HostsApi = {
 async function served() {
   const client = await windowStudioClient()
   if (!client.supports(STUDIO_EXECUTION_HOSTS_CAPABILITY))
-    throw new Error("This copy of Build Dog does not list this computer's machines.")
+    throw new Error("This copy of BuildDog does not list this computer's machines.")
   return client
 }
 

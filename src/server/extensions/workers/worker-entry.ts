@@ -510,7 +510,7 @@ function answer(call: WorkerCallMessage): void {
           t: 'answer',
           id: call.id,
           ok: false,
-          error: { message: `Its answer cannot be sent to Build Dog: ${toWorkerError(error).message}` },
+          error: { message: `Its answer cannot be sent to BuildDog: ${toWorkerError(error).message}` },
         })
       }
     } catch (error) {

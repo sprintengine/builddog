@@ -55,10 +55,10 @@ export function installOutcomeFromNote(
       version: note.toVersion,
       fromVersion: note.fromVersion,
       message: note.failureReason
-        ? `${note.failureReason} Build Dog is still on ${note.fromVersion}.`
+        ? `${note.failureReason} BuildDog is still on ${note.fromVersion}.`
         : note.requiresAdmin
-          ? `The installer did not finish, so Build Dog is still on ${note.fromVersion}. Installing into ${note.installDir ?? 'this folder'} needs administrator permission.`
-          : `The installer did not finish, so Build Dog is still on ${note.fromVersion}.`,
+          ? `The installer did not finish, so BuildDog is still on ${note.fromVersion}. Installing into ${note.installDir ?? 'this folder'} needs administrator permission.`
+          : `The installer did not finish, so BuildDog is still on ${note.fromVersion}.`,
     }
   }
   // A third version: something else installed over it since. Not this note's news.

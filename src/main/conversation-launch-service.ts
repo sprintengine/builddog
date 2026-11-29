@@ -438,7 +438,7 @@ export function createConversationLaunchService(deps: ConversationLaunchServiceD
     worktreeName: string | undefined,
   ): Promise<{ ok: true; plan: NewChatWorktreePlan } | { ok: false; message: string }> {
     if (!deps.getRepoRoot || !deps.createWorktree) {
-      return { ok: false, message: 'This Build Dog cannot make worktrees for the chats it starts.' }
+      return { ok: false, message: 'This BuildDog cannot make worktrees for the chats it starts.' }
     }
     const projectFolder = workspaceProjectRootOf(workspace) ?? folderPath
     // The machine the chat runs on makes its worktree too: a worktree made by
@@ -502,7 +502,7 @@ export function createConversationLaunchService(deps: ConversationLaunchServiceD
     { ok: true; worktree: { folderPath: string; marker: WorkspaceWorktree } | null } | { ok: false; message: string }
   > {
     if (!deps.getRepoRoot || !deps.listWorktrees) {
-      return { ok: false, message: 'This Build Dog cannot start a chat in an existing worktree.' }
+      return { ok: false, message: 'This BuildDog cannot start a chat in an existing worktree.' }
     }
     const projectFolder = workspaceProjectRootOf(workspace) ?? folderPath
     const hostId = workspace.hostId ?? null
@@ -566,7 +566,7 @@ export function createConversationLaunchService(deps: ConversationLaunchServiceD
       return {
         ok: false,
         code: 'unavailable',
-        message: 'That folder is on an SSH machine: its chats start on that machine’s Build Dog, not on this computer.',
+        message: 'That folder is on an SSH machine: its chats start on that machine’s BuildDog, not on this computer.',
       }
     }
 
@@ -1004,7 +1004,7 @@ export function createConversationLaunchService(deps: ConversationLaunchServiceD
           const settled = await settle(sent)
           if (!sent.ok)
             failed(
-              `The first message of chat "${agentId}" was refused: ${sent.message}${settled ? '' : ' It is sent again when Build Dog next starts.'}`,
+              `The first message of chat "${agentId}" was refused: ${sent.message}${settled ? '' : ' It is sent again when BuildDog next starts.'}`,
             )
           else request.onFirstSent?.()
         })

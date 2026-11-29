@@ -685,11 +685,11 @@ export function createStudioRpcConnection(options: StudioRpcConnectionOptions): 
       if (ownWindow) subscriptionFailed(subscription.id, 'unavailable', source.message, SUBSCRIBE_RETRY_MS)
       else {
         const errorId = studioErrorId()
-        options.log?.(`Build Dog RPC conversation.session failed [${errorId}]: ${source.message}`)
+        options.log?.(`BuildDog RPC conversation.session failed [${errorId}]: ${source.message}`)
         subscriptionFailed(
           subscription.id,
           'unavailable',
-          'Build Dog could not read this conversation just now.',
+          'BuildDog could not read this conversation just now.',
           SUBSCRIBE_RETRY_MS,
           errorId,
         )
@@ -757,7 +757,7 @@ export function createStudioRpcConnection(options: StudioRpcConnectionOptions): 
           'scope_required',
           `This app's grant does not include "${studioRefusedGrantName(spec, decision.permission)}".`,
         )
-      else subscriptionFailed(frame.id, 'owner_required', 'This stream is served to Build Dog’s own connections only.')
+      else subscriptionFailed(frame.id, 'owner_required', 'This stream is served to BuildDog’s own connections only.')
       return
     }
     if (frame.topic !== 'conversation.session') {
@@ -774,7 +774,7 @@ export function createStudioRpcConnection(options: StudioRpcConnectionOptions): 
       subscriptionFailed(
         frame.id,
         'owner_required',
-        'Only Build Dog’s own connections may name a conversation by its folder.',
+        'Only BuildDog’s own connections may name a conversation by its folder.',
       )
       return
     }
@@ -833,7 +833,7 @@ export function createStudioRpcConnection(options: StudioRpcConnectionOptions): 
   function subscribeCommands(id: string): void {
     const chat = options.chat?.() ?? null
     if (!chat) {
-      subscriptionFailed(id, 'unavailable', 'This Build Dog does not serve conversation.commands.')
+      subscriptionFailed(id, 'unavailable', 'This BuildDog does not serve conversation.commands.')
       return
     }
     const subscription: Subscription = { id, topic: 'conversation.commands', key: null, replay: null, handle: null }
@@ -865,18 +865,14 @@ export function createStudioRpcConnection(options: StudioRpcConnectionOptions): 
     watch: ((chat: StudioChatRef, push: (payload: StudioTopicPayload<T>) => void) => () => void) | undefined,
   ): void {
     if (!watch) {
-      subscriptionFailed(id, 'unavailable', `This Build Dog does not serve ${topic}.`)
+      subscriptionFailed(id, 'unavailable', `This BuildDog does not serve ${topic}.`)
       return
     }
     const grant = liveGrant()
     if (!grant) return
     const wireKey = params.key
     if (wireKey.workspaceRoot !== undefined && !grant.owner) {
-      subscriptionFailed(
-        id,
-        'owner_required',
-        'Only Build Dog’s own connections may name a conversation by its folder.',
-      )
+      subscriptionFailed(id, 'owner_required', 'Only BuildDog’s own connections may name a conversation by its folder.')
       return
     }
     const known =
@@ -956,7 +952,7 @@ export function createStudioRpcConnection(options: StudioRpcConnectionOptions): 
   function subscribeEvents(id: string): void {
     const chat = options.chat?.() ?? null
     if (!chat) {
-      subscriptionFailed(id, 'unavailable', 'This Build Dog does not serve conversation.events.')
+      subscriptionFailed(id, 'unavailable', 'This BuildDog does not serve conversation.events.')
       return
     }
     const subscription: Subscription = { id, topic: 'conversation.events', key: null, replay: null, handle: null }
@@ -979,7 +975,7 @@ export function createStudioRpcConnection(options: StudioRpcConnectionOptions): 
   function subscribeWatch(id: string, params: StudioTopicParams<'files.watch'>): void {
     const files = options.files
     if (!files) {
-      subscriptionFailed(id, 'unavailable', 'This Build Dog does not serve files.watch.')
+      subscriptionFailed(id, 'unavailable', 'This BuildDog does not serve files.watch.')
       return
     }
     const subscription: Subscription = { id, topic: 'files.watch', key: null, replay: null, handle: null }
@@ -1003,7 +999,7 @@ export function createStudioRpcConnection(options: StudioRpcConnectionOptions): 
           // client is told, and may follow it again.
           if (state === 'closed' || subscriptions.get(id) !== subscription) return
           subscriptions.delete(id)
-          subscriptionFailed(id, 'unavailable', 'Build Dog stopped watching that folder.', SUBSCRIBE_RETRY_MS)
+          subscriptionFailed(id, 'unavailable', 'BuildDog stopped watching that folder.', SUBSCRIBE_RETRY_MS)
         },
       )
       .then(
@@ -1021,7 +1017,7 @@ export function createStudioRpcConnection(options: StudioRpcConnectionOptions): 
         () => {
           if (subscriptions.get(id) !== subscription) return
           subscriptions.delete(id)
-          subscriptionFailed(id, 'unavailable', 'Build Dog could not watch that folder.', SUBSCRIBE_RETRY_MS)
+          subscriptionFailed(id, 'unavailable', 'BuildDog could not watch that folder.', SUBSCRIBE_RETRY_MS)
         },
       )
   }
@@ -1056,7 +1052,7 @@ export function createStudioRpcConnection(options: StudioRpcConnectionOptions): 
         () => {
           if (!current()) return
           subscriptions.delete(id)
-          subscriptionFailed(id, 'unavailable', 'Build Dog could not watch that folder.', SUBSCRIBE_RETRY_MS)
+          subscriptionFailed(id, 'unavailable', 'BuildDog could not watch that folder.', SUBSCRIBE_RETRY_MS)
         },
       )
   }
@@ -1087,7 +1083,7 @@ export function createStudioRpcConnection(options: StudioRpcConnectionOptions): 
         () => {
           if (!current()) return
           subscriptions.delete(id)
-          subscriptionFailed(id, 'unavailable', 'Build Dog could not follow that checkout.', SUBSCRIBE_RETRY_MS)
+          subscriptionFailed(id, 'unavailable', 'BuildDog could not follow that checkout.', SUBSCRIBE_RETRY_MS)
         },
       )
   }
@@ -1096,7 +1092,7 @@ export function createStudioRpcConnection(options: StudioRpcConnectionOptions): 
   function subscribePullRequests(id: string): void {
     const pullRequests = options.pullRequests
     if (!pullRequests) {
-      subscriptionFailed(id, 'unavailable', 'This Build Dog does not serve pullRequests.changed.')
+      subscriptionFailed(id, 'unavailable', 'This BuildDog does not serve pullRequests.changed.')
       return
     }
     const subscription: Subscription = { id, topic: 'pullRequests.changed', key: null, replay: null, handle: null }
@@ -1118,7 +1114,7 @@ export function createStudioRpcConnection(options: StudioRpcConnectionOptions): 
   function subscribeLocalServers(id: string): void {
     const localServers = options.localServers
     if (!localServers) {
-      subscriptionFailed(id, 'unavailable', 'This Build Dog does not serve localServers.changed.')
+      subscriptionFailed(id, 'unavailable', 'This BuildDog does not serve localServers.changed.')
       return
     }
     const subscription: Subscription = { id, topic: 'localServers.changed', key: null, replay: null, handle: null }
@@ -1140,7 +1136,7 @@ export function createStudioRpcConnection(options: StudioRpcConnectionOptions): 
   function subscribeModuleEvents(id: string, params: StudioTopicParams<'extension.events'>): void {
     const modules = options.modules
     if (!modules) {
-      subscriptionFailed(id, 'unavailable', 'This Build Dog does not serve extension.events.')
+      subscriptionFailed(id, 'unavailable', 'This BuildDog does not serve extension.events.')
       return
     }
     const subscription: Subscription = { id, topic: 'extension.events', key: null, replay: null, handle: null }
@@ -1169,12 +1165,12 @@ export function createStudioRpcConnection(options: StudioRpcConnectionOptions): 
   function subscribeStudioEvents(id: string, params: StudioTopicParams<'extension.studioEvents'>): void {
     const events = options.extensionEvents
     if (!events) {
-      subscriptionFailed(id, 'unavailable', 'This Build Dog does not serve extension.studioEvents.')
+      subscriptionFailed(id, 'unavailable', 'This BuildDog does not serve extension.studioEvents.')
       return
     }
     const { moduleId, event } = params
     if (!isExtensionEventName(event)) {
-      subscriptionFailed(id, 'invalid_params', `"${event}" is not one of Build Dog's events a Build Dog sends.`)
+      subscriptionFailed(id, 'invalid_params', `"${event}" is not one of BuildDog's events a BuildDog sends.`)
       return
     }
     const admitted = (): { ok: true } | { ok: false; code: string; message: string } | null => {
@@ -1231,7 +1227,7 @@ export function createStudioRpcConnection(options: StudioRpcConnectionOptions): 
     ) => Promise<StudioTopicPayload<T>>,
   ): void {
     if (!listen) {
-      subscriptionFailed(id, 'unavailable', `This Build Dog does not serve ${topic}.`)
+      subscriptionFailed(id, 'unavailable', `This BuildDog does not serve ${topic}.`)
       return
     }
     const subscription: Subscription = { id, topic, key: null, replay: null, handle: null }
@@ -1272,7 +1268,7 @@ export function createStudioRpcConnection(options: StudioRpcConnectionOptions): 
   function subscribeCanvasBoard(id: string, params: StudioTopicParams<'canvas.board'>): void {
     const canvas = options.canvas
     if (!canvas) {
-      subscriptionFailed(id, 'unavailable', 'This Build Dog does not serve canvas.board.')
+      subscriptionFailed(id, 'unavailable', 'This BuildDog does not serve canvas.board.')
       return
     }
     const subscription: Subscription = { id, topic: 'canvas.board', key: null, replay: null, handle: null }
@@ -1299,7 +1295,7 @@ export function createStudioRpcConnection(options: StudioRpcConnectionOptions): 
         () => {
           if (subscriptions.get(id) !== subscription) return
           subscriptions.delete(id)
-          subscriptionFailed(id, 'unavailable', 'Build Dog could not open that board.', SUBSCRIBE_RETRY_MS)
+          subscriptionFailed(id, 'unavailable', 'BuildDog could not open that board.', SUBSCRIBE_RETRY_MS)
         },
       )
   }
@@ -1341,7 +1337,7 @@ export function createStudioRpcConnection(options: StudioRpcConnectionOptions): 
   function subscribeTerminalOutput(id: string, params: StudioTopicParams<'terminal.output'>): void {
     const terminals = options.terminals
     if (!terminals) {
-      subscriptionFailed(id, 'unavailable', 'This Build Dog does not serve terminal.output.')
+      subscriptionFailed(id, 'unavailable', 'This BuildDog does not serve terminal.output.')
       return
     }
     const subscription: Subscription = { id, topic: 'terminal.output', key: null, replay: null, handle: null }
@@ -1444,7 +1440,7 @@ export function createStudioRpcConnection(options: StudioRpcConnectionOptions): 
   function subscribeTerminalSessions(id: string): void {
     const terminals = options.terminals
     if (!terminals) {
-      subscriptionFailed(id, 'unavailable', 'This Build Dog does not serve terminal.sessions.')
+      subscriptionFailed(id, 'unavailable', 'This BuildDog does not serve terminal.sessions.')
       return
     }
     const subscription: Subscription = { id, topic: 'terminal.sessions', key: null, replay: null, handle: null }
@@ -1468,7 +1464,7 @@ export function createStudioRpcConnection(options: StudioRpcConnectionOptions): 
   function subscribeModuleNotifications(id: string): void {
     const modules = options.modules
     if (!modules) {
-      subscriptionFailed(id, 'unavailable', 'This Build Dog does not serve extension.notifications.')
+      subscriptionFailed(id, 'unavailable', 'This BuildDog does not serve extension.notifications.')
       return
     }
     const subscription: Subscription = { id, topic: 'extension.notifications', key: null, replay: null, handle: null }
@@ -1492,7 +1488,7 @@ export function createStudioRpcConnection(options: StudioRpcConnectionOptions): 
   function subscribePromptUndelivered(id: string): void {
     const terminals = options.terminals
     if (!terminals) {
-      subscriptionFailed(id, 'unavailable', 'This Build Dog does not serve terminal.promptUndelivered.')
+      subscriptionFailed(id, 'unavailable', 'This BuildDog does not serve terminal.promptUndelivered.')
       return
     }
     const subscription: Subscription = {
@@ -1514,7 +1510,7 @@ export function createStudioRpcConnection(options: StudioRpcConnectionOptions): 
   function subscribeCatalog(id: string): void {
     const tools = options.tools
     if (!tools) {
-      subscriptionFailed(id, 'unavailable', 'This Build Dog does not serve tools.catalog.')
+      subscriptionFailed(id, 'unavailable', 'This BuildDog does not serve tools.catalog.')
       return
     }
     const subscription: Subscription = { id, topic: 'tools.catalog', key: null, replay: null, handle: null }
@@ -1774,7 +1770,7 @@ export function createStudioRpcConnection(options: StudioRpcConnectionOptions): 
       .handle(grant, method, frame.params, context)
       .then(
         (answer) => respond(frame.id, answer),
-        () => refuseRequest(frame.id, { code: 'unavailable', message: 'Build Dog could not carry that out.' }),
+        () => refuseRequest(frame.id, { code: 'unavailable', message: 'BuildDog could not carry that out.' }),
       )
       .finally(() => {
         if (mutation) commandsInFlight--
@@ -1833,7 +1829,7 @@ export function createStudioRpcConnection(options: StudioRpcConnectionOptions): 
     }
     // One app cannot take every connection the listener allows.
     if (options.admitClient && !options.admitClient(outcome.grant.clientId)) {
-      bye('too_many_connections', 'This app has as many connections open as Build Dog allows one app.', 1_000)
+      bye('too_many_connections', 'This app has as many connections open as BuildDog allows one app.', 1_000)
       return
     }
     state = incompatible ? 'incompatible' : 'open'
@@ -1844,7 +1840,7 @@ export function createStudioRpcConnection(options: StudioRpcConnectionOptions): 
     // not just its next request.
     releases.push(
       authenticator.onRevoked((revoked) => {
-        if (revoked === clientId) bye('revoked', 'This app was revoked in Build Dog’s Settings.')
+        if (revoked === clientId) bye('revoked', 'This app was revoked in BuildDog’s Settings.')
       }),
       authenticator.onGrantChanged((changed) => {
         if (changed === clientId) refreshGrant()
@@ -1917,7 +1913,7 @@ export function createStudioRpcConnection(options: StudioRpcConnectionOptions): 
   /** The grant as it is now, or null after closing for a revoked client. */
   function liveGrant(): StudioGrant | null {
     const grant = clientId ? authenticator.grantFor(clientId) : null
-    if (!grant) bye('revoked', 'This app was revoked in Build Dog’s Settings.')
+    if (!grant) bye('revoked', 'This app was revoked in BuildDog’s Settings.')
     return grant
   }
 
@@ -1956,7 +1952,7 @@ export function createStudioRpcConnection(options: StudioRpcConnectionOptions): 
       // so the agent is not left to the call's deadline.
       const type = (value as { t?: unknown } | null)?.t
       if ((type === 'reply' || type === 'progress') && toolsAttached) {
-        options.log?.(`Build Dog RPC dropped a ${type} it could not read from ${clientName || 'a client'}.`)
+        options.log?.(`BuildDog RPC dropped a ${type} it could not read from ${clientName || 'a client'}.`)
         const callId = (value as { id?: unknown }).id
         if (type === 'reply' && typeof callId === 'string' && callId.length > 0 && callId.length <= 200)
           options.tools?.unreadableReply(options.connectionId, callId)
@@ -2002,7 +1998,7 @@ export function createStudioRpcConnection(options: StudioRpcConnectionOptions): 
     grant: StudioGrant,
   ) {
     const message =
-      'This connection serves only the update methods, until this app or this Build Dog is updated to a protocol both speak.'
+      'This connection serves only the update methods, until this app or this BuildDog is updated to a protocol both speak.'
     if (frame.t === 'req') {
       if ((STUDIO_UPDATE_SESSION_METHODS as readonly string[]).includes(frame.method)) request(frame, grant)
       else refuseRequest(frame.id, { code: 'unsupported_protocol_version', message })
@@ -2033,7 +2029,7 @@ export function createStudioRpcConnection(options: StudioRpcConnectionOptions): 
       if (skipping) {
         skipping.skipped += piece.length
         if (skipping.skipped > MAX_SKIPPED_CLIENT_FRAME_BYTES) {
-          bye('invalid_frame', 'A frame far over the size limit is not a Build Dog client’s.')
+          bye('invalid_frame', 'A frame far over the size limit is not a BuildDog client’s.')
           return
         }
       } else if (size + piece.length > limit) {
@@ -2067,8 +2063,8 @@ export function createStudioRpcConnection(options: StudioRpcConnectionOptions): 
         try {
           handleLine(line)
         } catch (error) {
-          options.log?.(`Build Dog RPC frame failed: ${error instanceof Error ? error.message : String(error)}`)
-          bye('internal_error', 'Build Dog could not handle that frame. Reconnect and resume.', 1_000)
+          options.log?.(`BuildDog RPC frame failed: ${error instanceof Error ? error.message : String(error)}`)
+          bye('internal_error', 'BuildDog could not handle that frame. Reconnect and resume.', 1_000)
           return
         }
       }

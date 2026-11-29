@@ -83,7 +83,7 @@ export function registerStudioWindowTicketIpc(ipcMain: IpcMain, issuer: StudioWi
   ipcMain.handle(STUDIO_WINDOW_TICKET_CHANNEL, async (event: IpcMainInvokeEvent): Promise<StudioWindowTicket> => {
     assertAppSender(event)
     const origin = studioWindowOrigin(event.senderFrame?.url ?? '')
-    if (!origin) throw new Error('This window has no origin Build Dog can admit.')
+    if (!origin) throw new Error('This window has no origin BuildDog can admit.')
     const windowKey = documents.keyOf(event.sender)
     const ticket = await issuer.windowTicket({ windowKey, origin })
     // The document may have gone while the server minted it (or while a
@@ -91,7 +91,7 @@ export function registerStudioWindowTicketIpc(ipcMain: IpcMain, issuer: StudioWi
     // revoke again now the server can hear it, so the ticket is void too.
     if (!documents.isCurrent(event.sender, windowKey)) {
       issuer.revokeWindow(windowKey)
-      throw new Error('This window changed while it was connecting to Build Dog.')
+      throw new Error('This window changed while it was connecting to BuildDog.')
     }
     return ticket
   })

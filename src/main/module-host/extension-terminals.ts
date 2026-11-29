@@ -252,13 +252,13 @@ export function createExtensionTerminals(deps: ExtensionTerminalDeps): Extension
   }
 
   function host(): ExtensionTerminalHost {
-    return deps.terminals() ?? refuse('unavailable', 'This Build Dog runs no terminals on its machine.')
+    return deps.terminals() ?? refuse('unavailable', 'This BuildDog runs no terminals on its machine.')
   }
 
   function live(terminals: ExtensionTerminalHost, terminalId: string): TerminalSessionSnapshot {
     return (
       terminals.list().find((session) => session.sessionId === terminalId) ??
-      refuse('unknown_terminal', `There is no terminal "${terminalId}" on this Build Dog.`)
+      refuse('unknown_terminal', `There is no terminal "${terminalId}" on this BuildDog.`)
     )
   }
 
@@ -370,7 +370,7 @@ export function createExtensionTerminals(deps: ExtensionTerminalDeps): Extension
       const terminals = host()
       const workspace =
         deps.workspace(workspaceId) ??
-        refuse('unknown_workspace', `There is no workspace "${workspaceId}" on this Build Dog.`)
+        refuse('unknown_workspace', `There is no workspace "${workspaceId}" on this BuildDog.`)
       if (workspace.remote)
         refuse('unavailable', `Workspace "${workspaceId}" runs on another machine, which keeps its own terminals.`)
       if (!workspace.folderPath)
@@ -426,7 +426,7 @@ export function createExtensionTerminals(deps: ExtensionTerminalDeps): Extension
       live(terminals, terminalId)
       const tail =
         terminals.readTail(terminalId, READ_RAW_BYTES) ??
-        refuse('unknown_terminal', `There is no terminal "${terminalId}" on this Build Dog.`)
+        refuse('unknown_terminal', `There is no terminal "${terminalId}" on this BuildDog.`)
       const plain = terminalPlainText(tail.text, { maxLines, maxChars: READ_MAX_CHARS })
       return {
         lines: plain.text.length > 0 ? plain.text.split('\n') : [],

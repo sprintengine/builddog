@@ -98,7 +98,7 @@ test('an SSH machine’s own row actions: Disconnect while connected, Update for
   )
   const names = [...document.querySelectorAll('button')].map((candidate) => candidate.getAttribute('aria-label'))
   // Connect is the machine list's own action, the same for every machine.
-  expect(names).toEqual(['Disconnect, build-box', 'Update the Build Dog server, mac-mini'])
+  expect(names).toEqual(['Disconnect, build-box', 'Update the BuildDog server, mac-mini'])
   act(() => button('Disconnect').click())
   expect(calls).toContainEqual(['disconnect', 'e1'])
 })

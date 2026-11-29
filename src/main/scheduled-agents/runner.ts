@@ -55,7 +55,7 @@ export type ScheduledAgentRunnerDeps = {
 }
 
 /** What a run called off before its chat started says, when it is asked. */
-const RUN_CALLED_OFF = 'The run was called off: Build Dog was quitting.'
+const RUN_CALLED_OFF = 'The run was called off: BuildDog was quitting.'
 
 export async function runScheduledAgent(
   agent: ScheduledAgent,

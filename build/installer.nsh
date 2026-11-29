@@ -348,13 +348,13 @@
       ClearErrors
       ${GetOptions} $R0 "/S" $R1
       ${If} ${Errors}
-        ${If} ${Cmd} `MessageBox MB_YESNO|MB_ICONQUESTION "Also delete Build Dog's settings, logs and downloaded runtimes?$\r$\n$\r$\nYour repositories, your extensions and the agent CLIs you installed are kept either way." IDYES`
+        ${If} ${Cmd} `MessageBox MB_YESNO|MB_ICONQUESTION "Also delete BuildDog's settings, logs and downloaded runtimes?$\r$\n$\r$\nYour repositories, your extensions and the agent CLIs you installed are kept either way." IDYES`
           StrCpy $R8 "1"
         ${EndIf}
       ${EndIf}
 
       ${If} ${FileExists} "$INSTDIR\${APP_EXECUTABLE_FILENAME}"
-        DetailPrint "Removing Build Dog's integrations..."
+        DetailPrint "Removing BuildDog's integrations..."
         ; Bounded twice: the app ends itself at --timeout, and PowerShell stops
         ; waiting (and ends it) a little after that, so an app that hangs
         ; before its own timer starts cannot hold the uninstall. The small
