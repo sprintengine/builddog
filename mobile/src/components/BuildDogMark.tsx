@@ -1,6 +1,6 @@
 import { Image, View } from "react-native";
 
-import figure from "../assets/brand/code-dog-figure.png";
+import figure from "../assets/brand/build-dog-figure.png";
 import { controlSize } from "../theme/tokens";
 import { copy } from "../../../src/shared/copy";
 
@@ -10,10 +10,10 @@ const FIGURE_SIZE = 28;
 
 /**
  * The product mark: the dog from the application icon, cut out of its card.
- * The RN counterpart of the desktop's `CodeDogMark`
+ * The RN counterpart of the desktop's `BuildDogMark`
  * (src/renderer/src/components/brand/), which the desktop draws at the foot of
  * its app rail. The image is the desktop generator's (scripts/generate-icons.js
- * at the repository root writes code-dog-figure*.png here); never edit it.
+ * at the repository root writes build-dog-figure*.png here); never edit it.
  *
  * The icon's dark card is not drawn; the dog stands on the bar's own ground,
  * as a stable build's does on the rail. A brand mark is not themed, so it is
@@ -23,7 +23,7 @@ const FIGURE_SIZE = 28;
  * the full wordmark, which wrapped onto two lines at phone width. Its box is
  * the bar's control height, so it lines up with the round buttons beside it.
  */
-export function CodeDogMark() {
+export function BuildDogMark() {
   return (
     <View
       // One accessible name, and the screen's heading, as the wordmark it

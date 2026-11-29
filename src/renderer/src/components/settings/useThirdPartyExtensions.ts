@@ -131,7 +131,7 @@ export function useThirdPartyExtensions(onSetEnabled: (moduleId: string, enabled
           : []),
         ...(result.leftOut && result.leftOut.length > 0
           ? [
-              `Code Dog installed the Claude Code plugin’s skills and MCP servers. Left out: ${result.leftOut.join('; ')}.`,
+              `Build Dog installed the Claude Code plugin’s skills and MCP servers. Left out: ${result.leftOut.join('; ')}.`,
             ]
           : []),
       ]
@@ -147,7 +147,7 @@ export function useThirdPartyExtensions(onSetEnabled: (moduleId: string, enabled
 
   const installFrom = useCallback(
     async (from: StudioExtensionInstallSource): Promise<InstallOutcome> => {
-      if (!catalogueLifecycle) return { ok: false, message: 'This window cannot install on its copy of Code Dog.' }
+      if (!catalogueLifecycle) return { ok: false, message: 'This window cannot install on its copy of Build Dog.' }
       setInstalling(true)
       setMessage(null)
       try {
@@ -247,7 +247,7 @@ export function useThirdPartyExtensions(onSetEnabled: (moduleId: string, enabled
         if (!lifecycle) {
           setMessage({
             tone: 'error',
-            text: `${name} is a development folder. Remove it from a window on Code Dog’s own machine.`,
+            text: `${name} is a development folder. Remove it from a window on Build Dog’s own machine.`,
           })
           return
         }

@@ -86,7 +86,7 @@ test('a replace whose new server fails starts the previous tree again and record
   assert.deepEqual(result.launched, ['1.5.0:/server-1.5.0', '1.4.0:/server-1.4.0'])
   assert.match(
     result.lines.at(-1) ?? '',
-    /^@@SPRINTENGINE_FAIL update-failed Code Dog server 1\.5\.0 did not start, so 1\.4\.0 runs again\. .*EADDRINUSE/u,
+    /^@@SPRINTENGINE_FAIL update-failed Build Dog server 1\.5\.0 did not start, so 1\.4\.0 runs again\. .*EADDRINUSE/u,
   )
   const record = failedRecord(at.runDir)
   assert.deepEqual(

@@ -156,7 +156,7 @@ export function parseExtensionSignature(
   }
   const record = parsed as Record<string, unknown>
   const unknownKey = Object.keys(record).find((key) => !['files', 'publicKey', 'signature'].includes(key))
-  if (unknownKey) return { ok: false, message: `extension.sig has a field Code Dog does not read: ${unknownKey}.` }
+  if (unknownKey) return { ok: false, message: `extension.sig has a field Build Dog does not read: ${unknownKey}.` }
   const base64 = /^[A-Za-z0-9+/]+={0,2}$/
   if (typeof record.publicKey !== 'string' || !base64.test(record.publicKey)) {
     return { ok: false, message: 'extension.sig: publicKey must be base64.' }

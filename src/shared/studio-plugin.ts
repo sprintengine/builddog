@@ -20,7 +20,7 @@ import type { StudioPluginStatus } from './electron-api'
  */
 export const STUDIO_PLUGIN_ID = 'sprintengine-studio'
 
-const STUDIO_PLUGIN_ROW_NAME = 'Code Dog'
+const STUDIO_PLUGIN_ROW_NAME = 'Build Dog'
 
 const STUDIO_PLUGIN_ROW_DESCRIPTION =
   'The bridge to this app. Its skills — backlog, design, canvas, automations, tours, workspaces — are switched on in Settings › Agents.'

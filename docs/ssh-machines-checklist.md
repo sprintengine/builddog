@@ -1,6 +1,6 @@
 # SSH machines: the manual checklist
 
-What the automated suites cannot show about Code Dog on an SSH machine (phase
+What the automated suites cannot show about Build Dog on an SSH machine (phase
 8, `docs/design/studio-server/phase-8-ssh-remotes.md`), checked by hand
 before a release that changes it. The dockerized `sshd` suites
 (`STUDIO_TEST_DOCKER=1`, the `SSH machines` CI job) cover a Linux machine from
@@ -22,8 +22,8 @@ examples call it `build-box`, with a user `dev`.
 3. Check the fingerprint against the machine (`ssh-keygen -lf
    /etc/ssh/ssh_host_ed25519_key.pub` there), then Trust and connect.
    Expect: your passphrase asked once if your key has one and is not in
-   ssh-agent; "Installing Code Dog server <version> on build-box (N MB)…";
-   "Starting the Code Dog server on build-box…"; then "Connected".
+   ssh-agent; "Installing Build Dog server <version> on build-box (N MB)…";
+   "Starting the Build Dog server on build-box…"; then "Connected".
 4. On build-box: `ls -la ~/.local/share/sprintengine-studio/data/run`.
    Expect: the directory `drwx------`, `owner-token` and `server.json`
    `-rw-------`. `ps -ef | grep -c "$(cat .../owner-token)"` finds only the
@@ -48,9 +48,9 @@ examples call it `build-box`, with a user `dev`.
    to build-box…"), the server is started again without a dialog (the key in
    ssh-agent), and the chat shows its whole history and takes a new message.
 5. Hang the server on build-box instead: `kill -STOP <pid>`, the same pid.
-   Expect: within half a minute Settings › Machines says "The Code Dog server on
+   Expect: within half a minute Settings › Machines says "The Build Dog server on
    build-box is running but not answering. Stop it there, or restart build-box.
-   Code Dog keeps trying." Code Dog does not start a second server beside it. Then
+   Build Dog keeps trying." Build Dog does not start a second server beside it. Then
    `kill -CONT <pid>`: the machine reads "Connected" again, on the same server.
 
 ## 3. The pane
@@ -87,10 +87,10 @@ examples call it `build-box`, with a user `dev`.
 ## 6. Upgrades and other versions
 
 1. With a server of this version running, connect from a newer build.
-   Expect: "Updating the Code Dog server on build-box from X to Y…", then
+   Expect: "Updating the Build Dog server on build-box from X to Y…", then
    "Connected"; a chat that was working there finished first (a minute at
    most).
-2. Connect again from the older build. Expect: "build-box runs Code Dog server
+2. Connect again from the older build. Expect: "build-box runs Build Dog server
    Y; this app is X. Update this app to use it." The server is not touched.
 3. Stop server on build-box, then Forget. Expect: the server gone from `ps`
    there; the machine gone from Settings; its chats still on build-box.

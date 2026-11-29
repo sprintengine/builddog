@@ -479,7 +479,7 @@ function printInfo(info) {
     console.log(`  ${desktop.name}`)
     console.log(`    CDP             ${desktop.cdp}`)
     console.log(
-      `    server          ${desktop.server}   (Code Dog's tailnet listener; ${desktop.tailnetAddress} on the stack's tailnet)`,
+      `    server          ${desktop.server}   (Build Dog's tailnet listener; ${desktop.tailnetAddress} on the stack's tailnet)`,
     )
     console.log(`    main inspector  ${desktop.mainInspector}`)
     console.log(`    shell           docker exec -it -u tester ${desktop.container} bash`)

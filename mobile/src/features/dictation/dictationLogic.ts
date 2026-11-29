@@ -280,8 +280,8 @@ export function dictationErrorMessage(code: string, platform: string): string | 
       return "Didn’t catch that. Tap the mic and speak.";
     case "not-allowed":
       return platform === "ios"
-        ? "Allow the microphone and speech recognition for Code Dog in Settings to dictate."
-        : "Allow the microphone for Code Dog in Settings to dictate.";
+        ? "Allow the microphone and speech recognition for Build Dog in Settings to dictate."
+        : "Allow the microphone for Build Dog in Settings to dictate.";
     case "service-not-allowed":
     case "language-not-supported":
       return platform === "ios"

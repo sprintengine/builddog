@@ -121,7 +121,7 @@ export function tierWords(tier: StudioCatalogueListing['tier']): string {
     case 'content':
       return 'Content only: nothing runs.'
     case 'declarative':
-      return 'Declarative: it adds what its extension.json says, and runs no code of its own in Code Dog.'
+      return 'Declarative: it adds what its extension.json says, and runs no code of its own in Build Dog.'
     case 'ui':
       return 'Draws its own surfaces in sandboxed frames.'
     case 'worker':
@@ -138,9 +138,9 @@ export function installState(
   | { kind: 'update'; version: string }
   | { kind: 'elsewhere' }
   | { kind: 'blocked'; words: string } {
-  if (listing.killed) return { kind: 'blocked', words: 'Removed by Code Dog’s kill list' }
+  if (listing.killed) return { kind: 'blocked', words: 'Removed by Build Dog’s kill list' }
   if (listing.installed && !listing.installed.fromHere) return { kind: 'elsewhere' }
-  if (!listing.installable) return { kind: 'blocked', words: `Needs Code Dog ${listing.needsStudio ?? 'newer'}` }
+  if (!listing.installable) return { kind: 'blocked', words: `Needs Build Dog ${listing.needsStudio ?? 'newer'}` }
   if (!listing.installed) return { kind: 'install' }
   return listing.installed.version === listing.version
     ? { kind: 'installed' }

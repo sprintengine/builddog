@@ -1,6 +1,6 @@
-# Code Dog server — design and phased plan
+# Build Dog server — design and phased plan
 
-Status: proposed, 2026-10-01. Phases 1 (the Electron seams), 2 (the Code Dog
+Status: proposed, 2026-10-01. Phases 1 (the Electron seams), 2 (the Build Dog
 RPC), 3 (the Electron-free core and the `studio-server` entry) and 4 (the chat
 view over the protocol, at first behind the `SPRINTENGINE_CHAT_TRANSPORT=studio`
 environment variable) have landed (section 13, "As
@@ -12,9 +12,9 @@ server out of process (behind the Advanced toggle at first; since 2026-11-25
 the only mode, with no in-process mode, toggle or fallback), a server inside
 each WSL distribution, SSH machines, and the web
 listener with its client (2026-10-03). Since 2026-11-13 every WSL distribution
-and SSH machine is an environment of its own, reached on the Code Dog protocol,
+and SSH machine is an environment of its own, reached on the Build Dog protocol,
 and since 2026-11-14 the tailnet's conversation lane is gone: a paired device
-speaks the Code Dog protocol too (`docs/compatibility.md`). Where this file
+speaks the Build Dog protocol too (`docs/compatibility.md`). Where this file
 describes the lane as a live wire, the WSL helper, or a phase as still to
 come, it is history. Phases 5 to 10 were replanned on 2026-10-02
 for a server with no browser and no canvas (section 1.1). This file replaces
@@ -25,7 +25,7 @@ them in the same change.
 
 ## 1. What is being built
 
-Code Dog becomes a headless **Code Dog server** that every client builds on
+Build Dog becomes a headless **Build Dog server** that every client builds on
 (owner direction 2026-10-01):
 
 - It runs on your own machine, inside a WSL distribution, or on a remote box
@@ -60,7 +60,7 @@ built on the server's machine access.
 | Nothing that renders                                                  | The browser pane, and on the web a view of the server's dev servers (section 8)                                 |
 
 Any attached client can offer **toolsets**. The server exposes them to agents
-through the Code Dog MCP gateway and forwards each call to the client that
+through the Build Dog MCP gateway and forwards each call to the client that
 offers it (section 6.3, and the phase 5 spec,
 [`studio-server/phase-5-client-tools.md`](studio-server/phase-5-client-tools.md)).
 With no client offering a toolset, agents work without it: a tool an agent
@@ -78,7 +78,7 @@ in WSL and on a minimal Linux box.
 | (a) Terminals          | Terminals are not served by the server, at least in v1. The focus is conversation/agent chat (owner ruling 2026-10-01).                                                                                                                                                                                                |
 | (b) Canvas             | The server owns the board data and the agent-facing gateway tools; clients render (owner ruling 2026-10-01). Narrowed by (f): the boards stay the server's, as files; the `canvas.*` tools and all rendering are the client's.                                                                                         |
 | (c) Panels             | The git panel, file explorer and editor are client renderings. v1 serves only the data chat needs: changed files, turn diffs, checkpoints and revert, attachments, @-mention file search, the workspace list. The full git panel and file explorer come later (owner ruling 2026-10-01).                               |
-| (d) WSL                | On Windows, the server runs inside the distribution on the pinned Linux Node Code Dog already installs. Agents, git and files are native Linux, with no per-process `wsl.exe` path translation. The Windows app connects over localhost. The same pinned-Node streaming serves SSH installs (owner ruling 2026-10-01). |
+| (d) WSL                | On Windows, the server runs inside the distribution on the pinned Linux Node Build Dog already installs. Agents, git and files are native Linux, with no per-process `wsl.exe` path translation. The Windows app connects over localhost. The same pinned-Node streaming serves SSH installs (owner ruling 2026-10-01). |
 | (e) Headless rendering | Superseded by (f). It said: the server has a headless mode for anything that needs rendering, with a headless Chromium for canvas boards and the agents' `browser.*` tools (owner ruling 2026-10-01).                                                                                                                  |
 | (f) A small server     | The server holds agents, conversations, tool routing, pairing and permissions, and raw machine access (files, git, diffs, workspaces). It has no browser and no canvas. Clients build the views and offer toolsets; the server routes agents' calls to them (owner ruling 2026-10-02, section 1.1).                    |
 
@@ -86,9 +86,9 @@ in WSL and on a minimal Linux box.
 
 **Goals**
 
-1. One process owns a machine's Code Dog data and agents, and any number of
+1. One process owns a machine's Build Dog data and agents, and any number of
    clients (desktop windows, browser tabs, the phone, SDK scripts, another
-   Code Dog) follow it at the same time without disagreeing.
+   Build Dog) follow it at the same time without disagreeing.
 2. A chat on a WSL distribution or a remote Linux box behaves exactly like a
    chat on this Mac: the agent, git and the files are all on that machine.
 3. The desktop keeps working at every step of the migration. No phase leaves
@@ -107,10 +107,10 @@ in WSL and on a minimal Linux box.
 **Non-goals for v1**
 
 - **Terminals on the server** (ruling a, superseded 2026-11-12 by the one-server
-  plan). The desktop's terminals are now served over the Code Dog protocol
+  plan). The desktop's terminals are now served over the Build Dog protocol
   (`terminal.*`, capability `terminals`), and its windows reach them only
   that way. The terminal runtime, the agent-state reporter's listener and the
-  launch service every terminal launch goes through are the Code Dog core's
+  launch service every terminal launch goes through are the Build Dog core's
   (`src/server/core/studio-agent-terminals.ts`), so the ptys run in the server
   in every mode: in Electron main in process, in the desktop's server out of
   process, under plain Node standalone. A server that cannot load the pty
@@ -236,7 +236,7 @@ document, the command catalog, @-mention search, history — are still direct
   retired in 2026-11) were the template for both the WSL server and the SSH
   bootstrap.
 - **`ConversationService`** (`conversation-service.ts`): a service object
-  with no IPC in it, which the Code Dog protocol's chat surface calls (the
+  with no IPC in it, which the Build Dog protocol's chat surface calls (the
   conversation IPC that once bound it to `ipcMain` is gone). Every domain that moves to the server
   gets this shape first.
 
@@ -248,7 +248,7 @@ host.
 ## 4. Process architecture
 
 ```
-               ┌──────────────────── Code Dog server (Node) ────────────────────┐
+               ┌──────────────────── Build Dog server (Node) ────────────────────┐
                │ StudioCore                                                      │
  desktop  ─┐   │  conversations · providers · checkpoints · thread index        │
  web tab  ─┼─► │  workspaces · files (read/list/search/watch/write) · git       │
@@ -367,7 +367,7 @@ Consequences:
   when it is the in-process core, so a module can check `host.supports` and
   degrade. Whether that is a host API bump is an open question (section 15).
 
-## 5. The Code Dog protocol
+## 5. The Build Dog protocol
 
 ### 5.1 Shape
 
@@ -467,7 +467,7 @@ grants on every frame.
 }
 ```
 
-- `STUDIO_PROTOCOL_VERSION` is an integer with a window of versions a Code Dog
+- `STUDIO_PROTOCOL_VERSION` is an integer with a window of versions a Build Dog
   still serves (`STUDIO_PROTOCOL_MIN_SUPPORTED`; both are 1 today, so the
   window is that one version), a peer outside it refused at the handshake by
   an error that names both numbers — the policy in `docs/compatibility.md`,
@@ -488,7 +488,7 @@ grants on every frame.
   listener's `health` route, generalised.
 - A client outside the window that asked to be kept (`update-session` in its
   hello, and a token) is answered with an `incompatible` frame instead of the
-  welcome: who the Code Dog is, which side is behind, and how it is updated
+  welcome: who the Build Dog is, which side is behind, and how it is updated
   (`self`: a desktop, through its app updater; `bootstrap`: a WSL or SSH server,
   by the desktop that installed it; `manual`). Its connection serves
   `update.status` and `update.start` (scope `environment:maintain`) and nothing
@@ -508,11 +508,11 @@ re-exports all of it, so a client imports one package. The conversation
 package was to stay the conversation lane on its own, the phone's subset, with
 its five pinned files untouched. Since the lane went (2026-11-14) it is the
 conversation contract alone, with no transport of its own, which every client
-reads through this protocol. The Code Dog protocol adds the connection around
+reads through this protocol. The Build Dog protocol adds the connection around
 the contract rather than growing inside it. In this repository the protocol's
 one bridging file re-exports the conversation package's source by path, and
 its build swaps that file for the published dependency; the pack check
-installs the tarballs together. New namespaces are new files in the Code Dog
+installs the tarballs together. New namespaces are new files in the Build Dog
 protocol package.
 
 `@sprintengine/agent-sdk` is the client library built on it, for Node and the
@@ -776,7 +776,7 @@ with `gh`'s own sign-in. A server with no `gh`, or not signed in, shows what it
 has as last read, and says nothing: a missing `gh` holds every read for five
 minutes, and nothing is reported as an error.
 
-**Watching ("ship it").** A chat's agent can ask Code Dog to babysit one of its
+**Watching ("ship it").** A chat's agent can ask Build Dog to babysit one of its
 GitHub pull requests with the gateway's `pull_request.watch`, and stop with
 `pull_request.unwatch` (the conversation is the calling agent's own, from the
 connection). A watched pull request is read on the same two-minute probe,
@@ -789,7 +789,7 @@ told: a check that newly failed, all required checks passed on the head, the
 branch behind or conflicting with its base, a review or comment from anyone
 but the pull request's author (approval and changes requested said as such),
 merged or closed. The news wakes the chat through the same send a resume after
-a usage limit takes, as one Code Dog message per wake (`origin` reason
+a usage limit takes, as one Build Dog message per wake (`origin` reason
 `pull-request-watch`), never into a running turn, a usage limit, or a settled
 or deleted chat (`pull-request-wakes.ts`). News the chat has not been told
 is stored on the row too, in the same write as the watch state that found it,
@@ -806,7 +806,7 @@ request carries `watch` (what it waits on) while it is watched.
 `pullRequests.noteWork`, `pullRequests.noteToolCall`, `pullRequests.link`,
 `pullRequests.unwatch` (capability `pull-request-watch`: the person's "Stop
 watching"), and the `pullRequests.changed` stream, which names what moved and
-never carries the lists. The desktop's sidebar reads rows through the window's Code Dog client;
+never carries the lists. The desktop's sidebar reads rows through the window's Build Dog client;
 the shell's own client forwards its terminal agents' calls and checkouts, and
 puts the lists the server answers on the terminal snapshot, which carries them
 to the peek and the tooltips as before.
@@ -975,9 +975,9 @@ A web tab cannot drive another page, so in v1 it offers no `browser` toolset;
 with only web clients attached, agents have no browser. The person still sees
 what an agent builds: the server's `previews` namespace passes a port on the
 server's loopback through to the browser, on an origin of its own, never the
-Code Dog web app's. The dev app is agent-written code; on Code Dog's origin it
+Build Dog web app's. The dev app is agent-written code; on Build Dog's origin it
 could read the person's session and drive the server. The preview origin has
-its own credential, Code Dog's cookies are stripped from what it forwards, and
+its own credential, Build Dog's cookies are stripped from what it forwards, and
 WebSocket upgrades (a dev server's hot reload) pass through. The phase 9 spec
 (section 3.6) has the details: which ports, the auth, the headers, the
 limits.
@@ -1012,7 +1012,7 @@ listeners, each optional, and no flag binds a public interface in v1:
 | ------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
 | **Owner socket**: `<dataDir>/run/studio.sock` (directory 0700, socket 0600), or a named pipe on Windows | the desktop shell, the SDK and scripts on the same host, an SSH tunnel's far end                  | the owner token, always, in `hello`                                                         |
 | **Loopback TCP**: `127.0.0.1:<port>`                                                                    | browser tabs on the same host, the Windows app reaching a server in WSL, an SSH tunnel's near end | ticket or session cookie; `Host` must be a loopback name; `Origin` must be the server's own |
-| **Tailnet**: the existing listener on the tailnet address                                               | the phone, other Code Dog desktops, a browser on another tailnet device                           | pairing, device tokens, scopes, Tailscale `whois` binding, tickets                          |
+| **Tailnet**: the existing listener on the tailnet address                                               | the phone, other Build Dog desktops, a browser on another tailnet device                           | pairing, device tokens, scopes, Tailscale `whois` binding, tickets                          |
 
 The owner token is required on the socket even though the file mode already
 keeps other users out, because a Windows named pipe's default ACL lets other
@@ -1047,7 +1047,7 @@ not part of v1.
   closes the app's connections at once, and a connection re-reads its grant
   before every frame it streams. One app holds at most eight connections.
 - **Scopes are not a sandbox.** On macOS and Linux a paired app runs as the
-  same OS user as Code Dog. It can read and write everything Code Dog can,
+  same OS user as Build Dog. It can read and write everything Build Dog can,
   `studio-local-apps.json` included, so it could grant itself a wider scope or
   ceiling, or run the agent CLIs itself. Scopes and ceilings protect against
   mistakes in a trusted app, and against a script given less than it could
@@ -1143,8 +1143,8 @@ version } }` on stdout once its listeners are bound, and
 This is what "a chat on WSL" becomes. (The table's "Today" column, and the
 helper this section still compares against, are history: the WSL helper was
 retired on 2026-11-14, its CLI detection and runs moving to the
-distribution's own Code Dog on the `environment-machine` capability, and every
-WSL chat is that Code Dog's. See `studio-server/phase-7-wsl-server.md`.)
+distribution's own Build Dog on the `environment-machine` capability, and every
+WSL chat is that Build Dog's. See `studio-server/phase-7-wsl-server.md`.)
 
 | Today                                                                                                               | With a server in WSL                                                        |
 | ------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
@@ -1188,7 +1188,7 @@ Terminals in WSL keep today's `wsl.exe` path in the shell (ruling a).
 
 The desktop drives the system `ssh`, using the person's `~/.ssh/config`,
 agent and keys. A password or passphrase prompt goes through an `SSH_ASKPASS`
-shim that asks in a Code Dog dialog.
+shim that asks in a Build Dog dialog.
 
 **Bootstrap** (one script per step, each a fresh `ssh <host> sh -s` exec, the
 same shape as the WSL install):
@@ -1237,7 +1237,7 @@ in `docs/design/studio-server/phase-8-ssh-remotes.md`.
 - **Version skew**: the protocol window decides compatibility (one version of
   slack, both numbers named). Inside the window, capabilities decide features,
   so a newer desktop on an older server simply hides what the server does not
-  advertise. Outside it, the environment shows "this machine runs Code Dog server
+  advertise. Outside it, the environment shows "this machine runs Build Dog server
   X, this app speaks Y–Z" with the action that fixes it.
 - Data migrations run when a new server version first opens a data directory,
   behind a copy of each file it rewrites, so a downgrade within the window can
@@ -1291,7 +1291,7 @@ and a paired machine's rows in the sidebar read the same status.
   with no `node_modules` (WSL, SSH), `--wsl` builds `out/wsl-server/`, whose
   `server.cjs` is CommonJS too, with every dependency inlined
   (`scripts/build-server.mjs`). No bundle is ESM._
-- Beside it: `resources/` (plugins, hooks, the Code Dog plugin, built-in skills,
+- Beside it: `resources/` (plugins, hooks, the Build Dog plugin, built-in skills,
   `automation/mcp-stdio-bridge.mjs`), the ripgrep binary for the target
   os/arch, and the web client (section 11), which carries the canvas worker
   page and its fonts for the web client's `canvas` toolset. The server itself
@@ -1410,7 +1410,7 @@ Each phase lands as reviewable commits on `feat/studio-agent-sdk`, leaves
   delivery publishes on the `ClientBus`, and the tailnet pairing notices go
   through the `Notifier`. `ripgrep-binary.ts` needed nothing.
 
-### Phase 2 — Code Dog RPC on the owner socket, in process; the agent SDK (M)
+### Phase 2 — Build Dog RPC on the owner socket, in process; the agent SDK (M)
 
 - **Scope.** `packages/conversation-protocol/src/studio/` (envelope, `hello` /
   `welcome`, method and scope tables, the `conversation` and `server`
@@ -1419,7 +1419,7 @@ Each phase lands as reviewable commits on `feat/studio-agent-sdk`, leaves
   `<userData>/run/`; `packages/agent-sdk/` (`@sprintengine/agent-sdk`: connect,
   hello, `conversations.create/follow/send/respond/interrupt`, resume, retry),
   with a pack check like the protocol's. `docs/compatibility.md` gains the
-  Code Dog protocol row. This is where the "local socket" the protocol README
+  Build Dog protocol row. This is where the "local socket" the protocol README
   promises arrives.
 - **Tests.** Protocol parsers and handshake window; router scope table
   completeness (a test, not only a type); a seam test driving a mock-provider
@@ -1452,7 +1452,7 @@ Each phase lands as reviewable commits on `feat/studio-agent-sdk`, leaves
   log under the `studio-client` connection kind. The service takes its data
   directory and version from the platform's `StudioPaths` and `AppIdentity`,
   and tells Settings about pairings on the `localApps.changed` protocol stream
-  (served to Code Dog's own desktop windows only, as all of `localApps.*` is). It seals nothing, so the synchronous `SecretCipher` does not bind
+  (served to Build Dog's own desktop windows only, as all of `localApps.*` is). It seals nothing, so the synchronous `SecretCipher` does not bind
   it: a paired app's token is kept only as a hash, and the owner token only in
   memory. It raises no notification, so no `onActivate` has to cross a socket.
 
@@ -1560,8 +1560,8 @@ rpcSocket, secrets}}` or `{"fatal":{code, message}}`; everything for a
     fails with "the WSL helper is not available in this process", and a chat's
     gateway entry is null for a WSL host. The server for a distribution runs
     inside it (phase 7). _Superseded on 2026-11-14: the helper and that
-    refusal are gone; a WSL chat is its distribution's own Code Dog's, which
-    the desktop reaches on the Code Dog protocol._
+    refusal are gone; a WSL chat is its distribution's own Build Dog's, which
+    the desktop reaches on the Build Dog protocol._
   - _Two cores on one data directory._ Every core takes
     `<dataDir>/run/studio.lock` (pid, host, a token; written whole under
     another name and linked into place, so a full disk leaves no half lock)
@@ -1687,14 +1687,14 @@ rpcSocket, secrets}}` or `{"fatal":{code, message}}`; everything for a
     core's `ConversationBackend`, never the runtime.
   - _The renderer._ `ConversationTransport` gains `startSession` and `revert`,
     and a sibling seam on every transport, `services`, carries what a chat
-    asks of its window's Code Dog whichever machine it runs on: providers,
+    asks of its window's Build Dog whichever machine it runs on: providers,
     files, a plan as a document and the command lists. The chat files call
     those instead of `window.api`. Each has an IPC and a protocol
     implementation with the same answers (`chatServices.ts`, `studioChat.ts`);
     the window's choice is `SPRINTENGINE_CHAT_TRANSPORT` (`studio`, else the
     IPC), read when a call is made behind one transport object. The window's
     client is the SDK's (`windowStudioClient`), bound to the environment it
-    first reached. A chat on the protocol says "Reconnecting to Code Dog" in
+    first reached. A chat on the protocol says "Reconnecting to Build Dog" in
     the composer tray when its connection has been down for a moment.
   - _The boundary._ `ChatViewErrorBoundary` wraps the local chat (AgentPanel)
     and a followed one (RemoteConversationPanel): a chat that throws stops in
@@ -1845,7 +1845,7 @@ It replaces "The render host (L)", withdrawn by ruling (f).
   read-only chat (an iframe route and a React component).
 - **Tests.** The web build in CI; the shim's missing-member report is empty for
   the chat route; cookie, ticket and origin tests on the server; a preview
-  with hot reload, and a preview that cannot reach Code Dog's cookies or API;
+  with hot reload, and a preview that cannot reach Build Dog's cookies or API;
   the canvas suite through the web client's toolset.
 - **Risks.** Renderer code that assumes Electron in ways the type guards do not
   catch; module asset origins; agent-written code on a preview origin.
@@ -1858,7 +1858,7 @@ It replaces "The render host (L)", withdrawn by ruling (f).
   tours, design; the tailnet conversation lane folded into the single
   multiplexed socket with the old lane kept for the phone's window.
   _Superseded on 2026-11-14: the lane went whole, with no window kept for the
-  phone; every paired device speaks the Code Dog protocol, and a build that
+  phone; every paired device speaks the Build Dog protocol, and a build that
   does not is told to update (tailnet transport 3)._
 - **Tests.** Per domain, the handler object tested directly and through the
   router.
@@ -1886,8 +1886,8 @@ It replaces "The render host (L)", withdrawn by ruling (f).
   stale. Their chats are not handed the gateway at all yet (R86); their
   terminal sessions are.
 - **Agent-written code on a preview origin** (phase 9). A dev app shown to a
-  web client runs in the person's browser; its origin is never Code Dog's, and
-  Code Dog's cookies never reach it (8.2).
+  web client runs in the person's browser; its origin is never Build Dog's, and
+  Build Dog's cookies never reach it (8.2).
 
 ## 15. Open questions for the owner
 

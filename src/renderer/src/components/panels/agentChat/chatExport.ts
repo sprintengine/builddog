@@ -78,7 +78,7 @@ export async function readStudioChatExport(
 ): Promise<ChatExportSource> {
   if (!client.supports(STUDIO_CHAT_EXPORT_CAPABILITY))
     throw new Error(
-      'This copy of Code Dog is older than this window and cannot export a chat. Update it, then try again.',
+      'This copy of Build Dog is older than this window and cannot export a chat. Update it, then try again.',
     )
   const exportId = randomId()
   const events: ChatExportSource['events'] = []

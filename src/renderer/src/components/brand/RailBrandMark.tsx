@@ -20,7 +20,7 @@ import type { AppUpdateState } from '../../../../shared/electron-api'
 import { REPOSITORY_URL } from '../../../../shared/releases-repo'
 import { IconButton } from '../ui/Buttons'
 import { Tooltip } from '../ui/Tooltip'
-import CodeDogMark from './CodeDogMark'
+import BuildDogMark from './BuildDogMark'
 
 type BuildIdentity = Pick<AppUpdateState, 'version' | 'channel' | 'buildChannel'>
 
@@ -83,10 +83,10 @@ export function RailBrandMark() {
         >
           {nightly ? (
             <span className="brand-night-tile flex size-control-sm items-center justify-center rounded-sm">
-              <CodeDogMark className="icon-lg" />
+              <BuildDogMark className="icon-lg" />
             </span>
           ) : (
-            <CodeDogMark className="icon-lg" />
+            <BuildDogMark className="icon-lg" />
           )}
         </IconButton>
       </Tooltip>

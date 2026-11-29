@@ -42,11 +42,11 @@ export type StudioWorkspaceSyncHandlerOptions<A extends Asking = Asking> = {
   mayName(folder: string, asking: A): Promise<boolean>
 }
 
-const UNKNOWN_FOLDER = 'A browser on the tailnet starts a chat only in a folder Code Dog already has.'
+const UNKNOWN_FOLDER = 'A browser on the tailnet starts a chat only in a folder Build Dog already has.'
 const NO_PROJECT_DESKTOP_ONLY = 'A chat without a project is started from the desktop app.'
 
 const unserved = (method: StudioWorkspaceSyncMethod) =>
-  ({ ok: false, error: { code: 'unavailable', message: `This Code Dog does not serve ${method}.` } }) as const
+  ({ ok: false, error: { code: 'unavailable', message: `This Build Dog does not serve ${method}.` } }) as const
 const desktopOnly = (message: string) => ({ ok: false, error: { code: 'unavailable', message } }) as const
 const refused = (message: string) => ({ ok: false, error: { code: 'invalid_params', message } }) as const
 const ok = <R>(result: R): Answer<R> => ({ ok: true, result })

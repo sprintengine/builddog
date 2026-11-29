@@ -1,7 +1,7 @@
 {
   "name": "@sprintengine/conversation-protocol",
   "version": "0.3.0",
-  "description": "The conversation contract Code Dog speaks to everything that follows or drives its chats: events, commands, frames, capabilities and their validators.",
+  "description": "The conversation contract Build Dog speaks to everything that follows or drives its chats: events, commands, frames, capabilities and their validators.",
   "license": "MIT",
   "type": "module",
   "repository": {

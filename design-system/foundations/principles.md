@@ -3,7 +3,7 @@
 The rules this system enforces that tokens alone cannot. Tokens decide what a
 value is; these decide when you are allowed to reach for it.
 
-This file is the authority on how Code Dog looks. Where it and your
+This file is the authority on how Build Dog looks. Where it and your
 instincts disagree, it wins. Where it is silent, decide, and add the rule here.
 
 ## Restraint
@@ -492,8 +492,8 @@ a consequence the user cannot see (where a file will be written), or a fact
 they cannot infer (which project this adopted as its home).
 
 **The product does not name itself.** UI copy never says the application's
-name. "Code Dog will run this command", "cannot be undone from
-Code Dog", "while Code Dog is open" — every one of these
+name. "Build Dog will run this command", "cannot be undone from
+Build Dog", "while Build Dog is open" — every one of these
 is the app narrating itself in the third person, and no serious product does
 it. Write the sentence without the name: "Will run:", "cannot be undone from
 here", "while the app is open". The name belongs in exactly four places: the
@@ -740,7 +740,7 @@ walks. Its anatomy:
    person arrives.
 10. **The Settings gear counts the updates waiting inside Settings** (owner
    ruling 2026-09-25): an agent CLI behind its release, and a newer
-   Code Dog. The same corner counter, and the same count follows the
+   Build Dog. The same corner counter, and the same count follows the
    person in — onto General or Agents in the Settings nav, onto the machine's
    segment on the Agents switcher, and beside the CLI row's Update button (the
    badge entry, "In Settings"). Unlike news, opening Settings reads nothing: an

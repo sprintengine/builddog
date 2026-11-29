@@ -24,7 +24,7 @@ import type { ScheduledAgentsStore, ScheduledRunRecord } from './store'
 
 /** What a repeating schedule's run says when the process stopped before its chat was made. */
 export const RUN_CUT_OFF =
-  'Code Dog stopped before this run could start its chat. Nothing was sent; the schedule runs again at its next time.'
+  'Build Dog stopped before this run could start its chat. Nothing was sent; the schedule runs again at its next time.'
 
 export type ScheduledRunChat = { workspaceId: string; agentId: string }
 
@@ -106,7 +106,7 @@ async function finish(
         deps.outcomes.firstSendFailed(
           record.scheduledAgentId,
           chat.workspaceId,
-          `The first message of a run cut off by Code Dog stopping could not be sent: ${sent.message}`,
+          `The first message of a run cut off by Build Dog stopping could not be sent: ${sent.message}`,
         )
       await deps.store.endRun(commandId)
     })

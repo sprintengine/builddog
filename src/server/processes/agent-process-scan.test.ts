@@ -373,13 +373,13 @@ test('a look-alike inside another value does not tag a process, and two disagree
 
 test('the app is its own program under the name it has and the one an updated install still runs from', () => {
   for (const command of [
-    '/Applications/Code Dog.app/Contents/MacOS/Code Dog',
-    '/Applications/Code Dog.app/Contents/Frameworks/Code Dog Helper (Renderer).app/Contents/MacOS/Code Dog Helper (Renderer) --type=renderer',
-    '/Applications/SprintEngine Studio.app/Contents/MacOS/Code Dog',
+    '/Applications/Build Dog.app/Contents/MacOS/Build Dog',
+    '/Applications/Build Dog.app/Contents/Frameworks/Build Dog Helper (Renderer).app/Contents/MacOS/Build Dog Helper (Renderer) --type=renderer',
+    '/Applications/SprintEngine Studio.app/Contents/MacOS/Build Dog',
     STUDIO_BIN,
-    'C:\\Users\\dev\\AppData\\Local\\Programs\\SprintEngine Studio\\Code Dog.exe',
-    'C:\\Users\\dev\\AppData\\Local\\Programs\\Code Dog\\Code Dog.exe --type=gpu-process',
-    '/home/dev/Applications/code-dog/sprintengine-studio',
+    'C:\\Users\\dev\\AppData\\Local\\Programs\\SprintEngine Studio\\Build Dog.exe',
+    'C:\\Users\\dev\\AppData\\Local\\Programs\\Build Dog\\Build Dog.exe --type=gpu-process',
+    '/home/dev/Applications/build-dog/sprintengine-studio',
   ]) {
     assert.equal(isStudioAppCommand(command), true, command)
   }

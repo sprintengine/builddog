@@ -26,7 +26,7 @@ function commandId(): string {
 
 async function served() {
   const client = await windowStudioClient()
-  if (!client.supports(STUDIO_WEB_DEVICES_CAPABILITY)) throw new Error('This copy of Code Dog runs no web listener.')
+  if (!client.supports(STUDIO_WEB_DEVICES_CAPABILITY)) throw new Error('This copy of Build Dog runs no web listener.')
   return client
 }
 

@@ -93,17 +93,17 @@ export function headlessUpdates(envelope: Pick<ServerBootstrapEnvelope, 'wsl' | 
   if (envelope.wsl)
     return externalStudioUpdates(
       'bootstrap',
-      'This Code Dog server runs inside WSL, and Code Dog on the Windows PC that started it updates it. Update the app on that PC, and it starts the new server.',
+      'This Build Dog server runs inside WSL, and Build Dog on the Windows PC that started it updates it. Update the app on that PC, and it starts the new server.',
     )
   if (!envelope.detached) return externalStudioUpdates('manual', MANUAL_UPDATE_WORDS)
   if (envelope.detached.origin !== 'bootstrap')
     return externalStudioUpdates(
       'manual',
-      `This Code Dog server was started by ${envelope.detached.origin}. Update Code Dog on its machine and restart that service, or stop it and let a desktop start its own.`,
+      `This Build Dog server was started by ${envelope.detached.origin}. Update Build Dog on its machine and restart that service, or stop it and let a desktop start its own.`,
     )
   return externalStudioUpdates(
     'bootstrap',
-    'This Code Dog server was installed over SSH by Code Dog on a desktop. Update the app on that desktop, and it updates this server when it next connects.',
+    'This Build Dog server was installed over SSH by Build Dog on a desktop. Update the app on that desktop, and it updates this server when it next connects.',
   )
 }
 
@@ -216,7 +216,7 @@ export const startHeadlessServer: ServerStart = async ({ envelope, log, requestE
     ...serverOptions,
     // The desktop opened this directory and took its lock: it is the one
     // writer now, and this server leaves saying so.
-    onDataDirLost: () => requestExit(SERVER_EXIT.dataDirBusy, 'Code Dog opened this data directory; stopping.'),
+    onDataDirLost: () => requestExit(SERVER_EXIT.dataDirBusy, 'Build Dog opened this data directory; stopping.'),
   })
 
   let doors: FrontDoorListeners | null = null

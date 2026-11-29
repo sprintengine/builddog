@@ -45,7 +45,7 @@ const WHAT_IT_GIVES =
 /** The one instruction a chat with the gateway is given about worktrees. */
 export function worktreeLeaseInstruction(tools: WorktreeLeaseToolNames): string {
   return (
-    `To work in a separate git worktree, call the Code Dog tool ${leaseAndRelease(tools)} ` +
+    `To work in a separate git worktree, call the Build Dog tool ${leaseAndRelease(tools)} ` +
     `instead of running \`git worktree add\`: ${WHAT_IT_GIVES}`
   )
 }
@@ -53,7 +53,7 @@ export function worktreeLeaseInstruction(tools: WorktreeLeaseToolNames): string 
 /** What a Claude chat's first `git worktree add` is answered with, in place of running it. */
 export function worktreeLeaseRedirect(tools: WorktreeLeaseToolNames): string {
   return (
-    `Code Dog did not run this. To work in a separate git worktree, call ${leaseAndRelease(tools)} ` +
+    `Build Dog did not run this. To work in a separate git worktree, call ${leaseAndRelease(tools)} ` +
     `instead: ${WHAT_IT_GIVES} If the person explicitly asked for \`git worktree add\`, or the worktree is of ` +
     'another repository, run the same command again and it will go through.'
   )

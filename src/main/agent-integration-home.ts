@@ -155,9 +155,9 @@ export async function writeSkillPlugin(dir: string, skillId: string, sourceDir: 
     `${JSON.stringify(
       {
         name: launchSkillPluginName(skillId),
-        description: `The ${skillId} skill, for the one Code Dog launch that invokes it.`,
+        description: `The ${skillId} skill, for the one Build Dog launch that invokes it.`,
         version: '1.0.0',
-        author: { name: 'Code Dog' },
+        author: { name: 'Build Dog' },
       },
       null,
       2,
@@ -239,7 +239,7 @@ export async function ensureAgentIntegrationHome(
   options: EnsureAgentIntegrationHomeOptions,
 ): Promise<{ ok: true; home: AgentIntegrationHome } | { ok: false; message: string }> {
   const templateRoot = options.templateRoot
-  if (!templateRoot) return { ok: false, message: 'The Code Dog plugin did not ship with this build.' }
+  if (!templateRoot) return { ok: false, message: 'The Build Dog plugin did not ship with this build.' }
   const reporterSourcePath = options.reporterSourcePath
   if (!reporterSourcePath || !existsSync(reporterSourcePath)) {
     return { ok: false, message: 'The agent-state reporter did not ship with this build.' }

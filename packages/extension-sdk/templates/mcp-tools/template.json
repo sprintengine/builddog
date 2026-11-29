@@ -1,7 +1,7 @@
 {
   "id": "mcp-tools",
   "title": "MCP tools",
-  "summary": "A worker serving tools any agent in a workspace can call through Code Dog's MCP server.",
+  "summary": "A worker serving tools any agent in a workspace can call through Build Dog's MCP server.",
   "permissions": [
     "tools:contribute",
     "workspace:read"

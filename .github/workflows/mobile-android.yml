@@ -189,7 +189,7 @@ jobs:
       - name: Upload the signed APK
         uses: actions/upload-artifact@v7
         with:
-          name: Code-Dog-mobile-android-release-${{ github.sha }}
+          name: Build-Dog-mobile-android-release-${{ github.sha }}
           path: signed/app-release.apk
           if-no-files-found: error
           overwrite: true
@@ -214,7 +214,7 @@ jobs:
       - name: Download the signed APK
         uses: actions/download-artifact@v8
         with:
-          name: Code-Dog-mobile-android-release-${{ github.sha }}
+          name: Build-Dog-mobile-android-release-${{ github.sha }}
           path: apk
 
       - name: Write the manifest
@@ -263,7 +263,7 @@ jobs:
           notes="The phone app's build of main, for its in-app updater. Not a desktop release: nothing in the desktop's update path reads it. Every push to main replaces the APK and android-update.json here; this tag is never moved, and android-update.json names the commit and the APK's SHA-256."
           if ! gh release view "$TAG" --repo "$REPO" >/dev/null 2>&1; then
             gh release create "$TAG" --repo "$REPO" --target "$SHA" --prerelease --latest=false \
-              --title "Code Dog for Android (main)" --notes "$notes"
+              --title "Build Dog for Android (main)" --notes "$notes"
           fi
           state="$(gh release view "$TAG" --repo "$REPO" --json isPrerelease,isDraft,tagName)"
           if ! jq -e --arg tag "$TAG" '.isPrerelease == true and .isDraft == false and .tagName == $tag' <<<"$state" >/dev/null; then

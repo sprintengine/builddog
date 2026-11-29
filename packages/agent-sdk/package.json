@@ -1,7 +1,7 @@
 {
   "name": "@sprintengine/agent-sdk",
   "version": "0.1.0",
-  "description": "Drive Code Dog's agents from your own code: start chats, follow them as they run, answer their approvals and questions, over Code Dog's local socket or in process.",
+  "description": "Drive Build Dog's agents from your own code: start chats, follow them as they run, answer their approvals and questions, over Build Dog's local socket or in process.",
   "license": "MIT",
   "type": "module",
   "repository": {

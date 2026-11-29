@@ -11,7 +11,7 @@ import { STUDIO_MCP_SERVER_ID } from '../../../../../shared/product-identity'
 import { useWorkspaceStore } from '../../../store/workspaceStore'
 import { ensureSkillForAgent } from '../../../utils/skillInvocation'
 import { CheckIcon } from '../../AppIcons'
-import CodeDogMark from '../../brand/CodeDogMark'
+import BuildDogMark from '../../brand/BuildDogMark'
 import { sourceAvatarUrl } from '../globalSurface/extensions/catalogue/SourceAvatar'
 import { EXTENSIONS_BROWSE_DEEPLINK } from '../../settings/extensionsRoute'
 import { EXTENSIONS_DRAWER_VIEWS } from '../globalSurface/extensions/extensionsSurfaceTarget'
@@ -860,11 +860,11 @@ const ROW_ICON_SIZE = 20
 function RowIcon({ row, sourceRepo }: { row: PickerRow; sourceRepo?: Pick<SkillSource, 'kind' | 'repo'> }) {
   if (row.kind === 'mcp') {
     if (row.state === 'included')
-      return <ExtensionIcon name={row.name} size={ROW_ICON_SIZE} mark={<CodeDogMark className="icon-sm" />} />
+      return <ExtensionIcon name={row.name} size={ROW_ICON_SIZE} mark={<BuildDogMark className="icon-sm" />} />
     return <ExtensionIcon slug={mcpIconSlug(row.id)} name={row.name} icon={row.icon} size={ROW_ICON_SIZE} />
   }
   if (row.skill.source === 'builtin')
-    return <ExtensionIcon name={row.skill.name} size={ROW_ICON_SIZE} mark={<CodeDogMark className="icon-sm" />} />
+    return <ExtensionIcon name={row.skill.name} size={ROW_ICON_SIZE} mark={<BuildDogMark className="icon-sm" />} />
   const avatar = sourceRepo ? sourceAvatarUrl(sourceRepo, ROW_ICON_SIZE) : null
   return (
     <ExtensionIcon name={row.skill.name} size={ROW_ICON_SIZE} {...(avatar ? { icon: avatar, iconPlated: true } : {})} />

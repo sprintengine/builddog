@@ -62,7 +62,7 @@ test('the installed extensions and what they add to a client are read under exte
   const report = STUDIO_MODULES_METHODS['extension.reportRegistry']
   assert.equal(report.scope, null)
   assert.equal(report.owner, STUDIO_MODULES_REPORT_OWNER)
-  assert.match(STUDIO_MODULES_REPORT_OWNER, /this Code Dog’s own window/)
+  assert.match(STUDIO_MODULES_REPORT_OWNER, /this Build Dog’s own window/)
   assert.equal(report.capability, STUDIO_EXTENSION_HOST_CAPABILITY)
   assert.equal(
     authorizeStudioMethod({ owner: false, scopes: [...STUDIO_SCOPES] }, 'extension.reportRegistry').ok,

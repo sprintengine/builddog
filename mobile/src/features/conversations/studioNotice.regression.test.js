@@ -39,12 +39,13 @@ test("the row leaves out the name Studio's words open with, and nothing else", (
   assert.equal(withoutStudioNoticePrefix("[SprintEngine] hello"), "[SprintEngine] hello");
 });
 
-test("a notice from before the product was renamed loses its old name too", () => {
-  assert.equal(STUDIO_NOTICE_PREFIX, "[Code Dog]");
+test("a notice sent under an earlier name loses that name too", () => {
+  assert.equal(STUDIO_NOTICE_PREFIX, "[Build Dog]");
   assert.equal(
     withoutStudioNoticePrefix("[SprintEngine Studio] Continue where you left off — your usage limit has reset."),
     "Continue where you left off — your usage limit has reset.",
   );
+  assert.equal(withoutStudioNoticePrefix("[Code Dog] Continue where you left off."), "Continue where you left off.");
 });
 
 test("Studio's message is its own row, never the person's bubble", () => {

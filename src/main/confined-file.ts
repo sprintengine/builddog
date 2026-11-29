@@ -39,10 +39,10 @@ import { withFileWriteTurn } from './file-write-queue'
 // none.
 
 export const CONFINED_FILE_CHANGED =
-  'That file was replaced by a link while Code Dog opened it, so Code Dog did not touch it. Try again.'
+  'That file was replaced by a link while Build Dog opened it, so Build Dog did not touch it. Try again.'
 
 export const CONFINED_FILE_LINKED =
-  'That file has a second name elsewhere on this disk (a hard link), so Code Dog did not touch it.'
+  'That file has a second name elsewhere on this disk (a hard link), so Build Dog did not touch it.'
 
 /** The most a confined read takes unless its caller says otherwise: what a project file read gives a client. */
 export const CONFINED_READ_MAX_BYTES = 1024 * 1024
@@ -66,7 +66,7 @@ class ConfinedFileLinked extends Error {
 class ConfinedFileTooLarge extends Error {
   readonly code = 'ECONFINEDTOOLARGE'
   constructor(verb: 'reads' | 'writes', bytes: number, limit: number) {
-    super(`That file is ${describeBytes(bytes)}, over the ${describeBytes(limit)} Code Dog ${verb} here.`)
+    super(`That file is ${describeBytes(bytes)}, over the ${describeBytes(limit)} Build Dog ${verb} here.`)
   }
 }
 

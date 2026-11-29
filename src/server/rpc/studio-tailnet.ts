@@ -111,7 +111,7 @@ export type StudioTailnetHandlerOptions = {
 
 const unserved = (method: Method): Refused => ({
   ok: false,
-  error: { code: 'unavailable', message: `This Code Dog does not serve ${method}.` },
+  error: { code: 'unavailable', message: `This Build Dog does not serve ${method}.` },
 })
 
 function ok<T>(result: T): { ok: true; result: T } {

@@ -107,7 +107,7 @@ test('parseExtensionSignature refuses what is not an extension.sig', () => {
   }
   refused('{ not json', /is not JSON/)
   refused([], /must be a JSON object/)
-  refused({ ...good, algorithm: 'ed25519' }, /a field Code Dog does not read: algorithm/)
+  refused({ ...good, algorithm: 'ed25519' }, /a field Build Dog does not read: algorithm/)
   refused({ ...good, publicKey: 'not base64!' }, /publicKey must be base64/)
   refused({ ...good, signature: 42 }, /signature must be base64/)
   refused({ ...good, files: ['extension.json'] }, /files must map each path/)

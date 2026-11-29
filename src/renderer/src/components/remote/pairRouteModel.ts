@@ -29,7 +29,7 @@ export function pairRoute(machine: TailnetMachine): PairRoute {
   // "Asleep", not "offline" — a machine that is switched off is not in an
   // error state, and the row is already dimmed to say so.
   if (!machine.online) return { route: 'unavailable', reason: 'Asleep' }
-  if (!machine.studio) return { route: 'unavailable', reason: "Code Dog isn't answering — turn on Remote there" }
+  if (!machine.studio) return { route: 'unavailable', reason: "Build Dog isn't answering — turn on Remote there" }
   return { route: 'ask' }
 }
 

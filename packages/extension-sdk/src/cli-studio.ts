@@ -44,8 +44,8 @@ function infoPath(dataDir?: string): string | null {
 }
 
 const notRunning = (detail: string) =>
-  new CliError('studio_unavailable', `No running Code Dog could be reached: ${detail}`, undefined, [
-    'Start Code Dog on this machine, or pass --data-dir <its data folder> for another profile.',
+  new CliError('studio_unavailable', `No running Build Dog could be reached: ${detail}`, undefined, [
+    'Start Build Dog on this machine, or pass --data-dir <its data folder> for another profile.',
   ])
 
 export type StudioTools = {
@@ -101,7 +101,7 @@ export async function connectStudio(options: { dataDir?: string } = {}): Promise
       pending.delete(message.id)
       clearTimeout(waiting.timer)
       if (message.error)
-        waiting.reject(new CliError('unavailable', message.error.message ?? 'Code Dog refused the call.'))
+        waiting.reject(new CliError('unavailable', message.error.message ?? 'Build Dog refused the call.'))
       else waiting.resolve(message.result)
     }
   })
@@ -123,7 +123,7 @@ export async function connectStudio(options: { dataDir?: string } = {}): Promise
       const id = nextId++
       const timer = setTimeout(() => {
         pending.delete(id)
-        reject(new CliError('unavailable', `Code Dog did not answer ${method} within ${timeoutMs / 1000}s.`))
+        reject(new CliError('unavailable', `Build Dog did not answer ${method} within ${timeoutMs / 1000}s.`))
       }, timeoutMs)
       pending.set(id, { resolve, reject, timer })
       write({ id, method, params })

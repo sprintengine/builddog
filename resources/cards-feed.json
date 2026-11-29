@@ -7,7 +7,7 @@
       "kind": "plugin",
       "hero": true,
       "title": "Find plugins for your agents",
-      "dek": "Browse what Code Dog's marketplace offers: agent CLIs to add, and the extensions built for them.",
+      "dek": "Browse what Build Dog's marketplace offers: agent CLIs to add, and the extensions built for them.",
       "art": "braces",
       "publishedAt": "2026-11-12",
       "go": [

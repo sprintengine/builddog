@@ -84,9 +84,9 @@ const FAILURES_BEFORE_PAUSE = 2
 const PAUSE_MS = 10 * 60_000
 const MAX_PAUSE_MS = 80 * 60_000
 const IDENTITY = {
-  GIT_AUTHOR_NAME: 'Code Dog',
+  GIT_AUTHOR_NAME: 'Build Dog',
   GIT_AUTHOR_EMAIL: 'studio@example.com',
-  GIT_COMMITTER_NAME: 'Code Dog',
+  GIT_COMMITTER_NAME: 'Build Dog',
   GIT_COMMITTER_EMAIL: 'studio@example.com',
 }
 

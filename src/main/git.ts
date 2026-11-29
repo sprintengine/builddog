@@ -1077,7 +1077,7 @@ export async function unlockAgentGitWorktree(
   if (!worktree.agentLock) {
     return {
       ok: false,
-      message: 'This lock was not placed by Code Dog. Unlock it with git worktree unlock.',
+      message: 'This lock was not placed by Build Dog. Unlock it with git worktree unlock.',
     }
   }
   const result = await unlockWorktree(root.data, worktree.path)

@@ -229,7 +229,7 @@ export function createStudioPluginService(options: StudioPluginServiceOptions): 
       // The decision still stands for this run; only the record failed. Say so
       // rather than silently re-answering on every open.
       warn(
-        'Code Dog plugin acknowledgement not recorded',
+        'Build Dog plugin acknowledgement not recorded',
         'The hook acknowledgement for the built-in plugin could not be written, so it will be answered again next run.',
         describe(error),
       )
@@ -242,8 +242,8 @@ export function createStudioPluginService(options: StudioPluginServiceOptions): 
     const version = await bundledVersion()
     if (version === '') {
       warn(
-        'Code Dog plugin missing from this build',
-        'The built-in Code Dog plugin did not ship with this build, so no workspace receives it.',
+        'Build Dog plugin missing from this build',
+        'The built-in Build Dog plugin did not ship with this build, so no workspace receives it.',
       )
       return
     }
@@ -273,7 +273,7 @@ export function createStudioPluginService(options: StudioPluginServiceOptions): 
           level: 'info',
           title: 'Workspace tidied',
           message:
-            'Code Dog now passes its skills and agent-state hook to Claude at launch, so the copies in this workspace were removed.',
+            'Build Dog now passes its skills and agent-state hook to Claude at launch, so the copies in this workspace were removed.',
           details: removed.join(', '),
         })
       }
@@ -287,7 +287,7 @@ export function createStudioPluginService(options: StudioPluginServiceOptions): 
       options.logDiagnostic?.({
         level: 'info',
         title: 'Workspace tidied',
-        message: 'Skills Code Dog no longer ships were removed from this workspace.',
+        message: 'Skills Build Dog no longer ships were removed from this workspace.',
         details: retired.join(', '),
       })
     }
@@ -330,10 +330,10 @@ export function createStudioPluginService(options: StudioPluginServiceOptions): 
       },
     })
     if (!result.ok) {
-      warn('Code Dog plugin install failed', result.message)
+      warn('Build Dog plugin install failed', result.message)
       return
     }
-    for (const warning of result.warnings) warn('Code Dog plugin install warning', warning)
+    for (const warning of result.warnings) warn('Build Dog plugin install warning', warning)
     done.set(key, {
       workspaceRoot,
       version: result.version,
@@ -367,7 +367,7 @@ export function createStudioPluginService(options: StudioPluginServiceOptions): 
       root,
       next.catch(() => {}),
     )
-    await next.catch((error) => warn('Code Dog plugin install threw', describe(error)))
+    await next.catch((error) => warn('Build Dog plugin install threw', describe(error)))
   }
 
   return {

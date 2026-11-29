@@ -38,7 +38,7 @@ function shown(module: ThirdPartyModuleView): HTMLElement {
 test('an extension that replaces an action lists it, with a switch that is on until the person turns it off', () => {
   const page = shown(view([{ id: 'notes.back', title: 'Back through notes', replaces: 'workspace.history.back' }]))
   expect(page.textContent).toContain('Back through notes runs in place of Go back (recent workspace)')
-  expect(page.textContent).toContain('Let it take over Code Dog’s actions')
+  expect(page.textContent).toContain('Let it take over Build Dog’s actions')
   const toggle = page.querySelector<HTMLElement>('[role="switch"]')!
   expect(toggle.getAttribute('aria-checked')).toBe('true')
   expect(extensionTakesOver('acme.notes')).toBe(true)

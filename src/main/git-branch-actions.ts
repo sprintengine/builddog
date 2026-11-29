@@ -155,7 +155,7 @@ export async function pullGitBranchWithStash(repoRoot: string): Promise<GitComma
       'push',
       '--include-untracked',
       '-m',
-      'Code Dog auto-stash before pull',
+      'Build Dog auto-stash before pull',
     ])
     appendGitCommandOutput(outputs, 'stash', stashResult)
     if (!stashResult.ok) return stashResult

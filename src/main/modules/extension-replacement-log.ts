@@ -95,7 +95,7 @@ export function noteReplacementLosers(
         kind: 'log',
         source: 'studio',
         level: 'warn',
-        message: `"${loser.command}" does not run in place of Code Dog's "${action}": ${winner!.key}, installed first, replaces it. Yours runs only while that one does not.`,
+        message: `"${loser.command}" does not run in place of Build Dog's "${action}": ${winner!.key}, installed first, replaces it. Yours runs only while that one does not.`,
       })
     }
   }
@@ -151,7 +151,7 @@ export async function watchReplacementCall<T extends { ok: boolean; message?: st
       kind: 'log',
       source: 'studio',
       level: 'warn',
-      message: `Code Dog ran its own "${action}": "${request.method}" ${why.replace(/[.\s]+$/u, '')}.`,
+      message: `Build Dog ran its own "${action}": "${request.method}" ${why.replace(/[.\s]+$/u, '')}.`,
     })
   }
   const timer = setTimeout(

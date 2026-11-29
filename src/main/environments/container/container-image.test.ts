@@ -67,7 +67,7 @@ test('an agent set up in Studio is found by the command it runs, and one with no
   assert.deepEqual(image.refused, [
     {
       cli: 'Desktop Agent',
-      why: 'Desktop Agent has no Linux build Code Dog can install, so a container cannot run it.',
+      why: 'Desktop Agent has no Linux build Build Dog can install, so a container cannot run it.',
     },
   ])
 })

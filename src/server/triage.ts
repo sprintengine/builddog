@@ -54,7 +54,14 @@ export function triageLogDirectories(input: {
       : input.platform === 'win32'
         ? win32.join(input.env.APPDATA?.trim() || win32.join(input.home, 'AppData', 'Roaming'), app, 'logs')
         : posix.join(input.env.XDG_CONFIG_HOME?.trim() || posix.join(input.home, '.config'), app, 'logs')
-  return [...new Set([desktop('SprintEngine Studio'), desktop(STUDIO_PRODUCT_NAME), input.serverLogsDir])]
+  return [
+    ...new Set([
+      desktop('SprintEngine Studio'),
+      desktop('Code Dog'),
+      desktop(STUDIO_PRODUCT_NAME),
+      input.serverLogsDir,
+    ]),
+  ]
 }
 
 /** A string with this computer's home folder written `~`, and its secrets redacted. */
@@ -112,12 +119,12 @@ export async function readTriageEntries(
 /** What the agent is asked, with the facts and the entries in it. */
 export function triagePrompt(facts: TriageFacts, entries: readonly string[]): string {
   return [
-    'You are helping someone work out what is wrong with their Code Dog install, an Electron app that runs agent CLIs (Claude Code, Codex and others) in chats and terminals.',
-    'Below are the versions on this computer and the newest entries from the diagnostics log Code Dog writes. Read them, say what looks wrong and why, most likely cause first, and suggest the steps to fix it. Ask before running any command that changes something; reading and checking is fine.',
+    'You are helping someone work out what is wrong with their Build Dog install, an Electron app that runs agent CLIs (Claude Code, Codex and others) in chats and terminals.',
+    'Below are the versions on this computer and the newest entries from the diagnostics log Build Dog writes. Read them, say what looks wrong and why, most likely cause first, and suggest the steps to fix it. Ask before running any command that changes something; reading and checking is fine.',
     'If nothing in the log points at a problem, say so, and ask the person what they saw.',
     '',
     '## This computer',
-    `- Code Dog ${facts.studioVersion}`,
+    `- Build Dog ${facts.studioVersion}`,
     `- Node ${facts.node}`,
     `- ${facts.platform} ${facts.osRelease} (${facts.arch})`,
     '',

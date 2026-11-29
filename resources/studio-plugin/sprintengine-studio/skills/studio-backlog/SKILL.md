@@ -1,6 +1,6 @@
 ---
 name: studio-backlog
-description: Read, triage, update and hand out Code Dog Backlog items and epics through the backlog_* tools. Use when asked to survey or triage the backlog, to pick up or work a backlog item, to set an item's status or triage axes, to record which agent is working an item, to repair a broken item file, or when a prompt names a path under backlog/.
+description: Read, triage, update and hand out Build Dog Backlog items and epics through the backlog_* tools. Use when asked to survey or triage the backlog, to pick up or work a backlog item, to set an item's status or triage axes, to record which agent is working an item, to repair a broken item file, or when a prompt names a path under backlog/.
 ---
 
 # Backlog

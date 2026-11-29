@@ -87,14 +87,14 @@ export const STUDIO_AREA_SKILLS: readonly StudioAreaSkill[] = [
     id: 'studio-extensions',
     name: 'Extensions',
     gives:
-      'Teaches agents to build, debug and ship a Code Dog extension: the no-build dev loop, approvals and the guide.',
+      'Teaches agents to build, debug and ship a Build Dog extension: the no-build dev loop, approvals and the guide.',
     surface: 'settings',
   },
   {
     id: 'studio-ship',
     name: 'Ship it',
     gives:
-      'When you say “ship it”, agents push, open the pull request, set it to merge, and have Code Dog watch it until it lands.',
+      'When you say “ship it”, agents push, open the pull request, set it to merge, and have Build Dog watch it until it lands.',
     surface: 'settings',
     onByDefault: true,
   },

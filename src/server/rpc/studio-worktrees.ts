@@ -66,13 +66,13 @@ export function createStudioWorktreesHandlers(options: StudioWorktreesHandlerOpt
   const { worktrees } = options
 
   async function answer(method: StudioWorktreesMethod, raw: Record<string, unknown>, asking: Asking) {
-    if (!worktrees) return refuse('unavailable', `This Code Dog does not serve ${method}.`)
+    if (!worktrees) return refuse('unavailable', `This Build Dog does not serve ${method}.`)
     const { commandId: _commandId, ...asked } = raw
     let params: Record<string, unknown> = asked
     if (STEPS.has(method) && namesMachine(params))
       return refuse(
         'unavailable',
-        `That folder is on an SSH machine: its worktrees are made and removed by that machine's own Code Dog, not this one (Code Dog's ${method}).`,
+        `That folder is on an SSH machine: its worktrees are made and removed by that machine's own Build Dog, not this one (Build Dog's ${method}).`,
       )
     if (method === 'worktrees.inventory')
       params = { ...params, repoRoots: (params.repoRoots as string[]).filter((root) => !isMachinePath(root)) }

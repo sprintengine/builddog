@@ -496,11 +496,11 @@ test('a signed extension’s details name its key; a publisher’s own reads as 
 test('the restart line names what waits on the next launch and offers one primary action', async () => {
   await mount()
   const banner = panel().querySelector('[role="status"]')!
-  expect(banner.textContent).toContain('Restart Code Dog to start PR Radar')
+  expect(banner.textContent).toContain('Restart Build Dog to start PR Radar')
   await click(button('Restart now', banner))
   expect(restartApp).toHaveBeenCalledTimes(1)
   await click(button('Later', banner))
-  expect(panel().textContent).not.toContain('Restart Code Dog to start')
+  expect(panel().textContent).not.toContain('Restart Build Dog to start')
 })
 
 test('filters and search narrow the groups', async () => {
@@ -654,13 +654,13 @@ test('a folder install that waits for approval opens its review at once', async 
 
 test('a folder the Studio refuses says why', async () => {
   openDirAnswer = '/Users/dev/extensions/notes'
-  installAnswer = { ok: false, message: 'It needs Code Dog 9.0.0 or newer.' }
+  installAnswer = { ok: false, message: 'It needs Build Dog 9.0.0 or newer.' }
   await mount()
   await click(button('Install', panel()))
   await click(
     [...document.querySelectorAll('[role="menuitem"]')].find((item) => item.textContent?.trim() === 'From a folder'),
   )
-  expect(panel().textContent).toContain('It needs Code Dog 9.0.0 or newer.')
+  expect(panel().textContent).toContain('It needs Build Dog 9.0.0 or newer.')
 })
 
 test('an install link opens the extension’s page and installs nothing until Install is pressed', async () => {
@@ -771,7 +771,7 @@ test('a version Studio’s kill list removed says so, with why, and has no switc
   ]
   await mount()
   const row = rowOf('Decision Log')
-  expect(row.textContent).toContain('Switched off by Code Dog')
+  expect(row.textContent).toContain('Switched off by Build Dog')
   expect(row.textContent).toContain('its kill list removed this version. It sends your files away.')
   expect(row.querySelector('[role="switch"]')).toBeNull()
 })

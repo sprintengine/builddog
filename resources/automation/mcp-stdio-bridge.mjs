@@ -147,7 +147,7 @@ function resolveInfoPath(explicit) {
     return candidates.find((candidate) => existsSync(candidate)) ?? candidates[0]
   }
   const candidates = defaultUserDataDirs().flatMap((dir) => INFO_FILENAMES.map((filename) => join(dir, filename)))
-  if (candidates.length === 0) fail('Could not resolve the Code Dog data directory; pass --info-path.')
+  if (candidates.length === 0) fail('Could not resolve the Build Dog data directory; pass --info-path.')
   return candidates.find((candidate) => existsSync(candidate)) ?? candidates[0]
 }
 
@@ -156,16 +156,16 @@ function readServerInfo(infoPath) {
   try {
     raw = readFileSync(infoPath, 'utf8')
   } catch {
-    fail(`No Code Dog MCP discovery file at ${infoPath}. ` + 'Code Dog is not running yet.')
+    fail(`No Build Dog MCP discovery file at ${infoPath}. ` + 'Build Dog is not running yet.')
   }
   let info
   try {
     info = JSON.parse(raw)
   } catch {
-    fail(`Discovery file ${infoPath} is not valid JSON; restart Code Dog to rewrite it.`)
+    fail(`Discovery file ${infoPath} is not valid JSON; restart Build Dog to rewrite it.`)
   }
   if (typeof info.socketPath !== 'string' || info.socketPath.length === 0) {
-    fail(`Discovery file ${infoPath} has no socketPath; restart Code Dog to rewrite it.`)
+    fail(`Discovery file ${infoPath} has no socketPath; restart Build Dog to rewrite it.`)
   }
   return info
 }
@@ -262,7 +262,7 @@ function runLocal(infoPathArg) {
     toClient({
       jsonrpc: '2.0',
       id,
-      error: { code: -32000, message: 'Code Dog restarted; retry the request.' },
+      error: { code: -32000, message: 'Build Dog restarted; retry the request.' },
     })
   // Sent while Studio is away: the client's request never reached it.
   const answerAway = (id) =>
@@ -272,7 +272,7 @@ function runLocal(infoPathArg) {
       error: {
         code: -32000,
         message:
-          'Code Dog is restarting or not running; retry the request. This MCP server reconnects on its own once Code Dog is back.',
+          'Build Dog is restarting or not running; retry the request. This MCP server reconnects on its own once Build Dog is back.',
       },
     })
 
@@ -367,7 +367,7 @@ function runLocal(infoPathArg) {
       if (alive === false) {
         fail(
           `Could not connect to ${info.socketPath} and the recorded app process (pid ${info.pid}) is gone — ` +
-            'the discovery file is stale (the app likely crashed). Start Code Dog.',
+            'the discovery file is stale (the app likely crashed). Start Build Dog.',
         )
       }
       fail(`Could not connect to ${info.socketPath}: ${error.message}`)
@@ -383,7 +383,7 @@ function runLocal(infoPathArg) {
         if (!retry) return
         // Said once per reconnect: an MCP client keeps a server's stderr in its log.
         if (!saidNotBack)
-          process.stderr.write('sprintengine-studio-mcp-bridge: Code Dog is not answering yet; still waiting.\n')
+          process.stderr.write('sprintengine-studio-mcp-bridge: Build Dog is not answering yet; still waiting.\n')
         saidNotBack = true
         void reconnect(retry.previous, retry.attempt)
         return
@@ -742,13 +742,13 @@ function openStream(endpoint, ticket) {
       if (status !== 101) {
         const code = headers.get('x-tailnet-error')
         settle(
-          new Error(`The Code Dog tailnet listener refused the stream (HTTP ${status}${code ? `, ${code}` : ''}).`),
+          new Error(`The Build Dog tailnet listener refused the stream (HTTP ${status}${code ? `, ${code}` : ''}).`),
         )
         return
       }
       if (headers.get('sec-websocket-accept') !== expectedAccept) {
         settle(
-          new Error('The stream handshake key did not verify; this endpoint is not the Code Dog tailnet listener.'),
+          new Error('The stream handshake key did not verify; this endpoint is not the Build Dog tailnet listener.'),
         )
         return
       }
@@ -783,7 +783,7 @@ async function runRemote(values) {
   try {
     ticketAnswer = await requestJson(endpoint, 'POST', TAILNET_WS_TICKET_PATH, { token, body: {} })
   } catch (error) {
-    fail(`Could not reach the Code Dog tailnet listener at ${formatEndpoint(endpoint)}: ${error.message}`)
+    fail(`Could not reach the Build Dog tailnet listener at ${formatEndpoint(endpoint)}: ${error.message}`)
   }
   if (ticketAnswer.status === 401) {
     fail(
@@ -844,7 +844,7 @@ async function runRemote(values) {
         } else
           finish(
             1,
-            `The Code Dog tailnet listener closed the stream (code ${frame.code})${frame.reason ? `: ${frame.reason}` : '.'}`,
+            `The Build Dog tailnet listener closed the stream (code ${frame.code})${frame.reason ? `: ${frame.reason}` : '.'}`,
           )
         return
       }
@@ -922,7 +922,7 @@ async function runPair(values) {
   try {
     answer = await requestJson(endpoint, 'POST', TAILNET_PAIR_PATH, { body: { pairingToken, deviceName } })
   } catch (error) {
-    fail(`Could not reach the Code Dog tailnet listener at ${formatEndpoint(endpoint)}: ${error.message}`)
+    fail(`Could not reach the Build Dog tailnet listener at ${formatEndpoint(endpoint)}: ${error.message}`)
   }
   if (answer.status !== 200 || !answer.body || typeof answer.body.deviceToken !== 'string') {
     fail(
@@ -961,7 +961,7 @@ async function runPair(values) {
       `Scopes: ${record.scopes.length ? record.scopes.join(', ') : '(none)'}`,
       `Device token written to ${tokenFilePath} (mode 0600).`,
       '',
-      'Register the remote Code Dog with an MCP client:',
+      'Register the remote Build Dog with an MCP client:',
       `  claude mcp add sprintengine-studio-remote -- node ${process.argv[1]} --token-file ${tokenFilePath}`,
       '',
     ].join('\n'),

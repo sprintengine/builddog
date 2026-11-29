@@ -28,7 +28,7 @@ export function startWebCanvas(): void {
     connect: () =>
       connect({
         transport: windowSocketTransport({ studioWindowTicket: webStudioTicket }, WEB_STUDIO_SETUP),
-        client: { name: 'Code Dog web', kind: 'web' },
+        client: { name: 'Build Dog web', kind: 'web' },
         reconnect: { initialDelayMs: 250, maxDelayMs: 10_000 },
         // Back after a drop: every watched board folder is read once more.
         onStateChange: (state) => {

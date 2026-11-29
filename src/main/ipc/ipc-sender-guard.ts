@@ -35,7 +35,7 @@ export class UnlistedIpcChannelError extends Error {
   constructor(channel: string) {
     super(
       `IPC channel "${channel}" is not in src/shared/ipc-inventory.ts. A window.api domain belongs on the ` +
-        "Code Dog protocol; a channel that is the desktop shell's own needs a row there saying why.",
+        "Build Dog protocol; a channel that is the desktop shell's own needs a row there saying why.",
     )
     this.name = 'UnlistedIpcChannelError'
   }

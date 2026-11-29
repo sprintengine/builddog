@@ -105,7 +105,7 @@ function mainEntryLaunchView(
       status: 'killed',
       hasMainEntry,
       expectedToLoad: false,
-      message: `Code Dog switched it off: its kill list removed this version. ${standing.killed.reason}`,
+      message: `Build Dog switched it off: its kill list removed this version. ${standing.killed.reason}`,
     }
   }
   if (standing.signature === 'invalid') {

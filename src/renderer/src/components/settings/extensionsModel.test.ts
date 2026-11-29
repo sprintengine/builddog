@@ -137,10 +137,10 @@ test('the restart line counts approved, enabled main entries that did not load t
 
   const one = modulesAwaitingRestart(all, enabledFor)
   expect(one.map((module) => module.manifest.id)).toEqual(['acme.radar'])
-  expect(restartBannerTitle(one)).toBe('Restart Code Dog to start PR Radar')
+  expect(restartBannerTitle(one)).toBe('Restart Build Dog to start PR Radar')
 
   const two = modulesAwaitingRestart(all, (module) => module.manifest.id === 'off' || enabledFor(module))
-  expect(restartBannerTitle(two)).toBe('Restart Code Dog to start 2 extensions')
+  expect(restartBannerTitle(two)).toBe('Restart Build Dog to start 2 extensions')
   expect(restartBannerTitle([])).toBeNull()
 })
 

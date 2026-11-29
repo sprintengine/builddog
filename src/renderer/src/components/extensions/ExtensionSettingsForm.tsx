@@ -75,7 +75,7 @@ export function ExtensionSettingsForm({
     <SettingCard>
       {state.writable ? null : (
         <p className="px-4 pt-3 text-meta text-[color:var(--text-muted)]">
-          This connection isn’t allowed to read or change Code Dog’s settings, so each setting shows its default and
+          This connection isn’t allowed to read or change Build Dog’s settings, so each setting shows its default and
           can’t be changed here.
         </p>
       )}

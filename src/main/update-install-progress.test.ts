@@ -36,7 +36,7 @@ test('the words name the step and the version', () => {
   assert.equal(updateInstallProgress({ stage: 'starting-installer' }).status, 'Starting the installer…')
   assert.equal(
     updateInstallProgress({ stage: 'handing-over', platform: 'win32', version: '0.7.0' }).status,
-    'Installing Code Dog 0.7.0…',
+    'Installing Build Dog 0.7.0…',
   )
   assert.equal(
     updateInstallProgress({ stage: 'handing-over', platform: 'darwin', version: null }).status,

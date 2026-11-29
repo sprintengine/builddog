@@ -72,7 +72,7 @@ test('data newer than this server reads is refused, naming who wrote it', () => 
     () => prepareDataFormat(dir, FORMAT_1),
     (error: unknown) =>
       error instanceof StudioDataTooNewError &&
-      /written by Code Dog 2\.0\.0 .*this Code Dog server \(1\.0\.0\) .*Update this server\./u.test(error.message),
+      /written by Build Dog 2\.0\.0 .*this Build Dog server \(1\.0\.0\) .*Update this server\./u.test(error.message),
   )
   assert.deepEqual(format(dir), { format: 2, writtenBy: '2.0.0' }, 'never rewritten')
 })

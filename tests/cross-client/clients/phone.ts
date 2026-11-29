@@ -135,7 +135,7 @@ export async function phoneClient(input: {
   return {
     id: 'phone',
     label: 'Phone',
-    transport: 'Code Dog protocol on the tailnet',
+    transport: 'Build Dog protocol on the tailnet',
     simulated: [
       "the phone's native file module: an upload reads the file's pieces from disk with Node's fs",
       "background and foreground: the gate cuts the phone's socket and calls the stream's foreground()",

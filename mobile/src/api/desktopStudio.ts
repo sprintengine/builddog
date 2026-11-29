@@ -62,7 +62,7 @@ export type DesktopStudioOptions = {
 };
 
 /** The words a desktop from before the Studio protocol earns. */
-export const DESKTOP_STUDIO_OUTDATED = "Update Code Dog on the desktop to use this here.";
+export const DESKTOP_STUDIO_OUTDATED = "Update Build Dog on the desktop to use this here.";
 
 /**
  * A ticket for one connection, refused in the runtime's terms: `unauthorized`
@@ -130,7 +130,7 @@ export function desktopStudio(target: DesktopTarget, options: DesktopStudioOptio
   const fetchImpl = options.fetchImpl ?? fetch;
   let connected: StudioClient | null = null;
   const opening = connect({
-    client: { name: "Code Dog phone" },
+    client: { name: "Build Dog phone" },
     onStateChange: (state, error) => {
       // Each connection's welcome says again what this pairing may use there.
       if (state === "open" && connected) heard(key, connected.welcome);

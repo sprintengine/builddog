@@ -44,6 +44,6 @@ export function ReadOnlyConversation({
   }, [transport, token])
 
   if (problem) return <p role="alert">{problem}</p>
-  if (!client) return <p>Connecting to Code Dog…</p>
+  if (!client) return <p>Connecting to Build Dog…</p>
   return <ConversationView source={client.conversations} conversation={{ workspaceId, agentId }} />
 }

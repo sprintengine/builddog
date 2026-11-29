@@ -157,7 +157,7 @@ function refusedRemote(context: McpConnectionContext | undefined): McpToolResult
   return context?.metadata.kind === 'remote-tailnet'
     ? toolError(
         'not_permitted',
-        'Development folders are paths on the machine Code Dog runs on; a paired device cannot use them.',
+        'Development folders are paths on the machine Build Dog runs on; a paired device cannot use them.',
       )
     : null
 }
@@ -228,7 +228,9 @@ function stringArg(args: Record<string, unknown>, key: string, max = 4096): stri
 
 function lifecycleOf(deps: ExtensionDevToolsDeps): ModuleLifecycle | McpToolResult {
   const lifecycle = deps.backend()?.lifecycle()
-  return lifecycle ?? toolError('unavailable', 'This Code Dog’s extensions have not loaded yet; try again in a moment.')
+  return (
+    lifecycle ?? toolError('unavailable', 'This Build Dog’s extensions have not loaded yet; try again in a moment.')
+  )
 }
 
 const isResult = (value: unknown): value is McpToolResult =>
@@ -253,7 +255,7 @@ async function moduleIdOf(lifecycle: ModuleLifecycle, args: Record<string, unkno
   const waiting = (folder: { waiting?: boolean; moduleId?: string }) =>
     toolError(
       'approval_required',
-      `${folder.moduleId} waits for the person to approve it in place of the installed extension with its key, in Code Dog's window.`,
+      `${folder.moduleId} waits for the person to approve it in place of the installed extension with its key, in Build Dog's window.`,
     )
   if (moduleId) {
     const named = folders.find((folder) => folder.moduleId === moduleId)
@@ -267,7 +269,7 @@ async function moduleIdOf(lifecycle: ModuleLifecycle, args: Record<string, unkno
   const found = folders.find((folder) => isInFolder(path!, folder.path))
   if (!found) return toolError('not_found', `${path} is not a development folder registered here.`)
   if (!found.moduleId)
-    return toolError('extension_invalid', found.error ?? `${path} holds no extension Code Dog loads.`)
+    return toolError('extension_invalid', found.error ?? `${path} holds no extension Build Dog loads.`)
   if (found.waiting) return waiting(found)
   return found.moduleId
 }
@@ -276,7 +278,7 @@ export function createExtensionDevTools(deps: ExtensionDevToolsDeps): McpToolReg
   const events = deps.events ?? extensionDevEvents
   const pathSchema = {
     type: 'string',
-    description: 'The development folder: an absolute path on the machine Code Dog runs on.',
+    description: 'The development folder: an absolute path on the machine Build Dog runs on.',
   }
   const target = {
     moduleId: { type: 'string', description: 'The extension’s install key, `local.<id>`.' },
@@ -286,10 +288,10 @@ export function createExtensionDevTools(deps: ExtensionDevToolsDeps): McpToolReg
     {
       name: 'extension.dev.load',
       description:
-        'Register a folder holding an extension.json as a development folder: Code Dog loads it from where it is, ' +
+        'Register a folder holding an extension.json as a development folder: Build Dog loads it from where it is, ' +
         'with no build and no install copy, and reads it again on every save (its worker restarts, its panels ' +
         'redraw). Registering one already registered reads it again now. Nothing in it runs until the person ' +
-        "approves it in Code Dog's window, which asks them as soon as it is registered (also Settings > Extensions): " +
+        "approves it in Build Dog's window, which asks them as soon as it is registered (also Settings > Extensions): " +
         "the answer's `approval.state` is `pending` until then. Poll `extension.dev.list`, or follow " +
         '`extension.dev.events`, to see it approved. A save asks again only when it asks for more. One whose key an ' +
         'installed extension has stands in for it only once the person approves that; the installed one runs until then.',
@@ -309,7 +311,7 @@ export function createExtensionDevTools(deps: ExtensionDevToolsDeps): McpToolReg
         if (args.approve !== undefined)
           return toolError(
             'invalid_arguments',
-            "Nothing over this connection approves an extension: the person approves it in Code Dog's window.",
+            "Nothing over this connection approves an extension: the person approves it in Build Dog's window.",
           )
         const lifecycle = lifecycleOf(deps)
         if (isResult(lifecycle)) return lifecycle
@@ -321,7 +323,7 @@ export function createExtensionDevTools(deps: ExtensionDevToolsDeps): McpToolReg
     },
     {
       name: 'extension.dev.unload',
-      description: 'Take a development folder out of Code Dog (its files stay); its approval goes with it.',
+      description: 'Take a development folder out of Build Dog (its files stay); its approval goes with it.',
       inputSchema: { type: 'object', properties: target, additionalProperties: false },
       mutates: true,
       handler: async (args, context) => {
@@ -431,8 +433,8 @@ export function createExtensionDevTools(deps: ExtensionDevToolsDeps): McpToolReg
     {
       name: 'extension.dev.hook',
       description:
-        'Run one of an extension worker’s hooks (`contributes.hooks`) with an event you make up, as Code Dog runs it ' +
-        'before an action, and answer what the hook decided. Nothing else in Code Dog happens.',
+        'Run one of an extension worker’s hooks (`contributes.hooks`) with an event you make up, as Build Dog runs it ' +
+        'before an action, and answer what the hook decided. Nothing else in Build Dog happens.',
       inputSchema: {
         type: 'object',
         properties: { ...target, point: { type: 'string' }, event: {} },
@@ -498,9 +500,9 @@ export function createExtensionDevTools(deps: ExtensionDevToolsDeps): McpToolReg
     {
       name: 'extension.dev.studioEvent',
       description:
-        'Fire one of Code Dog’s events (`workspace.created`, `workspace.removed`, `workspace.changed`, ' +
+        'Fire one of Build Dog’s events (`workspace.created`, `workspace.removed`, `workspace.changed`, ' +
         '`agent.status.changed`) at a development folder’s extension alone: its worker’s `studio.events.on` ' +
-        'handlers and its open surfaces’ `studio.on`, as Code Dog would send it, to test a handler without making ' +
+        'handlers and its open surfaces’ `studio.on`, as Build Dog would send it, to test a handler without making ' +
         'the change. The payload is checked against the event’s shape. Its worker hears it only if extension.json ' +
         'lists the event and its approval holds the event’s permission. Its handlers run as you, under your own ' +
         'permission preset; below bypass, its surfaces (which answer as the person) are not told.',
@@ -521,7 +523,7 @@ export function createExtensionDevTools(deps: ExtensionDevToolsDeps): McpToolReg
         const moduleId = await moduleIdOf(lifecycle, args)
         if (typeof moduleId !== 'string') return moduleId
         if (!isExtensionEventName(args.event))
-          return toolError('invalid_arguments', `"event" is one of Code Dog's events: ${EXTENSION_EVENTS.join(', ')}.`)
+          return toolError('invalid_arguments', `"event" is one of Build Dog's events: ${EXTENSION_EVENTS.join(', ')}.`)
         const problem = studioEventPayloadProblem(args.event, args.payload)
         if (problem) return toolError('invalid_arguments', problem)
         // Who fired it (bindDevToolsToCaller): its worker's handlers run as them.

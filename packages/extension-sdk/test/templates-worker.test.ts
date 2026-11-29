@@ -17,7 +17,7 @@ test('a template that keeps listening across idle periods runs in the background
   assert.equal(manifest.background, true)
 })
 
-test('every template worker is its source, which Code Dog loads in Node as written', () => {
+test('every template worker is its source, which Build Dog loads in Node as written', () => {
   const workers = readdirSync(TEMPLATES, { withFileTypes: true }).flatMap((entry) => {
     if (!entry.isDirectory() || entry.name.startsWith('_')) return []
     const manifest = JSON.parse(readFileSync(join(TEMPLATES, entry.name, 'extension/extension.json'), 'utf8')) as {

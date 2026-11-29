@@ -20,7 +20,7 @@ export function activate(studio: MainHost): void {
     studio.notify({
       severity: 'warning',
       title: '{{displayName}} cannot start chats here',
-      body: 'Chats are not available to extensions in this Code Dog right now.',
+      body: 'Chats are not available to extensions in this Build Dog right now.',
     })
     return
   }

@@ -174,7 +174,7 @@ test('a project of that name that is not Studio’s is left alone, and another n
   const here = machine(fake, 'a')
   const taken = await here.setUp({ provider: 'cloudflare-pages', token: FAKE_TOKEN })
   assert.equal(!taken.ok && taken.field, 'cloudflare.projectName')
-  assert.match(!taken.ok ? taken.message : '', /a site Code Dog did not publish.*under Advanced/)
+  assert.match(!taken.ok ? taken.message : '', /a site Build Dog did not publish.*under Advanced/)
   const git = await here.setUp({ provider: 'cloudflare-pages', token: FAKE_TOKEN, projectName: 'docs' })
   assert.match(!git.ok ? git.message : '', /deploys from its own github connection/)
   assert.equal(fake.writes().length, 0, 'neither project was touched')

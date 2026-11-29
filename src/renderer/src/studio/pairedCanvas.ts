@@ -212,7 +212,7 @@ export function createPairedCanvas(deps: PairedCanvasDeps): PairedCanvas {
   const goneWords = (connectionId: string): string =>
     `${machineOf(connectionId)} no longer accepts this pairing, so this board cannot be saved there. Pair again to keep drawing.`
   const outdatedWords = (connectionId: string): string =>
-    `${machineOf(connectionId)} can't share its boards here yet. Update Code Dog there.`
+    `${machineOf(connectionId)} can't share its boards here yet. Update Build Dog there.`
 
   function withTimeout<T>(work: Promise<T>, what: string): Promise<T> {
     let timer: ReturnType<typeof setTimeout> | undefined

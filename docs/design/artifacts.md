@@ -1,6 +1,6 @@
 # Published artifacts
 
-Status: **built**, in `src/main/artifacts/`, served by the Code Dog core
+Status: **built**, in `src/main/artifacts/`, served by the Build Dog core
 (`src/server/artifacts/artifacts-domain.ts`), with the site's files in
 `resources/artifacts-site/`.
 
@@ -18,7 +18,7 @@ Settings ▸ Artifacts, or `artifacts.setup` from an agent (section 3). One host
 or none, and each asks the person for one thing:
 
 - **GitHub Pages: the repository**, on github.com or a GitHub Enterprise
-  Server (its https or ssh address, or `owner/name` on github.com). Code Dog
+  Server (its https or ssh address, or `owner/name` on github.com). Build Dog
   reads it and rehearses a push (a dry run of a throwaway commit to a branch
   never made), pushes the gallery to `main` when the repository is empty,
   turns Pages on when it is off (`POST /repos/{owner}/{repo}/pages`, main at
@@ -32,11 +32,11 @@ or none, and each asks the person for one thing:
   page says so.
 - **Cloudflare Pages: an API token** with Account › Cloudflare Pages › Edit
   (the page links to Cloudflare's token page with that permission
-  preselected). Code Dog lists the accounts the token sees (`GET /accounts`):
+  preselected). Build Dog lists the accounts the token sees (`GET /accounts`):
   one is used, of several the person picks, none is an error saying what token
   to make. The project, `studio-artifacts` unless renamed under Advanced, is
   found or made; one that deploys from its own git connection, or whose latest
-  deployment Code Dog did not make, is left alone and another name asked for. A
+  deployment Build Dog did not make, is left alone and another name asked for. A
   project made by someone else between the lookup and the create is read as
   found. The site's address is the project's own domain, or its
   `*.pages.dev` subdomain. A source repository is optional, under Advanced.
@@ -49,12 +49,12 @@ keeps it. What a test makes (a first commit, Pages turned on, a project, an
 upload) stays made, and says so.
 
 What is kept, and where: `artifacts-settings.json` in userData holds the
-repository and what Code Dog found (the site's address, the Cloudflare account
-and project). The Cloudflare token is sealed with the Code Dog's secret cipher in
+repository and what Build Dog found (the site's address, the Cloudflare account
+and project). The Cloudflare token is sealed with the Build Dog's secret cipher in
 `artifacts-cloudflare-token.bin`, as the GitHub token is (the desktop
 keychain, which the server out of process reaches through the shell), and
 never comes back to a window, a protocol answer, a tool's answer or an error.
-A window reads and sets this up over the Code Dog protocol (`artifacts.settings`,
+A window reads and sets this up over the Build Dog protocol (`artifacts.settings`,
 `artifacts.setUp`), each an owner's. Pushing to a git host uses the
 sign-in the machine already has for that host: the saved GitHub token for
 github.com, otherwise the token `gh` holds for the host, handed to git through
@@ -66,7 +66,7 @@ own helper or keys. An address with a sign-in in it is refused.
 
 | Tool                | What it does                                                                                                                                                                |
 | ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `artifacts.setup`   | Sets the host up from a repository or a Cloudflare token, once the person confirms in Code Dog. Answers the site's address.                                                 |
+| `artifacts.setup`   | Sets the host up from a repository or a Cloudflare token, once the person confirms in Build Dog. Answers the site's address.                                                 |
 | `artifacts.publish` | An HTML file, or a folder with its page, with a title, description, tags, project, source repository/branch/commit and an optional picture. Answers the artifact's address. |
 | `artifacts.list`    | Newest first, narrowed by tags and project.                                                                                                                                 |
 | `artifacts.search`  | By words in the title, description, project, tags and branch.                                                                                                               |
@@ -79,13 +79,13 @@ With no host set up every tool but `artifacts.setup` refuses with
 offers to set it up in conversation.
 
 `artifacts.setup` changes the person's setting, so the person decides. The
-Code Dog asks them in its own window, as a confirmation dialog: the windows
+Build Dog asks them in its own window, as a confirmation dialog: the windows
 follow the open questions (`artifacts.setupQuestions`) and answer one
 (`artifacts.answerSetupQuestion`), both an owner's, so a page in the embedded
 browser or a paired device can neither see nor answer it. With no workspace
 window showing (a pop-out cannot show the question), the desktop's shell asks
 in a native message box instead (as it asks before quitting). Either names the agent, the host, the repository or the
-account and project, and what Code Dog will do; Return and Escape refuse, and no
+account and project, and what Build Dog will do; Return and Escape refuse, and no
 answer in five minutes is a refusal. Nothing is turned on, made or saved
 before the answer. The only thing done before asking is reading which accounts
 a Cloudflare token sees, so the person can be asked which. The token goes
@@ -95,7 +95,7 @@ carries it, and the gateway's audit keeps no argument but identifiers.
 Publishing, changing, removing and setting up read files at a path the caller
 names, or change where this machine publishes, and use its credentials, so
 they are mutations served on the local socket only; a paired device gets the
-three reads on the `workspace:read` scope. The Code Dog core serves the family
+three reads on the `workspace:read` scope. The Build Dog core serves the family
 in process and out, over the same service and setting the windows set up; the
 worktree pool's slots it may publish from are the same core's.
 
@@ -115,7 +115,7 @@ public. Files the page loads from the network are listed as a warning.
 
 The page is laid out in a folder of its own and opened there in a hidden,
 sandboxed window of the app's own Chromium for its picture
-(`artifact-thumbnail-electron.ts`), which the Code Dog server out of process asks
+(`artifact-thumbnail-electron.ts`), which the Build Dog server out of process asks
 the shell to draw (`shell.artifact-thumbnail` on the control channel).
 
 The repository's layout is the site:
@@ -170,7 +170,7 @@ with `live: false` and where the site will be.
 Cloudflare uploads once the change is kept, still inside the queue: the whole
 site, content-addressed, so only files Pages does not have are sent, then one
 deployment, whose message starts "SprintEngine Studio artifacts" so a project
-can be told as Code Dog's. An upload that fails after the change was kept
+can be told as Build Dog's. An upload that fails after the change was kept
 answers `live: false` and why; the next publish or update uploads again.
 
 Every change also writes `site-files.json`, every file of the site with its

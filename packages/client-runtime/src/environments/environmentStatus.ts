@@ -86,8 +86,8 @@ export function environmentStatus(entry: EnvironmentStatusInput, now: number = D
       words:
         own ??
         (compatibility === 'client-outdated'
-          ? `${entry.displayName} runs a newer Code Dog: update this app`
-          : `${entry.displayName} runs an older Code Dog: update it there`),
+          ? `${entry.displayName} runs a newer Build Dog: update this app`
+          : `${entry.displayName} runs an older Build Dog: update it there`),
       action: 'open-settings',
       actionLabel: 'Update',
     }

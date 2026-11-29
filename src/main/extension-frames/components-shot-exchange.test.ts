@@ -45,7 +45,7 @@ test('a good tree is acknowledged and kept; a refused one is acknowledged as ref
   ])
   assert.deepEqual(exchange.raw, good)
   assert.equal(exchange.errors.length, 1)
-  assert.match(exchange.errors[0]!, /^Code Dog did not draw the panel’s view: /u)
+  assert.match(exchange.errors[0]!, /^Build Dog did not draw the panel’s view: /u)
 })
 
 test('renders and errors from another document, or before ui.ready, are not heard', () => {
@@ -155,6 +155,6 @@ test('a scenario’s tree is checked as a posted one: drawn with its warnings, o
   const refused = componentsShotReplay({ type: 'Stack', props: {}, children: 'not a list' })
   assert.equal(refused.ok, false)
   if (refused.ok) return
-  assert.match(refused.error, /^Code Dog did not draw the scenario’s view: /u)
+  assert.match(refused.error, /^Build Dog did not draw the scenario’s view: /u)
   assert.equal(componentsShotReplay('just text').ok, false)
 })

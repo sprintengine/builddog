@@ -172,7 +172,7 @@ function getStatusMessage(status: AppUpdateStatus): string {
     case 'installing':
       return 'Installing update.'
     case 'not_available':
-      return 'Code Dog is up to date.'
+      return 'Build Dog is up to date.'
     case 'error':
       return 'Update check failed.'
     default:
@@ -359,7 +359,7 @@ export class SprintEngineUpdateService {
       this.logStep(
         outcome.kind === 'updated' ? 'info' : 'warning',
         outcome.kind === 'updated' ? `Updated to ${outcome.version}` : `Update to ${outcome.version} did not install`,
-        outcome.message ?? `Code Dog ${outcome.fromVersion} was replaced by ${outcome.version}.`,
+        outcome.message ?? `Build Dog ${outcome.fromVersion} was replaced by ${outcome.version}.`,
         note,
       )
     }
@@ -411,7 +411,7 @@ export class SprintEngineUpdateService {
       .resolveWindowsTarget()
       .then((target) => {
         this.resolvedWindowsTarget = target
-        this.logStep('info', 'Installation found', `Code Dog runs from ${target.installDir}.`, target)
+        this.logStep('info', 'Installation found', `Build Dog runs from ${target.installDir}.`, target)
         if (target.requiresAdmin !== this.state.installRequiresAdmin) {
           this.updateState({ installRequiresAdmin: target.requiresAdmin })
         }
@@ -530,7 +530,7 @@ export class SprintEngineUpdateService {
       const { autoUpdater } = await this.loadUpdater()
       const result = await autoUpdater.checkForUpdates()
       if (this.state.status === 'available') {
-        this.logStep('info', 'Update available', `Code Dog ${this.state.updateVersion ?? 'update'} is available.`, {
+        this.logStep('info', 'Update available', `Build Dog ${this.state.updateVersion ?? 'update'} is available.`, {
           autoDownload: this.state.autoDownload,
         })
         // Only when the person asked for updates to download on their own
@@ -550,7 +550,7 @@ export class SprintEngineUpdateService {
         state: this.getState(),
         message:
           info.version && info.version !== getAppVersion()
-            ? `Code Dog ${info.version} is available.`
+            ? `Build Dog ${info.version} is available.`
             : getStatusMessage(this.state.status),
       }
     } catch (error) {
@@ -611,7 +611,7 @@ export class SprintEngineUpdateService {
     const download = { token: new updater.CancellationToken(), stale: false, settled, settle }
     this.download = download
     this.loggedProgressMarks = new Set()
-    this.logStep('info', 'Downloading update', `Downloading Code Dog ${this.state.updateVersion ?? ''}.`.trim())
+    this.logStep('info', 'Downloading update', `Downloading Build Dog ${this.state.updateVersion ?? ''}.`.trim())
     return download
   }
 
@@ -677,7 +677,7 @@ export class SprintEngineUpdateService {
       if (!installerPath || !target) {
         return this.installNotStarted(
           installerPath
-            ? 'Could not tell where Code Dog is installed, so the update was not installed.'
+            ? 'Could not tell where Build Dog is installed, so the update was not installed.'
             : 'The downloaded update could not be found. Check for updates to download it again.',
         )
       }
@@ -706,13 +706,13 @@ export class SprintEngineUpdateService {
         })
         if (elevated.outcome === 'declined') {
           return this.installNotStarted(
-            `Windows did not get administrator permission, so the update was not installed. Code Dog is still on ${fromVersion}.`,
+            `Windows did not get administrator permission, so the update was not installed. Build Dog is still on ${fromVersion}.`,
           )
         }
         if (elevated.outcome === 'failed') return this.installNotStarted(elevated.message)
         // The installer is running, and waits for this process to exit.
         installerStarted = true
-        this.logStep('info', 'Installer started as administrator', 'It waits for Code Dog to close.')
+        this.logStep('info', 'Installer started as administrator', 'It waits for Build Dog to close.')
       }
     }
 
@@ -792,7 +792,7 @@ export class SprintEngineUpdateService {
       }
     }
     this.progressWindow?.update(updateInstallProgress({ stage: 'handing-over', platform: 'win32', version: toVersion }))
-    this.logStep('info', 'Handing over to the installer', 'Quitting; the installer restarts Code Dog.')
+    this.logStep('info', 'Handing over to the installer', 'Quitting; the installer restarts Build Dog.')
     this.platform.quitApp()
     return { ok: true, state: this.getState(), message: 'Restarting to install update.' }
   }
@@ -862,7 +862,7 @@ export class SprintEngineUpdateService {
           !installerPath
             ? 'The downloaded installer could not be found.'
             : !target
-              ? 'Where Code Dog is installed could not be found.'
+              ? 'Where Build Dog is installed could not be found.'
               : 'Installing needs an administrator; Restart to update asks for one.',
         )
         return
@@ -946,7 +946,7 @@ export class SprintEngineUpdateService {
       // feed and, on Windows, its signature was checked against the publisher.
       autoUpdater.autoInstallOnAppQuit = this.electronUpdaterInstallsAtQuit()
       this.registerInstallAtQuit(autoUpdater)
-      this.logStep('info', 'Update downloaded', `Code Dog ${info.version ?? ''} downloaded and verified.`.trim())
+      this.logStep('info', 'Update downloaded', `Build Dog ${info.version ?? ''} downloaded and verified.`.trim())
       this.updateState({
         status: 'downloaded',
         updateVersion: info.version ?? this.state.updateVersion,

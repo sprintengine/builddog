@@ -427,7 +427,7 @@ export const STUDIO_AGENT_SETUP_METHODS: StudioMethodTable<StudioAgentSetupMetho
   'areaSkills.setEnabled': {
     ...held('settings:write', true),
     params: commanded((value) => {
-      if (!areaSkill(value.skillId)) return refuse('"skillId" names one of Code Dog\'s area skills.')
+      if (!areaSkill(value.skillId)) return refuse('"skillId" names one of Build Dog\'s area skills.')
       if (typeof value.enabled !== 'boolean') return refuse('"enabled" is true or false.')
       return studioParams({ skillId: value.skillId, enabled: value.enabled })
     }),
@@ -437,7 +437,7 @@ export const STUDIO_AGENT_SETUP_METHODS: StudioMethodTable<StudioAgentSetupMetho
     params: commanded((value) =>
       areaSkill(value.skillId)
         ? studioParams({ skillId: value.skillId })
-        : refuse('"skillId" names one of Code Dog\'s area skills.'),
+        : refuse('"skillId" names one of Build Dog\'s area skills.'),
     ),
   },
 }

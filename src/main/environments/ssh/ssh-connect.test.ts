@@ -191,7 +191,7 @@ test('a fresh machine: probed, installed in one session, started, reached throug
     'build-box',
   )
   assert.equal(past.action, 'blocked')
-  assert.match(past.action === 'blocked' ? past.reason : '', /runs Code Dog server 99\.0\.0, .*Update this app/u)
+  assert.match(past.action === 'blocked' ? past.reason : '', /runs Build Dog server 99\.0\.0, .*Update this app/u)
   const external = locateServer(
     { ...running, serverRecord: { ...running.serverRecord, version: '0.0.1', origin: 'cli', protocolVersion: 0 } },
     app,
@@ -263,7 +263,7 @@ test('machines Studio cannot run on are named, with what was found', () => {
   assert.equal(assess({ machine: 'aarch64' }), 'ok linux-arm64')
   assert.equal(assess({ os: 'Darwin', machine: 'arm64', libc: 'darwin-15.1' }), 'ok darwin-arm64')
   assert.match(assess({ libc: 'musl' }), /musl \(as Alpine does\)/u)
-  assert.match(assess({ libc: 'glibc-2.17' }), /glibc 2\.17, and Code Dog's runtime needs 2\.28/u)
+  assert.match(assess({ libc: 'glibc-2.17' }), /glibc 2\.17, and Build Dog's runtime needs 2\.28/u)
   assert.match(assess({ os: 'MINGW64_NT-10.0' }), /runs Windows.*use WSL/u)
   assert.match(assess({ machine: 'riscv64' }), /riscv64 machine/u)
   assert.match(assess({ exec: '0' }), /mounted noexec\). Choose an install directory/u)
@@ -278,7 +278,7 @@ test('machines Studio cannot run on are named, with what was found', () => {
   assert.ok(kup.notes.some((note) => note.includes('loginctl enable-linger dev')))
   assert.match(
     spaceFor(probeOfFields({ free_kb: '10240' }), 50 * 1024 * 1024, 'build-box') ?? '',
-    /Not enough space on build-box: Code Dog needs 60 MB/u,
+    /Not enough space on build-box: Build Dog needs 60 MB/u,
   )
   assert.equal(parseProbe(['@@SPRINTENGINE_PROBE os=Linux']), null, 'a probe cut off is not read')
 })

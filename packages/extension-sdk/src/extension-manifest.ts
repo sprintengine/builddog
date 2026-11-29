@@ -273,7 +273,7 @@ const surfaceObject = (title: string, entryDoc: string): ObjectNode => ({
   title,
   fields: {
     id: { node: idNode(), required: true, doc: 'Id, unique within this point.', since: V1, example: 'notes' },
-    title: { node: displayText(64), required: true, doc: 'What Code Dog calls it.', since: V1, example: 'Notes' },
+    title: { node: displayText(64), required: true, doc: 'What Build Dog calls it.', since: V1, example: 'Notes' },
     icon: iconField('Glyph beside the title.'),
     entry: {
       node: pathNode(UI_ENTRY_EXTENSIONS),
@@ -297,11 +297,11 @@ const panelObject = (): ObjectNode => {
       ...surface.fields,
       entry: {
         ...surface.fields.entry!,
-        doc: 'What the panel draws, as a tab in a workspace’s pane. A module (`.js`, `.mjs`, or `.ts`, `.mts`, `.tsx`, `.jsx` loaded as written) that imports only its own files, by relative paths. With `ui` `html` it exports `mount(root, studio)`, which draws into `root` and may return a cleanup function; with `ui` `components` its default export is the panel’s component, and it may import `@sprintengine/extension-sdk/components`, which Code Dog provides.',
+        doc: 'What the panel draws, as a tab in a workspace’s pane. A module (`.js`, `.mjs`, or `.ts`, `.mts`, `.tsx`, `.jsx` loaded as written) that imports only its own files, by relative paths. With `ui` `html` it exports `mount(root, studio)`, which draws into `root` and may return a cleanup function; with `ui` `components` its default export is the panel’s component, and it may import `@sprintengine/extension-sdk/components`, which Build Dog provides.',
       },
       ui: {
         node: { kind: 'string', max: 16, enum: EXTENSION_PANEL_UIS },
-        doc: 'How the panel is drawn. `html` (the default): its entry draws its own page in a sandboxed frame. `components`: its entry runs hidden and sandboxed and renders a tree of Code Dog’s components, which Code Dog draws with its own controls, in light and dark, with its keyboard and focus rules.',
+        doc: 'How the panel is drawn. `html` (the default): its entry draws its own page in a sandboxed frame. `components`: its entry runs hidden and sandboxed and renders a tree of Build Dog’s components, which Build Dog draws with its own controls, in light and dark, with its keyboard and focus rules.',
         since: V1,
         example: 'components',
       },
@@ -362,7 +362,7 @@ export function keybindingProblem(value: string): string | null {
   const key = parts.pop() ?? ''
   const modifiers = parts.map((part) => part.toLowerCase())
   if (modifiers.some((modifier) => !KEYBINDING_MODIFIERS.has(modifier)))
-    return 'names a modifier Code Dog does not know: use Mod, Ctrl, Alt, Shift or Meta.'
+    return 'names a modifier Build Dog does not know: use Mod, Ctrl, Alt, Shift or Meta.'
   if (new Set(modifiers).size !== modifiers.length) return 'names a modifier twice.'
   const lower = key.toLowerCase()
   const isFunction = FUNCTION_KEY_RE.test(lower)
@@ -371,7 +371,7 @@ export function keybindingProblem(value: string): string | null {
   if (!isFunction && !modifiers.some((modifier) => modifier !== 'shift'))
     return 'needs a modifier other than Shift (Mod, Ctrl, Alt or Meta), so typing never runs it.'
   if (isReservedChord(modifiers, lower))
-    return 'is a key the system or the browser keeps (copy, paste, undo, close, reload and their like), so Code Dog does not let an extension take it.'
+    return 'is a key the system or the browser keeps (copy, paste, undo, close, reload and their like), so Build Dog does not let an extension take it.'
   return null
 }
 
@@ -441,7 +441,7 @@ const commandRef = (doc: string): FieldSpec => ({
     pattern: COMMAND_REF_RE,
     patternMessage: 'must be a command id: words joined by dots or dashes.',
   },
-  doc: `${doc} Either a command this extension contributes in \`contributes.commands\`, or one of Code Dog’s own command actions (listed below), which a content extension may bind without any code.`,
+  doc: `${doc} Either a command this extension contributes in \`contributes.commands\`, or one of Build Dog’s own command actions (listed below), which a content extension may bind without any code.`,
   since: V1,
   example: 'panel.git.toggle',
 })
@@ -492,13 +492,13 @@ const CONTRIBUTES: ObjectNode = {
             },
             action: {
               node: { kind: 'string', max: 64, enum: EXTENSION_COMMAND_ACTIONS },
-              doc: 'A Code Dog command this command runs. A command with an `action` is declarative and runs no extension code; one without needs the worker tier.',
+              doc: 'A Build Dog command this command runs. A command with an `action` is declarative and runs no extension code; one without needs the worker tier.',
               since: V1,
               example: 'panel.backlog.toggle',
             },
             replaces: {
               node: { kind: 'string', max: 64, enum: EXTENSION_REPLACEABLE_ACTIONS },
-              doc: 'A Code Dog action this worker command runs in place of, when the person fires that action from its shortcut, the palette or a menu. If the worker fails, or has not answered within 2 s, Code Dog runs its own. A command that calls `studio.runCommand(<action>)` (needs `workspace:operate`) always runs Code Dog’s own, never a replacement. The person sees the replacement before approving the extension and can switch it off on the extension’s page; when two extensions replace one action, the one installed first does. Every command action may be replaced but `app.settings.open` and `commandPalette.open`, which lead the person back to that switch.',
+              doc: 'A Build Dog action this worker command runs in place of, when the person fires that action from its shortcut, the palette or a menu. If the worker fails, or has not answered within 2 s, Build Dog runs its own. A command that calls `studio.runCommand(<action>)` (needs `workspace:operate`) always runs Build Dog’s own, never a replacement. The person sees the replacement before approving the extension and can switch it off on the extension’s page; when two extensions replace one action, the one installed first does. Every command action may be replaced but `app.settings.open` and `commandPalette.open`, which lead the person back to that switch.',
               since: V1,
               example: 'workspace.history.back',
             },
@@ -537,7 +537,7 @@ const CONTRIBUTES: ObjectNode = {
           },
         },
       },
-      doc: 'Items in Code Dog’s own menus.',
+      doc: 'Items in Build Dog’s own menus.',
       since: V1,
       tier: 'declarative',
     },
@@ -655,7 +655,7 @@ const CONTRIBUTES: ObjectNode = {
                   patternMessage: 'must be a file-name suffix with its dot, such as .gleam.',
                 },
               },
-              doc: 'File-name suffixes the editor opens in this language, ignoring case. A longer suffix wins over a shorter one, and one of Code Dog’s own languages that drives completions (TypeScript, JavaScript, JSON, CSS, SCSS, Less, HTML, Markdown) is never replaced.',
+              doc: 'File-name suffixes the editor opens in this language, ignoring case. A longer suffix wins over a shorter one, and one of Build Dog’s own languages that drives completions (TypeScript, JavaScript, JSON, CSS, SCSS, Less, HTML, Markdown) is never replaced.',
               since: V1,
               example: ['.gleam'],
             },
@@ -711,7 +711,7 @@ const CONTRIBUTES: ObjectNode = {
             entry: {
               node: pathNode(UI_ENTRY_EXTENSIONS),
               required: true,
-              doc: 'What the editor draws, in a frame of its own in the file’s tab: a `.js` or `.mjs` module whose `mount(root, studio)` draws into `root`. Its `studio.document` holds the file’s content and takes its edits; Code Dog keeps the unsaved state, saves and watches the file, and the frame never gets a path.',
+              doc: 'What the editor draws, in a frame of its own in the file’s tab: a `.js` or `.mjs` module whose `mount(root, studio)` draws into `root`. Its `studio.document` holds the file’s content and takes its edits; Build Dog keeps the unsaved state, saves and watches the file, and the frame never gets a path.',
               since: V1,
               example: 'dist/todo.js',
             },
@@ -752,7 +752,7 @@ const CONTRIBUTES: ObjectNode = {
             },
             priority: {
               node: { kind: 'string', max: 16, enum: EXTENSION_EDITOR_PRIORITIES },
-              doc: '`default` (the default) opens matching files in this editor; `option` opens them in Code Dog’s text editor and offers this one under Open with. A file Code Dog’s own editor has a language for (`.json`, `.ts`, `.py`, `.md`, `package.json` and the like) or shows as an image is always `option`, whether the editor names it by suffix or by name, so installing an extension never changes how a person’s code opens. Either way the person can reopen the file in the text editor.',
+              doc: '`default` (the default) opens matching files in this editor; `option` opens them in Build Dog’s text editor and offers this one under Open with. A file Build Dog’s own editor has a language for (`.json`, `.ts`, `.py`, `.md`, `package.json` and the like) or shows as an image is always `option`, whether the editor names it by suffix or by name, so installing an extension never changes how a person’s code opens. Either way the person can reopen the file in the text editor.',
               since: V1,
             },
             contentKind: {
@@ -780,7 +780,7 @@ const CONTRIBUTES: ObjectNode = {
             key: {
               node: { kind: 'string', min: 1, max: 64, check: keybindingProblem },
               required: true,
-              doc: 'The key chord: modifiers and one key joined by `+`. `Mod` is Cmd on macOS and Ctrl elsewhere. It can be changed or removed in Settings ▸ Shortcuts like any of Code Dog’s.',
+              doc: 'The key chord: modifiers and one key joined by `+`. `Mod` is Cmd on macOS and Ctrl elsewhere. It can be changed or removed in Settings ▸ Shortcuts like any of Build Dog’s.',
               since: V1,
               example: 'Mod+Alt+G',
             },
@@ -890,7 +890,7 @@ const CONTRIBUTES: ObjectNode = {
           },
         },
       },
-      doc: 'Settings Code Dog shows under the extension in Settings, with no code of its own; the extension’s code reads their values with `settings:own`.',
+      doc: 'Settings Build Dog shows under the extension in Settings, with no code of its own; the extension’s code reads their values with `settings:own`.',
       since: V1,
       tier: 'content',
     },
@@ -912,7 +912,7 @@ const CONTRIBUTES: ObjectNode = {
                 patternMessage: 'must be lower-case letters, digits and underscores, starting with a letter.',
               },
               required: true,
-              doc: 'The tool’s name on Code Dog’s MCP server. The worker serves it with `registerMcpTools`; a tool it registers that is not declared here is refused.',
+              doc: 'The tool’s name on Build Dog’s MCP server. The worker serves it with `registerMcpTools`; a tool it registers that is not declared here is refused.',
               since: V1,
               example: 'notes_search',
             },
@@ -938,7 +938,7 @@ const CONTRIBUTES: ObjectNode = {
           },
         },
       },
-      doc: 'Tools agents reach through Code Dog’s MCP server. Needs the `tools:contribute` permission.',
+      doc: 'Tools agents reach through Build Dog’s MCP server. Needs the `tools:contribute` permission.',
       since: V1,
       tier: 'worker',
     },
@@ -954,7 +954,7 @@ const CONTRIBUTES: ObjectNode = {
             point: {
               node: { kind: 'string', max: 64, enum: EXTENSION_HOOK_POINTS },
               required: true,
-              doc: 'Where Code Dog asks the worker, which serves it with `registerHooks`. A `.before` point may refuse or change what Code Dog is about to do; an `.after` point only hears what it did. The guide’s hooks topic says what each one carries.',
+              doc: 'Where Build Dog asks the worker, which serves it with `registerHooks`. A `.before` point may refuse or change what Build Dog is about to do; an `.after` point only hears what it did. The guide’s hooks topic says what each one carries.',
               since: V1,
               example: 'agent.tool.before',
             },
@@ -966,7 +966,7 @@ const CONTRIBUTES: ObjectNode = {
           },
         },
       },
-      doc: `Hooks the worker runs before (or after) Code Dog acts: Code Dog calls them in order, the installed extensions by install key and then the development folders in the order they were registered, waiting at most ${EXTENSION_HOOK_TIME_LIMIT_MS / 1000} s on each. The approval names each point in plain words, and an update that adds one asks again.`,
+      doc: `Hooks the worker runs before (or after) Build Dog acts: Build Dog calls them in order, the installed extensions by install key and then the development folders in the order they were registered, waiting at most ${EXTENSION_HOOK_TIME_LIMIT_MS / 1000} s on each. The approval names each point in plain words, and an update that adds one asks again.`,
       since: V1,
       tier: 'worker',
     },
@@ -989,7 +989,7 @@ const CONTRIBUTES: ObjectNode = {
           },
         },
       },
-      doc: `Events Code Dog delivers to the worker, at most ${EXTENSION_EVENTS_MAX}. A worker that is not running is started to hear one. Each event needs its permission, and an extension switched off, stopped or not approved as it is hears none.`,
+      doc: `Events Build Dog delivers to the worker, at most ${EXTENSION_EVENTS_MAX}. A worker that is not running is started to hear one. Each event needs its permission, and an extension switched off, stopped or not approved as it is hears none.`,
       since: V1,
       tier: 'worker',
     },
@@ -1019,7 +1019,7 @@ const CONTRIBUTES: ObjectNode = {
           },
         },
       },
-      doc: 'Skills the person’s agents can use, in every workspace on this machine. Code Dog copies each into a folder of its own and hands it to agents at launch; it never writes into a project. Listed when the extension is installed; no approval is asked for them.',
+      doc: 'Skills the person’s agents can use, in every workspace on this machine. Build Dog copies each into a folder of its own and hands it to agents at launch; it never writes into a project. Listed when the extension is installed; no approval is asked for them.',
       since: V1,
       tier: 'declarative',
     },
@@ -1087,7 +1087,7 @@ const CONTRIBUTES: ObjectNode = {
                     value: {
                       node: { kind: 'string', max: 1024, check: extensionPathUseProblem },
                       required: true,
-                      doc: `Its value, as written: Code Dog reads none from its own environment, and a value naming a variable (\`\${…}\`, \`{env:…}\`) is refused, since an agent would fill it in from the person’s machine. \`${EXTENSION_PATH_TOKEN}\` stands for the installed folder.`,
+                      doc: `Its value, as written: Build Dog reads none from its own environment, and a value naming a variable (\`\${…}\`, \`{env:…}\`) is refused, since an agent would fill it in from the person’s machine. \`${EXTENSION_PATH_TOKEN}\` stands for the installed folder.`,
                       since: V1,
                     },
                   },
@@ -1105,7 +1105,7 @@ const CONTRIBUTES: ObjectNode = {
           },
         },
       },
-      doc: 'MCP servers the person’s agents get, in every workspace on this machine. A `stdio` server’s command, arguments, environment and the extension’s files are part of what the person approves at install, so an update that changes any of them asks again; an `http` server is listed when the extension is installed in Settings and asks nothing there (installed from outside Code Dog’s window, by an agent or the command line, it waits for the person’s approval like code, unless it comes from the official catalogue).',
+      doc: 'MCP servers the person’s agents get, in every workspace on this machine. A `stdio` server’s command, arguments, environment and the extension’s files are part of what the person approves at install, so an update that changes any of them asks again; an `http` server is listed when the extension is installed in Settings and asks nothing there (installed from outside Build Dog’s window, by an agent or the command line, it waits for the person’s approval like code, unless it comes from the official catalogue).',
       since: V1,
       tier: 'declarative',
     },
@@ -1121,7 +1121,7 @@ const CONTRIBUTES: ObjectNode = {
             id: {
               node: idNode(),
               required: true,
-              doc: 'Id, unique among this extension’s providers. Code Dog knows it, and keeps its key, as `<publisher>.<id>/<provider id>`.',
+              doc: 'Id, unique among this extension’s providers. Build Dog knows it, and keeps its key, as `<publisher>.<id>/<provider id>`.',
               since: V1,
               example: 'acme-models',
             },
@@ -1203,11 +1203,11 @@ const CONTRIBUTES: ObjectNode = {
 /** The whole format, field by field. */
 export const EXTENSION_MANIFEST_FIELDS: ObjectNode = {
   kind: 'object',
-  title: 'Code Dog extension manifest',
+  title: 'Build Dog extension manifest',
   fields: {
     $schema: {
       node: { kind: 'string', max: 2048 },
-      doc: 'JSON Schema URL for editor completion. Code Dog ignores it.',
+      doc: 'JSON Schema URL for editor completion. Build Dog ignores it.',
       since: V1,
       ignored: true,
     },
@@ -1220,7 +1220,7 @@ export const EXTENSION_MANIFEST_FIELDS: ObjectNode = {
     id: {
       node: idNode(),
       required: true,
-      doc: 'Extension id, kebab-case. Code Dog installs it under `<publisher>.<id>`, the publisher derived from where it came from (`local` for a folder). Ids starting `studio-` or `sprintengine-` install only from Code Dog’s own catalogue.',
+      doc: 'Extension id, kebab-case. Build Dog installs it under `<publisher>.<id>`, the publisher derived from where it came from (`local` for a folder). Ids starting `studio-` or `sprintengine-` install only from Build Dog’s own catalogue.',
       since: V1,
       example: 'notes',
     },
@@ -1244,20 +1244,20 @@ export const EXTENSION_MANIFEST_FIELDS: ObjectNode = {
           studio: {
             node: { kind: 'string', min: 1, max: 32, pattern: ENGINE_RE, patternMessage: 'must be >=x.y.z.' },
             required: true,
-            doc: 'The oldest Code Dog it runs on, as `>=x.y.z`: at least the newest “since” of any field it uses.',
+            doc: 'The oldest Build Dog it runs on, as `>=x.y.z`: at least the newest “since” of any field it uses.',
             since: V1,
             example: `>=${V1}`,
           },
         },
       },
       required: true,
-      doc: 'The Code Dog versions it runs on.',
+      doc: 'The Build Dog versions it runs on.',
       since: V1,
     },
     tier: {
       node: { kind: 'string', max: 16, enum: EXTENSION_TIERS },
       required: true,
-      doc: 'The most authority it needs, least first: `content` (syntaxes, keybindings, status bar items, settings: data Code Dog draws, no approval asked), `declarative` (commands, menus, top bar items, and the skills, MCP servers and model providers it hands agents and chats), `ui` (panels, doors, settings sections, custom editors, drawn by its own code), `worker` (`main`, running in the background). Each carries what the ones below it do; a contribution above it fails validation.',
+      doc: 'The most authority it needs, least first: `content` (syntaxes, keybindings, status bar items, settings: data Build Dog draws, no approval asked), `declarative` (commands, menus, top bar items, and the skills, MCP servers and model providers it hands agents and chats), `ui` (panels, doors, settings sections, custom editors, drawn by its own code), `worker` (`main`, running in the background). Each carries what the ones below it do; a contribution above it fails validation.',
       since: V1,
       example: 'ui',
     },
@@ -1314,7 +1314,7 @@ export const EXTENSION_MANIFEST_FIELDS: ObjectNode = {
       since: V1,
       tier: 'worker',
     },
-    contributes: { node: CONTRIBUTES, doc: 'What it adds to Code Dog. Every point defaults to empty.', since: V1 },
+    contributes: { node: CONTRIBUTES, doc: 'What it adds to Build Dog. Every point defaults to empty.', since: V1 },
   },
 }
 
@@ -1574,9 +1574,9 @@ function crossFieldIssues(manifest: ExtensionManifest, options: ExtensionManifes
     if (command.replaces === undefined) return
     const path = `contributes.commands[${index}].replaces`
     if (command.action !== undefined)
-      issues.push({ path, message: 'cannot go with action: a command that runs a Code Dog action runs no code.' })
+      issues.push({ path, message: 'cannot go with action: a command that runs a Build Dog action runs no code.' })
     else if (manifest.main === undefined)
-      issues.push({ path, message: 'needs a worker (main) to run in place of the Code Dog action.' })
+      issues.push({ path, message: 'needs a worker (main) to run in place of the Build Dog action.' })
     if (replaced.has(command.replaces))
       issues.push({ path, message: `is already replaced by another command of this extension: ${command.replaces}.` })
     replaced.add(command.replaces)
@@ -1589,7 +1589,7 @@ function crossFieldIssues(manifest: ExtensionManifest, options: ExtensionManifes
     if (!runnable(binding.command))
       issues.push({
         path: `contributes.keybindings[${index}].command`,
-        message: `names neither a contributed command nor a Code Dog command action: ${binding.command}.`,
+        message: `names neither a contributed command nor a Build Dog command action: ${binding.command}.`,
       })
   })
   contributes.statusBarItems.forEach((item, index) => {
@@ -1599,7 +1599,7 @@ function crossFieldIssues(manifest: ExtensionManifest, options: ExtensionManifes
     if (item.command !== undefined && !runnable(item.command))
       issues.push({
         path: `${path}.command`,
-        message: `names neither a contributed command nor a Code Dog command action: ${item.command}.`,
+        message: `names neither a contributed command nor a Build Dog command action: ${item.command}.`,
       })
   })
   const scopes = new Set<string>()
@@ -1670,7 +1670,7 @@ function crossFieldIssues(manifest: ExtensionManifest, options: ExtensionManifes
   if (compareStudioVersions(engine, EXTENSION_MANIFEST_SINCE) < 0) {
     issues.push({
       path: 'engines.studio',
-      message: `must be at least >=${EXTENSION_MANIFEST_SINCE}, the first Code Dog that reads extension.json.`,
+      message: `must be at least >=${EXTENSION_MANIFEST_SINCE}, the first Build Dog that reads extension.json.`,
     })
   } else if (options.authoring) {
     const newest = newestSinceUsed(manifest)
@@ -1843,7 +1843,7 @@ export function studioReadsManifest(
   if (compareStudioVersions(wanted, STUDIO_EXTENSION_VERSION) <= 0) return { ok: true }
   return {
     ok: false,
-    message: `It needs Code Dog ${wanted} or newer, and this Code Dog reads extensions written for ${STUDIO_EXTENSION_VERSION}.`,
+    message: `It needs Build Dog ${wanted} or newer, and this Build Dog reads extensions written for ${STUDIO_EXTENSION_VERSION}.`,
   }
 }
 
@@ -1929,7 +1929,7 @@ export function extensionManifestReference(): string {
     '',
     `Command actions: ${EXTENSION_COMMAND_ACTIONS.map((action) => `\`${action}\``).join(', ')}.`,
     '',
-    `A worker command may replace (\`replaces\`) each of them but ${EXTENSION_UNREPLACEABLE_ACTIONS.map((action) => `\`${action}\``).join(' and ')}: Settings, where the person switches a replacement off, and the palette, where they find it, stay Code Dog's own.`,
+    `A worker command may replace (\`replaces\`) each of them but ${EXTENSION_UNREPLACEABLE_ACTIONS.map((action) => `\`${action}\``).join(' and ')}: Settings, where the person switches a replacement off, and the palette, where they find it, stay Build Dog's own.`,
   ]
   return lines.join('\n')
 }

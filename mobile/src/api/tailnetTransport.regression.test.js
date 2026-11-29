@@ -11,7 +11,7 @@ const { describeTransport, readTransportDeclaration, withTransportDeclaration, w
 test("the version is read out of any gateway answer, and a missing or odd one is null, never 0", () => {
   // A desktop from before transport 3 also listed capabilities here; the phone keeps none of them.
   assert.deepEqual(readTransportDeclaration({ transportVersion: 3, capabilities: ["conversations"] }), { transportVersion: 3 });
-  assert.deepEqual(readTransportDeclaration({ product: "Code Dog MCP", transportVersion: 1, protocolVersions: [] }), {
+  assert.deepEqual(readTransportDeclaration({ product: "Build Dog MCP", transportVersion: 1, protocolVersions: [] }), {
     transportVersion: 1,
   });
   assert.deepEqual(readTransportDeclaration({ transportVersion: "two" }), { transportVersion: null });

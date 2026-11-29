@@ -148,6 +148,6 @@ test('an app window sends no UDP around a proxy: no peer-connection traffic from
 // before the rename; the rule holds whichever of the two the page carries.
 test("an aux window refuses the renderer shell's title under the old name and the new one", () => {
   assert.equal(isRendererShellTitle('SprintEngine'), true)
-  assert.equal(isRendererShellTitle(' Code Dog '), true)
+  assert.equal(isRendererShellTitle(' Build Dog '), true)
   assert.equal(isRendererShellTitle('Commit: src/a.ts'), false)
 })

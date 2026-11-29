@@ -2,7 +2,7 @@
 
 ## Events
 
-An event tells the extension that something happened in Code Dog: a workspace
+An event tells the extension that something happened in Build Dog: a workspace
 was made, removed or changed, or an agent changed status. Nothing waits for
 it, and nothing it answers changes what happened (a hook does that: the
 `hooks` topic).
@@ -57,7 +57,7 @@ export function mount(root: HTMLElement, studio: ExtensionMountStudio) {
 }
 ```
 
-The first listener for an event subscribes (`events.subscribe`). Code Dog holds
+The first listener for an event subscribes (`events.subscribe`). Build Dog holds
 it to your approval and to whoever opened the surface (a paired desktop
 window or a browser by what its connection was granted), and checks both
 again at every event. A refusal is written to the frame's console, and so to
@@ -67,13 +67,13 @@ your log.
 browser, keeps its own appearance, so only a surface hears it, from the
 window that drew it, the current one first.
 
-Code Dog has no one focused workspace (each window has its own), so
+Build Dog has no one focused workspace (each window has its own), so
 `workspace.changed` says which workspace changed, and carries its live
 terminals, whose ids the terminal service takes. A worker that lists it hears
 every workspace as it is when its process starts, and a surface when it
 subscribes (and again after its window reconnects), before any change, so
 neither starts out stale. A shell the person opened has `title: null`:
-Code Dog does not know the name its tab shows, and renaming a tab is no change.
+Build Dog does not know the name its tab shows, and renaming a tab is no change.
 
 <!-- generated:extension-event-reference:start -->
 
@@ -82,9 +82,9 @@ Code Dog does not know the name its tab shows, and renaming a tab is no change.
 | `workspace.created` | `workspace:read` | a worker, a surface | `{ workspaceId: string; name: string; kind: 'worktree' \| 'folder'; folderPath: string \| null; branch: string \| null }` | A workspace was made: for a new chat, a worktree, or by an agent or extension. |
 | `workspace.removed` | `workspace:read` | a worker, a surface | `{ workspaceId: string; name: string; kind: 'worktree' \| 'folder'; folderPath: string \| null; branch: string \| null }` | A workspace was removed; the payload is what it was. |
 | `agent.status.changed` | `conversation:read` | a worker, a surface | `{ workspaceId: string \| null; agentId: string; where: 'chat' \| 'terminal'; terminalId: string \| null; title: string \| null; state: 'working' \| 'blocked' \| 'done'; failed: boolean; receivedAt: number }` | A chat or a terminal agent changed status: `working`, `blocked` (it waits on the person) or `done` (its turn ended, its chat closed or its process exited; `failed` when the turn failed). Said once per change of state, not for every step it takes, and `done` once. |
-| `workspace.changed` | `workspace:read` | a worker, a surface | `{ workspace: { workspaceId: string; name: string; kind: 'worktree' \| 'folder'; folderPath: string \| null; branch: string \| null; terminals: { id: string; title: string \| null }[] } }` | A workspace changed: renamed, its branch or folder changed, or a terminal in it opened or closed. Code Dog has no one focused workspace (each window has its own), so it says which. A worker hears every workspace as it is when it starts, and a surface when it subscribes, before any change. |
+| `workspace.changed` | `workspace:read` | a worker, a surface | `{ workspace: { workspaceId: string; name: string; kind: 'worktree' \| 'folder'; folderPath: string \| null; branch: string \| null; terminals: { id: string; title: string \| null }[] } }` | A workspace changed: renamed, its branch or folder changed, or a terminal in it opened or closed. Build Dog has no one focused workspace (each window has its own), so it says which. A worker hears every workspace as it is when it starts, and a surface when it subscribes, before any change. |
 | `editor.typography.changed` | — | a surface | `{ fontFamily: string \| null; cssFontFamily: string; fontSize: number; fontWeight: string; lineHeight: number; fontLigatures: boolean; wordWrap: 'on' \| 'off'; minimap: boolean }` | The code font the window’s editor draws with changed. A surface hears it from the window that drew it, the current one first; a worker cannot, since each window has its own. |
-| `settings.changed` | `settings:own` | a surface | `{}` | One of the extension’s own Settings values changed, from Code Dog’s Settings or any other writer, and once more after the window reconnects. A surface hears it from its window and reads the values again with `settings.get`, as reading them needs; a worker watches them with `watchModuleAppState`. |
+| `settings.changed` | `settings:own` | a surface | `{}` | One of the extension’s own Settings values changed, from Build Dog’s Settings or any other writer, and once more after the window reconnects. A surface hears it from its window and reads the values again with `settings.get`, as reading them needs; a worker watches them with `watchModuleAppState`. |
 
 <!-- generated:extension-event-reference:end -->
 
@@ -124,15 +124,15 @@ export function activate(studio: MainHost): void {
 - Terminals are the person's. Whoever set a call off must be the person at
   this machine, an agent of theirs, or your extension's own work: a paired
   device, the phone, another app and a browser tab (the person's own
-  included) are refused (`not_permitted`), as they are for Code Dog's own
+  included) are refused (`not_permitted`), as they are for Build Dog's own
   terminals. An agent that asks before it runs commands
   cannot have you type or run a command for it either.
 - `send` types into a terminal your extension opened, or one in a workspace
   a window on this machine shows now, checked at each call and again right
   before the text goes out; any other is refused with `not_yours`. So nothing
   types into a terminal in a workspace nobody is looking at. A window counts
-  only while it is open: with every window closed (Code Dog still running), and
-  on a Code Dog server with no desktop window, `send` reaches only the
+  only while it is open: with every window closed (Build Dog still running), and
+  on a Build Dog server with no desktop window, `send` reaches only the
   terminals your extension opened.
 - What you type passes the extensions' `terminal.write.before` hooks first,
   as an extension's write.

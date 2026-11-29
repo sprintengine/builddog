@@ -112,7 +112,7 @@ export function createShellEnvironmentClients(deps: ShellEnvironmentClientsDeps)
           return {
             ok: false,
             code: 'outdated',
-            message: `The Code Dog server on ${owner.label} is older than this app. Update it in Settings › Machines.`,
+            message: `The Build Dog server on ${owner.label} is older than this app. Update it in Settings › Machines.`,
           }
         return { ok: true, client: routeStudioClient(owner.client, route), name: owner.label }
       } catch (error) {

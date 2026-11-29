@@ -30,7 +30,7 @@ function brokerTicketApi(brokerPath: string, cutter: Cutter): TicketApi {
     studioWindowTicket: () =>
       new Promise<StudioWindowTicket>((resolve, reject) => {
         const socket = connect(brokerPath)
-        socket.once('close', () => reject(new Error('The window could not get a ticket from Code Dog.')))
+        socket.once('close', () => reject(new Error('The window could not get a ticket from Build Dog.')))
         socket.on('error', () => undefined)
         // While the server restarts its broker is gone: the window's client tries again.
         const lines = createInterface({ input: socket })
@@ -100,7 +100,7 @@ export function desktopClient(
   return {
     id: 'desktop',
     label: 'Desktop window',
-    transport: 'Code Dog protocol (window WebSocket)',
+    transport: 'Build Dog protocol (window WebSocket)',
     simulated: [
       "Electron's preload and main's window tickets: the host asks the server's rpc.windowTicket for each connection, as main does",
       "the chat view's resubscribe if a stream ends (a React hook): the gate subscribes again from its cursor, though the window's client resumes its streams itself across a drop",

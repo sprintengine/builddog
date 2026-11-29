@@ -146,14 +146,17 @@ async function writeIfChanged(path: string, content: string): Promise<void> {
 }
 
 /** The last line of a README Studio wrote: one carrying it is Studio's to rewrite as the address changes. */
-const README_MARKER = '<!-- Written by Code Dog; edit it and Code Dog leaves it alone. -->'
+const README_MARKER = '<!-- Written by Build Dog; edit it and Build Dog leaves it alone. -->'
 
 /**
- * The marker builds wrote before the app was called Code Dog. A README that
+ * The markers builds wrote under the app's earlier names. A README that
  * carries it is still the app's own, so it is rewritten (with the new marker)
  * rather than left behind as though a person had edited it.
  */
-const LEGACY_README_MARKERS = ['<!-- Written by SprintEngine Studio; edit it and Studio leaves it alone. -->']
+const LEGACY_README_MARKERS = [
+  '<!-- Written by Code Dog; edit it and Code Dog leaves it alone. -->',
+  '<!-- Written by SprintEngine Studio; edit it and Studio leaves it alone. -->',
+]
 
 function isAppWrittenReadme(readme: string): boolean {
   return readme.includes(README_MARKER) || LEGACY_README_MARKERS.some((marker) => readme.includes(marker))
@@ -163,7 +166,7 @@ export function renderArtifactsReadme(settings: { repository: string; siteUrl: s
   return [
     '# Artifacts',
     '',
-    `Pages, mockups and prototypes published by agents in Code Dog, to open from any device.`,
+    `Pages, mockups and prototypes published by agents in Build Dog, to open from any device.`,
     '',
     `**Open the gallery: ${settings.siteUrl}**`,
     '',
@@ -183,7 +186,7 @@ export function renderArtifactsReadme(settings: { repository: string; siteUrl: s
     '| `site-files.json` | Every file of the site with its SHA-256, for rebuilding a copy elsewhere. |',
     '',
     'The site is static and served from `main` as it is: there is no build step.',
-    'Code Dog writes this repository with git, one commit per change, so the history',
+    'Build Dog writes this repository with git, one commit per change, so the history',
     'is the record of what was published, changed or removed, and when.',
     '',
     `Source: \`${settings.repository}\``,

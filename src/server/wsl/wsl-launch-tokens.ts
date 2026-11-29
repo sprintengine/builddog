@@ -62,7 +62,7 @@ export function createWslLaunchTokens(
       await connection.owner.request('environment.launchTokens', { tokens, ...(replace ? { replace: true } : {}) })
     } catch (error) {
       log(
-        `The Code Dog server in ${distro} was not told its terminal agents' launch tokens: ${error instanceof Error ? error.message : String(error)}`,
+        `The Build Dog server in ${distro} was not told its terminal agents' launch tokens: ${error instanceof Error ? error.message : String(error)}`,
       )
     }
   }
@@ -79,7 +79,7 @@ export function createWslLaunchTokens(
         .then((connection) => send(distro, connection, [{ digest, identity: { ...identity } }], false))
         .catch((error: unknown) =>
           log(
-            `The Code Dog server in ${distro} did not start for a terminal agent's launch token: ${error instanceof Error ? error.message : String(error)}`,
+            `The Build Dog server in ${distro} did not start for a terminal agent's launch token: ${error instanceof Error ? error.message : String(error)}`,
           ),
         )
       return { token, sent }

@@ -78,8 +78,8 @@ export type StudioFileSystemHandlerOptions = {
   runtimeId(grant: StudioGrant, commandId: string): string
 }
 
-export const UNKNOWN_PATH = 'That path is not in a folder Code Dog knows.'
-export const ON_ANOTHER_MACHINE = 'That path is on an SSH machine: its own Code Dog answers for it.'
+export const UNKNOWN_PATH = 'That path is not in a folder Build Dog knows.'
+export const ON_ANOTHER_MACHINE = 'That path is on an SSH machine: its own Build Dog answers for it.'
 const ROOT_ITSELF = 'A workspace’s own folder is not renamed, moved or removed from here.'
 
 const refuse = <C extends string>(code: C, message: string): Refused<C> => ({ ok: false, error: { code, message } })
@@ -127,7 +127,7 @@ async function isRoot(fileSystem: StudioFileSystem, path: string): Promise<boole
 
 export function createStudioFileSystemHandlers(options: StudioFileSystemHandlerOptions) {
   const { fileSystem } = options
-  const unserved = (method: string) => refuse('unavailable', `This Code Dog does not serve ${method}.`)
+  const unserved = (method: string) => refuse('unavailable', `This Build Dog does not serve ${method}.`)
 
   /** Read about one path: refused when the asker may not name it, or when it is on another machine. */
   async function reading<T>(
@@ -344,7 +344,8 @@ export function createStudioFileSystemHandlers(options: StudioFileSystemHandlerO
     asking: Pick<StudioFileSystemAsking, 'grant' | 'context'>,
     listener: Parameters<StudioFileSystem['watch']>[2],
   ): Promise<StudioFileSystemWatch | { ok: false; code: 'not_found' | 'unavailable'; message: string }> {
-    if (!fileSystem) return { ok: false, code: 'unavailable', message: 'This Code Dog does not serve files.watchPath.' }
+    if (!fileSystem)
+      return { ok: false, code: 'unavailable', message: 'This Build Dog does not serve files.watchPath.' }
     const at = await placePath(fileSystem, params.path, asking, 'read')
     if (!at.ok) return { ok: false, ...unplaced(at).error }
     return fileSystem.watch(at.path, params.includeIgnored === true, listener)

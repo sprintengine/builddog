@@ -163,7 +163,7 @@ export async function serveOnChannel(channel: ServerControlChannel, options: Ser
     if (state === 'exited') return
     state = 'exited'
     loopDelay.disable()
-    rpc.close('The Code Dog server has stopped.')
+    rpc.close('The Build Dog server has stopped.')
     settle(exitCode ?? code)
   }
   const requestExit = (code: ServerExitCode, reason: string): void => {
@@ -232,7 +232,7 @@ export async function serveOnChannel(channel: ServerControlChannel, options: Ser
     running = await start({ envelope, rpc, channel, log: options.log, requestExit })
   } catch (error) {
     loopDelay.disable()
-    rpc.close('The Code Dog server did not start.')
+    rpc.close('The Build Dog server did not start.')
     const code = isExitCoded(error) ? error.exitCode : SERVER_EXIT.failed
     return fatal(code, error instanceof Error ? error.message : String(error))
   }

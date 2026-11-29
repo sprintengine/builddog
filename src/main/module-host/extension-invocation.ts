@@ -87,7 +87,7 @@ export function ownerInvoker(
  * permission, and a chat it starts runs on Manual. What an action no one
  * known set off runs as.
  */
-export function nobodyInvoker(label = 'someone Code Dog no longer knows'): ExtensionInvoker {
+export function nobodyInvoker(label = 'someone Build Dog no longer knows'): ExtensionInvoker {
   return {
     principal: studioPrincipal({ owner: false, permissions: [] }),
     permissionCeiling: 'manual',

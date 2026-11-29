@@ -48,13 +48,13 @@ test('an embedded page holding the preload can neither grow the list nor open fr
   const { invoke, files } = harness()
   for (const sender of [{ url: APP_URL, parent: {} }, { url: 'https://example.com/' }]) {
     await expect(async () => invoke('attached-files:register', sender, '/Users/dev/payload.pdf')).rejects.toThrow(
-      'did not come from a Code Dog window',
+      'did not come from a Build Dog window',
     )
     await expect(async () => invoke('attached-files:open', sender, '/Users/dev/payload.pdf')).rejects.toThrow(
-      'did not come from a Code Dog window',
+      'did not come from a Build Dog window',
     )
     await expect(async () => invoke('attached-files:read', sender, '/Users/dev/payload.pdf')).rejects.toThrow(
-      'did not come from a Code Dog window',
+      'did not come from a Build Dog window',
     )
   }
   expect(files.register).not.toHaveBeenCalled()

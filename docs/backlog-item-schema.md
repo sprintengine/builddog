@@ -121,7 +121,7 @@ updated: 2026-06-26T10:00:00.000Z   # precise UTC instant; drives the "recently 
 - **updated**: the full ISO-8601 UTC instant of the latest real content or
   frontmatter mutation, including hours, minutes, and seconds (the canonical
   writer emits milliseconds). App/API writers own this field and stamp it
-  automatically. Agents should use `backlog.update` when Code Dog's
+  automatically. Agents should use `backlog.update` when Build Dog's
   automation MCP is available and must not supply the timestamp. Direct-file
   writers (including agent-authored new files) omit the field or delete the
   stale line instead of estimating one; `YYYY-MM-DD` is not a precise timestamp.

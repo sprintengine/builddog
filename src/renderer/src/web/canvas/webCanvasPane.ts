@@ -20,7 +20,7 @@ import type { ElectronApi } from '../../../../shared/electron-api'
 
 /** The tab is one window, so it is the service's one subscriber. */
 const TAB_SUBSCRIBER = 1
-const UNAVAILABLE = 'The canvas is not available in this browser tab: Code Dog did not start it for this session.'
+const UNAVAILABLE = 'The canvas is not available in this browser tab: Build Dog did not start it for this session.'
 
 type Listener = (payload: unknown) => void
 const listeners = new Map<string, Set<Listener>>()

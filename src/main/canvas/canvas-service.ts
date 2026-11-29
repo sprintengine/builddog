@@ -530,7 +530,7 @@ export function createCanvasService(deps: CanvasServiceDeps): CanvasServiceInter
   function locateForeign(workspaceId: string, store: string, path: string): CanvasResult<Located> {
     if (!isCanvasStoreKey(store)) return canvasFail('invalid_path', 'That is not a board store.')
     const catalogue = deps.storeCatalogue
-    if (!catalogue) return canvasFail('forbidden', 'This Code Dog cannot reach the boards of another project.')
+    if (!catalogue) return canvasFail('forbidden', 'This Build Dog cannot reach the boards of another project.')
     const inStore = canvasBoardIsInStore(path)
     const base = inStore ? catalogue.storeDirectory(store) : catalogue.projectFolder(store)
     if (!base) {
@@ -1352,7 +1352,7 @@ export function createCanvasService(deps: CanvasServiceDeps): CanvasServiceInter
    */
   async function listAllBoards(workspaceId?: string): Promise<CanvasResult<CanvasMachineListing>> {
     const catalogue = deps.storeCatalogue
-    if (!catalogue) return canvasFail('forbidden', 'This Code Dog cannot list the boards of other projects.')
+    if (!catalogue) return canvasFail('forbidden', 'This Build Dog cannot list the boards of other projects.')
     const asker = typeof workspaceId === 'string' && workspaceId.trim() ? workspaceId.trim() : null
     const askerRoot = asker ? deps.resolveWorkspaceRoot(asker) : null
     const askerStore = askerRoot ? catalogue.storeKeyOf(askerRoot) : null

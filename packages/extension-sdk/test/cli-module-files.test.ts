@@ -107,7 +107,7 @@ test('sign records the digest of every file pack ships, extension.json included'
   assert.ok(verified.stdout.includes(verifyExtensionSignature(signature).fingerprint!))
 })
 
-test('a packed signed extension verifies, and matches what Code Dog digests', () => {
+test('a packed signed extension verifies, and matches what Build Dog digests', () => {
   const dir = writeExtensionSource()
   assert.equal(runCli(['sign', dir, '--key', keyPath]).status, 0)
   const outDir = join(workDir, `packed-${fixtureCount++}`)
@@ -184,7 +184,7 @@ test('verify refuses an extension.sig whose digests were edited, or that another
   writeFileSync(sigPath, JSON.stringify({ ...signature, algorithm: 'ed25519' }))
   const malformed = runCli(['verify', dir])
   assert.equal(malformed.status, 1)
-  assert.match(malformed.stderr, /a field Code Dog does not read: algorithm/)
+  assert.match(malformed.stderr, /a field Build Dog does not read: algorithm/)
 })
 
 test('verify says an unsigned extension is unsigned', () => {

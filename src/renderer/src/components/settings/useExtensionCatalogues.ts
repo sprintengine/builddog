@@ -36,7 +36,7 @@ export function useExtensionCatalogues(active: boolean) {
 
   const add = useCallback(
     async (url: string): Promise<{ ok: true; id: string } | { ok: false; message: string }> => {
-      if (!lifecycle) return { ok: false, message: 'Only the owner of this copy of Code Dog adds catalogues.' }
+      if (!lifecycle) return { ok: false, message: 'Only the owner of this copy of Build Dog adds catalogues.' }
       const answer = await lifecycle.addCatalogue(url)
       if (!answer.ok) return answer
       await load(false)

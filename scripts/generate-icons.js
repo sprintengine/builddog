@@ -2,8 +2,8 @@
 /**
  * Generates app icon files for electron-builder using only Node.js built-ins.
  *
- * Renders the Code Dog icon: the pixel-art dog at its laptop, on the app's dark
- * card. The art is `resources/brand/code-dog.png`, committed as it was drawn;
+ * Renders the Build Dog icon: the pixel-art dog at its laptop, on the app's dark
+ * card. The art is `resources/brand/build-dog.png`, committed as it was drawn;
  * everything else is derived from it here, so changing the icon is replacing
  * that file (and re-measuring ART_DOG_BOX) and running this script.
  *
@@ -391,21 +391,21 @@ function buildFigure(card, outsideDog) {
 // ── Main ──────────────────────────────────────────────────────────────────────
 const root = path.join(__dirname, '..')
 const outDir = path.join(root, 'resources')
-const artPng = path.join(outDir, 'brand', 'code-dog.png')
+const artPng = path.join(outDir, 'brand', 'build-dog.png')
 // The dog on the card as a full-bleed square, written beside the art and
 // copied byte for byte to the phone app, whose icons are cut from it
 // (mobile/scripts/generate-brand-icons.mjs).
 const masterOutputs = [
-  path.join(outDir, 'brand', 'code-dog-card-1024.png'),
-  path.join(root, 'mobile', 'scripts', 'brand', 'code-dog-card-1024.png'),
+  path.join(outDir, 'brand', 'build-dog-card-1024.png'),
+  path.join(root, 'mobile', 'scripts', 'brand', 'build-dog-card-1024.png'),
 ]
 // The figure at the sizes the apps draw it: the desktop's rail and chips
 // (one file, the browser scales it down) and the phone's header, at 1x–3x.
 const figureOutputs = [
-  { file: path.join(root, 'src', 'renderer', 'src', 'assets', 'brand', 'code-dog-figure.png'), size: 128 },
-  { file: path.join(root, 'mobile', 'src', 'assets', 'brand', 'code-dog-figure.png'), size: 28 },
-  { file: path.join(root, 'mobile', 'src', 'assets', 'brand', 'code-dog-figure@2x.png'), size: 56 },
-  { file: path.join(root, 'mobile', 'src', 'assets', 'brand', 'code-dog-figure@3x.png'), size: 84 },
+  { file: path.join(root, 'src', 'renderer', 'src', 'assets', 'brand', 'build-dog-figure.png'), size: 128 },
+  { file: path.join(root, 'mobile', 'src', 'assets', 'brand', 'build-dog-figure.png'), size: 28 },
+  { file: path.join(root, 'mobile', 'src', 'assets', 'brand', 'build-dog-figure@2x.png'), size: 56 },
+  { file: path.join(root, 'mobile', 'src', 'assets', 'brand', 'build-dog-figure@3x.png'), size: 84 },
 ]
 fs.mkdirSync(outDir, { recursive: true })
 

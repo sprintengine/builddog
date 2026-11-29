@@ -127,16 +127,16 @@ export function studioIncompatibility(
   client: StudioProtocolWindow,
 ): { compatibility: StudioIncompatibleFrame['compatibility']; message: string } | null {
   const compatibility = studioCompatibility(server, client)
-  const studio = server.version ? `This Code Dog (${server.version})` : 'This Code Dog'
+  const studio = server.version ? `This Build Dog (${server.version})` : 'This Build Dog'
   if (compatibility === 'client-outdated')
     return {
       compatibility,
-      message: `${studio} needs Code Dog protocol ${server.minProtocolVersion} or newer, and this app speaks ${client.protocolVersion}. Update this app.`,
+      message: `${studio} needs Build Dog protocol ${server.minProtocolVersion} or newer, and this app speaks ${client.protocolVersion}. Update this app.`,
     }
   if (compatibility === 'server-outdated')
     return {
       compatibility,
-      message: `${studio} speaks Code Dog protocol ${server.protocolVersion}, and this app needs ${client.minProtocolVersion} or newer. Update that Code Dog.`,
+      message: `${studio} speaks Build Dog protocol ${server.protocolVersion}, and this app needs ${client.minProtocolVersion} or newer. Update that Build Dog.`,
     }
   return null
 }
@@ -234,7 +234,7 @@ export function parseStudioIncompatibleFrame(
     protocolVersion: value.protocolVersion,
     minProtocolVersion: value.minProtocolVersion,
     server: {
-      name: words(server.name, 120) ?? 'Code Dog',
+      name: words(server.name, 120) ?? 'Build Dog',
       version: words(server.version, STUDIO_UPDATE_MAX_VERSION) ?? update.serverVersion,
     },
     environment: {
@@ -251,7 +251,7 @@ export function parseStudioIncompatibleFrame(
         : value.compatibility === 'server-outdated'
           ? 'server-outdated'
           : 'client-outdated',
-    message: words(value.message) ?? 'This app and this Code Dog do not speak a protocol version in common.',
+    message: words(value.message) ?? 'This app and this Build Dog do not speak a protocol version in common.',
     update,
   }
 }
