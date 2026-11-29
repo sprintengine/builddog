@@ -268,14 +268,13 @@ export async function enterFrontDoor(
           !proofsMatch(serverProof(tokenHash, nonce, message.serverNonce, options.purpose), message.proof)
         )
           throw new FrontDoorRefusedError(
-            'Whatever answered is not the Build Dog server this app started: it could not prove it holds the owner token.',
+            'Whatever answered is not the BuildDog server this app started: it could not prove it holds the owner token.',
           )
         proven = true
         sendLine(stream, { t: 'prove', proof: clientProof(tokenHash, nonce, message.serverNonce, options.purpose) })
         return 'more'
       }
-      if (message.t !== 'admitted')
-        throw new FrontDoorRefusedError('The Build Dog server did not admit the front door.')
+      if (message.t !== 'admitted') throw new FrontDoorRefusedError('The BuildDog server did not admit the front door.')
       return 'done'
     })
   } catch (error) {

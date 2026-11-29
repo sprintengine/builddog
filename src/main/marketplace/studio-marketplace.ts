@@ -261,7 +261,7 @@ export function installEnvelope(
   const trimmed = input.workspaceRoot?.trim()
   if (trimmed) {
     if (!openWorkspaceRoots.includes(resolve(trimmed))) {
-      return { ok: false, message: 'Open this workspace in Build Dog, then install again.' }
+      return { ok: false, message: 'Open this workspace in BuildDog, then install again.' }
     }
     value.workspaceRoot = trimmed
   }

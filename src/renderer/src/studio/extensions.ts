@@ -136,7 +136,7 @@ async function call<M extends StudioMethod>(
   params: StudioMethodParams<M>,
 ): Promise<StudioMethodResult<M>> {
   const client = await windowStudioClient()
-  if (!client.supports(capability)) throw new Error(`This copy of Build Dog does not serve ${method}.`)
+  if (!client.supports(capability)) throw new Error(`This copy of BuildDog does not serve ${method}.`)
   return client.request(method, params)
 }
 

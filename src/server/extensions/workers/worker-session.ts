@@ -212,7 +212,7 @@ export function createWorkerSession(deps: WorkerSessionDeps): WorkerSession {
           ok: false,
           error: refusal(
             'not_admitted',
-            `Extension "${extensionId}" called Build Dog outside any call Build Dog made to it, so Build Dog refused it. Only a background extension's own work may do that.`,
+            `Extension "${extensionId}" called BuildDog outside any call BuildDog made to it, so BuildDog refused it. Only a background extension's own work may do that.`,
           ),
         }
       return { ok: true, invoker: heldToAll(ownerInvoker(null, 'its own background work'), [...invocations.values()]) }
@@ -222,7 +222,7 @@ export function createWorkerSession(deps: WorkerSessionDeps): WorkerSession {
         ok: false,
         error: refusal(
           'invocation_ended',
-          `Extension "${extensionId}" called Build Dog for a call that has already ended, so Build Dog refused it.`,
+          `Extension "${extensionId}" called BuildDog for a call that has already ended, so BuildDog refused it.`,
         ),
       }
     const invoker = typeof id === 'string' ? invocations.get(id) : undefined
@@ -231,7 +231,7 @@ export function createWorkerSession(deps: WorkerSessionDeps): WorkerSession {
         ok: false,
         error: refusal(
           'not_admitted',
-          `Extension "${extensionId}" named a call Build Dog did not make to it, so Build Dog refused it.`,
+          `Extension "${extensionId}" named a call BuildDog did not make to it, so BuildDog refused it.`,
         ),
       }
     return { ok: true, invoker: heldToAll(invoker, [...invocations.values()]) }
@@ -358,7 +358,7 @@ export function createWorkerSession(deps: WorkerSessionDeps): WorkerSession {
     }
     if (target && typeof target === 'object' && 'handle' in target) {
       const kept = handles.get(target.handle)
-      if (kept === undefined) throw new Error('That handle is not one Build Dog gave this worker.')
+      if (kept === undefined) throw new Error('That handle is not one BuildDog gave this worker.')
       let fn: unknown = kept
       if (target.member !== null) {
         fn =

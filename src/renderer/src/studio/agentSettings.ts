@@ -84,8 +84,8 @@ export type AgentSettingsApi = {
 
 const UNSERVED: Record<string, string> = {
   [STUDIO_AGENT_RUNTIMES_CAPABILITY]:
-    'This copy of Build Dog is older than this app and does not manage its CLIs. Update it to use them here.',
-  [STUDIO_AGENT_SETTINGS_CAPABILITY]: 'This copy of Build Dog does not serve its launch settings.',
+    'This copy of BuildDog is older than this app and does not manage its CLIs. Update it to use them here.',
+  [STUDIO_AGENT_SETTINGS_CAPABILITY]: 'This copy of BuildDog does not serve its launch settings.',
 }
 
 function randomId(): string {
@@ -100,7 +100,7 @@ async function call<M extends StudioMethod>(
 ): Promise<StudioMethodResult<M>> {
   const client = await windowStudioClient()
   if (!client.supports(capability))
-    throw new Error(UNSERVED[capability] ?? `This copy of Build Dog does not serve ${method}.`)
+    throw new Error(UNSERVED[capability] ?? `This copy of BuildDog does not serve ${method}.`)
   return client.request(method, params)
 }
 

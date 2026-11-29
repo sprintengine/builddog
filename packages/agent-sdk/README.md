@@ -1,9 +1,9 @@
 # Agent SDK
 
-Drive Build Dog's agents from your own code: start chats in a
+Drive BuildDog's agents from your own code: start chats in a
 workspace, follow them as they run, answer their approvals and questions,
 switch their model and permissions, and stop them. It speaks
-[`@sprintengine/studio-protocol`](../studio-protocol/README.md) to Build Dog
+[`@sprintengine/studio-protocol`](../studio-protocol/README.md) to BuildDog
 on this machine, over its owner socket, and runs the same handles in process
 inside an extension.
 
@@ -30,12 +30,12 @@ for await (const frame of chat.events()) {
 
 ## Pairing
 
-Build Dog admits only apps a person paired. In Build Dog, open **Settings → Agents →
+BuildDog admits only apps a person paired. In BuildDog, open **Settings → Agents →
 Local apps → Pair an app**, name the app, choose what it may do, and the
-loosest permission preset its chats may run on. Build Dog shows a one-time
+loosest permission preset its chats may run on. BuildDog shows a one-time
 pairing code, valid for ten minutes. The app's first connection presents the
 code and is answered with a token, once: keep it (`tokenFile` does, `0600` in a
-`0700` directory) and present it from then on. Build Dog keeps only the token's
+`0700` directory) and present it from then on. BuildDog keeps only the token's
 hash. The code stays good until the token is first presented, so a welcome
 lost with its connection, or a token `onToken` could not keep (the connect
 fails with `token_not_kept`), is recovered by connecting with the same code
@@ -58,7 +58,7 @@ interrupted, stopped and denied by the app, but not driven; a chat started with
 (allow its kind for the rest of the chat) needs a ceiling of at least `auto`.
 
 Scopes and the ceiling are not a sandbox. A paired app runs as you, so it can
-do anything you can on this machine, including editing Build Dog's own files to
+do anything you can on this machine, including editing BuildDog's own files to
 widen its grant. They keep a trusted app, or a script you gave less than it
 could take, within what you chose; pair only software you would run as
 yourself.
@@ -69,20 +69,20 @@ processes you do not control.
 ## The client
 
 `connect({ transport, client, auth, onToken?, reconnect?, onStateChange? })`
-opens a connection, says hello and resolves once Build Dog welcomes it.
+opens a connection, says hello and resolves once BuildDog welcomes it.
 `connectToStudio` (from `@sprintengine/agent-sdk/node`) does the same for the
-Build Dog on this machine: it finds its data directory (`studioDataDir`), reads
-where the socket is from the discovery file Build Dog writes there
+BuildDog on this machine: it finds its data directory (`studioDataDir`), reads
+where the socket is from the discovery file BuildDog writes there
 (`discoverStudio`), and keeps the token.
 
 The client keeps its connection:
 
-- It **reconnects** after a drop that reconnecting can fix — Build Dog quitting
+- It **reconnects** after a drop that reconnecting can fix — BuildDog quitting
   or restarting, a socket that fell too far behind — with exponential backoff
-  and jitter, never sooner than Build Dog asked. A connection that drops as soon
+  and jitter, never sooner than BuildDog asked. A connection that drops as soon
   as it opens still backs off: the count resets once one stays up 30 s.
 - It **checks itself on a wake**. `client.wake()` on an open client (or the
-  page coming back to the foreground) pings Build Dog, keeps a connection that
+  page coming back to the foreground) pings BuildDog, keeps a connection that
   answers and makes one that does not again at once.
 - It **waits to be woken** after a refusal a new connection would repeat. A
   refused credential (`unauthorized`, `revoked`) or being offline parks the
@@ -90,32 +90,32 @@ The client keeps its connection:
   coming back online or to the foreground; a refused credential also ends what
   was waiting on it. A refusal waking cannot help
   (`unsupported_protocol_version`) closes it for good; `client.closed` rejects
-  with it. `openStudioUpdateSession` still reaches that Build Dog: it says which
-  side is behind and how that Build Dog is updated (`status()`), and asks one that
+  with it. `openStudioUpdateSession` still reaches that BuildDog: it says which
+  side is behind and how that BuildDog is updated (`status()`), and asks one that
   updates itself to do so (`start()`, with `environment:maintain`).
-- It **follows one Build Dog**: the one its first connection reaches, or the one
+- It **follows one BuildDog**: the one its first connection reaches, or the one
   named by `environmentId`. A reconnect that reaches another is refused
   (`environment_changed`) before a cursor is resumed or a request resent.
 - It **resumes** every open stream from its cursor, so a consumer sees no gap
-  and no repeat. A cursor Build Dog cannot vouch for comes back as a snapshot with
+  and no repeat. A cursor BuildDog cannot vouch for comes back as a snapshot with
   `reset: true`, and so does any snapshot after a stream's first: replace what
   you held. A stream's `cursor` is what you have read from it, never what is
   still waiting, so it is safe to keep after applying a frame.
 - It **sends again** every request unanswered when a connection dropped.
   Every mutation carries a command id — yours, or one minted per call — and
-  Build Dog answers a repeat from its receipt rather than carrying it out twice,
+  BuildDog answers a repeat from its receipt rather than carrying it out twice,
   across reconnects and restarts of the app. The same id for a different
   command is refused (`command_id_conflict`).
 - It **notices a dead line**: after a quiet spell it asks for `server.ping`,
   and a connection that stays silent is made again (`heartbeat`). A read is
   answered or refused `timeout` within `readTimeoutMs` (60 s).
 - It **stops reading** while a stream's consumer has two thousand frames
-  waiting, so Build Dog sees the backpressure and merges text deltas rather than
+  waiting, so BuildDog sees the backpressure and merges text deltas rather than
   the client buffering without bound.
 
 A transport may bring the credential its one connection says hello with
 (`StudioTransport.credential`): a ticket minted for that connection alone, as
-Build Dog's own windows use. `auth` is then optional.
+BuildDog's own windows use. `auth` is then optional.
 
 `webSocketTransport({ ticket })` is such a transport over a WebSocket: before
 each connection, reconnects included, it calls `ticket()` for the URL to open
@@ -137,7 +137,7 @@ Two layers, over one connection.
 
 `client.createConversation(input)`, `client.conversation(ref)` and
 `client.list()` give **handles** for scripts. A handle's methods throw a
-`StudioError` (with the protocol's `code`) where Build Dog refuses:
+`StudioError` (with the protocol's `code`) where BuildDog refuses:
 
 | Method                                       | Does                                                                                                                                                         |
 | -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -162,10 +162,10 @@ stream. Code written against a module's service runs against it unchanged.
 
 ## Tools for agents
 
-A client may give Build Dog's agents tools that run in it: a game offering
-`spawn_enemy`, a build tool offering `deploy`. Build Dog lists them to its agents
+A client may give BuildDog's agents tools that run in it: a game offering
+`spawn_enemy`, a build tool offering `deploy`. BuildDog lists them to its agents
 through the MCP gateway they already reach, sends each call to the client that
-offered the tool, and hands the client's answer back. Build Dog never runs the
+offered the tool, and hands the client's answer back. BuildDog never runs the
 tool's code; it decides who may see the tool, picks the client, holds the
 deadline, and audits.
 
@@ -197,11 +197,11 @@ await game.withdraw()
 ```
 
 - **Who sees them.** An app's tools reach the chats it started, any chat the
-  person opened to it (a chat tab's menu in Build Dog), or every agent here if
+  person opened to it (a chat tab's menu in BuildDog), or every agent here if
   its pairing says so. Each call still passes the chat's own permissions; the
   approval card says which app the tool is from.
 - **A handler** gets its input and a `ToolCall`: the calling chat
-  (`conversation`), the agent, a `signal` aborted when Build Dog stops waiting (the
+  (`conversation`), the agent, a `signal` aborted when BuildDog stops waiting (the
   turn was interrupted, the deadline passed, the agent left), and `progress()`.
   A string answers as one text part; `toolResult.text`, `.image` and `.error`
   build the rest. Throw a `StudioToolError(code, message)` for a failure the
@@ -211,17 +211,17 @@ await game.withdraw()
   your process when it is over. A tool's deadline is 60 s unless it names one
   (1 s to 600 s). `STUDIO_TOOL_LIMITS` has them all.
 - **Reconnects.** What you offered is offered again on every new connection.
-  A call Build Dog sends again after a drop (the same id, `call.redelivered`)
+  A call BuildDog sends again after a drop (the same id, `call.redelivered`)
   joins the handler still running or is answered from the reply already
   given, so a handler runs once per call. A process that restarted is a new
-  process to Build Dog: a call its predecessor was running is not sent to it.
+  process to BuildDog: a call its predecessor was running is not sent to it.
 - **Names.** A toolset name is bound to your pairing the first time you offer
-  it; another app is refused it (`name_taken`), and Build Dog's own families
+  it; another app is refused it (`name_taken`), and BuildDog's own families
   (`browser`, `canvas`, `workspace`, …) are refused (`reserved_name`).
   Revoking the pairing releases the name and forgets every approval for it.
 
 `client.tools.catalog()` lists the toolsets this client may see, and
-`client.tools.focus({ focused, workspaceIds })` tells Build Dog which workspaces
+`client.tools.focus({ focused, workspaceIds })` tells BuildDog which workspaces
 a client with a screen shows, so a call goes to the one in front of the person.
 See `examples/offer-tools.mjs`.
 

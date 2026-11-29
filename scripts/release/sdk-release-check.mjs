@@ -77,7 +77,7 @@ export function checkSdkRelease({ packageVersion, changelog, manifestSource, com
     )
   } else if (!compatibility.includes('EXTENSION_MANIFEST_SINCE') || !compatibility.includes(since)) {
     problems.push(
-      `docs/compatibility.md: does not say that extension.json is read from Build Dog ${since} (\`EXTENSION_MANIFEST_SINCE\`).`,
+      `docs/compatibility.md: does not say that extension.json is read from BuildDog ${since} (\`EXTENSION_MANIFEST_SINCE\`).`,
     )
   }
 

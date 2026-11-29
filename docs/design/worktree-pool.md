@@ -55,7 +55,7 @@ pool per repository and machine so Windows and WSL never share slots.
 ## 4. Open questions
 
 1. **Agents that create worktrees themselves.** Offer an MCP tool ("get me a
-   worktree") and tell agents to use it through the Build Dog skill, or install a
+   worktree") and tell agents to use it through the BuildDog skill, or install a
    `git` shim on the agent's `PATH` that routes `git worktree add` to the pool?
    The tool is simpler and less surprising; the shim covers everything.
 2. **Prepare-on-intent triggers.** Is turning the Worktree chip on enough, or
@@ -101,7 +101,7 @@ were settled:
   person's rights, so it happens only where the person turned it on.
   - **Where.** `createAgentWorktreeFromPool` (git.ts), which every agent
     worktree goes through: after the lease, or after the fresh worktree made
-    because the pool declined (full, held by another Build Dog, off), which is the
+    because the pool declined (full, held by another BuildDog, off), which is the
     worktree that needs it most. New chat, the tab strip's worktree spawn and
     scheduled runs wait for it. A gateway call does not: `agent.launch`,
     `backlog.work` and `conversation.create` answer while it runs, because the
@@ -170,15 +170,15 @@ were settled:
   back on Enter rather than hand out a stale base
   (`renderer/src/utils/newChatWorktree.ts`).
 - **One way in.** `createGitWorktree({ fromPool: true })` leases a slot from
-  the pool the Build Dog core keeps, and otherwise creates a fresh worktree from
+  the pool the BuildDog core keeps, and otherwise creates a fresh worktree from
   the same base (the pool declined, is full or turned off). New chat, the tab
   strip's worktree spawn, `agent.launch` and scheduled runs all go through it.
   That settles question 8.
 - **The server's.** The pool, its installs, `worktree.*` and the chat-folder
-  guard are composed by the Build Dog core (`server/core/studio-worktree-pool.ts`)
+  guard are composed by the BuildDog core (`server/core/studio-worktree-pool.ts`)
   in every mode: the desktop's main in process, the desktop's server out of
   process, a WSL or SSH machine's server, each with a pool of its own. Every
-  client reaches it over the Build Dog protocol (`worktrees.*` with the
+  client reaches it over the BuildDog protocol (`worktrees.*` with the
   `worktrees.poolChanged` and `worktrees.installChanged` streams, and
   `settledChats.*`; `packages/studio-protocol/src/worktrees.ts`), the shell's
   agents' `agent.launch` cuts its worktree there, and nothing else keeps one,
@@ -269,7 +269,7 @@ every pool on record: the pool's slots with who holds each (the chat, matched
 by path, or the agent that called `worktree.lease`), and the worktrees the pool
 does not own (made by hand, by an agent before the pool, kept out of it), each
 with whether its work is on the default branch, its uncommitted changes and
-its size. The Build Dog core reads it (`worktree-pool/worktree-inventory.ts`); the page never
+its size. The BuildDog core reads it (`worktree-pool/worktree-inventory.ts`); the page never
 runs git.
 
 - **Sizes** are measured with `du` (a walk on Windows) only when the page opens

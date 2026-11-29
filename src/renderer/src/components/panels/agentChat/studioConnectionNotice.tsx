@@ -36,12 +36,12 @@ export function useWindowStudioConnection(): WindowStudioState | null {
 export function studioConnectionWords(state: WindowStudioState | null): string | null {
   switch (state) {
     case 'reconnecting':
-      return 'Reconnecting to Build Dog…'
+      return 'Reconnecting to BuildDog…'
     // Neither tries again by itself: the window's next use of the chat does.
     case 'parked':
-      return 'This window lost its connection to Build Dog. It tries again the next time you use the chat.'
+      return 'This window lost its connection to BuildDog. It tries again the next time you use the chat.'
     case 'unavailable':
-      return 'This window could not reach Build Dog. It tries again the next time you use the chat.'
+      return 'This window could not reach BuildDog. It tries again the next time you use the chat.'
     default:
       return null
   }

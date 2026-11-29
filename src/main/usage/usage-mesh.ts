@@ -484,7 +484,7 @@ export function createUsageFleet(deps: UsageFleetDeps): UsageFleet {
       if (!decoded) {
         states.set(peer.id, {
           status: figures.has(peer.id) ? 'cached' : 'error',
-          detail: `${peer.machineName} answered with usage this build cannot read. Update Build Dog on both machines.`,
+          detail: `${peer.machineName} answered with usage this build cannot read. Update BuildDog on both machines.`,
           scanning: false,
         })
         return

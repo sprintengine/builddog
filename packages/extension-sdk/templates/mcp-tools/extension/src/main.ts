@@ -38,7 +38,7 @@ export function activate(studio: MainHost): void {
     },
     {
       name: '{{toolPrefix}}_open_workspaces',
-      description: 'List the workspaces open in Build Dog, with the folder each one works in.',
+      description: 'List the workspaces open in BuildDog, with the folder each one works in.',
       inputSchema: { type: 'object', properties: {} },
       mutates: false,
       handler: async () => {

@@ -70,7 +70,7 @@ const buttonNamed = (name: string): HTMLButtonElement | undefined =>
 
 test('up to date: the current version, and a check', async () => {
   await render(state())
-  expect(host.textContent).toContain('Build Dog 0.6.0')
+  expect(host.textContent).toContain('BuildDog 0.6.0')
   expect(host.textContent).toContain('Stable · up to date')
   expect(buttonNamed('Download')).toBeUndefined()
   await act(async () => buttonNamed('Check for updates')!.click())
@@ -79,10 +79,10 @@ test('up to date: the current version, and a check', async () => {
 
 test('available: the new version beside the current one, and Download', async () => {
   await render(state({ status: 'available', updateVersion: '0.7.0' }))
-  expect(host.textContent).toContain('Build Dog 0.6.0')
+  expect(host.textContent).toContain('BuildDog 0.6.0')
   expect(host.textContent).toContain('0.7.0 available')
   const download = buttonNamed('Download')!
-  expect(download.getAttribute('aria-label')).toBe('Download Build Dog 0.7.0')
+  expect(download.getAttribute('aria-label')).toBe('Download BuildDog 0.7.0')
   await act(async () => download.click())
   expect(calls).toEqual(['download'])
   expect(host.querySelector('[role="progressbar"]')).toBe(null)
@@ -98,7 +98,7 @@ test('downloading: the progress, and nothing to press', async () => {
   )
   const bar = host.querySelector('[role="progressbar"]')!
   expect(bar.getAttribute('aria-valuenow')).toBe('42')
-  expect(bar.getAttribute('aria-label')).toBe('Downloading Build Dog 0.7.0')
+  expect(bar.getAttribute('aria-label')).toBe('Downloading BuildDog 0.7.0')
   expect(host.textContent).toContain('downloading 0.7.0 · 42%')
   expect(buttonNamed('Download')).toBeUndefined()
   expect(buttonNamed('Restart to update')).toBeUndefined()

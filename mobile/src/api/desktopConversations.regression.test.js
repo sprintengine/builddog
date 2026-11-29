@@ -415,7 +415,7 @@ test("a desktop past this app's protocol stops the chat, says to update this app
   const f = fixture({ window: { protocolVersion: 99, minProtocolVersion: 98 } });
   const stream = f.open();
   await until(() => f.states.includes("unavailable"), "unavailable");
-  assert.match(f.details.at(-1), /needs Build Dog protocol 98 or newer.*Update this app\./);
+  assert.match(f.details.at(-1), /needs BuildDog protocol 98 or newer.*Update this app\./);
   assert.ok(!f.states.includes("offline"), "never told as a desktop out of reach");
   // Longer than the first retry's wait: a final refusal is not tried again.
   const sockets = f.desktop.socketUrls.length;

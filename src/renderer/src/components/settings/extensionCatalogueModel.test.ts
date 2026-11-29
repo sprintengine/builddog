@@ -41,7 +41,7 @@ test('the page offers install, update, or says why not', () => {
   expect(installState({ ...listing, installed: { version: '1.0.0', fromHere: false } })).toEqual({ kind: 'elsewhere' })
   expect(installState({ ...listing, installable: false, needsStudio: '9.0.0' })).toEqual({
     kind: 'blocked',
-    words: 'Needs Build Dog 9.0.0',
+    words: 'Needs BuildDog 9.0.0',
   })
   expect(installState({ ...listing, killed: { reason: 'x' } }).kind).toBe('blocked')
 })

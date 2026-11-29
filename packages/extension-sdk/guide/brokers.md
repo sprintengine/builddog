@@ -67,7 +67,7 @@ import { getGitHubService } from '@sprintengine/extension-sdk'
 
 const github = getGitHubService(studio)
 const { signedIn, login } = await github.status()
-if (!signedIn) return { ok: false, message: 'Sign in to GitHub in Build Dog first.' }
+if (!signedIn) return { ok: false, message: 'Sign in to GitHub in BuildDog first.' }
 
 const pulls = await github.request({
   route: '/repos/acme/app/pulls',

@@ -19,7 +19,7 @@ export async function uploadFilesToServer(files: File[], fetcher: typeof fetch =
         body: file,
       })
     } catch {
-      throw new Error(`${file.name || 'That file'} could not be uploaded: Build Dog did not answer.`)
+      throw new Error(`${file.name || 'That file'} could not be uploaded: BuildDog did not answer.`)
     }
     const answer = (await response.json().catch(() => null)) as {
       ok?: boolean

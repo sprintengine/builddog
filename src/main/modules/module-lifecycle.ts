@@ -564,7 +564,7 @@ export function createModuleLifecycle(deps: ModuleLifecycleDeps): ModuleLifecycl
           path,
           error:
             rejection?.issues.map((issue) => `${issue.path ? `${issue.path}: ` : ''}${issue.message}`).join('; ') ??
-            'It holds no extension Build Dog can read.',
+            'It holds no extension BuildDog can read.',
         }
       })
     },
@@ -584,7 +584,7 @@ export function createModuleLifecycle(deps: ModuleLifecycleDeps): ModuleLifecycl
             return {
               ok: false,
               code: 'invalid_argument',
-              message: `Build Dog holds at most ${MAX_DEV_FOLDERS} development folders; remove one first.`,
+              message: `BuildDog holds at most ${MAX_DEV_FOLDERS} development folders; remove one first.`,
             }
           // Read before it is registered, so a folder that holds no extension is not kept.
           const loaded = loadDevelopmentManifest(folder)
@@ -592,7 +592,7 @@ export function createModuleLifecycle(deps: ModuleLifecycleDeps): ModuleLifecycl
             return {
               ok: false,
               code: 'extension_invalid',
-              message: `${folder} holds no extension Build Dog can load.`,
+              message: `${folder} holds no extension BuildDog can load.`,
               issues: loaded.rejection.issues,
             }
           const issues = await developmentIssues(folder, loaded.extension)
@@ -614,7 +614,7 @@ export function createModuleLifecycle(deps: ModuleLifecycleDeps): ModuleLifecycl
             return {
               ok: false,
               code: 'extension_invalid',
-              message: rejection?.issues[0]?.message ?? `${folder} holds no extension Build Dog can load.`,
+              message: rejection?.issues[0]?.message ?? `${folder} holds no extension BuildDog can load.`,
               ...(rejection ? { issues: rejection.issues } : {}),
             }
           }
@@ -747,7 +747,7 @@ export function createModuleLifecycle(deps: ModuleLifecycleDeps): ModuleLifecycl
           if (standing.killed)
             return {
               ok: false,
-              message: `Build Dog’s kill list removed this version of "${moduleId}": ${standing.killed.reason}`,
+              message: `BuildDog’s kill list removed this version of "${moduleId}": ${standing.killed.reason}`,
             }
           if (standing.signature === 'invalid')
             return {

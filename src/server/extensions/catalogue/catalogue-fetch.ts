@@ -122,7 +122,7 @@ async function readBounded(url: string, maxBytes: number, tooLarge: string): Pro
 
 /** GET one public JSON file, capped (`readBounded`). */
 export async function fetchCatalogueJson(url: string, maxBytes = MAX_JSON_BYTES): Promise<unknown> {
-  const text = (await readBounded(url, maxBytes, `${url} is larger than Build Dog reads.`)).toString('utf8')
+  const text = (await readBounded(url, maxBytes, `${url} is larger than BuildDog reads.`)).toString('utf8')
   try {
     return JSON.parse(text) as unknown
   } catch (error) {
@@ -132,7 +132,7 @@ export async function fetchCatalogueJson(url: string, maxBytes = MAX_JSON_BYTES)
 
 /** The bytes of one file at a URL (a catalogue image), capped (`readBounded`). */
 export function fetchCatalogueBytes(url: string, maxBytes: number): Promise<Buffer> {
-  return readBounded(url, maxBytes, 'The image is larger than Build Dog shows.')
+  return readBounded(url, maxBytes, 'The image is larger than BuildDog shows.')
 }
 
 /** One file of a fetched repository at its commit, capped. */
@@ -150,7 +150,7 @@ export async function readFetchedFile(
   ).toString('utf8')
   const match = /^100(?:644|755) blob ([0-9a-f]{40}) +(\d+)\t/.exec(listing)
   if (!match) throw new Error(`The repository holds no ${path} at its main branch.`)
-  if (Number(match[2]) > maxBytes) throw new Error(`${path} is larger than Build Dog reads.`)
+  if (Number(match[2]) > maxBytes) throw new Error(`${path} is larger than BuildDog reads.`)
   return runGit(['cat-file', 'blob', match[1]!], {
     ...options,
     cwd: fetched.repository,

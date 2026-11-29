@@ -72,7 +72,7 @@ const NOT_RELEASED = /^(?:refs\/(?!heads\/|tags\/)|(?:pull|merge-requests)\/)/u
 export function installRefProblem(ref: string): string | null {
   if (!ref || ref.length > 255 || /\s|\.\.|^-|[~^:?*[\\]/u.test(ref)) return `"${ref}" is not a git ref.`
   if (NOT_RELEASED.test(ref))
-    return `"${ref}" is not a branch, a tag or a commit. Build Dog installs what the repository's owner released, never a pull request's or another namespace's ref.`
+    return `"${ref}" is not a branch, a tag or a commit. BuildDog installs what the repository's owner released, never a pull request's or another namespace's ref.`
   return null
 }
 
@@ -145,7 +145,7 @@ function readSource(value: string): ExtensionInstallSourceRead {
       if (rest !== undefined && path === null)
         return { ok: false, message: `"${rest}" is not a folder in a repository.` }
       const first = decoded(treeRef!)
-      if (first === null) return { ok: false, message: `"${value}" is not a link Build Dog can read. ${FORMS}` }
+      if (first === null) return { ok: false, message: `"${value}" is not a link BuildDog can read. ${FORMS}` }
       // With a folder, the branch may run on into it: Studio splits them where a ref ends.
       return git(repository(owner!, repo!), first, path ?? undefined, path ? `${first}/${path}` : undefined)
     }
@@ -153,7 +153,7 @@ function readSource(value: string): ExtensionInstallSourceRead {
     if (tag) {
       const [, owner, repo, name] = tag
       const named = decoded(name!)
-      if (named === null) return { ok: false, message: `"${value}" is not a link Build Dog can read. ${FORMS}` }
+      if (named === null) return { ok: false, message: `"${value}" is not a link BuildDog can read. ${FORMS}` }
       return git(repository(owner!, repo!), `refs/tags/${named}`)
     }
     if (/\/blob\//u.test(parsed.pathname))
@@ -164,7 +164,7 @@ function readSource(value: string): ExtensionInstallSourceRead {
   }
   if (/^(https|ssh|file):\/\//iu.test(base) || /^[^\s@/:]+@[^\s:]+:.+$/u.test(base) || base.startsWith('/'))
     return git(base, ref)
-  return { ok: false, message: `"${value}" is not something Build Dog installs from. ${FORMS}` }
+  return { ok: false, message: `"${value}" is not something BuildDog installs from. ${FORMS}` }
 }
 
 /**

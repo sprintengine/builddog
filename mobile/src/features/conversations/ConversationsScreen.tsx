@@ -370,7 +370,7 @@ export function ConversationsScreen({
         ListEmptyComponent={
           <Text style={styles.empty}>
             {!streamingDesktops
-              ? "Update Build Dog on the desktop and pair over your tailnet with conversation access to read chats here."
+              ? "Update BuildDog on the desktop and pair over your tailnet with conversation access to read chats here."
               : !loaded
                 ? "Loading chats…"
                 : trimmed
@@ -379,7 +379,7 @@ export function ConversationsScreen({
                     ? null
                     : canStart
                       ? "No chats yet. Start one with New."
-                      : "No chats yet. Start one in Build Dog on your desktop and it appears here."}
+                      : "No chats yet. Start one in BuildDog on your desktop and it appears here."}
           </Text>
         }
         ListHeaderComponent={

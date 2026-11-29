@@ -50,7 +50,7 @@ test('a paired machine’s rules are listed under it, and revoked there', async 
   expect(host.textContent).toContain('On mac-mini')
   expect(host.textContent).toContain('Run npm test')
   expect(host.textContent).toContain('parser')
-  expect(host.textContent).toContain('build-box doesn’t share its chat permissions yet. Update Build Dog there.')
+  expect(host.textContent).toContain('build-box doesn’t share its chat permissions yet. Update BuildDog there.')
   const revoke = host.querySelector<HTMLButtonElement>('button[aria-label="Revoke Run npm test on mac-mini"]')
   await act(async () => revoke!.click())
   await act(async () => new Promise((resolve) => setTimeout(resolve, 0)))

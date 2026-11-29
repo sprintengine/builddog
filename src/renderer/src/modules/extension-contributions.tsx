@@ -206,7 +206,7 @@ export function planKeybindings(
     const chord = normalizeKeybinding(binding.key)
     if (problem || !chord || studioDefaultChords().has(chord)) {
       console.warn(
-        `[extensions] ${extensionKey}: ${binding.key} is not bound: ${problem ?? 'Build Dog’s own shortcuts use it.'}`,
+        `[extensions] ${extensionKey}: ${binding.key} is not bound: ${problem ?? 'BuildDog’s own shortcuts use it.'}`,
       )
       continue
     }

@@ -17,7 +17,7 @@ test('the section shows what was saved', async () => {
   assert.deepEqual(frame.undeclared, [])
 })
 
-test('what the section saves Build Dog keeps', async () => {
+test('what the section saves BuildDog keeps', async () => {
   const frame = createFakeFrameStudio({ manifest })
   await saveLabel(frame.studio(surface), 'Day shift')
   assert.deepEqual(frame.settings(), { label: 'Day shift' })

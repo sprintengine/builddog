@@ -205,7 +205,7 @@ function entryName(value: unknown): value is string {
   return typeof value === 'string' && value.length > 0 && value.length <= 255 && !/[/\\\0]/u.test(value)
 }
 
-const PATH = '"path" is a path on Build Dog’s machine.'
+const PATH = '"path" is a path on BuildDog’s machine.'
 const COMMAND_ID = '"commandId" must be a string of 1 to 200 characters.'
 
 function path(value: Record<string, unknown>): StudioParsed<Path> {

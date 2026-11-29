@@ -53,13 +53,13 @@ export async function discoverStudio(input: { dataDir?: string } = {}): Promise<
   } catch {
     found = null
   }
-  if (!found) throw new StudioError('not_running', `Build Dog is not running here (no ${path}).`)
+  if (!found) throw new StudioError('not_running', `BuildDog is not running here (no ${path}).`)
   try {
     // Signal 0 asks only whether the process exists.
     process.kill(found.pid, 0)
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === 'ESRCH')
-      throw new StudioError('not_running', 'The Build Dog that wrote the discovery file has exited.')
+      throw new StudioError('not_running', 'The BuildDog that wrote the discovery file has exited.')
   }
   return found
 }
@@ -77,7 +77,7 @@ export function socketTransport(input: { socketPath?: string; dataDir?: string }
     await new Promise<void>((resolve, reject) => {
       socket.once('connect', resolve)
       socket.once('error', (error) =>
-        reject(new StudioError('disconnected', `Build Dog's socket refused: ${error.message}`)),
+        reject(new StudioError('disconnected', `BuildDog's socket refused: ${error.message}`)),
       )
     })
     socket.setEncoding('utf8')
@@ -162,7 +162,7 @@ export async function connectToStudio(options: ConnectToStudioOptions): Promise<
   if (!auth)
     throw new StudioError(
       'unauthorized',
-      'No token, and no pairing code. Pair this app in Build Dog’s Settings → Agents → Local apps.',
+      'No token, and no pairing code. Pair this app in BuildDog’s Settings → Agents → Local apps.',
     )
   return connect({
     ...rest,

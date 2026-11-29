@@ -1652,7 +1652,7 @@ test('a chat on a machine that runs only two presets dims the other two, and a p
     // An older machine reads Manual and Auto as No flag, so neither is offered
     // as if it would hold, and each says why. Strictest first, No flag last.
     expect(rows.map((row) => row.disabled)).toEqual([true, true, false, false])
-    expect(rows[0]!.textContent).toContain('mac-mini needs a newer version of Build Dog for this.')
+    expect(rows[0]!.textContent).toContain('mac-mini needs a newer version of BuildDog for this.')
     await chat.act(async () => rows[3]!.click())
     expect(chat.far['conversation.setPermissionPreset']).toHaveBeenCalledExactlyOnceWith({ key: ref, preset: 'none' })
     expect((await permissionsChip(chat))?.getAttribute('aria-label')).toBe('Permissions: No flag')
@@ -1897,7 +1897,7 @@ test('a machine that does not restart sessions is not asked, and the toast says 
     await restartSession(chat)
     expect(chat.far['conversation.restartSession']).not.toHaveBeenCalled()
     expect(useToastStore.getState().toasts.map((toast) => [toast.title, toast.description])).toEqual([
-      ['This chat cannot be restarted from here', 'Update Build Dog on mac-mini to restart its chats.'],
+      ['This chat cannot be restarted from here', 'Update BuildDog on mac-mini to restart its chats.'],
     ])
   } finally {
     await chat.unmount()
@@ -2118,10 +2118,10 @@ test('a paired desktop on a build that speaks only the older lane is told to upd
   // Its ticket answer names no Studio socket: the window's connection is refused `outdated`.
   const chat = await mountRemote({
     access: 'operate',
-    refused: new StudioError('outdated', 'mac-mini runs a copy of Build Dog from before this one.'),
+    refused: new StudioError('outdated', 'mac-mini runs a copy of BuildDog from before this one.'),
   })
   try {
-    expect(chat.host.textContent).toContain('Update Build Dog on mac-mini to drive its chats.')
+    expect(chat.host.textContent).toContain('Update BuildDog on mac-mini to drive its chats.')
     expect(chat.host.textContent).not.toContain('Connecting to mac-mini.')
     expect(chat.composer().getAttribute('contenteditable')).toBe('false')
     // Nothing is asked of it, and no chat is followed there.

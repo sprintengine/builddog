@@ -82,7 +82,7 @@ test('a shell that is gone, serves no such method or answers nonsense is no_wind
   const closed = createControlRpc(null)
   const fromClosed = await shellExtensionOpenOverControl(closed)(request)
   assert.equal(!fromClosed.ok && fromClosed.code, 'no_window')
-  assert.match(!fromClosed.ok ? fromClosed.message : '', /open Build Dog/u)
+  assert.match(!fromClosed.ok ? fromClosed.message : '', /open BuildDog/u)
 
   // A shell that serves no extension.open (an older shell).
   const older = pair()

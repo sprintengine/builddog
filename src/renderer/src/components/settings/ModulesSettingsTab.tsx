@@ -273,7 +273,7 @@ export function ModulesSettingsTab(): JSX.Element {
       const confirmed = await confirmDialog({
         title: url === 'community' ? 'Add the community catalogue?' : `Add catalogue ${url}?`,
         body:
-          'Build Dog reads the extensions it lists from then on and labels them with its name and owner. ' +
+          'BuildDog reads the extensions it lists from then on and labels them with its name and owner. ' +
           'Nothing is installed until you press Install on an extension’s page.',
         confirmLabel: 'Add catalogue',
       })

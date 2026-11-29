@@ -171,7 +171,7 @@ test('pack refuses an invalid manifest, naming the field and the fix', () => {
   }
   refused({ ...validManifest(), id: 'Bad_ID!' }, /id: must be kebab-case/)
   refused({ ...validManifest(), permissions: 'storage:own' }, /permissions: must be an array/)
-  refused({ ...validManifest(), entry: { main: 'main.cjs' } }, /entry: is not a field Build Dog knows/)
+  refused({ ...validManifest(), entry: { main: 'main.cjs' } }, /entry: is not a field BuildDog knows/)
   refused({ ...validManifest(), engines: { hostApi: 3 } }, /engines\.studio: is required/)
   refused({ ...validManifest(), tier: 'ui' }, /tier: "ui" cannot carry what this manifest declares/)
 
@@ -202,7 +202,7 @@ test('pack copies an installable folder, never key material, and the copy still 
   assert.equal(existsSync(join(outDir, 'leaked-signing.key')), false, 'key files are never packed')
   assert.equal(runCli(['verify', outDir]).status, 0)
   const installed = computeModuleFileDigestsSync(outDir)
-  assert.ok(installed.ok, 'the packed copy is one Build Dog can digest as installed')
+  assert.ok(installed.ok, 'the packed copy is one BuildDog can digest as installed')
 
   assert.equal(runCli(['pack', dir, '--out', outDir]).status, 1, 'an existing output needs --force')
   assert.equal(runCli(['pack', dir, '--out', outDir, '--force']).status, 0)

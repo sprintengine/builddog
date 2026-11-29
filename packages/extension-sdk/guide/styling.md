@@ -1,13 +1,13 @@
 # Styling: drawing a surface yourself
 
 A panel, door or settings section is drawn by the extension's own code, in a
-sandboxed frame of its own. Build Dog hands its `mount(root, studio)` the frame's
+sandboxed frame of its own. BuildDog hands its `mount(root, studio)` the frame's
 root element and gets out of the way. It lends no components and shares no
 React: whatever the surface draws with, it brings.
 
 ## The entry
 
-Each surface's `entry` in extension.json is a module Build Dog loads into the
+Each surface's `entry` in extension.json is a module BuildDog loads into the
 frame as written: TypeScript and JSX have their types and JSX removed, and the
 files it imports by relative paths come with it. A package by name (`react`,
 anything from `node_modules`) is refused: nothing resolves it. Plain DOM is
@@ -26,10 +26,10 @@ export const mount: ExtensionMount = (root, studio) => {
 }
 ```
 
-- **Return a cleanup.** Build Dog calls it when the surface closes. Remove what
+- **Return a cleanup.** BuildDog calls it when the surface closes. Remove what
   you drew, stop timers, drop listeners.
 - **Call `studio.ready()` once your content is drawn**, not when `mount`
-  starts. Build Dog measures how long a surface takes from being opened to that
+  starts. BuildDog measures how long a surface takes from being opened to that
   call. A surface that loads data says ready after the first real paint of it.
 - **JSX works, in the classic form.** In a `.tsx` or `.jsx` file `<b>x</b>`
   calls `h('b', null, 'x')` and `<>` is `Fragment`. Import both from a file of
@@ -37,12 +37,12 @@ export const mount: ExtensionMount = (root, studio) => {
   file copied into the extension.
 - **A framework is yours to bring.** To draw with React or another library,
   copy its ESM build into the extension, or bundle it yourself into one file
-  under `extension/` and import that by a relative path. Build Dog shares none
+  under `extension/` and import that by a relative path. BuildDog shares none
   with extensions.
 
 ## Colours
 
-Build Dog puts the person's theme in the frame as CSS custom properties, and
+BuildDog puts the person's theme in the frame as CSS custom properties, and
 updates them in place when the theme changes. Style with them and the surface
 follows every theme, light and dark:
 
@@ -63,10 +63,10 @@ copy them as hex. A soft fill of a colour is
 says the same to a runtime that needs a concrete scheme (an editor's base
 theme, a chart library's palette); `studio.on('theme', …)` hears it change.
 
-## Build Dog's kit
+## BuildDog's kit
 
-The frame carries a small stylesheet so a surface looks like Build Dog with no
-CSS of its own: the body has Build Dog's ground, text colour and type, and these
+The frame carries a small stylesheet so a surface looks like BuildDog with no
+CSS of its own: the body has BuildDog's ground, text colour and type, and these
 classes draw its controls:
 
 | Class | What |
@@ -80,7 +80,7 @@ classes draw its controls:
 ## Your own CSS
 
 The frame is the surface's own document: a `<style>` in its head, rules on
-`body`, and any class names you like touch nothing of Build Dog's. Write plain
+`body`, and any class names you like touch nothing of BuildDog's. Write plain
 CSS or inline styles on the properties above.
 
 A frame cannot import a CSS file: keep the stylesheet in a string in one of
@@ -108,7 +108,7 @@ export const mount: ExtensionMount = (root, studio) => {
 - **Fill the frame.** The root has the frame's size; give your outer element
   `height: 100%` and let it scroll inside.
 
-## Looking like Build Dog
+## Looking like BuildDog
 
 - **No status dots.** State is a word, a lifecycle glyph or a timer, never a
   little coloured circle.

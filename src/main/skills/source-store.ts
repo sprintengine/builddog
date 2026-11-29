@@ -49,7 +49,7 @@ const ALWAYS_PRESENT_SKILL_SOURCES: readonly SkillSource[] = [
     name: STUDIO_SKILL_SOURCE_NAME,
     repo: STUDIO_SKILL_SOURCE_REPO,
     monogram: 'SS',
-    blurb: 'The plugin and the skills Build Dog ships.',
+    blurb: 'The plugin and the skills BuildDog ships.',
     commitSha: '',
     scannedAt: '',
   },

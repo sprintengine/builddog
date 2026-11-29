@@ -15,8 +15,8 @@ that access. A development folder's `extension.sig` is not read at all: a
 working copy is not what anybody signed, so sign the folder you pack.
 
 - Unsigned: installable, and shown as unsigned.
-- Signed by a publisher key Build Dog trusts: shown as verified.
-- Signed by a key Build Dog does not know: shown with the key's fingerprint.
+- Signed by a publisher key BuildDog trusts: shown as verified.
+- Signed by a key BuildDog does not know: shown with the key's fingerprint.
 - Any change to the folder after signing makes the signature invalid, and an
   invalid extension is refused outright, whatever was approved. Sign again.
 
@@ -38,7 +38,7 @@ npm run keygen    # sprintengine-extension keygen --out ~/.sprintengine/keys/<id
 ```sh
 npm run check
 npx sprintengine-extension sign extension --key ~/.sprintengine/keys/<id>.key   # writes extension/extension.sig
-npx sprintengine-extension verify extension                                     # the signature AND every file, as Build Dog checks them
+npx sprintengine-extension verify extension                                     # the signature AND every file, as BuildDog checks them
 npx sprintengine-extension pack extension --out packed/<id>                     # an installable copy without keys or node_modules
 ```
 
@@ -64,11 +64,11 @@ There is nothing to build first: what you pack is the source you tried with
 ## Installing
 
 People install an extension from a folder: Settings → Extensions, install from
-a folder, pointing at a packed copy. Build Dog copies it under
+a folder, pointing at a packed copy. BuildDog copies it under
 `~/.sprintengine/extensions/local.<id>/`; the `local` publisher is what a
 folder install is. It waits for the person's approval, which shows what it
 asks for and its signer, and loads as soon as it is approved, with no restart
-of Build Dog. A new version installed the same way keeps the approval when it
+of BuildDog. A new version installed the same way keeps the approval when it
 asks for no more access, and loads at once.
 
 Installing is for using an extension. While you work on one, load it as a
@@ -79,7 +79,7 @@ in for it once the person approves that, under its own approval; remove the fold
 and the installed one asks for its own approval again.
 
 People also install from a catalogue (Settings → Extensions → Browse) or a
-git URL; Build Dog checks out the commit and installs the extension's folder
+git URL; BuildDog checks out the commit and installs the extension's folder
 under the repository owner's name. Listing an extension in a catalogue is the
 `catalogue` topic: `npx sprintengine-extension release-entry` prints the entry.
 
@@ -88,8 +88,8 @@ under the repository owner's name. Listing an extension in a catalogue is the
 Projects depend on `@sprintengine/extension-sdk` from npm. To try an
 unreleased SDK, depend on a local tarball
 (`"@sprintengine/extension-sdk": "file:vendor/sprintengine-extension-sdk-<v>.tgz"`)
-— the scaffolder's `--sdk-tarball` option sets that up, and a project Build Dog
-scaffolds depends on the copy that ships with Build Dog.
+— the scaffolder's `--sdk-tarball` option sets that up, and a project BuildDog
+scaffolds depends on the copy that ships with BuildDog.
 
 ## Skills, MCP servers and providers
 

@@ -45,7 +45,7 @@ export type AgentSetupApi = {
 }
 
 const UNSERVED =
-  'This copy of Build Dog is older than this app and does not serve its agents’ setup. Update it to use it here.'
+  'This copy of BuildDog is older than this app and does not serve its agents’ setup. Update it to use it here.'
 
 function randomId(): string {
   const crypto = (globalThis as { crypto?: { randomUUID?: () => string } }).crypto

@@ -1,22 +1,22 @@
-# Components sample: three panels drawn with Build Dog's own controls
+# Components sample: three panels drawn with BuildDog's own controls
 
 A sample of components panels (`"ui": "components"`): each panel's module
-renders a tree of Build Dog's components, and Build Dog draws them with its own
+renders a tree of BuildDog's components, and BuildDog draws them with its own
 controls, in light and dark, with its keyboard and focus rules. There is no
-HTML, no CSS and no build step: Build Dog compiles the `.tsx` as written.
+HTML, no CSS and no build step: BuildDog compiles the `.tsx` as written.
 
 - **Counter** (`src/counter.tsx`): a count in a `persist: 'plugin'` atom, so
-  Build Dog keeps it across restarts, the same in every workspace. Its
+  BuildDog keeps it across restarts, the same in every workspace. Its
   `src/counter.check.ts` names the states `check` renders it in: fresh,
   pressed before, and dark.
 - **Request form** (`src/form.tsx`): an Input, a Select and a Switch, with
-  Build Dog owning what the person types. The draft is a keyed memory atom, so a
+  BuildDog owning what the person types. The draft is a keyed memory atom, so a
   save while the folder is loaded for development keeps half-typed text.
 - **Files** (`src/files.tsx`): a sortable, selectable Table and a Tree. The
   panel holds the sort and the selection and hands the rows over in order.
 
 Load it as a development folder, from this folder, and approve it once in
-Build Dog's window:
+BuildDog's window:
 
 ```sh
 npx sprintengine-extension dev load .

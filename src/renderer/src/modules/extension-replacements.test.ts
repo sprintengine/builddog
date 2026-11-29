@@ -123,7 +123,7 @@ test('a worker that has not answered within 2 s has Studio run its own, once, an
   await vi.advanceTimersByTimeAsync(1)
   assert.equal(own.runs, 1)
   assert.deepEqual(lines, [
-    'acme.slow: Build Dog ran its own "workspace.history.back": "notes.back" had not answered within 2 s.',
+    'acme.slow: BuildDog ran its own "workspace.history.back": "notes.back" had not answered within 2 s.',
   ])
   answer({ ok: false, code: 'failed', message: 'late and wrong' })
   await vi.advanceTimersByTimeAsync(0)
@@ -164,11 +164,11 @@ test('a wrapping worker that answers after the 2 s floor does not run Studio’s
   const own = builtIn()
   runReplaceable('workspace.history.back', own.run)
   await vi.advanceTimersByTimeAsync(REPLACEMENT_TIME_LIMIT_MS)
-  assert.equal(own.runs, 1, 'Build Dog ran its own at the limit')
+  assert.equal(own.runs, 1, 'BuildDog ran its own at the limit')
   // The worker's `await studio.runCommand('workspace.history.back')` lands late, naming its call.
   assert.equal(worker.runs(0), false)
   assert.deepEqual(app.runs, [], 'not run again')
-  assert.match(lines.at(-1)!, /after Build Dog had already run it in its place/)
+  assert.match(lines.at(-1)!, /after BuildDog had already run it in its place/)
   // Another action of the same call, an ask naming no call, and another extension's are not held.
   assert.equal(worker.runs(0, 'pane.toggle'), true)
   assert.equal(runCommandForWorker({ moduleId: 'acme.slow', action: 'workspace.history.back' }), true)
@@ -194,10 +194,7 @@ test('a worker that runs Studio’s action and then fails, or goes quiet, does n
   await vi.advanceTimersByTimeAsync(0)
   assert.equal(failed.runs, 0, 'no fallback on its failure')
   assert.deepEqual(app.runs, ['workspace.history.back'], 'once, by the worker')
-  assert.match(
-    lines.at(-1)!,
-    /did not run: after the back, after running Build Dog's "workspace\.history\.back" itself/,
-  )
+  assert.match(lines.at(-1)!, /did not run: after the back, after running BuildDog's "workspace\.history\.back" itself/)
 
   // The same with silence past the limit.
   const quiet = builtIn()
@@ -299,7 +296,7 @@ test('switched off on its page, or not live, an extension replaces nothing and t
   useExtensionReplacementSwitches.getState().setTakesOver('acme.second', false)
   const own = builtIn()
   runReplaceable('workspace.history.back', own.run)
-  assert.equal(own.runs, 1, 'with both switched off Build Dog runs its own')
+  assert.equal(own.runs, 1, 'with both switched off BuildDog runs its own')
 
   useExtensionReplacementSwitches.setState({ off: {} })
   live = false

@@ -128,7 +128,7 @@ export function createStudioModuleHub(options: { log?: (message: string) => void
         return {
           ok: false,
           code: 'extension_unavailable',
-          message: `Extension "${request.moduleId}" is not running on this Build Dog: its extensions have not loaded.`,
+          message: `Extension "${request.moduleId}" is not running on this BuildDog: its extensions have not loaded.`,
         }
       return serve(request)
     },
@@ -140,7 +140,7 @@ export function createStudioModuleHub(options: { log?: (message: string) => void
         return {
           ok: false,
           code: 'unavailable',
-          message: `Extension "${request.moduleId}" is not running on this Build Dog: its extensions have not loaded.`,
+          message: `Extension "${request.moduleId}" is not running on this BuildDog: its extensions have not loaded.`,
         }
       return serveFrameCall(request)
     },

@@ -265,7 +265,7 @@ function extensionIdProblem(id: string): string | null {
     return `"${id}" is not an extension id: use lowercase letters and digits, in words joined by single hyphens (1–63 characters).`
   }
   if (isReservedExtensionId(id)) {
-    return `"${id}" is kept for Build Dog’s own extensions (ids starting studio- or sprintengine-); choose another id.`
+    return `"${id}" is kept for BuildDog’s own extensions (ids starting studio- or sprintengine-); choose another id.`
   }
   return null
 }

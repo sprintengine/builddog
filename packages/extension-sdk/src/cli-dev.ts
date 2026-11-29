@@ -35,7 +35,7 @@ type DevEvent = {
 }
 
 /** Said while a folder waits: only the person approves, in Studio's window. */
-const WAITING_WORDS = 'waiting for approval in Build Dog'
+const WAITING_WORDS = 'waiting for approval in BuildDog'
 
 /**
  * The refusal while a folder waits for approval: what it would be granted.
@@ -52,7 +52,7 @@ function approvalRequired(answer: LoadAnswer, inspectLine: string): CliError {
       ...(answer.approval.growth?.length ? { growth: answer.approval.growth } : {}),
     },
     [
-      `Build Dog's window asks the person to approve it now (also Settings > Extensions). What it asks for: ${inspectLine}.`,
+      `BuildDog's window asks the person to approve it now (also Settings > Extensions). What it asks for: ${inspectLine}.`,
       'sprintengine-extension dev watch waits for the approval and goes on by itself.',
     ],
   )
@@ -89,8 +89,8 @@ async function moduleIdOf(studio: StudioTools, target: string): Promise<string> 
   const listed = (await studio.call('extension.dev.list', {})) as { folders?: ListedFolder[] }
   const found = (listed.folders ?? []).find((entry) => isInFolder(folder, entry.path))
   if (found?.moduleId) return found.moduleId
-  if (found) throw new CliError('extension_invalid', found.error ?? `${folder} holds no extension Build Dog loads.`)
-  throw new CliError('not_found', `${folder} is not a development folder loaded in Build Dog.`, undefined, [
+  if (found) throw new CliError('extension_invalid', found.error ?? `${folder} holds no extension BuildDog loads.`)
+  throw new CliError('not_found', `${folder} is not a development folder loaded in BuildDog.`, undefined, [
     `sprintengine-extension dev load ${folder}`,
   ])
 }
@@ -103,7 +103,7 @@ export async function devLoad(output: Output, dir: string, options: { dataDir?: 
   if (loaded.approval.state === 'pending') throw approvalRequired(loaded, `sprintengine-extension inspect ${dir}`)
   output.done(loaded as unknown as Record<string, unknown>, [
     `${loaded.added ? 'Loaded' : 'Reloaded'} ${loaded.moduleId} from ${loaded.path} (${loaded.approval.state}).`,
-    'Build Dog reads it again on every save. `sprintengine-extension dev watch` follows what happens to it.',
+    'BuildDog reads it again on every save. `sprintengine-extension dev watch` follows what happens to it.',
   ])
 }
 
@@ -122,7 +122,7 @@ export async function devReload(output: Output, target: string | undefined, opti
       if (!found)
         throw new CliError(
           'not_found',
-          `${target} is not a development folder loaded in Build Dog.`,
+          `${target} is not a development folder loaded in BuildDog.`,
           undefined,
           byKey ? undefined : [`sprintengine-extension dev load ${target}`],
         )
@@ -148,7 +148,7 @@ export async function devUnload(output: Output, target: string, options: { dataD
   const answer = await withStudio(options.dataDir, (studio) =>
     studio.call('extension.dev.unload', looksLikeKey ? { moduleId: target } : { path: canonical(target) }),
   )
-  output.done(answer, `Removed ${String(answer.path)} from Build Dog's development folders.`)
+  output.done(answer, `Removed ${String(answer.path)} from BuildDog's development folders.`)
 }
 
 export async function devList(output: Output, options: { dataDir?: string }) {
@@ -460,7 +460,7 @@ export async function shot(output: Output, target: string, options: ShotOptions)
       if (error instanceof CliError && error.code === 'unavailable' && /unknown tool|not found/iu.test(error.message))
         throw new CliError(
           'shot_failed',
-          'This Build Dog has no desktop window to draw in; a shot needs the desktop app.',
+          'This BuildDog has no desktop window to draw in; a shot needs the desktop app.',
         )
       throw error
     }),
@@ -482,7 +482,7 @@ async function liveStatus(
 ): Promise<{ ok: boolean; status: string; message?: string }> {
   const listed = ((await studio.call('extension.dev.list', {})) as { folders?: ListedFolder[] }).folders ?? []
   const folder = listed.find((entry) => entry.path === path)
-  if (!folder) return { ok: false, status: 'not_loaded', message: `${path} is not loaded in Build Dog.` }
+  if (!folder) return { ok: false, status: 'not_loaded', message: `${path} is not loaded in BuildDog.` }
   if (!folder.moduleId) return { ok: false, status: 'invalid', ...(folder.error ? { message: folder.error } : {}) }
   if (folder.waiting || folder.approval?.state === 'pending') return { ok: false, status: 'awaiting_approval' }
   const status = folder.launch?.status ?? 'unknown'
@@ -499,7 +499,7 @@ async function untilApproved(studio: StudioTools, path: string): Promise<void> {
     await new Promise((settle) => setTimeout(settle, 1000))
     const listed = ((await studio.call('extension.dev.list', {})) as { folders?: ListedFolder[] }).folders ?? []
     const folder = listed.find((entry) => entry.path === path)
-    if (!folder) throw new CliError('not_found', `${path} was removed from Build Dog while it waited for approval.`)
+    if (!folder) throw new CliError('not_found', `${path} was removed from BuildDog while it waited for approval.`)
     if (folder.moduleId && !folder.waiting && folder.approval?.state !== 'pending') return
   }
 }
@@ -530,7 +530,7 @@ export async function devWatch(
     stopping = true
     if (loaded.added) {
       await studio.call('extension.dev.unload', { path }).catch(() => undefined)
-      output.line({ type: 'unloaded', key, path }, `Removed ${path} from Build Dog.`)
+      output.line({ type: 'unloaded', key, path }, `Removed ${path} from BuildDog.`)
     }
     studio.close()
     process.exit(code)
@@ -541,7 +541,7 @@ export async function devWatch(
   if (loaded.approval.state === 'pending') {
     output.line(
       { type: 'waiting', key, path, ...(loaded.approval.growth?.length ? { growth: loaded.approval.growth } : {}) },
-      `${key} is ${WAITING_WORDS}: Build Dog's window asks the person to approve it.`,
+      `${key} is ${WAITING_WORDS}: BuildDog's window asks the person to approve it.`,
     )
     try {
       await untilApproved(studio, path)
@@ -624,7 +624,7 @@ export async function devWatch(
     } catch {
       failures += 1
       if (failures >= 10) {
-        output.line({ type: 'disconnected', key }, 'Build Dog stopped answering.')
+        output.line({ type: 'disconnected', key }, 'BuildDog stopped answering.')
         process.exit(1)
       }
       continue

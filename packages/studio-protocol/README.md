@@ -1,6 +1,6 @@
-# Build Dog protocol
+# BuildDog protocol
 
-The protocol Build Dog serves to its clients: the connection
+The protocol BuildDog serves to its clients: the connection
 envelope, the handshake, the scopes a client is granted and the table of
 methods and streams. It carries the conversation contract from
 [`@sprintengine/conversation-protocol`](../conversation-protocol/README.md)
@@ -10,12 +10,12 @@ built on it.
 
 The conversation package is the contract alone, with no transport of its own.
 This package adds the connection around it, and is how every client, a paired
-phone or desktop on the tailnet included, reaches Build Dog's chats. No Electron, Node or React dependencies; it runs in
+phone or desktop on the tailnet included, reaches BuildDog's chats. No Electron, Node or React dependencies; it runs in
 Node and in a browser.
 
 ## Where it is served
 
-A running Build Dog listens on an **owner socket**: a Unix domain socket in a
+A running BuildDog listens on an **owner socket**: a Unix domain socket in a
 directory only its owner can enter (`<data directory>/run/studio.sock`, the
 directory `0700` and the socket `0600`), or a named pipe on Windows whose name
 carries a random part minted at each start. The socket's address, and the
@@ -30,41 +30,41 @@ than its owner, and a second check costs nothing.
 ## The connection
 
 ```
-client → Build Dog
+client → BuildDog
   { t: 'hello', protocolVersion, minProtocolVersion?, client: { name, version? }, auth: { token } | { pairingCode } }
   { t: 'req',   id, method, params }
   { t: 'sub',   id, topic, params, cursor?: { afterSeq, generation } }
   { t: 'unsub', id }
 
-Build Dog → client
+BuildDog → client
   { t: 'welcome', protocolVersion, minProtocolVersion, server, bootId?, environment, capabilities, conversation, grant, pairing? }
   { t: 'res', id, ok: true, result } | { t: 'res', id, ok: false, error: { code, message, retryAfterMs? } }
   { t: 'frame', sub, frame }                       // a conversation server frame: snapshot, event, synchronized
   { t: 'push', sub, payload }                      // one message of a stream with no cursor
   { t: 'subFailed', sub, code, message, retryable, retryAfterMs?, errorId? }
   { t: 'chunk', frameId, index, total, json }      // a frame over STUDIO_MAX_FRAME_BYTES
-  { t: 'bye', code, message, retryAfterMs?, protocolVersion?, minProtocolVersion? } // Build Dog is closing the connection
+  { t: 'bye', code, message, retryAfterMs?, protocolVersion?, minProtocolVersion? } // BuildDog is closing the connection
 ```
 
-A refusal Build Dog tells in stable words, in place of a cause that could name
+A refusal BuildDog tells in stable words, in place of a cause that could name
 its internals, carries `errorId`: an opaque id it logged beside the real
 cause, for someone looking into it to quote.
 
 `hello` is the first frame, within `STUDIO_HELLO_TIMEOUT_MS`. It is answered by
-`welcome`, or by `bye` and a close: `unauthorized` for a credential Build Dog does
+`welcome`, or by `bye` and a close: `unauthorized` for a credential BuildDog does
 not hold, `unsupported_protocol_version` with both numbers named, in the
-client's words (`studioIncompatibility`), and Build Dog's own window
+client's words (`studioIncompatibility`), and BuildDog's own window
 (`protocolVersion`, `minProtocolVersion`), from which the client judges which
-side is behind (`studioCompatibility`) rather than reading the words. Validate what a Build Dog sends with
-`parseStudioServerFrame`; a Build Dog validates what a client sends with
+side is behind (`studioCompatibility`) rather than reading the words. Validate what a BuildDog sends with
+`parseStudioServerFrame`; a BuildDog validates what a client sends with
 `parseStudioClientFrame` and `parseStudioMethodParams`.
 
 ## Pairing and grants
 
 A local app is paired once. The person mints a one-time pairing code in
-Build Dog's Settings, naming the app, the scopes it gets and its permission
+BuildDog's Settings, naming the app, the scopes it gets and its permission
 ceiling. The app's first `hello` presents `{ pairingCode }`; its `welcome`
-carries `pairing.token` — Build Dog keeps only its hash. The code stays good
+carries `pairing.token` — BuildDog keeps only its hash. The code stays good
 until that token is first presented: a welcome lost with its connection is
 answered again by presenting the code again, with a fresh token that voids the
 lost one. Every later `hello` presents `{ token }`, which spends the code. Revoking the app in Settings ends its open
@@ -90,11 +90,11 @@ The `welcome`'s `grant` is what the connection may do:
   `bypass` ceiling, since a tool allowed unasked is as loose as bypass for it,
   and answering a request `conversation` (an allow rule for its kind) needs a
   ceiling of at least `auto`.
-- `environment:maintain` — update this Build Dog (`update.start`): download a
+- `environment:maintain` — update this BuildDog (`update.start`): download a
   new version, drain and restart into it; install or update an agent CLI on
   its machine (`cliRuntimes.install`, `.update`, `.updateAll`, and their
   `cliRuntimes.output` and `cliRuntimes.updateAllProgress` streams).
-- `settings:write` — change this Build Dog's settings: set or clear a provider's
+- `settings:write` — change this BuildDog's settings: set or clear a provider's
   key (`providers.setSecret`, `.clearSecret`), revoke an approval rule, turn
   the CLI version check on or off (`cliVersions.setEnabled`), set the
   model-written titles setting (`textGeneration.setSettings`), switch the
@@ -108,22 +108,22 @@ The `welcome`'s `grant` is what the connection may do:
   `cliModels.changed`, under `agent-settings`). Having the person's CLI write
   a chat's title or a commit message (`textGeneration.chatTitle`,
   `commitMessage.draft` and `.cancel`) is an owner's: it runs a CLI on the
-  Build Dog's machine outside any chat.
-- The skills, design systems and cards a Build Dog's agents are given are under
+  BuildDog's machine outside any chat.
+- The skills, design systems and cards a BuildDog's agents are given are under
   `agent-skills`: what can be installed and what a workspace's agents have is
   `providers:read`, reading a design bundle `files:read`, the skill sources and
   the design library `settings:write`, installing or removing a skill
   `environment:maintain`, and seeding, attaching or detaching a bundle
   `files:write`. A plugin's install and uninstall, a bundle's lint and a card's
   Go (`cards.run`) are an owner's.
-- `extensions:read` — hear what this Build Dog's modules say: the `extension.events`
+- `extensions:read` — hear what this BuildDog's modules say: the `extension.events`
   and `extension.notifications` streams, and call the methods they declare
   `read` (`extension.read`), under the `extension-host` capability. Under
   `extension-frames` it also builds the document an extension's surface is
   drawn from in a sandboxed frame (`extension.frame`) and carries the host
   calls that frame makes (`extension.call`, once per `commandId`). It reads
   what a content extension adds (`extension.content`: a syntax's grammar,
-  checked by Build Dog, as data), and hears whose declared settings changed
+  checked by BuildDog, as data), and hears whose declared settings changed
   (`extension.settingsChanged`); reading and changing the values themselves
   (`extension.settings`, `extension.setSetting`) needs `settings:write`. Each call
   is checked at the host against the extension's approved permissions and
@@ -143,14 +143,14 @@ The `welcome`'s `grant` is what the connection may do:
   its approval, signature and origin), `extension.contributions` (what the
   approved ones add to a client; no code) and the `extension.changed` stream.
   `extension.reportRegistry` (the registry a
-  window resolved) is an owner's: it is the report of Build Dog's own window.
+  window resolved) is an owner's: it is the report of BuildDog's own window.
 - No scope installs code either: the marketplace's reviews, installs, updates
   and uninstalls (`marketplace.verify`, `.install`, `.update`, `.uninstall`,
   `STUDIO_MARKETPLACE_OWNER`) and a new
   extension project (`extensionScaffold.*`, `STUDIO_SCAFFOLD_OWNER`) are an
   owner's. What could be installed and what can run (`marketplace.read`,
   `.updateStates`, `cliPlugins.*`, `cardFeed.get`, `sourcesFeed.get`) is
-  `providers:read`; Build Dog's plugin in a workspace (`studioPlugin.status`),
+  `providers:read`; BuildDog's plugin in a workspace (`studioPlugin.status`),
   `files:read`.
 - Nor does any scope reach where the machine publishes its agents' pages:
   reading Settings ▸ Artifacts (`artifacts.settings`), setting the host up
@@ -160,7 +160,7 @@ The `welcome`'s `grant` is what the connection may do:
   and account publish and whether a token is held; a set-up signs in with the
   machine's credentials and keeps the token it is given sealed there; a yes is
   the person's at that machine to give.
-- `workspaces:operate` — change this Build Dog's scheduled agents: make,
+- `workspaces:operate` — change this BuildDog's scheduled agents: make,
   change, run now, pause, resume and close one (`schedules.create`,
   `.update`, `.runNow`, `.pause`, `.resume`, `.delete`, under the `schedules`
   capability, each once per `commandId`); carries `workspaces:read`, which
@@ -181,12 +181,12 @@ The `welcome`'s `grant` is what the connection may do:
   `terminals` or `session-terminal-handoff`. An owner's connection other than
   the app's own window is sent sessions without the prompts a person wrote or
   a launch's MCP settings.
-- `owner` — the connection is Build Dog's own, with every scope and no ceiling.
+- `owner` — the connection is BuildDog's own, with every scope and no ceiling.
   A few methods and topics are an owner's only, whatever scopes another grant
   holds, and are refused `owner_required`; each says why in its table entry's
   `owner`: `session.terminalHandoff` and `providers.signIn` (a terminal on
-  Build Dog's own screen), `pullRequests.noteWork`, `.noteToolCall` and `.link`
-  (what Build Dog's own agents report), `terminal.takeUndeliveredPrompts` and the
+  BuildDog's own screen), `pullRequests.noteWork`, `.noteToolCall` and `.link`
+  (what BuildDog's own agents report), `terminal.takeUndeliveredPrompts` and the
   `terminal.promptUndelivered` topic (words a person wrote for an agent), and
   `terminal.configure` (the machine's idle policy), and the launch settings
   (`launchSettings.get`, `.update`, `.migrate` and the `launchSettings.changed`
@@ -198,7 +198,7 @@ The `welcome`'s `grant` is what the connection may do:
   CLI's `command` (in `cliRuntimes` or a detection's or install's `runtime`),
   and names files and folders (a stat, a picture, a search, a file attached to
   a send, a `/` list's folder, an agent's plan file, a commit message's
-  checkout) only inside the folders Build Dog knows. A
+  checkout) only inside the folders BuildDog knows. A
   client asks whether its grant reaches a method with
   `studioGrantAllows(grant, method)` (`STUDIO_METHOD_ACCESS` holds the table)
   rather than reading `grant.owner`.
@@ -253,16 +253,16 @@ method `createStudioRpcClient` builds from the same table.
 `conversation.fork` (`conversation-fork`) forks a chat at a reply
 (`side: 'assistant'`, `turnId`) or before one of the person's messages
 (`side: 'user'`, `turnSeq`), as the conversation contract's `fork` does: the fork joins
-the chat's workspace as its twin, named by Build Dog beside the workspace's
+the chat's workspace as its twin, named by BuildDog beside the workspace's
 other chats, and is answered with where it is (`address`, a
-`ConversationAddress`: this Build Dog's environment id, the chat, `newAgentId`)
-and its `name`. A client opens it by that address. A Build Dog that withholds
+`ConversationAddress`: this BuildDog's environment id, the chat, `newAgentId`)
+and its `name`. A client opens it by that address. A BuildDog that withholds
 `conversation-fork` is one from before the answer said where; a client does
 not ask it to fork.
 
 A key is `{ workspaceId, agentId }`. An owner may add `workspaceRoot`, the
 folder the conversation is kept in when that is not its workspace's (a chat
-started in a run worktree), where Build Dog serves `conversation-folders`.
+started in a run worktree), where BuildDog serves `conversation-folders`.
 
 A command's params are the conversation contract's command plus its `key` and
 `commandId`, read by that contract's validator (`parseStudioCommand`), so a
@@ -280,7 +280,7 @@ client sends an unanswered mutation again after a reconnect only to the same
 boot, or anywhere for a durable one (`studioResendableAfterRestart`); one sent
 to a server that has since restarted is refused to its caller
 `unknown_outcome`, for the person to check. Command ids are namespaced per client by
-Build Dog, so one client can neither collide with nor answer from another's. What
+BuildDog, so one client can neither collide with nor answer from another's. What
 a client reads of a chat carries the person's messages it sent under the ids it
 chose, so it can match the chat's copy of a message to the one it drew on
 sending it. An id names one command: sent again with different params, or for another method,
@@ -290,7 +290,7 @@ command's result.
 ## The chat surface
 
 What a chat view needs beside the conversation contract, so any client can show
-and drive a chat as Build Dog's own windows do (`chat.ts`). Each reaches a client
+and drive a chat as BuildDog's own windows do (`chat.ts`). Each reaches a client
 by its scope; `session.terminalHandoff` and `providers.signIn` are an owner's.
 
 | Method                                                                   | Scope             | What                                                                                    |
@@ -303,8 +303,8 @@ by its scope; `session.terminalHandoff` and `providers.signIn` are an owner's.
 | `conversation.exportPage`                                                | read              | a chat's whole export, its pictures and what its record says, in pages                  |
 | `providers.list`, `.models`, `.secretStatus`                             | `providers:read`  | the providers a chat can run, their models, whether each has its key                    |
 | `files.search`, `.cancelSearch`, `.stat`, `.readImage`, `.repoRoot`      | `files:read`      | @-mention search and the file facts a chat's links and pictures need                    |
-| `pullRequests.createState`, `.draft`, `.draftCancel`, `.push`, `.create` | owner             | a chat's Create PR in its checkout on this Build Dog, each step an owner's               |
-| `workspaces.list`                                                        | `workspaces:read` | the workspaces this Build Dog holds                                                      |
+| `pullRequests.createState`, `.draft`, `.draftCancel`, `.push`, `.create` | owner             | a chat's Create PR in its checkout on this BuildDog, each step an owner's               |
+| `workspaces.list`                                                        | `workspaces:read` | the workspaces this BuildDog holds                                                      |
 
 A session method's result is the runtime's own outcome, a refusal by the
 runtime included: `{ ok: true, session, notice? } | { ok: false, message,
@@ -316,10 +316,10 @@ Staged pictures are the client's, counted against the connection that staged
 them, and expire unsent after ten minutes (a minute once that connection has
 closed and no other has taken them up); `uploads.discard` gives back what will
 not be sent. `files.stat` and `files.readImage`, and the rest of the files by
-path (`file-system`), read only inside a workspace's folder or Build Dog's own
+path (`file-system`), read only inside a workspace's folder or BuildDog's own
 stores of sent pictures and plans, and refuse a path that is not the plain
 spelling of where it really is; an owner's connection not held to known
-folders (Build Dog's own window) reads any path, as the window always could.
+folders (BuildDog's own window) reads any path, as the window always could.
 
 `{ t: 'sub', id, topic: 'conversation.commands' }` hears every command list a
 CLI reports from then on, one `push` frame each, nothing replayed.
@@ -343,7 +343,7 @@ connection stays open.
 
 ## Versioning
 
-`STUDIO_PROTOCOL_VERSION` is 1, and so is the oldest version a Build Dog still
+`STUDIO_PROTOCOL_VERSION` is 1, and so is the oldest version a BuildDog still
 serves (`STUDIO_PROTOCOL_MIN_SUPPORTED`): a peer outside that window is
 refused at the handshake by an error naming both numbers. Features are asked about by capability (`studioPeerSupports`),
 never by version: `conversations`, `conversation-create`, `local-pairing`,
@@ -354,7 +354,7 @@ and with the chat surface `conversation-folders`, `conversation-sessions`,
 `session-controls`, `session-terminal-handoff`, `conversation-history`,
 `approval-rules`, `provider-settings` and `conversation-export`
 (`STUDIO_CHAT_CAPABILITIES`); `workspaces` with the reads before a chat
-starts; `files-mention`, `file-system`, `git` and `worktrees` from every Build Dog's core,
+starts; `files-mention`, `file-system`, `git` and `worktrees` from every BuildDog's core,
 and `extensions` and `artifacts` from a desktop's. The
 conversation contract's own version and capabilities travel in
 `welcome.conversation`, unchanged. The policy is the repository's
@@ -362,7 +362,7 @@ conversation contract's own version and capabilities travel in
 
 A client outside the window is closed with `bye unsupported_protocol_version`,
 unless its hello lists `update-session` and it authenticates with a token: then
-it is sent an `incompatible` frame in place of the welcome (who that Build Dog is,
+it is sent an `incompatible` frame in place of the welcome (who that BuildDog is,
 which side is behind, and its `update.status`), and the connection serves the
 two update methods only. `studioCompatibility` reads `compatible`,
 `client-outdated`, `server-outdated` or `unknown` from any window a client has

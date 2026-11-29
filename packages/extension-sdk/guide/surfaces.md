@@ -9,19 +9,19 @@ Pick the smallest surface and the lowest tier that do the job.
 
 | The idea needs… | In extension.json | Tier | Template |
 | --- | --- | --- | --- |
-| A palette entry for one of Build Dog's own commands | `commands[]` with an `action` | `declarative` | settings-section |
+| A palette entry for one of BuildDog's own commands | `commands[]` with an `action` | `declarative` | settings-section |
 | A palette entry that runs your code | `commands[]` without `action`, served by a worker method of the same name | `worker` | backlog-action |
 | An item in a Backlog item's menu | `menus[]` `where: "backlog.item"`, naming a contributed command | `declarative` (`worker` for your code) | backlog-action |
 | An item in a file's menu in the Files tree | `menus[]` `where: "file"` | as above | file-action |
 | An action on one of your own bell rows | `menus[]` `where: "notification"` | as above | — |
 | A button in the top bar | `topBarItems[]` with a `command` or a `door` | `declarative` | top-bar-item |
 | A tab in a workspace's pane | `panels[]` with an `entry` | `ui` | panel, blank |
-| A tab in a workspace's pane drawn with Build Dog's own controls (lists, forms, tables, trees) | `panels[]` with `"ui": "components"` and an `entry` whose default export is a component (the `components` topic) | `ui` | components |
+| A tab in a workspace's pane drawn with BuildDog's own controls (lists, forms, tables, trees) | `panels[]` with `"ui": "components"` and an `entry` whose default export is a component (the `components` topic) | `ui` | components |
 | A page of its own, with a row in the Extensions drawer | `doors[]` with an `entry` | `ui` | door |
 | Options in Settings | `settingsSections[]` with an `entry` | `ui` | settings-section |
 | An editor for files of a type (a form, a diagram, a binary format) | `customEditors[]` with an `entry` and its `extensions` or `filenames`; `workspace-files:read`, `:write` to save | `ui` | editor |
 | Tools agents call | `mcpTools[]`, served by the worker; `tools:contribute` | `worker` | mcp-tools |
-| Checks on what agents and Build Dog do (tool calls, prompts, launches, saves) | `hooks[]`, served by the worker (`registerHooks`) | `worker` | hook-guard |
+| Checks on what agents and BuildDog do (tool calls, prompts, launches, saves) | `hooks[]`, served by the worker (`registerHooks`) | `worker` | hook-guard |
 | A skill every agent on the machine can use | `skills[]`, a folder holding a `SKILL.md` | `declarative` | agent-kit |
 | An MCP server of your own (a local command, or a hosted URL) for every agent | `mcpServers[]` | `declarative` | agent-kit |
 | A model provider for chats (an OpenAI-compatible endpoint) | `providers[]` | `declarative` | — |
@@ -29,7 +29,7 @@ Pick the smallest surface and the lowest tier that do the job.
 
 A command's context tells the worker how it ran (`where`), the workspace, and
 what the menu was opened on: `backlogItemIds` or `filePaths`
-(`ExtensionCommandContext`). A top bar item has no drawing of its own: Build Dog
+(`ExtensionCommandContext`). A top bar item has no drawing of its own: BuildDog
 draws the button from its `title` and `icon`, and it runs a command or opens a
 door. A cluster of controls belongs in a door.
 
@@ -63,7 +63,7 @@ and `styling` topics.
 
 ## Agents are chats
 
-Build Dog drives agents as chats. An extension starts, prompts, watches and stops
+BuildDog drives agents as chats. An extension starts, prompts, watches and stops
 its **own** chats through `getConversationService(studio)` in the worker, or
 opens one for the person with `chat.draft` from a surface (a draft: the
 person reads and sends it). It never drives the person's own chats

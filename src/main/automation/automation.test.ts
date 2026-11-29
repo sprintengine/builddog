@@ -2869,7 +2869,7 @@ test('automation', async () => {
           resolveModuleTools: () => [],
           isModuleEnabled: () => true,
         }),
-      /Duplicate Build Dog MCP tool/,
+      /Duplicate BuildDog MCP tool/,
     )
     assert.equal(isStudioGatewayMutation('backlog.update'), true)
     assert.equal(isStudioGatewayMutation('backlog.repair'), true)

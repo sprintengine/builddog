@@ -195,7 +195,7 @@ two colours a few pixels apart clash and the line is about the project.
 | `tower`     | `MachineTowerGlyph`     | `glyphs/machine-tower.svg`     | A tall case with two bays                            | A paired Mac Pro                                                |
 | `server`    | `MachineServerGlyph`    | `glyphs/machine-server.svg`    | Three units in one rack, each with its light         | An SSH machine                                                  |
 | `cloud`     | `MachineCloudGlyph`     | `glyphs/machine-cloud.svg`     | A cloud                                              | Chosen by hand                                                  |
-| `container` | `MachineContainerGlyph` | `glyphs/machine-container.svg` | A cube                                               | A container Build Dog made                                       |
+| `container` | `MachineContainerGlyph` | `glyphs/machine-container.svg` | A cube                                               | A container BuildDog made                                       |
 | `board`     | `MachineBoardGlyph`     | `glyphs/machine-board.svg`     | A board with its chip and two pins                   | Chosen by hand                                                  |
 | `wsl`       | `WslMachineGlyph`       | `glyphs/wsl-machine.svg`       | A window with a title bar and a prompt               | A WSL distribution                                              |
 

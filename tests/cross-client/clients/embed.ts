@@ -32,7 +32,7 @@ function ticketSocket(url: string): Promise<StudioTransport> {
     const socket = new WebSocket(url)
     const messages: Array<(frame: string) => void> = []
     const closes: Array<(error?: Error) => void> = []
-    socket.addEventListener('error', () => reject(new Error('Build Dog could not be reached.')), { once: true })
+    socket.addEventListener('error', () => reject(new Error('BuildDog could not be reached.')), { once: true })
     socket.addEventListener('message', (event) => {
       if (typeof event.data === 'string') for (const listener of messages) listener(event.data)
     })
@@ -110,7 +110,7 @@ export function embedClient(input: { cutter: Cutter; link: () => Promise<EmbedLi
   return {
     id: 'embed',
     label: 'Embedded chat (read-only)',
-    transport: 'Build Dog protocol (web listener, embed ticket)',
+    transport: 'BuildDog protocol (web listener, embed ticket)',
     simulated: [
       "the framing page: the embed client runs under Node with the page's address set, and its POSTs carry the Origin a browser would send",
     ],

@@ -1740,7 +1740,7 @@ export function createClaudeAgentProvider(options: ClaudeAgentProviderOptions = 
             ? 'The user dismissed the question without answering.'
             : plan !== null
               ? 'The user rejected this plan. Revise it and keep planning.'
-              : 'The user denied this tool use in Build Dog.'),
+              : 'The user denied this tool use in BuildDog.'),
       }
     }
     if (questions) {

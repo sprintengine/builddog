@@ -38,7 +38,7 @@ export function browserCapabilities(capabilities: readonly string[]): string[] {
 // else is refused, an owner's web tab (a browser, whatever its session), a
 // script or app holding the owner's credential, and the shell included.
 
-export const WINDOW_ONLY = 'This is served only to Build Dog’s own desktop windows.'
+export const WINDOW_ONLY = 'This is served only to BuildDog’s own desktop windows.'
 
 /** Whether a method or stream the table holds to Studio's own windows is refused to this connection. */
 export function refusedOutsideWindow(

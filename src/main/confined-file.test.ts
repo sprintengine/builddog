@@ -102,7 +102,7 @@ describe.runIf(posix)('confined file reads and writes', () => {
     assert.ok(Date.now() - started < 1000, 'refused without reading it')
 
     await truncate(path, CONFINED_READ_MAX_BYTES + 1)
-    await assert.rejects(readConfinedFile(path, 'utf-8'), { message: /over the 1 MB Build Dog reads here/ })
+    await assert.rejects(readConfinedFile(path, 'utf-8'), { message: /over the 1 MB BuildDog reads here/ })
     assert.equal(
       (await readConfinedFile(path, { maxBytes: CONFINED_READ_MAX_BYTES + 1 })).byteLength,
       CONFINED_READ_MAX_BYTES + 1,

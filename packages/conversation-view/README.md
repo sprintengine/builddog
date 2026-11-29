@@ -1,14 +1,14 @@
 # @sprintengine/conversation-view
 
-A Build Dog conversation, read-only, as a React component your app
-renders over its own Build Dog connection.
+A BuildDog conversation, read-only, as a React component your app
+renders over its own BuildDog connection.
 
 The view follows one conversation and draws its turns, replies (as text, never
 as HTML), tool steps and decisions. It reads and never acts: it sends nothing,
 answers no approval and opens nothing itself; a clicked link goes to your
 `onLink`.
 
-For a page that should not hold a Build Dog credential, embed the iframe instead
+For a page that should not hold a BuildDog credential, embed the iframe instead
 (`studio-server embed` prints its link): the iframe is the security boundary,
 and this component is for apps that already hold a connection.
 

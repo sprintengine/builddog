@@ -83,7 +83,7 @@ export function createPairRequests(options: { sessions: WebSessionStore; now?: (
     create(input) {
       prune()
       if (requests.filter((request) => request.state === 'pending').length >= MAX_PENDING)
-        return { ok: false, message: 'Build Dog has too many browsers waiting to pair. Try again in a few minutes.' }
+        return { ok: false, message: 'BuildDog has too many browsers waiting to pair. Try again in a few minutes.' }
       const name =
         typeof input.name === 'string' && input.name.trim()
           ? input.name

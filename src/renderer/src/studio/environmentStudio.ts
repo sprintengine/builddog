@@ -196,7 +196,7 @@ function open(api: EnvironmentApi, route: string): Held {
   const opening = setup.connect
     ? setup.connect(route, tell)
     : connect({
-        client: { name: 'Build Dog window' },
+        client: { name: 'BuildDog window' },
         transport: webSocketTransport({
           // Asked afresh for every connection and handed straight to it.
           ticket: async () => {
@@ -359,7 +359,7 @@ export function environmentStudios(given?: EnvironmentApi): EnvironmentStudios {
 
 /** Words for a machine whose Studio is from before the protocol. */
 export function environmentStudioOutdated(name: string): string {
-  return `Update Build Dog on ${name} to use this here.`
+  return `Update BuildDog on ${name} to use this here.`
 }
 
 /**

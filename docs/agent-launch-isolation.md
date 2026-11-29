@@ -8,7 +8,7 @@ terminal's CLI would read it.
 Two rules drive everything below.
 
 1. **Nothing of the app's belongs in the repository** (owner ruling
-   2026-10-16: nobody using Build Dog should have to add an entry to their
+   2026-10-16: nobody using BuildDog should have to add an entry to their
    `.gitignore` and commit it). A file the app writes into a checkout shows up
    in `git status`, gets committed by accident, and hands a colleague who never
    ran the app hook commands and absolute paths that do not exist on their
@@ -51,7 +51,7 @@ launch:
 
 - `--plugin-dir <userData>/agent-integration/<version>/sprintengine-studio`
   carries the agent-state hook (`hooks/hooks.json` and the reporter beside it),
-  the MCP gateway (`.mcp.json`) and the Build Dog skills the person opted into
+  the MCP gateway (`.mcp.json`) and the BuildDog skills the person opted into
   (none by default; `src/shared/studio-area-skills.ts`). A choice changed in
   Settings is applied to this copy in place, not by rebuilding it.
 - `--plugin-dir <userData>/agent-integration/<version>/launch-skills/<id>`,
@@ -80,11 +80,11 @@ One predicate decides whether a launch carries the plugin:
 `launchCarriesAppPlugins(cli, host)` in `src/main/app-services.ts`. On this
 machine it is true when the copy has been materialised and the CLI's manifest
 declares `launchPlugins`; native Windows included, where the copy's hooks and
-status line run through the Build Dog launcher rather than `node`, as every hook
+status line run through the BuildDog launcher rather than `node`, as every hook
 the workspace install wrote there did. (Windows was held back when the flag
 arrived because the copy then shared substituted paths with WSL launches; a WSL
 launch has had its own copy since.) On a WSL machine it is true when the CLI
-declares `launchPlugins` and that distribution's Build Dog server has built its own
+declares `launchPlugins` and that distribution's BuildDog server has built its own
 copy from its own resources, with its Linux paths substituted into it
 (`src/server/wsl/distribution-plugin-copy.ts`).
 The launch flag, the agent-state installer and the MCP sync all ask this one
@@ -181,7 +181,7 @@ it names the app directly.
   rewrites a small pointer file beside it (`current`: the Node to run, and the
   directory holding `hooks/` and `automation/`) on every start, and a WSL
   distribution's whenever a WSL terminal's launch is prepared (it names that
-  distribution's Build Dog server's Node and its tree's `resources/`). When the app is gone the
+  distribution's BuildDog server's Node and its tree's `resources/`). When the app is gone the
   launcher does the harmless thing: a hook drains its input and exits 0, and
   the MCP target answers `initialize` with a server that has no tools, which
   Claude Code and OpenCode report as connected rather than failed
@@ -218,7 +218,7 @@ plugin and skill copies carrying its provenance marker — and nothing the
 repository has committed. A file the removal leaves empty is deleted when the
 app created it, or when the scan found it in a repository and git does not
 track it. The pass is
-skipped while another Build Dog runs, since its sessions may still read those files.
+skipped while another BuildDog runs, since its sessions may still read those files.
 
 A launch also tidies the workspace it starts in, which reaches worktrees and
 folders that are not workspaces: the Claude-family gateway and its approval in
@@ -268,12 +268,12 @@ choice, not pollution.
 
 - **WSL launches** keep the workspace writers for every CLI but the Claude
   family: the per-launch channels above name files on this machine, and a
-  Linux CLI would need them written inside the distribution by its Build Dog, as
+  Linux CLI would need them written inside the distribution by its BuildDog, as
   the Claude plugin copy already is.
 - **Connector launches** keep writing their worktree's MCP config: the
   connector-only server set is the isolation they promise, and the worktree's
   own exclude keeps it out of git.
-- **Build Dog area skills for the other CLIs.** A skill the person opted into
+- **BuildDog area skills for the other CLIs.** A skill the person opted into
   (none by default) is still copied into `.agents/skills`, `.codex/skills`,
   `.opencode/skills` and `.grok/skills` when a workspace is opened. OpenCode's
   `skills.paths`, Cursor's launch plugin and the user-level copies above could

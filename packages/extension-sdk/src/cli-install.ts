@@ -33,7 +33,7 @@ async function withStudio<T>(dataDir: string | undefined, work: (studio: StudioT
   }
 }
 
-const WAITING_WORDS = 'waiting for approval in Build Dog'
+const WAITING_WORDS = 'waiting for approval in BuildDog'
 
 export async function installExtension(
   output: Output,
@@ -56,7 +56,7 @@ export async function installExtension(
       const key = read.source.kind === 'catalogue' ? read.source.key : '<key>'
       throw new CliError(error.code, error.message, error.data, [
         `sprintengine-extension update ${key} installs the newer release its catalogue lists.`,
-        `To install it again from another source, the person removes it in Build Dog's Settings > Extensions first.`,
+        `To install it again from another source, the person removes it in BuildDog's Settings > Extensions first.`,
       ])
     }
     if (error instanceof CliError && error.code === 'catalogue_ambiguous') {
@@ -78,7 +78,7 @@ export async function installExtension(
       `${moduleId} is installed, ${WAITING_WORDS}: nothing in it runs until the person approves it there.`,
       { moduleId, ...(approval.growth?.length ? { growth: approval.growth } : {}) },
       [
-        `Build Dog's window asks the person to approve it now (also Settings > Extensions).`,
+        `BuildDog's window asks the person to approve it now (also Settings > Extensions).`,
         `sprintengine-extension list shows it once it is approved.`,
       ],
     )
@@ -126,7 +126,7 @@ export async function updateExtensions(output: Output, key: string | undefined, 
       `${notUpdated.length} of ${rows.length} not updated:\n${notUpdated.map(rowWords).join('\n')}`,
       { updates: rows },
       waiting
-        ? [`Build Dog's window asks the person to review what is held (also Settings > Extensions).`]
+        ? [`BuildDog's window asks the person to review what is held (also Settings > Extensions).`]
         : lines.length > notUpdated.length
           ? ['The others were updated; each row says why one was not.']
           : [],
@@ -153,7 +153,7 @@ export async function openExtension(
   output.done(
     answer,
     answer.panel
-      ? `Showing ${key}'s panel ${String(answer.panel)} in Build Dog's window.`
-      : `Opened ${String(answer.file)} in ${key}'s editor in Build Dog's window.`,
+      ? `Showing ${key}'s panel ${String(answer.panel)} in BuildDog's window.`
+      : `Opened ${String(answer.file)} in ${key}'s editor in BuildDog's window.`,
   )
 }

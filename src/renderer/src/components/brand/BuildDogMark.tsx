@@ -1,4 +1,4 @@
-// The Build Dog mark inside the app: the dog from the application icon, cut out
+// The BuildDog mark inside the app: the dog from the application icon, cut out
 // of its card so it stands on whatever ground it sits on (the rail's canvas,
 // the nightly tile, a list row) the way the icon's dog stands on its card.
 //

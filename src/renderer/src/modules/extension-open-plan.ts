@@ -26,7 +26,7 @@ export type ExtensionOpenPlan =
 export function planExtensionOpen(request: ExtensionOpenRequest, context: ExtensionOpenContext): ExtensionOpenPlan {
   const workspaceId = context.activeWorkspaceId
   if (!workspaceId) {
-    return refuse('no_workspace', 'This Build Dog window is not showing a workspace.')
+    return refuse('no_workspace', 'This BuildDog window is not showing a workspace.')
   }
   const { moduleId } = request
 
@@ -42,8 +42,8 @@ export function planExtensionOpen(request: ExtensionOpenRequest, context: Extens
       return refuse(
         'not_found',
         request.editor
-          ? `The custom editor "${request.editor}" of ${moduleId} is not loaded in this Build Dog window, or does not open this file.`
-          : `No custom editor of ${moduleId} is loaded in this Build Dog window for this file.`,
+          ? `The custom editor "${request.editor}" of ${moduleId} is not loaded in this BuildDog window, or does not open this file.`
+          : `No custom editor of ${moduleId} is loaded in this BuildDog window for this file.`,
       )
     }
     return { kind: 'file', workspaceId, file: request.file, name: baseName(request.file), viewId }
@@ -56,8 +56,8 @@ export function planExtensionOpen(request: ExtensionOpenRequest, context: Extens
     return refuse(
       'not_found',
       request.panel
-        ? `The panel "${request.panel}" of ${moduleId} is not loaded in this Build Dog window.`
-        : `${moduleId} has no panel loaded in this Build Dog window.`,
+        ? `The panel "${request.panel}" of ${moduleId} is not loaded in this BuildDog window.`
+        : `${moduleId} has no panel loaded in this BuildDog window.`,
     )
   }
   return { kind: 'panel', workspaceId, moduleId, panel: panel.id, title: request.title ?? panel.title }
