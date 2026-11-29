@@ -2295,3 +2295,81 @@ test('a forwarded tool call is bounded, and a bad one drops the field, never the
     assert.equal(frame.toolCall, undefined, JSON.stringify(bad)?.slice(0, 60))
   }
 })
+
+// The block's markers were renamed once and the old block stayed in people's
+// files beside the new one, so every hook fired twice. Each write and removal
+// now takes a block under a former marker pair out.
+const LEGACY_CODEX_HOOKS_BLOCK = [
+  '# >>> multicode agent-state hooks managed',
+  '# Generated for authoritative agent-state reporting. Remove this block to disable.',
+  '',
+  '[[hooks.SessionStart]]',
+  '[[hooks.SessionStart.hooks]]',
+  'type = "command"',
+  'command = "node \\"/old/.multicode/hooks/agent-state.mjs\\" --socket \\"/old/agent.sock\\""',
+  '# <<< multicode agent-state hooks managed',
+].join('\n')
+
+test('a hooks block left under the former markers is replaced, not duplicated', () => {
+  const events = [{ event: 'SessionStart' }, { event: 'Stop' }]
+  const command = 'node "/x.mjs" --socket "/s.sock"'
+  const current = renderTomlAgentStateHooksBlock(command, events)
+  const both = `model = "gpt-5-codex"\n\n${LEGACY_CODEX_HOOKS_BLOCK}\n\n${current}\n`
+  const healed = mergeTomlAgentStateHooks(both, command, events)
+  assert.equal(healed, `model = "gpt-5-codex"\n\n${current}\n`)
+
+  const legacyOnly = mergeTomlAgentStateHooks(`model = "gpt-5-codex"\n\n${LEGACY_CODEX_HOOKS_BLOCK}\n`, command, events)
+  assert.equal(legacyOnly, `model = "gpt-5-codex"\n\n${current}\n`, 'the legacy block is migrated to the current one')
+
+  const kimiLegacy = LEGACY_CODEX_HOOKS_BLOCK.replace(/\[\[hooks\.SessionStart(\.hooks)?\]\]\n/gu, '')
+  const kimi = mergeTomlArrayAgentStateHooks(`${kimiLegacy}\n`, command, events)
+  assert.doesNotMatch(kimi, /multicode/u)
+  assert.equal(kimi, `${renderTomlArrayAgentStateHooksBlock(command, events)}\n`)
+})
+
+test('removing the hooks registration also takes a block under the former markers', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'sprintengine-agent-state-legacy-'))
+  const path = join(root, 'config.toml')
+  await writeFile(path, `approval_policy = "on-request"\n\n${LEGACY_CODEX_HOOKS_BLOCK}\n`, 'utf8')
+  assert.equal(await removeAgentStateRegistrationAt(path, 'toml-block'), 'removed')
+  assert.equal(await readFile(path, 'utf8'), 'approval_policy = "on-request"\n')
+  assert.equal(await removeAgentStateRegistrationAt(path, 'toml-block'), 'absent')
+})
+
+test('a Claude hook entry written under the former name is replaced on install', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'sprintengine-agent-state-legacy-json-'))
+  const settingsPath = join(root, '.claude', 'settings.local.json')
+  await mkdir(join(root, '.claude'), { recursive: true })
+  const legacyCommand = 'node "/old/root/.multicode/hooks/agent-state.mjs" --socket "/old/agent.sock"'
+  await writeFile(
+    settingsPath,
+    JSON.stringify({
+      hooks: {
+        Stop: [
+          {
+            hooks: [
+              { type: 'command', command: legacyCommand, _multicode: 'multicode-agent-state' },
+              { type: 'command', command: 'echo theirs' },
+            ],
+          },
+        ],
+        // Tag stripped by a schema-normalizing writer: claimed by its shape.
+        SessionStart: [{ hooks: [{ type: 'command', command: legacyCommand }] }],
+      },
+    }),
+    'utf8',
+  )
+  const command = 'node "/new/.sprintengine/hooks/agent-state.mjs" --socket "/new/agent.sock"'
+  await mergeAgentStateHooks(settingsPath, command, [{ event: 'Stop' }])
+  const settings = JSON.parse(await readFile(settingsPath, 'utf8'))
+  assert.deepEqual(settings.hooks, {
+    Stop: [
+      {
+        hooks: [
+          { type: 'command', command: 'echo theirs' },
+          { type: 'command', command, _sprintengine: AGENT_STATE_HOOK_TAG },
+        ],
+      },
+    ],
+  })
+})

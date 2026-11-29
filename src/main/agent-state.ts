@@ -20,6 +20,7 @@ import {
 } from './integrations/launcher'
 import { recordIntegrationWrite } from './integrations/ledger'
 import { runGitCommand } from './git-run'
+import { hasManagedBlock, stripManagedBlocks, type ManagedBlockMarkers } from './managed-toml-block'
 
 // =============================================================================
 // Authoritative agent state — pure core (no Electron deps, fully unit-testable)
@@ -990,6 +991,8 @@ type ClaudeHookEntry = {
   type: 'command'
   command: string
   _sprintengine?: string
+  /** The tag from before the app's rename: read to claim a stale entry, never written. */
+  _multicode?: string
 }
 
 type ClaudeMatcherBlock = {
@@ -1117,7 +1120,14 @@ async function readJsonIfExists<T>(path: string): Promise<T | null> {
 // A launcher command (`… studio-run' agent-state --socket …`) is claimed the
 // same way: the launcher's path and the target are fixed, and nothing else
 // writes that pair.
-const AGENT_STATE_COMMAND_SIGNATURE = /\/\.sprintengine\/hooks\/agent-state\.mjs(["']) --socket \1/u
+//
+// The `.multicode` directory and the `_multicode` tag are what this entry was
+// written as before the app's rename. They keep the former name on purpose:
+// they are the bytes in people's settings files, and claiming them is what lets
+// the next install replace a stale entry instead of leaving it to fire beside
+// the current one. Never rename these without adding the old spelling here.
+const AGENT_STATE_COMMAND_SIGNATURE = /\/\.(?:sprintengine|multicode)\/hooks\/agent-state\.mjs(["']) --socket \1/u
+const LEGACY_AGENT_STATE_HOOK_TAG = 'multicode-agent-state'
 const AGENT_STATE_LAUNCHER_SIGNATURE = launcherCommandPattern('agent-state')
 
 export function isAgentStateReporterCommand(command: unknown): boolean {
@@ -1128,6 +1138,7 @@ export function isAgentStateReporterCommand(command: unknown): boolean {
 
 function isAgentStateEntry(entry: ClaudeHookEntry): boolean {
   if (entry?._sprintengine === AGENT_STATE_HOOK_TAG) return true
+  if (entry?._multicode === LEGACY_AGENT_STATE_HOOK_TAG) return true
   return isAgentStateReporterCommand(entry?.command)
 }
 
@@ -1242,8 +1253,10 @@ export const STATUS_LINE_HOOK_SCRIPT_REL = join('.sprintengine', 'hooks', 'statu
 // settings.local.json through a schema that drops unknown keys would take
 // `_sprintengine` with it, leaving an unremovable entry pointing at a script path
 // that dangles the moment the workspace moves). So ours is claimed by the
-// command's shape too, exactly as buildStatusLineForwarderCommand emits it.
-const STATUS_LINE_COMMAND_SIGNATURE = /\/\.sprintengine\/hooks\/status-line\.mjs(["']) --socket \1/u
+// command's shape too, exactly as buildStatusLineForwarderCommand emits it. The
+// `.multicode` directory (and `_multicode: true` below) is the forwarder from
+// before the app's rename, claimed for the reason the hook entries' is.
+const STATUS_LINE_COMMAND_SIGNATURE = /\/\.(?:sprintengine|multicode)\/hooks\/status-line\.mjs(["']) --socket \1/u
 const STATUS_LINE_LAUNCHER_SIGNATURE = launcherCommandPattern('status-line')
 
 export function isStatusLineForwarderCommand(command: unknown): boolean {
@@ -1326,7 +1339,7 @@ function withWrapArgument(base: string, wrapped: WrappedStatusLine | null): stri
 /** Whether a `statusLine` value is one this app wrote. */
 function isOurStatusLine(value: unknown): boolean {
   if (!isRecord(value)) return false
-  if (value._sprintengine === true) return true
+  if (value._sprintengine === true || value._multicode === true) return true
   return isStatusLineForwarderCommand(value.command)
 }
 
@@ -1831,20 +1844,32 @@ async function mergeFlatAgentStateHooks(
 // footgun of an installer corrupting config.toml. The marker literals predate
 // this generic writer (they shipped with the Codex integration) and MUST stay
 // byte-identical so existing installed blocks are still recognized and replaced.
+// A product rename must not change them; they are not branding. When they
+// were renamed once, the old block was no longer recognised and a second one
+// was appended beside it, so every hook fired twice. If they ever do have to
+// change, move the old pair into LEGACY_AGENT_STATE_TOML_MARKERS in the same
+// change.
 // =============================================================================
 
 export const AGENT_STATE_TOML_START = '# >>> sprintengine agent-state hooks managed'
 export const AGENT_STATE_TOML_END = '# <<< sprintengine agent-state hooks managed'
+
+// Marker pairs this block was written under before. They keep the app's former
+// name on purpose: they are the bytes in people's files, and every write and
+// removal below strips a block found under one.
+export const LEGACY_AGENT_STATE_TOML_MARKERS: readonly ManagedBlockMarkers[] = [
+  { start: '# >>> multicode agent-state hooks managed', end: '# <<< multicode agent-state hooks managed' },
+]
+const ALL_AGENT_STATE_TOML_MARKERS: readonly ManagedBlockMarkers[] = [
+  { start: AGENT_STATE_TOML_START, end: AGENT_STATE_TOML_END },
+  ...LEGACY_AGENT_STATE_TOML_MARKERS,
+]
 
 // TOML basic strings share JSON's escaping (matches the repo's MCP writer), so
 // JSON.stringify yields a valid quoted value — and correctly escapes the Windows
 // pipe path's backslashes.
 function tomlBasicString(value: string): string {
   return JSON.stringify(value)
-}
-
-function escapeRegExp(value: string): string {
-  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 }
 
 export function renderTomlAgentStateHooksBlock(
@@ -1866,12 +1891,10 @@ export function renderTomlAgentStateHooksBlock(
 
 // Replace our managed hooks block, preserving
 // everything else in the file. Mirrors the MCP writer's replaceManagedBlock.
+// A block under a former marker pair goes too, so a file that has one beside
+// the current block heals on the next write.
 function replaceTomlAgentStateBlock(previous: string, block: string): string {
-  const pattern = new RegExp(
-    `${escapeRegExp(AGENT_STATE_TOML_START)}[\\s\\S]*?${escapeRegExp(AGENT_STATE_TOML_END)}\\n?`,
-    'm',
-  )
-  const trimmed = previous.replace(pattern, '').trimEnd()
+  const trimmed = stripManagedBlocks(previous, ALL_AGENT_STATE_TOML_MARKERS).trimEnd()
   if (!block) return trimmed ? `${trimmed}\n` : ''
   return `${trimmed}${trimmed ? '\n\n' : ''}${block}\n`
 }
@@ -2401,7 +2424,7 @@ export async function removeAgentStateRegistrationAt(
       return 'removed'
     }
     if (kind === 'toml-block' || kind === 'toml-array-block') {
-      if (!raw.includes(AGENT_STATE_TOML_START)) return 'absent'
+      if (!hasManagedBlock(raw, ALL_AGENT_STATE_TOML_MARKERS)) return 'absent'
       const next = replaceTomlAgentStateBlock(raw, '')
       await writeOrDelete(path, next, next.trim() === '' && options.deleteIfEmpty === true)
       return 'removed'
