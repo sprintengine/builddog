@@ -116,6 +116,33 @@ test("the APK must sit on the same release: no other host, release, path or quer
   }
 });
 
+test("the APK may sit on the phone's release under the repository's current name", () => {
+  const url = "https://github.com/sprintengine/sprintengine/releases/download/mobile-android/sprintengine-mobile-1250.apk";
+  assert.equal(isTrustedApkUrl(url), true);
+  assert.equal(parseUpdateManifest({ ...published, url }).ok, true);
+});
+
+test("the APK may sit on the same release once the repository is renamed to sprintengine/codedog", () => {
+  const url = "https://github.com/sprintengine/codedog/releases/download/mobile-android/codedog-mobile-1251.apk";
+  assert.equal(isTrustedApkUrl(url), true);
+  assert.equal(parseUpdateManifest({ ...published, url }).ok, true);
+  // The manifest is still read from the old name, which GitHub redirects.
+  assert.equal(UPDATE_MANIFEST_URL, "https://github.com/sprintengine/sprintengine/releases/download/mobile-android/android-update.json");
+});
+
+test("an APK on any other repository's release is refused, however close its name", () => {
+  for (const url of [
+    "https://github.com/sprintengine/other/releases/download/mobile-android/a.apk",
+    "https://github.com/sprintengine/codedog-fork/releases/download/mobile-android/a.apk",
+    "https://github.com/someone/codedog/releases/download/mobile-android/a.apk",
+    "https://github.com/sprintengine/codedog/releases/download/v0.11.0/a.apk",
+    "http://github.com/sprintengine/codedog/releases/download/mobile-android/a.apk",
+  ]) {
+    assert.equal(isTrustedApkUrl(url), false, url);
+    assert.equal(parseUpdateManifest({ ...published, url }).ok, false, url);
+  }
+});
+
 test("only a newer versionCode is offered; a local build's 1 is offered the published one", () => {
   const manifest = manifestOf();
   assert.equal(updateOffered(1, manifest), true);
@@ -222,7 +249,7 @@ test("the glyph is there only while there is something to take, and says what a 
 
 test("the reinstall message says to pair again and what to check a hand-installed APK against", () => {
   const message = reinstallMessage(manifestOf());
-  assert.match(message, /Uninstall Sprint Engine once/);
+  assert.match(message, /Uninstall Code Dog once/);
   assert.match(message, /pair with your desktop again/);
   assert.match(message, /mobile-android release on github\.com\/sprintengine\/sprintengine/);
   assert.match(message, /commit 0123abc/);
