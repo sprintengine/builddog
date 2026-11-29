@@ -6,7 +6,7 @@
   "engines": { "studio": ">=0.13.0" },
   "tier": "ui",
   "name": "Todo editor",
-  "description": "Opens .todo files as a list of tasks to tick, add and remove. Studio saves them.",
+  "description": "Opens .todo files as a list of tasks to tick, add and remove. Code Dog saves them.",
   "license": "MIT",
   "permissions": ["workspace-files:read", "workspace-files:write"],
   "contributes": {

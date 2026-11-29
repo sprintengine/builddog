@@ -33,7 +33,7 @@ export function installFatalHandlers(
     void writeDiagnosticLog({
       level: 'error',
       source: 'workspace',
-      title: 'Studio server stopped on an error',
+      title: 'Code Dog server stopped on an error',
       message: error instanceof Error ? error.message : message,
       details: message,
     })

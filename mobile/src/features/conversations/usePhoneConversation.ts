@@ -126,7 +126,7 @@ function refusalText(code: string | undefined, fallback: string): string {
   if (code === "unsupported_model")
     return "That model is not in this chat's list on the desktop.";
   if (code === "unsupported_command")
-    return "This desktop does not support that. Update Studio there.";
+    return "This desktop does not support that. Update Code Dog there.";
   return fallback;
 }
 type Cursor = { lastSeq: number; generation?: string };

@@ -151,7 +151,7 @@ type Registry = Record<string, (...args: unknown[]) => Promise<unknown>>
 export function createExtensionFrameCalls(deps: ExtensionFrameCallDeps) {
   function registry(key: string): Registry {
     const found = deps.service(key) as Registry | undefined
-    if (!found) throw new CallRefusal('unavailable', 'This Studio does not provide that to extensions.')
+    if (!found) throw new CallRefusal('unavailable', 'This Code Dog does not provide that to extensions.')
     return found
   }
   function workspaces(): WorkspaceContextService {
@@ -166,7 +166,7 @@ export function createExtensionFrameCalls(deps: ExtensionFrameCallDeps) {
   function dataDir(moduleId: string): string {
     const storage = registry('core.module-storage') as unknown as { dataDir?: (moduleId: string) => string }
     if (typeof storage.dataDir !== 'function')
-      throw new CallRefusal('unavailable', 'This Studio keeps no data folder for extensions.')
+      throw new CallRefusal('unavailable', 'This Code Dog keeps no data folder for extensions.')
     return storage.dataDir(moduleId)
   }
   async function storageInput(params: Record<string, unknown>, more: Record<string, unknown>) {
@@ -180,7 +180,7 @@ export function createExtensionFrameCalls(deps: ExtensionFrameCallDeps) {
   }
   function settings() {
     const store = deps.appState()
-    if (!store) throw new CallRefusal('unavailable', 'This Studio keeps no Settings values for extensions.')
+    if (!store) throw new CallRefusal('unavailable', 'This Code Dog keeps no Settings values for extensions.')
     return store
   }
   async function worker(
@@ -384,7 +384,7 @@ export function createExtensionFrameCalls(deps: ExtensionFrameCallDeps) {
     if (!isExtensionFrameEventName(event))
       return {
         code: 'invalid_params',
-        message: `"event" names one of Studio's events: ${EXTENSION_FRAME_EVENTS.join(', ')}.`,
+        message: `"event" names one of Code Dog's events: ${EXTENSION_FRAME_EVENTS.join(', ')}.`,
       }
     const spec = EXTENSION_EVENT_SPECS[event]
     const decision = gateExtensionHostCall({

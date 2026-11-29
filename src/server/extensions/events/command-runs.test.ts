@@ -71,7 +71,7 @@ test('it needs workspace:operate, and only Studio’s actions an extension may n
     const host = kernel().hostFor('local.operator')
     await assert.rejects(
       runAsInvoker(fromWindow('window-a'), () => host.runCommand('app.quit')),
-      /not one of Studio's actions/,
+      /not one of Code Dog's actions/,
     )
   } finally {
     stop()

@@ -174,7 +174,7 @@ export function createScheduledAgentsStore(options: ScheduledAgentsStoreOptions)
       return
     }
     // Written by a version this build does not know: never written over.
-    unreadable = 'Scheduled agents were written by a Studio this one does not read, so no change is saved.'
+    unreadable = 'Scheduled agents were written by a version of Code Dog this one does not read, so no change is saved.'
     options.warn?.(unreadable)
   }
 

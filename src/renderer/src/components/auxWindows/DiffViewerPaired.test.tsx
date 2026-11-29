@@ -185,10 +185,10 @@ test('says in the machine’s words when it cannot be read, and that a folder is
   await render(far.source)
   far.say({
     state: 'error',
-    message: 'mac-mini cannot show a chat’s changes here yet. Update SprintEngine Studio there.',
+    message: 'mac-mini cannot show a chat’s changes here yet. Update Code Dog there.',
   })
   await settle()
-  expect(host.textContent).toContain('Update SprintEngine Studio there')
+  expect(host.textContent).toContain('Update Code Dog there')
   far.say({ state: 'not-git' })
   await settle()
   expect(host.textContent).toContain('Not a Git repository')

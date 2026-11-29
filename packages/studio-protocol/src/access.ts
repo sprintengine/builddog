@@ -47,11 +47,11 @@ export const STUDIO_MCP_HTTP_OWNER =
 
 /** Why minting an HTTP token is Studio's own windows'. */
 export const STUDIO_MCP_HTTP_MINT_WINDOW =
-  'It mints a bearer token to this machine’s agents and answers it in the clear, so only Studio’s own desktop windows are shown one; a browser session or a paired app cannot mint the next way in.'
+  'It mints a bearer token to this machine’s agents and answers it in the clear, so only Code Dog’s own desktop windows are shown one; a browser session or a paired app cannot mint the next way in.'
 
 /** Why local app pairing is Studio's own windows'. */
 export const STUDIO_LOCAL_APPS_WINDOW =
-  'It pairs and revokes the apps that reach this machine’s agents through its owner socket: a code it mints admits a process with every scope it names, up to a bypass ceiling, so it is decided at Studio’s own desktop window.'
+  'It pairs and revokes the apps that reach this machine’s agents through its owner socket: a code it mints admits a process with every scope it names, up to a bypass ceiling, so it is decided at Code Dog’s own desktop window.'
 
 type Commanded<P> = P & { commandId: string }
 

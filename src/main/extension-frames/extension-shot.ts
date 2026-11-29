@@ -115,7 +115,7 @@ export async function shootExtensionSurface(
   input: ExtensionShotInput,
 ): Promise<ExtensionShotResult> {
   const client = deps.client()
-  if (!client) throw new Error('This desktop is not connected to its Studio yet; try again in a moment.')
+  if (!client) throw new Error('This desktop is not connected to its Code Dog yet; try again in a moment.')
   // Only a development folder's extension is pictured: its author's working
   // copy, never one the person installed.
   const { folders } = await client.request('extension.devFolders', {})

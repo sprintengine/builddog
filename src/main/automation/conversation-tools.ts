@@ -141,7 +141,7 @@ export function createConversationTools(deps: ConversationToolsDeps): McpToolReg
         'message; the call returns once the session is up, without waiting for the reply. Follow it with ' +
         'the conversation stream by its workspaceId and agentId. Called by an agent of this app, the caller is ' +
         'told when the chat finishes a turn (with the end of its reply, quoted), fails or closes: a short notice ' +
-        'from Studio arrives as a new message once the caller is idle, never in the middle of its turn. That the ' +
+        'from Code Dog arrives as a new message once the caller is idle, never in the middle of its turn. That the ' +
         "chat waits on the person for an answer or an approval rides along with the next notice. The result's " +
         '"notifyParent" says whether the caller will be told, and "notifyParentReason" why not. A new worktree ' +
         "whose project installs its dependencies first (an opt-in in this machine's Settings) answers while the " +
@@ -682,9 +682,9 @@ export function createConversationTools(deps: ConversationToolsDeps): McpToolReg
     {
       name: 'conversation.compact',
       description:
-        "Compact your own chat: Studio runs your CLI's own compaction (`/compact`) on this conversation, so it " +
+        "Compact your own chat: Code Dog runs your CLI's own compaction (`/compact`) on this conversation, so it " +
         'continues from a summary. It runs after your current turn ends, never during it: the call answers ' +
-        'compactsWhenTurnEnds: true, and once your turn completes Studio sends `/compact` as its own message, drawn ' +
+        'compactsWhenTurnEnds: true, and once your turn completes Code Dog sends `/compact` as its own message, drawn ' +
         'only as the compaction divider. Use it as the last thing before ending a turn that will be followed by a ' +
         'long wait (over about 55 minutes, longer than the prompt cache lasts), so the turn that wakes you re-reads ' +
         'a summary rather than the whole conversation uncached. Say in your reply what you are waiting for, since ' +

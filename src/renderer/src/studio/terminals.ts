@@ -66,10 +66,10 @@ function windowApi(): Api | null {
 /** The window's client, when it serves terminals; rejects otherwise. */
 async function terminalsClient(sessionId?: string): Promise<StudioClient> {
   const api = windowApi()
-  if (!api) throw new Error('This window has no Studio connection.')
+  if (!api) throw new Error('This window has no Code Dog connection.')
   const client = await windowStudioClient(api)
   if (!client.supports(STUDIO_TERMINALS_CAPABILITY))
-    throw new Error('This Studio does not run terminals on its machine: its terminal module did not load.')
+    throw new Error('This copy of Code Dog does not run terminals on its machine: its terminal module did not load.')
   const follow = sessionId === undefined ? undefined : follows.get(sessionId)
   if (follow) subscribeOn(follow, client)
   return client

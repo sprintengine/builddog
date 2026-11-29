@@ -72,10 +72,10 @@ test('Tabs.badge', async () => {
         strip([
           {
             id: 'studio',
-            label: 'SprintEngine Studio',
+            label: 'Code Dog',
             count: 10,
             badgeCount: 3,
-            badgeLabel: 'SprintEngine Studio: 3 updates available',
+            badgeLabel: 'Code Dog: 3 updates available',
           },
         ]),
       )
@@ -86,7 +86,7 @@ test('Tabs.badge', async () => {
       assert.equal(badge.textContent, '3')
       assert.equal(
         badge.getAttribute('aria-label'),
-        'SprintEngine Studio: 3 updates available',
+        'Code Dog: 3 updates available',
         'named with the tab and what is counted — a bare number docked on a word is not a sentence',
       )
       assert.match(host.textContent ?? '', /10/, 'the holdings count is still in the reading line')
@@ -95,7 +95,7 @@ test('Tabs.badge', async () => {
       // the tab must name itself explicitly or it announces the badge twice.
       assert.equal(
         tab.getAttribute('aria-label'),
-        'SprintEngine Studio: 3 updates available',
+        'Code Dog: 3 updates available',
         'the tab says its piece once — an explicit name wins over name-from-contents',
       )
 

@@ -1,7 +1,7 @@
 {
   "name": "@sprintengine/client-runtime",
   "version": "0.1.0",
-  "description": "What every SprintEngine Studio client runs: the Studio protocol's client over any transport, and the supervisor that keeps its connection up. No Node, DOM or React; runs in React Native, a browser and Node.",
+  "description": "What every Code Dog client runs: the Code Dog protocol's client over any transport, and the supervisor that keeps its connection up. No Node, DOM or React; runs in React Native, a browser and Node.",
   "license": "MIT",
   "type": "module",
   "repository": {

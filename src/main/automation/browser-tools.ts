@@ -800,7 +800,7 @@ export function createBrowserTools(deps: BrowserToolsDeps): McpToolRegistration[
       description:
         'Start recording the tab to a video (WebM) as the person sees it, with your cursor drawn in, until browser.record_stop or `maxSeconds`. ' +
         'The person is shown that the tab is being recorded and can stop it. The pane is brought forward: a tab that is hidden records no new frames. ' +
-        "The video is saved in Studio's store for the project, in the person's home folder (~/.sprintengine/workspaces/<project>/browser/recordings/), not in the project or your worktree; browser.record_stop answers its absolute path.",
+        "The video is saved in Code Dog's store for the project, in the person's home folder (~/.sprintengine/workspaces/<project>/browser/recordings/), not in the project or your worktree; browser.record_stop answers its absolute path.",
       inputSchema: {
         type: 'object',
         properties: {

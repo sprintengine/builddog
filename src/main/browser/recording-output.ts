@@ -117,7 +117,7 @@ export function createWorkspaceRecordingOutputs(deps: WorkspaceRecordingOutputsD
         const name = (machine && deps.machineLabel?.(machine.id)) || 'an SSH machine'
         return fail(
           'recording_unavailable',
-          `Recordings are kept on the machine a workspace is on, and Studio cannot write files on ${name} yet. ` +
+          `Recordings are kept on the machine a workspace is on, and Code Dog cannot write files on ${name} yet. ` +
             'Recording works for workspaces on this computer and in WSL.',
         )
       }

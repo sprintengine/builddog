@@ -64,7 +64,7 @@ export const STUDIO_MARKETPLACE_OWNER =
 
 /** Why making an extension project is an owner's. */
 export const STUDIO_SCAFFOLD_OWNER =
-  'It reads and writes folders on this machine’s disk outside the ones Studio knows: the extensions home and a new project.'
+  'It reads and writes folders on this machine’s disk outside the ones Code Dog knows: the extensions home and a new project.'
 
 type Commanded<P> = P & { commandId: string }
 

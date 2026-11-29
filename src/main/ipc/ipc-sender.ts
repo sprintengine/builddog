@@ -91,7 +91,7 @@ export function isAppWindowSender(event: SenderEvent | null | undefined): boolea
 
 export class ForeignIpcSenderError extends Error {
   constructor() {
-    super('This request did not come from a SprintEngine Studio window.')
+    super('This request did not come from a Code Dog window.')
   }
 }
 

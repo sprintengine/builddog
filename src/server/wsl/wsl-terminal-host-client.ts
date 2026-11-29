@@ -42,7 +42,7 @@ export function createWslTerminalSessions(
         },
         (error: unknown) =>
           log(
-            `The Studio server in ${distro} did not end what its WSL terminals left: ${error instanceof Error ? error.message : String(error)}`,
+            `The Code Dog server in ${distro} did not end what its WSL terminals left: ${error instanceof Error ? error.message : String(error)}`,
           ),
       )
   return {

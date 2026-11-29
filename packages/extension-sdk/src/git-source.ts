@@ -106,7 +106,7 @@ async function folderBytes(dir: string): Promise<number> {
 }
 
 const tooLarge = (maxBytes: number) =>
-  `The repository is larger than Studio downloads (${Math.round(maxBytes / 1024 / 1024)} MiB).`
+  `The repository is larger than Code Dog downloads (${Math.round(maxBytes / 1024 / 1024)} MiB).`
 
 /** Stop a git run and every process it started (the transport helper, ssh, index-pack). */
 function killTree(pid: number | undefined): void {
@@ -263,7 +263,8 @@ export async function fetchGitCommit(
     const commit = (await runGit(['rev-parse', '--verify', 'FETCH_HEAD^{commit}'], { ...options, cwd: repository }))
       .toString('utf8')
       .trim()
-    if (!SHA1_RE.test(commit)) throw new Error('Git resolved a commit id Studio cannot use (only SHA-1 repositories).')
+    if (!SHA1_RE.test(commit))
+      throw new Error('Git resolved a commit id Code Dog cannot use (only SHA-1 repositories).')
     if (SHA1_RE.test(ref) && commit !== ref) throw new Error('Git fetched another commit than the one asked for.')
     return { repository, commit, dispose }
   } catch (error) {
@@ -293,7 +294,7 @@ function parseTree(bytes: Buffer): { blobs: TreeBlob[]; links: string[]; leftOut
   for (const record of text.split('\0')) {
     if (!record) continue
     const match = /^(\d{6}) (blob|commit|tree) ([0-9a-f]{40}) +(-|\d+)\t(.+)$/s.exec(record)
-    if (!match) throw new Error('Git listed the tree in a form Studio does not read.')
+    if (!match) throw new Error('Git listed the tree in a form Code Dog does not read.')
     const [, mode, type, object, size, path] = match as unknown as [string, string, string, string, string, string]
     if (!isSafeManifestRelativePath(path) || path.split('/').some((segment) => portableIdentity(segment) === '.git'))
       throw new Error(`The commit holds a path an extension cannot have: ${path}`)

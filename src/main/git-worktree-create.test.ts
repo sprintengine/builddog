@@ -197,7 +197,7 @@ test('a branch named like a part of a chosen prefix is named as what refuses the
   assert.equal(created.ok, false)
   assert.match(
     created.ok ? '' : created.message,
-    /A branch named “jane\/wip” in this repository blocks Studio’s jane\/wip\/… branches/,
+    /A branch named “jane\/wip” in this repository blocks Code Dog’s jane\/wip\/… branches/,
   )
 })
 

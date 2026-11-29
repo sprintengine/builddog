@@ -21,13 +21,13 @@ export function checkConversationTimelineProtocol(
   if (typeof version !== 'number')
     return {
       ok: false,
-      message: `This Studio server did not say which conversation protocol it speaks; this view speaks ${range}.`,
+      message: `This Code Dog server did not say which conversation protocol it speaks; this view speaks ${range}.`,
     }
   const serverMin = server?.minProtocolVersion ?? version
   if (version < min || serverMin > max)
     return {
       ok: false,
-      message: `This Studio server speaks conversation protocol ${version}; this view speaks ${range}.`,
+      message: `This Code Dog server speaks conversation protocol ${version}; this view speaks ${range}.`,
     }
   return { ok: true }
 }

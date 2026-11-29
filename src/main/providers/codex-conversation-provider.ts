@@ -1,3 +1,4 @@
+import { STUDIO_PRODUCT_NAME } from '../../shared/product-identity'
 import { randomUUID } from 'node:crypto'
 import { handedExtensionServers, withdrawnExtensionServers, type HandedExtensionServers } from './extension-mcp-servers'
 import type { ChatExtensionContributions } from '../../server/extensions/agent-contributions/projection'
@@ -87,7 +88,7 @@ const SKILLS_WAIT_MS = 5_000
 // Who this app is to Codex. The experimental API is what Codex's own clients
 // run on, and the surface its newer items are reported through.
 const CODEX_INITIALIZE = {
-  clientInfo: { name: 'sprintengine_studio', title: 'SprintEngine Studio', version: '1.0.0' },
+  clientInfo: { name: 'sprintengine_studio', title: STUDIO_PRODUCT_NAME, version: '1.0.0' },
   capabilities: { experimentalApi: true },
 }
 // How long the read of the account's usage limits at start may take before it

@@ -79,14 +79,14 @@ export function tailnetNotice(payload: TailnetPushPayload): TailnetNotice | null
   if (event.oauth) {
     return {
       key: `pair-request:${event.requestId}`,
-      title: `${event.deviceName} wants access to Studio`,
-      body: 'An MCP client is signing in. Open Studio and enter the code its sign-in page shows to allow it.',
+      title: `${event.deviceName} wants access to Code Dog`,
+      body: 'An MCP client is signing in. Open Code Dog and enter the code its sign-in page shows to allow it.',
     }
   }
   return {
     key: `pair-request:${event.requestId}`,
     title: `Pair request from ${who}`,
-    body: 'Open Studio to enter its code and allow it. It expires in five minutes.',
+    body: 'Open Code Dog to enter its code and allow it. It expires in five minutes.',
   }
 }
 

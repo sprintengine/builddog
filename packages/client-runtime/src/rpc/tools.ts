@@ -209,7 +209,7 @@ export function createClientTools(deps: {
       // A bad schema fails here, in the app, with a message, not as a refusal from Studio.
       if (!parsed.ok) throw new StudioError(parsed.code, parsed.message)
       if (!deps.supports(STUDIO_CLIENT_TOOLS_CAPABILITY))
-        throw new StudioError('unsupported', 'This Studio does not take tools from its clients.')
+        throw new StudioError('unsupported', 'This Code Dog does not take tools from its clients.')
       for (const tool of tools)
         if (typeof tool.handler !== 'function')
           throw new StudioError('invalid_params', `"${tool.name}" has no handler.`)

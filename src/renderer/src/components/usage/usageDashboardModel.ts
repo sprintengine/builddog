@@ -242,7 +242,7 @@ export function usageMachineLine(
       if (asking) return { text: 'Asking…', tone: 'muted', pending: true }
       return { text: 'Offline, never counted here yet', tone: 'warn', pending: false }
     case 'unsupported':
-      return { text: `Update Studio on ${machine.label} to include its usage`, tone: 'warn', pending: false }
+      return { text: `Update Code Dog on ${machine.label} to include its usage`, tone: 'warn', pending: false }
     case 'unauthorized':
       return { text: 'This pairing may not read its usage', tone: 'warn', pending: false }
     case 'error':

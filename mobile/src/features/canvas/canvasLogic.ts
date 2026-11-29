@@ -38,7 +38,7 @@ export function canvasRefusalWords(
 ): string {
   // A Studio that runs no canvas service (a server with no desktop open) serves no boards.
   if (failure.code === "unavailable" && /does not serve canvas/u.test(failure.message))
-    return `${machine} isn't sharing boards right now. Open Studio there and try again.`;
+    return `${machine} isn't sharing boards right now. Open Code Dog there and try again.`;
   if (failure.errorCode === "unauthorized")
     return `This phone may not read ${machine}'s projects, so not its boards. Pair again with project access.`;
   if (failure.code === "no_picture") return `${machine} sent no picture of this board.`;

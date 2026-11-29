@@ -333,7 +333,7 @@ export class SshEnvironments {
       const remoteMarked = marksRemotePrompts(version)
       if (!remoteMarked)
         this.log(
-          `${version || 'This ssh'} does not mark the questions a machine asks, so its passphrase and password questions are shown as ones Studio cannot vouch for.`,
+          `${version || 'This ssh'} does not mark the questions a machine asks, so its passphrase and password questions are shown as ones Code Dog cannot vouch for.`,
         )
       return createAskpassBroker({
         ask: (request, signal) => this.ask(request, signal),
@@ -492,10 +492,10 @@ export class SshEnvironments {
     const notes: string[] = []
     if (resolved.resolved.strictHostKeyChecking === 'no' || resolved.resolved.strictHostKeyChecking === 'false')
       notes.push(
-        'Your SSH config turns host key checking off for this machine (StrictHostKeyChecking no). That is its choice; Studio does not change it.',
+        'Your SSH config turns host key checking off for this machine (StrictHostKeyChecking no). That is its choice; Code Dog does not change it.',
       )
     if (resolved.resolved.forwardAgent === 'yes')
-      notes.push("Your SSH config forwards your agent here; Studio's sessions never do.")
+      notes.push("Your SSH config forwards your agent here; Code Dog's sessions never do.")
     return {
       ok: true,
       destination: parsed.destination.display,
@@ -634,7 +634,7 @@ export class SshEnvironments {
       return {
         ok: false,
         code: 'outdated',
-        message: `The Studio server on ${saved.label} is older than this app. Update it in Settings › Machines.`,
+        message: `The Code Dog server on ${saved.label} is older than this app. Update it in Settings › Machines.`,
       }
     return { ok: true, saved, connection }
   }
@@ -746,7 +746,7 @@ export class SshEnvironments {
     }
     const owner = connection.owner
     if (!owner.supports(STUDIO_PROVIDER_SIGN_IN_FLOW_CAPABILITY))
-      return { ok: false, message: `The Studio server on ${saved.label} cannot sign a CLI in this way. ${over}` }
+      return { ok: false, message: `The Code Dog server on ${saved.label} cannot sign a CLI in this way. ${over}` }
     // Each step under its own command id, so a step is carried out once.
     const step = (): string => randomUUID()
     const started = await owner.request('providers.signInStart', { commandId: step(), providerId })
@@ -848,7 +848,7 @@ export class SshEnvironments {
         return {
           ok: false,
           containers: hosted.map((entry) => entry.id),
-          message: `${saved!.label} has ${hosted.length === 1 ? 'a container' : `${hosted.length} containers`} Studio made (${hosted.map((entry) => entry.label).join(', ')}). Delete ${hosted.length === 1 ? 'it' : 'them'} first, or forget only ${hosted.length === 1 ? 'its record' : 'their records'} if ${saved!.label} is gone.`,
+          message: `${saved!.label} has ${hosted.length === 1 ? 'a container' : `${hosted.length} containers`} Code Dog made (${hosted.map((entry) => entry.label).join(', ')}). Delete ${hosted.length === 1 ? 'it' : 'them'} first, or forget only ${hosted.length === 1 ? 'its record' : 'their records'} if ${saved!.label} is gone.`,
         }
       for (const entry of hosted) this.dropRecord(entry.id)
     }
@@ -922,7 +922,9 @@ export class SshEnvironments {
       ...(view?.diagnostics.steps.length
         ? [`Last bootstrap: ${view.diagnostics.steps.map((step) => `${step.step} ${step.ms} ms`).join(', ')}`]
         : []),
-      ...(view?.diagnostics.noise.trim() ? ['Printed before Studio’s first line:', view.diagnostics.noise.trim()] : []),
+      ...(view?.diagnostics.noise.trim()
+        ? ['Printed before Code Dog’s first line:', view.diagnostics.noise.trim()]
+        : []),
       ...(view?.diagnostics.stderr.trim() ? ['ssh said:', view.diagnostics.stderr.trim()] : []),
     ]
     return { ok: true, text: redactDiagnostics(lines.join('\n'), probe?.user || null) }

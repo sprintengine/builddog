@@ -122,7 +122,7 @@ export type WebSessionStore = {
 }
 
 export const WEB_PAIRING_FAILED =
-  'This pairing link was used or has expired. Make a new one in Studio (studio-server pair).'
+  'This pairing link was used or has expired. Make a new one in Code Dog (studio-server pair).'
 
 /** The cookie name for an environment: `se_s_` and the first twelve hex digits of its id. */
 export function webSessionCookieName(environmentId: string): string {
@@ -279,7 +279,7 @@ export function createWebSessionStore(options: {
     owner: boolean
   }): { ok: true; session: WebSession; secret: string } | { ok: false; message: string } {
     if (sessions.length >= MAX_SESSIONS) {
-      return { ok: false, message: `Studio holds ${MAX_SESSIONS} paired browsers already. Remove one first.` }
+      return { ok: false, message: `Code Dog holds ${MAX_SESSIONS} paired browsers already. Remove one first.` }
     }
     const value = secret('sesess_')
     const at = now()

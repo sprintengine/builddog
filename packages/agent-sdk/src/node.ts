@@ -53,13 +53,13 @@ export async function discoverStudio(input: { dataDir?: string } = {}): Promise<
   } catch {
     found = null
   }
-  if (!found) throw new StudioError('not_running', `Studio is not running here (no ${path}).`)
+  if (!found) throw new StudioError('not_running', `Code Dog is not running here (no ${path}).`)
   try {
     // Signal 0 asks only whether the process exists.
     process.kill(found.pid, 0)
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === 'ESRCH')
-      throw new StudioError('not_running', 'The Studio that wrote the discovery file has exited.')
+      throw new StudioError('not_running', 'The Code Dog that wrote the discovery file has exited.')
   }
   return found
 }
@@ -77,7 +77,7 @@ export function socketTransport(input: { socketPath?: string; dataDir?: string }
     await new Promise<void>((resolve, reject) => {
       socket.once('connect', resolve)
       socket.once('error', (error) =>
-        reject(new StudioError('disconnected', `Studio's socket refused: ${error.message}`)),
+        reject(new StudioError('disconnected', `Code Dog's socket refused: ${error.message}`)),
       )
     })
     socket.setEncoding('utf8')
@@ -162,7 +162,7 @@ export async function connectToStudio(options: ConnectToStudioOptions): Promise<
   if (!auth)
     throw new StudioError(
       'unauthorized',
-      'No token, and no pairing code. Pair this app in Studio’s Settings → Agents → Local apps.',
+      'No token, and no pairing code. Pair this app in Code Dog’s Settings → Agents → Local apps.',
     )
   return connect({
     ...rest,

@@ -402,11 +402,15 @@ function isShell(command: string): boolean {
   return SHELLS.has(basename(words(command)[0] ?? '').replace(/^-/u, ''))
 }
 
-/** Studio's own program, as anyone's process tree shows it. */
+/**
+ * Studio's own program, as anyone's process tree shows it. Under either name:
+ * the app is called Code Dog now, and an install updated in place can still
+ * run from the bundle or folder named before.
+ */
 export function isStudioAppCommand(command: string): boolean {
   return (
     command.includes(STUDIO_MCP_BRIDGE_SIGNATURE) ||
-    /SprintEngine Studio(?: Helper[^/]*)?(?:\.app\/|\.exe|$|\s)/u.test(command) ||
+    /(?:SprintEngine Studio|Code Dog)(?: Helper[^/]*)?(?:\.app\/|\.exe|$|\s)/u.test(command) ||
     /(?:^|\/)sprintengine-studio(?:\s|$)/u.test(command)
   )
 }

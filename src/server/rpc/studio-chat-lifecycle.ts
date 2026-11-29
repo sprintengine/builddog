@@ -38,7 +38,7 @@ export type StudioChatLifecycleHandlerOptions<A extends Asking = Asking> = {
 }
 
 const unserved = (method: StudioChatLifecycleMethod) =>
-  ({ ok: false, error: { code: 'unavailable', message: `This Studio does not serve ${method}.` } }) as const
+  ({ ok: false, error: { code: 'unavailable', message: `This Code Dog does not serve ${method}.` } }) as const
 
 function answer<T, C extends Code>(outcome: StudioChatLifecycleAnswer<T, C>): Answer<T, C> {
   return outcome.ok

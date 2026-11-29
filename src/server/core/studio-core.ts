@@ -315,7 +315,7 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
   // Built before the WSL servers (below), so their status is read when listed.
   let wslServersForHosts: WslServers | null = null
   const noWslServers = (distro: string) =>
-    new WslSetupError(`Studio cannot start a server in ${distro} on this computer.`, { fatal: true, code: 'start' })
+    new WslSetupError(`Code Dog cannot start a server in ${distro} on this computer.`, { fatal: true, code: 'start' })
   // The launch tokens of this desktop's WSL terminal agents, which the gateway
   // of each distribution's own Studio proves them by (wsl-launch-tokens.ts).
   const wslLaunchTokens = createWslLaunchTokens(

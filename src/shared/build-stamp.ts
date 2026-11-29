@@ -90,6 +90,6 @@ export function formatBuildSkewNotice(main: BuildStamp, renderer: BuildStamp): {
       `Main process: ${shortCommit(main.commit)}, built ${main.builtAt}. ` +
       `Window: ${shortCommit(renderer.commit)}, built ${renderer.builtAt}. ` +
       'The working tree changed under the running app, so the window reloaded onto another ' +
-      'commit and main did not. Restart SprintEngine — anything crossing the two can disagree until you do.',
+      'commit and main did not. Restart Code Dog — anything crossing the two can disagree until you do.',
   }
 }

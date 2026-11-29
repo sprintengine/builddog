@@ -199,7 +199,7 @@ test('an app may not offer a toolset whose tools flatten to one Studio serves it
   const clash = bare.offer(connection.connectionId, toolset('pull', [tool('screenshot'), tool('request_link')]))
   assert.deepEqual(clash.ok ? null : [clash.code, clash.message], [
     'reserved_name',
-    'Studio serves a tool agents may see as "pull_request_link" itself.',
+    'Code Dog serves a tool agents may see as "pull_request_link" itself.',
   ])
   assert.equal(bare.offer(connection.connectionId, toolset('pull', [tool('screenshot')])).ok, true)
   bare.close()
@@ -540,7 +540,7 @@ test('a read whose client is gone with nobody else to take it answers client_una
   const builtIn = await settled(registry.call({ caller: agent(), toolset: 'browser', tool: 'open', args: {} }))
   assert.match(
     builtIn.result.content[0].type === 'text' ? builtIn.result.content[0].text : '',
-    /Open Studio on a desktop/,
+    /Open Code Dog on a desktop/,
   )
 })
 

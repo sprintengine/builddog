@@ -164,10 +164,10 @@ export function missingInstallers(assetNames) {
 export function buildReleaseNotes({ version, channel, sourceRepo, sha, sourcePrivate, commits = [] }) {
   const lines = [
     channel === 'nightly'
-      ? `Nightly build of SprintEngine Studio ${version}. Installed nightly builds update to newer nightlies.`
+      ? `Nightly build of Code Dog ${version}. Installed nightly builds update to newer nightlies.`
       : channel === 'preview'
-        ? `SprintEngine Studio ${version}, the last build on the retired preview train. It moves preview installs to the stable channel.`
-        : `SprintEngine Studio ${version}.`,
+        ? `Code Dog ${version}, the last build on the retired preview train. It moves preview installs to the stable channel.`
+        : `Code Dog ${version}.`,
   ]
   if (!sourcePrivate) {
     lines.push('', `Built from [\`${sha.slice(0, 12)}\`](https://github.com/${sourceRepo}/commit/${sha}).`)

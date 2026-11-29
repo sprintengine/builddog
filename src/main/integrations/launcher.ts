@@ -236,13 +236,13 @@ se_empty_mcp() {
       '"initialize"')
         version=$(se_field "$line" protocolVersion)
         [ -n "$version" ] || version='"2025-06-18"'
-        result="{\"protocolVersion\":$version,\"capabilities\":{\"tools\":{}},\"serverInfo\":{\"name\":\"sprintengine-studio\",\"version\":\"0.0.0\"},\"instructions\":\"SprintEngine Studio is not installed on this machine, so this server offers no tools.\"}" ;;
+        result="{\"protocolVersion\":$version,\"capabilities\":{\"tools\":{}},\"serverInfo\":{\"name\":\"sprintengine-studio\",\"version\":\"0.0.0\"},\"instructions\":\"Code Dog is not installed on this machine, so this server offers no tools.\"}" ;;
       '"tools/list"') result='{"tools":[]}' ;;
       '"resources/list"') result='{"resources":[]}' ;;
       '"resources/templates/list"') result='{"resourceTemplates":[]}' ;;
       '"prompts/list"') result='{"prompts":[]}' ;;
       '"ping"') result='{}' ;;
-      *) printf '{"jsonrpc":"2.0","id":%s,"error":{"code":-32601,"message":"SprintEngine Studio is not installed on this machine."}}\n' "$id"; continue ;;
+      *) printf '{"jsonrpc":"2.0","id":%s,"error":{"code":-32601,"message":"Code Dog is not installed on this machine."}}\n' "$id"; continue ;;
     esac
     printf '{"jsonrpc":"2.0","id":%s,"result":%s}\n' "$id" "$result"
   done
@@ -254,9 +254,9 @@ export function renderPosixLauncher(): string {
     .map(([target, script]) => `  ${target}) script='${script}' ;;`)
     .join('\n')
   return `#!/bin/sh
-# SprintEngine Studio launcher. Written by the app; rewritten on every start.
+# Code Dog launcher. Written by the app; rewritten on every start.
 #
-# Every hook and MCP entry SprintEngine Studio writes into a repository or a
+# Every hook and MCP entry Code Dog writes into a repository or a
 # CLI's configuration runs this script rather than naming the app directly, so
 # none of them breaks when the app moves, updates or is uninstalled. It reads
 # the app's location from ./${LAUNCHER_POINTER_NAME}. When the app is gone, a hook exits
@@ -304,8 +304,8 @@ exec "$node" "$payload/$script" "$@"
 export function renderWindowsLauncher(): string {
   const lines = [
     '@echo off',
-    'rem SprintEngine Studio launcher. Written by the app; rewritten on every start.',
-    'rem Every hook and MCP entry SprintEngine Studio writes runs this file, so none of',
+    'rem Code Dog launcher. Written by the app; rewritten on every start.',
+    'rem Every hook and MCP entry Code Dog writes runs this file, so none of',
     'rem them breaks when the app moves, updates or is uninstalled. The app removes every',
     'rem entry that names this file, and this file, each time it quits.',
     'setlocal',
@@ -356,7 +356,7 @@ export function renderWindowsLauncher(): string {
 /** The Windows launcher's no-tools MCP server, for when the app is gone. */
 export function renderWindowsEmptyMcp(): string {
   return [
-    '# SprintEngine Studio: an MCP server with no tools, run when the app is not installed.',
+    '# Code Dog: an MCP server with no tools, run when the app is not installed.',
     '# Written by the app beside studio-run.cmd; see that file.',
     '$ErrorActionPreference = "SilentlyContinue"',
     '$stdin = [Console]::In',
@@ -371,7 +371,7 @@ export function renderWindowsEmptyMcp(): string {
     '  switch ($message.method) {',
     '    "initialize" {',
     '      $version = if ($message.params.protocolVersion) { [string]$message.params.protocolVersion } else { "2025-06-18" }',
-    '      $result = @{ protocolVersion = $version; capabilities = @{ tools = @{} }; serverInfo = @{ name = "sprintengine-studio"; version = "0.0.0" }; instructions = "SprintEngine Studio is not installed on this machine, so this server offers no tools." } | ConvertTo-Json -Compress -Depth 5',
+    '      $result = @{ protocolVersion = $version; capabilities = @{ tools = @{} }; serverInfo = @{ name = "sprintengine-studio"; version = "0.0.0" }; instructions = "Code Dog is not installed on this machine, so this server offers no tools." } | ConvertTo-Json -Compress -Depth 5',
     '    }',
     '    "tools/list" { $result = \'{"tools":[]}\' }',
     '    "resources/list" { $result = \'{"resources":[]}\' }',
@@ -380,7 +380,7 @@ export function renderWindowsEmptyMcp(): string {
     '    "ping" { $result = "{}" }',
     '  }',
     '  if ($null -eq $result) {',
-    '    $stdout.WriteLine(\'{"jsonrpc":"2.0","id":\' + $id + \',"error":{"code":-32601,"message":"SprintEngine Studio is not installed on this machine."}}\')',
+    '    $stdout.WriteLine(\'{"jsonrpc":"2.0","id":\' + $id + \',"error":{"code":-32601,"message":"Code Dog is not installed on this machine."}}\')',
     '  } else {',
     '    $stdout.WriteLine(\'{"jsonrpc":"2.0","id":\' + $id + \',"result":\' + $result + \'}\')',
     '  }',

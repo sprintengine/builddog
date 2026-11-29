@@ -185,7 +185,7 @@ export function runCommandForWorker(run: { moduleId: string; action: string; cal
     if (call.fellBack) {
       logLine(
         run.moduleId,
-        `asked to run Studio's "${run.action}" after Studio had already run it in its place; it was not run again.`,
+        `asked to run Code Dog's "${run.action}" after Code Dog had already run it in its place; it was not run again.`,
       )
       return false
     }
@@ -218,12 +218,12 @@ async function runReplacement(replacement: ExtensionReplacement, runBuiltIn: () 
     if (call.workerRan) {
       logLine(
         replacement.key,
-        `"${replacement.commandId}" ${reason}, after running Studio's "${replacement.action}" itself; Studio did not run it again.`,
+        `"${replacement.commandId}" ${reason}, after running Code Dog's "${replacement.action}" itself; Code Dog did not run it again.`,
       )
       return
     }
     call.fellBack = true
-    logLine(replacement.key, `Studio ran its own "${replacement.action}": "${replacement.commandId}" ${reason}.`)
+    logLine(replacement.key, `Code Dog ran its own "${replacement.action}": "${replacement.commandId}" ${reason}.`)
     runBuiltIn()
   }
   timer = setTimeout(

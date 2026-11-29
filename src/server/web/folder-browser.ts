@@ -44,7 +44,7 @@ export async function browseFolders(
     path = await realpath(expanded)
     if (!(await stat(path)).isDirectory()) return { ok: false, message: `${asked} is not a folder.` }
   } catch {
-    return { ok: false, message: `${asked} does not exist, or Studio cannot open it.` }
+    return { ok: false, message: `${asked} does not exist, or Code Dog cannot open it.` }
   }
   let names: string[]
   try {
@@ -52,7 +52,7 @@ export async function browseFolders(
       .filter((entry) => entry.isDirectory() || entry.isSymbolicLink())
       .map((entry) => entry.name)
   } catch {
-    return { ok: false, message: `Studio cannot list ${path}.` }
+    return { ok: false, message: `Code Dog cannot list ${path}.` }
   }
   const showHidden = input.showHidden === true
   const visible = names

@@ -242,7 +242,7 @@ export function createServerSupervisor(deps: SupervisorDeps): ServerSupervisor {
       if (child !== next) return
       child = null
       childAlive = false
-      rpc.close('The Studio server stopped.')
+      rpc.close('The Code Dog server stopped.')
       const decide = onChildExit
       onChildExit = null
       if (decide) decide(exit)
@@ -330,7 +330,7 @@ export function createServerSupervisor(deps: SupervisorDeps): ServerSupervisor {
     if (exit.code !== null && exit.code !== 0 && !serverExitRetryable(exit)) {
       setState({
         kind: 'failed',
-        reason: health.lastFatal ?? why ?? `The Studio server exited with code ${exit.code}.`,
+        reason: health.lastFatal ?? why ?? `The Code Dog server exited with code ${exit.code}.`,
         exit,
       })
       return
@@ -343,8 +343,8 @@ export function createServerSupervisor(deps: SupervisorDeps): ServerSupervisor {
         kind: 'failed',
         reason:
           failedBoots >= timing.failedBootsToGiveUp
-            ? `The Studio server failed to start ${failedBoots} times.${health.lastFatal ? ` ${health.lastFatal}` : ''}`
-            : `The Studio server stopped ${crashes.length} times in two minutes.`,
+            ? `The Code Dog server failed to start ${failedBoots} times.${health.lastFatal ? ` ${health.lastFatal}` : ''}`
+            : `The Code Dog server stopped ${crashes.length} times in two minutes.`,
         exit,
       })
       return

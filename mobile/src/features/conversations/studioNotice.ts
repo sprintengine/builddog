@@ -9,7 +9,7 @@
 // words open with.
 
 /** The name Studio's notice row is said under. */
-export const STUDIO_NAME = "SprintEngine Studio";
+export const STUDIO_NAME = "Code Dog";
 
 /**
  * How a notice's text opens: the agent is handed it as plain text, which has
@@ -19,8 +19,13 @@ export const STUDIO_NAME = "SprintEngine Studio";
  */
 export const STUDIO_NOTICE_PREFIX = `[${STUDIO_NAME}]`;
 
+// The prefix notices carried before the product was renamed, which a chat's
+// record still holds, and which a desktop not yet updated still sends.
+const LEGACY_STUDIO_NOTICE_PREFIXES = ["[SprintEngine Studio]"];
+
 /** The notice's words without the name they open with. */
 export function withoutStudioNoticePrefix(text: string): string {
   const trimmed = text.trimStart();
-  return trimmed.startsWith(STUDIO_NOTICE_PREFIX) ? trimmed.slice(STUDIO_NOTICE_PREFIX.length).trimStart() : text;
+  const prefix = [STUDIO_NOTICE_PREFIX, ...LEGACY_STUDIO_NOTICE_PREFIXES].find((each) => trimmed.startsWith(each));
+  return prefix ? trimmed.slice(prefix.length).trimStart() : text;
 }

@@ -1,4 +1,5 @@
 import { randomBytes } from 'node:crypto'
+import { STUDIO_PRODUCT_NAME } from '../../shared/product-identity'
 import type { Duplex, Readable } from 'node:stream'
 
 import type { WslListing } from '../../main/hosts/wsl-distro'
@@ -360,7 +361,7 @@ export function createWslEnvironmentManager(deps: WslEnvironmentManagerDeps): Ws
           return
         }
         log(
-          `Stopping the Studio server in ${handle.distro}: nothing has used it for ${Math.round(idleMs / 60_000)} minutes.`,
+          `Stopping the Code Dog server in ${handle.distro}: nothing has used it for ${Math.round(idleMs / 60_000)} minutes.`,
         )
         void stopHandle(handle, { budgetMs: QUIT_DRAIN_MS, idle: true })
       })
@@ -393,7 +394,7 @@ export function createWslEnvironmentManager(deps: WslEnvironmentManagerDeps): Ws
         () =>
           reject(
             new WslSetupError(
-              `The Studio server in ${handle.distro} that stopped answering is still being stopped; try again in a moment.`,
+              `The Code Dog server in ${handle.distro} that stopped answering is still being stopped; try again in a moment.`,
               { fatal: false, code: 'start' },
             ),
           ),
@@ -432,11 +433,11 @@ export function createWslEnvironmentManager(deps: WslEnvironmentManagerDeps): Ws
     if (now() < state.graceUntil) return
     state.missed++
     if (state.missed < MISSED_PROBES_TO_KILL) return
-    log(`The Studio server in ${handle.distro} missed ${state.missed} pings in a row; stopping it.`)
+    log(`The Code Dog server in ${handle.distro} missed ${state.missed} pings in a row; stopping it.`)
     stopAsHung(
       handle,
       server,
-      `The Studio server in ${handle.distro} stopped answering, so it was stopped. It starts again with the next message.`,
+      `The Code Dog server in ${handle.distro} stopped answering, so it was stopped. It starts again with the next message.`,
     )
   }
 
@@ -478,7 +479,7 @@ export function createWslEnvironmentManager(deps: WslEnvironmentManagerDeps): Ws
     const expected = deps.treeBuild?.() ?? null
     if (expected && boot.builtAt !== expected.builtAt)
       throw new WslSetupError(
-        `The Studio server in ${handle.distro} is another build of version ${deps.app.version} (built ${boot.builtAt ?? 'at an unknown time'}, not ${expected.builtAt}); another copy of the app installed it. This build's server is installed again.`,
+        `The Code Dog server in ${handle.distro} is another build of version ${deps.app.version} (built ${boot.builtAt ?? 'at an unknown time'}, not ${expected.builtAt}); another copy of the app installed it. This build's server is installed again.`,
         { fatal: false, code: 'start' },
       )
     return {
@@ -514,9 +515,9 @@ export function createWslEnvironmentManager(deps: WslEnvironmentManagerDeps): Ws
   ): Promise<{ stream: Duplex; transport: WslServerTransport; reason: string }> {
     const server = handle.server
     const token = handle.token
-    if (!server || !token) throw new Error(`The Studio server in ${handle.distro} is not running.`)
+    if (!server || !token) throw new Error(`The Code Dog server in ${handle.distro} is not running.`)
     const door = server.ready.frontDoor
-    if (!door) throw new Error(`The Studio server in ${handle.distro} opened no front door.`)
+    if (!door) throw new Error(`The Code Dog server in ${handle.distro} opened no front door.`)
     let reason = 'the bridge is chosen in Settings'
     if (deps.transportFor(handle.distro) !== 'stdio') {
       if (door.port === null) reason = 'the loopback door did not open in the distribution'
@@ -531,14 +532,15 @@ export function createWslEnvironmentManager(deps: WslEnvironmentManagerDeps): Ws
         } catch (error) {
           // A server that died under the attempt says nothing about loopback.
           if (handle.server !== server || server.exited())
-            throw new Error(`The Studio server in ${handle.distro} stopped.`)
+            throw new Error(`The Code Dog server in ${handle.distro} stopped.`)
           // A squatter's decoy fails the proof here, and gets nothing.
           reason = `loopback did not work (${error instanceof Error ? error.message : String(error)})`
-          log(`The Studio server in ${handle.distro}: ${reason}; using the stdio bridge.`)
+          log(`The Code Dog server in ${handle.distro}: ${reason}; using the stdio bridge.`)
         }
       }
     }
-    if (!door.socketPath) throw new Error(`The Studio server in ${handle.distro} has no bridge socket, and ${reason}.`)
+    if (!door.socketPath)
+      throw new Error(`The Code Dog server in ${handle.distro} has no bridge socket, and ${reason}.`)
     const bridged = await openBridge(
       () => deps.runner.spawnShell(handle.distro),
       buildBridgeScript(deps.app.version),
@@ -579,7 +581,7 @@ export function createWslEnvironmentManager(deps: WslEnvironmentManagerDeps): Ws
         opened = { transport: door.transport, reason: door.reason }
         return lineTransport(door.stream, await readTicket(door.stream, OWNER_HELLO_MS))
       },
-      client: { name: 'SprintEngine Studio', kind: 'desktop' },
+      client: { name: STUDIO_PRODUCT_NAME, kind: 'desktop' },
       reconnect: false,
       // No read deadline of the client's own: a git write with hooks runs as
       // long as it runs, and each caller here bounds what it waits for.
@@ -618,13 +620,13 @@ export function createWslEnvironmentManager(deps: WslEnvironmentManagerDeps): Ws
       // If the server is still there, one reconnect, then the server is
       // stopped and the next call starts it afresh. If it died, its exit (a
       // moment behind the connection) says so, and nothing is reconnected.
-      log(`The connection to the Studio server in ${handle.distro} closed (${why}).`)
+      log(`The connection to the Code Dog server in ${handle.distro} closed (${why}).`)
       const reconnect = async (): Promise<WslServerConnection> => {
         const alive = await answersAgain(handle, server)
         if (server.exited() || handle.server !== server)
-          throw new Error(`The Studio server in ${handle.distro} stopped.`)
+          throw new Error(`The Code Dog server in ${handle.distro} stopped.`)
         if (!alive) throw new Error('the server did not answer a ping.')
-        log(`The Studio server in ${handle.distro} is still running; reconnecting.`)
+        log(`The Code Dog server in ${handle.distro} is still running; reconnecting.`)
         return connectOwner(handle)
       }
       // Held as the start in progress, so a call meanwhile waits for this
@@ -642,15 +644,15 @@ export function createWslEnvironmentManager(deps: WslEnvironmentManagerDeps): Ws
           stopAsHung(
             handle,
             server,
-            `The connection to the Studio server in ${handle.distro} was lost: ${error instanceof Error ? error.message : String(error)}`,
+            `The connection to the Code Dog server in ${handle.distro} was lost: ${error instanceof Error ? error.message : String(error)}`,
           )
         },
       )
     }
     void owner.closed.then(
-      () => lost('its Studio connection ended'),
+      () => lost('its Code Dog connection ended'),
       (error: unknown) =>
-        lost(`its Studio connection ended: ${error instanceof Error ? error.message : String(error)}`),
+        lost(`its Code Dog connection ended: ${error instanceof Error ? error.message : String(error)}`),
     )
     handle.connection = connection
     setStatus(handle, {
@@ -702,7 +704,7 @@ export function createWslEnvironmentManager(deps: WslEnvironmentManagerDeps): Ws
     if (state && (handle.runningState ? state !== handle.runningState : /^stopped$/iu.test(state))) {
       setStatus(handle, {
         state: 'shut-down',
-        reason: `WSL was shut down, so the Studio server in ${handle.distro} stopped. It starts again with the next message.`,
+        reason: `WSL was shut down, so the Code Dog server in ${handle.distro} stopped. It starts again with the next message.`,
       })
       return
     }
@@ -717,9 +719,9 @@ export function createWslEnvironmentManager(deps: WslEnvironmentManagerDeps): Ws
     const how = describeServerExit(exit)
     setStatus(handle, {
       state: 'unavailable',
-      reason: `The Studio server in ${handle.distro} stopped unexpectedly (${how}). It starts again with the next message.`,
+      reason: `The Code Dog server in ${handle.distro} stopped unexpectedly (${how}). It starts again with the next message.`,
     })
-    log(`The Studio server in ${handle.distro} stopped unexpectedly (${how}).`)
+    log(`The Code Dog server in ${handle.distro} stopped unexpectedly (${how}).`)
     restartIfHeld(handle, wait)
   }
 
@@ -738,7 +740,7 @@ export function createWslEnvironmentManager(deps: WslEnvironmentManagerDeps): Ws
       handle.retryAt = Math.min(handle.retryAt, now())
       void connect(handle.distro).catch((error: unknown) =>
         log(
-          `The Studio server in ${handle.distro} did not start again for its WSL terminals: ${error instanceof Error ? error.message : String(error)}`,
+          `The Code Dog server in ${handle.distro} did not start again for its WSL terminals: ${error instanceof Error ? error.message : String(error)}`,
         ),
       )
     }, wait)
@@ -748,7 +750,7 @@ export function createWslEnvironmentManager(deps: WslEnvironmentManagerDeps): Ws
   async function start(handle: Handle): Promise<WslServerConnection> {
     if (handle.retryAt > now()) {
       throw new WslSetupError(
-        `The Studio server in ${handle.distro} stopped a moment ago; it is tried again in ${Math.ceil((handle.retryAt - now()) / 1000)} s.`,
+        `The Code Dog server in ${handle.distro} stopped a moment ago; it is tried again in ${Math.ceil((handle.retryAt - now()) / 1000)} s.`,
         { fatal: false, code: 'start' },
       )
     }
@@ -758,7 +760,7 @@ export function createWslEnvironmentManager(deps: WslEnvironmentManagerDeps): Ws
       const payload = deps.payload()
       if (!payload)
         throw new WslSetupError(
-          "Couldn't set up WSL: this build shipped without the Studio server for WSL (run npm run build:server:wsl in a checkout).",
+          "Couldn't set up WSL: this build shipped without the Code Dog server for WSL (run npm run build:server:wsl in a checkout).",
           { fatal: true, code: 'install' },
         )
       const token = `seown_${randomBytes(32).toString('base64url')}`
@@ -833,7 +835,7 @@ export function createWslEnvironmentManager(deps: WslEnvironmentManagerDeps): Ws
         error instanceof WslSetupError
           ? error
           : new WslSetupError(
-              `The Studio server in ${handle.distro} could not be reached: ${error instanceof Error ? error.message : String(error)}`,
+              `The Code Dog server in ${handle.distro} could not be reached: ${error instanceof Error ? error.message : String(error)}`,
               { fatal: false, code: 'start' },
             )
       const server = handle.server

@@ -12,10 +12,10 @@ import { defaultUserModuleRoot } from './modules/user-module-registry'
 
 const EXTENSION_README_FILENAME = 'README.md'
 
-export const MODULE_FOLDER_README = `# SprintEngine extensions
+export const MODULE_FOLDER_README = `# Code Dog extensions
 
-Studio keeps the extensions it installed here, one folder each, named by
-its install key: the publisher Studio derived from where it came from
+Code Dog keeps the extensions it installed here, one folder each, named by
+its install key: the publisher Code Dog derived from where it came from
 (\`local\` for a folder you installed), then its id.
 
 ## Layout

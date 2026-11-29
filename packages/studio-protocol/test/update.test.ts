@@ -69,18 +69,18 @@ test('the words name both versions and the side to update', () => {
   assert.equal(studioIncompatibility(server, { protocolVersion: 2, minProtocolVersion: 2 }), null)
   assert.deepEqual(studioIncompatibility(server, { protocolVersion: 1, minProtocolVersion: 1 }), {
     compatibility: 'client-outdated',
-    message: 'This Studio (1.2.3) needs Studio protocol 2 or newer, and this app speaks 1. Update this app.',
+    message: 'This Code Dog (1.2.3) needs Code Dog protocol 2 or newer, and this app speaks 1. Update this app.',
   })
   assert.deepEqual(studioIncompatibility(server, { protocolVersion: 6, minProtocolVersion: 4 }), {
     compatibility: 'server-outdated',
-    message: 'This Studio (1.2.3) speaks Studio protocol 3, and this app needs 4 or newer. Update the Studio.',
+    message: 'This Code Dog (1.2.3) speaks Code Dog protocol 3, and this app needs 4 or newer. Update that Code Dog.',
   })
   // Before a client has authenticated, the words name the protocol numbers and not the Studio's version.
   assert.deepEqual(
     studioIncompatibility({ protocolVersion: 3, minProtocolVersion: 2 }, { protocolVersion: 1, minProtocolVersion: 1 }),
     {
       compatibility: 'client-outdated',
-      message: 'This Studio needs Studio protocol 2 or newer, and this app speaks 1. Update this app.',
+      message: 'This Code Dog needs Code Dog protocol 2 or newer, and this app speaks 1. Update this app.',
     },
   )
 })

@@ -163,7 +163,7 @@ function versionLine(): string {
   const expo = appConfig.expo as { version?: string; ios?: { buildNumber?: string }; android?: { versionCode?: number } };
   const version = expo.version ?? "—";
   const build = expo.ios?.buildNumber ?? (expo.android?.versionCode !== undefined ? String(expo.android.versionCode) : null);
-  return build ? `Sprint Engine ${version} (${build})` : `Sprint Engine ${version}`;
+  return build ? `Code Dog ${version} (${build})` : `Code Dog ${version}`;
 }
 
 const createStyles = ({ colors }: Theme) =>

@@ -123,7 +123,7 @@ test('an SSH machine with containers on it is not forgotten silently; its record
   assert.deepEqual(refused.containers, ['0123456789abcdef'])
   assert.match(
     refused.ok ? '' : refused.message,
-    /build-box has a container Studio made \(0123456789abcdef \(container\)\)\. Delete it first/u,
+    /build-box has a container Code Dog made \(0123456789abcdef \(container\)\)\. Delete it first/u,
   )
   assert.ok(machines.get('aaaaaaaaaaaaaaaa') && machines.get('0123456789abcdef'), 'both still saved')
   const dropped = await machines.forget('aaaaaaaaaaaaaaaa', { containers: 'forget-records' })

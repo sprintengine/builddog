@@ -21,7 +21,7 @@ export function controlPlaneHooks(
     activeInvoker() ??
     (session.workspaceId && session.agentId
       ? chatInvoker({ workspaceId: session.workspaceId, agentId: session.agentId })
-      : ownerInvoker(null, 'Studio'))
+      : ownerInvoker(null, 'Code Dog'))
   // An extension's code asking is the extension sending; anything else the
   // plane carries is Studio's own (a notice).
   const sender = () =>

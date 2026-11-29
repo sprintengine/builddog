@@ -53,7 +53,7 @@ export type StudioWebDevicesHandlerOptions = {
 
 const unserved = (method: Method): Refused => ({
   ok: false,
-  error: { code: 'unavailable', message: `This Studio runs no web listener, so it does not serve ${method}.` },
+  error: { code: 'unavailable', message: `This Code Dog runs no web listener, so it does not serve ${method}.` },
 })
 
 function ok<T>(result: T): { ok: true; result: T } {

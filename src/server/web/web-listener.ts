@@ -1,4 +1,5 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http'
+import { STUDIO_PRODUCT_NAME } from '../../shared/product-identity'
 import type { Duplex } from 'node:stream'
 
 import {
@@ -208,7 +209,7 @@ export function createWebListener(options: WebListenerOptions): WebListener {
 
     if (url.pathname === '/.well-known/sprintengine-studio' && (method === 'GET' || method === 'HEAD')) {
       sendJson(response, 200, {
-        product: 'SprintEngine Studio',
+        product: STUDIO_PRODUCT_NAME,
         version: options.version,
         protocolVersion: STUDIO_PROTOCOL_VERSION,
         minProtocolVersion: STUDIO_PROTOCOL_MIN_SUPPORTED,
@@ -502,7 +503,7 @@ export function createWebListener(options: WebListenerOptions): WebListener {
       stopRevocations()
       const current = server
       server = null
-      for (const set of socketsBySession.values()) for (const peer of set) peer.close(1001, 'Studio is closing.')
+      for (const set of socketsBySession.values()) for (const peer of set) peer.close(1001, 'Code Dog is closing.')
       socketsBySession.clear()
       if (!current) return
       await new Promise<void>((resolve) => {

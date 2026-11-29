@@ -1,3 +1,4 @@
+import { STUDIO_PRODUCT_NAME } from '../../../shared/product-identity'
 import {
   StudioError,
   connect,
@@ -26,7 +27,7 @@ export type PeerStudioTarget = { id: string; endpoint: TailnetEndpoint; deviceTo
 
 /** Words for a machine whose Studio is from before the protocol. */
 export function peerStudioOutdated(machineName: string): string {
-  return `Update SprintEngine Studio on ${machineName} to use this from here.`
+  return `Update Code Dog on ${machineName} to use this from here.`
 }
 
 /**
@@ -119,7 +120,7 @@ export function createPeerStudios(
     const NodeWebSocket =
       options.WebSocket ?? (globalThis as unknown as { WebSocket: StudioWebSocketConstructor }).WebSocket
     const opening = connect({
-      client: { name: 'SprintEngine Studio' },
+      client: { name: STUDIO_PRODUCT_NAME },
       transport: webSocketTransport({ ticket: () => peerStudioTicket(target), WebSocket: NodeWebSocket }),
       reconnect: { initialDelayMs: 500, maxDelayMs: 30_000 },
     })

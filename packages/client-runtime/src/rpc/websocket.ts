@@ -75,16 +75,16 @@ export function webSocketTransport(options: WebSocketTransportOptions): StudioTr
         else resolve()
       }
       const timer = setTimeout(() => {
-        settle(new Error('Studio did not answer in time.'))
+        settle(new Error('Code Dog did not answer in time.'))
         socket.close()
       }, options.openTimeoutMs ?? OPEN_TIMEOUT_MS)
       socket.addEventListener('open', () => {
         opened = true
         settle()
       })
-      socket.addEventListener('error', () => settle(new Error('Studio could not be reached.')))
+      socket.addEventListener('error', () => settle(new Error('Code Dog could not be reached.')))
       socket.addEventListener('close', (event) => {
-        settle(new Error(`Studio refused the connection (${event.code}).`))
+        settle(new Error(`Code Dog refused the connection (${event.code}).`))
         options.onSocketClose?.(event.code, { opened })
         if (closed) return
         closed = true

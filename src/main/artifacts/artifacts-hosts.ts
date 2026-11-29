@@ -96,7 +96,7 @@ export type ResolvedArtifactsHost =
 export const NOT_CONFIGURED_MESSAGE =
   `Artifacts have nowhere to be published yet. The person chooses GitHub Pages or Cloudflare Pages on ${ARTIFACTS_SETTINGS_PAGE}, ` +
   `or you can offer to set it up with ${ARTIFACTS_SETUP_TOOL} (a GitHub repository, or a Cloudflare API token, ` +
-  'from the person); Studio asks the person to confirm before anything is changed.'
+  'from the person); Code Dog asks the person to confirm before anything is changed.'
 
 /** The host Settings ▸ Artifacts names, or why there is none. */
 export function resolveArtifactsHost(settings: ArtifactsSettings, deps: ArtifactsHostDeps): ResolvedArtifactsHost {
@@ -297,7 +297,7 @@ export function createCloudflarePagesHost(input: {
         return null
       case 'behind-access':
         return (
-          `${siteUrl} is behind Cloudflare Access, so Studio cannot read it back to bring this machine’s copy of the site up to date, ` +
+          `${siteUrl} is behind Cloudflare Access, so Code Dog cannot read it back to bring this machine’s copy of the site up to date, ` +
           'and something was published to it from elsewhere since this machine last did. Publish from the machine that did, ' +
           `or set a source repository under Advanced on ${ARTIFACTS_SETTINGS_PAGE} so every machine shares one copy.`
         )

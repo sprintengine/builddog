@@ -984,7 +984,7 @@ export function createAutomationTools(backends: AutomationBackends): McpToolRegi
   const workspaceList: McpToolRegistration = {
     name: 'workspace.list',
     description:
-      'List the workspaces visible to the user in the running SprintEngine instance, with window assignment and agent ids. ' +
+      'List the workspaces visible to the user in the running Code Dog instance, with window assignment and agent ids. ' +
       'Workspaces that survived a restart are listed like any other: main owns the registry, so their name, ' +
       'folder, mode, and agents are real whether or not a window is open.',
     inputSchema: { type: 'object', properties: {}, additionalProperties: false },
@@ -1044,7 +1044,7 @@ export function createAutomationTools(backends: AutomationBackends): McpToolRegi
   const workspaceCreate: McpToolRegistration = {
     name: 'workspace.create',
     description:
-      'Create a workspace in the running SprintEngine instance. The main process owns the registry, so this ' +
+      'Create a workspace in the running Code Dog instance. The main process owns the registry, so this ' +
       'succeeds with no window open and the returned workspace is immediately addressable by every other tool.',
     inputSchema: {
       type: 'object',
@@ -1097,7 +1097,7 @@ export function createAutomationTools(backends: AutomationBackends): McpToolRegi
       'Optionally selects the model, permission preset and connector, and isolates the agent in a ' +
       'git worktree. Success is confirmed by the agent terminal session registering with the main process. ' +
       'Called by an agent of this app, the caller is told when the launched agent finishes a turn, fails or ' +
-      'stops: a short notice from Studio arrives as a new message once the caller is idle (never in the ' +
+      'stops: a short notice from Code Dog arrives as a new message once the caller is idle (never in the ' +
       'middle of its turn), so there is no need to poll agent.status. That the agent waits on the person for ' +
       'an approval or an answer rides along with the next notice. The result\'s "notifyParent" says whether ' +
       'the caller will be told, and "notifyParentReason" why not. A worktree whose project installs its ' +
@@ -1806,7 +1806,7 @@ export function createAutomationTools(backends: AutomationBackends): McpToolRegi
     type: 'string',
     description:
       'Absolute path to the project folder. Optional — when omitted, the tool targets the project this agent ' +
-      'connection was launched from. Only needed when calling from outside a Studio-launched agent.',
+      'connection was launched from. Only needed when calling from outside a Code Dog-launched agent.',
   }
 
   const backlogList: McpToolRegistration = {

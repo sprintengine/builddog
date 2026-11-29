@@ -82,7 +82,7 @@ test('extensionsCatalogue', async () => {
     name: STUDIO_SKILL_SOURCE_NAME,
     repo: 'sprintengine/studio-releases',
     monogram: 'SS',
-    blurb: 'The plugin and the skills SprintEngine Studio ships.',
+    blurb: 'The plugin and the skills Code Dog ships.',
     // Already read once, so the surface lists it from the store rather than
     // waiting for a tab — which is the state a machine that has opened the door
     // before is in.
@@ -177,11 +177,11 @@ test('extensionsCatalogue', async () => {
     plugins: [
       {
         id: 'sprintengine-studio',
-        name: 'SprintEngine Studio',
-        description: 'Drive SprintEngine Studio from an agent.',
+        name: 'Code Dog',
+        description: 'Drive Code Dog from an agent.',
         version: '1.0.0',
         category: '',
-        author: 'SprintEngine Studio',
+        author: 'Code Dog',
         homepage: '',
         strict: true,
         tags: [],
@@ -204,7 +204,7 @@ test('extensionsCatalogue', async () => {
         description: 'The workflow skills the studio ships.',
         version: '1.0.0',
         category: '',
-        author: 'SprintEngine Studio',
+        author: 'Code Dog',
         homepage: '',
         strict: true,
         tags: [],
@@ -563,9 +563,9 @@ test('extensionsCatalogue', async () => {
     })
 
     await run('Installed leads the tab row, then one tab per source, the app’s catalogue first', () => {
-      assert.deepEqual(tabNames(), ['Installed', 'SprintEngine Studio', 'acme/skills', 'acme/hub'])
+      assert.deepEqual(tabNames(), ['Installed', 'Code Dog', 'acme/skills', 'acme/hub'])
       assert.equal(
-        container.querySelector('[role="tab"][aria-selected="true"]')?.textContent?.startsWith('SprintEngine Studio'),
+        container.querySelector('[role="tab"][aria-selected="true"]')?.textContent?.startsWith('Code Dog'),
         true,
         'a cold open lands on a source, not on what is already installed',
       )
@@ -622,7 +622,7 @@ test('extensionsCatalogue', async () => {
         'the other plugin does open, which is how Install and Remove are reached',
       )
       assert.equal(
-        container.querySelector('[aria-label="Details for SprintEngine Studio"]'),
+        container.querySelector('[aria-label="Details for Code Dog"]'),
         null,
         'our plugin is not listed a second time under Plugins',
       )
@@ -834,7 +834,7 @@ test('extensionsCatalogue', async () => {
 
     await run('Skills is the same page, and its tab row is the same tab row', () => {
       assert.equal(title(), 'Skills')
-      assert.deepEqual(tabNames(), ['Installed', 'SprintEngine Studio', 'acme/skills', 'acme/hub'])
+      assert.deepEqual(tabNames(), ['Installed', 'Code Dog', 'acme/skills', 'acme/hub'])
       assert.ok(container.querySelector('button[aria-label="Add source"]'), 'the plus is here too')
     })
 
@@ -1015,11 +1015,11 @@ test('extensionsCatalogue', async () => {
       await settle()
       // Stand on our tab and ask for a skill only acme/skills lists.
       await act(async () => {
-        tabNamed('SprintEngine Studio')?.click()
+        tabNamed('Code Dog')?.click()
       })
       await settle()
       await typeSearch('skill-29')
-      assert.equal(tabNamed('SprintEngine Studio')?.getAttribute('aria-selected'), 'true')
+      assert.equal(tabNamed('Code Dog')?.getAttribute('aria-selected'), 'true')
       const button = container.querySelector('button[aria-label="Install skill-29"]') as HTMLElement | null
       assert.ok(button, 'the other source’s row offers Install')
       await act(async () => {

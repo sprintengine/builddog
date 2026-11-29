@@ -9,6 +9,7 @@ import { getWindowCanvasColor, getWindowMaterial } from './window-material-store
 import { appDocumentUrl, guardPrivilegedWindow } from './privileged-window-navigation'
 import { allowAppWindowPermissionCheck, allowAppWindowPermissionRequest } from './app-window-permissions'
 import { zoomWithWheel } from './app-menu'
+import { STUDIO_PRODUCT_NAME } from '../shared/product-identity'
 
 /** The one document every window made here may show; see privileged-window-navigation.ts. */
 function appDocument(): URL {
@@ -372,7 +373,7 @@ export function createDiagnosticsWindow(): BrowserWindow {
     minWidth: 600,
     minHeight: 400,
     show: false,
-    title: 'SprintEngine Studio Diagnostics',
+    title: `${STUDIO_PRODUCT_NAME} Diagnostics`,
     backgroundColor: getWindowCanvasColor(),
     autoHideMenuBar: true,
     webPreferences: {
@@ -432,8 +433,14 @@ const AUX_WINDOW_TITLES: Record<AuxWindowKind, string> = {
 // loading it announces this name to the OS and overwrites whatever the window
 // was constructed with — which is how a diff window came to read "SprintEngine"
 // until its React tree got around to naming itself. This is the one title an
-// aux window refuses; every other one is the page naming itself.
-const RENDERER_SHELL_TITLE = 'SprintEngine'
+// aux window refuses; every other one is the page naming itself. The shell's
+// title has been the product's name under both of its names, so either is
+// refused.
+const RENDERER_SHELL_TITLES: ReadonlySet<string> = new Set(['SprintEngine', STUDIO_PRODUCT_NAME])
+
+export function isRendererShellTitle(title: string): boolean {
+  return RENDERER_SHELL_TITLES.has(title.trim())
+}
 
 type CreateAuxWindowOptions = {
   kind: AuxWindowKind
@@ -547,7 +554,7 @@ export function openAuxWindow({ kind, singletonKey, params, bounds = null, focus
   // for itself (`Commit: <file>`) is not this string and still wins, so the
   // page keeps ownership the moment it takes it.
   win.webContents.on('page-title-updated', (event, title) => {
-    if (title.trim() !== RENDERER_SHELL_TITLE) return
+    if (!isRendererShellTitle(title)) return
     event.preventDefault()
     if (!win.isDestroyed()) win.setTitle(AUX_WINDOW_TITLES[kind])
   })
@@ -556,7 +563,7 @@ export function openAuxWindow({ kind, singletonKey, params, bounds = null, focus
   // if the window is still wearing the shell's name, take it back.
   win.webContents.on('did-finish-load', () => {
     if (win.isDestroyed()) return
-    if (win.getTitle().trim() === RENDERER_SHELL_TITLE) win.setTitle(AUX_WINDOW_TITLES[kind])
+    if (isRendererShellTitle(win.getTitle())) win.setTitle(AUX_WINDOW_TITLES[kind])
   })
 
   const schedulePlacementUpdate = createPlacementUpdateScheduler(win)

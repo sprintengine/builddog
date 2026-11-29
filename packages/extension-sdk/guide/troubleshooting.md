@@ -1,33 +1,33 @@
 # Troubleshooting
 
 Start with `npm run check` and `npx sprintengine-extension validate extension
---json`: most problems show up there first, with the validator Studio itself
+--json`: most problems show up there first, with the validator Code Dog itself
 runs, each at its path in extension.json or at a file and line. With `npm run
 dev` running, read its `check`, `log` and `status` lines (the `dev-loop`
-topic); `npx sprintengine-extension dev logs extension` prints what Studio
+topic); `npx sprintengine-extension dev logs extension` prints what Code Dog
 kept of them.
 
-## Studio does not load the extension
+## Code Dog does not load the extension
 
 | Check | Fix |
 | --- | --- |
 | Is the folder registered? `npx sprintengine-extension dev list` | `npm run dev`, or `npx sprintengine-extension dev load extension` |
-| `dev` fails `studio_unavailable` | Start Studio on this machine; for another profile, pass `--data-dir <its data folder>` |
+| `dev` fails `studio_unavailable` | Start Code Dog on this machine; for another profile, pass `--data-dir <its data folder>` |
 | `dev` fails `extension_invalid` | `data.issues` names each problem; `validate` prints the same |
 | `dev list` shows the folder with an `error` | Its extension.json does not load; or another development folder already holds that id: remove one of them |
-| Does its id start `studio-` or `sprintengine-`? | Those install only from Studio's own catalogue; choose another id |
+| Does its id start `studio-` or `sprintengine-`? | Those install only from Code Dog's own catalogue; choose another id |
 | A development folder is refused for its size | It holds more than 2000 files or 50 MiB, leaving out `node_modules`, `.git` and dotted folders: point it at `extension/`, not the project or a home folder |
 | An installed copy (`~/.sprintengine/extensions/local.<id>/`) is not listed | Close and reopen Settings; the list rescans the folder |
 
 ## Loaded, but not running
 
-| Studio shows | Cause | Fix |
+| Code Dog shows | Cause | Fix |
 | --- | --- | --- |
-| Needs approval, `approval_required` | Not approved yet, or a save asks for more than was approved (`dev watch` printed `approval` with what grew) | The person approves it in Studio's window, which asks them, or in Settings → Extensions. Nothing on the command line approves |
-| The installed extension still runs, not the development folder with its id | The folder waits for the person to approve it in the installed one's place | The person approves it in Studio's window or Settings → Extensions |
+| Needs approval, `approval_required` | Not approved yet, or a save asks for more than was approved (`dev watch` printed `approval` with what grew) | The person approves it in Code Dog's window, which asks them, or in Settings → Extensions. Nothing on the command line approves |
+| The installed extension still runs, not the development folder with its id | The folder waits for the person to approve it in the installed one's place | The person approves it in Code Dog's window or Settings → Extensions |
 | An installed extension needs approval again after its development folder was removed | A development folder's approval never covers the installed extension with its key, and the other way round | Approve the installed one |
 | Invalid / tampered (an installed extension) | Files in its installed folder do not match `extension.sig`, or changed since it was approved | Install it again from a packed copy. Never edit an installed copy; work in a development folder |
-| Needs a newer Studio | `engines.studio` asks for a Studio newer than this one | Update Studio, or use only fields this Studio reads (their "Since", in the `manifest` topic) |
+| Needs a newer Code Dog | `engines.studio` asks for a Code Dog newer than this one | Update Code Dog, or use only fields this Code Dog reads (their "Since", in the `manifest` topic) |
 | Off | Never turned on | Turn it on in Settings → Extensions |
 | A load error | `activate` threw or rejected | The error is at its file and line (`src/main.ts:4:7 …`); `npm run check` reproduces most of them |
 
@@ -39,7 +39,7 @@ kept of them.
 | A surface shows an error at a file and line | Its code did not load: a syntax error, or an import that is refused. Fix it there and save |
 | A surface stays blank | `mount` threw or drew outside `root`; read the `[frame]` lines and the PNG `npm run dev` wrote |
 | A save does not show | Was it under a dotted folder, `node_modules` or a symbolic link? Those are never read. Otherwise `dev load` reads the folder again now |
-| Studio says a surface is slow to open | It never calls `studio.ready()`, or calls it late |
+| Code Dog says a surface is slow to open | It never calls `studio.ready()`, or calls it late |
 | Unstyled markup | Utility classes you wrote compile to nothing (the `styling` topic) |
 | `cannot import "react"` (or any package by name) | A surface imports only its own files by relative paths. Copy the package's ESM files into the extension, or bundle it and import the bundle |
 | `imports a module named at run time` | `import(variable)` cannot load; import a relative path written out |
@@ -54,7 +54,7 @@ kept of them.
 | A fake host refuses: "… needs "storage:own"" (or another permission) | The code calls a method whose permission extension.json does not ask for. Ask for it |
 | A call answers or throws `not_permitted` | Your extension was not approved for what it needs, or whoever set the call off (a paired device, another app, an agent) may not do it themselves. The message says which |
 | A call answers or throws `approval_required` | The extension is not approved as it is now (a save or an update waiting for approval, or removed while running) |
-| A call answers `extension_unavailable` | The worker is not running on that Studio: switched off, refused or failed to load (see Settings) |
+| A call answers `extension_unavailable` | The worker is not running on that Code Dog: switched off, refused or failed to load (see Settings) |
 | A call answers `extension_method_unknown` | No method of that name, or it is declared with the other access (`read` vs `operate`) |
 | A call answers `invalid_params` | Your own params validator refused what was sent; the message is yours |
 | `chat.draft` → `not_permitted` | Declare `chat:draft` |
@@ -63,15 +63,15 @@ kept of them.
 | A `host.call` → `not_permitted` naming a permission the extension holds | Whoever opened the surface (a paired device, a browser) does not hold it themselves |
 | A surface's `fetch` or image URL fails | A surface has no network: ship the data in the extension, inline images as `data:` URLs |
 | Conversation service → `not_owned` | The chat was not created by this extension |
-| `studio.supports('…')` is false | This Studio (or its providing module) does not offer it; degrade with a message |
+| `studio.supports('…')` is false | This Code Dog (or its providing module) does not offer it; degrade with a message |
 | Secrets → `origin_not_allowed` | The URL's origin was not in `allowedOrigins` when the secret was set; set it again with the origin |
-| GitHub → `not_signed_in` | The person is not signed in to GitHub in Studio |
+| GitHub → `not_signed_in` | The person is not signed in to GitHub in Code Dog |
 
 ## Checks and tests
 
 | Symptom | Fix |
 | --- | --- |
-| `validate`: "is not a field Studio knows" | A misspelt or unknown key in extension.json; the path names it |
+| `validate`: "is not a field Code Dog knows" | A misspelt or unknown key in extension.json; the path names it |
 | `validate`: "cannot carry what this manifest declares" | Raise `tier`, or drop what needs the higher tier |
 | `validate`: `engines.studio` must be at least … | Raise it to the version named: the newest "Since" of the fields you use |
 | `validate`: a file extension.json names "is not in the folder" | Paths are relative to `extension/`: `src/<name>.ts`, not `extension/src/…` |
@@ -84,9 +84,9 @@ kept of them.
 | `test`: `not_found` | No `*.test.ts` (or `.mts`, `.js`, `.mjs`) outside `node_modules`, `dist` and dotted folders |
 | `shot`: `shot_failed` | It needs the desktop app running; a surface that never calls `ready()` is pictured after eight seconds with `settled: false` |
 
-## Reading Studio's side
+## Reading Code Dog's side
 
 `dev logs` and `dev watch` print what the worker and the frames logged, and
-Studio's own words about the extension (`[studio]`). The person can also open
+Code Dog's own words about the extension (`[studio]`). The person can also open
 Settings → Extensions for the extension's status line and load error. Ask them
 to copy it to you verbatim; do not guess from a screenshot of the drawer.

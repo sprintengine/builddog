@@ -153,9 +153,9 @@ test('background-presence', async () => {
     assert.equal(h.trays.length, 1)
     assert.equal(h.presence.isTrayVisible(), true)
     const tray = h.trays[0]!
-    assert.match(tray.tooltips.at(-1) ?? '', /2 agent sessions running · Studio gateway listening/)
+    assert.match(tray.tooltips.at(-1) ?? '', /2 agent sessions running · Code Dog gateway listening/)
     assert.ok(labels(tray).includes('2 agent sessions running'))
-    assert.ok(labels(tray).includes('Studio gateway listening'))
+    assert.ok(labels(tray).includes('Code Dog gateway listening'))
   }
 
   // the menu is rebuilt from live state, not from a snapshot taken at close time
@@ -166,7 +166,7 @@ test('background-presence', async () => {
     h.setStatus({ agentSessions: 0, gateway: { running: false } })
     tray.listeners.get('click')?.()
     assert.ok(labels(tray).includes('No agent sessions running'))
-    assert.ok(labels(tray).includes('Studio gateway not listening'))
+    assert.ok(labels(tray).includes('Code Dog gateway not listening'))
     // and the slow tick refreshes it where click events never arrive (Linux)
     h.setStatus({ agentSessions: 4, gateway: { running: true } })
     h.intervals[0]?.()
@@ -180,7 +180,7 @@ test('background-presence', async () => {
     const menu = h.trays[0]!.menus.at(-1) ?? []
     assert.deepEqual(
       menu.filter((item) => item.kind === 'action').map((item) => item.label),
-      ['Open SprintEngine', 'Quit SprintEngine'],
+      ['Open Code Dog', 'Quit Code Dog'],
     )
   }
 

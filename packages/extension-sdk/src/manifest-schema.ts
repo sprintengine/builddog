@@ -250,7 +250,7 @@ export function validateNode(node: SchemaNode, value: unknown, path: string, iss
         if (FORBIDDEN_KEYS.has(key)) {
           issues.push({ path: join(path, key), message: 'is a reserved name.' })
         } else if (!Object.hasOwn(node.fields, key)) {
-          issues.push({ path: join(path, key), message: 'is not a field Studio knows.' })
+          issues.push({ path: join(path, key), message: 'is not a field Code Dog knows.' })
         }
       }
       for (const [key, field] of Object.entries(node.fields)) {

@@ -117,8 +117,8 @@ test('connect: installed, started, connected; a second client attaches; a lost s
   assert.equal(first.env.summary().state, 'connected')
   assert.equal(first.env.summary().stateText, 'Connected')
   assert.equal(first.env.summary().server?.version, VERSION)
-  assert.ok(first.changes.some((line) => line.startsWith('installing: Installing Studio server')))
-  assert.ok(first.changes.some((line) => line.startsWith('starting: Starting the Studio server on build-box')))
+  assert.ok(first.changes.some((line) => line.startsWith('installing: Installing Code Dog server')))
+  assert.ok(first.changes.some((line) => line.startsWith('starting: Starting the Code Dog server on build-box')))
   assert.equal(first.spawned.length, 2, 'an install is one session, the start another')
   assert.ok(
     first.spawned.every((entry) => entry.interactive),
@@ -172,7 +172,7 @@ test('connect: installed, started, connected; a second client attaches; a lost s
   assert.ok(await until(() => second.env.summary().state === 'idle', 5_000))
   first.env.disconnect()
   await first.env.stopServer()
-  assert.match(first.env.summary().stateText, /The Studio server on build-box is stopped/u)
+  assert.match(first.env.summary().stateText, /The Code Dog server on build-box is stopped/u)
   assert.ok(
     await until(() => {
       try {
@@ -205,7 +205,7 @@ test('a server that stays hung is not replaced, and the machine says so in words
   const words = serverNotAnsweringWords('build-box')
   assert.equal(
     words,
-    'The Studio server on build-box is running but not answering. Stop it there, or restart build-box.',
+    'The Code Dog server on build-box is running but not answering. Stop it there, or restart build-box.',
   )
 
   // Stopped, and left stopped: alive to the probe, so each try attaches to it
@@ -214,7 +214,7 @@ test('a server that stays hung is not replaced, and the machine says so in words
   process.kill(hung, 'SIGSTOP')
   try {
     assert.ok(
-      await until(() => machine.env.summary().stateText === `${words} Studio keeps trying.`, 20_000),
+      await until(() => machine.env.summary().stateText === `${words} Code Dog keeps trying.`, 20_000),
       machine.changes.join('\n'),
     )
     assert.equal(machine.env.summary().state, 'reconnecting')
@@ -228,7 +228,7 @@ test('a server that stays hung is not replaced, and the machine says so in words
     // It keeps saying so on the next tries, and the server is never replaced under it.
     const tries = machine.spawned.length
     assert.ok(await until(() => machine.spawned.length > tries + 1, 20_000), 'it keeps trying')
-    assert.equal(machine.env.summary().stateText, `${words} Studio keeps trying.`)
+    assert.equal(machine.env.summary().stateText, `${words} Code Dog keeps trying.`)
     assert.equal(serverPid(), hung)
   } finally {
     process.kill(hung, 'SIGCONT')
@@ -270,7 +270,7 @@ test('the server dying or hanging under a live SSH session is noticed by its own
     'the machine still reads Connected over a dead server',
   )
   assert.ok(
-    lost.some((line) => /The connection to build-box was lost \(The Studio server on build-box/u.test(line)),
+    lost.some((line) => /The connection to build-box was lost \(The Code Dog server on build-box/u.test(line)),
     lost.join('\n'),
   )
   assert.ok(
@@ -327,7 +327,7 @@ test('a newer server on the machine is left alone: version-blocked, in words', a
   assert.equal(machine.env.summary().state, 'version-blocked')
   assert.match(
     machine.env.summary().stateText,
-    /build-box runs Studio server 99\.0\.0; this app is .* Update this app/u,
+    /build-box runs Code Dog server 99\.0\.0; this app is .* Update this app/u,
   )
   assert.equal(machine.env.summary().action, null)
   assert.equal(readFileSync(join(run, 'server.json'), 'utf8').includes('99.0.0'), true, 'never replaced')
@@ -366,7 +366,7 @@ test('an update that failed before is not tried again on its own: the row says w
   assert.equal(summary.state, 'version-blocked')
   assert.equal(
     summary.stateText,
-    `Updating the Studio server on build-box to ${VERSION} failed, so 0.0.1 runs again: The Studio server did not become ready. EADDRINUSE`,
+    `Updating the Code Dog server on build-box to ${VERSION} failed, so 0.0.1 runs again: The Studio server did not become ready. EADDRINUSE`,
   )
   assert.equal(summary.action, 'retry-update')
   // The window its record said is kept for the machine list's compatibility.

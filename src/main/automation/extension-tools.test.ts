@@ -76,7 +76,7 @@ describe('extension.create', () => {
     // The guide's start, as Markdown the agent reads as written.
     const markdown = result.content[1]
     assert.equal(markdown?.type, 'text')
-    assert.match(markdown?.type === 'text' ? markdown.text : '', /^# Building a SprintEngine Studio extension/)
+    assert.match(markdown?.type === 'text' ? markdown.text : '', /^# Building a Code Dog extension/)
 
     const manifest = JSON.parse(readFileSync(join(folder, 'extension', 'extension.json'), 'utf8'))
     assert.equal(manifest.id, 'pr-radar')

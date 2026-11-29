@@ -59,7 +59,7 @@ export function studioPullRequestHost(
   const studio = async () => {
     const connected = await client()
     if (!connected.supports(STUDIO_PULL_REQUEST_CREATE_CAPABILITY))
-      throw new Error('This Studio is older than this window and cannot open a pull request. Update it.')
+      throw new Error('This copy of Code Dog is older than this window and cannot open a pull request. Update it.')
     return connected
   }
   const failed = (error: unknown) => (error instanceof Error ? error.message : String(error))

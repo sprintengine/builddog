@@ -224,7 +224,7 @@ test('a provider lists at least one model, and takes no environment variable for
   ).toMatch(/apiKey\.env/)
 })
 
-test('what Studio calls each is namespaced by the install key', () => {
+test('what Code Dog calls each is namespaced by the install key', () => {
   expect(extensionProviderId('acme.models', 'large')).toBe('acme.models/large')
   expect(extensionMcpServerName('acme.tools', 'search')).toBe('acme_tools_search')
   expect(extensionMcpServerName('acme-co.tools', 'search')).not.toBe(extensionMcpServerName('acme.co-tools', 'search'))

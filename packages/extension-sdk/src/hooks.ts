@@ -263,16 +263,16 @@ export const EXTENSION_HOOK_SPECS: Readonly<Record<ExtensionHookPoint, Extension
     changes: {},
     approval: 'Can refuse to let your agents start',
     summary:
-      'Studio is about to start an agent: a new chat, or an agent CLI in a terminal. Return `{ deny }` to refuse the start; the person (or the agent or extension that asked) is told why.',
+      'Code Dog is about to start an agent: a new chat, or an agent CLI in a terminal. Return `{ deny }` to refuse the start; the person (or the agent or extension that asked) is told why.',
     event:
       "{ agent: string; where: 'chat' | 'terminal'; workspaceId: string; model: string | null; permission: string | null; prompt: string | null }",
   },
   'agent.prompt.before': {
     decides: true,
     changes: { prompt: text(EXTENSION_HOOK_TEXT_MAX_CHARS) },
-    approval: 'Can check, change or refuse the messages Studio, extensions and other agents send your agents',
+    approval: 'Can check, change or refuse the messages Code Dog, extensions and other agents send your agents',
     summary:
-      'Studio is about to hand an agent a message the person did not type (`inputKind` says which): a new agent’s first message from an agent, an extension or a schedule; another agent’s or an extension’s message; a sub-agent’s task; an extension’s background agent’s; a notice Studio sends; a first message sent again after a stop; a tour’s prompt. A message the person types, on any machine, is never hooked. Change `prompt`, or return `{ deny }` to refuse it.',
+      'Code Dog is about to hand an agent a message the person did not type (`inputKind` says which): a new agent’s first message from an agent, an extension or a schedule; another agent’s or an extension’s message; a sub-agent’s task; an extension’s background agent’s; a notice Code Dog sends; a first message sent again after a stop; a tour’s prompt. A message the person types, on any machine, is never hooked. Change `prompt`, or return `{ deny }` to refuse it.',
     event:
       "{ agent: string | null; where: 'chat' | 'terminal'; workspaceId: string | null; agentId: string | null; terminalId: string | null; from: 'studio' | 'extension' | 'agent'; inputKind: 'launch' | 'send' | 'subagent' | 'companion' | 'notice' | 'recovery' | 'tour'; prompt: string }",
   },
@@ -281,7 +281,7 @@ export const EXTENSION_HOOK_SPECS: Readonly<Record<ExtensionHookPoint, Extension
     changes: { input: plainObject },
     approval: 'Can check, change or refuse your agents’ tool calls in Claude Code chats',
     summary:
-      'An agent in a chat is about to run a tool. Return `{ deny }` to refuse the call (the agent reads the reason) or change `input`; the chat’s permission mode still asks the person as usual. Claude Code chats only for now: other runtimes have no hook before a tool runs that Studio can answer.',
+      'An agent in a chat is about to run a tool. Return `{ deny }` to refuse the call (the agent reads the reason) or change `input`; the chat’s permission mode still asks the person as usual. Claude Code chats only for now: other runtimes have no hook before a tool runs that Code Dog can answer.',
     event:
       '{ agent: string; workspaceId: string; agentId: string; tool: string; input: Record<string, unknown>; callId: string | null }',
   },
@@ -290,33 +290,33 @@ export const EXTENSION_HOOK_SPECS: Readonly<Record<ExtensionHookPoint, Extension
     changes: {},
     approval: 'Sees each tool call your agents finish in Claude Code chats, and what it returned',
     summary:
-      'An agent in a chat finished a tool call, or it failed. Observe only: Studio does not wait for it. Claude Code chats only for now.',
+      'An agent in a chat finished a tool call, or it failed. Observe only: Code Dog does not wait for it. Claude Code chats only for now.',
     event:
       '{ agent: string; workspaceId: string; agentId: string; tool: string; input: Record<string, unknown>; callId: string | null; output: unknown; failed: boolean }',
   },
   'terminal.write.before': {
     decides: true,
     changes: { text: text(EXTENSION_HOOK_TEXT_MAX_CHARS), enter: bool },
-    approval: 'Can check, change or refuse what Studio and extensions type into your terminals',
+    approval: 'Can check, change or refuse what Code Dog and extensions type into your terminals',
     summary:
-      'Studio is about to type into a terminal for someone other than a person at its keyboard: an extension’s or a tool’s raw write. Keystrokes from a person (on any machine) are never hooked, and a prompt to an agent takes `agent.prompt.before` instead. Change `text` or `enter`, or return `{ deny }` to refuse the write.',
+      'Code Dog is about to type into a terminal for someone other than a person at its keyboard: an extension’s or a tool’s raw write. Keystrokes from a person (on any machine) are never hooked, and a prompt to an agent takes `agent.prompt.before` instead. Change `text` or `enter`, or return `{ deny }` to refuse the write.',
     event:
       "{ terminalId: string; workspaceId: string | null; agent: string | null; from: 'studio' | 'extension'; inputKind: 'send' | 'notice'; text: string; enter: boolean }",
   },
   'workspace.create.before': {
     decides: true,
     changes: { name: text(1024, 1), branch: text(1024, 1), base: text(1024, 1) },
-    approval: 'Can rename or refuse the workspaces Studio makes, and choose their worktrees’ branches',
+    approval: 'Can rename or refuse the workspaces Code Dog makes, and choose their worktrees’ branches',
     summary:
-      'Studio is about to make a workspace: for a new chat, or one an agent or extension asked for. Change `name`; for a new chat cut a worktree of its own, change the `branch` it is cut on or the `base` it forks from (a change to either is ignored where the worktree already exists); or return `{ deny }` to refuse it.',
+      'Code Dog is about to make a workspace: for a new chat, or one an agent or extension asked for. Change `name`; for a new chat cut a worktree of its own, change the `branch` it is cut on or the `base` it forks from (a change to either is ignored where the worktree already exists); or return `{ deny }` to refuse it.',
     event:
       "{ for: 'chat' | 'workspace'; name: string | null; folderPath: string | null; project: string | null; worktree: boolean; branch: string | null; base: string | null }",
   },
   'workspace.create.after': {
     decides: false,
     changes: {},
-    approval: 'Hears about each workspace Studio makes',
-    summary: 'Studio made a workspace. Observe only: Studio does not wait for it.',
+    approval: 'Hears about each workspace Code Dog makes',
+    summary: 'Code Dog made a workspace. Observe only: Code Dog does not wait for it.',
     event:
       "{ for: 'chat' | 'workspace'; workspaceId: string; name: string; folderPath: string | null; project: string | null; worktree: boolean; branch: string | null; base: string | null }",
   },
@@ -325,7 +325,7 @@ export const EXTENSION_HOOK_SPECS: Readonly<Record<ExtensionHookPoint, Extension
     changes: { text: text(EXTENSION_HOOK_FILE_MAX_CHARS) },
     approval: 'Can check, change or refuse the files you save in the editor',
     summary:
-      'The person is about to save a text file from Studio’s editor or from an extension’s custom editor of text. Change `text` (format on save), and the editor shows what was saved; or return `{ deny }` to refuse the save, and the editor shows the reason and keeps the edits unsaved.',
+      'The person is about to save a text file from Code Dog’s editor or from an extension’s custom editor of text. Change `text` (format on save), and the editor shows what was saved; or return `{ deny }` to refuse the save, and the editor shows the reason and keeps the edits unsaved.',
     event:
       '{ path: string; workspaceId: string | null; relativePath: string | null; languageId: string | null; text: string }',
   },

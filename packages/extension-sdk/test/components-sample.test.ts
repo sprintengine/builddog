@@ -41,7 +41,7 @@ const loadPanel = (entry: string): Promise<PanelModule> => load(entry) as Promis
 
 const { manifest } = validateExtensionFolder(SAMPLE)
 
-test('the sample is a folder Studio loads: three components panels, each with a default export', () => {
+test('the sample is a folder Code Dog loads: three components panels, each with a default export', () => {
   assert.equal(manifest.tier, 'ui')
   assert.deepEqual(manifest.permissions, [])
   const surfaces = checkSurfaces(SAMPLE, manifest)

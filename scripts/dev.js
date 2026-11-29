@@ -64,7 +64,7 @@ async function configureParallelDevInstance() {
 
   if (!requestedPort && !(await isPortAvailable(defaultRendererPort))) {
     const availablePort = await findAvailablePort(defaultRendererPort + 1)
-    if (!availablePort) throw new Error('No available renderer port found for SprintEngine dev.')
+    if (!availablePort) throw new Error('No available renderer port found for Code Dog dev.')
     rendererPort = availablePort
     env.SPRINTENGINE_RENDERER_PORT = String(rendererPort)
   }
@@ -73,7 +73,7 @@ async function configureParallelDevInstance() {
     env.SPRINTENGINE_USER_DATA_DIR = devProfileDir(rendererPort)
     env.SPRINTENGINE_ALLOW_MULTI_INSTANCE = '1'
     console.info(
-      `Starting parallel SprintEngine dev instance on port ${rendererPort} with userData ${env.SPRINTENGINE_USER_DATA_DIR}`,
+      `Starting parallel Code Dog dev instance on port ${rendererPort} with userData ${env.SPRINTENGINE_USER_DATA_DIR}`,
     )
   }
 }

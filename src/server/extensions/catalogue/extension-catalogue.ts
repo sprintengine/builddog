@@ -353,7 +353,7 @@ export function createExtensionCatalogue(deps: ExtensionCatalogueDeps): Extensio
           name: module.manifest.name,
           severity: 'error',
           title: `${module.manifest.name} was switched off`,
-          body: `Studio’s kill list removed version ${module.manifest.version}: ${entry.reason}${entry.advisoryUrl ? ` (${entry.advisoryUrl})` : ''}`,
+          body: `Code Dog’s kill list removed version ${module.manifest.version}: ${entry.reason}${entry.advisoryUrl ? ` (${entry.advisoryUrl})` : ''}`,
         })
       }
     },
@@ -380,7 +380,7 @@ export function createExtensionCatalogue(deps: ExtensionCatalogueDeps): Extensio
     for (const entry of catalogue.extensions) {
       if (isReservedInstallKey(entry.id) && !official)
         return {
-          message: `It lists ${entry.id}, a name only Studio’s official catalogue may list, so it was refused.`,
+          message: `It lists ${entry.id}, a name only Code Dog’s official catalogue may list, so it was refused.`,
           key: entry.id,
           code: 'reserved_name',
         }
@@ -392,7 +392,7 @@ export function createExtensionCatalogue(deps: ExtensionCatalogueDeps): Extensio
         return {
           message:
             owner === null
-              ? `It lists ${entry.id} from a repository Studio cannot tell the owner of, so it was refused.`
+              ? `It lists ${entry.id} from a repository Code Dog cannot tell the owner of, so it was refused.`
               : `It lists ${entry.id} from a repository owned by ${owner}, so it was refused.`,
           key: entry.id,
           code: owner === null ? 'owner_unknown' : 'owner_mismatch',
@@ -584,7 +584,7 @@ export function createExtensionCatalogue(deps: ExtensionCatalogueDeps): Extensio
       return `${key} ${version} was first seen here at commit ${local.commit.slice(0, 12)}, and a listed version never moves, so these bytes were refused. Its author must publish a new version; or remove ${key} and install it again to start afresh.`
     const remote = remoteLock?.releases.find((entry) => entry.id === key && entry.version === version)
     if (remote && moved(remote))
-      return `${key} ${version} is locked to commit ${remote.commit.slice(0, 12)} in Studio’s release lock, so these bytes were refused. Its author must publish a new version.`
+      return `${key} ${version} is locked to commit ${remote.commit.slice(0, 12)} in Code Dog’s release lock, so these bytes were refused. Its author must publish a new version.`
     return null
   }
 
@@ -600,7 +600,7 @@ export function createExtensionCatalogue(deps: ExtensionCatalogueDeps): Extensio
     if (record.ownerId === undefined) return null
     const current = currentOwnerId(entry)
     if (current === undefined)
-      return `Studio cannot read who owns ${entry.id} now, so it does not update it until it can.`
+      return `Code Dog cannot read who owns ${entry.id} now, so it does not update it until it can.`
     if (current !== record.ownerId)
       return `The account that owns ${entry.id} is not the one it was installed from (it changed hands, or the name was taken again). Updates are paused; install it again to trust the new owner.`
     const renamed = owners?.owners.find((owner) => owner.id === record.ownerId)
@@ -628,7 +628,7 @@ export function createExtensionCatalogue(deps: ExtensionCatalogueDeps): Extensio
         return {
           ok: false,
           code: 'kill_list_unavailable',
-          message: `Studio could not read its kill list, so nothing installs until it can: ${why}`,
+          message: `Code Dog could not read its kill list, so nothing installs until it can: ${why}`,
         }
       deps.warn?.(`The kill list could not be read; the install was checked against the kept copy: ${why}`)
       return { ok: true, list: kept }
@@ -688,7 +688,7 @@ export function createExtensionCatalogue(deps: ExtensionCatalogueDeps): Extensio
       return {
         ok: false,
         code: 'reserved_name',
-        message: `${key} uses a name only Studio’s official catalogue installs.`,
+        message: `${key} uses a name only Code Dog’s official catalogue installs.`,
       }
     // What the catalogue lists now; its last copy when it cannot be read.
     await refreshOne(id)
@@ -696,11 +696,11 @@ export function createExtensionCatalogue(deps: ExtensionCatalogueDeps): Extensio
     const entry = findEntry(id, key)
     if (!entry) return { ok: false, code: 'not_found', message: `${catalogueName(id)} does not list ${key}.` }
     const chosen = selectCatalogueRelease(entry.releases, studioVersion)
-    if (!chosen) return { ok: false, message: `${catalogueName(id)} lists no release of ${key} Studio can read.` }
+    if (!chosen) return { ok: false, message: `${catalogueName(id)} lists no release of ${key} Code Dog can read.` }
     if (!chosen.installable)
       return {
         ok: false,
-        message: `${key} ${chosen.release.version} needs Studio ${chosen.release.minimumStudio} or newer.`,
+        message: `${key} ${chosen.release.version} needs Code Dog ${chosen.release.minimumStudio} or newer.`,
       }
     const { release } = chosen
     if (options.checked) {
@@ -714,7 +714,7 @@ export function createExtensionCatalogue(deps: ExtensionCatalogueDeps): Extensio
       return {
         ok: false,
         code: 'killed',
-        message: `Studio’s kill list removed ${key} ${release.version}: ${killed.reason}`,
+        message: `Code Dog’s kill list removed ${key} ${release.version}: ${killed.reason}`,
       }
     const locked = lockProblem(key, release.version, release, 'catalogue')
     if (locked) return { ok: false, code: 'release_lock_mismatch', message: locked }
@@ -864,7 +864,7 @@ export function createExtensionCatalogue(deps: ExtensionCatalogueDeps): Extensio
       ? {
           ok: false,
           code: 'already_installed',
-          message: `${key} is already installed. Update it (sprintengine-extension update ${key}), or remove it in Studio's Settings > Extensions first to install it again.`,
+          message: `${key} is already installed. Update it (sprintengine-extension update ${key}), or remove it in Code Dog's Settings > Extensions first to install it again.`,
         }
       : null
   }
@@ -875,7 +875,7 @@ export function createExtensionCatalogue(deps: ExtensionCatalogueDeps): Extensio
   // check is made again in the lifecycle's queue as the copy lands.
   const installingUnattended = new Set<string>()
   const inProgress = (key: string) =>
-    `${key} is being installed from outside Studio’s window now. Wait for that install, then update it if need be.`
+    `${key} is being installed from outside Code Dog’s window now. Wait for that install, then update it if need be.`
   /** Take `key` for an unattended install; null when another holds it. Returns the release. */
   function reserveUnattended(key: string): (() => void) | null {
     if (installingUnattended.has(key)) return null
@@ -966,7 +966,7 @@ export function createExtensionCatalogue(deps: ExtensionCatalogueDeps): Extensio
             code: 'git_auth_failed',
             message: `This machine's git credentials cannot read ${url}: ${why} Sign git in to that host (the credentials \`git\` uses here), or check that the repository exists.`,
           }
-        : { ok: false, message: `Studio could not read the branches and tags of ${url}: ${why}` }
+        : { ok: false, message: `Code Dog could not read the branches and tags of ${url}: ${why}` }
     }
     const known = (name: string) => refs.heads.includes(name) || refs.tags.includes(name)
     if (tree !== undefined) {
@@ -1016,7 +1016,7 @@ export function createExtensionCatalogue(deps: ExtensionCatalogueDeps): Extensio
       return {
         ok: false as const,
         code: 'owner_unknown' as const,
-        message: 'Studio cannot tell who owns that repository from its URL.',
+        message: 'Code Dog cannot tell who owns that repository from its URL.',
       }
     if (!isFetchableGitUrl(url, git))
       return { ok: false as const, message: 'The git URL must use HTTPS or SSH, with no password or token in it.' }
@@ -1034,11 +1034,11 @@ export function createExtensionCatalogue(deps: ExtensionCatalogueDeps): Extensio
       return { ok: false as const, message, code }
     }
     if (isReservedInstallKey(key))
-      return refuse(`${key} uses a name only Studio’s official catalogue installs.`, 'reserved_name')
+      return refuse(`${key} uses a name only Code Dog’s official catalogue installs.`, 'reserved_name')
     const install = async () => {
       const killed = findKilled(list.list, key, checkedOut.manifest.version)
       if (killed)
-        return refuse(`Studio’s kill list removed ${key} ${checkedOut.manifest.version}: ${killed.reason}`, 'killed')
+        return refuse(`Code Dog’s kill list removed ${key} ${checkedOut.manifest.version}: ${killed.reason}`, 'killed')
       const origin = { kind: 'git' as const, source: { url, ref, ...(path ? { path } : {}) } }
       const change = await originChange(key, origin)
       if (change) return refuse(change, 'origin_conflict')
@@ -1186,7 +1186,7 @@ export function createExtensionCatalogue(deps: ExtensionCatalogueDeps): Extensio
     if (module.development)
       return row({ status: 'refused', code: 'not_updatable', reason: 'It is a development folder.' })
     if (module.killed)
-      return row({ status: 'refused', code: 'killed', reason: 'Studio’s kill list switched this version off.' })
+      return row({ status: 'refused', code: 'killed', reason: 'Code Dog’s kill list switched this version off.' })
     const record = readInstallRecordsSync(deps.dataDir)[module.key]
     if (record?.origin.kind !== 'catalogue')
       return row({
@@ -1203,7 +1203,7 @@ export function createExtensionCatalogue(deps: ExtensionCatalogueDeps): Extensio
       return row({
         status: 'refused',
         code: 'approval_required',
-        reason: 'It waits for the person’s approval in Studio’s window; update it there.',
+        reason: 'It waits for the person’s approval in Code Dog’s window; update it there.',
       })
     const found = newerRelease(module.key, from)
     if (!found) {
@@ -1213,7 +1213,7 @@ export function createExtensionCatalogue(deps: ExtensionCatalogueDeps): Extensio
             to: killed.version,
             status: 'refused',
             code: 'killed',
-            reason: `Studio’s kill list removed ${module.key} ${killed.version}: ${killed.reason}`,
+            reason: `Code Dog’s kill list removed ${module.key} ${killed.version}: ${killed.reason}`,
           })
         : row({ status: 'up_to_date' })
     }
@@ -1221,7 +1221,7 @@ export function createExtensionCatalogue(deps: ExtensionCatalogueDeps): Extensio
     const to = release.version
     const exact = { version: release.version, commit: release.commit, contentHash: release.contentHash }
     if (record.ownerId !== undefined && currentOwnerId(entry) === undefined) {
-      const reason = 'Studio cannot read who owns it now.'
+      const reason = 'Code Dog cannot read who owns it now.'
       deps.warn?.(`Update of ${module.key} skipped: ${reason}`)
       return row({ to, status: 'refused', code: 'owner_unknown', reason })
     }
@@ -1236,7 +1236,7 @@ export function createExtensionCatalogue(deps: ExtensionCatalogueDeps): Extensio
         to,
         status: 'held',
         code: 'origin_conflict',
-        reason: 'It moved to another repository or folder: review it in Studio’s window.',
+        reason: 'It moved to another repository or folder: review it in Code Dog’s window.',
       })
     }
     if (catalogue !== OFFICIAL_CATALOGUE) {
@@ -1284,7 +1284,7 @@ export function createExtensionCatalogue(deps: ExtensionCatalogueDeps): Extensio
         to,
         status: 'held',
         code: 'approval_required',
-        reason: 'It asks for more than was approved: the person reviews it in Studio’s window.',
+        reason: 'It asks for more than was approved: the person reviews it in Code Dog’s window.',
         growth,
       })
     }
@@ -1501,7 +1501,7 @@ export function createExtensionCatalogue(deps: ExtensionCatalogueDeps): Extensio
       const installed = await installedMap()
       const records = readInstallRecordsSync(deps.dataDir)
       const view = listing(id, entry, installed, records)
-      if (!view) return { ok: false, message: `${catalogueName(id)} lists no release of ${key} Studio can read.` }
+      if (!view) return { ok: false, message: `${catalogueName(id)} lists no release of ${key} Code Dog can read.` }
       const release = selectCatalogueRelease(entry.releases, studioVersion)!.release
       const record = records[key]
       const here = installed.get(key)
@@ -1604,7 +1604,7 @@ export function createExtensionCatalogue(deps: ExtensionCatalogueDeps): Extensio
       try {
         read = await fetchCatalogue(id)
       } catch (error) {
-        return { ok: false, message: `Studio could not read a catalogue at ${trimmed}: ${(error as Error).message}` }
+        return { ok: false, message: `Code Dog could not read a catalogue at ${trimmed}: ${(error as Error).message}` }
       }
       if (id === COMMUNITY_CATALOGUE) await writeCommunityRemoved(deps.dataDir, false)
       else

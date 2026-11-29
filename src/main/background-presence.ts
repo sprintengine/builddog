@@ -105,7 +105,7 @@ export function createBackgroundPresence(deps: BackgroundPresenceDeps) {
         level: 'warning',
         title: 'Background tray unavailable',
         message:
-          'SprintEngine is running in the background but could not create a tray icon; reopen it from the app or the dock.',
+          'Code Dog is running in the background but could not create a tray icon; reopen it from the app or the dock.',
       })
       return
     }
@@ -144,7 +144,7 @@ export function createBackgroundPresence(deps: BackgroundPresenceDeps) {
       deps.logDiagnostic?.({
         level: 'info',
         title: 'Running in the background',
-        message: 'The last window closed; agents, the automations engine and the Studio gateway keep running.',
+        message: 'The last window closed; agents, the automations engine and the Code Dog gateway keep running.',
       })
       return 'stay'
     },

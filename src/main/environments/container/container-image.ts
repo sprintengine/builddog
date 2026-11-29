@@ -117,7 +117,7 @@ export function imageForSetUp(
   }
   if (unknown.length > 0)
     throw new Error(
-      `Studio could not tell whether ${unknown.join(', ')} ${unknown.length === 1 ? 'is' : 'are'} set up on this computer, so it cannot work out a container's image. Try again in a moment.`,
+      `Code Dog could not tell whether ${unknown.join(', ')} ${unknown.length === 1 ? 'is' : 'are'} set up on this computer, so it cannot work out a container's image. Try again in a moment.`,
     )
   return imageFor([...clis], [...without])
 }
@@ -132,9 +132,10 @@ const lines = (...each: string[]) => each.join('\n')
 export function imageFor(clis: readonly string[], without: readonly string[] = []): ContainerImage {
   const wanted = new Set(clis)
   const installed = AGENTS.filter((agent) => wanted.has(agent.cli))
-  const refused: ContainerImage['refused'] = [...new Set(without)]
-    .sort()
-    .map((name) => ({ cli: name, why: `${name} has no Linux build Studio can install, so a container cannot run it.` }))
+  const refused: ContainerImage['refused'] = [...new Set(without)].sort().map((name) => ({
+    cli: name,
+    why: `${name} has no Linux build Code Dog can install, so a container cannot run it.`,
+  }))
   const dockerfile = lines(
     "# Studio's image for a container: written by Studio (container-image.ts), not edited.",
     `FROM ${BASE_IMAGE}`,

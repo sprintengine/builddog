@@ -157,7 +157,7 @@ export function windowStudioClient(api: TicketApi = window.api): Promise<StudioC
     // Read through the api at each connection, so a page that swaps its
     // ticket call (a test) is heard on the next one.
     transport: windowSocketTransport(api, setup),
-    client: { name: 'Studio window' },
+    client: { name: 'Code Dog window' },
     // A window and the Studio it belongs to come and go together; a short
     // ceiling brings a window back quickly after a restart of the server.
     reconnect: { initialDelayMs: 100, maxDelayMs: 5_000 },

@@ -23,7 +23,7 @@ import { hostUsageLimitsOf } from './hostUsageLimits'
 // again and is answered whole.
 
 /** How the chat view names the window's own Studio where it names who holds a message. */
-export const WINDOW_STUDIO_NAME = 'Studio'
+export const WINDOW_STUDIO_NAME = 'Code Dog'
 
 const NO_MESSAGES: never[] = []
 

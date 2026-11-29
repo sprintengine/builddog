@@ -37,7 +37,7 @@ test('a tree Studio would not draw, a tree for anything but a panel, or a scenar
   const { tool, shots } = shotTool()
   const bad = await tool.handler({ ...base, tree: { type: 'Text', props: {}, children: 'x' }, scenario: 's' })
   assert.equal(code(bad)?.code, 'invalid_arguments')
-  assert.match(code(bad)?.message ?? '', /not one Studio draws/u)
+  assert.match(code(bad)?.message ?? '', /not one Code Dog draws/u)
   assert.equal(code(await tool.handler({ ...base, point: 'doors', tree }))?.code, 'invalid_arguments')
   assert.equal(code(await tool.handler({ ...base, scenario: 's' }))?.code, 'invalid_arguments')
   assert.equal(code(await tool.handler({ ...base, tree, scenario: 'x'.repeat(201) }))?.code, 'invalid_arguments')

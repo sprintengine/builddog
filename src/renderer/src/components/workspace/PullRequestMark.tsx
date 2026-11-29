@@ -750,7 +750,7 @@ export function PullRequestPanelButton({
   if (watching)
     items.push({
       id: 'stop-watching',
-      group: 'Studio is watching',
+      group: 'Code Dog is watching',
       label: appCopy.workspace.pullRequestMark.stopWatching(watching.number),
       ariaLabel: appCopy.workspace.pullRequestMark.stopWatchingPullRequest(watching.number),
       onSelect: () => onStopWatching?.(watching.url),

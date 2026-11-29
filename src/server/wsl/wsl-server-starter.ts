@@ -205,7 +205,7 @@ function startFailure(attempt: Attempt, distro: string, stage: string): WslSetup
     // The server's own words; a refused envelope or a busy data directory
     // will not pass on a retry.
     const code = typeof fatal.code === 'number' ? fatal.code : 70
-    return new WslSetupError(`The Studio server in ${distro} did not start: ${fatal.message}`, {
+    return new WslSetupError(`The Code Dog server in ${distro} did not start: ${fatal.message}`, {
       fatal: code !== 70 && code !== 75,
       code: 'start',
     })
@@ -214,7 +214,7 @@ function startFailure(attempt: Attempt, distro: string, stage: string): WslSetup
   const classified = classifyWslFailure(text, attempt.exit?.code ?? null)
   if (classified.code !== 'start') return classified
   return new WslSetupError(
-    `The Studio server in ${distro} did not start (${stage}): ${spokenLines(attempt.stderr).slice(-3).join(' ') || `exit ${attempt.exit?.code ?? 'unknown'}`}.`,
+    `The Code Dog server in ${distro} did not start (${stage}): ${spokenLines(attempt.stderr).slice(-3).join(' ') || `exit ${attempt.exit?.code ?? 'unknown'}`}.`,
     { fatal: false, code: 'start' },
   )
 }
@@ -242,7 +242,7 @@ export async function startWslServer(deps: WslServerStartDeps): Promise<RunningW
             fatal: true,
             code: 'install',
           })
-        deps.log?.(`Installing the Studio server into ${deps.distro}${report.node ? ', with Node.js' : ''}.`)
+        deps.log?.(`Installing the Code Dog server into ${deps.distro}${report.node ? ', with Node.js' : ''}.`)
         await deps.install(report)
         installs++
         lastError = null
@@ -252,7 +252,7 @@ export async function startWslServer(deps: WslServerStartDeps): Promise<RunningW
       lastError =
         boot === 'timeout'
           ? new WslSetupError(
-              `The Studio server in ${deps.distro} did not say it had started within ${Math.round((deps.bootTimeoutMs ?? DEFAULT_BOOT_TIMEOUT_MS) / 1000)} s.`,
+              `The Code Dog server in ${deps.distro} did not say it had started within ${Math.round((deps.bootTimeoutMs ?? DEFAULT_BOOT_TIMEOUT_MS) / 1000)} s.`,
               { fatal: false, code: 'start' },
             )
           : startFailure(attempt, deps.distro, 'before it booted')
@@ -272,7 +272,7 @@ export async function startWslServer(deps: WslServerStartDeps): Promise<RunningW
         continue
       }
       throw new WslSetupError(
-        `The Studio server in ${deps.distro} started somewhere it cannot be given a data directory: ${error instanceof Error ? error.message : String(error)}`,
+        `The Code Dog server in ${deps.distro} started somewhere it cannot be given a data directory: ${error instanceof Error ? error.message : String(error)}`,
         { fatal: true, code: 'start' },
       )
     }
@@ -293,10 +293,10 @@ export async function startWslServer(deps: WslServerStartDeps): Promise<RunningW
         // The server before this one outlived its `wsl.exe`, and still holds
         // the data directory: it is this app's own, and is killed for this start.
         deps.log?.(
-          `The previous Studio server in ${deps.distro} (pid ${deps.previousPid}) was still running; stopping it.`,
+          `The previous Code Dog server in ${deps.distro} (pid ${deps.previousPid}) was still running; stopping it.`,
         )
         await deps.killInDistro?.(deps.previousPid!).catch(() => undefined)
-        lastError = new WslSetupError(`The previous Studio server in ${deps.distro} was still running.`, {
+        lastError = new WslSetupError(`The previous Code Dog server in ${deps.distro} was still running.`, {
           fatal: false,
           code: 'start',
         })
@@ -305,7 +305,7 @@ export async function startWslServer(deps: WslServerStartDeps): Promise<RunningW
       lastError =
         ready === 'timeout'
           ? new WslSetupError(
-              `The Studio server in ${deps.distro} did not become ready within ${Math.round((deps.readyTimeoutMs ?? DEFAULT_READY_TIMEOUT_MS) / 1000)} s. ${spokenLines(attempt.stderr).slice(-2).join(' ')}`.trim(),
+              `The Code Dog server in ${deps.distro} did not become ready within ${Math.round((deps.readyTimeoutMs ?? DEFAULT_READY_TIMEOUT_MS) / 1000)} s. ${spokenLines(attempt.stderr).slice(-2).join(' ')}`.trim(),
               { fatal: false, code: 'start' },
             )
           : startFailure(attempt, deps.distro, 'before it was ready')
@@ -316,7 +316,7 @@ export async function startWslServer(deps: WslServerStartDeps): Promise<RunningW
   }
   throw (
     lastError ??
-    new WslSetupError(`The Studio server in ${deps.distro} did not start.`, { fatal: false, code: 'start' })
+    new WslSetupError(`The Code Dog server in ${deps.distro} did not start.`, { fatal: false, code: 'start' })
   )
 }
 

@@ -202,7 +202,7 @@ export const STUDIO_MODULES_OWNER =
 
 /** Why `extension.reportRegistry` is an owner's only. */
 export const STUDIO_MODULES_REPORT_OWNER =
-  'It is the report of this Studio’s own window: which modules it resolved, which the agents’ module tools read.'
+  'It is the report of this Code Dog’s own window: which modules it resolved, which the agents’ module tools read.'
 
 /** A method a module declares, by name and access. */
 export type StudioModuleDeclaredMethod = { name: string; access: 'read' | 'operate' }
@@ -874,7 +874,7 @@ export const STUDIO_MODULES_TOPICS: StudioTopicTable<StudioModulesTopicMap> = {
       )
         return studioParamsRefused('"moduleId" is a module id.')
       if (typeof value.event !== 'string' || !/^[a-z]+(?:\.[a-z]+){1,3}$/.test(value.event))
-        return studioParamsRefused('"event" names one of Studio\'s events.')
+        return studioParamsRefused('"event" names one of Code Dog\'s events.')
       return studioParams({ moduleId: value.moduleId, event: value.event })
     },
   },

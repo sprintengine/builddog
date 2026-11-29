@@ -106,7 +106,7 @@ export function createStudioGatewayTools(options: {
   const coreNames = new Set<string>()
   const requireUnique = (name: string): void => {
     if (coreNames.has(name)) {
-      throw new Error(`Duplicate SprintEngine Studio MCP tool registration: ${name}`)
+      throw new Error(`Duplicate Code Dog MCP tool registration: ${name}`)
     }
     coreNames.add(name)
   }

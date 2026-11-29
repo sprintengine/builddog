@@ -63,7 +63,7 @@ function ImageAgents({ plan }: { plan: ContainerImagePlan }): React.JSX.Element 
       <p className={MUTED}>
         {plan.agents.length > 0
           ? `Agents: ${plan.agents.map((agent) => `${agent.name} (${agent.version})`).join(', ')}, and the GitHub CLI.`
-          : 'No agent is set up in Studio, so a container gets only git and the GitHub CLI. Set one up in Settings › Agents.'}
+          : 'No agent is set up in Code Dog, so a container gets only git and the GitHub CLI. Set one up in Settings › Agents.'}
       </p>
       {plan.refused.map((each) => (
         <p key={each.cli} className={MUTED}>
@@ -322,7 +322,7 @@ function ContainerWorkWords({ work }: { work: ContainerUnpushed }): React.JSX.El
   ]
   const chats =
     work.chatsRunning === null
-      ? 'Studio could not ask its server whether a chat is running in it.'
+      ? 'Code Dog could not ask its server whether a chat is running in it.'
       : work.chatsRunning > 0
         ? `${plural(work.chatsRunning, 'chat is', 'chats are')} running in it now, and stop with it.`
         : 'No chat is running in it.'
@@ -493,7 +493,7 @@ export function ContainerMachineDetail({
         {outdated ? (
           <SettingsRow
             label={copy.settings.containerMachinesSection.image}
-            help="The agents set up in Studio have changed since this container was made. Rebuilding it keeps its repositories, worktrees and logins."
+            help="The agents set up in Code Dog have changed since this container was made. Rebuilding it keeps its repositories, worktrees and logins."
           >
             <OutlineButton size="sm" disabled={busy !== null} onClick={() => void rebuild()}>
               {busy === 'rebuilding' ? 'Rebuilding…' : 'Rebuild'}

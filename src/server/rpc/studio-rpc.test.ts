@@ -102,7 +102,7 @@ test("a client outside the version window is refused with both numbers named, an
   // In the client's words, as the incompatible frame says it: the Studio is the side behind.
   assert.equal(
     bye.t === 'bye' ? bye.message : '',
-    'This Studio speaks Studio protocol 1, and this app needs 4 or newer. Update the Studio.',
+    'This Code Dog speaks Code Dog protocol 1, and this app needs 4 or newer. Update that Code Dog.',
   )
   // Its window, for the client to judge which side is behind.
   assert.deepEqual(bye.t === 'bye' && [bye.protocolVersion, bye.minProtocolVersion], [1, 1])
@@ -139,7 +139,7 @@ test('a newer client that asks to be kept is told who this Studio is and how it 
   assert.equal(frame.compatibility, 'server-outdated')
   assert.deepEqual([frame.protocolVersion, frame.minProtocolVersion, frame.server.version], [1, 1, '0.0.0-test'])
   assert.equal(frame.environment.id, 'env-test')
-  assert.match(frame.message, /Update the Studio\./)
+  assert.match(frame.message, /Update that Code Dog\./)
   assert.deepEqual(frame.update, {
     serverVersion: '0.0.0-test',
     protocolVersion: 1,
@@ -176,7 +176,7 @@ test('an older client is told to update itself, against a Studio that has moved 
   assert.equal(frame.t === 'incompatible' && frame.compatibility, 'client-outdated')
   assert.match(
     frame.t === 'incompatible' ? frame.message : '',
-    /needs Studio protocol 2 or newer, and this app speaks 1\. Update this app\./,
+    /needs Code Dog protocol 2 or newer, and this app speaks 1\. Update this app\./,
   )
 })
 
@@ -793,7 +793,7 @@ test('a refusal from below is answered in stable words, never the runtime’s ow
   const c = await open(path, pairFakeClient(auth, 'app', ['conversation:operate', 'conversation:create']))
   const sent = await request(c, 's1', 'conversation.send', { key, commandId: 'boom', message: 'explode' })
   const { errorId, ...said } = (!sent.ok && sent.error) || { errorId: undefined }
-  assert.deepEqual(said, { code: 'unavailable', message: 'Studio could not carry that out.' })
+  assert.deepEqual(said, { code: 'unavailable', message: 'Code Dog could not carry that out.' })
   assert.match(errorId ?? '', /^[0-9a-f]{12}$/)
   // The log has the real cause, under the id the client was given.
   assert.ok(logs.some((line) => line.includes(`[${errorId}]`) && line.includes('ENOENT')))

@@ -1,6 +1,6 @@
 ---
 name: studio-diff-tours
-description: Walk the owner through your changes as a guided tour inside SprintEngine Studio's Diff viewer, with the tour_* tools — one step per idea, your notes beside the code, questions coming back to your terminal. Use when the owner asks you to walk them through, explain, or tour what you changed; when you have just finished a large or multi-file change and want to offer a walkthrough; or when a message arrives prefixed `[Tour "…" · step …]`, which is the owner asking about one of your tour's steps.
+description: Walk the owner through your changes as a guided tour inside Code Dog's Diff viewer, with the tour_* tools — one step per idea, your notes beside the code, questions coming back to your terminal. Use when the owner asks you to walk them through, explain, or tour what you changed; when you have just finished a large or multi-file change and want to offer a walkthrough; or when a message arrives prefixed `[Tour "…" · step …]`, which is the owner asking about one of your tour's steps.
 ---
 
 # Walking the owner through your changes

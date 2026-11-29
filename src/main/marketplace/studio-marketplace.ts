@@ -261,7 +261,7 @@ export function installEnvelope(
   const trimmed = input.workspaceRoot?.trim()
   if (trimmed) {
     if (!openWorkspaceRoots.includes(resolve(trimmed))) {
-      return { ok: false, message: 'Open this workspace in SprintEngine Studio, then install again.' }
+      return { ok: false, message: 'Open this workspace in Code Dog, then install again.' }
     }
     value.workspaceRoot = trimmed
   }

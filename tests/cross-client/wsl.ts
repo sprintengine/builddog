@@ -44,7 +44,7 @@ import type { Matrix } from './matrix'
 // paired with the gate's desktop, are held off it: no relay route to a
 // distribution is left, and none is served.
 
-export const WSL_TRANSPORT = "Studio protocol (window client over the desktop's loopback route, WSL environment)"
+export const WSL_TRANSPORT = "Code Dog protocol (window client over the desktop's loopback route, WSL environment)"
 
 const DISTRO = 'Ubuntu'
 const ROUTE = `wsl:${DISTRO}`
@@ -237,7 +237,7 @@ export async function runWslLeg(input: {
   connected.push((connection) => tokens.connected(connection.distro, connection))
   const machine = createWslMachineAccess(
     () => manager,
-    (distro) => new Error(`Studio cannot start a server in ${distro} on this computer.`),
+    (distro) => new Error(`Code Dog cannot start a server in ${distro} on this computer.`),
   )
   const access = createWslEnvironmentAccess({ manager })
   const spelling = machineSpellingOf(ROUTE)!
@@ -308,9 +308,9 @@ export async function runWslLeg(input: {
     await matrix.run('wsl', 'create', async () => {
       const client = await windowStudio()
       if (client.welcome.environment.hostKind !== 'wsl')
-        throw new Error(`wsl: the window reached a ${client.welcome.environment.hostKind} Studio`)
+        throw new Error(`wsl: the window reached a ${client.welcome.environment.hostKind} Code Dog`)
       if (client.welcome.environment.id !== manager.current(DISTRO)?.environmentId)
-        throw new Error("wsl: the window's Studio is not the distribution's")
+        throw new Error("wsl: the window's Code Dog is not the distribution's")
       sessionId = await newChatThere({ leg: 'wsl', label: DISTRO, client, parts, key })
       stopFollowing = followChat(parts, key, feed)
       await feed.until((each) => each.syncs > 0, 'the chat followed', 30_000)
@@ -524,7 +524,7 @@ export async function runWslLeg(input: {
       if (!unlabelled.ok) throw new Error(`wsl: no window ticket: ${unlabelled.message}`)
       const asDevice = await upgrade(unlabelled.url, '')
       if (asDevice.status === 101)
-        wrong.push("a socket saying no window's origin was let onto the distribution's Studio")
+        wrong.push("a socket saying no window's origin was let onto the distribution's Code Dog")
       if (wrong.length) throw new Error(`wsl: a device could reach the distribution: ${wrong.join('; ')}`)
     })
   } finally {

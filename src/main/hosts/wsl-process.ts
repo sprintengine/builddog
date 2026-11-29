@@ -44,11 +44,11 @@ export function classifyWslFailure(text: string, code: number | null): WslSetupE
   if (code === 126 || code === 127 || /GLIBC_|cannot execute|Exec format error/iu.test(flat)) {
     return new WslSetupError(
       `Couldn't set up WSL: Node.js does not run in this distribution (${flat || `exit ${code}`}). ` +
-        'Studio needs glibc 2.28 or later there.',
+        'Code Dog needs glibc 2.28 or later there.',
       { fatal: true, code: 'node-run' },
     )
   }
-  return new WslSetupError(`The Studio server in WSL did not start (${flat || `exit ${code ?? 'unknown'}`}).`, {
+  return new WslSetupError(`The Code Dog server in WSL did not start (${flat || `exit ${code ?? 'unknown'}`}).`, {
     fatal: false,
     code: 'start',
   })

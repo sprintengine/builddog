@@ -1778,7 +1778,7 @@ function cardRun(value: Record<string, unknown>): StudioParsed<CardRunInput> {
     return refuse('"actions" is the card\'s list of actions.')
   for (const key of ['workspaceRoot', 'cloneParentDir'] as const)
     if (value[key] !== null && !folder(value[key])) return refuse(`"${key}" is a folder, or null.`)
-  if (!mcpServers(value.mcpServers)) return refuse('"mcpServers" is the list of MCP servers this Studio has.')
+  if (!mcpServers(value.mcpServers)) return refuse('"mcpServers" is the list of MCP servers this Code Dog has.')
   if (typeof value.mcpSyncEnabled !== 'boolean') return refuse('"mcpSyncEnabled" is true or false.')
   for (const key of ['model', 'reasoning'] as const)
     if (value[key] !== undefined && value[key] !== null && !text(value[key], 200))
@@ -1828,7 +1828,7 @@ export const STUDIO_AGENT_SKILLS_METHODS: StudioMethodTable<StudioAgentSkillsMet
   'skillSources.addLocal': {
     ...changes('settings:write'),
     params: commanded((value) => {
-      if (!folder(value.folder)) return refuse('"folder" is a folder on the Studio\'s machine.')
+      if (!folder(value.folder)) return refuse('"folder" is a folder on Code Dog\'s machine.')
       if (!optionalBoolean(value.replace)) return refuse('"replace" is true, false or absent.')
       return studioParams({ folder: value.folder, ...(value.replace === true ? { replace: true } : {}) })
     }),
@@ -1842,7 +1842,7 @@ export const STUDIO_AGENT_SKILLS_METHODS: StudioMethodTable<StudioAgentSkillsMet
       const at = atFolder(value)
       if (!at.ok) return at
       if (value.mcpServers !== undefined && !mcpServers(value.mcpServers))
-        return refuse('"mcpServers" is the list of MCP servers this Studio has.')
+        return refuse('"mcpServers" is the list of MCP servers this Code Dog has.')
       return studioParams({
         ...from.params,
         ...at.params,

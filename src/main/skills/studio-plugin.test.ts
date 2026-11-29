@@ -809,7 +809,7 @@ test('studio-plugin', async () => {
     // Searching the tab must not make the built-in row vanish for a query that
     // names it, and must not keep it for one that does not.
     assert.equal(studioPluginRowMatches(installed!, ''), true)
-    assert.equal(studioPluginRowMatches(installed!, 'sprint'), true)
+    assert.equal(studioPluginRowMatches(installed!, 'code dog'), true)
     assert.equal(studioPluginRowMatches(installed!, 'built in'), true)
     assert.equal(studioPluginRowMatches(installed!, 'telegram'), false)
   }

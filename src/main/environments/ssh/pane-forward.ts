@@ -1,3 +1,4 @@
+import { STUDIO_PRODUCT_NAME } from '../../../shared/product-identity'
 import { randomBytes, timingSafeEqual } from 'node:crypto'
 import { connect as connectTcp, createServer, isIP, type Server, type Socket } from 'node:net'
 import type { Duplex } from 'node:stream'
@@ -215,7 +216,7 @@ export class SshPaneForward {
   }
 
   private realm(): string {
-    return `SprintEngine Studio: ${this.deps.label.replace(/["\\\r\n]/gu, '')}`
+    return `${STUDIO_PRODUCT_NAME}: ${this.deps.label.replace(/["\\\r\n]/gu, '')}`
   }
 
   /** Where a connection goes: through the machine, or (loopback mode) from here. */

@@ -136,7 +136,7 @@ test('a chat with its folder waits on nothing, though an older record still name
 test('a chat pending with no attempt in this window reads as failed, never as preparing', () => {
   assert.equal(
     pendingNewChatWorktreeFailure('chat', { name: '', projectFolder: PROJECT }),
-    'Studio closed before this chat’s worktree was made.',
+    'Code Dog closed before this chat’s worktree was made.',
   )
 })
 

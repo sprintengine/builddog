@@ -337,23 +337,23 @@ const commandId = (value: Record<string, unknown>) => text(value.commandId, 200)
 const signInId = (value: Record<string, unknown>) => text(value.id, 200)
 
 const OWN_WINDOW =
-  'It admits a window of Studio’s own, shown what an owner is shown, so only the desktop that holds this Studio asks.'
+  'It admits a window of Code Dog’s own, shown what an owner is shown, so only the desktop that holds this Code Dog asks.'
 const WINDOW_KEY = '"windowKey" names the window: 1 to 200 characters.'
 const ADOPTS =
-  'It writes this Studio’s own stores with the records the desktop that holds it kept, so only that desktop asks.'
+  'It writes this Code Dog’s own stores with the records the desktop that holds it kept, so only that desktop asks.'
 const HOLDS =
-  'It names this Studio’s schedules and watched pull requests, for the desktop that holds it to decide whether to stop it.'
+  'It names this Code Dog’s schedules and watched pull requests, for the desktop that holds it to decide whether to stop it.'
 const SIGNS_IN = 'It runs a CLI’s login on this machine and keeps its credential here.'
 const PROVES =
-  'It says which agent a launch token proves, for the terminal agents the desktop that holds this Studio launched, so only that desktop asks.'
+  'It says which agent a launch token proves, for the terminal agents the desktop that holds this Code Dog launched, so only that desktop asks.'
 const TOKEN_ID = /^[A-Za-z0-9_.:-]{1,200}$/u
 const LAUNCHES =
-  'It writes, reads and ends what the desktop that holds this Studio launched here in its own terminals, so only that desktop asks.'
+  'It writes, reads and ends what the desktop that holds this Code Dog launched here in its own terminals, so only that desktop asks.'
 const LAUNCH_ENTRY = /^[A-Za-z0-9._-]{1,200}$/u
 const PID_KEY = /^[A-Za-z0-9._-]{1,200}$/u
 const SKILL_ID = /^[a-z0-9][a-z0-9-]{0,63}$/u
 const MACHINE =
-  'It runs git and reads the home on this machine for the desktop that holds this Studio, so only that desktop asks.'
+  'It runs git and reads the home on this machine for the desktop that holds this Code Dog, so only that desktop asks.'
 const machine = {
   scope: null,
   mutation: false,
@@ -491,7 +491,7 @@ export const STUDIO_ENVIRONMENT_ACCESS_METHODS: StudioMethodTable<StudioEnvironm
           Array.isArray(record.body)
         )
           return studioParamsRefused(
-            'Each record is { kind, id, digest, body }: a kind this Studio keeps, its id, the sha-256 of its body, and the body.',
+            'Each record is { kind, id, digest, body }: a kind this Code Dog keeps, its id, the sha-256 of its body, and the body.',
           )
         records.push({
           kind: record.kind as StudioAdoptedRecordKind,
@@ -635,7 +635,7 @@ export const STUDIO_ENVIRONMENT_ACCESS_METHODS: StudioMethodTable<StudioEnvironm
         skills.length > 64 ||
         !skills.every((skill) => typeof skill === 'string' && SKILL_ID.test(skill))
       )
-        return studioParamsRefused('"enabledSkills" lists at most 64 Studio skill ids.')
+        return studioParamsRefused('"enabledSkills" lists at most 64 Code Dog skill ids.')
       return studioParams({ enabledSkills: [...new Set(skills as string[])] })
     },
   },

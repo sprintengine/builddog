@@ -608,7 +608,7 @@ test('Windows, per user: the app starts the installer into its own folder, after
     'note',
     // Non-silent, so the installer's progress banner shows; /D= last and unquoted.
     `spawn ${INSTALLER} --updated --force-run --wait-for-pid=4242 /D=${WIN_PER_USER}`,
-    'progress Installing SprintEngine Studio 0.7.0… 1.00',
+    'progress Installing Code Dog 0.7.0… 1.00',
     'quit',
   ])
   assert.deepEqual(hoisted.updater.installs, [], 'electron-updater does not start a second installer')
@@ -650,7 +650,7 @@ test('Windows, all users: the installer is started elevated before anything shut
     'progress Saving your work… 0.85',
     'progress Starting the installer… 0.92',
     'note',
-    'progress Installing SprintEngine Studio 0.7.0… 1.00',
+    'progress Installing Code Dog 0.7.0… 1.00',
     'quit',
   ])
 })

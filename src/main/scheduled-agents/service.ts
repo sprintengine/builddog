@@ -210,7 +210,7 @@ export function createScheduledAgentsService(deps: ScheduledAgentsServiceDeps): 
           fired.refused === 'still_working'
             ? 'Its last run is still working.'
             : fired.refused === 'stopped'
-              ? 'Studio is quitting, so the run did not start.'
+              ? 'Code Dog is quitting, so the run did not start.'
               : 'That scheduled agent is already starting a run.',
       }
     },

@@ -129,7 +129,7 @@ const IMAGE_NODE: ObjectNode = {
   fields: {
     path: field(
       repositoryPath(),
-      'The file in the catalogue repository, relative to the folder the catalogue file is in. Studio refuses bytes that differ from `sha256`.',
+      'The file in the catalogue repository, relative to the folder the catalogue file is in. Code Dog refuses bytes that differ from `sha256`.',
       { required: true, example: 'images/acme.notes/cover.png' },
     ),
     sha256: field(
@@ -152,12 +152,12 @@ const RELEASE_NODE: ObjectNode = {
     ),
     commit: field(
       { kind: 'string', max: 40, pattern: COMMIT_RE, patternMessage: 'must be a full lowercase SHA-1 commit.' },
-      'The full commit Studio checks out for this release. A listed version keeps its commit: a tag moved later never replaces it.',
+      'The full commit Code Dog checks out for this release. A listed version keeps its commit: a tag moved later never replaces it.',
       { required: true },
     ),
     contentHash: field(
       { kind: 'string', max: 64, pattern: SHA256_RE, patternMessage: 'must be a lowercase SHA-256 hex digest.' },
-      'The content identity of the extension’s installed files, as Studio computes it at install (`sprintengine-extension release-entry` prints it). Studio refuses bytes that differ.',
+      'The content identity of the extension’s installed files, as Code Dog computes it at install (`sprintengine-extension release-entry` prints it). Code Dog refuses bytes that differ.',
       { required: true },
     ),
     tier: field({ kind: 'string', max: 16, enum: EXTENSION_TIERS }, 'The manifest’s `tier`.', {
@@ -166,7 +166,7 @@ const RELEASE_NODE: ObjectNode = {
     }),
     minimumStudio: field(
       { kind: 'string', max: 32, pattern: VERSION_RE, patternMessage: 'must be an x.y.z version.' },
-      'The manifest’s `engines.studio` without `>=`. An older Studio lists the extension but does not install this release.',
+      'The manifest’s `engines.studio` without `>=`. An older Code Dog lists the extension but does not install this release.',
       { required: true, example: SINCE },
     ),
     permissions: field(
@@ -176,7 +176,7 @@ const RELEASE_NODE: ObjectNode = {
         items: { kind: 'string', max: 64, enum: EXTENSION_PERMISSIONS },
         unique: { key: (item) => String(item), label: 'permission' },
       },
-      'Every permission the release asks for. Studio refuses an install whose manifest asks for different ones.',
+      'Every permission the release asks for. Code Dog refuses an install whose manifest asks for different ones.',
       { required: true, example: ['notifications:show'] },
     ),
     contributes: field(
@@ -198,7 +198,7 @@ const RELEASE_NODE: ObjectNode = {
           },
         },
       },
-      'What the release adds, one item per contribution. Studio refuses an install whose manifest adds something else.',
+      'What the release adds, one item per contribution. Code Dog refuses an install whose manifest adds something else.',
       { required: true },
     ),
     name: field(text(128), 'The manifest’s `name`.', { example: 'Notes' }),
@@ -232,7 +232,7 @@ const ENTRY_NODE: ObjectNode = {
   fields: {
     id: field(
       installKey(),
-      '`<publisher>.<id>`: the publisher is the repository owner, lowercased (on a host other than github.com, marked and with the host: `from-gitlab-com-alice`, a form no GitHub owner may take), and the id is the manifest’s `id`. Studio installs under this key.',
+      '`<publisher>.<id>`: the publisher is the repository owner, lowercased (on a host other than github.com, marked and with the host: `from-gitlab-com-alice`, a form no GitHub owner may take), and the id is the manifest’s `id`. Code Dog installs under this key.',
       { required: true, example: 'acme.notes' },
     ),
     source: field(
@@ -276,7 +276,7 @@ const ENTRY_NODE: ObjectNode = {
     ),
     releases: field(
       { kind: 'array', max: CATALOGUE_RELEASE_LIMIT, items: RELEASE_NODE },
-      `Installable releases, newest first, at most ${CATALOGUE_RELEASE_LIMIT}. Studio installs the first whose \`minimumStudio\` it meets, so keep older releases listed when one raises \`engines.studio\`.`,
+      `Installable releases, newest first, at most ${CATALOGUE_RELEASE_LIMIT}. Code Dog installs the first whose \`minimumStudio\` it meets, so keep older releases listed when one raises \`engines.studio\`.`,
       { required: true },
     ),
   },
@@ -285,14 +285,14 @@ const ENTRY_NODE: ObjectNode = {
 /** catalogue.json, field by field: what the validator, the reader, the schema and the reference are built from. */
 export const CATALOGUE_FIELDS: ObjectNode = {
   kind: 'object',
-  title: 'SprintEngine Studio extension catalogue',
+  title: 'Code Dog extension catalogue',
   fields: {
-    $schema: field({ kind: 'string', max: 2048 }, 'JSON Schema URL for editor completion. Studio ignores it.', {
+    $schema: field({ kind: 'string', max: 2048 }, 'JSON Schema URL for editor completion. Code Dog ignores it.', {
       ignored: true,
     }),
     catalogueVersion: field(
       { kind: 'literal', value: CATALOGUE_VERSION },
-      'The catalogue format. Raised only for a change an older Studio cannot ignore.',
+      'The catalogue format. Raised only for a change an older Code Dog cannot ignore.',
       { required: true },
     ),
     name: field(text(128), 'The catalogue’s display name.', { required: true, example: 'Community extensions' }),
@@ -303,7 +303,7 @@ export const CATALOGUE_FIELDS: ObjectNode = {
     ),
     extensions: field(
       { kind: 'array', max: CATALOGUE_ENTRY_LIMIT, items: ENTRY_NODE },
-      `Listed extensions, at most ${CATALOGUE_ENTRY_LIMIT}. Each \`id\` appears once; Studio keeps the first. An entry this Studio cannot read is skipped, never fatal.`,
+      `Listed extensions, at most ${CATALOGUE_ENTRY_LIMIT}. Each \`id\` appears once; Code Dog keeps the first. An entry this Code Dog cannot read is skipped, never fatal.`,
       { required: true },
     ),
   },
@@ -383,7 +383,7 @@ export function validateCatalogue(value: unknown): CatalogueResult {
 export function catalogueVersionProblem(raw: unknown): string | null {
   const version = isPlainObject(raw) ? raw.catalogueVersion : undefined
   if (typeof version === 'number' && Number.isInteger(version) && version > CATALOGUE_VERSION)
-    return `uses catalogue format ${version}; update Studio to browse this catalogue.`
+    return `uses catalogue format ${version}; update Code Dog to browse this catalogue.`
   if (version !== CATALOGUE_VERSION) return 'is not an extension catalogue (no `catalogueVersion: 1`).'
   return null
 }
@@ -510,7 +510,7 @@ export function catalogueReleaseMismatch(input: {
   if (manifest.tier !== release.tier)
     return `extension.json says tier ${manifest.tier}, and the catalogue lists ${release.tier}.`
   if (manifest.engines.studio !== `>=${release.minimumStudio}`)
-    return `extension.json needs Studio ${manifest.engines.studio}, and the catalogue lists >=${release.minimumStudio}.`
+    return `extension.json needs Code Dog ${manifest.engines.studio}, and the catalogue lists >=${release.minimumStudio}.`
   const asked = [...new Set(manifest.permissions)].sort().join(', ')
   const listed = [...new Set(release.permissions)].sort().join(', ')
   if (asked !== listed)
@@ -667,19 +667,19 @@ const KILL_ENTRY_NODE: ObjectNode = {
       { kind: 'array', max: 256, items: { kind: 'string', min: 1, max: 64, pattern: SEMVER_RE } },
       'The versions killed. Absent, every version is.',
     ),
-    reason: field(text(1024), 'Why, as Studio tells the person.', { required: true }),
+    reason: field(text(1024), 'Why, as Code Dog tells the person.', { required: true }),
     advisoryUrl: field(https(), 'An advisory to read more.'),
   },
 }
 
 export const KILL_LIST_FIELDS: ObjectNode = {
   kind: 'object',
-  title: 'SprintEngine Studio extension kill list',
+  title: 'Code Dog extension kill list',
   fields: {
     killListVersion: field({ kind: 'literal', value: 1 }, 'The kill list format.', { required: true }),
     generatedAt: field(
       { kind: 'string', max: 40, pattern: DATETIME_RE, patternMessage: 'must be an ISO 8601 date-time.' },
-      'When the list was written. Studio never replaces a list with an older one.',
+      'When the list was written. Code Dog never replaces a list with an older one.',
       { required: true },
     ),
     extensions: field(
@@ -725,7 +725,7 @@ export function readKillList(raw: unknown): { ok: true; list: KillList } | { ok:
       : versions
     byId.set(id, {
       id,
-      reason: before?.reason ?? (typeof reason === 'string' ? reason : 'Removed for the safety of Studio’s users.'),
+      reason: before?.reason ?? (typeof reason === 'string' ? reason : 'Removed for the safety of Code Dog’s users.'),
       ...(merged ? { versions: merged } : {}),
       ...(before?.advisoryUrl
         ? { advisoryUrl: before.advisoryUrl }
@@ -751,7 +751,7 @@ export type OwnerRecords = { ownersVersion: 1; owners: OwnerRecord[] }
 
 export const OWNER_RECORDS_FIELDS: ObjectNode = {
   kind: 'object',
-  title: 'SprintEngine Studio catalogue owner records',
+  title: 'Code Dog catalogue owner records',
   fields: {
     ownersVersion: field({ kind: 'literal', value: 1 }, 'The owner records format.', { required: true }),
     owners: field(
@@ -793,7 +793,7 @@ export type ReleaseLock = { lockVersion: 1; releases: ReleaseLockEntry[] }
 
 export const RELEASE_LOCK_FIELDS: ObjectNode = {
   kind: 'object',
-  title: 'SprintEngine Studio catalogue release lock',
+  title: 'Code Dog catalogue release lock',
   fields: {
     lockVersion: field({ kind: 'literal', value: 1 }, 'The release lock format.', { required: true }),
     releases: field(

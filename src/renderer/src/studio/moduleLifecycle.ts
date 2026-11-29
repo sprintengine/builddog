@@ -58,7 +58,8 @@ export async function sendModuleLifecycle<M extends Lifecycle>(
   method: M,
   params: Params<M>,
 ): Promise<Result<M>> {
-  if (!client.supports(STUDIO_EXTENSION_HOST_CAPABILITY)) return refused('This Studio does not run extensions.')
+  if (!client.supports(STUDIO_EXTENSION_HOST_CAPABILITY))
+    return refused('This copy of Code Dog does not run extensions.')
   try {
     return await client.request(method, { ...params, commandId: commandId() } as StudioModulesMethodMap[M]['params'])
   } catch (error) {

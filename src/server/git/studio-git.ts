@@ -87,7 +87,7 @@ export function createStudioGit(options: StudioGitOptions): StudioGit {
   let hostTokens: GhHostTokenResolver | null = null
   const newProjectDeps = realNewProjectDeps(async () => (tokens ? tokens.resolveToken() : null))
   const noAccount = (): never => {
-    throw new Error('This Studio holds no GitHub account.')
+    throw new Error('This Code Dog holds no GitHub account.')
   }
   /** A changelist write answers with the reconciled set and tells every client to re-read. */
   const changed = async (repoRoot: string, write: Promise<Changelist[]>) => {

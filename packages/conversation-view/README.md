@@ -1,14 +1,14 @@
 # @sprintengine/conversation-view
 
-A SprintEngine Studio conversation, read-only, as a React component your app
-renders over its own Studio connection.
+A Code Dog conversation, read-only, as a React component your app
+renders over its own Code Dog connection.
 
 The view follows one conversation and draws its turns, replies (as text, never
 as HTML), tool steps and decisions. It reads and never acts: it sends nothing,
 answers no approval and opens nothing itself; a clicked link goes to your
 `onLink`.
 
-For a page that should not hold a Studio credential, embed the iframe instead
+For a page that should not hold a Code Dog credential, embed the iframe instead
 (`studio-server embed` prints its link): the iframe is the security boundary,
 and this component is for apps that already hold a connection.
 
