@@ -88,8 +88,9 @@ stable. The renderer never parses the version to decide.
   right edges toward the centre (`motion.duration.deliberate`, standing down
   under reduced motion), the application icon's dog on a raised tile built
   from the shell's own vocabulary — `radius.shell-lg`, `color.border-strong`,
-  `shadow.modal` — and the word "Nightly" beside the wordmark, in the
-  wordmark's weight and tracking, a step down and in `text.muted`. The splash
+  `shadow.modal` — and the word "Nightly" under the wordmark, in the
+  interface face (the wordmark's face is the name's alone), semibold, a step
+  down and in `text.muted`. The splash
   is the one surface that shows the mark outside the icon, because it *is* the
   launch of the icon's application; product UI still never does. The plate is
   generated (`scripts/brand/night-sky.js`) rather than painted.
