@@ -494,7 +494,7 @@ Unix socket, `MessagePort`, arbitrary duplex), not a URL only (12.3).
     data stays there: `backlog`, `schedule`, `extension` (its reads),
     `marketplace`, and the tools modules add. `conversation` is the WSL
     server's own, and so, since 2026-11-28, are `workspace` and `cli`: every
-    Studio serves them from its own core, about its own machine, so an agent
+    BuildDog serves them from its own core, about its own machine, so an agent
     in WSL lists the distribution's workspaces and CLIs, not the desktop's.
     `tailnet` is not offered: it configures who may drive the PC, and is
     served on the Windows side's owner-only socket and nowhere else. A tool

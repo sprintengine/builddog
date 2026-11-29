@@ -23,7 +23,7 @@ async function listedBy(reach: ListReach, chatId: string): Promise<Listed> {
   return reach.ask(async (client) => {
     const capabilities = client.welcome.capabilities as readonly string[]
     if (!capabilities.includes(STUDIO_CHAT_ROWS_CAPABILITY))
-      throw new Error(`${reach.who}: the Studio does not serve ${STUDIO_CHAT_ROWS_CAPABILITY}`)
+      throw new Error(`${reach.who}: that copy of BuildDog does not serve ${STUDIO_CHAT_ROWS_CAPABILITY}`)
     const { workspaces } = await client.request('workspaces.list', {})
     return {
       address: `${client.welcome.environment.id}:${chatId}`,
@@ -81,7 +81,8 @@ async function seenBy(from: ListReach, chatId: string): Promise<StudioChatSeen> 
   const supported = await from.ask(async (client) =>
     (client.welcome.capabilities as readonly string[]).includes(STUDIO_CHAT_REST_SEEN_CAPABILITY),
   )
-  if (!supported) throw new Error(`${from.who}: the Studio does not serve ${STUDIO_CHAT_REST_SEEN_CAPABILITY}`)
+  if (!supported)
+    throw new Error(`${from.who}: that copy of BuildDog does not serve ${STUDIO_CHAT_REST_SEEN_CAPABILITY}`)
   if (!row || typeof row.activityAt !== 'number')
     throw new Error(`${from.who}: its row says no activityAt (${JSON.stringify(row)})`)
   return { settledAt: row.settledAt ?? null, snoozedUntil: row.snoozedUntil ?? null, activityAt: row.activityAt }

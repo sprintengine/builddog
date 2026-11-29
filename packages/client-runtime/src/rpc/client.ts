@@ -556,7 +556,7 @@ export async function connect(options: ConnectOptions): Promise<StudioClient> {
     )
       return new StudioError(
         'unsupported_mode',
-        'This Studio is older than this app and cannot start a chat in a mode, so nothing was started. Update it.',
+        'This copy of BuildDog is older than this app and cannot start a chat in a mode, so nothing was started. Update it.',
       )
     return null
   }

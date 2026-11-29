@@ -45,9 +45,9 @@ export const SCENARIO_WORDS: Record<ScenarioId, string> = {
   unreachable:
     'the phone and a paired desktop cannot reach it: no method lists or tickets it, and no path through the desktop serves it',
   list: 'a chat is listed at its address with what its row draws; a star and a settle asked by one client read back in every list',
-  open: 'a chat is opened by its link: the client finds the Studio the link names, the chat in its list, and reads it',
+  open: 'a chat is opened by its link: the client finds the BuildDog the link names, the chat in its list, and reads it',
   discover:
-    'the CLIs it runs, a project’s checkout and what a chat there can use are answered by the Studio on the machine, to a window and to an agent there',
+    'the CLIs it runs, a project’s checkout and what a chat there can use are answered by BuildDog on the machine, to a window and to an agent there',
 }
 
 /** Which rows each client is held to. A read-only embed is not asked to write. */

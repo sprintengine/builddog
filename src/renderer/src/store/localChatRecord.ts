@@ -25,7 +25,7 @@ const WINDOW_STUDIO: EnvironmentTarget = { route: WINDOW_STUDIO_ROUTE, name: 'Th
 /** What the window's own Studio said to a change: done, or why not. `unavailable` is a page with no Studio to ask. */
 export type LocalChatAnswer = { ok: true } | { ok: false; code: string; message: string }
 
-const NO_STUDIO: LocalChatAnswer = { ok: false, code: 'unavailable', message: 'This window has no Studio to ask.' }
+const NO_STUDIO: LocalChatAnswer = { ok: false, code: 'unavailable', message: "This window can't reach BuildDog." }
 
 /** Where a chat the window keeps a record of is changed: its machine's Studio for a copy, else the window's own. */
 function studioOf(record: Pick<Workspace, 'environment'>): EnvironmentTarget {

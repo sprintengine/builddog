@@ -57,7 +57,7 @@ examples call it `build-box`, with a user `dev`.
    branches its project has.
    Expect: the CLIs installed on build-box and the branches of the checkout
    there (`cli.runtime.list`, `workspace.checkout` from build-box's own
-   Studio), not this computer's.
+   BuildDog), not this computer's.
 
 ## 3. The pane
 
