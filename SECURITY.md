@@ -6,7 +6,7 @@ Please report security vulnerabilities privately, not as a public issue.
 
 Use GitHub's private vulnerability reporting on this repository:
 
-<https://github.com/sprintengine/sprintengine/security/advisories/new>
+<https://github.com/sprintengine/builddog/security/advisories/new>
 
 That form is the only channel for security reports. There is no security
 mailing address for this project, so please do not send reports by email.
@@ -34,7 +34,7 @@ In scope:
   `src/`, and its packaging and update path.
 - **The module SDK** in `packages/extension-sdk/`, including module manifest
   parsing, the permission model, and module and plugin signature verification.
-- **The Build Dog plugin** in `resources/studio-plugin/`, and the MCP surface it
+- **The BuildDog plugin** in `resources/studio-plugin/`, and the MCP surface it
   exposes to agents.
 
 Findings that are especially welcome: sandbox or permission escapes from a

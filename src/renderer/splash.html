@@ -2,7 +2,7 @@
 <html lang="en" data-mode="dark">
   <head>
     <meta charset="UTF-8" />
-    <title>Build Dog</title>
+    <title>BuildDog</title>
     <!--
       The launch plate. A SECOND renderer entry, deliberately standalone: no
       module script, no index.css, no import of anything under src/renderer/src.
@@ -14,13 +14,14 @@
       It does NOT itemise what boot discovery found — variant B's ledger was
       rejected — so the status line is the only read-out.
 
-      Always dark, whatever theme the profile resolves to: there is one plate
-      asset and it is a dark botanical. index.html's theme pre-paint is
-      deliberately NOT ported here.
+      Always dark, whatever theme the profile resolves to: both plates are
+      dark. index.html's theme pre-paint is deliberately NOT ported here.
 
-      A nightly build opens on a second plate: a night sky that comes in from
-      the left and right edges toward the centre, with the mark on a bezelled
-      tile above the wordmark and a "Nightly" word beside it. Main says which
+      Both plates show the mark on a bezelled tile above the wordmark. A stable
+      build opens at dawn: a sunrise behind mountains, blurred until it is only
+      colour (owner ruling 2026-11-29). A nightly build opens on a night sky
+      that comes in from the left and right edges toward the centre, and a
+      "Nightly" word under the wordmark. Main says which
       build this is in the URL (`?channel=nightly`, splash-window.ts
       splashQuery), and the script below reads it before <body> is parsed, so
       the first paint is already the right plate. Stable loads with no query
@@ -101,38 +102,31 @@
         cursor: default;
       }
 
+      /* The plates. Each is a CSS background that only its own channel's rule
+         selects, so a launch fetches and decodes the one plate it shows. Both
+         are generated (scripts/brand/), and each carries its own quiet centre
+         that settles to --bg-app where the figure sits, so neither needs a
+         scrim over it. */
       .plate {
         position: absolute;
         inset: 0;
-        width: 100%;
-        height: 100%;
-        object-fit: cover;
+      }
+
+      /* A stable build opens at dawn: a sunrise behind mountain ridges,
+         blurred until it is only colour (scripts/brand/dawn-mountains.js). */
+      .plate--dawn {
+        background: var(--bg-app) url('./src/assets/backdrops/splash-dawn-mountains.png') center / cover no-repeat;
+      }
+
+      :root[data-channel='nightly'] .plate--dawn {
+        display: none;
       }
 
       /* ── Nightly ────────────────────────────────────────────────────────
-         Everything below matches only under :root[data-channel='nightly'].
-
-         The night plate is a CSS background rather than a second <img>: an
-         <img> is fetched whether or not it is displayed, so a stable launch
-         would read and decode a plate it never shows. A background is only
-         fetched by a rule that matches. (The reverse cost remains — a nightly
-         still fetches the stable <img> it hides — and is left alone, because
-         avoiding it would mean changing how the stable plate is drawn.) */
+         Everything below matches only under :root[data-channel='nightly']. */
       .plate--night {
         display: none;
         background: var(--bg-app) url('./src/assets/backdrops/splash-night-sky.png') center / cover no-repeat;
-      }
-
-      :root[data-channel='nightly'] img.plate {
-        display: none;
-      }
-
-      /* The night plate carries its own quiet centre (it settles to --bg-app
-         where the figure sits; scripts/brand/night-sky.js), so it needs no
-         pool — and the scrim's darker rim would put out exactly the stars
-         the plate keeps to its edges. */
-      :root[data-channel='nightly'] .scrim {
-        display: none;
       }
 
       :root[data-channel='nightly'] .plate--night {
@@ -169,20 +163,6 @@
         }
       }
 
-      /* A pool of --bg-app so the wordmark keeps its contrast wherever the
-         backdrop crops. No backdrop-filter anywhere — house ruling, it drops the
-         window to ~10fps. */
-      .scrim {
-        position: absolute;
-        inset: 0;
-        background: radial-gradient(
-          120% 100% at 50% 45%,
-          rgba(8, 8, 12, 0.3) 0%,
-          rgba(8, 8, 12, 0.78) 70%,
-          rgba(8, 8, 12, 0.94) 100%
-        );
-      }
-
       .body {
         position: absolute;
         inset: 0;
@@ -193,54 +173,45 @@
         text-align: center;
       }
 
-      /* The wordmark, set the way the phone's wordmark sets it: Inter
-         semibold, -0.011em tracking, "dog" in the accent as ink and never a
-         fill. Larger here than the sidebar's 14px because this is the brand
-         moment rather than chrome. */
+      /* The wordmark's face, and nothing else's (design-system/foundations/
+         principles.md, Type). It ships beside this document, so the plate
+         never waits on the network for it. */
+      @font-face {
+        font-family: 'Young Serif';
+        font-style: normal;
+        font-weight: 400;
+        font-display: block;
+        src: url('./src/assets/fonts/young-serif/young-serif-latin-400-normal.woff2') format('woff2');
+      }
+
+      /* The wordmark, set the way the phone's wordmark sets it: "BuildDog" in
+         Young Serif at its one weight, in a single ink. Larger here than the
+         sidebar's 14px because this is the brand moment rather than chrome. */
       .wordmark {
-        font-size: 20px;
-        font-weight: 600;
-        letter-spacing: -0.011em;
+        font-family: 'Young Serif', Georgia, serif;
+        font-size: 22px;
+        font-weight: 400;
         line-height: 1;
         color: var(--text-strong);
       }
 
-      .wordmark i {
-        font-style: normal;
-        color: var(--accent-primary);
-      }
-
-      /* The wordmark and, on a nightly, the channel word beside it on one
-         baseline. The wordmark holds the middle column, so it stays centred
-         under the tile — and exactly where it always was on stable, where the
-         word is hidden — and the word hangs off its right in the third. */
+      /* The wordmark and, on a nightly, the channel word under it, both
+         centred under the tile. */
       .lockup {
-        display: grid;
-        grid-template-columns: 1fr auto 1fr;
-        align-items: baseline;
-        column-gap: var(--space-sm);
-        width: 100%;
-      }
-
-      .lockup .wordmark {
-        grid-column: 2;
-      }
-
-      .lockup .channel {
-        grid-column: 3;
-        justify-self: start;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        row-gap: var(--space-sm);
       }
 
       /* The mark on its tile: the application icon's dog, cut out of its
          card (the figure scripts/generate-icons.js writes for the in-app
-         marks). Nightly only — the stable plate keeps the wordmark as its one
-         figure. */
-      .mark,
+         marks), on both plates. */
       .channel {
         display: none;
       }
 
-      :root[data-channel='nightly'] .mark {
+      .mark {
         display: flex;
         align-items: center;
         justify-content: center;
@@ -251,6 +222,9 @@
         border: 1px solid var(--border-strong);
         border-radius: var(--radius-shell-lg);
         box-shadow: var(--shadow-modal);
+      }
+
+      :root[data-channel='nightly'] .mark {
         animation: settle var(--motion-normal) var(--ease) var(--motion-deliberate) both;
       }
 
@@ -260,9 +234,9 @@
         height: 40px;
       }
 
-      /* "Nightly" in the wordmark's type — its weight and tracking, a step
-         down in size and in the muted ink, so it qualifies the name rather
-         than competing with it. */
+      /* "Nightly" in the interface face, not the wordmark's (that face is the
+         name's alone): semibold, a step down in size and in the muted ink, so
+         it qualifies the name rather than competing with it. */
       :root[data-channel='nightly'] .channel {
         display: block;
         font-size: var(--font-size-body);
@@ -301,6 +275,13 @@
         transition: opacity 120ms var(--ease);
       }
 
+      /* The dawn's mid-tones sit lighter than the night's, where the muted ink
+         falls to about 3:1; this lighter ink keeps the status line above 4.5:1
+         there. */
+      :root:not([data-channel='nightly']) .status {
+        color: rgba(244, 244, 244, 0.8);
+      }
+
       /* One hairline, pinned to the very bottom edge of the window. It advances
          on leg COMPLETION, so it is a count of finished work rather than an
          invented estimate. */
@@ -322,13 +303,12 @@
     </style>
   </head>
   <body>
-    <img class="plate" src="./src/assets/backdrops/backdrop-herbarium-dark-chat.jpg" alt="" />
+    <div class="plate plate--dawn"></div>
     <div class="plate plate--night"></div>
-    <div class="scrim"></div>
     <div class="body">
       <div class="mark" aria-hidden="true"><img src="./src/assets/brand/build-dog-figure.png" alt="" /></div>
       <div class="lockup">
-        <div class="wordmark">build<i>dog</i></div>
+        <div class="wordmark">BuildDog</div>
         <div class="channel">Nightly</div>
       </div>
       <!-- The static default covers the few frames before the first progress

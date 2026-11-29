@@ -45,7 +45,7 @@ const manifestOf = (overrides = {}) => {
 test("the manifest and the APK come from the phone's one release on github.com", () => {
   assert.equal(
     UPDATE_MANIFEST_URL,
-    "https://github.com/sprintengine/sprintengine/releases/download/mobile-android/android-update.json",
+    "https://github.com/sprintengine/builddog/releases/download/mobile-android/android-update.json",
   );
   // Not a vX.Y.Z tag: release.yml triggers on `v*` tags, the desktop's
   // scripts parse only those, and electron-updater skips a tag that is not semver.
@@ -116,18 +116,16 @@ test("the APK must sit on the same release: no other host, release, path or quer
   }
 });
 
-test("the APK may sit on the phone's release under the repository's current name", () => {
-  const url = "https://github.com/sprintengine/sprintengine/releases/download/mobile-android/sprintengine-mobile-1250.apk";
+test("the APK may sit on the phone's release under the repository's name", () => {
+  const url = "https://github.com/sprintengine/builddog/releases/download/mobile-android/sprintengine-mobile-1251.apk";
   assert.equal(isTrustedApkUrl(url), true);
   assert.equal(parseUpdateManifest({ ...published, url }).ok, true);
 });
 
-test("the APK may sit on the same release once the repository is renamed to sprintengine/builddog", () => {
-  const url = "https://github.com/sprintengine/builddog/releases/download/mobile-android/builddog-mobile-1251.apk";
+test("a manifest published before the rename, naming the old repository, is still trusted", () => {
+  const url = "https://github.com/sprintengine/sprintengine/releases/download/mobile-android/sprintengine-mobile-1250.apk";
   assert.equal(isTrustedApkUrl(url), true);
   assert.equal(parseUpdateManifest({ ...published, url }).ok, true);
-  // The manifest is still read from the old name, which GitHub redirects.
-  assert.equal(UPDATE_MANIFEST_URL, "https://github.com/sprintengine/sprintengine/releases/download/mobile-android/android-update.json");
 });
 
 test("an APK on any other repository's release is refused, however close its name", () => {
@@ -249,9 +247,9 @@ test("the glyph is there only while there is something to take, and says what a 
 
 test("the reinstall message says to pair again and what to check a hand-installed APK against", () => {
   const message = reinstallMessage(manifestOf());
-  assert.match(message, /Uninstall Build Dog once/);
+  assert.match(message, /Uninstall BuildDog once/);
   assert.match(message, /pair with your desktop again/);
-  assert.match(message, /mobile-android release on github\.com\/sprintengine\/sprintengine/);
+  assert.match(message, /mobile-android release on github\.com\/sprintengine\/builddog/);
   assert.match(message, /commit 0123abc/);
   assert.match(message, /SHA-256 starting aaaaaaaaaaaa/);
 });

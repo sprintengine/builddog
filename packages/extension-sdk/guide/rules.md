@@ -3,7 +3,7 @@
 The short list. Each one cost an earlier extension real time; the details and
 fixes follow.
 
-1. **No build, and only your own files.** Build Dog loads the source as
+1. **No build, and only your own files.** BuildDog loads the source as
    written. A surface imports its own files by relative paths and nothing by
    a package name; the worker imports Node's own modules, its own files and
    the SDK. Anything else is copied into `extension/`, or bundled and the
@@ -15,9 +15,9 @@ fixes follow.
 3. **Lowest tier, fewest permissions.** The tier and the permissions are what
    the person is asked to allow. A field above the tier fails validation.
 4. **A surface is a sandboxed frame.** No network, no Node, nothing of
-   Build Dog's window: ship everything it shows in the extension, and ask Build Dog for the rest
+   BuildDog's window: ship everything it shows in the extension, and ask BuildDog for the rest
    with `studio.host.call`. Style with the theme's properties (`--bg-surface`,
-   `--text-default`, …) and Build Dog's kit classes (`se-button`, …).
+   `--text-default`, …) and BuildDog's kit classes (`se-button`, …).
 5. **Relative URLs resolve to nothing** in a surface. Inline images and fonts
    as `data:` URLs.
 6. **The person approves, once per access.** A development folder's approval
@@ -36,7 +36,7 @@ fixes follow.
 
 ## How source loads
 
-**A surface loads its own files, and nothing else.** Build Dog reads the entry,
+**A surface loads its own files, and nothing else.** BuildDog reads the entry,
 removes its types and JSX (every line kept where it was, so an error's line is
 the line in your file) and gathers every file it imports by a relative path
 (`./list` finds `list.tsx`, `list.ts`, … or `list/index.*`; `./list.js` finds
@@ -44,19 +44,19 @@ the line in your file) and gathers every file it imports by a relative path
 line: nothing resolves it. Copy the package's ESM files into the extension, or
 bundle it yourself and import the bundle. An `import(variable)` cannot load;
 an import cycle cannot either. A transpiled file is at most 1 MiB, and a
-surface loads at most 500 modules. Build Dog shares no React and no component kit
+surface loads at most 500 modules. BuildDog shares no React and no component kit
 with extensions: a surface brings what it draws with.
 
 **JSX is the classic form.** `<b>x</b>` calls `h('b', null, 'x')`, and `<>`
 is `Fragment`: import both from a file of your own. There is no runtime to
 find them.
 
-**The worker's TypeScript is only types.** Build Dog strips its types with Node's
+**The worker's TypeScript is only types.** BuildDog strips its types with Node's
 own transpiler, so an `enum`, a `namespace` or a parameter property (code
 TypeScript would write for you) fails to load, and there is no JSX. Relative
 imports may leave out the extension. It runs as plain Node in a process of
 its own, where `electron` is never there to require. A packed extension has no
-`node_modules`: `@sprintengine/extension-sdk` comes from the Build Dog running
+`node_modules`: `@sprintengine/extension-sdk` comes from the BuildDog running
 it, and any other package must be copied in or bundled. `react` has no
 business in the worker. Worker threads are fine: ship each thread's file as
 JavaScript and start it with
@@ -82,8 +82,8 @@ A save to it reloads the extension like any other file.
 
 **A command without `action` is worker code.** It runs the worker method of
 its name (access `operate`); without that method the command does nothing
-useful in Build Dog, and `npm run check` lists no method of its name. A command that only opens something
-Build Dog already has is declarative: give it an `action`.
+useful in BuildDog, and `npm run check` lists no method of its name. A command that only opens something
+BuildDog already has is declarative: give it an `action`.
 
 **Menus and top bar items name what you contribute.** A menu item names one of
 your commands; a top bar item names one of your commands or doors.
@@ -95,11 +95,11 @@ extension.json does not list is refused.
 
 **A development folder is approved for what it may do, not for its code.**
 The approval binds the folder's real path and its access (permissions, tier,
-worker, background, MCP tools and their access, the Build Dog actions its
+worker, background, MCP tools and their access, the BuildDog actions its
 commands run, custom editors, hooks, local MCP servers' command, arguments and
 environment, providers' key origins). A save keeps it; a save that asks for
 more waits for the person again; asking for less keeps it. Removing the folder
-forgets it. Only the person approves: an agent Build Dog launched is refused
+forgets it. Only the person approves: an agent BuildDog launched is refused
 when it tries, and must not look for another way.
 
 **An installed extension is approved for its exact files.** Its approval binds
@@ -116,7 +116,7 @@ Sign the folder you pack, after its last change. A development folder's
 The validators fail on key files in the project.
 
 **Reserved ids.** Ids starting `studio-` or `sprintengine-` install only from
-Build Dog's own catalogue; `init` and `validate` refuse them.
+BuildDog's own catalogue; `init` and `validate` refuse them.
 
 ## Data
 
@@ -136,9 +136,9 @@ missed everything. Keep the truth readable through a `read` method.
 
 **The theme's properties only, never hex.** A soft fill is
 `color-mix(in srgb, var(--accent-primary) 15%, transparent)`. The `styling`
-topic lists them, and Build Dog's kit classes.
+topic lists them, and BuildDog's kit classes.
 
-**No status dots.** Build Dog draws states as words, lifecycle glyphs, timers or
+**No status dots.** BuildDog draws states as words, lifecycle glyphs, timers or
 its working mark. A little coloured circle is not one of them.
 
 **The top bar is dense.** One button, which runs a command or opens a door. A

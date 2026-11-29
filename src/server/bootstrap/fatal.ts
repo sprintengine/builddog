@@ -33,7 +33,7 @@ export function installFatalHandlers(
     void writeDiagnosticLog({
       level: 'error',
       source: 'workspace',
-      title: 'Build Dog server stopped on an error',
+      title: 'BuildDog server stopped on an error',
       message: error instanceof Error ? error.message : message,
       details: message,
     })

@@ -1,12 +1,12 @@
 {
   "name": "@sprintengine/conversation-view",
   "version": "0.1.0",
-  "description": "A Build Dog conversation, read-only, as a React component another app renders over its own Build Dog connection.",
+  "description": "A BuildDog conversation, read-only, as a React component another app renders over its own BuildDog connection.",
   "license": "MIT",
   "type": "module",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/sprintengine/sprintengine.git",
+    "url": "git+https://github.com/sprintengine/builddog.git",
     "directory": "packages/conversation-view"
   },
   "publishConfig": {

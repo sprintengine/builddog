@@ -50,7 +50,7 @@ const ABSOLUTE = /^(?:\/|[A-Za-z]:[\\/]|\\\\)/u
 
 /** Two machines, or a machine and this computer, named in one ask; or a machine path that names none. */
 export const MIXED_MACHINES =
-  'That names files on two machines, or a machine path Build Dog cannot read: Build Dog asks one machine at a time.'
+  'That names files on two machines, or a machine path BuildDog cannot read: BuildDog asks one machine at a time.'
 
 /** `machine` is the route of the machine an ask's folders are on. */
 type Where = { machine: string } | { machine: null } | { mixed: true }
@@ -138,8 +138,8 @@ async function askStudioWhere<M extends StudioMethod>(
       if (!client.supports(capability))
         throw new Error(
           ssh
-            ? 'The Build Dog server on that SSH machine is older than this app. Update it in Settings › Machines.'
-            : 'The Build Dog server in that WSL distribution is older than this app. Restart it in Settings › Machines.',
+            ? 'The BuildDog server on that SSH machine is older than this app. Update it in Settings › Machines.'
+            : 'The BuildDog server in that WSL distribution is older than this app. Restart it in Settings › Machines.',
         )
       const spelling = machineSpellingOf(route, () => client.welcome.environment.driveMountRoot)
       if (!spelling) throw new Error(MIXED_MACHINES)

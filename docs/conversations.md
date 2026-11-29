@@ -16,18 +16,18 @@ OpenCode chats are told to run the skill by name, the way each CLI's own picker
 would (`$name` for Codex, `/name` for Cursor and Grok, its skill tool by name
 for OpenCode), once, on the turn it is attached; the skill is copied into the
 folder that CLI reads first if it is not there. A provider with no CLI behind
-it, and Kimi Code, whose skill folders Build Dog does not install into, is sent the
+it, and Kimi Code, whose skill folders BuildDog does not install into, is sent the
 SKILL.md as instructions. The composer's Skills & MCPs
 picker also lists the MCP servers the chat's CLI is configured with, with the
 connection each last reported. A file dropped, picked or pasted from the computer into a chat that runs
 on it is a card: the send carries it beside the words (`files` on the send and
 on its `user_message`), the agent is told where it is, and the bubble draws the
 card from that list, never from the text. Failed sends keep the draft. A send
-is kept in the window's storage until Build Dog answers it, under its command id:
-a reload, or a Build Dog that stopped, before the answer finds it when the chat
+is kept in the window's storage until BuildDog answers it, under its command id:
+a reload, or a BuildDog that stopped, before the answer finds it when the chat
 opens again, and lets it go if the chat's log shows the message, or puts it
 back in the composer with a notice if not. Sent again unchanged, it goes under
-the same command id, so a copy Build Dog took late is answered from its receipt,
+the same command id, so a copy BuildDog took late is answered from its receipt,
 never run twice. Pending approvals and questions appear above
 the composer, with a counter and keyboard navigation when several are waiting.
 
@@ -211,7 +211,7 @@ before.
 
 ### Files shown in the chat
 
-An agent shows the person files with Build Dog's `file.view` tool (2026-11-21):
+An agent shows the person files with BuildDog's `file.view` tool (2026-11-21):
 "show me my CLAUDE.md", or code it wants looked at. The chat draws an editor
 of each file, in tabs when there are several, with the file's path above it,
 in place of the read-only code block pasting the file into a reply would be
@@ -231,23 +231,23 @@ on the same block; today `editor.open_diff` opens one outside the chat.
 
 **Who writes.** The tool only opens the view. It resolves each path
 (absolute, `~/`, or relative to the agent's folder), checks the file is text
-and at most 2 MB, and writes down in Build Dog's data folder that this chat
+and at most 2 MB, and writes down in BuildDog's data folder that this chat
 showed it (`server/file-views/file-views.ts`, the database's `file_views`). It writes
 no file, and it does not see what the person types. A save is the person's:
-their edit, sent by their own connection to the chat's Build Dog
+their edit, sent by their own connection to the chat's BuildDog
 (`fileViews.write`, needing `conversation:operate`), for a path that chat
 showed, and no other. That is why a view may hold a file outside every folder
-Build Dog knows: the agent chose to show it and the person chose to change it.
+BuildDog knows: the agent chose to show it and the person chose to change it.
 Every save is conditional on the file as the view last read it (its SHA-256):
 a file changed on disk since is not written over, and the view says so, with
 **Load the file from disk** and **Save mine over it**. A save the disk refuses
 says why, with **Try again**.
 
 **On every machine.** The reads and saves go through the chat's transport to
-the Build Dog the chat lives on (capability `file-views`), so a paired desktop's
+the BuildDog the chat lives on (capability `file-views`), so a paired desktop's
 chat, an SSH or WSL machine's, and a browser tab all edit the file on the
 machine that holds it. A view that cannot drive the chat shows the files read
-only, and a Build Dog from before the capability says to update it. An embedded
+only, and a BuildDog from before the capability says to update it. An embedded
 conversation, which has no editor of the app's own, draws the call as its
 ordinary step. The phone draws a read-only card of each file, read with
 `fileViews.read`, and says that editing it is on the desktop
@@ -305,7 +305,7 @@ message is shown as plain words — a chat's title, the history search, an
 export, a preview — a quote reads as its passage and comment. A phone
 following the chat over the tailnet sees the same words. A chat on a paired
 machine quotes as a chat here does, chips, marks and Go to source included,
-and that machine's agent reads the same `[quote N]` block, where both copies of Build Dog
+and that machine's agent reads the same `[quote N]` block, where both copies of BuildDog
 take a quote's token (`conversation-quote-tokens`). With a machine that does
 not, a chat quotes as a blockquote. A passage holding a path of that machine
 carries it as this machine reads it, relative to the chat's folder.
@@ -314,7 +314,7 @@ carries it as this machine reads it, relative to the chat's folder.
 
 Claude and Codex use their native headless interfaces. ACP providers share an
 adapter and declare profile-specific capabilities. The user's installed CLI
-and native credentials remain authoritative; Build Dog does not bundle these ACP
+and native credentials remain authoritative; BuildDog does not bundle these ACP
 executables or copy credentials to a remote client.
 
 Each mode reaches each chat runtime its own way. No flag sends none of these.
@@ -382,22 +382,22 @@ sandbox against a malicious process repeatedly replacing directory ancestors.
 
 On Windows, every chat runtime runs on a WSL machine as well as on This PC
 (owner ruling 2026-10-01): Claude Code, Codex, Cursor, Grok, Kimi Code and OpenCode alike.
-A chat in a workspace on a WSL machine is that distribution's own Build Dog's
-(design-wsl-ssh-direct): its Build Dog starts the CLI there as a local child
-(`cli-host-child.ts`), the same way this PC's Build Dog starts one here, and the
-window reaches it on the Build Dog protocol. The chat is handed the command set
+A chat in a workspace on a WSL machine is that distribution's own BuildDog's
+(design-wsl-ssh-direct): its BuildDog starts the CLI there as a local child
+(`cli-host-child.ts`), the same way this PC's BuildDog starts one here, and the
+window reaches it on the BuildDog protocol. The chat is handed the command set
 for that machine in Settings (or the one its PATH finds), and no host id
-(`conversationCliRuntimesForHost`): a chat's CLI always runs where the Build Dog
+(`conversationCliRuntimesForHost`): a chat's CLI always runs where the BuildDog
 that runs the chat runs, so no path is respelled between the CLI and its
 runtime. Paths are respelled once, between the window and the distribution's
-Build Dog (`shared/machine-spelling.ts`).
+BuildDog (`shared/machine-spelling.ts`).
 
 ## Remote connection over the tailnet
 
 Another machine follows and drives a conversation over Tailscale, and only over
 Tailscale: there is no hosted relay in the path, for transcripts, commands,
-images or phase changes. The phone companion and another Build Dog desktop speak
-the same Build Dog protocol, at `/tailnet/v1/studio` on the tailnet listener, as
+images or phase changes. The phone companion and another BuildDog desktop speak
+the same BuildDog protocol, at `/tailnet/v1/studio` on the tailnet listener, as
 this machine's own windows do; nothing in it is specific to a phone.
 
 ### Trust boundaries
@@ -406,7 +406,7 @@ this machine's own windows do; nothing in it is specific to a phone.
   (loopback in tests). Tailscale authenticates the peer machine; the gateway
   records the peer node it resolved, but does not treat it as authorization.
 - **Device.** Authorization is the paired device's bearer token and its scopes.
-  The Build Dog socket is opened with a short-lived single-use ticket, never the
+  The BuildDog socket is opened with a short-lived single-use ticket, never the
   token in a URL. Browser-originated requests are refused; a paired desktop's
   own window is the one exception, on a ticket that names its origin.
 - **Scopes.** `conversation:read` lists, follows and pages conversations and
@@ -438,7 +438,7 @@ this machine's own windows do; nothing in it is specific to a phone.
 - **A new chat as New chat here starts one.** A desktop that advertises
   `new-chat-worktree` takes `worktree: true` beside `newChat: true` and starts
   the chat in a worktree of its own, cut exactly as New chat here cuts one with
-  Worktree on: from the worktree pool the Build Dog core keeps, on the
+  Worktree on: from the worktree pool the BuildDog core keeps, on the
   project's default branch, as `<prefix>/chat-<id>` (the branch prefix from
   Settings ▸ Worktrees, `agent` unless changed) under the project's worktree
   container, and filed under the project it was cut from, so the chat lists here
@@ -493,10 +493,10 @@ this machine's own windows do; nothing in it is specific to a phone.
   that client can spend, and the keyed `conversation.send` names them in
   `uploadIds`, spent once per command id: a send retried under its id names the
   same pictures again without staging them twice. A picture is PNG, JPEG, WebP
-  or GIF, at most 5 MB as it came (the Build Dog keeps it as sent; a phone sizes
+  or GIF, at most 5 MB as it came (the BuildDog keeps it as sent; a phone sizes
   its own photos), and goes with the turn as a picture a person attached here
   does. A file (`purpose: 'attachment'`) is any type, named, at most 25 MB: it
-  is written into Build Dog's data folder, `tailnet-uploads/<client>/<upload>/<name>`
+  is written into BuildDog's data folder, `tailnet-uploads/<client>/<upload>/<name>`
   under its name made one safe path segment, never into the project, and
   attached to the message by that path, as a file dropped into the composer
   is; the `user_message` records it in `files`. The file stays for the agent to
@@ -512,7 +512,7 @@ this machine's own windows do; nothing in it is specific to a phone.
   Codex's `GenerateImage` made, or a file read of a picture), or one a person
   sent with a message, by the `ref` its `user_message` recorded. The chat's own
   record names the file, never the request: a step's file is followed through
-  links to a regular file inside the chat's folders or Build Dog's picture folders,
+  links to a regular file inside the chat's folders or BuildDog's picture folders,
   and a sent picture comes only from the folder the attachment store keeps for
   that chat. Either is served only when its first bytes are a PNG, JPEG, WebP or
   GIF, under the type they say, at most 8 MB (`too_large`); anything else, a
@@ -533,7 +533,7 @@ through `loadEarlier`. Command ids stay stable across retries, so a send
 acknowledged before a disconnect is not accepted twice.
 
 What crosses is a projection of the log, the same on every wire (the window's
-IPC, the Build Dog protocol), made in one place
+IPC, the BuildDog protocol), made in one place
 (`src/server/conversation-stream-shaping.ts`); the stored events stay whole. A
 tool's result crosses once, as its preview of at most 4,000 characters; a
 tool's input crosses with its file-change bodies cut to their heads, marked
@@ -554,7 +554,7 @@ module reads events whole.
 No event takes more than one frame (`CONVERSATION_WIRE_EVENT_BYTES`): one
 larger as stored (a long answer, a pasted log, a large approval) crosses with
 its longest text cut to fit and `wireClipped: true`, and a reader reads it
-whole by the `seq` and `id` it came under (`conversation.event` on the Build Dog
+whole by the `seq` and `id` it came under (`conversation.event` on the BuildDog
 protocol, `conversation:event:read` over IPC). The chat
 view and the phone say when part of a chat came cut short and offer it in
 full.
@@ -577,7 +577,7 @@ does not force a resync before the fence.
 
 A send, an answer to a request, a permission or model change, Stop and ending
 a session reach the same runtime method from any client (this window, the
-Build Dog protocol, a paired device or the phone, an agent's MCP tool, a module, a
+BuildDog protocol, a paired device or the phone, an agent's MCP tool, a module, a
 schedule, a pull-request wake), which runs each as a command under the
 caller's `commandId`, or one made for a caller that gave none
 (`ConversationRuntime.runCommand`). Revert, rewind, fork, handoff, stopping
@@ -595,7 +595,7 @@ chat; a retry however many commands later is still recognised.
   that turn ends, as the protocol promises, and the answer is written to the
   log too. The turn is the command's effect, and the chat is listed in the
   database's open-turn list (`turn_outbox`) before its message commits; if
-  Build Dog stops before the turn ends, the next start closes every listed chat's
+  BuildDog stops before the turn ends, the next start closes every listed chat's
   open turn as interrupted, in its log, without anyone opening the chat
   (`recoverInterruptedTurns`; on a WSL or SSH machine, the next start of that
   machine's server, which keeps its own list). The list is an aid: one that
@@ -603,7 +603,7 @@ chat; a retry however many commands later is still recognised.
   the message is in the chat, so it is never sent twice.
 - **A control command** (an answer to a request, a permission or model
   change, Stop, ending the session) acts on the live agent process and is
-  answered with what that did, once the answer's receipt is written. If Build Dog
+  answered with what that did, once the answer's receipt is written. If BuildDog
   stops first, what it did went with the process; a retry acts again on the
   chat as it is then.
 - **A scheduled agent's run** is written down before it makes anything: an
@@ -616,7 +616,7 @@ chat; a retry however many commands later is still recognised.
   a run that made no chat sent nothing, so a one-time schedule runs once now
   and a repeating one is recorded as cut off and waits for its next time
   (`scheduled-agents/run-recovery.ts`).
-- **Where background work runs.** Every Build Dog server runs its own schedules
+- **Where background work runs.** Every BuildDog server runs its own schedules
   and pull request watches, with its scheduled messages and usage-limit
   resumes: the desktop's (in its own process), a standalone server, a WSL
   distribution's and an SSH machine's (`server/core/studio-scheduled-agents.ts`,
@@ -683,11 +683,11 @@ chat; a retry however many commands later is still recognised.
   the next start sends it again.
 - **A chat is on disk before anything of it starts.** A launched chat's record
   is flushed to the workspace registry before its session starts, and a
-  window's New chat starts its chat's session only once Build Dog has answered its
+  window's New chat starts its chat's session only once BuildDog has answered its
   create, which it does once the record is on disk. A stop never leaves a
   conversation, or a first message its agent ran, that no chat lists. A create
   whose answer a restart took is sent again by the window before it reads the
-  registry, so the chat stays on screen; one Build Dog refuses is shown with its
+  registry, so the chat stays on screen; one BuildDog refuses is shown with its
   first message.
 - **Nothing is published before it is written.** A batch of the log is one
   write, and a write that fails is cut back off, so a client only ever holds
@@ -702,7 +702,7 @@ chat; a retry however many commands later is still recognised.
 
 `@sprintengine/conversation-protocol` (`packages/conversation-protocol`) is the
 one contract every follower of a conversation speaks (owner ruling
-2026-10-01): the Build Dog protocol, the module SDK's conversation service, and the
+2026-10-01): the BuildDog protocol, the module SDK's conversation service, and the
 desktop's own chat view, which imports its event types from it through
 `src/shared/conversation-runtime.ts`. Its README is the frame reference. It
 declares:
@@ -710,7 +710,7 @@ declares:
 - **Events, in two layers.** Each provider adapter reads its CLI's own stream
   and writes `ConversationEvent`s in a vocabulary no provider owns
   (`CONVERSATION_EVENT_TYPES`); the provider's shapes stay in the adapter.
-  Everything above, the Build Dog protocol included, carries only that second layer.
+  Everything above, the BuildDog protocol included, carries only that second layer.
 - **Commands and answers.** Every mutation carries the client's `commandId`,
   and the runtime keeps a receipt for it in the chat's log, so a retry is
   answered from the first attempt and never runs twice (see "Commands and the
@@ -720,13 +720,13 @@ declares:
   A tool permission may also be answered `always` where the host advertises
   `conversation-permanent-approvals`: the rule is saved here, for the chat's
   workspace, as this machine's own "Always allow" saves one.
-- **Capabilities and a version.** The Build Dog welcome carries the conversation
+- **Capabilities and a version.** The BuildDog welcome carries the conversation
   protocol version (1), its minimum, and the conversation capabilities this
   machine serves. Features are asked about by capability,
   never by version; the version exists to refuse a peer a change could not be
   made additive for, naming both numbers.
 - **Create requests.** `ConversationCreateRequest`, with `allowedTools` beside
-  the preset, which the module SDK and the Build Dog protocol's
+  the preset, which the module SDK and the BuildDog protocol's
   `conversation.create` take.
 
 The package entry is `public.ts`. The phone imports it from this repository's
@@ -840,13 +840,13 @@ the desktop's own sidebar — agrees with it. A desktop that advertises
   own creation as its visit.
 
 The first two are the capability's promise and hold only where it is
-advertised. The Build Dog RPC advertises it too, and its `conversation.list` is
+advertised. The BuildDog RPC advertises it too, and its `conversation.list` is
 the same list. The phone and a paired desktop settle, visit, mark unread and
-snooze a chat through the Build Dog protocol, by the chat's workspace
+snooze a chat through the BuildDog protocol, by the chat's workspace
 (`conversation.settle` `{ workspaceId, commandId, settled? }`,
 `conversation.visit` `{ workspaceId, visitedAt? }`, and `chat-lifecycle`
 below); the gateway tools of the same purpose, described here, are an
-agent's, and a device token asking for one is told to use the Build Dog's.
+agent's, and a device token asking for one is told to use the BuildDog's.
 Every change on the protocol carries a command id: a retry is answered with
 the first answer and written once, so a settle retried after an Undo does not
 settle the chat again.
@@ -882,7 +882,7 @@ settle the chat again.
   read from that machine's `lastVisitedAt` as its list gave it before the
   opening's first visit.
 - **`conversation.mark_unread`** `{ workspaceId }` (2026-10-07;
-  `conversation.markUnread` on the Build Dog protocol) moves the chat's `lastVisitedAt`
+  `conversation.markUnread` on the BuildDog protocol) moves the chat's `lastVisitedAt`
   **back**, to its latest finish less a millisecond, and answers
   `{ ok: true, workspaceId, lastVisitedAt }`. Its finish reads as unseen again
   on every device, and the next opening's "New" divider sits above its latest
@@ -929,7 +929,7 @@ so, and the row here leaves the rail the same way.
 
 A paired desktop's row menu on one of a desktop's chats (2026-10-21) is the
 menu a local chat has, each item written there, to the record the desktop's
-own menu writes, through that desktop's Build Dog (`chat-lifecycle`; the
+own menu writes, through that desktop's BuildDog (`chat-lifecycle`; the
 agents' gateway tools of the same names take the same arguments without a
 command id): **`conversation.highlight`** `{ workspaceId, commandId, starred?,
 color? }` is Star and
@@ -956,7 +956,7 @@ chat stands in, where the pairing may start a chat here
 (`conversation:operate`); the chat is started with `conversation.create` as
 any New chat on a paired machine is. Reveal folder and Close workspace are
 about a workspace on the desktop doing the asking, and are not offered for a
-chat no window there has open. A machine whose Build Dog does not serve
+chat no window there has open. A machine whose BuildDog does not serve
 `chat-lifecycle` (an older build) offers none of the four, and is asked to
 update.
 
@@ -988,7 +988,7 @@ acts on the calling chat only (`launchingAgentOf`). An agent asks from inside
 its turn, and a CLI runs `/compact` as a turn of its own, so the request is
 held (`compactsWhenTurnEnds: true`) until that turn completes, and after the
 same grace an agent's own settle waits, sent as the auto compaction's is: the
-CLI's `/compact`, as Build Dog's message (`origin.reason` `agent-compact`), drawn
+CLI's `/compact`, as BuildDog's message (`origin.reason` `agent-compact`), drawn
 as the compaction divider alone, "at the agent's request"
 (`conversation-self-compact.ts`, `sendStudioCompaction`); like the auto
 compaction's, its turn neither badges the chat nor notifies. It is let go when the turn fails or is stopped, a
@@ -998,11 +998,11 @@ Claude Code and Codex chats compact; another CLI is refused as
 `cannot_compact`, and an agent in a terminal as `not_a_chat`. It is an
 agent's tool and never a paired device's (`localOnlyGatewayToolReason`), and
 is audited. The new reason is additive: a client built before it reads the
-message as Build Dog's with no reason, and draws it as a Build Dog message
+message as BuildDog's with no reason, and draws it as a BuildDog message
 (`/compact`) above the divider.
 
 Beyond its marks, a paired desktop or the phone manages a chat here as it
-manages one of its own, each part a method of this desktop's Build Dog
+manages one of its own, each part a method of this desktop's BuildDog
 (`chat-lifecycle`, 2026-10-25, on the protocol since 2026-11-13), by the
 chat's workspace, every change under a command id and answered once:
 
@@ -1084,7 +1084,7 @@ The state is a read on `conversation:read`; the other four need
 
 ### Following from another desktop
 
-A Build Dog desktop paired to this one follows its conversations with the same
+A BuildDog desktop paired to this one follows its conversations with the same
 pairing and grant a phone uses. The sidebar's
 Remote band lists each chat on the paired machine as its own row, with the
 presence its phase says: running, needs approval, or done. Opening one makes a
@@ -1104,7 +1104,7 @@ them. A paired machine's WSL distributions and SSH machines are not offered:
 each is reached only from the desktop that holds it.
 
 - **The window follows on its own connection** (2026-11-14). The pane reads
-  and drives the chat over this window's own client of that machine's Build Dog
+  and drives the chat over this window's own client of that machine's BuildDog
   (`pairedChat.ts`, on the route `tailnet:<pairing>`), the client the Remote
   band reads that machine's list on. Main follows nothing and keeps no copy.
   The view holds the transcript with its cursor (log generation and last
@@ -1115,9 +1115,9 @@ each is reached only from the desktop that holds it.
 - **Every frame is read against the protocol** before the view sees it. A
   frame of a known type in the wrong shape drops the connection, which then
   resumes from the cursor, since skipping an event and moving the cursor past
-  it would lose it. A frame type the client does not know is a newer Build Dog's,
+  it would lose it. A frame type the client does not know is a newer BuildDog's,
   and is skipped.
-- **The link follows the client runtime's rules**, the ones every Build Dog
+- **The link follows the client runtime's rules**, the ones every BuildDog
   client keeps: a retry backs off and never comes sooner than the delay the
   machine names, `busy` is retried after its delay under the same command id,
   a wake pings a live connection instead of closing it, and a revoked pairing
@@ -1219,7 +1219,7 @@ each is reached only from the desktop that holds it.
   would, and needs a pairing that may drive; closing the drawer, or the
   connection dropping, calls it off there. That machine keeps it in the chat
   where it advertises `conversation-side-question-records`, and its marker
-  reaches every device following the chat; a machine whose Build Dog predates it
+  reaches every device following the chat; a machine whose BuildDog predates it
   keeps nothing, and the drawer says so. Continue in a new chat forks over
   there as Fork from here does. The context ring
   (`conversation-context-breakdown`, `capabilities.contextBreakdown`) opens
@@ -1245,7 +1245,7 @@ conversation-files`, on `conversation:read`), the picker ranks the matches
   names it, so the agent reads it there by that path. A chat at rest there
   takes files once a message has woken it, as it takes pictures. A machine
   without one of these leaves that part of the composer as before: no @, the
-  `/` menu with Build Dog's commands, a file typed as its path. A message holding
+  `/` menu with BuildDog's commands, a file typed as its path. A message holding
   mentions, skills or files is handed to that machine's queue only where it
   keeps them too (`conversation-queued-attachments`, above); elsewhere it waits
   in this pane and goes when the turn ends while this machine is awake.
@@ -1350,14 +1350,14 @@ session-only stack keyed by the workspace and the chat the tab holds
 (`subagentViewStack.ts`), never a layout tab, which would be a sidebar line. The
 chat beneath stays mounted and hidden, since a queued message lives in its view.
 
-- A sub-agent Build Dog started is a chat of its own, and takes messages directly.
+- A sub-agent BuildDog started is a chat of its own, and takes messages directly.
   It works for its parent, so it offers no resume in terminal, handoff, fork,
   rewind or checkpoint revert, and its preset cannot be raised past its parent's,
   which the runtime refuses by any path (`subagentPresetCeiling`). A row reads its
   live status, so a person's follow-up does not say Done.
 - Its parent can give one that has ended another task (`subagent.resume`), so a
   second review round goes to the reviewer that did the first and keeps what it
-  read. It is the chat's ordinary send to a resting chat, as Build Dog's message:
+  read. It is the chat's ordinary send to a resting chat, as BuildDog's message:
   the CLI picks up its own session (Claude Code's session id, Codex's thread
   with the model and sandbox named again), on the model, effort, preset and
   read-only mode its record holds. It stays one row, which leads with its round
@@ -1385,7 +1385,7 @@ chat beneath stays mounted and hidden, since a queued message lives in its view.
 
 ## Manual verification
 
-1. Run `npm run verify:app` and `npm run build`, then start Build Dog with a separate
+1. Run `npm run verify:app` and `npm run build`, then start BuildDog with a separate
    development profile.
 2. Start an installed chat provider, stream a reply, expand work groups, select
    code while it streams, and scroll back while new text arrives.
@@ -1404,7 +1404,7 @@ chat beneath stays mounted and hidden, since a queued message lives in its view.
    without a reset), and verify an offline send appears once after
    acknowledgement. Narrow the device to read-only in Settings and confirm the
    next command is refused.
-7. Pair a second Build Dog desktop with conversation access. Open a chat from its
+7. Pair a second BuildDog desktop with conversation access. Open a chat from its
    Remote band, send, approve and stop from there; switch its model between
    turns and mid-reply (the notice says the switch applies from the next
    turn), and confirm the host's own chip follows; drop Wi-Fi mid-reply and

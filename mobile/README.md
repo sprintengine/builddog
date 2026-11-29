@@ -1,6 +1,6 @@
-# Build Dog mobile
+# BuildDog mobile
 
-The phone companion for Build Dog. It pairs with Build Dog running on
+The phone companion for BuildDog. It pairs with BuildDog running on
 your own computers over [Tailscale](https://tailscale.com) and lets you follow
 and drive their chats from your phone: read the list of chats across every
 paired desktop, open one and reply or steer it while the agent works, start a
@@ -9,7 +9,7 @@ and approvals, look over the files a turn changed, and open the dev servers a
 desktop shares on your tailnet.
 
 There is no account, no relay and no server in between. The phone talks
-directly to the Build Dog gateway on each paired desktop, over your tailnet, and
+directly to the BuildDog gateway on each paired desktop, over your tailnet, and
 keeps its pairings on the device in the platform's secure storage.
 
 It is an Expo / React Native app (Expo SDK 55, React Native 0.83) for iOS and
@@ -26,7 +26,7 @@ Android, written in TypeScript.
   does not pin a JDK path).
 - **A Tailscale account**, with Tailscale running on the phone and on every
   computer the phone should reach.
-- **Build Dog** running on at least one of those computers, to pair
+- **BuildDog** running on at least one of those computers, to pair
   with.
 
 ## Install
@@ -83,11 +83,11 @@ cd android && ./gradlew assembleRelease
 ```
 
 CI builds the same APK for every pull request and every push to `main`: the
-**Android APK** job uploads it as the `Build-Dog-mobile-android-<commit>`
+**Android APK** job uploads it as the `BuildDog-mobile-android-<commit>`
 artifact, kept 14 days. To put one on a connected phone:
 
 ```bash
-gh run download <run-id> -n Build-Dog-mobile-android-<commit> -D /tmp/apk
+gh run download <run-id> -n BuildDog-mobile-android-<commit> -D /tmp/apk
 adb install -r /tmp/apk/app-release.apk
 ```
 
@@ -139,7 +139,7 @@ build is newer, a lit download glyph appears in the chat list's top bar. One
 tap downloads the APK, checks its size and SHA-256 against the manifest and its
 signature against the release certificate pinned in the app, and opens
 Android's package installer, which asks you to confirm. The first time, Android
-asks you to allow Build Dog to install apps ("Allow from this source"); the
+asks you to allow BuildDog to install apps ("Allow from this source"); the
 app takes you to that setting. A download that fails any check is deleted
 unopened, and the file is checked again just before the installer opens. iOS
 has no updater.
@@ -157,16 +157,16 @@ Uninstalling clears the app's data, so **pair with your desktop again**
 afterwards. From then on updates install in place and
 keep the pairing.
 
-## Pairing with Build Dog
+## Pairing with BuildDog
 
-1. On the computer, open Build Dog's **Settings** (⌘, on macOS) and go to
+1. On the computer, open BuildDog's **Settings** (⌘, on macOS) and go to
    **Remote**. Turn on **Remote control over your tailnet** (it needs Tailscale
    running).
-2. Click **Pair a device**. If Build Dog offers a **Pair with** choice, pick
+2. Click **Pair a device**. If BuildDog offers a **Pair with** choice, pick
    **A phone or another device — make a link**, choose what the phone may do,
-   and click **Create link**. Build Dog shows a QR code and a
+   and click **Create link**. BuildDog shows a QR code and a
    `sprintengine-tailnet://pair?…` link.
-3. On the phone, tap **Pair with a desktop**, then **Scan Build Dog's code** and
+3. On the phone, tap **Pair with a desktop**, then **Scan BuildDog's code** and
    point the camera at the QR code, or paste the link into the box and tap
    **Pair phone**. Opening the link on the phone works too. The phone shows the
    endpoint it is about to reach; tap **Confirm desktop**.
@@ -174,7 +174,7 @@ keep the pairing.
 The link is single-use and expires; possession of it is the credential, so
 share it only with your own devices. Pair more desktops from the phone's
 Settings (**Pair another desktop**), and cut a phone off at any time with
-**Revoke** on its row in Build Dog's **Remote** page.
+**Revoke** on its row in BuildDog's **Remote** page.
 
 ## Tests and checks
 
@@ -213,20 +213,20 @@ Other scripts:
 
 A build made with `EXPO_PUBLIC_VERIFY_HARNESS=1` replaces the pairing gate
 with a fixture desktop (`src/__verify__/`), so every screen can be opened and
-photographed without Build Dog. Screens are reached by deep link, for example
+photographed without BuildDog. Screens are reached by deep link, for example
 `sprintengine://verify/notices`; on an iOS simulator also set
 `EXPO_PUBLIC_VERIFY_URL` to the link to open at launch. A normal build never
 bundles the harness.
 
-## How it talks to Build Dog
+## How it talks to BuildDog
 
-Everything goes to the Build Dog gateway on the paired desktop, over the tailnet,
+Everything goes to the BuildDog gateway on the paired desktop, over the tailnet,
 under `/tailnet/v1/`:
 
 - **Pairing and identity:** `pair` spends the one-time link for a device token;
   `identity` reports what the desktop speaks and whether the pairing still
   stands (`src/api/tailnetControlClient.ts`, `src/api/tailnetTransport.ts`).
-- **The Build Dog protocol:** `studio`, one socket per desktop opened with a
+- **The BuildDog protocol:** `studio`, one socket per desktop opened with a
   short-lived ticket, carries the projects and New chat, the backlogs and
   shares (`backlog.*`, `shares.list`, heard moving by `backlog.changed`), the
   pull request viewer (`src/api/desktopStudio.ts`,
@@ -234,7 +234,7 @@ under `/tailnet/v1/`:
   `src/api/conversationLaunch.ts`).
 - **Tools:** `mcp` takes the JSON-RPC tool calls the phone has not yet moved
   onto the protocol.
-- **Live chats:** on the same Build Dog socket, each open chat followed as
+- **Live chats:** on the same BuildDog socket, each open chat followed as
   `conversation.session` and driven by its methods (`src/api/desktopConversations.ts`),
   what it offers read from the desktop's welcome (`src/api/chatOffers.ts`).
 
@@ -245,7 +245,7 @@ packages, imported from the repository's `packages/` folder as source:
 a frame, event or listed chat this build does not know is passed over or listed
 as unknown rather than refused. Metro
 watches that folder (`metro.config.js`), and the test build compiles it beside
-the app (`tsconfig.test.json`). The Build Dog protocol is imported the same
+the app (`tsconfig.test.json`). The BuildDog protocol is imported the same
 way, from `packages/studio-protocol`. The policy for wire
 changes is `docs/compatibility.md` at the repository root.
 
@@ -256,7 +256,7 @@ and shows one.
 ## Notes
 
 - The URL schemes are `sprintengine://` (chat and conversation links) and
-  `sprintengine-tailnet://` (pairing links Build Dog mints). They are declared in
+  `sprintengine-tailnet://` (pairing links BuildDog mints). They are declared in
   `ios/SprintEngine/Info.plist`, `android/app/src/main/AndroidManifest.xml` and
   `app.json`, and must stay in step in all three.
 - Stored keys use a `multicode.mobile.*` prefix, kept from an earlier name so

@@ -41,7 +41,7 @@ export type ChatStoresApi = {
   importConversations(input: ConversationImportInput): Promise<ConversationImportResult>
 }
 
-const UNSERVED = 'This copy of Build Dog does not keep usage limits, usage reports or imports.'
+const UNSERVED = 'This copy of BuildDog does not keep usage limits, usage reports or imports.'
 
 function randomId(): string {
   const crypto = (globalThis as { crypto?: { randomUUID?: () => string } }).crypto

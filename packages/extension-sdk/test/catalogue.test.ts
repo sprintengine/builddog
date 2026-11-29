@@ -152,11 +152,11 @@ describe('reading is tolerant', () => {
     const read = readCatalogue(catalogue([entry()], { catalogueVersion: 2 }))
     expect(read).toEqual({
       ok: false,
-      message: 'The catalogue uses catalogue format 2; update Build Dog to browse this catalogue.',
+      message: 'The catalogue uses catalogue format 2; update BuildDog to browse this catalogue.',
     })
   })
 
-  test('the newest release this Build Dog meets is offered, else the least newer one', () => {
+  test('the newest release this BuildDog meets is offered, else the least newer one', () => {
     const releases = [release({ version: '3.0.0', minimumStudio: '99.0.0' }), release({ version: '2.0.0' })]
     expect(selectCatalogueRelease(releases)).toEqual({ release: releases[1], installable: true })
     const none = [release({ version: '3.0.0', minimumStudio: '99.0.0' }), release({ minimumStudio: '50.0.0' })]
@@ -192,7 +192,7 @@ describe('the kill list', () => {
     expect(findKilled(read.list, 'acme.bad', '9.9.9')?.advisoryUrl).toBe('https://example.com/advisory')
   })
 
-  test('a versions list Build Dog cannot read in full kills every version, and a bad entry hides no other', () => {
+  test('a versions list BuildDog cannot read in full kills every version, and a bad entry hides no other', () => {
     const read = readKillList(
       list([{ id: 'acme.notes', versions: ['1.0.0', 7], reason: 'x', later: true }, { nope: 1 }, { id: 'acme.two' }]),
     )
@@ -494,7 +494,7 @@ describe('git sources and release-entry', () => {
     const bare = bareWith({ 'big.bin': randomBytes(4 * 1024 * 1024).toString('base64') })
     await expect(
       fetchGitCommit({ url: `file://${bare}`, ref: 'main', allowFileUrls: true, maxBytes: 64 * 1024 }),
-    ).rejects.toThrow(/larger than Build Dog downloads/)
+    ).rejects.toThrow(/larger than BuildDog downloads/)
   })
 
   test('git runs here see an empty hooks folder and no automatic maintenance, whatever the person configured', async () => {

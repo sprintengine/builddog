@@ -146,7 +146,7 @@ async function writeIfChanged(path: string, content: string): Promise<void> {
 }
 
 /** The last line of a README Studio wrote: one carrying it is Studio's to rewrite as the address changes. */
-const README_MARKER = '<!-- Written by Build Dog; edit it and Build Dog leaves it alone. -->'
+const README_MARKER = '<!-- Written by BuildDog; edit it and BuildDog leaves it alone. -->'
 
 /**
  * The markers builds wrote under the app's earlier names. A README that
@@ -154,6 +154,7 @@ const README_MARKER = '<!-- Written by Build Dog; edit it and Build Dog leaves i
  * rather than left behind as though a person had edited it.
  */
 const LEGACY_README_MARKERS = [
+  '<!-- Written by Build Dog; edit it and Build Dog leaves it alone. -->',
   '<!-- Written by Code Dog; edit it and Code Dog leaves it alone. -->',
   '<!-- Written by SprintEngine Studio; edit it and Studio leaves it alone. -->',
 ]
@@ -166,7 +167,7 @@ export function renderArtifactsReadme(settings: { repository: string; siteUrl: s
   return [
     '# Artifacts',
     '',
-    `Pages, mockups and prototypes published by agents in Build Dog, to open from any device.`,
+    `Pages, mockups and prototypes published by agents in BuildDog, to open from any device.`,
     '',
     `**Open the gallery: ${settings.siteUrl}**`,
     '',
@@ -186,7 +187,7 @@ export function renderArtifactsReadme(settings: { repository: string; siteUrl: s
     '| `site-files.json` | Every file of the site with its SHA-256, for rebuilding a copy elsewhere. |',
     '',
     'The site is static and served from `main` as it is: there is no build step.',
-    'Build Dog writes this repository with git, one commit per change, so the history',
+    'BuildDog writes this repository with git, one commit per change, so the history',
     'is the record of what was published, changed or removed, and when.',
     '',
     `Source: \`${settings.repository}\``,

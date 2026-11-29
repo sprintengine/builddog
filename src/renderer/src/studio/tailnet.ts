@@ -98,7 +98,7 @@ function commandId(): string {
 async function served() {
   const client = await windowStudioClient()
   if (!client.supports(STUDIO_TAILNET_CAPABILITY))
-    throw new Error('This copy of Build Dog does not serve tailnet remote control.')
+    throw new Error('This copy of BuildDog does not serve tailnet remote control.')
   return client
 }
 

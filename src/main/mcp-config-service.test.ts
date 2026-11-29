@@ -614,7 +614,7 @@ test('mcp-config-service', async () => {
         (issue) =>
           issue.level === 'error' &&
           issue.message.includes('no MCP config writer') &&
-          issue.message.includes('Build Dog-launched agents require'),
+          issue.message.includes('BuildDog-launched agents require'),
       ),
       true,
       `missing-mcpConfig plugin should fail required sync, got: ${JSON.stringify(noMcpIssues)}`,
@@ -656,7 +656,7 @@ test('mcp-config-service', async () => {
         (issue) =>
           issue.level === 'error' &&
           issue.message.includes('managed MCP servers') &&
-          issue.message.includes('Build Dog-launched agents require MCP support'),
+          issue.message.includes('BuildDog-launched agents require MCP support'),
       ),
       true,
       `missing MCP capability should fail required sync, got: ${JSON.stringify(noMcpCapabilityIssues)}`,
@@ -697,7 +697,7 @@ test('mcp-config-service', async () => {
       unsupportedFormatIssues.some(
         (issue) =>
           issue.level === 'error' &&
-          issue.message.includes('Build Dog-launched agents require') &&
+          issue.message.includes('BuildDog-launched agents require') &&
           issue.message.includes('workspace stdio MCP config writer'),
       ),
       true,

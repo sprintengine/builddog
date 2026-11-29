@@ -112,12 +112,12 @@ export async function publishGatewayOverHttps(input: {
   if (use.funnel)
     return {
       ok: false,
-      message: `Tailscale funnel is on for HTTPS port ${servePort} of this machine, which would put Build Dog on the internet. Turn funnel off there (tailscale funnel --https=${servePort} off) to use HTTPS.`,
+      message: `Tailscale funnel is on for HTTPS port ${servePort} of this machine, which would put BuildDog on the internet. Turn funnel off there (tailscale funnel --https=${servePort} off) to use HTTPS.`,
     }
   if (use.others || use.rootLoopbackPort !== null)
     return {
       ok: false,
-      message: `Tailscale already serves something on HTTPS port ${servePort} of this machine, so Build Dog leaves it alone. Turn that off (tailscale serve --https=${servePort} off) to use HTTPS here.`,
+      message: `Tailscale already serves something on HTTPS port ${servePort} of this machine, so BuildDog leaves it alone. Turn that off (tailscale serve --https=${servePort} off) to use HTTPS here.`,
     }
   const running = (deps.spawn ?? spawnTailscaleUntilStopped)([
     'serve',

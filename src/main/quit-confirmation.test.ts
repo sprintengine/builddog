@@ -304,7 +304,7 @@ test('nothing working, but schedules or watches would stop: asked, naming them (
 test('the question names the schedules and watches that stop, and how many more', () => {
   assert.equal(
     quitConfirmationDetail({ agents: 0, schedules: ['Nightly triage'], watches: [] }),
-    'Quitting also stops the schedule “Nightly triage” until Build Dog opens again.',
+    'Quitting also stops the schedule “Nightly triage” until BuildDog opens again.',
   )
   assert.equal(
     quitConfirmationDetail({
@@ -314,6 +314,6 @@ test('the question names the schedules and watches that stop, and how many more'
     }),
     '2 agents are still working. Quitting stops them.\n\n' +
       'Quitting also stops the schedules “Triage, then report” and “Standup” and the watches on ' +
-      '“Fix the login”, “Bump deps”, “Docs” and 1 more until Build Dog opens again.',
+      '“Fix the login”, “Bump deps”, “Docs” and 1 more until BuildDog opens again.',
   )
 })

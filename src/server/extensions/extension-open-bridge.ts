@@ -17,7 +17,7 @@ import { readExtensionOpenOutcome } from '../../shared/extension-open-ipc'
  */
 export const EXTENSION_OPEN_ANSWER_MS = 60_000
 
-const NO_SHELL_MESSAGE = 'No Build Dog window is open on this machine: open Build Dog and try again.'
+const NO_SHELL_MESSAGE = 'No BuildDog window is open on this machine: open BuildDog and try again.'
 
 /** The server's half: the shell's windows, asked over the control channel. */
 export function shellExtensionOpenOverControl(rpc: Pick<ControlRpc, 'call'> | null): ExtensionOpener {

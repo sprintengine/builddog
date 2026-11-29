@@ -40,7 +40,7 @@ function readDiscoveryToolResult(result: McpToolResult): StudioDiscoveryAnswer<R
   const error = record(structured?.error) ? structured.error : null
   if (result.isError || error || !structured) {
     const code = typeof error?.code === 'string' ? error.code : 'unavailable'
-    const message = typeof error?.message === 'string' ? error.message : 'This Build Dog could not answer.'
+    const message = typeof error?.message === 'string' ? error.message : 'This BuildDog could not answer.'
     return { ok: false, code: refusalCode(code), message }
   }
   return { ok: true, value: structured }
@@ -52,7 +52,7 @@ export function createStudioDiscovery(tools: () => McpToolRegistration[]): Studi
     args: Record<string, unknown>,
   ): Promise<StudioDiscoveryAnswer<Record<string, unknown>>> {
     const tool = tools().find((entry) => entry.name === name)
-    if (!tool) return { ok: false, code: 'unavailable', message: `This Build Dog does not serve ${name}.` }
+    if (!tool) return { ok: false, code: 'unavailable', message: `This BuildDog does not serve ${name}.` }
     return readDiscoveryToolResult(await tool.handler(args))
   }
   return {

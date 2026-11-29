@@ -90,7 +90,7 @@ function EmbedApp(): React.JSX.Element {
       },
       (failure: unknown) => {
         if (!current) return
-        setError(failure instanceof EmbedUnavailable ? failure.message : 'Build Dog could not be reached.')
+        setError(failure instanceof EmbedUnavailable ? failure.message : 'BuildDog could not be reached.')
         tell({ v: 1, type: 'error', code: failure instanceof EmbedUnavailable ? 'embed_unavailable' : 'unreachable' })
       },
     )

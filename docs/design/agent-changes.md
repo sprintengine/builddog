@@ -5,7 +5,7 @@ Status: proposed, 2026-10-03. The decisions in section 3 are locked (owner,
 `fix/pull-request-marks`, moved to the server on `build/server-pull-requests`,
 and owned by the conversation that opened them since 2026-10-04; nothing else
 here is. Only P0 (section 8) may be
-built before phase 6 of `docs/design/studio-server.md` (the Build Dog server out
+built before phase 6 of `docs/design/studio-server.md` (the BuildDog server out
 of process) lands; everything after it is built on the server. When code and
 this file disagree, fix one of them in the same change.
 
@@ -15,17 +15,17 @@ built behind its flag.
 
 ## 1. What is being built
 
-One answer to "what did this agent change?", for every agent Build Dog runs —
+One answer to "what did this agent change?", for every agent BuildDog runs —
 terminal agents and chat agents, on every runtime — as the raw files and line
 ranges that agent wrote, kept apart from what any other agent or the person
 wrote in the same folder.
 
-Today Build Dog has that answer for terminal agents only, as the Git panel's
+Today BuildDog has that answer for terminal agents only, as the Git panel's
 per-agent changelists. Chat agents have a folder snapshot instead, which counts
 everyone's work as theirs. The sidebar and the title bar count a third thing,
 the checkout's git diff. This design makes the per-agent record the one source
 every surface reads, extends it to chats, takes it off its dependency on git,
-and places it in the Build Dog server, where chats run.
+and places it in the BuildDog server, where chats run.
 
 ### Owner rulings this design is built on
 
@@ -38,7 +38,7 @@ Rulings (a) to (d) were given on 2026-10-02 and 2026-10-03.
 | (c) No git required            | "People don't always use git; if you can see raw files edited by an agent, that is powerful." The record works in a folder that is not a repository.                                                                                    |
 | (d) Change sets over snapshots | Per-agent change sets are preferred to a per-turn folder snapshot model, because a snapshot of the folder cannot tell two agents on one branch apart.                                                                                   |
 | (e) Chat pull requests         | "Any agent who's gonna do some work should result in a pull request… we need to intercept that call on the conversational chat agent" (owner, 2026-10-02). Built: section 7.                                                            |
-| (f) Server owns chats          | The Build Dog server owns conversations, providers, checkpoints and git for chat; clients render; terminals stay in the shell in v1; the full git panel comes later (`docs/design/studio-server.md`, rulings a and c, owner 2026-10-01). |
+| (f) Server owns chats          | The BuildDog server owns conversations, providers, checkpoints and git for chat; clients render; terminals stay in the shell in v1; the full git panel comes later (`docs/design/studio-server.md`, rulings a and c, owner 2026-10-01). |
 
 ## 2. Where things stand
 
@@ -97,7 +97,7 @@ list. Each chat provider already receives what the reporter would need:
 - **ACP agents** (`src/main/providers/acp-conversation-provider.ts:672`). Tool
   updates carry `diff` content entries with `path`, `oldText` and `newText`.
   When the agent writes through the client's own `writeTextFile` callback
-  (`:837`), Build Dog performs the write itself and holds both sides.
+  (`:837`), BuildDog performs the write itself and holds both sides.
 
 The `+N −N` chips on a chat's timeline steps come from
 `computeEditDiffCounts` (`claude-agent-provider.ts:2524`, called at `:2137`):
@@ -140,7 +140,7 @@ agent's own work") and the line's spoken label ("Open this agent's diff",
 
 ### 2.5 The server split
 
-Phase 6 runs the Build Dog server out of process (written when it was behind
+Phase 6 runs the BuildDog server out of process (written when it was behind
 `SPRINTENGINE_SERVER_MODE` and an Advanced toggle with in process the default;
 since 2026-11-25 it is the only mode). Its
 decision D7 (`docs/design/studio-server/phase-6-server-process.md:252`, and the
@@ -208,7 +208,7 @@ output.
   checkout's says so, and pressing an agent's number opens a view of the same
   thing the number counted.
 
-**D7. The record lives with the conversations, in the Build Dog server.** Three
+**D7. The record lives with the conversations, in the BuildDog server.** Three
 reasons. Chats run there out of process. A future web client needs it. And a
 git-free record cannot hang off the shell's Git panel. Nothing in this design
 is built until phase 6 lands. Then it is built server-side, and the shell's Git

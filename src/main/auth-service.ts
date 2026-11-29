@@ -613,7 +613,7 @@ function isSupportedAuthCallbackUrl(url: URL): boolean {
 }
 
 function callbackSuccessHtml(): string {
-  return '<!doctype html><meta charset="utf-8"><title>SprintEngine sign-in complete</title><body style="font:14px system-ui,sans-serif;background:#101012;color:#f4f4f5;padding:32px">Sign-in is complete. You can return to Build Dog.</body>'
+  return '<!doctype html><meta charset="utf-8"><title>SprintEngine sign-in complete</title><body style="font:14px system-ui,sans-serif;background:#101012;color:#f4f4f5;padding:32px">Sign-in is complete. You can return to BuildDog.</body>'
 }
 
 function callbackErrorHtml(message: string): string {

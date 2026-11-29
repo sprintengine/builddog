@@ -34,14 +34,14 @@ export function readAutomationSettings(userDataDir: string): AutomationSettingsR
     ) {
       return {
         settings: { enabled: true },
-        error: `${AUTOMATION_SETTINGS_FILENAME} is malformed (expected {"enabled": boolean}); the Build Dog MCP remains on.`,
+        error: `${AUTOMATION_SETTINGS_FILENAME} is malformed (expected {"enabled": boolean}); the BuildDog MCP remains on.`,
       }
     }
     return { settings: { enabled: (parsed as { enabled: boolean }).enabled }, error: null }
   } catch (error) {
     return {
       settings: { enabled: true },
-      error: `${AUTOMATION_SETTINGS_FILENAME} is not valid JSON (${message(error)}); the Build Dog MCP remains on.`,
+      error: `${AUTOMATION_SETTINGS_FILENAME} is not valid JSON (${message(error)}); the BuildDog MCP remains on.`,
     }
   }
 }

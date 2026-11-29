@@ -140,7 +140,7 @@ export type GitApi = {
   probeHostGh(hostId: string): Promise<HostGhStatus | null>
 }
 
-const UNSERVED = 'This copy of Build Dog does not serve git to this window.'
+const UNSERVED = 'This copy of BuildDog does not serve git to this window.'
 
 function randomId(): string {
   const crypto = (globalThis as { crypto?: { randomUUID?: () => string } }).crypto

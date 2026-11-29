@@ -48,7 +48,7 @@ export type StudioExtensionsHandlerOptions = {
 }
 
 const ON_ANOTHER_MACHINE =
-  'An extension is made on the machine its Build Dog runs on; a folder on an SSH machine is not one of its folders.'
+  'An extension is made on the machine its BuildDog runs on; a folder on an SSH machine is not one of its folders.'
 
 function onAnotherMachine(input: { folder?: string; parentDir?: string }): boolean {
   return [input.folder, input.parentDir].some((path) => path !== undefined && isMachinePath(path))
@@ -56,7 +56,7 @@ function onAnotherMachine(input: { folder?: string; parentDir?: string }): boole
 
 const unserved = (method: Method): Refused<'unavailable'> => ({
   ok: false,
-  error: { code: 'unavailable', message: `This Build Dog does not serve ${method}.` },
+  error: { code: 'unavailable', message: `This BuildDog does not serve ${method}.` },
 })
 
 function ok<T>(result: T): { ok: true; result: T } {
@@ -105,7 +105,7 @@ export function createStudioExtensionsHandlers(options: StudioExtensionsHandlerO
     'studioPlugin.status': async ({ workspaceFolder }, asking) => {
       if (!extensions) return unserved('studioPlugin.status')
       if (workspaceFolder !== null && !(await options.mayName(workspaceFolder, asking)))
-        return { ok: false, error: { code: 'not_found', message: 'That folder is not one Build Dog knows.' } }
+        return { ok: false, error: { code: 'not_found', message: 'That folder is not one BuildDog knows.' } }
       const status = extensions.studioPluginStatus(workspaceFolder)
       return status ? ok(await status) : unserved('studioPlugin.status')
     },

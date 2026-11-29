@@ -254,7 +254,7 @@ export function accessGrowth(approved: ExtensionAccess, next: ExtensionAccess): 
       const target = rest.join('=')
       growth.push(
         target.startsWith(REPLACES)
-          ? `the command "${command}" running in place of Build Dog's "${target.slice(REPLACES.length)}"`
+          ? `the command "${command}" running in place of BuildDog's "${target.slice(REPLACES.length)}"`
           : `the command "${command}" running "${target}"`,
       )
     }
@@ -405,7 +405,7 @@ export function writeExtensionApproval(
 ): Promise<ApprovalWriteResult> {
   const entry = kept.get(resolve(dataDir))
   if (!entry)
-    return Promise.resolve({ ok: false, message: 'No Build Dog server here keeps approvals for this data folder.' })
+    return Promise.resolve({ ok: false, message: 'No BuildDog server here keeps approvals for this data folder.' })
   // One at a time, each from what the one before left, so two at once cannot
   // lose one; held in memory only once it is committed.
   const run = entry.writes.then(async (): Promise<ApprovalWriteResult> => {

@@ -101,7 +101,7 @@ export function createStudioModuleSwitches(deps: {
   }
 }
 
-const NO_STUDIO = 'This window has no Build Dog connection to switch modules on.'
+const NO_STUDIO = 'This window has no BuildDog connection to switch modules on.'
 
 let shared: StudioModuleSwitches | null = null
 

@@ -27,7 +27,7 @@ export type PeerStudioTarget = { id: string; endpoint: TailnetEndpoint; deviceTo
 
 /** Words for a machine whose Studio is from before the protocol. */
 export function peerStudioOutdated(machineName: string): string {
-  return `Update Build Dog on ${machineName} to use this from here.`
+  return `Update BuildDog on ${machineName} to use this from here.`
 }
 
 /**

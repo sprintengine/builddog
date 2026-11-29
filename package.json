@@ -9,10 +9,10 @@
   "homepage": "https://sprintengine.ai",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/sprintengine/sprintengine.git"
+    "url": "git+https://github.com/sprintengine/builddog.git"
   },
   "bugs": {
-    "url": "https://github.com/sprintengine/sprintengine/issues"
+    "url": "https://github.com/sprintengine/builddog/issues"
   },
   "engines": {
     "node": "^22.13.0 || ^24.0.0 || >=26.0.0"
@@ -82,11 +82,11 @@
   },
   "build": {
     "appId": "com.sprintengine.studio",
-    "productName": "Build Dog",
+    "productName": "BuildDog",
     "directories": {
       "output": "dist"
     },
-    "artifactName": "Build-Dog-${version}-${os}-${arch}.${ext}",
+    "artifactName": "BuildDog-${version}-${os}-${arch}.${ext}",
     "electronLanguages": [
       "en",
       "de",
@@ -257,7 +257,7 @@
       "entitlementsInherit": "build/entitlements.mac.inherit.plist",
       "notarize": false,
       "extendInfo": {
-        "NSLocalNetworkUsageDescription": "Build Dog uses your local network to reach your SSH machines and the devices you pair with it, to preview servers running on this Mac or nearby, and for the commands your terminals and agents run.",
+        "NSLocalNetworkUsageDescription": "BuildDog uses your local network to reach your SSH machines and the devices you pair with it, to preview servers running on this Mac or nearby, and for the commands your terminals and agents run.",
         "NSAutoFillRequiresTextContentTypeForOneTimeCodeOnMac": true
       }
     },
@@ -291,12 +291,12 @@
     "publish": {
       "provider": "github",
       "owner": "sprintengine",
-      "repo": "sprintengine",
+      "repo": "builddog",
       "releaseType": "release"
     },
     "protocols": [
       {
-        "name": "Build Dog",
+        "name": "BuildDog",
         "schemes": [
           "sprintengine"
         ],

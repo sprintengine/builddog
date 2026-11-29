@@ -85,7 +85,7 @@ export function createComponentsShotExchange() {
         const posted = field(payload, 'tree')
         const checked = parseComponentTree(posted)
         if (!checked.ok) {
-          note(`Build Dog did not draw the panel’s view: ${checked.error}`)
+          note(`BuildDog did not draw the panel’s view: ${checked.error}`)
           return [{ event: M.ack, payload: { document, revision, accepted: false } }]
         }
         for (const warning of checked.warnings) note(`Warning: ${warning}`)
@@ -115,7 +115,7 @@ export function componentsShotReplay(
   posted: unknown,
 ): { ok: true; drawing: ComponentsShotDrawing; errors: string[] } | { ok: false; error: string } {
   const checked = parseComponentTree(posted)
-  if (!checked.ok) return { ok: false, error: `Build Dog did not draw the scenario’s view: ${checked.error}` }
+  if (!checked.ok) return { ok: false, error: `BuildDog did not draw the scenario’s view: ${checked.error}` }
   const errors: string[] = []
   for (const warning of checked.warnings) {
     const line = `Warning: ${warning}`.slice(0, MAX_MESSAGE_LENGTH)

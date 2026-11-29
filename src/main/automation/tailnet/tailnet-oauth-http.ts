@@ -163,7 +163,7 @@ export function createTailnetOAuthHttp(options: {
         403,
         errorPage(
           'Open this sign-in from your MCP client.',
-          'Build Dog starts a sign-in only when your MCP client opens it, not from a link on a web page. Start it again from your MCP client.',
+          'BuildDog starts a sign-in only when your MCP client opens it, not from a link on a web page. Start it again from your MCP client.',
         ),
       )
       return true
@@ -178,7 +178,7 @@ export function createTailnetOAuthHttp(options: {
         error_description: MISDIRECTED,
       }
       if (route.kind === 'page')
-        writePage(response, 421, errorPage('This Build Dog does not answer to that name.', MISDIRECTED))
+        writePage(response, 421, errorPage('This BuildDog does not answer to that name.', MISDIRECTED))
       else writeJson(response, 421, answer)
       return true
     }
@@ -247,8 +247,8 @@ export function createTailnetOAuthHttp(options: {
         response,
         400,
         errorPage(
-          'Build Dog does not know this client.',
-          'Remove this server from the client and add it again, so it registers with this Build Dog afresh.',
+          'BuildDog does not know this client.',
+          'Remove this server from the client and add it again, so it registers with this BuildDog afresh.',
         ),
       )
     const asked = query.get('redirect_uri')
@@ -268,7 +268,7 @@ export function createTailnetOAuthHttp(options: {
         400,
         errorPage(
           'The sign-in link returns somewhere the client did not register.',
-          'Build Dog sends a sign-in only back to an address the client registered, so this one is not followed.',
+          'BuildDog sends a sign-in only back to an address the client registered, so this one is not followed.',
         ),
       )
     const redirectKind = checkRedirectUri(redirectUri)!
@@ -293,14 +293,14 @@ export function createTailnetOAuthHttp(options: {
       return refuse('invalid_request', 'code_challenge is not an S256 challenge.')
     const named = query.get('resource')
     const resource = named === null ? `${canonicalOrigin(origin) ?? origin}${TAILNET_MCP_PATH}` : ownResource(named)
-    if (!resource) return refuse('invalid_target', 'resource is not this Build Dog’s MCP endpoint.')
+    if (!resource) return refuse('invalid_target', 'resource is not this BuildDog’s MCP endpoint.')
     const requested = readScopeParameter(query.get('scope'))
     const scopes: TailnetScope[] = requested.length > 0 ? requested : [...TAILNET_SCOPES]
 
     if (!allowAttempt(context.peerAddress))
       return refuse(
         'temporarily_unavailable',
-        'Too many sign-ins were started from this machine recently. Wait ten minutes, or answer the one waiting in Build Dog.',
+        'Too many sign-ins were started from this machine recently. Wait ten minutes, or answer the one waiting in BuildDog.',
       )
     const peer = await context.identify()
     const key = randomBytes(24).toString('base64url')
@@ -396,9 +396,9 @@ export function createTailnetOAuthHttp(options: {
         return back({ code })
       }
       case 'denied':
-        return refuseBack('The person at this Build Dog declined this sign-in.')
+        return refuseBack('The person at this BuildDog declined this sign-in.')
       case 'expired':
-        return refuseBack('Nobody answered the sign-in in Build Dog in time.')
+        return refuseBack('Nobody answered the sign-in in BuildDog in time.')
     }
   }
 
@@ -416,7 +416,7 @@ export function createTailnetOAuthHttp(options: {
     const namedResource = form.get('resource')
     const resource = namedResource === null ? null : ownResource(namedResource)
     if (namedResource !== null && !resource)
-      return tokenError(response, 'invalid_target', 'resource is not this Build Dog’s MCP endpoint.')
+      return tokenError(response, 'invalid_target', 'resource is not this BuildDog’s MCP endpoint.')
     const peer = await context.identify()
     const grantType = form.get('grant_type')
     if (grantType === 'authorization_code') {
@@ -499,7 +499,7 @@ export function createTailnetOAuthHttp(options: {
 }
 
 const UNNAMED_PEER =
-  'Build Dog could not confirm through Tailscale which machine is signing in, so the sign-in is not completed. Check that Tailscale is running on both machines and sign in again.'
+  'BuildDog could not confirm through Tailscale which machine is signing in, so the sign-in is not completed. Check that Tailscale is running on both machines and sign in again.'
 
 function headerValue(request: IncomingMessage, name: string): string | null {
   const value = request.headers[name]
@@ -764,15 +764,15 @@ function waitingPage(pending: OAuthPendingAuthorization, comparisonCode: string,
   })()
   const minutes = Math.max(1, Math.round((Date.parse(expiresAt) - Date.now()) / 60_000))
   return {
-    title: 'Approve in Build Dog',
+    title: 'Approve in BuildDog',
     body:
-      `<h1>Approve this sign-in in Build Dog</h1>` +
-      `<p><strong>${escapeHtml(pending.clientName)}</strong> is asking for access to this Build Dog. ` +
-      `Open the Build Dog window on that machine and type this code where it asks:</p>` +
+      `<h1>Approve this sign-in in BuildDog</h1>` +
+      `<p><strong>${escapeHtml(pending.clientName)}</strong> is asking for access to this BuildDog. ` +
+      `Open the BuildDog window on that machine and type this code where it asks:</p>` +
       `<p class="code" aria-label="Code">${escapeHtml(comparisonCode.replace(/(\d{3})(\d{3})/u, '$1 $2'))}</p>` +
       `<dl><dt>Client</dt><dd>${escapeHtml(pending.clientName)}</dd><dt>Returns to</dt><dd>${escapeHtml(redirectHost)}</dd></dl>` +
-      `<p class="note">This page cannot approve anything; only the Build Dog window can. It moves on by itself once Build Dog has answered, ` +
-      `and the request lapses in about ${minutes} minute${minutes === 1 ? '' : 's'}. If you did not start this, decline it in Build Dog.</p>`,
+      `<p class="note">This page cannot approve anything; only the BuildDog window can. It moves on by itself once BuildDog has answered, ` +
+      `and the request lapses in about ${minutes} minute${minutes === 1 ? '' : 's'}. If you did not start this, decline it in BuildDog.</p>`,
   }
 }
 
@@ -781,7 +781,7 @@ function errorPage(heading: string, detail: string): Page {
 }
 
 const MISDIRECTED =
-  'This Build Dog does not answer to that host name. Use the MCP URL from Settings → Remote, and start the sign-in again from your MCP client.'
+  'This BuildDog does not answer to that host name. Use the MCP URL from Settings → Remote, and start the sign-in again from your MCP client.'
 
 export function escapeHtml(value: string): string {
   return value

@@ -59,7 +59,7 @@ launch only saw what the last window to open had pushed.
 
 ## Methods
 
-A window reaches the record over its Build Dog connection, as every other client
+A window reaches the record over its BuildDog connection, as every other client
 does (`packages/studio-protocol/src/agent-settings.ts`). All four are an
 owner's only: the record names the program each CLI and MCP server runs on the
 machine and a preset's arguments, and holds the MCP servers' environment,
@@ -68,8 +68,8 @@ which carries their keys.
 | Method                   | Kind   | What it carries                                                                                     |
 | ------------------------ | ------ | --------------------------------------------------------------------------------------------------- |
 | `launchSettings.get`     | call   | The record (null before any write) and the settings in force, which is what a window shows at boot. |
-| `launchSettings.update`  | call   | A partial patch. Answered with the record the Build Dog now holds.                                   |
-| `launchSettings.migrate` | call   | The one-time handover described below. Answered with the Build Dog's record either way.              |
+| `launchSettings.update`  | call   | A partial patch. Answered with the record the BuildDog now holds.                                   |
+| `launchSettings.migrate` | call   | The one-time handover described below. Answered with the BuildDog's record either way.              |
 | `launchSettings.changed` | stream | The new record, after every write that changed it, whoever made it.                                 |
 
 A patch names only what it changes. A CLI's runtime is replaced whole and the

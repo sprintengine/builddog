@@ -69,7 +69,7 @@ interactive part.
 - Never above the window's band, the 36px top row. That row is the window's
   chrome, the drag region and the home of the caption buttons. A strip over it
   pushes the band down and reads as an error printed on the title bar.
-- A condition about the whole window rather than one panel (the Build Dog server
+- A condition about the whole window rather than one panel (the BuildDog server
   starting, reconnecting or stopped) sits at the **foot of the workspace
   card**, full width of the card, inside its rounded bottom corners. The
   card's top is not free: the band floats over the layout's top row of tab

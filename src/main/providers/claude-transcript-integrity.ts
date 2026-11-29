@@ -154,7 +154,7 @@ export async function ensureResumableTranscript(
 /** The line the conversation shows about a check that changed something, or null. */
 export function transcriptCheckNote(check: TranscriptCheck): string | null {
   if (check.kind === 'repaired')
-    return 'Claude Code’s saved history for this conversation had a gap left by a crash, which would have made it resume with only its last few messages. Build Dog relinked it, so the whole conversation is back; the original file was kept beside it.'
+    return 'Claude Code’s saved history for this conversation had a gap left by a crash, which would have made it resume with only its last few messages. BuildDog relinked it, so the whole conversation is back; the original file was kept beside it.'
   // A missing file is the CLI's to report: its resume fails on an id it has
   // no session for, and that failure ends the turn in its own words.
   return null

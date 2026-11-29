@@ -370,7 +370,7 @@ try {
     assert.notEqual(next, html, 'the bundle carries a build id')
     writeFileSync(index, next)
     await owner.evaluate(() => window.dispatchEvent(new Event('online')))
-    await owner.getByText('Build Dog was updated').waitFor({ timeout: 10_000 })
+    await owner.getByText('BuildDog was updated').waitFor({ timeout: 10_000 })
     await owner.getByRole('button', { name: 'Reload' }).click()
     await owner.waitForFunction(
       () => document.querySelector('meta[name="sprintengine-web-build"]')?.content === 'smoke-next',

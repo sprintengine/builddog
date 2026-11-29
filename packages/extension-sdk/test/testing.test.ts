@@ -135,7 +135,7 @@ describe('createFakeMainHost', () => {
     await assert.rejects(getTerminalService(reader.host).send({ terminalId: 'x', text: 'ls' }), /terminals:send/)
   })
 
-  test('a surface hears one of Build Dog’s events once its subscription is admitted', async () => {
+  test('a surface hears one of BuildDog’s events once its subscription is admitted', async () => {
     const frame = createFakeFrameStudio({
       moduleId: 'local.board',
       permissions: ['workspace:read'],
@@ -1106,7 +1106,7 @@ describe('createFakeFrameStudio', () => {
     assert.deepEqual(drawn, ['root', 'closed'])
   })
 
-  test('a call the manifest’s permissions do not cover is refused as Build Dog refuses it, and reported', async () => {
+  test('a call the manifest’s permissions do not cover is refused as BuildDog refuses it, and reported', async () => {
     const frame = createFakeFrameStudio({ manifest: { id: 'notes', permissions: ['workspace:read'] } })
     const studio = frame.studio(surface)
     assert.equal((await studio.host.call('workspace.list', {})).length, 1)

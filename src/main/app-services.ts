@@ -485,7 +485,7 @@ export function createAppServices(
       .catch((error: unknown) => {
         void writeDiagnosticLog({
           level: 'warning',
-          title: 'Build Dog integrations not prepared',
+          title: 'BuildDog integrations not prepared',
           message:
             'The launcher, or the pass over what earlier builds wrote, failed. A hook naming a missing launcher fails until it is written; the pass is tried again next start.',
           details: error instanceof Error ? error.message : String(error),
@@ -556,7 +556,7 @@ export function createAppServices(
       void writeDiagnosticLog({
         level: report.failed > 0 ? 'warning' : 'info',
         title: 'Repositories tidied',
-        message: `${report.removed} of Build Dog's files and entries an earlier build left in repositories were removed${report.failed > 0 ? `; ${report.failed} could not be, and are tried again at quit` : ''}.`,
+        message: `${report.removed} of BuildDog's files and entries an earlier build left in repositories were removed${report.failed > 0 ? `; ${report.failed} could not be, and are tried again at quit` : ''}.`,
         details: report.outcomes
           .filter((outcome) => outcome.status !== 'skipped')
           .map((outcome) => `${outcome.status}\t${outcome.label}\t${outcome.path}\t${outcome.reason ?? ''}`)
@@ -1420,7 +1420,7 @@ export function createAppServices(
     })().catch((error: unknown) => {
       void writeDiagnosticLog({
         level: 'warning',
-        title: 'Build Dog skills not updated',
+        title: 'BuildDog skills not updated',
         message: 'The choice is saved and applies the next time a workspace is opened.',
         details: error instanceof Error ? error.message : String(error),
         source: 'workspace',
@@ -1527,7 +1527,7 @@ export function createAppServices(
         void writeDiagnosticLog({
           level: 'warning',
           title: 'Integrations not removed at quit',
-          message: `${report.failed} of Build Dog's entries could not be removed; the next quit tries them again.`,
+          message: `${report.failed} of BuildDog's entries could not be removed; the next quit tries them again.`,
           details: report.outcomes
             .filter((outcome) => outcome.status === 'failed')
             .map((outcome) => `${outcome.label}\t${outcome.path}\t${outcome.reason ?? ''}`)
@@ -1631,7 +1631,7 @@ export function createAppServices(
         .catch((error: unknown): ConversationLaunchResult => ({
           ok: false,
           code: 'server_unavailable',
-          message: `The Build Dog server did not start the chat: ${error instanceof Error ? error.message : String(error)}`,
+          message: `The BuildDog server did not start the chat: ${error instanceof Error ? error.message : String(error)}`,
         })),
     updateService,
     withIpcDiagnostics,

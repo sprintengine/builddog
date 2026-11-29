@@ -404,13 +404,13 @@ function isShell(command: string): boolean {
 
 /**
  * Studio's own program, as anyone's process tree shows it. Under either name:
- * the app is called Build Dog now, and an install updated in place can still
+ * the app is called BuildDog now, and an install updated in place can still
  * run from the bundle or folder named before.
  */
 export function isStudioAppCommand(command: string): boolean {
   return (
     command.includes(STUDIO_MCP_BRIDGE_SIGNATURE) ||
-    /(?:SprintEngine Studio|Build Dog)(?: Helper[^/]*)?(?:\.app\/|\.exe|$|\s)/u.test(command) ||
+    /(?:SprintEngine Studio|BuildDog)(?: Helper[^/]*)?(?:\.app\/|\.exe|$|\s)/u.test(command) ||
     /(?:^|\/)sprintengine-studio(?:\s|$)/u.test(command)
   )
 }

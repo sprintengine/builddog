@@ -75,7 +75,7 @@ export function renderWorktreeExcludeFile(
 ): string {
   const lines = [
     WORKTREE_EXCLUDE_START,
-    '# Written by Build Dog for this worktree only (its config.worktree names this',
+    '# Written by BuildDog for this worktree only (its config.worktree names this',
     '# file as core.excludesFile). Removing the worktree removes it.',
     ...entries,
     WORKTREE_EXCLUDE_END,

@@ -1,6 +1,6 @@
 # Contributing
 
-Thanks for wanting to work on Build Dog. This file covers how to get
+Thanks for wanting to work on BuildDog. This file covers how to get
 the app running, which gates have to be green before a pull request is ready,
 and the terms your contribution comes in under.
 
@@ -15,8 +15,8 @@ works too. Odd-numbered releases (23, 25) are short-lived and are left out of
 the fix is to switch to 22 or 24 rather than to widen the range.
 
 ```
-git clone https://github.com/sprintengine/sprintengine.git
-cd sprintengine
+git clone https://github.com/sprintengine/builddog.git
+cd builddog
 npm ci
 npm run dev
 ```
@@ -26,7 +26,7 @@ npm run dev
 start without it.
 
 `npm run dev` starts the Electron main process and the renderer dev server
-together; main forks the Build Dog server (`out/main/studio-server.js`, built with
+together; main forks the BuildDog server (`out/main/studio-server.js`, built with
 main) as a process of its own, as the packaged app does. It takes port 5173 by default; if that port is busy it moves to the
 next free one and gives that instance its own user-data directory, so you can
 run more than one dev build side by side. Set `SPRINTENGINE_RENDERER_PORT` to
@@ -80,7 +80,7 @@ test. `tests/` holds what they share: the setup every worker runs
 (`tests/setup.ts`), stand-ins for modules that only exist inside Electron
 (`tests/stubs/`, `tests/stand-in.ts`) and fixtures. Each test runs with the
 app's own `SPRINTENGINE_*` variables removed from its
-environment, so the suite behaves the same from a Build Dog terminal as from CI.
+environment, so the suite behaves the same from a BuildDog terminal as from CI.
 Each test file's `tmpdir()` is a scratch folder of its own, removed once the
 file is done (`tests/temp-folders.ts`), so a test need not remove what it
 makes there; it must stop the servers and processes it starts, because the
@@ -115,13 +115,13 @@ Passing suites side by side do not show that the clients of one server agree.
 The cross-client gate (`scripts/cross-client-gate.mjs`, the scenarios in
 `tests/cross-client/`) boots the built server and drives it with several of
 its clients at once, each running the code that surface really runs: the
-desktop window over the Build Dog protocol, a paired desktop and the phone's own
+desktop window over the BuildDog protocol, a paired desktop and the phone's own
 protocol client (the modules under `mobile/src/api`) over the tailnet lane, and
 a read-only embed. They share one chat on the built-in fake provider: start
 it, stream a turn, send a picture, answer an approval another client's turn
 raised, message a sub-agent, schedule a send, drop mid-turn and come back by
 cursor, and survive the server being killed and started again. Then two
-machine legs, each a chat on another machine's own Build Dog as the desktop
+machine legs, each a chat on another machine's own BuildDog as the desktop
 window reaches it: a WSL-shaped distribution, with `sh` standing in for
 `wsl.exe` (a terminal agent's launch token, git, the home and file reads by
 the environment methods, a server killed and started again, and the phone and
@@ -193,7 +193,7 @@ by their build scripts rather than edited by hand.
 ## Changing a wire format
 
 Two of the app's protocols are spoken to software the desktop app does not ship
-with: another Build Dog on a tailnet, and the phone app under `mobile/`. Both ends
+with: another BuildDog on a tailnet, and the phone app under `mobile/`. Both ends
 update separately, so a change to either wire is a compatibility decision, not
 a local edit — which version integer moves, whether a capability flag would do
 instead, and which of the enforcement sites have to agree.
@@ -204,7 +204,7 @@ Read it before you change anything that crosses either wire.
 ## Adding a channel between a window and main
 
 IPC is for the desktop shell alone: windows, dialogs, updates, revealing a
-file. Everything else a window does goes over the Build Dog protocol, the same
+file. Everything else a window does goes over the BuildDog protocol, the same
 methods a paired desktop, the phone and a browser tab use, so a feature built
 for the local window works on every client. Every channel has a row in
 `src/shared/ipc-inventory.ts`, saying whether it is the shell's (and why) or

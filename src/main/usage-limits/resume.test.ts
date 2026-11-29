@@ -219,7 +219,7 @@ test('Resume at reset schedules the resume a minute and a bit after the reset, a
   assert.equal(h.sent.length, 0)
   await h.advance(2 * MINUTE)
   assert.deepEqual(h.sent, [{ chat: CHAT, message: USAGE_LIMIT_RESUME_MESSAGE, commandId: `usage-limit-resume:${T0}` }])
-  assert.match(USAGE_LIMIT_RESUME_MESSAGE, /^\[Build Dog\] Continue where you left off/)
+  assert.match(USAGE_LIMIT_RESUME_MESSAGE, /^\[BuildDog\] Continue where you left off/)
   // Sent: the notice is gone, and Studio's own message did not count as the person's.
   assert.equal(notice(h), null)
 })

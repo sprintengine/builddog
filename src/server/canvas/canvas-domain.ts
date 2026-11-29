@@ -290,7 +290,7 @@ export function createStudioCanvasDomain(host: StudioCanvasHost): StudioCanvasDo
 
     async list(workspaceId) {
       const list = tool('canvas.list')
-      if (!list) return { ok: false, code: 'unavailable', message: 'This Build Dog does not list its boards.' }
+      if (!list) return { ok: false, code: 'unavailable', message: 'This BuildDog does not list its boards.' }
       const answer = toolAnswer(await list.handler({ scope: 'machine', ...(workspaceId ? { workspaceId } : {}) }))
       if (!answer.ok) return answer
       const rows = Array.isArray(answer.value.boards) ? answer.value.boards : []
@@ -315,7 +315,7 @@ export function createStudioCanvasDomain(host: StudioCanvasHost): StudioCanvasDo
 
     async picture(params) {
       const screenshot = tool('canvas.screenshot')
-      if (!screenshot) return { ok: false, code: 'unavailable', message: 'This Build Dog does not draw its boards.' }
+      if (!screenshot) return { ok: false, code: 'unavailable', message: 'This BuildDog does not draw its boards.' }
       const result = await screenshot.handler({
         board: params.board,
         ...(params.workspaceId ? { workspaceId: params.workspaceId } : {}),
@@ -447,7 +447,7 @@ export function createStudioCanvasDomain(host: StudioCanvasHost): StudioCanvasDo
         try {
           parsed = JSON.parse(Array.from({ length: stage.total }, (_, index) => stage.parts.get(index)).join(''))
         } catch {
-          return { ok: false, code: 'invalid_params', message: 'The staged change was not one this Build Dog reads.' }
+          return { ok: false, code: 'invalid_params', message: 'The staged change was not one this BuildDog reads.' }
         }
         body = parseStudioCanvasCommitBody(parsed)
         if (!body)

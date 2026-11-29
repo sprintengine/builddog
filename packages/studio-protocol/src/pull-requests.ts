@@ -263,7 +263,7 @@ const reading = {
 } as const
 // What only Studio's own agents and windows report: which checkout an agent
 // works in, a tool call it made, a pull request it opened for its chat.
-const AGENT_REPORT = "Only Build Dog's own windows report what their agents did, on the machine Build Dog runs on."
+const AGENT_REPORT = "Only BuildDog's own windows report what their agents did, on the machine BuildDog runs on."
 const reported = { ...reading, owner: AGENT_REPORT } as const
 
 export const STUDIO_PULL_REQUESTS_METHODS: StudioMethodTable<StudioPullRequestsMethodMap> = {

@@ -22,7 +22,7 @@ export function WelcomeScreen({ onStartPairing }: { onStartPairing: () => void }
     <View style={styles.root}>
       <View style={styles.centre}>
         {/* The one place the app draws a mark, and it is the app icon itself:
-            the dog on its card that Build Dog wears on the Mac, cut from the
+            the dog on its card that BuildDog wears on the Mac, cut from the
             same master by scripts/generate-brand-icons.mjs. It is the same dark
             card in both themes, as the icon is. The wordmark under it is the
             name, live text as everywhere else. */}

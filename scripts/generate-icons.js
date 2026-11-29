@@ -2,7 +2,7 @@
 /**
  * Generates app icon files for electron-builder using only Node.js built-ins.
  *
- * Renders the Build Dog icon: the pixel-art dog at its laptop, on the app's dark
+ * Renders the BuildDog icon: the pixel-art dog at its laptop, on the app's dark
  * card. The art is `resources/brand/build-dog.png`, committed as it was drawn;
  * everything else is derived from it here, so changing the icon is replacing
  * that file (and re-measuring ART_DOG_BOX) and running this script.

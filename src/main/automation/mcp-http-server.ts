@@ -107,7 +107,7 @@ export function createMcpHttpServer(options: McpHttpServerOptions): McpHttpServe
     if (!authenticated) {
       response.setHeader('WWW-Authenticate', 'Bearer')
       return writeJson(response, 401, {
-        error: { code: 'unauthorized', message: 'A bearer token from Build Dog Settings ▸ MCPs is required.' },
+        error: { code: 'unauthorized', message: 'A bearer token from BuildDog Settings ▸ MCPs is required.' },
       })
     }
     const sessionId = headerOf(request, SESSION_HEADER)
@@ -168,7 +168,7 @@ export function createMcpHttpServer(options: McpHttpServerOptions): McpHttpServe
         jsonRpcErrorResponse(
           id,
           JSONRPC_INVALID_REQUEST,
-          `${CONNECT_METHOD} is for Build Dog's own agents, on its socket.`,
+          `${CONNECT_METHOD} is for BuildDog's own agents, on its socket.`,
         ),
       )
     const declared = declaredProtocolVersion(params, headerOf(request, 'mcp-protocol-version'))

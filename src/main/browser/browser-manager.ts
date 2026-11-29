@@ -270,7 +270,7 @@ export function descendantPids(rootPid: number, procs: readonly ProcRow[]): Set<
  * app". Electron builds its default from `app.getName()` with the spaces taken
  * out, so a packaged build carries `SprintEngineStudio/<version>` (the
  * productName) and a dev build `sprintengine-studio/<version>` (the package
- * name). The product is called Build Dog now, and Electron's name stays the one
+ * name). The product is called BuildDog now, and Electron's name stays the one
  * an install had (app-instance.ts), so either product token may be the one a
  * build carries. What is left is product tokens and comments separated by single
  * spaces, the shape RFC 9110 gives a User-Agent.

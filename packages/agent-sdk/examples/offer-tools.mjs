@@ -69,7 +69,7 @@ const chat = await studio.createConversation({
   prompt: 'Roll three six-sided dice with the dice tools, then tell me the total.',
   permissionPreset: 'auto',
 })
-console.log(`Started "${chat.info.name}". Watch it in Build Dog; press Ctrl+C to stop.`)
+console.log(`Started "${chat.info.name}". Watch it in BuildDog; press Ctrl+C to stop.`)
 
 process.on('SIGINT', async () => {
   await dice.withdraw()

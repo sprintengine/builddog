@@ -49,8 +49,8 @@ export function GitInstallDialog({
         <ModalHeader title="Install from a git URL" titleId={titleId} onClose={onCancel} />
         <ModalBody className="space-y-3">
           <p className="text-body leading-5 text-[color:var(--text-default)]">
-            To install a particular version, add #&lt;branch, tag or commit&gt; to the URL. Build Dog labels an
-            extension installed this way Unverified.
+            To install a particular version, add #&lt;branch, tag or commit&gt; to the URL. BuildDog labels an extension
+            installed this way Unverified.
           </p>
           {message ? <p className="text-meta text-[color:var(--tone-error)]">{message}</p> : null}
           <Field label="Git URL" htmlFor={urlId}>

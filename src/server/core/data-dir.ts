@@ -389,13 +389,13 @@ function runningElectronProfile(
 function refused(holder: DataDirHolder, path: string): DataDirLockResult {
   const who =
     holder.pid > 0
-      ? `${holder.role === 'desktop' ? STUDIO_PRODUCT_NAME : 'A Build Dog server'} (pid ${holder.pid}${holder.hostname ? ` on ${holder.hostname}` : ''})`
-      : 'Another Build Dog process'
+      ? `${holder.role === 'desktop' ? STUDIO_PRODUCT_NAME : 'A BuildDog server'} (pid ${holder.pid}${holder.hostname ? ` on ${holder.hostname}` : ''})`
+      : 'Another BuildDog process'
   return {
     ok: false,
     holder,
     message:
-      `${who} has this data directory open. One Build Dog runs against a data directory at a time. ` +
+      `${who} has this data directory open. One BuildDog runs against a data directory at a time. ` +
       `If none is running, remove ${path} and start again.`,
   }
 }

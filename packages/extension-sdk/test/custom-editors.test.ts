@@ -76,7 +76,7 @@ async function mountSample(text: string, readOnly = false) {
   return { frame, root, close }
 }
 
-test('the sample reads the document, sends an edit against its version, and Build Dog saves what it holds', async () => {
+test('the sample reads the document, sends an edit against its version, and BuildDog saves what it holds', async () => {
   const { frame, root, close } = await mountSample('- [ ] Buy milk\n- [x] Call the plumber\n')
   const texts = [...root.querySelectorAll<HTMLInputElement>('input[type=text]')].map((input) => input.value)
   expect(texts).toEqual(['Buy milk', 'Call the plumber'])

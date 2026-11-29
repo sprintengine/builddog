@@ -38,7 +38,7 @@ export function chatPermissionRefusals(input: {
     const reason =
       refusals[preset] ??
       (!input.permissionModes && (preset === 'manual' || preset === 'auto')
-        ? `${input.machineName ?? 'That machine'} needs a newer version of Build Dog for this.`
+        ? `${input.machineName ?? 'That machine'} needs a newer version of BuildDog for this.`
         : input.allowed?.length && !input.allowed.includes(preset)
           ? 'This agent cannot run with this preset.'
           : null)

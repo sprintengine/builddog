@@ -6,7 +6,7 @@
   "engines": { "studio": ">=0.13.0" },
   "tier": "ui",
   "name": "Components sample",
-  "description": "Three panels drawn with Build Dog's own controls: a counter kept across restarts, a form, and a table and tree of files.",
+  "description": "Three panels drawn with BuildDog's own controls: a counter kept across restarts, a form, and a table and tree of files.",
   "license": "MIT",
   "contributes": {
     "panels": [
