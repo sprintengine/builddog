@@ -86,15 +86,12 @@ test.runIf(process.platform !== 'win32' && process.getuid?.() !== 0)(
 )
 
 test.runIf(process.platform !== 'win32' && process.getuid?.() !== 0)(
-  'the kept id is read again while a file is briefly held, and a run-only id never answers it',
+  'the kept id is read again while a file is briefly held',
   () => {
     const dir = dataDir()
     const path = join(dir, STUDIO_ENVIRONMENT_FILENAME)
     writeFileSync(path, JSON.stringify({ id: KEPT }))
     chmodSync(path, 0o000)
-    // A lenient read while the file is held gives this run a temporary id.
-    const temporary = readStudioEnvironmentId(dir, { log: () => undefined })
-    assert.notEqual(temporary, KEPT)
     // The strict read tries again; the file is let go between its tries.
     let tries = 0
     const id = readKeptStudioEnvironmentId(dir, {
@@ -104,8 +101,27 @@ test.runIf(process.platform !== 'win32' && process.getuid?.() !== 0)(
         if (tries === 2) chmodSync(path, 0o600)
       },
     })
-    assert.equal(id, KEPT, 'the kept id, not the temporary one the run had')
+    assert.equal(id, KEPT, 'the kept id, not a temporary one of its own tries')
     assert.equal(readStudioEnvironmentId(dir), KEPT, 'and the run goes by it from then on')
+  },
+)
+
+test.runIf(process.platform !== 'win32' && process.getuid?.() !== 0)(
+  'R2-8: a run that already handed out a temporary id refuses the kept one, rather than going by two',
+  () => {
+    const dir = dataDir()
+    const path = join(dir, STUDIO_ENVIRONMENT_FILENAME)
+    writeFileSync(path, JSON.stringify({ id: KEPT }))
+    chmodSync(path, 0o000)
+    // A lenient read while the file is held hands this run a temporary id.
+    const temporary = readStudioEnvironmentId(dir, { log: () => undefined })
+    assert.notEqual(temporary, KEPT)
+    chmodSync(path, 0o600)
+    assert.throws(
+      () => readKeptStudioEnvironmentId(dir, { retryDelaysMs: [1, 1, 1, 1] }),
+      /already went by a temporary id/u,
+    )
+    assert.equal(readStudioEnvironmentId(dir), temporary, 'the run keeps the one id it handed out')
   },
 )
 

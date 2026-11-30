@@ -89,11 +89,18 @@ function describe(error: unknown): string {
  */
 export function readStudioEnvironmentId(dataDir: string, options: { log?: (message: string) => void } = {}): string {
   const path = join(dataDir, STUDIO_ENVIRONMENT_FILENAME)
-  // One answer per run, whoever asks (the RPC, the web door, the tailnet):
-  // a temporary id must not differ between them.
+  const id = idOfRun(path, options.log)
+  // Given out: from now on this run goes by it, kept or not.
+  if (runOnly.has(path)) handedOut.add(path)
+  return id
+}
+
+// One answer per run, whoever asks (the RPC, the web door, the tailnet): a
+// temporary id must not differ between them.
+function idOfRun(path: string, log?: (message: string) => void): string {
   const known = idsThisRun.get(path)
   if (known) return known
-  const id = resolve(path, options.log)
+  const id = resolve(path, log)
   idsThisRun.set(path, id)
   const kept = read(path)
   if (kept.kind !== 'id' || kept.id !== id) runOnly.add(path)
@@ -103,6 +110,8 @@ export function readStudioEnvironmentId(dataDir: string, options: { log?: (messa
 const idsThisRun = new Map<string, string>()
 /** The paths whose id this run holds is its own, not the kept one. */
 const runOnly = new Set<string>()
+/** The paths whose run-only id was given to a caller: the run is bound to it. */
+const handedOut = new Set<string>()
 
 /** How long the strict read waits before each try after the first: five reads over about 1.5 s. */
 const KEPT_ID_RETRY_DELAYS_MS: readonly number[] = [100, 200, 400, 800]
@@ -115,16 +124,21 @@ function sleepSync(ms: number): void {
  * This Studio's id as kept on disk, for a step that writes it into the data
  * and for the start that refuses without it: the id `readStudioEnvironmentId`
  * gives, but never a temporary one. A file held for a moment (a scanner) is
- * read again a few times before the start is refused; an id only this run
- * holds neither answers nor fails it, and once the kept id reads, the run
- * goes by it. Throws when the file cannot be read or kept after every try,
- * so nothing is written under an id the next run would not have.
+ * read again a few times before the start is refused; a temporary id of its
+ * own tries never answers it, and once the kept id reads, the run goes by
+ * it. Throws when the file cannot be read or kept after every try, and when
+ * this run already gave a caller a temporary id (one process never goes by
+ * two ids), so nothing is written under an id the next run would not have.
  */
 export function readKeptStudioEnvironmentId(
   dataDir: string,
   options: { retryDelaysMs?: readonly number[]; beforeRetry?: () => void } = {},
 ): string {
   const path = join(dataDir, STUDIO_ENVIRONMENT_FILENAME)
+  if (handedOut.has(path))
+    throw new Error(
+      `This BuildDog already went by a temporary id (${idsThisRun.get(path)}) because ${path} could not be read, so its id is not known for good. Nothing was changed: start BuildDog again.`,
+    )
   const delays = options.retryDelaysMs ?? KEPT_ID_RETRY_DELAYS_MS
   let kept: Read = { kind: 'absent' }
   for (let attempt = 0; attempt <= delays.length; attempt += 1) {
@@ -138,7 +152,7 @@ export function readKeptStudioEnvironmentId(
       idsThisRun.delete(path)
       runOnly.delete(path)
     }
-    const id = readStudioEnvironmentId(dataDir)
+    const id = idOfRun(path)
     kept = read(path)
     if (kept.kind === 'id' && kept.id === id && !runOnly.has(path)) return id
   }
