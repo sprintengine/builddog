@@ -355,11 +355,16 @@ export function selectChatViewOfWorkspace<V extends ChatView>(
     const byWorkspaceId = new Map<WorkspaceId, ChatView>()
     for (const workspace of state.workspaces) {
       const target = chatTargetOfRecord(workspace)
-      const views = [...(byTarget.get(`${target.route ?? ''}|${target.chatId}`) ?? [])]
-      // The view at the record's address, whichever route made it (a copy
-      // and an attached record of one machine's chat share one view).
+      // Its route's views, and the view at its address whichever route made
+      // it (a copy and an attached record of one machine's chat share one
+      // view), each kept only when it is the record's (`viewIsOfRecord`: a
+      // placed view by address once the route has answered).
+      const views = (byTarget.get(`${target.route ?? ''}|${target.chatId}`) ?? []).filter((candidate) =>
+        viewIsOfRecord(candidate, workspace, addressing),
+      )
       const atAddress = byKey.get(chatViewKeyOfRecord(workspace, addressing))
-      if (atAddress && !views.includes(atAddress)) views.push(atAddress)
+      if (atAddress && !views.includes(atAddress) && viewIsOfRecord(atAddress, workspace, addressing))
+        views.push(atAddress)
       // Two views of one chat: the one a window holds, as `chatViewOfWorkspace` picks.
       const view = views.length <= 1 ? views[0] : (views.find((candidate) => held.has(candidate.key)) ?? views[0])
       if (view) byWorkspaceId.set(workspace.id, view)

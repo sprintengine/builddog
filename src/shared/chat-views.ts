@@ -144,12 +144,14 @@ export function isOwnChatView(view: Pick<ChatView, 'route' | 'environmentId'>): 
 }
 
 /**
- * Whether `view` is the view of the chat `record` stands for. A view is kept
- * at its chat's address, and two records can name one address by two routes
- * (an SSH machine's copy and a paired desktop's attached record of one
- * machine): with `addressing`, a placed view is any record's whose route
- * answered as the view's environment, with the same chat id. A waiting view,
- * or a read with no addressing, is by route and chat id.
+ * Whether `view` is the view of the chat `record` stands for. A placed view
+ * is kept at its chat's address, and two records can name one address by two
+ * routes (an SSH machine's copy and a paired desktop's attached record of one
+ * machine). So once `addressing` knows the environment the record's route
+ * answered as, a placed view is the record's exactly when it is at that
+ * address (a route repointed to another machine names another chat). A
+ * waiting view, a record whose route has not answered, or a read with no
+ * addressing, is by route and chat id.
  */
 export function viewIsOfRecord(
   view: Pick<ChatView, 'route' | 'chatId' | 'environmentId'>,
@@ -158,9 +160,9 @@ export function viewIsOfRecord(
 ): boolean {
   const target = chatTargetOfRecord(record)
   if (view.chatId !== target.chatId) return false
-  if (view.route === target.route) return true
-  if (!addressing || view.environmentId === null) return false
-  return environmentOfTarget(target, addressing) === view.environmentId
+  const environmentId = addressing && view.environmentId !== null ? environmentOfTarget(target, addressing) : null
+  if (environmentId !== null) return environmentId === view.environmentId
+  return view.route === target.route
 }
 
 /** Where views are made: this Studio's id, and the id each route last answered as. */

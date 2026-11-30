@@ -134,6 +134,24 @@ test('a placed view is every record’s whose route answered as its environment,
   assert.equal(viewIsOfRecord(view, record('chat-9'), both), false, 'this Studio’s chat of that id is another chat')
 })
 
+test('R2-4: a placed view is matched by address once the record’s route has answered, never by route alone', () => {
+  const view = viewOfRecord(
+    attached('ws-2', 'chat-9'),
+    { layoutModel: LAYOUT },
+    5,
+    addressing({ 'tailnet:desk-b': DESK_B }),
+  )
+  const OTHER = 'env-other-000000000000001'
+  // The saved route now answers as another machine: its chat-9 is another chat.
+  assert.equal(viewIsOfRecord(view, attached('ws-2', 'chat-9'), addressing({ 'tailnet:desk-b': OTHER })), false)
+  // While the route has not answered, or with no addressing, the route still tells.
+  assert.equal(viewIsOfRecord(view, attached('ws-2', 'chat-9'), addressing()), true)
+  assert.equal(viewIsOfRecord(view, attached('ws-2', 'chat-9')), true)
+  // A waiting view is by route.
+  const waiting = viewOfRecord(attached('ws-3', 'chat-8'), { layoutModel: LAYOUT }, 5, addressing())
+  assert.equal(viewIsOfRecord(waiting, attached('ws-3', 'chat-8'), addressing({ 'tailnet:desk-b': OTHER })), true)
+})
+
 test('a body’s arrangement is taken out of the record, its stamp with it', () => {
   const body = {
     ...record('ws-1'),

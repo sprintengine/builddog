@@ -77,3 +77,13 @@ test('R2-10: the active record is read again when the environment list changes',
   assert.equal(selectActiveWorkspaceId(state), 'c-1', 'now it has, as the same store state')
   listed.environments = BOTH_ROUTES
 })
+
+test('R2-4: a route repointed to another machine no longer finds the old machine’s view', () => {
+  const state = { workspaces: [attached], chatViews: [view], workspaceWindows: [primary], ownEnvironmentId: null }
+  listed.environments = [
+    { environmentId: 'env-other-000000000000001', routes: [{ kind: 'tailnet', connection: 'desk-b' }] },
+  ]
+  assert.equal(chatViewOfWorkspace(state, 'attached-1'), undefined)
+  assert.equal(selectChatViewOfWorkspace({ ...state, workspaces: [attached] }, 'attached-1'), undefined)
+  listed.environments = BOTH_ROUTES
+})
