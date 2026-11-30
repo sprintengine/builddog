@@ -21,7 +21,11 @@
   `chat_view.open {chat, windowId, activate}` opens a chat in a window by its
   address (`chat` names `chatId`, `route` and `environmentId`, null while it
   waits): the registry makes its view, with an empty layout, when there is
-  none, and its `chat_view.opened` event carries that `view`. A
+  none, and its `chat_view.opened` event carries that `view`. It is refused
+  for a chat no record stands for (`no_chat_record`) and for a window the
+  registry does not know (`unknown_window`) unless `newWindow` says the open
+  makes it. `chat_view.placed` carries `becomes` (each changed key's address,
+  and whether its view is the one kept) and the kept `views`. A
   `workspace.removed` event carries `droppedChats`, the views that went with
   the record.
 - Not additive, so the capability is renamed: a BuildDog advertises

@@ -1234,8 +1234,12 @@ carry no arrangement, and `chat_view.place` and `chat_view.forget` give a
 waiting view its address and take a forgotten machine's views out.
 `chat_view.open` opens a chat in a window by its address (or, for a machine
 that has not said its id, its route and chat id): the registry makes its view,
-with an empty layout, when there is none, and moves it otherwise. It is a
-command inside `workspace-sync-views`, which a BuildDog without it has never
+with an empty layout, when there is none, and moves it otherwise. It refuses
+an open no record here stands for (`no_chat_record`) and one into a window it
+does not know (`unknown_window`), unless the open says it makes that window
+(`newWindow`, Move to New Window). `chat_view.placed` carries the registry's
+outcome (`becomes`, `views`), which every window applies without ranking two
+views of one address itself. It is a command inside `workspace-sync-views`, which a BuildDog without it has never
 advertised, so it needs no capability or protocol change of its own; a
 `workspace.removed` event names the views that went with the record
 (`droppedChats`). That shape
