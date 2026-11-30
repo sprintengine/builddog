@@ -548,6 +548,8 @@ function down(names, options = {}) {
             .filter((prefix) => prefix && prefix !== '<no value>')
         : [],
     )
+    // Kept data is quit as on a desktop (the entry script asks the app to quit), not killed.
+    if (prefixes.size) spawnSync('docker', ['stop', '-t', '20', ...ids], { stdio: 'ignore' })
     if (ids.length) spawnSync('docker', ['rm', '-f', '-v', ...ids], { stdio: 'ignore' })
     const nets = docker(['network', 'ls', '-q', '--filter', `label=${LABEL}=${stack}`])
       .split('\n')
