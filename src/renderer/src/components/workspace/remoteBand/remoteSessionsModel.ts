@@ -378,6 +378,8 @@ export type RemoteSessionOpenSpec = {
   chatId: string
   /** The agent the pane follows first: the one asked for, else the chat's first listed; null when none is listed. */
   agent: { agentId: string; sessionId: string; title: string; cli: string | null } | null
+  /** `agent` is the one asked for (a match, a link, a row's agent line), not just the chat's first: it comes to the front. */
+  agentAsked?: boolean
   title: string
   workspaceName: string | null
   workspaceRoot: string | null
@@ -864,6 +866,7 @@ export function openSpecOfConversation(
     agent: agent
       ? { agentId: agent.remoteAgentId, sessionId: agent.sessionId, title: agent.title, cli: agent.cli }
       : null,
+    ...(agentId && agent?.remoteAgentId === agentId ? { agentAsked: true } : {}),
     title: conversation.title,
     workspaceName: conversation.title,
     workspaceRoot: conversation.workspaceRoot,

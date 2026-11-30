@@ -4049,6 +4049,18 @@ export default function WorkspaceManager() {
         ) ??
         layerIdOfChatView({ ...state, chatViews: [...state.chatViews, found] }, found) ??
         found.key
+      const held = state.chatViews.find((view) => view.key === found.key)
+      const holder = held
+        ? state.workspaceWindows.find((windowState) => windowState.chats.includes(held.key))
+        : undefined
+      // Already in this window: brought to the front here, as a click on any row is, with no round trip.
+      if (!place && holder?.id === workspaceWindowId) {
+        setActiveWorkspaceForWindow(workspaceWindowId, layerId)
+        // A chat laid out already keeps its tabs as left; only an agent asked for comes forward.
+        if (options.revealAgent && spec.agent && spec.agentAsked)
+          revealAgentTabOnMount(layerId, spec.agent.agentId, spec.agent.title)
+        return { layerId, landed: Promise.resolve(true) }
+      }
       const open = async (): Promise<boolean> => {
         let windowId =
           place === 'main-window' ? primaryWorkspaceWindowId || PRIMARY_WORKSPACE_WINDOW_ID : workspaceWindowId
@@ -4077,13 +4089,19 @@ export default function WorkspaceManager() {
           }
         }
         const landed = await opening
-        if (landed && options.revealAgent && spec.agent)
+        if (landed && options.revealAgent && spec.agent && (spec.agentAsked || !held))
           revealAgentTabOnMount(landed, spec.agent.agentId, spec.agent.title)
         return landed !== null
       }
       return { layerId, landed: open() }
     },
-    [primaryWorkspaceWindowId, registerWorkspaceWindow, setNewChatPanelState, workspaceWindowId],
+    [
+      primaryWorkspaceWindowId,
+      registerWorkspaceWindow,
+      setActiveWorkspaceForWindow,
+      setNewChatPanelState,
+      workspaceWindowId,
+    ],
   )
   const openRemoteSession = useCallback(
     (spec: RemoteSessionOpenSpec, place?: RemoteWindowPlace): string | null => {
@@ -4182,6 +4200,7 @@ export default function WorkspaceManager() {
             title: created.title,
             cli: launch.cli ?? null,
           },
+          agentAsked: true,
           title: created.title,
           workspaceName: created.title,
           workspaceRoot: launch.remoteWorkspaceRoot,

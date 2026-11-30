@@ -276,6 +276,10 @@ test('a chat a window here shows is drawn by the layer of its view; opening its 
     { route: spec.route, environmentId: spec.environmentId, chatId: spec.chatId, agent: spec.agent?.agentId },
     { route: 'ssh:build-box', environmentId: BOX_ID, chatId: 'sw2', agent: 'agent-2' },
   )
+  // Only an agent asked for is brought to the front of a chat already laid out.
+  assert.equal(spec.agentAsked, undefined)
+  assert.equal(openSpecOfConversation(byChat.get('sw2')!, 'agent-2').agentAsked, true)
+  assert.equal(openSpecOfConversation(byChat.get('sw2')!, 'agent-gone').agentAsked, undefined)
 })
 
 test('an environment followed by two routes is drawn once, from its best route', () => {
