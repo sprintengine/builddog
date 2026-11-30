@@ -256,6 +256,7 @@ test('workspaceSyncClient', async () => {
       applyChatViewsPlaced: store.applyPlaced,
       applyChatViewsForgotten: store.applyForgotten,
       applyChatViewOpened: () => {},
+      applyChatViewClosed: () => {},
       // Registry-domain applies are not what these tests exercise —
       // they assert sequencing, replay, and no-echo — so they are inert here and
       // covered by the reconciliation suite instead.
@@ -303,6 +304,7 @@ test('workspaceSyncClient', async () => {
       applyChatViewsPlaced: noop,
       applyChatViewsForgotten: noop,
       applyChatViewOpened: noop,
+      applyChatViewClosed: noop,
       ...inertRegistryApplies(),
       ...partial,
     }

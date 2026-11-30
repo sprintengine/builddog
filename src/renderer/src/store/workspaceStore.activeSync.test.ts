@@ -389,5 +389,26 @@ test('workspaceStore.activeSync', async () => {
   assert.equal(await useWorkspaceStore.getState().openWorkspaceInWindow('A', 'ssh-gone'), false)
   console.log('workspaceStore.activeSync.test.ts: a refused open says it did not open — ok')
 
+  // ── CASE 10 (chat_view.close) ─────────────────────────────────────────────
+  // The registry took a view this window shows out: it leaves the views and
+  // the window, and the window shows its own window's next chat.
+  const beforeClose = useWorkspaceStore.getState()
+  const closing = beforeClose.activeChat!
+  emitBroadcast({
+    id: 'workspace-sync-6',
+    type: 'chat_view.closed',
+    sourceWindowId: 'A',
+    sequence: 6,
+    createdAt: 6_000,
+    payload: { chat: closing },
+  })
+  await new Promise<void>((resolve) => setTimeout(resolve, 10))
+  const afterClose = useWorkspaceStore.getState()
+  assert.equal(afterClose.chatViews.some((view) => view.key === closing), false, 'the view went')
+  const windowAfterClose = afterClose.workspaceWindows.find((w) => w.id === 'A')!
+  assert.equal(windowAfterClose.chats.includes(closing), false)
+  assert.equal(afterClose.activeChat, windowAfterClose.activeChat, 'it shows a chat its window holds')
+  console.log('workspaceStore.activeSync.test.ts: a closed view leaves the window — ok')
+
   console.log('workspaceStore.activeSync.test.ts: ok')
 })

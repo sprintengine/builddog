@@ -478,6 +478,8 @@ function validateCommand(
       return validateForget(input.payload)
     case 'chat_view.open':
       return validateOpen(input.payload, state, addressing)
+    case 'chat_view.close':
+      return validateClose(input.payload, state, addressing)
     default:
       return reject('unknown_command_type', `Workspace sync command type "${input.type}" is not supported.`)
   }
@@ -866,12 +868,13 @@ function validateOpen(
     route: route ? formatEnvironmentRoute(route) : null,
     environmentId: typeof chat.environmentId === 'string' ? chat.environmentId : null,
   }
-  // Only a chat a record here stands for opens: an open sent before its
-  // chat was removed, or its machine forgotten and its records gone, would
-  // otherwise bring a view of nothing back.
+  // This Studio's own chat opens only while its record is here: an open sent
+  // before the chat was removed would otherwise bring a view of nothing back.
+  // Another machine's chat is that machine's, opened by its address whether
+  // or not a record here stands for it (a paired desktop's never has one).
   const view = chatViewToOpen(state, target, addressing)
-  if (!state.workspaces.some((record) => viewIsOfRecord(view, record, addressing)))
-    return reject('no_chat_record', `No chat here is "${view.key}"; it was removed, or its machine forgotten.`)
+  if (target.route === null && !state.workspaces.some((record) => viewIsOfRecord(view, record, addressing)))
+    return reject('no_chat_record', `No chat here is "${view.key}"; it was removed.`)
   return {
     ok: true,
     command: {
@@ -884,6 +887,18 @@ function validateOpen(
       },
     },
   }
+}
+
+function validateClose(
+  payload: Record<string, unknown>,
+  state: WorkspaceSyncState,
+  addressing: ChatViewAddressing,
+): ValidationResult {
+  const named = normalizeId(payload.chat)
+  if (!named) return reject('invalid_chat', 'Closing a chat requires its view key.')
+  const chat = currentChatViewKey(state, named, addressing)
+  if (!chat) return reject('unknown_chat_view', `Chat "${named}" is not held by any window.`)
+  return { ok: true, command: { type: 'chat_view.close', payload: { chat } } }
 }
 
 function validateRemove(payload: Record<string, unknown>): ValidationResult {
@@ -1069,6 +1084,8 @@ function eventTypeForCommand(command: WorkspaceSyncCommand): WorkspaceSyncEventT
       return 'chat_view.forgotten'
     case 'chat_view.open':
       return 'chat_view.opened'
+    case 'chat_view.close':
+      return 'chat_view.closed'
   }
 }
 

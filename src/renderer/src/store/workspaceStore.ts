@@ -125,6 +125,7 @@ import {
   type WorkspaceMovedApply,
   type WorkspacePlacementApply,
   type ChatViewOpenedApply,
+  type ChatViewClosedApply,
   type ChatViewsForgottenApply,
   type ChatViewsPlacedApply,
 } from './workspaceSyncClient'
@@ -279,6 +280,7 @@ export interface WorkspaceStore
   applyWorkspaceRemovedEvent: (workspaceId: WorkspaceId, droppedChats?: readonly ChatViewKey[]) => void
   applyChatViewsForgottenEvent: (apply: ChatViewsForgottenApply) => void
   applyChatViewOpenedEvent: (apply: ChatViewOpenedApply) => void
+  applyChatViewClosedEvent: (apply: ChatViewClosedApply) => void
   openWorkspaceInWindow: (windowId: WorkspaceWindowId, workspaceId: WorkspaceId) => Promise<boolean>
   forgetFolder: (folderPath: string) => void
   setWorkspaceHighlight: (id: WorkspaceId, highlight: Partial<WorkspaceHighlight>) => void
@@ -1750,6 +1752,13 @@ function initWorkspaceSyncClient(): void {
       applyImportedSyncEvent(() => useWorkspaceStore.getState().applyChatViewsForgottenEvent(apply)),
     applyChatViewOpened: (apply) =>
       applyImportedSyncEvent(() => useWorkspaceStore.getState().applyChatViewOpenedEvent(apply)),
+    // A detached window whose last chat closed closes, as after a place.
+    applyChatViewClosed: (apply) => {
+      const windowId = getCurrentWorkspaceWindowIdForSlice()
+      const heldChats = !windowLeftEmpty(useWorkspaceStore.getState(), windowId)
+      applyImportedSyncEvent(() => useWorkspaceStore.getState().applyChatViewClosedEvent(apply))
+      if (heldChats && windowLeftEmpty(useWorkspaceStore.getState(), windowId)) void window.api?.windowClose?.()
+    },
     applyActiveChanged: (apply: WorkspaceActiveChangedApply) =>
       applyImportedSyncEvent(() => useWorkspaceStore.getState().applyWorkspaceActiveChangedEvent(apply)),
     applyWorkspaceMoved: (apply: WorkspaceMovedApply) =>

@@ -678,6 +678,52 @@ test('Opus 9: a command naming a view by a key the registry has since changed re
   assert.equal(unknown.ok, false)
 })
 
+test('chat_view.close takes a view out of its window and the registry; refused for a view nobody has', () => {
+  const deskB = 'env-desk-b-00000000000001'
+  const paired: ChatView = { ...ownView('chat-b'), key: `${deskB}:chat-b`, route: 'tailnet:desk-b', environmentId: deskB }
+  const registry = createWorkspaceRegistryService({
+    addressing: testChatViewAddressing({ 'tailnet:desk-b': deskB }),
+    store: createInMemoryWorkspaceRegistryStore({
+      ...emptyWorkspaceRegistryFile(1),
+      revision: 1,
+      chatViews: [ownView('ws-one'), paired],
+      workspaceWindows: [
+        { ...emptyWorkspaceRegistryFile(1).workspaceWindows[0]!, chats: [k('ws-one')], activeChat: k('ws-one') },
+        {
+          ...emptyWorkspaceRegistryFile(1).workspaceWindows[0]!,
+          id: 'w2',
+          kind: 'detached',
+          chats: [paired.key],
+          activeChat: paired.key,
+        },
+      ],
+      activeChat: paired.key,
+    }),
+    now: () => 1234,
+  })
+  const service = createWorkspaceSyncService({ registry, now: () => 1234 })
+  const close = (chat: string) =>
+    service.dispatch({ sourceWindowId: 'w2', command: { type: 'chat_view.close', payload: { chat } } })
+
+  const closed = close(paired.key)
+  assert.equal(closed.ok, true, closed.ok ? '' : closed.reason)
+  assert.equal(closed.ok && closed.event.type, 'chat_view.closed')
+  assert.deepEqual(
+    registry.getState().chatViews.map((view) => view.key),
+    [k('ws-one')],
+  )
+  // Its detached window held nothing else, and went, as one whose last chat moves out does.
+  assert.deepEqual(
+    service.getSnapshot().state.workspaceWindows.map((each) => each.id),
+    ['primary'],
+  )
+  assert.notEqual(service.getSnapshot().state.activeChat, paired.key)
+
+  const again = close(paired.key)
+  assert.equal(again.ok, false)
+  assert.equal(!again.ok && again.reason, 'unknown_chat_view')
+})
+
 test('two records naming one address by two routes share its view: each is held by it, and it goes with the last', () => {
   // One machine both paired (tailnet:desk-b) and saved over SSH (ssh:box1):
   // its chat c-1 has an attached record here and an SSH copy, and one view.
@@ -851,7 +897,7 @@ test('a chat with no view opens by its address: the registry makes its view in t
   assert.equal(!bad.ok && bad.reason, 'invalid_route')
 })
 
-test('R2-5: an open whose chat no record here stands for is refused: removed, or its machine forgotten', () => {
+test('R2-5: an open of this Studio’s removed chat is refused; another machine’s chat opens by its address alone', () => {
   const ssh = 'env-box1-0000000000000001'
   const record = (id: string, extra: Partial<Workspace> = {}): Workspace =>
     ({
@@ -893,10 +939,16 @@ test('R2-5: an open whose chat no record here stands for is refused: removed, or
   assert.equal(removed.ok, false)
   assert.equal(!removed.ok && removed.reason, 'no_chat_record')
 
-  // The SSH machine forgotten and its copies gone: a stale open brings nothing back.
-  assert.equal(service.removeWorkspace('c-1', 'ui').ok, true)
-  const forgotten = open({ chatId: 'c-1', route: 'ssh:box1' })
-  assert.equal(forgotten.ok, false)
-  assert.equal(!forgotten.ok && forgotten.reason, 'no_chat_record')
   assert.deepEqual(registry.getState().chatViews, [])
+
+  // Another machine's chat is that machine's: it opens at its address with
+  // no record here (a paired desktop's chat never has one; an SSH machine's
+  // once its copies go, design-environments PR 3c-5).
+  assert.equal(service.removeWorkspace('c-1', 'ui').ok, true)
+  const elsewhere = open({ chatId: 'c-1', route: 'ssh:box1' })
+  assert.equal(elsewhere.ok, true, elsewhere.ok ? '' : elsewhere.reason)
+  assert.deepEqual(
+    registry.getState().chatViews.map((view) => view.key),
+    [`${ssh}:c-1`],
+  )
 })

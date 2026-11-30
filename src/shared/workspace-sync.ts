@@ -154,6 +154,13 @@ export type WorkspaceSyncCommand =
         newWindow?: true
       }
     }
+  // Take a chat's view out of its window, and so out of the registry: every
+  // view is in one window. Its arrangement goes with it; opening the chat
+  // again makes a new view, laid out from its conversations.
+  | {
+      type: 'chat_view.close'
+      payload: { chat: ChatViewKey }
+    }
   // A machine was forgotten on purpose (an SSH machine removed, a pairing
   // undone, a distribution turned off): its views go. Never sent because a
   // route dropped out of a list, which a failed listing would do.
@@ -282,6 +289,7 @@ export type WorkspaceSyncEventType =
   | 'chat_view.placed'
   | 'chat_view.forgotten'
   | 'chat_view.opened'
+  | 'chat_view.closed'
 
 // The closed event extends the close command payload with the ids the service
 // actually routed to the fallback window. The source renderer already knows the
@@ -350,6 +358,7 @@ export type WorkspaceSyncEvent =
       Extract<WorkspaceSyncCommand, { type: 'chat_view.forget' }>['payload']
     >
   | WorkspaceSyncBaseEvent<'chat_view.opened', ChatViewOpenedEventPayload>
+  | WorkspaceSyncBaseEvent<'chat_view.closed', Extract<WorkspaceSyncCommand, { type: 'chat_view.close' }>['payload']>
 
 /**
  * A place as every window applies it: what the registry decided, so no
@@ -510,6 +519,9 @@ function applyWorkspaceSyncEventInPlace(state: WorkspaceSyncState, event: Worksp
       break
     case 'chat_view.opened':
       openChatView(state, event.payload, event.createdAt)
+      break
+    case 'chat_view.closed':
+      closeChatView(state, event.payload.chat, event.createdAt)
       break
   }
 }
@@ -815,6 +827,23 @@ export function openChatView(
   } else if (!target.activeChat) {
     target.activeChat = view.key
   }
+  normalizeWorkspaceAssignments(state, timestamp)
+}
+
+/**
+ * Take a view out: from the views and from its window. A window whose active
+ * chat it was shows its first chat; a detached window left with none goes,
+ * as one whose last chat moved out does.
+ */
+export function closeChatView(state: ViewArrangementState, key: ChatViewKey, timestamp: number): void {
+  if (!findChatView(state, key)) return
+  state.chatViews = state.chatViews.filter((view) => view.key !== key)
+  for (const windowState of state.workspaceWindows) {
+    if (!windowState.chats.includes(key)) continue
+    windowState.chats = windowState.chats.filter((candidate) => candidate !== key)
+    if (windowState.activeChat === key) windowState.activeChat = windowState.chats[0] ?? null
+  }
+  if (state.activeChat === key) state.activeChat = null
   normalizeWorkspaceAssignments(state, timestamp)
 }
 

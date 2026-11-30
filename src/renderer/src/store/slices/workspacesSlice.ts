@@ -9,6 +9,7 @@ import { hasSnooze, snoozeWorkspacePatch, wakeSnoozedWorkspacePatch } from '../.
 import type { WorkspaceFieldsPatch } from '../../../../shared/workspace-sync'
 import {
   dropViewsOfRemovedRecords,
+  closeChatView,
   forgetChatViews,
   normalizeWindowChats,
   applyChatViewPlacement,
@@ -47,6 +48,7 @@ import { releaseWorktreeEntriesOwnedBy } from './worktreesSlice'
 import {
   workspaceSyncClient,
   type ChatViewOpenedApply,
+  type ChatViewClosedApply,
   type ChatViewsForgottenApply,
   type ChatViewsPlacedApply,
   type WorkspaceActiveChangedApply,
@@ -315,6 +317,8 @@ interface WorkspacesSliceActions {
   applyChatViewsForgottenEvent: (apply: ChatViewsForgottenApply) => void
   /** The registry opened a chat in a window (`chat_view.opened`). */
   applyChatViewOpenedEvent: (apply: ChatViewOpenedApply) => void
+  /** The registry took a chat's view out of its window (`chat_view.closed`). */
+  applyChatViewClosedEvent: (apply: ChatViewClosedApply) => void
   /**
    * Open a record's chat in a window, in front: moved there when another
    * window holds its view, and asked of the registry (`chat_view.open`) when
@@ -1198,6 +1202,20 @@ export function createWorkspacesSlice(
             (windowState) => windowState.id === getCurrentWorkspaceWindowIdForSlice(),
           )
           state.activeChat = !own || (shown !== null && own.chats.includes(shown)) ? shown : own.activeChat
+        }
+        normalizeWindowAssignments(state)
+      }),
+
+    applyChatViewClosedEvent: ({ chat, createdAt }) =>
+      set((state) => {
+        const shown = state.activeChat
+        closeChatView(state, chat, createdAt)
+        // This window shows its own window's active chat when the closed one was in front here.
+        if (shown === chat) {
+          const own = state.workspaceWindows.find(
+            (windowState) => windowState.id === getCurrentWorkspaceWindowIdForSlice(),
+          )
+          state.activeChat = own?.activeChat ?? null
         }
         normalizeWindowAssignments(state)
       }),
