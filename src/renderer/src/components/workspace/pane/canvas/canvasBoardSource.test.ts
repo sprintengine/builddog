@@ -104,9 +104,14 @@ afterEach(() => {
   state.workspaces = []
 })
 
-test('a chat with a remote origin reads its boards from that machine', async () => {
-  expect(canvasBoardSourceOf({ remoteOrigin: origin })).toEqual(paired)
-  expect(canvasBoardSourceOf({ remoteOrigin: null })).toEqual({ kind: 'here' })
+test('a paired chat reads its boards from that machine, by its address; every other chat here', async () => {
+  expect(
+    canvasBoardSourceOf({ environment: { route: 'tailnet:conn-1', name: 'mac-mini' }, chatId: 'far-chat' }),
+  ).toEqual(paired)
+  expect(canvasBoardSourceOf({ environment: null, chatId: 'chat-1' })).toEqual({ kind: 'here' })
+  expect(canvasBoardSourceOf({ environment: { route: 'ssh:build-box', name: 'build-box' }, chatId: 'c' })).toEqual({
+    kind: 'here',
+  })
   stand.listPairedBoards.mockResolvedValue({
     ok: true,
     allBoards: true,

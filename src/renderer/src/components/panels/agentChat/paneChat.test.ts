@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest'
 
 import { environmentConversationTransport } from './environmentChat'
-import { paneChatOfPairedTab, paneChatOfRecord } from './paneChat'
+import { paneChatOfPairedTab, paneChatOfRecord, paneReachOf } from './paneChat'
 
 // Every chat pane is given its chat by where it lives. A record here names its
 // chat on this computer, an SSH machine or a WSL distribution; a paired chat's
@@ -40,4 +40,38 @@ test("a paired chat's tab names its chat on that machine, read off that machine'
   })
   expect(paneChatOfPairedTab({ connectionId: 'connection', remoteWorkspaceId: 'far-chat' })).toBeNull()
   expect(paneChatOfPairedTab(undefined)).toBeNull()
+})
+
+test("a paired chat's attached record names that machine and its chat there", () => {
+  const origin = {
+    connectionId: 'connection',
+    machineName: 'mac-mini',
+    workspaceId: 'far-project',
+    workspaceName: 'demo-app',
+    workspaceRoot: '/Users/dev/demo-app',
+    sessionId: 'conversation:far-chat:far-agent',
+  }
+  const chat = paneChatOfRecord({ id: 'attached', environment: undefined, remoteOrigin: origin })
+  expect(chat).toEqual({ environment: { route: 'tailnet:connection', name: 'mac-mini' }, chatId: 'far-chat' })
+})
+
+test('what opens beside a chat is read off its address, for all four kinds', () => {
+  expect(paneReachOf({ environment: null })).toEqual({ machine: null, files: true, terminal: {} })
+  // An SSH machine's Files and Git are asked there; its server runs no terminals.
+  expect(paneReachOf({ environment: { route: 'ssh:build-box', name: 'dev@build-box' } })).toEqual({
+    machine: 'dev@build-box',
+    files: true,
+    terminal: null,
+  })
+  // A WSL distribution's terminals are this computer's `wsl.exe`, picked by its route.
+  expect(paneReachOf({ environment: { route: 'wsl:Ubuntu', name: 'WSL: Ubuntu' } })).toEqual({
+    machine: 'WSL: Ubuntu',
+    files: true,
+    terminal: { hostId: 'wsl:Ubuntu' },
+  })
+  expect(paneReachOf({ environment: { route: 'tailnet:connection', name: 'mac-mini' } })).toEqual({
+    machine: 'mac-mini',
+    files: false,
+    terminal: null,
+  })
 })
