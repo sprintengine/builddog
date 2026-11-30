@@ -1,7 +1,6 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useState } from 'react'
 
-import type { Workspace } from '../../../../../../shared/workspace'
-import { canvasBoardSourceOf, listCanvasBoards } from '../canvas/canvasBoardSource'
+import { listCanvasBoards, usePaneCanvasSource } from '../canvas/canvasBoardSource'
 
 /**
  * How many boards the Canvases row can say the chat's project has, on whichever
@@ -9,19 +8,9 @@ import { canvasBoardSourceOf, listCanvasBoards } from '../canvas/canvasBoardSour
  * (a board opened, or one an agent touched). Null until it is read, and for a
  * list that could not be: the row then says no number rather than a wrong one.
  */
-export function useCanvasBoardCount(
-  workspace: Pick<Workspace, 'id' | 'remoteOrigin'> | null,
-  enabled: boolean,
-  version: string,
-): number | null {
+export function useCanvasBoardCount(workspaceId: string | null, enabled: boolean, version: string): number | null {
   const [count, setCount] = useState<number | null>(null)
-  const origin = workspace?.remoteOrigin
-  const originKey = origin ? JSON.stringify(origin) : ''
-  const source = useMemo(
-    () => canvasBoardSourceOf(originKey ? { remoteOrigin: JSON.parse(originKey) as Workspace['remoteOrigin'] } : null),
-    [originKey],
-  )
-  const workspaceId = workspace?.id ?? null
+  const source = usePaneCanvasSource(workspaceId ?? '')
   useEffect(() => {
     if (!enabled || !workspaceId) {
       setCount(null)

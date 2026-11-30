@@ -19,6 +19,7 @@ const DISK: Record<string, { name: string; isDir: boolean }[]> = {
   ],
   [`${ROOT}/remote`]: [{ name: 'deploy.sh', isDir: false }],
   [`${ROOT}/local`]: [{ name: 'notes.md', isDir: false }],
+  'ssh://machine-1/home/dev/proj': [{ name: 'provision.sh', isDir: false }],
 }
 // The slow folder's listing waits on this until the test lets it land.
 let releaseRemote: (() => void) | null = null
@@ -133,7 +134,7 @@ test('a folder that lists quickly simply opens', async () => {
   expect(document.querySelector('[aria-label="Loading folder"]')).toBeNull()
 })
 
-test('a chat on an SSH machine says its folder is on that machine, and offers no folder of this computer', async () => {
+test('a chat on an SSH machine has its folder read on that machine, and offers no folder of this computer', async () => {
   const workspaceId = useWorkspaceStore.getState().addWorkspace(template, {
     name: 'Proj',
     folderPath: 'ssh://machine-1/home/dev/proj',
@@ -157,7 +158,8 @@ test('a chat on an SSH machine says its folder is on that machine, and offers no
   )
   await settle()
 
-  expect(host.textContent).toContain("This chat's folder is on dev@build-box and can't be browsed from here.")
+  expect(host.textContent).toContain('provision.sh')
+  expect(host.textContent).not.toContain("can't be browsed from here")
   expect(host.textContent).not.toContain('No folder open')
   const buttons = Array.from(host.querySelectorAll('button')).map((button) => button.textContent?.trim())
   expect(buttons).not.toContain('Open folder')

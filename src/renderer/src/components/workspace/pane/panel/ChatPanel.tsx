@@ -135,7 +135,7 @@ export function ChatPanel({ underStrip = false, ...openNow }: ChatPanelProps) {
   const gitEnabled = selectModuleEnabled(moduleOverrides, 'git')
   const canvasEnabled = selectModuleEnabled(moduleOverrides, 'canvas')
   const boardCount = useCanvasBoardCount(
-    workspace,
+    workspaceId,
     canvasEnabled,
     `${tabs.filter((tab) => tab.kind === 'canvas').length}:${activity?.rows.find((row) => row.kind === 'canvas')?.meta ?? ''}`,
   )
@@ -146,7 +146,7 @@ export function ChatPanel({ underStrip = false, ...openNow }: ChatPanelProps) {
   // desktop's files and terminals are its own: its changes come from there,
   // where it reads them for this window (`conversation-changes`); an older one
   // keeps the row as its count.
-  const reach = usePaneReach(workspaceId)
+  const reach = usePaneReach(workspaceId, agentId)
   const farMachine = reach.machine ? shortMachineName(reach.machine) : null
   const onFarMachine = farMachine ? `On ${farMachine}` : null
   const pairedChanges = usePairedChanges(workspaceId, reach.files ? null : agentId)

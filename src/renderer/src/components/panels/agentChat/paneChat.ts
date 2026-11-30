@@ -8,6 +8,7 @@ import { wslHostId, type ExecutionHostId } from '../../../../../shared/execution
 import type { Workspace } from '../../../../../shared/workspace'
 import { remoteOriginChatWorkspaceId } from '../../workspace/remoteBand/remoteSessionsModel'
 import { environmentTargetOf } from './environmentChat'
+import { useRemoteChat } from './remoteChatRegistry'
 
 // The chat a pane shows, by where it lives: the environment whose Studio holds
 // it and its id there. Every chat pane (this computer's, an SSH machine's, a
@@ -94,10 +95,20 @@ export function paneReachOf(chat: Pick<PaneChat, 'environment'>): PaneReach {
   return { machine, files: false, terminal: null }
 }
 
-/** What this window opens beside the chat a pane belongs to. */
-export function usePaneReach(workspaceId: string): PaneReach {
+/**
+ * What this window opens beside the chat a pane belongs to. Given the agent in
+ * view, a chat its pane follows on a paired desktop's list (`remoteChatRegistry`)
+ * is that desktop's, whatever record holds its tab.
+ */
+export function usePaneReach(workspaceId: string, agentId: string | null = null): PaneReach {
   const chat = usePaneChat(workspaceId)
-  return useMemo(() => paneReachOf(chat), [chat])
+  const listed = useRemoteChat(workspaceId, agentId)
+  const connectionId = listed?.key.connectionId ?? null
+  const machineName = listed?.machineName ?? ''
+  return useMemo(
+    () => paneReachOf(connectionId ? { environment: pairedTarget({ id: connectionId, machineName }) } : chat),
+    [chat, connectionId, machineName],
+  )
 }
 
 /** What a paired chat's tab saves to follow it (`MESH_CONVERSATION_COMPONENT`). */
