@@ -49,6 +49,7 @@ import {
   NEW_AGENT_TAB_COMPONENT,
   consumePendingAgentFlash,
   ensureStandInPane,
+  layoutSeededFromAgents,
   holdsMeshConversationPane,
   registerModel,
   removeGitConflictTab,
@@ -597,16 +598,38 @@ function WorkspaceLayoutBody({
   const [renameValue, setRenameValue] = useState('')
   const [tabMenu, setTabMenu] = useState<TabMenuState | null>(null)
 
+  // A layout seeded at this first mount, written back once (below).
+  const seededLayoutRef = useRef<IJsonModel | null>(null)
   if (!modelRef.current) {
     // Mounted only once the workspace has a layout (`WorkspaceLayout` above),
     // and built once; the empty model covers the render in which the layout
-    // is removed, before the parent unmounts this body.
-    modelRef.current = Model.fromJson(layoutModel ?? EMPTY_LAYOUT_MODEL)
+    // is removed, before the parent unmounts this body. A view the registry
+    // made with no tab and no window has laid out yet (a chat opened here
+    // first, `chat_view.open`: its layout stamp is 0) is laid out with its
+    // record's agents, so it opens on its conversations; only a chat with no
+    // agent gets the New chat floor below. A layout a window emptied keeps
+    // that floor. A stand-in has its own floor, its chat's pane.
+    const current = useWorkspaceStore.getState()
+    const record = current.workspaces.find((workspace) => workspace.id === workspaceId)
+    const neverLaidOut = selectChatViewOfWorkspace(current, workspaceId)?.layoutEditedAt === 0
+    const seeded =
+      record && !record.remoteOrigin && neverLaidOut
+        ? layoutSeededFromAgents(layoutModel ?? EMPTY_LAYOUT_MODEL, record.agents ?? {})
+        : null
+    seededLayoutRef.current = seeded
+    modelRef.current = Model.fromJson(seeded ?? layoutModel ?? EMPTY_LAYOUT_MODEL)
     // Applied to EVERY model, not just newly-built ones: a persisted layout
     // carries its own `global` block. The splitter's width and grab area are
     // CSS (`--fl-splitter-size` in index.css), not model attributes.
     modelRef.current.doAction(Actions.updateModelAttributes({ tabEnableRename: false }))
   }
+
+  useEffect(() => {
+    const seeded = seededLayoutRef.current
+    if (!seeded) return
+    seededLayoutRef.current = null
+    updateLayout(workspaceId, seeded)
+  }, [updateLayout, workspaceId])
 
   useEffect(() => {
     logPerfEvent('WorkspaceLayout', 'workspace-layout-mounted', { workspaceId })
