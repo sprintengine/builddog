@@ -112,7 +112,10 @@ export function layerChatAddressOf(
   const record = state.workspaces.find((workspace) => workspace.id === layerId)
   const chat = view ?? (record ? chatTargetOfRecord(record) : null)
   if (!chat) return null
-  return chatAddressIn(view?.environmentId ?? null, chat.chatId) ?? chatAddressOn(chat.route, chat.chatId, windowEnvironmentIds())
+  return (
+    chatAddressIn(view?.environmentId ?? null, chat.chatId) ??
+    chatAddressOn(chat.route, chat.chatId, windowEnvironmentIds())
+  )
 }
 
 /**

@@ -870,7 +870,8 @@ export function currentChatViewKey(
   // Still waiting here, on a route that answered as the address's environment.
   const waiting = state.chatViews.find((view) => {
     if (view.environmentId !== null) return false
-    const environmentId = view.route === null ? addressing.ownEnvironmentId() : addressing.environmentOfRoute(view.route)
+    const environmentId =
+      view.route === null ? addressing.ownEnvironmentId() : addressing.environmentOfRoute(view.route)
     return environmentId !== null && chatViewKeyOf({ ...view, environmentId }) === key
   })
   return waiting?.key ?? null

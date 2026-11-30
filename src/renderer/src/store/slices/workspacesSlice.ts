@@ -1693,8 +1693,7 @@ export function createWorkspacesSlice(
         // Standard/dev templates: when a seed renames the lone tab or swaps it
         // for a terminal, apply that transform.
         const standardLayout =
-          options?.seedAgent &&
-          (options.seedAgent.tabName || options.seedAgent.terminal)
+          options?.seedAgent && (options.seedAgent.tabName || options.seedAgent.terminal)
             ? applySoloChatSeed(templateLayout, options.seedAgent)
             : templateLayout
         const newWorkspace: Workspace = {

@@ -22,13 +22,10 @@ vi.mock('./remoteBand/listedChatAgents', async () => {
   return {
     listedAgentsOfChat: () => [...listed.agents],
     useListedAgentsOfChat: (route: string | null) => {
-      const key = React.useSyncExternalStore(
-        (listener: () => void) => {
-          listed.listeners.add(listener)
-          return () => listed.listeners.delete(listener)
-        },
-        read,
-      )
+      const key = React.useSyncExternalStore((listener: () => void) => {
+        listed.listeners.add(listener)
+        return () => listed.listeners.delete(listener)
+      }, read)
       return React.useMemo(() => (route ? (JSON.parse(key) as typeof listed.agents) : []), [key, route])
     },
   }
@@ -224,7 +221,13 @@ function savedTabs(layerId = 'w1'): JsonTab[] {
 
 const paneOnto = (remoteWorkspaceId: string, remoteAgentId: string, title: string): JsonTab => ({
   type: 'tab',
-  ...modules.mesh.meshConversationTab({ connectionId: 'c1', machineName: 'mac-mini', remoteWorkspaceId, remoteAgentId, title }),
+  ...modules.mesh.meshConversationTab({
+    connectionId: 'c1',
+    machineName: 'mac-mini',
+    remoteWorkspaceId,
+    remoteAgentId,
+    title,
+  }),
 })
 
 test("a view at a paired address heals a pane following its own chat into that chat's agent tab, once", async () => {

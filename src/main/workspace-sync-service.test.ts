@@ -631,7 +631,10 @@ test('Opus 9: a command naming a view by a key the registry has since changed re
   known[route] = deskB
   const early = service.dispatch({
     sourceWindowId: 'primary',
-    command: { type: 'workspace.update_layout', payload: { chat: `${deskB}:chat-c`, layoutModel: layout, editedAt: 5 } },
+    command: {
+      type: 'workspace.update_layout',
+      payload: { chat: `${deskB}:chat-c`, layoutModel: layout, editedAt: 5 },
+    },
   })
   assert.equal(early.ok, true, early.ok ? '' : early.reason)
   assert.equal(early.ok && early.event.type === 'workspace.layout_updated' && early.event.payload.chat, other.key)
@@ -665,10 +668,7 @@ test('Opus 9: a command naming a view by a key the registry has since changed re
     },
   })
   assert.equal(moved.ok, true, moved.ok ? '' : moved.reason)
-  assert.deepEqual(
-    service.getSnapshot().state.workspaceWindows.find((each) => each.id === 'w2')?.chats,
-    [address],
-  )
+  assert.deepEqual(service.getSnapshot().state.workspaceWindows.find((each) => each.id === 'w2')?.chats, [address])
 
   // A key that names no chat here is still refused.
   const unknown = service.dispatch({
@@ -694,7 +694,12 @@ test('a create of a record standing for another machine’s chat is refused: tha
     agents: {},
     worktreeState: { containerPath: null, entries: {}, updatedAt: null },
     createdAt: 1,
-    remoteOrigin: { connectionId: 'desk-b', machineName: 'mac-mini', workspaceId: 'c-1', sessionId: 'conversation:c-1:a-1' },
+    remoteOrigin: {
+      connectionId: 'desk-b',
+      machineName: 'mac-mini',
+      workspaceId: 'c-1',
+      sessionId: 'conversation:c-1:a-1',
+    },
   }
   const created = service.dispatch({
     sourceWindowId: 'primary',
@@ -711,7 +716,12 @@ test('a create of a record standing for another machine’s chat is refused: tha
 
 test('chat_view.close takes a view out of its window and the registry; refused for a view nobody has', () => {
   const deskB = 'env-desk-b-00000000000001'
-  const paired: ChatView = { ...ownView('chat-b'), key: `${deskB}:chat-b`, route: 'tailnet:desk-b', environmentId: deskB }
+  const paired: ChatView = {
+    ...ownView('chat-b'),
+    key: `${deskB}:chat-b`,
+    route: 'tailnet:desk-b',
+    environmentId: deskB,
+  }
   const registry = createWorkspaceRegistryService({
     addressing: testChatViewAddressing({ 'tailnet:desk-b': deskB }),
     store: createInMemoryWorkspaceRegistryStore({

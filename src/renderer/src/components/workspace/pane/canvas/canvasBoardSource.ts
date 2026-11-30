@@ -317,13 +317,11 @@ async function continuePaired(
   )
   if (!created.ok) return canvasFail('forbidden', created.message)
   // The chat is that machine's: opened here by its address, in this window.
-  const chat = await useWorkspaceStore
-    .getState()
-    .openChatInWindow(getCurrentWorkspaceWindowIdForSlice(), {
-      chatId: created.workspaceId,
-      route: pairedTarget({ id: source.connectionId, machineName: source.machineName }).route,
-      environmentId: null,
-    })
+  const chat = await useWorkspaceStore.getState().openChatInWindow(getCurrentWorkspaceWindowIdForSlice(), {
+    chatId: created.workspaceId,
+    route: pairedTarget({ id: source.connectionId, machineName: source.machineName }).route,
+    environmentId: null,
+  })
   // Made all the same, and listed with that machine's chats.
   if (!chat) {
     return canvasFail('forbidden', `The chat started on ${source.machineName}, but it did not open here.`)

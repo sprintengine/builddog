@@ -4043,7 +4043,10 @@ export default function WorkspaceManager() {
       const state = useWorkspaceStore.getState()
       const found = chatViewToOpen(state, chat, windowAddressing(state))
       const layerId =
-        layerIdOfChatView(state, state.chatViews.find((view) => view.key === found.key)) ??
+        layerIdOfChatView(
+          state,
+          state.chatViews.find((view) => view.key === found.key),
+        ) ??
         layerIdOfChatView({ ...state, chatViews: [...state.chatViews, found] }, found) ??
         found.key
       const open = async (): Promise<boolean> => {
@@ -4167,17 +4170,26 @@ export default function WorkspaceManager() {
       // it, whatever kind of machine it is (`chat_view.open`), on the agent it
       // started with.
       closeNewChatPanel()
-      const { landed } = openEnvironmentChatAt({
-        route: launch.route,
-        machineName: launch.machineName,
-        chatId: created.workspaceId,
-        environmentId: null,
-        agent: { agentId: created.agentId, sessionId: remoteSessionId, title: created.title, cli: launch.cli ?? null },
-        title: created.title,
-        workspaceName: created.title,
-        workspaceRoot: launch.remoteWorkspaceRoot,
-        repository: launch.remoteRepository,
-      }, undefined, { revealAgent: true })
+      const { landed } = openEnvironmentChatAt(
+        {
+          route: launch.route,
+          machineName: launch.machineName,
+          chatId: created.workspaceId,
+          environmentId: null,
+          agent: {
+            agentId: created.agentId,
+            sessionId: remoteSessionId,
+            title: created.title,
+            cli: launch.cli ?? null,
+          },
+          title: created.title,
+          workspaceName: created.title,
+          workspaceRoot: launch.remoteWorkspaceRoot,
+          repository: launch.remoteRepository,
+        },
+        undefined,
+        { revealAgent: true },
+      )
       started()
       if (!(await landed))
         showToast({
@@ -4186,7 +4198,7 @@ export default function WorkspaceManager() {
           description: appCopy.workspace.workspaceManager.findItInTheSidebar(created.title),
         })
     },
-    [addWorkspace, closeNewChatPanel, openWorkspaceInWindow, workspaceWindowId],
+    [closeNewChatPanel, openEnvironmentChatAt],
   )
 
   // Optional workspaceId targets a single workspace's panel. The mode-scoped

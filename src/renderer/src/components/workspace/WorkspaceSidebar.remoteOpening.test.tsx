@@ -195,7 +195,10 @@ test('WorkspaceSidebar.remoteOpening', async () => {
   }
   const render = (activeWorkspaceId: string) =>
     act(() => {
-      useWorkspaceStore.setState({ workspaces: props(activeWorkspaceId).workspaces, chatViews: (props(activeWorkspaceId).workspaces as SeedRecord[]).map((record) => seedViewOf(record)) } as never)
+      useWorkspaceStore.setState({
+        workspaces: props(activeWorkspaceId).workspaces,
+        chatViews: (props(activeWorkspaceId).workspaces as SeedRecord[]).map((record) => seedViewOf(record)),
+      } as never)
       serveWindowChats(window.api, props(activeWorkspaceId).workspaces)
       root.render(
         React.createElement(

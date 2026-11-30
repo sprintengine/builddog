@@ -32,9 +32,8 @@ const noSubscription = () => () => undefined
  * null route. The same array while the list names the same agents.
  */
 export function useListedAgentsOfChat(route: string | null, chatId: string): readonly ListedChatAgent[] {
-  const key = useSyncExternalStore(
-    route && chatSourcesAvailable() ? onFollowedEnvironmentChats : noSubscription,
-    () => (route && chatSourcesAvailable() ? JSON.stringify(listedAgentsOfChat(route, chatId)) : ''),
+  const key = useSyncExternalStore(route && chatSourcesAvailable() ? onFollowedEnvironmentChats : noSubscription, () =>
+    route && chatSourcesAvailable() ? JSON.stringify(listedAgentsOfChat(route, chatId)) : '',
   )
   return useMemo(() => (key === '' || key === '[]' ? NONE : (JSON.parse(key) as ListedChatAgent[])), [key])
 }

@@ -1570,8 +1570,7 @@ function WorkspaceSidebar({
     (state) => state.workspaceWindows.find((windowState) => windowState.id === workspaceWindowId)?.activeChat ?? null,
   )
   const drawnRemote = useMemo(
-    () =>
-      drawnEnvironmentRows(environmentRows, settledRows, newChatOpen ? null : windowActiveChat, activeWorkspaceId),
+    () => drawnEnvironmentRows(environmentRows, settledRows, newChatOpen ? null : windowActiveChat, activeWorkspaceId),
     [environmentRows, settledRows, newChatOpen, windowActiveChat, activeWorkspaceId],
   )
   // When each of this window's own chats was last written to.
@@ -1827,10 +1826,7 @@ function WorkspaceSidebar({
   // A header founded by another environment's chats: the first of them names the project there.
   const remoteNewChatOfGroup = (group: FolderGroup | undefined) =>
     group?.remote ? remoteNewChatTargetOf(group.remoteRows[0]) : null
-  const renameRemoteChat = (
-    target: RemoteChatTarget & Pick<RemoteConversation, 'layerId'>,
-    typed: string,
-  ) => {
+  const renameRemoteChat = (target: RemoteChatTarget & Pick<RemoteConversation, 'layerId'>, typed: string) => {
     const name = typed.trim()
     if (!name || name === target.title) return
     // A chat attached here takes the name here too once its machine took it,
@@ -2302,9 +2298,7 @@ function WorkspaceSidebar({
         {
           starred: false,
           front:
-            chatListView !== 'status' &&
-            conversation.layerId !== null &&
-            conversation.layerId === frontWorkspaceId,
+            chatListView !== 'status' && conversation.layerId !== null && conversation.layerId === frontWorkspaceId,
         },
         {
           activity: remoteRowActivity(conversation),
@@ -3012,10 +3006,7 @@ function WorkspaceSidebar({
     const rowKey = `${options?.keyPrefix ?? ''}remote-session-${conversation.key}`
     const open = () => onOpenRemoteSession?.(openSpecOfConversation(conversation))
     // The record here that holds the chat is the window's chat in front: the row is the current one.
-    const active =
-      !globalSurfaceActive &&
-      conversation.layerId !== null &&
-      conversation.layerId === activeWorkspaceId
+    const active = !globalSurfaceActive && conversation.layerId !== null && conversation.layerId === activeWorkspaceId
     const needsAttention = conversation.activity === 'needs-input'
     const unseenDone = !needsAttention && !active && remoteRowFinishUnseen(conversation, now)
     const scheduledAgentId = conversation.scheduledAgentId

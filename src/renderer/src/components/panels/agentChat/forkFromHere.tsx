@@ -358,13 +358,11 @@ async function openPairedFork(input: {
         remoteAgentId: input.agentId,
       })
   if (!placed) {
-    const opened = await useWorkspaceStore
-      .getState()
-      .openChatInWindow(getCurrentWorkspaceWindowIdForSlice(), {
-        chatId: remote.workspaceId,
-        route: pairedRoute(remote.connectionId),
-        environmentId: null,
-      })
+    const opened = await useWorkspaceStore.getState().openChatInWindow(getCurrentWorkspaceWindowIdForSlice(), {
+      chatId: remote.workspaceId,
+      route: pairedRoute(remote.connectionId),
+      environmentId: null,
+    })
     if (!opened) {
       showToast({
         tone: 'neutral',

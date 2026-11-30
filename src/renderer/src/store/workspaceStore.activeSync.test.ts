@@ -404,7 +404,11 @@ test('workspaceStore.activeSync', async () => {
   })
   await new Promise<void>((resolve) => setTimeout(resolve, 10))
   const afterClose = useWorkspaceStore.getState()
-  assert.equal(afterClose.chatViews.some((view) => view.key === closing), false, 'the view went')
+  assert.equal(
+    afterClose.chatViews.some((view) => view.key === closing),
+    false,
+    'the view went',
+  )
   const windowAfterClose = afterClose.workspaceWindows.find((w) => w.id === 'A')!
   assert.equal(windowAfterClose.chats.includes(closing), false)
   assert.equal(afterClose.activeChat, windowAfterClose.activeChat, 'it shows a chat its window holds')

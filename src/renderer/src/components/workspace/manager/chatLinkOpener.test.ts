@@ -121,7 +121,10 @@ test("another machine's chat has opened only once its view is in this window", a
   const calls: string[] = []
   const { deps } = harness({}, { remote: [remoteChoice(MINI, 'rw1', 'mac-mini', calls, false)] })
   const said: string[] = []
-  assert.equal(await openChatLink(link(MINI, 'rw1'), { ...deps, notOnThisMachine: () => void said.push('not here') }), false)
+  assert.equal(
+    await openChatLink(link(MINI, 'rw1'), { ...deps, notOnThisMachine: () => void said.push('not here') }),
+    false,
+  )
   assert.deepEqual(calls, ['open rw1 on mac-mini'])
   assert.deepEqual(said, ['not here'], 'a refused open says so, as a chat not found does')
 })

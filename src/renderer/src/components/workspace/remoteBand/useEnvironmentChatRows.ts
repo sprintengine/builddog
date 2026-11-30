@@ -15,7 +15,11 @@ import { useRemoteSessions } from './useRemoteSessions'
 
 const NO_VIEWS: readonly ChatView[] = []
 
-type LayerState = { workspaces: readonly Workspace[]; chatViews?: readonly ChatView[]; ownEnvironmentId?: string | null }
+type LayerState = {
+  workspaces: readonly Workspace[]
+  chatViews?: readonly ChatView[]
+  ownEnvironmentId?: string | null
+}
 
 // The other machines' views the windows hold, each with the layer it is, as
 // text: a store write that changes none of them (a layout drag, a rename of
