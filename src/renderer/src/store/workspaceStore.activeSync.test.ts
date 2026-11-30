@@ -356,5 +356,25 @@ test('workspaceStore.activeSync', async () => {
   assert.equal(selectActiveWorkspaceId(useWorkspaceStore.getState()), 'ssh-1')
   console.log('workspaceStore.activeSync.test.ts: a chat with no view opens through the registry — ok')
 
+  // ── CASE 8 (R2-2) ─────────────────────────────────────────────────────────
+  // Window B opens the same chat: the registry moves its view there. This
+  // window (A) no longer holds it, so it shows its own window's active chat.
+  const openedView = useWorkspaceStore.getState().chatViews.find((view) => view.key === 'waiting:ssh:box1|ssh-1')!
+  emitBroadcast({
+    id: 'workspace-sync-5',
+    type: 'chat_view.opened',
+    sourceWindowId: 'B',
+    sequence: 5,
+    createdAt: 5_000,
+    payload: { view: openedView, windowId: 'B', activate: true },
+  })
+  await new Promise<void>((resolve) => setTimeout(resolve, 10))
+  const afterMove = useWorkspaceStore.getState()
+  const ownWindow = afterMove.workspaceWindows.find((w) => w.id === 'A')!
+  assert.equal(ownWindow.chats.includes('waiting:ssh:box1|ssh-1'), false, 'the view left this window')
+  assert.ok(afterMove.activeChat && ownWindow.chats.includes(afterMove.activeChat), 'its active chat is one it holds')
+  assert.equal(afterMove.activeChat, ownWindow.activeChat)
+  console.log('workspaceStore.activeSync.test.ts: an open elsewhere leaves this window on a chat it holds — ok')
+
   console.log('workspaceStore.activeSync.test.ts: ok')
 })

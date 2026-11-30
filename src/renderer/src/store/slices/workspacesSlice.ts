@@ -1180,8 +1180,17 @@ export function createWorkspacesSlice(
         const shown = state.activeChat
         takeChatView(state, view)
         openChatView(state, { view, windowId, activate }, createdAt)
-        state.activeChat = activate && isCurrentWindow ? view.key : shown
-        if (activate && isCurrentWindow) clearRoutedSurfaces(state)
+        if (activate && isCurrentWindow) {
+          state.activeChat = view.key
+          clearRoutedSurfaces(state)
+        } else {
+          // What this window showed stays, unless the open took it to another
+          // window: then this window shows its own window's active chat.
+          const own = state.workspaceWindows.find(
+            (windowState) => windowState.id === getCurrentWorkspaceWindowIdForSlice(),
+          )
+          state.activeChat = !own || (shown !== null && own.chats.includes(shown)) ? shown : own.activeChat
+        }
         normalizeWindowAssignments(state)
       }),
 
