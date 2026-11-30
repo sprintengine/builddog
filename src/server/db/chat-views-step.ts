@@ -67,7 +67,10 @@ export function waitingViewKey(route: string | null, chatId: string): string {
 /** A view as this step writes it into `chat_views.body`. */
 export type ConvertedView = {
   chatId: string
-  /** The route a chat on another environment is reached by; null for this Studio's own, or a route that does not read. */
+  /**
+   * The route a chat on another environment is reached by; null for this
+   * Studio's own. A route that does not read keeps its text, and waits for good.
+   */
   route: string | null
   /** Null while the view waits for its route's id. */
   environmentId: string | null
@@ -168,12 +171,18 @@ function targetOf(record: Record<string, unknown>): { route: string | null; read
   return { route: null, readable: true, chatId: id }
 }
 
-function routed(route: EnvironmentRoute, chatId: string): { route: string | null; readable: boolean; chatId: string } {
+/**
+ * A route as text. One that does not read keeps its own text (`tailnet:has
+ * space`): it never places and is never this Studio's, and its view's key is
+ * the one its body names.
+ */
+function routed(route: EnvironmentRoute, chatId: string): { route: string; readable: boolean; chatId: string } {
   try {
     const text = formatEnvironmentRoute(route)
     return { route: text, readable: parseEnvironmentRoute(text) !== null, chatId }
   } catch {
-    return { route: null, readable: false, chatId }
+    const raw = route.kind === 'tailnet' ? route.connection : route.kind === 'ssh' ? route.machine : route.kind === 'wsl' ? route.distro : ''
+    return { route: `${route.kind}:${raw}`, readable: false, chatId }
   }
 }
 
@@ -204,24 +213,18 @@ export function planChatViews(input: ChatViewsInput): ChatViewsPlan | null {
     const target = targetOf(raw)
     const environmentId =
       target.route === null
-        ? target.readable
-          ? input.ownEnvironmentId()
-          : null
+        ? input.ownEnvironmentId()
         : target.readable
           ? input.environmentOfRoute(target.route)
           : null
     const address = { environmentId: environmentId ?? '', chatId: target.chatId }
     const placed = environmentId !== null && isEnvironmentId(environmentId) && isChatAddress(address)
-    const key = placed
-      ? formatChatAddress(address)
-      : target.readable
-        ? waitingViewKey(target.route, target.chatId)
-        : waitingViewKey(null, row.id)
+    const key = placed ? formatChatAddress(address) : waitingViewKey(target.route, target.chatId)
     if (!target.readable) report.unreadableRoutes += 1
     const stamps = isObject(raw.fieldEditedAt) ? raw.fieldEditedAt : {}
     const view: ConvertedView = {
       chatId: target.chatId,
-      route: target.readable ? target.route : null,
+      route: target.route,
       environmentId: placed ? environmentId : null,
       fromRecord: row.id,
       layoutModel: raw.layoutModel,

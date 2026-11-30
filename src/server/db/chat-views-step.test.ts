@@ -274,9 +274,16 @@ test('each record becomes a view at the address its pane read, and its window li
     'attached-old': addr(PAIRED, 'remote-chat-2'),
     'dup-detached': addr(PAIRED, 'remote-chat-3'),
     'attached-waiting': waitingViewKey('tailnet:pair2', 'remote-chat-4'),
-    'bad-route': waitingViewKey(null, 'bad-route'),
+    // Its route does not read: it waits under that text, by the chat its record named.
+    'bad-route': waitingViewKey('tailnet:has space', 'remote-chat-5'),
     'in-no-window': addr(OWN, 'in-no-window'),
   })
+  // A view's key is the one its body names; none but this Studio's own has no route.
+  for (const view of plan.views) {
+    const { environmentId, route, chatId } = view.body
+    assert.equal(view.key, environmentId ? addr(environmentId, chatId) : waitingViewKey(route, chatId))
+    if (route === null) assert.equal(environmentId, OWN)
+  }
   const windows = plan.head!.workspaceWindows as Array<Record<string, unknown>>
   assert.deepEqual(
     windows.map((window) => [window.id, window.chats, window.activeChat]),
@@ -292,7 +299,7 @@ test('each record becomes a view at the address its pane read, and its window li
           addr(OWN, 'wsl-original'),
           addr(PAIRED, 'remote-chat-2'),
           waitingViewKey('tailnet:pair2', 'remote-chat-4'),
-          waitingViewKey(null, 'bad-route'),
+          waitingViewKey('tailnet:has space', 'remote-chat-5'),
           addr(OWN, 'in-no-window'),
         ],
         // Its active chat's view is held by the window focused last: it takes its first.

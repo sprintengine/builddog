@@ -48,6 +48,7 @@ import {
   type ExtensionTerminalRegistry,
 } from '../../../packages/extension-sdk/src/terminals'
 import type { TerminalSessionSnapshot, TerminalSpawnResult } from '../../../packages/studio-protocol/src/terminals'
+import { isOwnChatView } from '../../shared/chat-views'
 import { isMostPermissiveCliPermissionPreset, type CliPermissionPreset } from '../../shared/cli-permission-preset'
 import { terminalPlainText } from '../automation/terminal-plain-text'
 import { gateExtensionHostCall } from './extension-host-gate'
@@ -104,7 +105,7 @@ export function workspacesShownIn(
     activeChat: string | null
     primaryWorkspaceWindowId?: string | null
     workspaceWindows: ReadonlyArray<{ id: string; activeChat: string | null }>
-    chatViews: ReadonlyArray<{ key: string; route: string | null; chatId: string }>
+    chatViews: ReadonlyArray<{ key: string; route: string | null; environmentId: string | null; chatId: string }>
   },
   liveWindowIds: ReadonlySet<string> | null,
 ): Set<string> {
@@ -112,7 +113,7 @@ export function workspacesShownIn(
   if (!liveWindowIds || liveWindowIds.size === 0) return shown
   const ownChat = (key: string | null) => {
     const view = key ? state.chatViews.find((candidate) => candidate.key === key) : undefined
-    return view && view.route === null ? view.chatId : null
+    return view && isOwnChatView(view) ? view.chatId : null
   }
   const primary = ownChat(state.activeChat)
   if (primary && liveWindowIds.has(state.primaryWorkspaceWindowId || 'primary')) shown.add(primary)

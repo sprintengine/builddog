@@ -10,6 +10,7 @@ import type {
 import { workspaceProjectRootOf } from './worktree-paths'
 import {
   chatViewKeyOf,
+  isOwnChatView,
   isWaitingChatViewKey,
   viewIsOfRecord,
   type ChatView,
@@ -514,7 +515,7 @@ export function chatViewsOfRecord(
 /**
  * The records this Studio holds that a window shows: the record behind each
  * window's active view and the top-level active one, by this Studio's own
- * views (route null). Readers that keep a chat working while it is on screen
+ * views (`isOwnChatView`). Readers that keep a chat working while it is on screen
  * (settling, the worktree pool) ask this.
  */
 export function shownWorkspaceIds(
@@ -524,7 +525,7 @@ export function shownWorkspaceIds(
   for (const key of [state.activeChat, ...state.workspaceWindows.map((windowState) => windowState.activeChat)]) {
     if (!key) continue
     const view = findChatView(state, key)
-    if (view && view.route === null) shown.add(view.chatId)
+    if (view && isOwnChatView(view)) shown.add(view.chatId)
   }
   return shown
 }
@@ -535,7 +536,7 @@ export function ownChatIdsHeld(state: Pick<WorkspaceSyncState, 'chatViews' | 'wo
   for (const windowState of state.workspaceWindows) {
     for (const key of windowState.chats) {
       const view = findChatView(state, key)
-      if (view && view.route === null && !ids.includes(view.chatId)) ids.push(view.chatId)
+      if (view && isOwnChatView(view) && !ids.includes(view.chatId)) ids.push(view.chatId)
     }
   }
   return ids

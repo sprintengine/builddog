@@ -111,13 +111,36 @@ export function chatTargetOfRecord(record: Pick<Workspace, 'id' | 'environment' 
   return { route: null, chatId: record.id }
 }
 
-function routeText(route: EnvironmentRoute): string | null {
+/**
+ * A route as text. One that does not read (a connection id with a space)
+ * keeps its own text, as format 9 kept it: it is never placed, and it is
+ * never read as this Studio's own, which a null route is.
+ */
+function routeText(route: EnvironmentRoute): string {
   try {
     const text = formatEnvironmentRoute(route)
-    return parseEnvironmentRoute(text) ? text : null
+    if (parseEnvironmentRoute(text)) return text
   } catch {
-    return null
+    // Kept as its own text, below.
   }
+  const raw =
+    route.kind === 'tailnet'
+      ? route.connection
+      : route.kind === 'ssh'
+        ? route.machine
+        : route.kind === 'wsl'
+          ? route.distro
+          : ''
+  return `${route.kind}:${raw}`
+}
+
+/**
+ * Whether a view is of this Studio's own chat: no route, and placed at an
+ * address (this Studio's). Every reader of "this Studio's chats a window
+ * holds" asks this, never a null route alone.
+ */
+export function isOwnChatView(view: Pick<ChatView, 'route' | 'environmentId'>): boolean {
+  return view.route === null && view.environmentId !== null
 }
 
 /** Whether `view` is the view of the chat `record` stands for. */

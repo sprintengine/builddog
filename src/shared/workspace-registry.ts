@@ -21,7 +21,7 @@
  */
 import { isDefaultWorkspaceName } from './workspace-title'
 import { isRecord } from './records'
-import { parseChatView, splitRecordArrangement, type ChatView, type ChatViewKey } from './chat-views'
+import { isOwnChatView, parseChatView, splitRecordArrangement, type ChatView, type ChatViewKey } from './chat-views'
 import { isRetiredWorkspaceMode } from './workspace-mode'
 import type {
   AgentState,
@@ -337,7 +337,7 @@ export function parseWorkspaceRegistryFile(raw: unknown): WorkspaceRegistryParse
       continue
     }
     // A retired record's view goes with it, and so out of its window.
-    if (view.route === null && retired.has(view.chatId)) continue
+    if (isOwnChatView(view) && retired.has(view.chatId)) continue
     viewKeys.add(view.key)
     chatViews.push(view)
   }

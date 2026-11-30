@@ -35,7 +35,9 @@ export function windowEnvironmentTargets(state: {
   const targets = new Map<string, EnvironmentTarget>()
   for (const view of state.chatViews) {
     if (view.route === null || targets.has(view.route)) continue
-    if (parseEnvironmentRoute(view.route)?.kind === 'tailnet') continue
+    // A route that does not read (kept as its text) reaches nothing.
+    const kind = parseEnvironmentRoute(view.route)?.kind
+    if (!kind || kind === 'tailnet') continue
     const record = workspaceOfChatView(state, view)
     const name = record ? (paneChatOfRecord(record).environment?.name ?? view.route) : view.route
     targets.set(view.route, { route: view.route, name })

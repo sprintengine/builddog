@@ -3,13 +3,21 @@ import { test } from 'vitest'
 
 import {
   chatTargetOfRecord,
+  chatViewKeyOf,
   splitRecordArrangement,
+  viewIsOfRecord,
   viewOfRecord,
   waitingChatViewKey,
   type ChatView,
 } from './chat-views'
 import type { Workspace } from './workspace'
-import { applyWorkspaceSyncEvent, type WorkspaceSyncEvent, type WorkspaceSyncState } from './workspace-sync'
+import {
+  applyWorkspaceSyncEvent,
+  ownChatIdsHeld,
+  shownWorkspaceIds,
+  type WorkspaceSyncEvent,
+  type WorkspaceSyncState,
+} from './workspace-sync'
 
 const OWN = 'env-own-0000000000000001'
 const DESK_B = 'env-desk-b-00000000000001'
@@ -88,6 +96,24 @@ test('a record’s view is at the address the pane read: this Studio’s, a pair
   const waiting = viewOfRecord(attached('ws-2', 'chat-9'), { layoutModel: LAYOUT }, 5, addressing())
   assert.equal(waiting.key, waitingChatViewKey('tailnet:desk-b', 'chat-9'))
   assert.equal(waiting.environmentId, null)
+})
+
+test('a chat whose route does not read is never this Studio’s: it waits under its route’s own text', () => {
+  const unreadable = record('ws-5', {
+    remoteOrigin: { connectionId: 'has space', machineName: 'desk-d', workspaceId: 'ws-6' } as never,
+  })
+  assert.deepEqual(chatTargetOfRecord(unreadable), { route: 'tailnet:has space', chatId: 'ws-6' })
+  const view = viewOfRecord(unreadable, { layoutModel: LAYOUT }, 5, addressing())
+  assert.equal(view.key, waitingChatViewKey('tailnet:has space', 'ws-6'))
+  assert.equal(view.key, chatViewKeyOf(view), 'its key is the one its body says')
+  // A local chat of the same id is not that chat.
+  assert.equal(viewIsOfRecord(view, record('ws-6')), false)
+  const held = state([unreadable], [view])
+  assert.deepEqual(ownChatIdsHeld(held), [])
+  assert.deepEqual([...shownWorkspaceIds(held)], [])
+  // Nor is a view with no route that has no address of this Studio's.
+  const unplaced = { ...view, route: null, key: waitingChatViewKey(null, 'ws-6') }
+  assert.deepEqual(ownChatIdsHeld(state([unreadable], [unplaced])), [])
 })
 
 test('a body’s arrangement is taken out of the record, its stamp with it', () => {
