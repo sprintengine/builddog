@@ -153,6 +153,7 @@ import { revealAgentTerminalTab } from '../../utils/agentTabReveal'
 import { setWorkspaceChatOpener } from '../../modules/chat-opener'
 import { composerDraftStore } from '../panels/agentChat/draftStore'
 import { followChatMemoryRekey, windowRecordChatAddress } from '../panels/agentChat/chatMemory'
+import { followChatViewPlacement } from '../../store/chatViewPlacement'
 import { answerDiffToChat } from '../panels/agentChat/composerHandoff'
 import { setBuildExtensionOpener } from '../extensions/buildExtensionHost'
 import { extensionBriefMarkdown } from '../../../../shared/extension-scaffold'
@@ -3601,6 +3602,9 @@ export default function WorkspaceManager() {
   // memory) moves to each chat's address once, as the records and the
   // environments' ids are read.
   useEffect(() => followChatMemoryRekey(), [])
+  // A view waiting on a machine that had not said its id is placed at its
+  // address once the environment list names it (`chatViewPlacement.ts`).
+  useEffect(() => followChatViewPlacement(), [])
 
   useEffect(() => {
     setWorkspaceChatOpener(

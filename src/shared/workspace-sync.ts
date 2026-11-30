@@ -529,6 +529,18 @@ export function shownWorkspaceIds(
   return shown
 }
 
+/** This Studio's own chats its windows hold, by chat id, in window order (the desktop's focus hint). */
+export function ownChatIdsHeld(state: Pick<WorkspaceSyncState, 'chatViews' | 'workspaceWindows'>): WorkspaceId[] {
+  const ids: WorkspaceId[] = []
+  for (const windowState of state.workspaceWindows) {
+    for (const key of windowState.chats) {
+      const view = findChatView(state, key)
+      if (view && view.route === null && !ids.includes(view.chatId)) ids.push(view.chatId)
+    }
+  }
+  return ids
+}
+
 /** The window holding the view of the chat a record here stands for, if any. */
 export function windowOfRecord(
   state: Pick<WorkspaceSyncState, 'chatViews' | 'workspaceWindows'>,
@@ -541,7 +553,12 @@ export function windowOfRecord(
   return undefined
 }
 
-export function placeChatViews(state: ViewArrangementState, route: string, environmentId: string, timestamp: number): void {
+export function placeChatViews(
+  state: ViewArrangementState,
+  route: string,
+  environmentId: string,
+  timestamp: number,
+): void {
   const renamed = new Map<ChatViewKey, ChatViewKey>()
   for (const view of state.chatViews) {
     if (view.environmentId !== null || view.route !== route) continue

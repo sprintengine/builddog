@@ -317,20 +317,23 @@ export default function CommandPalette({
   // Every environment's chats, this computer's included, as the sidebar lists
   // them (`useEnvironmentChatRows`): each a switch row of its own, drawn with
   // its name, project, branch and pull requests from its environment's row.
-  // This computer's are the ones this window holds (its arrangement), by id,
-  // since this window shows them by id until it arranges chats by address;
+  // This computer's are the ones this window holds: its views' keys, which
+  // for this computer's chats are their addresses (`windowChatViews.ts`);
   // every other environment's are by address, opened as their row opens them.
   const environmentRows = useEnvironmentChatRows(workspaces, moduleEnablement)
+  const heldChats = useWorkspaceStore(
+    (state) => state.workspaceWindows.find((windowState) => windowState.id === workspaceWindowId)?.chats,
+  )
   const chatRows = useMemo(() => {
-    const heldHere = new Set<string>(workspaces.map((workspace) => workspace.id))
+    const heldHere = new Set<string>(heldChats ?? [])
     const rows = new Map<string, PaletteChatRow>()
     for (const row of environmentRows) {
       const here = row.route === WINDOW_STUDIO_ROUTE
-      if (here && !heldHere.has(row.workspaceId)) continue
+      if (here && !(row.address !== null && heldHere.has(row.address))) continue
       rows.set(here ? row.workspaceId : row.key, { row, facts: environmentChatFacts(row), here })
     }
     return rows
-  }, [environmentRows, workspaces])
+  }, [environmentRows, heldChats])
   const usageLimitsShown = useWorkspaceStore((state) => state.appSettings.appearance.usageLimits)
   // Scheduled agents, for their pause rows: gone with their module.
   const scheduledAgents = useScheduledAgents()

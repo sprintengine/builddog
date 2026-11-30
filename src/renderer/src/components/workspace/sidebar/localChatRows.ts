@@ -1,4 +1,5 @@
 import type { Workspace } from '../../../../../shared/workspace'
+import { waitingChatViewKey, type ChatViewKey } from '../../../../../shared/chat-views'
 import { WINDOW_STUDIO_ROUTE } from '../../../studio/environmentStudio'
 import { isEnvironmentRecord, type RemoteConversation } from '../remoteBand/remoteSessionsModel'
 
@@ -68,17 +69,19 @@ export function restsOffRail(settled: boolean, inFront: boolean): boolean {
 
 /**
  * Every other environment's chats as the rail draws them: the ones still
- * going, and a settled one only while the window has it in front (its record
- * here is the chat in front, `front`). A chat asked to settle and not yet gone
- * from its list (`settledAt` from `pendingChatChanges.ts`) is off the rail at
- * once, unless it is in front, as a local Settle moves its row.
+ * going, and a settled one only while the window has it in front (`front`,
+ * the window's active view key: the chat's address, or its waiting key while
+ * its route has no id). A chat asked to settle and not yet gone from its list
+ * (`settledAt` from `pendingChatChanges.ts`) is off the rail at once, unless
+ * it is in front, as a local Settle moves its row.
  */
 export function drawnEnvironmentRows(
   rows: readonly RemoteConversation[],
   settled: readonly RemoteConversation[],
-  front: string | null,
+  front: ChatViewKey | null,
 ): RemoteConversation[] {
-  const inFront = (row: RemoteConversation) => front !== null && row.attachedWorkspaceId === front
+  const inFront = (row: RemoteConversation) =>
+    front !== null && (row.address === front || waitingChatViewKey(row.route, row.workspaceId) === front)
   const drawn = rows.filter(
     (row) => row.route !== WINDOW_STUDIO_ROUTE && !restsOffRail(typeof row.settledAt === 'number', inFront(row)),
   )

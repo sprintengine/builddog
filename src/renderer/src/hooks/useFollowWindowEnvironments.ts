@@ -1,7 +1,9 @@
 import { useEffect } from 'react'
 
-import { formatEnvironmentRoute } from '../../../../packages/studio-protocol/src/environment'
-import { environmentTargetOf } from '../components/panels/agentChat/environmentChat'
+import { formatEnvironmentRoute, parseEnvironmentRoute } from '../../../../packages/studio-protocol/src/environment'
+import { paneChatOfRecord } from '../components/panels/agentChat/paneChat'
+import { workspaceOfChatView } from '../store/windowChatViews'
+import type { ChatView } from '../../../shared/chat-views'
 import {
   WINDOW_STUDIO_TARGET,
   environmentTargetsToFollow,
@@ -17,12 +19,26 @@ import { seedEnvironmentChatsOnce } from '../studio/environmentChatsSeed'
 import type { Workspace } from '../../../shared/workspace'
 import { currentEnvironments, useEnvironments } from './useEnvironments'
 
-/** The environments this window keeps copies of chats of, each once, by the route the copy names. */
-export function windowEnvironmentTargets(workspaces: readonly Pick<Workspace, 'environment'>[]): EnvironmentTarget[] {
+/**
+ * The environments the window's views name, each once, by route
+ * (`windowChatViews.ts`): a view of another environment's chat follows its
+ * route whether or not the list holds it yet (a machine both paired and saved
+ * over SSH, a WSL distribution the list does not say is running). A paired
+ * desktop is reached only by its pairing, so its route is followed only when
+ * the list holds it (`environmentTargetsToFollow`). A view keeps no name: the
+ * machine's name is its record's, else its route.
+ */
+export function windowEnvironmentTargets(state: {
+  workspaces: readonly Workspace[]
+  chatViews: readonly ChatView[]
+}): EnvironmentTarget[] {
   const targets = new Map<string, EnvironmentTarget>()
-  for (const workspace of workspaces) {
-    const target = environmentTargetOf(workspace.environment)
-    if (target && !targets.has(target.route)) targets.set(target.route, target)
+  for (const view of state.chatViews) {
+    if (view.route === null || targets.has(view.route)) continue
+    if (parseEnvironmentRoute(view.route)?.kind === 'tailnet') continue
+    const record = workspaceOfChatView(state, view)
+    const name = record ? (paneChatOfRecord(record).environment?.name ?? view.route) : view.route
+    targets.set(view.route, { route: view.route, name })
   }
   return [...targets.values()]
 }
@@ -40,7 +56,7 @@ const keyOf = (targets: readonly FollowedEnvironment[]) =>
  */
 export function useFollowWindowEnvironments(): void {
   const recorded = useWorkspaceStore((state) =>
-    windowEnvironmentTargets(state.workspaces)
+    windowEnvironmentTargets(state)
       .map((target) => `${target.route}\u0000${target.name}`)
       .join('\u0001'),
   )
@@ -53,7 +69,7 @@ export function useFollowWindowEnvironments(): void {
       environmentStudioAvailable()
         ? withRecordedTargets(
             environmentTargetsToFollow(currentEnvironments()),
-            windowEnvironmentTargets(useWorkspaceStore.getState().workspaces),
+            windowEnvironmentTargets(useWorkspaceStore.getState()),
           )
         : [WINDOW_STUDIO_TARGET],
     )

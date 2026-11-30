@@ -1559,9 +1559,12 @@ function WorkspaceSidebar({
   // the environment's reason, if it refuses: `pendingChatChanges.ts`), except
   // the chat in front, which keeps its row until it is left, as this
   // computer's does (`isShelved`). New chat over it is leaving it.
+  const windowActiveChat = useWorkspaceStore(
+    (state) => state.workspaceWindows.find((windowState) => windowState.id === workspaceWindowId)?.activeChat ?? null,
+  )
   const drawnRemote = useMemo(
-    () => drawnEnvironmentRows(environmentRows, settledRows, newChatOpen ? null : activeWorkspaceId),
-    [environmentRows, settledRows, newChatOpen, activeWorkspaceId],
+    () => drawnEnvironmentRows(environmentRows, settledRows, newChatOpen ? null : windowActiveChat),
+    [environmentRows, settledRows, newChatOpen, windowActiveChat],
   )
   // When each of this window's own chats was last written to.
   const chatRecency = workspaceLastUserMessageAt

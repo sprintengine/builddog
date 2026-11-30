@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
+import { forgetMachineChatViews } from '../../store/chatViewPlacement'
 import { encodeQrCode } from '../../../../shared/qr-code'
 import {
   type TailnetDevice,
@@ -245,6 +246,9 @@ export function RemoteTailnetSettingsTab() {
         connectionId: machine.outbound?.connectionId,
       })
       setStatus(result.status)
+      // Its chats' views go from the windows with the pairing.
+      const connectionId = machine.outbound?.connectionId
+      if (connectionId) forgetMachineChatViews({ kind: 'tailnet', connection: connectionId })
     })
 
   const grantStandard = (machine: TailnetMachine): Promise<void> => {

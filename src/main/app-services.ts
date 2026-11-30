@@ -23,6 +23,7 @@ import type { EnvironmentTicketResult } from '../shared/environments'
 import { isMachinePath } from '../shared/machine-paths'
 import { workspaceProjectRootOf } from '../shared/worktree-paths'
 import type { WorkspaceEnvironmentRef } from '../shared/workspace'
+import { ownChatIdsHeld } from '../shared/workspace-sync'
 import { sessionSshPreview } from './environments/ssh/ssh-preview'
 import { cliTakesLaunchPlugins } from './agent-launch-render'
 import {
@@ -1313,11 +1314,9 @@ export function createAppServices(
   const desktopFocus = {
     current: () => ({
       focused: anyWindowFocused({ skipCanvasWorker: true }),
-      // A desktop shows every workspace it holds, each a tab away.
-      workspaceIds: workspaceSyncService
-        .getSnapshot()
-        .state.workspaces.map((workspace) => workspace.id)
-        .slice(0, 64),
+      // A desktop shows every chat of its own its windows hold, each a tab
+      // away: its own views' chat ids (`shared/chat-views.ts`).
+      workspaceIds: ownChatIdsHeld(workspaceSyncService.getSnapshot().state).slice(0, 64),
     }),
     onChange: (listener: () => void) => {
       app.on('browser-window-focus', listener)
