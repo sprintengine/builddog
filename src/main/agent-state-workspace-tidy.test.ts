@@ -87,3 +87,36 @@ test("OpenCode's plugin file and Grok's hook file go when they are recognisably 
     'not ours: kept',
   )
 })
+
+test("the workspace tidy takes Grok's and OpenCode's files left under the app's former name", async () => {
+  const root = await repository()
+  await mkdir(join(root, '.grok', 'hooks'), { recursive: true })
+  await writeFile(
+    join(root, '.grok', 'hooks', 'multicode-agent-state.json'),
+    JSON.stringify({
+      hooks: {
+        Stop: [{ hooks: [{ type: 'command', command: 'node "/r/.multicode/hooks/agent-state.mjs" --socket "/s"' }] }],
+      },
+    }),
+  )
+  const grok = await removeWorkspaceAgentStateRegistration(root, {
+    kind: 'owned-json',
+    path: '.grok/hooks/sprintengine-agent-state.json',
+  })
+  assert.deepEqual(grok, ['.grok/hooks/multicode-agent-state.json'])
+  assert.equal(existsSync(join(root, '.grok')), false)
+
+  await mkdir(join(root, '.opencode', 'plugin'), { recursive: true })
+  await writeFile(
+    join(root, '.opencode', 'plugin', 'multicode-agent-state.js'),
+    'process.env.MULTICODE_AGENT_STATE_SOCKET\n',
+  )
+  await writeFile(join(root, '.opencode', 'plugin', 'theirs.js'), 'export const Theirs = async () => ({})\n')
+  const opencode = await removeWorkspaceAgentStateRegistration(root, {
+    kind: 'plugin-file',
+    path: '.opencode/plugin/sprintengine-agent-state.js',
+    template: 'opencode-agent-state.mjs',
+  })
+  assert.deepEqual(opencode, ['.opencode/plugin/multicode-agent-state.js'])
+  assert.equal(existsSync(join(root, '.opencode', 'plugin', 'theirs.js')), true, 'their plugin and its folder stay')
+})

@@ -24,10 +24,9 @@ test('a stable build loads the splash exactly as before, with no query', () => {
 
 // The document half of the contract. splash.html has no module graph to test
 // through, so this reads it: the channel must be applied by a script that runs
-// before <body> is parsed (so the first paint is already the right plate), the
-// night plate must be a CSS background that only a nightly root selects (so a
-// stable launch never fetches it), and the reveal must stand down under
-// reduced motion.
+// before <body> is parsed (so the first paint is already the right plate), each
+// plate must be a CSS background that only its own channel selects (so a launch
+// never fetches the other), and the reveal must stand down under reduced motion.
 test('splash.html picks its plate before the first paint', () => {
   const html = readFileSync(join(process.cwd(), 'src/renderer/splash.html'), 'utf8')
   const bodyAt = html.lastIndexOf('<body>')
@@ -36,14 +35,16 @@ test('splash.html picks its plate before the first paint', () => {
   assert.match(html, /:root\[data-channel='nightly'\] \.plate--night\s*\{[^}]*display: block/)
   assert.match(html, /url\('\.\/src\/assets\/backdrops\/splash-night-sky\.png'\)/)
   assert.match(html, /@media \(prefers-reduced-motion: reduce\)/)
-  // The stable plate is still the one <img>, untouched.
-  assert.match(
-    html,
-    /<img class="plate" src="\.\/src\/assets\/backdrops\/backdrop-herbarium-dark-chat\.jpg" alt="" \/>/,
-  )
+  // The stable plate is the dawn, also a CSS background, which a nightly root
+  // turns off, so each launch fetches only the plate it shows.
+  assert.match(html, /url\('\.\/src\/assets\/backdrops\/splash-dawn-mountains\.png'\)/)
+  assert.match(html, /:root\[data-channel='nightly'\] \.plate--dawn\s*\{[^}]*display: none/)
+  assert.doesNotMatch(html, /<img class="plate"/)
 })
 
-test('the night plate stays inside its size budget', () => {
-  const size = statSync(join(process.cwd(), 'src/renderer/src/assets/backdrops/splash-night-sky.png')).size
-  assert.ok(size < 300 * 1024, `splash-night-sky.png is ${Math.round(size / 1024)} KB`)
+test('both plates stay inside their size budget', () => {
+  for (const plate of ['splash-night-sky.png', 'splash-dawn-mountains.png']) {
+    const size = statSync(join(process.cwd(), 'src/renderer/src/assets/backdrops', plate)).size
+    assert.ok(size < 300 * 1024, `${plate} is ${Math.round(size / 1024)} KB`)
+  }
 })

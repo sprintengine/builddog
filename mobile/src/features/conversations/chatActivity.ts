@@ -49,9 +49,7 @@ export function studioToolName(tool: Pick<RowTool, "name" | "serverName">): stri
 }
 
 function toolsOf(row: ConversationRow): RowTool[] {
-  if (row.kind === "tools") return row.tools;
-  if (row.kind === "fold") return row.parts.flatMap((part) => (part.kind === "tools" ? part.tools : []));
-  return [];
+  return row.kind === "tools" ? row.tools : [];
 }
 
 const EDIT_ICONS = new Set(["file_edit", "file_write"]);

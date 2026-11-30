@@ -1,6 +1,7 @@
 /**
  * A PNG encoder and decoder on Node built-ins alone, shared by the brand
- * generators (`scripts/generate-icons.js`, `scripts/brand/night-sky.js`).
+ * generators (`scripts/generate-icons.js`, `scripts/brand/night-sky.js`,
+ * `scripts/brand/dawn-mountains.js`).
  *
  * The brand assets are generated rather than exported from an editor so that
  * every committed binary has a source that reproduces it, and a dependency on

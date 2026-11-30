@@ -5,7 +5,7 @@
 
 import { formatRelativeMs } from '../../utils/relativeTime'
 import { formatTokenCount } from '../../utils/tokenFormat'
-import type { PromptCacheReading, PromptCacheTtl } from '../../../../shared/prompt-cache'
+import { autoCompactCoversReading, type PromptCacheReading, type PromptCacheTtl } from '../../../../shared/prompt-cache'
 import { copy } from '../../../../shared/copy'
 
 export type PromptCacheState =
@@ -74,6 +74,26 @@ export function promptCacheMarkClock(
   return { kind: 'tick' }
 }
 
+/**
+ * How a drawn mark reads:
+ * - `auto`: about to go cold on a chat that compacts by itself first (Auto
+ *   compact on for it, and the conversation past Auto compact's size floor).
+ *   Nothing needs doing, so it is blue, not a warning.
+ * - `warn`: about to go cold, and nothing will compact it unless asked.
+ * - `cold`: gone. A chat that compacts by itself should not get here, so one
+ *   that did reads as any other cold chat.
+ */
+export type PromptCacheMarkTone = 'auto' | 'warn' | 'cold'
+
+export function promptCacheMarkTone(
+  state: Exclude<PromptCacheState, { kind: 'warm' }>,
+  reading: PromptCacheReading | null | undefined,
+  autoCompact: boolean,
+): PromptCacheMarkTone {
+  if (state.kind === 'cold') return 'cold'
+  return autoCompact && autoCompactCoversReading(reading) ? 'auto' : 'warn'
+}
+
 // "8m", or "under a minute" where the short form has nothing to say.
 function span(ms: number): string {
   return formatRelativeMs(0, ms) || 'under a minute'
@@ -106,6 +126,22 @@ export function promptCacheCopy(state: PromptCacheState, now: number): { label: 
     // buys is every message after it.
     detail: copy.workspace.promptCacheState.theNextMessageReSends(tokens),
   }
+}
+
+/** The words for a cache about to go cold on a chat that compacts by itself first: what will happen, and when the cache goes. */
+export function promptCacheAutoCompactCopy(state: Extract<PromptCacheState, { kind: 'expiring' }>): {
+  label: string
+  detail: string
+} {
+  return {
+    label: copy.workspace.promptCacheState.compactsByItself,
+    detail: copy.workspace.promptCacheState.autoCompactIsOn(span(state.remainingMs)),
+  }
+}
+
+/** The composer tray's one line for the same: no tokens at stake, since none will be re-read. */
+export function promptCacheAutoCompactNoticeLine(state: Extract<PromptCacheState, { kind: 'expiring' }>): string {
+  return copy.workspace.promptCacheState.compactsByItselfLine(span(state.remainingMs))
 }
 
 /**

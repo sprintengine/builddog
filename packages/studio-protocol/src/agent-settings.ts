@@ -452,7 +452,7 @@ export type AgentLaunchSettings = {
   /**
    * Whether a chat whose own menu leaves Auto compact unset (`autoCompactEnabled`
    * null) compacts by itself while it sits idle, just before its prompt cache
-   * expires (Settings ▸ Settled chats). `null` = never chosen, which reads as
+   * expires (Settings ▸ Agents). `null` = never chosen, which reads as
    * off. Kept here because main runs the compaction with no window open
    * (conversation-auto-compact.ts), as it reads every other launch input.
    */

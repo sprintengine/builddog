@@ -46,8 +46,14 @@ and the rest sweep in `src/main/automation/workspace-settlement-sweep.ts`. Wire:
 
 **Auto compact and self-compaction**: `src/main/conversation-auto-compact.ts` wired in
 `src/server/core/studio-auto-compact.ts`; an agent's own `conversation.compact` in
-`src/main/automation/conversation-self-compact.ts`. Tests: `src/main/conversation-auto-compact.test.ts`,
-`src/main/automation/conversation-self-compact.test.ts`.
+`src/main/automation/conversation-self-compact.ts`. The default for chats left unset is Settings ▸ Agents
+(`src/renderer/src/components/settings/AutoCompactChatsSetting.tsx`); a chat's own switch is in its menu
+(`src/renderer/src/components/workspace/sidebar/contextMenus.tsx`). Whether a chat compacts by itself, which turns
+its prompt cache mark blue (`src/renderer/src/components/workspace/PromptCacheMark.tsx`) and its cache notice calm,
+is `src/renderer/src/components/workspace/chatAutoCompact.ts`; the phone's notice reads the listed chat's
+`autoCompact` (`mobile/src/features/conversations/promptCache.ts`). Tests: `src/main/conversation-auto-compact.test.ts`,
+`src/main/automation/conversation-self-compact.test.ts`, `src/renderer/src/components/workspace/chatAutoCompact.test.ts`,
+`src/renderer/src/components/workspace/PromptCacheMark.test.tsx`.
 
 **Files shown in a chat** (`file.view`, the inline editor): tool and ledger in `src/server/file-views/`,
 card in `src/renderer/src/components/panels/agentChat/fileView/FileViewCard.tsx`; the phone's read-only

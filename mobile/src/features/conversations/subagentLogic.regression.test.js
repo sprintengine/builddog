@@ -94,7 +94,7 @@ test("a parent's link goes back to its screen under the top when it is there", (
   assert.equal(stepsBackTo(["Conversation:parent"], () => true), null, "the top itself is not under the top");
 });
 
-test("a subagent the turn started stays in view, out of the turn's fold", () => {
+test("a subagent the turn started stays in view, where it came, out of the runs of steps around it", () => {
   const { projectPhoneConversation } = require("../../../.mobile-test-build/mobile/src/features/conversations/conversationLogic.js");
   const event = (seq, type, payload) => ({ id: `e${seq}`, seq, sessionId: "s", workspaceId: "w", agentId: "a", createdAt: seq, type, payload });
   const { rows } = projectPhoneConversation([
@@ -107,9 +107,6 @@ test("a subagent the turn started stays in view, out of the turn's fold", () => 
     event(7, "tool_output", { turnId: "t", toolUseId: "g", status: "ok" }),
     event(8, "content_delta", { turnId: "t", text: "Done." }),
   ]);
-  const kept = rows.filter((row) => row.kind === "tools");
-  assert.equal(kept.length, 1);
-  assert.deepEqual(kept[0].tools.map((tool) => tool.id), ["s"]);
-  const fold = rows.find((row) => row.kind === "fold");
-  assert.deepEqual(fold.parts.flatMap((part) => part.tools ?? []).map((tool) => tool.id), ["r", "g"]);
+  const runs = rows.filter((row) => row.kind === "tools");
+  assert.deepEqual(runs.map((row) => row.tools.map((tool) => tool.id)), [["r"], ["s"], ["g"]]);
 });

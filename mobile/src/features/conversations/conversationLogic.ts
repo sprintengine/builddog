@@ -9,7 +9,6 @@ import {
 import {
   deriveConversationRows,
   projectConversation,
-  turnFoldLabel as sharedTurnFoldLabel,
   type ConversationProjection,
   type ConversationProjectionOptions,
   type ConversationRow,
@@ -147,19 +146,17 @@ function appendNewest(current: ConversationEvent[], event: ConversationEvent): C
 export const PHONE_PROJECTION: ConversationProjectionOptions = { sessionEndSettlesWork: true };
 
 /**
- * How the phone lays the rows out: durations on its own clock, a Studio
- * subagent's start kept in view, the steps it draws as cards held out of the
- * fold (`phoneShownToUser`), its reading of a sent picture, and Studio's
- * notices without the name they open with. A step is held out of the fold
- * only where its card can be drawn, so the options follow what the chat's
- * desktop serves (`ShownCards`).
+ * How the phone lays the rows out: a Studio subagent's start and the steps it
+ * draws as cards (`phoneShownToUser`) left out of a turn's step count, its
+ * reading of a sent picture, and Studio's notices without the name they open
+ * with. A step is a card only where its card can be drawn, so the options
+ * follow what the chat's desktop serves (`ShownCards`).
  */
 export function phoneRowsOptions(cards: ShownCards): ConversationRowsOptions {
   return cards.fileViews ? PHONE_ROWS_WITH_FILE_VIEWS : PHONE_ROWS;
 }
 
 const phoneRowsFor = (cards: ShownCards): ConversationRowsOptions => ({
-  formatDuration,
   staysInView: isSubagentStart,
   shownToUser: (tool) => phoneShownToUser(tool, cards),
   sentImages: parseSentImages,
@@ -226,14 +223,6 @@ export function followContext(held: HeldContext | null, events: readonly Convers
   let reading = grew ? held.reading : null;
   for (let index = grew ? length : 0; index < events.length; index++) reading = applyContextEvent(reading, events[index]);
   return { events, reading };
-}
-
-/** "Worked for 2m 14s · 12 steps", on the phone's clock. */
-export function turnFoldLabel(
-  state: { status: "streaming" | "complete" | "failed" | "interrupted"; durationMs?: number },
-  steps: number,
-): string {
-  return sharedTurnFoldLabel(state, steps, formatDuration);
 }
 
 /**
@@ -453,7 +442,13 @@ export function turnModelLabel(modelId: string | undefined, thread?: Conversatio
 }
 /** A finished turn's footer before its clock: "Opus 5.5 · 2m 14s". */
 export function turnMetaParts(row: Extract<ConversationRow, { kind: "meta" }>, thread?: ConversationThread): string[] {
-  return [turnModelLabel(row.modelId, thread), row.durationMs !== undefined ? formatDuration(row.durationMs) : ""].filter(Boolean);
+  return [
+    turnModelLabel(row.modelId, thread),
+    row.durationMs !== undefined ? formatDuration(row.durationMs) : "",
+    // What the turn's runs of steps add up to, now that no line folds the whole turn.
+    row.steps ? `${row.steps} ${row.steps === 1 ? "step" : "steps"}` : "",
+    row.failed ? `${row.failed} failed` : "",
+  ].filter(Boolean);
 }
 
 const HEADING = /^\s{0,3}#{1,6}\s+(.+?)\s*#*\s*$/u;
@@ -593,11 +588,11 @@ export function streamingTurn(replies: readonly ReplyClock[]): string | null {
 /**
  * Whether a reply row may still change: a message of the streaming turn, or
  * one with no turn while a turn is busy (an older desktop's deltas name
- * none), and a fold while its turn is live. Its diagrams and formulas draw
+ * none), and thinking while it is still arriving. Its diagrams and formulas draw
  * only once their blocks are complete while it is (`replyBlockReady`).
  */
 export function rowStreaming(row: ConversationRow, turn: string | null, turnBusy: boolean): boolean {
-  if (row.kind === "fold" || row.kind === "reasoning") return row.live;
+  if (row.kind === "reasoning") return row.live;
   if (!drawnAsReply(row) || row.kind !== "message") return false;
   return row.turn ? row.turn === turn : turnBusy;
 }

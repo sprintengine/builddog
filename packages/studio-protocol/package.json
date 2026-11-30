@@ -6,7 +6,7 @@
   "type": "module",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/sprintengine/sprintengine.git",
+    "url": "git+https://github.com/sprintengine/builddog.git",
     "directory": "packages/studio-protocol"
   },
   "publishConfig": {
