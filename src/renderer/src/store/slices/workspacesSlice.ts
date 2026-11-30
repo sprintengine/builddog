@@ -307,7 +307,7 @@ interface WorkspacesSliceActions {
   applyWorkspaceCreatedEvent: (apply: WorkspaceCreatedApply) => void
   applyChatViewsPlacedEvent: (apply: ChatViewsPlacedApply) => void
   /** Main removed a record: it goes, and its chat's view with it (`dropViewsOfRemovedRecords`). */
-  applyWorkspaceRemovedEvent: (workspaceId: WorkspaceId) => void
+  applyWorkspaceRemovedEvent: (workspaceId: WorkspaceId, droppedChats?: readonly ChatViewKey[]) => void
   applyChatViewsForgottenEvent: (apply: ChatViewsForgottenApply) => void
   setWorkspaceHighlight: (id: WorkspaceId, highlight: Partial<WorkspaceHighlight>) => void
   clearWorkspaceHighlight: (id: WorkspaceId) => void
@@ -1096,12 +1096,15 @@ export function createWorkspacesSlice(
         normalizeWindowAssignments(state)
       }),
 
-    applyWorkspaceRemovedEvent: (workspaceId) =>
+    applyWorkspaceRemovedEvent: (workspaceId, droppedChats) =>
       set((state) => {
         const idx = state.workspaces.findIndex((w) => w.id === workspaceId)
-        if (idx === -1) return
-        const [removed] = state.workspaces.splice(idx, 1)
-        dropViewsOfRemovedRecords(state, removed ? [removed] : [])
+        const [removed] = idx === -1 ? [] : state.workspaces.splice(idx, 1)
+        // The registry names the views that went with it; a window that
+        // removed the record itself already dropped what it could tell.
+        if (droppedChats) state.chatViews = state.chatViews.filter((view) => !droppedChats.includes(view.key))
+        else if (removed) dropViewsOfRemovedRecords(state, [removed], windowAddressing(state))
+        else return
         fallBackFromRemovedActiveChat(state)
         normalizeWindowAssignments(state)
       }),
@@ -1406,6 +1409,7 @@ export function createWorkspacesSlice(
         dropViewsOfRemovedRecords(
           state,
           before.filter((ws) => !state.workspaces.includes(ws)),
+          windowAddressing(state),
         )
         fallBackFromRemovedActiveChat(state)
         normalizeWindowAssignments(state)
@@ -1658,7 +1662,7 @@ export function createWorkspacesSlice(
         const idx = state.workspaces.findIndex((w) => w.id === id)
         if (idx === -1) return
         const [removed] = state.workspaces.splice(idx, 1)
-        dropViewsOfRemovedRecords(state, removed ? [removed] : [])
+        dropViewsOfRemovedRecords(state, removed ? [removed] : [], windowAddressing(state))
         fallBackFromRemovedActiveChat(state)
         normalizeWindowAssignments(state)
         if (state.workspaces.length === 0) {

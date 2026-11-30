@@ -731,6 +731,8 @@ export function createWorkspaceRegistryService(options: WorkspaceRegistryService
   }
 
   return {
+    /** Where views are kept: this Studio's id, and the id each route answered as. */
+    addressing: options.addressing,
     getState,
     getRecords,
     getRecord,

@@ -143,19 +143,46 @@ export function isOwnChatView(view: Pick<ChatView, 'route' | 'environmentId'>): 
   return view.route === null && view.environmentId !== null
 }
 
-/** Whether `view` is the view of the chat `record` stands for. */
+/**
+ * Whether `view` is the view of the chat `record` stands for. A view is kept
+ * at its chat's address, and two records can name one address by two routes
+ * (an SSH machine's copy and a paired desktop's attached record of one
+ * machine): with `addressing`, a placed view is any record's whose route
+ * answered as the view's environment, with the same chat id. A waiting view,
+ * or a read with no addressing, is by route and chat id.
+ */
 export function viewIsOfRecord(
-  view: Pick<ChatView, 'route' | 'chatId'>,
+  view: Pick<ChatView, 'route' | 'chatId' | 'environmentId'>,
   record: Pick<Workspace, 'id' | 'environment' | 'remoteOrigin'>,
+  addressing?: ChatViewAddressing,
 ): boolean {
   const target = chatTargetOfRecord(record)
-  return view.route === target.route && view.chatId === target.chatId
+  if (view.chatId !== target.chatId) return false
+  if (view.route === target.route) return true
+  if (!addressing || view.environmentId === null) return false
+  return environmentOfTarget(target, addressing) === view.environmentId
 }
 
 /** Where views are made: this Studio's id, and the id each route last answered as. */
 export type ChatViewAddressing = {
   ownEnvironmentId(): string
   environmentOfRoute(route: string): string | null
+}
+
+/** The environment a record's chat is at, as `addressing` tells it; null while its route has not answered. */
+function environmentOfTarget(target: { route: string | null }, addressing: ChatViewAddressing): string | null {
+  const environmentId =
+    target.route === null ? addressing.ownEnvironmentId() : addressing.environmentOfRoute(target.route)
+  return environmentId !== null && isEnvironmentId(environmentId) ? environmentId : null
+}
+
+/** The key the view of a record's chat has, or would have: its address, else a waiting key. */
+export function chatViewKeyOfRecord(
+  record: Pick<Workspace, 'id' | 'environment' | 'remoteOrigin'>,
+  addressing: ChatViewAddressing,
+): ChatViewKey {
+  const target = chatTargetOfRecord(record)
+  return chatViewKeyOf({ ...target, environmentId: environmentOfTarget(target, addressing) })
 }
 
 /** The view a record's chat gets, with the arrangement it was made with. */
@@ -166,13 +193,10 @@ export function viewOfRecord(
   addressing: ChatViewAddressing,
 ): ChatView {
   const target = chatTargetOfRecord(record)
-  const environmentId =
-    target.route === null ? addressing.ownEnvironmentId() : addressing.environmentOfRoute(target.route)
-  const placed = environmentId !== null && isEnvironmentId(environmentId) ? environmentId : null
   const view: Omit<ChatView, 'key'> = {
     chatId: target.chatId,
     route: target.route,
-    environmentId: placed,
+    environmentId: environmentOfTarget(target, addressing),
     layoutModel: arrangement.layoutModel,
     layoutEditedAt,
     ...(arrangement.paneState !== undefined ? { paneState: arrangement.paneState } : {}),

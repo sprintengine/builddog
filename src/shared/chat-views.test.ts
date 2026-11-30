@@ -116,6 +116,20 @@ test('a chat whose route does not read is never this Studio’s: it waits under 
   assert.deepEqual(ownChatIdsHeld(state([unreadable], [unplaced])), [])
 })
 
+test('a placed view is every record’s whose route answered as its environment, with its chat', () => {
+  const copy = record('chat-9', { environment: { kind: 'ssh', id: 'box1', label: 'build-box' } as never })
+  const view = viewOfRecord(
+    attached('ws-2', 'chat-9'),
+    { layoutModel: LAYOUT },
+    5,
+    addressing({ 'tailnet:desk-b': DESK_B }),
+  )
+  const both = addressing({ 'tailnet:desk-b': DESK_B, 'ssh:box1': DESK_B })
+  assert.equal(viewIsOfRecord(view, copy, both), true, 'the SSH copy names the same address')
+  assert.equal(viewIsOfRecord(view, copy, addressing({ 'tailnet:desk-b': DESK_B })), false, 'not before its route answers')
+  assert.equal(viewIsOfRecord(view, record('chat-9'), both), false, 'this Studio’s chat of that id is another chat')
+})
+
 test('a body’s arrangement is taken out of the record, its stamp with it', () => {
   const body = {
     ...record('ws-1'),
@@ -166,9 +180,13 @@ test('forgetting a machine clears its views; a removed record takes its view unl
   assert.deepEqual(forgotten.workspaceWindows[0]!.chats, [own.key])
   assert.equal(forgotten.activeChat, own.key)
 
-  const oneGone = apply(base, 'workspace.removed', { workspaceId: 'ws-2', removedAt: 10 })
+  const oneGone = apply(base, 'workspace.removed', { workspaceId: 'ws-2', removedAt: 10, droppedChats: [] })
   assert.deepEqual(oneGone.workspaceWindows[0]!.chats, [own.key, paired.key], 'ws-3 still stands for the chat')
-  const bothGone = apply(oneGone, 'workspace.removed', { workspaceId: 'ws-3', removedAt: 10 })
+  const bothGone = apply(oneGone, 'workspace.removed', {
+    workspaceId: 'ws-3',
+    removedAt: 10,
+    droppedChats: [paired.key],
+  })
   assert.deepEqual(bothGone.workspaceWindows[0]!.chats, [own.key])
 })
 

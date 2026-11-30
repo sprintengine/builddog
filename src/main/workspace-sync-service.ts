@@ -8,8 +8,13 @@ import {
   type WorkspaceSyncSnapshot,
   type WorkspaceSyncState,
 } from '../shared/workspace-sync'
-import { chatViewsOfRecord, findChatView, type WorkspaceCreatedEventPayload } from '../shared/workspace-sync'
-import type { ChatView, ChatViewArrangement } from '../shared/chat-views'
+import {
+  chatViewsDroppedWith,
+  chatViewsOfRecord,
+  findChatView,
+  type WorkspaceCreatedEventPayload,
+} from '../shared/workspace-sync'
+import type { ChatView, ChatViewAddressing, ChatViewArrangement } from '../shared/chat-views'
 import {
   formatEnvironmentRoute,
   isEnvironmentId,
@@ -113,7 +118,7 @@ export function createWorkspaceSyncService(options: WorkspaceSyncServiceOptions)
       return failure('invalid_source_window', 'Workspace sync dispatch requires a source window id.')
     }
 
-    const validation = validateCommand(input.command, state(), sourceWindowId)
+    const validation = validateCommand(input.command, state(), sourceWindowId, registry.addressing)
     if (!validation.ok) {
       return failure(validation.reason, validation.message)
     }
@@ -396,7 +401,7 @@ export function createWorkspaceSyncService(options: WorkspaceSyncServiceOptions)
       sourceWindowId,
       sequence: nextSequence,
       createdAt: now(),
-      payload: created ? clone(created) : eventPayloadForCommand(command, state(), resolveResumeCapabilities, now),
+      payload: created ? clone(created) : eventPayloadForCommand(command, state(), resolveResumeCapabilities, now, registry.addressing),
     } as WorkspaceSyncEvent
 
     if (!registry.applyEvent(event, actor)) {
@@ -427,7 +432,12 @@ function stateToSnapshot(state: WorkspaceSyncState): WorkspaceSyncSnapshot {
 
 type ValidationResult = { ok: true; command: WorkspaceSyncCommand } | { ok: false; reason: string; message: string }
 
-function validateCommand(input: unknown, state: WorkspaceSyncState, sourceWindowId: string): ValidationResult {
+function validateCommand(
+  input: unknown,
+  state: WorkspaceSyncState,
+  sourceWindowId: string,
+  addressing: ChatViewAddressing,
+): ValidationResult {
   if (!isRecord(input) || typeof input.type !== 'string' || !isRecord(input.payload)) {
     return reject('invalid_command', 'Workspace sync command must include a type and payload.')
   }
@@ -444,9 +454,9 @@ function validateCommand(input: unknown, state: WorkspaceSyncState, sourceWindow
     case 'workspace.created':
       return validateWorkspaceCreated(input.payload, state, sourceWindowId)
     case 'agent_terminal.assign_session':
-      return validateAssignSession(input.payload, state, sourceWindowId)
+      return validateAssignSession(input.payload, state, sourceWindowId, addressing)
     case 'agent_terminal.update_launch_state':
-      return validateLaunchState(input.payload, state, sourceWindowId)
+      return validateLaunchState(input.payload, state, sourceWindowId, addressing)
     case 'workspace.rename':
       return validateRename(input.payload)
     case 'workspace.update_layout':
@@ -824,6 +834,7 @@ function validateAssignSession(
   payload: Record<string, unknown>,
   state: WorkspaceSyncState,
   sourceWindowId: string,
+  addressing: ChatViewAddressing,
 ): ValidationResult {
   const workspaceId = normalizeId(payload.workspaceId)
   const agentId = normalizeId(payload.agentId)
@@ -835,7 +846,7 @@ function validateAssignSession(
       'Terminal session commands require workspace, agent, session, and cli ids.',
     )
   }
-  const ownership = validateSourceWindowOwnsWorkspace(state, sourceWindowId, workspaceId)
+  const ownership = validateSourceWindowOwnsWorkspace(state, sourceWindowId, workspaceId, addressing)
   if (!ownership.ok) return ownership
   return {
     ok: true,
@@ -847,13 +858,14 @@ function validateLaunchState(
   payload: Record<string, unknown>,
   state: WorkspaceSyncState,
   sourceWindowId: string,
+  addressing: ChatViewAddressing,
 ): ValidationResult {
   const workspaceId = normalizeId(payload.workspaceId)
   const agentId = normalizeId(payload.agentId)
   if (!workspaceId || !agentId) {
     return reject('invalid_terminal_launch_payload', 'Terminal launch state commands require workspace and agent ids.')
   }
-  const ownership = validateSourceWindowOwnsWorkspace(state, sourceWindowId, workspaceId)
+  const ownership = validateSourceWindowOwnsWorkspace(state, sourceWindowId, workspaceId, addressing)
   if (!ownership.ok) return ownership
   const commandPayload: Extract<WorkspaceSyncCommand, { type: 'agent_terminal.update_launch_state' }>['payload'] = {
     workspaceId,
@@ -886,6 +898,7 @@ function validateSourceWindowOwnsWorkspace(
   state: WorkspaceSyncState,
   sourceWindowId: string,
   workspaceId: string,
+  addressing: ChatViewAddressing,
 ): ValidationResult {
   const record = state.workspaces.find((workspace) => workspace.id === workspaceId)
   if (!record) {
@@ -895,7 +908,7 @@ function validateSourceWindowOwnsWorkspace(
   if (!sourceWindow)
     return reject('unknown_source_window', `Source window "${sourceWindowId}" is not known to workspace sync.`)
   // The window holds the chat's view (this Studio's, or a copy's at its machine).
-  if (!chatViewsOfRecord(state, record).some((view) => sourceWindow.chats.includes(view.key))) {
+  if (!chatViewsOfRecord(state, record, addressing).some((view) => sourceWindow.chats.includes(view.key))) {
     return reject(
       'workspace_not_in_source_window',
       `Workspace "${workspaceId}" is not assigned to source window "${sourceWindowId}".`,
@@ -916,6 +929,7 @@ function eventPayloadForCommand(
   state: WorkspaceSyncState,
   resolveResumeCapabilities: (cli: string) => { resumeSession: boolean; sessionIdFromCaller: boolean },
   now: () => number,
+  addressing: ChatViewAddressing,
 ): unknown {
   if (command.type === 'workspace_window.close') {
     const closing = state.workspaceWindows.find((windowState) => windowState.id === command.payload.windowId)
@@ -936,7 +950,13 @@ function eventPayloadForCommand(
     }
   }
   if (command.type === 'workspace.remove') {
-    return { workspaceId: command.payload.workspaceId, removedAt: now() }
+    const removed = state.workspaces.find((record) => record.id === command.payload.workspaceId)
+    const remaining = { ...state, workspaces: state.workspaces.filter((record) => record !== removed) }
+    return {
+      workspaceId: command.payload.workspaceId,
+      removedAt: now(),
+      droppedChats: removed ? chatViewsDroppedWith(remaining, [removed], addressing) : [],
+    }
   }
   return clone(command.payload)
 }

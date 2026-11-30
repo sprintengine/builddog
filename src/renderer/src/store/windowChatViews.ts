@@ -1,6 +1,9 @@
+import { parseEnvironmentRoute } from '../../../../packages/studio-protocol/src/environment'
+import { environmentOfRoute } from '../../../shared/environments'
 import {
   chatTargetOfRecord,
-  chatViewKeyOf,
+  chatViewKeyOfRecord,
+  isOwnChatView,
   viewIsOfRecord,
   type ChatView,
   type ChatViewAddressing,
@@ -15,6 +18,7 @@ import type {
   WorkspaceId,
   WorkspaceWindowState,
 } from '../../../shared/workspace'
+import { currentEnvironments } from '../hooks/useEnvironments'
 
 // A window arranges chats by view (design-environments PR 3c-4b,
 // `shared/chat-views.ts`): its windows list view keys, its active chat is a
@@ -71,52 +75,68 @@ export function chatViewByKey<V extends ChatView>(
 /**
  * The record behind a view: the one whose chat it is. This Studio's own chat's
  * record has the chat's id; another machine's chat may be stood for by a copy
- * or an attached record here (until design-environments PR 3c-5 removes them).
+ * or an attached record here (until design-environments PR 3c-5 removes them),
+ * and by more than one when two routes reach one machine (`viewIsOfRecord`, by
+ * address). Of several, the record the view was made from, then the one with
+ * the chat's id, then the first: so a rename, a settle or an agent's change
+ * made through a shared view lands on one record, always the same.
  */
 export function workspaceOfChatView(
-  state: { workspaces: readonly Workspace[] },
-  view: Pick<ChatView, 'route' | 'chatId'> | undefined,
+  state: { workspaces: readonly Workspace[]; chatViews?: readonly ChatView[]; ownEnvironmentId?: string | null },
+  view: Pick<ChatView, 'route' | 'chatId' | 'environmentId' | 'fromRecord'> | undefined,
 ): Workspace | undefined {
   if (!view) return undefined
-  const byId = state.workspaces.find((workspace) => workspace.id === view.chatId)
-  if (byId && viewIsOfRecord(view, byId)) return byId
-  return state.workspaces.find((workspace) => viewIsOfRecord(view, workspace))
+  const addressing = windowAddressing({ chatViews: state.chatViews ?? [], ownEnvironmentId: state.ownEnvironmentId })
+  let byChatId: Workspace | undefined
+  let first: Workspace | undefined
+  for (const workspace of state.workspaces) {
+    if (!viewIsOfRecord(view, workspace, addressing)) continue
+    if (view.fromRecord !== undefined && workspace.id === view.fromRecord) return workspace
+    if (workspace.id === view.chatId) byChatId ??= workspace
+    first ??= workspace
+  }
+  return byChatId ?? first
 }
 
 export function workspaceOfChat(
-  state: { workspaces: readonly Workspace[]; chatViews: readonly ChatView[] },
+  state: { workspaces: readonly Workspace[]; chatViews: readonly ChatView[]; ownEnvironmentId?: string | null },
   key: ChatViewKey | null | undefined,
 ): Workspace | undefined {
   return workspaceOfChatView(state, chatViewByKey(state, key))
 }
 
 /**
- * The view of the chat a record here stands for: the one a window holds when
- * there are two (a second record of one paired chat merged into one view).
+ * The view of the chat a record here stands for, by its address (a view two
+ * records share is each one's): the one a window holds when there are two (a
+ * second record's view still waiting on a route the first's answered).
  */
 export function chatViewOfWorkspace<V extends ChatView>(
   state: {
     workspaces: readonly Workspace[]
     chatViews: readonly V[]
     workspaceWindows: readonly WorkspaceWindowState[]
+    ownEnvironmentId?: string | null
   },
   workspaceId: WorkspaceId | null | undefined,
 ): V | undefined {
   if (!workspaceId) return undefined
   const record = state.workspaces.find((workspace) => workspace.id === workspaceId)
   if (!record) return undefined
-  const target = chatTargetOfRecord(record)
-  const views = state.chatViews.filter((view) => view.route === target.route && view.chatId === target.chatId)
+  const addressing = windowAddressing(state)
+  const views = state.chatViews.filter((view) => viewIsOfRecord(view, record, addressing))
   if (views.length <= 1) return views[0]
-  return views.find((view) => state.workspaceWindows.some((windowState) => windowState.chats.includes(view.key)))
+  return (
+    views.find((view) => state.workspaceWindows.some((windowState) => windowState.chats.includes(view.key))) ??
+    views[0]
+  )
 }
 
 /**
  * The key the view of a record's chat has, or would have: its view's when
  * there is one, else the address this window can tell (this Studio's id for
- * its own chats, and the id a route's other views were placed at), else a
- * waiting key. The registry's answer to a create replaces a guess
- * (`applyWorkspaceCreatedEvent`).
+ * its own chats, and the id the environment list or a placed view gives its
+ * route), else a waiting key. The registry's answer to a create replaces a
+ * guess (`applyWorkspaceCreatedEvent`).
  */
 export function chatKeyOfWorkspace(
   state: {
@@ -133,32 +153,36 @@ export function chatKeyOfWorkspace(
   if (view) return view.key
   const of = record ?? state.workspaces.find((workspace) => workspace.id === workspaceId)
   if (!of) return null
-  const target = chatTargetOfRecord(of)
-  const addressing = windowAddressing(state)
-  const environmentId = target.route === null ? state.ownEnvironmentId : addressing.environmentOfRoute(target.route)
-  return chatViewKeyOf({ chatId: target.chatId, route: target.route, environmentId })
+  return chatViewKeyOfRecord(of, windowAddressing(state))
 }
 
 /**
- * Where this window can tell a new view's address before the registry answers:
- * this Studio's id as its views say it, and the id a route's placed views have.
- * The registry's own answer (the created event's view) is what holds.
+ * Where this window can tell a chat's address before the registry answers:
+ * this Studio's id as the store or its views say it, and the id the
+ * environment list names a route by, else the id a route's placed views
+ * have. The registry's own answer (the created event's view) is what holds.
  */
 export function windowAddressing(state: {
   chatViews: readonly ChatView[]
-  ownEnvironmentId: string | null
+  ownEnvironmentId?: string | null
 }): ChatViewAddressing {
   return {
-    ownEnvironmentId: () => state.ownEnvironmentId ?? '',
-    environmentOfRoute: (route) =>
-      state.chatViews.find((candidate) => candidate.route === route && candidate.environmentId !== null)
-        ?.environmentId ?? null,
+    ownEnvironmentId: () => state.ownEnvironmentId ?? ownEnvironmentIdOf(state.chatViews) ?? '',
+    environmentOfRoute: (route) => {
+      const parsed = parseEnvironmentRoute(route)
+      const listed = parsed ? environmentOfRoute(currentEnvironments(), parsed)?.environmentId : null
+      if (listed) return listed
+      return (
+        state.chatViews.find((candidate) => candidate.route === route && candidate.environmentId !== null)
+          ?.environmentId ?? null
+      )
+    },
   }
 }
 
 /** This Studio's id, as the views a snapshot holds tell it: any view of its own chats. */
 export function ownEnvironmentIdOf(views: readonly ChatView[]): string | null {
-  return views.find((view) => view.route === null && view.environmentId !== null)?.environmentId ?? null
+  return views.find((view) => isOwnChatView(view))?.environmentId ?? null
 }
 
 let activeMemo: {
@@ -277,49 +301,63 @@ let viewIndexMemo: {
   workspaces: readonly Workspace[]
   chatViews: readonly ChatView[]
   workspaceWindows: readonly WorkspaceWindowState[]
+  ownEnvironmentId: string | null | undefined
+  environments: readonly unknown[]
   byWorkspaceId: ReadonlyMap<WorkspaceId, ChatView>
 } | null = null
 
 /**
  * `chatViewOfWorkspace` for selectors: the same answer, from an index built
- * once per records/views/windows change rather than a scan per call, so a
- * list of rows can each select its own view on every store change. Not for
- * immer drafts (the index keys on the arrays' identity).
+ * once per records/views/windows (or environment list) change rather than a
+ * scan per call, so a list of rows can each select its own view on every
+ * store change. Not for immer drafts (the index keys on the arrays' identity).
  */
 export function selectChatViewOfWorkspace<V extends ChatView>(
   state: {
     workspaces: readonly Workspace[]
     chatViews: readonly V[]
     workspaceWindows: readonly WorkspaceWindowState[]
+    ownEnvironmentId?: string | null
   },
   workspaceId: WorkspaceId | null | undefined,
 ): V | undefined {
   if (!workspaceId) return undefined
+  const environments = currentEnvironments()
   if (
     !viewIndexMemo ||
     viewIndexMemo.workspaces !== state.workspaces ||
     viewIndexMemo.chatViews !== state.chatViews ||
-    viewIndexMemo.workspaceWindows !== state.workspaceWindows
+    viewIndexMemo.workspaceWindows !== state.workspaceWindows ||
+    viewIndexMemo.ownEnvironmentId !== state.ownEnvironmentId ||
+    viewIndexMemo.environments !== environments
   ) {
     const held = new Set(state.workspaceWindows.flatMap((windowState) => windowState.chats))
     const byTarget = new Map<string, ChatView[]>()
+    const byKey = new Map<ChatViewKey, ChatView>()
     for (const view of state.chatViews) {
       const target = `${view.route ?? ''}|${view.chatId}`
       byTarget.set(target, [...(byTarget.get(target) ?? []), view])
+      byKey.set(view.key, view)
     }
+    const addressing = windowAddressing(state)
     const byWorkspaceId = new Map<WorkspaceId, ChatView>()
     for (const workspace of state.workspaces) {
       const target = chatTargetOfRecord(workspace)
-      const views = byTarget.get(`${target.route ?? ''}|${target.chatId}`) ?? []
-      // Two views of one chat (a second record of one paired chat): the one a
-      // window holds, as `chatViewOfWorkspace` picks.
-      const view = views.length <= 1 ? views[0] : views.find((candidate) => held.has(candidate.key))
+      const views = [...(byTarget.get(`${target.route ?? ''}|${target.chatId}`) ?? [])]
+      // The view at the record's address, whichever route made it (a copy
+      // and an attached record of one machine's chat share one view).
+      const atAddress = byKey.get(chatViewKeyOfRecord(workspace, addressing))
+      if (atAddress && !views.includes(atAddress)) views.push(atAddress)
+      // Two views of one chat: the one a window holds, as `chatViewOfWorkspace` picks.
+      const view = views.length <= 1 ? views[0] : (views.find((candidate) => held.has(candidate.key)) ?? views[0])
       if (view) byWorkspaceId.set(workspace.id, view)
     }
     viewIndexMemo = {
       workspaces: state.workspaces,
       chatViews: state.chatViews,
       workspaceWindows: state.workspaceWindows,
+      ownEnvironmentId: state.ownEnvironmentId,
+      environments,
       byWorkspaceId,
     }
   }

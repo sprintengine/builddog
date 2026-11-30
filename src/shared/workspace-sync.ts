@@ -14,6 +14,7 @@ import {
   isWaitingChatViewKey,
   viewIsOfRecord,
   type ChatView,
+  type ChatViewAddressing,
   type ChatViewArrangement,
   type ChatViewKey,
 } from './chat-views'
@@ -309,7 +310,15 @@ export type WorkspaceSyncEvent =
       'workspace.agents_updated',
       Extract<WorkspaceSyncCommand, { type: 'workspace.update_agent' }>['payload']
     >
-  | WorkspaceSyncBaseEvent<'workspace.removed', { workspaceId: WorkspaceId; removedAt: number }>
+  | WorkspaceSyncBaseEvent<
+      'workspace.removed',
+      {
+        workspaceId: WorkspaceId
+        removedAt: number
+        /** The views that went with the record, which no record left names (`chatViewsDroppedWith`). */
+        droppedChats: ChatViewKey[]
+      }
+    >
   | WorkspaceSyncBaseEvent<'chat_view.placed', Extract<WorkspaceSyncCommand, { type: 'chat_view.place' }>['payload']>
   | WorkspaceSyncBaseEvent<
       'chat_view.forgotten',
@@ -454,7 +463,7 @@ function applyWorkspaceSyncEventInPlace(state: WorkspaceSyncState, event: Worksp
       applyWorkspaceAgentPatch(state, event.payload)
       break
     case 'workspace.removed':
-      removeWorkspaceFromState(state, event.payload.workspaceId, event.createdAt)
+      removeWorkspaceFromState(state, event.payload.workspaceId, event.payload.droppedChats, event.createdAt)
       break
     case 'chat_view.placed':
       placeChatViews(state, event.payload.route, event.payload.environmentId, event.createdAt)
@@ -504,12 +513,17 @@ export function windowHoldingChat(
   return state.workspaceWindows.find((windowState) => windowState.chats.includes(key))
 }
 
-/** The views of the chat a record here stands for (one, but for a duplicate record's). */
+/**
+ * The views of the chat a record here stands for (one, but while a second
+ * record's view waits on a route the first's has answered). With
+ * `addressing`, by address (`viewIsOfRecord`).
+ */
 export function chatViewsOfRecord(
   state: Pick<WorkspaceSyncState, 'chatViews'>,
   record: Pick<Workspace, 'id' | 'environment' | 'remoteOrigin'>,
+  addressing?: ChatViewAddressing,
 ): ChatView[] {
-  return state.chatViews.filter((view) => viewIsOfRecord(view, record))
+  return state.chatViews.filter((view) => viewIsOfRecord(view, record, addressing))
 }
 
 /**
@@ -546,8 +560,9 @@ export function ownChatIdsHeld(state: Pick<WorkspaceSyncState, 'chatViews' | 'wo
 export function windowOfRecord(
   state: Pick<WorkspaceSyncState, 'chatViews' | 'workspaceWindows'>,
   record: Pick<Workspace, 'id' | 'environment' | 'remoteOrigin'>,
+  addressing?: ChatViewAddressing,
 ): WorkspaceWindowState | undefined {
-  for (const view of chatViewsOfRecord(state, record)) {
+  for (const view of chatViewsOfRecord(state, record, addressing)) {
     const holder = windowHoldingChat(state, view.key)
     if (holder) return holder
   }
@@ -643,28 +658,47 @@ export function applyAgentPatch(agent: AgentState, patch: Partial<AgentState>): 
   }
 }
 
-function removeWorkspaceFromState(state: WorkspaceSyncState, workspaceId: WorkspaceId, timestamp: number): void {
-  const removed = state.workspaces.find((candidate) => candidate.id === workspaceId)
+// The views that go with a removed record are the registry's to name (it
+// knows which route answered as which environment), so every window drops
+// exactly those (`droppedChats`, `chatViewsDroppedWith`).
+function removeWorkspaceFromState(
+  state: WorkspaceSyncState,
+  workspaceId: WorkspaceId,
+  droppedChats: readonly ChatViewKey[],
+  timestamp: number,
+): void {
   state.workspaces = state.workspaces.filter((candidate) => candidate.id !== workspaceId)
-  if (removed) dropViewsOfRemovedRecords(state, [removed])
+  if (droppedChats.length > 0) state.chatViews = state.chatViews.filter((view) => !droppedChats.includes(view.key))
   normalizeWorkspaceAssignments(state, timestamp)
 }
 
 /**
- * The views of removed records' chats go with them, unless another record
- * still here stands for the same chat (a second record of one paired chat).
+ * The views that go with removed records: each of their chats' views that no
+ * record still here names (by address with `addressing`, so a copy and an
+ * attached record of one machine's chat keep its view while either stays).
  * Call after taking the records out of `state.workspaces`.
  */
+export function chatViewsDroppedWith(
+  state: Pick<WorkspaceSyncState, 'workspaces' | 'chatViews'>,
+  removed: readonly Pick<Workspace, 'id' | 'environment' | 'remoteOrigin'>[],
+  addressing?: ChatViewAddressing,
+): ChatViewKey[] {
+  const gone = new Set<ChatViewKey>()
+  for (const record of removed) {
+    for (const view of chatViewsOfRecord(state, record, addressing)) {
+      if (!state.workspaces.some((other) => viewIsOfRecord(view, other, addressing))) gone.add(view.key)
+    }
+  }
+  return [...gone]
+}
+
+/** `chatViewsDroppedWith`, applied: those views go from `state.chatViews`. */
 export function dropViewsOfRemovedRecords(
   state: Pick<WorkspaceSyncState, 'workspaces' | 'chatViews'>,
   removed: readonly Pick<Workspace, 'id' | 'environment' | 'remoteOrigin'>[],
+  addressing?: ChatViewAddressing,
 ): void {
-  const gone = new Set<ChatViewKey>()
-  for (const record of removed) {
-    for (const view of chatViewsOfRecord(state, record)) {
-      if (!state.workspaces.some((other) => viewIsOfRecord(view, other))) gone.add(view.key)
-    }
-  }
+  const gone = new Set(chatViewsDroppedWith(state, removed, addressing))
   if (gone.size > 0) state.chatViews = state.chatViews.filter((view) => !gone.has(view.key))
 }
 

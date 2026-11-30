@@ -144,6 +144,8 @@ type WorkspaceAgentUpdatedApply = {
 
 type WorkspaceRemovedApply = {
   workspaceId: WorkspaceId
+  /** The views that went with it, as the registry named them. */
+  droppedChats: ChatViewKey[]
 }
 
 export type AgentTerminalLaunchStateApply = {
@@ -524,7 +526,10 @@ export function createWorkspaceSyncClient(deps: WorkspaceSyncClientDependencies)
         })
         break
       case 'workspace.removed':
-        deps.applyWorkspaceRemoved({ workspaceId: event.payload.workspaceId })
+        deps.applyWorkspaceRemoved({
+          workspaceId: event.payload.workspaceId,
+          droppedChats: event.payload.droppedChats ?? [],
+        })
         break
       case 'chat_view.placed':
         deps.applyChatViewsPlaced({
