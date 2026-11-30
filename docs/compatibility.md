@@ -1170,7 +1170,7 @@ BuildDog's core serves it, with `files-mention` (`files.search`, `files.stat` by
 path, `files.readImage`, `files.repoRoot`), which no longer waits for the chat
 surface. A client that is not an owner names a path only where it really is
 inside the folders the BuildDog knows, and writes only inside its workspaces'
-folders. A BuildDog with no Trash on its machine refuses `files.trash` in words.
+folders and the projects they file under (a worktree chat's project). A BuildDog with no Trash on its machine refuses `files.trash` in words.
 Additive: an older BuildDog leaves the capability out, and the desktop's window
 says the BuildDog does not serve its files. The desktop's windows reach the
 files only this way: their window IPC is gone.

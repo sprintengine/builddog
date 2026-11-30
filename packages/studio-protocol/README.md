@@ -316,7 +316,8 @@ Staged pictures are the client's, counted against the connection that staged
 them, and expire unsent after ten minutes (a minute once that connection has
 closed and no other has taken them up); `uploads.discard` gives back what will
 not be sent. `files.stat` and `files.readImage`, and the rest of the files by
-path (`file-system`), read only inside a workspace's folder or BuildDog's own
+path (`file-system`), read only inside a workspace's folder, the project it
+files under (the checkout a worktree chat was cut from) or BuildDog's own
 stores of sent pictures and plans, and refuse a path that is not the plain
 spelling of where it really is; an owner's connection not held to known
 folders (BuildDog's own window) reads any path, as the window always could.

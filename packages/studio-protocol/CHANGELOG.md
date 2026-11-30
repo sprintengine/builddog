@@ -22,8 +22,10 @@
   a whole path (`/…`, `C:\…`, `\\…`) is refused `invalid_params` and one that
   is is taken as one path (`a//b/./c/..` is `a/b`); a folder that is not
   there is refused `folder_missing`, and a connection held to the folders
-  Studio knows is refused `not_found` for any other. A Studio that takes it
-  says `new-chat-folder`.
+  Studio knows is refused `not_found` for any other. Those folders include
+  each chat's project, so a project open there only through worktree chats
+  takes a new chat in its own folder. A Studio that takes it says
+  `new-chat-folder`.
 
 ### Added (a web tab's own asks, and two terminal methods)
 

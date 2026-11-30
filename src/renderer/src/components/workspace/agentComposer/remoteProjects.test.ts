@@ -114,6 +114,37 @@ test('remoteProjects', async () => {
     )
   })
 
+  check('a worktree that records its project files under it, wherever the worktree is', () => {
+    const workspaces: MeshWorkspace[] = [
+      {
+        ...chat('w4', 'slot', '/var/slots/app-3'),
+        row: { worktree: { branch: 'agent/x', projectFolder: '/srv/app' } },
+      },
+    ]
+    const projects = remoteProjectsOf(workspaces)
+    assert.deepEqual(
+      projects.map((project) => [project.name, project.folderPath]),
+      [['app', '/srv/app']],
+      'the project its machine recorded, as that machine’s own picker files it',
+    )
+    assert.equal(remoteProjectOfWorkspace(projects, workspaces, 'w4')?.folderPath, '/srv/app')
+  })
+
+  check('a project open only through worktree chats says its seat is not in the project’s folder', () => {
+    const projects = remoteProjectsOf([
+      chat('w1', 'pool', '/data/projects/.sprintengine-worktrees/demo/demo-01'),
+      chat('w2', 'plain', '/srv/app'),
+    ])
+    assert.deepEqual(
+      projects.map((project) => [project.folderPath, project.seatInFolder]),
+      [
+        ['/srv/app', true],
+        ['/data/projects/demo', false],
+      ],
+      'a chat started from the seat would run in that chat’s worktree, not in the project',
+    )
+  })
+
   check('the chats started without a project are not a project', () => {
     const projects = remoteProjectsOf([
       chat('w1', 'loose', '/Users/dev/.sprintengine/chats/2026-10-10-hello-ab12cd34'),
