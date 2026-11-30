@@ -166,7 +166,10 @@ import { BulkChatContextMenu, type BulkChatAction, type BulkChatReach } from './
 import { ScheduledAgentRow } from './sidebar/ScheduledAgentRow'
 import { DraftsSection } from './sidebar/DraftsSection'
 import { setChatReferenceDragData } from '../../../../shared/chat-reference'
-import { chatAddressOfWorkspace, chatLinkOfWorkspace, environmentIdsOf } from '../../../../shared/environment-keys'
+import { parseChatAddress } from '../../../../../packages/studio-protocol/src/environment'
+import type { EnvironmentEntry } from '../../../../shared/environments'
+import { recordChatAddressOf } from '../panels/agentChat/chatMemoryKeys'
+import { windowEnvironmentIdsOf } from '../panels/agentChat/chatMemory'
 import {
   remoteScheduleActionWords,
   useRemoteScheduledAgents,
@@ -413,6 +416,19 @@ const NO_WORKING_REMOTE: readonly RemoteConversation[] = []
 
 const DRAG_MIME_WORKSPACE = 'application/x-sprintengine-workspace'
 const DRAG_MIME_FOLDER = 'application/x-sprintengine-folder'
+
+/** The address of the chat a row of this window's records is (`recordChatAddressOf`); null while it is not known. */
+function addressOfRow(workspace: Workspace, environments: readonly EnvironmentEntry[]) {
+  return parseChatAddress(
+    recordChatAddressOf([workspace], windowEnvironmentIdsOf(environments, null))(workspace.id, ''),
+  )
+}
+
+/** The link to a row's chat, by its address: the same link opens it here and on any device that follows it. */
+function chatLinkOfRow(workspace: Workspace, environments: readonly EnvironmentEntry[]): string | null {
+  const address = addressOfRow(workspace, environments)
+  return address ? chatLinkFor(address) : null
+}
 
 function didWorkspaceDragLeaveSidebar(event: React.DragEvent, sidebar: HTMLElement | null): boolean {
   if (!sidebar) return false
@@ -2432,12 +2448,11 @@ function WorkspaceSidebar({
     dragRef.current = { type: 'workspace', id: workspace.id, folderKey: fKey }
     // A move within the list; a copy into a composer, which types the chat's
     // reference where it lands (`chat-reference.ts`), for its agent to read.
-    const ids = environmentIdsOf(environments)
     const referenced = setChatReferenceDragData(event.dataTransfer, {
       id: workspace.id,
       name: workspace.name,
       remote: Boolean(workspace.remoteOrigin),
-      address: ids ? chatAddressOfWorkspace(workspace, ids) : null,
+      address: addressOfRow(workspace, environments),
     })
     event.dataTransfer.effectAllowed = referenced ? 'copyMove' : 'move'
     event.dataTransfer.setData(DRAG_MIME_WORKSPACE, workspace.id)
@@ -4216,7 +4231,7 @@ function WorkspaceSidebar({
               color: workspace.highlight?.color ?? null,
               snoozedUntil: typeof workspace.snoozedUntil === 'number' ? workspace.snoozedUntil : null,
               autoSettle: workspace.autoSettleEnabled === true,
-              chatLink: chatLinkOfWorkspace(workspace, environments),
+              chatLink: chatLinkOfRow(workspace, environments),
               autoCompact: autoCompactSwitchOf(workspace, autoCompactByDefault),
               canMarkUnread: canMarkWorkspaceUnread(workspace),
               local: {
@@ -4302,7 +4317,7 @@ function WorkspaceSidebar({
               return
             }
             if (action === 'copy-link') {
-              const link = chatLinkOfWorkspace(workspace, environments)
+              const link = chatLinkOfRow(workspace, environments)
               if (link) void copyToClipboardWithToast(link)
               setContextMenu(null)
               return

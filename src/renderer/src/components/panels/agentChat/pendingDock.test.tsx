@@ -626,7 +626,7 @@ test('a plan waiting for a decision can be opened in the pane from the dock', ()
   const outside = renderToStaticMarkup(<ConversationPlanCard entry={entry} onApprove={() => undefined} busy={false} />)
   expect(outside).not.toContain('Open plan')
   const inside = renderToStaticMarkup(
-    <ConversationLinkProvider workspaceId="ws" agentId="agent" cwd="/repo" workspaceRoot="/repo">
+    <ConversationLinkProvider viewKey="view" workspaceId="ws" agentId="agent" cwd="/repo" workspaceRoot="/repo">
       <ConversationPlanCard entry={entry} onApprove={() => undefined} busy={false} />
     </ConversationLinkProvider>,
   )

@@ -153,7 +153,7 @@ async function render(chat: PluginOfferChat = { cli: 'claude', signIn: null }): 
   await act(async () =>
     root.render(
       <ConversationTransportProvider value={studioConversationTransport(() => chatWelcome())}>
-        <ConversationLinkProvider workspaceId="ws" cwd="/Users/dev/app" workspaceRoot="/Users/dev/app">
+        <ConversationLinkProvider viewKey="view" workspaceId="ws" cwd="/Users/dev/app" workspaceRoot="/Users/dev/app">
           <PluginOfferChatProvider value={chat}>
             <PluginOfferCard tool={TOOL} fallback={<div>tool row</div>} />
           </PluginOfferChatProvider>

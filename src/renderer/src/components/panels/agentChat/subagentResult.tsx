@@ -79,11 +79,7 @@ function text(value: ConversationJsonValue | undefined): string {
 export function SubagentLaneResult({ tool }: { tool: TranscriptToolEntry }) {
   const context = useConversationLinkContext()
   const transport = useConversationTransport()
-  const [open, setOpen] = useConversationDisclosure(
-    `${context?.workspaceId ?? ''}:${context?.agentId ?? ''}`,
-    `lane-report:${tool.id}`,
-    false,
-  )
+  const [open, setOpen] = useConversationDisclosure(context?.viewKey ?? '', `lane-report:${tool.id}`, false)
   // The stored preview keeps a long report's beginning; the rest is fetched on
   // request, as a tool row fetches its full output.
   const [full, setFull] = useState<string>()

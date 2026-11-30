@@ -58,11 +58,7 @@ export const ConversationTodoStrip = React.memo(function ConversationTodoStrip({
 }) {
   const progress = useMemo(() => deriveTodoProgress(entries, activeTurn), [entries, activeTurn])
   const context = useConversationLinkContext()
-  const [open, setOpen] = useConversationDisclosure(
-    `${context?.workspaceId ?? ''}:${context?.agentId ?? ''}`,
-    'todo-strip',
-    false,
-  )
+  const [open, setOpen] = useConversationDisclosure(context?.viewKey ?? '', 'todo-strip', false)
   if (!progress) return null
   const working = progress.live && progress.steps.some((step) => step.status === 'in_progress')
   return (

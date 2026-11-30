@@ -46,11 +46,7 @@ export function AgentNoticeRows({
 
 function AgentNoticeRow({ id, notice, at }: { id: string; notice: ConversationAgentNotice; at: number }) {
   const context = useConversationLinkContext()
-  const [open, setOpen] = useConversationDisclosure(
-    `${context?.workspaceId ?? ''}:${context?.agentId ?? ''}`,
-    `agent-notice:${id}`,
-    false,
-  )
+  const [open, setOpen] = useConversationDisclosure(context?.viewKey ?? '', `agent-notice:${id}`, false)
   // A notice recorded before Studio named the harness: the sub-agent's record,
   // where this window holds it, says what it runs on; else the generic mark.
   const recordedProvider = useWorkspaceStore((state) =>

@@ -5,6 +5,8 @@
 // to be sent again, changed or not. Nothing about this chat changes, and both
 // chats work in the same files, which the toast that announces the fork says.
 
+import { formatChatAddress } from '../../../../../../packages/studio-protocol/src/environment'
+import { chatMemoryKey } from './chatMemoryKeys'
 import { useState } from 'react'
 import { newAgentIdSuffix } from '../../../../../shared/agent-ids'
 
@@ -50,21 +52,12 @@ export type ForkFromHereTarget =
 // The words stay in the fork's draft either way.
 const FORKED_ATTACHMENTS_TTL_MS = 60 * 60 * 1000
 const FORKED_ATTACHMENTS_HELD = 4
-const forkedAttachments = new Map<
-  string,
-  { workspaceId: string; agentId: string; attachments: ConversationImageAttachment[]; at: number }
->()
-const forkedAttachmentsKey = (workspaceId: string, agentId: string) => `${workspaceId}\u0000${agentId}`
+// By the fork's address and agent (`chatMemoryKey`), as its composer finds its draft.
+const forkedAttachments = new Map<string, { attachments: ConversationImageAttachment[]; at: number }>()
 
 function letGoOfStaleForks(now: number): void {
-  const workspaces = useWorkspaceStore.getState().workspaces
-  for (const [key, held] of forkedAttachments) {
-    // A pane onto a paired machine's chat has no record here: its fork's
-    // images wait for as long as the workspace holding the pane is open.
-    const workspace = workspaces.find((candidate) => candidate.id === held.workspaceId)
-    const agentGone = !workspace || (!workspace.agents[held.agentId] && !workspace.remoteOrigin)
-    if (agentGone || now - held.at > FORKED_ATTACHMENTS_TTL_MS) forkedAttachments.delete(key)
-  }
+  for (const [key, held] of forkedAttachments)
+    if (now - held.at > FORKED_ATTACHMENTS_TTL_MS) forkedAttachments.delete(key)
   // Oldest first: a Map keeps the order its entries went in.
   for (const key of forkedAttachments.keys()) {
     if (forkedAttachments.size <= FORKED_ATTACHMENTS_HELD) break
@@ -72,16 +65,16 @@ function letGoOfStaleForks(now: number): void {
   }
 }
 
-function holdForkedAttachments(workspaceId: string, agentId: string, attachments: ConversationImageAttachment[]) {
-  const key = forkedAttachmentsKey(workspaceId, agentId)
+function holdForkedAttachments(chat: string, agentId: string, attachments: ConversationImageAttachment[]) {
+  const key = chatMemoryKey(chat, agentId)
   forkedAttachments.delete(key)
-  forkedAttachments.set(key, { workspaceId, agentId, attachments, at: Date.now() })
+  forkedAttachments.set(key, { attachments, at: Date.now() })
   letGoOfStaleForks(Date.now())
 }
 
 /** The images a fork's composer was handed, once: taking them answers the hand-off. */
-export function takeForkedAttachments(workspaceId: string, agentId: string): ConversationImageAttachment[] {
-  const key = forkedAttachmentsKey(workspaceId, agentId)
+export function takeForkedAttachments(chat: string, agentId: string): ConversationImageAttachment[] {
+  const key = chatMemoryKey(chat, agentId)
   const held = forkedAttachments.get(key)
   forkedAttachments.delete(key)
   letGoOfStaleForks(Date.now())
@@ -274,11 +267,12 @@ async function openFork(
 ): Promise<void> {
   const { chatId: workspaceId, agentId } = address
   await untilAgentRecord(workspaceId, agentId)
+  const chat = formatChatAddress(address)
   if (target.side === 'user') {
-    composerDraftStore().getState().put(workspaceId, agentId, target.draft)
-    if (target.attachments?.length) holdForkedAttachments(workspaceId, agentId, target.attachments)
+    composerDraftStore().getState().put(chat, agentId, target.draft)
+    if (target.attachments?.length) holdForkedAttachments(chat, agentId, target.attachments)
   } else if (target.draft?.text.trim())
-    composerDraftStore().getState().put(workspaceId, agentId, {
+    composerDraftStore().getState().put(chat, agentId, {
       text: target.draft.text,
       skillIds: [],
       mentions: [],
@@ -314,6 +308,7 @@ export function pairedForkOpener(machine: { connectionId: string; machineName: s
       remoteWorkspaceId: address.chatId,
       agentId: key.agentId,
       newAgentId: address.agentId,
+      forkChat: formatChatAddress(address),
       name,
       target,
     })
@@ -330,6 +325,8 @@ async function openPairedFork(input: {
   /** The chat's id over there, and the fork's. */
   agentId: string
   newAgentId: string
+  /** The fork's chat's address (`formatChatAddress`), which its composer's draft is filed under. */
+  forkChat: string
   /** What the machine called the fork. */
   name: string
   target: ForkFromHereTarget
@@ -347,9 +344,8 @@ async function openPairedFork(input: {
     remoteAgentId: agentId,
     title: name,
   }
-  let workspaceId = input.workspaceId
   if (
-    !addMeshConversationTabAfter(workspaceId, pane, {
+    !addMeshConversationTabAfter(input.workspaceId, pane, {
       connectionId: remote.connectionId,
       remoteWorkspaceId: remote.workspaceId,
       remoteAgentId: input.agentId,
@@ -365,7 +361,7 @@ async function openPairedFork(input: {
       })
       return
     }
-    workspaceId = useWorkspaceStore.getState().addWorkspace(template, {
+    useWorkspaceStore.getState().addWorkspace(template, {
       name,
       folderPath: null,
       // The chat over there is in the same workspace as the one it was forked
@@ -377,10 +373,12 @@ async function openPairedFork(input: {
   }
   if (target.side === 'user') {
     const { files: _paths, ...draft } = target.draft
-    composerDraftStore().getState().put(workspaceId, agentId, draft)
-    if (target.attachments?.length) holdForkedAttachments(workspaceId, agentId, target.attachments)
+    composerDraftStore().getState().put(input.forkChat, agentId, draft)
+    if (target.attachments?.length) holdForkedAttachments(input.forkChat, agentId, target.attachments)
   } else if (target.draft?.text.trim())
-    composerDraftStore().getState().put(workspaceId, agentId, { text: target.draft.text, skillIds: [], mentions: [] })
+    composerDraftStore()
+      .getState()
+      .put(input.forkChat, agentId, { text: target.draft.text, skillIds: [], mentions: [] })
   showToast({
     tone: 'neutral',
     title: copy.panels.agentChat.forkFromHere.forkedIntoOnBothShare(name, machineName),

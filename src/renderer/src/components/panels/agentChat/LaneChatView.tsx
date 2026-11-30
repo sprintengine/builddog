@@ -1,3 +1,5 @@
+import { useChatAddress } from './chatMemory'
+import { chatMemoryKey } from './chatMemoryKeys'
 import React, { useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 
 import { GhostButton, InlineNotice, SendButton, SendGlyph, Spinner } from '../../ui'
@@ -132,11 +134,15 @@ function LaneBody({
   )
   const listedRelays = useProviderRelays(providerId, ownerSession === undefined)
   const fileRoot = binding.workspaceRoot ?? ''
+  // Its rows' disclosures are its owner chat's (`chatMemoryKey`), by that chat's address.
+  const address = useChatAddress(transport.environment, source.remote?.key.workspaceId ?? workspaceId)
+  const viewKey = address ? chatMemoryKey(address, owner) : ''
 
   return (
     <ConversationLinkProvider
       workspaceId={workspaceId}
       agentId={owner}
+      viewKey={viewKey}
       cwd={fileRoot}
       workspaceRoot={fileRoot}
       providerId={providerId}

@@ -482,7 +482,7 @@ export function ChangedFilesCard({
   const context = useConversationLinkContext()
   const transport = useConversationTransport()
   const reach = useShellReach()
-  const conversationKey = `${context?.workspaceId ?? ''}:${context?.agentId ?? ''}`
+  const conversationKey = context?.viewKey ?? ''
   // A handful of files is shown as it stands, so the turn's footprint reads at
   // a glance; past that the card starts as its one-line summary.
   const [open, setOpen] = useConversationDisclosure(

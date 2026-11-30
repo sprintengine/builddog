@@ -1,3 +1,4 @@
+import { windowRecordChatAddress } from './chatMemory'
 import { isSubagentRecord } from '../../../../../shared/agent-state'
 import { useWorkspaceStore } from '../../../store/workspaceStore'
 import { composerDraftStore } from './draftStore'
@@ -62,10 +63,13 @@ export function deliverQuoteToWorkspaceChat(workspaceId: string, text: string, c
     view.insertQuote(text)
     return agentId
   }
+  // No view open: into its draft, under the chat's address, for when it opens.
+  const chat = windowRecordChatAddress(workspaceId, agentId)
+  if (!chat) return null
   const drafts = composerDraftStore().getState()
-  const draft = drafts.read(workspaceId, agentId)
+  const draft = drafts.read(chat, agentId)
   const next = insertQuoteIntoDraft(draft.text, text, draft.text.length)
-  drafts.put(workspaceId, agentId, { ...draft, text: next.text })
+  drafts.put(chat, agentId, { ...draft, text: next.text })
   return agentId
 }
 

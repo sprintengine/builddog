@@ -28,6 +28,7 @@ test('a lane of a chat on a paired machine, which has no record here, wears the 
   const lane = (providerId?: string) =>
     renderToStaticMarkup(
       <ConversationLinkProvider
+        viewKey="view"
         workspaceId="w-followed"
         agentId="agent-there"
         cwd=""

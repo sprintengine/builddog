@@ -1,4 +1,5 @@
 import { useCallback, useSyncExternalStore } from 'react'
+import { recordKeyOf, chatMemoryKey, holdsRecordKeys, type RecordChatAddress } from './chatMemoryKeys'
 import {
   createConversationViewWriter,
   MAX_DISCLOSURES_PER_CONVERSATION,
@@ -11,9 +12,9 @@ import {
 export type { ConversationScrollMemory }
 
 // One LRU over both halves of a conversation's view, keyed by the chat's
-// `${workspaceId}:${agentId}`. Both ids are persisted records (the workspace
-// store, and the conversation log main keeps per agent), so the key names the
-// same conversation after a restart and the remembered view can be read back.
+// address and agent (`chatMemoryKey`): the same conversation after a restart,
+// whichever window record holds its tab, so the remembered view can be read
+// back.
 let views: Map<string, RememberedConversationView> | null = null
 let writer: ReturnType<typeof createConversationViewWriter> | null = null
 const disclosureListeners = new Map<string, Set<() => void>>()
@@ -124,4 +125,29 @@ export function rememberConversationScroll(conversationKey: string, memory: Conv
 export function recalledConversationScroll(conversationKey: string): ConversationScrollMemory | undefined {
   if (!state().has(conversationKey)) return undefined
   return touch(conversationKey).scroll
+}
+
+/**
+ * Move every view an earlier build filed by window record to its chat's
+ * address, where `addressOf` knows it; one already remembered there (left
+ * since the upgrade) wins. Running it again changes nothing. Whether any is
+ * still filed by a record the window keeps.
+ */
+export function rekeyConversationViews(addressOf: RecordChatAddress): boolean {
+  const all = state()
+  const moved: string[] = []
+  for (const [key, view] of [...all]) {
+    const old = recordKeyOf(key)
+    const address = old ? addressOf(old.recordId, old.agentId) : null
+    if (!old || !address) continue
+    const target = chatMemoryKey(address, old.agentId)
+    all.delete(key)
+    if (!all.has(target)) all.set(target, view)
+    moved.push(target)
+  }
+  if (moved.length) {
+    writer?.schedule()
+    for (const key of moved) for (const notify of disclosureListeners.get(key) ?? []) notify()
+  }
+  return holdsRecordKeys(all.keys(), addressOf)
 }

@@ -62,7 +62,7 @@ async function render(text: string): Promise<HTMLElement> {
   await act(async () => {
     root?.render(
       <DiskFiles>
-        <ConversationLinkProvider workspaceId="workspace" workspaceRoot={WORKSPACE} cwd={WORKSPACE}>
+        <ConversationLinkProvider viewKey="view" workspaceId="workspace" workspaceRoot={WORKSPACE} cwd={WORKSPACE}>
           <ConversationMarkdown text={text} />
         </ConversationLinkProvider>
       </DiskFiles>,

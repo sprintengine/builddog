@@ -65,7 +65,13 @@ test('an agent of a paired machine’s chat opens in the chat’s place', async 
     root!.render(
       <Remote>
         <SubagentStackProvider value={{ workspaceId: 'w-followed', rootAgentId: 'agent-there' }}>
-          <ConversationLinkProvider workspaceId="w-followed" agentId="agent-there" cwd="" workspaceRoot="">
+          <ConversationLinkProvider
+            viewKey="view"
+            workspaceId="w-followed"
+            agentId="agent-there"
+            cwd=""
+            workspaceRoot=""
+          >
             <SubagentLane tool={lane} />
           </ConversationLinkProvider>
         </SubagentStackProvider>

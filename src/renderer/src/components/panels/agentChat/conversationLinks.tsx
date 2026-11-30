@@ -27,6 +27,8 @@ export type ConversationLinkContext = {
   cwd: string
   workspaceRoot: string
   agentId?: string
+  /** What the view's memory (its open rows, where it was left) is filed under: the chat's `chatMemoryKey`. */
+  viewKey: string
   /** The chat's provider, as its binding has it: a chat on a paired machine has no record here to read it from. */
   providerId?: string
 }
@@ -35,10 +37,10 @@ export function ConversationLinkProvider({
   children,
   ...value
 }: ConversationLinkContext & { children: React.ReactNode }) {
-  const { workspaceId, cwd, workspaceRoot, agentId, providerId } = value
+  const { workspaceId, cwd, workspaceRoot, agentId, providerId, viewKey } = value
   const stable = useMemo(
-    () => ({ workspaceId, cwd, workspaceRoot, agentId, providerId }),
-    [workspaceId, cwd, workspaceRoot, agentId, providerId],
+    () => ({ workspaceId, cwd, workspaceRoot, agentId, providerId, viewKey }),
+    [workspaceId, cwd, workspaceRoot, agentId, providerId, viewKey],
   )
   return <LinkContext.Provider value={stable}>{children}</LinkContext.Provider>
 }

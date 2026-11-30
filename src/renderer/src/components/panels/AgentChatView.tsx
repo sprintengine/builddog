@@ -137,6 +137,8 @@ import { chatSignInProviderId, openCliSignInTerminal, wslSignInRuntimes } from '
 import { useLocalChatBinding, type ChatBinding } from './agentChat/chatBinding'
 import { latestReplyTurnId } from './agentChat/turnFolds'
 import { useComposerDraft, type ComposerDraftMetadata } from './agentChat/useComposerDraft'
+import { useChatAddress } from './agentChat/chatMemory'
+import { chatMemoryKey } from './agentChat/chatMemoryKeys'
 import { useComposerRecall } from './agentChat/composerRecall'
 import { ComposerField, type ComposerFieldHandle, type ComposerKeyEvent } from './agentChat/ComposerField'
 import { ComposerContextChips, SkillContextChip, useComposerContextPicker } from './agentChat/composerContextPicker'
@@ -499,6 +501,7 @@ function RecordChat({ workspaceId, agentId }: Props) {
         key={`${workspaceId}:${agentId}`}
         workspaceId={workspaceId}
         agentId={agentId}
+        chatId={workspaceId}
         binding={binding}
       />
     </SubagentChatHost>
@@ -514,7 +517,13 @@ function ListedChatView(input: ListedChatInput): React.JSX.Element {
   const view = (
     <ConversationTransportProvider value={listed.transport}>
       <ChatViewErrorBoundary chatKey={chatKey}>
-        <ConversationChatBody key={chatKey} workspaceId={workspaceId} agentId={agentId} binding={listed.binding} />
+        <ConversationChatBody
+          key={chatKey}
+          workspaceId={workspaceId}
+          agentId={agentId}
+          chatId={chat.chatId}
+          binding={listed.binding}
+        />
       </ChatViewErrorBoundary>
     </ConversationTransportProvider>
   )
@@ -597,6 +606,7 @@ function LocalSubagentChat({
           key={`${workspaceId}:${agentId}`}
           workspaceId={workspaceId}
           agentId={agentId}
+          chatId={workspaceId}
           binding={binding}
         />
       </div>
@@ -609,9 +619,24 @@ function LocalSubagentChat({
  * Studio protocol here, or a paired machine's conversation over the Mesh.
  * `binding` is the agent it is for — a record in the store, or the fields a
  * remote pane keeps — and the transport's capabilities decide which controls
- * it offers.
+ * it offers. What the window remembers of it (its draft, its pending send,
+ * how it was left) is filed under its address: `chatId` in the transport's
+ * environment, once that environment has said its id.
  */
-export function ConversationChatBody({ workspaceId, agentId, binding }: Props & { binding: ChatBinding }) {
+export function ConversationChatBody({
+  chatId,
+  ...props
+}: Props & { binding: ChatBinding; chatId: string }): React.JSX.Element {
+  const address = useChatAddress(useConversationTransport().environment, chatId)
+  return <ConversationChatBodyAt {...props} address={address} />
+}
+
+function ConversationChatBodyAt({
+  workspaceId,
+  agentId,
+  binding,
+  address,
+}: Props & { binding: ChatBinding; address: string | null }) {
   const transport = useConversationTransport()
   const agent = binding.agent
   const workspace = binding.workspace
@@ -770,7 +795,7 @@ export function ConversationChatBody({ workspaceId, agentId, binding }: Props & 
     pendingSend,
     settlePendingSend,
     commandIdFor,
-  } = useComposerDraft(workspaceId, agentId, '')
+  } = useComposerDraft(address, agentId, '')
   const draftMetadata = useMemo<ComposerDraftMetadata>(
     () => ({
       mentions: storedDraftMetadata.mentions,
@@ -818,9 +843,9 @@ export function ConversationChatBody({ workspaceId, agentId, binding }: Props & 
   // A fork made at one of the person's messages hands that message's images
   // to this composer, beside the text the draft store already gave it.
   useEffect(() => {
-    const forked = takeForkedAttachments(workspaceId, agentId)
+    const forked = address ? takeForkedAttachments(address, agentId) : []
     if (forked.length) setAttachments((current) => [...forked, ...current].slice(0, MAX_ATTACHMENTS_PER_TURN))
-  }, [workspaceId, agentId])
+  }, [address, agentId])
   // A pasted/dropped/picked image is being read and resampled. Held so the
   // strip can say so instead of looking like nothing happened on a large file.
   const [attachingCount, setAttachingCount] = useState(0)
@@ -861,7 +886,8 @@ export function ConversationChatBody({ workspaceId, agentId, binding }: Props & 
   const [actionError, setActionError] = useState<ComposerActionError | null>(null)
   const skillReader = useComposerSkillReader(workspaceRoot)
   const listRef = useRef<LegendListRef | null>(null)
-  const conversationKey = `${workspaceId}:${agentId}`
+  // Unfiled ('') until the chat's environment says its id: remembered in this session only.
+  const conversationKey = address ? chatMemoryKey(address, agentId) : ''
   const scrollMemoryRef = useRef(recalledConversationScroll(conversationKey))
   const firstVisibleRowRef = useRef<string | undefined>(scrollMemoryRef.current?.rowId)
   const pendingUserScrollIdRef = useRef<string | null>(null)
@@ -4459,6 +4485,7 @@ export function ConversationChatBody({ workspaceId, agentId, binding }: Props & 
     <ConversationLinkProvider
       workspaceId={workspaceId}
       agentId={agentId}
+      viewKey={conversationKey}
       cwd={workspaceRoot ?? ''}
       workspaceRoot={workspaceRoot ?? ''}
       providerId={agent.conversation.providerId}

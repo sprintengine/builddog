@@ -3,7 +3,6 @@ import { test } from 'vitest'
 
 import { formatEnvironmentRoute } from '../../packages/studio-protocol/src/environment'
 import {
-  chatAddressOfWorkspace,
   environmentRouteOfHostId,
   environmentRouteOfMachinePath,
   environmentRouteOfMeshConnection,
@@ -77,33 +76,6 @@ test('a workspace runs on its machine: pairing, then SSH, then its machine on Wi
   // Off Windows a WSL id names nothing: the route is here.
   assert.equal(route({ hostId: 'wsl:Ubuntu' }, 'darwin'), 'local')
   assert.equal(route({ environment: { kind: 'ssh', id: 'm1' } }, 'linux'), 'ssh:m1')
-})
-
-test("a chat's address today: this desktop's for every record it holds, the paired desktop's for one born there", () => {
-  const environments = {
-    local: LOCAL_ID,
-    ofRoute: (route: Parameters<typeof formatEnvironmentRoute>[0]) =>
-      formatEnvironmentRoute(route) === 'tailnet:tnc_1' ? PAIRED_ID : null,
-  }
-  // Local, WSL and SSH chats are all this desktop's records today.
-  for (const workspace of [{ id: 'ws_local' }, { id: 'ws_wsl' }, { id: 'ws_ssh' }])
-    assert.deepEqual(chatAddressOfWorkspace(workspace, environments), { environmentId: LOCAL_ID, chatId: workspace.id })
-  // A row born on a paired desktop is that desktop's chat, under its id there.
-  assert.deepEqual(
-    chatAddressOfWorkspace(
-      { id: 'ws_row', remoteOrigin: { connectionId: 'tnc_1', workspaceId: 'ws_there' } },
-      environments,
-    ),
-    { environmentId: PAIRED_ID, chatId: 'ws_there' },
-  )
-  // A paired desktop that has not said its id yet has no address.
-  assert.equal(
-    chatAddressOfWorkspace(
-      { id: 'ws_row', remoteOrigin: { connectionId: 'tnc_2', workspaceId: 'ws_there' } },
-      environments,
-    ),
-    null,
-  )
 })
 
 test("today's records are sources, and each machine's mark id follows from its source", () => {

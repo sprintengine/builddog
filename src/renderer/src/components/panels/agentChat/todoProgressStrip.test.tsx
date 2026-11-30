@@ -35,7 +35,7 @@ test('the strip names the step in hand and how far along the list is, closed unt
 })
 
 test('opened, the strip lists every step with its state spelled out', () => {
-  setConversationDisclosures(':', ['todo-strip'], true)
+  setConversationDisclosures('', ['todo-strip'], true)
   try {
     const html = renderToStaticMarkup(<ConversationTodoStrip entries={entries} activeTurn />)
     expect(html).toContain('aria-expanded="true"')
@@ -43,7 +43,7 @@ test('opened, the strip lists every step with its state spelled out', () => {
     expect(html).toContain('In progress: </span>')
     expect(html).toContain('Run the suite')
   } finally {
-    setConversationDisclosures(':', ['todo-strip'], false)
+    setConversationDisclosures('', ['todo-strip'], false)
   }
 })
 

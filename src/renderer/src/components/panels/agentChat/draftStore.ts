@@ -14,6 +14,7 @@ import {
   type ConversationMentionRef as ComposerMentionRef,
 } from '../../../../../shared/conversation/mentions'
 import { clipKeepingQuotes } from '../../../../../shared/chat-quotes'
+import { chatMemoryKey, holdsRecordKeys, rekeyedEntries, type RecordChatAddress } from './chatMemoryKeys'
 import type { ConversationImageAttachment } from '../../../../../shared/conversation-runtime'
 // `files` are the files attached by path (the composer's file cards), local to
 // this device like the rest of the draft; the agent receives them as paths
@@ -56,7 +57,10 @@ export type PendingComposerSend = {
 export const MAX_PENDING_PICTURE_CHARS = 600_000
 const MAX_PENDING_SENDS = 50
 const MAX_DRAFT_FILES = 50
-const keyOf = (workspaceId: string, agentId: string) => JSON.stringify([workspaceId, agentId])
+// Filed under the chat's address and the agent (`chatMemoryKey`). A blob from
+// before addresses (version 1) filed them under the window's record id
+// instead; `rekey` moves those once the records and environment ids are known.
+const keyOf = chatMemoryKey
 
 function normalizeDraft(value: unknown): ComposerDraft | null {
   if (!value || typeof value !== 'object') return null
@@ -246,19 +250,23 @@ type DraftState = {
   drafts: Record<string, ComposerDraft>
   /** Each chat's send not yet answered, or given back (`PendingComposerSend`). */
   sends: Record<string, PendingComposerSend>
-  readSend(workspaceId: string, agentId: string): PendingComposerSend | null
+  readSend(chat: string, agentId: string): PendingComposerSend | null
   /** Keep (or, with null, let go of) the chat's pending send. */
-  putSend(workspaceId: string, agentId: string, send: PendingComposerSend | null): void
-  read(workspaceId: string, agentId: string): ComposerDraft
+  putSend(chat: string, agentId: string, send: PendingComposerSend | null): void
+  read(chat: string, agentId: string): ComposerDraft
   // `files` may be left out by a caller that seeds a draft with words alone (a fork, an opener).
-  put(
-    workspaceId: string,
-    agentId: string,
-    draft: Omit<ComposerDraft, 'updatedAt' | 'files'> & { files?: string[] },
-  ): void
-  remove(workspaceId: string, agentId: string): void
+  put(chat: string, agentId: string, draft: Omit<ComposerDraft, 'updatedAt' | 'files'> & { files?: string[] }): void
+  remove(chat: string, agentId: string): void
+  /**
+   * Move every draft and pending send still filed under a window record
+   * (version 1) to its chat's address, where `addressOf` knows it; the rest
+   * wait for a later call. Running it again changes nothing. Whether any is
+   * still filed by a record the window keeps.
+   */
+  rekey(addressOf: RecordChatAddress): boolean
 }
 
+// Every `chat` below is the chat's address (`formatChatAddress`).
 /** Like other renderer view stores, only a validated, versioned data envelope persists. */
 export function createComposerDraftStore(storage: StateStorage, now = Date.now) {
   // Keep a total access order even when several drafts are touched in one
@@ -277,16 +285,16 @@ export function createComposerDraftStore(storage: StateStorage, now = Date.now) 
       (set, get) => ({
         drafts: {},
         sends: {},
-        readSend: (workspaceId, agentId) => get().sends[keyOf(workspaceId, agentId)] ?? null,
-        putSend: (workspaceId, agentId, send) =>
+        readSend: (chat, agentId) => get().sends[keyOf(chat, agentId)] ?? null,
+        putSend: (chat, agentId, send) =>
           set((state) => {
             const sends = { ...state.sends }
-            if (send) sends[keyOf(workspaceId, agentId)] = send
-            else delete sends[keyOf(workspaceId, agentId)]
+            if (send) sends[keyOf(chat, agentId)] = send
+            else delete sends[keyOf(chat, agentId)]
             return { sends: boundedSends(sends) }
           }),
-        read: (workspaceId, agentId) => {
-          const key = keyOf(workspaceId, agentId)
+        read: (chat, agentId) => {
+          const key = keyOf(chat, agentId)
           const records = get().drafts
           const saved = records[key]
           if (!saved) return EMPTY_DRAFT
@@ -294,24 +302,38 @@ export function createComposerDraftStore(storage: StateStorage, now = Date.now) 
           set({ drafts: { ...records, [key]: touched } })
           return touched
         },
-        put: (workspaceId, agentId, draft) => {
+        put: (chat, agentId, draft) => {
           const value = normalizeDraft({ ...draft, updatedAt: nextAccess(get().drafts) })!
           if (!value.text && !value.skillIds.length && !value.mentions.length && !value.files.length) {
-            get().remove(workspaceId, agentId)
+            get().remove(chat, agentId)
             return
           }
-          set((state) => ({ drafts: bounded({ ...state.drafts, [keyOf(workspaceId, agentId)]: value }) }))
+          set((state) => ({ drafts: bounded({ ...state.drafts, [keyOf(chat, agentId)]: value }) }))
         },
-        remove: (workspaceId, agentId) =>
+        remove: (chat, agentId) =>
           set((state) => {
             const drafts = { ...state.drafts }
-            delete drafts[keyOf(workspaceId, agentId)]
+            delete drafts[keyOf(chat, agentId)]
             return { drafts }
           }),
+        rekey: (addressOf) => {
+          const { drafts, sends } = get()
+          // Two drafts for one address (one typed after the upgrade): the newer stays.
+          const nextDrafts = rekeyedEntries(drafts, addressOf, (a, b) => (a.updatedAt >= b.updatedAt ? a : b))
+          const nextSends = rekeyedEntries(sends, addressOf, (a, b) => (a.at >= b.at ? a : b))
+          if (nextDrafts !== drafts || nextSends !== sends) set({ drafts: nextDrafts, sends: nextSends })
+          return (
+            holdsRecordKeys(Object.keys(nextDrafts), addressOf) || holdsRecordKeys(Object.keys(nextSends), addressOf)
+          )
+        },
       }),
       {
         name: 'sprintengine-conversation-drafts',
-        version: 1,
+        // 2: filed by the chat's address. A version 1 blob reads as it is: its
+        // record keys are moved by `rekey`, which needs the window's records
+        // and the environments' ids, neither of which is here at load.
+        version: 2,
+        migrate: (persisted) => persisted as DraftState,
         storage: createJSONStorage(() => persisted.storage),
         partialize: (state) => ({ drafts: state.drafts, sends: state.sends }),
         merge: (persisted, current) => {
