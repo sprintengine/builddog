@@ -107,11 +107,12 @@ const idsThisRun = new Map<string, string>()
  * the next run would not have.
  */
 export function readKeptStudioEnvironmentId(dataDir: string): string {
+  const path = join(dataDir, STUDIO_ENVIRONMENT_FILENAME)
   const id = readStudioEnvironmentId(dataDir)
-  const kept = read(join(dataDir, STUDIO_ENVIRONMENT_FILENAME))
+  const kept = read(path)
   if (kept.kind === 'id' && kept.id === id) return id
   throw new Error(
-    `${STUDIO_ENVIRONMENT_FILENAME} could not be read or kept${kept.kind === 'unreadable' ? ` (${describe(kept.error)})` : ''}, so this BuildDog's id is not known for good. Nothing was changed.`,
+    `${path} could not be read or kept${kept.kind === 'unreadable' ? ` (${describe(kept.error)})` : ''}, so this BuildDog's id is not known for good. Nothing was changed: make the file readable and start BuildDog again.`,
   )
 }
 
