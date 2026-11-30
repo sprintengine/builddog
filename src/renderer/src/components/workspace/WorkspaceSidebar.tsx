@@ -106,14 +106,13 @@ import {
 } from '../../utils/modelRegistry'
 import { dataTransferHasTabDrag, readTabDragPayload, type TabDragPayload } from '../../utils/tabDragPayload'
 import { useRelativeNow, useRelativeNowFor } from '../../hooks/useRelativeNow'
-import { useWorkspaceMachineRef } from '../../hooks/useMachineIdentity'
-import { distroOfHostId, isWslHostId } from '../../../../shared/execution-host'
+import { chatMachineName, useChatMachineRef } from '../../hooks/useMachineIdentity'
 import { useStableCallback } from '../../hooks/useStableCallback'
 import { useRemoteSessions } from './remoteBand/useRemoteSessions'
 import { workspaceLastUserMessageAt } from '../../utils/workspaceRecency'
 import { useEnvironments } from '../../hooks/useEnvironments'
 import { useEnvironmentChatRows } from './remoteBand/useEnvironmentChatRows'
-import { localChatRows } from './sidebar/localChatRows'
+import { drawnEnvironmentRows, localChatRows, restsOffRail } from './sidebar/localChatRows'
 import { WINDOW_STUDIO_TARGET } from '../../studio/environmentChats'
 import {
   isEnvironmentRecord,
@@ -1542,13 +1541,14 @@ function WorkspaceSidebar({
     return map
   }, [localGroups, folderIdentities])
 
-  // Every other environment's chats, less those asked to settle and not yet
-  // gone from their environment's list: hidden at once, as a local Settle
-  // moves its row at once; put back, with the environment's reason, if it
-  // refuses (`pendingChatChanges.ts`).
+  // Every other environment's chats, less those settled or asked to settle
+  // (hidden at once, as a local Settle moves its row at once; put back, with
+  // the environment's reason, if it refuses: `pendingChatChanges.ts`), except
+  // the chat in front, which keeps its row until it is left, as this
+  // computer's does (`isShelved`). New chat over it is leaving it.
   const drawnRemote = useMemo(
-    () => environmentRows.filter((conversation) => typeof conversation.settledAt !== 'number'),
-    [environmentRows],
+    () => drawnEnvironmentRows(environmentRows, settledRows, newChatOpen ? null : activeWorkspaceId),
+    [environmentRows, settledRows, newChatOpen, activeWorkspaceId],
   )
   // When each of this window's own chats was last written to.
   const chatRecency = workspaceLastUserMessageAt
@@ -1564,6 +1564,10 @@ function WorkspaceSidebar({
   const settleRemoteConversation = useCallback(
     (conversation: RemoteConversation) => {
       if (!environmentStudioAvailable()) return
+      // Settling the chat you are in moves you on, as a local Settle does: the
+      // successor is read off the rail before the row moves.
+      const held = conversation.attachedWorkspaceId
+      const handOff = held ? handOffFrom(held) : () => {}
       const restore = (message: string) => {
         showToast({
           tone: 'error',
@@ -1583,16 +1587,15 @@ function WorkspaceSidebar({
             restore(answer.message)
             return
           }
-          // A chat attached here rests here too, so a window that has it in
-          // front moves on, as a local Settle takes a row (a copy's rest is
-          // mirrored from its machine).
-          const held = conversation.attachedWorkspaceId
+          // A chat attached here rests here too (a copy's rest is mirrored
+          // from its machine), and its own Settle moves on.
           if (held && useWorkspaceStore.getState().workspaces.some((w) => w.id === held && w.remoteOrigin))
             settleWorkspaceById(held)
+          else handOff()
         })
         .catch((error: unknown) => restore(error instanceof Error ? error.message : String(error)))
     },
-    [settleWorkspaceById],
+    [settleWorkspaceById, handOffFrom],
   )
 
   // The row menu on another environment's chat: its star, colour, sleep and
@@ -1704,7 +1707,7 @@ function WorkspaceSidebar({
     // A record here of another environment's chat stamps the chat's visit
     // there, where its read state is kept, when it keeps one.
     if (isEnvironmentRecord(workspace)) {
-      const row = environmentRows.find((conversation) => conversation.attachedWorkspaceId === workspace.id)
+      const row = drawnRemote.find((conversation) => conversation.attachedWorkspaceId === workspace.id)
       if (!row?.lifecycle || !environmentStudioAvailable()) return null
       return {
         key: `environment:${row.key}`,
@@ -1750,7 +1753,7 @@ function WorkspaceSidebar({
         if (unreadOnLeaveRef.current.delete(workspace.id)) markWorkspaceUnread(workspace.id)
       },
     }
-  }, [frontWorkspaceId, workspaces, environmentRows, listedRows, conversationsByWorkspaceId, markWorkspaceUnread])
+  }, [frontWorkspaceId, workspaces, drawnRemote, listedRows, conversationsByWorkspaceId, markWorkspaceUnread])
   useVisitStamp(visitTarget, windowActive && !newChatOpen)
 
   // Mark unread moves the chat's visit clock back to just before its latest
@@ -2128,7 +2131,8 @@ function WorkspaceSidebar({
   // leave it, and leaves the rail then. Reading it never wakes it. New chat
   // over it is leaving it, though the window's active id has not moved.
   const isShelved = useCallback(
-    (workspace: Workspace) => isSettledWorkspace(workspace) && (workspace.id !== activeWorkspaceId || newChatOpen),
+    (workspace: Workspace) =>
+      restsOffRail(isSettledWorkspace(workspace), workspace.id === activeWorkspaceId && !newChatOpen),
     [activeWorkspaceId, newChatOpen],
   )
 
@@ -2316,7 +2320,7 @@ function WorkspaceSidebar({
     if (step === 'restore') setWorkspaceSettled(id, false)
     else if (step === 'settle-remote') {
       // A record here of another environment's chat: the chat is settled there.
-      const row = environmentRows.find((conversation) => conversation.attachedWorkspaceId === id)
+      const row = drawnRemote.find((conversation) => conversation.attachedWorkspaceId === id)
       if (row?.lifecycle) settleRemoteConversation(row)
     } else if (step === 'settle') settleWorkspaceById(id)
     else
@@ -4616,8 +4620,6 @@ function WorkspaceSidebar({
 
 type WorkspaceRowOptions = {
   keyPrefix?: string
-  /** The band's rows lead with the machine glyph; its tooltip is where the machine is named. */
-  remoteMachine?: string
   /** A row in its folder's Snoozed shelf: the same compact row, wearing the countdown to its wake. */
   snoozed?: boolean
   /**
@@ -4655,7 +4657,6 @@ function rowOptionsEqual(left: WorkspaceRowOptions, right: WorkspaceRowOptions):
   const b = right.flatProject
   return (
     left.keyPrefix === right.keyPrefix &&
-    left.remoteMachine === right.remoteMachine &&
     left.snoozed === right.snoozed &&
     (a === b ||
       (a !== undefined &&
@@ -4813,21 +4814,14 @@ const WorkspaceRow = React.memo(function WorkspaceRow({
   // An agent's editor reveal waiting for this workspace to be shown.
   const revealPending = usePendingEditorReveal(workspace.id)
   const flatProject = options?.flatProject ?? null
-  // The machine a chat born over there runs on, read off its own provenance
-  // rather than passed down: the row no longer comes from a band that knew,
-  // and the stamp rides the workspace whether or not a pane is open.
-  const rowMachineName = options?.remoteMachine ?? workspace.remoteOrigin?.machineName ?? null
-  // The machine the row runs on, for its mark (owner ruling 2026-10-04): the
-  // paired machine above, else the SSH machine or WSL distribution the
-  // workspace was created on. Null on this computer, which wears no mark.
-  const workspaceMachineRef = useWorkspaceMachineRef(workspace)
-  const rowMachine: RowMachine | null = rowMachineName
-    ? { ref: { kind: 'paired', name: rowMachineName }, name: rowMachineName }
-    : workspace.environment?.kind === 'ssh'
-      ? { ref: workspaceMachineRef, name: workspace.environment.label }
-      : workspace.hostId && isWslHostId(workspace.hostId)
-        ? { ref: workspaceMachineRef, name: `WSL: ${distroOfHostId(workspace.hostId) ?? workspace.hostId}` }
-        : null
+  // The machine the row runs on, for its mark (owner ruling 2026-10-04). A
+  // row here is this computer's chat (another environment's is its address
+  // row), so the one it wears is the WSL distribution its terminals run in.
+  // Null on this computer, which wears no mark.
+  const workspaceMachineRef = useChatMachineRef(null, workspace.hostId)
+  const rowMachineName = chatMachineName(null, workspace.hostId)
+  const rowMachine: RowMachine | null =
+    rowMachineName && workspaceMachineRef ? { ref: workspaceMachineRef, name: rowMachineName } : null
   // A chat whose agent has Studio watching a pull request reads as working
   // between its turns, the way a chat with a monitor running does: it is
   // waiting to be woken, not done. Its seat wears the working mark, and Settle
@@ -4956,9 +4950,6 @@ const WorkspaceRow = React.memo(function WorkspaceRow({
           summaries: gitSummaries,
         })
       : { lines: [], overflow: 0 }
-  // A band row names its machine on the title glyph, so its lines do not
-  // say it again; a local row that holds a remote pane still marks it there.
-  if (rowMachineName) for (const line of rowLines.lines) line.machineName = null
   // The one thing a parked row still gets to say (orchestrator ruling
   // 2026-09-07). The gate above is about the checkout's live state, which a
   // chat with nothing running has no claim on; a worktree workspace's branch

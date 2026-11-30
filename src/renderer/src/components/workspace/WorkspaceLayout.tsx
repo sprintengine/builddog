@@ -64,8 +64,7 @@ import { ViewedAgentTabLogo, ViewedAgentTabName } from '../panels/agentChat/View
 import { useAgentFileTrail } from '../panels/useAgentFileTrail'
 import { normalizePathKey } from '../../hooks/useGitStatus'
 import { resolveMachineIdentity, type MachineIdentity } from '../../../../shared/machine-identity'
-import { distroOfHostId, isWslHostId } from '../../../../shared/execution-host'
-import { useMachineIdentity, useWorkspaceMachineRef } from '../../hooks/useMachineIdentity'
+import { chatMachineName, useChatMachineRef, useMachineIdentity } from '../../hooks/useMachineIdentity'
 import type { ConversationSessionSummary } from '../../../../shared/conversation-runtime'
 import { conversationTabSignature } from './stableRowSlices'
 import { conversationSummaryPhase } from '../../../../shared/conversation/phase'
@@ -110,7 +109,7 @@ import { remoteConversationFactsKey, useRemoteConversationFacts } from './remote
 import { isImeKey } from '../../utils/imeKey'
 import { agentPanelChunk, AgentChatView } from '../panels/agentPanelChunks'
 import { ChatViewErrorBoundary } from '../panels/agentChat/ChatViewErrorBoundary'
-import { paneChatOfPairedTab, type PairedChatTabConfig } from '../panels/agentChat/paneChat'
+import { paneChatOfPairedTab, usePaneChat, type PairedChatTabConfig } from '../panels/agentChat/paneChat'
 import { filesApi } from '../../studio/files'
 import { copy } from '../../../../shared/copy'
 
@@ -470,46 +469,21 @@ function WorkspaceLayoutBody({
   const remoteFacts = useRemoteConversationFacts()
   const layoutModel = useWorkspaceStore((s) => s.workspaces.find((w) => w.id === workspaceId)?.layoutModel)
   const workspaceMode = useWorkspaceStore((s) => s.workspaces.find((w) => w.id === workspaceId)?.mode ?? 'standard')
-  // The machine this workspace runs on, for the mark its chat and terminal
-  // tabs wear when it is not this computer (owner ruling 2026-10-04). Read as
+  // The machine this workspace's chat runs on, for the mark its chat and
+  // terminal tabs wear when it is not this computer (owner ruling
+  // 2026-10-04): read off the chat's address, and for this computer's chat
+  // the host its terminals run on (a WSL project's `wsl.exe`). Read as
   // primitives so a write elsewhere on the workspace does not redraw the tabs.
+  const paneChat = usePaneChat(workspaceId)
   const workspaceHostId = useWorkspaceStore((s) => s.workspaces.find((w) => w.id === workspaceId)?.hostId ?? null)
-  const workspaceSshId = useWorkspaceStore((s) => {
-    const environment = s.workspaces.find((w) => w.id === workspaceId)?.environment
-    return environment?.kind === 'ssh' ? environment.id : null
-  })
-  const workspaceSshLabel = useWorkspaceStore((s) => {
-    const environment = s.workspaces.find((w) => w.id === workspaceId)?.environment
-    return environment?.kind === 'ssh' ? environment.label : null
-  })
-  const workspaceRemoteName = useWorkspaceStore(
-    (s) => s.workspaces.find((w) => w.id === workspaceId)?.remoteOrigin?.machineName ?? null,
-  )
   // What a stand-in for a paired machine's chat is: the chat its pane shows.
   const workspaceRemoteOrigin = useWorkspaceStore(
     (s) => s.workspaces.find((w) => w.id === workspaceId)?.remoteOrigin ?? null,
   )
   const workspaceName = useWorkspaceStore((s) => s.workspaces.find((w) => w.id === workspaceId)?.name ?? '')
-  const workspaceMachineRef = useWorkspaceMachineRef(
-    React.useMemo(
-      () => ({
-        hostId: workspaceHostId,
-        environment:
-          workspaceSshId && workspaceSshLabel
-            ? { kind: 'ssh' as const, id: workspaceSshId, label: workspaceSshLabel }
-            : null,
-        remoteOrigin: workspaceRemoteName ? { machineName: workspaceRemoteName } : null,
-      }),
-      [workspaceHostId, workspaceRemoteName, workspaceSshId, workspaceSshLabel],
-    ),
-  )
+  const workspaceMachineRef = useChatMachineRef(paneChat.environment, workspaceHostId)
   const workspaceMachineIdentity = useMachineIdentity(workspaceMachineRef)
-  const workspaceMachineName =
-    workspaceSshLabel ??
-    workspaceRemoteName ??
-    (workspaceHostId && isWslHostId(workspaceHostId)
-      ? `WSL: ${distroOfHostId(workspaceHostId) ?? workspaceHostId}`
-      : null)
+  const workspaceMachineName = chatMachineName(paneChat.environment, workspaceHostId)
   const machineMarks = useWorkspaceStore((s) => s.appSettings.machineMarks)
   const openSettingsOverlay = useWorkspaceStore((s) => s.openSettingsOverlay)
   const workspaceAgents = useWorkspaceStore(

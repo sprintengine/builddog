@@ -4,7 +4,7 @@ import { parseEnvironmentRoute } from '../../../../../../packages/studio-protoco
 import type { EnvironmentTarget } from '../../../studio/environmentStudio'
 import { pairedTarget } from '../../../studio/environmentStudio'
 import { useWorkspaceStore } from '../../../store/workspaceStore'
-import { wslHostId, type ExecutionHostId } from '../../../../../shared/execution-host'
+import { hostIdForFolder, LOCAL_HOST_ID, wslHostId, type ExecutionHostId } from '../../../../../shared/execution-host'
 import type { Workspace } from '../../../../../shared/workspace'
 import { remoteOriginChatWorkspaceId } from '../../workspace/remoteBand/remoteSessionsModel'
 import { environmentTargetOf } from './environmentChat'
@@ -84,6 +84,29 @@ export type PaneReach = {
    * carries no terminals, and a paired desktop's are its own.
    */
   terminal: { hostId?: ExecutionHostId } | null
+}
+
+/**
+ * The host a chat's CLI runs on, read off its address: a WSL distribution's
+ * for a chat there; for one on the window's own Studio, the host its folder
+ * is on (a folder inside a distribution, owner ruling 2026-10-03); none for a
+ * chat on another machine, which runs its own.
+ */
+export function chatHostIdOf(route: string | null, folderPath: string | null | undefined): ExecutionHostId | undefined {
+  const parsed = route ? parseEnvironmentRoute(route) : null
+  if (parsed?.kind === 'wsl') return wslHostId(parsed.distro)
+  if (parsed?.kind === 'ssh' || parsed?.kind === 'tailnet') return undefined
+  return hostIdForFolder(folderPath) ?? LOCAL_HOST_ID
+}
+
+/**
+ * Whether a chat's Create PR is asked of the server it runs on, read off its
+ * address: this computer's and a paired desktop's are; an SSH machine's or a
+ * WSL distribution's server opens none for this window (design-wsl-ssh-direct).
+ */
+export function chatServerOpensPullRequests(route: string | null): boolean {
+  const kind = route ? parseEnvironmentRoute(route)?.kind : null
+  return kind !== 'ssh' && kind !== 'wsl'
 }
 
 /** What this window opens beside a chat, read off its address alone. */

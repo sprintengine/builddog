@@ -19,6 +19,7 @@ export const panelFacts = (patch: Partial<ChatPanelFacts> = {}): ChatPanelFacts 
   modelLabel: copy.workspace.pane.panel.panelFactsFixture.opus55,
   machine: null,
   environmentLabel: null,
+  project: null,
   branch: null,
   changes: null,
   pullRequests: NO_PULL_REQUESTS,

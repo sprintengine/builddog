@@ -1,8 +1,16 @@
 import React from 'react'
 
-import { LOCAL_HOST_ID, isWslHostId, type ExecutionHostId } from '../../../shared/execution-host'
+import { parseEnvironmentRoute } from '../../../../packages/studio-protocol/src/environment'
+import {
+  LOCAL_HOST_ID,
+  distroOfHostId,
+  isWslHostId,
+  wslHostId,
+  type ExecutionHostId,
+} from '../../../shared/execution-host'
 import { resolveMachineIdentity, type MachineIdentity, type MachineRef } from '../../../shared/machine-identity'
 import type { SshEnvironmentSummary } from '../../../shared/ssh-environments'
+import type { EnvironmentTarget } from '../studio/environmentStudio'
 import { useWorkspaceStore } from '../store/workspaceStore'
 
 // The window's side of machine identity (shared/machine-identity): a machine's
@@ -35,8 +43,8 @@ export function sshMachineRef(machine: Pick<SshEnvironmentSummary, 'resolved' | 
 
 // ── SSH machines by saved id ──────────────────────────────────────────────
 //
-// A workspace on an SSH machine records the machine's SAVED id and label, and
-// the saved id is this device's own (main mints it at random). The identity is
+// An SSH machine's route names the machine's SAVED id, and the saved id is
+// this device's own (main mints it at random). The identity is
 // keyed by the host name instead, so a row that knows only the saved id looks
 // the host up here: one list for the window, read once and kept current from
 // main's pushes, rather than one IPC per sidebar row.
@@ -69,38 +77,54 @@ function subscribeSshDirectory(listener: () => void): () => void {
 }
 
 /**
- * The machine a workspace runs on, as a ref: its SSH machine (looked up by
- * saved id), the paired machine it was born on, or the machine on this
- * computer its `hostId` names. Null while an SSH machine's host is not known
- * yet, so a row never shows a colour it would change a moment later.
+ * The machine a chat runs on, as a ref, read off its address: the environment
+ * that holds it (an SSH machine, looked up by its saved id; a WSL
+ * distribution; a paired desktop, by its name), else this computer, on the
+ * host its window's terminals run on (`hostId`: a WSL distribution's
+ * `wsl.exe`, for a terminal chat in a WSL project). Null while an SSH
+ * machine's host is not known yet, so a row never shows a colour it would
+ * change a moment later.
  */
-export function useWorkspaceMachineRef(
-  workspace:
-    | {
-        hostId?: ExecutionHostId | null
-        environment?: { kind: 'ssh' | 'wsl'; id: string; label: string } | null
-        remoteOrigin?: { machineName: string } | null
-      }
-    | null
-    | undefined,
+export function useChatMachineRef(
+  environment: EnvironmentTarget | null | undefined,
+  hostId?: ExecutionHostId | null,
 ): MachineRef | null {
-  const sshId = workspace?.environment?.kind === 'ssh' ? workspace.environment.id : null
+  const route = environment ? parseEnvironmentRoute(environment.route) : null
+  const sshId = route?.kind === 'ssh' ? route.machine : null
   const sshMachines = React.useSyncExternalStore(
     sshId ? subscribeSshDirectory : noopSubscribe,
     () => sshDirectory.machines,
     () => sshDirectory.machines,
   )
-  const remoteName = workspace?.remoteOrigin?.machineName ?? null
-  const hostId = workspace?.hostId ?? LOCAL_HOST_ID
   const sshMachine = sshId ? (sshMachines.find((machine) => machine.id === sshId) ?? null) : null
   // The same ref the composer and Settings › Machines build for this machine.
   const sshHost = sshMachine ? (sshMachine.resolved?.hostname ?? sshMachine.destination) : null
   const sshPort = sshMachine?.resolved?.port ?? null
+  const distro = route?.kind === 'wsl' ? route.distro : null
+  const elsewhere = environment && route?.kind !== 'local' ? environment : null
+  const pairedName = elsewhere && !sshId && !distro ? elsewhere.name : null
+  const host = elsewhere ? null : (hostId ?? LOCAL_HOST_ID)
   return React.useMemo<MachineRef | null>(() => {
     if (sshId) return sshHost ? { kind: 'ssh', host: sshHost, port: sshPort } : null
-    if (remoteName) return { kind: 'paired', name: remoteName }
-    return hostMachineRef(hostId)
-  }, [hostId, remoteName, sshHost, sshId, sshPort])
+    if (distro) return { kind: 'wsl', hostId: wslHostId(distro) }
+    if (pairedName !== null) return { kind: 'paired', name: pairedName }
+    return hostMachineRef(host)
+  }, [distro, host, pairedName, sshHost, sshId, sshPort])
+}
+
+/**
+ * What a chat's machine is called on its marks, by the same address: the
+ * environment's name, `WSL: <distro>` for a distribution, and null for this
+ * computer, which wears no mark.
+ */
+export function chatMachineName(
+  environment: EnvironmentTarget | null | undefined,
+  hostId?: ExecutionHostId | null,
+): string | null {
+  const route = environment ? parseEnvironmentRoute(environment.route) : null
+  if (route?.kind === 'wsl') return `WSL: ${route.distro}`
+  if (environment && route?.kind !== 'local') return environment.name
+  return hostId && isWslHostId(hostId) ? `WSL: ${distroOfHostId(hostId) ?? hostId}` : null
 }
 
 function noopSubscribe(): () => void {

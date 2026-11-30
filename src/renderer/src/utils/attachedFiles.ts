@@ -1,6 +1,7 @@
 import { fileTypeKind, type FileTypeKind } from '../components/ui/FileTypeGlyph'
 import type { ConversationAttachedFile } from '../../../shared/conversation/attachedFiles'
 import { LOCAL_HOST_ID } from '../../../shared/execution-host'
+import { parseEnvironmentRoute } from '../../../../packages/studio-protocol/src/environment'
 import { copy } from '../../../shared/copy'
 
 export { attachedFileName } from '../../../shared/conversation/attachedFiles'
@@ -17,16 +18,19 @@ export function attachedFilesOf(paths: readonly string[]): ConversationAttachedF
 }
 
 /**
- * Whether a chat's workspace runs on this computer, so a file attached from
- * this computer's disk is one its agent can read by that path. A chat on an
- * SSH machine, a WSL distribution or a paired machine cannot, and there a file
- * is typed as its path, as it always was.
+ * Whether a chat runs on this computer, so a file attached from this
+ * computer's disk is one its agent can read by that path: one on the window's
+ * own Studio (no environment of its own), on this computer's own host. A chat
+ * on an SSH machine, a WSL distribution or a paired machine cannot, nor a
+ * terminal chat whose agents run in a WSL distribution (`hostId`), and there a
+ * file is typed as its path, as it always was.
  */
-export function workspaceRunsHere(
-  workspace: { hostId?: string | null; environment?: unknown; remoteOrigin?: unknown } | null | undefined,
+export function chatRunsHere(
+  environment: { route: string | null } | null | undefined,
+  hostId?: string | null,
 ): boolean {
-  if (!workspace) return true
-  return !workspace.environment && !workspace.remoteOrigin && (workspace.hostId ?? LOCAL_HOST_ID) === LOCAL_HOST_ID
+  const here = !environment?.route || parseEnvironmentRoute(environment.route)?.kind === 'local'
+  return here && (hostId ?? LOCAL_HOST_ID) === LOCAL_HOST_ID
 }
 
 /** A sent message's files, as a draft's cards again (edit from here, fork, retry). */

@@ -81,14 +81,8 @@ test('the head says what the chat is and how it runs', () => {
 })
 
 test('a chat on a paired machine names the machine and its project there, not an address', () => {
-  seed({
-    remoteOrigin: {
-      connectionId: 'connection-1',
-      machineName: 'mac-mini.tail1234.ts.net',
-      workspaceId: 'far-workspace',
-      workspaceRoot: '/Users/dev/demo-app',
-    },
-  } as never)
+  // The record says nothing of the project: the chat publishes it, read off its address.
+  seed({ folderPath: null } as never)
   render()
   act(() =>
     publishChatPanelFacts(
@@ -96,6 +90,7 @@ test('a chat on a paired machine names the machine and its project there, not an
       AGENT,
       panelFacts({
         environmentLabel: 'mac-mini.tail1234.ts.net',
+        project: 'demo-app',
         machine: { name: 'mac-mini.tail1234.ts.net', identity: MACHINE },
       }),
     ),
@@ -103,6 +98,21 @@ test('a chat on a paired machine names the machine and its project there, not an
   expect(host.querySelector('[data-panel-machine]')?.textContent).toContain('mac-mini')
   expect(host.textContent).not.toContain('ts.net')
   expect(host.querySelector('header')?.textContent).toContain('demo-app')
+})
+
+test("an SSH machine's chat names its project there as a paired one does, and this computer's names none", () => {
+  seed()
+  render()
+  act(() =>
+    publishChatPanelFacts(
+      WS,
+      AGENT,
+      panelFacts({ environmentLabel: 'build-box', project: 'api', machine: { name: 'build-box', identity: MACHINE } }),
+    ),
+  )
+  expect(host.querySelector('header')?.textContent).toContain('api')
+  act(() => publishChatPanelFacts(WS, AGENT, panelFacts({ project: null })))
+  expect(host.querySelector('header')?.textContent).not.toContain('demo-app')
 })
 
 // A paired chat's attached record: its address is on that machine.

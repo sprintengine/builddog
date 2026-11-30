@@ -15,7 +15,6 @@ import { useShowSubagentFamily, useSubagentFamily } from '../../../panels/agentC
 import { subagentViewOwner, useSubagentViews } from '../../../panels/agentChat/subagentViewStack'
 import { DiffStatPill, FrontTruncatedText, MachineGlyph, Section, TruncatedText, WorktreeGlyph } from '../../../ui'
 import { useScrollEdges } from '../../../ui/useScrollEdges'
-import { remoteProjectName } from '../../sidebar/folderGroups'
 import { dispatchFileReveal } from '../../../../utils/fileReveal'
 import { DiffGlyph, FilesGlyph, LibraryGlyph, CanvasGlyph, TerminalGlyph } from '../paneKinds'
 import { PermissionsRow, PullRequestRow, ServerRow, TokensRow } from './ChatPanelFactRows'
@@ -156,8 +155,7 @@ export function ChatPanel({ underStrip = false, ...openNow }: ChatPanelProps) {
   const name = facts?.name ?? top?.label ?? record?.name ?? workspace?.name ?? ''
   const cli = facts?.cli ?? record?.cli ?? null
   const words = facts ? [facts.harnessLabel, facts.modelLabel].filter(Boolean).join(' · ') : null
-  const origin = workspace?.remoteOrigin
-  const project = origin ? remoteProjectName(origin.workspaceRoot, origin.machineName) : null
+  const project = facts?.project ?? null
 
   const activityRow = (kind: ChatActivityRow['kind']) => activity?.rows.find((row) => row.kind === kind)
   const openChanges = () => {

@@ -34,7 +34,11 @@ import {
   useRemoteConversationFactsOf,
 } from '../../workspace/remoteBand/remoteConversationFacts'
 import { remoteFileCountsOf } from '../../workspace/terminalLines'
-import { environmentChatSourceFor, type EnvironmentChatSource } from '../../../studio/environmentChats'
+import {
+  environmentChatSourceFor,
+  type EnvironmentChatSource,
+  type EnvironmentChatsSnapshot,
+} from '../../../studio/environmentChats'
 import type { EnvironmentRefusal } from '../../../studio/environmentStudio'
 import { listEnvironmentChats } from '../../../studio/environmentChatRecords'
 import { useStudioChatHeld } from './chatServerHeld'
@@ -131,6 +135,11 @@ function remoteConversationReadiness(
       message: appCopy.panels.agentChat.listedChat.viewOnlyThisPairingCan(machineName),
     }
   return { kind: 'ready' }
+}
+
+/** A chat's folder on its environment, as its list of what it holds says it; null before that list, or where it says none. */
+function chatFolderOf(snapshot: EnvironmentChatsSnapshot, chatId: string): string | null {
+  return snapshot.rows.browse?.workspaces.find((workspace) => workspace.id === chatId)?.folderPath ?? null
 }
 
 /** The machine's welcome, its chat source's snapshot, and how the window reaches it: read as they change. */
@@ -350,6 +359,12 @@ export function useListedChat({ workspaceId, agentId: remoteAgentId, chat, subag
   // This window's client of that machine, shared with the list of its chats.
   const source = useMemo(() => environmentChatSourceFor(target), [target])
   const { welcome, link, refusal } = usePairedSource(source)
+  // Its folder over there, as that environment's list of what it holds says it.
+  const folder = useSyncExternalStore(
+    (listener) => source.subscribe(listener),
+    () => chatFolderOf(source.snapshot(), remoteWorkspaceId),
+    () => chatFolderOf(source.snapshot(), remoteWorkspaceId),
+  )
   const seedThread = useMemo(() => (subagent ? threadOfSubagent(subagent.row) : null), [subagent])
   const [listedThread, setThread] = useState<MeshConversation | null>(null)
   const thread = listedThread ?? seedThread
@@ -531,8 +546,9 @@ export function useListedChat({ workspaceId, agentId: remoteAgentId, chat, subag
       files: remoteFileCountsOf(facts?.changes ?? null, pullRequests)?.files ?? null,
       pullRequests,
       localServers: facts?.localServers ?? NO_LOCAL_SERVERS,
+      folder,
     }
-  }, [facts])
+  }, [facts, folder])
   const displayTitle = thread?.title || title || 'Conversation'
   // Its live session as that machine lists it, where it has one; else what
   // its list row says it can do, as a session a send there wakes.

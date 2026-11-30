@@ -57,7 +57,8 @@ import {
   sortFiles,
   type DroppedFiles,
 } from '../../../utils/imageFileTransfer'
-import { workspaceRunsHere } from '../../../utils/attachedFiles'
+import { chatRunsHere } from '../../../utils/attachedFiles'
+import { usePaneChat } from '../../panels/agentChat/paneChat'
 import { ComposerAttachmentStrip } from '../../panels/ComposerAttachmentStrip'
 import { ComposerDropOverlay } from '../../panels/agentChat/ComposerDropOverlay'
 import {
@@ -1166,9 +1167,9 @@ export default function NewAgentPanel({
   // into a workspace that runs on one — reads no file off this disk by its
   // path, so there a file is typed as its path, as it always was, and main is
   // not told about it.
-  const tabWorkspaceRunsHere = useWorkspaceStore((s) =>
-    workspaceRunsHere(s.workspaces.find((w) => w.id === workspaceId)),
-  )
+  const tabChat = usePaneChat(workspaceId)
+  const tabHostId = useWorkspaceStore((s) => s.workspaces.find((w) => w.id === workspaceId)?.hostId ?? null)
+  const tabWorkspaceRunsHere = chatRunsHere(tabChat.environment, tabHostId)
   const filesAsCards =
     clientSupports('drag-paths') && !remoteTarget && hostId === LOCAL_HOST_ID && (hostChoosable || tabWorkspaceRunsHere)
   const [attachingCount, setAttachingCount] = React.useState(0)

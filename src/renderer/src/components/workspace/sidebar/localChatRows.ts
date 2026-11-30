@@ -56,3 +56,34 @@ function withRowFacts(record: Workspace, row: RemoteConversation): Workspace {
     return record
   return { ...record, name: row.title, highlight, snoozedUntil: row.snoozedUntil, settledAt, autoSettleEnabled }
 }
+
+/**
+ * Whether a resting chat is off the rail: a settled chat is, except the chat
+ * in front, which keeps its row until it is left (owner, 2026-09-28). One rule
+ * for every environment's chat, this computer's included (`isShelved`).
+ */
+export function restsOffRail(settled: boolean, inFront: boolean): boolean {
+  return settled && !inFront
+}
+
+/**
+ * Every other environment's chats as the rail draws them: the ones still
+ * going, and a settled one only while the window has it in front (its record
+ * here is the chat in front, `front`). A chat asked to settle and not yet gone
+ * from its list (`settledAt` from `pendingChatChanges.ts`) is off the rail at
+ * once, unless it is in front, as a local Settle moves its row.
+ */
+export function drawnEnvironmentRows(
+  rows: readonly RemoteConversation[],
+  settled: readonly RemoteConversation[],
+  front: string | null,
+): RemoteConversation[] {
+  const inFront = (row: RemoteConversation) => front !== null && row.attachedWorkspaceId === front
+  const drawn = rows.filter(
+    (row) => row.route !== WINDOW_STUDIO_ROUTE && !restsOffRail(typeof row.settledAt === 'number', inFront(row)),
+  )
+  const keys = new Set(drawn.map((row) => row.key))
+  for (const row of settled)
+    if (row.route !== WINDOW_STUDIO_ROUTE && inFront(row) && !keys.has(row.key)) drawn.push(row)
+  return drawn
+}

@@ -5,10 +5,10 @@ import { displayBranchName } from '../../../utils/branchLabel'
 import type { MachineRef } from '../../../../../shared/machine-identity'
 import { isPathOrChild } from '../../../../../shared/paths'
 import { useGitBranch } from '../../../hooks/useGitBranch'
-import { otherMachineRef, useMachineIdentity, useWorkspaceMachineRef } from '../../../hooks/useMachineIdentity'
+import { otherMachineRef, useChatMachineRef, useMachineIdentity } from '../../../hooks/useMachineIdentity'
 import { selectModuleEnabled } from '../../../modules'
 import { useWorkspaceStore } from '../../../store/workspaceStore'
-import type { Workspace } from '../../../../../shared/workspace'
+import type { EnvironmentTarget } from '../../../studio/environmentStudio'
 import type { ChatBinding, ChatWorkspace } from './chatBinding'
 import { dispatchFileReveal } from '../../../utils/fileReveal'
 import { resolveWorkspaceWorktree } from '../../../utils/workspaceWorktree'
@@ -29,13 +29,10 @@ import type { ChatPanelBranch, ChatPanelChanges, ChatPanelMachine } from './chat
 /** No pull requests to scope by: a chat runs no terminal that would carry one. */
 const NO_PULL_REQUESTS: never[] = []
 
-/** The name a machine's tooltip says, from what the workspace records about it. */
-export function stripMachineName(
-  ref: MachineRef,
-  workspace: Pick<Workspace, 'environment' | 'remoteOrigin' | 'hostId'> | null,
-): string {
+/** The name a machine's tooltip says, from the environment the chat is on. */
+export function stripMachineName(ref: MachineRef, environment: EnvironmentTarget | null): string {
   if (ref.kind === 'paired') return ref.name
-  if (ref.kind === 'ssh') return workspace?.environment?.kind === 'ssh' ? workspace.environment.label : ref.host
+  if (ref.kind === 'ssh') return environment?.name || ref.host
   if (ref.kind === 'wsl') return distroOfHostId(ref.hostId) ?? 'WSL'
   return 'This computer'
 }
@@ -61,22 +58,18 @@ export function useConversationStripFacts({
   changes: ChatPanelChanges | null
 } {
   // ── The machine ───────────────────────────────────────────────────────────
-  // A chat in an environment the person named (a paired machine) is named by
-  // its environment; one on the window's own Studio by the machine its
-  // workspace runs on (an SSH machine, a WSL distribution, or the paired
-  // machine a workspace was born on). This computer is no machine to mark:
-  // the panel says nothing about it.
-  const environmentLabel = transport.environment.label
-  // An SSH machine's chat is named by its environment and marked by the host
-  // every device keys it by (`sshMachineRef`); a paired machine's by its name.
-  const pairedName = environmentLabel && !workspace?.environment ? environmentLabel : null
-  const workspaceRef = useWorkspaceMachineRef(pairedName ? null : workspace)
-  const named = useMemo<MachineRef | null>(
-    () => (pairedName ? { kind: 'paired', name: pairedName } : otherMachineRef(workspaceRef)),
-    [pairedName, workspaceRef],
+  // Read off the chat's address: the environment its transport reaches (an
+  // SSH machine, marked by the host every device keys it by, `sshMachineRef`;
+  // a WSL distribution; a paired desktop, by its name). This computer is no
+  // machine to mark: the panel says nothing about it.
+  const { route, label } = transport.environment
+  const environment = useMemo<EnvironmentTarget | null>(
+    () => (route ? { route, name: label ?? '' } : null),
+    [route, label],
   )
+  const named = otherMachineRef(useChatMachineRef(environment))
   const identity = useMachineIdentity(named)
-  const machineName = named ? stripMachineName(named, pairedName ? null : workspace) : null
+  const machineName = named ? stripMachineName(named, environment) : null
   // Held from render to render, as the chat renders on every token and the
   // panel it publishes these to redraws when one is a new object.
   const machine = useMemo(
