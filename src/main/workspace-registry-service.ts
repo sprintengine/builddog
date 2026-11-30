@@ -58,6 +58,10 @@ import { isDefaultWorkspaceName } from '../shared/workspace-title'
 import { isRetiredWorkspaceMode } from '../shared/workspace-mode'
 import {
   applyWorkspaceSyncEvent,
+  duplicatePlaceOf,
+  keepsAddressOver,
+  normalizeWindowChats,
+  type DuplicatePlace,
   type WorkspaceSyncCommand,
   type WorkspaceSyncEvent,
   type WorkspaceSyncState,
@@ -69,6 +73,7 @@ import type {
   WorkspaceId,
   WorkspaceMode,
   WorkspaceWindowId,
+  WorkspaceWindowState,
   WorkspaceWorktree,
 } from '../shared/workspace'
 import { hostIdToRecord, type ExecutionHostId } from '../shared/execution-host'
@@ -368,9 +373,7 @@ export function createWorkspaceRegistryService(options: WorkspaceRegistryService
           view.route === route &&
           !isWaitingChatViewKey(chatViewKeyOf({ ...view, environmentId })),
       )
-      return waits
-        ? { ok: true }
-        : { ok: false, reason: 'nothing_to_place', message: `No view waits on "${route}".` }
+      return waits ? { ok: true } : { ok: false, reason: 'nothing_to_place', message: `No view waits on "${route}".` }
     }
     if (command.type === 'chat_view.forget') {
       const { route } = command.payload
@@ -651,9 +654,31 @@ export function createWorkspaceRegistryService(options: WorkspaceRegistryService
     const at = now()
     // The frozen legacy key holds records with their arrangement and windows
     // listing record ids: each record's arrangement becomes its chat's view,
-    // and each window lists those views' keys, in its order.
+    // and each window lists those views' keys, in its order. Two records of
+    // one chat make one view, in one window: the record design section 2.5's
+    // rule ranks first (`keepsAddressOver`, as placing views does) gives it
+    // its arrangement and its place, and the other's entry goes.
+    const legacyWindows = (Array.isArray(payload.workspaceWindows) ? payload.workspaceWindows : []).filter(
+      isRecordValue,
+    )
+    const primaryWorkspaceWindowId =
+      typeof payload.primaryWorkspaceWindowId === 'string' && payload.primaryWorkspaceWindowId
+        ? payload.primaryWorkspaceWindowId
+        : 'primary'
+    const byRecordId = {
+      primaryWorkspaceWindowId,
+      workspaceWindows: legacyWindows.map((windowState) => ({
+        id: typeof windowState.id === 'string' ? windowState.id : '',
+        chats: Array.isArray(windowState.workspaceIds)
+          ? windowState.workspaceIds.filter((id): id is string => typeof id === 'string')
+          : [],
+        activeChat: typeof windowState.activeWorkspaceId === 'string' ? windowState.activeWorkspaceId : null,
+        lastFocusedAt: typeof windowState.lastFocusedAt === 'number' ? windowState.lastFocusedAt : 0,
+      })) as unknown as WorkspaceWindowState[],
+    }
     const views: ChatView[] = []
     const keyOfRecord = new Map<string, ChatViewKey>()
+    const keptRecord = new Map<ChatViewKey, { id: string; place: DuplicatePlace }>()
     for (const [index, record] of records.entries()) {
       const { arrangement } = splitRecordArrangement(arranged[index]!)
       if (!arrangement.layoutModel) continue
@@ -664,16 +689,29 @@ export function createWorkspaceRegistryService(options: WorkspaceRegistryService
         options.addressing,
       )
       keyOfRecord.set(record.id, view.key)
-      if (!views.some((candidate) => candidate.key === view.key)) views.push(view)
+      const place = duplicatePlaceOf(byRecordId, record.id, index)
+      const there = keptRecord.get(view.key)
+      if (!there) {
+        keptRecord.set(view.key, { id: record.id, place })
+        views.push(view)
+      } else if (keepsAddressOver(place, there.place)) {
+        keptRecord.set(view.key, { id: record.id, place })
+        views[views.findIndex((candidate) => candidate.key === view.key)] = view
+      }
     }
-    const keyOf = (id: unknown) => (typeof id === 'string' ? (keyOfRecord.get(id) ?? null) : null)
-    const windows = (Array.isArray(payload.workspaceWindows) ? payload.workspaceWindows : [])
-      .filter(isRecordValue)
-      .map(({ workspaceIds, activeWorkspaceId, ...rest }) => ({
-        ...rest,
-        chats: (Array.isArray(workspaceIds) ? workspaceIds : []).map(keyOf).filter((key) => key !== null),
-        activeChat: keyOf(activeWorkspaceId),
-      }))
+    // A record's entry stands for its view only when it is the record kept for it.
+    const keyOf = (id: unknown) => {
+      if (typeof id !== 'string') return null
+      const key = keyOfRecord.get(id)
+      return key !== undefined && keptRecord.get(key)?.id === id ? key : null
+    }
+    const windows = legacyWindows.map(({ workspaceIds, activeWorkspaceId, ...rest }) => {
+      const chats = (Array.isArray(workspaceIds) ? workspaceIds : []).map(keyOf).filter((key) => key !== null)
+      // An active record whose view another window keeps: this window takes
+      // the kept view when it holds it, else its first chat.
+      const wanted = typeof activeWorkspaceId === 'string' ? keyOfRecord.get(activeWorkspaceId) : undefined
+      return { ...rest, chats, activeChat: wanted && chats.includes(wanted) ? wanted : (chats[0] ?? null) }
+    })
     const seedFile = {
       schemaVersion: WORKSPACE_REGISTRY_SCHEMA_VERSION,
       revision: 1,
@@ -682,11 +720,9 @@ export function createWorkspaceRegistryService(options: WorkspaceRegistryService
       workspaces: records,
       chatViews: views,
       workspaceWindows: windows,
-      primaryWorkspaceWindowId:
-        typeof payload.primaryWorkspaceWindowId === 'string' && payload.primaryWorkspaceWindowId
-          ? payload.primaryWorkspaceWindowId
-          : 'primary',
-      activeChat: keyOf(payload.activeWorkspaceId),
+      primaryWorkspaceWindowId,
+      activeChat:
+        typeof payload.activeWorkspaceId === 'string' ? (keyOfRecord.get(payload.activeWorkspaceId) ?? null) : null,
       registryEmptyState: null,
       tombstones: [],
     }
@@ -704,6 +740,23 @@ export function createWorkspaceRegistryService(options: WorkspaceRegistryService
         droppedRecordIds,
       }
     file = reread.file
+    // Written as every change leaves it: each view in one window, a view in
+    // none in the primary, an active chat a window holds.
+    const seededWindows = {
+      chatViews: file.chatViews,
+      workspaceWindows: file.workspaceWindows,
+      primaryWorkspaceWindowId: file.primaryWorkspaceWindowId,
+    }
+    const primaryWindow = normalizeWindowChats(seededWindows, at)
+    file = {
+      ...file,
+      workspaceWindows: seededWindows.workspaceWindows,
+      activeChat:
+        file.activeChat &&
+        seededWindows.workspaceWindows.some((windowState) => windowState.chats.includes(file.activeChat!))
+          ? file.activeChat
+          : primaryWindow.activeChat,
+    }
     // A window's own registry is chats from before this build: seen, as a
     // loaded file's are.
     seedWorkspaceVisitClocks(file.workspaces, at)

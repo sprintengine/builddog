@@ -381,6 +381,72 @@ test('hydration validates a window routing block from an old profile', () => {
   }
 })
 
+test('hydration keeps one view of two records of one chat: the one in the window focused last, in that window only', async () => {
+  const h = harness()
+  try {
+    const record = (id: string, label: string) => ({
+      id,
+      name: id,
+      mode: 'standard',
+      folderPath: null,
+      templateId: 'solo',
+      agents: {},
+      worktreeState: { containerPath: null, entries: {}, updatedAt: null },
+      createdAt: 1,
+      remoteOrigin: { connectionId: 'desk-b', machineName: 'build-box', workspaceId: 'chat-9' },
+      layoutModel: { global: { label }, borders: [], layout: { type: 'row', children: [] } },
+    })
+    const local = { ...record('local-1', 'local'), remoteOrigin: undefined }
+    const window = (id: string, workspaceIds: string[], active: string, lastFocusedAt: number) => ({
+      id,
+      kind: id === 'primary' ? 'primary' : 'detached',
+      workspaceIds,
+      activeWorkspaceId: active,
+      bounds: null,
+      isMaximized: false,
+      displayId: null,
+      createdAt: 0,
+      lastFocusedAt,
+    })
+    const result = h.registry.hydrate({
+      workspaces: [record('dup-primary', 'primary'), local, record('dup-detached', 'detached')],
+      primaryWorkspaceWindowId: 'primary',
+      activeWorkspaceId: 'dup-primary',
+      workspaceWindows: [
+        window('primary', ['dup-primary', 'local-1'], 'dup-primary', 10),
+        window('w2', ['dup-detached'], 'dup-detached', 20),
+      ],
+      rawLocalStorage: JSON.stringify({ state: { workspaces: [{ id: 'dup-primary' }] } }),
+    })
+    assert.equal(result.reason, 'seeded')
+    const key = 'waiting:tailnet:desk-b|chat-9'
+    const state = h.registry.getState()
+    assert.deepEqual(
+      state.chatViews.map((view) => [view.key, (view.layoutModel.global as { label?: string }).label]),
+      [
+        [key, 'detached'],
+        [ownChatKey('local-1'), 'local'],
+      ],
+    )
+    assert.deepEqual(
+      state.workspaceWindows.map((each) => [each.id, each.chats, each.activeChat]),
+      [
+        ['primary', [ownChatKey('local-1')], ownChatKey('local-1')],
+        ['w2', [key], key],
+      ],
+    )
+    await h.store.flush()
+    const saved = h.readFile()!.file
+    assert.deepEqual(
+      saved.workspaceWindows.map((each) => each.chats),
+      [[ownChatKey('local-1')], [key]],
+      'what is written lists each view in one window',
+    )
+  } finally {
+    h.cleanup()
+  }
+})
+
 test('a corrupt registry file is refused rather than presented as an empty list', () => {
   const dir = mkdtempSync(join(tmpdir(), 'sprintengine-workspace-registry-corrupt-'))
   try {
