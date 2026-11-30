@@ -1202,7 +1202,8 @@ under `conversation:operate`) reaches what a paired device's Delete on a chat
 reaches. A folder on an SSH machine is refused in words. Additive: an older
 BuildDog leaves `worktrees` out. The desktop's windows reach the pool and
 settled-chat deletion only this way: their window IPC is gone.
-`workspace-sync` (2026-11-13) is the desktop's own windows' workspace
+`workspace-sync-views` (2026-11-30; `workspace-sync` from 2026-11-13 until
+then) is the desktop's own windows' workspace
 registry: `workspaceSync.snapshot`, `.eventsAfter` and the
 `workspaceSync.events` stream (every recorded change, sequenced; the window
 that made it hears it too and takes it once by its sequence; a server that
@@ -1226,7 +1227,19 @@ them (`src/shared/workspace-sync.ts`), checked by main's registry. Mark unread
 from a window is the chat's `conversation.markUnread`. The window's 14
 `workspace-sync:*`, `workspace-registry:*`, `workspace-backup:*` and
 `chats:projectless-*` IPC channels are gone; a desktop's window and its own
-BuildDog are one build.
+BuildDog are one build. Since 2026-11-30 a window holds chats by view: how it
+arranges a chat (its layout, pane tabs, module state) is kept at the chat's
+address in `chatViews`, a window lists `chats` and its `activeChat`, records
+carry no arrangement, and `chat_view.place` and `chat_view.forget` give a
+waiting view its address and take a forgotten machine's views out. That shape
+is not additive, which is why the capability was renamed rather than the
+protocol bumped: a desktop following an SSH machine's or a WSL distribution's
+registry (`environment-replicas.ts`) asks for `workspace-sync-views`, so a
+server on the other side of the change is not followed (one a desktop
+started is updated to its version first), while its chats, and every phone
+and paired desktop, keep working on protocol 1. A `workspace.created` queued
+by a window before the change is still taken: its arrangement goes into the
+chat's view.
 `extension-editors` (2026-11-22) says the BuildDog opens files in its
 extensions' custom editors: `extension.frame` takes `point: 'customEditors'`,
 and a frame's `files.read` and `files.write` carry bytes (`encoding: 'base64'`),
