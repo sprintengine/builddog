@@ -16,6 +16,8 @@ function harness(
     holders?: Record<string, string>
     /** Chats whose view the registry refuses to put in this window. */
     refused?: string[]
+    /** Other machines' chats a window here holds a view of, by address. */
+    held?: string[]
     remote?: (RemoteChatChoice & { chatId: string })[]
     localEnvironmentId?: string | null
   } = {},
@@ -24,6 +26,11 @@ function harness(
   const deps: ChatLinkOpenerDeps = {
     localEnvironmentId: options.localEnvironmentId === undefined ? HERE : options.localEnvironmentId,
     getChat: (chatId) => chats[chatId] ?? null,
+    openHeld: (address, agentId) =>
+      options.held?.includes(`${address.environmentId}:${address.chatId}`)
+        ? (calls.push(`open held ${address.environmentId}:${address.chatId}${agentId ? ` on ${agentId}` : ''}`),
+          Promise.resolve(true))
+        : null,
     holderOf: (chatId) => options.holders?.[chatId] ?? null,
     remoteChats: (link) =>
       (options.remote ?? []).filter(
@@ -199,4 +206,11 @@ test("this computer's chat is the one its own Studio lists, with its listed agen
   // Another environment's chat of that id is not this computer's.
   assert.equal(chatHereOfRows(rows, 'w2', { hidden }), null)
   assert.equal(chatHereOfRows(rows, 'w-gone', { hidden }), null)
+})
+
+test("another machine's chat a window here holds opens from the link while its machine is away", async () => {
+  // Its machine lists nothing now (offline after a restart): its rows are empty.
+  const { deps, calls } = harness({}, { held: [`${MINI}:rw1`] })
+  assert.equal(await openChatLink(link(MINI, 'rw1', 'agent-2'), deps), true)
+  assert.deepEqual(calls, [`open held ${MINI}:rw1 on agent-2`])
 })

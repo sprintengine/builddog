@@ -1257,7 +1257,9 @@ export function createWorkspacesSlice(
         'moveWorkspaceToWindow' | 'setActiveWorkspaceForWindow'
       >
       const before = getState()
-      if (!before.workspaces.some((workspace) => workspace.id === workspaceId)) return false
+      // A record's chat, or another machine's held by address (a layer by its view's key).
+      const isRecord = before.workspaces.some((workspace) => workspace.id === workspaceId)
+      if (!isRecord && !chatViewByKey(before, workspaceId)) return false
       const holder = windowOfWorkspace(before, workspaceId)
       if (holder && holder.id !== windowId) actions.moveWorkspaceToWindow(workspaceId, windowId, holder.id)
       actions.setActiveWorkspaceForWindow(windowId, workspaceId)

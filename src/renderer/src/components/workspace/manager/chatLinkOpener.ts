@@ -14,8 +14,9 @@ import type { RemoteConversation } from '../remoteBand/remoteSessionsModel'
 //   - this machine's environment: the chat of that id its own Studio lists
 //     (`chatHereOfRows`), as every other environment's is found in its list;
 //   - another environment's (a paired desktop's, an SSH machine's, a WSL
-//     distribution's): the chat as that environment lists it, opened by its
-//     address as its sidebar row opens it;
+//     distribution's): the view a window here holds at its address, which
+//     opens even while its machine is away; else the chat as that environment
+//     lists it, opened by its address as its sidebar row opens it;
 //   - none, a link from before links named one: every machine's chat of that
 //     id is a candidate. One opens; several are named and none opens, since
 //     the link cannot say which; none is said.
@@ -46,6 +47,12 @@ export type ChatLinkOpenerDeps = {
   localEnvironmentId: string | null
   /** This computer's chat, when its own Studio lists one the rail draws (`chatHereOfRows`); null otherwise. */
   getChat: (chatId: string) => { agents: Record<string, { name: string }> } | null
+  /**
+   * Another environment's chat a window here holds a view of at this address:
+   * brought here, on the link's agent, without asking its machine. Whether it
+   * landed; null when no window holds it.
+   */
+  openHeld: (address: { environmentId: string; chatId: string }, agentId: string | null) => Promise<boolean> | null
   /** Other environments' chats the link names, from their rows (`chatsAtAddress`). */
   remoteChats: (link: ChatLink) => RemoteChatChoice[]
   /** The window the store files the chat under, if any. */
@@ -78,6 +85,8 @@ export async function openChatLink(link: ChatLink, deps: ChatLinkOpenerDeps): Pr
   }
 
   if (environmentId !== null) {
+    const held = deps.openHeld({ environmentId, chatId: link.chatId }, link.agentId)
+    if (held && (await held)) return true
     const remote = deps.remoteChats(link)[0]
     if (remote && (await remote.open())) return true
     deps.notOnThisMachine()

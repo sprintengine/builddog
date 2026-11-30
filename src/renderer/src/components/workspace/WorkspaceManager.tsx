@@ -5189,6 +5189,17 @@ export default function WorkspaceManager() {
         moveHere: (chatId, fromWindowId) => moveWorkspaceToWindow(chatId, workspaceWindowId, fromWindowId),
         select: sidebarSelectWorkspace,
         heldHere: (chatId) => openWorkspaceInWindow(workspaceWindowId, chatId),
+        // A view a window here holds at the address opens even while its machine is away.
+        openHeld: (address, agentId) => {
+          const held = state.chatViews.find(
+            (view) =>
+              view.route !== null && view.environmentId === address.environmentId && view.chatId === address.chatId,
+          )
+          const layer = layerIdOfChatView(state, held)
+          if (!layer) return null
+          if (agentId) revealAgentTabOnMount(layer, agentId, agentId)
+          return openWorkspaceInWindow(workspaceWindowId, layer)
+        },
         revealAgent: (workspaceId, agentId, name) => revealAgentTerminalTab({ workspaceId, agentId, name }),
         // Another environment's chat, as its row in the environments' rows
         // opens it (`environmentChatsNow.ts`).
