@@ -769,6 +769,15 @@ export default function WorkspaceManager() {
     () => visibleWorkspaces.filter((workspace) => !isHiddenFromRail(workspace, moduleEnablement)),
     [visibleWorkspaces, moduleEnablement],
   )
+  // The layers of views no record here stands for: another machine's chats,
+  // opened by their address (`layerIdOfChatView`). Drawn as every chat is;
+  // they are not records, so the rail's own lists leave them out.
+  const viewOnlyLayerIds = useMemo(() => {
+    const records = new Set(visibleWorkspaces.map((workspace) => workspace.id))
+    return (currentWindowWorkspaceIds ?? []).filter((id) => !records.has(id))
+  }, [currentWindowWorkspaceIds, visibleWorkspaces])
+  // Every chat this window holds: its records' rail rows, and another machine's chats held by address.
+  const windowChatCount = railWorkspaces.length + viewOnlyLayerIds.length
   const windowActiveWorkspaceId =
     currentWindowActiveWorkspaceId && visibleWorkspaceIdSet.has(currentWindowActiveWorkspaceId)
       ? // An explicitly-activated workspace is honored even when it is rail-hidden
@@ -778,15 +787,8 @@ export default function WorkspaceManager() {
         // a profile holding only hidden ones yields a null active id and the "no
         // workspaces" empty state instead of stranding the user on one.
         currentWindowActiveWorkspaceId
-      : (railWorkspaces[0]?.id ?? null)
+      : (railWorkspaces[0]?.id ?? viewOnlyLayerIds[0] ?? null)
   const activeWorkspace = visibleWorkspaces.find((workspace) => workspace.id === windowActiveWorkspaceId) ?? null
-  // The layers of views no record here stands for: another machine's chats,
-  // opened by their address (`layerIdOfChatView`). Drawn as every chat is;
-  // they are not records, so the rail's own lists leave them out.
-  const viewOnlyLayerIds = useMemo(() => {
-    const records = new Set(visibleWorkspaces.map((workspace) => workspace.id))
-    return (currentWindowWorkspaceIds ?? []).filter((id) => !records.has(id))
-  }, [currentWindowWorkspaceIds, visibleWorkspaces])
   // An agent's editor.open / open_diff: this window opens it when the
   // workspace is the one it shows, and claims what waited for it otherwise.
   useAgentEditorReveal(windowActiveWorkspaceId)
@@ -1174,9 +1176,9 @@ export default function WorkspaceManager() {
 
   // The first-run import offer: read only on a fresh profile that has not
   // answered it, and shown after the CLI question by the same region rule.
-  const conversationImportScan = useConversationImportScan(!conversationImportOffered && railWorkspaces.length === 0)
+  const conversationImportScan = useConversationImportScan(!conversationImportOffered && windowChatCount === 0)
   const conversationImportOffer = {
-    workspaceCount: railWorkspaces.length,
+    workspaceCount: windowChatCount,
     conversationImportOffered,
     scan: conversationImportScan.status,
     importableCount: conversationImportScan.status === 'ready' ? importableCount(conversationImportScan.folders) : 0,
@@ -2215,7 +2217,8 @@ export default function WorkspaceManager() {
   // effect depends on — a background re-probe hands back a fresh map object
   // every time, and depending on that would re-open a panel the user closed.
   const autoOpenNewChat = shouldAutoOpenNewChat({
-    workspaceCount: railWorkspaces.length,
+    // Another machine's chat this window holds by its address counts as a chat here.
+    workspaceCount: windowChatCount,
     cliAvailabilityStatus,
     cliAvailability,
     firstRunCliCardDismissed,
@@ -2234,7 +2237,7 @@ export default function WorkspaceManager() {
   // A window with no chats is about to open on New chat, once the CLI probe
   // answers; its chunk is fetched now, while that probe is still out, so the
   // panel mounts the moment it is asked for.
-  const opensOnNewChat = railWorkspaces.length === 0
+  const opensOnNewChat = windowChatCount === 0
   useEffect(() => {
     if (opensOnNewChat) newAgentPanelChunk.preload()
     // A window with a chat no longer opens on New chat, so the static box
@@ -3248,9 +3251,9 @@ export default function WorkspaceManager() {
     !newChatPanelState.connector &&
     !newChatPanelState.forcedSelection &&
     !editingScheduledAgent &&
-    railWorkspaces.length === 0
+    windowChatCount === 0
   const bootComposerStands =
-    railWorkspaces.length === 0 &&
+    windowChatCount === 0 &&
     !activeGlobalSurfaceEntry &&
     (newChatPanelState
       ? newChatDoorTakesBootComposer
@@ -5506,7 +5509,7 @@ export default function WorkspaceManager() {
                   >
                     <>
                       {showsNoWorkspaceState({
-                        railWorkspaceCount: railWorkspaces.length,
+                        railWorkspaceCount: windowChatCount,
                         hasActiveWorkspace:
                           Boolean(activeWorkspace) ||
                           (windowActiveWorkspaceId !== null && viewOnlyLayerIds.includes(windowActiveWorkspaceId)),
