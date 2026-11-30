@@ -33,6 +33,35 @@ free, so several agents can run `up` at once. `--json` prints the stack as JSON 
 A failed `up` removes what it started. Every container and network carries the label
 `studio-harness.stack=<stack>`, which is how `down` finds them; nothing else is touched.
 
+### Keeping data across stacks (an upgrade, for real)
+
+`up <topology> --keep-data <prefix>` puts each node's data on a named Docker volume that outlives
+the stack: `<prefix>-<node>` (for example `upg-desk-a`) at `/data` on each desktop (the profile,
+`/data/profile`, and the projects, `/data/projects`), and at `dev`'s home on `build-box` (the
+project, and the data folder of the server BuildDog installs there). A later `up` with the same
+prefix starts on what the last one left; with another `STUDIO_DOCKER_TAG` that is an upgrade (or a
+downgrade) of real data:
+
+```sh
+node tests/docker/studio-docker.mjs up single --name before --keep-data upg      # images :latest
+node tests/docker/studio-docker.mjs down before                                  # the volumes stay
+STUDIO_DOCKER_TAG=mybranch node tests/docker/studio-docker.mjs build
+STUDIO_DOCKER_TAG=mybranch node tests/docker/studio-docker.mjs up single --name after --keep-data upg
+node tests/docker/studio-docker.mjs down after --drop-data                       # and its volumes
+```
+
+`down` leaves the volumes, and so does a failed `up`; `down <stack> --drop-data` removes the
+volumes its containers mount, and `down --all --drop-data` every kept volume. A desktop's SSH key is
+outside `/data`, so each `up` makes a new one (and admits it on `build-box`). To put data in a volume
+before the first `up` (a data folder an older build would have written), copy it in as the app's
+user:
+
+```sh
+docker volume create --label studio-harness.data=upg upg-desk-a
+docker run --rm -u tester -v upg-desk-a:/data -v "$PWD/seed:/seed:ro" --entrypoint sh \
+  sprintengine-studio-desktop:latest -c 'mkdir -p /data/profile && cp -R /seed/. /data/profile/'
+```
+
 ## Topologies
 
 | Topology | What runs |
@@ -164,7 +193,7 @@ moment to about eight.
 
 | File | What it is |
 |---|---|
-| `studio-docker.mjs` | `build`, `up`, `ls`, `smoke`, `pair`, `open-dir`, `down` |
+| `studio-docker.mjs` | `build`, `up` (`--keep-data`), `ls`, `smoke`, `pair`, `open-dir`, `down` (`--drop-data`) |
 | `smoke.mjs` | the smoke check |
 | `app.Dockerfile` | the app built from source for Linux (Electron, the server, the WSL/SSH server tree, the web client) |
 | `harness.Dockerfile` | the desktop image: the app plus the entry script and stand-in CLIs |
