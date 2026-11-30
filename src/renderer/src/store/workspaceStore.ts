@@ -1747,7 +1747,7 @@ function initWorkspaceSyncClient(): void {
       const windowId = getCurrentWorkspaceWindowIdForSlice()
       const heldChats = !windowLeftEmpty(useWorkspaceStore.getState(), windowId)
       applyImportedSyncEvent(() => useWorkspaceStore.getState().applyChatViewsPlacedEvent(apply))
-      if (heldChats && windowLeftEmpty(useWorkspaceStore.getState(), windowId)) void window.api?.windowClose?.()
+      if (heldChats) closeWindowIfLeftEmpty(windowId)
     },
     applyChatViewsForgotten: (apply) =>
       applyImportedSyncEvent(() => useWorkspaceStore.getState().applyChatViewsForgottenEvent(apply)),
@@ -1756,14 +1756,14 @@ function initWorkspaceSyncClient(): void {
       const windowId = getCurrentWorkspaceWindowIdForSlice()
       const heldChats = !windowLeftEmpty(useWorkspaceStore.getState(), windowId)
       applyImportedSyncEvent(() => useWorkspaceStore.getState().applyChatViewOpenedEvent(apply))
-      if (heldChats && windowLeftEmpty(useWorkspaceStore.getState(), windowId)) void window.api?.windowClose?.()
+      if (heldChats) closeWindowIfLeftEmpty(windowId)
     },
     // A detached window whose last chat closed closes, as after a place.
     applyChatViewClosed: (apply) => {
       const windowId = getCurrentWorkspaceWindowIdForSlice()
       const heldChats = !windowLeftEmpty(useWorkspaceStore.getState(), windowId)
       applyImportedSyncEvent(() => useWorkspaceStore.getState().applyChatViewClosedEvent(apply))
-      if (heldChats && windowLeftEmpty(useWorkspaceStore.getState(), windowId)) void window.api?.windowClose?.()
+      if (heldChats) closeWindowIfLeftEmpty(windowId)
     },
     applyActiveChanged: (apply: WorkspaceActiveChangedApply) =>
       applyImportedSyncEvent(() => useWorkspaceStore.getState().applyWorkspaceActiveChangedEvent(apply)),
@@ -1895,5 +1895,35 @@ export function adoptStoredSettings(settings: Partial<WorkspaceStore>): void {
     useWorkspaceStore.setState(settings)
   } finally {
     adoptingStoredSettings = false
+  }
+}
+
+// A detached window an event left with no chat closes itself, as one whose
+// last chat moved out does. Not while this window's own Move to New Window is
+// in flight: the chat may come back to it if the new window cannot be made, so
+// it decides once that settles (`holdWindowOpenWhile`).
+let windowHolds = 0
+let closeDeferred = false
+
+function closeWindowIfLeftEmpty(windowId: string): void {
+  if (!windowLeftEmpty(useWorkspaceStore.getState(), windowId)) return
+  if (windowHolds > 0) {
+    closeDeferred = true
+    return
+  }
+  void window.api?.windowClose?.()
+}
+
+/** Keep this window open while `work` runs; then close it if it was left with no chat meanwhile. */
+export async function holdWindowOpenWhile<T>(work: () => Promise<T>): Promise<T> {
+  windowHolds += 1
+  try {
+    return await work()
+  } finally {
+    windowHolds -= 1
+    if (windowHolds === 0 && closeDeferred) {
+      closeDeferred = false
+      closeWindowIfLeftEmpty(getCurrentWorkspaceWindowIdForSlice())
+    }
   }
 }

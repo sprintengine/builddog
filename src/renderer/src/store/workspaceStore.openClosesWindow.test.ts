@@ -11,7 +11,7 @@ import { windowChatView } from './windowChatViews'
 // registry drops it, and the window closes itself, as one whose last chat moved
 // out does: it never goes on showing the primary window's chats.
 
-test('a detached window whose only chat an open moves to the main window closes itself', async () => {
+test('a detached window an open empties closes itself, but not while its own Move to New Window runs', async () => {
   const stored: Record<string, string> = { 'sprintengine.workspaceStorageLiveSync': '1' }
   const localStorageMock = {
     getItem: (key: string) => stored[key] ?? null,
@@ -102,4 +102,43 @@ test('a detached window whose only chat an open moves to the main window closes 
     'the chat is in the main window and the emptied window has no entry',
   )
   assert.equal(closes, 1, 'and the emptied window asks to close')
+  // Its own Move to New Window: B holds off closing until the move has settled.
+  const { holdWindowOpenWhile } = await import('./workspaceStore')
+  const movedKey = `${DESK_B}:chat-7`
+  const moved = { ...ownChatView('chat-7'), key: movedKey, route: 'tailnet:desk-b', environmentId: DESK_B }
+  const emit = (sequence: number, windowId: string) => {
+    for (const listener of listeners)
+      listener({
+        id: `workspace-sync-${sequence}`,
+        type: 'chat_view.opened',
+        sourceWindowId: 'B',
+        sequence,
+        createdAt: sequence * 1_000,
+        payload: { view: moved, windowId, activate: true },
+      })
+  }
+  const settleSoon = () => new Promise<void>((resolve) => setTimeout(resolve, 10))
+  const run = async (comesBack: boolean, firstSequence: number) => {
+    useWorkspaceStore.setState((state) => ({
+      chatViews: [...state.chatViews.filter((each) => each.key !== movedKey), windowChatView(moved)],
+      workspaceWindows: [windowState('A', [ownChatKey('ws-1')]), windowState('B', [movedKey])],
+    }))
+    const closesBefore = closes
+    let finish: () => void = () => {}
+    const held = holdWindowOpenWhile(() => new Promise<void>((resolve) => (finish = resolve)))
+    // The open to the new window takes B's only chat.
+    emit(firstSequence, 'W-new')
+    await settleSoon()
+    assert.equal(closes, closesBefore, 'not closed while its move runs')
+    if (comesBack) emit(firstSequence + 1, 'B')
+    await settleSoon()
+    finish()
+    await held
+    await settleSoon()
+    return closes - closesBefore
+  }
+  // The new window could not be made: the chat came back, the window stays.
+  assert.equal(await run(true, 2), 0)
+  // The move went through: the window is empty after it, and closes then.
+  assert.equal(await run(false, 4), 1)
 })

@@ -21,7 +21,7 @@ import { Modal } from '../ui/Modal'
 import { SuspenseFallback } from '../ui/SuspenseFallback'
 import { useNotificationStore } from '../../store/notificationStore'
 import { generatedWorkspaceTitleRequester } from '../../store/generatedWorkspaceTitle'
-import { useWorkspaceStore, workspaceRegistryReady } from '../../store/workspaceStore'
+import { holdWindowOpenWhile, useWorkspaceStore, workspaceRegistryReady } from '../../store/workspaceStore'
 import { chatViewToOpen } from '../../../../shared/workspace-sync'
 import {
   activeWorkspaceIdOfWindow,
@@ -4080,6 +4080,10 @@ export default function WorkspaceManager() {
           place === 'new-window'
             ? openChatInNewWindow(chat, {
                 sourceWindowId: workspaceWindowId,
+                primaryWindowId: primaryWorkspaceWindowId || PRIMARY_WORKSPACE_WINDOW_ID,
+                windowKnown: (id) =>
+                  useWorkspaceStore.getState().workspaceWindows.some((windowState) => windowState.id === id),
+                holdSourceOpen: holdWindowOpenWhile,
                 newWindowId: `workspace-${nanoid(10)}`,
                 registerWindow: (id) => registerWorkspaceWindow(id, 'detached'),
                 openChatInWindow: (id, target, opened) =>
