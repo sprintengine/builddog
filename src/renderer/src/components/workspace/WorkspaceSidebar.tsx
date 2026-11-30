@@ -1570,8 +1570,9 @@ function WorkspaceSidebar({
     (state) => state.workspaceWindows.find((windowState) => windowState.id === workspaceWindowId)?.activeChat ?? null,
   )
   const drawnRemote = useMemo(
-    () => drawnEnvironmentRows(environmentRows, settledRows, newChatOpen ? null : windowActiveChat),
-    [environmentRows, settledRows, newChatOpen, windowActiveChat],
+    () =>
+      drawnEnvironmentRows(environmentRows, settledRows, newChatOpen ? null : windowActiveChat, activeWorkspaceId),
+    [environmentRows, settledRows, newChatOpen, windowActiveChat, activeWorkspaceId],
   )
   // When each of this window's own chats was last written to.
   const chatRecency = workspaceLastUserMessageAt

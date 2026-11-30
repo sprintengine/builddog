@@ -87,7 +87,7 @@ const environmentRow = (chatId: string, extra: Partial<RemoteConversation> = {})
     environmentId: 'env-desk-b',
     workspaceId: chatId,
     title: chatId,
-    attachedWorkspaceId: 'record-here',
+    layerId: null,
     ...extra,
   }) as RemoteConversation
 
@@ -108,4 +108,20 @@ test('a settled chat in front keeps its row by its waiting key while its environ
   assert.deepEqual(names('waiting:tailnet:pair-1|rested'), ['rested'])
   assert.deepEqual(names('waiting:tailnet:pair-2|rested'), [])
   assert.deepEqual(names('record-here'), [])
+})
+
+test('a settled chat in front keeps its row by its layer while the row and the window disagree on its address', () => {
+  // The registry placed the view at its address; the row's environment has
+  // not said its id yet, so the row has none. The view's layer is the row's.
+  const rested = environmentRow('rested', {
+    key: 'tailnet:pair-1:rested',
+    address: null,
+    environmentId: null,
+    layerId: 'env-desk-b:rested',
+  })
+  const names = (front: string | null, layer: string | null) =>
+    drawnEnvironmentRows([], [rested], front, layer).map((row) => row.title)
+  assert.deepEqual(names('env-desk-b:rested', 'env-desk-b:rested'), ['rested'])
+  assert.deepEqual(names('env-desk-b:rested', null), [], 'without the layer it is missed')
+  assert.deepEqual(names('env-desk-b:other', 'env-desk-b:other'), [])
 })

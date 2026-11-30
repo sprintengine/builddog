@@ -74,14 +74,24 @@ export function restsOffRail(settled: boolean, inFront: boolean): boolean {
  * its route has no id). A chat asked to settle and not yet gone from its list
  * (`settledAt` from `pendingChatChanges.ts`) is off the rail at once, unless
  * it is in front, as a local Settle moves its row.
+ *
+ * The row and the window may not yet agree on the chat's address: a view
+ * still waiting on a route the row's list has answered, or one the registry
+ * placed before the row's environment said its id. Either way the row is of
+ * the view the window has in front by the layer it is (`frontLayer`, the
+ * row's `layerId`).
  */
 export function drawnEnvironmentRows(
   rows: readonly RemoteConversation[],
   settled: readonly RemoteConversation[],
   front: ChatViewKey | null,
+  frontLayer: string | null = null,
 ): RemoteConversation[] {
   const inFront = (row: RemoteConversation) =>
-    front !== null && (row.address === front || waitingChatViewKey(row.route, row.workspaceId) === front)
+    front !== null &&
+    (row.address === front ||
+      waitingChatViewKey(row.route, row.workspaceId) === front ||
+      (frontLayer !== null && row.layerId === frontLayer))
   const drawn = rows.filter(
     (row) => row.route !== WINDOW_STUDIO_ROUTE && !restsOffRail(typeof row.settledAt === 'number', inFront(row)),
   )
