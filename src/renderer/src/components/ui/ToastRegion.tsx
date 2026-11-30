@@ -25,6 +25,7 @@ export function ToastRegion() {
           tone={toast.tone}
           title={toast.title}
           description={toast.description}
+          detail={toast.detail}
           cli={toast.cli}
           actions={toast.actions}
           content={toast.content}

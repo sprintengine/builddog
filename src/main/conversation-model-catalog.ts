@@ -16,6 +16,7 @@ import {
   type ConversationWireModels,
 } from '../../packages/conversation-protocol/src'
 import { mergeCliModelCatalog, type DiscoveredCliModelCatalog } from '../shared/cli-model-catalog'
+import type { CliModelManifest } from '../shared/cli-model-manifest'
 import { cliForConversationProvider } from '../shared/conversation-harness'
 import type { PluginRegistryListEntry } from '../shared/plugin-manifest'
 
@@ -33,8 +34,10 @@ export type ConversationModelCatalogDeps = {
   readDiscovered: () => Promise<Record<string, DiscoveredCliModelCatalog>>
   /** The ids the person added for a CLI in Settings. */
   userModels: (cli: string) => readonly string[] | undefined
-  /** The ids the person took off a CLI's list in Settings. */
+  /** The ids the person hid from a CLI's picker in Settings. */
   removedModels?: (cli: string) => readonly string[] | undefined
+  /** The model manifest, held to the version that reported the CLI's list. */
+  manifest?: () => CliModelManifest | null
   now?: () => number
 }
 
@@ -60,6 +63,10 @@ export function createConversationModelCatalog(
       discovered[cli],
       now(),
       deps.removedModels?.(cli),
+      {
+        manifest: deps.manifest?.()?.clis[cli],
+        cliVersion: discovered[cli]?.cliVersion,
+      },
     )
     if (!merged) return null
     const listed = merged.options.filter(

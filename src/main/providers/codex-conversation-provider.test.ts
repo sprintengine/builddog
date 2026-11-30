@@ -2721,6 +2721,13 @@ test('a turn Codex fails on its configuration names the file and the fault', asy
   expect(failed.payload?.message).toMatch(
     /^failed to load workspace requirements\. Codex couldn't read \/workspace\/app\/\.codex\/config\.toml: duplicate key \[mcp_servers\.railway\] at line 17\./u,
   )
+  // Said as a kind too, naming the file, so a client can offer to open it.
+  expect((failed.payload as { failure?: unknown }).failure).toEqual({
+    kind: 'config_unreadable',
+    retryable: false,
+    cli: 'codex',
+    path: '/workspace/app/.codex/config.toml',
+  })
   // Probed once, with the app-server's own executable, folder and environment.
   expect(probed).toHaveLength(1)
   expect(probed[0]).toMatchObject({ command: '/usr/bin/codex', cwd: '/workspace/app' })

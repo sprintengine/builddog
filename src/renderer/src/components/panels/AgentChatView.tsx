@@ -501,7 +501,12 @@ function LocalSubagentChat({
         status={row ? <SubagentStatusWords subagent={row} /> : undefined}
         onCrumb={onCrumb}
       />
-      <SubagentEndNotice error={row?.error ?? null} />
+      <SubagentEndNotice
+        error={row?.error ?? null}
+        name={binding.agent.name}
+        parentName={parentName}
+        onOpenParent={onBack}
+      />
       <div className="min-h-0 flex-1">
         <ConversationChatBody
           key={`${workspaceId}:${agentId}`}
@@ -2700,6 +2705,16 @@ export function ConversationChatBody({ workspaceId, agentId, binding }: Props & 
     })
   }
   const retry = useCallback(() => void retryLatestRef.current(), [])
+  // A failed turn's card can compact the chat (a turn that outgrew its
+  // context) and open Settings ▸ Agents (a CLI to install or update). Both
+  // stable, so the card's chrome only changes when whether they apply does.
+  const sendTurnRef = useRef(sendTurn)
+  sendTurnRef.current = sendTurn
+  const compactFromCard = useCallback(() => void sendTurnRef.current('/compact'), [])
+  const openAgentSettingsForChat = useCallback(
+    () => useWorkspaceStore.getState().openSettingsOverlay({ initialTab: 'agents' }),
+    [],
+  )
   // The composer's Retry repeats the send that failed. A failed send hands its
   // message back to the composer, so when the composer still holds it the retry
   // goes from there and empties it, as the first attempt did; edited since, the
@@ -2754,9 +2769,15 @@ export function ConversationChatBody({ workspaceId, agentId, binding }: Props & 
           : (cliRuntimes as ConversationCliRuntimeOverrides),
         machineId,
       })
-      if (!result.ok) setActionError(result.message)
+      // Said as what did not happen, with the reason after it, rather than
+      // the bare reason in the composer's error row.
+      if (!result.ok) setActionError(appCopy.panels.agentChatView.signInDidNotOpen(result.message))
     } catch (err) {
-      setActionError(err instanceof Error ? err.message : 'Could not open the sign-in terminal.')
+      setActionError(
+        appCopy.panels.agentChatView.signInDidNotOpen(
+          err instanceof Error ? err.message : 'The terminal could not start.',
+        ),
+      )
     }
   }, [signInProviderId, workspaceId, cliRuntimes, machineId, wslSignInHostId, hostSettings])
   const onSignIn = signInProviderId ? signIn : undefined
@@ -3767,8 +3788,15 @@ export function ConversationChatBody({ workspaceId, agentId, binding }: Props & 
       : !machineId && hostPlatform() === 'win32'
         ? `This signs in ${assistantName} for Windows, not WSL.`
         : undefined
+  // A failure that needs a CLI installed or updated opens this machine's
+  // Settings ▸ Agents on the machine the chat runs on; another machine's
+  // chat says where in words instead.
+  const onOpenAgentSettings = machineId ? undefined : openAgentSettingsForChat
+  const onCompact = operate ? compactFromCard : undefined
   const chrome: TimelineChrome =
     oldChrome &&
+    oldChrome.onOpenAgentSettings === onOpenAgentSettings &&
+    oldChrome.onCompact === onCompact &&
     oldChrome.assistantName === assistantName &&
     oldChrome.signInNote === signInNote &&
     oldChrome.latestTurnId === latestTurnId &&
@@ -3803,6 +3831,8 @@ export function ConversationChatBody({ workspaceId, agentId, binding }: Props & 
           onFork,
           onOpenSideQuestion: sideQuestion.reopen,
           cli: chatCli,
+          onOpenAgentSettings,
+          onCompact,
         }
   chromeRef.current = chrome
   // What rows read besides their own item: it changes with a turn starting or

@@ -10,6 +10,7 @@ import { projectFrecency, projectUsageKey, type ProjectUsageMap } from '../../sh
 import { parseCliPermissionPreset } from '../../shared/cli-permission-preset'
 import { declaredPermissionModes, declaredPermissionPresets, pluginHostedVia } from '../plugin-render'
 import { mergeCliModelCatalog, type DiscoveredCliModelCatalog } from '../../shared/cli-model-catalog'
+import type { CliModelManifest } from '../../shared/cli-model-manifest'
 import { cliPickerModels } from '../../shared/cli-model-families'
 import { conversationProviderForCli } from '../../shared/conversation-harness'
 import type { AgentLaunchCaller, AgentLaunchRequest, AgentLaunchResult } from '../../shared/agent-launch'
@@ -350,8 +351,10 @@ export type CliModelSources = {
   discovered: Record<string, DiscoveredCliModelCatalog>
   /** The ids the person added for a CLI in Settings. */
   userModels: (cli: string) => readonly string[] | undefined
-  /** The ids the person took off a CLI's list in Settings. */
+  /** The ids the person hid from a CLI's picker in Settings. */
   removedModels?: (cli: string) => readonly string[] | undefined
+  /** The model manifest; without one, the CLI's list and the person's ids alone. */
+  manifest?: CliModelManifest
 }
 
 type BacklogWriteBackends = {
@@ -3108,6 +3111,10 @@ function cliRuntimeCatalog(plugin: LoadedPlugin, sources: CliModelSources, now: 
     sources.discovered[manifest.id],
     now,
     sources.removedModels?.(manifest.id),
+    {
+      manifest: sources.manifest?.clis[manifest.id],
+      cliVersion: sources.discovered[manifest.id]?.cliVersion,
+    },
   )
   const hostedVia = pluginHostedVia(manifest) ?? null
   return {

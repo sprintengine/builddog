@@ -746,6 +746,18 @@ const createStyles = ({ colors }: Theme) =>
     },
     stepEnd: { ...typography.meta, marginLeft: "auto", paddingLeft: space.sm, color: colors.textDisabled },
     groupHead: { ...typography.body, fontSize: 14, color: colors.textMuted, flexShrink: 1 },
+    // A failed turn: the desktop card's bordered box, its words neutral.
+    failedCard: {
+      gap: space.xs,
+      padding: space.md,
+      borderRadius: radius.control,
+      borderWidth: 1,
+      borderColor: colors.borderSubtle,
+      backgroundColor: colors.bgSurface,
+    },
+    failedTitle: { ...typography.body, fontWeight: fontWeight.medium, color: colors.textPrimary },
+    failedSentence: { ...typography.body, color: colors.textMuted },
+    failedDetail: { ...typography.meta, fontFamily: monoFontFamily, color: colors.textSubtle },
     groupRest: { color: colors.textSubtle },
     sideQuestionLabel: { color: colors.textDefault, fontWeight: fontWeight.medium },
     sideQuestion: { ...typography.body, fontSize: 14, color: colors.textPrimary, paddingTop: space.xs },
@@ -822,3 +834,52 @@ const createStyles = ({ colors }: Theme) =>
     rowWho: { ...typography.body, fontWeight: fontWeight.emphasis, color: colors.textPrimary, flexShrink: 1 },
     rowWhat: { ...typography.body, fontSize: 14, color: colors.textDefault },
   });
+
+/**
+ * A turn that failed, as the desktop's card says it: what went wrong as a
+ * title, one sentence of what to do, and the provider's own words folded under
+ * Details for a bug report. The actions are the desktop's to carry out; the
+ * sentence names them.
+ */
+export const FailedTurnCard = memo(function FailedTurnCard({
+  title,
+  sentence,
+  detail,
+}: {
+  title: string;
+  sentence: string;
+  detail?: string;
+}) {
+  const styles = useThemedStyles(createStyles);
+  const { colors } = useTheme();
+  const [open, setOpen] = useState(false);
+  const words = copy.phone.conversations.conversationParts;
+  return (
+    <View accessibilityRole="alert" style={styles.failedCard}>
+      <Text style={styles.failedTitle}>{title}</Text>
+      <Text style={styles.failedSentence}>{sentence}</Text>
+      {detail ? (
+        <>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={words.failureDetailsOf(title)}
+            accessibilityState={{ expanded: open }}
+            hitSlop={space.xs}
+            onPress={() => setOpen(!open)}
+            style={({ pressed }) => [styles.step, pressed ? styles.pressed : null]}
+          >
+            <Text style={styles.groupHead}>{words.failureDetails}</Text>
+            <View style={styles.end}>
+              <DisclosureGlyph open={open} color={colors.textDisabled} />
+            </View>
+          </Pressable>
+          {open ? (
+            <Text selectable style={styles.failedDetail}>
+              {detail}
+            </Text>
+          ) : null}
+        </>
+      ) : null}
+    </View>
+  );
+});

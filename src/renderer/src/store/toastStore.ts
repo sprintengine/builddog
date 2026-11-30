@@ -15,7 +15,11 @@ import type { Tone } from '../components/ui/tokens'
 // Auto-dismiss stays the PRIMITIVE's policy (polite tones 5s, warn/error 10s)
 // — the store only holds what is showing and removes what was dismissed.
 
-// A button on a toast. SIX producers carry these: the CLI-update toast (owner
+// A button on a toast. Every error toast carries one, Copy error, which the
+// toast itself draws, and may carry one fix action of its own beside it and a
+// Details section (owner ruling 2026-11-29, lifting the rule that only the
+// named producers below may have buttons). Beyond errors, SIX producers carry
+// these: the CLI-update toast (owner
 // ruling 2026-09-04 — "Update available: Codex 0.153.3" with Settings and
 // Update), the app-update toast (owner ruling 2026-09-23 — Later and Restart
 // to update), "Started in the background" after ⌘⏎ in New chat (Open), a
@@ -50,6 +54,8 @@ type AppToast = {
   autoDismissMs?: number | false
   /** The person pressed Dismiss (never the timer) — see `ShowToastInput`. */
   onDismissPressed?: () => void
+  /** Raw words behind an error, under Details — see `ShowToastInput`. */
+  detail?: string
 }
 
 export type ShowToastInput = {
@@ -85,6 +91,12 @@ export type ShowToastInput = {
    * 2026-09-25) — Dismiss on "Update available" means "not now".
    */
   onDismissPressed?: () => void
+  /**
+   * The raw words behind an error (a command's output, a provider's message),
+   * folded under Details so the title and description stay one line each,
+   * and copied whole by the error toast's Copy error.
+   */
+  detail?: string
 }
 
 interface ToastStore {

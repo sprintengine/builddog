@@ -2,6 +2,7 @@ import { describe, expect, test } from 'vitest'
 
 import { STUDIO_PRODUCT_NAME } from '../../shared/product-identity'
 import {
+  explainCodexConfigFailure,
   explainCodexConfigLoadFailure,
   isCodexConfigLoadFailure,
   parseCodexConfigError,
@@ -149,5 +150,26 @@ describe('explainCodexConfigLoadFailure', () => {
       }),
     ).toBe('The model is overloaded.')
     expect(probes).toBe(0)
+  })
+})
+
+describe('explainCodexConfigFailure', () => {
+  test('names the file it found, absolute, beside the words', async () => {
+    const found = await explainCodexConfigFailure({
+      ...base,
+      message: 'failed to load workspace requirements',
+      probe: async () => DUPLICATE_KEY_OUTPUT,
+      readAppBlock: async () => false,
+    })
+    expect(found.configLoad).toBe(true)
+    expect(found.path).toBe('/Users/dev/app/.codex/config.toml')
+    const none = await explainCodexConfigFailure({
+      ...base,
+      message: 'failed to load configuration',
+      probe: async () => null,
+    })
+    expect(none).toEqual({ message: 'failed to load configuration', configLoad: true, path: null })
+    const other = await explainCodexConfigFailure({ ...base, message: 'The model is overloaded.' })
+    expect(other.configLoad).toBe(false)
   })
 })

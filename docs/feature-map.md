@@ -440,6 +440,29 @@ plugins from the marketplace). Doc: `resources/marketplace/README.md`.
 
 **Settings**: `src/renderer/src/components/settings/SettingsPanel.tsx`, one tab per file beside it.
 
+**Agent CLIs** (Settings ▸ Agents: detecting, installing and updating each CLI): detection and installs in
+`src/main/cli-runtime-install.ts`, the update chosen by where a CLI's file lives in `src/main/cli-update-plan.ts`,
+version checks in `src/main/cli-version-advisory.ts`, served by `src/main/cli-runtimes.ts`. The rows in
+`src/renderer/src/components/settings/AgentClisSection.tsx` and `CliUpdatePanel.tsx`, the toast in
+`src/renderer/src/components/workspace/manager/cliUpdateToast.ts`. Wire: `cliRuntimes.*`, `cliVersions.*`
+(`packages/studio-protocol/src/agent-settings.ts`). Tests: `src/main/cli-update-plan.test.ts`,
+`src/main/cli-update-settle.test.ts`, `src/renderer/src/components/settings/CliUpdatePanel.test.tsx`.
+
+**Model lists** (each CLI's models in every picker and in Settings ▸ Agents): the merge of what the CLI
+reports, the model manifest and the person's own ids in `src/shared/cli-model-catalog.ts`; the manifest in
+`src/shared/cli-model-manifest.json` (refreshed from the repository by
+`src/main/model-discovery/model-manifest-client.ts`); discovery in `src/main/model-discovery/`; the Settings
+list in `src/renderer/src/components/settings/CliModelList.tsx`. Wire: `cliModels.*`. Tests:
+`src/shared/cli-model-catalog.test.ts`, `src/main/model-discovery/model-manifest-client.test.ts`.
+
+**Failures with a fix** (a failed turn, a sub-agent that ended, a CLI update): the kinds on the wire in
+`packages/conversation-protocol/src/failure.ts`, filled by the providers (`claudeTurnFailure`,
+`codexTurnFailure`, `src/main/providers/agent-failure-error.ts`); what each means to a person in
+`packages/conversation-timeline/src/agentFailure.ts`, drawn by the desktop's turn card (`TurnErrorBlock` in
+`src/renderer/src/components/panels/agentChat/timelineRows.tsx`) and the phone's
+(`mobile/src/features/conversations/conversationParts.tsx`). Tests:
+`packages/conversation-timeline/test/agentFailure.test.ts`, `src/main/providers/agent-failure-kinds.test.ts`.
+
 **Usage**: `src/main/usage/usage-service.ts`, `src/renderer/src/components/usage/UsageDashboard.tsx`.
 
 **Design system** (every visual change): `design-system/` (`design-system/USAGE.md`, one

@@ -1,7 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
-import { useAnsiPlainText } from '../../hooks/useAnsiPlainText'
-import type { AgentCliAvailabilityMap } from '../../../../shared/electron-api'
+import type { AgentCliAvailabilityMap, CliInstallResult } from '../../../../shared/electron-api'
 import {
   emptyExecutionHostSettings,
   isWslHostId,
@@ -20,6 +19,7 @@ import {
   InlineNotice,
   Input,
   LoadingOverlay,
+  MicroChip,
   OutlineButton,
   PrimaryButton,
   ProviderRow,
@@ -34,6 +34,8 @@ import {
 } from '../workspace/newWorkspace/cliRuntimeOptions'
 import { orderInstalledFirst, type AgentsMachine, type MachineCliAvailability } from './agentsMachine'
 import { CliInstallControl } from './CliInstallControl'
+import { CliUpdatePanel, type CliUpdateRun } from './CliUpdatePanel'
+import { useCliModelManifest } from '../../store/cliModelManifestStore'
 import { CliModelList } from './CliModelList'
 import type { CliModelRefreshOutcome } from './modelDiscoveryLine'
 import { SettingCard, SettingsRow, SettingsSectionTitle } from './SettingsAtoms'
@@ -107,10 +109,9 @@ export function AgentsMachineSwitcher({
 }
 
 type OpenCliRow = { machineId: string; cliId: string; install: boolean }
-// `log` is what the update command has printed so far: shown while it runs, so
-// a slow updater is visibly doing something, and kept when it fails, because
-// what it printed last is the reason.
-type CliUpdateRun = { running: boolean; notice: { tone: 'warn' | 'error'; text: string } | null; log: string }
+// How often a running update's output reaches the row. A package manager can
+// print hundreds of lines a second; the row shows one of them.
+const UPDATE_OUTPUT_FLUSH_MS = 250
 
 /** Where one CLI's Update on one machine keeps its progress in `cliUpdateRuns`. */
 export function cliUpdateRunKey(hostId: ExecutionHostId, cli: string): string {
@@ -120,8 +121,6 @@ export function cliUpdateRunKey(hostId: ExecutionHostId, cli: string): string {
 export type CliUpdateRequest = {
   cli: AgentCli
   hostId: ExecutionHostId
-  /** The version the machine's list shows now, to tell an update that did nothing. */
-  before: string | null
   /** Reads the machine's list again once main has recorded the new version. */
   onSettled?: () => void
 }
@@ -192,46 +191,55 @@ export function useAgentCliRuns(): AgentCliRuns {
     [cliRuntimes, setCliModelCatalog],
   )
 
-  // Per-CLI, per-machine Update runs (the version advisory's button).
-  // `running` while the command is in flight; afterwards the notice says what
-  // happened when the version did not move or the command failed. A clean
-  // success needs no notice: the row's version changes and the advisory goes
-  // away.
+  // Per-CLI, per-machine Update runs (the version advisory's button):
+  // running while the command is in flight, then main's answer, which says
+  // whether it updated, was already up to date, left the version where it
+  // was, or is the person's to run (CliUpdatePanel says which).
   const [cliUpdateRuns, setCliUpdateRuns] = useState<Record<string, CliUpdateRun>>({})
   const runCliUpdate = useCallback(
-    async ({ cli, hostId, before, onSettled }: CliUpdateRequest) => {
+    async ({ cli, hostId, onSettled }: CliUpdateRequest) => {
       const api = agentSettingsApi
       const runtime = cliRuntimeOnMachine(cli, hostId, { cliRuntimes, hosts })
       const key = cliUpdateRunKey(hostId, cli)
-      setCliUpdateRuns((prev) => ({ ...prev, [key]: { running: true, notice: null, log: '' } }))
+      setCliUpdateRuns((prev) => ({ ...prev, [key]: { running: true, log: '', result: null, error: null } }))
       // Updates stream on the output installs use, one per CLI per machine,
-      // so the same CLI updating on two machines at once keeps two logs.
+      // so the same CLI updating on two machines at once keeps two logs. The
+      // chunks are gathered and handed on a few times a second.
+      let pending = ''
+      let timer: ReturnType<typeof setTimeout> | null = null
+      const flush = () => {
+        timer = null
+        if (!pending) return
+        const chunk = pending
+        pending = ''
+        setCliUpdateRuns((prev) => {
+          const run = prev[key]
+          return run?.running ? { ...prev, [key]: { ...run, log: run.log + chunk } } : prev
+        })
+      }
       const unsubscribe = api.onCliInstallOutput(
         cli,
-        (chunk) =>
-          setCliUpdateRuns((prev) => {
-            const run = prev[key]
-            return run?.running ? { ...prev, [key]: { ...run, log: run.log + chunk } } : prev
-          }),
+        (chunk) => {
+          pending += chunk
+          timer ??= setTimeout(flush, UPDATE_OUTPUT_FLUSH_MS)
+        },
         hostId,
       )
-      let notice: { tone: 'warn' | 'error'; text: string } | null = null
+      let result: CliInstallResult | null = null
+      let error: string | null = null
       try {
-        const result = await api.cliUpdate(cli, runtime)
-        if (!result.ok) {
-          notice = { tone: 'error', text: result.error ?? 'The update did not finish.' }
-        } else if (result.version && before && result.version.trim() === before.trim()) {
-          notice = {
-            tone: 'warn',
-            text: `The update finished but the version is still ${before}. Run it in a terminal to see why.`,
-          }
-        }
-      } catch (error) {
-        notice = { tone: 'error', text: error instanceof Error ? error.message : String(error) }
+        result = await api.cliUpdate(cli, runtime)
+      } catch (caught) {
+        error = caught instanceof Error ? caught.message : String(caught)
       } finally {
         unsubscribe()
+        if (timer) clearTimeout(timer)
+        flush()
       }
-      setCliUpdateRuns((prev) => ({ ...prev, [key]: { running: false, notice, log: prev[key]?.log ?? '' } }))
+      setCliUpdateRuns((prev) => ({
+        ...prev,
+        [key]: { running: false, log: result?.log || prev[key]?.log || '', result, error },
+      }))
       // Main detected this CLI again on this machine when the update finished
       // and recorded it, so these reads pick the new version up without a
       // re-scan of every CLI.
@@ -323,6 +331,7 @@ export function AgentClisSection({
   }
 
   const { modelRefresh, refreshCliModels, cliUpdateRuns, runCliUpdate } = runs
+  const cliModelManifest = useCliModelManifest()
   const selectedCliId = runs.open?.machineId === machine.id ? runs.open.cliId : null
   const installIntentId = selectedCliId !== null && runs.open?.install ? selectedCliId : null
   const openRow = (cliId: string | null, install = false): void =>
@@ -470,9 +479,10 @@ export function AgentClisSection({
                         unknown. */}
                       {behind ? (
                         <>
-                          {' · '}
-                          <span className="font-mono text-[color:var(--text-default)]">{advisory.latestVersion}</span>
-                          {updateRun?.running ? ' installing…' : ' available'}
+                          {' '}
+                          <MicroChip>
+                            {appCopy.settings.agentClisSection.updateAvailableChip(advisory.latestVersion)}
+                          </MicroChip>
                         </>
                       ) : null}
                     </>
@@ -491,7 +501,7 @@ export function AgentClisSection({
                       <OutlineButton size="xs" onClick={() => openRow(plugin.id, true)}>
                         {appCopy.settings.agentClisSection.install}
                       </OutlineButton>
-                    ) : behind ? (
+                    ) : behind && !advisory.updateCommand?.manual ? (
                       <span className="inline-flex items-center gap-1.5">
                         {updateBadgeClis.has(plugin.id) ? (
                           <Badge
@@ -517,7 +527,6 @@ export function AgentClisSection({
                             void runCliUpdate({
                               cli: plugin.id,
                               hostId: machine.id,
-                              before: state.version ?? null,
                               ...(wsl ? { onSettled: onMachineReload } : {}),
                             })
                           }}
@@ -526,6 +535,12 @@ export function AgentClisSection({
                           {appCopy.settings.agentClisSection.update}
                         </OutlineButton>
                       </span>
+                    ) : behind ? (
+                      // An update this app cannot run for this copy: the row
+                      // opens on the command to run instead.
+                      <OutlineButton size="xs" onClick={() => openRow(plugin.id)}>
+                        {appCopy.settings.agentClisSection.howToUpdate}
+                      </OutlineButton>
                     ) : null
                   }
                 >
@@ -534,26 +549,21 @@ export function AgentClisSection({
                     carries name, version, and state, so the control drops
                     its own name and status line rather than saying it
                     twice. */}
-                  {updateRun?.notice ? (
-                    <InlineNotice
-                      tone={updateRun.notice.tone}
-                      title={appCopy.settings.agentClisSection.didNotUpdate(plugin.displayName)}
-                      hint={updateRun.notice.text}
-                    >
-                      {advisory?.updateCommand ? (
-                        <span className="font-mono text-[color:var(--text-default)]">
-                          {advisory.updateCommand.command}
-                        </span>
-                      ) : null}
-                    </InlineNotice>
-                  ) : null}
-                  {/* The command's own words, the same well the install log
-                    uses: live while it runs, and kept after a failure. A clean
-                    update needs no log; its version line already moved. */}
-                  {updateRun && (updateRun.running || updateRun.notice) ? (
-                    <CliUpdateLog
-                      label={appCopy.settings.agentClisSection.updateOutput(plugin.displayName)}
-                      log={updateRun.log}
+                  {/* The update: what runs and how to run it yourself, the one
+                    line it is printing, and how it ended. */}
+                  {behind || updateRun ? (
+                    <CliUpdatePanel
+                      displayName={plugin.displayName}
+                      latestVersion={behind ? advisory.latestVersion : null}
+                      updateCommand={advisory?.updateCommand ?? null}
+                      run={updateRun}
+                      onUpdate={() =>
+                        void runCliUpdate({
+                          cli: plugin.id,
+                          hostId: machine.id,
+                          ...(wsl ? { onSettled: onMachineReload } : {}),
+                        })
+                      }
                     />
                   ) : null}
                   <CliInstallControl
@@ -587,7 +597,17 @@ export function AgentClisSection({
                   <div className="mt-3 divide-y divide-[color:var(--border-subtle)]">
                     {!wsl && plugin.modelSelection ? (
                       <CliModelList
+                        cli={plugin.id}
                         name={plugin.displayName}
+                        manifest={cliModelManifest.clis[plugin.id]}
+                        {...(state.installed && !advisory?.updateCommand?.manual
+                          ? {
+                              onUpdateCli: () => {
+                                void runCliUpdate({ cli: plugin.id, hostId: machine.id })
+                              },
+                              updateRunning: updateRun?.running === true,
+                            }
+                          : {})}
                         declared={plugin.modelSelection}
                         catalog={cliModelCatalog?.[plugin.id]}
                         userModels={cliRuntimes?.[plugin.id]?.models}
@@ -789,19 +809,5 @@ function CliCredentialRow({ pluginId, displayName, label }: { pluginId: string; 
         </div>
       </div>
     </div>
-  )
-}
-
-// One CLI's update output, read a chunk at a time as it streams in rather than
-// parsed whole again for every chunk (`useAnsiPlainText`).
-function CliUpdateLog({ label, log }: { label: string; log: string }) {
-  const text = useAnsiPlainText(log)
-  return (
-    <pre
-      aria-label={label}
-      className="max-h-48 overflow-auto whitespace-pre-wrap rounded-[var(--radius-sm)] bg-[color:var(--bg-app)] px-2.5 py-1.5 font-mono text-meta leading-[1.5] text-[color:var(--text-muted)]"
-    >
-      {text || 'Starting…'}
-    </pre>
   )
 }

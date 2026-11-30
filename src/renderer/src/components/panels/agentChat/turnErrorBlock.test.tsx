@@ -9,6 +9,7 @@ import {
   TurnErrorBlock,
   type TimelineChrome,
 } from './timelineRows'
+import { ConversationLinkProvider } from './conversationLinks'
 
 type AssistantEntry = Extract<TranscriptEntry, { kind: 'assistant' }>
 
@@ -167,7 +168,8 @@ test('a CLI too old for the model says to update it, up front', () => {
   const html = renderToStaticMarkup(
     <TurnErrorBlock entry={failedTurn(failure)} chrome={chrome({ assistantName: 'Codex' })} />,
   )
-  expect(html).toContain('Codex needs an update for this. Update it in Settings ▸ Agents, then retry.')
+  expect(html).toContain('Codex needs an update')
+  expect(html).toContain('Update it in Settings ▸ Agents, then retry.')
   expect(html).not.toContain('Something went wrong')
 })
 
@@ -175,4 +177,56 @@ test('an ordinary failure is not read as an update', () => {
   expect(isUpdateShapedFailure('Stream disconnected before completion.')).toBe(false)
   expect(isUpdateShapedFailure(undefined)).toBe(false)
   expect(isUpdateShapedFailure(EXPIRED)).toBe(false)
+})
+
+const failedWith = (failure: AssistantEntry['failure'], failureDetail = 'raw words'): AssistantEntry =>
+  ({ ...failedTurn(failureDetail), failure }) as AssistantEntry
+
+test('a kind the provider gave is said as it is, whatever the words', () => {
+  const html = render(
+    failedWith({ kind: 'context_full', retryable: false }, 'Failed to authenticate: but really the context'),
+    chrome({ onSignIn: async () => undefined, onCompact: () => undefined }),
+  )
+  expect(html).toContain('The conversation is too long')
+  expect(html).toContain('Compact</button>')
+  expect(html).not.toContain('Sign in</button>')
+})
+
+test('a CLI to install or update opens Settings ▸ Agents where this window can', () => {
+  const missing = render(
+    failedWith({ kind: 'cli_missing', retryable: false, cli: 'codex' }),
+    chrome({ assistantName: 'Codex', onOpenAgentSettings: () => undefined }),
+  )
+  expect(missing).toContain('Codex is not installed')
+  expect(missing).toContain('Install</button>')
+  const outdated = render(
+    failedWith({ kind: 'cli_outdated', retryable: false }),
+    chrome({ assistantName: 'Codex', onOpenAgentSettings: () => undefined }),
+  )
+  expect(outdated).toContain('Update</button>')
+  // Another machine's chat has no Settings here to open; the words still say where.
+  expect(render(failedWith({ kind: 'cli_outdated', retryable: false }), chrome())).not.toContain('Update</button>')
+})
+
+test('a usage limit names when it lifts', () => {
+  const html = render(
+    failedWith({ kind: 'usage_limit', retryable: false, resetAt: Date.UTC(2026, 10, 30, 16, 30) }),
+    chrome(),
+  )
+  expect(html).toContain('Usage limit reached')
+  expect(html).toContain('lifts at')
+})
+
+test('a config file the CLI could not read is named, and opens where the chat can open files', () => {
+  const failure = { kind: 'config_unreadable' as const, retryable: false, path: '/Users/dev/app/.codex/config.toml' }
+  const html = renderToStaticMarkup(
+    <ConversationLinkProvider workspaceId="w" cwd="/Users/dev/app" workspaceRoot="/Users/dev/app">
+      <TurnErrorBlock entry={failedWith(failure)} chrome={chrome({ assistantName: 'Codex' })} />
+    </ConversationLinkProvider>,
+  )
+  expect(html).toContain('Codex could not read its config')
+  expect(html).toContain('/Users/dev/app/.codex/config.toml')
+  expect(html).toContain('Open the file</button>')
+  // With nowhere to open it, the words still name it.
+  expect(render(failedWith(failure), chrome())).not.toContain('Open the file')
 })

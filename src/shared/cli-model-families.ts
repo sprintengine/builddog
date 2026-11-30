@@ -117,8 +117,12 @@ export type CliPickerModel = {
   contextLabel: string
   /** The picker marks the family's row New: one of its ids was first listed here recently. */
   isNew?: true
-  /** Where the id came from: what the CLI reported, or the person's own list. */
-  origin: MergedCliModelOption['origin']
+  /**
+   * Where the id came from: what the CLI reported, or the person's own list. A
+   * manifest row reads as the CLI's, which is what a phone built before the
+   * manifest knows how to draw.
+   */
+  origin: Exclude<MergedCliModelOption['origin'], 'manifest'>
 }
 
 /**
@@ -142,7 +146,7 @@ export function cliPickerModels(options: readonly MergedCliModelOption[]): CliPi
         familyDefault: variant.id === family.defaultId,
         contextLabel: variant.label,
         ...(family.isNew ? { isNew: true as const } : {}),
-        origin: option.origin,
+        origin: option.origin === 'manifest' ? 'discovered' : option.origin,
       })
     }
   }

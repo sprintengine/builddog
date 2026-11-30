@@ -1,3 +1,5 @@
+import type { AgentFailure } from '../../../packages/conversation-protocol/src/failure'
+import { AgentFailureError, agentFailureOf } from './agent-failure-error'
 import { STUDIO_PRODUCT_NAME } from '../../shared/product-identity'
 import { randomUUID } from 'node:crypto'
 import { handedExtensionServers, withdrawnExtensionServers, type HandedExtensionServers } from './extension-mcp-servers'
@@ -33,7 +35,7 @@ import {
   type RpcMessage,
 } from './codex-json-rpc'
 import { explainCodexInitializeTimeout, isCodexInitializeTimeout } from './codex-start-failure'
-import { explainCodexConfigLoadFailure, isCodexConfigLoadFailure, type CodexConfigProbe } from './codex-config-failure'
+import { explainCodexConfigFailure, isCodexConfigLoadFailure, type CodexConfigProbe } from './codex-config-failure'
 import { withMacosPrivacyFolderHint } from '../../shared/conversation/macosPrivacyFolders'
 import { conversationCommandsFor, publishConversationCommands } from '../conversation-commands/registry'
 import { mcpServerStatusFor, publishMcpServerStatus } from '../mcp-server-status/registry'
@@ -371,20 +373,32 @@ export function createCodexConversationProvider(
   // A failure Codex reported as a configuration it could not load, with the
   // file and the fault added (codex-config-failure.ts). Any other failure, or
   // one whose cause cannot be found, is said as Codex said it.
-  async function explainFailure(state: Session, failure: string): Promise<string> {
+  // Codex could not load its configuration: the words with the cause in
+  // them, and the failure as `config_unreadable`, naming the file when Codex
+  // did, so a client can offer to open it.
+  async function explainFailure(state: Session, failure: string): Promise<{ message: string; kind: AgentFailure }> {
     const launch = state.launch
-    return explainCodexConfigLoadFailure({
+    const explained = await explainCodexConfigFailure({
       message: failure,
       known: state.configWarning ?? null,
       command: launch?.command ?? null,
       cwd: launch?.cwd || state.input.workspaceRoot || '',
       env: launch?.env ?? {},
       ...(options.probeCodexConfig ? { probe: options.probeCodexConfig } : {}),
-    }).catch(() => failure)
+    }).catch(() => ({ message: failure, path: null }))
+    return {
+      message: explained.message,
+      kind: {
+        kind: 'config_unreadable',
+        retryable: false,
+        cli: 'codex',
+        ...(explained.path ? { path: explained.path } : {}),
+      },
+    }
   }
 
   /** `refused`: the message was turned away here, before Codex was asked anything. */
-  function finish(state: Session, failure?: string, interrupted = false, refused = false) {
+  function finish(state: Session, failure?: string, interrupted = false, refused = false, kind?: AgentFailure | null) {
     if (!state.turn) return
     for (const requestId of state.pending.keys()) emit(state, 'approval_resolved', { requestId, approved: false })
     state.pending.clear()
@@ -398,7 +412,12 @@ export function createCodexConversationProvider(
     const reply = state.turn.reply.trim() ? state.turn.reply : ''
     emit(state, failure ? 'turn_failed' : 'turn_completed', {
       ...(failure
-        ? { message: failure, reason: 'provider_error', ...(refused ? { refused: true } : {}) }
+        ? {
+            message: failure,
+            reason: 'provider_error',
+            ...(refused ? { refused: true } : {}),
+            ...(kind ? { failure: kind } : {}),
+          }
         : {
             interrupted,
             ...(reply && !interrupted ? { text: reply } : {}),
@@ -954,14 +973,18 @@ export function createCodexConversationProvider(
         })
       const failure =
         native.status === 'failed' ? text(record(native.error).message) || 'Codex turn failed.' : undefined
+      const kind =
+        native.status === 'failed'
+          ? codexTurnFailure(native.error, turn.usageLimit === true && state.usageBilling !== 'api')
+          : null
       // Looked into only on that failure, and the turn is still this one's
       // to end once the cause is in.
       if (failure && isCodexConfigLoadFailure(failure)) {
         const explained = await explainFailure(state, failure)
-        if (state.turn === turn) finish(state, explained)
+        if (state.turn === turn) finish(state, explained.message, false, false, explained.kind)
         return
       }
-      finish(state, failure, native.status === 'interrupted')
+      finish(state, failure, native.status === 'interrupted', false, kind)
       return
     }
     diagnostic(state, method, params)
@@ -1677,9 +1700,9 @@ export function createCodexConversationProvider(
           if (state.turn?.cancelled || input.signal?.aborted) await interrupt(state)
         } catch (error) {
           const failure = error instanceof Error ? error.message : 'Codex could not start this turn.'
-          if (!isCodexConfigLoadFailure(failure)) return finish(state, failure)
+          if (!isCodexConfigLoadFailure(failure)) return finish(state, failure, false, false, agentFailureOf(error))
           const explained = await explainFailure(state, failure)
-          if (state.turn === turn) finish(state, explained)
+          if (state.turn === turn) finish(state, explained.message, false, false, explained.kind)
         }
       })()
       try {
@@ -1870,7 +1893,11 @@ async function resolveExecutable(input: Pick<MockAdapterSessionInput, 'cliRuntim
   const runtime = input.cliRuntimes?.codex
   const found = await resolveCliExecutable('codex', runtime)
   if (!found.path) {
-    throw new Error('Codex CLI is not installed. Install it or configure its command in Settings.')
+    throw new AgentFailureError('Codex CLI is not installed. Install it or configure its command in Settings.', {
+      kind: 'cli_missing',
+      retryable: false,
+      cli: 'codex',
+    })
   }
   return found.path
 }
@@ -2123,4 +2150,36 @@ export function codexMcpServerArgs(
     return ['-c', `mcp_servers.${server.id}=${tomlInlineTable(fields)}`]
   })
   return { args, env: carrier.env }
+}
+
+/**
+ * What kind of failure a Codex turn ended in, from the `codexErrorInfo` code
+ * Codex puts on a turn's error. Null for a code that says nothing a person
+ * can act on (the message stays the detail). Exported for its tests.
+ */
+export function codexTurnFailure(error: unknown, usageLimited = false): AgentFailure | null {
+  const cli = 'codex'
+  if (usageLimited) return { kind: 'usage_limit', retryable: false, cli }
+  const info = record(error).codexErrorInfo
+  const code = typeof info === 'string' ? info : info && typeof info === 'object' ? Object.keys(info)[0] : undefined
+  switch (code) {
+    case 'usageLimitExceeded':
+      return { kind: 'usage_limit', retryable: false, cli }
+    case 'contextWindowExceeded':
+      return { kind: 'context_full', retryable: false, cli }
+    case 'rateLimitExceeded':
+      return { kind: 'rate_limited', retryable: true, cli }
+    case 'serverOverloaded':
+    case 'internalServerError':
+      return { kind: 'overloaded', retryable: true, cli }
+    case 'unauthorized':
+      return { kind: 'auth_expired', retryable: false, cli }
+    case 'httpConnectionFailed':
+    case 'responseStreamConnectionFailed':
+    case 'responseStreamDisconnected':
+    case 'responseTooManyFailedAttempts':
+      return { kind: 'unreachable', retryable: true, cli }
+    default:
+      return null
+  }
 }

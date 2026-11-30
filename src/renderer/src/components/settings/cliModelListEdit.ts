@@ -3,12 +3,14 @@
 //
 // Two stored lists make up an edit, both on the CLI's runtime settings:
 //
-//   models         the ids the person typed
-//   removedModels  the ids the person took off what the CLI reports
+//   models         the ids the person typed (custom models)
+//   removedModels  the ids hidden from the picker (named for when hiding was
+//                  removing, so nothing hidden then comes back)
 //
 // They are separate because the CLI's own list is replaced on every refresh. A
 // typed id has to survive that replacement, and so does the fact that a
-// reported id was removed.
+// reported id was hidden. Stars are the model picker's own
+// (ui/modelFavourites.ts), so a star set here and one set there are one star.
 
 export type CliModelEdit = { models: string[]; removedModels: string[] }
 
@@ -52,6 +54,7 @@ export function addTypedModel(
  */
 export function removeListedModel(edit: CliModelEdit, id: string, reportedIds: ReadonlySet<string>): CliModelEdit {
   return {
+    ...edit,
     models: edit.models.filter((model) => model !== id),
     removedModels:
       reportedIds.has(id) && !edit.removedModels.includes(id) ? [...edit.removedModels, id] : edit.removedModels,
@@ -61,4 +64,37 @@ export function removeListedModel(edit: CliModelEdit, id: string, reportedIds: R
 /** Put a removed id back on the list. */
 export function restoreListedModel(edit: CliModelEdit, id: string): CliModelEdit {
   return { ...edit, removedModels: edit.removedModels.filter((model) => model !== id) }
+}
+
+/** Show `id` in the picker, or hide it there. Hiding is remembered whoever lists it. */
+export function setModelHidden(edit: CliModelEdit, id: string, hidden: boolean): CliModelEdit {
+  if (!hidden) return restoreListedModel(edit, id)
+  return edit.removedModels.includes(id) ? edit : { ...edit, removedModels: [...edit.removedModels, id] }
+}
+
+/** Forget a custom model: its id and whether it was hidden. */
+export function removeCustomModel(edit: CliModelEdit, id: string): CliModelEdit {
+  return {
+    ...edit,
+    models: edit.models.filter((model) => model !== id),
+    removedModels: edit.removedModels.filter((model) => model !== id),
+  }
+}
+
+/** Change a custom model's id in place: the same checks a new id gets, and its place kept. */
+export function renameCustomModel(
+  raw: string,
+  from: string,
+  edit: CliModelEdit,
+  listedIds: ReadonlySet<string>,
+  displayName: string,
+): TypedModelResult {
+  const others = new Set([...listedIds].filter((id) => id !== from))
+  const without = removeCustomModel(edit, from)
+  const added = addTypedModel(raw, without, others, displayName)
+  if (!added.ok) return added
+  const at = edit.models.indexOf(from)
+  const models = added.edit.models.filter((model) => model !== added.id)
+  if (!added.restored) models.splice(at < 0 ? models.length : at, 0, added.id)
+  return { ...added, edit: { ...added.edit, models } }
 }

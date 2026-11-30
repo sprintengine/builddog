@@ -33,7 +33,7 @@ test('only catalogs a probe produced are told, to every follower until it stops'
   const b = follower()
   const gone = follower()
   gone.stop()
-  const result = await discoverAndBroadcastCliModels({}, { discover: async () => RESULT })
+  const result = await discoverAndBroadcastCliModels({}, { manifest: async () => null, discover: async () => RESULT })
   assert.equal(result, RESULT, 'the caller gets the whole answer, skips and errors included')
   const expected = { ...RESULT, entries: [RESULT.entries[0]] }
   assert.deepEqual(a.heard, [expected])
@@ -45,7 +45,10 @@ test('only catalogs a probe produced are told, to every follower until it stops'
 
 test('a pass that produced nothing tells nothing', async () => {
   const one = follower()
-  await discoverAndBroadcastCliModels({}, { discover: async () => ({ ...RESULT, entries: RESULT.entries.slice(1) }) })
+  await discoverAndBroadcastCliModels(
+    {},
+    { manifest: async () => null, discover: async () => ({ ...RESULT, entries: RESULT.entries.slice(1) }) },
+  )
   assert.deepEqual(one.heard, [])
   one.stop()
 })
@@ -53,6 +56,7 @@ test('a pass that produced nothing tells nothing', async () => {
 test("a pass main starts itself runs with the mirrored per-CLI overrides; a window's own win", async () => {
   const inputs: CliModelDiscoveryInput[] = []
   const deps = {
+    manifest: async () => null,
     discover: async (input: CliModelDiscoveryInput) => {
       inputs.push(input)
       return { ...RESULT, entries: [] }
@@ -80,4 +84,16 @@ test("a pass main starts itself runs with the mirrored per-CLI overrides; a wind
     {},
     {},
   ])
+})
+
+test('a newer model manifest is handed to every follower once, even when no CLI produced a catalog', async () => {
+  const one = follower()
+  const manifest = { schemaVersion: 1 as const, updatedAt: '2026-11-29T00:00:00.000Z', clis: {} }
+  const deps = { manifest: async () => manifest, discover: async () => ({ ...RESULT, entries: [] }) }
+  const result = await discoverAndBroadcastCliModels({}, deps)
+  assert.equal(result.manifest, manifest, 'the caller gets it too')
+  await discoverAndBroadcastCliModels({}, deps)
+  assert.equal(one.heard.length, 1, 'the same copy is not told twice')
+  assert.equal(one.heard[0]?.manifest, manifest)
+  one.stop()
 })

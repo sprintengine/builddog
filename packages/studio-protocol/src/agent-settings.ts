@@ -17,6 +17,7 @@ import type {
   McpSettings,
 } from './agents.js'
 import { STUDIO_AGENT_RUNTIMES_CAPABILITY, STUDIO_AGENT_SETTINGS_CAPABILITY } from './handshake.js'
+import type { AgentFailure } from './conversation.js'
 
 // How a Studio runs its agents' CLIs, and the settings every launch reads.
 //
@@ -78,6 +79,15 @@ export type CliInstallMethodInfo = {
 
 export type CliInstallInput = { cli: AgentCli; methodId: string }
 
+/**
+ * How an update ended, beside `ok`. `up_to_date`: the registry had nothing
+ * newer, so nothing ran. `unchanged`: it ran and the version did not move
+ * (`ok` is false). `manual`: nothing ran, because the Studio could not tell
+ * what installed the CLI or could not run what did; `manualCommand` is what to
+ * run by hand. Absent from a Studio built before it, and on an install.
+ */
+export type CliUpdateOutcome = 'updated' | 'up_to_date' | 'unchanged' | 'manual' | 'failed'
+
 export type CliInstallResult = {
   ok: boolean
   cli: AgentCli
@@ -86,6 +96,16 @@ export type CliInstallResult = {
   resolvedPath: string | null
   log: string
   error: string | null
+  outcome?: CliUpdateOutcome
+  /** What ran, as a person would type it. */
+  command?: string
+  /** The command to run by hand when the outcome is `manual`; null when none can be named. */
+  manualCommand?: string | null
+  /** The version found before an update, and the newest the registry published (null when it did not answer). */
+  previousVersion?: string | null
+  latestVersion?: string | null
+  /** What kind of failure it was, when known; `error` stays the words. */
+  failure?: AgentFailure
 }
 
 /** Where one CLI's update stands. */
@@ -121,8 +141,18 @@ export type CliRuntimeTarget = Pick<Partial<CliRuntimeSettings>, 'command' | 'ho
  */
 export type CliVersionAdvisoryStatus = 'current' | 'behind_latest' | 'unknown'
 
-/** What an Update runs, chosen by the Studio from the manifest and where the binary is; a client shows it. */
-export type CliUpdateCommand = { kind: 'cli-updater' | 'brew' | 'npm' | 'install-method'; command: string }
+/**
+ * What an Update runs, chosen by the Studio from the manifest and where the
+ * binary is; a client shows it. `manual`: the Studio will not run it, and a
+ * client offers it to copy instead of an Update button. The package managers
+ * past npm and `manual` are later than the rest; a client reads `kind` as a
+ * label at most.
+ */
+export type CliUpdateCommand = {
+  kind: 'cli-updater' | 'brew' | 'npm' | 'install-method' | 'pnpm' | 'bun' | 'yarn' | 'volta' | 'mise' | 'manual'
+  command: string
+  manual?: boolean
+}
 
 export type CliVersionAdvisory = {
   cli: AgentCli
@@ -205,7 +235,50 @@ export type CliModelDiscoveryEntry = {
   error?: string
 }
 
-export type CliModelDiscoveryResult = { entries: CliModelDiscoveryEntry[]; startedAt: string; finishedAt: string }
+/**
+ * One model the Studio's model manifest knows for a CLI. Only `id`, what
+ * `--model` takes, is required; a member a reader does not know is skipped.
+ */
+export type CliModelManifestModel = {
+  id: string
+  displayName?: string
+  /** Other ids the CLI takes for the same model (`opus`); a reported alias is this model's row. */
+  aliases?: string[]
+  /** `legacy`: still runs, not offered unless the CLI lists it. */
+  status?: 'current' | 'legacy'
+  /** When it came out (`YYYY-MM-DD`): a picker marks it New for a week. */
+  releasedAt?: string
+  /** The oldest CLI version that runs it; absent when nobody has said. */
+  minCliVersion?: string
+  /** It takes a reasoning level. */
+  reasoning?: boolean
+}
+
+export type CliModelManifestCli = {
+  /** The id a launch with no `--model` runs, when known. */
+  defaultModel?: string
+  models: CliModelManifestModel[]
+}
+
+/**
+ * The models the Studio knows for each CLI beyond what an installed CLI
+ * reports, so an older CLI's list is not the only word on what exists. Shipped
+ * with the app and refreshed from the repository; `updatedAt` orders copies,
+ * and a copy is never replaced by an older one.
+ */
+export type CliModelManifest = {
+  schemaVersion: 1
+  updatedAt: string
+  clis: Record<string, CliModelManifestCli>
+}
+
+export type CliModelDiscoveryResult = {
+  entries: CliModelDiscoveryEntry[]
+  startedAt: string
+  finishedAt: string
+  /** The Studio's model manifest, newest it holds. Absent from a Studio built before it. */
+  manifest?: CliModelManifest
+}
 
 // ── Text generation ─────────────────────────────────────────────────────────
 
@@ -312,7 +385,7 @@ export type ProjectUsageMap = Record<string, ProjectUsage>
 export type AgentLaunchCliRuntimeSettings = {
   command: string
   models?: string[]
-  /** Ids the person took off this CLI's list; a refresh does not bring them back. */
+  /** Ids the person hid from this CLI's picker; a refresh does not bring them back. */
   removedModels?: string[]
 }
 

@@ -1,0 +1,68 @@
+import assert from 'node:assert/strict'
+import { test } from 'vitest'
+
+import { claudeTurnFailure } from './claude-agent-provider'
+import { codexTurnFailure } from './codex-conversation-provider'
+import { agentFailureOf, AgentFailureError } from './agent-failure-error'
+import { cliRunFailure } from '../cli-runtime-install'
+
+// The codes the CLIs give for a failed turn, kept as a kind instead of being
+// dropped on the way to the transcript.
+
+const claude = (over: Partial<Parameters<typeof claudeTurnFailure>[0]>) =>
+  claudeTurnFailure({
+    authFailed: false,
+    usageLimited: false,
+    rateLimited: false,
+    resetAt: null,
+    reported: '',
+    ...over,
+  })
+
+test("Claude Code's own codes become kinds", () => {
+  assert.equal(claude({ authFailed: true, reported: 'OAuth token expired' })?.kind, 'auth_expired')
+  assert.equal(
+    claude({ authFailed: true, reported: 'API Error: 403 Your organization does not have access' })?.kind,
+    'access_refused',
+    'a 403 filed under authentication is a refusal, not a lapsed login',
+  )
+  assert.deepEqual(claude({ usageLimited: true, resetAt: 1_700_000_000_000 }), {
+    kind: 'usage_limit',
+    retryable: false,
+    cli: 'claude-code',
+    resetAt: 1_700_000_000_000,
+  })
+  assert.equal(claude({ rateLimited: true })?.kind, 'rate_limited')
+  assert.equal(claude({ reported: 'API Error: 529 Overloaded' })?.kind, 'overloaded')
+  assert.equal(claude({ reported: 'Prompt is too long' })?.kind, 'context_full')
+  assert.equal(claude({ reported: 'Something else' }), null, 'no code, no guess: the words stay the detail')
+})
+
+test("Codex's codexErrorInfo becomes a kind, the objects among them too", () => {
+  assert.equal(codexTurnFailure({ codexErrorInfo: 'contextWindowExceeded' })?.kind, 'context_full')
+  assert.equal(codexTurnFailure({ codexErrorInfo: 'usageLimitExceeded' })?.kind, 'usage_limit')
+  assert.equal(codexTurnFailure({ codexErrorInfo: 'rateLimitExceeded' })?.kind, 'rate_limited')
+  assert.equal(codexTurnFailure({ codexErrorInfo: 'serverOverloaded' })?.kind, 'overloaded')
+  assert.equal(codexTurnFailure({ codexErrorInfo: 'unauthorized' })?.kind, 'auth_expired')
+  assert.equal(
+    codexTurnFailure({ codexErrorInfo: { responseStreamDisconnected: { httpStatusCode: null } } })?.kind,
+    'unreachable',
+  )
+  assert.equal(codexTurnFailure({ codexErrorInfo: 'other' }), null)
+  assert.equal(codexTurnFailure(undefined, true)?.kind, 'usage_limit', 'a limit heard earlier in the turn counts')
+})
+
+test('an error that knows its kind hands it to the catch that reports it', () => {
+  const error = new AgentFailureError('Codex CLI is not installed.', {
+    kind: 'cli_missing',
+    retryable: false,
+    cli: 'codex',
+  })
+  assert.equal(agentFailureOf(error)?.kind, 'cli_missing')
+  assert.equal(agentFailureOf(new Error('plain')), null)
+})
+
+test('an install or update that could not reach the network says so', () => {
+  assert.equal(cliRunFailure('codex', 'npm ERR! code ENOTFOUND registry.npmjs.org').kind, 'unreachable')
+  assert.equal(cliRunFailure('codex', 'Error: permission denied').kind, 'unknown')
+})
