@@ -61,12 +61,10 @@ function browseEntryOf(snapshot: EnvironmentChatsSnapshot): RemoteBrowseEntry {
 const made = new WeakMap<EnvironmentChatsSnapshot, EnvironmentChatSourceView>()
 
 /**
- * Each followed environment's rows now, in the order the window follows them:
- * every other environment's, and with `own` the window's own Studio's too.
- * The palette, links and Settled chats still list this computer's chats from
- * the window's records, so they ask for the others only.
+ * Each followed environment's rows now, in the order the window follows them,
+ * the window's own Studio's included.
  */
-export function environmentChatSourceViews(options: { own?: boolean } = {}): EnvironmentChatSourceView[] {
+export function environmentChatSourceViews(): EnvironmentChatSourceView[] {
   // A host without the bridge (partial test harnesses, narrower preloads)
   // follows no environment.
   if (!chatSourcesAvailable()) return []
@@ -92,7 +90,7 @@ export function environmentChatSourceViews(options: { own?: boolean } = {}): Env
     }
     return view
   })
-  return options.own ? views : views.filter((view) => view.route !== WINDOW_STUDIO_ROUTE)
+  return views
 }
 
 /**
@@ -111,7 +109,11 @@ export function environmentIdOfRoute(
   return (route: string) => ids.get(route) ?? null
 }
 
-/** Every followed environment's chats now, by address, each with the record here that opening it focuses. */
+/**
+ * Every followed environment's chats now, by address, this computer's
+ * included, each other environment's with the record here that opening it
+ * focuses.
+ */
 export function environmentChatsNow(
   workspaces: readonly Pick<Workspace, 'id' | 'environment' | 'remoteOrigin'>[],
 ): RemoteConversation[] {
@@ -119,6 +121,29 @@ export function environmentChatsNow(
   const environments = currentEnvironments()
   const records = chatRecordsByAddress(workspaces, environmentIdOfRoute(environments, sources))
   return environmentChatRows({ sources, environments, records })
+}
+
+/**
+ * Resolves once this computer's own Studio has answered the window's first
+ * read of its chats, or `within` ms have passed, or it is not followed: a link
+ * that launched the app is looked for among the chats it lists, not among
+ * none yet.
+ */
+export function windowChatsRead(within = 5_000): Promise<void> {
+  const source = followedEnvironmentChats().find((candidate) => candidate.route === WINDOW_STUDIO_ROUTE)
+  if (!source || source.snapshot().rows.at !== null) return Promise.resolve()
+  return new Promise((resolve) => {
+    let stop: () => void = () => {}
+    const done = () => {
+      clearTimeout(timer)
+      stop()
+      resolve()
+    }
+    const timer = setTimeout(done, within)
+    stop = source.watch(() => {
+      if (source.snapshot().rows.at !== null) done()
+    })
+  })
 }
 
 /** Another environment's chat a link can open. */

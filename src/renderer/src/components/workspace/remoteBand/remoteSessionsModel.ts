@@ -264,6 +264,10 @@ export type RemoteConversation = {
   workspaceRoot: string | null
   /** The project it is in there: a worktree's checkout, else its folder. */
   projectFolder: string | null
+  /** The branch of the worktree it runs in there, when its environment says one. */
+  branch?: string | null
+  /** Its kind of workspace there (`WorkspaceMode`), when its environment says it. */
+  mode?: string | null
   repository: RepositoryIdentity | null
   /** Its listed agents, a line each; none for a chat whose agents its environment does not list (or not yet). */
   agents: RemoteSessionRow[]
@@ -625,6 +629,8 @@ function chatOf(
     workspaceId: chatId,
     workspaceRoot,
     projectFolder: row?.worktree?.projectFolder ?? workspaceProjectRootOf({ folderPath: workspaceRoot }),
+    branch: row?.worktree?.branch?.trim() || null,
+    mode: workspace?.mode ?? null,
     repository: workspace?.repository ?? lead?.repository ?? null,
     agents,
     activity,

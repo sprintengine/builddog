@@ -1413,9 +1413,9 @@ function WorkspaceSidebar({
   // How each machine stands (design-environments), for whether its rows are a last read.
   const environments = useEnvironments()
   const { sources: environmentSources, link: remoteLink, refresh: refreshRemote } = remoteSessions
-  const listedRows = useEnvironmentChatRows(workspaces, moduleOverrides, false, true)
+  const listedRows = useEnvironmentChatRows(workspaces, moduleOverrides)
   // The chats this computer has settled, for the one in front, which keeps its row until it is left (`isShelved`).
-  const settledRows = useEnvironmentChatRows(workspaces, moduleOverrides, true, true)
+  const settledRows = useEnvironmentChatRows(workspaces, moduleOverrides, true)
   const environmentRows = useMemo(
     () => listedRows.filter((conversation) => conversation.route !== WINDOW_STUDIO_ROUTE),
     [listedRows],

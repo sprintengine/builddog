@@ -38,7 +38,7 @@ export function useRemoteSessions(): RemoteSessions {
     // draws nothing of other environments and asks nothing.
     if (!chatSourcesAvailable()) return
     const sync = () => {
-      const next = environmentChatSourceViews({ own: true })
+      const next = environmentChatSourceViews()
       setSources((current) =>
         current.length === next.length && next.every((view, index) => current[index] === view) ? current : next,
       )

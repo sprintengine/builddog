@@ -23,6 +23,9 @@ vi.mock('../../store/workspaceStore', () => ({
 
 const { SettledChatsSettingsTab } = await import('./SettledChatsSettingsTab')
 const { ConfirmDialogProvider } = await import('../ui/ConfirmDialog')
+// This computer's chats are the ones its own Studio lists.
+const { serveWindowChats } = await import('../../studio/windowStudioChats.double')
+const { followEnvironmentChats } = await import('../../studio/environmentChats')
 
 let root: Root
 let host: HTMLDivElement
@@ -62,9 +65,12 @@ beforeEach(() => {
 afterEach(async () => {
   await act(async () => root.unmount())
   host.remove()
+  followEnvironmentChats([])
 })
 
 async function render(): Promise<void> {
+  ;(window as { api?: object }).api ??= {}
+  serveWindowChats((window as unknown as { api: object }).api, fixtures.state.workspaces as never)
   await act(async () =>
     root.render(
       <ConfirmDialogProvider>
@@ -75,6 +81,8 @@ async function render(): Promise<void> {
       </ConfirmDialogProvider>,
     ),
   )
+  // Past each source's first read.
+  await act(async () => new Promise((resolve) => setTimeout(resolve, 20)))
 }
 
 const rows = (): HTMLElement[] => [...host.querySelectorAll<HTMLElement>('ul[aria-label="Settled chats"] > li')]
@@ -89,6 +97,32 @@ test('lists every settled chat, most recently settled first, with its project an
   expect(text[1]).toContain('apples · Settled 5d ago')
   expect(host.textContent).not.toContain('Still going')
   expect(host.textContent).not.toContain('Automations')
+})
+
+// This computer's settled chats are the ones its own Studio lists, not the
+// window's records: one settled on another device is here before any record
+// of it is.
+test("this computer's settled chats are its own Studio's list", async () => {
+  const listed = fixtures.state.workspaces
+  fixtures.state.workspaces = []
+  ;(window as { api?: object }).api ??= {}
+  serveWindowChats((window as unknown as { api: object }).api, listed as never)
+  await act(async () =>
+    root.render(
+      <ConfirmDialogProvider>
+        <SettledChatsSettingsTab onOpenChat={(id) => opened.push(id)} onOpenEnvironmentChat={() => {}} />
+      </ConfirmDialogProvider>,
+    ),
+  )
+  await act(async () => new Promise((resolve) => setTimeout(resolve, 20)))
+  expect(rows().map((row) => row.textContent)).toEqual([
+    expect.stringContaining('Tidy the release notes'),
+    expect.stringContaining('Fix the login banner'),
+  ])
+  await act(async () =>
+    host.querySelector<HTMLButtonElement>('button[aria-label="Open Fix the login banner"]')?.click(),
+  )
+  expect(opened).toEqual(['w2'])
 })
 
 test('Un-settle puts a chat back, and Open leaves Settings for it', async () => {
@@ -166,28 +200,6 @@ test('with nothing settled, the page says how a chat gets here', async () => {
   expect(rows()).toHaveLength(0)
   expect(host.textContent).toContain('No settled chats.')
   expect(host.textContent).toContain('3 days without activity')
-})
-
-test('the list keeps its identity through a write to another workspace', async () => {
-  const { createSettledChatsSelector } = await import('./settledChatsModel')
-  const select = createSettledChatsSelector()
-  const workspaces = fixtures.state.workspaces as Parameters<typeof select>[0]
-  const first = select(workspaces)
-  expect(first.map((chat) => chat.key)).toEqual(['w3', 'w2'])
-  // The chat still going turns over; nothing settled moved.
-  const busier = [{ ...workspaces[0]!, lastTurnEndedAt: now } as (typeof workspaces)[number], ...workspaces.slice(1)]
-  expect(select(busier)).toBe(first)
-  // A settled chat's own write that changes nothing listed keeps its entry.
-  const touched = [...busier]
-  touched[1] = { ...touched[1]!, lastTurnEndedAt: now } as (typeof workspaces)[number]
-  expect(select(touched)).toBe(first)
-  // Renaming one moves only that entry.
-  const renamed = [...touched]
-  renamed[2] = { ...renamed[2]!, name: 'Tidy the changelog' } as (typeof workspaces)[number]
-  const next = select(renamed)
-  expect(next).not.toBe(first)
-  expect(next[0]!.title).toBe('Tidy the changelog')
-  expect(next[1]).toBe(first[1])
 })
 
 test('a long list draws the most recent hundred and folds the rest', async () => {

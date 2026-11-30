@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'vitest'
 
 import type { ChatLink } from '../../../../../shared/deep-link'
-import { openChatLink, type ChatLinkOpenerDeps, type RemoteChatChoice } from './chatLinkOpener'
+import { chatHereOfRows, openChatLink, type ChatLinkOpenerDeps, type RemoteChatChoice } from './chatLinkOpener'
 
 type Chat = { agents: Record<string, { name: string }> }
 
@@ -151,4 +151,35 @@ test("while this machine's id is not known, a link is read as one that names no 
   const { deps, calls } = harness({ ws1: chat }, { localEnvironmentId: null, holders: { ws1: 'primary' } })
   assert.equal(openChatLink(link(HERE, 'ws1'), deps), true)
   assert.deepEqual(calls, ['select ws1'])
+})
+
+// This computer's chat is found as its own Studio lists it, as any other
+// environment's is in its list: a record the list does not name is no chat to
+// open, and a kind the rail does not draw is none either.
+test("this computer's chat is the one its own Studio lists, with its listed agents and the window's terminal agents", () => {
+  const rows = [
+    {
+      route: 'local',
+      workspaceId: 'w1',
+      mode: 'standard',
+      agents: [{ remoteAgentId: 'chat-agent', title: 'Art Shea' }],
+    },
+    { route: 'local', workspaceId: 'w-hidden', mode: 'automations', agents: [] },
+    { route: 'ssh:build-box', workspaceId: 'w2', mode: 'standard', agents: [] },
+  ] as unknown as Parameters<typeof chatHereOfRows>[0]
+  const hidden = (mode: string) => mode === 'automations'
+  assert.deepEqual(
+    chatHereOfRows(rows, 'w1', {
+      hidden,
+      windowAgents: {
+        term: { name: 'Shell agent', runtimeKind: 'terminal' },
+        'chat-agent': { name: 'Stale name', runtimeKind: 'conversation' },
+      },
+    }),
+    { agents: { term: { name: 'Shell agent' }, 'chat-agent': { name: 'Art Shea' } } },
+  )
+  assert.equal(chatHereOfRows(rows, 'w-hidden', { hidden }), null)
+  // Another environment's chat of that id is not this computer's.
+  assert.equal(chatHereOfRows(rows, 'w2', { hidden }), null)
+  assert.equal(chatHereOfRows(rows, 'w-gone', { hidden }), null)
 })
