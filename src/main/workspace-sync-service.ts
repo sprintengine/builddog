@@ -465,7 +465,7 @@ function validateCommand(
     case 'workspace.rename':
       return validateRename(input.payload)
     case 'workspace.update_layout':
-      return validateUpdateLayout(input.payload, state, addressing)
+      return validateUpdateLayout(input.payload, state, sourceWindowId, addressing)
     case 'workspace.update_fields':
       return validateUpdateFields(input.payload)
     case 'workspace.update_agent':
@@ -479,7 +479,7 @@ function validateCommand(
     case 'chat_view.open':
       return validateOpen(input.payload, state, addressing)
     case 'chat_view.close':
-      return validateClose(input.payload, state, addressing)
+      return validateClose(input.payload, state, sourceWindowId, addressing)
     default:
       return reject('unknown_command_type', `Workspace sync command type "${input.type}" is not supported.`)
   }
@@ -506,7 +506,7 @@ function validateSetActive(
     return reject('invalid_chat', 'Active chat commands require a chat view key or null.')
   }
   // A key this window had before the registry re-keyed the view reaches it.
-  const chat = named === null ? null : (currentChatViewKey(state, named, addressing) ?? named)
+  const chat = named === null ? null : (currentChatViewKey(state, named, addressing, sourceWindowId) ?? named)
   if (chat && !windowState.chats.includes(chat)) {
     return reject('chat_not_in_window', `Chat "${chat}" is not held by window "${windowId}".`)
   }
@@ -520,7 +520,7 @@ function validateMoveToWindow(
   addressing: ChatViewAddressing,
 ): ValidationResult {
   const named = normalizeId(payload.chat)
-  const chat = named ? (currentChatViewKey(state, named, addressing) ?? named) : named
+  const chat = named ? (currentChatViewKey(state, named, addressing, sourceWindowId) ?? named) : named
   const toWindowId = normalizeId(payload.toWindowId)
   const fromWindowId = payload.fromWindowId === null ? null : normalizeId(payload.fromWindowId)
   if (!chat || !toWindowId || (payload.fromWindowId !== null && !fromWindowId)) {
@@ -708,11 +708,12 @@ function validateRename(payload: Record<string, unknown>): ValidationResult {
 function validateUpdateLayout(
   payload: Record<string, unknown>,
   state: WorkspaceSyncState,
+  sourceWindowId: string,
   addressing: ChatViewAddressing,
 ): ValidationResult {
   const named = normalizeId(payload.chat)
   if (!named) return reject('invalid_chat', 'Layout commands require a chat view key.')
-  const chat = currentChatViewKey(state, named, addressing)
+  const chat = currentChatViewKey(state, named, addressing, sourceWindowId)
   if (!chat) return reject('unknown_chat_view', `Chat "${named}" is not held by any window.`)
   if (!isRecord(payload.layoutModel)) {
     return reject('invalid_layout_model', 'Layout commands require a FlexLayout model object.')
@@ -901,11 +902,12 @@ function validateOpen(
 function validateClose(
   payload: Record<string, unknown>,
   state: WorkspaceSyncState,
+  sourceWindowId: string,
   addressing: ChatViewAddressing,
 ): ValidationResult {
   const named = normalizeId(payload.chat)
   if (!named) return reject('invalid_chat', 'Closing a chat requires its view key.')
-  const chat = currentChatViewKey(state, named, addressing)
+  const chat = currentChatViewKey(state, named, addressing, sourceWindowId)
   if (!chat) return reject('unknown_chat_view', `Chat "${named}" is not held by any window.`)
   return { ok: true, command: { type: 'chat_view.close', payload: { chat } } }
 }

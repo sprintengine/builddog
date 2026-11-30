@@ -850,31 +850,57 @@ export function closeChatView(state: ViewArrangementState, key: ChatViewKey, tim
 /**
  * The key a command's view has now. A window may name a view by a key the
  * registry has since changed before it heard of the change: a waiting key the
- * view was placed away from, or the address it guessed for a view that still
- * waits here (its route answered in the window's list first). Each names one
- * chat, so it reaches that chat's view; a key that names none is null.
+ * view was placed away from (or merged into another route's view of the same
+ * chat), or the address it guessed for a view that still waits here (its route
+ * answered in the window's list first). Each names one chat, so it reaches that
+ * chat's view. Where two views could be meant (two routes waiting on one
+ * chat), the one the command's window holds is; a key that is still ambiguous,
+ * or names no chat, is null.
  */
 export function currentChatViewKey(
-  state: Pick<WorkspaceSyncState, 'chatViews'>,
+  state: Pick<WorkspaceSyncState, 'chatViews' | 'workspaceWindows'>,
   key: ChatViewKey,
   addressing: ChatViewAddressing,
+  sourceWindowId?: string,
 ): ChatViewKey | null {
   if (findChatView(state, key)) return key
-  if (isWaitingChatViewKey(key)) {
-    // Placed since: a view keeps the route and chat id it waited on.
-    const placed = state.chatViews.find(
-      (view) => view.environmentId !== null && waitingChatViewKey(view.route, view.chatId) === key,
-    )
-    return placed?.key ?? null
+  const answered = (route: string | null): string | null => {
+    const id = route === null ? addressing.ownEnvironmentId() : addressing.environmentOfRoute(route)
+    return id !== null && isEnvironmentId(id) ? id : null
   }
-  // Still waiting here, on a route that answered as the address's environment.
-  const waiting = state.chatViews.find((view) => {
-    if (view.environmentId !== null) return false
-    const environmentId =
-      view.route === null ? addressing.ownEnvironmentId() : addressing.environmentOfRoute(view.route)
-    return environmentId !== null && chatViewKeyOf({ ...view, environmentId }) === key
-  })
-  return waiting?.key ?? null
+  const candidates = new Set<ChatViewKey>()
+  const waiting = parseWaitingChatViewKey(key)
+  if (waiting) {
+    // Placed since: a view keeps the route and chat id it waited on.
+    for (const view of state.chatViews)
+      if (view.environmentId !== null && waitingChatViewKey(view.route, view.chatId) === key) candidates.add(view.key)
+    // Merged since into a view another route made: the chat's address, once its route has answered.
+    const environmentId = answered(waiting.route)
+    if (environmentId !== null) {
+      const address = chatViewKeyOf({ chatId: waiting.chatId, route: waiting.route, environmentId })
+      if (findChatView(state, address)) candidates.add(address)
+    }
+  } else {
+    // Still waiting here, on a route that answered as the address's environment.
+    for (const view of state.chatViews) {
+      if (view.environmentId !== null) continue
+      const environmentId = answered(view.route)
+      if (environmentId !== null && chatViewKeyOf({ ...view, environmentId }) === key) candidates.add(view.key)
+    }
+  }
+  if (candidates.size <= 1) return [...candidates][0] ?? null
+  const held = state.workspaceWindows.find((windowState) => windowState.id === sourceWindowId)?.chats ?? []
+  const own = [...candidates].filter((candidate) => held.includes(candidate))
+  return own.length === 1 ? own[0]! : null
+}
+
+/** The route and chat id a waiting key waits on; null for a key that is not one. */
+function parseWaitingChatViewKey(key: ChatViewKey): { route: string | null; chatId: string } | null {
+  if (!isWaitingChatViewKey(key)) return null
+  const rest = key.slice('waiting:'.length)
+  const bar = rest.indexOf('|')
+  if (bar === -1) return null
+  return { route: bar === 0 ? null : rest.slice(0, bar), chatId: rest.slice(bar + 1) }
 }
 
 export function forgetChatViews(state: ViewArrangementState, route: string, timestamp: number): void {
