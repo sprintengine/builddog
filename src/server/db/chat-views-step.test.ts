@@ -383,6 +383,20 @@ test("this Studio's id is not asked for when there is nothing of its own to conv
   assert.equal(plan.views.length, 0)
 })
 
+test('a row format 8 did not read (no layout) is left as it was and gets no view', () => {
+  const { layoutModel: _layout, ...noLayout } = record('no-layout')
+  const plan = planChatViews(planInput([record('local-1'), noLayout]))!
+  assert.deepEqual(
+    plan.views.map((view) => view.key),
+    [addr(OWN, 'local-1')],
+  )
+  assert.deepEqual(
+    plan.records.map((entry) => entry.id),
+    ['local-1'],
+  )
+  assert.equal(plan.report.skipped, 1)
+})
+
 test('a converted registry is left alone', () => {
   const plan = planChatViews(planInput())!
   assert.equal(planChatViews(planInput(profileRecords(), plan.head)), null)

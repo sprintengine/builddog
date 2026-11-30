@@ -1,5 +1,5 @@
 import { hostname } from 'node:os'
-import { readRouteEnvironmentIds } from '../db/chat-views-step'
+import { readRouteEnvironmentIds } from '../environment/route-environment-ids'
 import { readKeptStudioEnvironmentId } from '../environment/environment-id'
 import { join } from 'node:path'
 

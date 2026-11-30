@@ -10,8 +10,6 @@ import {
   type EnvironmentRoute,
 } from '../../../packages/studio-protocol/src/environment'
 import { writeDiagnosticLog } from '../../main/diagnostics-service'
-import { parseWorkspaceRegistryRecord } from '../../shared/workspace-registry'
-import { isRetiredWorkspaceMode } from '../../shared/workspace-mode'
 import { parseMeshConversationSessionId } from '../../shared/tailnet-mesh'
 import type { DataFormatStep } from '../environment/data-format'
 import { readKeptStudioEnvironmentId } from '../environment/environment-id'
@@ -124,6 +122,37 @@ export function isConvertedHead(head: Record<string, unknown> | null): boolean {
 const isObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value)
 
+/** The modes retired when format 9 was written; their rows were never shown. Frozen: a mode retired later is not this step's. */
+const RETIRED_MODES: readonly string[] = [
+  'roadmap',
+  'multiloop',
+  'guided-brief',
+  'reviews-host',
+  'sprintengine',
+  'automations-host',
+]
+
+/**
+ * Whether format 8 read a chat row: the fields its record parser required.
+ * Frozen here, so a later parser that asks for less (format 9's no longer
+ * needs a layout) cannot change what this step converts. A row that fails is
+ * one format 8 dropped at load: it is left as it is and gets no view.
+ */
+function readAtFormat8(raw: Record<string, unknown>): boolean {
+  return (
+    typeof raw.id === 'string' &&
+    raw.id.trim() !== '' &&
+    typeof raw.name === 'string' &&
+    typeof raw.mode === 'string' &&
+    raw.mode !== '' &&
+    typeof raw.templateId === 'string' &&
+    raw.templateId !== '' &&
+    isObject(raw.layoutModel) &&
+    isObject(raw.agents) &&
+    (raw.folderPath === null || typeof raw.folderPath === 'string')
+  )
+}
+
 /** The chat a record's view is of, by route (null: this Studio's own), as the pane read it before this step. */
 function targetOf(record: Record<string, unknown>): { route: string | null; readable: boolean; chatId: string } {
   const id = record.id as string
@@ -164,11 +193,11 @@ export function planChatViews(input: ChatViewsInput): ChatViewsPlan | null {
       report.skipped += 1
       continue
     }
-    if (!isObject(raw) || raw.id !== row.id || isRetiredWorkspaceMode(raw.mode)) {
+    if (!isObject(raw) || raw.id !== row.id || (typeof raw.mode === 'string' && RETIRED_MODES.includes(raw.mode))) {
       report.skipped += 1
       continue
     }
-    if ('reason' in parseWorkspaceRegistryRecord(raw)) {
+    if (!readAtFormat8(raw)) {
       report.skipped += 1
       continue
     }
@@ -313,8 +342,12 @@ export function planChatViews(input: ChatViewsInput): ChatViewsPlan | null {
   return { views, records, head, report }
 }
 
-/** The ids `environments.json` says each route answered as; none when it does not read. */
-export function readRouteEnvironmentIds(dataDir: string): Map<string, string> {
+/**
+ * The ids `environments.json` said each route answered as when this step ran;
+ * none when it does not read. This step's own copy: the running app reads
+ * the file through `environment/route-environment-ids.ts`.
+ */
+function readRouteIds(dataDir: string): Map<string, string> {
   const ids = new Map<string, string>()
   let parsed: unknown
   try {
@@ -344,7 +377,7 @@ export function convertToChatViews(connection: SyncConnection, dataDir: string):
     .all<{ id: string; position: number; body: string }>('SELECT id, position, body FROM chats ORDER BY position')
     .map((row) => ({ ...row }))
   let own: string | null = null
-  const routeIds = readRouteEnvironmentIds(dataDir)
+  const routeIds = readRouteIds(dataDir)
   const plan = planChatViews({
     rows,
     head,
