@@ -100,6 +100,21 @@ export function readStudioEnvironmentId(dataDir: string, options: { log?: (messa
 
 const idsThisRun = new Map<string, string>()
 
+/**
+ * This Studio's id as kept on disk, for a step that writes it into the data:
+ * the id `readStudioEnvironmentId` gives, but never a temporary one. Throws
+ * when the file cannot be read or kept, so nothing is written under an id
+ * the next run would not have.
+ */
+export function readKeptStudioEnvironmentId(dataDir: string): string {
+  const id = readStudioEnvironmentId(dataDir)
+  const kept = read(join(dataDir, STUDIO_ENVIRONMENT_FILENAME))
+  if (kept.kind === 'id' && kept.id === id) return id
+  throw new Error(
+    `${STUDIO_ENVIRONMENT_FILENAME} could not be read or kept${kept.kind === 'unreadable' ? ` (${describe(kept.error)})` : ''}, so this BuildDog's id is not known for good. Nothing was changed.`,
+  )
+}
+
 function resolve(path: string, log: ((message: string) => void) | undefined): string {
   // A malformed file is moved aside once, and a lost race is read again once.
   for (let attempt = 0; attempt < 3; attempt += 1) {
