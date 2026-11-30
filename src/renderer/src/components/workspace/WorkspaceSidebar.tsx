@@ -113,7 +113,7 @@ import { useRemoteSessions } from './remoteBand/useRemoteSessions'
 import { workspaceLastUserMessageAt } from '../../utils/workspaceRecency'
 import { useEnvironments } from '../../hooks/useEnvironments'
 import { useEnvironmentChatRows } from './remoteBand/useEnvironmentChatRows'
-import { localChatRows } from './sidebar/localChatRows'
+import { drawnEnvironmentRows, localChatRows, restsOffRail } from './sidebar/localChatRows'
 import { WINDOW_STUDIO_TARGET } from '../../studio/environmentChats'
 import {
   isEnvironmentRecord,
@@ -1542,13 +1542,14 @@ function WorkspaceSidebar({
     return map
   }, [localGroups, folderIdentities])
 
-  // Every other environment's chats, less those asked to settle and not yet
-  // gone from their environment's list: hidden at once, as a local Settle
-  // moves its row at once; put back, with the environment's reason, if it
-  // refuses (`pendingChatChanges.ts`).
+  // Every other environment's chats, less those settled or asked to settle
+  // (hidden at once, as a local Settle moves its row at once; put back, with
+  // the environment's reason, if it refuses: `pendingChatChanges.ts`), except
+  // the chat in front, which keeps its row until it is left, as this
+  // computer's does (`isShelved`). New chat over it is leaving it.
   const drawnRemote = useMemo(
-    () => environmentRows.filter((conversation) => typeof conversation.settledAt !== 'number'),
-    [environmentRows],
+    () => drawnEnvironmentRows(environmentRows, settledRows, newChatOpen ? null : activeWorkspaceId),
+    [environmentRows, settledRows, newChatOpen, activeWorkspaceId],
   )
   // When each of this window's own chats was last written to.
   const chatRecency = workspaceLastUserMessageAt
@@ -1564,6 +1565,10 @@ function WorkspaceSidebar({
   const settleRemoteConversation = useCallback(
     (conversation: RemoteConversation) => {
       if (!environmentStudioAvailable()) return
+      // Settling the chat you are in moves you on, as a local Settle does: the
+      // successor is read off the rail before the row moves.
+      const held = conversation.attachedWorkspaceId
+      const handOff = held ? handOffFrom(held) : () => {}
       const restore = (message: string) => {
         showToast({
           tone: 'error',
@@ -1583,16 +1588,15 @@ function WorkspaceSidebar({
             restore(answer.message)
             return
           }
-          // A chat attached here rests here too, so a window that has it in
-          // front moves on, as a local Settle takes a row (a copy's rest is
-          // mirrored from its machine).
-          const held = conversation.attachedWorkspaceId
+          // A chat attached here rests here too (a copy's rest is mirrored
+          // from its machine), and its own Settle moves on.
           if (held && useWorkspaceStore.getState().workspaces.some((w) => w.id === held && w.remoteOrigin))
             settleWorkspaceById(held)
+          else handOff()
         })
         .catch((error: unknown) => restore(error instanceof Error ? error.message : String(error)))
     },
-    [settleWorkspaceById],
+    [settleWorkspaceById, handOffFrom],
   )
 
   // The row menu on another environment's chat: its star, colour, sleep and
@@ -1704,7 +1708,7 @@ function WorkspaceSidebar({
     // A record here of another environment's chat stamps the chat's visit
     // there, where its read state is kept, when it keeps one.
     if (isEnvironmentRecord(workspace)) {
-      const row = environmentRows.find((conversation) => conversation.attachedWorkspaceId === workspace.id)
+      const row = drawnRemote.find((conversation) => conversation.attachedWorkspaceId === workspace.id)
       if (!row?.lifecycle || !environmentStudioAvailable()) return null
       return {
         key: `environment:${row.key}`,
@@ -1750,7 +1754,7 @@ function WorkspaceSidebar({
         if (unreadOnLeaveRef.current.delete(workspace.id)) markWorkspaceUnread(workspace.id)
       },
     }
-  }, [frontWorkspaceId, workspaces, environmentRows, listedRows, conversationsByWorkspaceId, markWorkspaceUnread])
+  }, [frontWorkspaceId, workspaces, drawnRemote, listedRows, conversationsByWorkspaceId, markWorkspaceUnread])
   useVisitStamp(visitTarget, windowActive && !newChatOpen)
 
   // Mark unread moves the chat's visit clock back to just before its latest
@@ -2128,7 +2132,8 @@ function WorkspaceSidebar({
   // leave it, and leaves the rail then. Reading it never wakes it. New chat
   // over it is leaving it, though the window's active id has not moved.
   const isShelved = useCallback(
-    (workspace: Workspace) => isSettledWorkspace(workspace) && (workspace.id !== activeWorkspaceId || newChatOpen),
+    (workspace: Workspace) =>
+      restsOffRail(isSettledWorkspace(workspace), workspace.id === activeWorkspaceId && !newChatOpen),
     [activeWorkspaceId, newChatOpen],
   )
 
@@ -2316,7 +2321,7 @@ function WorkspaceSidebar({
     if (step === 'restore') setWorkspaceSettled(id, false)
     else if (step === 'settle-remote') {
       // A record here of another environment's chat: the chat is settled there.
-      const row = environmentRows.find((conversation) => conversation.attachedWorkspaceId === id)
+      const row = drawnRemote.find((conversation) => conversation.attachedWorkspaceId === id)
       if (row?.lifecycle) settleRemoteConversation(row)
     } else if (step === 'settle') settleWorkspaceById(id)
     else
