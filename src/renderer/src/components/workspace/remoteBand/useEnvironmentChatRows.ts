@@ -9,7 +9,12 @@ import { reachedOverTailnet } from '../../../studio/environmentStudio'
 import { usePendingChatChanges, withPendingChatChanges } from '../../../studio/pendingChatChanges'
 import { isHiddenFromRail } from '../../../utils/workspaceVisibility'
 import { environmentIdOfRoute } from './environmentChatsNow'
-import { environmentChatKey, environmentChatRows, type RemoteConversation } from './remoteSessionsModel'
+import {
+  environmentChatKey,
+  environmentChatRows,
+  isEnvironmentRecord,
+  type RemoteConversation,
+} from './remoteSessionsModel'
 import { layerIdOfChatView } from '../../../store/windowChatViews'
 import { useRemoteSessions } from './useRemoteSessions'
 
@@ -62,18 +67,26 @@ export function useEnvironmentChatRows(
   const pending = usePendingChatChanges()
   // Which layer of this desktop's windows shows each chat (`chatLayersByAddress`).
   const layersText = useWorkspaceStore(otherMachinesLayers)
+  // Records here standing for another machine's chat, held in a window or not.
+  const elsewhereText = useWorkspaceStore((state) =>
+    state.workspaces
+      .filter(isEnvironmentRecord)
+      .map((workspace) => workspace.id)
+      .join('\u0000'),
+  )
   const rows = useMemo(
     () =>
       environmentChatRows({
         sources,
         environments,
         layers: layersByAddress(layersText, environmentIdOfRoute(environments, sources)),
+        elsewhereRecords: elsewhereText === '' ? [] : elsewhereText.split('\u0000'),
         hiddenMode: (mode) => mode !== null && isHiddenFromRail({ mode: mode as WorkspaceMode }, moduleOverrides),
         onTailnet: link !== 'down',
         reachedOverTailnet,
         settled,
       }),
-    [sources, environments, layersText, moduleOverrides, link, settled],
+    [sources, environments, layersText, elsewhereText, moduleOverrides, link, settled],
   )
   return useMemo(() => withPendingChatChanges(rows, pending), [rows, pending])
 }

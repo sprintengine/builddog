@@ -16,6 +16,7 @@ import {
   chatManageOf,
   chatLayersByAddress,
   environmentChatRows,
+  isEnvironmentRecord,
   openSpecOfConversation,
   type EnvironmentChatSourceView,
   type RemoteBrowseEntry,
@@ -123,7 +124,8 @@ export function environmentChatsNow(
   const sources = environmentChatSourceViews()
   const environments = currentEnvironments()
   const layers = chatLayersByAddress(windows, environmentIdOfRoute(environments, sources))
-  return environmentChatRows({ sources, environments, layers, settled })
+  const elsewhereRecords = windows.workspaces.filter(isEnvironmentRecord).map((workspace) => workspace.id)
+  return environmentChatRows({ sources, environments, layers, elsewhereRecords, settled })
 }
 
 /**

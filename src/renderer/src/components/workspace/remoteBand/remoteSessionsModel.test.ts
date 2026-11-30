@@ -458,4 +458,9 @@ test("this computer's list leaves out the records it keeps of other environments
     rows(active, { layers }).map((row) => row.workspaceId),
     ['w1'],
   )
+  // An attached record no window holds a view of is left out all the same.
+  assert.deepEqual(
+    rows(active, { layers: new Map(), elsewhereRecords: ['ws-attached'] }).map((row) => row.workspaceId),
+    ['w1'],
+  )
 })
