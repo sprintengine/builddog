@@ -94,7 +94,8 @@ export type MirrorLaunchSettings = {
 
 const EMPTY_STATE: WorkspaceSyncState = {
   workspaces: [],
-  activeWorkspaceId: null,
+  chatViews: [],
+  activeChat: null,
   workspaceWindows: [],
   primaryWorkspaceWindowId: 'primary',
   lastAppliedWorkspaceSyncSequence: 0,

@@ -1,0 +1,175 @@
+import assert from 'node:assert/strict'
+import { test } from 'vitest'
+
+import {
+  chatTargetOfRecord,
+  splitRecordArrangement,
+  viewOfRecord,
+  waitingChatViewKey,
+  type ChatView,
+} from './chat-views'
+import type { Workspace } from './workspace'
+import { applyWorkspaceSyncEvent, type WorkspaceSyncEvent, type WorkspaceSyncState } from './workspace-sync'
+
+const OWN = 'env-own-0000000000000001'
+const DESK_B = 'env-desk-b-00000000000001'
+const LAYOUT = { global: {}, layout: { type: 'row', children: [] } } as ChatView['layoutModel']
+const addressing = (known: Record<string, string> = {}) => ({
+  ownEnvironmentId: () => OWN,
+  environmentOfRoute: (route: string) => known[route] ?? null,
+})
+
+function record(id: string, extra: Partial<Workspace> = {}): Workspace {
+  return {
+    id,
+    name: id,
+    mode: 'standard',
+    folderPath: '/Users/dev/app',
+    templateId: 'solo',
+    agents: {},
+    worktreeState: { containerPath: null, entries: {}, updatedAt: null },
+    createdAt: 1,
+    ...extra,
+  } as Workspace
+}
+
+const attached = (id: string, chatId: string) =>
+  record(id, { remoteOrigin: { connectionId: 'desk-b', machineName: 'build-box', workspaceId: chatId } as never })
+
+function state(records: Workspace[], views: ChatView[]): WorkspaceSyncState {
+  return {
+    workspaces: records,
+    chatViews: views,
+    activeChat: views.at(-1)?.key ?? null,
+    workspaceWindows: [
+      {
+        id: 'primary',
+        kind: 'primary',
+        chats: views.map((view) => view.key),
+        activeChat: views.at(-1)?.key ?? null,
+        bounds: null,
+        isMaximized: false,
+        displayId: null,
+        createdAt: 0,
+        lastFocusedAt: 0,
+      },
+    ],
+    primaryWorkspaceWindowId: 'primary',
+    lastAppliedWorkspaceSyncSequence: 0,
+  }
+}
+
+let sequence = 0
+function apply(from: WorkspaceSyncState, type: WorkspaceSyncEvent['type'], payload: unknown): WorkspaceSyncState {
+  sequence = from.lastAppliedWorkspaceSyncSequence + 1
+  const applied = applyWorkspaceSyncEvent(from, {
+    id: `e-${sequence}`,
+    type,
+    sourceWindowId: 'primary',
+    sequence,
+    createdAt: 10,
+    payload,
+  } as WorkspaceSyncEvent)
+  assert.equal(applied.status, 'applied')
+  return applied.state
+}
+
+test('a record’s view is at the address the pane read: this Studio’s, a paired chat’s, or waiting', () => {
+  assert.deepEqual(chatTargetOfRecord(record('ws-1')), { route: null, chatId: 'ws-1' })
+  assert.deepEqual(chatTargetOfRecord(attached('ws-2', 'chat-9')), { route: 'tailnet:desk-b', chatId: 'chat-9' })
+  assert.equal(viewOfRecord(record('ws-1'), { layoutModel: LAYOUT }, 5, addressing()).key, `${OWN}:ws-1`)
+  const known = viewOfRecord(
+    attached('ws-2', 'chat-9'),
+    { layoutModel: LAYOUT },
+    5,
+    addressing({ 'tailnet:desk-b': DESK_B }),
+  )
+  assert.equal(known.key, `${DESK_B}:chat-9`)
+  const waiting = viewOfRecord(attached('ws-2', 'chat-9'), { layoutModel: LAYOUT }, 5, addressing())
+  assert.equal(waiting.key, waitingChatViewKey('tailnet:desk-b', 'chat-9'))
+  assert.equal(waiting.environmentId, null)
+})
+
+test('a body’s arrangement is taken out of the record, its stamp with it', () => {
+  const body = {
+    ...record('ws-1'),
+    layoutModel: LAYOUT,
+    paneState: { tabs: [] },
+    editorState: {},
+    fieldEditedAt: { name: 1, layoutModel: 2 },
+  }
+  const { record: kept, arrangement } = splitRecordArrangement(body)
+  assert.deepEqual(arrangement, { layoutModel: LAYOUT, paneState: { tabs: [] } })
+  assert.equal('layoutModel' in kept || 'paneState' in kept || 'editorState' in kept, false)
+  assert.deepEqual((kept as { fieldEditedAt: unknown }).fieldEditedAt, { name: 1 })
+})
+
+test('placing a route re-keys its waiting views in their window place, once; a taken address merges', () => {
+  const waitingView = viewOfRecord(attached('ws-2', 'chat-9'), { layoutModel: LAYOUT }, 5, addressing())
+  const twin = viewOfRecord(attached('ws-3', 'chat-8'), { layoutModel: LAYOUT }, 5, addressing())
+  const own = viewOfRecord(record('ws-1'), { layoutModel: LAYOUT }, 5, addressing())
+  let next = state([record('ws-1'), attached('ws-2', 'chat-9'), attached('ws-3', 'chat-8')], [own, waitingView, twin])
+  next = apply(next, 'chat_view.placed', { route: 'tailnet:desk-b', environmentId: DESK_B })
+  assert.deepEqual(next.workspaceWindows[0]!.chats, [own.key, `${DESK_B}:chat-9`, `${DESK_B}:chat-8`])
+  assert.equal(next.workspaceWindows[0]!.activeChat, `${DESK_B}:chat-8`)
+  assert.equal(next.activeChat, `${DESK_B}:chat-8`)
+  const again = apply(next, 'chat_view.placed', { route: 'tailnet:desk-b', environmentId: DESK_B })
+  assert.deepEqual(again.chatViews, next.chatViews, 'nothing waits the second time')
+
+  // A second record of a chat already placed: the waiting view is the second tab onto it, and goes.
+  const placed = { ...waitingView, key: `${DESK_B}:chat-9`, environmentId: DESK_B }
+  let merged = state([attached('ws-2', 'chat-9'), attached('ws-4', 'chat-9')], [placed, { ...waitingView }])
+  merged = apply(merged, 'chat_view.placed', { route: 'tailnet:desk-b', environmentId: DESK_B })
+  assert.deepEqual(
+    merged.chatViews.map((view) => view.key),
+    [`${DESK_B}:chat-9`],
+  )
+  assert.deepEqual(merged.workspaceWindows[0]!.chats, [`${DESK_B}:chat-9`])
+})
+
+test('forgetting a machine clears its views; a removed record takes its view unless another record holds the chat', () => {
+  const own = viewOfRecord(record('ws-1'), { layoutModel: LAYOUT }, 5, addressing())
+  const paired = viewOfRecord(
+    attached('ws-2', 'chat-9'),
+    { layoutModel: LAYOUT },
+    5,
+    addressing({ 'tailnet:desk-b': DESK_B }),
+  )
+  const base = state([record('ws-1'), attached('ws-2', 'chat-9'), attached('ws-3', 'chat-9')], [own, paired])
+  const forgotten = apply(base, 'chat_view.forgotten', { route: 'tailnet:desk-b' })
+  assert.deepEqual(forgotten.workspaceWindows[0]!.chats, [own.key])
+  assert.equal(forgotten.activeChat, own.key)
+
+  const oneGone = apply(base, 'workspace.removed', { workspaceId: 'ws-2', removedAt: 10 })
+  assert.deepEqual(oneGone.workspaceWindows[0]!.chats, [own.key, paired.key], 'ws-3 still stands for the chat')
+  const bothGone = apply(oneGone, 'workspace.removed', { workspaceId: 'ws-3', removedAt: 10 })
+  assert.deepEqual(bothGone.workspaceWindows[0]!.chats, [own.key])
+})
+
+test('a create joins its window by its view; a copy made with no view joins none; a layout lands on its view', () => {
+  const base = state([], [])
+  const view = viewOfRecord(record('ws-1'), { layoutModel: LAYOUT }, 5, addressing())
+  const created = apply(base, 'workspace.created', {
+    workspace: record('ws-1'),
+    view,
+    windowId: 'primary',
+    insert: { kind: 'folder_head', folderPath: '/Users/dev/app' },
+  })
+  assert.deepEqual(created.workspaceWindows[0]!.chats, [view.key])
+  assert.equal(created.activeChat, view.key)
+
+  const copy = apply(created, 'workspace.created', {
+    workspace: record('ws-2', { environment: { kind: 'ssh', id: 'build-box', label: 'build-box' } }),
+    view: null,
+    windowId: 'primary',
+    insert: { kind: 'folder_head', folderPath: '/Users/dev/app' },
+    activate: false,
+  })
+  assert.equal(copy.workspaces.length, 2)
+  assert.deepEqual(copy.workspaceWindows[0]!.chats, [view.key])
+
+  const moved = { ...LAYOUT, global: { tabEnableClose: false } } as ChatView['layoutModel']
+  const laidOut = apply(copy, 'workspace.layout_updated', { chat: view.key, layoutModel: moved, editedAt: 7 })
+  assert.deepEqual(laidOut.chatViews[0]!.layoutModel, moved)
+  assert.equal(laidOut.chatViews[0]!.layoutEditedAt, 7)
+})

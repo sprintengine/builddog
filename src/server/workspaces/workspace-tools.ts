@@ -64,7 +64,7 @@ export function createWorkspaceTools(deps: WorkspaceToolsDeps): McpToolRegistrat
   }
 
   function workspaceProjection(workspace: Workspace): Record<string, unknown> {
-    return workspaceRecordView(workspace, deps.getWorkspaceSyncSnapshot().state.workspaceWindows)
+    return workspaceRecordView(workspace, deps.getWorkspaceSyncSnapshot().state)
   }
 
   const agentProjection = (workspace: Workspace, agentId: string) =>

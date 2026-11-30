@@ -1,4 +1,6 @@
 import { hostname } from 'node:os'
+import { readRouteEnvironmentIds } from '../db/chat-views-step'
+import { readStudioEnvironmentId } from '../environment/environment-id'
 import { join } from 'node:path'
 
 import { normalizeCliPermissionPreset, parseCliPermissionPreset } from '../../shared/cli-permission-preset'
@@ -411,8 +413,15 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
     database,
     logDiagnostic: logDiagnostic('workspace'),
   })
+  let ownEnvironmentId: string | null = null
   const workspaceRegistry = createWorkspaceRegistryService({
     store: workspaceRegistryStore,
+    // A chat's view is kept at its address: this Studio's id for its own, and
+    // for a paired chat's record the id its route last answered as.
+    addressing: {
+      ownEnvironmentId: () => (ownEnvironmentId ??= readStudioEnvironmentId(dataDir)),
+      environmentOfRoute: (route) => readRouteEnvironmentIds(dataDir).get(route) ?? null,
+    },
     logDiagnostic: logDiagnostic('workspace'),
   })
   const workspaceSyncService = createWorkspaceSyncService({

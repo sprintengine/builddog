@@ -21,6 +21,7 @@
  */
 import { isDefaultWorkspaceName } from './workspace-title'
 import { isRecord } from './records'
+import { parseChatView, splitRecordArrangement, type ChatView, type ChatViewKey } from './chat-views'
 import { isRetiredWorkspaceMode } from './workspace-mode'
 import type {
   AgentState,
@@ -52,7 +53,6 @@ export type WorkspaceRegistryActor = 'ui' | 'gateway' | 'automation' | 'module' 
  */
 export type WorkspaceRegistryFieldStamps = {
   name: number
-  layoutModel: number
   folderPath: number
   settledAt: number
   settledOverride: number
@@ -63,7 +63,6 @@ export type WorkspaceRegistryFieldStamps = {
 
 const WORKSPACE_REGISTRY_STAMPED_FIELDS = [
   'name',
-  'layoutModel',
   'folderPath',
   'settledAt',
   'settledOverride',
@@ -108,9 +107,11 @@ export type WorkspaceRegistryFile = {
   changedAt: number
   lastWrite: { actor: WorkspaceRegistryActor; at: string }
   workspaces: WorkspaceRegistryRecord[]
+  /** How this desktop arranges each chat its windows hold, by key (`shared/chat-views.ts`); a `chat_views` row each. */
+  chatViews: ChatView[]
   workspaceWindows: WorkspaceWindowState[]
   primaryWorkspaceWindowId: WorkspaceWindowId
-  activeWorkspaceId: WorkspaceId | null
+  activeChat: ChatViewKey | null
   /**
    * The explicit "the user really did remove everything" record. Absent with an
    * empty `workspaces` array is a fault, never an intent — see
@@ -129,7 +130,6 @@ const DEFAULT_PRIMARY_WORKSPACE_WINDOW_ID: WorkspaceWindowId = 'primary'
 export function emptyWorkspaceRegistryFieldStamps(): WorkspaceRegistryFieldStamps {
   return {
     name: 0,
-    layoutModel: 0,
     folderPath: 0,
     settledAt: 0,
     settledOverride: 0,
@@ -146,12 +146,13 @@ export function emptyWorkspaceRegistryFile(now = 0): WorkspaceRegistryFile {
     changedAt: now,
     lastWrite: { actor: 'system', at: new Date(now).toISOString() },
     workspaces: [],
+    chatViews: [],
     workspaceWindows: [
       {
         id: DEFAULT_PRIMARY_WORKSPACE_WINDOW_ID,
         kind: 'primary',
-        workspaceIds: [],
-        activeWorkspaceId: null,
+        chats: [],
+        activeChat: null,
         bounds: null,
         isMaximized: false,
         displayId: null,
@@ -160,7 +161,7 @@ export function emptyWorkspaceRegistryFile(now = 0): WorkspaceRegistryFile {
       },
     ],
     primaryWorkspaceWindowId: DEFAULT_PRIMARY_WORKSPACE_WINDOW_ID,
-    activeWorkspaceId: null,
+    activeChat: null,
     registryEmptyState: null,
     tombstones: [],
   }
@@ -190,28 +191,18 @@ function normalizeWorkspaceRegistryAgent(agent: AgentState): AgentState {
 }
 
 /**
- * Strip a workspace to the durable domain state main owns. The renderer keeps
- * per-window presentation (editor/file-explorer/backlog/git-panel view state)
- * in localStorage keyed by workspace id — two disjoint field sets, not two
- * copies of one fact, so this is not dual authority.
- *
- * A module's own `moduleState` bag travels as-is: the module that wrote it is
- * the only thing that can say what part of it is durable.
+ * Strip a workspace to the durable domain state main owns. How a window
+ * arranges the chat is its view's (`shared/chat-views.ts`), never the
+ * record's: a body that still carries arrangement has it taken out here.
  */
 export function normalizeWorkspaceForRegistry(workspace: Workspace): Workspace {
-  const moduleState = isRecord(workspace.moduleState) ? workspace.moduleState : undefined
-  const normalized: Workspace = {
-    ...workspace,
+  const { record } = splitRecordArrangement(workspace)
+  return {
+    ...record,
     agents: Object.fromEntries(
       Object.entries(workspace.agents ?? {}).map(([id, agent]) => [id, normalizeWorkspaceRegistryAgent(agent)]),
     ),
-    editorState: { openFiles: [], activeFilePath: null },
-    fileExplorerState: undefined,
-    backlogState: undefined,
-    gitPanelState: undefined,
-    ...(moduleState && Object.keys(moduleState).length > 0 ? { moduleState } : { moduleState: undefined }),
   }
-  return normalized
 }
 
 export function toWorkspaceRegistryRecord(
@@ -248,9 +239,10 @@ export function workspaceRegistryContentEqual(left: WorkspaceRegistryFile, right
 export function serializeWorkspaceRegistryContent(file: WorkspaceRegistryFile): string {
   return JSON.stringify({
     workspaces: file.workspaces.map(({ revision: _revision, ...record }) => record),
+    chatViews: file.chatViews,
     workspaceWindows: file.workspaceWindows,
     primaryWorkspaceWindowId: file.primaryWorkspaceWindowId,
-    activeWorkspaceId: file.activeWorkspaceId,
+    activeChat: file.activeChat,
     registryEmptyState: file.registryEmptyState,
     tombstones: file.tombstones,
   })
@@ -292,6 +284,13 @@ export function parseWorkspaceRegistryFile(raw: unknown): WorkspaceRegistryParse
   const revision = raw.revision
   if (typeof revision !== 'number' || !Number.isInteger(revision) || revision < 0) return null
   if (!Array.isArray(raw.workspaces)) return null
+  // A registry whose windows list records, not views, is one format 9 has not
+  // converted: never half-read it as this one (`server/db/chat-views-step.ts`).
+  if (
+    Array.isArray(raw.workspaceWindows) &&
+    raw.workspaceWindows.some((entry) => isRecord(entry) && 'workspaceIds' in entry)
+  )
+    return null
 
   const droppedRecords: { id: string; reason: string }[] = []
   const retiredRecordIds: string[] = []
@@ -316,11 +315,19 @@ export function parseWorkspaceRegistryFile(raw: unknown): WorkspaceRegistryParse
     workspaces.push(parsed.record)
   }
 
+  const chatViews: ChatView[] = []
+  const viewKeys = new Set<string>()
+  for (const candidate of Array.isArray(raw.chatViews) ? raw.chatViews : []) {
+    const view = parseChatView(candidate)
+    if (!view || viewKeys.has(view.key)) continue
+    viewKeys.add(view.key)
+    chatViews.push(view)
+  }
+
   const primaryWorkspaceWindowId = normalizeId(raw.primaryWorkspaceWindowId) || DEFAULT_PRIMARY_WORKSPACE_WINDOW_ID
-  const retired = new Set(retiredRecordIds)
-  const withoutRetired = (workspaceId: string | null): string | null =>
-    workspaceId && retired.has(workspaceId) ? null : workspaceId
-  const rawActiveWorkspaceId = normalizeId(raw.activeWorkspaceId) || null
+  // A window lists only views there are; the rest of a window's shape is the
+  // reducer's to normalize at the next change.
+  const held = (key: string | null): string | null => (key && viewKeys.has(key) ? key : null)
   const rawWrite = isRecord(raw.lastWrite) ? raw.lastWrite : null
   const file: WorkspaceRegistryFile = {
     schemaVersion: WORKSPACE_REGISTRY_SCHEMA_VERSION,
@@ -331,19 +338,16 @@ export function parseWorkspaceRegistryFile(raw: unknown): WorkspaceRegistryParse
       at: typeof rawWrite?.at === 'string' ? rawWrite.at : '',
     },
     workspaces,
+    chatViews,
     workspaceWindows: Array.isArray(raw.workspaceWindows)
-      ? raw.workspaceWindows.filter(isWorkspaceWindowState).map((windowState) =>
-          retired.size === 0
-            ? windowState
-            : {
-                ...windowState,
-                workspaceIds: windowState.workspaceIds.filter((workspaceId) => !retired.has(workspaceId)),
-                activeWorkspaceId: withoutRetired(windowState.activeWorkspaceId),
-              },
-        )
+      ? raw.workspaceWindows.filter(isWorkspaceWindowState).map((windowState) => ({
+          ...windowState,
+          chats: windowState.chats.filter((key) => viewKeys.has(key)),
+          activeChat: held(windowState.activeChat),
+        }))
       : [],
     primaryWorkspaceWindowId,
-    activeWorkspaceId: withoutRetired(rawActiveWorkspaceId),
+    activeChat: held(typeof raw.activeChat === 'string' ? raw.activeChat : null),
     registryEmptyState: isRegistryEmptyState(raw.registryEmptyState) ? raw.registryEmptyState : null,
     tombstones: Array.isArray(raw.tombstones) ? raw.tombstones.filter(isTombstone).map((entry) => ({ ...entry })) : [],
   }
@@ -364,7 +368,6 @@ export function parseWorkspaceRegistryRecord(raw: unknown): RecordParse {
   if (typeof raw.name !== 'string') return { reason: 'name' }
   if (typeof raw.mode !== 'string' || !raw.mode) return { reason: 'mode' }
   if (typeof raw.templateId !== 'string' || !raw.templateId) return { reason: 'templateId' }
-  if (!isRecord(raw.layoutModel)) return { reason: 'layoutModel' }
   if (!isRecord(raw.agents)) return { reason: 'agents' }
   if (raw.folderPath !== null && typeof raw.folderPath !== 'string') return { reason: 'folderPath' }
 
@@ -601,9 +604,9 @@ function isWorkspaceWindowState(value: unknown): value is WorkspaceWindowState {
   return (
     typeof value.id === 'string' &&
     (value.kind === 'primary' || value.kind === 'detached') &&
-    Array.isArray(value.workspaceIds) &&
-    value.workspaceIds.every((workspaceId) => typeof workspaceId === 'string') &&
-    (value.activeWorkspaceId === null || typeof value.activeWorkspaceId === 'string') &&
+    Array.isArray(value.chats) &&
+    value.chats.every((key) => typeof key === 'string') &&
+    (value.activeChat === null || typeof value.activeChat === 'string') &&
     (value.bounds === null || isRecord(value.bounds)) &&
     typeof value.isMaximized === 'boolean' &&
     (value.displayId === null || typeof value.displayId === 'number') &&
