@@ -4,6 +4,7 @@ import { JSDOM } from 'jsdom'
 import { test, vi } from 'vitest'
 import { installStudioLoopback } from '../../../../../tests/studio-chat-loopback'
 import { terminalsDouble } from '../../studio/terminals.double'
+import { windowViewsOf, type SeedRecord } from '../../utils/windowViews.test-helper'
 
 vi.mock('../../studio/terminals', () => import('../../studio/terminals.double'))
 
@@ -107,13 +108,27 @@ test('WorkspaceSidebar.settled', async () => {
     const { default: WorkspaceSidebar } = await import('./WorkspaceSidebar')
     // This computer's chats are the rows its own Studio lists.
     const { serveWindowChats } = await import('../../studio/windowStudioChats.double')
+    const { useWorkspaceStore } = await import('../../store/workspaceStore')
     type SidebarProps = Parameters<typeof WorkspaceSidebar>[0]
     type Workspace = SidebarProps['workspaces'][number]
 
     const DAY = 24 * 60 * 60 * 1000
     const createdAt = Date.now()
-    const workspace = (id: string, name: string, fields: Partial<Workspace> = {}) =>
-      ({ id, name, mode: 'standard', folderPath: '/projA', createdAt, ...fields }) as unknown as Workspace
+    const workspace = (
+      id: string,
+      name: string,
+      fields: Partial<Workspace> = {},
+      arrangement: Partial<SeedRecord> = {},
+    ) =>
+      ({
+        id,
+        name,
+        mode: 'standard',
+        folderPath: '/projA',
+        createdAt,
+        ...fields,
+        ...arrangement,
+      }) as unknown as Workspace & SeedRecord
 
     // Alpha is active; Bravo and Charlie have come to rest, Charlie worked a
     // day more recently than Bravo — outside the sort's 30-minute "just now"
@@ -397,18 +412,29 @@ test('WorkspaceSidebar.settled', async () => {
       // holds neither the tick nor the kill: before, the tick refused it while
       // the shell had printed in the last few seconds, and Close was the only
       // way to put the row away.
+      // Its shell is a tab of its chat's view's pane, which the kill reads
+      // from the window's store.
+      const hotel = windowViewsOf(
+        [
+          workspace(
+            'w8',
+            'Hotel',
+            {},
+            {
+              paneState: {
+                open: true,
+                activeTabId: 'tab-1',
+                tabs: [{ id: 'tab-1', kind: 'terminal', terminalId: 'hotel-shell' }],
+              },
+            },
+          ),
+        ],
+        { active: null },
+      )
+      useWorkspaceStore.setState({ workspaces: hotel.workspaces, chatViews: hotel.chatViews })
       await render({
         ...props,
-        workspaces: [
-          workspace('w1', 'Alpha'),
-          workspace('w8', 'Hotel', {
-            paneState: {
-              open: true,
-              activeTabId: 'tab-1',
-              tabs: [{ id: 'tab-1', kind: 'terminal', terminalId: 'hotel-shell' }],
-            },
-          }),
-        ],
+        workspaces: [workspace('w1', 'Alpha'), ...hotel.workspaces],
         // What the window reads for a row whose shell has just printed.
         activityByWorkspaceId: { w1: 'idle', w8: 'working' },
       } as unknown as SidebarProps)

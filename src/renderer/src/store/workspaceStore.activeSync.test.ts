@@ -3,6 +3,8 @@ import assert from 'node:assert/strict'
 import type { Workspace, WorkspaceWindowState } from '../../../shared/workspace'
 import type { WorkspaceSyncEvent } from '../../../shared/workspace-sync'
 import { test } from 'vitest'
+import { ownChatKey, ownChatView } from '../../../shared/chat-views.test-helper'
+import { selectActiveWorkspaceId, windowChatView } from './windowChatViews'
 
 test('workspaceStore.activeSync', async () => {
   // Production-faithful regression test for the active-workspace sync event path.
@@ -48,7 +50,7 @@ test('workspaceStore.activeSync', async () => {
     workspaceSyncGetSnapshot: () =>
       Promise.resolve({
         sequence: 0,
-        state: { workspaces: [], activeWorkspaceId: null, primaryWorkspaceWindowId: 'A', workspaceWindows: [] },
+        state: { workspaces: [], chatViews: [], activeChat: null, primaryWorkspaceWindowId: 'A', workspaceWindows: [] },
       }),
     workspaceSyncGetEventsAfter: () => Promise.resolve([]),
     onWorkspaceSyncEvent: (cb: (event: WorkspaceSyncEvent) => void) => {
@@ -90,8 +92,8 @@ test('workspaceStore.activeSync', async () => {
     return {
       id,
       kind: id === 'A' ? 'primary' : 'detached',
-      workspaceIds,
-      activeWorkspaceId,
+      chats: workspaceIds.map(ownChatKey),
+      activeChat: activeWorkspaceId === null ? null : ownChatKey(activeWorkspaceId),
       bounds: null,
       isMaximized: false,
       displayId: null,
@@ -103,7 +105,8 @@ test('workspaceStore.activeSync', async () => {
   function seedTwoWindows(): void {
     useWorkspaceStore.setState({
       workspaces: [workspace('wsA1'), workspace('wsA2'), workspace('wsB1'), workspace('wsB2')],
-      activeWorkspaceId: 'wsA1',
+      chatViews: ['wsA1', 'wsA2', 'wsB1', 'wsB2'].map((id) => windowChatView(ownChatView(id))),
+      activeChat: ownChatKey('wsA1'),
       primaryWorkspaceWindowId: 'A',
       workspaceWindows: [windowState('A', ['wsA1', 'wsA2'], 'wsA1'), windowState('B', ['wsB1', 'wsB2'], 'wsB1')],
       workspaceRegistryEmptyState: null,
@@ -122,7 +125,7 @@ test('workspaceStore.activeSync', async () => {
       sourceWindowId: windowId,
       sequence,
       createdAt: 1_000 + sequence,
-      payload: { windowId, workspaceId },
+      payload: { windowId, chat: ownChatKey(workspaceId) },
     }
   }
 
@@ -144,18 +147,18 @@ test('workspaceStore.activeSync', async () => {
   )
   const afterForeign = useWorkspaceStore.getState()
   assert.equal(
-    afterForeign.activeWorkspaceId,
-    'wsA1',
+    afterForeign.activeChat,
+    ownChatKey('wsA1'),
     "current window's global active workspace is not flipped by a foreign event",
   )
   assert.equal(
-    afterForeign.workspaceWindows.find((w) => w.id === 'B')?.activeWorkspaceId,
-    'wsB2',
+    afterForeign.workspaceWindows.find((w) => w.id === 'B')?.activeChat,
+    ownChatKey('wsB2'),
     "the targeted window's active workspace record is updated in memory",
   )
   assert.equal(
-    afterForeign.workspaceWindows.find((w) => w.id === 'A')?.activeWorkspaceId,
-    'wsA1',
+    afterForeign.workspaceWindows.find((w) => w.id === 'A')?.activeChat,
+    ownChatKey('wsA1'),
     "this renderer's own window active workspace is untouched",
   )
   console.log('workspaceStore.activeSync.test.ts: foreign broadcast does not echo or flip — ok')
@@ -173,10 +176,14 @@ test('workspaceStore.activeSync', async () => {
     'applying an imported event for the current window is also suppressed from persistence',
   )
   const afterCurrent = useWorkspaceStore.getState()
-  assert.equal(afterCurrent.activeWorkspaceId, 'wsA2', 'current-window imported event updates global active in memory')
   assert.equal(
-    afterCurrent.workspaceWindows.find((w) => w.id === 'A')?.activeWorkspaceId,
-    'wsA2',
+    afterCurrent.activeChat,
+    ownChatKey('wsA2'),
+    'current-window imported event updates global active in memory',
+  )
+  assert.equal(
+    afterCurrent.workspaceWindows.find((w) => w.id === 'A')?.activeChat,
+    ownChatKey('wsA2'),
     'current-window imported event updates its window record',
   )
   console.log('workspaceStore.activeSync.test.ts: current-window broadcast applies without persist echo — ok')
@@ -204,7 +211,8 @@ test('workspaceStore.activeSync', async () => {
     dispatchesBefore + 1,
     'a user-initiated active selection dispatches set_active once',
   )
-  assert.equal(useWorkspaceStore.getState().activeWorkspaceId, 'wsA2')
+  assert.equal(useWorkspaceStore.getState().activeChat, ownChatKey('wsA2'))
+  assert.equal(selectActiveWorkspaceId(useWorkspaceStore.getState()), 'wsA2')
   console.log('workspaceStore.activeSync.test.ts: user selection persists and dispatches — ok')
 
   // ── CASE 4 ────────────────────────────────────────────────────────────────
@@ -246,8 +254,8 @@ test('workspaceStore.activeSync', async () => {
     'the frozen registry key is byte-identical after an import followed by a settings write',
   )
   assert.equal(
-    useWorkspaceStore.getState().workspaceWindows.find((w) => w.id === 'B')?.activeWorkspaceId,
-    'wsB2',
+    useWorkspaceStore.getState().workspaceWindows.find((w) => w.id === 'B')?.activeChat,
+    ownChatKey('wsB2'),
     'the imported event still applied to the in-memory mirror',
   )
   console.log('workspaceStore.activeSync.test.ts: no registry write can carry an imported event — ok')
@@ -279,6 +287,7 @@ test('workspaceStore.activeSync', async () => {
       (registryCommands[0]!.payload.editedAt as number) >= stampedAfter,
     'the layout command is stamped at the gesture — layout is renderer-authored, main-persisted',
   )
+  assert.equal(registryCommands[0]!.payload.chat, ownChatKey('wsA1'), 'the layout is the view’s, by its key')
   assert.equal(registryCommands[1]!.payload.workspaceId, 'wsA2')
 
   // The optimistic apply still happened locally; main's answer reconciles it.

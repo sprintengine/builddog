@@ -6,7 +6,7 @@ import { chatMemoryKey, recordChatAddressOf, recordKeyOf, rekeyedEntries } from 
 import { windowEnvironmentIdsOf } from './chatMemory'
 import type { EnvironmentEntry } from '../../../../../shared/environments'
 
-type Record = Pick<Workspace, 'id' | 'environment' | 'remoteOrigin' | 'layoutModel'>
+type Record = Pick<Workspace, 'id' | 'environment' | 'remoteOrigin'> & { layoutModel?: unknown }
 
 const entry = (environmentId: string | null, routes: EnvironmentEntry['routes']): EnvironmentEntry =>
   ({ environmentId, routes, displayName: 'm', machine: { kind: 'local' } }) as unknown as EnvironmentEntry

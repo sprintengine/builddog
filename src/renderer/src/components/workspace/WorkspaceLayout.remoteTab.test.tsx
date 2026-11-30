@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 
 import { JSDOM } from 'jsdom'
 import { test } from 'vitest'
+import { windowViewsOf, type SeedRecord } from '../../utils/windowViews.test-helper'
 
 test('WorkspaceLayout.remoteTab', async () => {
   // The tab of a pane open on a paired machine's chat reads as a local chat's
@@ -89,7 +90,7 @@ test('WorkspaceLayout.remoteTab', async () => {
   const otherTab = { type: 'tab', id: 'notes', name: 'Notes', component: 'not-a-panel' }
   useWorkspaceStore.setState((state) => ({
     ...state,
-    workspaces: [
+    ...windowViewsOf([
       {
         id: 'w1',
         name: 'Alpha',
@@ -104,7 +105,7 @@ test('WorkspaceLayout.remoteTab', async () => {
           },
         },
       },
-    ] as never,
+    ] as SeedRecord[]),
   }))
 
   const container = dom.window.document.createElement('div')

@@ -26,10 +26,8 @@ test('agentCliPermissions', async () => {
     mode: 'standard',
     folderPath: '/repo',
     templateId: 'test',
-    layoutModel: { global: {}, borders: [], layout: { type: 'row', children: [] } },
     agents: { [agent.id]: agent },
     worktreeState: { containerPath: null, entries: {}, updatedAt: null },
-    editorState: { openFiles: [], activeFilePath: null },
     createdAt: 1,
   })
 

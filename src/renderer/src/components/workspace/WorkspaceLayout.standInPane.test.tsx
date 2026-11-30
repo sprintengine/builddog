@@ -2,6 +2,8 @@ import assert from 'node:assert/strict'
 
 import { JSDOM } from 'jsdom'
 import { afterEach, beforeAll, test } from 'vitest'
+import { chatViewOfWorkspace } from '../../store/windowChatViews'
+import { windowViewsOf, type SeedRecord } from '../../utils/windowViews.test-helper'
 
 // A stand-in (a workspace with `remoteOrigin`) exists to show one chat on a
 // paired machine, so its layout always holds that chat's pane. One whose pane
@@ -133,7 +135,7 @@ async function mount(options: {
   const { act } = React
   useWorkspaceStore.setState((state) => ({
     ...state,
-    workspaces: [
+    ...windowViewsOf([
       {
         id: 'w1',
         name: 'Tidy the release notes',
@@ -142,8 +144,8 @@ async function mount(options: {
         agents: {},
         layoutModel: options.layoutModel,
         ...(options.remoteOrigin ? { remoteOrigin: options.remoteOrigin } : {}),
-      },
-    ] as never,
+      } as SeedRecord,
+    ]),
   }))
   // The "+" as the manager wires it, which the empty-layout floor also calls.
   let opened = 0
@@ -176,7 +178,7 @@ async function settle(): Promise<void> {
 
 /** The tabs of the layout as saved: what the registry holds and the next launch restores. */
 function savedTabs(): JsonTab[] {
-  const workspace = modules.useWorkspaceStore.getState().workspaces.find((candidate) => candidate.id === 'w1')
+  const view = chatViewOfWorkspace(modules.useWorkspaceStore.getState(), 'w1')
   const tabs: JsonTab[] = []
   const walk = (node: unknown): void => {
     if (!node || typeof node !== 'object') return
@@ -184,7 +186,7 @@ function savedTabs(): JsonTab[] {
     if (record.type === 'tab') tabs.push(node as JsonTab)
     if (Array.isArray(record.children)) record.children.forEach(walk)
   }
-  walk((workspace?.layoutModel as { layout?: unknown } | undefined)?.layout)
+  walk((view?.layoutModel as { layout?: unknown } | undefined)?.layout)
   return tabs
 }
 

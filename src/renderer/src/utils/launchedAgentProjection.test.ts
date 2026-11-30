@@ -244,7 +244,7 @@ function launchedSession(overrides: Partial<TerminalSessionSnapshot> = {}): Term
   }
 }
 
-function layoutWith(agentIds: string[]): Workspace['layoutModel'] {
+function layoutWith(agentIds: string[]): unknown {
   return {
     global: {},
     borders: [],
@@ -265,7 +265,10 @@ function layoutWith(agentIds: string[]): Workspace['layoutModel'] {
   }
 }
 
-function hostWorkspace(layoutAgentIds: string[]): Pick<Workspace, 'id' | 'agents' | 'layoutModel'> {
+// A record, and its chat's view's layout (`windowChatViews.ts`) beside it.
+type Host = Pick<Workspace, 'id' | 'agents'> & { layoutModel: unknown }
+
+function hostWorkspace(layoutAgentIds: string[]): Host {
   return {
     id: 'ws-1',
     agents: {
@@ -276,13 +279,24 @@ function hostWorkspace(layoutAgentIds: string[]): Pick<Workspace, 'id' | 'agents
   }
 }
 
+/** `unrevealedLaunchedAgents`, each record's layout read off its view. */
+function unrevealed(input: {
+  sessions: Parameters<typeof unrevealedLaunchedAgents>[0]['sessions']
+  workspaces: Host[]
+}) {
+  return unrevealedLaunchedAgents({
+    ...input,
+    layoutOf: (workspaceId) => input.workspaces.find((workspace) => workspace.id === workspaceId)?.layoutModel,
+  })
+}
+
 test('an agent main registered while the window ran is revealed once, and retires with its session', () => {
   resetLaunchedAgentProjectionForTest()
   const sessions = [launchedSession()]
   const workspaces = [hostWorkspace(['agent-1'])]
   // Main's registration reached the window on the bus before the session did.
   noteLaunchedAgentArrived('ws-1', 'agent-claude-code-4f2a1c')
-  assert.deepEqual(unrevealedLaunchedAgents({ sessions: [], workspaces }), [], 'no session yet, nothing to show')
+  assert.deepEqual(unrevealed({ sessions: [], workspaces }), [], 'no session yet, nothing to show')
   // Nothing to project: the record is already in the store.
   assert.deepEqual(
     projectedLaunchedAgents({
@@ -293,11 +307,11 @@ test('an agent main registered while the window ran is revealed once, and retire
     [],
   )
   // But it has no tab, so it is revealed under its registered name.
-  assert.deepEqual(unrevealedLaunchedAgents({ sessions, workspaces }), [
+  assert.deepEqual(unrevealed({ sessions, workspaces }), [
     { workspaceId: 'ws-1', agentId: 'agent-claude-code-4f2a1c', name: 'Scout' },
   ])
   markLaunchedAgentProjected('ws-1', 'agent-claude-code-4f2a1c')
-  assert.deepEqual(unrevealedLaunchedAgents({ sessions, workspaces }), [], 'the next tick reveals nothing again')
+  assert.deepEqual(unrevealed({ sessions, workspaces }), [], 'the next tick reveals nothing again')
   // And it retires with its session like a projected agent.
   assert.deepEqual(retiredLaunchedAgents([]), [{ workspaceId: 'ws-1', agentId: 'agent-claude-code-4f2a1c' }])
 })
@@ -306,21 +320,21 @@ test('a window reveals nothing it loaded with, so a hidden tab stays hidden acro
   resetLaunchedAgentProjectionForTest()
   // A live launched agent whose tab the person hid: record and session kept,
   // no tab. It came in with the snapshot, never on the bus, so it is not news.
-  assert.deepEqual(unrevealedLaunchedAgents({ sessions: [launchedSession()], workspaces: [hostWorkspace([])] }), [])
+  assert.deepEqual(unrevealed({ sessions: [launchedSession()], workspaces: [hostWorkspace([])] }), [])
 })
 
 test('an arrived agent that already has a tab is not revealed, and is not considered again', () => {
   resetLaunchedAgentProjectionForTest()
   noteLaunchedAgentArrived('ws-1', 'agent-claude-code-4f2a1c')
   assert.deepEqual(
-    unrevealedLaunchedAgents({
+    unrevealed({
       sessions: [launchedSession()],
       workspaces: [hostWorkspace(['agent-1', 'agent-claude-code-4f2a1c'])],
     }),
     [],
   )
   // The person hides the tab afterwards: it stays hidden.
-  assert.deepEqual(unrevealedLaunchedAgents({ sessions: [launchedSession()], workspaces: [hostWorkspace([])] }), [])
+  assert.deepEqual(unrevealed({ sessions: [launchedSession()], workspaces: [hostWorkspace([])] }), [])
 })
 
 test('only live launched sessions whose record the store holds are revealed', () => {
@@ -328,7 +342,7 @@ test('only live launched sessions whose record the store holds are revealed', ()
   for (const agentId of ['agent-claude-code-4f2a1c', 'agent-1', 'agent-new']) noteLaunchedAgentArrived('ws-1', agentId)
   noteLaunchedAgentArrived('ws-unknown', 'agent-claude-code-4f2a1c')
   assert.deepEqual(
-    unrevealedLaunchedAgents({
+    unrevealed({
       sessions: [
         launchedSession({ processAlive: false }),
         // No launch record: a window's own agent, whose tab it manages itself.

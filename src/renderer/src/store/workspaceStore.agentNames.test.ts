@@ -62,7 +62,6 @@ async function harness(
       agents,
       layoutModel: { global: {}, borders: [], layout: { type: 'row', children: [] } },
       worktreeState: defaultWorkspaceWorktreeState(),
-      editorState: { openFiles: [], activeFilePath: null },
       createdAt: 1,
     },
     'primary',

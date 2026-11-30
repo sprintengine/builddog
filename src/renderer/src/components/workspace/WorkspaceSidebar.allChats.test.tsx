@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 
 import { JSDOM } from 'jsdom'
 import { test, vi } from 'vitest'
+import { windowViewsOf, type SeedRecord } from '../../utils/windowViews.test-helper'
 
 import type { StudioPullRequest } from '../../../../../packages/studio-protocol/src/public'
 import type { PullRequestsChanged, StudioPullRequests } from '../../../../server/pull-requests/pull-request-domain'
@@ -106,14 +107,14 @@ test('WorkspaceSidebar.allChats', async () => {
     const MINUTE = 60 * 1000
     const HOUR = 60 * MINUTE
     const now = Date.now()
-    const workspace = (id: string, name: string, folderPath: string, fields: Partial<Workspace> = {}): Workspace =>
-      ({ id, name, mode: 'standard', folderPath, createdAt: now - 2 * HOUR, ...fields }) as unknown as Workspace
+    const workspace = (id: string, name: string, folderPath: string, fields: Partial<SeedRecord> = {}): SeedRecord =>
+      ({ id, name, mode: 'standard', folderPath, createdAt: now - 2 * HOUR, ...fields }) as SeedRecord
 
     // Three projects, ordered by when the PERSON last messaged each. Bravo is the
     // control: its agent finished a minute ago and a keystroke landed in it a
     // minute ago, but the person has not said anything there since yesterday, so
     // it must stay at the bottom rather than jump the row you were reaching for.
-    const workspaces = [
+    const records = [
       workspace('w1', 'Alpha', '/repo/apples', {
         lastUserMessageAt: now - 3 * HOUR,
         // The chat tab the conversation line further down stands for.
@@ -148,6 +149,11 @@ test('WorkspaceSidebar.allChats', async () => {
         highlight: { starred: true, color: null },
       }),
     ]
+
+    // The store holds each chat's view in the window (Alpha's with its chat tab).
+    const seeded = windowViewsOf(records, { active: 'w1', windowId: 'win1' })
+    useWorkspaceStore.setState(seeded)
+    const workspaces = seeded.workspaces as Workspace[]
 
     const noop = () => {}
     const props = {

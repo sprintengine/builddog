@@ -7,6 +7,8 @@ import { JSDOM } from 'jsdom'
 import type { ExtensionsSurfaceTarget } from './extensions/extensionsSurfaceTarget'
 import { test, vi } from 'vitest'
 import { adoptExtensionsDouble } from '../../../studio/extensions.double'
+import { chatViewOfWorkspace } from '../../../store/windowChatViews'
+import { windowViewsOf, type SeedRecord } from '../../../utils/windowViews.test-helper'
 
 // What the window's Studio is extended with: answered from this test's own stand-in for the window.
 vi.mock('../../../studio/extensions', () => import('../../../studio/extensions.double'))
@@ -299,14 +301,13 @@ test('globalDoorsIntegration', async () => {
     // The project world the sections below read: three projects open, the first
     // of them active.
     useWorkspaceStore.setState({
-      workspaces: [
+      ...windowViewsOf([
         {
           id: 'w-mc',
           name: 'sprintengine',
           mode: 'standard',
           folderPath: sprintengine,
           agents: {},
-          openFiles: [],
           createdAt: 1,
         },
         {
@@ -315,12 +316,10 @@ test('globalDoorsIntegration', async () => {
           mode: 'standard',
           folderPath: multiauth,
           agents: {},
-          openFiles: [],
           createdAt: 2,
         },
-        { id: 'w-mm', name: 'mobile', mode: 'standard', folderPath: mobile, agents: {}, openFiles: [], createdAt: 3 },
-      ],
-      activeWorkspaceId: 'w-mc',
+        { id: 'w-mm', name: 'mobile', mode: 'standard', folderPath: mobile, agents: {}, createdAt: 3 },
+      ] as SeedRecord[]),
       activeGlobalSurface: null,
     } as never)
 
@@ -335,7 +334,7 @@ test('globalDoorsIntegration', async () => {
     // First run proper: nothing pointed at, and no project open — so there is no
     // attached system either. Anything less is not the empty state.
     const residentWorkspaces = useWorkspaceStore.getState().workspaces
-    useWorkspaceStore.setState({ activeWorkspaceId: null } as never)
+    useWorkspaceStore.setState({ activeChat: null })
     designLibrary = []
     const designRoot = createRoot(container)
     await act(async () => {
@@ -368,8 +367,8 @@ test('globalDoorsIntegration', async () => {
     const designProjectWorkspace = residentWorkspaces.find((workspace) => workspace.folderPath === sprintengine)
     assert.ok(designProjectWorkspace, 'the fixture keeps a workspace rooted at the sprintengine project')
     useWorkspaceStore.setState({
-      activeWorkspaceId: designProjectWorkspace.id,
-    } as never)
+      activeChat: chatViewOfWorkspace(useWorkspaceStore.getState(), designProjectWorkspace.id)?.key ?? null,
+    })
     designLibrary = [
       { path: designLibraryOnlyPath, name: 'harbor', version: '1.2.0', summary: 'A cloned system.', releasedAt: null },
     ]

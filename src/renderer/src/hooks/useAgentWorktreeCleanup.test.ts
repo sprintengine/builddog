@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict'
 import { afterEach, test, vi } from 'vitest'
 
+import type { ChatView } from '../../../shared/chat-views'
+import { ownChatKey, ownChatView } from '../../../shared/chat-views.test-helper'
 import type { AgentWorktreeCleanupInput, AgentWorktreeCleanupReport } from '../../../shared/electron-api'
 
 type FakeWorkspace = {
@@ -16,13 +18,16 @@ const listeners = new Set<() => void>()
 const reclaimed: Array<[string, number | null]> = []
 const state: {
   workspaces: FakeWorkspace[]
-  activeWorkspaceId: string | null
-  workspaceWindows: Array<{ activeWorkspaceId: string | null }>
+  // A window's chats are views by key (`windowChatViews.ts`).
+  chatViews: ChatView[]
+  activeChat: string | null
+  workspaceWindows: Array<{ chats: string[]; activeChat: string | null }>
   removeWorktreeEntry: () => void
   setWorkspaceWorktreeReclaimed: (id: string, at: number | null) => void
 } = {
   workspaces: [],
-  activeWorkspaceId: null,
+  chatViews: [ownChatView('rested'), ownChatView('reading')],
+  activeChat: null,
   workspaceWindows: [],
   removeWorktreeEntry: () => {},
   setWorkspaceWorktreeReclaimed: (id, at) => {
@@ -47,7 +52,7 @@ const originalWindow = (globalThis as { window?: unknown }).window
 afterEach(() => {
   ;(globalThis as { window?: unknown }).window = originalWindow
   state.workspaces = []
-  state.activeWorkspaceId = null
+  state.activeChat = null
   reclaimed.length = 0
   listeners.clear()
   vi.useRealTimers()
@@ -156,7 +161,7 @@ test('a chat settling asks for a sweep in a minute, and again once the idle hour
 
 test('a sweep that removes a settled chat folder marks the chat, and an open one is never offered', async () => {
   state.workspaces = [worktreeChat('rested', 1), worktreeChat('reading', 1)]
-  state.workspaceWindows = [{ activeWorkspaceId: 'reading' }]
+  state.workspaceWindows = [{ chats: [ownChatKey('reading')], activeChat: ownChatKey('reading') }]
   const calls: AgentWorktreeCleanupInput[] = []
   ;(globalThis as { window?: unknown }).window = {
     api: {

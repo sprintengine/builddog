@@ -6,6 +6,7 @@ import { createWorkspaceSyncService } from '../../../main/workspace-sync-service
 import { defaultAgent } from '../../../shared/agent-state'
 import type { WorkspaceSyncCommand, WorkspaceSyncEvent } from '../../../shared/workspace-sync'
 import type { LayoutTemplate, Workspace } from '../../../shared/workspace'
+import type { ChatViewArrangement } from '../../../shared/chat-views'
 import { defaultWorkspaceWorktreeState } from './slices/worktreesSlice'
 import { terminalsDouble } from '../studio/terminals.double'
 import { testChatViewAddressing } from '../../../shared/chat-views.test-helper'
@@ -21,7 +22,7 @@ afterEach(() => vi.unstubAllGlobals())
 
 const AGENT = 'agent-0123456789abcdef'
 
-function workspace(id: string, agents: Workspace['agents']): Workspace {
+function workspace(id: string, agents: Workspace['agents']): Workspace & ChatViewArrangement {
   return {
     id,
     name: id,
@@ -31,7 +32,6 @@ function workspace(id: string, agents: Workspace['agents']): Workspace {
     agents,
     layoutModel: { global: {}, borders: [], layout: { type: 'row', children: [] } },
     worktreeState: defaultWorkspaceWorktreeState(),
-    editorState: { openFiles: [], activeFilePath: null },
     createdAt: 1,
   }
 }
@@ -161,7 +161,12 @@ test('an agent dragged out into a new chat is in that chat’s create, so main n
   assert.ok(create?.type === 'workspace.created')
   assert.equal(create.payload.workspace.agents[AGENT]?.name, 'Scout', 'the create itself carries the agent')
   assert.equal(app.registry.getRecord(id)?.agents[AGENT]?.cliSessionId, 'cli-1')
-  assert.match(JSON.stringify(app.registry.getRecord(id)?.layoutModel), new RegExp(`"agentId":"${AGENT}"`))
+  // The layout is the new chat's view's (`shared/chat-views.ts`), not its record's.
+  assert.equal(app.registry.getRecord(id) && 'layoutModel' in app.registry.getRecord(id)!, false)
+  assert.match(
+    JSON.stringify(app.bus.getSnapshot().state.chatViews.find((view) => view.chatId === id)?.layoutModel),
+    new RegExp(`"agentId":"${AGENT}"`),
+  )
   assert.deepEqual(
     app.commands.map((command) => command.type),
     ['workspace.created', 'workspace.update_agent'],

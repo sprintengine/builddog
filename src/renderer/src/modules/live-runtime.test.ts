@@ -148,12 +148,11 @@ test('live-runtime', async () => {
     ])
   }
 
-  type WorkingRootInput = Pick<Workspace, 'folderPath' | 'worktree' | 'moduleState'>
+  type WorkingRootInput = Pick<Workspace, 'folderPath' | 'worktree'>
 
   const worktreeBackedWorkspace: WorkingRootInput = {
     folderPath: '/Users/example/.sprintengine-worktrees/project/auth',
     worktree: { branch: 'agent/auth' },
-    moduleState: undefined,
   }
 
   async function testEffectiveWorkingRoot(): Promise<void> {

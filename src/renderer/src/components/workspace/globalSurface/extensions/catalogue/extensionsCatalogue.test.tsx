@@ -25,6 +25,8 @@ import {
 } from '../../../../../../../shared/skills'
 import { test, vi } from 'vitest'
 import { adoptExtensionsDouble } from '../../../../../studio/extensions.double'
+import { selectActiveWorkspaceId } from '../../../../../store/windowChatViews'
+import { windowViewsOf } from '../../../../../utils/windowViews.test-helper'
 
 // What the window's Studio is extended with: answered from this test's own stand-in for the window.
 vi.mock('../../../../../studio/extensions', () => import('../../../../../studio/extensions.double'))
@@ -917,7 +919,7 @@ test('extensionsCatalogue', async () => {
     await settle()
 
     await run('Installed with no workspace says so rather than reading as nothing installed', () => {
-      assert.equal(useWorkspaceStore.getState().activeWorkspaceId, null, 'the door is open with no workspace')
+      assert.equal(selectActiveWorkspaceId(useWorkspaceStore.getState()), null, 'the door is open with no workspace')
       assert.ok(
         text().includes('Open a workspace') || text().includes('Nothing installed yet'),
         `the Installed tab states its condition (saw: ${text().slice(0, 200)})`,
@@ -993,20 +995,18 @@ test('extensionsCatalogue', async () => {
       // A workspace to install into: without one every Install is disabled.
       // The shape the store persists (agents, openFiles), so the persist step
       // that runs on every setState has something to walk.
-      useWorkspaceStore.setState({
-        workspaces: [
+      useWorkspaceStore.setState(
+        windowViewsOf([
           {
             id: 'w-door',
             name: 'door',
             mode: 'standard',
             folderPath: '/tmp/door',
             agents: {},
-            openFiles: [],
             createdAt: 1,
-          } as unknown as ReturnType<typeof useWorkspaceStore.getState>['workspaces'][number],
-        ],
-        activeWorkspaceId: 'w-door',
-      })
+          },
+        ]),
+      )
       const installs: { sourceId: string; skillId: string }[] = []
       api.skillsInstall = async ({ sourceId, skillId }: { sourceId: string; skillId: string }) => (
         installs.push({ sourceId, skillId }),
@@ -1033,7 +1033,7 @@ test('extensionsCatalogue', async () => {
       )
       assert.ok(text().includes('Installed 1 skill.'), `the outcome is stated (saw: ${text().slice(0, 200)})`)
       delete api.skillsInstall
-      useWorkspaceStore.setState({ activeWorkspaceId: null })
+      useWorkspaceStore.setState({ activeChat: null })
       await settle()
     })
 

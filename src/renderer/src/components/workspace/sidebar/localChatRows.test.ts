@@ -5,7 +5,7 @@ import { test } from 'vitest'
 import type { Workspace } from '../../../../../shared/workspace'
 import { WINDOW_STUDIO_ROUTE } from '../../../studio/environmentStudio'
 import type { RemoteConversation } from '../remoteBand/remoteSessionsModel'
-import { localChatRows } from './localChatRows'
+import { drawnEnvironmentRows, localChatRows } from './localChatRows'
 
 // This computer's rows are the chats its own Studio lists, each drawn over the
 // window's record of it: which chats have a row, and what the row says of
@@ -75,4 +75,37 @@ test('another machine’s chats, a copy here, and a chat with no record yet have
 test('a record that already says what its row says is drawn as it is', () => {
   const same = record('a', { name: 'listed a' })
   assert.equal(localChatRows([same], [listed('a')], [])[0], same)
+})
+
+// Another environment's chat in front is the window's active view, by key:
+// its address once its environment said its id, its waiting key before.
+const environmentRow = (chatId: string, extra: Partial<RemoteConversation> = {}) =>
+  ({
+    key: `env-desk-b:${chatId}`,
+    address: `env-desk-b:${chatId}`,
+    route: 'tailnet:pair-1',
+    environmentId: 'env-desk-b',
+    workspaceId: chatId,
+    title: chatId,
+    attachedWorkspaceId: 'record-here',
+    ...extra,
+  }) as RemoteConversation
+
+test('a settled chat of another environment keeps its row while the window has it in front, by its address', () => {
+  const going = environmentRow('going')
+  const rested = environmentRow('rested', { settledAt: 1 })
+  const names = (front: string | null) => drawnEnvironmentRows([going, rested], [rested], front).map((row) => row.title)
+  assert.deepEqual(names(null), ['going'])
+  assert.deepEqual(names('env-desk-b:rested'), ['going', 'rested'])
+  // A record id here is not the chat's address: the row rests.
+  assert.deepEqual(names('record-here'), ['going'])
+  assert.deepEqual(names('env-desk-b:going'), ['going'])
+})
+
+test('a settled chat in front keeps its row by its waiting key while its environment has not said its id', () => {
+  const rested = environmentRow('rested', { key: 'tailnet:pair-1:rested', address: null, environmentId: null })
+  const names = (front: string | null) => drawnEnvironmentRows([], [rested], front).map((row) => row.title)
+  assert.deepEqual(names('waiting:tailnet:pair-1|rested'), ['rested'])
+  assert.deepEqual(names('waiting:tailnet:pair-2|rested'), [])
+  assert.deepEqual(names('record-here'), [])
 })

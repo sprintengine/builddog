@@ -1110,7 +1110,8 @@ test('useTerminalSessions', async () => {
 
     useWorkspaceStore.setState({
       workspaces: previousState.workspaces,
-      activeWorkspaceId: previousState.activeWorkspaceId,
+      chatViews: previousState.chatViews,
+      activeChat: previousState.activeChat,
     })
   }
 
@@ -1145,7 +1146,8 @@ test('useTerminalSessions', async () => {
 
     useWorkspaceStore.setState({
       workspaces: previousState.workspaces,
-      activeWorkspaceId: previousState.activeWorkspaceId,
+      chatViews: previousState.chatViews,
+      activeChat: previousState.activeChat,
     })
   }
 
@@ -1180,7 +1182,8 @@ test('useTerminalSessions', async () => {
 
     useWorkspaceStore.setState({
       workspaces: previousState.workspaces,
-      activeWorkspaceId: previousState.activeWorkspaceId,
+      chatViews: previousState.chatViews,
+      activeChat: previousState.activeChat,
     })
   }
 

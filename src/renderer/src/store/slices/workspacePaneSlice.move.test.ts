@@ -2,7 +2,8 @@ import assert from 'node:assert/strict'
 
 import { test } from 'vitest'
 
-import type { Workspace, WorkspacePaneState } from '../../../../shared/workspace'
+import type { WorkspacePaneState } from '../../../../shared/workspace'
+import { paneCarrier } from './workspacePaneSlice.test-helper'
 import { createWorkspacePaneSlice } from './workspacePaneSlice'
 
 // Dragging a pane tab to a new place: the strip keeps the order it was put in,
@@ -11,10 +12,9 @@ import { createWorkspacePaneSlice } from './workspacePaneSlice'
 const WS = 'ws-move'
 
 function carrierWith(paneState: WorkspacePaneState) {
-  const workspace = { id: WS, paneState } as unknown as Workspace
-  const carrier = { workspaces: [workspace] }
+  const carrier = paneCarrier(WS, paneState)
   const slice = createWorkspacePaneSlice((mutator) => mutator(carrier))
-  return { slice, pane: () => carrier.workspaces[0].paneState! }
+  return { slice, pane: () => carrier.chatViews[0].paneState! }
 }
 
 const THREE: WorkspacePaneState = {

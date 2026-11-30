@@ -20,6 +20,8 @@ import type {
   PanePopOutState,
 } from '../../../../../../shared/ipc/pane-popout'
 import type { Workspace, WorkspacePaneState } from '../../../../../../shared/workspace'
+import { chatViewOfWorkspace } from '../../../../store/windowChatViews'
+import { windowViewsOf, type SeedRecord } from '../../../../utils/windowViews.test-helper'
 
 const WS = 'ws-owner'
 const OTHER = 'ws-other'
@@ -95,7 +97,7 @@ async function store() {
 async function seed(paneState: WorkspacePaneState): Promise<void> {
   const useWorkspaceStore = await store()
   useWorkspaceStore.setState({
-    workspaces: [
+    ...windowViewsOf([
       { id: WS, name: 'Owner', agents: {}, paneState } as unknown as Workspace,
       {
         id: OTHER,
@@ -103,12 +105,12 @@ async function seed(paneState: WorkspacePaneState): Promise<void> {
         agents: {},
         paneState: { open: false, activeTabId: null, tabs: [] },
       } as unknown as Workspace,
-    ],
+    ] as SeedRecord[]),
   })
 }
 
 async function pane(workspaceId = WS): Promise<WorkspacePaneState | undefined> {
-  return (await store()).getState().workspaces.find((workspace) => workspace.id === workspaceId)?.paneState
+  return chatViewOfWorkspace((await store()).getState(), workspaceId)?.paneState
 }
 
 /** Mount the owner's hook, as the pane column does, for a window holding `held`. */

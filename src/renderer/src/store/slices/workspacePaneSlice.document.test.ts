@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict'
 import { test } from 'vitest'
 
-import type { Workspace, WorkspacePaneState } from '../../../../shared/workspace'
+import type { WorkspacePaneState } from '../../../../shared/workspace'
+import { paneCarrier } from './workspacePaneSlice.test-helper'
 import {
   createWorkspacePaneSlice,
   normalizeWorkspacePaneState,
@@ -15,10 +16,9 @@ import {
 const PLAN = '/Users/dev/Library/Application Support/app/conversation-plans/abc/ship-the-pane-0123456789ab.md'
 
 function carrierWith(paneState?: WorkspacePaneState) {
-  const workspace = { id: 'ws-doc', paneState } as unknown as Workspace
-  const carrier = { workspaces: [workspace] }
+  const carrier = paneCarrier('ws-doc', paneState)
   const slice = createWorkspacePaneSlice((mutator) => mutator(carrier))
-  return { slice, pane: () => carrier.workspaces[0].paneState! }
+  return { slice, pane: () => carrier.chatViews[0].paneState! }
 }
 
 test('opening a document shows it in the pane, and opening it again focuses the same tab', () => {

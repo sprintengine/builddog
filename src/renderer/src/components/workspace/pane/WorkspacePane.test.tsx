@@ -19,6 +19,8 @@ import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeAll, test, vi } from 'vitest'
 
 import type { Workspace, WorkspacePaneState } from '../../../../../shared/workspace'
+import { chatViewOfWorkspace } from '../../../store/windowChatViews'
+import { windowViewsOf, type SeedRecord } from '../../../utils/windowViews.test-helper'
 
 vi.mock('./WorkspacePaneBody', () => ({
   WorkspacePaneBody: () => null,
@@ -113,9 +115,9 @@ afterEach(() => {
 async function renderPane(paneState: WorkspacePaneState, maximised: boolean): Promise<HTMLElement> {
   const { useWorkspaceStore } = await import('../../../store/workspaceStore')
   useWorkspaceStore.setState({
-    workspaces: [
+    ...windowViewsOf([
       { id: WS, name: 'Strip', folderPath: '/Users/dev/strip', agents: {}, paneState } as unknown as Workspace,
-    ],
+    ] as SeedRecord[]),
     workspacePaneMaximised: maximised,
   })
   const { default: WorkspacePane } = await import('./WorkspacePane')
@@ -155,7 +157,7 @@ test('a new Canvas tab opened from the panel opens docked', async () => {
 
   const { useWorkspaceStore } = await import('../../../store/workspaceStore')
   const state = useWorkspaceStore.getState()
-  const pane = state.workspaces.find((workspace) => workspace.id === WS)?.paneState
+  const pane = chatViewOfWorkspace(state, WS)?.paneState
   assert.equal(pane?.tabs.filter((tab) => tab.kind === 'canvas').length, 1, 'the click made a Canvas tab')
   assert.equal(state.workspacePaneMaximised, false, 'a new Canvas tab leaves the pane docked')
 })
@@ -254,7 +256,7 @@ test('the "+" sits right after the last tab, ahead of the empty run and the pane
 
 async function paneOf() {
   const { useWorkspaceStore } = await import('../../../store/workspaceStore')
-  return useWorkspaceStore.getState().workspaces.find((workspace) => workspace.id === WS)?.paneState
+  return chatViewOfWorkspace(useWorkspaceStore.getState(), WS)?.paneState
 }
 
 function menuItem(name: string): HTMLButtonElement | null {

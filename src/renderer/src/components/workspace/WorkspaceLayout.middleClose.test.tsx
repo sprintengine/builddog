@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 
 import { JSDOM } from 'jsdom'
 import { test } from 'vitest'
+import { windowViewsOf, type SeedRecord } from '../../utils/windowViews.test-helper'
 
 test('WorkspaceLayout.middleClose: closing a tab with a middle-click does not paste the primary selection', async () => {
   // A middle-click on a tab closes it, on the auxclick that follows the
@@ -69,7 +70,7 @@ test('WorkspaceLayout.middleClose: closing a tab with a middle-click does not pa
   const tab = (id: string, name: string) => ({ type: 'tab', id, name, component: 'not-a-panel' })
   useWorkspaceStore.setState((state) => ({
     ...state,
-    workspaces: [
+    ...windowViewsOf([
       {
         id: 'w1',
         name: 'Alpha',
@@ -84,7 +85,7 @@ test('WorkspaceLayout.middleClose: closing a tab with a middle-click does not pa
           },
         },
       },
-    ] as never,
+    ] as SeedRecord[]),
   }))
 
   const container = dom.window.document.createElement('div')

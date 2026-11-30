@@ -6,6 +6,9 @@ import type { WorkspaceSyncEvent, WorkspaceSyncSnapshot } from '../../../shared/
 import type { MeshConversationChange } from '../../../shared/tailnet-mesh'
 import type { WorkspaceLifecycleIntent } from '../../../shared/workspace-lifecycle'
 import type { LocalChatAnswer } from './localChatRecord'
+import { viewOfRecord } from '../../../shared/chat-views'
+import { ownChatKey, ownChatView, testChatViewAddressing } from '../../../shared/chat-views.test-helper'
+import { windowChatView } from './windowChatViews'
 
 // A window's Settle, Snooze, Star, colour, Auto-settle and rename land on the
 // row at once and are asked of the chat's own Studio by its `conversation.*`
@@ -34,8 +37,8 @@ function windowState(): WorkspaceWindowState {
   return {
     id: 'A',
     kind: 'primary',
-    workspaceIds: ['ws-1', 'ws-2'],
-    activeWorkspaceId: 'ws-2',
+    chats: [ownChatKey('ws-1'), ownChatKey('ws-2')],
+    activeChat: ownChatKey('ws-2'),
     bounds: null,
     isMaximized: false,
     displayId: null,
@@ -63,7 +66,7 @@ beforeAll(async () => {
   }
   const snapshot: WorkspaceSyncSnapshot = {
     sequence: 0,
-    state: { workspaces: [], activeWorkspaceId: null, primaryWorkspaceWindowId: 'A', workspaceWindows: [] },
+    state: { workspaces: [], chatViews: [], activeChat: null, primaryWorkspaceWindowId: 'A', workspaceWindows: [] },
   }
   Object.defineProperty(globalThis, 'window', {
     value: {
@@ -88,7 +91,8 @@ beforeAll(async () => {
   await new Promise<void>((resolve) => setTimeout(resolve, 10))
   store.useWorkspaceStore.setState({
     workspaces: [workspace('ws-1', { lastTerminalActivityAt: 500, lastUserMessageAt: 400 }), workspace('ws-2')],
-    activeWorkspaceId: 'ws-2',
+    chatViews: [windowChatView(ownChatView('ws-1')), windowChatView(ownChatView('ws-2'))],
+    activeChat: ownChatKey('ws-2'),
     primaryWorkspaceWindowId: 'A',
     workspaceWindows: [windowState()],
     workspaceRegistryEmptyState: null,
@@ -186,15 +190,15 @@ test('opening a snoozed chat wakes it on its Studio, not by a registry patch', a
 // A record this window keeps of another machine's chat is woken by its
 // address row, on that machine (`openRemoteSession`), not here.
 test("opening a record of another machine's chat asks no wake of it here", async () => {
+  const copy = workspace('ws-copy', {
+    snoozedUntil: Date.now() + 3_600_000,
+    environment: { kind: 'ssh', id: 'build-box', label: 'build-box' },
+  } as Partial<Workspace>)
+  const copyView = viewOfRecord(copy, ownChatView('ws-copy'), 1, testChatViewAddressing())
   store.useWorkspaceStore.setState((s) => ({
-    workspaces: [
-      ...s.workspaces,
-      workspace('ws-copy', {
-        snoozedUntil: Date.now() + 3_600_000,
-        environment: { kind: 'ssh', id: 'build-box', label: 'build-box' },
-      } as Partial<Workspace>),
-    ],
-    workspaceWindows: s.workspaceWindows.map((w) => ({ ...w, workspaceIds: [...w.workspaceIds, 'ws-copy'] })),
+    workspaces: [...s.workspaces, copy],
+    chatViews: [...s.chatViews, windowChatView(copyView)],
+    workspaceWindows: s.workspaceWindows.map((w) => ({ ...w, chats: [...w.chats, copyView.key] })),
   }))
   rested.length = 0
   dispatched.length = 0

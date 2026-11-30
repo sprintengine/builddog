@@ -6,6 +6,8 @@ import type { PullRequestsChanged, StudioPullRequests } from '../../../../server
 import { installRenderCounter } from '../../../../../tests/render-counter'
 import { installStudioLoopback } from '../../../../../tests/studio-chat-loopback'
 import { terminalsDouble } from '../../studio/terminals.double'
+import { activeWorkspaceIdOfWindow } from '../../store/windowChatViews'
+import { windowViewsOf, type SeedRecord } from '../../utils/windowViews.test-helper'
 
 vi.mock('../../studio/terminals', () => import('../../studio/terminals.double'))
 
@@ -148,9 +150,8 @@ async function mountSidebar() {
   const { residentAgentWorkspaceIds } = await import('../../utils/workspaceResidency')
   const { stableRecord, stableSet } = await import('./stableRowSlices')
   type SidebarProps = Parameters<typeof WorkspaceSidebar>[0]
-  type Workspace = SidebarProps['workspaces'][number]
 
-  const workspaces = Array.from(
+  const seedRecords = Array.from(
     { length: ROWS },
     (_, index) =>
       ({
@@ -180,20 +181,14 @@ async function mountSidebar() {
             ],
           },
         },
-      }) as unknown as Workspace,
+      }) as SeedRecord,
   )
+  // Each chat's view in the window, the first in front.
+  const seeded = windowViewsOf(seedRecords, { active: workspaceId(0), windowId: 'win1' })
   useWorkspaceStore.setState({
-    workspaces,
-    activeWorkspaceId: workspaceId(0),
-    workspaceWindows: [
-      {
-        id: 'win1',
-        workspaceIds: workspaces.map((workspace) => workspace.id),
-        activeWorkspaceId: workspaceId(0),
-        lastFocusedAt: NOW,
-      },
-    ],
-  } as never)
+    ...seeded,
+    workspaceWindows: seeded.workspaceWindows.map((windowState) => ({ ...windowState, lastFocusedAt: NOW })),
+  })
 
   const noop = () => {}
   const NO_SESSIONS: readonly never[] = []
@@ -214,8 +209,11 @@ async function mountSidebar() {
   // The manager's derivations of the sidebar's props, as it makes them.
   function Host() {
     const storeWorkspaces = useWorkspaceStore(useShallow((s) => selectWorkspaceManagerWorkspaces(s.workspaces)))
-    const activeId = useWorkspaceStore(
-      (s) => s.workspaceWindows.find((windowState) => windowState.id === 'win1')?.activeWorkspaceId ?? null,
+    const activeId = useWorkspaceStore((s) =>
+      activeWorkspaceIdOfWindow(
+        s,
+        s.workspaceWindows.find((windowState) => windowState.id === 'win1'),
+      ),
     )
     const conversationSessions = useConversationSessions()
     const terminalSessions = useTerminalSessions()

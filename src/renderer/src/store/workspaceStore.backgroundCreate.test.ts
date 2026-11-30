@@ -4,7 +4,9 @@ import { createWorkspaceRegistryService } from '../../../main/workspace-registry
 import { createInMemoryWorkspaceRegistryStore } from '../../../main/workspace-registry-store'
 import { createWorkspaceSyncService } from '../../../main/workspace-sync-service'
 import type { WorkspaceSyncCommand, WorkspaceSyncEvent } from '../../../shared/workspace-sync'
-import type { LayoutTemplate, Workspace } from '../../../shared/workspace'
+import type { LayoutTemplate, Workspace, WorkspaceWindowState } from '../../../shared/workspace'
+import type { ChatView, ChatViewArrangement } from '../../../shared/chat-views'
+import { activeWorkspaceIdOfWindow, selectActiveWorkspaceId, workspaceIdsOfWindow } from './windowChatViews'
 import { defaultWorkspaceWorktreeState } from './slices/worktreesSlice'
 import { terminalsDouble } from '../studio/terminals.double'
 import { testChatViewAddressing } from '../../../shared/chat-views.test-helper'
@@ -18,7 +20,7 @@ vi.mock('../studio/terminals', () => import('../studio/terminals.double'))
 beforeEach(() => vi.resetModules())
 afterEach(() => vi.unstubAllGlobals())
 
-function workspace(id: string): Workspace {
+function workspace(id: string): Workspace & ChatViewArrangement {
   return {
     id,
     name: id,
@@ -28,7 +30,6 @@ function workspace(id: string): Workspace {
     agents: {},
     layoutModel: { global: {}, borders: [], layout: { type: 'row', children: [] } },
     worktreeState: defaultWorkspaceWorktreeState(),
-    editorState: { openFiles: [], activeFilePath: null },
     createdAt: 1,
   }
 }
@@ -84,8 +85,16 @@ async function harness(seed: string[]) {
   return { store, bus, commands }
 }
 
-const windowActive = (state: { workspaceWindows: Array<{ id: string; activeWorkspaceId: string | null }> }) =>
-  state.workspaceWindows.find((candidate) => candidate.id === 'primary')?.activeWorkspaceId ?? null
+// The record of the chat the primary window shows, in main's state or this window's.
+const windowActive = (state: {
+  workspaces: readonly Workspace[]
+  chatViews: readonly ChatView[]
+  workspaceWindows: readonly WorkspaceWindowState[]
+}) =>
+  activeWorkspaceIdOfWindow(
+    state,
+    state.workspaceWindows.find((candidate) => candidate.id === 'primary'),
+  )
 
 test('a chat created without activating joins the window and leaves its chat in front, everywhere', async () => {
   const app = await harness(['open'])
@@ -95,8 +104,13 @@ test('a chat created without activating joins the window and leaves its chat in 
   const id = app.store.getState().addWorkspace(template, { windowId: 'primary', activate: false })
   const local = app.store.getState()
   assert.equal(windowActive(local), 'open', 'the window still shows the chat it had')
-  assert.equal(local.activeWorkspaceId, 'open')
-  assert.ok(local.workspaceWindows.find((candidate) => candidate.id === 'primary')?.workspaceIds.includes(id))
+  assert.equal(selectActiveWorkspaceId(local), 'open')
+  assert.ok(
+    workspaceIdsOfWindow(
+      local,
+      local.workspaceWindows.find((candidate) => candidate.id === 'primary'),
+    ).includes(id),
+  )
 
   await vi.waitFor(() => assert.ok(app.bus.getSnapshot().state.workspaces.some((candidate) => candidate.id === id)))
   const create = app.commands.find((command) => command.type === 'workspace.created')
