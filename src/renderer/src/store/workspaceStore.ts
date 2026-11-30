@@ -284,7 +284,7 @@ export interface WorkspaceStore
   applyChatViewClosedEvent: (apply: ChatViewClosedApply) => void
   openWorkspaceInWindow: (windowId: WorkspaceWindowId, workspaceId: WorkspaceId) => Promise<boolean>
   openChatInWindow: WorkspacesSlice['openChatInWindow']
-  closeChatInWindow: (workspaceId: WorkspaceId) => void
+  closeChatAtAddress: WorkspacesSlice['closeChatAtAddress']
   forgetFolder: (folderPath: string) => void
   setWorkspaceHighlight: (id: WorkspaceId, highlight: Partial<WorkspaceHighlight>) => void
   clearWorkspaceHighlight: (id: WorkspaceId) => void

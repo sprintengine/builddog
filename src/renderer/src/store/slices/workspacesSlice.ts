@@ -337,8 +337,8 @@ interface WorkspacesSliceActions {
     chat: Pick<ChatView, 'chatId' | 'route' | 'environmentId'>,
     options?: { activate?: boolean; newWindow?: true },
   ) => Promise<WorkspaceId | null>
-  /** Take a chat's view out of its window (`chat_view.close`), by the layer it is. */
-  closeChatInWindow: (workspaceId: WorkspaceId) => void
+  /** Take a chat's view out of its window (`chat_view.close`), by its address; nothing when no window holds it. */
+  closeChatAtAddress: (chat: Pick<ChatView, 'chatId' | 'route' | 'environmentId'>) => void
   setWorkspaceHighlight: (id: WorkspaceId, highlight: Partial<WorkspaceHighlight>) => void
   clearWorkspaceHighlight: (id: WorkspaceId) => void
   /**
@@ -665,7 +665,11 @@ function viewAtAddress(
   chat: Pick<ChatView, 'chatId' | 'route' | 'environmentId'>,
 ): WindowChatView | undefined {
   const found = chatViewToOpen(state, chat, windowAddressing(state))
-  return state.chatViews.find((view) => view.key === found.key)
+  // A view the registry placed by an id this window's list does not know yet is the same chat's.
+  return (
+    state.chatViews.find((view) => view.key === found.key) ??
+    state.chatViews.find((view) => view.route === chat.route && view.chatId === chat.chatId)
+  )
 }
 
 /** Move every mention of view key `from` to `to` (a guess the registry answered differently). */
@@ -1278,9 +1282,9 @@ export function createWorkspacesSlice(
       return layerIdOfChatView(state, view)
     },
 
-    closeChatInWindow: (workspaceId) => {
-      const chat = chatViewOfWorkspace(getState(), workspaceId)?.key
-      if (chat) void workspaceSyncClient.dispatchCloseChatView(chat)
+    closeChatAtAddress: (chat) => {
+      const view = viewAtAddress(getState(), chat)
+      if (view) void workspaceSyncClient.dispatchCloseChatView(view.key)
     },
 
     // A star and a colour are the person's marks on the record, reported as
