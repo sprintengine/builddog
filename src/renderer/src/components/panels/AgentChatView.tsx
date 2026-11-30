@@ -12,7 +12,7 @@
 // node-level coverage without rendering.
 
 import { parseMachinePath } from '../../../../shared/machine-paths'
-import { isWslHostId, workspaceHostIdOf, wslHostId } from '../../../../shared/execution-host'
+import { isWslHostId } from '../../../../shared/execution-host'
 import { withoutStudioNoticePrefix } from '../../../../shared/studio-notice'
 import { limitResetSendAt } from '../../../../shared/scheduled-messages'
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
@@ -61,7 +61,7 @@ import {
   sortFiles,
   type DroppedFiles,
 } from '../../utils/imageFileTransfer'
-import { attachedFileName, attachedFilesOf, workspaceRunsHere } from '../../utils/attachedFiles'
+import { attachedFileName, attachedFilesOf, chatRunsHere } from '../../utils/attachedFiles'
 import {
   attachmentCountLabel,
   attachmentPreviewUrl,
@@ -130,7 +130,9 @@ import {
 } from './agentChat/conversationTransport'
 import { useEnvironmentConversationTransport } from './agentChat/environmentChat'
 import { useListedChat, type ListedChatInput } from './agentChat/listedChat'
-import type { PaneChat } from './agentChat/paneChat'
+import { chatHostIdOf, chatServerOpensPullRequests, type PaneChat } from './agentChat/paneChat'
+import { parseEnvironmentRoute } from '../../../../../packages/studio-protocol/src/environment'
+import { remoteProjectName } from '../workspace/sidebar/folderGroups'
 import { ChatViewErrorBoundary } from './agentChat/ChatViewErrorBoundary'
 import type { ChatCommandSource } from './agentChat/chatServices'
 import { chatSignInProviderId, openCliSignInTerminal, wslSignInRuntimes } from './agentChat/cliSignIn'
@@ -652,13 +654,13 @@ function ConversationChatBodyAt({
   // the settings does not render the chat again.
   const followUpBehavior = useWorkspaceStore((s) => s.appSettings.followUpBehavior)
   const hostSettings = useWorkspaceStore((s) => s.appSettings.hosts)
-  // A chat in a workspace on a WSL machine runs that machine's `claude`. One
-  // that records no machine runs where its folder defaults to, as the router
-  // and Studio's git read it (owner ruling 2026-10-03).
-  const workspaceHostId = workspace ? workspaceHostIdOf(workspace) : undefined
+  // A chat in a WSL distribution runs that distribution's `claude`. One on
+  // the window's own Studio runs where its folder defaults to, as the router
+  // and Studio's git read it (owner ruling 2026-10-03). Read off its address.
+  const chatHostId = chatHostIdOf(transport.environment.route, workspace?.folderPath)
   const cliRuntimes = useMemo(
-    () => conversationCliRuntimesFor(appCliRuntimes, workspaceHostId, hostSettings),
-    [appCliRuntimes, workspaceHostId, hostSettings],
+    () => conversationCliRuntimesFor(appCliRuntimes, chatHostId, hostSettings),
+    [appCliRuntimes, chatHostId, hostSettings],
   )
   const conversation = agent.conversation
   const label = agent.name ?? agentId
@@ -675,6 +677,11 @@ function ConversationChatBodyAt({
   // machine by its name, the window's own Studio as Studio.
   const environment = transport.environment
   const serverName = environment.label ?? WINDOW_STUDIO_NAME
+  // Its folder and project on the environment that holds it, where that is
+  // not the window's own Studio (whose chats the sidebar's groups name): as
+  // that environment lists it, else its record's folder.
+  const chatFolder = binding.listed?.folder ?? workspace?.folderPath ?? null
+  const chatProject = environment.route ? remoteProjectName(chatFolder, environment.label ?? '') : null
 
   const [localReadiness, setReadiness] = useState<ChatReadiness>({ kind: 'loading' })
   // A transport that decides readiness itself (a remote link) replaces this
@@ -2839,17 +2846,11 @@ function ConversationChatBodyAt({
   // A chat on an SSH machine signs in there, whichever CLI it runs (phase 8).
   // With the SSH machines preview off, such a chat has nowhere to sign in:
   // this computer's CLI is not the one the chat runs.
-  const machineId = useWorkspaceStore((state) => {
-    const environment = state.workspaces.find((workspace) => workspace.id === workspaceId)?.environment
-    return environment?.kind === 'ssh' ? environment.id : null
-  })
+  const chatRoute = environment.route ? parseEnvironmentRoute(environment.route) : null
+  const machineId = chatRoute?.kind === 'ssh' ? chatRoute.machine : null
   // A chat in a WSL distribution signs in there, in a terminal this PC's
   // Studio opens in the distribution: the distribution's own Studio has none.
-  const wslSignInHostId = useWorkspaceStore((state) => {
-    const environment = state.workspaces.find((workspace) => workspace.id === workspaceId)?.environment
-    if (environment?.kind === 'wsl') return wslHostId(environment.id)
-    return isWslHostId(workspaceHostId) ? workspaceHostId : null
-  })
+  const wslSignInHostId = isWslHostId(chatHostId) ? chatHostId : null
   const sshMachinesOn = window.api?.sshMachinesEnabled === true
   const signInProviderId = chatSignInProviderId({
     providerId: conversation?.providerId,
@@ -3288,9 +3289,6 @@ function ConversationChatBodyAt({
   // A chat followed from a paired machine is exported from its transcript
   // there, read back to its first page as Replay reads it, with what that
   // machine lists about it; its pictures stay there and are named.
-  const remoteOrigin = useWorkspaceStore(
-    (s) => s.workspaces.find((candidate) => candidate.id === workspaceId)?.remoteOrigin ?? null,
-  )
   const remoteExportSourceRef = useRef<() => Promise<ChatExportSource>>(async () => {
     throw new Error('This chat could not be read.')
   })
@@ -3303,10 +3301,10 @@ function ConversationChatBodyAt({
       // The pictures stay on that machine: named in the export, not drawn.
       attachments: {},
       title: label,
-      project: remoteOrigin?.workspaceName ?? null,
+      project: chatProject,
       providerId: conversation?.providerId || null,
       modelId: conversation?.modelId || null,
-      workspaceRoot: remoteOrigin?.workspaceRoot ?? '',
+      workspaceRoot: chatFolder ?? '',
     }
   }
   const exportable = chatExportSupported()
@@ -3494,7 +3492,7 @@ function ConversationChatBodyAt({
   // Anywhere else a file is typed as its path.
   const filesEnabled =
     ready &&
-    ((shellReach.dragPaths && workspaceRunsHere(binding.workspace)) ||
+    ((shellReach.dragPaths && chatRunsHere(environment)) ||
       (clientSupports('drag-paths') && transport.capabilities.attachFiles))
 
   // The inventory is the window's own Studio's, for the chat's folder on any
@@ -4376,16 +4374,15 @@ function ConversationChatBodyAt({
   // "Create PR" is asked of the server the chat runs on, which does every
   // step in the chat's own checkout there (owner ruling 2026-10-18), where it
   // serves it and this client may drive the chat. A chat on WSL or an SSH
-  // machine routed through this desktop has no checkout its Studio reads
-  // (design-wsl-ssh-direct).
+  // machine opens none from here (design-wsl-ssh-direct), read off its address.
   const pullRequestHost = useMemo(
     () =>
-      transport.capabilities.hostPullRequests && operate && workspaceRunsHere(binding.workspace)
+      transport.capabilities.hostPullRequests && operate && chatServerOpensPullRequests(transport.environment.route)
         ? (transport.pullRequestHost?.(chatKey) ?? null)
         : null,
     // The capability is read off the transport each render; a host is made for the chat.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [transport, transport.capabilities.hostPullRequests, operate, binding.workspace, chatKey],
+    [transport, transport.capabilities.hostPullRequests, operate, chatKey],
   )
   // A turn ending moves the transcript's shape, and a token never does: read
   // when the shape moves, not on every streamed frame, which scanned back over
@@ -4472,6 +4469,7 @@ function ConversationChatBodyAt({
     modelLabel: currentModelLabel,
     machine: stripFacts.machine,
     environmentLabel: environment.label,
+    project: chatProject,
     branch: stripFacts.branch,
     changes: stripFacts.changes,
     pullRequests: conversationPullRequests,

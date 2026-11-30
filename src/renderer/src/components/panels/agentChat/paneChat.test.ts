@@ -75,3 +75,22 @@ test('what opens beside a chat is read off its address, for all four kinds', () 
     terminal: null,
   })
 })
+
+test("a chat's CLI host is read off its address: a distribution's for a WSL chat, its folder's for this computer's", async () => {
+  const { chatHostIdOf } = await import('./paneChat')
+  expect(chatHostIdOf('wsl:Ubuntu', '/home/dev/app')).toBe('wsl:Ubuntu')
+  expect(chatHostIdOf(null, '/Users/dev/app')).toBe('local')
+  expect(chatHostIdOf('local', '/Users/dev/app')).toBe('local')
+  expect(chatHostIdOf(null, '\\\\wsl.localhost\\Ubuntu\\home\\dev\\app')).toBe('wsl:Ubuntu')
+  // A chat on another machine runs that machine's own.
+  expect(chatHostIdOf('ssh:m1', '/srv/app')).toBeUndefined()
+  expect(chatHostIdOf('tailnet:c1', null)).toBeUndefined()
+})
+
+test("Create PR is asked of this computer's and a paired desktop's server, by the chat's address", async () => {
+  const { chatServerOpensPullRequests } = await import('./paneChat')
+  expect(chatServerOpensPullRequests(null)).toBe(true)
+  expect(chatServerOpensPullRequests('tailnet:c1')).toBe(true)
+  expect(chatServerOpensPullRequests('ssh:m1')).toBe(false)
+  expect(chatServerOpensPullRequests('wsl:Ubuntu')).toBe(false)
+})

@@ -51,6 +51,12 @@ export type ChatPanelFacts = {
    * over there. Null for the window's own.
    */
   environmentLabel: string | null
+  /**
+   * The chat's project on the environment that holds it, where that is not
+   * the window's own Studio (whose chats the sidebar's groups name); null for
+   * the window's own.
+   */
+  project: string | null
   branch: ChatPanelBranch | null
   changes: ChatPanelChanges | null
   pullRequests: readonly BranchPullRequest[]

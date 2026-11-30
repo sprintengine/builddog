@@ -52,3 +52,17 @@ test('a path’s name is its last segment, whichever separator it uses', () => {
   expect(attachedFileName('C:\\Users\\dev\\deck.pptx')).toBe('deck.pptx')
   expect(attachedFileName('/Users/dev/Reports/')).toBe('Reports')
 })
+
+test('a file is a card where the chat runs on this computer, read off its address, not its record', async () => {
+  const { chatRunsHere } = await import('./attachedFiles')
+  expect(chatRunsHere(null)).toBe(true)
+  expect(chatRunsHere({ route: null })).toBe(true)
+  expect(chatRunsHere({ route: 'local' })).toBe(true)
+  // Another environment's chat reads no file off this disk by its path.
+  expect(chatRunsHere({ route: 'ssh:m1' })).toBe(false)
+  expect(chatRunsHere({ route: 'wsl:Ubuntu' })).toBe(false)
+  expect(chatRunsHere({ route: 'tailnet:c1' })).toBe(false)
+  // Nor does a terminal chat of this computer whose agents run in WSL.
+  expect(chatRunsHere(null, 'wsl:Ubuntu')).toBe(false)
+  expect(chatRunsHere(null, 'local')).toBe(true)
+})
