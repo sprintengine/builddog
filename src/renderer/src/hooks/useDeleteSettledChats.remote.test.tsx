@@ -163,6 +163,38 @@ test('a paired machine’s settled chat is deleted there after the person confir
   await act(async () => root.unmount())
 })
 
+test('a chat its machine says is gone already leaves this desktop’s windows too', async () => {
+  api({ c1: { gone: true, worktrees: [] } })
+  const closed = vi.spyOn(workspaceSyncClient, 'dispatchCloseChatView').mockResolvedValue(undefined)
+  useWorkspaceStore.setState({
+    chatViews: [
+      {
+        key: 'env-mini:rw4',
+        chatId: 'rw4',
+        route: 'tailnet:c1',
+        environmentId: 'env-mini',
+        layoutModel: { global: {}, layout: { type: 'row', children: [] } },
+        layoutEditedAt: 1,
+        editorState: { openFiles: [], activeFilePath: null },
+      },
+    ],
+  })
+  const { run, root } = await mount()
+  let done: Promise<string[]> | null = null
+  await act(async () => {
+    done = run([PAIRED])
+  })
+  await settle()
+  const confirm = confirmButton()
+  if (confirm) await act(async () => confirm.click())
+  expect(await done!).toEqual(['env-mini:rw4'])
+  expect(calls.some(([what]) => what === 'delete there')).toBe(false)
+  expect(closed).toHaveBeenCalledWith('env-mini:rw4')
+  closed.mockRestore()
+  useWorkspaceStore.setState({ chatViews: [] })
+  await act(async () => root.unmount())
+})
+
 test('a chat its machine will not delete now is said so, and nothing goes', async () => {
   api({ c1: { worktrees: [], refused: 'An agent in this chat is still working.' } })
   const { run, root } = await mount()

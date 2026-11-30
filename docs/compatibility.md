@@ -1241,7 +1241,10 @@ opens only while its record is here (`no_chat_record` otherwise). It refuses an
 open into a window it does not know (`unknown_window`), unless the open says it
 makes that window (`newWindow`, Move to New Window). `chat_view.close {chat}`
 takes a view out of its window and the registry (`chat_view.closed`); a window
-does it when another machine has deleted the chat. A `workspace.created` whose
+does it when it has deleted another machine's chat there (or that machine said it was gone
+already). No signal tells a desktop that another client deleted a chat: `conversations.changed`
+only says to read a list again, and a list without a chat cannot tell a deleted chat from a
+hidden or unreadable one, so such a view stays until it is closed here. A `workspace.created` whose
 record names another machine's chat (`remoteOrigin`, the retired attach path)
 is refused (`remote_origin_retired`). A command naming a view by a key the
 registry has since changed (a waiting key it placed, or an address a window
