@@ -238,11 +238,8 @@ test('placing a route re-keys its waiting views in their window place, once; a t
   assert.deepEqual(placedWins.chatViews.find((view) => view.key === `${DESK_B}:chat-9`)?.layoutModel, LAYOUT)
   assert.deepEqual(
     placedWins.workspaceWindows.map((each) => [each.id, each.chats, each.activeChat]),
-    [
-      ['primary', [own.key, `${DESK_B}:chat-9`], `${DESK_B}:chat-9`],
-      ['w2', [], null],
-    ],
-    'the tab is never moved to the other window, and that window is not removed',
+    [['primary', [own.key, `${DESK_B}:chat-9`], `${DESK_B}:chat-9`]],
+    'the tab is never moved to the other window; R2-7: a detached window left with no chat goes, and closes',
   )
 })
 

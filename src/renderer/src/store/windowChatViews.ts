@@ -179,6 +179,21 @@ export function windowAddressing(state: {
   }
 }
 
+/**
+ * Whether a detached window has been left with no chat: the registry holds
+ * no chat in it (it drops such a window). That window closes itself, as one
+ * whose last chat moved out does, rather than show another window's chats.
+ * The primary window is never left empty this way.
+ */
+export function windowLeftEmpty(
+  state: { workspaceWindows: readonly WorkspaceWindowState[]; primaryWorkspaceWindowId: string },
+  windowId: string,
+): boolean {
+  if (windowId === state.primaryWorkspaceWindowId) return false
+  const own = state.workspaceWindows.find((windowState) => windowState.id === windowId)
+  return !own || own.chats.length === 0
+}
+
 /** This Studio's id, as the views a snapshot holds tell it: any view of its own chats. */
 export function ownEnvironmentIdOf(views: readonly ChatView[]): string | null {
   return views.find((view) => isOwnChatView(view))?.environmentId ?? null

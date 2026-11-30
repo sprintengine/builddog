@@ -16,6 +16,7 @@ import {
   selectActiveWorkspaceId,
   windowAddressing,
   windowChatView,
+  windowLeftEmpty,
   type WindowChatView,
 } from './windowChatViews'
 import type {
@@ -1735,8 +1736,13 @@ function initWorkspaceSyncClient(): void {
       applyImportedSyncEvent(() =>
         useWorkspaceStore.getState().applyWorkspaceRemovedEvent(apply.workspaceId, apply.droppedChats),
       ),
-    applyChatViewsPlaced: (apply) =>
-      applyImportedSyncEvent(() => useWorkspaceStore.getState().applyChatViewsPlacedEvent(apply)),
+    applyChatViewsPlaced: (apply) => {
+      applyImportedSyncEvent(() => useWorkspaceStore.getState().applyChatViewsPlacedEvent(apply))
+      // A detached window the place left with no chat closes, as one whose
+      // last chat moved out does (`windowLeftEmpty`).
+      if (windowLeftEmpty(useWorkspaceStore.getState(), getCurrentWorkspaceWindowIdForSlice()))
+        void window.api?.windowClose?.()
+    },
     applyChatViewsForgotten: (apply) =>
       applyImportedSyncEvent(() => useWorkspaceStore.getState().applyChatViewsForgottenEvent(apply)),
     applyChatViewOpened: (apply) =>

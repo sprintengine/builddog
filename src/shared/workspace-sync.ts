@@ -751,7 +751,9 @@ export function applyChatViewPlacement(
   }
   const topChanged = state.activeChat === null ? undefined : change(state.activeChat)
   if (topChanged) state.activeChat = topChanged.address
-  normalizeWorkspaceAssignments(state, timestamp, { keepEmptyWindows: true })
+  // A detached window left with no chat goes, as one whose last chat moved
+  // out does; its window closes itself (`windowLeftEmpty`).
+  normalizeWorkspaceAssignments(state, timestamp)
 }
 
 /**
@@ -969,12 +971,8 @@ function workspaceFolderKey(value: string | null | undefined): string | null {
  * window does not hold falls to its first. Every reducer ends here, so the
  * windows always read the same way they did at a load.
  */
-function normalizeWorkspaceAssignments(
-  state: ViewArrangementState,
-  timestamp: number,
-  options: { keepEmptyWindows?: boolean } = {},
-): void {
-  const primaryWindow = normalizeWindowChats(state, timestamp, options)
+function normalizeWorkspaceAssignments(state: ViewArrangementState, timestamp: number): void {
+  const primaryWindow = normalizeWindowChats(state, timestamp)
   if (state.activeChat && !state.chatViews.some((view) => view.key === state.activeChat)) {
     state.activeChat = primaryWindow.activeChat
   }
@@ -989,8 +987,6 @@ function normalizeWorkspaceAssignments(
 export function normalizeWindowChats(
   state: Pick<WorkspaceSyncState, 'chatViews' | 'workspaceWindows' | 'primaryWorkspaceWindowId'>,
   timestamp: number,
-  /** Keep a window left with no chat (a place, which never removes a window). */
-  options: { keepEmptyWindows?: boolean } = {},
 ): WorkspaceWindowState {
   const views = new Set(state.chatViews.map((view) => view.key))
   const assigned = new Set<ChatViewKey>()
@@ -1018,10 +1014,9 @@ export function normalizeWindowChats(
   if (primaryWindow.activeChat && !primaryWindow.chats.includes(primaryWindow.activeChat)) {
     primaryWindow.activeChat = primaryWindow.chats[0] ?? null
   }
-  if (!options.keepEmptyWindows)
-    state.workspaceWindows = state.workspaceWindows.filter(
-      (windowState) => windowState.kind === 'primary' || windowState.chats.length > 0,
-    )
+  state.workspaceWindows = state.workspaceWindows.filter(
+    (windowState) => windowState.kind === 'primary' || windowState.chats.length > 0,
+  )
   return primaryWindow
 }
 
