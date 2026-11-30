@@ -6735,6 +6735,7 @@ export const en = {
     },
     // src/renderer/src/components/workspace/WorkspaceLayout.tsx
     workspaceLayout: {
+      noAgentListedYet: (machineName: unknown) => `${machineName} lists no agent in this chat yet.`,
       panelUnavailable: 'Panel unavailable',
       itsFeatureMayBeOff: 'Its feature may be off, or the tab is out of date.',
       on: (name: unknown) => `On ${name}`,

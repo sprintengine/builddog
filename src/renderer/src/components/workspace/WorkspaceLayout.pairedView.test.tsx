@@ -360,6 +360,44 @@ test('a chat its machine lists only after it is drawn takes its agents then, nev
   assert.equal(newChatOpened(), 0)
 })
 
+test("closing the last tab of another machine's chat brings its listed agent's tab back; with none listed, a New chat door", async () => {
+  listed.agents = [{ agentId: 'agent-1', name: 'Otter' }]
+  cleanups.push(() => {
+    listed.agents = []
+  })
+  const { newChatOpened, layerId } = await mount({
+    layoutModel: layoutOf([]),
+    remoteOrigin: origin(),
+    neverLaidOut: true,
+    recordless: true,
+  })
+  const { modelRegistry, flexlayout, React } = modules
+  const [tab] = savedTabs(layerId)
+  assert.ok(tab)
+  React.act(() => {
+    modelRegistry.getModel(layerId)!.doAction(flexlayout.Actions.deleteTab(tab.id))
+  })
+  await settle()
+  assert.deepEqual(
+    savedTabs(layerId).map((each) => [each.component, each.config?.agentId]),
+    [['agent', 'agent-1']],
+    'its agent is back, not a blank layer',
+  )
+  // Its machine lists no agent now: closing the tab leaves a door to New chat, not nothing.
+  React.act(() => {
+    listed.agents = []
+    for (const listener of listed.listeners) listener()
+  })
+  await settle()
+  const [again] = savedTabs(layerId)
+  React.act(() => {
+    modelRegistry.getModel(layerId)!.doAction(flexlayout.Actions.deleteTab(again!.id))
+  })
+  await settle()
+  assert.ok(dom.window.document.querySelector('[data-listed-floor-door]'), 'the New chat door')
+  assert.equal(newChatOpened(), 0, 'no blank New chat tab over it')
+})
+
 test('a local workspace still lands on New chat when it is empty', async () => {
   const { newChatOpened } = await mount({ layoutModel: layoutOf([]), remoteOrigin: null })
 

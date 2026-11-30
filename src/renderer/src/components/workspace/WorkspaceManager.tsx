@@ -5230,6 +5230,7 @@ export default function WorkspaceManager() {
     window.api.platform !== 'darwin' && clientSupports('app-menu') ? MENU_BAR_ITEMS : NO_MENUBAR_ITEMS
   const sidebarRevealFolder = useStableCallback(handleRevealFolder)
   const sidebarOpenRemoteSession = useStableCallback(openRemoteSession)
+  const openNewChatFromLayer = useStableCallback(() => openNewChatPanel())
   const isFullScreen = windowState.isFullScreen
   // Wider than its own measure only where the traffic lights would straddle its
   // edge: collapsed, on a windowed Mac, at a desktop width (appRailWidth). A
@@ -5556,6 +5557,8 @@ export default function WorkspaceManager() {
                               // offering it on a background layer would open a tab in a
                               // different workspace than the strip it was clicked on.
                               onNewAgentTab={active && canOpenNewAgentTab ? openNewAgentTab : undefined}
+                              // Another machine's chat with nothing listed to open on: New chat in its project there.
+                              onNewChat={active ? openNewChatFromLayer : undefined}
                               renderNewAgentPanel={active ? renderNewAgentPanel : undefined}
                             />
                           </div>

@@ -62,7 +62,7 @@ import { rememberClosedLayoutTab } from '../../utils/recentlyClosedTabs'
 import { getHighlightSwatch } from '../../utils/highlight'
 import { resolveWorkspaceWorktree } from '../../utils/workspaceWorktree'
 import { ChatGlyph, GitBranchGlyph } from '../AppIcons'
-import { AgentPill, MachineGlyph } from '../ui'
+import { AgentPill, EmptyState as KitEmptyState, MachineGlyph, PrimaryButton } from '../ui'
 import { ViewedAgentTabLogo, ViewedAgentTabName } from '../panels/agentChat/ViewedAgentTab'
 import { useAgentFileTrail } from '../panels/useAgentFileTrail'
 import { normalizePathKey } from '../../hooks/useGitStatus'
@@ -128,6 +128,11 @@ interface Props {
   // Absent → no plus: background layers and hosts that are not agent
   // workspaces (the Automations host) do not open one.
   onNewAgentTab?: (hostTabsetId?: string) => void
+  /**
+   * New chat, from the floor of another machine's chat no record here keeps
+   * whose machine lists no agent in it: it starts on that machine's project.
+   */
+  onNewChat?: () => void
   // Renders the launch surface inside that tab. `tabId` is the node the spawn
   // retypes in place, so the terminal appears where the surface was.
   renderNewAgentPanel?: (tabId: string, agentName?: string) => React.ReactNode
@@ -460,6 +465,7 @@ function WorkspaceLayout(props: Props) {
 function WorkspaceLayoutBody({
   workspaceId,
   onNewAgentTab,
+  onNewChat,
   renderNewAgentPanel,
   conversationSessions: conversationSessionsProp = NO_CONVERSATION_SESSIONS,
 }: Props) {
@@ -1964,13 +1970,16 @@ function WorkspaceLayoutBody({
   // Another machine's chat no record here keeps opens on the agents its
   // machine lists. They may be listed after it is first drawn (a chat just
   // made there, or a list not read yet): a layout still with no tab takes
-  // them then, as the first mount would have.
+  // them then, as the first mount would have. It is the floor, not a one-shot:
+  // close its last tab and its agents come back (`isEmpty`).
   const listedAgents = useListedAgentsOfChat(opensOnListedAgents ? paneChat.environment!.route : null, paneChat.chatId)
   useEffect(() => {
     const model = modelRef.current
     if (!model || !opensOnListedAgents || countOpenTabs(model) > 0) return
     seedAgentTabs(workspaceId, listedAgents)
-  }, [listedAgents, opensOnListedAgents, workspaceId])
+  }, [isEmpty, listedAgents, opensOnListedAgents, workspaceId])
+  // With nothing listed to open on, its floor is a door to New chat, never nothing.
+  const showsListedFloorDoor = opensOnListedAgents && isEmpty && listedAgents.length === 0
 
   // An empty workspace lands on the New chat surface, not on a launcher page of
   // its own (2026-09-03). The tab the "+" opens IS that surface — same composer,
@@ -2043,6 +2052,22 @@ function WorkspaceLayoutBody({
         <AgentRevealStrip workspaceId={workspaceId} />
       </div>
       <div className="relative min-h-0 flex-1">
+        {showsListedFloorDoor ? (
+          <div className="absolute inset-0 z-[var(--z-float)]" data-listed-floor-door="">
+            <KitEmptyState
+              title={copy.workspace.workspaceLayout.noAgentListedYet(paneChat.environment?.name ?? '')}
+              {...(onNewChat
+                ? {
+                    action: (
+                      <PrimaryButton onClick={() => onNewChat()}>
+                        {copy.workspace.workspaceManager.newChat}
+                      </PrimaryButton>
+                    ),
+                  }
+                : {})}
+            />
+          </div>
+        ) : null}
         <Layout
           model={modelRef.current}
           factory={factory}
