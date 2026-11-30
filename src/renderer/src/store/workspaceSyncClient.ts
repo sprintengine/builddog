@@ -129,6 +129,15 @@ export type ChatViewsPlacedApply = { route: string; environmentId: string; creat
 /** A machine was forgotten on purpose: its views go. */
 export type ChatViewsForgottenApply = { route: string; createdAt: number }
 
+/** A chat opened in a window by the registry (`chat_view.opened`); `isCurrentWindow` when it is this one. */
+export type ChatViewOpenedApply = {
+  view: ChatView
+  windowId: WorkspaceWindowId
+  activate: boolean
+  createdAt: number
+  isCurrentWindow: boolean
+}
+
 type WorkspaceFieldsUpdatedApply = {
   workspaceId: WorkspaceId
   patch: WorkspaceFieldsPatch
@@ -181,6 +190,7 @@ export type WorkspaceSyncClientDependencies = {
   applyWorkspaceRemoved: (apply: WorkspaceRemovedApply) => void
   applyChatViewsPlaced: (apply: ChatViewsPlacedApply) => void
   applyChatViewsForgotten: (apply: ChatViewsForgottenApply) => void
+  applyChatViewOpened: (apply: ChatViewOpenedApply) => void
   /**
    * Adopt main's full registry wholesale. Used to seed the mirror at start and
    * to recover from a sequence gap the bounded replay log can no longer bridge —
@@ -255,6 +265,15 @@ export type WorkspaceSyncClient = {
   dispatchPlaceChatViews: (route: string, environmentId: string) => Promise<void>
   /** A machine was forgotten on purpose (never a route leaving a list): its views go. */
   dispatchForgetChatViews: (route: string) => Promise<void>
+  /**
+   * Open a chat in a window by its address (`chat_view.open`): the registry
+   * makes its view when there is none. Settles once the answer is applied here.
+   */
+  dispatchOpenChatView: (
+    chat: Pick<ChatView, 'chatId' | 'route' | 'environmentId'>,
+    windowId: WorkspaceWindowId,
+    activate: boolean,
+  ) => Promise<void>
   /** Ask main to change user-editable record fields (folder, memory, archive, highlight). */
   dispatchUpdateWorkspaceFields: (workspaceId: WorkspaceId, patch: WorkspaceFieldsPatch) => Promise<void>
   /** Ask main to change one agent's durable config, or `null` to remove the agent. */
@@ -540,6 +559,15 @@ export function createWorkspaceSyncClient(deps: WorkspaceSyncClientDependencies)
         break
       case 'chat_view.forgotten':
         deps.applyChatViewsForgotten({ route: event.payload.route, createdAt })
+        break
+      case 'chat_view.opened':
+        deps.applyChatViewOpened({
+          view: event.payload.view,
+          windowId: event.payload.windowId,
+          activate: event.payload.activate,
+          createdAt,
+          isCurrentWindow: event.payload.windowId === currentWindowId,
+        })
         break
     }
     lastAppliedSequence = event.sequence
@@ -875,6 +903,12 @@ export function createWorkspaceSyncClient(deps: WorkspaceSyncClientDependencies)
   const dispatchPlaceChatViews = (route: string, environmentId: string): Promise<void> =>
     dispatchCommand({ type: 'chat_view.place', payload: { route, environmentId } })
 
+  const dispatchOpenChatView = (
+    chat: Pick<ChatView, 'chatId' | 'route' | 'environmentId'>,
+    windowId: WorkspaceWindowId,
+    activate: boolean,
+  ): Promise<void> => dispatchCommand({ type: 'chat_view.open', payload: { chat, windowId, activate } })
+
   const dispatchForgetChatViews = (route: string): Promise<void> =>
     dispatchCommand({ type: 'chat_view.forget', payload: { route } })
 
@@ -938,6 +972,7 @@ export function createWorkspaceSyncClient(deps: WorkspaceSyncClientDependencies)
     dispatchUpdateChatLayout,
     dispatchPlaceChatViews,
     dispatchForgetChatViews,
+    dispatchOpenChatView,
     dispatchUpdateWorkspaceFields,
     dispatchUpdateWorkspaceAgent,
     dispatchRemoveWorkspace,
@@ -981,6 +1016,7 @@ export type WorkspaceSyncEventHandlers = {
   applyWorkspaceRemoved: (apply: WorkspaceRemovedApply) => void
   applyChatViewsPlaced: (apply: ChatViewsPlacedApply) => void
   applyChatViewsForgotten: (apply: ChatViewsForgottenApply) => void
+  applyChatViewOpened: (apply: ChatViewOpenedApply) => void
   applyRegistrySnapshot: (snapshot: WorkspaceSyncSnapshot) => void
   currentWorkspace?: (workspaceId: WorkspaceId) => (Workspace & Partial<ChatViewArrangement>) | null
   reportUnsavedWorkspace?: (workspace: Workspace, message: string) => void
@@ -1025,6 +1061,7 @@ export const workspaceSyncClient = createWorkspaceSyncClient({
   applyWorkspaceRemoved: (apply) => configuredHandlers?.applyWorkspaceRemoved(apply),
   applyChatViewsPlaced: (apply) => configuredHandlers?.applyChatViewsPlaced(apply),
   applyChatViewsForgotten: (apply) => configuredHandlers?.applyChatViewsForgotten(apply),
+  applyChatViewOpened: (apply) => configuredHandlers?.applyChatViewOpened(apply),
   applyRegistrySnapshot: (snapshot) => configuredHandlers?.applyRegistrySnapshot(snapshot),
   currentWorkspace: (workspaceId) => configuredHandlers?.currentWorkspace?.(workspaceId) ?? null,
   reportUnsavedWorkspace: (workspace, message) => configuredHandlers?.reportUnsavedWorkspace?.(workspace, message),

@@ -165,6 +165,7 @@ async function windowOn(target: ReturnType<typeof studio>) {
     applyWorkspaceRemoved: ignore,
     applyChatViewsPlaced: ignore,
     applyChatViewsForgotten: ignore,
+    applyChatViewOpened: ignore,
     applyRegistrySnapshot: (snapshot: WorkspaceSyncSnapshot) =>
       adopted.push(snapshot.state.workspaces.map((workspace) => workspace.id)),
     logDiagnostic: ignore,

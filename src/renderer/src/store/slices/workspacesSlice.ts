@@ -11,9 +11,10 @@ import {
   dropViewsOfRemovedRecords,
   forgetChatViews,
   normalizeWindowChats,
+  openChatView,
   placeChatViews,
 } from '../../../../shared/workspace-sync'
-import { viewOfRecord, type ChatView, type ChatViewKey } from '../../../../shared/chat-views'
+import { chatTargetOfRecord, viewOfRecord, type ChatView, type ChatViewKey } from '../../../../shared/chat-views'
 import {
   chatKeyOfWorkspace,
   chatViewByKey,
@@ -45,6 +46,7 @@ import { copy } from '../../../../shared/copy'
 import { releaseWorktreeEntriesOwnedBy } from './worktreesSlice'
 import {
   workspaceSyncClient,
+  type ChatViewOpenedApply,
   type ChatViewsForgottenApply,
   type ChatViewsPlacedApply,
   type WorkspaceActiveChangedApply,
@@ -309,6 +311,14 @@ interface WorkspacesSliceActions {
   /** Main removed a record: it goes, and its chat's view with it (`dropViewsOfRemovedRecords`). */
   applyWorkspaceRemovedEvent: (workspaceId: WorkspaceId, droppedChats?: readonly ChatViewKey[]) => void
   applyChatViewsForgottenEvent: (apply: ChatViewsForgottenApply) => void
+  /** The registry opened a chat in a window (`chat_view.opened`). */
+  applyChatViewOpenedEvent: (apply: ChatViewOpenedApply) => void
+  /**
+   * Open a record's chat in a window, in front: moved there when another
+   * window holds its view, and asked of the registry (`chat_view.open`) when
+   * it has none. True once its view is in that window.
+   */
+  openWorkspaceInWindow: (windowId: WorkspaceWindowId, workspaceId: WorkspaceId) => Promise<boolean>
   setWorkspaceHighlight: (id: WorkspaceId, highlight: Partial<WorkspaceHighlight>) => void
   clearWorkspaceHighlight: (id: WorkspaceId) => void
   /**
@@ -579,6 +589,37 @@ function fallBackFromRemovedActiveChat(state: WorkspacesSliceCarrier): void {
     }
   }
   state.activeChat = null
+}
+
+// The opens this window has asked and not heard back on, by window and
+// record: a gesture that both moves and selects a chat with no view asks once.
+const openingChats = new Map<string, Promise<void>>()
+
+/**
+ * Ask the registry to open a record's chat in a window (`chat_view.open`):
+ * the one way a window makes a view for a chat that has none (an SSH
+ * machine's or a WSL distribution's copy kept for no window, a record
+ * hydrated with no layout). The view arrives with the registry's answer.
+ */
+function openChatOfRecord(
+  state: WorkspacesSliceCarrier,
+  windowId: WorkspaceWindowId,
+  workspaceId: WorkspaceId,
+  activate: boolean,
+): Promise<void> {
+  const record = state.workspaces.find((workspace) => workspace.id === workspaceId)
+  if (!record) return Promise.resolve()
+  const ticket = `${windowId}\u0000${workspaceId}`
+  const pending = openingChats.get(ticket)
+  if (pending) return pending
+  const target = chatTargetOfRecord(record)
+  const environmentId = target.route === null ? null : windowAddressing(state).environmentOfRoute(target.route)
+  const opening = workspaceSyncClient
+    .dispatchOpenChatView({ ...target, environmentId }, windowId, activate)
+    .catch(() => undefined)
+    .finally(() => openingChats.delete(ticket))
+  openingChats.set(ticket, opening)
+  return opening
 }
 
 /** Move every mention of view key `from` to `to` (a guess the registry answered differently). */
@@ -873,6 +914,11 @@ export function createWorkspacesSlice(
     },
 
     moveWorkspaceToWindow: (workspaceId, targetWindowId, sourceWindowId) => {
+      // A chat with no view is opened there by the registry, which makes one.
+      if (!chatViewOfWorkspace(getState(), workspaceId)) {
+        void openChatOfRecord(getState(), targetWindowId, workspaceId, true)
+        return
+      }
       let moved: ChatViewKey | null = null
       set((state) => {
         const chat = chatViewOfWorkspace(state, workspaceId)?.key
@@ -924,6 +970,17 @@ export function createWorkspacesSlice(
       const before = getState()
       const chat = chatViewOfWorkspace(before, workspaceId)?.key
       const holder = before.workspaceWindows.find((candidate) => candidate.id === windowId)
+      if (!chat && before.workspaces.some((workspace) => workspace.id === workspaceId)) {
+        // No view yet: the registry opens the chat in this window, in front.
+        noteWorkspaceOpening(before, workspaceId)
+        set((state) => {
+          clearRoutedSurfaces(state)
+          wake = spendSnoozeOnOpening(state, workspaceId)
+        })
+        if (wake) void sendLifecycleIntent(wake, null)
+        void openChatOfRecord(getState(), windowId, workspaceId, true)
+        return
+      }
       if (chat && holder?.chats.includes(chat)) noteWorkspaceOpening(before, workspaceId)
       set((state) => {
         const windowState = state.workspaceWindows.find((candidate) => candidate.id === windowId)
@@ -1115,6 +1172,32 @@ export function createWorkspacesSlice(
         forgetChatViews(state, route, createdAt)
         normalizeWindowAssignments(state)
       }),
+
+    // The registry's open, as the registry applied it; this window's own
+    // active chat moves only when the chat opened in front here.
+    applyChatViewOpenedEvent: ({ view, windowId, activate, createdAt, isCurrentWindow }) =>
+      set((state) => {
+        const shown = state.activeChat
+        takeChatView(state, view)
+        openChatView(state, { view, windowId, activate }, createdAt)
+        state.activeChat = activate && isCurrentWindow ? view.key : shown
+        if (activate && isCurrentWindow) clearRoutedSurfaces(state)
+        normalizeWindowAssignments(state)
+      }),
+
+    openWorkspaceInWindow: async (windowId, workspaceId) => {
+      const actions = getState() as unknown as Pick<
+        WorkspacesSliceActions,
+        'moveWorkspaceToWindow' | 'setActiveWorkspaceForWindow'
+      >
+      const before = getState()
+      if (!before.workspaces.some((workspace) => workspace.id === workspaceId)) return false
+      const holder = windowOfWorkspace(before, workspaceId)
+      if (holder && holder.id !== windowId) actions.moveWorkspaceToWindow(workspaceId, windowId, holder.id)
+      actions.setActiveWorkspaceForWindow(windowId, workspaceId)
+      await openingChats.get(`${windowId}\u0000${workspaceId}`)
+      return windowOfWorkspace(getState(), workspaceId)?.id === windowId
+    },
 
     // A star and a colour are the person's marks on the record, reported as
     // every hand-edited field is: main keeps them across a restart, the other
@@ -1756,8 +1839,16 @@ export function createWorkspacesSlice(
       // it came through (`noteWorkspaceOpening`, `spendSnoozeOnOpening`).
       let wake: WorkspaceLifecycleRequest | null = null
       noteWorkspaceOpening(getState(), id)
+      // A chat with no view is opened in this window by the registry; what
+      // the window shows meanwhile stays.
+      const opening = !chatViewOfWorkspace(getState(), id) && getState().workspaces.some((w) => w.id === id)
       set((state) => {
         const chat = chatViewOfWorkspace(state, id)?.key ?? null
+        if (opening) {
+          clearRoutedSurfaces(state)
+          wake = spendSnoozeOnOpening(state, id)
+          return
+        }
         state.activeChat = chat
         // Leaving a door-routed full-page surface for a workspace (epic 1704);
         // an open modal closes with it so the workspace lands unobscured.
@@ -1773,6 +1864,7 @@ export function createWorkspacesSlice(
       // Selecting is a hand gesture, asked of the chat's Studio by the window
       // that made it — the rule `setWorkspaceSettled` follows, for the same reason.
       if (wake) void sendLifecycleIntent(wake, null)
+      if (opening) void openChatOfRecord(getState(), getCurrentWorkspaceWindowIdForSlice(), id, true)
     },
 
     setFolderPath: (id, folderPath) =>

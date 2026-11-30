@@ -11,6 +11,7 @@ import {
 import {
   chatViewsDroppedWith,
   chatViewsOfRecord,
+  chatViewToOpen,
   findChatView,
   type WorkspaceCreatedEventPayload,
 } from '../shared/workspace-sync'
@@ -401,7 +402,9 @@ export function createWorkspaceSyncService(options: WorkspaceSyncServiceOptions)
       sourceWindowId,
       sequence: nextSequence,
       createdAt: now(),
-      payload: created ? clone(created) : eventPayloadForCommand(command, state(), resolveResumeCapabilities, now, registry.addressing),
+      payload: created
+        ? clone(created)
+        : eventPayloadForCommand(command, state(), resolveResumeCapabilities, now, registry.addressing),
     } as WorkspaceSyncEvent
 
     if (!registry.applyEvent(event, actor)) {
@@ -471,6 +474,8 @@ function validateCommand(
       return validatePlace(input.payload)
     case 'chat_view.forget':
       return validateForget(input.payload)
+    case 'chat_view.open':
+      return validateOpen(input.payload)
     default:
       return reject('unknown_command_type', `Workspace sync command type "${input.type}" is not supported.`)
   }
@@ -824,6 +829,34 @@ function validateForget(payload: Record<string, unknown>): ValidationResult {
   return { ok: true, command: { type: 'chat_view.forget', payload: { route: formatEnvironmentRoute(route) } } }
 }
 
+function validateOpen(payload: Record<string, unknown>): ValidationResult {
+  const windowId = normalizeId(payload.windowId)
+  if (!windowId) return reject('invalid_window_id', 'Opening a chat requires the window it opens in.')
+  const chat = isRecord(payload.chat) ? payload.chat : null
+  const chatId = chat ? normalizeId(chat.chatId) : ''
+  if (!chat || !chatId) return reject('invalid_chat', 'Opening a chat requires its chat id.')
+  const route = chat.route === null ? null : typeof chat.route === 'string' ? parseEnvironmentRoute(chat.route) : null
+  if (chat.route !== null && !route)
+    return reject('invalid_route', 'Opening a chat requires the route it is reached by, or none for this Studio’s own.')
+  if (chat.environmentId !== null && chat.environmentId !== undefined && !isEnvironmentId(chat.environmentId))
+    return reject('invalid_environment_id', 'A chat’s environment id must be one, or null while it waits.')
+  return {
+    ok: true,
+    command: {
+      type: 'chat_view.open',
+      payload: {
+        chat: {
+          chatId,
+          route: route ? formatEnvironmentRoute(route) : null,
+          environmentId: typeof chat.environmentId === 'string' ? chat.environmentId : null,
+        },
+        windowId,
+        activate: payload.activate !== false,
+      },
+    },
+  }
+}
+
 function validateRemove(payload: Record<string, unknown>): ValidationResult {
   const workspaceId = normalizeId(payload.workspaceId)
   if (!workspaceId) return reject('invalid_workspace_id', 'Remove commands require a workspace id.')
@@ -949,6 +982,13 @@ function eventPayloadForCommand(
       cliUsesStableSessionId: caps.sessionIdFromCaller,
     }
   }
+  if (command.type === 'chat_view.open') {
+    return {
+      view: clone(chatViewToOpen(state, command.payload.chat, addressing)),
+      windowId: command.payload.windowId,
+      activate: command.payload.activate,
+    }
+  }
   if (command.type === 'workspace.remove') {
     const removed = state.workspaces.find((record) => record.id === command.payload.workspaceId)
     const remaining = { ...state, workspaces: state.workspaces.filter((record) => record !== removed) }
@@ -991,6 +1031,8 @@ function eventTypeForCommand(command: WorkspaceSyncCommand): WorkspaceSyncEventT
       return 'chat_view.placed'
     case 'chat_view.forget':
       return 'chat_view.forgotten'
+    case 'chat_view.open':
+      return 'chat_view.opened'
   }
 }
 

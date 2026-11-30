@@ -660,3 +660,77 @@ test('two records naming one address by two routes share its view: each is held 
   ])
   assert.deepEqual(service.getSnapshot().state.chatViews, [])
 })
+
+test('a chat with no view opens by its address: the registry makes its view in that window, once', () => {
+  // An SSH machine's copy kept here with no view (adopted for no window).
+  const ssh = 'env-box1-0000000000000001'
+  const copy = {
+    id: 'c-1',
+    name: 'c-1',
+    mode: 'standard',
+    folderPath: null,
+    templateId: 'solo',
+    agents: {},
+    worktreeState: { containerPath: null, entries: {}, updatedAt: null },
+    createdAt: 1,
+    environment: { kind: 'ssh', id: 'box1', label: 'build-box' },
+  } as unknown as Workspace
+  const registry = createWorkspaceRegistryService({
+    addressing: testChatViewAddressing({ 'ssh:box1': ssh }),
+    store: createInMemoryWorkspaceRegistryStore({
+      ...emptyWorkspaceRegistryFile(1),
+      revision: 1,
+      workspaces: [toWorkspaceRegistryRecord(copy, 1)],
+      chatViews: [ownView('ws-one')],
+      workspaceWindows: [
+        { ...emptyWorkspaceRegistryFile(1).workspaceWindows[0]!, chats: [k('ws-one')], activeChat: k('ws-one') },
+        {
+          ...emptyWorkspaceRegistryFile(1).workspaceWindows[0]!,
+          id: 'w2',
+          kind: 'detached',
+          chats: [],
+          activeChat: null,
+        },
+      ],
+      activeChat: k('ws-one'),
+    }),
+    now: () => 1234,
+  })
+  const service = createWorkspaceSyncService({ registry, now: () => 1234 })
+  const open = (windowId: string, activate = true) =>
+    service.dispatch({
+      sourceWindowId: 'primary',
+      command: {
+        type: 'chat_view.open',
+        payload: { chat: { chatId: 'c-1', route: 'ssh:box1', environmentId: null }, windowId, activate },
+      },
+    })
+
+  const opened = open('primary')
+  assert.equal(opened.ok, true, opened.ok ? '' : opened.reason)
+  assert.equal(opened.ok && opened.event.type, 'chat_view.opened')
+  const window = (id: string) => service.getSnapshot().state.workspaceWindows.find((each) => each.id === id)!
+  assert.deepEqual(window('primary').chats, [k('ws-one'), `${ssh}:c-1`], 'at its address, which its route answered as')
+  assert.equal(window('primary').activeChat, `${ssh}:c-1`)
+  const view = registry.getState().chatViews.find((each) => each.key === `${ssh}:c-1`)!
+  assert.deepEqual(view.layoutModel, { global: {}, layout: { type: 'row', children: [] } }, 'an empty layout')
+  assert.equal(view.layoutEditedAt, 0, "the window's first layout wins")
+
+  // Opening it in another window moves the same view; there is still one.
+  assert.equal(open('w2', false).ok, true)
+  assert.deepEqual(window('primary').chats, [k('ws-one')])
+  assert.equal(window('primary').activeChat, k('ws-one'))
+  assert.deepEqual(window('w2').chats, [`${ssh}:c-1`])
+  assert.equal(registry.getState().chatViews.filter((each) => each.chatId === 'c-1').length, 1)
+
+  // A route that does not read is refused.
+  const bad = service.dispatch({
+    sourceWindowId: 'primary',
+    command: {
+      type: 'chat_view.open',
+      payload: { chat: { chatId: 'c-1', route: 'tailnet:has space', environmentId: null }, windowId: 'primary' },
+    },
+  })
+  assert.equal(bad.ok, false)
+  assert.equal(!bad.ok && bad.reason, 'invalid_route')
+})

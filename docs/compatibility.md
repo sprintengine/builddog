@@ -1231,7 +1231,14 @@ BuildDog are one build. Since 2026-11-30 a window holds chats by view: how it
 arranges a chat (its layout, pane tabs, module state) is kept at the chat's
 address in `chatViews`, a window lists `chats` and its `activeChat`, records
 carry no arrangement, and `chat_view.place` and `chat_view.forget` give a
-waiting view its address and take a forgotten machine's views out. That shape
+waiting view its address and take a forgotten machine's views out.
+`chat_view.open` opens a chat in a window by its address (or, for a machine
+that has not said its id, its route and chat id): the registry makes its view,
+with an empty layout, when there is none, and moves it otherwise. It is a
+command inside `workspace-sync-views`, which a BuildDog without it has never
+advertised, so it needs no capability or protocol change of its own; a
+`workspace.removed` event names the views that went with the record
+(`droppedChats`). That shape
 is not additive, which is why the capability was renamed rather than the
 protocol bumped: a desktop following an SSH machine's or a WSL distribution's
 registry (`environment-replicas.ts`) asks for `workspace-sync-views`, so a

@@ -607,6 +607,7 @@ export default function WorkspaceManager() {
   const updateWorkspaceWindowPlacement = useWorkspaceStore((s) => s.updateWorkspaceWindowPlacement)
   const closeWorkspaceWindow = useWorkspaceStore((s) => s.closeWorkspaceWindow)
   const moveWorkspaceToWindow = useWorkspaceStore((s) => s.moveWorkspaceToWindow)
+  const openWorkspaceInWindow = useWorkspaceStore((s) => s.openWorkspaceInWindow)
   const addWorkspace = useWorkspaceStore((s) => s.addWorkspace)
   const sidebarCollapsed = useWorkspaceStore((s) => s.sidebarCollapsed)
   const setSidebarCollapsed = useWorkspaceStore((s) => s.setSidebarCollapsed)
@@ -4041,17 +4042,21 @@ export default function WorkspaceManager() {
           machineName: spec.machineName,
           closePanel: () => undefined,
           started: () => undefined,
-          openHere: () => {
+          openHere: async () => {
             const state = useWorkspaceStore.getState()
             if (!state.workspaces.some((workspace) => workspace.id === chatId)) return false
-            if (place === 'new-window') void moveWorkspaceToNewWindow(chatId)
-            else if (place === 'main-window') moveWorkspaceToPrimaryWindow(chatId)
-            else {
-              const holder = windowOfWorkspace(state, chatId)
-              if (holder && holder.id !== workspaceWindowId) moveWorkspaceToWindow(chatId, workspaceWindowId, holder.id)
-              setActiveWorkspaceForWindow(workspaceWindowId, chatId)
+            if (place === 'new-window') {
+              await moveWorkspaceToNewWindow(chatId)
+              return windowOfWorkspace(useWorkspaceStore.getState(), chatId) !== undefined
             }
-            return true
+            if (place === 'main-window') {
+              // A chat with no view yet is opened there by the registry.
+              if (!windowOfWorkspace(state, chatId))
+                return openWorkspaceInWindow(state.primaryWorkspaceWindowId || PRIMARY_WORKSPACE_WINDOW_ID, chatId)
+              moveWorkspaceToPrimaryWindow(chatId)
+              return true
+            }
+            return openWorkspaceInWindow(workspaceWindowId, chatId)
           },
         })
         return null
@@ -4108,7 +4113,7 @@ export default function WorkspaceManager() {
       addWorkspace,
       moveWorkspaceToNewWindow,
       moveWorkspaceToPrimaryWindow,
-      moveWorkspaceToWindow,
+      openWorkspaceInWindow,
       primaryWorkspaceWindowId,
       setActiveWorkspaceForWindow,
       setNewChatPanelState,
@@ -4203,14 +4208,7 @@ export default function WorkspaceManager() {
           machineName: launch.machineName,
           closePanel: closeNewChatPanel,
           started,
-          openHere: () => {
-            const state = useWorkspaceStore.getState()
-            if (!state.workspaces.some((workspace) => workspace.id === chatId)) return false
-            const holder = windowOfWorkspace(state, chatId)
-            if (holder && holder.id !== workspaceWindowId) moveWorkspaceToWindow(chatId, workspaceWindowId, holder.id)
-            setActiveWorkspaceForWindow(workspaceWindowId, chatId)
-            return true
-          },
+          openHere: () => openWorkspaceInWindow(workspaceWindowId, chatId),
         })
         return
       }
@@ -4260,7 +4258,7 @@ export default function WorkspaceManager() {
       closeNewChatPanel()
       started()
     },
-    [addWorkspace, closeNewChatPanel, moveWorkspaceToWindow, setActiveWorkspaceForWindow, workspaceWindowId],
+    [addWorkspace, closeNewChatPanel, openWorkspaceInWindow, workspaceWindowId],
   )
 
   // Optional workspaceId targets a single workspace's panel. The mode-scoped

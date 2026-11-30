@@ -123,6 +123,7 @@ import {
   type WorkspaceCreatedApply,
   type WorkspaceMovedApply,
   type WorkspacePlacementApply,
+  type ChatViewOpenedApply,
   type ChatViewsForgottenApply,
   type ChatViewsPlacedApply,
 } from './workspaceSyncClient'
@@ -274,6 +275,8 @@ export interface WorkspaceStore
   /** Main removed a record: it goes, and its chat's view with it (`dropViewsOfRemovedRecords`). */
   applyWorkspaceRemovedEvent: (workspaceId: WorkspaceId, droppedChats?: readonly ChatViewKey[]) => void
   applyChatViewsForgottenEvent: (apply: ChatViewsForgottenApply) => void
+  applyChatViewOpenedEvent: (apply: ChatViewOpenedApply) => void
+  openWorkspaceInWindow: (windowId: WorkspaceWindowId, workspaceId: WorkspaceId) => Promise<boolean>
   forgetFolder: (folderPath: string) => void
   setWorkspaceHighlight: (id: WorkspaceId, highlight: Partial<WorkspaceHighlight>) => void
   clearWorkspaceHighlight: (id: WorkspaceId) => void
@@ -1734,6 +1737,8 @@ function initWorkspaceSyncClient(): void {
       applyImportedSyncEvent(() => useWorkspaceStore.getState().applyChatViewsPlacedEvent(apply)),
     applyChatViewsForgotten: (apply) =>
       applyImportedSyncEvent(() => useWorkspaceStore.getState().applyChatViewsForgottenEvent(apply)),
+    applyChatViewOpened: (apply) =>
+      applyImportedSyncEvent(() => useWorkspaceStore.getState().applyChatViewOpenedEvent(apply)),
     applyActiveChanged: (apply: WorkspaceActiveChangedApply) =>
       applyImportedSyncEvent(() => useWorkspaceStore.getState().applyWorkspaceActiveChangedEvent(apply)),
     applyWorkspaceMoved: (apply: WorkspaceMovedApply) =>

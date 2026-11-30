@@ -42,6 +42,33 @@ test('workspaceStore.activeSync', async () => {
   const workspaceSyncApiMock = {
     workspaceSyncDispatch: (command: unknown) => {
       dispatchCalls.push(command)
+      // An open is answered as main answers it: the view it made, applied.
+      const asked = command as { type: string; payload: Record<string, unknown> }
+      if (asked.type === 'chat_view.open') {
+        const chat = asked.payload.chat as { chatId: string; route: string | null }
+        return Promise.resolve({
+          ok: true as const,
+          event: {
+            id: 'workspace-sync-4',
+            type: 'chat_view.opened' as const,
+            sourceWindowId: 'A',
+            sequence: 4,
+            createdAt: 4_000,
+            payload: {
+              view: {
+                key: `waiting:${chat.route}|${chat.chatId}`,
+                chatId: chat.chatId,
+                route: chat.route,
+                environmentId: null,
+                layoutModel: { global: {}, layout: { type: 'row', children: [] } },
+                layoutEditedAt: 0,
+              },
+              windowId: asked.payload.windowId as string,
+              activate: true,
+            },
+          },
+        })
+      }
       // Reject like an unseeded main service so the user-action path falls back to
       // local-only without applying an accepted event; the write under test then
       // comes purely from the local store mutation.
@@ -297,6 +324,37 @@ test('workspaceStore.activeSync', async () => {
     false,
   )
   console.log('workspaceStore.activeSync.test.ts: registry edits dispatch stamped commands — ok')
+
+  // ── CASE 7 ────────────────────────────────────────────────────────────────
+  // A chat with no view (an SSH machine's copy kept for no window) opens: the
+  // window asks the registry to open it, once, and shows it when the answer
+  // lands; selecting it never blanks what the window shows meanwhile.
+  seedTwoWindows()
+  useWorkspaceStore.setState((state) => ({
+    workspaces: [
+      ...state.workspaces,
+      { ...workspace('ssh-1'), environment: { kind: 'ssh', id: 'box1', label: 'build-box' } } as Workspace,
+    ],
+  }))
+  const beforeOpen = dispatchCalls.length
+  useWorkspaceStore.getState().setActiveWorkspace('ssh-1')
+  assert.equal(useWorkspaceStore.getState().activeChat, ownChatKey('wsA1'), 'the window is not blanked meanwhile')
+  const opened = await useWorkspaceStore.getState().openWorkspaceInWindow('A', 'ssh-1')
+  assert.equal(opened, true, 'it reports opened once its view is in the window')
+  const opens = (dispatchCalls.slice(beforeOpen) as Array<{ type: string; payload: Record<string, unknown> }>).filter(
+    (command) => command.type === 'chat_view.open',
+  )
+  assert.equal(opens.length, 1, 'one gesture asks once')
+  assert.deepEqual(opens[0]!.payload, {
+    chat: { chatId: 'ssh-1', route: 'ssh:box1', environmentId: null },
+    windowId: 'A',
+    activate: true,
+  })
+  const windowA = useWorkspaceStore.getState().workspaceWindows.find((w) => w.id === 'A')!
+  assert.ok(windowA.chats.includes('waiting:ssh:box1|ssh-1'))
+  assert.equal(windowA.activeChat, 'waiting:ssh:box1|ssh-1')
+  assert.equal(selectActiveWorkspaceId(useWorkspaceStore.getState()), 'ssh-1')
+  console.log('workspaceStore.activeSync.test.ts: a chat with no view opens through the registry — ok')
 
   console.log('workspaceStore.activeSync.test.ts: ok')
 })

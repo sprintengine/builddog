@@ -18,6 +18,12 @@
   chat's `view`, or null for a copy no window asked for. New: `chat_view.place
 {route, environmentId}` gives every view waiting on that route its address,
   and `chat_view.forget {route}` takes a forgotten machine's views out.
+  `chat_view.open {chat, windowId, activate}` opens a chat in a window by its
+  address (`chat` names `chatId`, `route` and `environmentId`, null while it
+  waits): the registry makes its view, with an empty layout, when there is
+  none, and its `chat_view.opened` event carries that `view`. A
+  `workspace.removed` event carries `droppedChats`, the views that went with
+  the record.
 - Not additive, so the capability is renamed: a BuildDog advertises
   `workspace-sync-views` and no longer `workspace-sync`. A desktop does not
   follow the registry of a BuildDog on the other side of the change (an SSH

@@ -174,8 +174,8 @@ the layout in `src/server/db/migrations.ts`, the one copy in
 ## Panes beside the chat
 
 **Windows and the chats they hold** (a window arranges chats by address: its views, layouts, pane tabs, active chat):
-the view and its key in `src/shared/chat-views.ts`, the registry's views and the sync commands (`chat_view.place`,
-`chat_view.forget`, `workspace.update_layout {chat}`) in `src/main/workspace-registry-service.ts` and
+the view and its key in `src/shared/chat-views.ts`, the registry's views and the sync commands (`chat_view.open`,
+`chat_view.place`, `chat_view.forget`, `workspace.update_layout {chat}`) in `src/main/workspace-registry-service.ts` and
 `src/shared/workspace-sync.ts`, the window's store in `src/renderer/src/store/windowChatViews.ts` and
 `src/renderer/src/store/slices/workspacesSlice.ts`, waiting views placed and machines' views forgotten in
 `src/renderer/src/store/chatViewPlacement.ts`. Doc: `docs/data-folder.md`. Tests: `src/shared/chat-views.test.ts`,

@@ -8,8 +8,10 @@ import type {
   WorkspaceWindowState,
 } from './workspace'
 import { workspaceProjectRootOf } from './worktree-paths'
+import { isEnvironmentId } from '../../packages/studio-protocol/src/environment'
 import {
   chatViewKeyOf,
+  EMPTY_CHAT_VIEW_LAYOUT,
   isOwnChatView,
   isWaitingChatViewKey,
   viewIsOfRecord,
@@ -129,6 +131,21 @@ export type WorkspaceSyncCommand =
   | {
       type: 'chat_view.place'
       payload: { route: string; environmentId: string }
+    }
+  // Open a chat in a window by its address: the view of it, made with an
+  // empty layout the window fills when there is none, joins `windowId` (and
+  // leaves any other window: a view is in one window), in front when
+  // `activate`. `chat` names the address (`environmentId` and `chatId`, with
+  // the route it is reached by), or for a chat whose machine has not said its
+  // id, the route and chat id it waits on; a null route is this Studio's own.
+  // The registry makes the view, so every window learns the same one.
+  | {
+      type: 'chat_view.open'
+      payload: {
+        chat: Pick<ChatView, 'chatId' | 'route' | 'environmentId'>
+        windowId: WorkspaceWindowId
+        activate: boolean
+      }
     }
   // A machine was forgotten on purpose (an SSH machine removed, a pairing
   // undone, a distribution turned off): its views go. Never sent because a
@@ -257,6 +274,7 @@ export type WorkspaceSyncEventType =
   | 'workspace.removed'
   | 'chat_view.placed'
   | 'chat_view.forgotten'
+  | 'chat_view.opened'
 
 // The closed event extends the close command payload with the ids the service
 // actually routed to the fallback window. The source renderer already knows the
@@ -324,6 +342,10 @@ export type WorkspaceSyncEvent =
       'chat_view.forgotten',
       Extract<WorkspaceSyncCommand, { type: 'chat_view.forget' }>['payload']
     >
+  | WorkspaceSyncBaseEvent<'chat_view.opened', ChatViewOpenedEventPayload>
+
+/** An open as every window applies it: the view the registry made or found, and where it goes. */
+export type ChatViewOpenedEventPayload = { view: ChatView; windowId: WorkspaceWindowId; activate: boolean }
 
 /**
  * A create as every window applies it: the record without its arrangement,
@@ -470,6 +492,9 @@ function applyWorkspaceSyncEventInPlace(state: WorkspaceSyncState, event: Worksp
       break
     case 'chat_view.forgotten':
       forgetChatViews(state, event.payload.route, event.createdAt)
+      break
+    case 'chat_view.opened':
+      openChatView(state, event.payload, event.createdAt)
       break
   }
 }
@@ -676,6 +701,67 @@ export function placeChatViews(
   }
   if (state.activeChat !== null && becomes.has(state.activeChat)) state.activeChat = addressOf(state.activeChat)
   normalizeWorkspaceAssignments(state, timestamp, { keepEmptyWindows: true })
+}
+
+/**
+ * The view a `chat_view.open` opens: the one at the chat's address (its own,
+ * or the id its route answered as by `addressing`), else the one waiting on
+ * its route, else a new one with an empty layout, which the window fills.
+ */
+export function chatViewToOpen(
+  state: Pick<WorkspaceSyncState, 'chatViews'>,
+  chat: Pick<ChatView, 'chatId' | 'route' | 'environmentId'>,
+  addressing: ChatViewAddressing,
+): ChatView {
+  const answered =
+    chat.route === null
+      ? addressing.ownEnvironmentId()
+      : (chat.environmentId ?? addressing.environmentOfRoute(chat.route))
+  const environmentId = answered !== null && isEnvironmentId(answered) ? answered : null
+  const key = chatViewKeyOf({ chatId: chat.chatId, route: chat.route, environmentId })
+  const held =
+    findChatView(state, key) ??
+    state.chatViews.find(
+      (view) => view.environmentId === null && view.route === chat.route && view.chatId === chat.chatId,
+    )
+  if (held) return held
+  return {
+    key,
+    chatId: chat.chatId,
+    route: chat.route,
+    environmentId,
+    layoutModel: EMPTY_CHAT_VIEW_LAYOUT,
+    layoutEditedAt: 0,
+  }
+}
+
+/**
+ * Open a view in a window: added when no view has its key, taken out of any
+ * other window, put last in `windowId` (made when it is not there yet), and
+ * in front there when `activate`.
+ */
+export function openChatView(
+  state: ViewArrangementState,
+  payload: ChatViewOpenedEventPayload,
+  timestamp: number,
+): void {
+  const { view, windowId, activate } = payload
+  if (!findChatView(state, view.key)) state.chatViews.push(cloneChatView(view))
+  const target = ensureWorkspaceWindow(state, windowId, undefined, timestamp)
+  for (const windowState of state.workspaceWindows) {
+    if (windowState === target || !windowState.chats.includes(view.key)) continue
+    windowState.chats = windowState.chats.filter((key) => key !== view.key)
+    if (windowState.activeChat === view.key) windowState.activeChat = windowState.chats[0] ?? null
+  }
+  if (!target.chats.includes(view.key)) target.chats.push(view.key)
+  if (activate) {
+    target.activeChat = view.key
+    target.lastFocusedAt = timestamp
+    state.activeChat = view.key
+  } else if (!target.activeChat) {
+    target.activeChat = view.key
+  }
+  normalizeWorkspaceAssignments(state, timestamp)
 }
 
 export function forgetChatViews(state: ViewArrangementState, route: string, timestamp: number): void {
