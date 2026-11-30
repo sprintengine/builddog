@@ -442,6 +442,13 @@ version checks in `src/main/cli-version-advisory.ts`, served by `src/main/cli-ru
 (`packages/studio-protocol/src/agent-settings.ts`). Tests: `src/main/cli-update-plan.test.ts`,
 `src/main/cli-update-settle.test.ts`, `src/renderer/src/components/settings/CliUpdatePanel.test.tsx`.
 
+**Model lists** (each CLI's models in every picker and in Settings ▸ Agents): the merge of what the CLI
+reports, the model manifest and the person's own ids in `src/shared/cli-model-catalog.ts`; the manifest in
+`src/shared/cli-model-manifest.json` (refreshed from the repository by
+`src/main/model-discovery/model-manifest-client.ts`); discovery in `src/main/model-discovery/`; the Settings
+list in `src/renderer/src/components/settings/CliModelList.tsx`. Wire: `cliModels.*`. Tests:
+`src/shared/cli-model-catalog.test.ts`, `src/main/model-discovery/model-manifest-client.test.ts`.
+
 **Usage**: `src/main/usage/usage-service.ts`, `src/renderer/src/components/usage/UsageDashboard.tsx`.
 
 **Design system** (every visual change): `design-system/` (`design-system/USAGE.md`, one

@@ -35,6 +35,7 @@ import {
 import { orderInstalledFirst, type AgentsMachine, type MachineCliAvailability } from './agentsMachine'
 import { CliInstallControl } from './CliInstallControl'
 import { CliUpdatePanel, type CliUpdateRun } from './CliUpdatePanel'
+import { useCliModelManifest } from '../../store/cliModelManifestStore'
 import { CliModelList } from './CliModelList'
 import type { CliModelRefreshOutcome } from './modelDiscoveryLine'
 import { SettingCard, SettingsRow, SettingsSectionTitle } from './SettingsAtoms'
@@ -330,6 +331,7 @@ export function AgentClisSection({
   }
 
   const { modelRefresh, refreshCliModels, cliUpdateRuns, runCliUpdate } = runs
+  const cliModelManifest = useCliModelManifest()
   const selectedCliId = runs.open?.machineId === machine.id ? runs.open.cliId : null
   const installIntentId = selectedCliId !== null && runs.open?.install ? selectedCliId : null
   const openRow = (cliId: string | null, install = false): void =>
@@ -595,7 +597,17 @@ export function AgentClisSection({
                   <div className="mt-3 divide-y divide-[color:var(--border-subtle)]">
                     {!wsl && plugin.modelSelection ? (
                       <CliModelList
+                        cli={plugin.id}
                         name={plugin.displayName}
+                        manifest={cliModelManifest.clis[plugin.id]}
+                        {...(state.installed && !advisory?.updateCommand?.manual
+                          ? {
+                              onUpdateCli: () => {
+                                void runCliUpdate({ cli: plugin.id, hostId: machine.id })
+                              },
+                              updateRunning: updateRun?.running === true,
+                            }
+                          : {})}
                         declared={plugin.modelSelection}
                         catalog={cliModelCatalog?.[plugin.id]}
                         userModels={cliRuntimes?.[plugin.id]?.models}

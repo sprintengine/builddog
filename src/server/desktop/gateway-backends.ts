@@ -21,6 +21,7 @@ import { hostRegistry } from '../../main/hosts/host-registry'
 import { getPluginRegistry } from '../../main/plugin-registry-instance'
 import { readRepositoryIdentity } from '../../main/repository-identity'
 import { readDiscoveredCliModelCatalogs } from '../../main/model-discovery/service'
+import { sharedModelManifest } from '../../main/model-discovery/model-manifest-client'
 import { effectiveAgentLaunchSettings, type AgentLaunchSettings } from '../../shared/launch-settings'
 import { agentWorktreePaths } from '../../shared/worktree-paths'
 
@@ -140,6 +141,7 @@ export function createServerGatewayBackends(deps: GatewayBackendDeps): Automatio
             discovered: await readDiscoveredCliModelCatalogs().catch(() => ({})),
             userModels: userCliModels,
             ...(removedCliModels ? { removedModels: removedCliModels } : {}),
+            manifest: sharedModelManifest().current(),
           }),
         }
       : {}),

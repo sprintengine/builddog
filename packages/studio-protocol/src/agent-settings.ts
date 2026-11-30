@@ -232,7 +232,50 @@ export type CliModelDiscoveryEntry = {
   error?: string
 }
 
-export type CliModelDiscoveryResult = { entries: CliModelDiscoveryEntry[]; startedAt: string; finishedAt: string }
+/**
+ * One model the Studio's model manifest knows for a CLI. Only `id`, what
+ * `--model` takes, is required; a member a reader does not know is skipped.
+ */
+export type CliModelManifestModel = {
+  id: string
+  displayName?: string
+  /** Other ids the CLI takes for the same model (`opus`); a reported alias is this model's row. */
+  aliases?: string[]
+  /** `legacy`: still runs, not offered unless the CLI lists it. */
+  status?: 'current' | 'legacy'
+  /** When it came out (`YYYY-MM-DD`): a picker marks it New for a week. */
+  releasedAt?: string
+  /** The oldest CLI version that runs it; absent when nobody has said. */
+  minCliVersion?: string
+  /** It takes a reasoning level. */
+  reasoning?: boolean
+}
+
+export type CliModelManifestCli = {
+  /** The id a launch with no `--model` runs, when known. */
+  defaultModel?: string
+  models: CliModelManifestModel[]
+}
+
+/**
+ * The models the Studio knows for each CLI beyond what an installed CLI
+ * reports, so an older CLI's list is not the only word on what exists. Shipped
+ * with the app and refreshed from the repository; `updatedAt` orders copies,
+ * and a copy is never replaced by an older one.
+ */
+export type CliModelManifest = {
+  schemaVersion: 1
+  updatedAt: string
+  clis: Record<string, CliModelManifestCli>
+}
+
+export type CliModelDiscoveryResult = {
+  entries: CliModelDiscoveryEntry[]
+  startedAt: string
+  finishedAt: string
+  /** The Studio's model manifest, newest it holds. Absent from a Studio built before it. */
+  manifest?: CliModelManifest
+}
 
 // ── Text generation ─────────────────────────────────────────────────────────
 
@@ -339,7 +382,7 @@ export type ProjectUsageMap = Record<string, ProjectUsage>
 export type AgentLaunchCliRuntimeSettings = {
   command: string
   models?: string[]
-  /** Ids the person took off this CLI's list; a refresh does not bring them back. */
+  /** Ids the person hid from this CLI's picker; a refresh does not bring them back. */
   removedModels?: string[]
 }
 

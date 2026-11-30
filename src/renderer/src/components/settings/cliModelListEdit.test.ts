@@ -1,7 +1,15 @@
 import assert from 'node:assert/strict'
 import { test } from 'vitest'
 
-import { addTypedModel, removeListedModel, restoreListedModel, type CliModelEdit } from './cliModelListEdit'
+import {
+  addTypedModel,
+  removeCustomModel,
+  removeListedModel,
+  renameCustomModel,
+  restoreListedModel,
+  setModelHidden,
+  type CliModelEdit,
+} from './cliModelListEdit'
 
 const EMPTY: CliModelEdit = { models: [], removedModels: [] }
 const listed = new Set(['opus', 'mine'])
@@ -63,4 +71,32 @@ test('restore takes an id off the removed list and touches nothing else', () => 
     models: ['mine'],
     removedModels: ['haiku'],
   })
+})
+
+test('hiding is remembered once, and showing forgets it', () => {
+  const hidden = setModelHidden(EMPTY, 'opus', true)
+  assert.deepEqual(hidden, { models: [], removedModels: ['opus'] })
+  assert.equal(setModelHidden(hidden, 'opus', true), hidden, 'hiding twice stores it once')
+  assert.deepEqual(setModelHidden(hidden, 'opus', false), EMPTY)
+})
+
+test('removing a custom model forgets it and whether it was hidden', () => {
+  assert.deepEqual(removeCustomModel({ models: ['mine', 'other'], removedModels: ['mine'] }, 'mine'), {
+    models: ['other'],
+    removedModels: [],
+  })
+})
+
+test('editing a custom model keeps its place and refuses an id already listed', () => {
+  const edit = { models: ['a', 'mine', 'b'], removedModels: [] }
+  const renamed = renameCustomModel(' mine-2 ', 'mine', edit, new Set(['opus', 'a', 'mine', 'b']), 'Codex')
+  assert.equal(renamed.ok, true)
+  assert.deepEqual(renamed.ok && renamed.edit, { models: ['a', 'mine-2', 'b'], removedModels: [] })
+  const clash = renameCustomModel('opus', 'mine', edit, new Set(['opus', 'a', 'mine', 'b']), 'Codex')
+  assert.deepEqual(clash, { ok: false, reason: "opus is already in Codex's list." })
+  assert.equal(
+    renameCustomModel('mine', 'mine', edit, new Set(['mine']), 'Codex').ok,
+    true,
+    'saving it unchanged is fine',
+  )
 })

@@ -79,6 +79,7 @@ import type {
   WorkspaceWorktree,
   WorkspaceEnvironmentRef,
 } from '../../../../shared/workspace'
+import { useCliModelManifest } from '../../store/cliModelManifestStore'
 import { agentWorktreePaths, workspaceProjectRoot, worktreeIdFromPath } from '../../utils/workspaceWorktree'
 import { ensureSkillForAgent, skillsSpawnAgentPatch } from '../../utils/skillInvocation'
 import { cliPermissionModeLaunch, cliPermissionModePatch, resolveCliPermissionPreset } from '../ui'
@@ -1345,6 +1346,7 @@ export default function WorkspaceManager() {
   // from T2 plus any configured cliRuntimes, so the lists scale with installed
   // agents instead of a hardcoded list. While the registry is loading or after a
   // registry error this falls back to the legacy bundled options.
+  const cliModelManifest = useCliModelManifest()
   const agentCliCatalog = useMemo(
     () =>
       selectAgentCliCatalog(
@@ -1356,8 +1358,18 @@ export default function WorkspaceManager() {
           status: cliAvailabilityStatus,
         },
         cliModelCatalog,
+        Date.now(),
+        cliModelManifest,
       ),
-    [pluginCatalogStatus, pluginCatalogEntries, cliRuntimes, cliAvailability, cliAvailabilityStatus, cliModelCatalog],
+    [
+      pluginCatalogStatus,
+      pluginCatalogEntries,
+      cliRuntimes,
+      cliAvailability,
+      cliAvailabilityStatus,
+      cliModelCatalog,
+      cliModelManifest,
+    ],
   )
   // The CLI a new spawn should launch: the remembered one when it is installed,
   // otherwise the first installed entry — and `null` when this machine has no

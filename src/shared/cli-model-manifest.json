@@ -1,0 +1,50 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-11-29T00:00:00.000Z",
+  "clis": {
+    "claude-code": {
+      "models": [
+        {
+          "id": "claude-fable-5-2",
+          "displayName": "Fable 5.2",
+          "aliases": ["fable"],
+          "status": "current",
+          "reasoning": true
+        },
+        {
+          "id": "claude-opus-5-5",
+          "displayName": "Opus 5.5",
+          "aliases": ["opus"],
+          "status": "current",
+          "reasoning": true
+        },
+        {
+          "id": "claude-sonnet-5-5",
+          "displayName": "Sonnet 5.5",
+          "aliases": ["sonnet"],
+          "status": "current",
+          "reasoning": true
+        },
+        {
+          "id": "claude-haiku-5-5",
+          "displayName": "Haiku 5.5",
+          "aliases": ["haiku"],
+          "status": "current",
+          "reasoning": true
+        }
+      ]
+    },
+    "codex": {
+      "models": [
+        { "id": "gpt-6.1-sol", "displayName": "GPT-6.1-Sol", "status": "current", "reasoning": true },
+        { "id": "gpt-6.1-terra", "displayName": "GPT-6.1 Terra", "status": "current", "reasoning": true },
+        { "id": "gpt-6-sol", "displayName": "GPT-6-Sol", "status": "current", "reasoning": true },
+        { "id": "gpt-6-astra", "displayName": "GPT-6-Astra", "status": "current", "reasoning": true },
+        { "id": "gpt-6-luna", "displayName": "GPT-6-Luna", "status": "current", "reasoning": true },
+        { "id": "gpt-5.6-sol", "displayName": "GPT-5.6-Sol", "status": "legacy", "reasoning": true },
+        { "id": "gpt-5.6-terra", "displayName": "GPT-5.6-Terra", "status": "legacy", "reasoning": true },
+        { "id": "gpt-5.6-luna", "displayName": "GPT-5.6-Luna", "status": "legacy", "reasoning": true }
+      ]
+    }
+  }
+}

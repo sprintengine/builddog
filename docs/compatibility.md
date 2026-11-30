@@ -940,6 +940,14 @@ An update's answer (`cliRuntimes.update`) carries optional members since
 or `manual`. All additive: a client that does not read them shows `ok` and
 `error` as before, and a BuildDog built before them leaves them out, which a
 client reads as the answer it always got.
+A discovery answer (`cliModels.discover`, `cliModels.changed`) carries an
+optional `manifest` since 2026-11-29: the BuildDog's model manifest, the
+newest copy it holds, by `updatedAt`. A push may carry it with no entries,
+when a newer copy arrived between passes. A client keeps the newer of what it
+holds and what it is sent; one that does not read it merges what it shipped
+with, and a BuildDog built before it leaves it out. A picker's catalog for a
+paired device (`cliRuntimes.list`) names a manifest model's `origin` as
+`discovered`, the value an older phone draws.
 `agent-setup` (2026-11-12) adds what a BuildDog's agents are set up with beyond
 their CLIs: `knowledge.resolveRoot` (where a project's knowledge folder is,
 the one a launch points its agent at), `mcp.sync`,

@@ -4,6 +4,7 @@ import { createAgentConfigImportService, type AgentConfigImportService } from '.
 import { createBuiltinSkillManager, setDefaultSkillManager, type BuiltinSkillManager } from '../../main/builtin-skills'
 import { subscribeKnownCliAvailability } from '../../main/cli-availability'
 import { createCliRuntimes, type CliRuntimes } from '../../main/cli-runtimes'
+import { enableModelManifestRefresh } from '../../main/model-discovery/model-manifest-client'
 import {
   CLI_UPDATE_NOTICES_FILENAME,
   configureCliVersionService,
@@ -102,6 +103,8 @@ export function createStudioAgents(
     machines: launchSettingsCliMachines(() => agentLaunchSettings.get()),
     noticesPath: () => join(platform.paths.dataDir(), CLI_UPDATE_NOTICES_FILENAME),
   })
+  // The model manifest asks the repository for a newer copy, at most hourly.
+  enableModelManifestRefresh()
   const stopFollowingDetection = subscribeKnownCliAvailability(() => scheduleCliVersionRead())
   let lastHosts = JSON.stringify(agentLaunchSettings.get().hosts)
   const stopFollowingMachines = agentLaunchSettings.subscribe((record) => {

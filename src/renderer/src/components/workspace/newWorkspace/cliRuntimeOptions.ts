@@ -9,9 +9,12 @@ import type {
 import type { PluginModelSelection, PluginReasoningCatalog } from '../../../../../shared/plugin-manifest'
 import {
   mergeCliModelCatalog,
+  type CliModelMergeExtras,
   type DiscoveredCliModelCatalog,
   type MergedCliModelCatalog,
 } from '../../../../../shared/cli-model-catalog'
+import type { CliModelManifest } from '../../../../../shared/cli-model-manifest'
+import { getCliModelManifest } from '../../../store/cliModelManifestStore'
 import { isWslHostId, type ExecutionHostId, type ExecutionHostSettings } from '../../../../../shared/execution-host'
 import { conversationCliRuntimesForHost } from '../../../../../shared/conversation-cli-runtimes'
 
@@ -138,6 +141,7 @@ function legacyCliRuntimeOptions(
   cliRuntimes: Partial<Record<AgentCli, Partial<CliRuntimeSettings>>> | undefined,
   discovered: DiscoveredCliModelCatalogs | undefined,
   now: number,
+  manifest: CliModelManifest,
 ): AgentCliCatalogOption[] {
   const seen = new Set<AgentCli>()
   const orderedIds: AgentCli[] = []
@@ -155,6 +159,7 @@ function legacyCliRuntimeOptions(
       discovered?.[value],
       now,
       cliRuntimes?.[value]?.removedModels,
+      modelMergeExtras(value, discovered, manifest),
     )
     return {
       value,
@@ -290,13 +295,27 @@ export function resolveTemplateAgentCli(
   return resolveAvailableAgentCli(lastSelectedCli, catalog, catalog[0]?.value ?? lastSelectedCli)
 }
 
+// The manifest's models for a CLI, held to the version that reported its
+// list: what every picker merges beside the CLI's own list.
+function modelMergeExtras(
+  cli: AgentCli,
+  discovered: DiscoveredCliModelCatalogs | undefined,
+  manifest: CliModelManifest,
+): CliModelMergeExtras {
+  return {
+    manifest: manifest.clis[cli],
+    cliVersion: discovered?.[cli]?.cliVersion,
+  }
+}
+
 export function buildAgentCliCatalog(
   plugins: PluginCatalogEntry[] | null | undefined,
   cliRuntimes?: Partial<Record<AgentCli, Partial<CliRuntimeSettings>>>,
   discovered?: DiscoveredCliModelCatalogs,
   now: number = Date.now(),
+  manifest: CliModelManifest = getCliModelManifest(),
 ): AgentCliCatalogOption[] {
-  if (!plugins) return legacyCliRuntimeOptions(cliRuntimes, discovered, now)
+  if (!plugins) return legacyCliRuntimeOptions(cliRuntimes, discovered, now, manifest)
 
   const seen = new Set<AgentCli>()
   const ordered = [...plugins].sort((a, b) => {
@@ -320,6 +339,7 @@ export function buildAgentCliCatalog(
       discovered?.[id],
       now,
       cliRuntimes?.[id]?.removedModels,
+      modelMergeExtras(id, discovered, manifest),
     )
     options.push({
       value: id,
@@ -404,8 +424,15 @@ export function selectAgentCliCatalog(
   availability?: CliAvailabilityFilter,
   discovered?: DiscoveredCliModelCatalogs,
   now: number = Date.now(),
+  manifest: CliModelManifest = getCliModelManifest(),
 ): AgentCliCatalogOption[] {
-  const catalog = buildAgentCliCatalog(status === 'ready' ? (entries ?? []) : null, cliRuntimes, discovered, now)
+  const catalog = buildAgentCliCatalog(
+    status === 'ready' ? (entries ?? []) : null,
+    cliRuntimes,
+    discovered,
+    now,
+    manifest,
+  )
   if (!availability) return catalog
   return filterCatalogByAvailability(catalog, availability.map, availability.status)
 }
