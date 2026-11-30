@@ -3,6 +3,14 @@ import { create, type Mutate, type StoreApi, type UseBoundStore } from 'zustand'
 import { persist, type PersistStorage, type StorageValue } from 'zustand/middleware'
 import { immer } from 'zustand/middleware/immer'
 import type { IJsonModel } from 'flexlayout-react'
+import type { ChatViewKey } from '../../../shared/chat-views'
+import {
+  chatViewOfWorkspace,
+  ownEnvironmentIdOf,
+  selectActiveWorkspaceId,
+  windowChatView,
+  type WindowChatView,
+} from './windowChatViews'
 import type {
   Workspace,
   WorkspaceBacklogState,
@@ -156,7 +164,12 @@ export interface WorkspaceStore
     WorkspacePaneSliceActions,
     FocusedAgentSlice {
   workspaces: Workspace[]
-  activeWorkspaceId: WorkspaceId | null
+  /** How this desktop arranges each chat a window holds, by key (`windowChatViews.ts`). */
+  chatViews: WindowChatView[]
+  /** The chat this window shows, by view key; `selectActiveWorkspaceId` reads its record. */
+  activeChat: ChatViewKey | null
+  /** This Studio's environment id, as its own views say it; null until a snapshot holds one. */
+  ownEnvironmentId: string | null
   workspaceWindows: WorkspaceWindowState[]
   primaryWorkspaceWindowId: WorkspaceWindowId
   workspaceRegistryEmptyState: WorkspaceRegistryEmptyState | null
@@ -428,7 +441,6 @@ export interface WorkspaceStore
   removeWorktreeEntry: (workspaceId: WorkspaceId, worktreeId: string) => void
   appendStream: (workspaceId: WorkspaceId, agentId: AgentId, chunk: string) => void
   commitStream: (workspaceId: WorkspaceId, agentId: AgentId) => void
-  importWorkspace: (ws: Workspace) => void
 
   // Per-workspace editor actions
   openFile: (workspaceId: WorkspaceId, path: string, name: string, content: string) => void
@@ -674,10 +686,11 @@ function preserveAgentTerminalMetadata(
 // The registry in the shape this window offers main on the one-time hydration
 // handshake: workspace file content and in-memory agent buffers stripped, and
 // window membership re-derived. Main is never handed the raw store shape.
-type RegistryFields = Pick<
-  WorkspaceStore,
-  'workspaces' | 'activeWorkspaceId' | 'workspaceWindows' | 'primaryWorkspaceWindowId' | 'workspaceRegistryEmptyState'
->
+type RegistryFields = LegacyRegistryFields
+
+// What the frozen key held at this window's start, in its own shape (set by
+// the persist merge); null when it held nothing.
+let legacyRegistryOffer: LegacyRegistryFields | null = null
 
 function partializeRegistryFields(state: RegistryFields): RegistryFields {
   return {
@@ -1114,7 +1127,7 @@ async function attemptBackupRecovery(): Promise<void> {
 
 function emitHydrationDiagnostic(): void {
   const hydratedWorkspaceCount = useWorkspaceStore.getState().workspaces.length
-  const activeWorkspaceId = useWorkspaceStore.getState().activeWorkspaceId ?? null
+  const activeWorkspaceId = selectActiveWorkspaceId(useWorkspaceStore.getState())
   const diagnostic: HydrationDiagnostic = {
     persistedWorkspaceCount: hydrationContext.persistedWorkspaceCount,
     hydratedWorkspaceCount,
@@ -1183,33 +1196,52 @@ export const useWorkspaceStore: WorkspaceStoreHook = create<WorkspaceStore>()(
         // in a "current-version" envelope the migrate ladder will never look at
         // again. merge() runs on every hydration regardless of version, so the
         // invariants self-heal here.
-        const rawWorkspaces = nameGenericWorkspaceAgents(
-          dropRetiredModeWorkspaces(state?.workspaces ?? current.workspaces),
+        const legacyWorkspaces = nameGenericWorkspaceAgents(
+          dropRetiredModeWorkspaces(state?.workspaces ?? []),
           // Files/Git rail tabs → pane tabs (browser-pane epic, store v73): the
           // enforcement half, for the same reason as the heals above.
         ).map(healRetiredRailLayout)
-        const workspaces = rawWorkspaces
         const normalizedWindows = normalizeWorkspaceWindows(
-          workspaces,
-          state?.workspaceWindows ?? current.workspaceWindows,
+          legacyWorkspaces,
+          state?.workspaceWindows ?? [],
           state?.primaryWorkspaceWindowId ?? current.primaryWorkspaceWindowId,
-          state?.activeWorkspaceId ?? current.activeWorkspaceId,
+          state?.activeWorkspaceId ?? null,
         )
 
         // The persisted active pointer can reference a host the dedupe just
         // dropped; fall back to a surviving workspace instead of dangling.
         const persistedActiveWorkspaceId =
-          state?.activeWorkspaceId && workspaces.some((workspace) => workspace.id === state.activeWorkspaceId)
+          state?.activeWorkspaceId && legacyWorkspaces.some((workspace) => workspace.id === state.activeWorkspaceId)
             ? state.activeWorkspaceId
             : null
+        // The frozen key is read in its own shape: kept as is for the one-time
+        // hydration offer, and held in this window by view until main's
+        // registry (always the authority) arrives.
+        legacyRegistryOffer = {
+          workspaces: legacyWorkspaces,
+          activeWorkspaceId: persistedActiveWorkspaceId ?? (state?.activeWorkspaceId ? (legacyWorkspaces[0]?.id ?? null) : null),
+          workspaceWindows: normalizedWindows.windows,
+          primaryWorkspaceWindowId: normalizedWindows.primaryWorkspaceWindowId,
+          workspaceRegistryEmptyState:
+            state?.workspaceRegistryEmptyState !== undefined
+              ? state.workspaceRegistryEmptyState
+              : current.workspaceRegistryEmptyState,
+        }
+        const held = legacyRegistryInWindow(legacyRegistryOffer)
+        const workspaces = held.workspaces
+        const {
+          workspaces: _legacyWorkspaces,
+          activeWorkspaceId: _legacyActive,
+          workspaceWindows: _legacyWindows,
+          ...persistedRest
+        } = state ?? {}
         return {
           ...current,
-          ...state,
+          ...persistedRest,
           workspaces,
-          activeWorkspaceId:
-            persistedActiveWorkspaceId ??
-            (state?.activeWorkspaceId ? (workspaces[0]?.id ?? null) : current.activeWorkspaceId),
-          workspaceWindows: normalizedWindows.windows,
+          chatViews: held.chatViews,
+          activeChat: held.activeChat,
+          workspaceWindows: held.workspaceWindows,
           primaryWorkspaceWindowId: normalizedWindows.primaryWorkspaceWindowId,
           sidebarCollapsed:
             typeof state?.sidebarCollapsed === 'boolean' ? state.sidebarCollapsed : current.sidebarCollapsed,
@@ -1541,11 +1573,19 @@ function initWorkspaceSyncClient(): void {
       ),
     applyWorkspaceLayoutUpdated: (apply) =>
       applyImportedSyncEvent(() =>
-        patchWorkspace(apply.workspaceId, (workspace) => ({
-          ...workspace,
-          // A window on an older build can still broadcast a layout docking a
-          // retired rail tab; this window never renders one.
-          layoutModel: stripRetiredRailTabsFromLayout(apply.layoutModel) as Workspace['layoutModel'],
+        useWorkspaceStore.setState((current) => ({
+          ...current,
+          chatViews: current.chatViews.map((view) =>
+            view.key === apply.chat
+              ? {
+                  ...view,
+                  // A window on an older build can still broadcast a layout
+                  // docking a retired rail tab; this window never renders one.
+                  layoutModel: stripRetiredRailTabsFromLayout(apply.layoutModel) as IJsonModel,
+                  layoutEditedAt: apply.editedAt,
+                }
+              : view,
+          ),
         })),
       ),
     applyWorkspaceFieldsUpdated: (apply) =>
@@ -1587,24 +1627,11 @@ function initWorkspaceSyncClient(): void {
         }),
       ),
     applyWorkspaceRemoved: (apply) =>
-      applyImportedSyncEvent(() => {
-        useWorkspaceStore.setState((current) => ({
-          ...current,
-          workspaces: current.workspaces.filter((workspace) => workspace.id !== apply.workspaceId),
-          activeWorkspaceId:
-            current.activeWorkspaceId === apply.workspaceId
-              ? (current.workspaces.filter((workspace) => workspace.id !== apply.workspaceId).at(-1)?.id ?? null)
-              : current.activeWorkspaceId,
-          workspaceWindows: current.workspaceWindows.map((windowState) => ({
-            ...windowState,
-            workspaceIds: windowState.workspaceIds.filter((id) => id !== apply.workspaceId),
-            activeWorkspaceId:
-              windowState.activeWorkspaceId === apply.workspaceId
-                ? (windowState.workspaceIds.filter((id) => id !== apply.workspaceId)[0] ?? null)
-                : windowState.activeWorkspaceId,
-          })),
-        }))
-      }),
+      applyImportedSyncEvent(() => useWorkspaceStore.getState().applyWorkspaceRemovedEvent(apply.workspaceId)),
+    applyChatViewsPlaced: (apply) =>
+      applyImportedSyncEvent(() => useWorkspaceStore.getState().applyChatViewsPlacedEvent(apply)),
+    applyChatViewsForgotten: (apply) =>
+      applyImportedSyncEvent(() => useWorkspaceStore.getState().applyChatViewsForgottenEvent(apply)),
     applyActiveChanged: (apply: WorkspaceActiveChangedApply) =>
       applyImportedSyncEvent(() => useWorkspaceStore.getState().applyWorkspaceActiveChangedEvent(apply)),
     applyWorkspaceMoved: (apply: WorkspaceMovedApply) =>
@@ -1619,8 +1646,22 @@ function initWorkspaceSyncClient(): void {
       applyImportedSyncEvent(() => useWorkspaceStore.getState().applyAgentTerminalSessionEvent(apply)),
     applyAgentTerminalLaunchState: (apply: AgentTerminalLaunchStateApply) =>
       applyImportedSyncEvent(() => useWorkspaceStore.getState().applyAgentTerminalLaunchStateEvent(apply)),
-    currentWorkspace: (workspaceId) =>
-      useWorkspaceStore.getState().workspaces.find((workspace) => workspace.id === workspaceId) ?? null,
+    // An unanswered create goes again as this window holds it now, with the
+    // layout, pane tabs and module state its view has: the registry takes
+    // them out into the view, as it did the first time.
+    currentWorkspace: (workspaceId) => {
+      const state = useWorkspaceStore.getState()
+      const workspace = state.workspaces.find((candidate) => candidate.id === workspaceId)
+      if (!workspace) return null
+      const view = chatViewOfWorkspace(state, workspaceId)
+      if (!view) return workspace
+      return {
+        ...workspace,
+        layoutModel: view.layoutModel,
+        ...(view.paneState ? { paneState: view.paneState } : {}),
+        ...(view.moduleState ? { moduleState: view.moduleState } : {}),
+      }
+    },
     // A new chat Studio never took: said, with its first message, which went
     // nowhere else, so the words can be sent again.
     reportUnsavedWorkspace: (workspace, message) => {

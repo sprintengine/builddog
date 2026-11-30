@@ -26,6 +26,7 @@ import {
 } from '../../utils/launchedAgentProjection'
 import { normalizeCliPermissionPreset } from './settingsSlice'
 import { parseCliPermissionModeId } from '../../../../shared/cli-permission-mode'
+import { chatViewOfWorkspace, defaultEditorState, type WindowChatView } from '../windowChatViews'
 import {
   workspaceSyncClient,
   type AgentTerminalLaunchStateApply,
@@ -38,7 +39,7 @@ import type {
   AgentId,
   AgentRuntimeKind,
   AgentState,
-  EditorState,
+  WorkspaceWindowState,
   Workspace,
   WorkspaceId,
 } from '../../../../shared/workspace'
@@ -57,10 +58,7 @@ export function normalizeAgentExecution(input: Partial<AgentExecution> | null | 
   }
 }
 
-export const defaultEditorState = (): EditorState => ({
-  openFiles: [],
-  activeFilePath: null,
-})
+export { defaultEditorState }
 
 export function normalizeAgentCli(agent: Partial<AgentState>, fallback?: AgentCli): AgentCli | undefined {
   const cli = typeof agent.cli === 'string' ? agent.cli.trim() : ''
@@ -154,7 +152,13 @@ interface AgentsSliceActions {
 
 export type AgentsSlice = AgentsSliceState & AgentsSliceActions
 
-type AgentsSliceCarrier = { workspaces: Workspace[] }
+// Open files are a view's (`windowChatViews.ts`): each file action finds the
+// view of the record it names.
+type AgentsSliceCarrier = {
+  workspaces: Workspace[]
+  chatViews: WindowChatView[]
+  workspaceWindows: WorkspaceWindowState[]
+}
 type AgentsSliceSet = (mutator: (state: AgentsSliceCarrier) => void) => void
 
 export function createAgentsSlice(set: AgentsSliceSet): AgentsSlice {
@@ -365,7 +369,7 @@ export function createAgentsSlice(set: AgentsSliceSet): AgentsSlice {
       // just created, the nothing it wrote): the editor's on-disk baseline.
       setEditorDiskBaseline(workspaceId, path, content)
       set((state) => {
-        const ws = state.workspaces.find((w) => w.id === workspaceId)
+        const ws = chatViewOfWorkspace(state, workspaceId)
         if (!ws) return
         if (!ws.editorState) ws.editorState = defaultEditorState()
         const existing = ws.editorState.openFiles.find((f) => f.path === path)
@@ -389,7 +393,7 @@ export function createAgentsSlice(set: AgentsSliceSet): AgentsSlice {
     closeFile: (workspaceId, path) => {
       deleteEditorBuffer(workspaceId, path)
       set((state) => {
-        const ws = state.workspaces.find((w) => w.id === workspaceId)
+        const ws = chatViewOfWorkspace(state, workspaceId)
         if (!ws?.editorState) return
         const idx = ws.editorState.openFiles.findIndex((f) => f.path === path)
         if (idx === -1) return
@@ -402,14 +406,14 @@ export function createAgentsSlice(set: AgentsSliceSet): AgentsSlice {
 
     setActiveFile: (workspaceId, path) =>
       set((state) => {
-        const ws = state.workspaces.find((w) => w.id === workspaceId)
+        const ws = chatViewOfWorkspace(state, workspaceId)
         if (ws?.editorState) ws.editorState.activeFilePath = path
       }),
 
     updateFileContent: (workspaceId, path, content) => {
       setEditorBuffer(workspaceId, path, content)
       set((state) => {
-        const ws = state.workspaces.find((w) => w.id === workspaceId)
+        const ws = chatViewOfWorkspace(state, workspaceId)
         const file = ws?.editorState?.openFiles.find((f) => f.path === path)
         if (!file || file.isDirty) return
         file.isDirty = true
@@ -418,14 +422,14 @@ export function createAgentsSlice(set: AgentsSliceSet): AgentsSlice {
 
     markFileClean: (workspaceId, path) =>
       set((state) => {
-        const ws = state.workspaces.find((w) => w.id === workspaceId)
+        const ws = chatViewOfWorkspace(state, workspaceId)
         const file = ws?.editorState?.openFiles.find((f) => f.path === path)
         if (file) file.isDirty = false
       }),
 
     markFileDirty: (workspaceId, path) =>
       set((state) => {
-        const ws = state.workspaces.find((w) => w.id === workspaceId)
+        const ws = chatViewOfWorkspace(state, workspaceId)
         const file = ws?.editorState?.openFiles.find((f) => f.path === path)
         if (file && !file.isDirty) file.isDirty = true
       }),
@@ -433,7 +437,7 @@ export function createAgentsSlice(set: AgentsSliceSet): AgentsSlice {
     remapOpenFiles: (workspaceId, fromPath, toPath) => {
       remapEditorBuffers(workspaceId, fromPath, toPath)
       set((state) => {
-        const ws = state.workspaces.find((w) => w.id === workspaceId)
+        const ws = chatViewOfWorkspace(state, workspaceId)
         const openFiles = ws?.editorState?.openFiles
         if (!ws?.editorState || !openFiles?.length) return
 
@@ -459,7 +463,7 @@ export function createAgentsSlice(set: AgentsSliceSet): AgentsSlice {
     removeOpenFilesForPath: (workspaceId, path) => {
       removeEditorBuffersForPath(workspaceId, path)
       set((state) => {
-        const ws = state.workspaces.find((w) => w.id === workspaceId)
+        const ws = chatViewOfWorkspace(state, workspaceId)
         const openFiles = ws?.editorState?.openFiles
         if (!ws?.editorState || !openFiles?.length) return
 

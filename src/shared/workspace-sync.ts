@@ -346,6 +346,12 @@ export type WorkspaceSyncState = {
   lastAppliedWorkspaceSyncSequence: number
 }
 
+/** The part of the state that arranges views in windows, which a window's own store holds too. */
+export type ViewArrangementState = Pick<
+  WorkspaceSyncState,
+  'chatViews' | 'workspaceWindows' | 'activeChat' | 'primaryWorkspaceWindowId'
+>
+
 export type WorkspaceSyncSnapshot = {
   sequence: number
   state: Omit<WorkspaceSyncState, 'lastAppliedWorkspaceSyncSequence'>
@@ -535,7 +541,7 @@ export function windowOfRecord(
   return undefined
 }
 
-function placeChatViews(state: WorkspaceSyncState, route: string, environmentId: string, timestamp: number): void {
+export function placeChatViews(state: ViewArrangementState, route: string, environmentId: string, timestamp: number): void {
   const renamed = new Map<ChatViewKey, ChatViewKey>()
   for (const view of state.chatViews) {
     if (view.environmentId !== null || view.route !== route) continue
@@ -568,7 +574,7 @@ function placeChatViews(state: WorkspaceSyncState, route: string, environmentId:
   normalizeWorkspaceAssignments(state, timestamp)
 }
 
-function forgetChatViews(state: WorkspaceSyncState, route: string, timestamp: number): void {
+export function forgetChatViews(state: ViewArrangementState, route: string, timestamp: number): void {
   state.chatViews = state.chatViews.filter((view) => view.route !== route)
   normalizeWorkspaceAssignments(state, timestamp)
 }
@@ -622,17 +628,26 @@ export function applyAgentPatch(agent: AgentState, patch: Partial<AgentState>): 
 function removeWorkspaceFromState(state: WorkspaceSyncState, workspaceId: WorkspaceId, timestamp: number): void {
   const removed = state.workspaces.find((candidate) => candidate.id === workspaceId)
   state.workspaces = state.workspaces.filter((candidate) => candidate.id !== workspaceId)
-  // Its chat's view goes with it, unless another record here still stands for
-  // the same chat (a second record of one paired chat).
-  if (removed) {
-    const gone = new Set(
-      chatViewsOfRecord(state, removed)
-        .filter((view) => !state.workspaces.some((other) => viewIsOfRecord(view, other)))
-        .map((view) => view.key),
-    )
-    state.chatViews = state.chatViews.filter((view) => !gone.has(view.key))
-  }
+  if (removed) dropViewsOfRemovedRecords(state, [removed])
   normalizeWorkspaceAssignments(state, timestamp)
+}
+
+/**
+ * The views of removed records' chats go with them, unless another record
+ * still here stands for the same chat (a second record of one paired chat).
+ * Call after taking the records out of `state.workspaces`.
+ */
+export function dropViewsOfRemovedRecords(
+  state: Pick<WorkspaceSyncState, 'workspaces' | 'chatViews'>,
+  removed: readonly Pick<Workspace, 'id' | 'environment' | 'remoteOrigin'>[],
+): void {
+  const gone = new Set<ChatViewKey>()
+  for (const record of removed) {
+    for (const view of chatViewsOfRecord(state, record)) {
+      if (!state.workspaces.some((other) => viewIsOfRecord(view, other))) gone.add(view.key)
+    }
+  }
+  if (gone.size > 0) state.chatViews = state.chatViews.filter((view) => !gone.has(view.key))
 }
 
 function cloneSyncState(state: WorkspaceSyncState): WorkspaceSyncState {
@@ -660,7 +675,7 @@ function cloneWorkspace(workspace: Workspace): Workspace {
 }
 
 function ensureWorkspaceWindow(
-  state: WorkspaceSyncState,
+  state: Pick<WorkspaceSyncState, 'workspaceWindows' | 'primaryWorkspaceWindowId'>,
   windowId: WorkspaceWindowId,
   kind: WorkspaceWindowState['kind'] = windowId === state.primaryWorkspaceWindowId ? 'primary' : 'detached',
   timestamp = 0,
@@ -694,7 +709,23 @@ function workspaceFolderKey(value: string | null | undefined): string | null {
  * window does not hold falls to its first. Every reducer ends here, so the
  * windows always read the same way they did at a load.
  */
-function normalizeWorkspaceAssignments(state: WorkspaceSyncState, timestamp: number): void {
+function normalizeWorkspaceAssignments(state: ViewArrangementState, timestamp: number): void {
+  const primaryWindow = normalizeWindowChats(state, timestamp)
+  if (state.activeChat && !state.chatViews.some((view) => view.key === state.activeChat)) {
+    state.activeChat = primaryWindow.activeChat
+  }
+}
+
+/**
+ * The windows' half of `normalizeWorkspaceAssignments`, which a window's own
+ * store runs too: each view in exactly one window, a view in none joins the
+ * primary, a key naming no view goes, and a window's active chat is one it
+ * holds. Returns the primary window.
+ */
+export function normalizeWindowChats(
+  state: Pick<WorkspaceSyncState, 'chatViews' | 'workspaceWindows' | 'primaryWorkspaceWindowId'>,
+  timestamp: number,
+): WorkspaceWindowState {
   const views = new Set(state.chatViews.map((view) => view.key))
   const assigned = new Set<ChatViewKey>()
   const primaryWindow = ensureWorkspaceWindow(state, state.primaryWorkspaceWindowId, 'primary', timestamp)
@@ -721,12 +752,10 @@ function normalizeWorkspaceAssignments(state: WorkspaceSyncState, timestamp: num
   if (primaryWindow.activeChat && !primaryWindow.chats.includes(primaryWindow.activeChat)) {
     primaryWindow.activeChat = primaryWindow.chats[0] ?? null
   }
-  if (state.activeChat && !views.has(state.activeChat)) {
-    state.activeChat = primaryWindow.activeChat
-  }
   state.workspaceWindows = state.workspaceWindows.filter(
     (windowState) => windowState.kind === 'primary' || windowState.chats.length > 0,
   )
+  return primaryWindow
 }
 
 function setActiveChatForWindow(

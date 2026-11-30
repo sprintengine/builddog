@@ -8,6 +8,22 @@ import { isSettledWorkspace, settleWorkspacePatch, wakeWorkspacePatch } from '..
 import { hasSnooze, snoozeWorkspacePatch, wakeSnoozedWorkspacePatch } from '../../utils/workspaceSnooze'
 import type { WorkspaceFieldsPatch } from '../../../../shared/workspace-sync'
 import {
+  dropViewsOfRemovedRecords,
+  forgetChatViews,
+  normalizeWindowChats,
+  placeChatViews,
+} from '../../../../shared/workspace-sync'
+import { viewOfRecord, type ChatView, type ChatViewKey } from '../../../../shared/chat-views'
+import {
+  chatKeyOfWorkspace,
+  chatViewByKey,
+  chatViewOfWorkspace,
+  windowAddressing,
+  windowChatView,
+  windowOfWorkspace,
+  type WindowChatView,
+} from '../windowChatViews'
+import {
   chatRestSeen,
   workspaceLifecycleSnapshot,
   type WorkspaceLifecycleRequest,
@@ -29,6 +45,8 @@ import { copy } from '../../../../shared/copy'
 import { releaseWorktreeEntriesOwnedBy } from './worktreesSlice'
 import {
   workspaceSyncClient,
+  type ChatViewsForgottenApply,
+  type ChatViewsPlacedApply,
   type WorkspaceActiveChangedApply,
   type WorkspaceClosedApply,
   type WorkspaceCreatedApply,
@@ -250,11 +268,19 @@ export function normalizeWorkspaceGitPanelState(input: unknown): WorkspaceGitPan
 
 interface WorkspacesSliceState {
   workspaces: Workspace[]
-  activeWorkspaceId: WorkspaceId | null
+  /**
+   * How this desktop arranges each chat a window holds, by key
+   * (`windowChatViews.ts`): the registry's views, with this window's panels.
+   */
+  chatViews: WindowChatView[]
+  /** The chat this window shows, by view key. `selectActiveWorkspaceId` reads its record. */
+  activeChat: ChatViewKey | null
+  /** This Studio's environment id, as its own views say it; null until a snapshot holds one. */
+  ownEnvironmentId: string | null
   workspaceWindows: WorkspaceWindowState[]
   primaryWorkspaceWindowId: WorkspaceWindowId
   // Explicit intent record set by removeWorkspace when the splice leaves
-  // workspaces=[] and cleared by addWorkspace/importWorkspace. Persisted into
+  // workspaces=[] and cleared by addWorkspace. Persisted into
   // the workspace-registry storage key so cold-load distinguishes user-removed-
   // all from hydration failure.
   workspaceRegistryEmptyState: import('../../../../shared/workspace').WorkspaceRegistryEmptyState | null
@@ -279,6 +305,10 @@ interface WorkspacesSliceActions {
   applyWorkspaceClosedEvent: (apply: WorkspaceClosedApply) => void
   applyWorkspacePlacementEvent: (apply: WorkspacePlacementApply) => void
   applyWorkspaceCreatedEvent: (apply: WorkspaceCreatedApply) => void
+  applyChatViewsPlacedEvent: (apply: ChatViewsPlacedApply) => void
+  /** Main removed a record: it goes, and its chat's view with it (`dropViewsOfRemovedRecords`). */
+  applyWorkspaceRemovedEvent: (workspaceId: WorkspaceId) => void
+  applyChatViewsForgottenEvent: (apply: ChatViewsForgottenApply) => void
   setWorkspaceHighlight: (id: WorkspaceId, highlight: Partial<WorkspaceHighlight>) => void
   clearWorkspaceHighlight: (id: WorkspaceId) => void
   /**
@@ -386,7 +416,6 @@ interface WorkspacesSliceActions {
    * here AND on the WorkspaceStore interface (dual-declaration).
    */
   setWorkspaceModuleState: (workspaceId: WorkspaceId, moduleId: string, state: unknown) => boolean
-  importWorkspace: (ws: Workspace) => void
   /**
    * Move an agent record to another workspace, keeping its id. False, and
    * nothing moved, when the destination already has an agent of that id; see
@@ -479,7 +508,7 @@ function findWorkspaceWindow(
   state: WorkspacesSliceCarrier,
   workspaceId: WorkspaceId,
 ): WorkspaceWindowState | undefined {
-  return state.workspaceWindows.find((windowState) => windowState.workspaceIds.includes(workspaceId))
+  return windowOfWorkspace(state, workspaceId)
 }
 
 function ensureWorkspaceWindow(
@@ -494,8 +523,8 @@ function ensureWorkspaceWindow(
   const windowState: WorkspaceWindowState = {
     id: windowId,
     kind,
-    workspaceIds: [],
-    activeWorkspaceId: null,
+    chats: [],
+    activeChat: null,
     bounds: null,
     isMaximized: false,
     displayId: null,
@@ -518,39 +547,54 @@ function normalizeBounds(bounds: WorkspaceWindowState['bounds'] | null | undefin
   }
 }
 
+// The registry's rule for windows (`normalizeWindowChats`): each view in one
+// window, a view in none joins the primary, a key naming no view goes. This
+// window's own active chat, if it named a view that went, falls to what this
+// window shows next.
 function normalizeWindowAssignments(state: WorkspacesSliceCarrier): void {
-  const workspaceOrder = new Map(state.workspaces.map((workspace, index) => [workspace.id, index] as const))
-  const validWorkspaceIds = new Set(workspaceOrder.keys())
-  const assignedWorkspaceIds = new Set<WorkspaceId>()
-  const primaryWindow = ensureWorkspaceWindow(state, state.primaryWorkspaceWindowId, 'primary')
-  primaryWindow.kind = 'primary'
-
-  state.workspaceWindows.forEach((windowState) => {
-    const nextWorkspaceIds: WorkspaceId[] = []
-    for (const workspaceId of windowState.workspaceIds) {
-      if (!validWorkspaceIds.has(workspaceId) || assignedWorkspaceIds.has(workspaceId)) continue
-      nextWorkspaceIds.push(workspaceId)
-      assignedWorkspaceIds.add(workspaceId)
-    }
-    windowState.workspaceIds = nextWorkspaceIds.sort(
-      (left, right) => (workspaceOrder.get(left) ?? 0) - (workspaceOrder.get(right) ?? 0),
-    )
-    if (!windowState.activeWorkspaceId || !nextWorkspaceIds.includes(windowState.activeWorkspaceId)) {
-      windowState.activeWorkspaceId = nextWorkspaceIds[0] ?? null
-    }
-  })
-
-  for (const workspace of state.workspaces) {
-    if (assignedWorkspaceIds.has(workspace.id)) continue
-    primaryWindow.workspaceIds.push(workspace.id)
-    assignedWorkspaceIds.add(workspace.id)
+  normalizeWindowChats(state, Date.now())
+  if (state.activeChat && !chatViewByKey(state, state.activeChat)) {
+    const own = state.workspaceWindows.find((windowState) => windowState.id === getCurrentWorkspaceWindowIdForSlice())
+    state.activeChat = own?.activeChat ?? null
   }
-  if (!primaryWindow.activeWorkspaceId || !primaryWindow.workspaceIds.includes(primaryWindow.activeWorkspaceId)) {
-    primaryWindow.activeWorkspaceId = primaryWindow.workspaceIds[0] ?? null
+}
+
+/**
+ * Put a view into the store, keeping this window's panels when it already
+ * holds one by that key, and into `windowId` at its head.
+ */
+function takeChatView(state: WorkspacesSliceCarrier, view: ChatView): void {
+  const index = state.chatViews.findIndex((candidate) => candidate.key === view.key)
+  if (index === -1) state.chatViews.push(windowChatView(view))
+}
+
+/** This window's active chat went with its record: the last chat that still has a view takes its place. */
+function fallBackFromRemovedActiveChat(state: WorkspacesSliceCarrier): void {
+  if (!state.activeChat || chatViewByKey(state, state.activeChat)) return
+  for (let index = state.workspaces.length - 1; index >= 0; index -= 1) {
+    const key = chatViewOfWorkspace(state, state.workspaces[index]!.id)?.key
+    if (key) {
+      state.activeChat = key
+      return
+    }
   }
-  state.workspaceWindows = state.workspaceWindows.filter(
-    (windowState) => windowState.kind === 'primary' || windowState.workspaceIds.length > 0,
-  )
+  state.activeChat = null
+}
+
+/** Move every mention of view key `from` to `to` (a guess the registry answered differently). */
+function rekeyChatView(state: WorkspacesSliceCarrier, from: ChatViewKey, to: ChatViewKey): void {
+  if (from === to) return
+  const old = state.chatViews.find((view) => view.key === from)
+  state.chatViews = state.chatViews.filter((view) => view.key !== from)
+  if (old && !state.chatViews.some((view) => view.key === to)) {
+    const { key: _key, ...rest } = old
+    state.chatViews.push({ ...rest, key: to })
+  }
+  for (const windowState of state.workspaceWindows) {
+    windowState.chats = windowState.chats.map((key) => (key === from ? to : key))
+    if (windowState.activeChat === from) windowState.activeChat = to
+  }
+  if (state.activeChat === from) state.activeChat = to
 }
 
 type LayoutAgentTabNode = {
@@ -732,13 +776,15 @@ export function createWorkspacesSlice(
   }
   return {
     workspaces: [],
-    activeWorkspaceId: null,
+    chatViews: [],
+    activeChat: null,
+    ownEnvironmentId: null,
     workspaceWindows: [
       {
         id: PRIMARY_WORKSPACE_WINDOW_ID,
         kind: 'primary',
-        workspaceIds: [],
-        activeWorkspaceId: null,
+        chats: [],
+        activeChat: null,
         bounds: null,
         isMaximized: false,
         displayId: null,
@@ -806,14 +852,14 @@ export function createWorkspacesSlice(
           resolvedFallbackWindowId,
           resolvedFallbackWindowId !== state.primaryWorkspaceWindowId ? 'detached' : 'primary',
         )
-        for (const workspaceId of closing.workspaceIds) {
-          if (!target.workspaceIds.includes(workspaceId)) target.workspaceIds.push(workspaceId)
+        for (const key of closing.chats) {
+          if (!target.chats.includes(key)) target.chats.push(key)
         }
-        if (!target.activeWorkspaceId && target.workspaceIds.length > 0) {
-          target.activeWorkspaceId =
-            closing.activeWorkspaceId && target.workspaceIds.includes(closing.activeWorkspaceId)
-              ? closing.activeWorkspaceId
-              : (target.workspaceIds[0] ?? null)
+        if (!target.activeChat && target.chats.length > 0) {
+          target.activeChat =
+            closing.activeChat && target.chats.includes(closing.activeChat)
+              ? closing.activeChat
+              : (target.chats[0] ?? null)
         }
         state.workspaceWindows = state.workspaceWindows.filter((windowState) => windowState.id !== windowId)
         normalizeWindowAssignments(state)
@@ -827,9 +873,10 @@ export function createWorkspacesSlice(
     },
 
     moveWorkspaceToWindow: (workspaceId, targetWindowId, sourceWindowId) => {
-      let moved = false
+      let moved: ChatViewKey | null = null
       set((state) => {
-        if (!state.workspaces.find((workspace) => workspace.id === workspaceId)) return
+        const chat = chatViewOfWorkspace(state, workspaceId)?.key
+        if (!chat) return
         const target = ensureWorkspaceWindow(
           state,
           targetWindowId,
@@ -837,64 +884,54 @@ export function createWorkspacesSlice(
         )
         for (const windowState of state.workspaceWindows) {
           if (windowState.id === targetWindowId) continue
-          windowState.workspaceIds = windowState.workspaceIds.filter((id) => id !== workspaceId)
-          if (windowState.activeWorkspaceId === workspaceId) {
-            windowState.activeWorkspaceId = windowState.workspaceIds[0] ?? null
-          }
+          windowState.chats = windowState.chats.filter((key) => key !== chat)
+          if (windowState.activeChat === chat) windowState.activeChat = windowState.chats[0] ?? null
         }
-        if (!target.workspaceIds.includes(workspaceId)) target.workspaceIds.push(workspaceId)
-        target.activeWorkspaceId = workspaceId
+        if (!target.chats.includes(chat)) target.chats.push(chat)
+        target.activeChat = chat
         target.lastFocusedAt = Date.now()
         const currentWindowId = getCurrentWorkspaceWindowIdForSlice()
         if (targetWindowId === currentWindowId) {
-          // The workspace landed in THIS renderer's own window — focus it
-          // globally. This covers same-window moves and the failed move-out
-          // rollback (createWorkspaceWindow failure) that restores the workspace
-          // to the current window using the failed target id as sourceWindowId.
-          state.activeWorkspaceId = workspaceId
-        } else if (state.activeWorkspaceId === workspaceId || state.activeWorkspaceId == null) {
-          // The workspace moved to another window. Keep this renderer's global
-          // active on the window it displays (its own/source window's
-          // deterministic fallback, already advanced off the moved workspace by
-          // the loop) rather than a workspace that now lives elsewhere. Only
-          // adjust when global active was the moved-away workspace or unset; a
-          // still-present active workspace in this window stays.
+          // The chat landed in THIS renderer's own window — focus it. This
+          // covers same-window moves and the failed move-out rollback
+          // (createWorkspaceWindow failure) that restores the chat to the
+          // current window using the failed target id as sourceWindowId.
+          state.activeChat = chat
+        } else if (state.activeChat === chat || state.activeChat == null) {
+          // The chat moved to another window. Keep this renderer's active chat
+          // on the window it displays (its own/source window's fallback,
+          // already advanced off the moved chat by the loop).
           const anchorWindow =
             state.workspaceWindows.find((windowState) => windowState.id === currentWindowId) ??
             (sourceWindowId
               ? state.workspaceWindows.find((windowState) => windowState.id === sourceWindowId)
               : undefined)
-          state.activeWorkspaceId = anchorWindow?.activeWorkspaceId ?? null
+          state.activeChat = anchorWindow?.activeChat ?? null
         }
         normalizeWindowAssignments(state)
-        moved = true
+        moved = chat
       })
-      // A user move always focuses the moved workspace in its destination, so
-      // dispatch makeActive: true. Broadcast through main (functional path stays
-      // local + storage-event rollback). Skip when the workspace was unknown.
+      // A user move always focuses the moved chat in its destination, so
+      // dispatch makeActive: true. Skip when the chat has no view.
       if (moved) {
-        void workspaceSyncClient.dispatchMoveWorkspaceToWindow(
-          workspaceId,
-          sourceWindowId ?? null,
-          targetWindowId,
-          true,
-        )
+        void workspaceSyncClient.dispatchMoveChatToWindow(moved, sourceWindowId ?? null, targetWindowId, true)
       }
     },
 
     setActiveWorkspaceForWindow: (windowId, workspaceId) => {
-      let changed = false
+      let changed: ChatViewKey | null = null
       let wake: WorkspaceLifecycleRequest | null = null
       const before = getState()
-      if (before.workspaceWindows.find((candidate) => candidate.id === windowId)?.workspaceIds.includes(workspaceId))
-        noteWorkspaceOpening(before, workspaceId)
+      const chat = chatViewOfWorkspace(before, workspaceId)?.key
+      const holder = before.workspaceWindows.find((candidate) => candidate.id === windowId)
+      if (chat && holder?.chats.includes(chat)) noteWorkspaceOpening(before, workspaceId)
       set((state) => {
         const windowState = state.workspaceWindows.find((candidate) => candidate.id === windowId)
-        if (!windowState?.workspaceIds.includes(workspaceId)) return
-        changed = windowState.activeWorkspaceId !== workspaceId
-        windowState.activeWorkspaceId = workspaceId
+        if (!chat || !windowState?.chats.includes(chat)) return
+        if (windowState.activeChat !== chat) changed = chat
+        windowState.activeChat = chat
         windowState.lastFocusedAt = Date.now()
-        state.activeWorkspaceId = workspaceId
+        state.activeChat = chat
         // Leaving a door-routed full-page surface for a workspace (epic 1704);
         // an open modal closes with it so the workspace lands unobscured.
         clearRoutedSurfaces(state)
@@ -906,43 +943,32 @@ export function createWorkspacesSlice(
       // made it, as the row menu's Wake is. The active change below is a
       // separate event.
       if (wake) void sendLifecycleIntent(wake, null)
-      // Local state is the functional path (storage-event sync still mirrors it
-      // to other windows as rollback). When the active selection actually
-      // changes, also dispatch it through main so the event bus can broadcast it
-      // once the main service is authoritative. Re-focusing the already-active
-      // workspace bumps lastFocusedAt locally but emits no cross-window event.
-      // Fire-and-forget: dispatch failures are logged, never thrown.
-      if (changed) void workspaceSyncClient.dispatchSetActiveWorkspace(windowId, workspaceId)
+      // Re-focusing the already-active chat bumps lastFocusedAt locally but
+      // emits no cross-window event. Fire-and-forget: dispatch failures are
+      // logged, never thrown.
+      if (changed) void workspaceSyncClient.dispatchSetActiveChat(windowId, changed)
     },
 
     // Applies an accepted/broadcast active_changed event without re-dispatching,
     // so an imported event never re-emits a new command. Updates only the
-    // targeted window's active workspace; global active selection is claimed
-    // only when this renderer owns the targeted window.
-    applyWorkspaceActiveChangedEvent: ({ windowId, workspaceId, createdAt, isCurrentWindow }) =>
+    // targeted window's active chat; this renderer's active chat moves only
+    // when this renderer owns the targeted window.
+    applyWorkspaceActiveChangedEvent: ({ windowId, chat, createdAt, isCurrentWindow }) =>
       set((state) => {
         const windowState = state.workspaceWindows.find((candidate) => candidate.id === windowId)
         if (!windowState) return
-        if (workspaceId !== null && !windowState.workspaceIds.includes(workspaceId)) return
-        windowState.activeWorkspaceId = workspaceId
+        if (chat !== null && !windowState.chats.includes(chat)) return
+        windowState.activeChat = chat
         if (Number.isFinite(createdAt)) windowState.lastFocusedAt = createdAt
-        if (isCurrentWindow && workspaceId) state.activeWorkspaceId = workspaceId
+        if (isCurrentWindow && chat) state.activeChat = chat
       }),
 
     // Applies an accepted/broadcast moved_to_window event without re-dispatching.
-    // Mirrors the move membership transfer but only claims the single global
-    // active id when this renderer owns the destination window — a move targeting
-    // another window updates routing without flipping this renderer's selection.
-    applyWorkspaceMovedEvent: ({
-      workspaceId,
-      fromWindowId,
-      toWindowId,
-      makeActive,
-      createdAt,
-      isCurrentWindowTarget,
-    }) =>
+    // Only claims this renderer's active chat when this renderer owns the
+    // destination window.
+    applyWorkspaceMovedEvent: ({ chat, fromWindowId, toWindowId, makeActive, createdAt, isCurrentWindowTarget }) =>
       set((state) => {
-        if (!state.workspaces.find((workspace) => workspace.id === workspaceId)) return
+        if (!chatViewByKey(state, chat)) return
         const target = ensureWorkspaceWindow(
           state,
           toWindowId,
@@ -950,55 +976,49 @@ export function createWorkspacesSlice(
         )
         for (const windowState of state.workspaceWindows) {
           if (windowState.id === toWindowId) continue
-          windowState.workspaceIds = windowState.workspaceIds.filter((id) => id !== workspaceId)
-          if (windowState.activeWorkspaceId === workspaceId) {
-            windowState.activeWorkspaceId = windowState.workspaceIds[0] ?? null
-          }
+          windowState.chats = windowState.chats.filter((key) => key !== chat)
+          if (windowState.activeChat === chat) windowState.activeChat = windowState.chats[0] ?? null
         }
-        if (!target.workspaceIds.includes(workspaceId)) target.workspaceIds.push(workspaceId)
+        if (!target.chats.includes(chat)) target.chats.push(chat)
         if (makeActive) {
-          target.activeWorkspaceId = workspaceId
+          target.activeChat = chat
           if (Number.isFinite(createdAt)) target.lastFocusedAt = createdAt
-          if (isCurrentWindowTarget) state.activeWorkspaceId = workspaceId
-        } else if (!target.activeWorkspaceId) {
-          target.activeWorkspaceId = target.workspaceIds[0] ?? null
+          if (isCurrentWindowTarget) state.activeChat = chat
+        } else if (!target.activeChat) {
+          target.activeChat = target.chats[0] ?? null
         }
         if (fromWindowId && fromWindowId !== toWindowId) {
           const source = state.workspaceWindows.find((windowState) => windowState.id === fromWindowId)
-          if (source && source.activeWorkspaceId === workspaceId) {
-            source.activeWorkspaceId = source.workspaceIds[0] ?? null
-          }
+          if (source && source.activeChat === chat) source.activeChat = source.chats[0] ?? null
         }
         normalizeWindowAssignments(state)
       }),
 
     // Applies an accepted/broadcast closed event without re-dispatching. Routes
-    // the moved workspaces to the fallback window and drops the closing window.
-    // The event can reach a renderer that never held the closing window record
-    // (routing drift) — `movedWorkspaceIds` carries the ids the service routed to
-    // the fallback so the transfer still completes; the closing record's own
-    // membership is only a fallback for an empty payload. Global active selection
-    // is left untouched — closing a foreign window must not flip this renderer's
-    // active workspace.
-    applyWorkspaceClosedEvent: ({ windowId, fallbackWindowId, movedWorkspaceIds, createdAt }) =>
+    // the moved chats to the fallback window and drops the closing window.
+    // The event can reach a renderer that never held the closing window
+    // (routing drift) — `movedChats` carries the keys the service routed to the
+    // fallback so the transfer still completes. This renderer's active chat is
+    // left alone: closing a foreign window must not flip it.
+    applyWorkspaceClosedEvent: ({ windowId, fallbackWindowId, movedChats, createdAt }) =>
       set((state) => {
         if (windowId === state.primaryWorkspaceWindowId) return
         const closing = state.workspaceWindows.find((windowState) => windowState.id === windowId)
-        const routedWorkspaceIds = movedWorkspaceIds.length > 0 ? movedWorkspaceIds : (closing?.workspaceIds ?? [])
-        if (!closing && routedWorkspaceIds.length === 0) return
+        const routed = movedChats.length > 0 ? movedChats : (closing?.chats ?? [])
+        if (!closing && routed.length === 0) return
         const fallback = ensureWorkspaceWindow(
           state,
           fallbackWindowId,
           fallbackWindowId !== state.primaryWorkspaceWindowId ? 'detached' : 'primary',
         )
-        for (const id of routedWorkspaceIds) {
-          if (!fallback.workspaceIds.includes(id)) fallback.workspaceIds.push(id)
+        for (const key of routed) {
+          if (!fallback.chats.includes(key)) fallback.chats.push(key)
         }
-        if (!fallback.activeWorkspaceId && fallback.workspaceIds.length > 0) {
-          fallback.activeWorkspaceId =
-            closing?.activeWorkspaceId && fallback.workspaceIds.includes(closing.activeWorkspaceId)
-              ? closing.activeWorkspaceId
-              : (fallback.workspaceIds[0] ?? null)
+        if (!fallback.activeChat && fallback.chats.length > 0) {
+          fallback.activeChat =
+            closing?.activeChat && fallback.chats.includes(closing.activeChat)
+              ? closing.activeChat
+              : (fallback.chats[0] ?? null)
         }
         if (Number.isFinite(createdAt)) fallback.lastFocusedAt = createdAt
         if (closing) {
@@ -1008,8 +1028,7 @@ export function createWorkspacesSlice(
       }),
 
     // Applies an accepted/broadcast placement event without re-dispatching.
-    // Touches only the target window's placement fields, never workspace objects
-    // or window membership.
+    // Touches only the target window's placement fields.
     applyWorkspacePlacementEvent: ({ windowId, bounds, isMaximized, displayId, createdAt }) =>
       set((state) => {
         const windowState = ensureWorkspaceWindow(state, windowId)
@@ -1020,15 +1039,15 @@ export function createWorkspacesSlice(
       }),
 
     // Applies an accepted/broadcast workspace.created event without re-dispatching.
-    // Inserts the workspace at its project's head (deterministic by event
-    // sequence) and assigns it to the target window at the head. A renderer that already
-    // has the workspace (the source applying its own accepted event, or a
-    // duplicate broadcast) keeps its local object and only re-confirms the
-    // assignment, so application is idempotent. Only the renderer that owns the
-    // target window claims the single global active id. A retired-mode record
+    // Inserts the record at its project's head and its chat's view at the head
+    // of the target window. A renderer that already has the record (the source
+    // applying its own accepted event, or a duplicate broadcast) keeps its local
+    // object; a view key it guessed before the registry answered is moved to
+    // the registry's, keeping this window's panels. Only the renderer that owns
+    // the target window moves its active chat. A retired-mode record
     // (`RETIRED_WORKSPACE_MODES`) is ignored: main refuses to mint one, and an
     // older main's broadcast must not bring a dropped row back.
-    applyWorkspaceCreatedEvent: ({ workspace, windowId, createdAt, isCurrentWindowTarget, activate }) =>
+    applyWorkspaceCreatedEvent: ({ workspace, view, windowId, createdAt, isCurrentWindowTarget, activate }) =>
       set((state) => {
         if (isRetiredWorkspaceMode(workspace.mode)) return
         if (!state.workspaces.some((candidate) => candidate.id === workspace.id)) {
@@ -1045,19 +1064,51 @@ export function createWorkspacesSlice(
             state.workspaces.splice(blockStart, 0, workspace)
           }
         }
+        state.workspaceRegistryEmptyState = null
+        if (!view) {
+          normalizeWindowAssignments(state)
+          return
+        }
+        const guessed = chatKeyOfWorkspace(state, workspace.id)
+        if (guessed && guessed !== view.key) rekeyChatView(state, guessed, view.key)
+        takeChatView(state, view)
+        if (view.route === null && view.environmentId !== null) state.ownEnvironmentId ??= view.environmentId
         for (const windowState of state.workspaceWindows) {
-          windowState.workspaceIds = windowState.workspaceIds.filter((id) => id !== workspace.id)
+          windowState.chats = windowState.chats.filter((key) => key !== view.key)
         }
         const target = ensureWorkspaceWindow(state, windowId)
-        target.workspaceIds = [workspace.id, ...target.workspaceIds]
+        target.chats = [view.key, ...target.chats]
         // A workspace created in the background (a scheduled run) joins the
         // list and leaves what the window shows alone, as main's reducer does.
         if (activate) {
-          target.activeWorkspaceId = workspace.id
+          target.activeChat = view.key
           if (Number.isFinite(createdAt)) target.lastFocusedAt = createdAt
-          if (isCurrentWindowTarget) state.activeWorkspaceId = workspace.id
+          if (isCurrentWindowTarget) state.activeChat = view.key
         }
-        state.workspaceRegistryEmptyState = null
+        normalizeWindowAssignments(state)
+      }),
+
+    // The registry's own reducers, so a window places and forgets views by the
+    // same rule main does (`shared/workspace-sync.ts`).
+    applyChatViewsPlacedEvent: ({ route, environmentId, createdAt }) =>
+      set((state) => {
+        placeChatViews(state, route, environmentId, createdAt)
+        normalizeWindowAssignments(state)
+      }),
+
+    applyWorkspaceRemovedEvent: (workspaceId) =>
+      set((state) => {
+        const idx = state.workspaces.findIndex((w) => w.id === workspaceId)
+        if (idx === -1) return
+        const [removed] = state.workspaces.splice(idx, 1)
+        dropViewsOfRemovedRecords(state, removed ? [removed] : [])
+        fallBackFromRemovedActiveChat(state)
+        normalizeWindowAssignments(state)
+      }),
+
+    applyChatViewsForgottenEvent: ({ route, createdAt }) =>
+      set((state) => {
+        forgetChatViews(state, route, createdAt)
         normalizeWindowAssignments(state)
       }),
 
@@ -1341,6 +1392,7 @@ export function createWorkspacesSlice(
         if (!folderPath) return
         const normalize = (value: string) => value.replace(/\\/g, '/').replace(/\/+$/u, '').toLowerCase()
         const key = normalize(folderPath)
+        const before = state.workspaces
         state.workspaces = state.workspaces.filter((ws) => {
           // Matched on the project the workspace files under, not its own
           // folder, so forgetting a project also takes its worktree chats with
@@ -1351,9 +1403,11 @@ export function createWorkspacesSlice(
           if (!projectRoot) return true
           return normalize(projectRoot) !== key
         })
-        if (state.activeWorkspaceId && !state.workspaces.find((w) => w.id === state.activeWorkspaceId)) {
-          state.activeWorkspaceId = state.workspaces.at(-1)?.id ?? null
-        }
+        dropViewsOfRemovedRecords(
+          state,
+          before.filter((ws) => !state.workspaces.includes(ws)),
+        )
+        fallBackFromRemovedActiveChat(state)
         normalizeWindowAssignments(state)
         // Recents are bare paths with no marker to read, so a worktree path that
         // predates the project rule is recognised by the container convention
@@ -1380,7 +1434,7 @@ export function createWorkspacesSlice(
       // event. Local creation stays the functional path; storage-event sync is
       // the rollback. Fire-and-forget after the synchronous set().
       let createdEventPayload: {
-        workspace: Workspace
+        workspace: Workspace & { layoutModel: IJsonModel }
         windowId: WorkspaceWindowId
         folderPath: string | null
         activate: boolean
@@ -1399,7 +1453,9 @@ export function createWorkspacesSlice(
         const explicitMode = options?.mode
         const targetWindowId =
           options?.windowId ??
-          (state.activeWorkspaceId ? findWorkspaceWindow(state, state.activeWorkspaceId)?.id : null) ??
+          (state.activeChat
+            ? state.workspaceWindows.find((windowState) => windowState.chats.includes(state.activeChat!))?.id
+            : null) ??
           state.primaryWorkspaceWindowId
         const workspaceName = options?.name?.trim() || fallbackName
         // Only a workspace on an app-minted name ("Chat 44", "Solo 3") is a
@@ -1501,12 +1557,27 @@ export function createWorkspacesSlice(
               : {}),
           ...(options?.worktree ? { worktree: options.worktree } : {}),
           templateId: template.id,
-          layoutModel: standardLayout,
           agents,
           worktreeState: deps.defaultWorkspaceWorktreeState(),
-          editorState: deps.defaultEditorState(),
-          fileExplorerState: defaultWorkspaceFileExplorerState(),
           createdAt: Date.now(),
+        }
+        // Its chat's view, keyed as this window can tell before the registry
+        // answers; the registry's created event confirms or moves the key. A
+        // second record of a chat a view already holds keeps that view.
+        const made = viewOfRecord(
+          newWorkspace,
+          { layoutModel: standardLayout },
+          newWorkspace.createdAt,
+          windowAddressing(state),
+        )
+        const chat = made.key
+        if (!chatViewByKey(state, chat)) {
+          state.chatViews.push(
+            windowChatView(made, {
+              editorState: deps.defaultEditorState(),
+              fileExplorerState: defaultWorkspaceFileExplorerState(),
+            }),
+          )
         }
         // New workspaces appear at the top of their folder's block (newest
         // first), matching the recency-ordered sidebar. A brand-new folder
@@ -1537,18 +1608,28 @@ export function createWorkspacesSlice(
           )
         }
         if (activate) {
-          state.activeWorkspaceId = id
+          state.activeChat = chat
           if (!options?.background) clearRoutedSurfaces(state)
         }
+        for (const windowState of state.workspaceWindows) {
+          windowState.chats = windowState.chats.filter((key) => key !== chat)
+        }
         const targetWindow = ensureWorkspaceWindow(state, targetWindowId)
-        targetWindow.workspaceIds = [id, ...targetWindow.workspaceIds.filter((workspaceId) => workspaceId !== id)]
+        targetWindow.chats = [chat, ...targetWindow.chats]
         // Not activated, a window that had nothing to show still comes to
         // show it (normalizeWindowAssignments): a window never has workspaces
         // and none active.
-        if (activate) targetWindow.activeWorkspaceId = id
+        if (activate || !targetWindow.activeChat) targetWindow.activeChat = chat
         normalizeWindowAssignments(state)
         state.workspaceRegistryEmptyState = null
-        createdEventPayload = { workspace: newWorkspace, windowId: targetWindowId, folderPath, activate }
+        // The create carries the layout it was made with: the registry takes
+        // it out of the record into the chat's view.
+        createdEventPayload = {
+          workspace: { ...newWorkspace, layoutModel: standardLayout },
+          windowId: targetWindowId,
+          folderPath,
+          activate,
+        }
       })
 
       if (createdEventPayload) {
@@ -1576,15 +1657,14 @@ export function createWorkspacesSlice(
       set((state) => {
         const idx = state.workspaces.findIndex((w) => w.id === id)
         if (idx === -1) return
-        state.workspaces.splice(idx, 1)
-        if (state.activeWorkspaceId === id) {
-          state.activeWorkspaceId = state.workspaces.at(-1)?.id ?? null
-        }
+        const [removed] = state.workspaces.splice(idx, 1)
+        dropViewsOfRemovedRecords(state, removed ? [removed] : [])
+        fallBackFromRemovedActiveChat(state)
         normalizeWindowAssignments(state)
         if (state.workspaces.length === 0) {
           // Explicit registry empty-state record: the one thing that tells main
           // an empty registry is intent rather than a fault, so hydration seeds
-          // empty instead of refusing. addWorkspace + importWorkspace clear it.
+          // empty instead of refusing. addWorkspace clears it.
           state.workspaceRegistryEmptyState = {
             reason: 'user_removed_all',
             updatedAt: new Date().toISOString(),
@@ -1672,14 +1752,15 @@ export function createWorkspacesSlice(
       let wake: WorkspaceLifecycleRequest | null = null
       noteWorkspaceOpening(getState(), id)
       set((state) => {
-        state.activeWorkspaceId = id
+        const chat = chatViewOfWorkspace(state, id)?.key ?? null
+        state.activeChat = chat
         // Leaving a door-routed full-page surface for a workspace (epic 1704);
         // an open modal closes with it so the workspace lands unobscured.
         clearRoutedSurfaces(state)
         const windowState = findWorkspaceWindow(state, id)
         const seenAt = Date.now()
         if (windowState) {
-          windowState.activeWorkspaceId = id
+          windowState.activeChat = chat
           windowState.lastFocusedAt = seenAt
         }
         wake = spendSnoozeOnOpening(state, id)
@@ -1702,13 +1783,14 @@ export function createWorkspacesSlice(
           const folderChanged = ws.folderPath !== folderPath
           ws.folderPath = folderPath
           ws.folderMissing = false
-          if (folderChanged) {
+          const view = folderChanged ? chatViewOfWorkspace(state, id) : undefined
+          if (view) {
             // The new folder invalidates folder/repo-scoped view state: the file
             // selection, the Backlog item (keyed by folder-relative path), and the
             // Git scope/commit drafts all belong to the previous folder.
-            ws.fileExplorerState = defaultWorkspaceFileExplorerState()
-            ws.backlogState = undefined
-            ws.gitPanelState = undefined
+            view.fileExplorerState = defaultWorkspaceFileExplorerState()
+            view.backlogState = undefined
+            view.gitPanelState = undefined
           }
           if (folderPath) {
             state.appSettings.recentWorkspaceFolders = normalizeRecentWorkspaceFolders(
@@ -1727,7 +1809,7 @@ export function createWorkspacesSlice(
 
     setFileExplorerExpandedPaths: (id, expandedPaths) =>
       set((state) => {
-        const ws = state.workspaces.find((w) => w.id === id)
+        const ws = chatViewOfWorkspace(state, id)
         if (!ws) return
         // Preserve the persisted selection; only the expanded set is changing here.
         ws.fileExplorerState = normalizeWorkspaceFileExplorerState({
@@ -1739,7 +1821,7 @@ export function createWorkspacesSlice(
 
     setFileExplorerFolderRole: (id, folderPath, role) =>
       set((state) => {
-        const ws = state.workspaces.find((w) => w.id === id)
+        const ws = chatViewOfWorkspace(state, id)
         if (!ws) return
         const folderRoles = { ...ws.fileExplorerState?.folderRoles }
         // A null role CLEARS the mark rather than storing "none": the absence
@@ -1755,7 +1837,7 @@ export function createWorkspacesSlice(
 
     setFileExplorerSelectedPath: (id, selectedPath) =>
       set((state) => {
-        const ws = state.workspaces.find((w) => w.id === id)
+        const ws = chatViewOfWorkspace(state, id)
         if (!ws) return
         ws.fileExplorerState = normalizeWorkspaceFileExplorerState({
           expandedPaths: ws.fileExplorerState?.expandedPaths ?? [],
@@ -1766,7 +1848,7 @@ export function createWorkspacesSlice(
 
     setBacklogViewState: (id, patch) =>
       set((state) => {
-        const ws = state.workspaces.find((w) => w.id === id)
+        const ws = chatViewOfWorkspace(state, id)
         if (!ws) return
         const current = ws.backlogState ?? defaultWorkspaceBacklogState()
         ws.backlogState = normalizeWorkspaceBacklogState({ ...current, ...patch })
@@ -1774,7 +1856,7 @@ export function createWorkspacesSlice(
 
     setGitPanelState: (id, patch) =>
       set((state) => {
-        const ws = state.workspaces.find((w) => w.id === id)
+        const ws = chatViewOfWorkspace(state, id)
         if (!ws) return
         const current = ws.gitPanelState ?? defaultWorkspaceGitPanelState()
         ws.gitPanelState = normalizeWorkspaceGitPanelState({ ...current, ...patch })
@@ -1794,7 +1876,7 @@ export function createWorkspacesSlice(
 
     setGitCommitDraft: (id, scopeId, text) =>
       set((state) => {
-        const ws = state.workspaces.find((w) => w.id === id)
+        const ws = chatViewOfWorkspace(state, id)
         if (!ws || scopeId.length === 0) return
         const current = ws.gitPanelState ?? defaultWorkspaceGitPanelState()
         const commitDraftsByScopeId = { ...current.commitDraftsByScopeId }
@@ -1805,7 +1887,7 @@ export function createWorkspacesSlice(
 
     clearGitCommitDraft: (id, scopeId) =>
       set((state) => {
-        const ws = state.workspaces.find((w) => w.id === id)
+        const ws = chatViewOfWorkspace(state, id)
         if (!ws?.gitPanelState) return
         if (!(scopeId in ws.gitPanelState.commitDraftsByScopeId)) return
         const commitDraftsByScopeId = { ...ws.gitPanelState.commitDraftsByScopeId }
@@ -1816,7 +1898,7 @@ export function createWorkspacesSlice(
     setWorkspaceModuleState: (workspaceId, moduleId, moduleStateValue) => {
       let updated = false
       set((state) => {
-        const ws = state.workspaces.find((w) => w.id === workspaceId)
+        const ws = chatViewOfWorkspace(state, workspaceId)
         if (!ws) return
         if (moduleStateValue === undefined || moduleStateValue === null) {
           if (ws.moduleState && moduleId in ws.moduleState) {
@@ -1830,42 +1912,6 @@ export function createWorkspacesSlice(
       })
       return updated
     },
-
-    importWorkspace: (ws) =>
-      set((state) => {
-        const id = nanoid()
-        const agents = Object.fromEntries(
-          Object.entries(ws.agents).map(([k, v]) => [
-            k,
-            deps.normalizeAgentState({
-              ...v,
-              streamBuffer: '',
-              status: 'idle' as const,
-              cliStartupPrompt: undefined,
-            }),
-          ]),
-        )
-        state.workspaces.push({
-          ...ws,
-          id,
-          name: `${ws.name} (imported)`,
-          mode: normalizeWorkspaceMode(ws.mode),
-          folderPath: ws.folderPath ?? null,
-          folderMissing: false,
-          agents,
-          worktreeState: deps.normalizeWorkspaceWorktreeState(ws.worktreeState),
-          editorState: ws.editorState ?? deps.defaultEditorState(),
-          fileExplorerState: normalizeWorkspaceFileExplorerState(ws.fileExplorerState),
-          backlogState: normalizeWorkspaceBacklogState(ws.backlogState),
-          gitPanelState: normalizeWorkspaceGitPanelState(ws.gitPanelState),
-        })
-        state.activeWorkspaceId = id
-        const targetWindow = ensureWorkspaceWindow(state, state.primaryWorkspaceWindowId)
-        targetWindow.workspaceIds.push(id)
-        targetWindow.activeWorkspaceId = id
-        normalizeWindowAssignments(state)
-        state.workspaceRegistryEmptyState = null
-      }),
 
     moveAgentToWorkspace: (sourceWorkspaceId, destWorkspaceId, agentId) => {
       if (sourceWorkspaceId === destWorkspaceId) return false
@@ -1919,8 +1965,8 @@ export function createWorkspacesSlice(
       if (sourceWorkspaceId === destWorkspaceId) return
       moveEditorBuffer(sourceWorkspaceId, destWorkspaceId, path)
       set((state) => {
-        const source = state.workspaces.find((w) => w.id === sourceWorkspaceId)
-        const dest = state.workspaces.find((w) => w.id === destWorkspaceId)
+        const source = chatViewOfWorkspace(state, sourceWorkspaceId)
+        const dest = chatViewOfWorkspace(state, destWorkspaceId)
         if (!source || !dest) return
         const sourceEditor = source.editorState
         if (!sourceEditor) return

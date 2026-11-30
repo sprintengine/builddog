@@ -1,4 +1,5 @@
 import type { Workspace } from '../../../../shared/workspace'
+import type { LegacyWorkspace } from './persistenceSlice'
 import { isRetiredWorkspaceMode } from '../../../../shared/workspace-mode'
 import { isPlaceholderAgentName } from '../../utils/agentNames'
 import { normalizeAgentState, pickWorkspaceAgentName } from './agentsSlice'
@@ -12,9 +13,9 @@ import { normalizeWorkspaceWorktreeState } from './worktreesSlice'
 import { partializeWorkspaceModuleState } from './workspaceModuleState'
 import { partializeWorkspacePaneState } from './workspacePaneSlice'
 
-export function mapMigrationWorkspaces<T extends { workspaces: Workspace[] }>(
+export function mapMigrationWorkspaces<T extends { workspaces: LegacyWorkspace[] }>(
   state: T,
-  migrate: (workspace: Workspace) => Workspace,
+  migrate: (workspace: LegacyWorkspace) => LegacyWorkspace,
 ): void {
   state.workspaces = state.workspaces.map(migrate)
 }
@@ -33,8 +34,8 @@ export function mapMigrationWorkspaces<T extends { workspaces: Workspace[] }>(
 // and is removable only alongside a store-version floor bump ("we no longer
 // migrate profiles older than vNN"). Returns the input array unchanged — same
 // reference — when there is no retired-mode row, which is the normal load.
-export function dropRetiredModeWorkspaces(workspaces: Workspace[]): Workspace[] {
-  const isRetired = (workspace: Workspace): boolean => isRetiredWorkspaceMode(workspace.mode)
+export function dropRetiredModeWorkspaces<W extends Pick<Workspace, 'mode'>>(workspaces: W[]): W[] {
+  const isRetired = (workspace: W): boolean => isRetiredWorkspaceMode(workspace.mode)
   if (!workspaces.some(isRetired)) return workspaces
   return workspaces.filter((workspace) => !isRetired(workspace))
 }
@@ -49,10 +50,10 @@ export function dropRetiredModeWorkspaces(workspaces: Workspace[]): Workspace[] 
 // gets a picked name, unique within its workspace, and the layout tab renames
 // itself to agent.name on render. Idempotent — a healed name is no longer a
 // placeholder — and returns the input array unchanged when nothing needs it.
-export function nameGenericWorkspaceAgents(
-  workspaces: Workspace[],
+export function nameGenericWorkspaceAgents<W extends Pick<Workspace, 'id' | 'agents'>>(
+  workspaces: W[],
   recoverName?: (workspaceId: string, agentId: string) => string | undefined,
-): Workspace[] {
+): W[] {
   let changed = false
   const next = workspaces.map((workspace) => {
     const entries = Object.entries(workspace.agents ?? {})
@@ -74,7 +75,8 @@ export function nameGenericWorkspaceAgents(
   return changed ? next : workspaces
 }
 
-export function normalizeWorkspaceForPartialize(workspace: Workspace): Workspace {
+/** A legacy-key record as the one-time hydration offer hands it to main (`LegacyWorkspace`). */
+export function normalizeWorkspaceForPartialize(workspace: LegacyWorkspace): LegacyWorkspace {
   return {
     ...workspace,
     mode: normalizeWorkspaceMode(workspace.mode),
