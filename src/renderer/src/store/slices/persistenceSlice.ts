@@ -127,7 +127,9 @@ export function normalizeWorkspaceWindows(
     })
   }
 
-  let primaryWindow: LegacyWorkspaceWindowState | undefined = nextWindows.find((windowState) => windowState.id === primaryId)
+  let primaryWindow: LegacyWorkspaceWindowState | undefined = nextWindows.find(
+    (windowState) => windowState.id === primaryId,
+  )
   if (!primaryWindow) {
     primaryWindow = {
       id: primaryId,
