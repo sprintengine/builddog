@@ -847,28 +847,36 @@ export function closeChatView(state: ViewArrangementState, key: ChatViewKey, tim
   normalizeWorkspaceAssignments(state, timestamp)
 }
 
+/** Why a command's view key reaches no view (`resolveChatViewKey`). */
+export type ChatViewKeyRefusal = 'unknown_chat_view' | 'ambiguous_chat_view'
+
 /**
- * The key a command's view has now. A window may name a view by a key the
- * registry has since changed before it heard of the change: a waiting key the
- * view was placed away from (or merged into another route's view of the same
- * chat), or the address it guessed for a view that still waits here (its route
- * answered in the window's list first). Each names one chat, so it reaches that
- * chat's view. Where two views could be meant (two routes waiting on one
- * chat), the one the command's window holds is; a key that is still ambiguous,
- * or names no chat, is null.
+ * The view a window's command means by `key`. A window may name a view by a
+ * key the registry has since changed before it heard of the change: a waiting
+ * key the view was placed away from (or merged into another route's view of
+ * the same chat), or the address it guessed for a view that still waits here
+ * (its route answered in the window's list first). Every view the key could
+ * mean is a candidate: the view at the key itself, the views waiting on that
+ * route and chat, and the view it was placed or merged into. A command acts
+ * only on a candidate the command's window holds, and only when exactly one
+ * is: it never acts on another window's view of the same chat. `anyWindow`
+ * (a close of a chat deleted on its machine) lets the view at the key itself
+ * be closed from any window.
  */
-export function currentChatViewKey(
+export function resolveChatViewKey(
   state: Pick<WorkspaceSyncState, 'chatViews' | 'workspaceWindows'>,
   key: ChatViewKey,
   addressing: ChatViewAddressing,
-  sourceWindowId?: string,
-): ChatViewKey | null {
-  if (findChatView(state, key)) return key
+  sourceWindowId: string,
+  options: { anyWindow?: boolean } = {},
+): { ok: true; key: ChatViewKey } | { ok: false; reason: ChatViewKeyRefusal } {
+  if (options.anyWindow && findChatView(state, key)) return { ok: true, key }
   const answered = (route: string | null): string | null => {
     const id = route === null ? addressing.ownEnvironmentId() : addressing.environmentOfRoute(route)
     return id !== null && isEnvironmentId(id) ? id : null
   }
   const candidates = new Set<ChatViewKey>()
+  if (findChatView(state, key)) candidates.add(key)
   const waiting = parseWaitingChatViewKey(key)
   if (waiting) {
     // Placed since: a view keeps the route and chat id it waited on.
@@ -888,10 +896,10 @@ export function currentChatViewKey(
       if (environmentId !== null && chatViewKeyOf({ ...view, environmentId }) === key) candidates.add(view.key)
     }
   }
-  if (candidates.size <= 1) return [...candidates][0] ?? null
   const held = state.workspaceWindows.find((windowState) => windowState.id === sourceWindowId)?.chats ?? []
   const own = [...candidates].filter((candidate) => held.includes(candidate))
-  return own.length === 1 ? own[0]! : null
+  if (own.length === 1) return { ok: true, key: own[0]! }
+  return { ok: false, reason: own.length > 1 ? 'ambiguous_chat_view' : 'unknown_chat_view' }
 }
 
 /** The route and chat id a waiting key waits on; null for a key that is not one. */

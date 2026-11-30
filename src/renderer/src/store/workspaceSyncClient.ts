@@ -348,6 +348,13 @@ function answerWasLost(error: unknown): boolean {
   return typeof code !== 'string' || LOST_ANSWER_CODES.has(code)
 }
 
+/** Refusals that say this window named a view by a key it no longer holds as one view. */
+const VIEW_KEY_REFUSALS: ReadonlySet<string> = new Set([
+  'unknown_chat_view',
+  'ambiguous_chat_view',
+  'chat_not_in_window',
+])
+
 /** A refusal that says the change is there after all: a create main already has. */
 function landedBefore(command: WorkspaceSyncCommand, reason: string): boolean {
   if (command.type === 'workspace.created') return reason === 'workspace_already_exists'
@@ -839,6 +846,9 @@ export function createWorkspaceSyncClient(deps: WorkspaceSyncClientDependencies)
         return
       }
       if (entry) settle(entry, { ok: false, message: result.message })
+      // A view key the registry could not place among this window's views: this
+      // window is behind on its views, and reads them again.
+      if (VIEW_KEY_REFUSALS.has(result.reason)) void resync()
       log({
         phase: 'dispatch',
         reason: result.reason,

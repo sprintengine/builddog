@@ -815,6 +815,102 @@ test('a guessed address two waiting views could be is the one the command’s wi
   assert.equal(!fromW3.ok && fromW3.reason, 'unknown_chat_view')
 })
 
+test('a guessed address never overwrites another window’s view of the same chat', () => {
+  // One machine, paired and saved over SSH: window A holds the chat placed by
+  // the paired route, window B still holds a view waiting on the SSH route.
+  const deskB = 'env-desk-b-00000000000001'
+  const address = `${deskB}:c-1`
+  const placed: ChatView = {
+    ...ownView('c-1'),
+    key: address,
+    route: 'tailnet:desk-b',
+    environmentId: deskB,
+    layoutEditedAt: 3,
+  }
+  const waiting: ChatView = { ...ownView('c-1'), key: 'waiting:ssh:box1|c-1', route: 'ssh:box1', environmentId: null }
+  const window = (id: string, chats: string[]) => ({
+    ...emptyWorkspaceRegistryFile(1).workspaceWindows[0]!,
+    id,
+    kind: id === 'primary' ? ('primary' as const) : ('detached' as const),
+    chats,
+    activeChat: chats[0] ?? null,
+  })
+  const registry = createWorkspaceRegistryService({
+    addressing: testChatViewAddressing({ 'tailnet:desk-b': deskB, 'ssh:box1': deskB }),
+    store: createInMemoryWorkspaceRegistryStore({
+      ...emptyWorkspaceRegistryFile(1),
+      revision: 1,
+      chatViews: [placed, waiting],
+      workspaceWindows: [window('primary', [address]), window('w2', [waiting.key])],
+      activeChat: address,
+    }),
+    now: () => 1234,
+  })
+  const service = createWorkspaceSyncService({ registry, now: () => 1234 })
+  const layout = { global: {}, layout: { type: 'row', children: [] } }
+  const fromB = service.dispatch({
+    sourceWindowId: 'w2',
+    command: { type: 'workspace.update_layout', payload: { chat: address, layoutModel: layout, editedAt: 9 } },
+  })
+  assert.equal(fromB.ok, true, fromB.ok ? '' : fromB.reason)
+  assert.equal(fromB.ok && fromB.event.type === 'workspace.layout_updated' && fromB.event.payload.chat, waiting.key)
+  assert.equal(
+    registry.getState().chatViews.find((view) => view.key === address)?.layoutEditedAt,
+    3,
+    'A’s view is untouched',
+  )
+})
+
+test('a layout queued by the window whose view lost a merge is refused, and the kept view keeps its layout', () => {
+  const deskB = 'env-desk-b-00000000000001'
+  const address = `${deskB}:c-1`
+  const placed: ChatView = {
+    ...ownView('c-1'),
+    key: address,
+    route: 'tailnet:desk-b',
+    environmentId: deskB,
+    layoutEditedAt: 3,
+  }
+  const waitingKey = 'waiting:ssh:box1|c-1'
+  const waiting: ChatView = { ...ownView('c-1'), key: waitingKey, route: 'ssh:box1', environmentId: null }
+  const window = (id: string, chats: string[], lastFocusedAt: number) => ({
+    ...emptyWorkspaceRegistryFile(1).workspaceWindows[0]!,
+    id,
+    kind: id === 'primary' ? ('primary' as const) : ('detached' as const),
+    chats,
+    activeChat: chats[0] ?? null,
+    lastFocusedAt,
+  })
+  const registry = createWorkspaceRegistryService({
+    addressing: testChatViewAddressing({ 'tailnet:desk-b': deskB, 'ssh:box1': deskB }),
+    store: createInMemoryWorkspaceRegistryStore({
+      ...emptyWorkspaceRegistryFile(1),
+      revision: 1,
+      chatViews: [ownView('ws-one'), placed, waiting],
+      workspaceWindows: [window('primary', [k('ws-one'), address], 9), window('w2', [waitingKey], 1)],
+      activeChat: address,
+    }),
+    now: () => 1234,
+  })
+  const service = createWorkspaceSyncService({ registry, now: () => 1234 })
+  // The SSH route answers: the views merge, and window A (focused last) keeps its own.
+  assert.equal(
+    service.dispatch({
+      sourceWindowId: 'primary',
+      command: { type: 'chat_view.place', payload: { route: 'ssh:box1', environmentId: deskB } },
+    }).ok,
+    true,
+  )
+  const layout = { global: {}, layout: { type: 'row', children: [] } }
+  const queued = service.dispatch({
+    sourceWindowId: 'w2',
+    command: { type: 'workspace.update_layout', payload: { chat: waitingKey, layoutModel: layout, editedAt: 9 } },
+  })
+  assert.equal(queued.ok, false)
+  assert.equal(!queued.ok && queued.reason, 'unknown_chat_view')
+  assert.equal(registry.getState().chatViews.find((view) => view.key === address)?.layoutEditedAt, 3)
+})
+
 test('chat_view.close takes a view out of its window and the registry; refused for a view nobody has', () => {
   const deskB = 'env-desk-b-00000000000001'
   const paired: ChatView = {
