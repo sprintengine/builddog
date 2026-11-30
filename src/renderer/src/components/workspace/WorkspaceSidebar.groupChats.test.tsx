@@ -69,8 +69,6 @@ async function makeHarness() {
   type SidebarProps = Parameters<typeof WorkspaceSidebar>[0]
   type Workspace = SidebarProps['workspaces'][number]
 
-  useWorkspaceStore.setState({ recordWorkspaceVisit: () => undefined } as never)
-
   const now = Date.now()
   const workspace = (id: string, name: string, folderPath: string, minutesAgo: number) =>
     ({

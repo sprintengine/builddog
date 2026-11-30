@@ -1,12 +1,9 @@
 import { expect, test } from 'vitest'
 import type { BranchPullRequest } from '../../../../shared/git/pull-request'
-import type { Workspace } from '../../../../shared/workspace'
 import { commandMatchesQuery } from '../commandPaletteSearch'
 import type { RemoteConversation } from '../workspace/remoteBand/remoteSessionsModel'
 import {
-  chatBranch,
   chatMatchReason,
-  chatProjectName,
   chatPullRequestBadge,
   chatPullRequestShown,
   chatSearchKeywords,
@@ -73,12 +70,6 @@ test('a chat with neither adds no keywords', () => {
   expect(chatSearchKeywords([], null)).toBe('')
 })
 
-test('the branch is the worktree the chat was cut on', () => {
-  expect(chatBranch({ worktree: { branch: ' agent/retry ' } })).toBe('agent/retry')
-  expect(chatBranch({ worktree: null })).toBeNull()
-  expect(chatBranch({ worktree: { branch: '  ' } })).toBeNull()
-})
-
 test('the record and the live marks merge to one entry per URL, the record first', () => {
   const recorded = pullRequest({ title: 'From the record' })
   const sameOnSession = pullRequest({ title: 'From the session' })
@@ -141,14 +132,19 @@ test('the pull request a row draws carries its state as well as its number', () 
   expect(chatPullRequestShown([], '')).toBeNull()
 })
 
-test('a chat names its project as the sidebar does: the project a worktree was cut from, never the slot', () => {
-  const worktree = {
-    folderPath: '/Users/dev/.sprintengine-worktrees/app/pool-08',
-    worktree: { branch: 'agent/x', baseRef: 'HEAD', repoRoot: '/Users/dev/app' },
-  } as unknown as Workspace
-  expect(chatProjectName(worktree)).toBe('app')
-  expect(chatProjectName({ folderPath: '/Users/dev/app/' } as unknown as Workspace)).toBe('app')
-  expect(chatProjectName({ folderPath: null } as unknown as Workspace)).toBeNull()
+test("this computer's chat names its project as the sidebar does: the project a worktree was cut from, never the slot", () => {
+  const local = {
+    route: 'local',
+    machineName: 'This computer',
+    workspaceRoot: '/Users/dev/.sprintengine-worktrees/app/pool-08',
+    projectFolder: '/Users/dev/app',
+    branch: ' agent/x ',
+    agents: [{ branch: 'agent/other', pullRequests: [] }],
+  } as unknown as RemoteConversation
+  expect(environmentChatFacts(local)).toMatchObject({ project: 'app', branch: 'agent/x' })
+  expect(environmentChatFacts({ ...local, workspaceRoot: '/Users/dev/app/', projectFolder: null }).project).toBe('app')
+  // One with no folder belongs to no project, and says nothing by naming this computer.
+  expect(environmentChatFacts({ ...local, workspaceRoot: null, projectFolder: null }).project).toBeNull()
 })
 
 // Another environment's chat is a palette row by its address, from its
@@ -171,6 +167,7 @@ test("another environment's chat is a switch row at its address, found by its fo
         ],
       },
     ],
+    route: 'ssh:build-box',
   } as unknown as RemoteConversation
   const facts = environmentChatFacts(listed)
   expect(facts.project).toBe('app')

@@ -1,4 +1,7 @@
+import type { AgentState } from '../../../../../shared/workspace'
 import type { ChatLink } from '../../../../../shared/deep-link'
+import { WINDOW_STUDIO_ROUTE } from '../../../studio/environmentStudio'
+import type { RemoteConversation } from '../remoteBand/remoteSessionsModel'
 
 // What a window does with a `sprintengine://chat/…` link main handed it
 // (main/chat-link-router.ts picked the window): select the chat, and bring the
@@ -8,7 +11,8 @@ import type { ChatLink } from '../../../../../shared/deep-link'
 // A link names a chat by its address, the environment that holds it and its
 // id there (`packages/studio-protocol/src/chat-link.ts`):
 //
-//   - this machine's environment: the chat of that id in this window's store;
+//   - this machine's environment: the chat of that id its own Studio lists
+//     (`chatHereOfRows`), as every other environment's is found in its list;
 //   - another environment's (a paired desktop's, an SSH machine's, a WSL
 //     distribution's): the row here that follows that chat, else the chat as
 //     that environment lists it, opened as its sidebar row opens it;
@@ -38,7 +42,7 @@ export type RemoteChatChoice = {
 export type ChatLinkOpenerDeps = {
   /** This machine's environment id; null while the environment list has not said it. */
   localEnvironmentId: string | null
-  /** The chat, when this window's store has one the rail lists; null otherwise. */
+  /** This computer's chat, when its own Studio lists one the rail draws (`chatHereOfRows`); null otherwise. */
   getChat: (chatId: string) => { agents: Record<string, { name: string }> } | null
   /** The chat here that follows a paired machine's chat at this address, by its id here; null for none. */
   followerOf: (address: { environmentId: string; chatId: string }) => string | null
@@ -110,4 +114,29 @@ function openHere(chatId: string, agentId: string | null, deps: ChatLinkOpenerDe
   const agent = agentId ? chat.agents[agentId] : undefined
   if (agentId && agent) deps.revealAgent(chatId, agentId, agent.name)
   return true
+}
+
+/**
+ * This computer's chat of that id, as its own Studio lists it now, with the
+ * agents a link can bring forward: the ones the list names, and the window's
+ * own terminal agents in it, which the window keeps (they are not on the
+ * protocol yet). Null when the list has no such chat, or it is of a kind the
+ * rail does not draw.
+ */
+export function chatHereOfRows(
+  rows: readonly Pick<RemoteConversation, 'route' | 'workspaceId' | 'mode' | 'agents'>[],
+  chatId: string,
+  options: {
+    hidden: (mode: string) => boolean
+    /** The window's record of the chat's agents, for its terminal agents. */
+    windowAgents?: Readonly<Record<string, Pick<AgentState, 'name' | 'runtimeKind'>>>
+  },
+): { agents: Record<string, { name: string }> } | null {
+  const row = rows.find((candidate) => candidate.route === WINDOW_STUDIO_ROUTE && candidate.workspaceId === chatId)
+  if (!row || (row.mode && options.hidden(row.mode))) return null
+  const agents: Record<string, { name: string }> = {}
+  for (const [agentId, agent] of Object.entries(options.windowAgents ?? {}))
+    if (agent.runtimeKind !== 'conversation') agents[agentId] = { name: agent.name }
+  for (const agent of row.agents) agents[agent.remoteAgentId] = { name: agent.title }
+  return { agents }
 }

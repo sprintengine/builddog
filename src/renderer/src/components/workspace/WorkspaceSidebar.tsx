@@ -1413,9 +1413,9 @@ function WorkspaceSidebar({
   // How each machine stands (design-environments), for whether its rows are a last read.
   const environments = useEnvironments()
   const { sources: environmentSources, link: remoteLink, refresh: refreshRemote } = remoteSessions
-  const listedRows = useEnvironmentChatRows(workspaces, moduleOverrides, false, true)
+  const listedRows = useEnvironmentChatRows(workspaces, moduleOverrides)
   // The chats this computer has settled, for the one in front, which keeps its row until it is left (`isShelved`).
-  const settledRows = useEnvironmentChatRows(workspaces, moduleOverrides, true, true)
+  const settledRows = useEnvironmentChatRows(workspaces, moduleOverrides, true)
   const environmentRows = useMemo(
     () => listedRows.filter((conversation) => conversation.route !== WINDOW_STUDIO_ROUTE),
     [listedRows],
@@ -1692,13 +1692,11 @@ function WorkspaceSidebar({
   }, [])
 
   // The chat in front in this window, stamped as seen while the window is
-  // visible and focused (`useVisitStamp`). A chat here stamps this desktop's
-  // own record; a chat followed from a paired machine stamps that machine's,
-  // which keeps its read state, when it keeps one. A full-page surface or New
-  // chat covering the chat means nobody is looking at it; only a surface
-  // means it was left (`frontWorkspaceId`).
+  // visible and focused (`useVisitStamp`): on its own machine's Studio
+  // (`conversation.visit`), which keeps its read state, this computer's
+  // included. A full-page surface or New chat covering the chat means nobody
+  // is looking at it; only a surface means it was left (`frontWorkspaceId`).
   const windowActive = useWindowActive()
-  const recordWorkspaceVisit = useWorkspaceStore((s) => s.recordWorkspaceVisit)
   const visitTarget = useMemo((): VisitTarget | null => {
     if (!frontWorkspaceId) return null
     const workspace = workspaces.find((candidate) => candidate.id === frontWorkspaceId)
@@ -1723,14 +1721,22 @@ function WorkspaceSidebar({
         left: () => noteChatLeft(workspace.id),
       }
     }
+    // This computer's chat, as its own Studio lists it: the visit is asked
+    // of that Studio, as any other environment's is of its own.
+    const listed = listedRows.find(
+      (conversation) => conversation.route === WINDOW_STUDIO_ROUTE && conversation.workspaceId === workspace.id,
+    )
+    if (!listed) return null
     // The chat's latest finish this window knows of: its agents' terminals
     // (the registry's clock) and its chat sessions.
     const turnEndedAt = latestFinishOf(workspace, conversationsByWorkspaceId.get(workspace.id) ?? NO_CONVERSATIONS)
     return {
       key: `local:${workspace.id}`,
       turnEndedAt,
-      visitedAt: typeof workspace.lastVisitedAt === 'number' ? workspace.lastVisitedAt : null,
-      stamp: (at) => recordWorkspaceVisit(workspace.id, at),
+      visitedAt: listed.lastVisitedAt,
+      stamp: () => {
+        void visitEnvironmentChat(targetOfConversation(listed), workspace.id).catch(() => undefined)
+      },
       // The clock is read off the live store: the rows here are not drawn
       // again for a visit, so theirs can be a stamp behind.
       opened: () => {
@@ -1744,14 +1750,7 @@ function WorkspaceSidebar({
         if (unreadOnLeaveRef.current.delete(workspace.id)) markWorkspaceUnread(workspace.id)
       },
     }
-  }, [
-    frontWorkspaceId,
-    workspaces,
-    environmentRows,
-    conversationsByWorkspaceId,
-    recordWorkspaceVisit,
-    markWorkspaceUnread,
-  ])
+  }, [frontWorkspaceId, workspaces, environmentRows, listedRows, conversationsByWorkspaceId, markWorkspaceUnread])
   useVisitStamp(visitTarget, windowActive && !newChatOpen)
 
   // Mark unread moves the chat's visit clock back to just before its latest

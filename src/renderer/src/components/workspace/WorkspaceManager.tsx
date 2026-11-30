@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { createEnvironmentChat } from '../../studio/environmentDiscovery'
-import { pairedConnectionOf } from '../../studio/environmentStudio'
+import { pairedConnectionOf, WINDOW_STUDIO_ROUTE } from '../../studio/environmentStudio'
+import type { ChatLink } from '../../../../shared/deep-link'
 import { openEnvironmentChatWhenListed } from './environmentChatOpening'
 import { StudioServerBanner } from '../studioServer/StudioServerBanner'
 import { hostIdForFolder, isWslHostId, LOCAL_HOST_ID, type ExecutionHostId } from '../../../../shared/execution-host'
@@ -75,6 +76,7 @@ import type {
   AppNotification,
   Workspace,
   WorkspaceId,
+  WorkspaceMode,
   WorkspaceWindowId,
   WorkspaceWorktree,
 } from '../../../../shared/workspace'
@@ -150,8 +152,9 @@ import { createWorkspaceChatOpener } from './manager/workspaceChatOpener'
 import { confirmNewChatWith, type NewChatExtension } from './manager/newChatConfirm'
 import { obtainNewChatWorktree, prepareNewChatWorktree, takeReadyNewChatWorktree } from '../../utils/newChatWorktree'
 import type { AgentState } from '../../../../shared/agent-state'
-import { openChatLink } from './manager/chatLinkOpener'
-import { chatsAtAddress, environmentChatsNow } from './remoteBand/environmentChatsNow'
+import { chatHereOfRows, openChatLink } from './manager/chatLinkOpener'
+import { chatsAtAddress, environmentChatsNow, windowChatsRead } from './remoteBand/environmentChatsNow'
+import { wakeOnOpening } from './remoteBand/environmentChatWake'
 import { environmentIdsOf, environmentRouteOfMeshConnection } from '../../../../shared/environment-keys'
 import { currentEnvironments } from '../../hooks/useEnvironments'
 import { setAppCommandRunner } from '../../commands/appCommandRunner'
@@ -3966,6 +3969,7 @@ export default function WorkspaceManager() {
   // none could be opened yet.
   const openRemoteSession = useCallback(
     (spec: RemoteSessionOpenSpec, place?: RemoteWindowPlace): string | null => {
+      wakeOnOpening(spec)
       if (spec.attachedWorkspaceId) {
         if (place === 'new-window') void moveWorkspaceToNewWindow(spec.attachedWorkspaceId)
         else if (place === 'main-window') moveWorkspaceToPrimaryWindow(spec.attachedWorkspaceId)
@@ -5134,55 +5138,71 @@ export default function WorkspaceManager() {
     void workspaceRegistryReady.then(() => {
       if (disposed) return
       unsubscribe = window.api.onChatLinkOpen((link) => {
-        // The machines as this window last read them (the sidebar keeps the
-        // list), for which environment is this one and which machine a
-        // paired row is on. Before the first read lands, the link is matched
-        // by its chat id alone.
-        const ids = environmentIdsOf(currentEnvironments())
-        const state = useWorkspaceStore.getState()
-        openChatLink(link, {
-          localEnvironmentId: ids?.local ?? null,
-          getChat: (chatId) => {
-            const workspace = state.workspaces.find((candidate) => candidate.id === chatId)
-            return workspace && !isHiddenFromRail(workspace, state.appSettings.modules) ? workspace : null
-          },
-          holderOf: (chatId) => state.workspaceWindows.find((entry) => entry.workspaceIds.includes(chatId))?.id ?? null,
-          windowId: workspaceWindowId,
-          moveHere: (chatId, fromWindowId) => moveWorkspaceToWindow(chatId, workspaceWindowId, fromWindowId),
-          select: sidebarSelectWorkspace,
-          revealAgent: (workspaceId, agentId, name) => revealAgentTerminalTab({ workspaceId, agentId, name }),
-          // A paired machine's chat, by its address: the row here that
-          // follows it, or the chat its machine lists.
-          followerOf: (address) =>
-            state.workspaces.find(
-              (workspace) =>
-                workspace.remoteOrigin?.workspaceId === address.chatId &&
-                ids?.ofRoute(environmentRouteOfMeshConnection(workspace.remoteOrigin.connectionId)) ===
-                  address.environmentId,
-            )?.id ?? null,
-          // Another environment's chat, as its row in the environments' rows
-          // opens it (`environmentChatsNow.ts`).
-          remoteChats: (wanted) =>
-            chatsAtAddress(environmentChatsNow(state.workspaces), wanted).map((target) => ({
-              environmentId: target.environmentId,
-              machineName: target.machineName,
-              open: () => void openRemoteSession(target.spec),
-            })),
-          several: (places) =>
-            showToast({
-              tone: 'warn',
-              title: appCopy.workspace.workspaceManager.thatLinkMatchesChatsOn,
-              description: appCopy.workspace.workspaceManager.openTheChatFromThe(places.join(', ')),
-            }),
-          notOnThisMachine: () =>
-            showToast({
-              tone: 'warn',
-              title: appCopy.workspace.workspaceManager.thatChatIsnTOn,
-              description: appCopy.workspace.workspaceManager.itWasClosedHereOr,
-            }),
+        // This computer's chats are looked for in what its own Studio lists,
+        // as every other environment's are: a link that launched the app waits
+        // for that list's first answer.
+        void windowChatsRead().then(() => {
+          if (!disposed) openLink(link)
         })
       })
     })
+    const openLink = (link: ChatLink) => {
+      // The machines as this window last read them (the sidebar keeps the
+      // list), for which environment is this one and which machine a
+      // paired row is on. Before the first read lands, the link is matched
+      // by its chat id alone.
+      const ids = environmentIdsOf(currentEnvironments())
+      const state = useWorkspaceStore.getState()
+      // Every environment's chats as their lists hold them now, this
+      // computer's included, and the ones each has settled: a link opens a
+      // settled chat as Settings ▸ Settled chats' Open does.
+      const rows = [...environmentChatsNow(state.workspaces), ...environmentChatsNow(state.workspaces, true)]
+      openChatLink(link, {
+        localEnvironmentId: ids?.local ?? null,
+        getChat: (chatId) =>
+          chatHereOfRows(rows, chatId, {
+            hidden: (mode) => isHiddenFromRail({ mode: mode as WorkspaceMode }, state.appSettings.modules),
+            windowAgents: state.workspaces.find((candidate) => candidate.id === chatId)?.agents,
+          }),
+        holderOf: (chatId) => state.workspaceWindows.find((entry) => entry.workspaceIds.includes(chatId))?.id ?? null,
+        windowId: workspaceWindowId,
+        moveHere: (chatId, fromWindowId) => moveWorkspaceToWindow(chatId, workspaceWindowId, fromWindowId),
+        select: sidebarSelectWorkspace,
+        revealAgent: (workspaceId, agentId, name) => revealAgentTerminalTab({ workspaceId, agentId, name }),
+        // A paired machine's chat, by its address: the row here that
+        // follows it, or the chat its machine lists.
+        followerOf: (address) =>
+          state.workspaces.find(
+            (workspace) =>
+              workspace.remoteOrigin?.workspaceId === address.chatId &&
+              ids?.ofRoute(environmentRouteOfMeshConnection(workspace.remoteOrigin.connectionId)) ===
+                address.environmentId,
+          )?.id ?? null,
+        // Another environment's chat, as its row in the environments' rows
+        // opens it (`environmentChatsNow.ts`).
+        remoteChats: (wanted) =>
+          chatsAtAddress(
+            rows.filter((row) => row.route !== WINDOW_STUDIO_ROUTE),
+            wanted,
+          ).map((target) => ({
+            environmentId: target.environmentId,
+            machineName: target.machineName,
+            open: () => void openRemoteSession(target.spec),
+          })),
+        several: (places) =>
+          showToast({
+            tone: 'warn',
+            title: appCopy.workspace.workspaceManager.thatLinkMatchesChatsOn,
+            description: appCopy.workspace.workspaceManager.openTheChatFromThe(places.join(', ')),
+          }),
+        notOnThisMachine: () =>
+          showToast({
+            tone: 'warn',
+            title: appCopy.workspace.workspaceManager.thatChatIsnTOn,
+            description: appCopy.workspace.workspaceManager.itWasClosedHereOr,
+          }),
+      })
+    }
     return () => {
       disposed = true
       unsubscribe?.()

@@ -2,6 +2,7 @@ import { meshConversationSessionId } from '../../../../shared/tailnet-mesh'
 import type { Workspace } from '../../../../shared/workspace'
 import { searchEnvironmentChats, searchStudioChats } from '../../studio/environmentChatRecords'
 import { windowStudioClient } from '../../studio/windowStudioClient'
+import { WINDOW_STUDIO_ROUTE } from '../../studio/environmentStudio'
 import { openConversationMatch, requestConversationJump } from '../../utils/conversationHistoryNavigation'
 import { workspaceSwitchRowId } from '../commandPaletteSearch'
 import { environmentChatSourceViews, environmentChatsNow } from '../workspace/remoteBand/environmentChatsNow'
@@ -18,7 +19,7 @@ import type { ChatSearchPlace } from './conversationHistoryProvider'
 // through its own. A match opens the chat as its sidebar row does.
 
 export type ChatSearchPlacesInput = {
-  /** This window's own chats the palette lists (rail-visible), by id. */
+  /** This window's own chats the palette lists (rail-visible, from its own Studio's list), by id. */
   chats: () => ReadonlyMap<string, Pick<Workspace, 'id' | 'mode' | 'folderPath'>>
   /** Every record this window keeps, for which of them follows another environment's chat. */
   records: () => readonly Pick<Workspace, 'id' | 'environment' | 'remoteOrigin'>[]
@@ -42,8 +43,8 @@ export function chatSearchPlaces(input: ChatSearchPlacesInput): ChatSearchPlace[
     },
   }
   const elsewhere = environmentChatSourceViews()
-    // One that rests, or whose Studio takes no search from this pairing, is not asked.
-    .filter((source) => source.live && source.entry.manage?.search === true)
+    // This computer's is asked above. One that rests, or whose Studio takes no search from this pairing, is not asked.
+    .filter((source) => source.route !== WINDOW_STUDIO_ROUTE && source.live && source.entry.manage?.search === true)
     .map((source): ChatSearchPlace => ({
       badge: source.machineName,
       // One not connected now (off the tailnet, asleep) says so at once rather than holding the list up.

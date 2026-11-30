@@ -71,6 +71,26 @@ const workspaces = [
   { id: 'ws-3', name: 'Forecast page', mode: 'standard', folderPath: '/Users/dev/app', agents: chatAgent },
 ] as unknown as Workspace[]
 
+// This computer's chats, as its own Studio lists them: the rows the palette
+// lists them from (`useEnvironmentChatRows`).
+const localRow = (workspace: Workspace, projectFolder: string | null = workspace.folderPath ?? null) => ({
+  key: `env-local:${workspace.id}`,
+  route: 'local',
+  environmentId: 'env-local',
+  connectionId: null,
+  machineName: 'This computer',
+  title: workspace.name,
+  workspaceId: workspace.id,
+  workspaceRoot: workspace.folderPath,
+  projectFolder,
+  branch: workspace.worktree?.branch ?? null,
+  mode: workspace.mode,
+  repository: null,
+  agents: [{ remoteAgentId: 'agent', cli: 'claude', pullRequests: [], branch: null }],
+  attachedWorkspaceId: null,
+})
+const localRows = () => [localRow(workspaces[0]!), localRow(workspaces[1]!, '/Users/dev/app'), localRow(workspaces[2]!)]
+
 const hit = (seq: number, snippet: string, from: ConversationSearchHit['from']): ConversationSearchHit => ({
   agentId: 'agent',
   seq,
@@ -108,7 +128,7 @@ beforeEach(() => {
   vi.clearAllMocks()
   pending = []
   fixtures.state.workspaces = workspaces
-  fixtures.environmentRows = []
+  fixtures.environmentRows = localRows()
   fixtures.pullRequests = {
     'ws-2': [
       {
@@ -290,6 +310,7 @@ test('the scrim blurs over a conversation and keeps its plain tone over a termin
 // paired chat attached here) is not a second row of it.
 test("another environment's chat is one row from its environment's list, and a record here of it is none", async () => {
   fixtures.environmentRows = [
+    ...localRows(),
     {
       key: 'env-ssh:rw1',
       route: 'ssh:build-box',
@@ -332,4 +353,33 @@ test("another environment's chat is one row from its environment's list, and a r
   expect(opened.map((spec) => [spec.route, spec.chatId, spec.attachedWorkspaceId])).toEqual([
     ['ssh:build-box', 'rw1', 'ws-copy'],
   ])
+})
+
+// This computer's chats are rows from what its own Studio lists, as the
+// sidebar's are: named as the list names them, and only the ones this window
+// holds. A record the list does not name is no row.
+test("this computer's chats are rows from its own Studio's list, the ones this window holds", async () => {
+  const selected: Array<[string, string]> = []
+  fixtures.state.setActiveWorkspaceForWindow = ((windowId: string, id: string) =>
+    void selected.push([windowId, id])) as never
+  fixtures.environmentRows = [
+    localRow({ ...workspaces[0]!, name: 'Renamed on the phone' }),
+    localRow({ ...workspaces[2]!, id: 'ws-9' as WorkspaceId, name: 'Forecast in another window' }),
+  ]
+  try {
+    await render('all')
+    await type('forecast')
+    await answer('forecast', {})
+    expect(row('Forecast page')).toBeUndefined()
+    expect(row('Forecast in another window')).toBeUndefined()
+    await type('renamed')
+    await answer('renamed', {})
+    const renamed = row('Renamed on the phone')!
+    expect(renamed.id).toBe('palette-option-switch-ws-1')
+    expect(options().some((option) => option.textContent?.includes('Pull requests to land'))).toBe(false)
+    await act(async () => renamed.click())
+    expect(selected).toEqual([['window-1', 'ws-1']])
+  } finally {
+    fixtures.state.setActiveWorkspaceForWindow = () => {}
+  }
 })

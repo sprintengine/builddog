@@ -28,6 +28,15 @@ vi.mock('../../store/toastStore', () => ({
 
 const { SettledChatsSettingsTab } = await import('./SettledChatsSettingsTab')
 const { ConfirmDialogProvider } = await import('../ui/ConfirmDialog')
+// This computer's chats are the ones its own Studio lists: its records, less
+// the one this window keeps of a paired machine's chat.
+const { serveWindowChats } = await import('../../studio/windowStudioChats.double')
+const { followEnvironmentChats } = await import('../../studio/environmentChats')
+const serveHere = () =>
+  serveWindowChats(
+    (window as unknown as { api: object }).api,
+    (fixtures.state.workspaces as Array<{ remoteOrigin?: unknown }>).filter((w) => !w.remoteOrigin) as never,
+  )
 
 let root: Root
 let host: HTMLDivElement
@@ -105,6 +114,8 @@ beforeEach(() => {
       fixtures.state.workspaces = (fixtures.state.workspaces as Array<{ id: string }>).filter(
         (workspace) => !ids.includes(workspace.id),
       )
+      // Its Studio lists them no more.
+      serveHere()
       return ids.map((workspaceId) => ({ workspaceId, ok: true, worktrees: [] }))
     },
   }
@@ -117,9 +128,12 @@ afterEach(async () => {
   await act(async () => root.unmount())
   host.remove()
   ;(window as { api?: unknown }).api = previousApi
+  followEnvironmentChats([])
 })
 
 async function render(): Promise<void> {
+  serveHere()
+  await act(async () => new Promise((resolve) => setTimeout(resolve, 20)))
   await act(async () =>
     root.render(
       <ConfirmDialogProvider>

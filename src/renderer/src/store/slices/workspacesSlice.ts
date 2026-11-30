@@ -304,7 +304,6 @@ interface WorkspacesSliceActions {
   recordWorkspaceTerminalActivity: (id: WorkspaceId, lastInputAt: number) => void
   recordWorkspaceUserMessage: (id: WorkspaceId, at: number) => void
   recordWorkspaceTurnEnd: (id: WorkspaceId, at: number) => void
-  recordWorkspaceVisit: (id: WorkspaceId, at: number) => void
   speaksForWorkspace: (id: WorkspaceId) => boolean
   forgetFolder: (folderPath: string) => void
   addWorkspace: (
@@ -462,13 +461,18 @@ function noteWorkspaceOpening(state: WorkspacesSliceCarrier, id: WorkspaceId): v
     noteChatOpened(id, typeof opened.lastVisitedAt === 'number' ? opened.lastVisitedAt : null, Date.now())
 }
 
-/** Inside the store update: spends the opened chat's snooze, and returns the patch to report, if any. */
-function spendSnoozeOnOpening(state: WorkspacesSliceCarrier, id: WorkspaceId): WorkspaceFieldsPatch | null {
+/**
+ * Inside the store update: spends the opened chat's snooze, and returns the
+ * Wake to ask of its Studio, if any. A record this window keeps of another
+ * machine's chat (a copy, a paired chat attached here) is not woken here: its
+ * address row is, on that machine, as it is opened (`openRemoteSession`).
+ */
+function spendSnoozeOnOpening(state: WorkspacesSliceCarrier, id: WorkspaceId): WorkspaceLifecycleRequest | null {
   const ws = state.workspaces.find((w) => w.id === id)
-  if (!ws || !hasSnooze(ws)) return null
-  const patch = wakeSnoozedWorkspacePatch()
-  Object.assign(ws, patch)
-  return patch
+  if (!ws || !hasSnooze(ws) || ws.environment || ws.remoteOrigin) return null
+  const snapshot = workspaceLifecycleSnapshot(ws)
+  Object.assign(ws, wakeSnoozedWorkspacePatch())
+  return { workspaceId: id, snapshot, intent: { kind: 'wake' } }
 }
 
 function findWorkspaceWindow(
@@ -699,7 +703,8 @@ export function createWorkspacesSlice(
   // optimistic reading, which that answer's stamps replace: it goes without.
   const sendLifecycleIntent = (
     request: WorkspaceLifecycleRequest,
-    seen: StudioChatSeen,
+    /** The chat as its row was drawn; null asks regardless of what it did since (opening a chat wakes it). */
+    seen: StudioChatSeen | null,
   ): Promise<WorkspaceLifecycleResult> => {
     const { workspaceId } = request
     const before = inFlight.get(workspaceId)
@@ -879,7 +884,7 @@ export function createWorkspacesSlice(
 
     setActiveWorkspaceForWindow: (windowId, workspaceId) => {
       let changed = false
-      let snoozePatch: WorkspaceFieldsPatch | null = null
+      let wake: WorkspaceLifecycleRequest | null = null
       const before = getState()
       if (before.workspaceWindows.find((candidate) => candidate.id === windowId)?.workspaceIds.includes(workspaceId))
         noteWorkspaceOpening(before, workspaceId)
@@ -895,11 +900,12 @@ export function createWorkspacesSlice(
         clearRoutedSurfaces(state)
         // The same opening as `setActiveWorkspace`'s: every door spends the
         // snooze and says the opening (`noteWorkspaceOpening`).
-        snoozePatch = spendSnoozeOnOpening(state, workspaceId)
+        wake = spendSnoozeOnOpening(state, workspaceId)
       })
-      // A hand gesture, reported once by the window that made it. The active
-      // change below is a separate event and carries no fields.
-      if (snoozePatch) void workspaceSyncClient.dispatchUpdateWorkspaceFields(workspaceId, snoozePatch)
+      // A hand gesture, asked once of the chat's Studio by the window that
+      // made it, as the row menu's Wake is. The active change below is a
+      // separate event.
+      if (wake) void sendLifecycleIntent(wake, null)
       // Local state is the functional path (storage-event sync still mirrors it
       // to other windows as rollback). When the active selection actually
       // changes, also dispatch it through main so the event bus can broadcast it
@@ -1328,23 +1334,6 @@ export function createWorkspacesSlice(
       if (report) void workspaceSyncClient.dispatchUpdateWorkspaceFields(id, { lastTurnEndedAt: at })
     },
 
-    // A person has this chat on screen in this window (`lastVisitedAt`):
-    // monotonic like the clocks above, and reported from the window showing
-    // it, whichever window routes the row, as a hand gesture is. The phone and
-    // a paired desktop read their "finished, unseen" mark from it, so reading
-    // a chat here clears the mark there.
-    recordWorkspaceVisit: (id, at) => {
-      let report = false
-      set((state) => {
-        const ws = state.workspaces.find((w) => w.id === id)
-        if (!ws) return
-        if (typeof ws.lastVisitedAt === 'number' && ws.lastVisitedAt >= at) return
-        ws.lastVisitedAt = at
-        report = true
-      })
-      if (report) void workspaceSyncClient.dispatchUpdateWorkspaceFields(id, { lastVisitedAt: at })
-    },
-
     speaksForWorkspace: (id) => thisWindowSpeaksFor(getState(), id),
 
     forgetFolder: (folderPath) =>
@@ -1680,7 +1669,7 @@ export function createWorkspacesSlice(
     setActiveWorkspace: (id) => {
       // Opening a chat spends its snooze and says its opening, whichever door
       // it came through (`noteWorkspaceOpening`, `spendSnoozeOnOpening`).
-      let snoozePatch: WorkspaceFieldsPatch | null = null
+      let wake: WorkspaceLifecycleRequest | null = null
       noteWorkspaceOpening(getState(), id)
       set((state) => {
         state.activeWorkspaceId = id
@@ -1693,11 +1682,11 @@ export function createWorkspacesSlice(
           windowState.activeWorkspaceId = id
           windowState.lastFocusedAt = seenAt
         }
-        snoozePatch = spendSnoozeOnOpening(state, id)
+        wake = spendSnoozeOnOpening(state, id)
       })
-      // Selecting is a hand gesture, reported by the window that made it — the
-      // rule `setWorkspaceSettled` follows, for the same reason.
-      if (snoozePatch) void workspaceSyncClient.dispatchUpdateWorkspaceFields(id, snoozePatch)
+      // Selecting is a hand gesture, asked of the chat's Studio by the window
+      // that made it — the rule `setWorkspaceSettled` follows, for the same reason.
+      if (wake) void sendLifecycleIntent(wake, null)
     },
 
     setFolderPath: (id, folderPath) =>

@@ -13,12 +13,7 @@ import {
   MIN_AUTO_SETTLE_AFTER_DAYS,
   normalizeAutoSettleAfterDays,
 } from '../../utils/workspaceSettle'
-import {
-  bySettledAt,
-  createSettledChatsSelector,
-  environmentSettledChats,
-  type SettledChatEntry,
-} from './settledChatsModel'
+import { settledChats, type SettledChatEntry } from './settledChatsModel'
 import { isEnvironmentRecord, type RemoteSessionOpenSpec } from '../workspace/remoteBand/remoteSessionsModel'
 import { useEnvironmentChatRows } from '../workspace/remoteBand/useEnvironmentChatRows'
 import { useRemoteSessions } from '../workspace/remoteBand/useRemoteSessions'
@@ -114,20 +109,13 @@ export function SettledChatsSettingsTab({
   // One clock for the visit: "settled 3d ago" does not need to tick while the
   // page is open, and a timer here would re-render the list for nothing.
   const [now] = useState(() => Date.now())
-  // The settled chats alone, not the whole registry: the list is the same
-  // array until one of them moves, so a background agent's write elsewhere
-  // re-renders nothing here.
-  const [selectSettledChats] = useState(createSettledChatsSelector)
-  const localChats = useWorkspaceStore((s) => selectSettledChats(s.workspaces, moduleOverrides))
-  // Every other environment's settled chats, as it lists them; the records
-  // here of its chats only say which one opening focuses.
+  // Every environment's settled chats, this computer's included, as each
+  // lists them; the records here of other environments' chats only say which
+  // one opening focuses.
   const records = useWorkspaceStore(useShallow((s) => s.workspaces.filter(isEnvironmentRecord)))
-  const settledThere = useEnvironmentChatRows(records, moduleOverrides, true)
+  const settledRows = useEnvironmentChatRows(records, moduleOverrides, true)
   const { refresh } = useRemoteSessions()
-  const chats = useMemo(
-    () => [...localChats, ...environmentSettledChats(settledThere)].sort(bySettledAt),
-    [localChats, settledThere],
-  )
+  const chats = useMemo(() => settledChats(settledRows), [settledRows])
   // Hundreds of chats settle on a long-lived profile; the page draws the most
   // recent and folds the rest.
   const [shown, setShown] = useState(SETTLED_PAGE)

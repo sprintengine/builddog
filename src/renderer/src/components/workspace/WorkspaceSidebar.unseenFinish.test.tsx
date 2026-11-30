@@ -101,7 +101,7 @@ test('WorkspaceSidebar.unseenFinish', async () => {
   type SidebarProps = Parameters<typeof WorkspaceSidebar>[0]
   type Workspace = SidebarProps['workspaces'][number]
 
-  useWorkspaceStore.setState({ chatListView: 'projects', recordWorkspaceVisit: () => undefined } as never)
+  useWorkspaceStore.setState({ chatListView: 'projects' } as never)
 
   // Made overnight at t0, the moment their visit clock was set; finished at t1.
   const t0 = now - 10 * HOUR
