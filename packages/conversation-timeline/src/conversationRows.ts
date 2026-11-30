@@ -1,6 +1,7 @@
 // A conversation as one flat list of rows, for a narrow screen: the person's
 // messages, what the agent thought and said, its steps in runs, the agents it
-// sent off as cards of their own, and each finished turn's footer. It reads
+// sent off as cards of their own, and each finished turn's footer, all in the
+// order they happened. It reads
 // the projection every client folds (`projectConversation`), so a chat's
 // events become entries in one place; this is only how a narrow screen lays
 // those entries out. The phone draws it.
@@ -29,8 +30,6 @@ import {
   type ConversationStudioMessageReason,
   type PresentableTool,
 } from './protocol.js'
-import { formatStepDuration } from './stepDuration.js'
-import { proseShownToUser } from './shownProse.js'
 
 /** One step as a row draws it: the shared presentation's input, and what the row adds. */
 export type RowTool = PresentableTool & {
@@ -76,12 +75,6 @@ export type PlanStatus = 'pending' | 'approved' | 'denied' | 'cancelled'
 type ToolsRow = { kind: 'tools'; id: string; tools: RowTool[]; turn?: string }
 type PlanRow = { kind: 'plan'; id: string; requestId: string; plan: string; status: PlanStatus }
 
-/** One piece of a folded turn, in the order it happened: a run of steps, what the agent said between them, or what it thought. */
-export type FoldPart =
-  | { kind: 'tools'; id: string; tools: RowTool[] }
-  | { kind: 'prose'; id: string; text: string }
-  | { kind: 'reasoning'; id: string; text: string }
-
 export type ConversationRow =
   | {
       kind: 'message'
@@ -116,11 +109,10 @@ export type ConversationRow =
    * thinking, where in the turn it happened. `live` while it is the last thing
    * the running turn has said: the model is thinking now.
    *
-   * While its turn is working, the turn's thinking is one row instead, marked
-   * `box`: every stretch so far in `texts`, in order (`text` joins them), drawn
-   * open above the reply as the desktop's Reasoning box. Once the turn settles
-   * the stretches are rows of their own again, folded with the steps they led
-   * to.
+   * While its turn is working, its newest stretch is marked `box` (its text
+   * alone in `texts`): drawn open where it happened, as the desktop's Reasoning
+   * box, with the steps that follow it below. Once the turn settles it is a
+   * row like the others.
    */
   | {
       kind: 'reasoning'
@@ -132,13 +124,8 @@ export type ConversationRow =
       box?: true
       texts?: string[]
     }
+  /** A run of steps between two things the agent said or thought, drawn as one group that opens. */
   | ToolsRow
-  /**
-   * A turn's work resting behind one line ("Worked for 2m 14s · 12 steps"):
-   * its steps and what the agent said between them. Its agents, the pictures
-   * it made and its reply stay outside.
-   */
-  | { kind: 'fold'; id: string; turn: string; label: string; failed: number; live: boolean; parts: FoldPart[] }
   /** An agent the chat spawned: its own card, standing between the turn's steps. */
   | { kind: 'agent'; id: string; lane: AgentLane }
   /** The provider summarised the conversation to free context. */
@@ -160,10 +147,22 @@ export type ConversationRow =
   /** What a command the CLI ran by itself printed (`/context`, `/usage`); a `note` is the desktop's own remark. */
   | { kind: 'command'; id: string; command?: string; output: string; note?: boolean }
   /**
-   * A finished turn's footer: the model it ran on and how long it took.
-   * `reply` when the turn said anything, which its footer offers to copy.
+   * A finished turn's footer: the model it ran on, how long it took, and how
+   * many steps it ran (`steps`) and how many of them went wrong (`failed`),
+   * each when there were any. `reply` when the turn said anything, which its
+   * footer offers to copy.
    */
-  | { kind: 'meta'; id: string; modelId?: string; durationMs?: number; at: number; turn?: string; reply?: true }
+  | {
+      kind: 'meta'
+      id: string
+      modelId?: string
+      durationMs?: number
+      at: number
+      turn?: string
+      reply?: true
+      steps?: number
+      failed?: number
+    }
   /** A plan the agent proposed; it stays in the transcript after it is answered. */
   | PlanRow
   /**
@@ -208,11 +207,9 @@ export type ConversationRows = {
 
 /** How a narrow screen lays the rows out, where clients differ. */
 export type ConversationRowsOptions = {
-  /** How a duration reads on a fold's line. Defaults to the transcript's clock (`formatStepDuration`). */
-  formatDuration?: (ms: number) => string
-  /** A step that stays in view outside its turn's fold, as an agent's card does (a Studio subagent's start). */
+  /** A step that stands in view as a card of its own, as an agent's does (a Studio subagent's start): not counted as a step. */
   staysInView?: (tool: RowTool) => boolean
-  /** A step whose result is for the person to look at: drawn under the fold's line and not counted as a step. */
+  /** A step whose result is for the person to look at: not counted as a step. */
   shownToUser?: (tool: RowTool) => boolean
   /** The pictures a message carries, from what the log kept of them. */
   sentImages?: (attachments: readonly ConversationStoredImageAttachment[]) => SentImage[]
@@ -324,32 +321,6 @@ function laneOf(tool: TranscriptToolEntry): AgentLane {
   }
 }
 
-type TurnState = { status: 'streaming' | 'complete' | 'failed' | 'interrupted'; durationMs?: number }
-
-/** The fold's line, in the desktop's words: "Worked for 2m 14s · 12 steps". */
-export function turnFoldLabel(
-  state: TurnState,
-  steps: number,
-  formatDuration: (ms: number) => string = formatStepDuration,
-): string {
-  const duration = state.durationMs === undefined ? '' : formatDuration(state.durationMs)
-  const lead =
-    state.status === 'streaming'
-      ? 'Working'
-      : state.status === 'failed'
-        ? duration
-          ? `Failed after ${duration}`
-          : 'Failed'
-        : state.status === 'interrupted'
-          ? duration
-            ? `You stopped after ${duration}`
-            : 'You stopped'
-          : duration
-            ? `Worked for ${duration}`
-            : 'Worked'
-  return steps ? `${lead} · ${steps} ${steps === 1 ? 'step' : 'steps'}` : lead
-}
-
 // Whether a step went wrong as its row says it: a non-zero exit, or an
 // outcome the presentation tones as an error.
 function rowStepFailed(tool: RowTool): boolean {
@@ -366,6 +337,7 @@ export function deriveConversationRows(
   options: ConversationRowsOptions = {},
 ): ConversationRows {
   const shownToUser = options.shownToUser ?? defaultShownToUser
+  const staysInView = options.staysInView ?? (() => false)
   const sentImages = options.sentImages ?? defaultSentImages
   const noticeText = options.studioNoticeText ?? ((text: string) => text)
   const entries = projection.entries
@@ -375,7 +347,6 @@ export function deriveConversationRows(
   const plans: Record<string, { plan: string; status: PlanStatus }> = {}
   const changedTurns: ChangedTurn[] = []
   const replies: ReplyClock[] = []
-  const turnStates = new Map<string, TurnState>()
   const lanes: AgentLane[] = []
   let retrying: TurnRetry | null = null
   // When this spell of work began: the message, or the turn, that opened the
@@ -406,7 +377,9 @@ export function deriveConversationRows(
     })
   }
   // A step joins the run it follows; an agent is a card of its own, and the
-  // steps after it start a new run.
+  // steps after it start a new run. A step that stays in view (a Studio
+  // subagent's start) is a run of its own too, so it is drawn where it came
+  // rather than gathered out of a run.
   const placeStep = (tool: TranscriptToolEntry, turn: string) => {
     if (isLaneStep(tool)) {
       toolGroup = undefined
@@ -414,7 +387,10 @@ export function deriveConversationRows(
       return
     }
     const step = rowTool(tool)
-    if (toolGroup) toolGroup.tools.push(step)
+    if (staysInView(step)) {
+      toolGroup = undefined
+      rows.push({ kind: 'tools', id: `tools:${tool.id}`, tools: [step], turn })
+    } else if (toolGroup) toolGroup.tools.push(step)
     else {
       toolGroup = { kind: 'tools', id: `tools:${tool.id}`, tools: [step], turn }
       rows.push(toolGroup)
@@ -545,6 +521,8 @@ export function deriveConversationRows(
       cursor++
     }
     index = cursor - 1
+    // Where this turn's rows begin.
+    const firstRow = rows.length
     if (live) {
       if (entry.startedAt !== undefined) turnSince = Math.min(turnSince ?? Infinity, entry.startedAt)
       if (entry.retry) retrying = entry.retry
@@ -626,15 +604,18 @@ export function deriveConversationRows(
     const durationMs =
       entry.durationMs ??
       (ended && entry.startedAt !== undefined ? Math.max(0, entry.completedAt! - entry.startedAt) : undefined)
-    turnStates.set(turn, {
-      status: entry.status,
-      durationMs:
-        ended && entry.startedAt !== undefined
-          ? Math.max(0, entry.completedAt! - entry.startedAt)
-          : ended
-            ? entry.durationMs
-            : undefined,
-    })
+    // The thinking of a turn still working is out in the open (owner ruling
+    // 2026-11-20): it often says what the agent is about to do, and its later
+    // words assume the person read it. Its newest stretch is the open box,
+    // where it happened, and the steps that follow it come in below it.
+    if (live) {
+      for (let at = rows.length - 1; at >= firstRow; at--) {
+        const row = rows[at]!
+        if (row.kind !== 'reasoning') continue
+        rows[at] = { ...row, box: true, texts: [row.text] }
+        break
+      }
+    }
     if (!ended) continue
     toolGroup = undefined
     const endedAt = entry.completedAt!
@@ -647,6 +628,13 @@ export function deriveConversationRows(
         at: endedAt,
       })
     if (entry.status === 'complete') {
+      // The turn's steps, counted as the desktop's footer counts them: not
+      // its agents, nor what it made for the person to look at.
+      const steps = rows
+        .slice(firstRow)
+        .flatMap((row) => (row.kind === 'tools' ? row.tools : []))
+        .filter((tool) => !staysInView(tool) && !shownToUser(tool))
+      const failed = steps.filter(rowStepFailed).length
       const spoken = Boolean(entry.text.trim() || entry.intermediateText?.some((part) => part.text.trim()))
       rows.push({
         kind: 'meta',
@@ -656,6 +644,8 @@ export function deriveConversationRows(
         ...(durationMs !== undefined ? { durationMs } : {}),
         turn,
         ...(spoken ? { reply: true as const } : {}),
+        ...(steps.length ? { steps: steps.length } : {}),
+        ...(failed ? { failed } : {}),
       })
     }
     const changes = entry.checkpointSummary ?? entry.reportedChanges
@@ -682,11 +672,7 @@ export function deriveConversationRows(
   const turnBusy = projection.activeTurn
   const kept = rows.filter((row) => row.kind !== 'tools' || row.tools.length > 0)
   return {
-    rows: foldTurns(kept, (turn) => turnStates.get(turn) ?? { status: 'complete' }, {
-      formatDuration: options.formatDuration ?? formatStepDuration,
-      staysInView: options.staysInView ?? (() => false),
-      shownToUser,
-    }),
+    rows: kept,
     retrying: turnBusy ? retrying : null,
     pending,
     acknowledged,
@@ -704,148 +690,4 @@ export function deriveConversationRows(
     changedTurns,
     replies,
   }
-}
-
-/**
- * Every turn's work rests behind one line, the turn running now included: its
- * steps, and what the agent said between them. The agents it sent off stay
- * cards of their own, the reply stays as written, and prose that shows a
- * picture stays in view; a generated picture is drawn under the line. A turn
- * with no steps, or whose only steps made pictures, is left as it is: its
- * reply and its pictures are all there is, as on the desktop.
- *
- * The fold stands where the turn's first folded row stood, so the agents and
- * the reply follow it as they do on the desktop.
- */
-function foldTurns(
-  input: ConversationRow[],
-  stateOf: (turn: string) => TurnState,
-  rules: {
-    formatDuration: (ms: number) => string
-    staysInView: (tool: RowTool) => boolean
-    shownToUser: (tool: RowTool) => boolean
-  },
-): ConversationRow[] {
-  const { staysInView, shownToUser } = rules
-  // A step that stays in view is taken out of the run it was grouped in.
-  const rows = input.flatMap((row): ConversationRow[] => {
-    if (row.kind !== 'tools' || !row.tools.some(staysInView) || row.tools.every(staysInView)) return [row]
-    const split: ConversationRow[] = []
-    let run: RowTool[] = []
-    let inView = false
-    const flush = () => {
-      if (run.length) split.push({ ...row, id: `${row.id}:${split.length}`, tools: run })
-      run = []
-    }
-    for (const tool of row.tools) {
-      if (staysInView(tool) !== inView) {
-        flush()
-        inView = !inView
-      }
-      run.push(tool)
-    }
-    flush()
-    return split
-  })
-  const inViewOnly = (row: ConversationRow) => row.kind === 'tools' && row.tools.every(staysInView)
-  const turnOf = (row: ConversationRow) =>
-    row.kind === 'tools' || row.kind === 'reasoning' || (row.kind === 'message' && row.role === 'assistant')
-      ? row.turn
-      : undefined
-  const lastStep = new Map<string, number>()
-  // Only a step that is work counts: a turn whose steps all made a picture
-  // for the person has nothing to fold, and its picture stays as it is.
-  rows.forEach((row, index) => {
-    if (row.kind === 'tools' && row.turn && !inViewOnly(row) && row.tools.some((tool) => !shownToUser(tool)))
-      lastStep.set(row.turn, index)
-  })
-  const folds = new Map<string, Extract<ConversationRow, { kind: 'fold' }>>()
-  const out: ConversationRow[] = []
-  rows.forEach((row, index) => {
-    const turn = turnOf(row)
-    const last = turn === undefined ? undefined : lastStep.get(turn)
-    // Thinking before the turn's last step folds with the work it led to, as
-    // its prose does; the thinking after it stays in view above the reply.
-    const folded =
-      turn !== undefined &&
-      last !== undefined &&
-      ((row.kind === 'tools' && !inViewOnly(row)) ||
-        (row.kind === 'reasoning' && index < last) ||
-        (row.kind === 'message' && index < last && !proseShownToUser(row.text)))
-    if (!folded || turn === undefined || (row.kind !== 'tools' && row.kind !== 'message' && row.kind !== 'reasoning')) {
-      out.push(row)
-      return
-    }
-    let fold = folds.get(turn)
-    if (!fold) {
-      fold = { kind: 'fold', id: `fold:${turn}`, turn, label: '', failed: 0, live: false, parts: [] }
-      folds.set(turn, fold)
-      out.push(fold)
-    }
-    fold.parts.push(
-      row.kind === 'tools'
-        ? { kind: 'tools', id: row.id, tools: row.tools }
-        : row.kind === 'reasoning'
-          ? { kind: 'reasoning', id: row.id, text: row.text }
-          : { kind: 'prose', id: row.id, text: row.text },
-    )
-  })
-  for (const fold of folds.values()) {
-    const steps = fold.parts.flatMap((part) => (part.kind === 'tools' ? part.tools : []))
-    const counted = steps.filter((tool) => !shownToUser(tool))
-    const state = stateOf(fold.turn)
-    fold.live = state.status === 'streaming'
-    fold.label = turnFoldLabel(state, counted.length, rules.formatDuration)
-    fold.failed = counted.filter(rowStepFailed).length
-  }
-  return boxWorkingReasoning(out, stateOf)
-}
-
-/**
- * The thinking of a turn still working, out in the open (owner ruling
- * 2026-11-20): an agent's thinking often says what it is about to do, and its
- * later words assume the person read it. Every stretch of it, folded or not,
- * is gathered into one `box` row. It stands just after the turn's fold, where
- * the desktop draws it, or where the turn's first thought stood when it has no
- * fold; so it does not move when the reply starts, and the agents' cards and
- * the reply follow it.
- */
-function boxWorkingReasoning(rows: ConversationRow[], stateOf: (turn: string) => TurnState): ConversationRow[] {
-  const working = (turn: string | undefined): turn is string =>
-    turn !== undefined && stateOf(turn).status === 'streaming'
-  const boxes = new Map<string, Extract<ConversationRow, { kind: 'reasoning' }>>()
-  const kept: ConversationRow[] = []
-  // The turn's box, placed where it is first met; filled as its thoughts are.
-  const boxOf = (turn: string, at: number) => {
-    let box = boxes.get(turn)
-    if (!box) {
-      box = { kind: 'reasoning', id: `reasoning-box:${turn}`, text: '', at, live: false, turn, box: true, texts: [] }
-      boxes.set(turn, box)
-      kept.push(box)
-    }
-    return box
-  }
-  for (const row of rows) {
-    if (row.kind === 'fold' && working(row.turn)) {
-      kept.push({ ...row, parts: row.parts.filter((part) => part.kind !== 'reasoning') })
-      // Every row of a turn carries its start, the gathered thoughts included.
-      const of = rows.find(
-        (other) => other.kind !== 'fold' && 'turn' in other && other.turn === row.turn && 'at' in other,
-      )
-      const at = of && 'at' in of && typeof of.at === 'number' ? of.at : 0
-      const box = boxOf(row.turn, at)
-      for (const part of row.parts) if (part.kind === 'reasoning') box.texts!.push(part.text)
-      continue
-    }
-    if (row.kind === 'reasoning' && working(row.turn)) {
-      const box = boxOf(row.turn, row.at)
-      box.texts!.push(row.text)
-      box.live = row.live
-      continue
-    }
-    kept.push(row)
-  }
-  for (const box of boxes.values()) box.text = box.texts!.join('\n\n')
-  // A working turn with steps but no thinking yet has no box.
-  return boxes.size ? kept.filter((row) => row.kind !== 'reasoning' || !row.box || row.texts!.length > 0) : kept
 }

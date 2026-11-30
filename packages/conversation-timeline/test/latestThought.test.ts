@@ -59,7 +59,7 @@ test('the thinking since the last step is the newest thought', () => {
   expect(latestTurnThought(entry, [tool('a')])).toBe('Now compare the tiers.')
 })
 
-test('otherwise the last of the thinking and the prose between steps, prose after thinking at the same step', () => {
+test('otherwise the thinking before the latest step that had some', () => {
   const tools = [tool('a'), tool('b')]
   expect(
     latestTurnThought(
@@ -68,32 +68,33 @@ test('otherwise the last of the thinking and the prose between steps, prose afte
           { text: 'Read the CSS first.', beforeToolUseId: 'a' },
           { text: 'The gap is fixed.', beforeToolUseId: 'b' },
         ],
-        intermediateText: [{ text: 'Widening the gap now.', beforeToolUseId: 'b' }],
-      }),
-      tools,
-    ),
-  ).toBe('Widening the gap now.')
-  expect(
-    latestTurnThought(
-      assistant({
-        reasoningSegments: [{ text: 'The gap is fixed.', beforeToolUseId: 'b' }],
-        intermediateText: [{ text: 'Reading the CSS.', beforeToolUseId: 'a' }],
       }),
       tools,
     ),
   ).toBe('The gap is fixed.')
 })
 
-test('prose that shows a picture is drawn outside the fold, so it is not the thought', () => {
+test('what the agent said between its steps is never the thought: it is drawn in the turn', () => {
+  const tools = [tool('a'), tool('b')]
+  // Prose newer than the thinking does not displace it.
   expect(
     latestTurnThought(
       assistant({
-        reasoningSegments: [{ text: 'Render it.', beforeToolUseId: 'a' }],
-        intermediateText: [{ text: 'Here it is: ![chart](chart.png)', beforeToolUseId: 'a' }],
+        reasoningSegments: [{ text: 'Read the CSS first.', beforeToolUseId: 'a' }],
+        intermediateText: [{ text: 'Widening the gap now.', beforeToolUseId: 'b' }],
       }),
-      [tool('a')],
+      tools,
     ),
-  ).toBe('Render it.')
+  ).toBe('Read the CSS first.')
+  // A turn that only wrote between its steps has no thought to show.
+  expect(
+    latestTurnThought(assistant({ intermediateText: [{ text: 'Reading the CSS.', beforeToolUseId: 'a' }] }), tools),
+  ).toBeUndefined()
+  const row = workingRow([
+    assistant({ intermediateText: [{ text: 'Reading the CSS.', beforeToolUseId: 'a' }] }),
+    tool('a', 'running'),
+  ])
+  expect(row.latestThought).toBeUndefined()
 })
 
 test('the working row carries the thought and its turn while the agent works', () => {

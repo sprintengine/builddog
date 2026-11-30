@@ -849,7 +849,7 @@ test('the transcript’s gap at either end is the list’s own header and footer
   }
 })
 
-test('opening a folded turn does not flash the jump-to-latest pill', async () => {
+test('opening a folded run of steps does not flash the jump-to-latest pill', async () => {
   const chat = await mountChat({
     events: [
       event('user_message', { turnId: 'a', text: 'Check the build' }),
@@ -863,7 +863,7 @@ test('opening a folded turn does not flash the jump-to-latest pill', async () =>
     ],
   })
   try {
-    const fold = chat.button('Worked for')
+    const fold = chat.button('Read 2 files')
     expect(fold).toBeDefined()
     expect(chat.host.textContent).not.toContain('Jump to latest')
     await chat.act(async () => fold!.click())
@@ -2341,7 +2341,7 @@ test('a sent picture’s bytes leave the view once the transcript has stored it,
   }
 })
 
-test('a turn’s steps rest folded, the latest one included; its agents are cards that open as chats', async () => {
+test('a turn’s runs of steps rest folded, the latest turn’s included; its agents are cards that open as chats', async () => {
   // Turn ids of its own: a fold another test opened is remembered per turn.
   const chat = await mountChat({
     events: [
@@ -2349,6 +2349,8 @@ test('a turn’s steps rest folded, the latest one included; its agents are card
       event('turn_started', { turnId: 'fold-first' }),
       event('tool_started', { turnId: 'fold-first', toolUseId: 'fold-one', name: 'Read', input: { path: 'a.ts' } }),
       event('tool_output', { turnId: 'fold-first', toolUseId: 'fold-one', output: 'a', status: 'ok' }),
+      event('tool_started', { turnId: 'fold-first', toolUseId: 'fold-two', name: 'Read', input: { path: 'b.ts' } }),
+      event('tool_output', { turnId: 'fold-first', toolUseId: 'fold-two', output: 'b', status: 'ok' }),
       event('tool_started', {
         turnId: 'fold-first',
         toolUseId: 'fold-agent',
@@ -2365,10 +2367,10 @@ test('a turn’s steps rest folded, the latest one included; its agents are card
   const openPaneTab = vi.fn(() => 'a-tab')
   const { useWorkspaceStore } = await import('../../../store/workspaceStore')
   useWorkspaceStore.setState({ openPaneTab } as never)
-  const fold = () => chat.button('Worked for')
+  const fold = () => chat.button('Read 2 files')
   try {
-    expect(fold()?.textContent, 'the agent is not one of the steps').toContain('1 step')
-    expect(fold()?.getAttribute('aria-expanded'), 'the latest turn rests folded').toBe('false')
+    expect(fold()?.getAttribute('aria-expanded'), 'the latest turn’s run rests folded').toBe('false')
+    expect(chat.host.textContent, 'the footer counts the steps, not the agent').toContain('2 steps')
     expect(chat.host.textContent, 'its steps are not drawn').not.toContain('a.ts')
     expect(chat.host.textContent).toContain('It builds.')
     const card = Array.from(chat.host.querySelectorAll('button')).find((item) =>

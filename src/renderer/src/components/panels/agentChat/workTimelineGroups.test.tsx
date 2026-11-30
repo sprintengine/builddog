@@ -121,7 +121,71 @@ const assistant = (
   ...values,
 })
 
-test('a working turn shows its reasoning in the open; a settled one folds it to "Thought for"', () => {
+const command = (id: string): TranscriptToolEntry => ({
+  ...tool(id, 'Bash'),
+  toolKind: 'command',
+  input: { command: id },
+})
+
+test('what the agent says between two runs of steps reads as its words, outside either run’s fold', () => {
+  const html = renderToStaticMarkup(
+    <AssistantTurnBlock
+      entry={assistant({
+        status: 'complete',
+        text: 'All green.',
+        intermediateText: [
+          { text: 'Reading the config first.', beforeToolUseId: 'a' },
+          { text: 'The port is **8080**, now the tests.', beforeToolUseId: 'c' },
+        ],
+      })}
+      tools={[tool('a'), tool('b'), command('c'), command('d')]}
+      decisions={[]}
+      chrome={chrome}
+    />,
+  )
+  const at = ['Reading the config first.', 'Read 2 files', '8080', 'Ran 2 commands', 'All green.'].map((words) =>
+    html.indexOf(words),
+  )
+  expect(at.every((index) => index > -1)).toBe(true)
+  expect([...at].sort((a, b) => a - b)).toEqual(at)
+  // Each run is its own closed fold, and nothing folds the turn as a whole.
+  expect(html.match(/aria-expanded="false"/g)).toHaveLength(2)
+  expect(html).not.toContain('Worked for')
+})
+
+test('steps that came after a stretch of thinking are drawn after it, settled or working', () => {
+  const reasoningSegments = [{ text: 'The port is hard-coded.', beforeToolUseId: 'c', durationMs: 3000 }]
+  const tools = [tool('a'), tool('b'), command('c'), command('d')]
+  const settled = renderToStaticMarkup(
+    <AssistantTurnBlock
+      entry={assistant({ status: 'complete', text: 'Done.', reasoningSegments })}
+      tools={tools}
+      decisions={[]}
+      chrome={chrome}
+    />,
+  )
+  expect(settled.indexOf('Read 2 files')).toBeLessThan(settled.indexOf('Thought for 3s'))
+  expect(settled.indexOf('Thought for 3s')).toBeLessThan(settled.indexOf('Ran 2 commands'))
+  expect(settled).not.toContain('data-reasoning-box')
+
+  // Working, the newest stretch is the open box, where it happened, and the
+  // steps after it come in below it.
+  const working = renderToStaticMarkup(
+    <AssistantTurnBlock
+      entry={assistant({ reasoningSegments })}
+      tools={[...tools.slice(0, 3), { ...command('d'), status: 'running' }]}
+      decisions={[]}
+      chrome={chrome}
+    />,
+  )
+  expect(working.match(/data-reasoning-box=""/g)).toHaveLength(1)
+  expect(working.indexOf('Read 2 files')).toBeLessThan(working.indexOf('data-reasoning-box'))
+  expect(working.indexOf('data-reasoning-box')).toBeLessThan(working.indexOf('The port is hard-coded.'))
+  // The steps after it (here drawn as rows: one settled, one running).
+  expect(working.indexOf('The port is hard-coded.')).toBeLessThan(working.indexOf('data-tool-kind'))
+})
+
+test('a working turn’s thinking since its last step is the open box at the bottom; settled, it rests as "Thought for"', () => {
   const working = renderToStaticMarkup(
     <AssistantTurnBlock
       entry={assistant({
@@ -136,17 +200,15 @@ test('a working turn shows its reasoning in the open; a settled one folds it to 
       chrome={chrome}
     />,
   )
-  // One labelled box, open, with every stretch of the turn's thinking in it,
-  // whatever the fold over the steps is doing.
-  expect(working).toContain('data-reasoning-box=""')
-  expect(working).toContain('aria-expanded="true"')
+  // One labelled box, open, holding the newest stretch; the earlier one rests
+  // closed where it happened, before the step it led to.
+  expect(working.match(/data-reasoning-box=""/g)).toHaveLength(1)
   expect(working).toContain('>Reasoning<')
-  expect(working).toContain('First pass.')
-  expect(working).toContain('Now the edge cases.')
-  expect(working).not.toContain('Thought for')
-  // After the fold over the steps and before the reply, as on the phone.
-  expect(working.indexOf('aria-controls=')).toBeLessThan(working.indexOf('data-reasoning-box'))
-  expect(working.indexOf('data-reasoning-box')).toBeLessThan(working.indexOf('Here is the plan.'))
+  expect(working.indexOf('First pass.')).toBeLessThan(working.indexOf('data-reasoning-box'))
+  expect(working.indexOf('First pass.')).toBeLessThan(working.indexOf('data-tool-kind'))
+  expect(working.indexOf('data-tool-kind')).toBeLessThan(working.indexOf('data-reasoning-box'))
+  expect(working.indexOf('data-reasoning-box')).toBeLessThan(working.indexOf('Now the edge cases.'))
+  expect(working.indexOf('Now the edge cases.')).toBeLessThan(working.indexOf('Here is the plan.'))
   // Not a live region: a screen reader is not read every token of it.
   expect(working).not.toContain('role="log"')
   const settled = renderToStaticMarkup(
@@ -167,16 +229,16 @@ test('a working turn shows its reasoning in the open; a settled one folds it to 
   expect(settled).toContain('aria-expanded="false"')
 })
 
-test('a folded older turn says when steps inside it went wrong', () => {
+test('a settled turn’s footer counts its steps and says when some went wrong', () => {
   const failed: TranscriptToolEntry = { ...tool('c', 'Bash'), toolKind: 'command', exitCode: 1 }
   const html = renderToStaticMarkup(
     <AssistantTurnBlock
-      entry={assistant({ status: 'complete', text: 'Done.', startedAt: 0, completedAt: 5000 })}
+      entry={assistant({ status: 'complete', text: 'Done.', startedAt: 0, completedAt: 5000, durationMs: 5000 })}
       tools={[tool('a'), failed]}
       decisions={[]}
       chrome={{ ...chrome, latestTurnId: 'later' }}
     />,
   )
-  expect(html).toContain('aria-label="Worked for 5s · 2 steps, 1 failed"')
-  expect(html).toContain('--tone-error)]">· 1 failed')
+  expect(html).toContain('5s')
+  expect(html.replace(/<[^>]+>/g, '')).toContain('2 steps · 1 failed')
 })

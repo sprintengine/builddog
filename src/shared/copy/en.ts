@@ -1415,7 +1415,6 @@ export const en = {
         folder: (path: unknown) => `Folder: ${path}`,
         attachedFiles: 'Attached files',
         copyReply: 'Copy reply',
-        failed: (label: unknown, failed: unknown) => `${label}, ${failed} failed`,
         interrupted: 'Interrupted',
         failed2: (summary: unknown, failed: unknown) => `${summary}, ${failed} failed`,
         agents: 'Agents',
@@ -2585,7 +2584,6 @@ export const en = {
         answerTooLongToKeep: 'Answer too long to keep; showing the start.',
         itsReply: (title: unknown) => `${title}. Its reply`,
         itsStartWasCutTo: "Its start was cut to fit; the agent's own chat has the whole reply.",
-        failed2: (label: unknown, failed: unknown) => `${label}, ${failed} failed`,
       },
       // mobile/src/features/conversations/ConversationPlanScreen.tsx
       conversationPlanScreen: {
@@ -2820,6 +2818,8 @@ export const en = {
         cacheCold: 'Cache cold',
         theNextMessageReSends: (tokens: unknown) =>
           `The next message re-sends ${tokens} uncached, a compaction included. Compacting shrinks later messages.`,
+        compactsByItselfLine: (minutes: unknown) =>
+          `Compacts by itself before the cache goes cold · expires in ${minutes}`,
       },
       // mobile/src/features/conversations/questionStepLogic.ts
       questionStepLogic: {
@@ -4029,7 +4029,6 @@ export const en = {
       settledChats: 'Settled chats',
       settleWhenItsPullRequests: 'Settle when its pull requests merge',
       keepChatsWithAnOpen: 'Keep chats with an open pull request',
-      autoCompactIdleChats: 'Auto compact idle chats',
       noSettledChats: 'No settled chats.',
       settleAChatFromIts: (quietDays: unknown) =>
         `Settle a chat from its menu, or let Auto-settle do it after ${quietDays} without activity.`,
@@ -4208,6 +4207,12 @@ export const en = {
       updateEverything: 'Update everything',
       nothingToUpdate: 'Nothing to update',
       updatesOn: (executionHostLabel: unknown) => `Updates on ${executionHostLabel}`,
+    },
+    // src/renderer/src/components/settings/AutoCompactChatsSetting.tsx
+    autoCompactChatsSetting: {
+      autoCompactChatsByDefault: 'Auto compact chats by default',
+      compactsAnIdleClaudeChat:
+        'Compacts an idle Claude chat just before its prompt cache expires, so the next message doesn’t pay to re-read the whole conversation. A chat’s own menu can switch it for that chat.',
     },
     // src/renderer/src/components/settings/UsageLimitResumeSettings.tsx
     usageLimitResumeSettings: {
@@ -6366,6 +6371,9 @@ export const en = {
       cacheCold: 'Cache cold',
       theNextMessageReSends: (tokens: unknown) =>
         `The next message re-sends ${tokens} uncached, a compaction included. Compacting shrinks later messages.`,
+      compactsByItself: 'Compacts by itself before the cache goes cold',
+      autoCompactIsOn: (span: unknown) => `Cache expires in ${span}. Auto compact is on for this chat.`,
+      compactsByItselfLine: (span: unknown) => `Compacts by itself before the cache goes cold · expires in ${span}`,
     },
     // src/renderer/src/components/workspace/PullRequestMark.tsx
     pullRequestMark: {
@@ -6447,6 +6455,7 @@ export const en = {
         autoSettle: 'Auto-settle',
         claudeOnly: 'Claude only',
         autoCompact: 'Auto compact',
+        byDefault: '(default)',
         highlightColor: 'Highlight color',
         workspaceActions: (name: unknown) => `Workspace actions: ${name}`,
         open: 'Open',

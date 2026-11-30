@@ -4,6 +4,18 @@
 
 ### Changed (contract)
 
+- A turn reads in the order it happened, on every client: what the agent said
+  between its steps is a `message` row where it said it, each run of steps a
+  `tools` row, and its thinking a `reasoning` row where it thought it.
+  `deriveConversationRows` no longer gathers a turn's work into one `fold`
+  row, so the `fold` row, `FoldPart` and `turnFoldLabel` are gone, and
+  `ConversationRowsOptions.formatDuration` with them. A finished turn's `meta`
+  row counts its steps (`steps`) and those that went wrong (`failed`). From
+  `turnFolds.ts`, `deriveTurnFold`, `TurnFold`, `turnFoldedProse`,
+  `turnShownWork`, `ShownWork` and `proseShownToUser` are gone.
+- `latestTurnThought`, and so the working row's `latestThought`, reads only
+  the turn's thinking, never its words between steps, which are in view.
+
 - `PromptCacheReading`, the mention and attached-file readers are
   `@sprintengine/conversation-protocol`'s, re-exported here unchanged. This
   package then needs the protocol release that adds them: raise its
@@ -11,10 +23,10 @@
 
 ### Changed
 
-- `deriveConversationRows` shows a working turn's thinking in the open: every
-  stretch of it so far is one `reasoning` row marked `box`, with the stretches
-  in `texts`, just above the reply. Once the turn settles the stretches are
-  rows of their own again, folded with the steps they led to.
+- `deriveConversationRows` shows a working turn's thinking in the open: its
+  newest stretch is its `reasoning` row marked `box` (the text alone in
+  `texts`), where it happened, with the steps that follow it below. Once the
+  turn settles it is a row like the others.
 
 - `formatStepDuration` moves up to hours from an hour on ("6h 59m 50s"),
   where it read "419m 50s".
@@ -35,11 +47,11 @@
 
 - **`deriveConversationRows`** (`conversationRows.ts`): a projected
   conversation as one flat list of rows for a narrow screen (messages,
-  thinking, runs of steps, agent cards, each turn's work behind one line, its
-  footer and changed files), with the requests waiting, the agents, the turns'
+  thinking, runs of steps, agent cards, each turn's footer and changed
+  files), with the requests waiting, the agents, the turns'
   clocks and the changed turns beside them. `ConversationRowsOptions` holds
-  what a client draws its own way (its clock, steps kept in view, its reading
-  of a sent picture and of Studio's notices). The phone draws it.
+  what a client draws its own way (steps kept in view, steps it draws as
+  cards, its reading of a sent picture and of Studio's notices). The phone draws it.
 - `projectConversation(events, userTurns, options)`:
   `ConversationProjectionOptions.sessionEndSettlesWork` settles a session's
   work when it ends (turns stop streaming, steps and agents stop, requests are
@@ -107,10 +119,10 @@
   `MAX_TOOL_IMAGES`) by `readImagePaths`. The full and the incremental
   projection read it alike; a step that returned none has no member.
 
-- The working row carries `latestThought`, the first sentence of the newest
-  thinking or prose between the running turn's steps, and the `turnId` whose
-  fold it sits under, so a view can say why the agent is doing what the line
-  says while those steps are folded. Absent while the agent replies.
+- The working row carries `latestThought`, the first sentence of the running
+  turn's newest thinking, and its `turnId`, so a view can say why the agent is
+  doing what the line says while its steps are folded. Absent while the agent
+  replies.
   `reasoningPreview`, `firstThoughtSentence` and `latestTurnThought` are the
   readers.
 

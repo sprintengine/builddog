@@ -9,7 +9,6 @@ import {
   type TurnRetry,
 } from './conversationProjection.js'
 import { toolActionVerb } from './protocol.js'
-import { proseShownToUser } from './shownProse.js'
 
 // Every call in a lane subtree, lane headers included, in start order.
 export function flattenToolEntries(tools: TranscriptToolEntry[]): TranscriptToolEntry[] {
@@ -287,30 +286,23 @@ export function firstThoughtSentence(text: string): string {
   return (sentence ? sentence[0] : line).trim()
 }
 
-// What the turn last thought or said between its steps, newest first: the
-// thinking since its last step, else whichever came last of the thinking and
-// the prose before each step. Prose that shows the person a picture is drawn
-// outside the fold already, so it is not repeated here.
+// What the turn last thought: the thinking since its last step, else the
+// stretch before its latest step that had one. Only thinking: what the agent
+// said between its steps is drawn in the turn as its own words, so the
+// working line never repeats it as a thought.
 export function latestTurnThought(
-  entry: Pick<Extract<TranscriptEntry, { kind: 'assistant' }>, 'reasoning' | 'reasoningSegments' | 'intermediateText'>,
+  entry: Pick<Extract<TranscriptEntry, { kind: 'assistant' }>, 'reasoning' | 'reasoningSegments'>,
   tools: readonly TranscriptToolEntry[],
 ): string | undefined {
   const trailing = firstThoughtSentence(entry.reasoning)
   if (trailing) return trailing
   const order = new Map(tools.map((tool, index) => [tool.id, index]))
   let best: { at: number; text: string } | undefined
-  const consider = (beforeToolUseId: string, rank: number, text: string) => {
-    const index = order.get(beforeToolUseId)
-    if (index === undefined) return
-    const sentence = firstThoughtSentence(text)
-    if (!sentence) return
-    // The prose before a step comes after the thinking before it.
-    const at = index * 2 + rank
+  for (const segment of entry.reasoningSegments ?? []) {
+    const at = order.get(segment.beforeToolUseId)
+    const sentence = firstThoughtSentence(segment.text)
+    if (at === undefined || !sentence) continue
     if (!best || at >= best.at) best = { at, text: sentence }
-  }
-  for (const segment of entry.reasoningSegments ?? []) consider(segment.beforeToolUseId, 0, segment.text)
-  for (const part of entry.intermediateText ?? []) {
-    if (!proseShownToUser(part.text)) consider(part.beforeToolUseId, 1, part.text)
   }
   return best?.text
 }

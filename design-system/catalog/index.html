@@ -97,6 +97,7 @@
   --sem-color-status-warn: var(--ref-color-amber-800);
   --sem-color-status-danger: var(--ref-color-clay-700);
   --sem-color-status-merged: var(--ref-color-violet-500);
+  --sem-color-status-info: var(--ref-color-blue-600);
   --sem-color-status-neutral-soft: rgba(100, 108, 120, 0.14);
   --sem-color-status-good-soft: rgba(70, 124, 88, 0.20);
   --sem-color-status-warn-soft: rgba(204, 132, 0, 0.20);
@@ -242,6 +243,7 @@
   --sem-color-status-good: var(--ref-color-sage-400);
   --sem-color-status-warn: var(--ref-color-amber-400);
   --sem-color-status-danger: var(--ref-color-clay-400);
+  --sem-color-status-info: var(--ref-color-blue-400);
   --sem-color-status-neutral-soft: rgba(160, 160, 160, 0.18);
   --sem-color-status-good-soft: rgba(114, 186, 136, 0.18);
   --sem-color-status-warn-soft: rgba(252, 192, 48, 0.18);
@@ -316,6 +318,7 @@
   --sem-color-status-good: var(--ref-color-sage-400);
   --sem-color-status-warn: var(--ref-color-amber-400);
   --sem-color-status-danger: var(--ref-color-clay-400);
+  --sem-color-status-info: var(--ref-color-blue-400);
   --sem-color-status-neutral-soft: rgba(160, 160, 160, 0.18);
   --sem-color-status-good-soft: rgba(114, 186, 136, 0.18);
   --sem-color-status-warn-soft: rgba(252, 192, 48, 0.18);
@@ -387,6 +390,7 @@
   --sem-color-status-good: var(--ref-color-sage-700);
   --sem-color-status-warn: var(--ref-color-amber-800);
   --sem-color-status-danger: var(--ref-color-clay-700);
+  --sem-color-status-info: var(--ref-color-blue-600);
   --sem-color-status-neutral-soft: rgba(100, 108, 120, 0.14);
   --sem-color-status-good-soft: rgba(70, 124, 88, 0.20);
   --sem-color-status-warn-soft: rgba(204, 132, 0, 0.20);
@@ -14198,6 +14202,7 @@ button.ds-inbox-row:not(.ds-inbox-row--selected):hover {
 <div class="catalog-token-row"><span class="catalog-chip-pair"><span class="catalog-chip" data-mode="light" style="background: var(--sem-color-status-warn)" title="light"></span><span class="catalog-chip" data-mode="dark" style="background: var(--sem-color-status-warn)" title="dark"></span></span><div class="catalog-token-text"><p class="catalog-token-name"><code>sem.color.status.warn</code><code class="catalog-token-value">{ref.color.amber-800}</code><span class="catalog-badge">status</span></p><p class="catalog-token-meta">Warning / needs-input. Needs-input and warning marks. <strong>Do not:</strong> Button fills or chrome tints — status only.</p></div></div>
 <div class="catalog-token-row"><span class="catalog-chip-pair"><span class="catalog-chip" data-mode="light" style="background: var(--sem-color-status-danger)" title="light"></span><span class="catalog-chip" data-mode="dark" style="background: var(--sem-color-status-danger)" title="dark"></span></span><div class="catalog-token-text"><p class="catalog-token-name"><code>sem.color.status.danger</code><code class="catalog-token-value">{ref.color.clay-700}</code><span class="catalog-badge">status</span></p><p class="catalog-token-meta">Error / blocked / failed; destructive-action fill. Error marks, failed states, destructive-button fills, invalid-field borders.</p></div></div>
 <div class="catalog-token-row"><span class="catalog-chip-pair"><span class="catalog-chip" style="background: var(--sem-color-status-merged)"></span></span><div class="catalog-token-text"><p class="catalog-token-name"><code>sem.color.status.merged</code><code class="catalog-token-value">{ref.color.violet-500}</code><span class="catalog-badge">status</span></p><p class="catalog-token-meta">Merged-and-complete purple, constant across modes so 'merged' stays recognisable (GitHub-family semantic). Completed-and-merged marks, distinct from the plain green done.</p></div></div>
+<div class="catalog-token-row"><span class="catalog-chip-pair"><span class="catalog-chip" data-mode="light" style="background: var(--sem-color-status-info)" title="light"></span><span class="catalog-chip" data-mode="dark" style="background: var(--sem-color-status-info)" title="dark"></span></span><div class="catalog-token-text"><p class="catalog-token-name"><code>sem.color.status.info</code><code class="catalog-token-value">{ref.color.blue-600}</code><span class="catalog-badge">status</span></p><p class="catalog-token-meta">Informational blue: something will happen by itself, so nothing needs doing. The calm counterpart of warn. A mark that would otherwise wear warn but is already taken care of, such as the prompt cache mark on a chat that compacts by itself before its cache expires. <strong>Do not:</strong> Identity (that is mark.blue), the accent, selection, links, button fills or chrome tints. Status only.</p></div></div>
 <div class="catalog-token-row"><span class="catalog-chip-pair"><span class="catalog-chip" data-mode="light" style="background: var(--sem-color-status-neutral-soft)" title="light"></span><span class="catalog-chip" data-mode="dark" style="background: var(--sem-color-status-neutral-soft)" title="dark"></span></span><div class="catalog-token-text"><p class="catalog-token-name"><code>sem.color.status.neutral-soft</code><code class="catalog-token-value">rgba(100, 108, 120, 0.14)</code><span class="catalog-badge">status</span></p><p class="catalog-token-meta">Soft neutral fill for banners and chips. Neutral banner and chip fills in inspectors and drawers. <strong>Do not:</strong> Default panel chrome.</p></div></div>
 <div class="catalog-token-row"><span class="catalog-chip-pair"><span class="catalog-chip" data-mode="light" style="background: var(--sem-color-status-good-soft)" title="light"></span><span class="catalog-chip" data-mode="dark" style="background: var(--sem-color-status-good-soft)" title="dark"></span></span><div class="catalog-token-text"><p class="catalog-token-name"><code>sem.color.status.good-soft</code><code class="catalog-token-value">rgba(70, 124, 88, 0.20)</code><span class="catalog-badge">status</span></p><p class="catalog-token-meta">Soft success fill for banners and chips. Success banner and chip fills in inspectors and drawers. <strong>Do not:</strong> Default panel chrome.</p></div></div>
 <div class="catalog-token-row"><span class="catalog-chip-pair"><span class="catalog-chip" data-mode="light" style="background: var(--sem-color-status-warn-soft)" title="light"></span><span class="catalog-chip" data-mode="dark" style="background: var(--sem-color-status-warn-soft)" title="dark"></span></span><div class="catalog-token-text"><p class="catalog-token-name"><code>sem.color.status.warn-soft</code><code class="catalog-token-value">rgba(204, 132, 0, 0.20)</code><span class="catalog-badge">status</span></p><p class="catalog-token-meta">Soft warning fill for banners and chips. Warning banner and chip fills in inspectors and drawers. <strong>Do not:</strong> Default panel chrome.</p></div></div>

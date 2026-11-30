@@ -17,17 +17,15 @@ function said(text: string): string {
 
 /**
  * A turn's reply as "Copy reply" copies it: everything the agent said in the
- * turn, in the order it said it (the words between its steps, folded into the
- * turn's work, then the reply after them), a blank line apart. Its thinking,
+ * turn, in the order it said it (the words between its steps, then the reply
+ * after them), a blank line apart. Its thinking,
  * its steps, its agents and its footer are the view's account of the turn,
  * not the reply, and are left out. Empty when the turn said nothing.
  */
 export function replyCopyText(rows: readonly ConversationRow[], turn: string): string {
   const parts: string[] = [];
   for (const row of rows) {
-    if (row.kind === "fold" && row.turn === turn) {
-      for (const part of row.parts) if (part.kind === "prose") parts.push(said(part.text));
-    } else if (row.kind === "message" && row.role === "assistant" && row.turn === turn) parts.push(said(row.text));
+    if (row.kind === "message" && row.role === "assistant" && row.turn === turn) parts.push(said(row.text));
   }
   return parts.filter(Boolean).join("\n\n");
 }

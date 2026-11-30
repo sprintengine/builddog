@@ -35,6 +35,9 @@ function fixture(
     fork?: (params: unknown) => unknown
     // Codex refuses `turn/start` while this answers true.
     refuseTurn?: () => boolean
+    // Codex refuses `turn/start` with these words.
+    turnStartError?: string
+    probeCodexConfig?: CodexConversationProviderOptions['probeCodexConfig']
     skills?: unknown
     saveGeneratedImage?: (input: { sessionId: string; itemId: string; base64: string }) => Promise<string>
     // Codex accepts `turn/interrupt` but never sends the turn's `turn/completed`.
@@ -73,6 +76,7 @@ function fixture(
     saveGeneratedImage: setup.saveGeneratedImage,
     ...(setup.resolveStudioMcpServer ? { resolveStudioMcpServer: setup.resolveStudioMcpServer } : {}),
     ...(setup.readCodexLogBytes ? { readCodexLogBytes: setup.readCodexLogBytes } : {}),
+    ...(setup.probeCodexConfig ? { probeCodexConfig: setup.probeCodexConfig } : {}),
     ...(setup.platform ? { platform: setup.platform } : {}),
     ...(setup.homeDir ? { homeDir: setup.homeDir } : {}),
     ...(setup.extensionServers
@@ -96,6 +100,7 @@ function fixture(
           if (method === 'turn/start') {
             resolveStarted()
             if (setup.refuseTurn?.()) throw new CodexRpcError('The turn could not be started.')
+            if (setup.turnStartError) throw new CodexRpcError(setup.turnStartError)
             return { turn: { id: 'native-turn' } }
           }
           if (method === 'skills/list') return setup.skills ?? { data: [] }
@@ -2690,4 +2695,49 @@ test('an app-server started with a revoked extension’s server is replaced befo
     await turn()
   )()
   expect(f.transports).toEqual({ created: 2, closed: 1 })
+})
+
+test('a turn Codex fails on its configuration names the file and the fault', async () => {
+  const probed: { command: string; cwd: string; env: NodeJS.ProcessEnv }[] = []
+  const f = fixture({
+    env: { CODEX_HOME: '/Users/dev/.codex' },
+    turnStartError: 'failed to load workspace requirements',
+    probeCodexConfig: async (input) => {
+      probed.push(input)
+      return [
+        'Error loading configuration: Error parsing project config file /workspace/app/.codex/config.toml: TOML parse error at line 17, column 14',
+        '   |',
+        '17 | [mcp_servers.railway]',
+        '   |              ^^^^^^^',
+        'duplicate key',
+        '',
+      ].join('\n')
+    },
+  })
+  await f.adapter.startSession(f.input)
+  await f.send()
+  const failed = f.events.at(-1) as ConversationEvent & { payload?: { message?: string } }
+  expect(failed).toMatchObject({ type: 'turn_failed' })
+  expect(failed.payload?.message).toMatch(
+    /^failed to load workspace requirements\. Codex couldn't read \/workspace\/app\/\.codex\/config\.toml: duplicate key \[mcp_servers\.railway\] at line 17\./u,
+  )
+  // Probed once, with the app-server's own executable, folder and environment.
+  expect(probed).toHaveLength(1)
+  expect(probed[0]).toMatchObject({ command: '/usr/bin/codex', cwd: '/workspace/app' })
+  expect(probed[0]!.env.CODEX_HOME).toBe('/Users/dev/.codex')
+})
+
+test('any other failed turn is said as Codex said it, without a probe', async () => {
+  let probes = 0
+  const f = fixture({
+    turnStartError: 'The model is overloaded.',
+    probeCodexConfig: async () => {
+      probes++
+      return null
+    },
+  })
+  await f.adapter.startSession(f.input)
+  await f.send()
+  expect(f.events.at(-1)).toMatchObject({ type: 'turn_failed', payload: { message: 'The model is overloaded.' } })
+  expect(probes).toBe(0)
 })
