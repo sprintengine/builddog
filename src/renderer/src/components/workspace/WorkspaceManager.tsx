@@ -31,7 +31,6 @@ import {
   windowAddressing,
   workspaceIdsOfWindow,
   windowOfWorkspace,
-  workspaceOfChatView,
 } from '../../store/windowChatViews'
 import type { SoloChatSeed } from '../../store/slices/workspacesSlice'
 import { normalizeAgentRuntime } from '../../store/slices/agentsSlice'
@@ -167,6 +166,7 @@ import type { AgentState } from '../../../../shared/agent-state'
 import { chatHereOfRows, openChatLink } from './manager/chatLinkOpener'
 import { chatsAtAddress, environmentChatsNow, windowChatsRead } from './remoteBand/environmentChatsNow'
 import { wakeOnOpening } from './remoteBand/environmentChatWake'
+import { useWorkingLayerIds } from './remoteBand/listedChatAgents'
 import { environmentIdsOf } from '../../../../shared/environment-keys'
 import { currentEnvironments } from '../../hooks/useEnvironments'
 import { setAppCommandRunner } from '../../commands/appCommandRunner'
@@ -287,6 +287,7 @@ import {
   WORKSPACE_LAYOUT_IDLE_UNLOAD_MS,
   WORKSPACE_LAYOUT_RETAINED_INACTIVE_LIMIT,
   WORKSPACE_LAYOUT_WARM_HIDDEN_LIMIT,
+  layerRetentionInputs,
   workspaceLayers,
   type WorkspaceLayoutRetentionReason,
 } from './workspaceLayoutRetention'
@@ -744,15 +745,17 @@ export default function WorkspaceManager() {
     () => new Set(currentWindowWorkspaceIds ?? workspaces.map((workspace) => workspace.id)),
     [currentWindowWorkspaceIds, workspaces],
   )
-  // The records whose view has a browser tab open: a live page is a held
+  // The layers whose view has a browser tab open: a live page is a held
   // resource, so their layouts stay mounted (the retention effect below).
   const browserTabWorkspaceIds = useWorkspaceStore(
     useShallow((s) =>
       s.chatViews.flatMap((view) =>
-        view.paneState?.tabs?.some((tab) => tab.kind === 'browser') ? (workspaceOfChatView(s, view)?.id ?? []) : [],
+        view.paneState?.tabs?.some((tab) => tab.kind === 'browser') ? (layerIdOfChatView(s, view) ?? []) : [],
       ),
     ),
   )
+  // Another machine's chats this window holds that their machine lists as at work.
+  const workingLayerIds = useWorkingLayerIds()
   const visibleWorkspaces = useMemo(
     () => workspaces.filter((workspace) => visibleWorkspaceIdSet.has(workspace.id)),
     [visibleWorkspaceIdSet, workspaces],
@@ -2069,38 +2072,44 @@ export default function WorkspaceManager() {
     }
   }, [terminalSessions, windowShowsTerminals, windowActiveWorkspaceId, visibleWorkspaceIdSet])
 
+  // What retention weighs: every layer this window holds, records' and views
+  // no record stands for, and which are busy (`layerRetentionInputs`).
+  const retentionInputsNow = useCallback(() => {
+    const sessionLayerIds = new Set<string>()
+    for (const session of terminalSessions)
+      if (session.processAlive && typeof session.workspaceId === 'string') sessionLayerIds.add(session.workspaceId)
+    addWorkingChatWorkspaces(sessionLayerIds, conversationSessions)
+    return layerRetentionInputs({
+      recordIds: visibleWorkspaces.map((workspace) => workspace.id),
+      viewOnlyLayerIds,
+      // A live browser tab is a held resource, like a live pty: evicting the
+      // layer destroys the <webview> guest and everything the page held.
+      activeRecordIds: visibleWorkspaces
+        .filter((workspace) => getWorkspaceActivity(workspace, terminalSessions) !== 'idle')
+        .map((workspace) => workspace.id),
+      browserLayerIds: browserTabWorkspaceIds,
+      sessionLayerIds,
+      workingLayerIds,
+      // A chat starting in the background is held like a busy one.
+      startingIds: startingInBackgroundIds,
+    })
+  }, [
+    browserTabWorkspaceIds,
+    conversationSessions,
+    startingInBackgroundIds,
+    terminalSessions,
+    viewOnlyLayerIds,
+    visibleWorkspaces,
+    workingLayerIds,
+  ])
+
   useEffect(() => {
     const now = Date.now()
-    const visibleWorkspaceIds = visibleWorkspaces.map((workspace) => workspace.id)
+    const { visibleWorkspaceIds, busyWorkspaceIds } = retentionInputsNow()
     const visibleWorkspaceIdSet = new Set(visibleWorkspaceIds)
     if (windowActiveWorkspaceId && visibleWorkspaceIdSet.has(windowActiveWorkspaceId)) {
       workspaceLayoutLastFocusedAtRef.current[windowActiveWorkspaceId] = now
     }
-
-    const busyWorkspaceIds = new Set<string>()
-    for (const workspace of visibleWorkspaces) {
-      if (getWorkspaceActivity(workspace, terminalSessions) !== 'idle') {
-        busyWorkspaceIds.add(workspace.id)
-      }
-      // A live browser tab is a held resource, like a live pty. Evicting the
-      // layer destroys the <webview> guest, and with it everything the page was
-      // holding — a session the person signed into, a half-filled form, the tab
-      // an agent is driving mid-interaction. None of that survives a remount,
-      // and none of its loss is visible until someone comes back to it. An
-      // idle-looking workspace with a browser tab open is not idle.
-      if (browserTabWorkspaceIds.includes(workspace.id)) {
-        busyWorkspaceIds.add(workspace.id)
-      }
-    }
-    for (const session of terminalSessions) {
-      if (session.processAlive && typeof session.workspaceId === 'string') {
-        busyWorkspaceIds.add(session.workspaceId)
-      }
-    }
-    addWorkingChatWorkspaces(busyWorkspaceIds, conversationSessions)
-    // A chat starting in the background is held like a busy one, and joins
-    // the mounted layers the first time round.
-    for (const workspaceId of startingInBackgroundIds) busyWorkspaceIds.add(workspaceId)
 
     const retention = computeRetainedWorkspaceLayoutIds({
       visibleWorkspaceIds,
@@ -2156,32 +2165,18 @@ export default function WorkspaceManager() {
         : next
     })
   }, [
-    browserTabWorkspaceIds,
-    conversationSessions,
     mountedWorkspaceIds,
+    retentionInputsNow,
     startingInBackgroundIds,
-    terminalSessions,
-    visibleWorkspaces,
     windowActiveWorkspaceId,
     workspaceLayoutRetentionTick,
   ])
 
   useEffect(() => {
     const now = Date.now()
-    const visibleWorkspaceIds = new Set(visibleWorkspaces.map((workspace) => workspace.id))
-    const busyWorkspaceIds = new Set<string>()
-    for (const workspace of visibleWorkspaces) {
-      if (getWorkspaceActivity(workspace, terminalSessions) !== 'idle') {
-        busyWorkspaceIds.add(workspace.id)
-      }
-    }
-    for (const session of terminalSessions) {
-      if (session.processAlive && typeof session.workspaceId === 'string') {
-        busyWorkspaceIds.add(session.workspaceId)
-      }
-    }
-    addWorkingChatWorkspaces(busyWorkspaceIds, conversationSessions)
-    for (const workspaceId of startingInBackgroundIds) busyWorkspaceIds.add(workspaceId)
+    const inputs = retentionInputsNow()
+    const visibleWorkspaceIds = new Set(inputs.visibleWorkspaceIds)
+    const busyWorkspaceIds = inputs.busyWorkspaceIds
 
     let nextDeadline = Number.POSITIVE_INFINITY
     for (const workspaceId of mountedWorkspaceIds) {
@@ -2199,15 +2194,7 @@ export default function WorkspaceManager() {
       Math.max(1_000, nextDeadline - now + 50),
     )
     return () => window.clearTimeout(timeout)
-  }, [
-    conversationSessions,
-    mountedWorkspaceIds,
-    startingInBackgroundIds,
-    terminalSessions,
-    visibleWorkspaces,
-    windowActiveWorkspaceId,
-    workspaceLayoutRetentionTick,
-  ])
+  }, [mountedWorkspaceIds, retentionInputsNow, windowActiveWorkspaceId, workspaceLayoutRetentionTick])
 
   // Auto-open New chat when there are no workspaces — unless the first-run CLI
   // question still owns that window. Precedence lives HERE, at the

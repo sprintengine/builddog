@@ -223,3 +223,34 @@ export function workspaceLayers(input: {
   )
   return { rendered, warm: new Set([...recent, ...starting]) }
 }
+
+/**
+ * Which layers retention weighs, and which of them are busy: every chat the
+ * window holds, its records' and the views no record here stands for
+ * (another machine's chats, opened by their address, `layerIdOfChatView`).
+ * A layer is busy while its record says so, a live terminal or a chat turn
+ * runs in it, a browser tab is open in it, it is starting in the background,
+ * or (a chat no record keeps) its machine lists it as working.
+ */
+export function layerRetentionInputs(input: {
+  recordIds: readonly string[]
+  viewOnlyLayerIds: readonly string[]
+  /** Records whose own activity is not idle. */
+  activeRecordIds: Iterable<string>
+  /** Layers whose view holds a browser tab. */
+  browserLayerIds: Iterable<string>
+  /** Layers with a live terminal or a running chat turn. */
+  sessionLayerIds: Iterable<string>
+  /** Layers no record keeps whose machine lists them as working. */
+  workingLayerIds: Iterable<string>
+  startingIds: Iterable<string>
+}): { visibleWorkspaceIds: string[]; busyWorkspaceIds: Set<string> } {
+  const visibleWorkspaceIds = [...input.recordIds, ...input.viewOnlyLayerIds]
+  const visible = new Set(visibleWorkspaceIds)
+  const busyWorkspaceIds = new Set<string>(input.activeRecordIds)
+  for (const id of input.browserLayerIds) if (visible.has(id)) busyWorkspaceIds.add(id)
+  for (const id of input.sessionLayerIds) busyWorkspaceIds.add(id)
+  for (const id of input.workingLayerIds) if (visible.has(id)) busyWorkspaceIds.add(id)
+  for (const id of input.startingIds) busyWorkspaceIds.add(id)
+  return { visibleWorkspaceIds, busyWorkspaceIds }
+}

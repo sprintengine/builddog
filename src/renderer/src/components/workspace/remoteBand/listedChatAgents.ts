@@ -3,6 +3,11 @@ import { useMemo, useSyncExternalStore } from 'react'
 import { chatSourcesAvailable } from '../../../studio/environmentStudio'
 import { onFollowedEnvironmentChats } from '../../../studio/environmentChats'
 import { environmentChatSourceViews } from './environmentChatsNow'
+import type { ChatView } from '../../../../../shared/chat-views'
+import type { Workspace } from '../../../../../shared/workspace'
+import { meshConversationPresence } from '../../../../../shared/tailnet-mesh'
+import { layerIdOfChatView } from '../../../store/windowChatViews'
+import { useWorkspaceStore } from '../../../store/workspaceStore'
 
 // The agents another environment lists in one of its chats: what a window
 // opens that chat on when no record here keeps its agents (a paired desktop's
@@ -36,4 +41,48 @@ export function useListedAgentsOfChat(route: string | null, chatId: string): rea
     route && chatSourcesAvailable() ? JSON.stringify(listedAgentsOfChat(route, chatId)) : '',
   )
   return useMemo(() => (key === '' || key === '[]' ? NONE : (JSON.parse(key) as ListedChatAgent[])), [key])
+}
+
+/**
+ * The layers of this desktop's windows showing another machine's chat that
+ * its machine lists as at work (a turn running, or waiting on the person):
+ * held like a busy chat of this computer's, so switching away does not
+ * unmount it. Read now, from each environment's list and the window's views.
+ */
+export function workingLayerIdsNow(state: {
+  workspaces: readonly Workspace[]
+  chatViews: readonly ChatView[]
+  ownEnvironmentId?: string | null
+}): string[] {
+  const remote = state.chatViews.filter((view) => view.route !== null)
+  if (remote.length === 0) return []
+  const sources = new Map(environmentChatSourceViews().map((source) => [source.route, source]))
+  const working: string[] = []
+  for (const view of remote) {
+    const conversations = sources.get(view.route!)?.entry.conversations ?? []
+    const busy = conversations.some(
+      (conversation) =>
+        conversation.workspaceId === view.chatId &&
+        meshConversationPresence(conversation.phase, conversation.backgroundWork) !== 'idle',
+    )
+    const layer = busy ? layerIdOfChatView(state, view) : null
+    if (layer) working.push(layer)
+  }
+  return working
+}
+
+const subscribeWorking = (listener: () => void) => {
+  const stops = [useWorkspaceStore.subscribe(listener)]
+  if (chatSourcesAvailable()) stops.push(onFollowedEnvironmentChats(listener))
+  return () => {
+    for (const stop of stops) stop()
+  }
+}
+
+/** `workingLayerIdsNow`, followed; the same array while the same layers are at work. */
+export function useWorkingLayerIds(): readonly string[] {
+  const key = useSyncExternalStore(subscribeWorking, () =>
+    chatSourcesAvailable() ? workingLayerIdsNow(useWorkspaceStore.getState()).join('\u0000') : '',
+  )
+  return useMemo(() => (key === '' ? [] : key.split('\u0000')), [key])
 }
