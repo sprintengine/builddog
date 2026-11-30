@@ -22,6 +22,7 @@ import {
   pairFakeClient,
   startTestServer,
 } from './studio-rpc.test-helper'
+import { testChatViewAddressing } from '../../shared/chat-views.test-helper'
 
 // The desktop's own windows' workspace registry over the Studio socket,
 // answered by the real registry and sync service: a window seeds its mirror,
@@ -43,7 +44,7 @@ function registry(options: { inDatabase?: boolean } = {}) {
   const store = options.inDatabase
     ? createWorkspaceRegistryStore({ database: testDatabaseAt(dataDir) })
     : createInMemoryWorkspaceRegistryStore()
-  const workspaceRegistry = createWorkspaceRegistryService({ store })
+  const workspaceRegistry = createWorkspaceRegistryService({ addressing: testChatViewAddressing(), store })
   const workspaceSyncService = createWorkspaceSyncService({ registry: workspaceRegistry })
   const told = { settled: [] as unknown[], runStates: [] as unknown[] }
   const sync = createStudioWorkspaceSync({

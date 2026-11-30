@@ -303,7 +303,7 @@ async function startListener() {
     },
   ]
   const snapshot = {
-    state: { workspaces, workspaceWindows: [], activeWorkspaceId: null, primaryWorkspaceWindowId: null },
+    state: { workspaces, chatViews: [], workspaceWindows: [], activeChat: null, primaryWorkspaceWindowId: null },
   } as unknown as WorkspaceSyncSnapshot
   const recordOf = (id: string) => workspaces.find((workspace) => workspace.id === id) as never
   const reached: string[] = []

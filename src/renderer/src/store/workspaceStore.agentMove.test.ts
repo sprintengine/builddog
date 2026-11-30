@@ -8,6 +8,7 @@ import type { WorkspaceSyncCommand, WorkspaceSyncEvent } from '../../../shared/w
 import type { LayoutTemplate, Workspace } from '../../../shared/workspace'
 import { defaultWorkspaceWorktreeState } from './slices/worktreesSlice'
 import { terminalsDouble } from '../studio/terminals.double'
+import { testChatViewAddressing } from '../../../shared/chat-views.test-helper'
 
 vi.mock('../studio/terminals', () => import('../studio/terminals.double'))
 
@@ -37,7 +38,7 @@ function workspace(id: string, agents: Workspace['agents']): Workspace {
 
 async function harness() {
   const disk = createInMemoryWorkspaceRegistryStore()
-  const registry = createWorkspaceRegistryService({ store: disk })
+  const registry = createWorkspaceRegistryService({ addressing: testChatViewAddressing(), store: disk })
   const bus = createWorkspaceSyncService({ registry })
   bus.adoptWorkspace(
     workspace('a', { [AGENT]: { ...defaultAgent(AGENT, 'Scout'), cli: 'codex', cliSessionId: 'cli-1' } }),
@@ -108,7 +109,7 @@ test('an agent dragged into another chat moves there in main, for other windows 
     ],
   )
 
-  const restarted = createWorkspaceRegistryService({ store: app.disk })
+  const restarted = createWorkspaceRegistryService({ addressing: testChatViewAddressing(), store: app.disk })
   assert.equal(restarted.getRecord('a')?.agents[AGENT], undefined)
   assert.equal(restarted.getRecord('b')?.agents[AGENT]?.name, 'Scout')
 })

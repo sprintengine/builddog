@@ -8,6 +8,7 @@ import type { TerminalSessionSnapshot } from '../../../shared/electron-api'
 import type { WorkspaceSyncCommand, WorkspaceSyncEvent } from '../../../shared/workspace-sync'
 import type { Workspace } from '../../../shared/workspace'
 import { defaultWorkspaceWorktreeState } from './slices/worktreesSlice'
+import { testChatViewAddressing } from '../../../shared/chat-views.test-helper'
 
 vi.mock('../studio/terminals', () => import('../studio/terminals.double'))
 
@@ -49,7 +50,7 @@ async function harness(
     (await import('../studio/terminals')) as unknown as typeof import('../studio/terminals.double')
   terminalsDouble.listTerminals = terminalList
   const disk = createInMemoryWorkspaceRegistryStore()
-  const registry = createWorkspaceRegistryService({ store: disk })
+  const registry = createWorkspaceRegistryService({ addressing: testChatViewAddressing(), store: disk })
   const bus = createWorkspaceSyncService({ registry, maxReplayEvents: 1 })
   bus.adoptWorkspace(
     {
@@ -139,7 +140,7 @@ test('agent creation and rename survive terminal assignment, registry resync, an
       .map((command) => command.payload.patch && Object.keys(command.payload.patch).includes('name')),
     [true, true, false],
   )
-  const restarted = createWorkspaceRegistryService({ store: app.disk })
+  const restarted = createWorkspaceRegistryService({ addressing: testChatViewAddressing(), store: app.disk })
   assert.equal(restarted.getRecord('ws')?.agents['agent-codex-abc123'].name, 'Reviewer')
 })
 
@@ -159,7 +160,9 @@ test('main-launched projections persist their name and config exactly once', asy
   app.store.getState().removeAgent('ws', 'agent-codex-abc123')
   await vi.waitFor(() => assert.equal(app.registry.getRecord('ws')?.agents['agent-codex-abc123'], undefined))
   assert.equal(
-    createWorkspaceRegistryService({ store: app.disk }).getRecord('ws')?.agents['agent-codex-abc123'],
+    createWorkspaceRegistryService({ addressing: testChatViewAddressing(), store: app.disk }).getRecord('ws')?.agents[
+      'agent-codex-abc123'
+    ],
     undefined,
   )
 })
@@ -182,7 +185,9 @@ test('damaged saved names recover from retained sessions or receive stable uniqu
   await app.resync()
   assert.equal(app.commands.length, count, 'accepted repairs do not echo or reroll at resync')
   assert.equal(
-    createWorkspaceRegistryService({ store: app.disk }).getRecord('ws')!.agents['short-id'].name,
+    createWorkspaceRegistryService({ addressing: testChatViewAddressing(), store: app.disk }).getRecord('ws')!.agents[
+      'short-id'
+    ].name,
     repaired['short-id'].name,
   )
 })

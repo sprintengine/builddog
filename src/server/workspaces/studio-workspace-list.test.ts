@@ -5,6 +5,7 @@ import type { Workspace } from '../../shared/workspace'
 import { PROJECT_USE_HALF_LIFE_MS, withProjectUse, type ProjectUsageMap } from '../../shared/project-frecency'
 import type { WorkspaceSyncSnapshot } from '../../shared/workspace-sync'
 import { createStudioWorkspaceList } from './studio-workspace-list'
+import { ownChatKey, ownChatView } from '../../shared/chat-views.test-helper'
 
 // The list a Studio answers `workspaces.list` and `workspace.list` with. It
 // tells a paired phone how much each workspace's project is used, so the
@@ -21,10 +22,8 @@ function workspace(id: string, overrides: Partial<Workspace> = {}): Workspace {
     mode: 'standard',
     folderPath: null,
     templateId: 'solo',
-    layoutModel: { global: {}, borders: [], layout: { type: 'row', children: [] } },
     agents: {},
     worktreeState: { containerPath: null, entries: {}, updatedAt: null },
-    editorState: { openFiles: [], activeFilePath: null },
     createdAt: 1,
     ...overrides,
   }
@@ -45,7 +44,8 @@ function snapshot(): WorkspaceSyncSnapshot {
     sequence: 1,
     state: {
       workspaces: WORKSPACES,
-      activeWorkspaceId: 'ws-app',
+      chatViews: WORKSPACES.map((entry) => ownChatView(entry.id)),
+      activeChat: ownChatKey('ws-app'),
       primaryWorkspaceWindowId: 'primary',
       workspaceWindows: [],
     },

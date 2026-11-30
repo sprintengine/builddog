@@ -317,9 +317,12 @@ export function parseWorkspaceRegistryFile(raw: unknown): WorkspaceRegistryParse
 
   const chatViews: ChatView[] = []
   const viewKeys = new Set<string>()
+  const retired = new Set(retiredRecordIds)
   for (const candidate of Array.isArray(raw.chatViews) ? raw.chatViews : []) {
     const view = parseChatView(candidate)
     if (!view || viewKeys.has(view.key)) continue
+    // A retired record's view goes with it, and so out of its window.
+    if (view.route === null && retired.has(view.chatId)) continue
     viewKeys.add(view.key)
     chatViews.push(view)
   }

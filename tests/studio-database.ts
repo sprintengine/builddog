@@ -115,13 +115,20 @@ export function testChatDatabase(): StudioDatabase {
   return database
 }
 
-/** Put a registry in `dataDir`'s database (a head row and a row per record), as a store saved it in an earlier run. */
-export function seedRegistry(dataDir: string, registry: { workspaces?: unknown } & Record<string, unknown>): void {
-  const { workspaces, ...head } = registry
+/**
+ * Put a registry in `dataDir`'s database (a head row, a row per record and a
+ * row per view), as a store saved it in an earlier run.
+ */
+export function seedRegistry(
+  dataDir: string,
+  registry: { workspaces?: unknown; chatViews?: unknown } & Record<string, unknown>,
+): void {
+  const { workspaces, chatViews, ...head } = registry
   const connection = prepareStudioDatabase(join(dataDir, STUDIO_DATABASE_FILENAME))
   try {
     connection.transaction(() => {
       connection.run('DELETE FROM chats')
+      connection.run('DELETE FROM chat_views')
       connection.run('INSERT OR REPLACE INTO chat_registry (id, body) VALUES (1, ?)', [JSON.stringify(head)])
       for (const [position, record] of (Array.isArray(workspaces) ? workspaces : []).entries())
         connection.run('INSERT INTO chats (id, position, body) VALUES (?, ?, ?)', [
@@ -129,22 +136,37 @@ export function seedRegistry(dataDir: string, registry: { workspaces?: unknown }
           position,
           JSON.stringify(record),
         ])
+      for (const [position, view] of (Array.isArray(chatViews) ? chatViews : []).entries()) {
+        const { key, ...body } = view as { key?: unknown }
+        connection.run('INSERT INTO chat_views (id, position, body) VALUES (?, ?, ?)', [
+          String(key),
+          position,
+          JSON.stringify(body),
+        ])
+      }
     })
   } finally {
     connection.close()
   }
 }
 
-/** The registry `dataDir`'s database holds, as the file kept it (`{ ...head, workspaces }`); null when none was written. */
-export function savedRegistry(dataDir: string): ({ workspaces: unknown[] } & Record<string, unknown>) | null {
+/**
+ * The registry `dataDir`'s database holds, as the file kept it
+ * (`{ ...head, workspaces, chatViews }`); null when none was written.
+ */
+export function savedRegistry(
+  dataDir: string,
+): ({ workspaces: unknown[]; chatViews: unknown[] } & Record<string, unknown>) | null {
   const connection = prepareStudioDatabase(join(dataDir, STUDIO_DATABASE_FILENAME))
   try {
     const head = connection.get<{ body: string }>('SELECT body FROM chat_registry WHERE id = 1')
     if (!head) return null
     const rows = connection.all<{ body: string }>('SELECT body FROM chats ORDER BY position')
+    const views = connection.all<{ id: string; body: string }>('SELECT id, body FROM chat_views ORDER BY position')
     return {
       ...(JSON.parse(head.body) as Record<string, unknown>),
       workspaces: rows.map((row) => JSON.parse(row.body)),
+      chatViews: views.map((row) => ({ ...(JSON.parse(row.body) as object), key: row.id })),
     }
   } finally {
     connection.close()

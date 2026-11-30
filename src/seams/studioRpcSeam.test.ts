@@ -71,6 +71,7 @@ import { createWorkspaceRegistryService } from '../main/workspace-registry-servi
 import { createInMemoryWorkspaceRegistryStore } from '../main/workspace-registry-store'
 import { createWorkspaceSyncService } from '../main/workspace-sync-service'
 import { createFileViews, type FileViews } from '../server/file-views/file-views'
+import { testChatViewAddressing } from '../shared/chat-views.test-helper'
 
 // ── Seam: a local app, the SDK, the Studio RPC and a real chat ──────────────
 //
@@ -106,13 +107,12 @@ beforeAll(async () => {
     mode: 'standard',
     folderPath: folder,
     templateId: 'solo',
-    layoutModel: { global: {}, borders: [], layout: { type: 'row', children: [] } },
     agents: {},
     worktreeState: { containerPath: null, entries: {}, updatedAt: null },
-    editorState: { openFiles: [], activeFilePath: null },
     createdAt: 1,
   }
   const registry = createWorkspaceRegistryService({
+    addressing: testChatViewAddressing(),
     store: createInMemoryWorkspaceRegistryStore({
       ...emptyWorkspaceRegistryFile(1),
       revision: 1,

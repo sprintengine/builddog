@@ -17,6 +17,7 @@ import { createWorkspaceRegistryStore } from './workspace-registry-store'
 import { createWorkspaceRegistryService } from './workspace-registry-service'
 import { createWorkspaceSyncService } from './workspace-sync-service'
 import type { WorkspaceSyncCommand, WorkspaceSyncEvent } from '../shared/workspace-sync'
+import { testChatViewAddressing } from '../shared/chat-views.test-helper'
 
 const WINDOW_A = 'primary'
 const WINDOW_B = 'window-b'
@@ -26,6 +27,7 @@ function harness() {
   let clock = 1_000
   let ids = 0
   const registry = createWorkspaceRegistryService({
+    addressing: testChatViewAddressing(),
     store: createWorkspaceRegistryStore({ database: testDatabaseAt(dir) }),
     now: () => (clock += 1),
     newWorkspaceId: () => `ws-${++ids}`,
@@ -49,7 +51,7 @@ function harness() {
 type Harness = ReturnType<typeof harness>
 
 /** Seed one workspace in each window so the routing commands have somewhere to land. */
-function seed(h: Harness): { workspaceId: string } {
+function seed(h: Harness): { workspaceId: string; chat: string } {
   const created = h.sync.createWorkspace({ name: 'Shared', folderPath: '/repo' }, 'ui')
   assert.ok(created.ok)
   // Open a second window by moving nothing — placement registers the window.
@@ -61,13 +63,13 @@ function seed(h: Harness): { workspaceId: string } {
     WINDOW_B,
   )
   assert.equal(placement.ok, false, 'an unknown window cannot place itself before it holds a workspace')
-  return { workspaceId: created.result.workspace.id }
+  return { workspaceId: created.result.workspace.id, chat: created.result.view.key }
 }
 
 test('case 1: a rename in A and a layout drag in B both land', () => {
   const h = harness()
   try {
-    const { workspaceId } = seed(h)
+    const { workspaceId, chat } = seed(h)
     const rename = h.dispatch(
       { type: 'workspace.rename', payload: { workspaceId, name: 'Renamed in A', titleLocked: true, editedAt: 5_000 } },
       WINDOW_A,
@@ -78,17 +80,31 @@ test('case 1: a rename in A and a layout drag in B both land', () => {
       layout: { type: 'row', children: [{ type: 'tabset', weight: 100, children: [] }] },
     }
     const layout = h.dispatch(
-      { type: 'workspace.update_layout', payload: { workspaceId, layoutModel, editedAt: 5_001 } },
+      { type: 'workspace.update_layout', payload: { chat, layoutModel, editedAt: 5_001 } },
       WINDOW_B,
     )
     assert.equal(rename.ok, true)
     assert.equal(layout.ok, true)
     const record = h.registry.getRecord(workspaceId)!
     assert.equal(record.name, 'Renamed in A')
-    assert.deepEqual(record.layoutModel, layoutModel)
+    const view = h.registry.getState().chatViews.find((candidate) => candidate.key === chat)!
+    assert.deepEqual(view.layoutModel, layoutModel)
     // Different commands, different stamps — no contention.
     assert.equal(record.fieldEditedAt.name, 5_000)
-    assert.equal(record.fieldEditedAt.layoutModel, 5_001)
+    assert.equal(view.layoutEditedAt, 5_001)
+    // An older drag of the same view, arriving late, is refused by its view's stamp.
+    const older = h.dispatch(
+      {
+        type: 'workspace.update_layout',
+        payload: { chat, layoutModel: { ...layoutModel, global: { tabEnableClose: false } }, editedAt: 4_000 },
+      },
+      WINDOW_A,
+    )
+    assert.equal(older.ok === false && older.reason, 'stale_edit')
+    assert.deepEqual(
+      h.registry.getState().chatViews.find((candidate) => candidate.key === chat)!.layoutModel,
+      layoutModel,
+    )
     assert.equal(h.announced.length, 1, 'only the headless create announced; two window commands, no extra fan-out')
   } finally {
     h.cleanup()
@@ -190,11 +206,11 @@ test('case 6: an edit against a workspace another window removed is rejected, no
 test('case 9: the second drag of one workspace to a different window is refused', () => {
   const h = harness()
   try {
-    const { workspaceId } = seed(h)
+    const { chat } = seed(h)
     const first = h.dispatch(
       {
         type: 'workspace.move_to_window',
-        payload: { workspaceId, fromWindowId: WINDOW_A, toWindowId: WINDOW_B, makeActive: true },
+        payload: { chat, fromWindowId: WINDOW_A, toWindowId: WINDOW_B, makeActive: true },
       },
       WINDOW_A,
     )
@@ -203,15 +219,15 @@ test('case 9: the second drag of one workspace to a different window is refused'
     const second = h.dispatch(
       {
         type: 'workspace.move_to_window',
-        payload: { workspaceId, fromWindowId: WINDOW_A, toWindowId: 'window-c', makeActive: true },
+        payload: { chat, fromWindowId: WINDOW_A, toWindowId: 'window-c', makeActive: true },
       },
       WINDOW_A,
     )
     assert.equal(second.ok, false)
-    assert.equal(second.ok === false && second.reason, 'workspace_not_in_source_window')
+    assert.equal(second.ok === false && second.reason, 'chat_not_in_source_window')
     assert.deepEqual(
-      h.sync.getSnapshot().state.workspaceWindows.find((windowState) => windowState.id === WINDOW_B)?.workspaceIds,
-      [workspaceId],
+      h.sync.getSnapshot().state.workspaceWindows.find((windowState) => windowState.id === WINDOW_B)?.chats,
+      [chat],
       'the first accepted move stands; the second changed nothing',
     )
   } finally {
@@ -236,9 +252,7 @@ test('case 10: a headless create lands while a window is mid-edit, touching noth
     assert.equal(
       h.sync
         .getSnapshot()
-        .state.workspaceWindows.some((windowState) =>
-          windowState.workspaceIds.includes(gatewayCreate.result.workspace.id),
-        ),
+        .state.workspaceWindows.some((windowState) => windowState.chats.includes(gatewayCreate.result.view.key)),
       true,
     )
     // Exactly one broadcast per headless create — the fan-out a window learns from.

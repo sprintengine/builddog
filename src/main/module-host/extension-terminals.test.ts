@@ -371,13 +371,16 @@ test('send types only into its own terminals and those in a workspace a window s
 
 test('a closed window shows nothing: with every window closed, send reaches only its own terminals', async () => {
   // The saved window state, which outlives the windows: the primary showed ws-1, a second window ws-2.
+  // Each is a view of this Studio's own chat; a paired chat's view (route set) is never this Studio's to reach.
+  const ownView = (chatId: string) => ({ key: `env-own:${chatId}`, route: null, chatId })
   const saved = {
-    activeWorkspaceId: 'ws-1',
+    activeChat: 'env-own:ws-1',
     primaryWorkspaceWindowId: 'primary',
     workspaceWindows: [
-      { id: 'primary', activeWorkspaceId: 'ws-1' },
-      { id: 'window-2', activeWorkspaceId: 'ws-2' },
+      { id: 'primary', activeChat: 'env-own:ws-1' },
+      { id: 'window-2', activeChat: 'env-own:ws-2' },
     ],
+    chatViews: [ownView('ws-1'), ownView('ws-2')],
   }
   const live = new Set(['primary', 'window-2'])
   let known = true

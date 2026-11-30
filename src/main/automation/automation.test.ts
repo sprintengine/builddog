@@ -31,6 +31,7 @@ import { createWorkspaceTools, type WorkspaceToolsDeps } from '../../server/work
 import { createCliRuntimeTools, type CliRuntimeToolsDeps } from '../../server/core/cli-runtime-tools'
 import { isThisMachinesChat } from '../../server/workspaces/studio-workspace-list'
 import { confineToRoots } from '../studio-rpc/studio-file-confinement'
+import { ownChatKey, ownChatView, testChatViewAddressing } from '../../shared/chat-views.test-helper'
 
 /** What the suites here compose: the desktop's automation tools, and every Studio's `workspace.*` and `cli.*`. */
 type TestBackends = AutomationBackends & WorkspaceToolsDeps & CliRuntimeToolsDeps
@@ -87,10 +88,8 @@ test('automation', async () => {
       mode: 'standard',
       folderPath: null,
       templateId: 'solo',
-      layoutModel: { global: {}, borders: [], layout: { type: 'row', children: [] } },
       agents: {},
       worktreeState: { containerPath: null, entries: {}, updatedAt: null },
-      editorState: { openFiles: [], activeFilePath: null },
       createdAt: 1,
       ...overrides,
     }
@@ -101,14 +100,15 @@ test('automation', async () => {
       sequence: 1,
       state: {
         workspaces,
-        activeWorkspaceId: workspaces[0]?.id ?? null,
+        chatViews: workspaces.map((workspace) => ownChatView(workspace.id)),
+        activeChat: workspaces[0] ? ownChatKey(workspaces[0].id) : null,
         primaryWorkspaceWindowId: 'primary',
         workspaceWindows: [
           {
             id: 'primary',
             kind: 'primary',
-            workspaceIds: workspaces.map((workspace) => workspace.id),
-            activeWorkspaceId: workspaces[0]?.id ?? null,
+            chats: workspaces.map((workspace) => ownChatKey(workspace.id)),
+            activeChat: workspaces[0] ? ownChatKey(workspaces[0].id) : null,
             bounds: null,
             isMaximized: false,
             displayId: null,
@@ -161,6 +161,7 @@ test('automation', async () => {
     // registry rather than a delegated renderer call the test has to stub answering.
     let createdIds = 0
     const registry = createWorkspaceRegistryService({
+      addressing: testChatViewAddressing(),
       store: createInMemoryWorkspaceRegistryStore(),
       now: () => 1_000,
       newWorkspaceId: () => `ws-created-${++createdIds}`,

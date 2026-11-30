@@ -23,7 +23,8 @@ const workspace = (id: string) => ({ id, name: id, folderPath: `/Users/dev/${id}
 function snapshotWith(ids: string[], cli = 'claude-code'): ServerMirrorState {
   const state = {
     workspaces: ids.map(workspace),
-    activeWorkspaceId: null,
+    chatViews: [],
+    activeChat: null,
     workspaceWindows: [],
     primaryWorkspaceWindowId: 'primary',
     lastAppliedWorkspaceSyncSequence: ids.length,

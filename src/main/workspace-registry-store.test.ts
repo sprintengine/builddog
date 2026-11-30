@@ -32,6 +32,8 @@ vi.mock('../shared/workspace-registry', async (importOriginal) => {
   }
 })
 import type { Workspace } from '../shared/workspace'
+import type { ChatView } from '../shared/chat-views'
+import { ownChatKey, TEST_OWN_ENVIRONMENT_ID } from '../shared/chat-views.test-helper'
 
 const dirs: string[] = []
 
@@ -53,14 +55,23 @@ function workspace(id: string, name: string, revision: number) {
       mode: 'standard',
       folderPath: '/repo',
       templateId: 'solo',
-      layoutModel: { global: {}, borders: [], layout: { type: 'row', children: [] } },
       agents: {},
       worktreeState: { containerPath: null, entries: {}, updatedAt: null },
-      editorState: { openFiles: [], activeFilePath: null },
       createdAt: 1_000,
     } as Workspace,
     revision,
   )
+}
+
+function view(chatId: string): ChatView {
+  return {
+    key: ownChatKey(chatId),
+    chatId,
+    route: null,
+    environmentId: TEST_OWN_ENVIRONMENT_ID,
+    layoutModel: { global: {}, borders: [], layout: { type: 'row', children: [] } },
+    layoutEditedAt: 1_000,
+  }
 }
 
 function registry(name: string, revision: number, others: string[] = []): WorkspaceRegistryFile {
@@ -68,7 +79,15 @@ function registry(name: string, revision: number, others: string[] = []): Worksp
     ...emptyWorkspaceRegistryFile(5_000),
     revision,
     workspaces: [workspace('ws-1', name, revision), ...others.map((id) => workspace(id, id, 1))],
-    activeWorkspaceId: 'ws-1',
+    chatViews: [view('ws-1')],
+    activeChat: ownChatKey('ws-1'),
+    workspaceWindows: [
+      {
+        ...emptyWorkspaceRegistryFile(5_000).workspaceWindows[0]!,
+        chats: [ownChatKey('ws-1')],
+        activeChat: ownChatKey('ws-1'),
+      },
+    ],
   }
 }
 
@@ -134,17 +153,24 @@ test('a change writes only the rows that changed', async () => {
   assert.equal(store.read().status, 'missing')
   store.write(registry('Alpha', 1, ['ws-2', 'ws-3']))
   await store.flush()
-  assert.deepEqual(db.batches, [5], 'the head, clearing rows none read, and three records')
+  assert.deepEqual(db.batches, [7], 'the head, clearing the rows none read, three records and a view')
 
   // A rename touches one record and the head's revision.
   const renamed = registry('Beta', 2, ['ws-2', 'ws-3'])
   renamed.workspaces = [renamed.workspaces[0]!, ...registry('Alpha', 1, ['ws-2', 'ws-3']).workspaces.slice(1)]
   store.write(renamed)
   await store.flush()
-  assert.deepEqual(db.batches, [5, 2])
+  assert.deepEqual(db.batches, [7, 2])
+
+  // A layout change touches its view and the head's revision, no record.
+  const relaid = { ...renamed, revision: 3, chatViews: [{ ...view('ws-1'), layoutEditedAt: 2_000 }] }
+  store.write(relaid)
+  await store.flush()
+  assert.deepEqual(db.batches, [7, 2, 2])
+  assert.deepEqual(savedRegistry(dir)?.chatViews, relaid.chatViews)
 
   // Removing a record deletes its row.
-  store.write({ ...renamed, revision: 3, workspaces: renamed.workspaces.filter((entry) => entry.id !== 'ws-3') })
+  store.write({ ...relaid, revision: 4, workspaces: relaid.workspaces.filter((entry) => entry.id !== 'ws-3') })
   await store.flush()
   assert.deepEqual(
     savedRegistry(dir)?.workspaces.map((entry) => (entry as { id: string }).id),

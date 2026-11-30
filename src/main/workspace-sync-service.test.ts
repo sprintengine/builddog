@@ -8,6 +8,20 @@ import type { Workspace } from '../shared/workspace'
 import { applyAgentPatch, type WorkspaceSyncCommand, type WorkspaceSyncSnapshot } from '../shared/workspace-sync'
 import { defaultAgent } from '../shared/agent-state'
 import { test } from 'vitest'
+import { ownChatKey as k, TEST_OWN_ENVIRONMENT_ID, testChatViewAddressing } from '../shared/chat-views.test-helper'
+import type { ChatView } from '../shared/chat-views'
+
+/** This Studio's own chat `id`, as a window arranges it. */
+function ownView(id: string): ChatView {
+  return {
+    key: k(id),
+    chatId: id,
+    route: null,
+    environmentId: TEST_OWN_ENVIRONMENT_ID,
+    layoutModel: { global: {}, borders: [], layout: { type: 'row', children: [] } },
+    layoutEditedAt: 1,
+  }
+}
 
 test('workspace-sync-service', async () => {
   function workspace(id: string, folderPath: string | null = null): Workspace {
@@ -17,10 +31,8 @@ test('workspace-sync-service', async () => {
       mode: 'standard',
       folderPath,
       templateId: 'standard-test',
-      layoutModel: { global: {}, borders: [], layout: { type: 'row', children: [] } },
       agents: {},
       worktreeState: { containerPath: null, entries: {}, updatedAt: null },
-      editorState: { openFiles: [], activeFilePath: null },
       createdAt: 1,
     }
   }
@@ -33,14 +45,15 @@ test('workspace-sync-service', async () => {
       sequence: 0,
       state: {
         workspaces: [workspace('ws-one'), workspace('ws-two')],
-        activeWorkspaceId: 'ws-one',
+        chatViews: [ownView('ws-one'), ownView('ws-two')],
+        activeChat: k('ws-one'),
         primaryWorkspaceWindowId: 'primary',
         workspaceWindows: [
           {
             id: 'primary',
             kind: 'primary',
-            workspaceIds: ['ws-one'],
-            activeWorkspaceId: 'ws-one',
+            chats: [k('ws-one')],
+            activeChat: k('ws-one'),
             bounds: null,
             isMaximized: false,
             displayId: null,
@@ -50,8 +63,8 @@ test('workspace-sync-service', async () => {
           {
             id: 'detached-a',
             kind: 'detached',
-            workspaceIds: ['ws-two'],
-            activeWorkspaceId: 'ws-two',
+            chats: [k('ws-two')],
+            activeChat: k('ws-two'),
             bounds: null,
             isMaximized: false,
             displayId: null,
@@ -69,13 +82,15 @@ test('workspace-sync-service', async () => {
     // non-authoritative mirror it used to seed.
     const seeded = snapshot()
     const registry = createWorkspaceRegistryService({
+      addressing: testChatViewAddressing(),
       store: createInMemoryWorkspaceRegistryStore({
         ...emptyWorkspaceRegistryFile(1),
         revision: 1,
         workspaces: seeded.state.workspaces.map((entry) => toWorkspaceRegistryRecord(entry, 1)),
         workspaceWindows: seeded.state.workspaceWindows,
         primaryWorkspaceWindowId: seeded.state.primaryWorkspaceWindowId,
-        activeWorkspaceId: seeded.state.activeWorkspaceId,
+        chatViews: seeded.state.chatViews,
+        activeChat: seeded.state.activeChat,
       }),
       now: () => 1234,
     })
@@ -103,7 +118,7 @@ test('workspace-sync-service', async () => {
     assertRejectedWithoutMutation(
       {
         type: 'workspace_window.set_active',
-        payload: { windowId: 'detached-a', workspaceId: 'ws-two' },
+        payload: { windowId: 'detached-a', chat: k('ws-two') },
       },
       'window_authority_mismatch',
     )
@@ -111,7 +126,7 @@ test('workspace-sync-service', async () => {
       {
         type: 'workspace.move_to_window',
         payload: {
-          workspaceId: 'ws-two',
+          chat: k('ws-two'),
           fromWindowId: 'detached-a',
           toWindowId: 'primary',
           makeActive: true,
@@ -180,7 +195,7 @@ test('workspace-sync-service', async () => {
       command: {
         type: 'workspace.move_to_window',
         payload: {
-          workspaceId: 'ws-two',
+          chat: k('ws-two'),
           fromWindowId: 'primary',
           toWindowId: 'detached-a',
           makeActive: true,
@@ -188,17 +203,17 @@ test('workspace-sync-service', async () => {
       },
     })
     assert.equal(invalidMove.ok, false)
-    assert.equal(invalidMove.reason, 'workspace_not_in_source_window')
+    assert.equal(invalidMove.reason, 'chat_not_in_source_window')
     assert.equal(service.getSnapshot().sequence, 0, 'invalid commands do not advance the service sequence')
     assert.deepEqual(
-      service.getSnapshot().state.workspaceWindows.map((windowState) => windowState.workspaceIds),
-      [['ws-one'], ['ws-two']],
+      service.getSnapshot().state.workspaceWindows.map((windowState) => windowState.chats),
+      [[k('ws-one')], [k('ws-two')]],
       'invalid commands do not mutate the service snapshot',
     )
 
     const activeCommand: WorkspaceSyncCommand = {
       type: 'workspace_window.set_active',
-      payload: { windowId: 'primary', workspaceId: 'ws-one' },
+      payload: { windowId: 'primary', chat: k('ws-one') },
     }
     const active = service.dispatch({ sourceWindowId: 'primary', command: activeCommand })
     assert.equal(active.ok, true)
@@ -259,7 +274,7 @@ test('workspace-sync-service', async () => {
       command: {
         type: 'workspace.move_to_window',
         payload: {
-          workspaceId: 'ws-one',
+          chat: k('ws-one'),
           fromWindowId: 'primary',
           toWindowId: 'detached-a',
           makeActive: true,
@@ -280,7 +295,7 @@ test('workspace-sync-service', async () => {
       4,
     )
 
-    // AC5: a successful detached-window close records the workspace ids the
+    // AC5: a successful detached-window close records the chats the
     // fallback window inherits in the event payload. After the transfer above,
     // detached-a owns ws-two (seeded) plus ws-one (moved in), in that order.
     const close = service.dispatch({
@@ -293,10 +308,10 @@ test('workspace-sync-service', async () => {
     assert.equal(close.ok, true, 'a detached window can close itself with a known fallback')
     assert.equal(close.event.sequence, 5)
     assert.equal(close.event.type, 'workspace_window.closed')
-    assert.ok('movedWorkspaceIds' in close.event.payload, 'closed event payload records the moved workspace ids')
+    assert.ok('movedChats' in close.event.payload, 'closed event payload records the moved chats')
     assert.deepEqual(
-      (close.event.payload as { movedWorkspaceIds: string[] }).movedWorkspaceIds,
-      ['ws-two', 'ws-one'],
+      (close.event.payload as { movedChats: string[] }).movedChats,
+      [k('ws-two'), k('ws-one')],
       'closed event records every closing-window workspace routed to the fallback',
     )
     assert.equal(
@@ -342,15 +357,14 @@ test('only Mark unread’s own command may move the visit clock back', () => {
     mode: 'standard',
     folderPath: null,
     templateId: 'standard-test',
-    layoutModel: { global: {}, borders: [], layout: { type: 'row', children: [] } },
     agents: {},
     worktreeState: { containerPath: null, entries: {}, updatedAt: null },
-    editorState: { openFiles: [], activeFilePath: null },
     createdAt: 1,
     lastVisitedAt: 9_000,
   }
   let clock = 20_000
   const registry = createWorkspaceRegistryService({
+    addressing: testChatViewAddressing(),
     store: createInMemoryWorkspaceRegistryStore({
       ...emptyWorkspaceRegistryFile(1),
       revision: 1,
@@ -359,8 +373,8 @@ test('only Mark unread’s own command may move the visit clock back', () => {
         {
           id: 'primary',
           kind: 'primary',
-          workspaceIds: ['ws-one'],
-          activeWorkspaceId: 'ws-one',
+          chats: [k('ws-one')],
+          activeChat: k('ws-one'),
           bounds: null,
           isMaximized: false,
           displayId: null,
@@ -369,7 +383,8 @@ test('only Mark unread’s own command may move the visit clock back', () => {
         },
       ],
       primaryWorkspaceWindowId: 'primary',
-      activeWorkspaceId: 'ws-one',
+      chatViews: [ownView('ws-one')],
+      activeChat: k('ws-one'),
     }),
     now: () => clock,
   })
@@ -414,14 +429,13 @@ test("main's own title carries the lock and never outranks a person's rename", (
     mode: 'standard',
     folderPath: '/Users/dev/app',
     templateId: 'solo-chat',
-    layoutModel: { global: {}, borders: [], layout: { type: 'row', children: [] } },
     agents: {},
     worktreeState: { containerPath: null, entries: {}, updatedAt: null },
-    editorState: { openFiles: [], activeFilePath: null },
     createdAt: 1,
   }
   let clock = 20_000
   const registry = createWorkspaceRegistryService({
+    addressing: testChatViewAddressing(),
     store: createInMemoryWorkspaceRegistryStore({
       ...emptyWorkspaceRegistryFile(1),
       revision: 1,
@@ -430,8 +444,8 @@ test("main's own title carries the lock and never outranks a person's rename", (
         {
           id: 'primary',
           kind: 'primary',
-          workspaceIds: ['ws-chat'],
-          activeWorkspaceId: 'ws-chat',
+          chats: [k('ws-chat')],
+          activeChat: k('ws-chat'),
           bounds: null,
           isMaximized: false,
           displayId: null,
@@ -440,7 +454,8 @@ test("main's own title carries the lock and never outranks a person's rename", (
         },
       ],
       primaryWorkspaceWindowId: 'primary',
-      activeWorkspaceId: 'ws-chat',
+      chatViews: [ownView('ws-chat')],
+      activeChat: k('ws-chat'),
     }),
     now: () => clock,
   })
@@ -479,12 +494,11 @@ test('a field main clears reaches every window as cleared, though events travel 
     mode: 'standard',
     folderPath: null,
     templateId: 'standard-test',
-    layoutModel: { global: {}, borders: [], layout: { type: 'row', children: [] } },
     agents: { 'agent-1': agent },
     worktreeState: { containerPath: null, entries: {}, updatedAt: null },
-    editorState: { openFiles: [], activeFilePath: null },
   } as unknown as Workspace
   const registry = createWorkspaceRegistryService({
+    addressing: testChatViewAddressing(),
     store: createInMemoryWorkspaceRegistryStore({
       ...emptyWorkspaceRegistryFile(1),
       revision: 1,
@@ -503,4 +517,67 @@ test('a field main clears reaches every window as cleared, though events travel 
   const windowCopy = { ...agent }
   applyAgentPatch(windowCopy, event!.payload.patch)
   assert.equal('chatStartupPrompt' in windowCopy, false, 'the window still holds the cleared first message')
+})
+
+test('a waiting view is placed when its route answers, and goes only when its machine is forgotten', () => {
+  const route = 'tailnet:desk-b'
+  const deskB = 'env-desk-b-00000000000001'
+  const waiting: ChatView = { ...ownView('chat-b'), key: `waiting:${route}|chat-b`, route, environmentId: null }
+  const registry = createWorkspaceRegistryService({
+    addressing: testChatViewAddressing(),
+    store: createInMemoryWorkspaceRegistryStore({
+      ...emptyWorkspaceRegistryFile(1),
+      revision: 1,
+      chatViews: [ownView('ws-one'), waiting],
+      workspaceWindows: [
+        {
+          ...emptyWorkspaceRegistryFile(1).workspaceWindows[0]!,
+          chats: [k('ws-one'), waiting.key],
+          activeChat: waiting.key,
+        },
+      ],
+      activeChat: waiting.key,
+    }),
+    now: () => 1234,
+  })
+  const service = createWorkspaceSyncService({ registry, now: () => 1234 })
+  const windowOf = () => service.getSnapshot().state.workspaceWindows[0]!
+
+  const unnamed = service.dispatch({
+    sourceWindowId: 'primary',
+    command: { type: 'chat_view.place', payload: { route } },
+  })
+  assert.equal(unnamed.ok, false)
+  assert.equal(unnamed.reason, 'invalid_environment_id')
+  const placed = service.dispatch({
+    sourceWindowId: 'primary',
+    command: { type: 'chat_view.place', payload: { route, environmentId: deskB } },
+  })
+  assert.equal(placed.ok, true)
+  assert.equal(placed.event.type, 'chat_view.placed')
+  assert.deepEqual(windowOf().chats, [k('ws-one'), `${deskB}:chat-b`], 'it keeps its place in its window')
+  assert.equal(windowOf().activeChat, `${deskB}:chat-b`)
+  assert.equal(service.getSnapshot().state.activeChat, `${deskB}:chat-b`)
+  assert.equal(registry.getState().chatViews[1]?.environmentId, deskB)
+
+  // A second answer finds nothing waiting.
+  const again = service.dispatch({
+    sourceWindowId: 'primary',
+    command: { type: 'chat_view.place', payload: { route, environmentId: deskB } },
+  })
+  assert.equal(again.ok, true)
+  assert.deepEqual(windowOf().chats, [k('ws-one'), `${deskB}:chat-b`])
+
+  // Forgetting the machine takes its views out of every window; its own chats stay.
+  const forgotten = service.dispatch({
+    sourceWindowId: 'primary',
+    command: { type: 'chat_view.forget', payload: { route } },
+  })
+  assert.equal(forgotten.ok, true)
+  assert.deepEqual(windowOf().chats, [k('ws-one')])
+  assert.equal(windowOf().activeChat, k('ws-one'))
+  assert.deepEqual(
+    registry.getState().chatViews.map((view) => view.key),
+    [k('ws-one')],
+  )
 })

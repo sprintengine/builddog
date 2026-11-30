@@ -7,6 +7,7 @@ import type { WorkspaceSyncCommand, WorkspaceSyncEvent } from '../../../shared/w
 import type { LayoutTemplate, Workspace } from '../../../shared/workspace'
 import { defaultWorkspaceWorktreeState } from './slices/worktreesSlice'
 import { terminalsDouble } from '../studio/terminals.double'
+import { testChatViewAddressing } from '../../../shared/chat-views.test-helper'
 
 vi.mock('../studio/terminals', () => import('../studio/terminals.double'))
 
@@ -41,7 +42,10 @@ const template: LayoutTemplate = {
 }
 
 async function harness(seed: string[]) {
-  const registry = createWorkspaceRegistryService({ store: createInMemoryWorkspaceRegistryStore() })
+  const registry = createWorkspaceRegistryService({
+    addressing: testChatViewAddressing(),
+    store: createInMemoryWorkspaceRegistryStore(),
+  })
   const bus = createWorkspaceSyncService({ registry })
   for (const id of seed) bus.adoptWorkspace(workspace(id), 'primary', '/repo', 'system')
   const commands: WorkspaceSyncCommand[] = []

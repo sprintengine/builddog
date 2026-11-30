@@ -23,6 +23,8 @@ import {
   type WorkspaceRegistryTombstone,
 } from './workspace-registry'
 import type { Workspace } from './workspace'
+import type { ChatView } from './chat-views'
+import { ownChatKey as k, TEST_OWN_ENVIRONMENT_ID } from './chat-views.test-helper'
 import { isRetiredWorkspaceMode, RETIRED_WORKSPACE_MODES } from './workspace-mode'
 
 function workspace(overrides: Partial<Workspace> = {}): Workspace {
@@ -32,13 +34,22 @@ function workspace(overrides: Partial<Workspace> = {}): Workspace {
     mode: 'standard',
     folderPath: '/repo',
     templateId: 'solo',
-    layoutModel: { global: {}, borders: [], layout: { type: 'row', children: [] } },
     agents: {},
     worktreeState: { containerPath: null, entries: {}, updatedAt: null },
-    editorState: { openFiles: [], activeFilePath: null },
     createdAt: 1_000,
     ...overrides,
   } as Workspace
+}
+
+function view(chatId: string): ChatView {
+  return {
+    key: k(chatId),
+    chatId,
+    route: null,
+    environmentId: TEST_OWN_ENVIRONMENT_ID,
+    layoutModel: { global: {}, borders: [], layout: { type: 'row', children: [] } },
+    layoutEditedAt: 1,
+  }
 }
 
 test('a registry file round-trips through serialize and parse', () => {
@@ -46,14 +57,19 @@ test('a registry file round-trips through serialize and parse', () => {
     ...emptyWorkspaceRegistryFile(5_000),
     revision: 7,
     workspaces: [toWorkspaceRegistryRecord(workspace(), 7)],
-    activeWorkspaceId: 'ws-1',
+    chatViews: [view('ws-1')],
+    activeChat: k('ws-1'),
   }
+  file.workspaceWindows[0]!.chats = [k('ws-1')]
+  file.workspaceWindows[0]!.activeChat = k('ws-1')
   const parsed = parseWorkspaceRegistryFile(JSON.parse(serializeWorkspaceRegistryFile(file)))
   assert.ok(parsed, 'a well-formed current-schema file parses')
   assert.equal(parsed.file.revision, 7)
   assert.equal(parsed.file.workspaces.length, 1)
   assert.equal(parsed.file.workspaces[0]?.id, 'ws-1')
-  assert.equal(parsed.file.activeWorkspaceId, 'ws-1')
+  assert.equal(parsed.file.activeChat, k('ws-1'))
+  assert.deepEqual(parsed.file.chatViews, [view('ws-1')])
+  assert.deepEqual(parsed.file.workspaceWindows[0]?.chats, [k('ws-1')])
   assert.deepEqual(parsed.droppedRecords, [])
 })
 
@@ -65,10 +81,11 @@ test('every retired-mode record is filtered on parse, with its window references
       toWorkspaceRegistryRecord(workspace({ id: 'ws-keep' }), 4),
       ...RETIRED_WORKSPACE_MODES.map((mode) => toWorkspaceRegistryRecord(workspace({ id: `ws-${mode}`, mode }), 4)),
     ],
-    activeWorkspaceId: 'ws-sprintengine',
+    chatViews: [view('ws-sprintengine'), view('ws-keep'), view('ws-roadmap')],
+    activeChat: k('ws-sprintengine'),
   }
-  file.workspaceWindows[0]!.workspaceIds = ['ws-sprintengine', 'ws-keep', 'ws-roadmap']
-  file.workspaceWindows[0]!.activeWorkspaceId = 'ws-roadmap'
+  file.workspaceWindows[0]!.chats = [k('ws-sprintengine'), k('ws-keep'), k('ws-roadmap')]
+  file.workspaceWindows[0]!.activeChat = k('ws-roadmap')
   const parsed = parseWorkspaceRegistryFile(JSON.parse(serializeWorkspaceRegistryFile(file)))
   assert.ok(parsed)
   assert.deepEqual(
@@ -80,9 +97,13 @@ test('every retired-mode record is filtered on parse, with its window references
     RETIRED_WORKSPACE_MODES.map((mode) => `ws-${mode}`),
   )
   assert.deepEqual(parsed.droppedRecords, [], 'a retired row is not reported as malformed')
-  assert.equal(parsed.file.activeWorkspaceId, null)
-  assert.deepEqual(parsed.file.workspaceWindows[0]?.workspaceIds, ['ws-keep'])
-  assert.equal(parsed.file.workspaceWindows[0]?.activeWorkspaceId, null)
+  assert.equal(parsed.file.activeChat, null)
+  assert.deepEqual(
+    parsed.file.chatViews.map((candidate) => candidate.key),
+    [k('ws-keep')],
+  )
+  assert.deepEqual(parsed.file.workspaceWindows[0]?.chats, [k('ws-keep')])
+  assert.equal(parsed.file.workspaceWindows[0]?.activeChat, null)
   assert.ok(RETIRED_WORKSPACE_MODES.includes('sprintengine'))
   assert.ok(RETIRED_WORKSPACE_MODES.includes('automations-host'))
   assert.equal(isRetiredWorkspaceMode('standard'), false)
@@ -122,7 +143,7 @@ test('an unknown schemaVersion parses to null rather than being half-read', () =
 
 test('one malformed record is dropped and the rest of the file survives', () => {
   const good = toWorkspaceRegistryRecord(workspace(), 1)
-  const bad = { ...toWorkspaceRegistryRecord(workspace({ id: 'ws-2' }), 1), layoutModel: undefined }
+  const bad = { ...toWorkspaceRegistryRecord(workspace({ id: 'ws-2' }), 1), templateId: undefined }
   const parsed = parseWorkspaceRegistryFile({
     ...emptyWorkspaceRegistryFile(0),
     revision: 1,
@@ -133,7 +154,33 @@ test('one malformed record is dropped and the rest of the file survives', () => 
     parsed.file.workspaces.map((record) => record.id),
     ['ws-1'],
   )
-  assert.deepEqual(parsed.droppedRecords, [{ id: 'ws-2', reason: 'layoutModel' }])
+  assert.deepEqual(parsed.droppedRecords, [{ id: 'ws-2', reason: 'templateId' }])
+})
+
+test('a record needs no layout: a view keeps it, and a view without one does not read', () => {
+  const parsed = parseWorkspaceRegistryFile({
+    ...emptyWorkspaceRegistryFile(0),
+    revision: 1,
+    workspaces: [toWorkspaceRegistryRecord(workspace(), 1)],
+    chatViews: [view('ws-1'), { ...view('ws-2'), layoutModel: undefined }],
+  })
+  assert.ok(parsed)
+  assert.deepEqual(parsed.droppedRecords, [])
+  assert.deepEqual(
+    parsed.file.chatViews.map((candidate) => candidate.key),
+    [k('ws-1')],
+  )
+})
+
+test('a registry whose windows still list records is not half-read', () => {
+  const file = emptyWorkspaceRegistryFile(0) as unknown as Record<string, unknown>
+  const unconverted = {
+    ...file,
+    workspaceWindows: [
+      { ...(file.workspaceWindows as object[])[0], workspaceIds: ['ws-1'], activeWorkspaceId: 'ws-1' },
+    ],
+  }
+  assert.equal(parseWorkspaceRegistryFile(unconverted), null)
 })
 
 test('per-record validation names the field that failed', () => {
@@ -172,9 +219,10 @@ test('content equality ignores the revision so an unchanged write is a no-op', (
   assert.equal(workspaceRegistryContentEqual(base, changed), false)
 })
 
-test('durability normalization strips renderer-owned view state and live agent noise', () => {
+test('durability normalization strips the arrangement a window keeps, and live agent noise', () => {
   const normalized = normalizeWorkspaceForRegistry(
     workspace({
+      layoutModel: { global: {}, borders: [], layout: { type: 'row', children: [] } },
       editorState: { openFiles: [{ path: '/a.ts', content: 'x', isDirty: true }], activeFilePath: '/a.ts' },
       fileExplorerState: { expandedPaths: ['/repo/src'] },
       moduleState: { weather: { deck: 'compact' }, backlog: { lens: 'all' } },
@@ -194,13 +242,9 @@ test('durability normalization strips renderer-owned view state and live agent n
     } as unknown as Partial<Workspace>),
   )
 
-  assert.deepEqual(normalized.editorState, { openFiles: [], activeFilePath: null })
-  assert.equal(normalized.fileExplorerState, undefined)
-  assert.deepEqual(
-    normalized.moduleState,
-    { weather: { deck: 'compact' }, backlog: { lens: 'all' } },
-    'a module bag travels as-is — only the module that wrote it can say what part is durable',
-  )
+  // How a window arranges the chat is its view's (`chat-views.ts`), never the record's.
+  for (const field of ['layoutModel', 'editorState', 'fileExplorerState', 'moduleState'])
+    assert.equal(field in normalized, false, `${field} is not kept on the record`)
 
   const agent = normalized.agents['agent-1']!
   assert.equal(agent.streamBuffer, '')
@@ -240,7 +284,6 @@ test('a record still carrying the retired archive stamp reads as settled', () =>
 test('a fresh record carries zeroed stamps unless seeded', () => {
   assert.deepEqual(emptyWorkspaceRegistryFieldStamps(), {
     name: 0,
-    layoutModel: 0,
     folderPath: 0,
     settledAt: 0,
     settledOverride: 0,

@@ -20,6 +20,7 @@ import {
 import type { WorkspaceSyncCommand, WorkspaceSyncEvent, WorkspaceSyncSnapshot } from '../../../shared/workspace-sync'
 import type { AgentState, Workspace, WorkspaceId, WorkspaceWindowState } from '../../../shared/workspace'
 import { test } from 'vitest'
+import { testChatViewAddressing } from '../../../shared/chat-views.test-helper'
 
 test('workspaceSyncClient', async () => {
   // A fake renderer store: it holds the per-window routing this renderer knows
@@ -285,6 +286,7 @@ test('workspaceSyncClient', async () => {
     // The bus reads and writes through the registry, so a seeded test bus is a
     // seeded registry — `initialSnapshot` went with the non-authoritative mirror.
     const registry = createWorkspaceRegistryService({
+      addressing: testChatViewAddressing(),
       store: createInMemoryWorkspaceRegistryStore({
         ...emptyWorkspaceRegistryFile(1),
         revision: 1,

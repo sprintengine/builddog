@@ -16,6 +16,7 @@ import { createWorkspaceRegistryService } from './workspace-registry-service'
 import { createInMemoryWorkspaceRegistryStore } from './workspace-registry-store'
 import { createWorkspaceSyncService } from './workspace-sync-service'
 import type { ExtensionHookOutcome, ExtensionHooks } from '../server/extensions/hooks/extension-hooks'
+import { testChatViewAddressing } from '../shared/chat-views.test-helper'
 
 // A phone's New chat, as main carries it out: a chat born in a worktree of its
 // own, cut the way a window's New chat cuts one, and a chat that runs at the
@@ -28,10 +29,8 @@ function workspace(id: string, folderPath: string, extra: Partial<Workspace> = {
     mode: 'standard',
     folderPath,
     templateId: 'solo',
-    layoutModel: { global: {}, borders: [], layout: { type: 'row', children: [] } },
     agents: {},
     worktreeState: { containerPath: null, entries: {}, updatedAt: null },
-    editorState: { openFiles: [], activeFilePath: null },
     createdAt: 1,
     ...extra,
   }
@@ -58,6 +57,7 @@ function harness(
 ) {
   let ids = 0
   const registry = createWorkspaceRegistryService({
+    addressing: testChatViewAddressing(),
     store: createInMemoryWorkspaceRegistryStore({
       ...emptyWorkspaceRegistryFile(1),
       revision: 1,

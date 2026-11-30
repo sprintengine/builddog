@@ -26,6 +26,7 @@ import { createInMemoryWorkspaceRegistryStore } from '../main/workspace-registry
 import { createWorkspaceSyncService } from '../main/workspace-sync-service'
 import { createNodeStudioPaths } from '../server/platform/studio-paths'
 import { createSecretCipherStandIn } from '../../tests/stubs/secret-cipher'
+import { testChatViewAddressing } from '../shared/chat-views.test-helper'
 
 vi.mock('electron', () => import('../../tests/stubs/electron'))
 
@@ -61,13 +62,12 @@ test('moduleConversationSeam', async () => {
     mode: 'standard',
     folderPath,
     templateId: 'solo',
-    layoutModel: { global: {}, borders: [], layout: { type: 'row', children: [] } },
     agents: {},
     worktreeState: { containerPath: null, entries: {}, updatedAt: null },
-    editorState: { openFiles: [], activeFilePath: null },
     createdAt: 1,
   })
   const registry = createWorkspaceRegistryService({
+    addressing: testChatViewAddressing(),
     store: createInMemoryWorkspaceRegistryStore({
       ...emptyWorkspaceRegistryFile(1),
       revision: 1,
