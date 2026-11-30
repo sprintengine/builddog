@@ -1470,6 +1470,9 @@ request record (a row per pull request, with its watch and the news its chat
 was not told yet). Format 7 moves the worktree records (the branches BuildDog
 made for worktrees, and each worktree pool's record). Format 8 moves the
 hand-over's adoption ledger (what a machine kept from a desktop, under which digest).
+Format 9 takes how a window arranges each chat (its layout, pane tabs and
+module state) out of the chat records into a row per chat it holds, by the
+chat's address (`chat_views`); the windows and the active chat name those rows.
 `docs/data-folder.md` says what is in it and how to go back to an older build.
 
 **The `incompatible` frame, `update.status`, `update.start`, their params,
