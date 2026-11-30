@@ -569,6 +569,62 @@ export function windowOfRecord(
   return undefined
 }
 
+/**
+ * Where one of two views (or two records) of one address sits: what design
+ * section 2.5 ranks them by, as format 9 did.
+ */
+export type DuplicatePlace = {
+  /** Its window's `lastFocusedAt`. */
+  focusedAt: number
+  /** Whether it is its window's active chat. */
+  active: boolean
+  /** Its position in its window. */
+  indexInWindow: number
+  /** Its position among the views (or records). */
+  order: number
+}
+
+/**
+ * Whether `a` keeps the address over `b`: the one in the window focused most
+ * recently; then the one that is its window's active chat; then the earlier
+ * in its window; then the earlier one. Deterministic, so a rerun picks the
+ * same. One rule for placing views and for a hydrate (format 9 keeps its own
+ * frozen copy).
+ */
+export function keepsAddressOver(a: DuplicatePlace, b: DuplicatePlace): boolean {
+  if (a.focusedAt !== b.focusedAt) return a.focusedAt > b.focusedAt
+  if (a.active !== b.active) return a.active
+  if (a.indexInWindow !== b.indexInWindow) return a.indexInWindow < b.indexInWindow
+  return a.order < b.order
+}
+
+/** The place of `key` in the windows: the first window listing it, else the primary, where a view in none goes. */
+export function duplicatePlaceOf(
+  state: Pick<WorkspaceSyncState, 'workspaceWindows' | 'primaryWorkspaceWindowId'>,
+  key: ChatViewKey,
+  order: number,
+): DuplicatePlace & { windowId: string } {
+  const holder =
+    state.workspaceWindows.find((windowState) => windowState.chats.includes(key)) ??
+    state.workspaceWindows.find((windowState) => windowState.id === state.primaryWorkspaceWindowId)
+  const index = holder ? holder.chats.indexOf(key) : -1
+  return {
+    windowId: holder?.id ?? state.primaryWorkspaceWindowId,
+    focusedAt: holder?.lastFocusedAt ?? 0,
+    active: holder !== undefined && holder.activeChat === key,
+    indexInWindow: index === -1 ? Number.MAX_SAFE_INTEGER : index,
+    order,
+  }
+}
+
+/**
+ * A route answered with its id: each view waiting on it is given its address.
+ * Where that address is already a view's (another record of the same chat),
+ * the two are one view: the one `keepsAddressOver` ranks first keeps its
+ * arrangement and its place in its window, and the other's tab goes from its
+ * window. No tab moves between windows, and no window is removed here, even
+ * one left with no chat.
+ */
 export function placeChatViews(
   state: ViewArrangementState,
   route: string,
@@ -583,28 +639,43 @@ export function placeChatViews(
     renamed.set(view.key, key)
   }
   if (renamed.size === 0) return
-  const kept: ChatView[] = []
-  const taken = new Set(state.chatViews.filter((view) => !renamed.has(view.key)).map((view) => view.key))
-  for (const view of state.chatViews) {
-    const key = renamed.get(view.key)
-    if (key === undefined) {
-      kept.push(view)
-      continue
-    }
-    // A view already at that address keeps it (a second record of the same
-    // chat): the waiting one is the second tab onto it, and goes.
-    if (taken.has(key)) continue
-    taken.add(key)
-    kept.push({ ...view, key, environmentId })
+  // The views that end at each address: one already there, and each renamed to it.
+  const claimants = new Map<ChatViewKey, { view: ChatView; place: DuplicatePlace }[]>()
+  for (const [order, view] of state.chatViews.entries()) {
+    const address = renamed.get(view.key) ?? view.key
+    if (!renamed.has(view.key) && ![...renamed.values()].includes(view.key)) continue
+    claimants.set(address, [
+      ...(claimants.get(address) ?? []),
+      { view, place: duplicatePlaceOf(state, view.key, order) },
+    ])
   }
-  state.chatViews = kept
-  const rekey = (key: ChatViewKey | null) => (key === null ? null : (renamed.get(key) ?? key))
+  // Old key -> what it becomes: the kept view's its address, the other's nothing.
+  const becomes = new Map<ChatViewKey, ChatViewKey | null>()
+  for (const [address, entries] of claimants) {
+    let kept = entries[0]!
+    for (const entry of entries.slice(1)) if (keepsAddressOver(entry.place, kept.place)) kept = entry
+    for (const entry of entries) becomes.set(entry.view.key, entry === kept ? address : null)
+  }
+  const addressOf = (key: ChatViewKey) => renamed.get(key) ?? key
+  state.chatViews = state.chatViews.flatMap((view) => {
+    if (!becomes.has(view.key)) return [view]
+    const key = becomes.get(view.key)
+    return key ? [{ ...view, key, environmentId }] : []
+  })
   for (const windowState of state.workspaceWindows) {
-    windowState.chats = windowState.chats.map((key) => rekey(key)!)
-    windowState.activeChat = rekey(windowState.activeChat)
+    const active = windowState.activeChat
+    windowState.chats = windowState.chats.flatMap((key) => {
+      if (!becomes.has(key)) return [key]
+      const next = becomes.get(key)
+      return next ? [next] : []
+    })
+    if (active === null || !becomes.has(active)) continue
+    // A window whose active tab went takes the kept view when it holds it, else its first chat.
+    const address = addressOf(active)
+    windowState.activeChat = windowState.chats.includes(address) ? address : (windowState.chats[0] ?? null)
   }
-  state.activeChat = rekey(state.activeChat)
-  normalizeWorkspaceAssignments(state, timestamp)
+  if (state.activeChat !== null && becomes.has(state.activeChat)) state.activeChat = addressOf(state.activeChat)
+  normalizeWorkspaceAssignments(state, timestamp, { keepEmptyWindows: true })
 }
 
 export function forgetChatViews(state: ViewArrangementState, route: string, timestamp: number): void {
@@ -761,8 +832,12 @@ function workspaceFolderKey(value: string | null | undefined): string | null {
  * window does not hold falls to its first. Every reducer ends here, so the
  * windows always read the same way they did at a load.
  */
-function normalizeWorkspaceAssignments(state: ViewArrangementState, timestamp: number): void {
-  const primaryWindow = normalizeWindowChats(state, timestamp)
+function normalizeWorkspaceAssignments(
+  state: ViewArrangementState,
+  timestamp: number,
+  options: { keepEmptyWindows?: boolean } = {},
+): void {
+  const primaryWindow = normalizeWindowChats(state, timestamp, options)
   if (state.activeChat && !state.chatViews.some((view) => view.key === state.activeChat)) {
     state.activeChat = primaryWindow.activeChat
   }
@@ -777,6 +852,8 @@ function normalizeWorkspaceAssignments(state: ViewArrangementState, timestamp: n
 export function normalizeWindowChats(
   state: Pick<WorkspaceSyncState, 'chatViews' | 'workspaceWindows' | 'primaryWorkspaceWindowId'>,
   timestamp: number,
+  /** Keep a window left with no chat (a place, which never removes a window). */
+  options: { keepEmptyWindows?: boolean } = {},
 ): WorkspaceWindowState {
   const views = new Set(state.chatViews.map((view) => view.key))
   const assigned = new Set<ChatViewKey>()
@@ -804,9 +881,10 @@ export function normalizeWindowChats(
   if (primaryWindow.activeChat && !primaryWindow.chats.includes(primaryWindow.activeChat)) {
     primaryWindow.activeChat = primaryWindow.chats[0] ?? null
   }
-  state.workspaceWindows = state.workspaceWindows.filter(
-    (windowState) => windowState.kind === 'primary' || windowState.chats.length > 0,
-  )
+  if (!options.keepEmptyWindows)
+    state.workspaceWindows = state.workspaceWindows.filter(
+      (windowState) => windowState.kind === 'primary' || windowState.chats.length > 0,
+    )
   return primaryWindow
 }
 

@@ -551,8 +551,8 @@ function normalizeBounds(bounds: WorkspaceWindowState['bounds'] | null | undefin
 // window, a view in none joins the primary, a key naming no view goes. This
 // window's own active chat, if it named a view that went, falls to what this
 // window shows next.
-function normalizeWindowAssignments(state: WorkspacesSliceCarrier): void {
-  normalizeWindowChats(state, Date.now())
+function normalizeWindowAssignments(state: WorkspacesSliceCarrier, options: { keepEmptyWindows?: boolean } = {}): void {
+  normalizeWindowChats(state, Date.now(), options)
   if (state.activeChat && !chatViewByKey(state, state.activeChat)) {
     const own = state.workspaceWindows.find((windowState) => windowState.id === getCurrentWorkspaceWindowIdForSlice())
     state.activeChat = own?.activeChat ?? null
@@ -1093,7 +1093,8 @@ export function createWorkspacesSlice(
     applyChatViewsPlacedEvent: ({ route, environmentId, createdAt }) =>
       set((state) => {
         placeChatViews(state, route, environmentId, createdAt)
-        normalizeWindowAssignments(state)
+        // A place never removes a window (`placeChatViews`).
+        normalizeWindowAssignments(state, { keepEmptyWindows: true })
       }),
 
     applyWorkspaceRemovedEvent: (workspaceId, droppedChats) =>
