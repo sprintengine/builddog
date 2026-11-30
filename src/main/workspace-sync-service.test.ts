@@ -734,3 +734,53 @@ test('a chat with no view opens by its address: the registry makes its view in t
   assert.equal(bad.ok, false)
   assert.equal(!bad.ok && bad.reason, 'invalid_route')
 })
+
+test('R2-5: an open whose chat no record here stands for is refused: removed, or its machine forgotten', () => {
+  const ssh = 'env-box1-0000000000000001'
+  const record = (id: string, extra: Partial<Workspace> = {}): Workspace =>
+    ({
+      id,
+      name: id,
+      mode: 'standard',
+      folderPath: null,
+      templateId: 'solo',
+      agents: {},
+      worktreeState: { containerPath: null, entries: {}, updatedAt: null },
+      createdAt: 1,
+      ...extra,
+    }) as Workspace
+  const copy = record('c-1', { environment: { kind: 'ssh', id: 'box1', label: 'build-box' } as never })
+  const registry = createWorkspaceRegistryService({
+    addressing: testChatViewAddressing({ 'ssh:box1': ssh }),
+    store: createInMemoryWorkspaceRegistryStore({
+      ...emptyWorkspaceRegistryFile(1),
+      revision: 1,
+      workspaces: [toWorkspaceRegistryRecord(record('ws-one'), 1), toWorkspaceRegistryRecord(copy, 1)],
+      chatViews: [ownView('ws-one')],
+      workspaceWindows: [
+        { ...emptyWorkspaceRegistryFile(1).workspaceWindows[0]!, chats: [k('ws-one')], activeChat: k('ws-one') },
+      ],
+      activeChat: k('ws-one'),
+    }),
+    now: () => 1234,
+  })
+  const service = createWorkspaceSyncService({ registry, now: () => 1234 })
+  const open = (chat: { chatId: string; route: string | null }) =>
+    service.dispatch({
+      sourceWindowId: 'primary',
+      command: { type: 'chat_view.open', payload: { chat: { ...chat, environmentId: null }, windowId: 'primary' } },
+    })
+
+  // This Studio's chat, removed while a window still offered it.
+  assert.equal(service.removeWorkspace('ws-one', 'ui').ok, true)
+  const removed = open({ chatId: 'ws-one', route: null })
+  assert.equal(removed.ok, false)
+  assert.equal(!removed.ok && removed.reason, 'no_chat_record')
+
+  // The SSH machine forgotten and its copies gone: a stale open brings nothing back.
+  assert.equal(service.removeWorkspace('c-1', 'ui').ok, true)
+  const forgotten = open({ chatId: 'c-1', route: 'ssh:box1' })
+  assert.equal(forgotten.ok, false)
+  assert.equal(!forgotten.ok && forgotten.reason, 'no_chat_record')
+  assert.deepEqual(registry.getState().chatViews, [])
+})

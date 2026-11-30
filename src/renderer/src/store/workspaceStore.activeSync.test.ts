@@ -46,6 +46,8 @@ test('workspaceStore.activeSync', async () => {
       const asked = command as { type: string; payload: Record<string, unknown> }
       if (asked.type === 'chat_view.open') {
         const chat = asked.payload.chat as { chatId: string; route: string | null }
+        if (chat.chatId === 'ssh-gone')
+          return Promise.resolve({ ok: false as const, reason: 'no_chat_record', message: 'removed' })
         return Promise.resolve({
           ok: true as const,
           event: {
@@ -375,6 +377,17 @@ test('workspaceStore.activeSync', async () => {
   assert.ok(afterMove.activeChat && ownWindow.chats.includes(afterMove.activeChat), 'its active chat is one it holds')
   assert.equal(afterMove.activeChat, ownWindow.activeChat)
   console.log('workspaceStore.activeSync.test.ts: an open elsewhere leaves this window on a chat it holds — ok')
+
+  // ── CASE 9 (R2-5) ─────────────────────────────────────────────────────────
+  // An open the registry refuses (the chat went meanwhile) is not an open.
+  useWorkspaceStore.setState((state) => ({
+    workspaces: [
+      ...state.workspaces,
+      { ...workspace('ssh-gone'), environment: { kind: 'ssh', id: 'box1', label: 'build-box' } } as Workspace,
+    ],
+  }))
+  assert.equal(await useWorkspaceStore.getState().openWorkspaceInWindow('A', 'ssh-gone'), false)
+  console.log('workspaceStore.activeSync.test.ts: a refused open says it did not open — ok')
 
   console.log('workspaceStore.activeSync.test.ts: ok')
 })

@@ -15,7 +15,7 @@ import {
   findChatView,
   type WorkspaceCreatedEventPayload,
 } from '../shared/workspace-sync'
-import type { ChatView, ChatViewAddressing, ChatViewArrangement } from '../shared/chat-views'
+import { viewIsOfRecord, type ChatView, type ChatViewAddressing, type ChatViewArrangement } from '../shared/chat-views'
 import {
   formatEnvironmentRoute,
   isEnvironmentId,
@@ -475,7 +475,7 @@ function validateCommand(
     case 'chat_view.forget':
       return validateForget(input.payload)
     case 'chat_view.open':
-      return validateOpen(input.payload)
+      return validateOpen(input.payload, state, addressing)
     default:
       return reject('unknown_command_type', `Workspace sync command type "${input.type}" is not supported.`)
   }
@@ -829,7 +829,11 @@ function validateForget(payload: Record<string, unknown>): ValidationResult {
   return { ok: true, command: { type: 'chat_view.forget', payload: { route: formatEnvironmentRoute(route) } } }
 }
 
-function validateOpen(payload: Record<string, unknown>): ValidationResult {
+function validateOpen(
+  payload: Record<string, unknown>,
+  state: WorkspaceSyncState,
+  addressing: ChatViewAddressing,
+): ValidationResult {
   const windowId = normalizeId(payload.windowId)
   if (!windowId) return reject('invalid_window_id', 'Opening a chat requires the window it opens in.')
   const chat = isRecord(payload.chat) ? payload.chat : null
@@ -840,20 +844,20 @@ function validateOpen(payload: Record<string, unknown>): ValidationResult {
     return reject('invalid_route', 'Opening a chat requires the route it is reached by, or none for this Studio’s own.')
   if (chat.environmentId !== null && chat.environmentId !== undefined && !isEnvironmentId(chat.environmentId))
     return reject('invalid_environment_id', 'A chat’s environment id must be one, or null while it waits.')
+  const target = {
+    chatId,
+    route: route ? formatEnvironmentRoute(route) : null,
+    environmentId: typeof chat.environmentId === 'string' ? chat.environmentId : null,
+  }
+  // Only a chat a record here stands for opens: an open sent before its
+  // chat was removed, or its machine forgotten and its records gone, would
+  // otherwise bring a view of nothing back.
+  const view = chatViewToOpen(state, target, addressing)
+  if (!state.workspaces.some((record) => viewIsOfRecord(view, record, addressing)))
+    return reject('no_chat_record', `No chat here is "${view.key}"; it was removed, or its machine forgotten.`)
   return {
     ok: true,
-    command: {
-      type: 'chat_view.open',
-      payload: {
-        chat: {
-          chatId,
-          route: route ? formatEnvironmentRoute(route) : null,
-          environmentId: typeof chat.environmentId === 'string' ? chat.environmentId : null,
-        },
-        windowId,
-        activate: payload.activate !== false,
-      },
-    },
+    command: { type: 'chat_view.open', payload: { chat: target, windowId, activate: payload.activate !== false } },
   }
 }
 
