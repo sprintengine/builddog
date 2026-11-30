@@ -54,15 +54,15 @@ function pendingRecord(input: DraftSendInput): PendingComposerSend {
   }
 }
 
-// The drafts of chats not filed yet (`useComposerDraft`), in this page's memory only.
-let unfiled: ReturnType<typeof createComposerDraftStore> | undefined
-const unfiledDrafts = () => {
+// The drafts of a composer whose chat has no address yet: its own, in this
+// page's memory only, so nothing it held is ever offered to another chat.
+function unfiledDrafts() {
   const memory = new Map<string, string>()
-  return (unfiled ??= createComposerDraftStore({
+  return createComposerDraftStore({
     getItem: (name) => memory.get(name) ?? null,
     setItem: (name, value) => void memory.set(name, value),
     removeItem: (name) => void memory.delete(name),
-  }))
+  })
 }
 
 /**
@@ -84,7 +84,8 @@ export function useComposerDraft(address: string | null, agentId: string, prefil
   // address once there is one and no draft is saved there.
   const chat = address ?? ''
   const filed = address !== null
-  const store = useMemo(() => (filed ? composerDraftStore() : unfiledDrafts()), [filed])
+  const [unfiled] = useState(unfiledDrafts)
+  const store = filed ? composerDraftStore() : unfiled
   const key = JSON.stringify([chat, agentId])
   const values = useRef(new Map<string, DraftValue>())
   const initial = useMemo(() => {
