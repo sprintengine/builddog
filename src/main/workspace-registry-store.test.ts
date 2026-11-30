@@ -290,7 +290,7 @@ test('a view row that does not read is dropped by name, said as a record is; its
   const dir = tempDir()
   seedRegistry(dir, registry('Alpha', 1))
   const connection = prepareStudioDatabase(join(dir, STUDIO_DATABASE_FILENAME))
-  connection.run("UPDATE chat_views SET body = '{\"chatId\":\"ws-1\",\"route\":null}' WHERE id = ?", [ownChatKey('ws-1')])
+  connection.run('UPDATE chat_views SET body = \'{"chatId":"ws-1","route":null}\' WHERE id = ?', [ownChatKey('ws-1')])
   connection.close()
   const titles: string[] = []
   const details: string[] = []

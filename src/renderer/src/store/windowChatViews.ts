@@ -126,8 +126,7 @@ export function chatViewOfWorkspace<V extends ChatView>(
   const views = state.chatViews.filter((view) => viewIsOfRecord(view, record, addressing))
   if (views.length <= 1) return views[0]
   return (
-    views.find((view) => state.workspaceWindows.some((windowState) => windowState.chats.includes(view.key))) ??
-    views[0]
+    views.find((view) => state.workspaceWindows.some((windowState) => windowState.chats.includes(view.key))) ?? views[0]
   )
 }
 

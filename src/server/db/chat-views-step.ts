@@ -181,7 +181,14 @@ function routed(route: EnvironmentRoute, chatId: string): { route: string; reada
     const text = formatEnvironmentRoute(route)
     return { route: text, readable: parseEnvironmentRoute(text) !== null, chatId }
   } catch {
-    const raw = route.kind === 'tailnet' ? route.connection : route.kind === 'ssh' ? route.machine : route.kind === 'wsl' ? route.distro : ''
+    const raw =
+      route.kind === 'tailnet'
+        ? route.connection
+        : route.kind === 'ssh'
+          ? route.machine
+          : route.kind === 'wsl'
+            ? route.distro
+            : ''
     return { route: `${route.kind}:${raw}`, readable: false, chatId }
   }
 }
@@ -212,11 +219,7 @@ export function planChatViews(input: ChatViewsInput): ChatViewsPlan | null {
     }
     const target = targetOf(raw)
     const environmentId =
-      target.route === null
-        ? input.ownEnvironmentId()
-        : target.readable
-          ? input.environmentOfRoute(target.route)
-          : null
+      target.route === null ? input.ownEnvironmentId() : target.readable ? input.environmentOfRoute(target.route) : null
     const address = { environmentId: environmentId ?? '', chatId: target.chatId }
     const placed = environmentId !== null && isEnvironmentId(environmentId) && isChatAddress(address)
     const key = placed ? formatChatAddress(address) : waitingViewKey(target.route, target.chatId)
