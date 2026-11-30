@@ -22,9 +22,15 @@
   address (`chat` names `chatId`, `route` and `environmentId`, null while it
   waits): the registry makes its view, with an empty layout, when there is
   none, and its `chat_view.opened` event carries that `view`. It is refused
-  for a chat no record stands for (`no_chat_record`) and for a window the
-  registry does not know (`unknown_window`) unless `newWindow` says the open
-  makes it. `chat_view.placed` carries `becomes` (each changed key's address,
+  for this Studio's own chat when its record is gone (`no_chat_record`;
+  another machine's chat opens at its address with no record here) and for a
+  window the registry does not know (`unknown_window`) unless `newWindow` says
+  the open makes it. `chat_view.close {chat}` takes a view out of its window
+  and the registry (`chat_view.closed`). A `workspace.created` whose record
+  names another machine's chat (`remoteOrigin`) is refused
+  (`remote_origin_retired`). `set_active`, `move_to_window`, `update_layout`
+  and `close` reach a view the registry has re-keyed (a placed waiting key, or
+  a guessed address still waiting), and their events carry the registry's key. `chat_view.placed` carries `becomes` (each changed key's address,
   and whether its view is the one kept) and the kept `views`. A
   `workspace.removed` event carries `droppedChats`, the views that went with
   the record.

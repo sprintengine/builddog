@@ -175,12 +175,17 @@ the layout in `src/server/db/migrations.ts`, the one copy in
 
 **Windows and the chats they hold** (a window arranges chats by address: its views, layouts, pane tabs, active chat):
 the view and its key in `src/shared/chat-views.ts`, the registry's views and the sync commands (`chat_view.open`,
-`chat_view.place`, `chat_view.forget`, `workspace.update_layout {chat}`) in `src/main/workspace-registry-service.ts` and
-`src/shared/workspace-sync.ts`, the window's store in `src/renderer/src/store/windowChatViews.ts` and
-`src/renderer/src/store/slices/workspacesSlice.ts`, waiting views placed and machines' views forgotten in
-`src/renderer/src/store/chatViewPlacement.ts`. Doc: `docs/data-folder.md`. Tests: `src/shared/chat-views.test.ts`,
-`src/server/db/chat-views-step.test.ts`, `src/main/workspace-sync-service.test.ts`,
-`src/renderer/src/store/workspaceSyncClient.test.ts`.
+`chat_view.close`, `chat_view.place`, `chat_view.forget`, `workspace.update_layout {chat}`) in
+`src/main/workspace-registry-service.ts` and `src/shared/workspace-sync.ts`, the window's store in
+`src/renderer/src/store/windowChatViews.ts` (a view no record stands for is a layer by its key, `layerIdOfChatView`) and
+`src/renderer/src/store/slices/workspacesSlice.ts` (`openChatInWindow`, `closeChatAtAddress`), waiting views placed and
+machines' views forgotten in `src/renderer/src/store/chatViewPlacement.ts`. Opening any machine's chat by its address:
+`openEnvironmentChatAt` in `src/renderer/src/components/workspace/WorkspaceManager.tsx`; a view's tabs from the agents its
+machine lists in `src/renderer/src/components/workspace/remoteBand/listedChatAgents.ts`, and the heal of a paired view's
+own panes into agent tabs (`layoutHealedOwnChatTabs`) in `src/renderer/src/utils/modelRegistry.ts`. Doc:
+`docs/data-folder.md`. Tests: `src/shared/chat-views.test.ts`, `src/server/db/chat-views-step.test.ts`,
+`src/main/workspace-sync-service.test.ts`, `src/renderer/src/store/workspaceSyncClient.test.ts`,
+`src/renderer/src/components/workspace/WorkspaceLayout.pairedView.test.tsx`.
 
 **Editor pane** (and `editor.open`): `src/renderer/src/components/panels/EditorPanel.tsx`,
 `src/main/automation/editor-tools.ts`. Tests: `src/renderer/src/components/panels/EditorPanel.diskSync.test.tsx`,
