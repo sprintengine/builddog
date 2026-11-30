@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-### Changed (where a client that is not an owner starts or writes)
+### Changed (where a client that is not an owner starts or writes, and where a schedule runs)
 
 - A connection held to the folders Studio knows reads in Studio's own stores
   of sent pictures and plans, but starts nothing and writes nothing there:
@@ -12,6 +12,10 @@
   backlog's writes, a workspace made by `workspaceSync.dispatch`, and where
   a skill, plugin or design system is written each name only a chat's folder
   or its project, and are refused as before for any other.
+- `schedules.create` and `.update` by a workspace in a worktree run in the
+  project it files under even where the workspace recorded none (a chat
+  started in a pool slot by its folder): the project the worktree's
+  container names, as the machine's own sidebar files it.
 
 ### Added (a new chat's mode)
 

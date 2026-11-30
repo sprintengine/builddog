@@ -7,7 +7,9 @@ import type {
 import { LAUNCH_PROMPT_READS_AS_OPTION_MESSAGE, launchPromptReadsAsOption } from '../../shared/agent-launch'
 import type { CliPermissionPreset } from '../../shared/cli-permission-preset'
 import type { ExecutionHostId } from '../../shared/execution-host'
+import { isProjectlessChatsRoot } from '../../shared/projectless-chats'
 import type { ScheduledAgentDraft, ScheduledAgentView } from '../../shared/scheduled-agents'
+import { workspaceProjectRootOf } from '../../shared/worktree-paths'
 import { capScheduledAgentPreset } from '../automation/launch-permission-cap'
 
 // What making or changing a scheduled agent asks, read into what the service
@@ -71,10 +73,14 @@ function placeOf(
       'workspace_folder_missing',
       `Workspace "${workspaceId}" has no usable folder path in this app session; open it in the app first.`,
     )
-  return {
-    ok: true,
-    value: { folderPath: workspace.worktree?.repoRoot ?? workspace.folderPath, hostId: workspace.hostId ?? null },
-  }
+  // The project the chat files under, as this machine's own sidebar and New
+  // chat file it: the checkout its worktree recorded, or the one an app-made
+  // worktree's container names (a chat started in a pool slot by its folder
+  // records none). A chat with no project runs in its own folder, not in the
+  // "No project" root every such chat sits in.
+  const project = workspaceProjectRootOf(workspace)
+  const folderPath = project && !isProjectlessChatsRoot(project) ? project : workspace.folderPath
+  return { ok: true, value: { folderPath, hostId: workspace.hostId ?? null } }
 }
 
 function capped(

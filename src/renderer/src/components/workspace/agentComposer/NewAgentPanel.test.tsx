@@ -2648,6 +2648,19 @@ test('NewAgentPanel', async () => {
           workspaces: [workspace('w1', 'pool chat', '/data/projects/.sprintengine-worktrees/demo/demo-01')],
           gaps: [],
         })
+        // The seat's checkout is that chat's worktree, on a branch of its own.
+        const readCheckout = machineCheckout
+        machineCheckout = (_c, workspaceId) => ({
+          ok: true,
+          checkout: {
+            workspaceId,
+            git: true,
+            branch: 'agent/pool-01',
+            defaultBranch: 'main',
+            branches: [{ name: 'agent/pool-01', current: true }],
+            worktrees: [],
+          },
+        })
         const remoteLaunches: Array<Record<string, unknown>> = []
         const view = await remoteRender({
           initialSelection: { kind: 'conversation' },
@@ -2658,6 +2671,12 @@ test('NewAgentPanel', async () => {
         await settle()
         await pickMachine(view, 'Air')
         await settle()
+        machineCheckout = readCheckout
+        assert.equal(
+          view.container.querySelector('[data-composer-branch]')?.getAttribute('data-composer-branch') ?? null,
+          null,
+          'the project is not said to be on the branch of the chat it was read from',
+        )
         const textarea = composerField(view.container)
         await act(async () => {
           typeIntoComposer(textarea, 'fix the build')

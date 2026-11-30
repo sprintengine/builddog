@@ -2565,12 +2565,14 @@ export default function NewAgentPanel({
   // says nothing about it. A chat in a worktree of its own is on none of
   // these: every worktree is cut from the default branch on origin, freshly
   // fetched, wherever the checkout stands (owner ruling 2026-10-17), so there
-  // is no branch to pick it from and none to name.
+  // is no branch to pick it from and none to name. Nor is a remote project
+  // open there only through worktree chats: its checkout was read from one of
+  // them, and the branch is that worktree's, not the project's.
   const stripBranch =
     extensionMode || (worktreeOffered && composer.worktreeName !== null)
       ? null
       : remoteTarget
-        ? typingFolder
+        ? typingFolder || !remoteTarget.picked?.seatInFolder
           ? null
           : (remoteTarget.checkout?.branch ?? null)
         : branch
