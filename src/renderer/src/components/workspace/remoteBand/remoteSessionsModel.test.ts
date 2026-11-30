@@ -403,3 +403,35 @@ test('what of its chats a machine takes from here is read off its Studio’s wel
     search: false,
   })
 })
+
+// A record this window keeps of another environment's chat (a paired chat
+// attached here) is in the window's own Studio's list too; it is that chat's
+// address row, never a chat of this computer's, active or settled.
+test("this computer's list leaves out the records it keeps of other environments' chats", () => {
+  const sources = [
+    source('local', 'This computer', {
+      browse: browse([
+        held('w1', 'Mine', { row: { recencyAt: 2 }, settledAt: 5 }),
+        held('ws-attached', 'Theirs', { row: { recencyAt: 1 }, settledAt: 5 }),
+      ]),
+    }),
+  ]
+  const records = new Map([[`${MINI_ID}:rw1`, 'ws-attached']])
+  for (const settled of [false, true])
+    assert.deepEqual(
+      rows(sources, { records, settled }).map((row) => row.workspaceId),
+      settled ? ['w1'] : [],
+    )
+  const active = [
+    source('local', 'This computer', {
+      browse: browse([
+        held('w1', 'Mine', { row: { recencyAt: 2 } }),
+        held('ws-attached', 'Theirs', { row: { recencyAt: 1 } }),
+      ]),
+    }),
+  ]
+  assert.deepEqual(
+    rows(active, { records }).map((row) => row.workspaceId),
+    ['w1'],
+  )
+})

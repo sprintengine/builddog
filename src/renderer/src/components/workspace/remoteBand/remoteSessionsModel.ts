@@ -31,7 +31,7 @@ import {
 } from '../../../../../../packages/studio-protocol/src/environment'
 import { workspaceProjectRootOf } from '../../../utils/workspaceWorktree'
 import { environmentTargetOf } from '../../panels/agentChat/environmentChat'
-import { pairedRoute } from '../../../studio/environmentStudio'
+import { pairedRoute, WINDOW_STUDIO_ROUTE } from '../../../studio/environmentStudio'
 import {
   environmentStatus,
   type EnvironmentStatusKind,
@@ -740,6 +740,10 @@ export function environmentChatRows(input: {
       markUnread: remoteLifecycleWritable(entry),
       manage: remoteManageWritable(entry),
     }
+    // The window's own Studio lists the records this window keeps of other
+    // environments' chats (a paired chat attached here) among its own: each
+    // is that chat's address row, never one of this computer's.
+    const elsewhere = source.route === WINDOW_STUDIO_ROUTE ? new Set(records.values()) : null
     // A chat its environment has settled has no row, as it has none in that
     // machine's own sidebar.
     const resting = new Set(
@@ -761,20 +765,21 @@ export function environmentChatRows(input: {
     const chats: RemoteConversation[] = []
     if (settled) {
       for (const workspace of browse?.workspaces ?? [])
-        if (typeof workspace.settledAt === 'number' && !hiddenMode?.(workspace.mode))
+        if (typeof workspace.settledAt === 'number' && !hiddenMode?.(workspace.mode) && !elsewhere?.has(workspace.id))
           chats.push({ ...chatOf(source, workspace, [], rest), settledAt: workspace.settledAt })
       lists.push(chats)
       continue
     }
     const drawn = new Set<string>()
     for (const workspace of browse?.workspaces ?? []) {
-      if (resting.has(workspace.id) || hiddenMode?.(workspace.mode)) continue
+      if (resting.has(workspace.id) || hiddenMode?.(workspace.mode) || elsewhere?.has(workspace.id)) continue
       const agents = agentsByChat.get(workspace.id) ?? []
       if (!workspace.row && agents.length === 0) continue
       drawn.add(workspace.id)
       chats.push(chatOf(source, workspace, agents, rest))
     }
-    for (const [chatId, agents] of agentsByChat) if (!drawn.has(chatId)) chats.push(chatOf(source, null, agents, rest))
+    for (const [chatId, agents] of agentsByChat)
+      if (!drawn.has(chatId) && !elsewhere?.has(chatId)) chats.push(chatOf(source, null, agents, rest))
     lists.push(chats.sort(compareByRecency))
   }
   return mergeByRecency(lists)
