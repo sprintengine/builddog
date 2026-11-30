@@ -1,27 +1,11 @@
 import type { JSX } from 'react'
 
-import { useWorkspaceStore } from '../../store/workspaceStore'
 import { EmptyState } from '../ui/EmptyState'
 import { copy } from '../../../../shared/copy'
 
-// What a pane says in a workspace on an SSH machine when it cannot run there
-// yet (phase 8): a terminal, for one. Never this computer's files or shell in
-// its place.
-
-/** The SSH machine a workspace is on, by its label, or null for this computer's. */
-export function useWorkspaceMachine(workspaceId: string): string | null {
-  return useWorkspaceStore((state) => {
-    const environment = state.workspaces.find((workspace) => workspace.id === workspaceId)?.environment
-    return environment?.kind === 'ssh' ? environment.label : null
-  })
-}
-
-/** The machine another environment's workspace is on (an SSH machine, a WSL distribution), by its label; null for this computer's. */
-export function useWorkspaceEnvironmentLabel(workspaceId: string): string | null {
-  return useWorkspaceStore(
-    (state) => state.workspaces.find((workspace) => workspace.id === workspaceId)?.environment?.label ?? null,
-  )
-}
+// What a pane says beside a chat whose machine this window cannot open it on
+// (`paneReachOf`): a paired desktop's files, an SSH machine's terminals. Never
+// this computer's files or shell in its place.
 
 /**
  * What Files says in a chat on another machine: its folder is that machine's,

@@ -1,6 +1,12 @@
+import { useMemo } from 'react'
+
+import { parseEnvironmentRoute } from '../../../../../../packages/studio-protocol/src/environment'
 import type { EnvironmentTarget } from '../../../studio/environmentStudio'
 import { pairedTarget } from '../../../studio/environmentStudio'
+import { useWorkspaceStore } from '../../../store/workspaceStore'
+import { wslHostId, type ExecutionHostId } from '../../../../../shared/execution-host'
 import type { Workspace } from '../../../../../shared/workspace'
+import { remoteOriginChatWorkspaceId } from '../../workspace/remoteBand/remoteSessionsModel'
 import { environmentTargetOf } from './environmentChat'
 
 // The chat a pane shows, by where it lives: the environment whose Studio holds
@@ -29,10 +35,69 @@ export type PaneChat = {
 
 /**
  * The chat a record here shows. This is the one bridge from a window record to
- * a chat's address in the pane (design-environments PR 3c-4a removes it).
+ * a chat's address in the pane (design-environments PR 3c-4a removes it): an
+ * SSH machine's or a WSL distribution's copy names its environment, and a
+ * paired chat's attached record names that machine and its chat there.
  */
-export function paneChatOfRecord(record: Pick<Workspace, 'id' | 'environment'>): PaneChat {
+export function paneChatOfRecord(record: Pick<Workspace, 'id' | 'environment' | 'remoteOrigin'>): PaneChat {
+  const origin = record.remoteOrigin
+  if (origin)
+    return {
+      environment: pairedTarget({ id: origin.connectionId, machineName: origin.machineName }),
+      chatId: remoteOriginChatWorkspaceId(origin),
+    }
   return { environment: environmentTargetOf(record.environment), chatId: record.id }
+}
+
+/**
+ * The chat a pane column's tab set belongs to, by its address: everything the
+ * pane opens beside the chat (its Files, Git, terminals and boards) asks the
+ * chat's own environment. Stable while the record names the same chat.
+ */
+export function usePaneChat(workspaceId: string): PaneChat {
+  const key = useWorkspaceStore((state) => {
+    const record = state.workspaces.find((workspace) => workspace.id === workspaceId)
+    return JSON.stringify([record?.environment ?? null, record?.remoteOrigin ?? null])
+  })
+  return useMemo(() => {
+    const [environment, remoteOrigin] = JSON.parse(key) as [Workspace['environment'], Workspace['remoteOrigin']]
+    return paneChatOfRecord({ id: workspaceId, environment, remoteOrigin })
+  }, [workspaceId, key])
+}
+
+/** What this window opens beside a chat, by where the chat lives. */
+export type PaneReach = {
+  /** The chat's machine by name, for a chat another environment holds; null for this computer's. */
+  machine: string | null
+  /**
+   * Its Files and Git: asked of the chat's own Studio, which its folder's path
+   * names (`studio/paneStudio.ts`). False for a chat whose folder this window
+   * cannot ask for (a paired desktop's: its changes come from its pane).
+   */
+  files: boolean
+  /**
+   * Its terminals: a pty of this computer's, on the host the chat runs on (a
+   * WSL distribution's through `wsl.exe`, picked by its route). Null where no
+   * terminal of the chat's can run from here: an SSH machine's BuildDog server
+   * carries no terminals, and a paired desktop's are its own.
+   */
+  terminal: { hostId?: ExecutionHostId } | null
+}
+
+/** What this window opens beside a chat, read off its address alone. */
+export function paneReachOf(chat: Pick<PaneChat, 'environment'>): PaneReach {
+  if (!chat.environment) return { machine: null, files: true, terminal: {} }
+  const route = parseEnvironmentRoute(chat.environment.route)
+  const machine = chat.environment.name
+  if (route?.kind === 'wsl') return { machine, files: true, terminal: { hostId: wslHostId(route.distro) } }
+  if (route?.kind === 'ssh') return { machine, files: true, terminal: null }
+  return { machine, files: false, terminal: null }
+}
+
+/** What this window opens beside the chat a pane belongs to. */
+export function usePaneReach(workspaceId: string): PaneReach {
+  const chat = usePaneChat(workspaceId)
+  return useMemo(() => paneReachOf(chat), [chat])
 }
 
 /** What a paired chat's tab saves to follow it (`MESH_CONVERSATION_COMPONENT`). */

@@ -4,6 +4,7 @@ import { openWorkspaceIds } from '../utils/agentWorktreeCleanup'
 import { ensureChatWorktree } from '../utils/chatWorktreeRestore'
 import { filesApi } from '../studio/files'
 import { copy } from '../../../shared/copy'
+import { usePaneReach } from '../components/panels/agentChat/paneChat'
 
 type FolderCheckState = {
   path: string | null
@@ -48,16 +49,27 @@ async function checkAfterRestore(
 }
 
 export function useWorkspaceFolderStatus(workspaceId: string): WorkspaceFolderStatus {
-  // A folder on an SSH machine (phase 8) is that machine's: this computer
-  // cannot look at it, and must not mark it missing for not finding it here.
-  const folderPath = useWorkspaceStore((s) => {
-    const workspace = s.workspaces.find((w) => w.id === workspaceId)
-    return workspace?.environment ? null : (workspace?.folderPath ?? null)
-  })
-  const persistedMissing = useWorkspaceStore(
-    (s) => s.workspaces.find((w) => w.id === workspaceId)?.folderMissing ?? false,
+  // The folder is looked at where the chat lives: an SSH machine's or a WSL
+  // distribution's is asked of that machine's Studio, by its path
+  // (`studio/paneStudio.ts`). A paired desktop's is not this window's to look
+  // at. A folder on another machine is never marked missing here: not
+  // reaching it says only that the machine is away, and its own record is
+  // that machine's.
+  const reach = usePaneReach(workspaceId)
+  const folderPath = useWorkspaceStore((s) =>
+    reach.files ? (s.workspaces.find((w) => w.id === workspaceId)?.folderPath ?? null) : null,
   )
-  const setFolderMissing = useWorkspaceStore((s) => s.setFolderMissing)
+  const marksMissing = reach.machine === null
+  const persistedMissing = useWorkspaceStore(
+    (s) => marksMissing && (s.workspaces.find((w) => w.id === workspaceId)?.folderMissing ?? false),
+  )
+  const markFolderMissing = useWorkspaceStore((s) => s.setFolderMissing)
+  const setFolderMissing = useCallback(
+    (id: string, missing: boolean) => {
+      if (marksMissing) markFolderMissing(id, missing)
+    },
+    [markFolderMissing, marksMissing],
+  )
   // The cleanup's mark on a chat whose worktree it gave back. Arriving while
   // the chat is mounted, it is news about the folder, so the folder is looked
   // at again. Brought back only for a chat open in some window: a chat merely

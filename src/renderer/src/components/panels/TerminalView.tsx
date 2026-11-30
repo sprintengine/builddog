@@ -1,4 +1,5 @@
-import { NotOnMachineYet, useWorkspaceMachine } from '../environments/NotOnMachineYet'
+import { NotOnMachineYet } from '../environments/NotOnMachineYet'
+import { usePaneReach } from './agentChat/paneChat'
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { hostIdForFolder, isWslHostId } from '../../../../shared/execution-host'
 import { useWorkspaceStore } from '../../store/workspaceStore'
@@ -304,12 +305,15 @@ function TerminalViewOnThisComputer({
   })
   const cliRuntimes = useWorkspaceStore((s) => s.appSettings.cliRuntimes)
   // The machine this agent runs on: its own once it has launched somewhere,
-  // else its workspace's. Main keeps a resumed session on the machine it ran
-  // on whatever this says; this is what a fresh launch asks for.
+  // else the one its chat's route names (a WSL distribution's, through
+  // `wsl.exe`), else, for a chat of this computer's, its workspace's. Main
+  // keeps a resumed session on the machine it ran on whatever this says; this
+  // is what a fresh launch asks for.
+  const routeHostId = usePaneReach(workspaceId).terminal?.hostId
   const hostId = useWorkspaceStore((s) => {
     const workspace = s.workspaces.find((w) => w.id === workspaceId)
     // A workspace from before hosts, inside a distribution, runs there too.
-    return agent?.hostId ?? workspace?.hostId ?? hostIdForFolder(workspace?.folderPath) ?? undefined
+    return agent?.hostId ?? routeHostId ?? workspace?.hostId ?? hostIdForFolder(workspace?.folderPath) ?? undefined
   })
   const mcpSettings = useWorkspaceStore((s) => s.appSettings.mcp ?? EMPTY_MCP_SETTINGS)
   const cli = agent?.cli
@@ -1700,9 +1704,13 @@ function TerminalViewOnThisComputer({
   )
 }
 
-/** A terminal runs on this computer; a workspace on an SSH machine says so instead (phase 8). */
+/**
+ * A terminal is a pty of this computer's, on the host its chat runs on (a WSL
+ * distribution's through `wsl.exe`, picked by the chat's route). A chat whose
+ * terminals cannot run from here (an SSH machine's, a paired desktop's) says so.
+ */
 export default function TerminalView(props: Props) {
-  const machine = useWorkspaceMachine(props.workspaceId)
-  if (machine) return <NotOnMachineYet what="Terminals" machine={machine} />
+  const reach = usePaneReach(props.workspaceId)
+  if (!reach.terminal && reach.machine) return <NotOnMachineYet what="Terminals" machine={reach.machine} />
   return <TerminalViewOnThisComputer {...props} />
 }

@@ -18,7 +18,8 @@ import {
 } from './fileExplorerModuleActions'
 import { getGitEntry, normalizePathKey, useGitStatus } from '../../hooks/useGitStatus'
 import { useWorkspaceFolderStatus } from '../../hooks/useWorkspaceFolderStatus'
-import { FilesOnMachineLater, useWorkspaceEnvironmentLabel } from '../environments/NotOnMachineYet'
+import { FilesOnMachineLater } from '../environments/NotOnMachineYet'
+import { usePaneReach } from './agentChat/paneChat'
 import { useSlowFolderLoads } from '../../hooks/useSlowFolderLoads'
 import { getGitStatusAppearance } from '../../utils/gitStatusAppearance'
 import {
@@ -2548,8 +2549,9 @@ interface Props {
 export default function FileExplorer({ workspaceId }: Props) {
   const { folderPath, folderReadyPath, folderMissing, checkingFolder, recheckFolder } =
     useWorkspaceFolderStatus(workspaceId)
-  // A chat on another machine: its folder is there, not here (phase 8).
-  const machine = useWorkspaceEnvironmentLabel(workspaceId)
+  // A chat on another machine: its folder is read there, by its path, and is
+  // never swapped for a folder of this computer's (that would move the chat).
+  const reach = usePaneReach(workspaceId)
   const setFolderPath = useWorkspaceStore((s) => s.setFolderPath)
   const activeFilePath = useWorkspaceStore(
     (s) => s.workspaces.find((workspace) => workspace.id === workspaceId)?.editorState?.activeFilePath ?? null,
@@ -2727,8 +2729,8 @@ export default function FileExplorer({ workspaceId }: Props) {
             refreshGitStatus={refreshGitStatus}
             onOpenFile={handleOpenFile}
           />
-        ) : machine ? (
-          <FilesOnMachineLater machine={machine} />
+        ) : !reach.files && reach.machine ? (
+          <FilesOnMachineLater machine={reach.machine} />
         ) : checkingFolder ? (
           <FileExplorerSkeleton />
         ) : folderMissing && folderPath ? (
@@ -2737,19 +2739,29 @@ export default function FileExplorer({ workspaceId }: Props) {
           // them an accent-tinted fourth variant and the other bordered in a
           // fill token (2026-09-02 audit).
           <EmptyState
-            title={appCopy.panels.fileExplorer.savedFolderIsMissing}
+            title={
+              reach.machine
+                ? appCopy.environments.notOnMachineYet.folderNotReached(reach.machine)
+                : appCopy.panels.fileExplorer.savedFolderIsMissing
+            }
             body={<span className="block max-w-full truncate font-mono">{folderPath}</span>}
             action={
               <>
                 <OutlineButton onClick={() => void recheckFolder()}>{appCopy.panels.fileExplorer.retry}</OutlineButton>
-                <PrimaryButton onClick={handleOpen}>{appCopy.panels.fileExplorer.relink}</PrimaryButton>
+                {reach.machine ? null : (
+                  <PrimaryButton onClick={handleOpen}>{appCopy.panels.fileExplorer.relink}</PrimaryButton>
+                )}
               </>
             }
           />
         ) : (
           <EmptyState
             title={appCopy.panels.fileExplorer.noFolderOpen}
-            action={<PrimaryButton onClick={handleOpen}>{appCopy.panels.fileExplorer.openFolder}</PrimaryButton>}
+            action={
+              reach.machine ? null : (
+                <PrimaryButton onClick={handleOpen}>{appCopy.panels.fileExplorer.openFolder}</PrimaryButton>
+              )
+            }
           />
         )}
       </div>

@@ -82,7 +82,12 @@ test('the head says what the chat is and how it runs', () => {
 
 test('a chat on a paired machine names the machine and its project there, not an address', () => {
   seed({
-    remoteOrigin: { machineName: 'mac-mini.tail1234.ts.net', workspaceRoot: '/Users/dev/demo-app' },
+    remoteOrigin: {
+      connectionId: 'connection-1',
+      machineName: 'mac-mini.tail1234.ts.net',
+      workspaceId: 'far-workspace',
+      workspaceRoot: '/Users/dev/demo-app',
+    },
   } as never)
   render()
   act(() =>
@@ -100,8 +105,20 @@ test('a chat on a paired machine names the machine and its project there, not an
   expect(host.querySelector('header')?.textContent).toContain('demo-app')
 })
 
+// A paired chat's attached record: its address is on that machine.
+const PAIRED = {
+    remoteOrigin: {
+      connectionId: 'connection-1',
+      machineName: 'mac-mini',
+      workspaceId: 'far-workspace',
+      workspaceName: 'demo-app',
+      workspaceRoot: null,
+    },
+    folderPath: null,
+  } as never
+
 test('on a paired machine what this computer cannot open says so, and nothing offers a dead click', () => {
-  seed()
+  seed(PAIRED)
   render()
   act(() =>
     publishChatPanelFacts(
@@ -139,7 +156,7 @@ function publishPaired(hostChanges: boolean) {
 }
 
 test('on a paired machine that reads them, Changes opens the chat’s changes from there', () => {
-  seed()
+  seed(PAIRED)
   const take = publishPaired(true)
   try {
     render()
@@ -164,7 +181,7 @@ test('on a paired machine that reads them, Changes opens the chat’s changes fr
 })
 
 test('on a paired machine that does not read them, Changes stays its count and opens nothing', () => {
-  seed()
+  seed(PAIRED)
   const take = publishPaired(false)
   try {
     render()
@@ -184,6 +201,55 @@ test('on a paired machine that does not read them, Changes stays its count and o
   } finally {
     act(() => take())
   }
+})
+
+test('an SSH machine’s chat opens its Files, Changes and Branch there, and says its terminals stay there', () => {
+  seed({
+    folderPath: 'ssh://build-box/home/dev/demo-app',
+    environment: { kind: 'ssh', id: 'build-box', label: 'dev@build-box' },
+  } as never)
+  render()
+  act(() =>
+    publishChatPanelFacts(
+      WS,
+      AGENT,
+      panelFacts({
+        environmentLabel: 'dev@build-box',
+        machine: { name: 'dev@build-box', identity: MACHINE },
+        branch: { name: 'agent/calendar', worktree: false, onOpen: null },
+        changes: { added: 3, removed: 1, phrase: '3 files added, 1 removed' },
+      }),
+    ),
+  )
+  for (const name of ['Changes', 'Files', 'Branch'])
+    expect(row(name)?.getAttribute('data-panel-row'), name).toBe('action')
+  expect(row('Files')?.textContent).not.toContain('On ')
+  expect(row('Terminal')?.getAttribute('data-panel-row')).toBe('fact')
+  expect(row('Terminal')?.textContent).toContain('On dev@build-box')
+  act(() => row('Files')!.click())
+  act(() => row('Changes')!.click())
+  const tabs = useWorkspaceStore.getState().workspaces[0]!.paneState?.tabs ?? []
+  expect(tabs.map((tab) => tab.kind)).toEqual(['files', 'diff'])
+  expect(tabs[1]?.diff?.paired).toBeUndefined()
+})
+
+test('a WSL distribution’s chat opens its Files and a terminal, which runs in the distribution', () => {
+  seed({
+    folderPath: 'C:\\code\\demo-app',
+    environment: { kind: 'wsl', id: 'Ubuntu', label: 'WSL: Ubuntu' },
+  } as never)
+  render()
+  act(() =>
+    publishChatPanelFacts(
+      WS,
+      AGENT,
+      panelFacts({ environmentLabel: 'WSL: Ubuntu', machine: { name: 'WSL: Ubuntu', identity: MACHINE } }),
+    ),
+  )
+  for (const name of ['Changes', 'Files', 'Terminal'])
+    expect(row(name)?.getAttribute('data-panel-row'), name).toBe('action')
+  act(() => row('Terminal')!.click())
+  expect(useWorkspaceStore.getState().workspaces[0]!.paneState?.tabs.map((tab) => tab.kind)).toEqual(['terminal'])
 })
 
 test('a tab with no chat to say still reads its checkout', () => {

@@ -570,6 +570,7 @@ export const en = {
     notOnMachineYet: {
       thisChatSFolderIs: (machine: unknown) => `This chat's folder is on ${machine} and can't be browsed from here.`,
       onCannotBeOpened: (what: unknown, machine: unknown) => `${what} on ${machine} can't be opened from here.`,
+      folderNotReached: (machine: unknown) => `Can't reach this chat's folder on ${machine}`,
     },
     // src/renderer/src/components/environments/SshPromptDialog.tsx
     sshPromptDialog: {

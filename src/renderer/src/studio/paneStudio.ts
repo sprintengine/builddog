@@ -5,8 +5,10 @@ import type {
   StudioMethodParams,
   StudioMethodResult,
 } from '../../../../packages/studio-protocol/src/public'
+import { comparablePath } from '../../../shared/host-paths'
 import { machinePanePathsIn, machinePanePathsOut } from '../../../shared/machine-path-edge'
 import { machineRouteOfPath, machineSpellingOf } from '../../../shared/machine-spelling'
+import { followedEnvironmentChats } from './environmentChats'
 import { withEnvironmentStudio } from './environmentStudio'
 import { windowStudioClient } from './windowStudioClient'
 
@@ -20,6 +22,14 @@ import { windowStudioClient } from './windowStudioClient'
 // the window's own grant there. Its paths are respelled at that edge
 // (`machine-path-edge.ts`). Nothing here tells the methods apart: each is
 // asked where its folders are.
+//
+// A folder on this computer's drives (`C:\code\repo`) names no machine by its
+// spelling. It is a WSL distribution's when a chat that distribution lists
+// runs in it (its rows, `environmentChats.ts`), so its files and git are asked
+// there, where its agents work: a worktree made there names its checkout as
+// Linux spells it, which this computer's git cannot read. A distribution wins
+// over this computer for a folder both work in, as the desktop's git has since
+// the owner's ruling of 2026-10-03.
 
 /**
  * The members of what a pane sends that name a folder or file by path, and
@@ -47,6 +57,28 @@ const PATH_MEMBERS: ReadonlySet<string> = new Set([
 const MACHINE_ASK_MS = 120_000
 
 const ABSOLUTE = /^(?:\/|[A-Za-z]:[\\/]|\\\\)/u
+const DRIVE = /^[A-Za-z]:[\\/]/u
+
+/**
+ * The route of the WSL distribution one of whose listed chats runs in the
+ * folder on this computer's drives that `path` is in; null for none.
+ */
+export function distributionOfDrivePath(path: string): string | null {
+  const target = comparablePath(path)
+  for (const source of followedEnvironmentChats()) {
+    if (!source.route.startsWith('wsl:')) continue
+    const spelling = machineSpellingOf(source.route, () => source.welcome()?.environment.driveMountRoot)
+    if (!spelling) continue
+    for (const workspace of source.snapshot().rows.browse?.workspaces ?? []) {
+      const own = workspace.folderPath
+      if (!own) continue
+      const folder = comparablePath(own.startsWith('/') ? spelling.fromMachine(own) : own)
+      if (!DRIVE.test(folder)) continue
+      if (target === folder || target.startsWith(`${folder}/`)) return source.route
+    }
+  }
+  return null
+}
 
 /** Two machines, or a machine and this computer, named in one ask; or a machine path that names none. */
 export const MIXED_MACHINES =
@@ -62,7 +94,9 @@ function namedIn(params: unknown, named: Named = { routes: new Set(), local: fal
   const look = (value: unknown, depth: number): void => {
     if (typeof value === 'string') {
       const route = machineRouteOfPath(value)
+      const distribution = route === null && DRIVE.test(value) ? distributionOfDrivePath(value) : null
       if (route !== null) named.routes.add(route ?? '')
+      else if (distribution) named.routes.add(distribution)
       else if (ABSOLUTE.test(value)) named.local = true
       return
     }
