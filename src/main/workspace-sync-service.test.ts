@@ -593,6 +593,91 @@ test('a waiting view is placed when its route answers, and goes only when its ma
   assert.equal(service.getSnapshot().sequence, sequence + 1)
 })
 
+test('Opus 9: a command naming a view by a key the registry has since changed reaches that view', () => {
+  const route = 'tailnet:desk-b'
+  const deskB = 'env-desk-b-00000000000001'
+  const waitingKey = `waiting:${route}|chat-b`
+  const address = `${deskB}:chat-b`
+  const waiting: ChatView = { ...ownView('chat-b'), key: waitingKey, route, environmentId: null }
+  const other: ChatView = { ...ownView('chat-c'), key: `waiting:${route}|chat-c`, route, environmentId: null }
+  // The route has answered in this registry's addressing for the reverse case below.
+  const known: Record<string, string> = {}
+  const registry = createWorkspaceRegistryService({
+    addressing: {
+      ownEnvironmentId: () => TEST_OWN_ENVIRONMENT_ID,
+      environmentOfRoute: (asked) => known[asked] ?? null,
+    },
+    store: createInMemoryWorkspaceRegistryStore({
+      ...emptyWorkspaceRegistryFile(1),
+      revision: 1,
+      chatViews: [ownView('ws-one'), waiting, other],
+      workspaceWindows: [
+        {
+          ...emptyWorkspaceRegistryFile(1).workspaceWindows[0]!,
+          chats: [k('ws-one'), waitingKey, other.key],
+          activeChat: k('ws-one'),
+        },
+      ],
+      activeChat: k('ws-one'),
+    }),
+    now: () => 1234,
+  })
+  const service = createWorkspaceSyncService({ registry, now: () => 1234 })
+  const windowOf = () => service.getSnapshot().state.workspaceWindows[0]!
+  const layout = { global: {}, layout: { type: 'row', children: [] } }
+
+  // A window guessed the address from its own environment list before the
+  // registry placed anything: the view still waiting here takes it.
+  known[route] = deskB
+  const early = service.dispatch({
+    sourceWindowId: 'primary',
+    command: { type: 'workspace.update_layout', payload: { chat: `${deskB}:chat-c`, layoutModel: layout, editedAt: 5 } },
+  })
+  assert.equal(early.ok, true, early.ok ? '' : early.reason)
+  assert.equal(early.ok && early.event.type === 'workspace.layout_updated' && early.event.payload.chat, other.key)
+
+  // The registry placed the views; a window that had not applied it yet
+  // still names the waiting key, and reaches the placed view.
+  assert.equal(
+    service.dispatch({
+      sourceWindowId: 'primary',
+      command: { type: 'chat_view.place', payload: { route, environmentId: deskB } },
+    }).ok,
+    true,
+  )
+  const active = service.dispatch({
+    sourceWindowId: 'primary',
+    command: { type: 'workspace_window.set_active', payload: { windowId: 'primary', chat: waitingKey } },
+  })
+  assert.equal(active.ok, true, active.ok ? '' : active.reason)
+  assert.equal(windowOf().activeChat, address)
+  const laidOut = service.dispatch({
+    sourceWindowId: 'primary',
+    command: { type: 'workspace.update_layout', payload: { chat: waitingKey, layoutModel: layout, editedAt: 9 } },
+  })
+  assert.equal(laidOut.ok, true, laidOut.ok ? '' : laidOut.reason)
+  assert.equal(registry.getState().chatViews.find((view) => view.key === address)?.layoutEditedAt, 9)
+  const moved = service.dispatch({
+    sourceWindowId: 'primary',
+    command: {
+      type: 'workspace.move_to_window',
+      payload: { chat: waitingKey, fromWindowId: 'primary', toWindowId: 'w2', makeActive: true },
+    },
+  })
+  assert.equal(moved.ok, true, moved.ok ? '' : moved.reason)
+  assert.deepEqual(
+    service.getSnapshot().state.workspaceWindows.find((each) => each.id === 'w2')?.chats,
+    [address],
+  )
+
+  // A key that names no chat here is still refused.
+  const unknown = service.dispatch({
+    sourceWindowId: 'primary',
+    command: { type: 'workspace_window.set_active', payload: { windowId: 'primary', chat: `waiting:${route}|nope` } },
+  })
+  assert.equal(unknown.ok, false)
+})
+
 test('two records naming one address by two routes share its view: each is held by it, and it goes with the last', () => {
   // One machine both paired (tailnet:desk-b) and saved over SSH (ssh:box1):
   // its chat c-1 has an attached record here and an SSH copy, and one view.

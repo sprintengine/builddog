@@ -13,6 +13,7 @@ import {
   chatViewsDroppedWith,
   chatViewsOfRecord,
   chatViewToOpen,
+  currentChatViewKey,
   findChatView,
   type WorkspaceCreatedEventPayload,
 } from '../shared/workspace-sync'
@@ -448,9 +449,9 @@ function validateCommand(
 
   switch (input.type) {
     case 'workspace_window.set_active':
-      return validateSetActive(input.payload, state, sourceWindowId)
+      return validateSetActive(input.payload, state, sourceWindowId, addressing)
     case 'workspace.move_to_window':
-      return validateMoveToWindow(input.payload, state, sourceWindowId)
+      return validateMoveToWindow(input.payload, state, sourceWindowId, addressing)
     case 'workspace_window.update_placement':
       return validatePlacement(input.payload, state, sourceWindowId)
     case 'workspace_window.close':
@@ -464,7 +465,7 @@ function validateCommand(
     case 'workspace.rename':
       return validateRename(input.payload)
     case 'workspace.update_layout':
-      return validateUpdateLayout(input.payload, state)
+      return validateUpdateLayout(input.payload, state, addressing)
     case 'workspace.update_fields':
       return validateUpdateFields(input.payload)
     case 'workspace.update_agent':
@@ -486,6 +487,7 @@ function validateSetActive(
   payload: Record<string, unknown>,
   state: WorkspaceSyncState,
   sourceWindowId: string,
+  addressing: ChatViewAddressing,
 ): ValidationResult {
   const windowId = normalizeId(payload.windowId)
   if (!windowId) return reject('invalid_window_id', 'Active workspace commands require a window id.')
@@ -497,10 +499,12 @@ function validateSetActive(
   }
   const windowState = state.workspaceWindows.find((candidate) => candidate.id === windowId)
   if (!windowState) return reject('unknown_window', `Window "${windowId}" is not known to workspace sync.`)
-  const chat = payload.chat === null ? null : normalizeId(payload.chat)
-  if (payload.chat !== null && !chat) {
+  const named = payload.chat === null ? null : normalizeId(payload.chat)
+  if (payload.chat !== null && !named) {
     return reject('invalid_chat', 'Active chat commands require a chat view key or null.')
   }
+  // A key this window had before the registry re-keyed the view reaches it.
+  const chat = named === null ? null : (currentChatViewKey(state, named, addressing) ?? named)
   if (chat && !windowState.chats.includes(chat)) {
     return reject('chat_not_in_window', `Chat "${chat}" is not held by window "${windowId}".`)
   }
@@ -511,8 +515,10 @@ function validateMoveToWindow(
   payload: Record<string, unknown>,
   state: WorkspaceSyncState,
   sourceWindowId: string,
+  addressing: ChatViewAddressing,
 ): ValidationResult {
-  const chat = normalizeId(payload.chat)
+  const named = normalizeId(payload.chat)
+  const chat = named ? (currentChatViewKey(state, named, addressing) ?? named) : named
   const toWindowId = normalizeId(payload.toWindowId)
   const fromWindowId = payload.fromWindowId === null ? null : normalizeId(payload.fromWindowId)
   if (!chat || !toWindowId || (payload.fromWindowId !== null && !fromWindowId)) {
@@ -688,10 +694,15 @@ function validateRename(payload: Record<string, unknown>): ValidationResult {
   }
 }
 
-function validateUpdateLayout(payload: Record<string, unknown>, state: WorkspaceSyncState): ValidationResult {
-  const chat = normalizeId(payload.chat)
-  if (!chat) return reject('invalid_chat', 'Layout commands require a chat view key.')
-  if (!findChatView(state, chat)) return reject('unknown_chat_view', `Chat "${chat}" is not held by any window.`)
+function validateUpdateLayout(
+  payload: Record<string, unknown>,
+  state: WorkspaceSyncState,
+  addressing: ChatViewAddressing,
+): ValidationResult {
+  const named = normalizeId(payload.chat)
+  if (!named) return reject('invalid_chat', 'Layout commands require a chat view key.')
+  const chat = currentChatViewKey(state, named, addressing)
+  if (!chat) return reject('unknown_chat_view', `Chat "${named}" is not held by any window.`)
   if (!isRecord(payload.layoutModel)) {
     return reject('invalid_layout_model', 'Layout commands require a FlexLayout model object.')
   }

@@ -15,6 +15,7 @@ import {
   isOwnChatView,
   isWaitingChatViewKey,
   viewIsOfRecord,
+  waitingChatViewKey,
   type ChatView,
   type ChatViewAddressing,
   type ChatViewArrangement,
@@ -815,6 +816,35 @@ export function openChatView(
     target.activeChat = view.key
   }
   normalizeWorkspaceAssignments(state, timestamp)
+}
+
+/**
+ * The key a command's view has now. A window may name a view by a key the
+ * registry has since changed before it heard of the change: a waiting key the
+ * view was placed away from, or the address it guessed for a view that still
+ * waits here (its route answered in the window's list first). Each names one
+ * chat, so it reaches that chat's view; a key that names none is null.
+ */
+export function currentChatViewKey(
+  state: Pick<WorkspaceSyncState, 'chatViews'>,
+  key: ChatViewKey,
+  addressing: ChatViewAddressing,
+): ChatViewKey | null {
+  if (findChatView(state, key)) return key
+  if (isWaitingChatViewKey(key)) {
+    // Placed since: a view keeps the route and chat id it waited on.
+    const placed = state.chatViews.find(
+      (view) => view.environmentId !== null && waitingChatViewKey(view.route, view.chatId) === key,
+    )
+    return placed?.key ?? null
+  }
+  // Still waiting here, on a route that answered as the address's environment.
+  const waiting = state.chatViews.find((view) => {
+    if (view.environmentId !== null) return false
+    const environmentId = view.route === null ? addressing.ownEnvironmentId() : addressing.environmentOfRoute(view.route)
+    return environmentId !== null && chatViewKeyOf({ ...view, environmentId }) === key
+  })
+  return waiting?.key ?? null
 }
 
 export function forgetChatViews(state: ViewArrangementState, route: string, timestamp: number): void {
