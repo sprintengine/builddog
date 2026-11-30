@@ -387,7 +387,11 @@ test('a paired app reaches the chat surface by its scopes; a conversation’s fo
 function grantsRouter() {
   const chat: StudioChatBackend & { calls: ChatCalls } = {
     ...fakeChat(),
-    isKnownFolder: async (path) => path === '/Users/dev/app' || path.startsWith('/Users/dev/app/'),
+    // The project, and one of Studio's own stores, which a client that is not an owner only reads.
+    isKnownFolder: async (path, purpose) =>
+      path === '/Users/dev/app' ||
+      path.startsWith('/Users/dev/app/') ||
+      (purpose !== 'write' && path.startsWith('/Users/dev/data/conversation-plans/')),
   }
   const uploads = createStudioUploads()
   disposers.push(async () => uploads.close())
@@ -538,6 +542,20 @@ test('what a client that is not an owner names for a chat is held to the folders
   }
   assert.equal(chat.calls.sends.length, 3, 'only the owner’s sends reached the runtime')
   assert.equal(code(await handle(paired, 'conversation.commands', { cli: 'claude-code', cwd: '/Users/dev/app' })), 'ok')
+  // A store is read from: a file in it is sent, but its CLI is not run there.
+  const store = '/Users/dev/data/conversation-plans/ws-1'
+  assert.equal(code(await handle(paired, 'conversation.commands', { cli: 'claude-code', cwd: store })), 'not_found')
+  assert.equal(
+    code(
+      await handle(paired, 'session.send', {
+        commandId: 'c10',
+        sessionId: 's1',
+        message: 'm',
+        files: [{ path: `${store}/p.md` }],
+      }),
+    ),
+    'ok',
+  )
   // The agent's plan file is read only inside known folders; elsewhere Studio keeps its own copy.
   const plans: Array<string | undefined> = []
   chat.planDocument = async (input) => {

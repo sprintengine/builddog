@@ -14,6 +14,7 @@ import type { StudioChatBackend } from '../../../server/rpc/studio-rpc-types'
 import { schedulerWithRunRecords } from '../../scheduled-agents/scheduled-runs.test-helper'
 import { createScheduledAgentsService } from '../../scheduled-agents/service'
 import { createScheduledAgentsStore } from '../../scheduled-agents/store'
+import { projectlessChatsRootIn } from '../../../shared/projectless-chats'
 import { deviceRig, refusalOf, until, type DeviceRig } from './tailnet-studio.test-helper'
 
 // A paired device's reach to a Studio's scheduled agents (`schedules.*`), on
@@ -22,6 +23,9 @@ import { deviceRig, refusalOf, until, type DeviceRig } from './tailnet-studio.te
 // lists them and hears them change; a pairing without either reaches none;
 // a removed one is closed. Served by the real scheduled agents service, the
 // one every server's core runs.
+
+/** A chat started without a project, in the folder the app made for it. */
+const LOOSE_CHAT = join(projectlessChatsRootIn('/Users/dev'), 'hello-ab12cd34')
 
 const cleanups: Array<() => Promise<void> | void> = []
 afterEach(async () => {
@@ -54,7 +58,12 @@ async function domain() {
         ? { folderPath: '/Users/dev/app', hostId: null }
         : workspaceId === 'ws-tree'
           ? { folderPath: '/Users/dev/app-trees/fix', worktree: { repoRoot: '/Users/dev/app' }, hostId: null }
-          : null,
+          : workspaceId === 'ws-slot'
+            ? // A chat started in a pool slot by its folder: no worktree recorded, its container names the project.
+              { folderPath: '/Users/dev/.sprintengine-worktrees/app/app-01', hostId: null }
+            : workspaceId === 'ws-loose'
+              ? { folderPath: LOOSE_CHAT, hostId: null }
+              : null,
     defaultCli: () => 'claude-code',
   })
   cleanups.push(() => {
@@ -77,6 +86,19 @@ async function rig() {
 }
 
 const DRAFT = { workspaceId: 'ws-1', prompt: 'Triage new issues', cron: '0 9 * * 1-5', timezone: 'UTC' }
+
+test('a chat in a worktree schedules into its project however it was started, and a chat with no project into its own folder', async () => {
+  const r = await rig()
+  const client = await r.client(r.pair(['workspace:operate']).token)
+  const inSlot = await client.rpc['schedules.create']({ ...DRAFT, workspaceId: 'ws-slot', commandId: 's-1' })
+  assert.equal(
+    inSlot.schedule.folderPath,
+    '/Users/dev/app',
+    'not the slot: each run would start in that chat’s worktree',
+  )
+  const loose = await client.rpc['schedules.create']({ ...DRAFT, workspaceId: 'ws-loose', commandId: 's-2' })
+  assert.equal(loose.schedule.folderPath, LOOSE_CHAT, 'not the "No project" root every such chat sits in')
+})
 
 test('a paired desktop or phone that may operate makes, runs, pauses, resumes and closes a schedule', async () => {
   const r = await rig()

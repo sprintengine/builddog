@@ -971,7 +971,9 @@ the one a launch points its agent at), `mcp.sync`,
 `agentConfig.detect` and `.adopt`, `builtinSkills.list` and `.status`, and
 `areaSkills.*` with `areaSkills.changed`. A workspace is named by its folder
 (`workspaceFolder`), held to the folders the BuildDog knows for any client that
-is not an owner, and one on an SSH machine is refused in words for now.
+is not an owner (one it writes into to the folders such a client may change,
+never the BuildDog's own stores), and one on an SSH machine is refused in words
+for now.
 `mcp.sync` and `agentConfig.adopt` are an owner's: they write what the agent
 CLIs run. Every BuildDog advertises
 `agent-setup` too, about its own machine; the first builds with it did so only
@@ -983,7 +985,9 @@ cards a BuildDog's agents are given: `skillSources.*` with
 (or an owner's connection held to known folders) names, by its path or by an
 id that stands for it (a workspace, a local source, a bundle, a library
 entry's registered folder, a card's workspace), is held to the folders the
-BuildDog knows, on the path it resolves to, and the design library, the
+BuildDog knows, on the path it resolves to (where a skill, plugin or bundle is
+written, to the ones such a client may change: never the BuildDog's own
+stores), and the design library, the
 source list and an update check, asked or pushed, show such a client only
 those. A plugin's
 install and uninstall, a bundle's lint (it runs the bundle's own script) and a
@@ -1216,7 +1220,8 @@ answered and not applied), the one-time hydration (`workspaceRegistry.*`),
 the window's backup of its own settings (`workspaceBackup.*`) and the folders of
 chats without a project (`projectlessChats.*`). Each is an owner's, with the
 reason in the table; a browser on the tailnet makes a workspace only inside
-the folders BuildDog knows. The registry's records cross as the desktop defines
+the folders it may change (a chat's folder or its project, never BuildDog's own
+stores). The registry's records cross as the desktop defines
 them (`src/shared/workspace-sync.ts`), checked by main's registry. Mark unread
 from a window is the chat's `conversation.markUnread`. The window's 14
 `workspace-sync:*`, `workspace-registry:*`, `workspace-backup:*` and

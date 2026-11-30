@@ -15,7 +15,7 @@ import { createStudioGateway, type StudioGateway } from './core/studio-gateway'
 import { createStudioRpc } from './core/studio-rpc'
 import { createStudioChatBackend } from '../main/studio-rpc/studio-chat-backend'
 import { createConversationService } from '../main/conversation-service'
-import { knownFolders } from './files/known-folders'
+import { knownFolders, workspaceFolders } from './files/known-folders'
 import type { StudioRpcService } from '../main/studio-rpc/studio-rpc-service'
 import { readDataDirSecrets, restrictDataDir } from './core/data-dir'
 import { createNodeStudioPlatform, type NodeStudioPlatform } from './platform/platform'
@@ -286,6 +286,7 @@ export async function startStudioServer(options: StudioServerOptions): Promise<S
       conversation: createConversationService(core.conversations),
       commandReceipt: (sessionId, commandId) => core.conversations.commandReceipt(sessionId, commandId),
       readableRoots: () => knownFolders(core.workspaceRegistry, options.dataDir),
+      writableRoots: () => workspaceFolders(core.workspaceRegistry),
       commands: (input) => conversationCommands.list(input),
       onListChanged: (listener) => started.onListChanged(listener),
     }),

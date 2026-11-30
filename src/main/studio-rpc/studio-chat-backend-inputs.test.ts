@@ -34,6 +34,7 @@ function registerConversationIpc(
   const backend = createStudioChatBackend({
     conversation: service,
     readableRoots: () => ['/'],
+    writableRoots: () => ['/'],
     commandReceipt: async () => 'none',
     commands: async () => ({}) as never,
   })

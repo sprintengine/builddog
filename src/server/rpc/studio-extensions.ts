@@ -6,7 +6,7 @@ import type {
 } from '../../../packages/studio-protocol/src/public'
 import { isMachinePath } from '../../shared/machine-paths'
 import type { StudioExtensions } from '../extensions/extensions-domain'
-import type { StudioRequestContext } from './studio-rpc-types'
+import type { StudioPathPurpose, StudioRequestContext } from './studio-rpc-types'
 
 // The router's answers to the extensions family (`marketplace.*`,
 // `cliPlugins.*`, `studioPlugin.status`, `extensionScaffold.*`, `cardFeed.get`,
@@ -44,7 +44,11 @@ export type StudioExtensionsHandlerOptions = {
   /** A client's command id, namespaced by the client. */
   runtimeId(grant: StudioGrant, commandId: string): string
   /** Whether the asker may name this folder: any, for an owner's own connection; else one Studio knows. */
-  mayName(path: string, asking: { grant: StudioGrant; context: StudioRequestContext }): Promise<boolean>
+  mayName(
+    path: string,
+    asking: { grant: StudioGrant; context: StudioRequestContext },
+    purpose: StudioPathPurpose,
+  ): Promise<boolean>
 }
 
 const ON_ANOTHER_MACHINE =
@@ -104,7 +108,7 @@ export function createStudioExtensionsHandlers(options: StudioExtensionsHandlerO
 
     'studioPlugin.status': async ({ workspaceFolder }, asking) => {
       if (!extensions) return unserved('studioPlugin.status')
-      if (workspaceFolder !== null && !(await options.mayName(workspaceFolder, asking)))
+      if (workspaceFolder !== null && !(await options.mayName(workspaceFolder, asking, 'read')))
         return { ok: false, error: { code: 'not_found', message: 'That folder is not one BuildDog knows.' } }
       const status = extensions.studioPluginStatus(workspaceFolder)
       return status ? ok(await status) : unserved('studioPlugin.status')

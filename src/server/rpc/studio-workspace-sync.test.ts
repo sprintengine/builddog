@@ -212,7 +212,18 @@ test('a paired device reaches none of it, whatever it holds', async () => {
 
 test('a browser’s window-only state is not taken, and a tailnet browser makes a workspace only in a known folder', async () => {
   const { sync, told } = registry()
-  const router = createStudioRpcRouter({ backend: createFakeBackend(), info: () => ({}) as never, workspaceSync: sync })
+  // Studio knows its own stores only to read from: no workspace is made in one.
+  const chat = () =>
+    ({
+      isKnownFolder: async (path: string, purpose: string) =>
+        purpose !== 'write' && path.startsWith('/Users/dev/data/'),
+    }) as never
+  const router = createStudioRpcRouter({
+    backend: createFakeBackend(),
+    info: () => ({}) as never,
+    workspaceSync: sync,
+    chat,
+  })
   cleanups.push(() => router.close())
   const grant: StudioGrant = studioWindowGrant()
   const window = { connectionId: 'w', slot: 1, ownWindow: true }
@@ -252,6 +263,15 @@ test('a browser’s window-only state is not taken, and a tailnet browser makes 
 
   const refused = await ask('workspaceSync.dispatch', created, tailnet)
   assert.equal(refused.error?.code, 'invalid_params')
+  const inStore = {
+    ...created,
+    commandId: 'c-3',
+    command: {
+      type: 'workspace.created',
+      payload: { insert: { kind: 'folder_head', folderPath: '/Users/dev/data/conversation-attachments' } },
+    },
+  }
+  assert.equal((await ask('workspaceSync.dispatch', inStore, tailnet)).error?.code, 'invalid_params')
   // Studio's own window names any folder; the registry decides the rest.
   assert.notEqual(
     (await ask('workspaceSync.dispatch', { ...created, commandId: 'c-2' }, window)).error?.code,
