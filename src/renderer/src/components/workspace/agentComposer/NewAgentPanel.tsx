@@ -2060,7 +2060,16 @@ export default function NewAgentPanel({
       if (!remoteTarget.picked || !onLaunchRemote || remoteLaunching) return
       const confirm = buildLaunchConfirm(selection)
       if (confirm.kind !== 'conversation') return
-      const folder = isRemoteTypedFolder(remoteTarget.picked) ? typedFolderSent : null
+      const picked = remoteTarget.picked
+      const folder = isRemoteTypedFolder(picked) ? typedFolderSent : null
+      // A project open there only through worktree chats is asked for by its
+      // folder: its seat is one of those chats, and a chat started from it
+      // would run in that chat's worktree, not in the project (its machine
+      // knows its projects' folders as its own).
+      const projectFolder =
+        folder === null && picked.workspaceId && !picked.seatInFolder && remoteTarget.takesFolder
+          ? picked.folderPath
+          : null
       if (folder !== null && folderProblem) {
         showToast({
           tone: 'warn',
@@ -2088,7 +2097,7 @@ export default function NewAgentPanel({
         route: remoteTarget.target.route,
         machineName: remoteTarget.target.name,
         ...(isRemoteNoProject(remoteTarget.picked) ? { noProject: true as const } : {}),
-        ...(folder !== null ? { folder } : {}),
+        ...(folder !== null ? { folder } : projectFolder !== null ? { folder: projectFolder } : {}),
         remoteWorkspaceId: remoteTarget.picked.workspaceId,
         remoteWorkspaceName: folder ?? remoteTarget.picked.name,
         remoteWorkspaceRoot: folder ?? (remoteTarget.picked.folderPath || null),
@@ -2097,7 +2106,8 @@ export default function NewAgentPanel({
         cliModel: confirm.model ?? null,
         permissionPreset: effectivePreset,
         ...(confirm.reasoning ? { effort: confirm.reasoning } : {}),
-        branch: folder !== null ? null : (remoteTarget.checkout?.branch ?? null),
+        // The seat's checkout is a worktree's, not the project's, when the project is named by its folder.
+        branch: folder !== null || projectFolder !== null ? null : (remoteTarget.checkout?.branch ?? null),
         // A worktree cut for it from the default branch on origin, by its name.
         ...(confirm.worktree ? { worktree: { kind: 'new' as const, name: confirm.worktree.name.trim() } } : {}),
         remoteRepository: remoteTarget.picked.repository,

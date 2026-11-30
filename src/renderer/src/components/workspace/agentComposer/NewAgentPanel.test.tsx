@@ -2629,8 +2629,57 @@ test('NewAgentPanel', async () => {
       assert.equal(launch.cli, 'claude-code')
       assert.equal(launch.prompt, 'fix the build')
       assert.equal(launch.remoteWorkspaceId, 'w1')
+      assert.equal(launch.folder, undefined, 'a project with a chat in its own folder is asked for by that chat')
       view.unmount()
     })
+
+    await check(
+      'a project open on a paired machine only through worktree chats starts its chat in the project’s folder',
+      async () => {
+        seedStore()
+        resetRememberedMachineForTests()
+        meshConnections = [machine('m1', 'Air')]
+        machineBrowse = (id) => ({
+          connectionId: id,
+          reachable: true,
+          unreachableReason: null,
+          unauthorized: false,
+          scopes: [],
+          workspaces: [workspace('w1', 'pool chat', '/data/projects/.sprintengine-worktrees/demo/demo-01')],
+          gaps: [],
+        })
+        const remoteLaunches: Array<Record<string, unknown>> = []
+        const view = await remoteRender({
+          initialSelection: { kind: 'conversation' },
+          onLaunchRemote: async (launch: Record<string, unknown>) => {
+            remoteLaunches.push(launch)
+          },
+        })
+        await settle()
+        await pickMachine(view, 'Air')
+        await settle()
+        const textarea = composerField(view.container)
+        await act(async () => {
+          typeIntoComposer(textarea, 'fix the build')
+        })
+        await act(async () => {
+          textarea.dispatchEvent(
+            new dom.window.KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }),
+          )
+        })
+        await settle()
+        assert.equal(remoteLaunches.length, 1, 'the chat travels')
+        const launch = remoteLaunches[0]!
+        assert.equal(
+          launch.folder,
+          '/data/projects/demo',
+          'named by the project’s folder: the seat would start it in another chat’s worktree',
+        )
+        assert.equal(launch.remoteWorkspaceName, 'demo', 'and called by the project’s name')
+        assert.equal(launch.remoteWorkspaceRoot, '/data/projects/demo')
+        view.unmount()
+      },
+    )
 
     await check(
       'a remote target offers every preset and launches on the one the launcher shows, bypass included',
