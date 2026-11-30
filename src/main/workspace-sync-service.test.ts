@@ -593,7 +593,7 @@ test('a waiting view is placed when its route answers, and goes only when its ma
   assert.equal(service.getSnapshot().sequence, sequence + 1)
 })
 
-test('Opus 9: a command naming a view by a key the registry has since changed reaches that view', () => {
+test('a command naming a view by a key the registry has since changed reaches that view', () => {
   const route = 'tailnet:desk-b'
   const deskB = 'env-desk-b-00000000000001'
   const waitingKey = `waiting:${route}|chat-b`
@@ -1039,7 +1039,7 @@ test('a chat with no view opens by its address: the registry makes its view in t
   assert.equal(!bad.ok && bad.reason, 'invalid_route')
 })
 
-test('R2-5: an open of this Studio’s removed chat is refused; another machine’s chat opens by its address alone', () => {
+test('an open of this Studio’s removed chat is refused; another machine’s chat opens by its address alone', () => {
   const ssh = 'env-box1-0000000000000001'
   const record = (id: string, extra: Partial<Workspace> = {}): Workspace =>
     ({
