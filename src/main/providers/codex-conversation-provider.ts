@@ -35,7 +35,7 @@ import {
   type RpcMessage,
 } from './codex-json-rpc'
 import { explainCodexInitializeTimeout, isCodexInitializeTimeout } from './codex-start-failure'
-import { explainCodexConfigLoadFailure, isCodexConfigLoadFailure, type CodexConfigProbe } from './codex-config-failure'
+import { explainCodexConfigFailure, isCodexConfigLoadFailure, type CodexConfigProbe } from './codex-config-failure'
 import { withMacosPrivacyFolderHint } from '../../shared/conversation/macosPrivacyFolders'
 import { conversationCommandsFor, publishConversationCommands } from '../conversation-commands/registry'
 import { mcpServerStatusFor, publishMcpServerStatus } from '../mcp-server-status/registry'
@@ -373,16 +373,28 @@ export function createCodexConversationProvider(
   // A failure Codex reported as a configuration it could not load, with the
   // file and the fault added (codex-config-failure.ts). Any other failure, or
   // one whose cause cannot be found, is said as Codex said it.
-  async function explainFailure(state: Session, failure: string): Promise<string> {
+  // Codex could not load its configuration: the words with the cause in
+  // them, and the failure as `config_unreadable`, naming the file when Codex
+  // did, so a client can offer to open it.
+  async function explainFailure(state: Session, failure: string): Promise<{ message: string; kind: AgentFailure }> {
     const launch = state.launch
-    return explainCodexConfigLoadFailure({
+    const explained = await explainCodexConfigFailure({
       message: failure,
       known: state.configWarning ?? null,
       command: launch?.command ?? null,
       cwd: launch?.cwd || state.input.workspaceRoot || '',
       env: launch?.env ?? {},
       ...(options.probeCodexConfig ? { probe: options.probeCodexConfig } : {}),
-    }).catch(() => failure)
+    }).catch(() => ({ message: failure, path: null }))
+    return {
+      message: explained.message,
+      kind: {
+        kind: 'config_unreadable',
+        retryable: false,
+        cli: 'codex',
+        ...(explained.path ? { path: explained.path } : {}),
+      },
+    }
   }
 
   /** `refused`: the message was turned away here, before Codex was asked anything. */
@@ -969,7 +981,7 @@ export function createCodexConversationProvider(
       // to end once the cause is in.
       if (failure && isCodexConfigLoadFailure(failure)) {
         const explained = await explainFailure(state, failure)
-        if (state.turn === turn) finish(state, explained, false, false, kind)
+        if (state.turn === turn) finish(state, explained.message, false, false, explained.kind)
         return
       }
       finish(state, failure, native.status === 'interrupted', false, kind)
@@ -1690,7 +1702,7 @@ export function createCodexConversationProvider(
           const failure = error instanceof Error ? error.message : 'Codex could not start this turn.'
           if (!isCodexConfigLoadFailure(failure)) return finish(state, failure, false, false, agentFailureOf(error))
           const explained = await explainFailure(state, failure)
-          if (state.turn === turn) finish(state, explained)
+          if (state.turn === turn) finish(state, explained.message, false, false, explained.kind)
         }
       })()
       try {

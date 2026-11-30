@@ -1435,6 +1435,7 @@ export const en = {
         installInSettings: 'Install',
         openAgentSettings: 'Open Settings',
         compact: 'Compact',
+        openTheFile: 'Open the file',
         openPrivacySettings: 'Open Privacy settings',
         signIn: 'Sign in',
         retry: 'Retry',

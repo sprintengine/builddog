@@ -147,7 +147,7 @@ async function readsAppBlock(path: string): Promise<boolean> {
  * `known` is Codex's own report already in hand (a `configWarning`, or the
  * failure itself when it carries the detail): the probe runs only without one.
  */
-export async function explainCodexConfigLoadFailure(input: {
+export type CodexConfigFailureInput = {
   message: string
   known?: string | null
   command: string | null
@@ -156,8 +156,18 @@ export async function explainCodexConfigLoadFailure(input: {
   probe?: CodexConfigProbe
   readAppBlock?: (path: string) => Promise<boolean>
   timeoutMs?: number
-}): Promise<string> {
-  if (!isCodexConfigLoadFailure(input.message)) return input.message
+}
+
+/**
+ * The failure's words with the cause in them, and the file it is about
+ * (absolute) when Codex named one, so the failure can carry it as its
+ * `config_unreadable` path. `configLoad` says whether it was this failure at
+ * all, named file or not.
+ */
+export async function explainCodexConfigFailure(
+  input: CodexConfigFailureInput,
+): Promise<{ message: string; configLoad: boolean; path: string | null }> {
+  if (!isCodexConfigLoadFailure(input.message)) return { message: input.message, configLoad: false, path: null }
   let cause = parseCodexConfigError(input.message) ?? (input.known ? parseCodexConfigError(input.known) : null)
   const carried = cause !== null && parseCodexConfigError(input.message) !== null
   if (!cause && input.command) {
@@ -169,12 +179,17 @@ export async function explainCodexConfigLoadFailure(input: {
     }).catch(() => null)
     cause = output ? parseCodexConfigError(output) : null
   }
-  if (!cause) return input.message
+  if (!cause) return { message: input.message, configLoad: true, path: null }
   const path = isAbsolute(cause.path) ? cause.path : join(input.cwd, cause.path)
   const explained = codexConfigCauseMessage(cause, await (input.readAppBlock ?? readsAppBlock)(path))
   // A failure that already carried the detail is said once, plainly; one that
   // named only the step keeps Codex's words ahead of the cause.
-  if (carried) return explained
+  if (carried) return { message: explained, configLoad: true, path }
   const lead = input.message.trim().replace(/[.:]?$/u, '.')
-  return `${lead} ${explained}`
+  return { message: `${lead} ${explained}`, configLoad: true, path }
+}
+
+/** The failure's words with the cause in them; see explainCodexConfigFailure. */
+export async function explainCodexConfigLoadFailure(input: CodexConfigFailureInput): Promise<string> {
+  return (await explainCodexConfigFailure(input)).message
 }

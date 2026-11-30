@@ -29,6 +29,7 @@ import {
   Tooltip,
 } from '../../ui'
 import { ConversationFileLink, ConversationMarkdown, useConversationLinkContext } from './conversationLinks'
+import { openFileSurface } from '../../../utils/openFileSurface'
 import { stepWentWrong, ToolRow, toolGlyphInk, toolPresentationInput } from './toolRows/ToolRow'
 import { useConversationDisclosure } from './conversationViewState'
 import { UserMessageFold } from './userMessageFold'
@@ -1110,6 +1111,20 @@ export function TurnErrorBlock({
   )
   const has = (action: AgentFailureAction) => presented.actions.includes(action)
   const onSignIn = has('sign_in') ? chrome.onSignIn : undefined
+  // A config file the CLI could not read opens where a file link in this chat
+  // opens, on the chat's own machine.
+  const linkContext = useConversationLinkContext()
+  const filePath = entry.failure?.path
+  const onOpenFile =
+    has('open_file') && filePath && linkContext
+      ? () =>
+          openFileSurface({
+            workspaceId: linkContext.workspaceId,
+            path: filePath,
+            name: filePath.split(/[\\/]/).pop() ?? filePath,
+            rootPath: linkContext.cwd,
+          })
+      : undefined
   const detailsId = useId()
   const kept = words.messageIsKept
   // Where Studio cannot open the sign-in itself, the copy names the command of
@@ -1171,6 +1186,11 @@ export function TurnErrorBlock({
         {settingsAction ? (
           <OutlineButton size="sm" onClick={chrome.onOpenAgentSettings}>
             {settingsAction}
+          </OutlineButton>
+        ) : null}
+        {onOpenFile ? (
+          <OutlineButton size="sm" onClick={onOpenFile}>
+            {words.openTheFile}
           </OutlineButton>
         ) : null}
         {has('compact') && chrome.onCompact ? (

@@ -9,6 +9,7 @@ import {
   TurnErrorBlock,
   type TimelineChrome,
 } from './timelineRows'
+import { ConversationLinkProvider } from './conversationLinks'
 
 type AssistantEntry = Extract<TranscriptEntry, { kind: 'assistant' }>
 
@@ -214,4 +215,18 @@ test('a usage limit names when it lifts', () => {
   )
   expect(html).toContain('Usage limit reached')
   expect(html).toContain('lifts at')
+})
+
+test('a config file the CLI could not read is named, and opens where the chat can open files', () => {
+  const failure = { kind: 'config_unreadable' as const, retryable: false, path: '/Users/dev/app/.codex/config.toml' }
+  const html = renderToStaticMarkup(
+    <ConversationLinkProvider workspaceId="w" cwd="/Users/dev/app" workspaceRoot="/Users/dev/app">
+      <TurnErrorBlock entry={failedWith(failure)} chrome={chrome({ assistantName: 'Codex' })} />
+    </ConversationLinkProvider>,
+  )
+  expect(html).toContain('Codex could not read its config')
+  expect(html).toContain('/Users/dev/app/.codex/config.toml')
+  expect(html).toContain('Open the file</button>')
+  // With nowhere to open it, the words still name it.
+  expect(render(failedWith(failure), chrome())).not.toContain('Open the file')
 })
