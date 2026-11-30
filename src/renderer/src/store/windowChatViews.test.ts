@@ -7,19 +7,21 @@ import type { Workspace, WorkspaceWindowState } from '../../../shared/workspace'
 // One machine both paired (tailnet:desk-b) and saved over SSH (ssh:box1),
 // as the environment list names it: both routes answer as one id.
 const DESK_B = 'env-desk-b-00000000000001'
-vi.mock('../hooks/useEnvironments', () => ({
-  currentEnvironments: () => [
-    {
-      environmentId: DESK_B,
-      routes: [
-        { kind: 'tailnet', connection: 'desk-b' },
-        { kind: 'ssh', machine: 'box1' },
-      ],
-    },
-  ],
-}))
+const BOTH_ROUTES = [
+  {
+    environmentId: DESK_B,
+    routes: [
+      { kind: 'tailnet', connection: 'desk-b' },
+      { kind: 'ssh', machine: 'box1' },
+    ],
+  },
+]
+const listed = vi.hoisted(() => ({ environments: [] as unknown[] }))
+vi.mock('../hooks/useEnvironments', () => ({ currentEnvironments: () => listed.environments }))
+listed.environments = BOTH_ROUTES
 
-const { chatViewOfWorkspace, selectChatViewOfWorkspace, workspaceOfChatView } = await import('./windowChatViews')
+const { chatViewOfWorkspace, selectActiveWorkspaceId, selectChatViewOfWorkspace, workspaceOfChatView } =
+  await import('./windowChatViews')
 
 function record(id: string, extra: Partial<Workspace> = {}): Workspace {
   return { id, name: id, mode: 'standard', folderPath: null, templateId: 'solo', agents: {}, ...extra } as Workspace
@@ -64,4 +66,14 @@ test('two records of one address by two routes each find its view; the view acts
   // Both stand for it; the one it was made from acts for it, though the copy has the chat's id.
   assert.equal(workspaceOfChatView(state, view)?.id, 'attached-1')
   assert.equal(workspaceOfChatView(state, { ...view, fromRecord: undefined })?.id, 'c-1')
+})
+
+test('R2-10: the active record is read again when the environment list changes', () => {
+  // Only the SSH copy stands for the view; which record that is depends on the list.
+  const state = { workspaces: [copy], chatViews: [{ ...view, fromRecord: undefined }], activeChat: view.key }
+  listed.environments = []
+  assert.equal(selectActiveWorkspaceId(state), null, 'its route has not answered')
+  listed.environments = [...BOTH_ROUTES]
+  assert.equal(selectActiveWorkspaceId(state), 'c-1', 'now it has, as the same store state')
+  listed.environments = BOTH_ROUTES
 })

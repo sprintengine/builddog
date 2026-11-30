@@ -188,29 +188,39 @@ let activeMemo: {
   activeChat: ChatViewKey | null
   chatViews: readonly ChatView[]
   workspaces: readonly Workspace[]
+  environments: readonly unknown[]
   id: WorkspaceId | null
 } | null = null
 
 /**
  * The record of the chat this window shows, by its active view. Selected on
  * every store change by many readers, so the last answer is kept while the
- * three inputs are the same objects.
+ * three inputs and the environment list (which tells a route's address) are
+ * the same objects.
  */
 export function selectActiveWorkspaceId(state: {
   activeChat: ChatViewKey | null
   chatViews: readonly ChatView[]
   workspaces: readonly Workspace[]
 }): WorkspaceId | null {
+  const environments = currentEnvironments()
   if (
     activeMemo &&
     activeMemo.activeChat === state.activeChat &&
     activeMemo.chatViews === state.chatViews &&
-    activeMemo.workspaces === state.workspaces
+    activeMemo.workspaces === state.workspaces &&
+    activeMemo.environments === environments
   ) {
     return activeMemo.id
   }
   const id = workspaceOfChat(state, state.activeChat)?.id ?? null
-  activeMemo = { activeChat: state.activeChat, chatViews: state.chatViews, workspaces: state.workspaces, id }
+  activeMemo = {
+    activeChat: state.activeChat,
+    chatViews: state.chatViews,
+    workspaces: state.workspaces,
+    environments,
+    id,
+  }
   return id
 }
 
@@ -278,20 +288,23 @@ export function memoizedWorkspaceIdsOfWindow(): (
     workspaces: readonly Workspace[]
     chatViews: readonly ChatView[]
     windowState: WorkspaceWindowState
+    environments: readonly unknown[]
     ids: WorkspaceId[]
   } | null = null
   return (state, windowState) => {
     if (!windowState) return null
+    const environments = currentEnvironments()
     if (
       last &&
       last.workspaces === state.workspaces &&
       last.chatViews === state.chatViews &&
-      last.windowState === windowState
+      last.windowState === windowState &&
+      last.environments === environments
     ) {
       return last.ids
     }
     const ids = workspaceIdsOfWindow(state, windowState)
-    last = { workspaces: state.workspaces, chatViews: state.chatViews, windowState, ids }
+    last = { workspaces: state.workspaces, chatViews: state.chatViews, windowState, environments, ids }
     return ids
   }
 }
