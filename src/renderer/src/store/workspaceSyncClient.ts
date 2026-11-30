@@ -273,6 +273,8 @@ export type WorkspaceSyncClient = {
     chat: Pick<ChatView, 'chatId' | 'route' | 'environmentId'>,
     windowId: WorkspaceWindowId,
     activate: boolean,
+    /** Only Move to New Window says it: the registry makes that window. */
+    options?: { newWindow?: true },
   ) => Promise<void>
   /** Ask main to change user-editable record fields (folder, memory, archive, highlight). */
   dispatchUpdateWorkspaceFields: (workspaceId: WorkspaceId, patch: WorkspaceFieldsPatch) => Promise<void>
@@ -908,7 +910,12 @@ export function createWorkspaceSyncClient(deps: WorkspaceSyncClientDependencies)
     chat: Pick<ChatView, 'chatId' | 'route' | 'environmentId'>,
     windowId: WorkspaceWindowId,
     activate: boolean,
-  ): Promise<void> => dispatchCommand({ type: 'chat_view.open', payload: { chat, windowId, activate } })
+    options: { newWindow?: true } = {},
+  ): Promise<void> =>
+    dispatchCommand({
+      type: 'chat_view.open',
+      payload: { chat, windowId, activate, ...(options.newWindow ? { newWindow: true as const } : {}) },
+    })
 
   const dispatchForgetChatViews = (route: string): Promise<void> =>
     dispatchCommand({ type: 'chat_view.forget', payload: { route } })

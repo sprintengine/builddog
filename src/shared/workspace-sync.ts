@@ -145,6 +145,12 @@ export type WorkspaceSyncCommand =
         chat: Pick<ChatView, 'chatId' | 'route' | 'environmentId'>
         windowId: WorkspaceWindowId
         activate: boolean
+        /**
+         * `windowId` is a window being made now (Move to New Window): the
+         * registry makes it. Without it, an open into a window the registry
+         * does not know (one closed meanwhile) is refused.
+         */
+        newWindow?: true
       }
     }
   // A machine was forgotten on purpose (an SSH machine removed, a pairing

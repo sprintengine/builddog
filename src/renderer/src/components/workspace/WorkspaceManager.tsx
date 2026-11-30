@@ -2486,7 +2486,7 @@ export default function WorkspaceManager() {
     async (workspaceId: string, placement?: { screenX: number; screenY: number }) => {
       const targetWindowId = `workspace-${workspaceId}-${nanoid(6)}`
       registerWorkspaceWindow(targetWindowId, 'detached')
-      moveWorkspaceToWindow(workspaceId, targetWindowId, workspaceWindowId)
+      moveWorkspaceToWindow(workspaceId, targetWindowId, workspaceWindowId, { newWindow: true })
       let result: Awaited<ReturnType<typeof window.api.createWorkspaceWindow>>
       try {
         result = await window.api.createWorkspaceWindow({

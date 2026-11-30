@@ -264,6 +264,8 @@ export interface WorkspaceStore
     workspaceId: WorkspaceId,
     targetWindowId: WorkspaceWindowId,
     sourceWindowId?: WorkspaceWindowId | null,
+    /** The target is a window being made now (Move to New Window): the registry may make it for an open. */
+    options?: { newWindow?: true },
   ) => void
   setActiveWorkspaceForWindow: (windowId: WorkspaceWindowId, workspaceId: WorkspaceId) => void
   applyWorkspaceActiveChangedEvent: (apply: WorkspaceActiveChangedApply) => void

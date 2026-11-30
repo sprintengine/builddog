@@ -680,16 +680,18 @@ test('a chat with no view opens by its address: the registry makes its view in t
     store: createInMemoryWorkspaceRegistryStore({
       ...emptyWorkspaceRegistryFile(1),
       revision: 1,
-      workspaces: [toWorkspaceRegistryRecord(copy, 1)],
-      chatViews: [ownView('ws-one')],
+      workspaces: [toWorkspaceRegistryRecord(copy, 1)].concat(
+        ['ws-one', 'ws-two'].map((id) => toWorkspaceRegistryRecord({ ...copy, id, environment: undefined }, 1)),
+      ),
+      chatViews: [ownView('ws-one'), ownView('ws-two')],
       workspaceWindows: [
         { ...emptyWorkspaceRegistryFile(1).workspaceWindows[0]!, chats: [k('ws-one')], activeChat: k('ws-one') },
         {
           ...emptyWorkspaceRegistryFile(1).workspaceWindows[0]!,
           id: 'w2',
           kind: 'detached',
-          chats: [],
-          activeChat: null,
+          chats: [k('ws-two')],
+          activeChat: k('ws-two'),
         },
       ],
       activeChat: k('ws-one'),
@@ -720,8 +722,37 @@ test('a chat with no view opens by its address: the registry makes its view in t
   assert.equal(open('w2', false).ok, true)
   assert.deepEqual(window('primary').chats, [k('ws-one')])
   assert.equal(window('primary').activeChat, k('ws-one'))
-  assert.deepEqual(window('w2').chats, [`${ssh}:c-1`])
+  assert.deepEqual(window('w2').chats, [k('ws-two'), `${ssh}:c-1`])
   assert.equal(registry.getState().chatViews.filter((each) => each.chatId === 'c-1').length, 1)
+
+  // R2-6: a window closed before the open arrived is not brought back; only
+  // the new-window path, which says so, makes the window it opens in.
+  const closed = service.dispatch({
+    sourceWindowId: 'w2',
+    command: { type: 'workspace_window.close', payload: { windowId: 'w2', fallbackWindowId: 'primary' } },
+  })
+  assert.equal(closed.ok, true)
+  const stale = open('w2')
+  assert.equal(stale.ok, false)
+  assert.equal(!stale.ok && stale.reason, 'unknown_window')
+  assert.equal(
+    service.getSnapshot().state.workspaceWindows.some((each) => each.id === 'w2'),
+    false,
+  )
+  const fresh = service.dispatch({
+    sourceWindowId: 'primary',
+    command: {
+      type: 'chat_view.open',
+      payload: {
+        chat: { chatId: 'c-1', route: 'ssh:box1', environmentId: null },
+        windowId: 'w3',
+        activate: true,
+        newWindow: true,
+      },
+    },
+  })
+  assert.equal(fresh.ok, true)
+  assert.deepEqual(window('w3').chats, [`${ssh}:c-1`])
 
   // A route that does not read is refused.
   const bad = service.dispatch({

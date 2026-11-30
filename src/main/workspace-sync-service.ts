@@ -836,6 +836,11 @@ function validateOpen(
 ): ValidationResult {
   const windowId = normalizeId(payload.windowId)
   if (!windowId) return reject('invalid_window_id', 'Opening a chat requires the window it opens in.')
+  // A window closed before the open arrived is not brought back; only Move to
+  // New Window, which says so, has the registry make the window.
+  const newWindow = payload.newWindow === true
+  if (!newWindow && !state.workspaceWindows.some((windowState) => windowState.id === windowId))
+    return reject('unknown_window', `Window "${windowId}" is not known to workspace sync.`)
   const chat = isRecord(payload.chat) ? payload.chat : null
   const chatId = chat ? normalizeId(chat.chatId) : ''
   if (!chat || !chatId) return reject('invalid_chat', 'Opening a chat requires its chat id.')
@@ -857,7 +862,15 @@ function validateOpen(
     return reject('no_chat_record', `No chat here is "${view.key}"; it was removed, or its machine forgotten.`)
   return {
     ok: true,
-    command: { type: 'chat_view.open', payload: { chat: target, windowId, activate: payload.activate !== false } },
+    command: {
+      type: 'chat_view.open',
+      payload: {
+        chat: target,
+        windowId,
+        activate: payload.activate !== false,
+        ...(newWindow ? { newWindow: true as const } : {}),
+      },
+    },
   }
 }
 

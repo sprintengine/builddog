@@ -300,6 +300,8 @@ interface WorkspacesSliceActions {
     workspaceId: WorkspaceId,
     targetWindowId: WorkspaceWindowId,
     sourceWindowId?: WorkspaceWindowId | null,
+    /** The target is a window being made now (Move to New Window): the registry may make it for an open. */
+    options?: { newWindow?: true },
   ) => void
   setActiveWorkspaceForWindow: (windowId: WorkspaceWindowId, workspaceId: WorkspaceId) => void
   applyWorkspaceActiveChangedEvent: (apply: WorkspaceActiveChangedApply) => void
@@ -606,6 +608,7 @@ function openChatOfRecord(
   windowId: WorkspaceWindowId,
   workspaceId: WorkspaceId,
   activate: boolean,
+  options: { newWindow?: true } = {},
 ): Promise<void> {
   const record = state.workspaces.find((workspace) => workspace.id === workspaceId)
   if (!record) return Promise.resolve()
@@ -615,7 +618,7 @@ function openChatOfRecord(
   const target = chatTargetOfRecord(record)
   const environmentId = target.route === null ? null : windowAddressing(state).environmentOfRoute(target.route)
   const opening = workspaceSyncClient
-    .dispatchOpenChatView({ ...target, environmentId }, windowId, activate)
+    .dispatchOpenChatView({ ...target, environmentId }, windowId, activate, options)
     .catch(() => undefined)
     .finally(() => openingChats.delete(ticket))
   openingChats.set(ticket, opening)
@@ -913,10 +916,10 @@ export function createWorkspacesSlice(
       }
     },
 
-    moveWorkspaceToWindow: (workspaceId, targetWindowId, sourceWindowId) => {
+    moveWorkspaceToWindow: (workspaceId, targetWindowId, sourceWindowId, options) => {
       // A chat with no view is opened there by the registry, which makes one.
       if (!chatViewOfWorkspace(getState(), workspaceId)) {
-        void openChatOfRecord(getState(), targetWindowId, workspaceId, true)
+        void openChatOfRecord(getState(), targetWindowId, workspaceId, true, options)
         return
       }
       let moved: ChatViewKey | null = null
