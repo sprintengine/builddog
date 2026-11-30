@@ -35,7 +35,11 @@ function harness(
   let worktreesMade = 0
   const projectlessPrompts: Array<string | undefined> = []
   let closed = 0
+  const elsewhere: string[] = []
   const host: NewChatConfirmHost = {
+    refuseElsewhere: (folder) => {
+      elsewhere.push(folder)
+    },
     makeExtension: async ({ id, folder }) => folder ?? `/Users/dev/Documents/SprintEngine/Extensions/${id}`,
     makeWorktree: async () => {
       worktreesMade += 1
@@ -83,6 +87,7 @@ function harness(
     closed: () => closed,
     worktreesMade: () => worktreesMade,
     projectlessPrompts,
+    elsewhere,
   }
 }
 
@@ -90,6 +95,32 @@ const CHAT_CONFIRM = {
   kind: 'conversation' as const,
   provider: { providerId: 'claude', modelId: 'default', modelLabel: 'Claude' },
 }
+
+test('a folder on an SSH machine starts nothing here, of any kind, and the door stays open with why', async () => {
+  // The chat is that machine's, created there by its address; a record of it
+  // here would be a chat nothing runs (no sidebar row, sends refused, a local
+  // terminal in a folder that is not on this disk).
+  const far = 'ssh://m1/home/dev/proj'
+  for (const confirm of [
+    CHAT_CONFIRM,
+    { ...CHAT_CONFIRM, worktree: { name: 'fix-login' } },
+    { kind: 'terminal' as const },
+  ]) {
+    const { host, started, prepared, projectUses, closed, worktreesMade, elsewhere } = harness()
+    const created = await confirmNewChatWith(host, {
+      confirm: confirm as never,
+      scopedFolder: far,
+      startupPrompt: 'fix the login',
+    })
+    assert.equal(created, null, `${confirm.kind}: nothing is created`)
+    assert.deepEqual(started, [], `${confirm.kind}: no chat starts here`)
+    assert.equal(worktreesMade(), 0, `${confirm.kind}: no worktree is asked for`)
+    assert.deepEqual(prepared, [])
+    assert.deepEqual(projectUses(), [], `${confirm.kind}: not a use of a project here`)
+    assert.equal(closed(), 0, `${confirm.kind}: the door stays open with the draft`)
+    assert.deepEqual(elsewhere, [far], `${confirm.kind}: and says why, once`)
+  }
+})
 
 test('a chat on a worktree opens at once, folderless and waiting on its worktree', async () => {
   const { host, started, opened, prepared, projectUses, closed, worktreesMade } = harness()
