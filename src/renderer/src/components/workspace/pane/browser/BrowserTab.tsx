@@ -20,6 +20,7 @@ import {
   type BrowserViewport,
 } from '../../../../../../shared/browser-devices'
 import { useWorkspaceStore } from '../../../../store/workspaceStore'
+import { chatViewOfWorkspace } from '../../../../store/windowChatViews'
 import {
   FLOAT_DEFAULT_HEIGHT,
   FLOAT_DEFAULT_WIDTH,
@@ -191,7 +192,7 @@ export function BrowserTab({ workspaceId, tab, active }: BrowserTabProps) {
   // every render, which zustand's useSyncExternalStore turns into an update
   // loop (React #185).
   const recentUrls = useWorkspaceStore(
-    (s) => s.workspaces.find((w) => w.id === workspaceId)?.paneState?.recentUrls ?? NO_RECENT_URLS,
+    (s) => chatViewOfWorkspace(s, workspaceId)?.paneState?.recentUrls ?? NO_RECENT_URLS,
   )
   const viewport: BrowserViewport = tab.viewport ?? FILL
   const isPrimary = (event: { metaKey: boolean; ctrlKey: boolean }) =>

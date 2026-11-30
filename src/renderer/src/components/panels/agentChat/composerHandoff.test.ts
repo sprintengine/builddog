@@ -1,6 +1,8 @@
 // @vitest-environment jsdom
 import { afterEach, expect, test, vi } from 'vitest'
 
+import { ownChatKey, ownChatView } from '../../../../../shared/chat-views.test-helper'
+
 // A quote handed to a workspace's chat from outside it (the diff viewer's
 // "Add to chat"): the chat drawn here takes it in its composer; one that is
 // not drawn has it set into its saved draft.
@@ -8,7 +10,9 @@ import { afterEach, expect, test, vi } from 'vitest'
 const fixtures = vi.hoisted(() => ({
   state: {
     workspaces: [] as unknown[],
-    workspaceWindows: [] as { id: string; workspaceIds?: string[] }[],
+    // A window's chats are views by key (`windowChatViews.ts`).
+    chatViews: [] as unknown[],
+    workspaceWindows: [] as { id: string; chats: string[]; activeChat: string | null }[],
     active: [] as string[],
     setActiveWorkspaceForWindow: (windowId: string, workspaceId: string) =>
       fixtures.state.active.push(`${windowId}:${workspaceId}`),
@@ -41,7 +45,10 @@ const QUOTE = '> `src/a.ts:L3`\n> ```ts\n> const a = 1\n> ```'
 
 function chat(agents: Record<string, unknown>) {
   fixtures.state.workspaces = [{ id: 'ws', agents }]
+  fixtures.state.chatViews = [ownChatView('ws'), ownChatView('other')]
 }
+
+const holding = (id: string, chat: string) => ({ id, chats: [ownChatKey(chat)], activeChat: ownChatKey(chat) })
 
 afterEach(() => {
   fixtures.drafts.clear()
@@ -87,12 +94,12 @@ test("a window answers the diff window's hand-off only for a chat it holds, and 
   const acks: string[] = []
   const request = { requestId: 'req-1', workspaceId: 'ws', text: QUOTE }
   // Another window holds this workspace: silent, so main asks that one.
-  fixtures.state.workspaceWindows = [{ id: 'win-a', workspaceIds: ['other'] }]
+  fixtures.state.workspaceWindows = [holding('win-a', 'other')]
   expect(answerDiffToChat(request, 'win-a', (id) => acks.push(id))).toBe(false)
   expect(acks).toEqual([])
   expect(fixtures.drafts.size).toBe(0)
   // This one holds it: the quote is set into the chat, the chat comes forward, and then the ack.
-  fixtures.state.workspaceWindows = [{ id: 'win-b', workspaceIds: ['ws'] }]
+  fixtures.state.workspaceWindows = [holding('win-b', 'ws')]
   expect(answerDiffToChat(request, 'win-b', (id) => acks.push(id))).toBe(true)
   expect(fixtures.drafts.get('env-here:ws/agent')?.text).toContain('src/a.ts:L3')
   expect(fixtures.state.active).toEqual(['win-b:ws'])

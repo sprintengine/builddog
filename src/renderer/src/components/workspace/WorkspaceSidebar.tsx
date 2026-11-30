@@ -81,6 +81,7 @@ import {
 import { Modal, ModalButton, ModalFooter, ModalHeader } from '../ui/Modal'
 import { ExtensionsRail } from './ExtensionsRail'
 import { useWorkspaceStore } from '../../store/workspaceStore'
+import { chatViewOfWorkspace, selectChatViewOfWorkspace } from '../../store/windowChatViews'
 import { selectChatListView } from '../../store/slices/settingsSlice'
 import { ChatListGroupingMenu } from './sidebar/ChatListGroupingMenu'
 import {
@@ -185,7 +186,8 @@ import { isScheduledRunChat, scheduledAgentRunInProgress } from '../../utils/sch
 import type { ScheduledAgentView } from '../../../../shared/scheduled-agents'
 import {
   buildFolderGroups,
-  meshPanesOf,
+  selectMeshPanesByWorkspaceId,
+  type MeshPane,
   folderDisplayName,
   folderKey,
   groupKeyOf,
@@ -268,6 +270,8 @@ export { rowAccent } from './sidebar/rowStyle'
 
 export { meshPanesOf, groupKeyOf } from './sidebar/folderGroups'
 export type { LocalGroupHeader } from './sidebar/folderGroups'
+
+const NO_MESH_PANES: readonly MeshPane[] = []
 
 type TerminalRecency = {
   hasRunning: boolean
@@ -419,7 +423,7 @@ const DRAG_MIME_FOLDER = 'application/x-sprintengine-folder'
 /** The address of the chat a row of this window's records is (`recordChatAddressOf`); null while it is not known. */
 function addressOfRow(workspace: Workspace, environments: readonly EnvironmentEntry[]) {
   return parseChatAddress(
-    recordChatAddressOf([workspace], windowEnvironmentIdsOf(environments, null))(workspace.id, ''),
+    recordChatAddressOf([workspace], windowEnvironmentIdsOf(environments, null), () => undefined)(workspace.id, ''),
   )
 }
 
@@ -622,9 +626,11 @@ function WorkspaceSidebar({
   // row that leaves this list drops out of the poll's membership and its
   // facts are pruned with it; a row that joins is swept on the next tick the
   // membership change triggers.
+  const meshPanesByWorkspaceId = useWorkspaceStore(selectMeshPanesByWorkspaceId)
   const liveWorkspaces = useMemo(
-    () => workspaces.filter((workspace) => rowHasOpenTerminals(workspace, sessionsByWorkspaceId)),
-    [workspaces, sessionsByWorkspaceId],
+    () =>
+      workspaces.filter((workspace) => rowHasOpenTerminals(workspace, sessionsByWorkspaceId, meshPanesByWorkspaceId)),
+    [workspaces, sessionsByWorkspaceId, meshPanesByWorkspaceId],
   )
   // The poll asks about CHECKOUTS (sidebar-lists-every-terminal): the distinct
   // ones a live row's sessions sit on, keyed by path — two agents on one
@@ -924,12 +930,19 @@ function WorkspaceSidebar({
     conversationsByWorkspaceId,
     workspaces,
     activityByWorkspaceId,
+    meshPanesByWorkspaceId,
   })
-  openAgentSourcesRef.current = { sessionsByWorkspaceId, conversationsByWorkspaceId, workspaces, activityByWorkspaceId }
+  openAgentSourcesRef.current = {
+    sessionsByWorkspaceId,
+    conversationsByWorkspaceId,
+    workspaces,
+    activityByWorkspaceId,
+    meshPanesByWorkspaceId,
+  }
   const rowHasOpenAgents = useCallback((workspace: Workspace) => {
     const sources = openAgentSourcesRef.current
     return (
-      rowHasOpenTerminals(workspace, sources.sessionsByWorkspaceId) ||
+      rowHasOpenTerminals(workspace, sources.sessionsByWorkspaceId, sources.meshPanesByWorkspaceId) ||
       (sources.conversationsByWorkspaceId.get(workspace.id) ?? NO_CONVERSATIONS).some(
         (session) => session.status !== 'stopped',
       )
@@ -1546,9 +1559,12 @@ function WorkspaceSidebar({
   // the environment's reason, if it refuses: `pendingChatChanges.ts`), except
   // the chat in front, which keeps its row until it is left, as this
   // computer's does (`isShelved`). New chat over it is leaving it.
+  const windowActiveChat = useWorkspaceStore(
+    (state) => state.workspaceWindows.find((windowState) => windowState.id === workspaceWindowId)?.activeChat ?? null,
+  )
   const drawnRemote = useMemo(
-    () => drawnEnvironmentRows(environmentRows, settledRows, newChatOpen ? null : activeWorkspaceId),
-    [environmentRows, settledRows, newChatOpen, activeWorkspaceId],
+    () => drawnEnvironmentRows(environmentRows, settledRows, newChatOpen ? null : windowActiveChat),
+    [environmentRows, settledRows, newChatOpen, windowActiveChat],
   )
   // When each of this window's own chats was last written to.
   const chatRecency = workspaceLastUserMessageAt
@@ -2686,9 +2702,8 @@ function WorkspaceSidebar({
         // Destination is unmounted; mutate persisted JSON so the new tab is
         // present when the layout next mounts. The store's layout, not the
         // row's: rows render from a projection that ignores layout changes.
-        const currentLayout =
-          useWorkspaceStore.getState().workspaces.find((candidate) => candidate.id === workspace.id)?.layoutModel ??
-          workspace.layoutModel
+        const currentLayout = chatViewOfWorkspace(useWorkspaceStore.getState(), workspace.id)?.layoutModel
+        if (!currentLayout) return
         const nextLayout = appendTabAsNewColumnInJson(currentLayout, spec)
         updateLayout(workspace.id, nextLayout)
       }
@@ -4938,7 +4953,10 @@ const WorkspaceRow = React.memo(function WorkspaceRow({
   const rowTitle = remoteConversationTitle(workspace)
   // Live while a terminal, a chat agent or a pane from another machine stands
   // in it. A chat on another environment is never this row: its address row is.
-  const rowIsLive = liveSessions.length > 0 || conversationSessions.length > 0 || meshPanesOf(workspace).length > 0
+  // The panes and the tabs are the chat's view's (`windowChatViews.ts`).
+  const meshPanes = useWorkspaceStore((s) => selectMeshPanesByWorkspaceId(s).get(workspace.id)) ?? NO_MESH_PANES
+  const rowLayout = useWorkspaceStore((s) => selectChatViewOfWorkspace(s, workspace.id)?.layoutModel)
+  const rowIsLive = liveSessions.length > 0 || conversationSessions.length > 0 || meshPanes.length > 0
   // A sleeping row is the one-liner by construction: it is waiting on a
   // clock, and a checkout's branch and ±lines are not facts about that.
   const rowLines =
@@ -4946,7 +4964,7 @@ const WorkspaceRow = React.memo(function WorkspaceRow({
       ? terminalLinesOf({
           workspace,
           sessions: liveSessions,
-          meshPanes: meshPanesOf(workspace),
+          meshPanes,
           summaries: gitSummaries,
         })
       : { lines: [], overflow: 0 }
@@ -4982,8 +5000,8 @@ const WorkspaceRow = React.memo(function WorkspaceRow({
     settleWorkspaceById(workspace.id)
   }
   const tabbedConversations = useMemo(
-    () => conversationsWithTabs(conversationSessions, workspace.layoutModel),
-    [conversationSessions, workspace.layoutModel],
+    () => conversationsWithTabs(conversationSessions, rowLayout),
+    [conversationSessions, rowLayout],
   )
   const visibleConversations = rowIsLive && !options?.snoozed ? tabbedConversations : NO_CONVERSATIONS
   // A chat's pull requests sit on its chat's line, just after the agent's

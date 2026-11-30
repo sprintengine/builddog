@@ -1,21 +1,19 @@
 import assert from 'node:assert/strict'
 import { test } from 'vitest'
 import { STATIC_PANE_KINDS } from '../../components/workspace/pane/paneKinds'
-import type { Workspace, WorkspacePaneState } from '../../../../shared/workspace'
+import type { WorkspacePaneState } from '../../../../shared/workspace'
+import type { ChatView } from '../../../../shared/chat-views'
+import { ownChatView } from '../../../../shared/chat-views.test-helper'
 import { healRetiredRailLayout } from './layoutSlice'
 import { normalizeWorkspacePaneState } from './workspacePaneSlice'
 
 // A chat's subagents are on the right-hand panel now, so the tab that listed
 // them is gone. An older profile still has it saved.
 
-// What every restore runs: main's records reach a window without passing the
-// normalizer, so a record read straight from disk has to come through here.
-const restored = (paneState: unknown): Workspace =>
-  healRetiredRailLayout({
-    id: 'w',
-    layoutModel: { global: {}, borders: [], layout: { type: 'row', children: [] } },
-    paneState: paneState as WorkspacePaneState,
-  } as unknown as Workspace)
+// What every restore runs: main's views reach a window without passing the
+// normalizer, so a view read straight from disk has to come through here.
+const restored = (paneState: unknown): ChatView =>
+  healRetiredRailLayout({ ...ownChatView('w'), paneState: paneState as WorkspacePaneState })
 
 test('restoring a record from disk drops its agents tab and keeps the rest', () => {
   const pane = restored({

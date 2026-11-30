@@ -146,6 +146,17 @@ test('WorkspaceSidebar.settledInFront', async () => {
       },
     },
   ] as unknown as Workspace[]
+  // The chat in front is the window's active view (`windowChatViews.ts`):
+  // the store holds a view of each record's chat, the one in front active.
+  const { useWorkspaceStore } = await import('../../store/workspaceStore')
+  const { windowViewsOf } = await import('../../utils/windowViews.test-helper')
+  const inFront = (activeWorkspaceId: string) =>
+    useWorkspaceStore.setState(
+      windowViewsOf([...local, ...held] as Parameters<typeof windowViewsOf>[0], {
+        active: activeWorkspaceId,
+        windowId: 'win1',
+      }),
+    )
   const props = (activeWorkspaceId: string) =>
     ({
       workspaces: [...local, ...held],
@@ -193,6 +204,7 @@ test('WorkspaceSidebar.settledInFront', async () => {
   try {
     act(() => {
       serveWindowChats(window.api, local)
+      inFront('w1')
       root.render(React.createElement(WorkspaceSidebar, props('w1')))
     })
     await settle()
@@ -204,14 +216,20 @@ test('WorkspaceSidebar.settledInFront', async () => {
       ['sw1', 'Build box rest'],
       ['pw1', 'Paired rest'],
     ] as const) {
-      act(() => root.render(React.createElement(WorkspaceSidebar, props(id))))
+      act(() => {
+        inFront(id)
+        root.render(React.createElement(WorkspaceSidebar, props(id)))
+      })
       await settle()
       assert.ok(tree().includes(name), `${name}, opened, keeps its row while it is in front: ${tree()}`)
       for (const other of rested.filter((candidate) => candidate !== name))
         assert.ok(!tree().includes(other), `${other} still rests off the rail`)
     }
 
-    act(() => root.render(React.createElement(WorkspaceSidebar, props('w1'))))
+    act(() => {
+      inFront('w1')
+      root.render(React.createElement(WorkspaceSidebar, props('w1')))
+    })
     await settle()
     for (const name of rested) assert.ok(!tree().includes(name), `${name} leaves the rail once it is left`)
   } finally {

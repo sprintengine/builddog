@@ -80,6 +80,7 @@ import { useToastStore } from '../../store/toastStore'
 import { useWorkspaceStore } from '../../store/workspaceStore'
 import { test, vi } from 'vitest'
 import { installStudioLoopback } from '../../../../../tests/studio-chat-loopback'
+import { windowViewsOf } from '../../utils/windowViews.test-helper'
 
 test('AgentChatView', async () => {
   // Most of this suite reads static markup, which needs no DOM. The composer
@@ -1945,7 +1946,19 @@ test('AgentChatView', async () => {
     // The event helper builds a `CustomEvent` from the global; under jsdom the
     // window only accepts its own.
     anyGlobal.CustomEvent = dom.window.CustomEvent
-    useWorkspaceStore.setState({ activeWorkspaceId: 'ws-active' } as never)
+    // The active workspace is the record behind the window's active view.
+    const seeded = windowViewsOf(
+      [
+        { id: 'ws-active', agents: {} },
+        { id: 'ws-background', agents: {} },
+      ],
+      { active: 'ws-active' },
+    )
+    useWorkspaceStore.setState((state) => ({
+      workspaces: [...state.workspaces, ...seeded.workspaces],
+      chatViews: [...state.chatViews, ...seeded.chatViews],
+      activeChat: seeded.activeChat,
+    }))
     const toggled: string[] = []
     const entry = (workspaceId: string, focused = false): MountedChatView => ({
       workspaceId,

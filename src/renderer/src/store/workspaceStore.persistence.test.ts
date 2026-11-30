@@ -7,6 +7,12 @@ import { defaultAgent } from './slices/agentsSlice'
 import { normalizeWorkspaceForRegistry } from '../../../shared/workspace-registry'
 import { workspaceProjectRoot } from '../utils/workspaceWorktree'
 import { test } from 'vitest'
+import type { IJsonModel } from 'flexlayout-react'
+import { applyWorkspaceSyncEvent } from '../../../shared/workspace-sync'
+import { ownChatKey, ownChatView } from '../../../shared/chat-views.test-helper'
+import { splitRecordArrangement, waitingChatViewKey } from '../../../shared/chat-views'
+import type { LegacyWorkspace } from './slices/persistenceSlice'
+import { chatViewOfWorkspace, selectActiveWorkspaceId, windowChatView } from './windowChatViews'
 
 test('workspaceStore.persistence', async () => {
   type RegistryRecord = {
@@ -167,6 +173,23 @@ test('workspaceStore.persistence', async () => {
   assert.equal(coldLoadDiag.storageSource, 'localStorage')
   assert.equal(coldLoadDiag.classification, 'present')
   assert.equal(coldLoadDiag.hydratedWorkspaceCount, 1)
+  // Until main's registry arrives, the window holds the legacy key's chat by a
+  // view of its own; this Studio's id is not known yet, so the view waits.
+  {
+    const held = useWorkspaceStore.getState()
+    assert.deepEqual(
+      held.chatViews.map((view) => view.key),
+      [waitingChatViewKey(null, persistedWorkspace.id)],
+      "the legacy key's chat is held by a view",
+    )
+    assert.equal(held.activeChat, waitingChatViewKey(null, persistedWorkspace.id), 'and it is the active chat')
+    assert.equal(selectActiveWorkspaceId(held), persistedWorkspace.id, 'whose record is the legacy one')
+    assert.ok(
+      held.workspaceWindows.some((windowState) => windowState.chats.includes(held.activeChat!)),
+      'in a window',
+    )
+    assert.equal('layoutModel' in held.workspaces[0]!, false, 'the record keeps no arrangement')
+  }
 
   // The registry key is FROZEN: main owns the registry, so a workspace
   // mutation no longer rewrites sprintengine-workspaces. The key keeps its last
@@ -376,7 +399,8 @@ test('workspaceStore.persistence', async () => {
 
   const afterClear = useWorkspaceStore.getState()
   assert.equal(afterClear.workspaces.length, 0)
-  assert.equal(afterClear.activeWorkspaceId, null)
+  assert.equal(afterClear.activeChat, null)
+  assert.deepEqual(afterClear.chatViews, [], 'the removed chat’s view goes with it')
   assert.ok(afterClear.workspaceRegistryEmptyState, 'explicit empty intent record was recorded')
   assert.equal(afterClear.workspaceRegistryEmptyState!.reason, 'user_removed_all')
   assert.ok(
@@ -397,7 +421,8 @@ test('workspaceStore.persistence', async () => {
   // resurrected by recovery on reload.
   useWorkspaceStore.setState({
     workspaces: [persistedWorkspace],
-    activeWorkspaceId: persistedWorkspace.id,
+    chatViews: [windowChatView(ownChatView(persistedWorkspace.id))],
+    activeChat: ownChatKey(persistedWorkspace.id),
     workspaceRegistryEmptyState: null,
   })
   await new Promise<void>((resolve) => setTimeout(resolve, 50))
@@ -429,7 +454,8 @@ test('workspaceStore.persistence', async () => {
   }
   useWorkspaceStore.setState({
     workspaces: [],
-    activeWorkspaceId: null,
+    chatViews: [],
+    activeChat: null,
     workspaceRegistryEmptyState: afterForget.workspaceRegistryEmptyState,
   })
   await __workspaceStoreRunBackupRecoveryForTests()
@@ -465,7 +491,8 @@ test('workspaceStore.persistence', async () => {
   }
   useWorkspaceStore.setState({
     workspaces: [],
-    activeWorkspaceId: null,
+    chatViews: [],
+    activeChat: null,
     workspaceRegistryEmptyState: { reason: 'user_removed_all', updatedAt: new Date().toISOString() },
   })
   await __workspaceStoreRunBackupRecoveryForTests()
@@ -487,7 +514,8 @@ test('workspaceStore.persistence', async () => {
   diagnosticLog.length = 0
   useWorkspaceStore.setState({
     workspaces: [],
-    activeWorkspaceId: null,
+    chatViews: [],
+    activeChat: null,
     workspaceRegistryEmptyState: null,
     sidebarCollapsed: false,
     appSettings: {
@@ -612,7 +640,8 @@ test('workspaceStore.persistence', async () => {
   stored['sprintengine-app-settings'] = settingsWhileReading
   useWorkspaceStore.setState({
     workspaces: [persistedWorkspace],
-    activeWorkspaceId: persistedWorkspace.id,
+    chatViews: [windowChatView(ownChatView(persistedWorkspace.id))],
+    activeChat: ownChatKey(persistedWorkspace.id),
     workspaceRegistryEmptyState: null,
   })
   const raceTemplate: LayoutTemplate = {
@@ -637,8 +666,14 @@ test('workspaceStore.persistence', async () => {
     return legacy as AgentState
   })()
 
-  const seededRuntimeWorkspace: Workspace = {
+  // A legacy-key record carries its arrangement (`LegacyWorkspace`): what the
+  // one-time hydration offer hands main.
+  const legacyBase: LegacyWorkspace = {
     ...runtimeBaseWorkspace,
+    layoutModel: { global: {}, borders: [], layout: { type: 'row', children: [] } } as IJsonModel,
+  }
+  const seededRuntimeWorkspace: LegacyWorkspace = {
+    ...legacyBase,
     fileExplorerState: { expandedPaths: ['/Users/example/project/src', '/Users/example/project/docs'] },
     agents: {
       'conv-agent': {
@@ -652,7 +687,7 @@ test('workspaceStore.persistence', async () => {
 
   const partializedRuntime = JSON.parse(
     JSON.stringify(normalizeWorkspaceForPartialize(seededRuntimeWorkspace)),
-  ) as Workspace
+  ) as LegacyWorkspace
   assert.equal(
     partializedRuntime.agents['conv-agent']?.runtimeKind,
     'conversation',
@@ -685,7 +720,7 @@ test('workspaceStore.persistence', async () => {
   const partializedWorktree = JSON.parse(
     JSON.stringify(
       normalizeWorkspaceForPartialize({
-        ...runtimeBaseWorkspace,
+        ...legacyBase,
         worktree: { branch: 'spike/parser', baseRef: 'main' },
       }),
     ),
@@ -696,7 +731,7 @@ test('workspaceStore.persistence', async () => {
     'partialize + storage round-trip preserves the worktree marker',
   )
   const partializedNoWorktree = JSON.parse(
-    JSON.stringify(normalizeWorkspaceForPartialize({ ...runtimeBaseWorkspace, worktree: null })),
+    JSON.stringify(normalizeWorkspaceForPartialize({ ...legacyBase, worktree: null })),
   ) as Workspace
   assert.equal(
     partializedNoWorktree.worktree ?? undefined,
@@ -710,7 +745,7 @@ test('workspaceStore.persistence', async () => {
   const partializedWorktreeRepoRoot = JSON.parse(
     JSON.stringify(
       normalizeWorkspaceForPartialize({
-        ...runtimeBaseWorkspace,
+        ...legacyBase,
         worktree: { branch: 'agent/chat-a1b2', baseRef: 'HEAD', repoRoot: '/Users/example/project' },
       }),
     ),
@@ -723,7 +758,7 @@ test('workspaceStore.persistence', async () => {
   const partializedLegacyWorktree = JSON.parse(
     JSON.stringify(
       normalizeWorkspaceForPartialize({
-        ...runtimeBaseWorkspace,
+        ...legacyBase,
         worktree: { branch: 'spike/parser' },
       }),
     ),
@@ -789,7 +824,7 @@ test('workspaceStore.persistence', async () => {
       'the ordinary workspace beside them survives',
     )
     assert.notEqual(
-      rehydrated.activeWorkspaceId,
+      selectActiveWorkspaceId(rehydrated),
       'ws-host-late',
       'the active pointer does not dangle at a dropped host',
     )
@@ -934,40 +969,55 @@ test('workspaceStore.persistence', async () => {
       version: WORKSPACE_STORE_VERSION,
     })
     await useWorkspaceStore.persist.rehydrate()
-    const hydrated = useWorkspaceStore.getState().workspaces
-    const plain = hydrated.find((ws) => ws.id === 'ws-plain')
-    assert.ok(plain, 'the normal-shape row hydrates')
-    assert.equal(plain!.moduleState, undefined, 'merge never mints a bag for a row that had none')
-    const bagOnly = hydrated.find((ws) => ws.id === 'ws-bag-only')
-    assert.ok(bagOnly, 'the bag-carrying row hydrates')
+    // The bag is the chat's view's (`windowChatViews.ts`): the legacy key's
+    // rows are held by views until main's registry arrives.
+    const hydrated = useWorkspaceStore.getState()
+    const viewOf = (id: string) => hydrated.chatViews.find((view) => view.chatId === id)
+    assert.ok(
+      hydrated.workspaces.some((ws) => ws.id === 'ws-plain'),
+      'the normal-shape row hydrates',
+    )
+    assert.ok(viewOf('ws-plain'), 'with a view')
+    assert.equal(viewOf('ws-plain')!.moduleState, undefined, 'merge never mints a bag for a row that had none')
+    assert.ok(viewOf('ws-bag-only'), 'the bag-carrying row hydrates')
     assert.deepEqual(
-      bagOnly!.moduleState?.['weather-deck'],
+      viewOf('ws-bag-only')!.moduleState?.['weather-deck'],
       { lastCity: 'Dublin' },
       'a module bag entry hydrates verbatim',
     )
+    const layout = { global: {}, borders: [], layout: { type: 'row', children: [] } } as IJsonModel
+    const plain: LegacyWorkspace = { ...(persistedWorkspace as Workspace), id: 'ws-plain', layoutModel: layout }
+    const bagOnly: LegacyWorkspace = {
+      ...(persistedWorkspace as Workspace),
+      id: 'ws-bag-only',
+      layoutModel: layout,
+      moduleState: { 'weather-deck': { lastCity: 'Dublin' } },
+    }
 
-    // Partialize: durable entries persist verbatim; a workspace with no bag
-    // persists with none, so the registry does not grow a `{}` per row.
-    const partialized = normalizeWorkspaceForPartialize(bagOnly!)
+    // Partialize (the hydration offer): durable entries persist verbatim; a
+    // workspace with no bag persists with none, so the registry does not grow
+    // a `{}` per row.
+    const partialized = normalizeWorkspaceForPartialize(bagOnly)
     assert.deepEqual(
       partialized.moduleState,
       { 'weather-deck': { lastCity: 'Dublin' } },
       "partialize keeps a module's durable entry",
     )
-    const plainPartialized = normalizeWorkspaceForPartialize(plain!)
+    const plainPartialized = normalizeWorkspaceForPartialize(plain)
     assert.equal(
       plainPartialized.moduleState,
       undefined,
       'a workspace with no module state persists with no bag at all',
     )
 
-    // Workspace-sync round-trip: the bag rides Workspace whole-object sync like
-    // any sibling field — a created-workspace event delivers it intact.
-    const { applyWorkspaceSyncEvent } = await import('../../../shared/workspace-sync')
+    // Workspace-sync round-trip: the bag rides the created event's view, as
+    // the registry split it off the record, and lands intact.
+    const { record: bagRecord } = splitRecordArrangement(bagOnly)
     const syncResult = applyWorkspaceSyncEvent(
       {
         workspaces: [],
-        activeWorkspaceId: null,
+        chatViews: [],
+        activeChat: null,
         workspaceWindows: [],
         primaryWorkspaceWindowId: 'primary',
         lastAppliedWorkspaceSyncSequence: 0,
@@ -979,17 +1029,22 @@ test('workspaceStore.persistence', async () => {
         sequence: 1,
         createdAt: Date.now(),
         payload: {
-          workspace: bagOnly!,
+          workspace: bagRecord as Workspace,
+          view: { ...ownChatView('ws-bag-only'), moduleState: bagOnly.moduleState },
           windowId: 'primary',
-          insert: { kind: 'folder_head', folderPath: bagOnly!.folderPath },
+          insert: { kind: 'folder_head', folderPath: bagOnly.folderPath },
         },
       },
     )
     assert.equal(syncResult.status, 'applied', 'the created-workspace sync event applies')
-    const syncedWorkspace = syncResult.state.workspaces.find((ws) => ws.id === 'ws-bag-only')
+    assert.ok(
+      syncResult.state.workspaces.some((ws) => ws.id === 'ws-bag-only'),
+      'the record lands',
+    )
+    const syncedView = syncResult.state.chatViews.find((view) => view.chatId === 'ws-bag-only')
     assert.deepEqual(
-      syncedWorkspace?.moduleState,
-      bagOnly!.moduleState,
+      syncedView?.moduleState,
+      bagOnly.moduleState,
       'workspace-sync round-trips the module-state bag intact',
     )
   }
@@ -1008,7 +1063,7 @@ test('workspaceStore.persistence', async () => {
       'a module entry write on a known workspace reports stored',
     )
     assert.deepEqual(
-      useWorkspaceStore.getState().workspaces.find((ws) => ws.id === targetId)?.moduleState,
+      chatViewOfWorkspace(useWorkspaceStore.getState(), targetId)?.moduleState,
       { 'weather-deck': { lastCity: 'Cork' } },
       'the entry lands in the workspace bag',
     )
@@ -1018,7 +1073,7 @@ test('workspaceStore.persistence', async () => {
       'a null write removes the entry and reports stored',
     )
     assert.equal(
-      useWorkspaceStore.getState().workspaces.find((ws) => ws.id === targetId)?.moduleState,
+      chatViewOfWorkspace(useWorkspaceStore.getState(), targetId)?.moduleState,
       undefined,
       'removing the last entry drops the bag entirely',
     )

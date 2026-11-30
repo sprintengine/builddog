@@ -1,25 +1,28 @@
 import assert from 'node:assert/strict'
 
 import type { Workspace } from '../../../../shared/workspace'
+import type { LegacyWorkspace } from './persistenceSlice'
 import { dropRetiredModeWorkspaces, mapMigrationWorkspaces, normalizeWorkspaceForPartialize } from './normalizers'
 import { test } from 'vitest'
 
 test('normalizers', async () => {
-  const baseWorkspace = (overrides: Partial<Workspace> = {}): Workspace =>
+  // A record as the frozen legacy key holds it (arrangement and panels on it):
+  // what these normalizers read.
+  const baseWorkspace = (overrides: Partial<LegacyWorkspace> = {}): LegacyWorkspace =>
     ({
       id: 'ws-1',
       name: 'Test',
       folderPath: '/Users/example/project',
       folderMissing: false,
       mode: 'standard',
-      layoutModel: undefined as unknown as Workspace['layoutModel'],
+      layoutModel: undefined as unknown as LegacyWorkspace['layoutModel'],
       agents: {},
       worktreeState: undefined,
       editorState: { openFiles: [], activeFilePath: null },
       highlight: undefined,
       lastTerminalOutputAt: undefined,
       ...overrides,
-    }) as unknown as Workspace
+    }) as unknown as LegacyWorkspace
 
   // mapMigrationWorkspaces mutates the carrier in place, mapping each workspace.
   const carrier = { workspaces: [baseWorkspace({ id: 'a' }), baseWorkspace({ id: 'b' })] }
@@ -38,7 +41,7 @@ test('normalizers', async () => {
         { path: '/b.ts', name: 'b.ts', content: 'also stripped', isDirty: true },
       ],
       activeFilePath: '/a.ts',
-    } as unknown as Workspace['editorState'],
+    } as unknown as LegacyWorkspace['editorState'],
   })
   const cleaned = normalizeWorkspaceForPartialize(dirty)
   const cleanedFiles = cleaned.editorState?.openFiles ?? []
@@ -139,7 +142,7 @@ test('normalizers', async () => {
         activeScopeId: 'worktree-x',
         commitDraftsByScopeId: { 'worktree-x': 'WIP', main: '   ' },
       },
-    } as unknown as Partial<Workspace>) as unknown as Workspace,
+    } as unknown as Partial<LegacyWorkspace>),
   )
   assert.deepEqual(viewStateClean.backlogState, {
     selectedRelativePath: 'backlog/a.md',
@@ -159,7 +162,7 @@ test('normalizers', async () => {
     baseWorkspace({
       backlogState: { view: 'nope', sort: 'nope', search: 5, selectedRelativePath: '  ' },
       gitPanelState: { activeView: 'nope', activeScopeId: '', commitDraftsByScopeId: 'oops' },
-    } as unknown as Partial<Workspace>) as unknown as Workspace,
+    } as unknown as Partial<LegacyWorkspace>),
   )
   assert.deepEqual(malformedViewState.backlogState, {
     selectedRelativePath: null,

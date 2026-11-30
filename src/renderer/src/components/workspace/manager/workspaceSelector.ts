@@ -3,7 +3,6 @@
 
 import type { Workspace } from '../../../../../shared/workspace'
 import { workspaceLastUserMessageAt } from '../../../utils/workspaceRecency'
-import { isMeshConversationPane } from '../../../../../shared/tailnet-mesh'
 
 export type WorkspaceManagerWorkspaceCacheEntry = {
   source: Workspace
@@ -26,16 +25,10 @@ export function workspaceManagerWorkspaceFieldsEqual(left: Workspace, right: Wor
     left.hostId === right.hostId &&
     left.worktree === right.worktree &&
     left.templateId === right.templateId &&
-    // Not the layout itself: a tab click, a splitter drag and every tab
-    // selection write a new layoutModel, and nothing the manager or the
-    // sidebar renders reads more of it than which mesh panes it holds.
-    // Anything that needs the whole layout reads the store at the moment it
-    // acts (the sidebar's cross-workspace drop, the terminal kill paths).
-    layoutMeshSignature(left) === layoutMeshSignature(right) &&
+    // A chat's layout, pane, open files and module state are its view's
+    // (`windowChatViews.ts`), not the record's: what reads them selects the
+    // view (the sidebar's mesh panes, `selectMeshPanesByWorkspaceId`).
     left.worktreeState === right.worktreeState &&
-    left.editorState === right.editorState &&
-    left.fileExplorerState === right.fileExplorerState &&
-    left.moduleState === right.moduleState &&
     left.highlight === right.highlight &&
     left.createdAt === right.createdAt &&
     // The sidebar's ordering key: without it a chat kept its old place until
@@ -59,45 +52,8 @@ export function workspaceManagerWorkspaceFieldsEqual(left: Workspace, right: Wor
     // Sleep: Snooze and Wake write only this, and the sidebar files the row
     // under the Snoozed shelf from it. Without it a snoozed chat stayed in
     // the active list until something unrelated moved the projection.
-    left.snoozedUntil === right.snoozedUntil &&
-    // The pane column: open/closed, its tabs, the tab showing. Without it the
-    // projection handed back the cached workspace when the pane opened, so a
-    // value derived from `paneState` off this projection (the pane-open flag
-    // the card's right edge used to gate on) kept what it had at first render
-    // until an unrelated field moved.
-    left.paneState === right.paneState
+    left.snoozedUntil === right.snoozedUntil
   )
-}
-
-// Keyed by layout object: a layout is written whole and never mutated, so a
-// signature computed once holds for as long as that object lives.
-const meshSignatureByLayout = new WeakMap<object, string>()
-
-/**
- * The part of a layout the sidebar renders: its mesh panes (the machine
- * names on the row, and which workspace a remote session is attached to), in
- * layout order. A layout change that leaves these alone is invisible to every
- * consumer of this projection.
- */
-export function layoutMeshSignature(workspace: Pick<Workspace, 'layoutModel'>): string {
-  const model = workspace.layoutModel as { layout?: unknown; borders?: unknown } | undefined
-  if (!model || typeof model !== 'object') return ''
-  const cached = meshSignatureByLayout.get(model)
-  if (cached !== undefined) return cached
-  const parts: string[] = []
-  const walk = (node: unknown): void => {
-    if (!node || typeof node !== 'object') return
-    const record = node as { type?: unknown; component?: unknown; id?: unknown; config?: unknown; children?: unknown }
-    if (record.type === 'tab' && isMeshConversationPane(record.component)) {
-      parts.push(JSON.stringify([record.id ?? null, record.config ?? null]))
-    }
-    if (Array.isArray(record.children)) for (const child of record.children) walk(child)
-  }
-  walk(model.layout)
-  if (Array.isArray(model.borders)) for (const border of model.borders) walk(border)
-  const signature = parts.join('\n')
-  meshSignatureByLayout.set(model, signature)
-  return signature
 }
 
 export function selectWorkspaceManagerWorkspaces(workspaces: Workspace[]): Workspace[] {

@@ -1,8 +1,11 @@
 import assert from 'node:assert/strict'
 
 import type { IJsonModel } from 'flexlayout-react'
-import type { LayoutTemplate, Workspace } from '../../../../shared/workspace'
+import type { LayoutTemplate, Workspace, WorkspacePaneState, WorkspaceWindowState } from '../../../../shared/workspace'
+import type { ChatView } from '../../../../shared/chat-views'
+import { ownChatView } from '../../../../shared/chat-views.test-helper'
 import { useWorkspaceStore } from '../workspaceStore'
+import { chatViewOfWorkspace, windowChatView } from '../windowChatViews'
 import {
   createLayoutSlice,
   healRetiredRailLayout,
@@ -135,13 +138,12 @@ test('layoutSlice', async () => {
   assert.equal(modelContainsComponent(stripped, 'settings'), false)
   assert.equal(modelContainsComponent(stripped, 'editor'), true)
 
+  // A chat's layout is its view's (`windowChatViews.ts`): the record names
+  // the chat, its view holds the layout.
   const carrier = {
-    workspaces: [
-      {
-        id: 'carrier-workspace',
-        layoutModel: standardTemplate.layout,
-      } as Workspace,
-    ],
+    workspaces: [{ id: 'carrier-workspace' } as Workspace],
+    chatViews: [windowChatView(ownChatView('carrier-workspace', standardTemplate.layout))],
+    workspaceWindows: [] as WorkspaceWindowState[],
   }
   // The layout a drag leaves behind: updateLayout writes it through, on the bare
   // carrier and through the real store alike.
@@ -162,14 +164,11 @@ test('layoutSlice', async () => {
   }
   const layoutSlice = createLayoutSlice((mutator) => mutator(carrier))
   layoutSlice.updateLayout('carrier-workspace', draggedLayout)
-  assert.deepEqual(carrier.workspaces[0].layoutModel, draggedLayout)
+  assert.deepEqual(carrier.chatViews[0].layoutModel, draggedLayout)
 
   const workspaceId = useWorkspaceStore.getState().addWorkspace(standardTemplate, { name: 'Layout Workspace' })
   useWorkspaceStore.getState().updateLayout(workspaceId, draggedLayout)
-  assert.deepEqual(
-    useWorkspaceStore.getState().workspaces.find((workspace) => workspace.id === workspaceId)?.layoutModel,
-    draggedLayout,
-  )
+  assert.deepEqual(chatViewOfWorkspace(useWorkspaceStore.getState(), workspaceId)?.layoutModel, draggedLayout)
 
   // The rail-to-pane heal (store v73 Files/Git, v74 Backlog): a persisted layout
   // that still docks a retired rail tab loses it, and the surface comes back as
@@ -195,11 +194,10 @@ test('layoutSlice', async () => {
         ],
       },
     }
-    const withPane = {
-      id: 'heal-ws',
-      layoutModel: railLayout,
-      paneState: { open: false, activeTabId: 'f', tabs: [{ id: 'f', kind: 'files' }] },
-    } as unknown as Workspace
+    const withPane: ChatView = {
+      ...ownChatView('heal-ws', railLayout),
+      paneState: { open: false, activeTabId: 'f', tabs: [{ id: 'f', kind: 'files' }] } as unknown as WorkspacePaneState,
+    }
     const healed = healRetiredRailLayout(withPane)
     assert.notEqual(healed, withPane)
     assert.equal(modelContainsComponent(healed.layoutModel, 'backlog'), false, 'the rail tab is stripped')
@@ -212,7 +210,7 @@ test('layoutSlice', async () => {
     assert.equal(healed.paneState?.activeTabId, healed.paneState?.tabs[1].id)
     assert.equal(healRetiredRailLayout(healed), healed, 'idempotent and reference-preserving once healed')
 
-    const paneless = { id: 'heal-ws-2', layoutModel: railLayout } as unknown as Workspace
+    const paneless = ownChatView('heal-ws-2', railLayout)
     const seeded = healRetiredRailLayout(paneless)
     assert.deepEqual(
       seeded.paneState?.tabs.map((tab) => tab.kind),
@@ -226,10 +224,11 @@ test('layoutSlice', async () => {
     // An empty root tabset — what FlexLayout persists after the last tab closes —
     // was never stripped, so the heal hands the same record back; otherwise every
     // registry snapshot would write the layout back to main again.
-    const emptyTabset = {
-      id: 'heal-ws-3',
-      layoutModel: { global: {}, borders: [], layout: { type: 'tabset', children: [] } },
-    } as unknown as Workspace
+    const emptyTabset = ownChatView('heal-ws-3', {
+      global: {},
+      borders: [],
+      layout: { type: 'tabset', children: [] },
+    } as IJsonModel)
     assert.equal(healRetiredRailLayout(emptyTabset), emptyTabset)
     assert.equal(stripRetiredRailTabsFromLayout(emptyTabset.layoutModel), emptyTabset.layoutModel)
   }

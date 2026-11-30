@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict'
 import { test } from 'vitest'
 
-import type { Workspace, WorkspacePaneState } from '../../../../shared/workspace'
+import type { WorkspacePaneState } from '../../../../shared/workspace'
+import { paneCarrier } from './workspacePaneSlice.test-helper'
 import { createWorkspacePaneSlice, normalizeWorkspacePaneState } from './workspacePaneSlice'
 
 // A Diff tab carries the diff tour its viewer has open and an agent's waiting
@@ -9,10 +10,9 @@ import { createWorkspacePaneSlice, normalizeWorkspacePaneState } from './workspa
 // those writers knows about tours — so neither may lose them.
 
 function carrierWith(paneState: WorkspacePaneState) {
-  const workspace = { id: 'ws-tour', paneState } as unknown as Workspace
-  const carrier = { workspaces: [workspace] }
+  const carrier = paneCarrier('ws-tour', paneState)
   const slice = createWorkspacePaneSlice((mutator) => mutator(carrier))
-  return { slice, tab: () => carrier.workspaces[0].paneState!.tabs[0] }
+  return { slice, tab: () => carrier.chatViews[0].paneState!.tabs[0] }
 }
 
 test('retargeting a Diff tab keeps the tour it has open and a waiting offer', () => {

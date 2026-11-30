@@ -1,3 +1,4 @@
+import { chatViewOfWorkspace } from '../store/windowChatViews'
 import { useWorkspaceStore } from '../store/workspaceStore'
 import { revealAgentTab, type AgentTabRevealTarget } from './modelRegistry'
 
@@ -33,8 +34,13 @@ export function revealAgentTerminalTab(
   // rail cannot navigate back to.
   const activateWorkspace = options.activateWorkspace ?? true
   return revealAgentTab(target, {
-    getWorkspace: (workspaceId) =>
-      useWorkspaceStore.getState().workspaces.find((candidate) => candidate.id === workspaceId) ?? null,
+    // The record's agents, and the layout of its chat's view.
+    getWorkspace: (workspaceId) => {
+      const state = useWorkspaceStore.getState()
+      const workspace = state.workspaces.find((candidate) => candidate.id === workspaceId)
+      const view = chatViewOfWorkspace(state, workspaceId)
+      return workspace && view ? { id: workspace.id, agents: workspace.agents, layoutModel: view.layoutModel } : null
+    },
     setActiveWorkspace: (workspaceId) => {
       if (!activateWorkspace) return
       useWorkspaceStore.getState().setActiveWorkspace(workspaceId)

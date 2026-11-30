@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict'
 
 import type { TerminalSessionSnapshot } from '../../../../shared/electron-api'
-import type { LayoutTemplate, Workspace } from '../../../../shared/workspace'
+import type { LayoutTemplate, Workspace, WorkspaceWindowState } from '../../../../shared/workspace'
+import { ownChatKey, ownChatView } from '../../../../shared/chat-views.test-helper'
+import { windowChatView, type WindowChatView } from '../windowChatViews'
 import { getEditorBuffer } from '../../utils/editorBuffers'
 import { useWorkspaceStore } from '../workspaceStore'
 import {
@@ -136,7 +138,7 @@ test('agentsSlice', async () => {
     undefined,
   )
 
-  const carrier: { workspaces: Workspace[] } = {
+  const carrier: { workspaces: Workspace[]; chatViews: WindowChatView[]; workspaceWindows: WorkspaceWindowState[] } = {
     workspaces: [
       {
         id: 'ws-direct',
@@ -145,10 +147,25 @@ test('agentsSlice', async () => {
         folderPath: null,
         templateId: 'agents-slice-standard',
         agents: {},
-        layoutModel: standardTemplate.layout,
         worktreeState: defaultWorkspaceWorktreeState(),
-        editorState: defaultEditorState(),
         createdAt: 1,
+      },
+    ],
+    // The chat's layout and open files are its view's (`windowChatViews.ts`).
+    chatViews: [
+      windowChatView(ownChatView('ws-direct', standardTemplate.layout), { editorState: defaultEditorState() }),
+    ],
+    workspaceWindows: [
+      {
+        id: 'primary',
+        kind: 'primary',
+        chats: [ownChatKey('ws-direct')],
+        activeChat: ownChatKey('ws-direct'),
+        bounds: null,
+        isMaximized: false,
+        displayId: null,
+        createdAt: 1,
+        lastFocusedAt: 1,
       },
     ],
   }
@@ -176,13 +193,13 @@ test('agentsSlice', async () => {
   directSlice.openFile('ws-direct', '/tmp/agent.ts', 'agent.ts', 'const agent = true')
   directSlice.updateFileContent('ws-direct', '/tmp/agent.ts', 'const agent = false')
   assert.equal(getEditorBuffer('ws-direct', '/tmp/agent.ts'), 'const agent = false')
-  assert.equal(carrier.workspaces[0].editorState?.openFiles[0]?.isDirty, true)
+  assert.equal(carrier.chatViews[0].editorState?.openFiles[0]?.isDirty, true)
   directSlice.markFileClean('ws-direct', '/tmp/agent.ts')
-  assert.equal(carrier.workspaces[0].editorState?.openFiles[0]?.isDirty, false)
+  assert.equal(carrier.chatViews[0].editorState?.openFiles[0]?.isDirty, false)
   directSlice.remapOpenFiles('ws-direct', '/tmp', '/var/tmp')
-  assert.equal(carrier.workspaces[0].editorState?.activeFilePath, '/var/tmp/agent.ts')
+  assert.equal(carrier.chatViews[0].editorState?.activeFilePath, '/var/tmp/agent.ts')
   directSlice.removeOpenFilesForPath('ws-direct', '/var/tmp')
-  assert.deepEqual(carrier.workspaces[0].editorState?.openFiles, [])
+  assert.deepEqual(carrier.chatViews[0].editorState?.openFiles, [])
 
   carrier.workspaces[0].agents['live-agent'] = {
     ...defaultAgent('live-agent'),

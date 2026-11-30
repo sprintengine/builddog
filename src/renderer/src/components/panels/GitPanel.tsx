@@ -1,3 +1,4 @@
+import { chatViewOfWorkspace } from '../../store/windowChatViews'
 import React, { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type JSX } from 'react'
 import { useWorkspaceStore } from '../../store/workspaceStore'
 import { useGitStatus } from '../../hooks/useGitStatus'
@@ -354,7 +355,7 @@ export default function GitPanel({ workspaceId }: { workspaceId: string }) {
   // and per-scope commit drafts restore after a reload/restart. Read via getState
   // (not a subscription) so it does not re-render the panel on later writes.
   const initialGitPanelState = useMemo(
-    () => useWorkspaceStore.getState().workspaces.find((w) => w.id === workspaceId)?.gitPanelState ?? null,
+    () => chatViewOfWorkspace(useWorkspaceStore.getState(), workspaceId)?.gitPanelState ?? null,
     [workspaceId],
   )
   const [scopeOptions, setScopeOptions] = useState<GitScopeOption[]>([])
@@ -527,7 +528,7 @@ export default function GitPanel({ workspaceId }: { workspaceId: string }) {
   // state undefined; a no-op mount write would defeat that).
   useEffect(() => {
     const isDefault = activeView === 'changes' && activeScopeId === 'main'
-    const hasRecord = Boolean(useWorkspaceStore.getState().workspaces.find((w) => w.id === workspaceId)?.gitPanelState)
+    const hasRecord = Boolean(chatViewOfWorkspace(useWorkspaceStore.getState(), workspaceId)?.gitPanelState)
     if (isDefault && !hasRecord) return
     setGitPanelState(workspaceId, { activeView, activeScopeId })
   }, [activeView, activeScopeId, workspaceId, setGitPanelState])
@@ -560,7 +561,7 @@ export default function GitPanel({ workspaceId }: { workspaceId: string }) {
     }
     setGitCommitDraft(workspaceId, draftScopeRef.current, commitMessage.get())
     const incoming =
-      useWorkspaceStore.getState().workspaces.find((w) => w.id === workspaceId)?.gitPanelState?.commitDraftsByScopeId[
+      chatViewOfWorkspace(useWorkspaceStore.getState(), workspaceId)?.gitPanelState?.commitDraftsByScopeId[
         activeScopeId
       ] ?? ''
     commitMessage.set(incoming)

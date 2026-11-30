@@ -3,6 +3,8 @@ import assert from 'node:assert/strict'
 import type { Workspace, WorkspaceWindowState } from '../../../shared/workspace'
 import type { WorkspaceSyncEvent } from '../../../shared/workspace-sync'
 import { test } from 'vitest'
+import { ownChatKey, ownChatView } from '../../../shared/chat-views.test-helper'
+import { selectActiveWorkspaceId, windowChatView } from './windowChatViews'
 
 test('workspaceStore.activeSync', async () => {
   // Production-faithful regression test for the active-workspace sync event path.
@@ -40,6 +42,35 @@ test('workspaceStore.activeSync', async () => {
   const workspaceSyncApiMock = {
     workspaceSyncDispatch: (command: unknown) => {
       dispatchCalls.push(command)
+      // An open is answered as main answers it: the view it made, applied.
+      const asked = command as { type: string; payload: Record<string, unknown> }
+      if (asked.type === 'chat_view.open') {
+        const chat = asked.payload.chat as { chatId: string; route: string | null }
+        if (chat.chatId === 'ssh-gone')
+          return Promise.resolve({ ok: false as const, reason: 'no_chat_record', message: 'removed' })
+        return Promise.resolve({
+          ok: true as const,
+          event: {
+            id: 'workspace-sync-4',
+            type: 'chat_view.opened' as const,
+            sourceWindowId: 'A',
+            sequence: 4,
+            createdAt: 4_000,
+            payload: {
+              view: {
+                key: `waiting:${chat.route}|${chat.chatId}`,
+                chatId: chat.chatId,
+                route: chat.route,
+                environmentId: null,
+                layoutModel: { global: {}, layout: { type: 'row', children: [] } },
+                layoutEditedAt: 0,
+              },
+              windowId: asked.payload.windowId as string,
+              activate: true,
+            },
+          },
+        })
+      }
       // Reject like an unseeded main service so the user-action path falls back to
       // local-only without applying an accepted event; the write under test then
       // comes purely from the local store mutation.
@@ -48,7 +79,7 @@ test('workspaceStore.activeSync', async () => {
     workspaceSyncGetSnapshot: () =>
       Promise.resolve({
         sequence: 0,
-        state: { workspaces: [], activeWorkspaceId: null, primaryWorkspaceWindowId: 'A', workspaceWindows: [] },
+        state: { workspaces: [], chatViews: [], activeChat: null, primaryWorkspaceWindowId: 'A', workspaceWindows: [] },
       }),
     workspaceSyncGetEventsAfter: () => Promise.resolve([]),
     onWorkspaceSyncEvent: (cb: (event: WorkspaceSyncEvent) => void) => {
@@ -90,8 +121,8 @@ test('workspaceStore.activeSync', async () => {
     return {
       id,
       kind: id === 'A' ? 'primary' : 'detached',
-      workspaceIds,
-      activeWorkspaceId,
+      chats: workspaceIds.map(ownChatKey),
+      activeChat: activeWorkspaceId === null ? null : ownChatKey(activeWorkspaceId),
       bounds: null,
       isMaximized: false,
       displayId: null,
@@ -103,7 +134,8 @@ test('workspaceStore.activeSync', async () => {
   function seedTwoWindows(): void {
     useWorkspaceStore.setState({
       workspaces: [workspace('wsA1'), workspace('wsA2'), workspace('wsB1'), workspace('wsB2')],
-      activeWorkspaceId: 'wsA1',
+      chatViews: ['wsA1', 'wsA2', 'wsB1', 'wsB2'].map((id) => windowChatView(ownChatView(id))),
+      activeChat: ownChatKey('wsA1'),
       primaryWorkspaceWindowId: 'A',
       workspaceWindows: [windowState('A', ['wsA1', 'wsA2'], 'wsA1'), windowState('B', ['wsB1', 'wsB2'], 'wsB1')],
       workspaceRegistryEmptyState: null,
@@ -122,7 +154,7 @@ test('workspaceStore.activeSync', async () => {
       sourceWindowId: windowId,
       sequence,
       createdAt: 1_000 + sequence,
-      payload: { windowId, workspaceId },
+      payload: { windowId, chat: ownChatKey(workspaceId) },
     }
   }
 
@@ -144,18 +176,18 @@ test('workspaceStore.activeSync', async () => {
   )
   const afterForeign = useWorkspaceStore.getState()
   assert.equal(
-    afterForeign.activeWorkspaceId,
-    'wsA1',
+    afterForeign.activeChat,
+    ownChatKey('wsA1'),
     "current window's global active workspace is not flipped by a foreign event",
   )
   assert.equal(
-    afterForeign.workspaceWindows.find((w) => w.id === 'B')?.activeWorkspaceId,
-    'wsB2',
+    afterForeign.workspaceWindows.find((w) => w.id === 'B')?.activeChat,
+    ownChatKey('wsB2'),
     "the targeted window's active workspace record is updated in memory",
   )
   assert.equal(
-    afterForeign.workspaceWindows.find((w) => w.id === 'A')?.activeWorkspaceId,
-    'wsA1',
+    afterForeign.workspaceWindows.find((w) => w.id === 'A')?.activeChat,
+    ownChatKey('wsA1'),
     "this renderer's own window active workspace is untouched",
   )
   console.log('workspaceStore.activeSync.test.ts: foreign broadcast does not echo or flip — ok')
@@ -173,10 +205,14 @@ test('workspaceStore.activeSync', async () => {
     'applying an imported event for the current window is also suppressed from persistence',
   )
   const afterCurrent = useWorkspaceStore.getState()
-  assert.equal(afterCurrent.activeWorkspaceId, 'wsA2', 'current-window imported event updates global active in memory')
   assert.equal(
-    afterCurrent.workspaceWindows.find((w) => w.id === 'A')?.activeWorkspaceId,
-    'wsA2',
+    afterCurrent.activeChat,
+    ownChatKey('wsA2'),
+    'current-window imported event updates global active in memory',
+  )
+  assert.equal(
+    afterCurrent.workspaceWindows.find((w) => w.id === 'A')?.activeChat,
+    ownChatKey('wsA2'),
     'current-window imported event updates its window record',
   )
   console.log('workspaceStore.activeSync.test.ts: current-window broadcast applies without persist echo — ok')
@@ -204,7 +240,8 @@ test('workspaceStore.activeSync', async () => {
     dispatchesBefore + 1,
     'a user-initiated active selection dispatches set_active once',
   )
-  assert.equal(useWorkspaceStore.getState().activeWorkspaceId, 'wsA2')
+  assert.equal(useWorkspaceStore.getState().activeChat, ownChatKey('wsA2'))
+  assert.equal(selectActiveWorkspaceId(useWorkspaceStore.getState()), 'wsA2')
   console.log('workspaceStore.activeSync.test.ts: user selection persists and dispatches — ok')
 
   // ── CASE 4 ────────────────────────────────────────────────────────────────
@@ -246,8 +283,8 @@ test('workspaceStore.activeSync', async () => {
     'the frozen registry key is byte-identical after an import followed by a settings write',
   )
   assert.equal(
-    useWorkspaceStore.getState().workspaceWindows.find((w) => w.id === 'B')?.activeWorkspaceId,
-    'wsB2',
+    useWorkspaceStore.getState().workspaceWindows.find((w) => w.id === 'B')?.activeChat,
+    ownChatKey('wsB2'),
     'the imported event still applied to the in-memory mirror',
   )
   console.log('workspaceStore.activeSync.test.ts: no registry write can carry an imported event — ok')
@@ -279,6 +316,7 @@ test('workspaceStore.activeSync', async () => {
       (registryCommands[0]!.payload.editedAt as number) >= stampedAfter,
     'the layout command is stamped at the gesture — layout is renderer-authored, main-persisted',
   )
+  assert.equal(registryCommands[0]!.payload.chat, ownChatKey('wsA1'), 'the layout is the view’s, by its key')
   assert.equal(registryCommands[1]!.payload.workspaceId, 'wsA2')
 
   // The optimistic apply still happened locally; main's answer reconciles it.
@@ -288,6 +326,68 @@ test('workspaceStore.activeSync', async () => {
     false,
   )
   console.log('workspaceStore.activeSync.test.ts: registry edits dispatch stamped commands — ok')
+
+  // ── CASE 7 ────────────────────────────────────────────────────────────────
+  // A chat with no view (an SSH machine's copy kept for no window) opens: the
+  // window asks the registry to open it, once, and shows it when the answer
+  // lands; selecting it never blanks what the window shows meanwhile.
+  seedTwoWindows()
+  useWorkspaceStore.setState((state) => ({
+    workspaces: [
+      ...state.workspaces,
+      { ...workspace('ssh-1'), environment: { kind: 'ssh', id: 'box1', label: 'build-box' } } as Workspace,
+    ],
+  }))
+  const beforeOpen = dispatchCalls.length
+  useWorkspaceStore.getState().setActiveWorkspace('ssh-1')
+  assert.equal(useWorkspaceStore.getState().activeChat, ownChatKey('wsA1'), 'the window is not blanked meanwhile')
+  const opened = await useWorkspaceStore.getState().openWorkspaceInWindow('A', 'ssh-1')
+  assert.equal(opened, true, 'it reports opened once its view is in the window')
+  const opens = (dispatchCalls.slice(beforeOpen) as Array<{ type: string; payload: Record<string, unknown> }>).filter(
+    (command) => command.type === 'chat_view.open',
+  )
+  assert.equal(opens.length, 1, 'one gesture asks once')
+  assert.deepEqual(opens[0]!.payload, {
+    chat: { chatId: 'ssh-1', route: 'ssh:box1', environmentId: null },
+    windowId: 'A',
+    activate: true,
+  })
+  const windowA = useWorkspaceStore.getState().workspaceWindows.find((w) => w.id === 'A')!
+  assert.ok(windowA.chats.includes('waiting:ssh:box1|ssh-1'))
+  assert.equal(windowA.activeChat, 'waiting:ssh:box1|ssh-1')
+  assert.equal(selectActiveWorkspaceId(useWorkspaceStore.getState()), 'ssh-1')
+  console.log('workspaceStore.activeSync.test.ts: a chat with no view opens through the registry — ok')
+
+  // ── CASE 8 (R2-2) ─────────────────────────────────────────────────────────
+  // Window B opens the same chat: the registry moves its view there. This
+  // window (A) no longer holds it, so it shows its own window's active chat.
+  const openedView = useWorkspaceStore.getState().chatViews.find((view) => view.key === 'waiting:ssh:box1|ssh-1')!
+  emitBroadcast({
+    id: 'workspace-sync-5',
+    type: 'chat_view.opened',
+    sourceWindowId: 'B',
+    sequence: 5,
+    createdAt: 5_000,
+    payload: { view: openedView, windowId: 'B', activate: true },
+  })
+  await new Promise<void>((resolve) => setTimeout(resolve, 10))
+  const afterMove = useWorkspaceStore.getState()
+  const ownWindow = afterMove.workspaceWindows.find((w) => w.id === 'A')!
+  assert.equal(ownWindow.chats.includes('waiting:ssh:box1|ssh-1'), false, 'the view left this window')
+  assert.ok(afterMove.activeChat && ownWindow.chats.includes(afterMove.activeChat), 'its active chat is one it holds')
+  assert.equal(afterMove.activeChat, ownWindow.activeChat)
+  console.log('workspaceStore.activeSync.test.ts: an open elsewhere leaves this window on a chat it holds — ok')
+
+  // ── CASE 9 (R2-5) ─────────────────────────────────────────────────────────
+  // An open the registry refuses (the chat went meanwhile) is not an open.
+  useWorkspaceStore.setState((state) => ({
+    workspaces: [
+      ...state.workspaces,
+      { ...workspace('ssh-gone'), environment: { kind: 'ssh', id: 'box1', label: 'build-box' } } as Workspace,
+    ],
+  }))
+  assert.equal(await useWorkspaceStore.getState().openWorkspaceInWindow('A', 'ssh-gone'), false)
+  console.log('workspaceStore.activeSync.test.ts: a refused open says it did not open — ok')
 
   console.log('workspaceStore.activeSync.test.ts: ok')
 })

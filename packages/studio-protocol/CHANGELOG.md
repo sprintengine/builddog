@@ -2,6 +2,39 @@
 
 ## Unreleased
 
+### Changed (a window holds chats by view; `workspace-sync` is now `workspace-sync-views`)
+
+- The owner's workspace registry keeps how a window arranges each chat as a
+  view at the chat's address (`<environmentId>:<chatId>`, or a waiting key
+  for a machine whose id is not known yet). `workspaceSync.snapshot`'s state
+  carries `chatViews` and `activeChat`; a window lists `chats` and its
+  `activeChat`, where it listed `workspaceIds` and `activeWorkspaceId`.
+  Records no longer carry `layoutModel`, `paneState`, `moduleState` or the
+  window-only panel states. `workspace_window.set_active` and
+  `workspace.move_to_window` name a `chat`, `workspace.update_layout` names a
+  `chat`, and `workspace_window.closed` carries `movedChats`. A
+  `workspace.created` command may still carry an arrangement (a create queued
+  before this change): its event carries the record without it and the
+  chat's `view`, or null for a copy no window asked for. New: `chat_view.place
+{route, environmentId}` gives every view waiting on that route its address,
+  and `chat_view.forget {route}` takes a forgotten machine's views out.
+  `chat_view.open {chat, windowId, activate}` opens a chat in a window by its
+  address (`chat` names `chatId`, `route` and `environmentId`, null while it
+  waits): the registry makes its view, with an empty layout, when there is
+  none, and its `chat_view.opened` event carries that `view`. It is refused
+  for a chat no record stands for (`no_chat_record`) and for a window the
+  registry does not know (`unknown_window`) unless `newWindow` says the open
+  makes it. `chat_view.placed` carries `becomes` (each changed key's address,
+  and whether its view is the one kept) and the kept `views`. A
+  `workspace.removed` event carries `droppedChats`, the views that went with
+  the record.
+- Not additive, so the capability is renamed: a BuildDog advertises
+  `workspace-sync-views` and no longer `workspace-sync`. A desktop does not
+  follow the registry of a BuildDog on the other side of the change (an SSH
+  machine's server a desktop started is updated to the desktop's version
+  before it is followed, as before); nothing else it serves is refused, and
+  `STUDIO_PROTOCOL_VERSION` stays 1.
+
 ### Changed (where a client that is not an owner starts or writes, and where a schedule runs)
 
 - A connection held to the folders Studio knows reads in Studio's own stores

@@ -23,6 +23,7 @@ export type RecordTableName =
   | 'file_views'
   | 'extension_approvals'
   | 'pull_requests'
+  | 'chat_views'
 
 export type RecordRow = { id: string; body: string }
 

@@ -2,6 +2,7 @@ import React, { useEffect } from 'react'
 
 import { useNarrowViewport } from '../../../hooks/useNarrowViewport'
 import { useWorkspaceStore } from '../../../store/workspaceStore'
+import { chatViewOfWorkspace } from '../../../store/windowChatViews'
 import type { WorkspaceId } from '../../../../../shared/workspace'
 import { WorkspaceAsideColumn } from '../workspaceAsideColumn'
 import WorkspacePane from './WorkspacePane'
@@ -54,7 +55,7 @@ function floatAgentOpen(
   request: { url: string | null; tabId: string | null; floatingTabId: string | null },
 ): void {
   const store = useWorkspaceStore.getState()
-  const pane = store.workspaces.find((w) => w.id === workspaceId)?.paneState
+  const pane = chatViewOfWorkspace(store, workspaceId)?.paneState
   if (request.floatingTabId) {
     if (!request.tabId && request.url)
       store.openPaneTab(workspaceId, { kind: 'browser', url: rewriteUnroutableHost(request.url), activate: false })
@@ -82,7 +83,7 @@ function floatAgentOpen(
 
 /** The pane's front tab when it is a browser, else null. */
 function activeBrowserTabId(workspaceId: WorkspaceId): string | null {
-  const pane = useWorkspaceStore.getState().workspaces.find((w) => w.id === workspaceId)?.paneState
+  const pane = chatViewOfWorkspace(useWorkspaceStore.getState(), workspaceId)?.paneState
   const active = pane?.tabs.find((tab) => tab.id === pane.activeTabId)
   return active?.kind === 'browser' ? active.id : null
 }
@@ -105,21 +106,18 @@ export function WorkspacePaneColumn({
   // Too narrow for two columns, the panel floats over the chat.
   const narrow = useNarrowViewport()
   const activeOpen =
-    useWorkspaceStore((s) => s.workspaces.find((w) => w.id === activeWorkspaceId)?.paneState?.open ?? false) &&
-    !suppressed
+    useWorkspaceStore((s) => chatViewOfWorkspace(s, activeWorkspaceId)?.paneState?.open ?? false) && !suppressed
   // A floating player paints outside the column, so a collapsed column must
   // stay interactive for it (WorkspaceAsideColumn.keepInteractive); the pane
   // marks its own clipped chrome inert instead.
   const activeFloating = useWorkspaceStore(
-    (s) => s.workspaces.find((w) => w.id === activeWorkspaceId)?.paneState?.tabs.some((tab) => tab.floating) ?? false,
+    (s) => chatViewOfWorkspace(s, activeWorkspaceId)?.paneState?.tabs.some((tab) => tab.floating) ?? false,
   )
   // Ids with something to keep alive: a workspace with no tabs has nothing to
   // retain and mounts only while it is the active one.
   const mountedIds = useWorkspaceStore((s) =>
     renderedWorkspaceIds
-      .filter(
-        (id) => id === activeWorkspaceId || (s.workspaces.find((w) => w.id === id)?.paneState?.tabs.length ?? 0) > 0,
-      )
+      .filter((id) => id === activeWorkspaceId || (chatViewOfWorkspace(s, id)?.paneState?.tabs.length ?? 0) > 0)
       .join('\n'),
   )
   const ids = mountedIds ? mountedIds.split('\n') : []
@@ -139,7 +137,7 @@ export function WorkspacePaneColumn({
       window.api.onBrowserOpenRequest(({ workspaceId, url, tabId }) => {
         if (workspaceId !== activeWorkspaceId) return
         const store = useWorkspaceStore.getState()
-        const pane = store.workspaces.find((w) => w.id === workspaceId)?.paneState
+        const pane = chatViewOfWorkspace(store, workspaceId)?.paneState
         // A floating tab is already in view. Re-opening the pane on top of it
         // would put the same page on screen twice and take back the width the
         // person floated it to reclaim.
@@ -174,7 +172,7 @@ export function WorkspacePaneColumn({
   useEffect(
     () =>
       window.api.onBrowserCloseRequest?.(({ workspaceId, tabId }) => {
-        const pane = useWorkspaceStore.getState().workspaces.find((w) => w.id === workspaceId)?.paneState
+        const pane = chatViewOfWorkspace(useWorkspaceStore.getState(), workspaceId)?.paneState
         const tab = pane?.tabs.find((candidate) => candidate.id === tabId)
         if (tab) closePaneTabAndItsTerminal(workspaceId, tab)
       }),
@@ -238,7 +236,7 @@ export function WorkspacePaneColumn({
       window.api.onTourRevealRequest(({ requestId, workspaceId, tourId }) => {
         if (workspaceId !== activeWorkspaceId) return
         const store = useWorkspaceStore.getState()
-        const pane = store.workspaces.find((w) => w.id === workspaceId)?.paneState
+        const pane = chatViewOfWorkspace(store, workspaceId)?.paneState
         const existing = pane?.tabs.find((tab) => tab.kind === 'diff')
         const opened = store.openPaneTab(workspaceId, {
           kind: 'diff',

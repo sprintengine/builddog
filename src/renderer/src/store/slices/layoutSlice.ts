@@ -1,7 +1,8 @@
 import type { IJsonModel } from 'flexlayout-react'
 import { adoptLegacyBacklogTab, dropRetiredPaneTabs, paneStateFromLegacyLayout } from './workspacePaneSlice'
 import { workspaceSyncClient } from '../workspaceSyncClient'
-import type { Workspace, WorkspaceId } from '../../../../shared/workspace'
+import type { Workspace, WorkspaceId, WorkspacePaneState, WorkspaceWindowState } from '../../../../shared/workspace'
+import { chatViewOfWorkspace, type WindowChatView } from '../windowChatViews'
 
 export function modelContainsComponent(value: unknown, component: string): boolean {
   if (!value) return false
@@ -130,7 +131,7 @@ export function stripRetiredModuleTabsFromLayout(layoutModel: unknown): unknown 
  * and hands the renderer records that never pass the persist ladder, so the
  * versioned rungs alone would miss them.
  */
-export function healRetiredRailLayout(ws: Workspace): Workspace {
+export function healRetiredRailLayout<T extends { layoutModel: IJsonModel; paneState?: WorkspacePaneState }>(ws: T): T {
   const paneState = ws.paneState
     ? dropRetiredPaneTabs(adoptLegacyBacklogTab(ws.layoutModel, ws.paneState))
     : paneStateFromLegacyLayout(ws.layoutModel)
@@ -138,14 +139,15 @@ export function healRetiredRailLayout(ws: Workspace): Workspace {
   if (paneState === ws.paneState && layoutModel === ws.layoutModel) return ws
   return {
     ...ws,
-    layoutModel: layoutModel as Workspace['layoutModel'],
+    layoutModel: layoutModel as IJsonModel,
     ...(paneState ? { paneState } : {}),
   }
 }
 
-// Layout state lives per-workspace in workspace.layoutModel; the layout slice
+// A chat's layout lives on its view (`chatViews`, by key); the layout slice
 // owns the layout-mutation action (updateLayout) and exports the layout-model
-// helpers used by addWorkspace, importWorkspace, and persisted-state migrations.
+// helpers used by addWorkspace, the registry snapshot and persisted-state
+// migrations.
 interface LayoutSliceState {}
 
 interface LayoutSliceActions {
@@ -154,7 +156,11 @@ interface LayoutSliceActions {
 
 export type LayoutSlice = LayoutSliceState & LayoutSliceActions
 
-type LayoutSliceCarrier = { workspaces: Workspace[] }
+type LayoutSliceCarrier = {
+  workspaces: Workspace[]
+  chatViews: WindowChatView[]
+  workspaceWindows: WorkspaceWindowState[]
+}
 type LayoutSliceSet = (mutator: (state: LayoutSliceCarrier) => void) => void
 
 export function createLayoutSlice(set: LayoutSliceSet): LayoutSlice {
@@ -165,11 +171,15 @@ export function createLayoutSlice(set: LayoutSliceSet): LayoutSlice {
     // the field at all because a workspace it mints headlessly must be fully
     // formed, and a workspace with no layout is not.
     updateLayout: (id, model) => {
+      let chat: string | null = null
       set((state) => {
-        const ws = state.workspaces.find((w) => w.id === id)
-        if (ws) ws.layoutModel = model
+        const view = chatViewOfWorkspace(state, id)
+        if (!view) return
+        view.layoutModel = model
+        view.layoutEditedAt = Date.now()
+        chat = view.key
       })
-      void workspaceSyncClient.dispatchUpdateWorkspaceLayout(id, model)
+      if (chat) void workspaceSyncClient.dispatchUpdateChatLayout(chat, model)
     },
   }
 }

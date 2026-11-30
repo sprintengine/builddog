@@ -4,6 +4,7 @@ import { dirname, isAbsolute, join, normalize, sep } from 'node:path'
 import { flushFileSync, flushFolderSync, writeFileAtomicSync } from '../platform/atomic-file'
 import { copyStudioDatabase, databaseCopyName, keepOnlyDatabaseCopy } from '../db/copies'
 import { STUDIO_DATABASE_FILENAME, studioDatabaseFiles } from '../db/database'
+import { CHAT_VIEWS_STEP } from '../db/chat-views-step'
 import {
   CHAT_HISTORY_STEP,
   CHAT_RECORDS_STEP,
@@ -56,13 +57,17 @@ import {
 // each worktree pool's record.
 //
 // Format 8: the hand-over's adoption ledger, a row per record kept.
+//
+// Format 9: a window holds chats by their address. Each chat's arrangement
+// (its layout, panes and modules) is a view at its address in `chat_views`,
+// windows list views, and a record keeps the rest (`db/chat-views-step.ts`).
 
 export const DATA_FORMAT_FILENAME = 'format.json'
 export const MIGRATION_BACKUP_DIRNAME = 'migration-backup'
 const MARKER = 'marker.json'
 
 /** The newest format this build reads and writes. */
-export const STUDIO_DATA_FORMAT = 8
+export const STUDIO_DATA_FORMAT = 9
 
 export type DataFormatStep = {
   /** The format the step brings the data to: one above the one before it. */
@@ -83,6 +88,7 @@ export const STUDIO_DATA_FORMAT_STEPS: readonly DataFormatStep[] = [
   PULL_REQUEST_RECORD_STEP,
   WORKTREE_RECORDS_STEP,
   ADOPTIONS_STEP,
+  CHAT_VIEWS_STEP,
 ]
 
 /** Data written in a format this server does not read: it is updated, not the data rewritten. */

@@ -99,8 +99,6 @@ test('worktreesSlice', async () => {
         folderPath: null,
         templateId: 'worktrees-slice-standard',
         agents: {},
-        layoutModel: standardTemplate.layout,
-        editorState: { openFiles: [], activeFilePath: null },
         worktreeState: defaultWorkspaceWorktreeState(),
         createdAt: 1,
       },

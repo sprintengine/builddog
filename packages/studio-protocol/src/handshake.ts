@@ -347,8 +347,13 @@ export const STUDIO_WORKTREES_CAPABILITY = 'worktrees' as const
  * changes, the one-time hydration from a window's own copy, the window's
  * backup of it, and the folders a chat without a project runs in. Owner-only:
  * a desktop's Studio serves it to its own windows.
+ *
+ * Renamed from `workspace-sync` when windows came to hold chats by view
+ * (records lost their layout, a create's event its view): the shapes are not
+ * additive, so a BuildDog on either side of the change does not follow the
+ * other's registry, and nothing else it serves is refused.
  */
-export const STUDIO_WORKSPACE_SYNC_CAPABILITY = 'workspace-sync' as const
+export const STUDIO_WORKSPACE_SYNC_CAPABILITY = 'workspace-sync-views' as const
 
 /**
  * A chat's record beyond its rest and visit clock (`chat-lifecycle.ts`):

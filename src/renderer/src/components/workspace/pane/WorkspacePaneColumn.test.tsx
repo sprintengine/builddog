@@ -14,6 +14,7 @@ import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeAll, test, vi } from 'vitest'
 
 import type { Workspace } from '../../../../../shared/workspace'
+import { windowViewsOf, type SeedRecord } from '../../../utils/windowViews.test-helper'
 
 vi.mock('./WorkspacePane', () => ({
   default: ({ workspaceId, active }: { workspaceId: string; active: boolean }) =>
@@ -65,7 +66,7 @@ afterEach(() => {
 async function renderColumn(suppressed: boolean, options: { floating?: boolean } = {}): Promise<HTMLElement> {
   const { useWorkspaceStore } = await import('../../../store/workspaceStore')
   useWorkspaceStore.setState({
-    workspaces: [
+    ...windowViewsOf([
       {
         id: WS,
         name: 'Previous chat',
@@ -80,7 +81,7 @@ async function renderColumn(suppressed: boolean, options: { floating?: boolean }
           ],
         },
       } as unknown as Workspace,
-    ],
+    ] as SeedRecord[]),
     workspacePaneMaximised: false,
   })
   const { WorkspacePaneColumn } = await import('./WorkspacePaneColumn')

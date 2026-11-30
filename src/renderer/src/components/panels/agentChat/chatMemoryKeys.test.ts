@@ -6,7 +6,7 @@ import { chatMemoryKey, recordChatAddressOf, recordKeyOf, rekeyedEntries } from 
 import { windowEnvironmentIdsOf } from './chatMemory'
 import type { EnvironmentEntry } from '../../../../../shared/environments'
 
-type Record = Pick<Workspace, 'id' | 'environment' | 'remoteOrigin' | 'layoutModel'>
+type Record = Pick<Workspace, 'id' | 'environment' | 'remoteOrigin'> & { layoutModel?: unknown }
 
 const entry = (environmentId: string | null, routes: EnvironmentEntry['routes']): EnvironmentEntry =>
   ({ environmentId, routes, displayName: 'm', machine: { kind: 'local' } }) as unknown as EnvironmentEntry
@@ -48,9 +48,12 @@ const records: Record[] = [
   // A paired chat's tab in a record of this computer's: that machine's chat, by the tab.
   { id: 'local2', layoutModel: { layout: { type: 'tab', ...pairedTab('chat-far', 'remote-b') } } },
 ] as Record[]
+// The layouts are the views' (`windowChatViews.ts`); the rows above carry them for the test.
+const layoutOf = (recordId: string) =>
+  (records.find((record) => record.id === recordId) as { layoutModel?: unknown } | undefined)?.layoutModel
 
 test('each kind of record names the chat at its own address', () => {
-  const addressOf = recordChatAddressOf(records, ids)
+  const addressOf = recordChatAddressOf(records, ids, layoutOf)
   expect(addressOf('local1', 'a1')).toBe('env-here:local1')
   // An SSH machine's or WSL distribution's copy is that machine's chat, under the same id.
   expect(addressOf('copy1', 'a2')).toBe('env-build-box:copy1')
@@ -69,8 +72,8 @@ test('each kind of record names the chat at its own address', () => {
 
 test('the window says its own id by its welcome before its list does', () => {
   const welcomed = windowEnvironmentIdsOf([], 'env-welcomed')
-  expect(recordChatAddressOf(records, welcomed)('local1', 'a1')).toBe('env-welcomed:local1')
-  expect(recordChatAddressOf(records, welcomed)('copy1', 'a1')).toBeNull()
+  expect(recordChatAddressOf(records, welcomed, layoutOf)('local1', 'a1')).toBe('env-welcomed:local1')
+  expect(recordChatAddressOf(records, welcomed, layoutOf)('copy1', 'a1')).toBeNull()
 })
 
 test('a key filed by record reads apart from one filed by address', () => {
@@ -81,7 +84,7 @@ test('a key filed by record reads apart from one filed by address', () => {
 })
 
 test('rekeying moves only what it can, and twice is once', () => {
-  const addressOf = recordChatAddressOf(records, ids)
+  const addressOf = recordChatAddressOf(records, ids, layoutOf)
   const entries = {
     [JSON.stringify(['local1', 'a1'])]: 1,
     [JSON.stringify(['gone1', 'a4'])]: 2,

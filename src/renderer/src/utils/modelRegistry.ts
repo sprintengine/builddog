@@ -435,6 +435,30 @@ export function removeAgentTab(workspaceId: string, agentId: string): boolean {
   return tabIds.length > 0
 }
 
+/**
+ * A layout with no tab yet (a view the registry made empty, for a chat that
+ * had none: an SSH machine's or a WSL distribution's chat opened here first),
+ * seeded with one tab per agent its record already has, in the record's
+ * order, so the chat opens on its conversations rather than on New chat.
+ * Null when the layout already holds a tab or the record has no agent.
+ */
+export function layoutSeededFromAgents(
+  layoutModel: IJsonModel,
+  agents: Readonly<Record<string, { name?: string }>>,
+): IJsonModel | null {
+  const entries = Object.entries(agents)
+  if (entries.length === 0 || layoutHoldsTab(layoutModel.layout)) return null
+  let layout = layoutModel
+  for (const [agentId, agent] of entries) layout = ensureAgentTabInLayoutModel(layout, agentId, agent.name || agentId)
+  return layout
+}
+
+function layoutHoldsTab(node: unknown): boolean {
+  if (!node || typeof node !== 'object') return false
+  const record = node as { type?: unknown; children?: unknown }
+  return record.type === 'tab' || (Array.isArray(record.children) && record.children.some(layoutHoldsTab))
+}
+
 export function ensureAgentTabInLayoutModel(layoutModel: IJsonModel, agentId: string, name: string): IJsonModel {
   const model = Model.fromJson(layoutModel)
 

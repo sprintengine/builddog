@@ -9,10 +9,10 @@ import {
   migratePersistedWorkspaceState,
   nonEmptyPersistedWorkspaceState,
   readPersistedWorkspaceState,
+  type LegacyWorkspace,
 } from './persistenceSlice'
 import { normalizeWorkspaceForPartialize } from './normalizers'
 import { normalizeAppSettings } from './settingsSlice'
-import type { Workspace } from '../../../../shared/workspace'
 import { test } from 'vitest'
 
 test('persistenceSlice', async () => {
@@ -502,7 +502,7 @@ test('persistenceSlice', async () => {
     ],
     activeWorkspaceId: 'ws-module-bag',
   }
-  const migratedBag = migratePersistedWorkspaceState(v70WithModuleBag, 70) as { workspaces: Workspace[] }
+  const migratedBag = migratePersistedWorkspaceState(v70WithModuleBag, 70) as { workspaces: LegacyWorkspace[] }
   assert.deepEqual(
     migratedBag.workspaces[0].moduleState?.['weather-deck'],
     { lastCity: 'Dublin' },
@@ -522,7 +522,7 @@ test('persistenceSlice', async () => {
       folderPath: '/repo/app',
       agents: {},
       moduleState: {},
-    } as never as Workspace).moduleState,
+    } as never as LegacyWorkspace).moduleState,
     undefined,
     'an empty bag is omitted from the persisted registry',
   )

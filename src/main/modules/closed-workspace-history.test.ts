@@ -9,6 +9,7 @@ import { createClosedWorkspaceHistory } from './closed-workspace-history'
 import { createWorkspaceRegistryService } from '../workspace-registry-service'
 import { createInMemoryWorkspaceRegistryStore } from '../workspace-registry-store'
 import { createWorkspaceSyncService } from '../workspace-sync-service'
+import { testChatViewAddressing } from '../../shared/chat-views.test-helper'
 
 // Closing a workspace deletes its registry record, so the workspaces a module
 // can list with `includeClosed` come from this history: what the registry said
@@ -80,6 +81,7 @@ test('a corrupt file reads as an empty history', async () => {
 test('list({ includeClosed }) puts the closed workspaces after the open ones', async () => {
   let ids = 0
   const registry = createWorkspaceRegistryService({
+    addressing: testChatViewAddressing(),
     store: createInMemoryWorkspaceRegistryStore(),
     now: () => 1_000,
     newWorkspaceId: () => `ws-${++ids}`,

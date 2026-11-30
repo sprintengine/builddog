@@ -9,6 +9,8 @@ import { useWorkspaceStore } from '../../../../store/workspaceStore'
 import type { Workspace } from '../../../../../../shared/workspace'
 import { CanvasTab } from '../canvas/CanvasTab'
 import { ChatPanel } from './ChatPanel'
+import { chatViewOfWorkspace } from '../../../../store/windowChatViews'
+import { windowViewsOf, type SeedRecord } from '../../../../utils/windowViews.test-helper'
 
 // The panel's Canvases row on a chat of a paired machine: the row opens the
 // pane's Canvas tab, and that tab's picker lists the boards of the machine the
@@ -73,7 +75,7 @@ beforeEach(() => {
   }))
   fakePairedStudios(window.api, { 'canvas.list': (params) => canvasList(params) })
   useWorkspaceStore.setState({
-    workspaces: [
+    ...windowViewsOf([
       {
         id: WS,
         name: 'demo-app',
@@ -87,7 +89,7 @@ beforeEach(() => {
           workspaceRoot: null,
         },
       } as unknown as Workspace,
-    ],
+    ] as SeedRecord[]),
     focusedAgentByWorkspaceId: {},
   })
 })
@@ -110,7 +112,9 @@ test('on a paired chat the row says how many boards that machine has, and opens 
   expect(row?.getAttribute('data-panel-row')).toBe('action')
 
   await act(async () => row!.click())
-  const tab = useWorkspaceStore.getState().workspaces[0]!.paneState?.tabs.find((entry) => entry.kind === 'canvas')
+  const tab = chatViewOfWorkspace(useWorkspaceStore.getState(), WS)?.paneState?.tabs.find(
+    (entry) => entry.kind === 'canvas',
+  )
   expect(tab).toBeDefined()
   const picker = mount(<CanvasTab workspaceId={WS} tab={tab!} active />)
   await act(async () => undefined)

@@ -59,6 +59,7 @@ const watchers: Array<{ path: string; cb: (event: FileWatchEvent) => void; stopp
 const { default: EditorPanel } = await import('./EditorPanel')
 const { ConfirmDialogProvider } = await import('../ui/ConfirmDialog')
 const { useWorkspaceStore } = await import('../../store/workspaceStore')
+const { chatViewOfWorkspace } = await import('../../store/windowChatViews')
 const { getEditorBuffer } = await import('../../utils/editorBuffers')
 
 const template: LayoutTemplate = {
@@ -128,8 +129,8 @@ async function pressSave(editor: FakeEditor): Promise<void> {
 }
 
 function isDirty(workspaceId: string): boolean {
-  const workspace = useWorkspaceStore.getState().workspaces.find((candidate) => candidate.id === workspaceId)
-  return Boolean(workspace?.editorState?.openFiles.find((file) => file.path === FILE)?.isDirty)
+  const view = chatViewOfWorkspace(useWorkspaceStore.getState(), workspaceId)
+  return Boolean(view?.editorState?.openFiles.find((file) => file.path === FILE)?.isDirty)
 }
 
 test('⌘S on a clean buffer writes nothing, so an agent’s newer copy on disk survives', async () => {

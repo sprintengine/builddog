@@ -1,3 +1,4 @@
+import { workspaceIdsOfWindow } from '../../../store/windowChatViews'
 import { windowRecordChatAddress } from './chatMemory'
 import { isSubagentRecord } from '../../../../../shared/agent-state'
 import { useWorkspaceStore } from '../../../store/workspaceStore'
@@ -89,8 +90,8 @@ export function answerDiffToChat(
   const state = useWorkspaceStore.getState()
   if (!state.workspaces.some((workspace) => workspace.id === request.workspaceId)) return false
   // An unregistered window list (the single-window default) holds everything.
-  const held = state.workspaceWindows.find((entry) => entry.id === windowId)?.workspaceIds
-  if (held && !held.includes(request.workspaceId)) return false
+  const windowState = state.workspaceWindows.find((entry) => entry.id === windowId)
+  if (windowState && !workspaceIdsOfWindow(state, windowState).includes(request.workspaceId)) return false
   if (!deliverQuoteToWorkspaceChat(request.workspaceId, request.text)) return false
   state.setActiveWorkspaceForWindow(windowId, request.workspaceId)
   ack(request.requestId)

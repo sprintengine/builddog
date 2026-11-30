@@ -1,4 +1,5 @@
 import { parseConversationWireHighlight } from '../../../packages/conversation-protocol/src/serverFrames'
+import { shownWorkspaceIds, windowOfRecord } from '../../shared/workspace-sync'
 import type { StudioWorkspace } from '../../../packages/studio-protocol/src/public'
 import { environmentRouteOfRecord } from '../../shared/environment-clients'
 import { isMachinePath } from '../../shared/machine-paths'
@@ -51,7 +52,7 @@ export function isThisMachinesChat(workspace: Workspace): boolean {
 /** A record as the gateway's workspace tools and the list name it. */
 export function workspaceRecordView(
   workspace: Workspace,
-  windows: WorkspaceSyncState['workspaceWindows'],
+  state: Pick<WorkspaceSyncState, 'workspaceWindows' | 'chatViews'>,
 ): Record<string, unknown> & StudioWorkspace {
   return {
     id: workspace.id,
@@ -60,7 +61,7 @@ export function workspaceRecordView(
     folderPath: workspace.folderPath ?? null,
     // The machine the folder is on, for a workspace on an SSH machine.
     ...(workspace.hostId ? { hostId: workspace.hostId } : {}),
-    windowId: windows.find((windowState) => windowState.workspaceIds.includes(workspace.id))?.id ?? null,
+    windowId: windowOfRecord(state, workspace)?.id ?? null,
     detail: 'full',
     agentIds: Object.keys(workspace.agents),
     // When the chat was settled, or null while it is in the list: a paired
@@ -153,7 +154,7 @@ export function createStudioWorkspaceList(deps: StudioWorkspaceListDeps): Studio
           const repository = workspace.folderPath ? await deps.readRepositoryIdentity(workspace.folderPath) : null
           const colorKey = projectColorKey({ folderPath: workspace.folderPath ?? null, repository })
           return {
-            ...workspaceRecordView(workspace, state.workspaceWindows),
+            ...workspaceRecordView(workspace, state),
             ...chatRowOf(workspace, listedAt),
             repository,
             // The project's hue, as `terminal.list` sends it: derived here so a
@@ -165,7 +166,8 @@ export function createStudioWorkspaceList(deps: StudioWorkspaceListDeps): Studio
       )
       return {
         workspaces,
-        activeWorkspaceId: state.activeWorkspaceId,
+        // This Studio's chat the window shows last; none when that is a view of another machine's.
+        activeWorkspaceId: [...shownWorkspaceIds({ ...state, workspaceWindows: [] })][0] ?? null,
         primaryWindowId: state.primaryWorkspaceWindowId,
       }
     },

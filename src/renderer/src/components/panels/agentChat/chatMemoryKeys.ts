@@ -143,14 +143,16 @@ function pairedTabOf(
  * windows arrange chats by address).
  */
 export function recordChatAddressOf(
-  workspaces: readonly (Pick<Workspace, 'id' | 'environment' | 'remoteOrigin'> & { layoutModel?: unknown })[],
+  workspaces: readonly Pick<Workspace, 'id' | 'environment' | 'remoteOrigin'>[],
   ids: WindowEnvironmentIds,
+  // The layout of the record's chat's view (`windowChatViews.ts`), where its paired tabs are.
+  layoutOf: (recordId: string) => unknown,
 ): RecordChatAddress {
   const byId = new Map(workspaces.map((workspace) => [workspace.id, workspace]))
   const addressOf = (recordId: string, agentId: string): string | null => {
     const record = byId.get(recordId)
     if (!record) return null
-    const tab = pairedTabOf(record.layoutModel, agentId)
+    const tab = pairedTabOf(layoutOf(recordId), agentId)
     if (tab) return chatAddressOn(pairedRoute(tab.connectionId), tab.remoteWorkspaceId, ids)
     const chat = paneChatOfRecord(record)
     return chatAddressOn(chat.environment?.route ?? null, chat.chatId, ids)

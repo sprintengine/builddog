@@ -3,6 +3,8 @@ import { beforeAll, test } from 'vitest'
 
 import type { Workspace, WorkspaceWindowState } from '../../../shared/workspace'
 import type { WorkspaceFieldsPatch, WorkspaceSyncEvent, WorkspaceSyncSnapshot } from '../../../shared/workspace-sync'
+import { ownChatKey, ownChatView } from '../../../shared/chat-views.test-helper'
+import { windowChatView } from './windowChatViews'
 import { takeWorkspacesSettledElsewhere, takeWorkspacesSnoozedElsewhere } from '../utils/settledElsewhere'
 
 // What reaches this window from a Settle or a Snooze made somewhere else, and
@@ -17,8 +19,8 @@ function windowState(): WorkspaceWindowState {
   return {
     id: 'A',
     kind: 'primary',
-    workspaceIds: ['ws-open', 'ws-resting'],
-    activeWorkspaceId: 'ws-open',
+    chats: [ownChatKey('ws-open'), ownChatKey('ws-resting')],
+    activeChat: ownChatKey('ws-open'),
     bounds: null,
     isMaximized: false,
     displayId: null,
@@ -59,7 +61,7 @@ beforeAll(async () => {
   }
   const snapshot: WorkspaceSyncSnapshot = {
     sequence: 0,
-    state: { workspaces: [], activeWorkspaceId: null, primaryWorkspaceWindowId: 'A', workspaceWindows: [] },
+    state: { workspaces: [], chatViews: [], activeChat: null, primaryWorkspaceWindowId: 'A', workspaceWindows: [] },
   }
   Object.defineProperty(globalThis, 'window', {
     value: {
@@ -86,7 +88,8 @@ beforeAll(async () => {
   await store.__workspaceStoreBackupRecoveryPromise
   store.useWorkspaceStore.setState({
     workspaces: [workspace('ws-open'), workspace('ws-resting', { settledAt: 10, settledOverride: 'settled' })],
-    activeWorkspaceId: 'ws-open',
+    chatViews: [windowChatView(ownChatView('ws-open')), windowChatView(ownChatView('ws-resting'))],
+    activeChat: ownChatKey('ws-open'),
     primaryWorkspaceWindowId: 'A',
     workspaceWindows: [windowState()],
     workspaceRegistryEmptyState: null,

@@ -14,9 +14,10 @@ in `src/server/db/`.
 | Since format | Records                                                                                                                                                                              |
 | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | 2            | a launched chat's first message, the "always allow" approval rules, the launch notices, the prompts a person sent each terminal agent                                                |
-| 3            | the devices paired with this BuildDog and the machines it is paired with, browser sessions, embeds, linked local servers, apps' toolsets, file views, extension approvals              |
+| 3            | the devices paired with this BuildDog and the machines it is paired with, browser sessions, embeds, linked local servers, apps' toolsets, file views, extension approvals            |
 | 4            | chat history: each chat's events and command receipts, the chat list's rows, search, the list of turns a stop may have left open, and tools' details and streamed output             |
 | 5            | the chat records (the workspace registry: a row per chat, and one for its windows, active chat and revision), the schedules with their runs, scheduled messages, usage-limit resumes |
+| 9            | how a window arranges each chat it holds (`chat_views`): its layout, pane tabs and module state, by the chat's address, out of the chat records                                      |
 
 A paired machine's token is kept sealed by the platform's cipher, as its file
 kept it; an old file that still held one in plaintext is not imported, and
@@ -126,6 +127,19 @@ each `worktree-pool/pool-<id>.json` are imported once; a file that does not
 read is skipped and counted (that pool's slots are adopted as held on next
 use), and every file stays as it was.
 
+Since format 9 a window holds chats by their address (`<environmentId>:<chatId>`,
+`src/shared/chat-views.ts`), not by record: each chat a window shows has a row
+in `chat_views` with its layout, its pane tabs and its modules' state, and the
+windows and the active chat name those rows. The records keep the chat itself
+(its name, folder, agents and session ids). A chat of a machine that has not
+said its id yet is held under a waiting key (`waiting:<route>|<chatId>`) and
+moves to its address when that machine is listed with an id. Forgetting a
+machine in Settings (an SSH machine forgotten, a paired desktop revoked, a WSL
+distribution turned off) takes its chats out of the windows; a machine that
+only drops out of the list keeps them. The first start of format 9 makes these
+rows from the records and windows that format 5 kept, in one transaction,
+after the copy below; two records of one chat get one row.
+
 ## Hand-over
 
 What a machine's BuildDog kept from a desktop's hand-over, under which digest,
@@ -189,3 +203,21 @@ What you did after the upgrade is in the database you moved aside. Put it back
 (and `format.json` back to the newer format) before you start the newer build
 again, and nothing is lost. Started without it, the newer build imports the
 old files afresh.
+
+### Going back from format 9
+
+A build from before format 9 refuses a folder in format 9. The copy the first
+start of format 9 kept is the way back:
+
+1. Quit BuildDog (or stop the server).
+2. Move `studio.sqlite`, and any `studio.sqlite-wal` and `studio.sqlite-shm`
+   beside it, out of the data folder.
+3. Copy `database-copies/studio-before-format-9.sqlite` into the data folder as
+   `studio.sqlite`.
+4. Edit `format.json` to say `{"format":8,"writtenBy":"rollback"}`.
+5. Start the older build. It runs on the database as it was at the upgrade.
+
+What you did after the upgrade is in the database you moved aside. Put it back
+(and `format.json` back to 9) before you start the newer build again, and
+nothing is lost. Started on the restored copy instead, the newer build converts
+it again.

@@ -1,3 +1,4 @@
+import { chatViewOfWorkspace } from '../../store/windowChatViews'
 import React, { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { EDITOR_FONT_SIZE, EDITOR_MINIMAP, EDITOR_WORD_WRAP } from '../../modules/extension-editor-typography'
 import MonacoEditor, { OnMount } from '@monaco-editor/react'
@@ -117,10 +118,9 @@ function editorModifier(): string {
 }
 
 function openFileState(workspaceId: string, path: string) {
-  return useWorkspaceStore
-    .getState()
-    .workspaces.find((w) => w.id === workspaceId)
-    ?.editorState?.openFiles.find((f) => f.path === path)
+  return chatViewOfWorkspace(useWorkspaceStore.getState(), workspaceId)?.editorState.openFiles.find(
+    (f) => f.path === path,
+  )
 }
 
 /** `path` relative to the workspace's folder, `/` between its parts; null outside it. */
@@ -139,7 +139,7 @@ function readCssVar(name: string): string {
 export default function EditorPanel({ workspaceId, filePath }: Props) {
   const monacoTheme = useMonacoBaseTheme()
   const codeFontFamily = useCodeFontFamily()
-  const editorState = useWorkspaceStore((s) => s.workspaces.find((w) => w.id === workspaceId)?.editorState)
+  const editorState = useWorkspaceStore((s) => chatViewOfWorkspace(s, workspaceId)?.editorState)
   const folderPath = useWorkspaceStore((s) => s.workspaces.find((w) => w.id === workspaceId)?.folderPath ?? null)
   const setActiveFile = useWorkspaceStore((s) => s.setActiveFile)
   const openFile = useWorkspaceStore((s) => s.openFile)
@@ -347,7 +347,7 @@ export default function EditorPanel({ workspaceId, filePath }: Props) {
     // editor.state reports as visible.
     unregisterEditorRef.current?.()
     const mountedPath =
-      filePath ?? useWorkspaceStore.getState().workspaces.find((w) => w.id === workspaceId)?.editorState?.activeFilePath
+      filePath ?? chatViewOfWorkspace(useWorkspaceStore.getState(), workspaceId)?.editorState.activeFilePath
     unregisterEditorRef.current = mountedPath ? registerMountedEditor(workspaceId, mountedPath, editor) : null
     editor.onDidDispose(() => {
       unregisterEditorRef.current?.()
@@ -360,8 +360,9 @@ export default function EditorPanel({ workspaceId, filePath }: Props) {
     editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyS, async () => {
       const state = useWorkspaceStore.getState()
       const ws = state.workspaces.find((w) => w.id === workspaceId)
-      const pathToSave = filePath ?? ws?.editorState?.activeFilePath
-      const file = ws?.editorState?.openFiles.find((f) => f.path === pathToSave)
+      const view = chatViewOfWorkspace(state, workspaceId)
+      const pathToSave = filePath ?? view?.editorState.activeFilePath
+      const file = view?.editorState.openFiles.find((f) => f.path === pathToSave)
       if (!file) return
       if (isImageFile(file.path || file.name)) return
       // A clean buffer is what was read off disk, and by now perhaps older than

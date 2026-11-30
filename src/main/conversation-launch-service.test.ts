@@ -26,6 +26,8 @@ import {
 import { createWorkspaceRegistryService } from './workspace-registry-service'
 import { createInMemoryWorkspaceRegistryStore } from './workspace-registry-store'
 import { createWorkspaceSyncService } from './workspace-sync-service'
+import { ownChatKey, testChatViewAddressing } from '../shared/chat-views.test-helper'
+import type { WorkspaceSyncState } from '../shared/workspace-sync'
 
 type Harness = {
   writes: Array<{ workspaceId: string; agentId: string; agent: AgentState | null }>
@@ -240,6 +242,11 @@ function layoutAgentIds(layout: unknown): string[] {
   return [...JSON.stringify(layout).matchAll(/"agentId":"([^"]+)"/g)].map((match) => match[1]!)
 }
 
+/** The layout of this Studio's chat `chatId`, as its view keeps it. */
+function layoutOf(registry: { getState(): WorkspaceSyncState }, chatId: string): unknown {
+  return registry.getState().chatViews.find((view) => view.key === ownChatKey(chatId))?.layoutModel
+}
+
 /** The launch wired to a real registry and bus, as app-services wires it, around one chat in a worktree. */
 function registryHarness(startSession?: ConversationLaunchServiceDeps['startSession']) {
   const existing: Workspace = {
@@ -251,14 +258,13 @@ function registryHarness(startSession?: ConversationLaunchServiceDeps['startSess
     hostId: 'wsl:Ubuntu',
     worktree: { branch: 'agent/login-fix', repoRoot: '/Users/dev/app' },
     templateId: 'solo',
-    layoutModel: { global: {}, borders: [], layout: { type: 'row', children: [] } },
     agents: {},
     worktreeState: { containerPath: null, entries: {}, updatedAt: null },
-    editorState: { openFiles: [], activeFilePath: null },
     createdAt: 1,
   }
   let ids = 0
   const registry = createWorkspaceRegistryService({
+    addressing: testChatViewAddressing(),
     store: createInMemoryWorkspaceRegistryStore({
       ...emptyWorkspaceRegistryFile(1),
       revision: 1,
@@ -325,7 +331,7 @@ test('a new chat is born in a workspace of its own, in the named workspace’s f
   assert.equal(isDefaultWorkspaceName(created.name), true)
   assert.equal(created.titleLocked, undefined)
   // The layout's one agent tab is the chat's agent, from the first event.
-  assert.deepEqual(layoutAgentIds(created.layoutModel), [result.agentId])
+  assert.deepEqual(layoutAgentIds(layoutOf(registry, created.id)), [result.agentId])
   assert.deepEqual(Object.keys(created.agents), [result.agentId])
   assert.equal(created.agents[result.agentId]?.id, result.agentId)
   assert.equal(created.agents[result.agentId]?.runtimeKind, 'conversation')
@@ -342,7 +348,7 @@ test('two new chats never share an agent id, so nothing matched by agent id reac
   assert.notEqual(first.agentId, second.agentId)
   for (const launched of [first, second]) {
     const created = registry.getRecord(launched.workspaceId)!
-    assert.deepEqual(layoutAgentIds(created.layoutModel), [launched.agentId])
+    assert.deepEqual(layoutAgentIds(layoutOf(registry, created.id)), [launched.agentId])
     assert.deepEqual(Object.keys(created.agents), [launched.agentId])
   }
 })
@@ -415,7 +421,7 @@ test('a chat born in a folder gets a workspace of its own there, on its machine 
   assert.deepEqual(writes, [])
   assert.match(result.agentId, /^agent-claude-code-[0-9a-z]{16}$/)
   const created = registry.getRecord(result.workspaceId)!
-  assert.deepEqual(layoutAgentIds(created.layoutModel), [result.agentId])
+  assert.deepEqual(layoutAgentIds(layoutOf(registry, created.id)), [result.agentId])
   assert.equal(created.folderPath, '/Users/dev/.worktrees/app/nightly-20260930-2100')
   assert.equal(created.hostId, 'wsl:Ubuntu')
   assert.deepEqual(created.worktree, {
@@ -465,7 +471,11 @@ test('a chat launched in the background joins the list without becoming the acti
   const front = await service.launch({ newChatIn: { folderPath: '/Users/dev/app' }, cli: 'claude-code' })
   assert.equal(front.ok, true)
   if (!front.ok) return
-  assert.equal(registry.getState().activeWorkspaceId, front.workspaceId, 'an ordinary new chat is brought to the front')
+  assert.equal(
+    registry.getState().activeChat,
+    ownChatKey(front.workspaceId),
+    'an ordinary new chat is brought to the front',
+  )
 
   const run = await service.launch({
     newChatIn: { folderPath: '/Users/dev/app' },
@@ -477,10 +487,10 @@ test('a chat launched in the background joins the list without becoming the acti
   assert.equal(run.ok, true)
   if (!run.ok) return
   const state = registry.getState()
-  assert.equal(state.activeWorkspaceId, front.workspaceId, 'the window keeps what it was showing')
+  assert.equal(state.activeChat, ownChatKey(front.workspaceId), 'the window keeps what it was showing')
   const primary = state.workspaceWindows.find((windowState) => windowState.id === state.primaryWorkspaceWindowId)
-  assert.ok(primary?.workspaceIds.includes(run.workspaceId), 'the run is in the window list all the same')
-  assert.equal(primary?.activeWorkspaceId, front.workspaceId)
+  assert.ok(primary?.chats.includes(ownChatKey(run.workspaceId)), 'the run is in the window list all the same')
+  assert.equal(primary?.activeChat, ownChatKey(front.workspaceId))
 })
 
 test("a WSL chat is handed that distribution's commands, whichever chat CLI it is, and no machine", async () => {

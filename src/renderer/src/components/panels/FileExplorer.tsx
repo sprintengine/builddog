@@ -1,3 +1,4 @@
+import { chatViewOfWorkspace } from '../../store/windowChatViews'
 import React, {
   forwardRef,
   useCallback,
@@ -556,9 +557,7 @@ export const FileExplorerTree = forwardRef<FileExplorerTreeHandle, FileExplorerT
   // Subscribed rather than read from a ref: marking a folder has to repaint
   // the tree beneath it on the same tick.
   const folderRoles = useWorkspaceStore((s) =>
-    workspaceId
-      ? s.workspaces.find((workspace) => workspace.id === workspaceId)?.fileExplorerState?.folderRoles
-      : undefined,
+    workspaceId ? chatViewOfWorkspace(s, workspaceId)?.fileExplorerState?.folderRoles : undefined,
   ) as FolderRoleMap | undefined
   const moduleOverrides = useWorkspaceStore((s) => s.appSettings.modules)
   // Where the workspace's agents are working: the rows they are reading and
@@ -575,16 +574,15 @@ export const FileExplorerTree = forwardRef<FileExplorerTreeHandle, FileExplorerT
   const readPersistedExpandedPaths = useCallback(
     () =>
       persistsToWorkspace
-        ? (useWorkspaceStore.getState().workspaces.find((workspace) => workspace.id === workspaceId)?.fileExplorerState
-            ?.expandedPaths ?? EMPTY_EXPANDED_PATHS)
+        ? (chatViewOfWorkspace(useWorkspaceStore.getState(), workspaceId)?.fileExplorerState?.expandedPaths ??
+          EMPTY_EXPANDED_PATHS)
         : (localExpandedRef.current[rootPath] ?? EMPTY_EXPANDED_PATHS),
     [persistsToWorkspace, rootPath, workspaceId],
   )
   const readPersistedSelectedPath = useCallback(
     () =>
       persistsToWorkspace
-        ? (useWorkspaceStore.getState().workspaces.find((workspace) => workspace.id === workspaceId)?.fileExplorerState
-            ?.selectedPath ?? null)
+        ? (chatViewOfWorkspace(useWorkspaceStore.getState(), workspaceId)?.fileExplorerState?.selectedPath ?? null)
         : null,
     [persistsToWorkspace, workspaceId],
   )
@@ -2554,7 +2552,7 @@ export default function FileExplorer({ workspaceId }: Props) {
   const reach = usePaneReach(workspaceId)
   const setFolderPath = useWorkspaceStore((s) => s.setFolderPath)
   const activeFilePath = useWorkspaceStore(
-    (s) => s.workspaces.find((workspace) => workspace.id === workspaceId)?.editorState?.activeFilePath ?? null,
+    (s) => chatViewOfWorkspace(s, workspaceId)?.editorState.activeFilePath ?? null,
   )
   const [query, setQuery] = useState('')
   const scrollRef = useRef<HTMLDivElement>(null)

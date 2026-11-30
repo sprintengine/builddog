@@ -11,6 +11,8 @@ import { panelFacts } from './panelFactsFixture'
 import { publishRemoteChat } from '../../../panels/agentChat/remoteChatRegistry'
 import type { ChatBinding } from '../../../panels/agentChat/chatBinding'
 import type { ConversationTransport } from '../../../panels/agentChat/conversationTransport'
+import { chatViewOfWorkspace } from '../../../../store/windowChatViews'
+import { windowViewsOf, type SeedRecord } from '../../../../utils/windowViews.test-helper'
 
 // The panel's own reading of the checkout, for a tab with no chat to say.
 const checkout = vi.hoisted(() => ({
@@ -27,7 +29,9 @@ let host: HTMLElement
 
 function seed(workspace: Partial<Workspace> = {}, focused: string | null = AGENT) {
   useWorkspaceStore.setState({
-    workspaces: [{ id: WS, name: 'demo-app', folderPath: '/Users/dev/demo-app', agents: {}, ...workspace }] as never,
+    ...windowViewsOf([
+      { id: WS, name: 'demo-app', folderPath: '/Users/dev/demo-app', agents: {}, ...workspace },
+    ] as SeedRecord[]),
     focusedAgentByWorkspaceId: focused ? { [WS]: focused } : {},
   })
 }
@@ -181,7 +185,7 @@ test('on a paired machine that reads them, Changes opens the chat’s changes fr
     expect(row('Changes')?.getAttribute('data-panel-row')).toBe('action')
     expect(row('Files')?.getAttribute('data-panel-row'), 'Files stays on the machine').toBe('fact')
     act(() => row('Changes')!.click())
-    const tabs = useWorkspaceStore.getState().workspaces[0]!.paneState?.tabs ?? []
+    const tabs = chatViewOfWorkspace(useWorkspaceStore.getState(), WS)?.paneState?.tabs ?? []
     expect(tabs.map((tab) => [tab.kind, tab.diff?.paired])).toEqual([
       ['diff', { connectionId: 'connection-1', workspaceId: 'far-workspace', agentId: AGENT, machineName: 'mac-mini' }],
     ])
@@ -238,7 +242,7 @@ test('an SSH machine’s chat opens its Files, Changes and Branch there, and say
   expect(row('Terminal')?.textContent).toContain('On dev@build-box')
   act(() => row('Files')!.click())
   act(() => row('Changes')!.click())
-  const tabs = useWorkspaceStore.getState().workspaces[0]!.paneState?.tabs ?? []
+  const tabs = chatViewOfWorkspace(useWorkspaceStore.getState(), WS)?.paneState?.tabs ?? []
   expect(tabs.map((tab) => tab.kind)).toEqual(['files', 'diff'])
   expect(tabs[1]?.diff?.paired).toBeUndefined()
 })
@@ -259,7 +263,9 @@ test('a WSL distribution’s chat opens its Files and a terminal, which runs in 
   for (const name of ['Changes', 'Files', 'Terminal'])
     expect(row(name)?.getAttribute('data-panel-row'), name).toBe('action')
   act(() => row('Terminal')!.click())
-  expect(useWorkspaceStore.getState().workspaces[0]!.paneState?.tabs.map((tab) => tab.kind)).toEqual(['terminal'])
+  expect(chatViewOfWorkspace(useWorkspaceStore.getState(), WS)?.paneState?.tabs.map((tab) => tab.kind)).toEqual([
+    'terminal',
+  ])
 })
 
 test('a tab with no chat to say still reads its checkout', () => {

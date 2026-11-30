@@ -4,6 +4,7 @@ import { parseEnvironmentRoute } from '../../../../../../packages/studio-protoco
 import type { EnvironmentTarget } from '../../../studio/environmentStudio'
 import { pairedTarget } from '../../../studio/environmentStudio'
 import { useWorkspaceStore } from '../../../store/workspaceStore'
+import { selectChatViewOfWorkspace } from '../../../store/windowChatViews'
 import { hostIdForFolder, LOCAL_HOST_ID, wslHostId, type ExecutionHostId } from '../../../../../shared/execution-host'
 import type { Workspace } from '../../../../../shared/workspace'
 import { remoteOriginChatWorkspaceId } from '../../workspace/remoteBand/remoteSessionsModel'
@@ -52,19 +53,26 @@ export function paneChatOfRecord(record: Pick<Workspace, 'id' | 'environment' | 
 }
 
 /**
- * The chat a pane column's tab set belongs to, by its address: everything the
- * pane opens beside the chat (its Files, Git, terminals and boards) asks the
- * chat's own environment. Stable while the record names the same chat.
+ * The chat a pane column's tab set belongs to, by its view's address
+ * (`windowChatViews.ts`): its route and its chat id there, a waiting view's
+ * included. Everything the pane opens beside the chat (its Files, Git,
+ * terminals and boards) asks the chat's own environment. The machine's name
+ * is the record's (a view keeps none). Stable while the view names the same
+ * chat.
  */
 export function usePaneChat(workspaceId: string): PaneChat {
   const key = useWorkspaceStore((state) => {
     const record = state.workspaces.find((workspace) => workspace.id === workspaceId)
-    return JSON.stringify([record?.environment ?? null, record?.remoteOrigin ?? null])
+    const view = selectChatViewOfWorkspace(state, workspaceId)
+    const ofRecord = record ? paneChatOfRecord(record) : null
+    const route = view ? view.route : (ofRecord?.environment?.route ?? null)
+    const chatId = view?.chatId ?? ofRecord?.chatId ?? workspaceId
+    return JSON.stringify([route, chatId, ofRecord?.environment?.name ?? null])
   })
   return useMemo(() => {
-    const [environment, remoteOrigin] = JSON.parse(key) as [Workspace['environment'], Workspace['remoteOrigin']]
-    return paneChatOfRecord({ id: workspaceId, environment, remoteOrigin })
-  }, [workspaceId, key])
+    const [route, chatId, name] = JSON.parse(key) as [string | null, string, string | null]
+    return { environment: route === null ? null : { route, name: name ?? route }, chatId }
+  }, [key])
 }
 
 /** What this window opens beside a chat, by where the chat lives. */

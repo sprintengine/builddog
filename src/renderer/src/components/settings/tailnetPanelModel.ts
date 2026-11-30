@@ -200,3 +200,16 @@ export function signInEnds(iso: string | null, now: number): string | null {
   if (days <= 0) return 'Sign-in ended'
   return days === 1 ? 'Ends tomorrow' : `Ends in ${days} days`
 }
+
+/**
+ * The route whose chats' views go with a revoke: the pairing's, only when
+ * the revoke says it forgot that pairing (`forgottenConnectionId`). A revoke
+ * that failed, or ended only the device half, forgets no view.
+ */
+export function revokedPairingRoute(
+  result: { forgottenConnectionId: string | null },
+  connectionId: string | undefined,
+): { kind: 'tailnet'; connection: string } | null {
+  if (!connectionId || result.forgottenConnectionId !== connectionId) return null
+  return { kind: 'tailnet', connection: connectionId }
+}

@@ -2,6 +2,8 @@ import assert from 'node:assert/strict'
 
 import { JSDOM } from 'jsdom'
 import { test } from 'vitest'
+import { chatViewOfWorkspace } from '../../store/windowChatViews'
+import { windowViewsOf } from '../../utils/windowViews.test-helper'
 
 test('WorkspaceSidebar.folderTabDrop', async () => {
   // Dropping a dragged tab on a PROJECT header extracts it into a new workspace
@@ -224,17 +226,32 @@ test('WorkspaceSidebar.folderTabDrop', async () => {
     // before anything changes, rather than writing over the destination's own.
     const agentRecord = (name: string) => ({ id: 'agent-1', name }) as never
     const bravoLayout = { global: {}, borders: [], layout: { type: 'row', children: [] } }
-    useWorkspaceStore.setState((state) => ({
-      workspaces: [
-        ...state.workspaces,
-        { ...(workspace('w1', 'Alpha', '/projA') as object), agents: { 'agent-1': agentRecord('Source') } },
-        {
-          ...(workspace('w2', 'Bravo', '/projB') as object),
-          agents: { 'agent-1': agentRecord('Destination') },
-          layoutModel: bravoLayout,
-        },
-      ] as never,
-    }))
+    useWorkspaceStore.setState((state) => {
+      // Each record's chat has its view, Bravo's holding its layout.
+      const seeded = windowViewsOf(
+        [
+          { ...(workspace('w1', 'Alpha', '/projA') as object), id: 'w1', agents: { 'agent-1': agentRecord('Source') } },
+          {
+            ...(workspace('w2', 'Bravo', '/projB') as object),
+            id: 'w2',
+            agents: { 'agent-1': agentRecord('Destination') },
+            layoutModel: bravoLayout,
+          },
+        ],
+        { active: null },
+      )
+      const added = seeded.chatViews.map((view) => view.key)
+      return {
+        workspaces: [...state.workspaces, ...seeded.workspaces],
+        chatViews: [...state.chatViews, ...seeded.chatViews],
+        workspaceWindows:
+          state.workspaceWindows.length > 0
+            ? state.workspaceWindows.map((windowState, index) =>
+                index === 0 ? { ...windowState, chats: [...windowState.chats, ...added] } : windowState,
+              )
+            : seeded.workspaceWindows,
+      }
+    })
     const agentPayload = serializeTabDragPayload({
       sourceWorkspaceId: 'w1',
       tabId: 'tab-agent-1',
@@ -253,7 +270,7 @@ test('WorkspaceSidebar.folderTabDrop', async () => {
     assert.equal(agentsOf('w2')['agent-1']?.name, 'Destination', 'the destination keeps its own agent')
     assert.equal(agentsOf('w1')['agent-1']?.name, 'Source', 'the dragged agent stays where it was')
     assert.deepEqual(
-      storeWorkspaces().find((entry) => entry.id === 'w2')?.layoutModel,
+      chatViewOfWorkspace(useWorkspaceStore.getState(), 'w2')?.layoutModel,
       bravoLayout,
       'and no tab for it is added to the destination',
     )
@@ -268,7 +285,10 @@ test('WorkspaceSidebar.folderTabDrop', async () => {
     assert.ok(extracted, 'dropping the agent on a project header makes a chat for it')
     assert.deepEqual(Object.keys(extracted!.agents), ['agent-1'])
     assert.equal(extracted!.agents['agent-1']?.name, 'Source')
-    assert.match(JSON.stringify(extracted!.layoutModel), /"agentId":"agent-1"/)
+    assert.match(
+      JSON.stringify(chatViewOfWorkspace(useWorkspaceStore.getState(), extracted!.id)?.layoutModel),
+      /"agentId":"agent-1"/,
+    )
     assert.equal(agentsOf('w1')['agent-1'], undefined, 'it left the chat it came from')
 
     act(() => {

@@ -12,6 +12,8 @@ import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeAll, test, vi } from 'vitest'
 
 import type { Workspace, WorkspacePaneTab } from '../../../../../shared/workspace'
+import { chatViewOfWorkspace } from '../../../store/windowChatViews'
+import { windowViewsOf, type SeedRecord } from '../../../utils/windowViews.test-helper'
 
 vi.mock('./FloatingPlayer', () => ({
   FloatingPlayerChrome: () => null,
@@ -143,14 +145,14 @@ test('a popped-out tab behind another keeps no layer at all', async () => {
 test('"Bring back" docks the tab into the pane, on screen', async () => {
   const { useWorkspaceStore } = await import('../../../store/workspaceStore')
   useWorkspaceStore.setState({
-    workspaces: [
+    ...windowViewsOf([
       {
         id: 'ws-popped',
         name: 'Popped',
         agents: {},
         paneState: { open: true, activeTabId: 'away', tabs: POPPED },
       } as unknown as Workspace,
-    ],
+    ] as SeedRecord[]),
   })
   const container = await renderBody(POPPED, 'away')
   const bringBack = [...container.querySelectorAll('button')].find((button) => button.textContent === 'Bring back')
@@ -158,7 +160,7 @@ test('"Bring back" docks the tab into the pane, on screen', async () => {
   await act(async () => {
     bringBack.click()
   })
-  const pane = useWorkspaceStore.getState().workspaces.find((workspace) => workspace.id === 'ws-popped')?.paneState
+  const pane = chatViewOfWorkspace(useWorkspaceStore.getState(), 'ws-popped')?.paneState
   assert.equal(pane?.tabs.find((tab) => tab.id === 'away')?.poppedOut, undefined)
   assert.equal(pane?.activeTabId, 'away')
 })

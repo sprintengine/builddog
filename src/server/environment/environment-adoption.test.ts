@@ -10,6 +10,10 @@ import { MAX_ADOPTED_PART_BYTES, type StudioAdoptedRecord } from '../../../packa
 import { databaseWith, openTestDatabase, testDatabaseAt } from '../../../tests/studio-database'
 import { workspaceStorePath } from '../../main/workspace-store'
 import { createChatLogs, type ChatLogs } from '../db/chat-logs'
+import { createWorkspaceRegistryService } from '../../main/workspace-registry-service'
+import { createInMemoryWorkspaceRegistryStore } from '../../main/workspace-registry-store'
+import { createWorkspaceSyncService } from '../../main/workspace-sync-service'
+import { testChatViewAddressing } from '../../shared/chat-views.test-helper'
 import {
   adoptedRecordDigest,
   canonicalRecordJson,
@@ -798,4 +802,66 @@ test('a saved approval is kept once, after the workspace, and one whose id is he
     records: [record('approval-rule', 'rule-1', { ...rule, toolKind: 'edit' })],
   })
   assert.match(other.conflicts[0]!.reason, /another copy/)
+})
+
+test('a handed-over workspace carrying its layout is checked against its digest as sent, and only then kept without it', async () => {
+  // The registry behind it, as the core wires it (studio-rpc.ts): a create
+  // into the primary window, which takes the arrangement out into the view.
+  const registry = createWorkspaceRegistryService({
+    addressing: testChatViewAddressing(),
+    store: createInMemoryWorkspaceRegistryStore(),
+  })
+  const sync = createWorkspaceSyncService({ registry })
+  const fake = fakeStores()
+  const seen: Array<Record<string, unknown>> = []
+  fake.stores.workspaces = {
+    has: (id) => registry.getRecord(id) !== null,
+    chatRoot: () => '/home/dev/repo',
+    adopt(body) {
+      seen.push(body)
+      const result = sync.dispatch({
+        sourceWindowId: 'primary',
+        command: {
+          type: 'workspace.created',
+          payload: {
+            workspace: body,
+            windowId: 'primary',
+            insert: { kind: 'folder_head', folderPath: null },
+            activate: false,
+          },
+        },
+      })
+      return result.ok ? { ok: true } : { ok: false, message: result.message }
+    },
+  }
+  const dataDir = mkdtempSync(join(tmpdir(), 'environment-adoption-'))
+  dirs.push(dataDir)
+  const adoption = createEnvironmentAdoption({
+    dataDir,
+    database: testDatabaseAt(dataDir),
+    stores: fake.stores,
+    now: () => 1_000,
+  })
+  const layoutModel = { global: {}, borders: [], layout: { type: 'row', children: [{ type: 'tabset', children: [] }] } }
+  const body = {
+    ...WORKSPACE,
+    mode: 'standard',
+    templateId: 'solo',
+    worktreeState: { containerPath: null, entries: {}, updatedAt: null },
+    createdAt: 1,
+    layoutModel,
+  }
+  const sent = record('workspace', 'ws-1', body)
+
+  const answer = await adoption.adopt({ migrationId: 'm-1', records: [sent] })
+  assert.deepEqual(answer.held, [{ kind: 'workspace', id: 'ws-1' }])
+  assert.deepEqual(seen[0], body, 'the store is handed the body the digest was of')
+  assert.equal('layoutModel' in registry.getRecord('ws-1')!, false, 'the record is kept without it')
+  assert.deepEqual(registry.getState().chatViews.find((view) => view.chatId === 'ws-1')?.layoutModel, layoutModel)
+
+  // The same hand-over again (a crash before the desktop heard): its digest still names the body, so it is held.
+  const again = await adoption.adopt({ migrationId: 'm-1', records: [sent] })
+  assert.deepEqual(again.held, [{ kind: 'workspace', id: 'ws-1' }])
+  assert.deepEqual(again.refused ?? [], [])
+  assert.equal(seen.length, 1, 'nothing kept a second time')
 })

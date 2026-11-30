@@ -15,7 +15,9 @@ import type {
   WorkspacePaneState,
   WorkspacePaneTab,
   WorkspacePaneTabKind,
+  WorkspaceWindowState,
 } from '../../../../shared/workspace'
+import { chatViewOfWorkspace, type WindowChatView } from '../windowChatViews'
 
 // The workspace pane's state (browser-pane epic): one record per workspace,
 // persisted with it. Everything that decides what a tab record may contain
@@ -653,14 +655,20 @@ export interface WorkspacePaneSliceActions {
   ) => void
 }
 
-type PaneSliceCarrier = { workspaces: Workspace[] }
+// Pane tabs are a view's (`windowChatViews.ts`): each action finds the view
+// of the record it names.
+type PaneSliceCarrier = {
+  workspaces: Workspace[]
+  chatViews: WindowChatView[]
+  workspaceWindows: WorkspaceWindowState[]
+}
 type PaneSliceSet = (mutator: (state: PaneSliceCarrier) => void) => void
 
 // The record to mutate: minted on first use, otherwise the one that is there.
 // Not re-normalized here — the writers below normalize what they changed — so
 // a no-op write (setPaneOpen to the value it already has) keeps identity and
 // wakes no subscriber.
-function paneOf(ws: Workspace): WorkspacePaneState {
+function paneOf(ws: { paneState?: WorkspacePaneState }): WorkspacePaneState {
   if (!ws.paneState) ws.paneState = defaultWorkspacePaneState()
   return ws.paneState
 }
@@ -674,7 +682,7 @@ export function createWorkspacePaneSlice(set: PaneSliceSet): WorkspacePaneSliceA
   return {
     setPaneTabFloating: (id, tabId, floating) =>
       set((state) => {
-        const ws = state.workspaces.find((w) => w.id === id)
+        const ws = chatViewOfWorkspace(state, id)
         if (!ws) return
         const pane = paneOf(ws)
         const tab = pane.tabs.find((candidate) => candidate.id === tabId)
@@ -701,7 +709,7 @@ export function createWorkspacePaneSlice(set: PaneSliceSet): WorkspacePaneSliceA
 
     dismissPaneTabFloat: (id, tabId) =>
       set((state) => {
-        const ws = state.workspaces.find((w) => w.id === id)
+        const ws = chatViewOfWorkspace(state, id)
         const pane = ws?.paneState
         const tab = pane?.tabs.find((candidate) => candidate.id === tabId)
         if (!ws || !pane || !tab?.floating) return
@@ -716,7 +724,7 @@ export function createWorkspacePaneSlice(set: PaneSliceSet): WorkspacePaneSliceA
     popOutPaneTabs: (id, tabIds, popOutId) =>
       set((state) => {
         if (!POP_OUT_ID.test(popOutId)) return
-        const ws = state.workspaces.find((w) => w.id === id)
+        const ws = chatViewOfWorkspace(state, id)
         if (!ws) return
         const pane = paneOf(ws)
         const asked = new Set(tabIds)
@@ -750,7 +758,7 @@ export function createWorkspacePaneSlice(set: PaneSliceSet): WorkspacePaneSliceA
 
     dockPaneTabs: (id, popOutId, options) =>
       set((state) => {
-        const ws = state.workspaces.find((w) => w.id === id)
+        const ws = chatViewOfWorkspace(state, id)
         if (!ws?.paneState) return
         const pane = ws.paneState
         const only = options?.tabIds ? new Set(options.tabIds) : null
@@ -773,7 +781,7 @@ export function createWorkspacePaneSlice(set: PaneSliceSet): WorkspacePaneSliceA
     openPaneTab: (id, input) => {
       let opened: string | null = null
       set((state) => {
-        const ws = state.workspaces.find((w) => w.id === id)
+        const ws = chatViewOfWorkspace(state, id)
         if (!ws) return
         const pane = paneOf(ws)
         const activate = input.activate !== false
@@ -835,7 +843,7 @@ export function createWorkspacePaneSlice(set: PaneSliceSet): WorkspacePaneSliceA
 
     closePaneTab: (id, tabId) =>
       set((state) => {
-        const ws = state.workspaces.find((w) => w.id === id)
+        const ws = chatViewOfWorkspace(state, id)
         if (!ws) return
         const pane = paneOf(ws)
         const index = pane.tabs.findIndex((tab) => tab.id === tabId)
@@ -854,7 +862,7 @@ export function createWorkspacePaneSlice(set: PaneSliceSet): WorkspacePaneSliceA
 
     movePaneTab: (id, tabId, toIndex) =>
       set((state) => {
-        const ws = state.workspaces.find((w) => w.id === id)
+        const ws = chatViewOfWorkspace(state, id)
         const pane = ws?.paneState
         if (!ws || !pane || !Number.isFinite(toIndex)) return
         const from = pane.tabs.findIndex((tab) => tab.id === tabId)
@@ -868,7 +876,7 @@ export function createWorkspacePaneSlice(set: PaneSliceSet): WorkspacePaneSliceA
 
     setActivePaneTab: (id, tabId) =>
       set((state) => {
-        const ws = state.workspaces.find((w) => w.id === id)
+        const ws = chatViewOfWorkspace(state, id)
         if (!ws) return
         const pane = paneOf(ws)
         if (!pane.tabs.some((tab) => tab.id === tabId)) return
@@ -879,7 +887,7 @@ export function createWorkspacePaneSlice(set: PaneSliceSet): WorkspacePaneSliceA
 
     updatePaneTab: (id, tabId, patch) =>
       set((state) => {
-        const ws = state.workspaces.find((w) => w.id === id)
+        const ws = chatViewOfWorkspace(state, id)
         if (!ws) return
         const pane = paneOf(ws)
         const tab = pane.tabs.find((candidate) => candidate.id === tabId)
@@ -899,7 +907,7 @@ export function createWorkspacePaneSlice(set: PaneSliceSet): WorkspacePaneSliceA
 
     setPaneTabBoard: (id, tabId, path, store) =>
       set((state) => {
-        const ws = state.workspaces.find((w) => w.id === id)
+        const ws = chatViewOfWorkspace(state, id)
         if (!ws) return
         const pane = paneOf(ws)
         const index = pane.tabs.findIndex((candidate) => candidate.id === tabId)
@@ -928,7 +936,7 @@ export function createWorkspacePaneSlice(set: PaneSliceSet): WorkspacePaneSliceA
 
     setPaneOpen: (id, open) =>
       set((state) => {
-        const ws = state.workspaces.find((w) => w.id === id)
+        const ws = chatViewOfWorkspace(state, id)
         if (!ws) return
         const pane = paneOf(ws)
         if (pane.open !== open) pane.open = open
@@ -950,7 +958,7 @@ export function createWorkspacePaneSlice(set: PaneSliceSet): WorkspacePaneSliceA
 
     togglePaneMenu: (id) =>
       set((state) => {
-        const ws = state.workspaces.find((w) => w.id === id)
+        const ws = chatViewOfWorkspace(state, id)
         if (!ws) return
         const pane = paneOf(ws)
         if (pane.open) {
@@ -970,7 +978,7 @@ export function createWorkspacePaneSlice(set: PaneSliceSet): WorkspacePaneSliceA
 
     showPaneMenu: (id) =>
       set((state) => {
-        const ws = state.workspaces.find((w) => w.id === id)
+        const ws = chatViewOfWorkspace(state, id)
         if (!ws) return
         const pane = paneOf(ws)
         pane.open = true
@@ -980,7 +988,7 @@ export function createWorkspacePaneSlice(set: PaneSliceSet): WorkspacePaneSliceA
 
     notePaneRecentUrl: (id, url) =>
       set((state) => {
-        const ws = state.workspaces.find((w) => w.id === id)
+        const ws = chatViewOfWorkspace(state, id)
         if (!ws) return
         const pane = paneOf(ws)
         if (pane.recentUrls?.[0] === url) return
@@ -992,7 +1000,7 @@ export function createWorkspacePaneSlice(set: PaneSliceSet): WorkspacePaneSliceA
     togglePaneKind: (id, kind) => {
       let showing = false
       set((state) => {
-        const ws = state.workspaces.find((w) => w.id === id)
+        const ws = chatViewOfWorkspace(state, id)
         if (!ws) return
         const pane = paneOf(ws)
         const index = pane.tabs.findIndex((tab) => tab.kind === kind)

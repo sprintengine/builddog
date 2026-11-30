@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict'
 
-import type { Workspace, WorkspaceWindowState } from '../../../shared/workspace'
+import type { IJsonModel } from 'flexlayout-react'
+import type { Workspace, WorkspacePaneState, WorkspaceWindowState } from '../../../shared/workspace'
+import { ownChatKey, ownChatView } from '../../../shared/chat-views.test-helper'
+import { windowChatView } from './windowChatViews'
 import type { WorkspaceSyncEvent, WorkspaceSyncSnapshot } from '../../../shared/workspace-sync'
 import { test } from 'vitest'
 
@@ -49,22 +52,16 @@ test('workspaceStore.registrySnapshotHeal', async () => {
     },
   }
 
-  function workspace(id: string, layoutModel?: unknown): Workspace {
-    return {
-      id,
-      name: id,
-      folderPath: null,
-      agents: {},
-      ...(layoutModel ? { layoutModel } : {}),
-    } as unknown as Workspace
+  function workspace(id: string): Workspace {
+    return { id, name: id, folderPath: null, agents: {} } as unknown as Workspace
   }
 
   function windowState(id: string, workspaceIds: string[], activeWorkspaceId: string | null): WorkspaceWindowState {
     return {
       id,
       kind: 'primary',
-      workspaceIds,
-      activeWorkspaceId,
+      chats: workspaceIds.map(ownChatKey),
+      activeChat: activeWorkspaceId === null ? null : ownChatKey(activeWorkspaceId),
       bounds: null,
       isMaximized: false,
       displayId: null,
@@ -77,7 +74,7 @@ test('workspaceStore.registrySnapshotHeal', async () => {
   // the rail layout once the test swaps it in.
   let snapshot: WorkspaceSyncSnapshot = {
     sequence: 0,
-    state: { workspaces: [], activeWorkspaceId: null, primaryWorkspaceWindowId: 'A', workspaceWindows: [] },
+    state: { workspaces: [], chatViews: [], activeChat: null, primaryWorkspaceWindowId: 'A', workspaceWindows: [] },
   }
 
   const workspaceSyncApiMock = {
@@ -113,13 +110,14 @@ test('workspaceStore.registrySnapshotHeal', async () => {
   // This window already renders the workspace with a pane of its own (closed, on
   // a Git tab) and a layout that never docked the rail.
   useWorkspaceStore.setState({
-    workspaces: [
-      {
-        ...workspace('ws-heal', { global: {}, borders: [], layout: { type: 'row', children: [] } }),
-        paneState: { open: false, activeTabId: 'g', tabs: [{ id: 'g', kind: 'git' }] },
-      } as Workspace,
+    workspaces: [workspace('ws-heal')],
+    chatViews: [
+      windowChatView({
+        ...ownChatView('ws-heal'),
+        paneState: { open: false, activeTabId: 'g', tabs: [{ id: 'g', kind: 'git' }] } as WorkspacePaneState,
+      }),
     ],
-    activeWorkspaceId: 'ws-heal',
+    activeChat: ownChatKey('ws-heal'),
     primaryWorkspaceWindowId: 'A',
     workspaceWindows: [windowState('A', ['ws-heal'], 'ws-heal')],
     workspaceRegistryEmptyState: null,
@@ -131,8 +129,9 @@ test('workspaceStore.registrySnapshotHeal', async () => {
   snapshot = {
     sequence: 50,
     state: {
-      workspaces: [workspace('ws-heal', railLayout)],
-      activeWorkspaceId: 'ws-heal',
+      workspaces: [workspace('ws-heal')],
+      chatViews: [ownChatView('ws-heal', railLayout as unknown as IJsonModel)],
+      activeChat: ownChatKey('ws-heal'),
       primaryWorkspaceWindowId: 'A',
       workspaceWindows: [windowState('A', ['ws-heal'], 'ws-heal')],
     },
@@ -145,13 +144,14 @@ test('workspaceStore.registrySnapshotHeal', async () => {
       sourceWindowId: 'A',
       sequence: 50,
       createdAt: 1_050,
-      payload: { windowId: 'A', workspaceId: 'ws-heal' },
+      payload: { windowId: 'A', chat: ownChatKey('ws-heal') },
     })
   }
   await new Promise<void>((resolve) => setTimeout(resolve, 20))
 
-  const healed = useWorkspaceStore.getState().workspaces.find((w) => w.id === 'ws-heal')
+  const healed = useWorkspaceStore.getState().chatViews.find((view) => view.key === ownChatKey('ws-heal'))
   assert.ok(healed, 'the snapshot was adopted')
+  assert.equal(healed.layoutEditedAt, 1, "the view is main's")
   assert.equal(
     JSON.stringify(healed.layoutModel).includes('"component":"backlog"'),
     false,
@@ -172,6 +172,36 @@ test('workspaceStore.registrySnapshotHeal', async () => {
     false,
     'and what goes back carries no rail tab',
   )
+  assert.equal(layoutWriteBacks[0].payload.chat, ownChatKey('ws-heal'), 'to the view, by its key')
+
+  // A snapshot whose last chat shown is another window's: this window keeps
+  // showing its own active chat, not the registry-wide one.
+  snapshot = {
+    sequence: 80,
+    state: {
+      workspaces: [workspace('ws-heal'), workspace('ws-other')],
+      chatViews: [ownChatView('ws-heal'), ownChatView('ws-other')],
+      activeChat: ownChatKey('ws-other'),
+      primaryWorkspaceWindowId: 'A',
+      workspaceWindows: [
+        windowState('A', ['ws-heal'], 'ws-heal'),
+        { ...windowState('B', ['ws-other'], 'ws-other'), kind: 'detached' },
+      ],
+    },
+  }
+  for (const listener of broadcastListeners) {
+    listener({
+      id: 'workspace-sync-80',
+      type: 'workspace_window.active_changed',
+      sourceWindowId: 'B',
+      sequence: 80,
+      createdAt: 1_080,
+      payload: { windowId: 'B', chat: ownChatKey('ws-other') },
+    })
+  }
+  await new Promise<void>((resolve) => setTimeout(resolve, 20))
+  assert.equal(useWorkspaceStore.getState().chatViews.length, 2, 'the second snapshot was adopted')
+  assert.equal(useWorkspaceStore.getState().activeChat, ownChatKey('ws-heal'), "this window's own active chat")
 
   console.log('workspaceStore.registrySnapshotHeal.test.ts: ok')
 })

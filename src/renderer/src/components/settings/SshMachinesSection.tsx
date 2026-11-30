@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useId, useState } from 'react'
 
+import { forgetMachineChatViews } from '../../store/chatViewPlacement'
 import type {
   SshEnvironmentSettings,
   SshEnvironmentSummary,
@@ -252,9 +253,12 @@ export function SshMachineDetail({
               tone: 'danger',
             }).then(async (yes) => {
               if (!yes) return
+              // A machine forgotten takes its chats' views from the windows.
+              const forgetViews = () => forgetMachineChatViews({ kind: 'ssh', machine: machine.id })
               const forgotten = await api.sshEnvironmentForget(machine.id)
               if (forgotten.ok || !forgotten.containers?.length) {
-                if (!forgotten.ok) setDiagnostics(forgotten.message)
+                if (forgotten.ok) forgetViews()
+                else setDiagnostics(forgotten.message)
                 return
               }
               // Containers Studio made there would be stranded: each is deleted first, as a
@@ -277,7 +281,8 @@ export function SshMachineDetail({
                   }
                 }
                 const after = await api.sshEnvironmentForget(machine.id)
-                if (!after.ok) setDiagnostics(after.message)
+                if (after.ok) forgetViews()
+                else setDiagnostics(after.message)
                 return
               }
               const recordsOnly = await confirmDialog({
@@ -288,7 +293,8 @@ export function SshMachineDetail({
               })
               if (recordsOnly) {
                 const dropped = await api.sshEnvironmentForget(machine.id, { containers: 'forget-records' })
-                if (!dropped.ok) setDiagnostics(dropped.message)
+                if (dropped.ok) forgetViews()
+                else setDiagnostics(dropped.message)
               }
             })
           }

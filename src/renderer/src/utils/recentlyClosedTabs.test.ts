@@ -1,6 +1,7 @@
+import { windowViewsOf, type SeedRecord } from './windowViews.test-helper'
 import { afterEach, expect, test } from 'vitest'
 
-import type { Workspace, WorkspacePaneTab } from '../../../shared/workspace'
+import type { WorkspacePaneTab } from '../../../shared/workspace'
 import { createWorkspacePaneSlice } from '../store/slices/workspacePaneSlice'
 import {
   MAX_CLOSED_TABS,
@@ -94,14 +95,16 @@ test('each workspace reopens its own last closed tab, and the stack keeps the ne
 })
 
 test("the pane's own close is what fills the stack", () => {
-  const workspace = {
-    id: 'ws',
-    paneState: { open: true, activeTabId: 'b', tabs: [{ id: 'b', kind: 'browser', url: 'http://localhost/a' }] },
-  } as unknown as Workspace
-  const carrier = { workspaces: [workspace] }
+  // The pane is the chat's view's (`windowChatViews.ts`).
+  const carrier = windowViewsOf([
+    {
+      id: 'ws',
+      paneState: { open: true, activeTabId: 'b', tabs: [{ id: 'b', kind: 'browser', url: 'http://localhost/a' }] },
+    } as SeedRecord,
+  ])
   const slice = createWorkspacePaneSlice((mutator) => mutator(carrier))
   slice.closePaneTab('ws', 'b')
-  expect(carrier.workspaces[0]!.paneState!.tabs).toEqual([])
+  expect(carrier.chatViews[0]!.paneState!.tabs).toEqual([])
   expect(takeLastClosedTab('ws')).toEqual({
     where: 'pane',
     workspaceId: 'ws',

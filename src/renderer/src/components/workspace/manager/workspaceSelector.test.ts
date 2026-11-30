@@ -1,19 +1,18 @@
 import assert from 'node:assert/strict'
 import { beforeEach, test } from 'vitest'
 
+import type { ChatView } from '../../../../../shared/chat-views'
+import { ownChatView } from '../../../../../shared/chat-views.test-helper'
 import type { Workspace } from '../../../../../shared/workspace'
-import {
-  layoutMeshSignature,
-  selectWorkspaceManagerWorkspaces,
-  workspaceManagerWorkspaceCache,
-} from './workspaceSelector'
+import { meshPanesOf, selectMeshPanesByWorkspaceId } from '../sidebar/folderGroups'
+import { selectWorkspaceManagerWorkspaces, workspaceManagerWorkspaceCache } from './workspaceSelector'
 
-function layoutWith(tabs: object[]): Workspace['layoutModel'] {
+function layoutWith(tabs: object[]): ChatView['layoutModel'] {
   return {
     global: {},
     borders: [],
     layout: { type: 'row', children: [{ type: 'tabset', weight: 100, children: tabs }] },
-  } as unknown as Workspace['layoutModel']
+  } as unknown as ChatView['layoutModel']
 }
 
 const agentTab = { type: 'tab', id: 'tab-agent', component: 'agent', config: { agentId: 'agent-1' } }
@@ -45,7 +44,6 @@ function workspace(overrides: Partial<Workspace> = {}): Workspace {
     folderPath: '/Users/dev/app',
     agents: {},
     createdAt: 1_000,
-    layoutModel: layoutWith([agentTab]),
     ...overrides,
   } as Workspace
 }
@@ -54,32 +52,30 @@ beforeEach(() => {
   workspaceManagerWorkspaceCache.clear()
 })
 
-test('a layout change that leaves the mesh panes alone hands back the cached workspace', () => {
-  const first = workspace()
-  const [projected] = selectWorkspaceManagerWorkspaces([first])
-  // A tab click writes a new layout object with the same structure.
-  const clicked = { ...first, layoutModel: layoutWith([{ ...agentTab, name: 'renamed' }]) }
-  const [again] = selectWorkspaceManagerWorkspaces([clicked])
-  assert.equal(again, projected, 'the manager does not re-render for a layout write')
+// A chat's layout is its view's (`windowChatViews.ts`): the record carries
+// none, and the sidebar's mesh panes come from the views, by record.
+const meshState = (layoutModel: ChatView['layoutModel']) => ({
+  workspaces: [workspace()],
+  chatViews: [ownChatView('ws-1', layoutModel)],
 })
 
-test('opening or closing a mesh pane moves the projection', () => {
-  const first = workspace()
-  const [projected] = selectWorkspaceManagerWorkspaces([first])
-  const withMesh = { ...first, layoutModel: layoutWith([agentTab, meshTab]) }
-  const [again] = selectWorkspaceManagerWorkspaces([withMesh])
-  assert.notEqual(again, projected, 'the sidebar draws mesh panes, so it has to see this')
-  assert.equal(again, withMesh)
+test('a layout change that leaves the mesh panes alone keeps the mesh map', () => {
+  const first = selectMeshPanesByWorkspaceId(meshState(layoutWith([agentTab, meshTab])))
+  // A tab click writes a new layout object with the same structure.
+  const clicked = selectMeshPanesByWorkspaceId(meshState(layoutWith([{ ...agentTab, name: 'renamed' }, meshTab])))
+  assert.equal(clicked, first, 'the sidebar does not re-render for a layout write')
+})
+
+test('opening or closing a mesh pane moves the mesh map', () => {
+  const first = selectMeshPanesByWorkspaceId(meshState(layoutWith([agentTab])))
+  assert.deepEqual(first.get('ws-1') ?? [], [])
+  const withMesh = selectMeshPanesByWorkspaceId(meshState(layoutWith([agentTab, meshTab])))
+  assert.notEqual(withMesh, first, 'the sidebar draws mesh panes, so it has to see this')
+  assert.equal(withMesh.get('ws-1')?.length, 1)
 })
 
 test('a persisted remote terminal tab is a stale tab, not a mesh pane', () => {
-  assert.equal(layoutMeshSignature({ layoutModel: layoutWith([agentTab, staleTerminalTab]) }), '')
-  const first = workspace()
-  const [projected] = selectWorkspaceManagerWorkspaces([first])
-  const [again] = selectWorkspaceManagerWorkspaces([
-    { ...first, layoutModel: layoutWith([agentTab, staleTerminalTab]) },
-  ])
-  assert.equal(again, projected, 'nothing the sidebar draws moved')
+  assert.deepEqual(meshPanesOf(layoutWith([agentTab, staleTerminalTab])), [])
 })
 
 test('keystrokes in a chat that has been messaged do not move the projection', () => {
@@ -97,12 +93,12 @@ test('keystrokes in a chat that has never been messaged still reorder it', () =>
   assert.notEqual(again, projected)
 })
 
-test('the mesh signature is computed once per layout object', () => {
+test('the mesh panes are found once per layout object', () => {
   const layout = layoutWith([agentTab, meshTab])
-  const signature = layoutMeshSignature({ layoutModel: layout })
-  assert.equal(layoutMeshSignature({ layoutModel: layout }), signature)
-  assert.equal(layoutMeshSignature({ layoutModel: layoutWith([agentTab]) }), '')
-  assert.notEqual(signature, '')
+  const panes = meshPanesOf(layout)
+  assert.equal(meshPanesOf(layout), panes)
+  assert.deepEqual(meshPanesOf(layoutWith([agentTab])), [])
+  assert.notDeepEqual(panes, [])
 })
 
 // Every Workspace field the manager, the sidebar or its row reads off this
@@ -123,11 +119,7 @@ const RENDERED_FIELD_CHANGES: { [K in keyof Workspace]?: Workspace[K] } = {
   hostId: 'wsl:Ubuntu',
   worktree: { branch: 'feature/row' },
   templateId: 'template-2',
-  layoutModel: layoutWith([agentTab, meshTab]),
   worktreeState: {} as Workspace['worktreeState'],
-  editorState: {} as Workspace['editorState'],
-  fileExplorerState: {} as Workspace['fileExplorerState'],
-  moduleState: {} as Workspace['moduleState'],
   highlight: { starred: true, color: null },
   createdAt: 2_000,
   lastUserMessageAt: 9_000,
@@ -136,7 +128,6 @@ const RENDERED_FIELD_CHANGES: { [K in keyof Workspace]?: Workspace[K] } = {
   settledOverride: 'active',
   autoSettleEnabled: true,
   snoozedUntil: 9_000,
-  paneState: {} as Workspace['paneState'],
 }
 
 for (const [field, value] of Object.entries(RENDERED_FIELD_CHANGES)) {

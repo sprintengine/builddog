@@ -13,6 +13,8 @@ import { afterEach, beforeAll, test, vi } from 'vitest'
 
 import type { BrowserTabState } from '../../../../../../shared/browser'
 import type { Workspace, WorkspacePaneState } from '../../../../../../shared/workspace'
+import { chatViewOfWorkspace } from '../../../../store/windowChatViews'
+import { windowViewsOf, type SeedRecord } from '../../../../utils/windowViews.test-helper'
 
 vi.mock('../WorkspacePane', () => ({ default: () => null }))
 
@@ -79,7 +81,9 @@ function freshTabId(): string {
 async function renderColumn(paneState: WorkspacePaneState, options: { autoFloat?: boolean } = {}) {
   const useWorkspaceStore = await store()
   useWorkspaceStore.setState((state) => ({
-    workspaces: [{ id: WS, name: 'Chat', folderPath: '/Users/dev/app', agents: {}, paneState } as unknown as Workspace],
+    ...windowViewsOf([
+      { id: WS, name: 'Chat', folderPath: '/Users/dev/app', agents: {}, paneState } as unknown as Workspace,
+    ] as SeedRecord[]),
     workspacePaneMaximised: false,
     appSettings: { ...state.appSettings, browserAutoFloatAgentPreview: options.autoFloat ?? true },
   }))
@@ -105,7 +109,7 @@ function report(tabId: string, controller: BrowserTabState['controller']): void 
 }
 
 async function pane(): Promise<WorkspacePaneState> {
-  const state = (await store()).getState().workspaces.find((w) => w.id === WS)?.paneState
+  const state = chatViewOfWorkspace((await store()).getState(), WS)?.paneState
   assert.ok(state)
   return state
 }

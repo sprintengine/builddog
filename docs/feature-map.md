@@ -163,7 +163,8 @@ Wire: `files.*` (`packages/studio-protocol/src/file-system.ts`).
 
 **The data folder's database** (`studio.sqlite` in each data folder): opening, the worker connections and the damaged-file and
 folder errors in `src/server/db/database.ts`, chat history (logs, receipts, the one-time import of old transcripts) in
-`src/server/db/chat-logs.ts`, the chat records (the workspace registry's rows) in `src/main/workspace-registry-store.ts`,
+`src/server/db/chat-logs.ts`, the chat records (the workspace registry's rows) and the windows' views of chats (`chat_views`)
+in `src/main/workspace-registry-store.ts`, format 9's step in `src/server/db/chat-views-step.ts`,
 stores kept whole as one row (schedules, scheduled messages, usage-limit resumes) in `src/server/db/snapshot-storage.ts`,
 the layout in `src/server/db/migrations.ts`, the one copy in
 `src/server/db/copies.ts`, the format steps and their imports in `src/server/environment/data-format.ts` and
@@ -171,6 +172,15 @@ the layout in `src/server/db/migrations.ts`, the one copy in
 `src/server/db/import-files.test.ts`, `src/server/db/chat-logs.test.ts`, `src/server/environment/data-format.test.ts`.
 
 ## Panes beside the chat
+
+**Windows and the chats they hold** (a window arranges chats by address: its views, layouts, pane tabs, active chat):
+the view and its key in `src/shared/chat-views.ts`, the registry's views and the sync commands (`chat_view.open`,
+`chat_view.place`, `chat_view.forget`, `workspace.update_layout {chat}`) in `src/main/workspace-registry-service.ts` and
+`src/shared/workspace-sync.ts`, the window's store in `src/renderer/src/store/windowChatViews.ts` and
+`src/renderer/src/store/slices/workspacesSlice.ts`, waiting views placed and machines' views forgotten in
+`src/renderer/src/store/chatViewPlacement.ts`. Doc: `docs/data-folder.md`. Tests: `src/shared/chat-views.test.ts`,
+`src/server/db/chat-views-step.test.ts`, `src/main/workspace-sync-service.test.ts`,
+`src/renderer/src/store/workspaceSyncClient.test.ts`.
 
 **Editor pane** (and `editor.open`): `src/renderer/src/components/panels/EditorPanel.tsx`,
 `src/main/automation/editor-tools.ts`. Tests: `src/renderer/src/components/panels/EditorPanel.diskSync.test.tsx`,

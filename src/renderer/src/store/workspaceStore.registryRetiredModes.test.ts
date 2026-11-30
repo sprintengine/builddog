@@ -3,6 +3,8 @@ import assert from 'node:assert/strict'
 import type { Workspace, WorkspaceWindowState } from '../../../shared/workspace'
 import type { WorkspaceSyncEvent, WorkspaceSyncSnapshot } from '../../../shared/workspace-sync'
 import { test } from 'vitest'
+import { ownChatKey, ownChatView } from '../../../shared/chat-views.test-helper'
+import { windowChatView } from './windowChatViews'
 
 test('workspaceStore.registryRetiredModes', async () => {
   // Retired-mode rows (`RETIRED_WORKSPACE_MODES`) never enter a window through
@@ -33,7 +35,6 @@ test('workspaceStore.registryRetiredModes', async () => {
       mode,
       folderPath: null,
       agents: {},
-      layoutModel: { global: {}, borders: [], layout: { type: 'row', children: [] } },
     } as unknown as Workspace
   }
 
@@ -41,8 +42,8 @@ test('workspaceStore.registryRetiredModes', async () => {
     return {
       id,
       kind: 'primary',
-      workspaceIds,
-      activeWorkspaceId,
+      chats: workspaceIds.map(ownChatKey),
+      activeChat: activeWorkspaceId === null ? null : ownChatKey(activeWorkspaceId),
       bounds: null,
       isMaximized: false,
       displayId: null,
@@ -53,7 +54,7 @@ test('workspaceStore.registryRetiredModes', async () => {
 
   let snapshot: WorkspaceSyncSnapshot = {
     sequence: 0,
-    state: { workspaces: [], activeWorkspaceId: null, primaryWorkspaceWindowId: 'A', workspaceWindows: [] },
+    state: { workspaces: [], chatViews: [], activeChat: null, primaryWorkspaceWindowId: 'A', workspaceWindows: [] },
   }
 
   Object.defineProperty(globalThis, 'window', {
@@ -98,7 +99,8 @@ test('workspaceStore.registryRetiredModes', async () => {
 
     useWorkspaceStore.setState({
       workspaces: [workspace('ws-local', 'standard')],
-      activeWorkspaceId: 'ws-local',
+      chatViews: [windowChatView(ownChatView('ws-local'))],
+      activeChat: ownChatKey('ws-local'),
       primaryWorkspaceWindowId: 'A',
       workspaceWindows: [windowState('A', ['ws-local'], 'ws-local')],
       workspaceRegistryEmptyState: null,
@@ -114,7 +116,8 @@ test('workspaceStore.registryRetiredModes', async () => {
           workspace('ws-sprint', 'sprintengine'),
           workspace('ws-roadmap', 'roadmap'),
         ],
-        activeWorkspaceId: 'ws-sprint',
+        chatViews: [ownChatView('ws-keep'), ownChatView('ws-sprint'), ownChatView('ws-roadmap')],
+        activeChat: ownChatKey('ws-sprint'),
         primaryWorkspaceWindowId: 'A',
         workspaceWindows: [windowState('A', ['ws-sprint', 'ws-keep', 'ws-roadmap'], 'ws-sprint')],
       },
@@ -126,7 +129,7 @@ test('workspaceStore.registryRetiredModes', async () => {
       sourceWindowId: 'A',
       sequence: 50,
       createdAt: 1_050,
-      payload: { windowId: 'A', workspaceId: 'ws-keep' },
+      payload: { windowId: 'A', chat: ownChatKey('ws-keep') },
     })
     await waitFor(
       () => useWorkspaceStore.getState().workspaces.some((candidate) => candidate.id === 'ws-keep'),
@@ -140,14 +143,19 @@ test('workspaceStore.registryRetiredModes', async () => {
       'a snapshot adoption drops every retired-mode row',
     )
     assert.deepEqual(
-      state.workspaceWindows.find((candidate) => candidate.id === 'A')?.workspaceIds,
-      ['ws-keep'],
+      state.workspaceWindows.find((candidate) => candidate.id === 'A')?.chats,
+      [ownChatKey('ws-keep')],
       'and removes them from window membership',
     )
-    assert.notEqual(state.activeWorkspaceId, 'ws-sprint', 'a dropped row is never the active workspace')
+    assert.deepEqual(
+      state.chatViews.map((view) => view.key),
+      [ownChatKey('ws-keep')],
+      'and their views go with them',
+    )
+    assert.notEqual(state.activeChat, ownChatKey('ws-sprint'), 'a dropped row is never the active chat')
     assert.notEqual(
-      state.workspaceWindows.find((candidate) => candidate.id === 'A')?.activeWorkspaceId,
-      'ws-sprint',
+      state.workspaceWindows.find((candidate) => candidate.id === 'A')?.activeChat,
+      ownChatKey('ws-sprint'),
       'nor a window active workspace',
     )
 
@@ -161,6 +169,7 @@ test('workspaceStore.registryRetiredModes', async () => {
       createdAt: 1_051,
       payload: {
         workspace: workspace('ws-sprint-again', 'sprintengine'),
+        view: ownChatView('ws-sprint-again'),
         windowId: 'A',
         insert: { kind: 'folder_head', folderPath: null },
       },
@@ -173,6 +182,7 @@ test('workspaceStore.registryRetiredModes', async () => {
       createdAt: 1_052,
       payload: {
         workspace: workspace('ws-new', 'standard'),
+        view: ownChatView('ws-new'),
         windowId: 'A',
         insert: { kind: 'folder_head', folderPath: null },
       },
@@ -188,7 +198,8 @@ test('workspaceStore.registryRetiredModes', async () => {
       'a broadcast create of a retired-mode record is not adopted',
     )
     assert.equal(
-      state.workspaceWindows.some((candidate) => candidate.workspaceIds.includes('ws-sprint-again')),
+      state.workspaceWindows.some((candidate) => candidate.chats.includes(ownChatKey('ws-sprint-again'))) ||
+        state.chatViews.some((view) => view.chatId === 'ws-sprint-again'),
       false,
       'and is not assigned to any window',
     )

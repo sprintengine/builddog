@@ -20,7 +20,8 @@ import { CLIENT_TOOLSETS_FILENAME, readClientToolsetsFile } from '../tools/clien
 import { EMBEDS_FILENAME, readEmbedsFile } from '../web/embeds'
 import { readWebSessionsFile, WEB_SESSIONS_FILENAME } from '../web/web-sessions'
 import type { RecordTableName } from './record-table'
-import { readWorkspaceRegistryFile, WORKSPACE_REGISTRY_FILE_NAME } from '../../main/workspace-registry-store'
+import { WORKSPACE_REGISTRY_FILE_NAME } from '../../main/workspace-registry-store'
+import { isRetiredWorkspaceMode } from '../../shared/workspace-mode'
 import { SCHEDULED_AGENTS_FILE, scheduledAgentsFileReads } from '../../main/scheduled-agents/store'
 import { SCHEDULED_MESSAGES_FILE, scheduledMessagesFileReads } from '../../main/scheduled-messages/scheduled-messages'
 import { USAGE_LIMIT_RESUMES_FILE, usageLimitResumesFileReads } from '../../main/usage-limits/resume'
@@ -346,6 +347,74 @@ export const CHAT_HISTORY_STEP: DataFormatStep = {
 }
 
 /**
+ * The registry `workspace-registry.json` holds, rows and head apart, as
+ * format 5 brought it in: a window listed record ids and each record carried
+ * its own layout (format 9 moves that to views, `chat-views-step.ts`). Frozen
+ * here, apart from the running registry's parser, which reads only what
+ * format 9 writes. A record that does not read (or of a retired mode, left
+ * out quietly, as a load left it out) is not brought in; the malformed ones
+ * are counted in `skipped`. Null when the file does not read.
+ */
+export function readFormat5RegistryFile(
+  raw: string,
+): { head: string; records: Array<{ id: string; body: string }>; skipped: number } | null {
+  let parsed: unknown
+  try {
+    parsed = JSON.parse(raw)
+  } catch {
+    return null
+  }
+  const isObject = (value: unknown): value is Record<string, unknown> =>
+    typeof value === 'object' && value !== null && !Array.isArray(value)
+  if (!isObject(parsed) || parsed.schemaVersion !== 1) return null
+  const { revision, workspaces } = parsed
+  if (typeof revision !== 'number' || !Number.isInteger(revision) || revision < 0 || !Array.isArray(workspaces))
+    return null
+  const records: Array<{ id: string; body: string }> = []
+  const retired = new Set<string>()
+  let skipped = 0
+  for (const candidate of workspaces) {
+    if (isObject(candidate) && typeof candidate.id === 'string' && isRetiredWorkspaceMode(candidate.mode)) {
+      retired.add(candidate.id)
+      continue
+    }
+    const reads =
+      isObject(candidate) &&
+      typeof candidate.id === 'string' &&
+      candidate.id.trim() !== '' &&
+      typeof candidate.name === 'string' &&
+      typeof candidate.mode === 'string' &&
+      candidate.mode !== '' &&
+      typeof candidate.templateId === 'string' &&
+      candidate.templateId !== '' &&
+      isObject(candidate.layoutModel) &&
+      isObject(candidate.agents) &&
+      (candidate.folderPath === null || typeof candidate.folderPath === 'string')
+    if (!reads) {
+      skipped += 1
+      continue
+    }
+    records.push({ id: candidate.id as string, body: JSON.stringify(candidate) })
+  }
+  const listed = (value: unknown) => (typeof value === 'string' && !retired.has(value) ? value : null)
+  const { workspaces: _records, ...head } = parsed
+  const windows = Array.isArray(head.workspaceWindows) ? head.workspaceWindows.filter(isObject) : []
+  return {
+    head: JSON.stringify({
+      ...head,
+      workspaceWindows: windows.map((window) => ({
+        ...window,
+        workspaceIds: Array.isArray(window.workspaceIds) ? window.workspaceIds.filter((id) => listed(id) !== null) : [],
+        activeWorkspaceId: listed(window.activeWorkspaceId),
+      })),
+      activeWorkspaceId: listed(head.activeWorkspaceId),
+    }),
+    records,
+    skipped,
+  }
+}
+
+/**
  * Format 5: the chat records (the workspace registry, a row each) and the
  * stores kept whole as one record (schedules with their runs, scheduled
  * messages, usage-limit resumes). A whole-store file is brought in as it was
@@ -356,7 +425,7 @@ export function importChatRecords(connection: SyncConnection, dataDir: string): 
   const imports = [
     importFile(connection, dataDir, WORKSPACE_REGISTRY_FILE_NAME, (text) => {
       if (text === null) return { records: 0, skipped: 0 }
-      const registry = readWorkspaceRegistryFile(text)
+      const registry = readFormat5RegistryFile(text)
       if (!registry) return { records: 0, skipped: 1 }
       connection.run('INSERT OR IGNORE INTO chat_registry (id, body) VALUES (1, ?)', [registry.head])
       let records = 0

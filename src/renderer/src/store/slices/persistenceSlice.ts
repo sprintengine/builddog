@@ -1,8 +1,15 @@
+import type { IJsonModel } from 'flexlayout-react'
 import type {
   AgentCli,
   AppSettings,
+  EditorState,
   Workspace,
+  WorkspaceBacklogState,
+  WorkspaceFileExplorerState,
+  WorkspaceGitPanelState,
   WorkspaceId,
+  WorkspaceModuleStateBag,
+  WorkspacePaneState,
   WorkspaceWindowId,
   WorkspaceWindowState,
 } from '../../../../shared/workspace'
@@ -24,10 +31,31 @@ export const WORKSPACE_STORE_VERSION = 78
 export const PRIMARY_WORKSPACE_WINDOW_ID: WorkspaceWindowId = 'primary'
 const LEGACY_WORKSPACE_STORAGE_KEY = ['free', 'ai', 'ide', 'workspaces'].join('-')
 
+/**
+ * A record as the frozen legacy key (`sprintengine-workspaces`, v78) holds it:
+ * with the arrangement a chat's view keeps now (design-environments PR 3c-4b).
+ * Read at hydration only, and offered to main in this shape.
+ */
+export type LegacyWorkspace = Workspace & {
+  layoutModel: IJsonModel
+  editorState?: EditorState
+  fileExplorerState?: WorkspaceFileExplorerState
+  backlogState?: WorkspaceBacklogState
+  gitPanelState?: WorkspaceGitPanelState
+  paneState?: WorkspacePaneState
+  moduleState?: WorkspaceModuleStateBag
+}
+
+/** A window as the frozen legacy key holds it: its chats by record id. */
+export type LegacyWorkspaceWindowState = Omit<WorkspaceWindowState, 'chats' | 'activeChat'> & {
+  workspaceIds: WorkspaceId[]
+  activeWorkspaceId: WorkspaceId | null
+}
+
 export type WorkspaceMigrationState = {
-  workspaces: Workspace[]
+  workspaces: LegacyWorkspace[]
   activeWorkspaceId?: WorkspaceId | null
-  workspaceWindows?: WorkspaceWindowState[]
+  workspaceWindows?: LegacyWorkspaceWindowState[]
   primaryWorkspaceWindowId?: WorkspaceWindowId
   // Retired keys stay declared here so the migrations that read or delete them
   // are typed rather than cast: `cliCommands` holds the pre-v10 CLI commands.
@@ -40,18 +68,18 @@ export type WorkspaceMigrationState = {
 }
 
 export function normalizeWorkspaceWindows(
-  workspaces: Workspace[],
-  windows: WorkspaceWindowState[] | null | undefined,
+  workspaces: readonly Pick<Workspace, 'id'>[],
+  windows: LegacyWorkspaceWindowState[] | null | undefined,
   primaryWorkspaceWindowId: WorkspaceWindowId | null | undefined,
   fallbackActiveWorkspaceId?: WorkspaceId | null,
-): { windows: WorkspaceWindowState[]; primaryWorkspaceWindowId: WorkspaceWindowId } {
+): { windows: LegacyWorkspaceWindowState[]; primaryWorkspaceWindowId: WorkspaceWindowId } {
   const now = Date.now()
   const workspaceIds = workspaces.map((workspace) => workspace.id)
   const validWorkspaceIds = new Set(workspaceIds)
   const primaryId = primaryWorkspaceWindowId?.trim() || PRIMARY_WORKSPACE_WINDOW_ID
   const seenWindowIds = new Set<WorkspaceWindowId>()
   const assignedWorkspaceIds = new Set<WorkspaceId>()
-  const nextWindows: WorkspaceWindowState[] = []
+  const nextWindows: LegacyWorkspaceWindowState[] = []
 
   const sourceWindows =
     Array.isArray(windows) && windows.length > 0
@@ -99,7 +127,9 @@ export function normalizeWorkspaceWindows(
     })
   }
 
-  let primaryWindow = nextWindows.find((windowState) => windowState.id === primaryId)
+  let primaryWindow: LegacyWorkspaceWindowState | undefined = nextWindows.find(
+    (windowState) => windowState.id === primaryId,
+  )
   if (!primaryWindow) {
     primaryWindow = {
       id: primaryId,
@@ -419,7 +449,7 @@ export function migratePersistedWorkspaceState(persisted: unknown, version: numb
   if (version < 43) {
     mapMigrationWorkspaces(migrationState, (ws) => ({
       ...ws,
-      layoutModel: stripSettingsTabsFromLayout(ws.layoutModel) as Workspace['layoutModel'],
+      layoutModel: stripSettingsTabsFromLayout(ws.layoutModel) as IJsonModel,
     }))
   }
   // v44 healed guided-brief workspaces (mode + runtime state + layout). The

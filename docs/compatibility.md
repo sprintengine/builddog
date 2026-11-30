@@ -1202,7 +1202,8 @@ under `conversation:operate`) reaches what a paired device's Delete on a chat
 reaches. A folder on an SSH machine is refused in words. Additive: an older
 BuildDog leaves `worktrees` out. The desktop's windows reach the pool and
 settled-chat deletion only this way: their window IPC is gone.
-`workspace-sync` (2026-11-13) is the desktop's own windows' workspace
+`workspace-sync-views` (2026-11-30; `workspace-sync` from 2026-11-13 until
+then) is the desktop's own windows' workspace
 registry: `workspaceSync.snapshot`, `.eventsAfter` and the
 `workspaceSync.events` stream (every recorded change, sequenced; the window
 that made it hears it too and takes it once by its sequence; a server that
@@ -1226,7 +1227,30 @@ them (`src/shared/workspace-sync.ts`), checked by main's registry. Mark unread
 from a window is the chat's `conversation.markUnread`. The window's 14
 `workspace-sync:*`, `workspace-registry:*`, `workspace-backup:*` and
 `chats:projectless-*` IPC channels are gone; a desktop's window and its own
-BuildDog are one build.
+BuildDog are one build. Since 2026-11-30 a window holds chats by view: how it
+arranges a chat (its layout, pane tabs, module state) is kept at the chat's
+address in `chatViews`, a window lists `chats` and its `activeChat`, records
+carry no arrangement, and `chat_view.place` and `chat_view.forget` give a
+waiting view its address and take a forgotten machine's views out.
+`chat_view.open` opens a chat in a window by its address (or, for a machine
+that has not said its id, its route and chat id): the registry makes its view,
+with an empty layout, when there is none, and moves it otherwise. It refuses
+an open no record here stands for (`no_chat_record`) and one into a window it
+does not know (`unknown_window`), unless the open says it makes that window
+(`newWindow`, Move to New Window). `chat_view.placed` carries the registry's
+outcome (`becomes`, `views`), which every window applies without ranking two
+views of one address itself. It is a command inside `workspace-sync-views`, which a BuildDog without it has never
+advertised, so it needs no capability or protocol change of its own; a
+`workspace.removed` event names the views that went with the record
+(`droppedChats`). That shape
+is not additive, which is why the capability was renamed rather than the
+protocol bumped: a desktop following an SSH machine's or a WSL distribution's
+registry (`environment-replicas.ts`) asks for `workspace-sync-views`, so a
+server on the other side of the change is not followed (one a desktop
+started is updated to its version first), while its chats, and every phone
+and paired desktop, keep working on protocol 1. A `workspace.created` queued
+by a window before the change is still taken: its arrangement goes into the
+chat's view.
 `extension-editors` (2026-11-22) says the BuildDog opens files in its
 extensions' custom editors: `extension.frame` takes `point: 'customEditors'`,
 and a frame's `files.read` and `files.write` carry bytes (`encoding: 'base64'`),
@@ -1457,6 +1481,9 @@ request record (a row per pull request, with its watch and the news its chat
 was not told yet). Format 7 moves the worktree records (the branches BuildDog
 made for worktrees, and each worktree pool's record). Format 8 moves the
 hand-over's adoption ledger (what a machine kept from a desktop, under which digest).
+Format 9 takes how a window arranges each chat (its layout, pane tabs and
+module state) out of the chat records into a row per chat it holds, by the
+chat's address (`chat_views`); the windows and the active chat name those rows.
 `docs/data-folder.md` says what is in it and how to go back to an older build.
 
 **The `incompatible` frame, `update.status`, `update.start`, their params,

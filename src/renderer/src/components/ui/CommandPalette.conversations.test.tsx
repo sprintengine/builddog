@@ -17,11 +17,15 @@ import type { RemoteSessionOpenSpec } from '../workspace/remoteBand/remoteSessio
 
 const fixtures = vi.hoisted(() => ({
   state: {
-    activeWorkspaceId: 'ws-1',
     focusedAgentByWorkspaceId: {} as Record<string, string>,
     pluginCatalogEntries: [],
     appSettings: { keybindings: {}, modules: {}, appearance: { usageLimits: false } },
     workspaces: [] as unknown[],
+    // The window's chats are views by key (`windowChatViews.ts`): this
+    // computer's are at their addresses, `env-local:<id>`.
+    chatViews: [] as unknown[],
+    activeChat: null as string | null,
+    workspaceWindows: [] as unknown[],
     setActiveWorkspaceForWindow: () => {},
     setActiveFile: () => {},
     openExtensionsSurface: () => {},
@@ -75,6 +79,7 @@ const workspaces = [
 // lists them from (`useEnvironmentChatRows`).
 const localRow = (workspace: Workspace, projectFolder: string | null = workspace.folderPath ?? null) => ({
   key: `env-local:${workspace.id}`,
+  address: `env-local:${workspace.id}`,
   route: 'local',
   environmentId: 'env-local',
   connectionId: null,
@@ -128,6 +133,24 @@ beforeEach(() => {
   vi.clearAllMocks()
   pending = []
   fixtures.state.workspaces = workspaces
+  // The window holds a view of each of this computer's chats, the first in front.
+  fixtures.state.chatViews = workspaces.map((workspace) => ({
+    key: `env-local:${workspace.id}`,
+    chatId: workspace.id,
+    route: null,
+    environmentId: 'env-local',
+    layoutModel: {},
+    layoutEditedAt: 1,
+  }))
+  fixtures.state.activeChat = 'env-local:ws-1'
+  fixtures.state.workspaceWindows = [
+    {
+      id: 'window-1',
+      kind: 'primary',
+      chats: workspaces.map((workspace) => `env-local:${workspace.id}`),
+      activeChat: 'env-local:ws-1',
+    },
+  ]
   fixtures.environmentRows = localRows()
   fixtures.pullRequests = {
     'ws-2': [

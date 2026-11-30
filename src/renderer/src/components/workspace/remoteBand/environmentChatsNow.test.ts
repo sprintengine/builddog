@@ -84,10 +84,14 @@ test('a link names another environment’s chat by its address there, and opens 
 
   // A record here of a paired chat copies the same link its environment's own row does.
   const linkOfRecord = (record: Pick<Workspace, 'id' | 'remoteOrigin'>, ids: { local: string | null }) => {
-    const address = recordChatAddressOf([record], {
-      local: ids.local,
-      ofRoute: (route) => (ids.local && route === 'tailnet:c-mini' ? 'env-mini' : null),
-    })(record.id, '')
+    const address = recordChatAddressOf(
+      [record],
+      {
+        local: ids.local,
+        ofRoute: (route) => (ids.local && route === 'tailnet:c-mini' ? 'env-mini' : null),
+      },
+      () => undefined,
+    )(record.id, '')
     const parsed = parseChatAddress(address)
     return parsed ? chatLinkFor(parsed) : null
   }

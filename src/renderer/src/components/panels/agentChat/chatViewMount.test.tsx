@@ -34,6 +34,8 @@ const ListRow = memo(
   (previous, next) => previous.item === next.item && previous.extraData === next.extraData,
 )
 import { chatStoresDouble, chatStoresDoubleState, resetChatStoresDouble } from '../../../studio/chatStores.double'
+import { selectActiveWorkspaceId } from '../../../store/windowChatViews'
+import { windowViewsOf } from '../../../utils/windowViews.test-helper'
 // What the composer's draft is filed under: the chat's address on the loopback Studio.
 const LOOPBACK_CHAT = 'studio-loopback:workspace'
 vi.mock('../../../studio/chatStores', () => import('../../../studio/chatStores.double'))
@@ -260,8 +262,8 @@ async function mountChat({
     useWorkspaceStore.setState((state) => ({
       appSettings: { ...state.appSettings, cliModelCatalog: cliModelCatalog as never },
     }))
-  useWorkspaceStore.setState({
-    workspaces: [
+  useWorkspaceStore.setState(
+    windowViewsOf([
       {
         id: 'workspace',
         name: 'Project',
@@ -277,8 +279,8 @@ async function mountChat({
           },
         },
       },
-    ] as never,
-  })
+    ] as never),
+  )
   beforeRender?.()
   const host = dom.window.document.createElement('div')
   dom.window.document.body.appendChild(host)
@@ -292,9 +294,9 @@ async function mountChat({
     })
   const chatView = () => (confirmDialogs ? createElement(ConfirmDialogProvider, null, bareChatView()) : bareChatView())
   function FrontChat() {
-    return useWorkspaceStore((state) => state.activeWorkspaceId) === 'workspace' ? chatView() : null
+    return useWorkspaceStore(selectActiveWorkspaceId) === 'workspace' ? chatView() : null
   }
-  if (whenActive) useWorkspaceStore.setState({ activeWorkspaceId: null } as never)
+  if (whenActive) useWorkspaceStore.setState({ activeChat: null })
   const { ChatPanel } = await import('../../workspace/pane/panel/ChatPanel')
   useWorkspaceStore.setState({ focusedAgentByWorkspaceId: { workspace: 'agent' } } as never)
   const panel = withPanel

@@ -48,6 +48,7 @@ import {
   type ExtensionTerminalRegistry,
 } from '../../../packages/extension-sdk/src/terminals'
 import type { TerminalSessionSnapshot, TerminalSpawnResult } from '../../../packages/studio-protocol/src/terminals'
+import { isOwnChatView } from '../../shared/chat-views'
 import { isMostPermissiveCliPermissionPreset, type CliPermissionPreset } from '../../shared/cli-permission-preset'
 import { terminalPlainText } from '../automation/terminal-plain-text'
 import { gateExtensionHostCall } from './extension-host-gate'
@@ -90,8 +91,10 @@ export type ExtensionTerminalHost = {
 
 /**
  * The workspaces the live windows on this machine show now: each live
- * window's active workspace, read off the saved window state (the registry's
- * `workspaceWindows`, and `activeWorkspaceId` for the primary window). A
+ * window's active chat, read off the saved window state (the registry's
+ * `workspaceWindows`, and `activeChat` for the primary window), as this
+ * Studio's chat it is a view of (a view of another machine's chat names no
+ * workspace here). A
  * window's saved record outlives the window itself, so a window that is closed
  * (every one, on macOS, with Studio still running) shows nothing; with no
  * live windows known (`null`: a server on its own, or one apart from the
@@ -99,18 +102,25 @@ export type ExtensionTerminalHost = {
  */
 export function workspacesShownIn(
   state: {
-    activeWorkspaceId: string | null
+    activeChat: string | null
     primaryWorkspaceWindowId?: string | null
-    workspaceWindows: ReadonlyArray<{ id: string; activeWorkspaceId: string | null }>
+    workspaceWindows: ReadonlyArray<{ id: string; activeChat: string | null }>
+    chatViews: ReadonlyArray<{ key: string; route: string | null; environmentId: string | null; chatId: string }>
   },
   liveWindowIds: ReadonlySet<string> | null,
 ): Set<string> {
   const shown = new Set<string>()
   if (!liveWindowIds || liveWindowIds.size === 0) return shown
-  if (state.activeWorkspaceId && liveWindowIds.has(state.primaryWorkspaceWindowId || 'primary'))
-    shown.add(state.activeWorkspaceId)
-  for (const window of state.workspaceWindows)
-    if (window.activeWorkspaceId && liveWindowIds.has(window.id)) shown.add(window.activeWorkspaceId)
+  const ownChat = (key: string | null) => {
+    const view = key ? state.chatViews.find((candidate) => candidate.key === key) : undefined
+    return view && isOwnChatView(view) ? view.chatId : null
+  }
+  const primary = ownChat(state.activeChat)
+  if (primary && liveWindowIds.has(state.primaryWorkspaceWindowId || 'primary')) shown.add(primary)
+  for (const window of state.workspaceWindows) {
+    const id = ownChat(window.activeChat)
+    if (id && liveWindowIds.has(window.id)) shown.add(id)
+  }
   return shown
 }
 

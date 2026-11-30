@@ -2,6 +2,7 @@ import type { EditorRange } from './editor-reveal'
 import type { ProjectIconSetting } from './project-icon'
 import type { BranchStepSelection } from './electron-api'
 import type { IJsonModel } from 'flexlayout-react'
+import type { ChatViewKey } from './chat-views'
 import type { BrowserViewport } from './browser-devices'
 import type { CliPermissionPreset } from './cli-permission-preset'
 import type { ProjectUsageMap } from './project-frecency'
@@ -138,8 +139,10 @@ export type WorkspaceRegistryEmptyState = {
 export type WorkspaceWindowState = {
   id: WorkspaceWindowId
   kind: 'primary' | 'detached'
-  workspaceIds: WorkspaceId[]
-  activeWorkspaceId: WorkspaceId | null
+  /** The chats the window holds, in its order, by view key (`shared/chat-views.ts`). */
+  chats: ChatViewKey[]
+  /** The one the window shows; one of `chats`, or null. */
+  activeChat: ChatViewKey | null
   bounds: { x: number; y: number; width: number; height: number } | null
   isMaximized: boolean
   displayId: number | null
@@ -869,17 +872,11 @@ export type Workspace = {
   // agent started, which is the unmarked default.
   scheduledAgentId?: string | null
   templateId: string
-  layoutModel: IJsonModel
+  // How a window arranges the chat (its layout, pane tabs, open files, module
+  // state) is not the record's: it is a view of the chat at its address
+  // (`ChatView`, shared/chat-views.ts), which a window lists by key.
   agents: Record<AgentId, AgentState>
   worktreeState: WorkspaceWorktreeState
-  editorState: EditorState
-  fileExplorerState?: WorkspaceFileExplorerState
-  backlogState?: WorkspaceBacklogState
-  gitPanelState?: WorkspaceGitPanelState
-  // The workspace pane's tabs (browser-pane epic); absent until first opened.
-  paneState?: WorkspacePaneState
-  // Per-module state bag — see WorkspaceModuleStateBag.
-  moduleState?: WorkspaceModuleStateBag
   highlight?: WorkspaceHighlight
   createdAt: number
   lastTerminalActivityAt?: number | null

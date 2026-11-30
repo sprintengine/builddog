@@ -49,11 +49,8 @@ import { PULL_REQUEST_RECORD_FILE } from '../pull-requests/pull-request-record'
 import { createSnapshotStorage } from './snapshot-storage'
 import { createWorkspaceRegistryStore } from '../../main/workspace-registry-store'
 import { createScheduledAgentsStore } from '../../main/scheduled-agents/store'
-import {
-  emptyWorkspaceRegistryFile,
-  serializeWorkspaceRegistryFile,
-  toWorkspaceRegistryRecord,
-} from '../../shared/workspace-registry'
+import { toWorkspaceRegistryRecord } from '../../shared/workspace-registry'
+import { readStudioEnvironmentId } from '../environment/environment-id'
 import type { Workspace } from '../../shared/workspace'
 
 // The files builds before the database kept these four stores in, as they
@@ -478,21 +475,24 @@ test('format 4 brings in the open-turn list; transcripts wait to be taken up', (
 // them: a registry with a record its parser drops, schedules with a run on
 // its way, resumes, and scheduled messages torn by a crash mid-write.
 function chatRecord(id: string, name: string) {
-  return toWorkspaceRegistryRecord(
-    {
-      id,
-      name,
-      mode: 'standard',
-      folderPath: '/Users/dev/app',
-      templateId: 'solo',
-      layoutModel: { global: {}, borders: [], layout: { type: 'row', children: [] } },
-      agents: {},
-      worktreeState: { containerPath: null, entries: {}, updatedAt: null },
-      editorState: { openFiles: [], activeFilePath: null },
-      createdAt: 1_000,
-    } as Workspace,
-    3,
-  )
+  // A record as builds before format 9 wrote it, its layout and all.
+  return {
+    ...toWorkspaceRegistryRecord(
+      {
+        id,
+        name,
+        mode: 'standard',
+        folderPath: '/Users/dev/app',
+        templateId: 'solo',
+        agents: {},
+        worktreeState: { containerPath: null, entries: {}, updatedAt: null },
+        createdAt: 1_000,
+      } as Workspace,
+      3,
+    ),
+    layoutModel: { global: {}, borders: [], layout: { type: 'row', children: [] } },
+    editorState: { openFiles: [], activeFilePath: null },
+  }
 }
 
 const SCHEDULE = {
@@ -517,16 +517,36 @@ const SCHEDULE = {
 function chatRecordsFolder(): string {
   const dir = mkdtempSync(join(tmpdir(), 'se-import-records-'))
   writeFileSync(join(dir, DATA_FORMAT_FILENAME), JSON.stringify({ format: 4, writtenBy: '4.0.0' }))
-  const registry = JSON.parse(
-    serializeWorkspaceRegistryFile({
-      ...emptyWorkspaceRegistryFile(5_000),
-      revision: 3,
-      workspaces: [chatRecord('ws-1', 'Fix the login bug'), chatRecord('ws-2', 'Release notes')],
-      activeWorkspaceId: 'ws-2',
-    }),
-  ) as { workspaces: unknown[] }
+  // As builds before the database wrote it: windows list record ids, and each
+  // record carries its own layout (format 9 makes those views).
+  const registry = {
+    schemaVersion: 1,
+    revision: 3,
+    changedAt: 5_000,
+    lastWrite: { actor: 'system', at: new Date(5_000).toISOString() },
+    workspaces: [chatRecord('ws-1', 'Fix the login bug'), chatRecord('ws-2', 'Release notes')] as unknown[],
+    workspaceWindows: [
+      {
+        id: 'primary',
+        kind: 'primary',
+        workspaceIds: ['ws-1', 'ws-2'],
+        activeWorkspaceId: 'ws-2',
+        bounds: null,
+        isMaximized: false,
+        displayId: null,
+        createdAt: 5_000,
+        lastFocusedAt: 5_000,
+      },
+    ],
+    primaryWorkspaceWindowId: 'primary',
+    activeWorkspaceId: 'ws-2',
+    registryEmptyState: null,
+    tombstones: [],
+  }
   // A record no build keeps: dropped by the parser, counted.
   registry.workspaces.push({ id: 'ws-junk' })
+  // This Studio's id, which format 9 keeps each of its chats' views at.
+  readStudioEnvironmentId(dir)
   writeFileSync(join(dir, 'workspace-registry.json'), JSON.stringify(registry, null, 2))
   writeFileSync(
     join(dir, 'scheduled-agents.json'),
@@ -554,6 +574,7 @@ test('format 5 brings the chat records and the whole stores in, read by their ow
   })
   assert.deepEqual(snapshot(dir), before, 'no file changed, moved or deleted')
   assert.deepEqual(imported(dir), [
+    { source: 'chat-views', records: 2, skipped: 0 },
     { source: 'scheduled-agents.json', records: 1, skipped: 0 },
     { source: 'scheduled-messages.json', records: 0, skipped: 1 },
     { source: 'usage-limit-resumes.json', records: 1, skipped: 0 },
@@ -572,7 +593,18 @@ test('format 5 brings the chat records and the whole stores in, read by their ow
     ],
   )
   assert.equal(registry.file.revision, 3)
-  assert.equal(registry.file.activeWorkspaceId, 'ws-2')
+  // Format 9 made each record's layout a view at its address, in its window.
+  const own = readStudioEnvironmentId(dir)
+  assert.deepEqual(registry.file.workspaceWindows[0]?.chats, [`${own}:ws-1`, `${own}:ws-2`])
+  assert.equal(registry.file.activeChat, `${own}:ws-2`)
+  assert.deepEqual(
+    registry.file.chatViews.map((view) => [view.key, view.chatId, view.layoutModel]),
+    [
+      [`${own}:ws-1`, 'ws-1', chatRecord('ws-1', '').layoutModel],
+      [`${own}:ws-2`, 'ws-2', chatRecord('ws-2', '').layoutModel],
+    ],
+  )
+  assert.equal('layoutModel' in registry.file.workspaces[0]!, false)
 
   const schedules = createScheduledAgentsStore({ storage: createSnapshotStorage(database, 'schedules') })
   await schedules.load()

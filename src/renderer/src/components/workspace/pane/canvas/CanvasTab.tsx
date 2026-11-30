@@ -4,6 +4,7 @@ import type { CanvasPresence, CanvasRemoteAccess, CanvasRemoteLink } from '../..
 import { canvasBoardName } from '../../../../../../shared/canvas/paths'
 import { useResolvedColorScheme } from '../../../../hooks/useAppTheme'
 import { useWorkspaceStore } from '../../../../store/workspaceStore'
+import { chatViewOfWorkspace } from '../../../../store/windowChatViews'
 import { showToast } from '../../../../store/toastStore'
 import type { WorkspacePaneTab } from '../../../../../../shared/workspace'
 import { EmptyState, PrimaryButton } from '../../../ui'
@@ -65,7 +66,7 @@ export function CanvasTab({ workspaceId, tab, active }: CanvasTabProps) {
   // would re-render this tab on every store change. The separator is the one
   // character a board path may never contain, and a store never does.
   const openBoardPaths = useWorkspaceStore((s) => {
-    const tabs = s.workspaces.find((w) => w.id === workspaceId)?.paneState?.tabs ?? []
+    const tabs = chatViewOfWorkspace(s, workspaceId)?.paneState?.tabs ?? []
     return tabs
       .filter((candidate) => candidate.kind === 'canvas' && candidate.id !== tab.id && candidate.canvas)
       .flatMap((candidate) => [candidate.canvas!.store ?? '', candidate.canvas!.path])

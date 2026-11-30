@@ -10,6 +10,9 @@ const HEAD = 'a41c9e2aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'
 const fixtures = vi.hoisted(() => ({
   state: {
     workspaces: [{ id: 'w1', worktreeState: { entries: {}, containerPath: null } }] as unknown[],
+    // A window's chats are views by key (`windowChatViews.ts`); none are open here.
+    chatViews: [] as unknown[],
+    activeChat: null,
     workspaceWindows: [] as unknown[],
     primaryWorkspaceWindowId: null,
     setWorkspaceWorktreeState: () => {},

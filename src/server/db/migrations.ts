@@ -247,6 +247,13 @@ export const STUDIO_MIGRATIONS: readonly Migration[] = [
         );
       `),
   },
+  {
+    id: 9,
+    name: 'chat-views',
+    // Each chat a window holds, by its address: its arrangement (layout, panes,
+    // modules), a row each, keyed by the view's key (`db/chat-views-step.ts`).
+    up: (db) => db.exec(recordTableSql('chat_views')),
+  },
 ]
 
 /** Run the migrations `connection` has not had, in order; returns the ids it ran. */

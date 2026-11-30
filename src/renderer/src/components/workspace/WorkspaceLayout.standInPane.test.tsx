@@ -2,6 +2,8 @@ import assert from 'node:assert/strict'
 
 import { JSDOM } from 'jsdom'
 import { afterEach, beforeAll, test } from 'vitest'
+import { chatViewOfWorkspace } from '../../store/windowChatViews'
+import { windowViewsOf, type SeedRecord } from '../../utils/windowViews.test-helper'
 
 // A stand-in (a workspace with `remoteOrigin`) exists to show one chat on a
 // paired machine, so its layout always holds that chat's pane. One whose pane
@@ -128,23 +130,32 @@ function layoutOf(tabs: readonly JsonTab[], selected = 0) {
 async function mount(options: {
   layoutModel: unknown
   remoteOrigin: ReturnType<typeof origin> | null
+  agents?: Record<string, unknown>
+  environment?: unknown
+  /** The view as `chat_view.open` makes it: no window has laid it out yet. */
+  neverLaidOut?: boolean
 }): Promise<{ newChatOpened: () => number }> {
   const { React, createRoot, WorkspaceLayout, useWorkspaceStore, modelRegistry } = modules
   const { act } = React
   useWorkspaceStore.setState((state) => ({
     ...state,
-    workspaces: [
+    ...windowViewsOf([
       {
         id: 'w1',
         name: 'Tidy the release notes',
         mode: 'standard',
         folderPath: null,
-        agents: {},
+        agents: options.agents ?? {},
+        ...(options.environment ? { environment: options.environment } : {}),
         layoutModel: options.layoutModel,
         ...(options.remoteOrigin ? { remoteOrigin: options.remoteOrigin } : {}),
-      },
-    ] as never,
+      } as SeedRecord,
+    ]),
   }))
+  if (options.neverLaidOut)
+    useWorkspaceStore.setState((state) => ({
+      chatViews: state.chatViews.map((view) => ({ ...view, layoutEditedAt: 0 })),
+    }))
   // The "+" as the manager wires it, which the empty-layout floor also calls.
   let opened = 0
   const onNewAgentTab = (hostTabsetId?: string) => {
@@ -176,7 +187,7 @@ async function settle(): Promise<void> {
 
 /** The tabs of the layout as saved: what the registry holds and the next launch restores. */
 function savedTabs(): JsonTab[] {
-  const workspace = modules.useWorkspaceStore.getState().workspaces.find((candidate) => candidate.id === 'w1')
+  const view = chatViewOfWorkspace(modules.useWorkspaceStore.getState(), 'w1')
   const tabs: JsonTab[] = []
   const walk = (node: unknown): void => {
     if (!node || typeof node !== 'object') return
@@ -184,7 +195,7 @@ function savedTabs(): JsonTab[] {
     if (record.type === 'tab') tabs.push(node as JsonTab)
     if (Array.isArray(record.children)) record.children.forEach(walk)
   }
-  walk((workspace?.layoutModel as { layout?: unknown } | undefined)?.layout)
+  walk((view?.layoutModel as { layout?: unknown } | undefined)?.layout)
   return tabs
 }
 
@@ -295,4 +306,52 @@ test('a local workspace still lands on New chat when it is empty', async () => {
     savedTabs().map((tab) => tab.component),
     ['new-agent'],
   )
+})
+
+test('R2-1: a chat whose view has no layout yet opens on its agents, not on New chat', async () => {
+  // An SSH machine's chat opened here for the first time: its view was made
+  // with an empty layout, and its record already has a conversation.
+  const { newChatOpened } = await mount({
+    layoutModel: layoutOf([]),
+    remoteOrigin: null,
+    neverLaidOut: true,
+    environment: { kind: 'ssh', id: 'box1', label: 'build-box' },
+    agents: {
+      'agent-7': {
+        id: 'agent-7',
+        name: 'Rory Byrne',
+        status: 'idle',
+        runtimeKind: 'conversation',
+        execution: { mode: 'current_workspace', worktreeId: null, cwd: null },
+        messages: [],
+        streamBuffer: '',
+      },
+    },
+  })
+  const tabs = savedTabs()
+  assert.deepEqual(
+    tabs.map((tab) => [tab.component, tab.config?.agentId, tab.name]),
+    [['agent', 'agent-7', 'Rory Byrne']],
+    'its agent’s tab, written back once',
+  )
+  assert.equal(newChatOpened(), 0, 'no New chat over it')
+})
+
+test('R2-1: a chat whose tabs a window closed keeps the New chat floor, agents or not', async () => {
+  const { newChatOpened } = await mount({
+    layoutModel: layoutOf([]),
+    remoteOrigin: null,
+    agents: {
+      'agent-7': {
+        id: 'agent-7',
+        name: 'Rory Byrne',
+        status: 'idle',
+        runtimeKind: 'conversation',
+        execution: { mode: 'current_workspace', worktreeId: null, cwd: null },
+        messages: [],
+        streamBuffer: '',
+      },
+    },
+  })
+  assert.equal(newChatOpened(), 1)
 })

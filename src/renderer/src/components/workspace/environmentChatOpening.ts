@@ -38,8 +38,8 @@ export async function openEnvironmentChatWhenListed(input: {
   toastId: string
   title: string
   machineName: string
-  /** Opens the chat in this window; false while it is not listed here. */
-  openHere: () => boolean
+  /** Opens the chat in this window; false while it is not listed here, or no view of it is in the window after. */
+  openHere: () => boolean | Promise<boolean>
   closePanel: () => void
   /** The toast for a chat that opened. */
   started: () => void
@@ -47,7 +47,7 @@ export async function openEnvironmentChatWhenListed(input: {
   const { chatId, toastId, title, machineName, openHere } = input
   const arrived = await waitForWorkspaceRecord(chatId, ENVIRONMENT_RECORD_WAIT_MS)
   input.closePanel()
-  if (arrived && openHere()) {
+  if (arrived && (await openHere())) {
     input.started()
     return
   }
@@ -58,7 +58,14 @@ export async function openEnvironmentChatWhenListed(input: {
     label: appCopy.workspace.workspaceManager.openTheChat,
     primary: true,
     run: () => {
-      if (openHere()) dismiss()
+      const opened = openHere()
+      if (typeof opened === 'boolean') {
+        if (opened) dismiss()
+        return
+      }
+      void opened.then((done) => {
+        if (done) dismiss()
+      })
     },
   }
   showToast({
@@ -73,7 +80,7 @@ export async function openEnvironmentChatWhenListed(input: {
   // Dismissed meanwhile: the person moved on, and the chat waits in the sidebar.
   if (!shown()) return
   if (later) {
-    if (openHere()) dismiss()
+    if (await openHere()) dismiss()
     return
   }
   showToast({

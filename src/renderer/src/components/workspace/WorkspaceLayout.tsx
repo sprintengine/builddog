@@ -25,6 +25,7 @@ import 'flexlayout-react/style/combined.css'
 import { AgentRevealStrip } from './AgentRevealStrip'
 import { FLEX_LAYOUT_ICONS } from './flexLayoutIcons'
 import { useWorkspaceStore } from '../../store/workspaceStore'
+import { selectChatViewOfWorkspace } from '../../store/windowChatViews'
 import { normalizeAgentRuntime } from '../../store/slices/agentsSlice'
 import { openExternalFileWindow } from '../auxWindows/openFileWindow'
 import { getRendererHost, selectModuleEnabled } from '../../modules'
@@ -43,11 +44,12 @@ import {
 import { useRelativeNow } from '../../hooks/useRelativeNow'
 import { createBandStripPin } from './bandStripPin'
 import { formatRelativeMs, formatRelativeMsAgo } from '../../utils/relativeTime'
-import type { HighlightColor, Workspace } from '../../../../shared/workspace'
+import type { EditorState, HighlightColor, Workspace } from '../../../../shared/workspace'
 import {
   NEW_AGENT_TAB_COMPONENT,
   consumePendingAgentFlash,
   ensureStandInPane,
+  layoutSeededFromAgents,
   holdsMeshConversationPane,
   registerModel,
   removeGitConflictTab,
@@ -280,7 +282,7 @@ function tabMachineMark(identity: MachineIdentity | null, machineName: string): 
 const loadedPanelComponents = new Set<string>()
 const EMPTY_WORKSPACE_AGENTS: Workspace['agents'] = {}
 const NO_CONVERSATION_SESSIONS: readonly ConversationSessionSummary[] = []
-const EMPTY_OPEN_FILES: Workspace['editorState']['openFiles'] = []
+const EMPTY_OPEN_FILES: EditorState['openFiles'] = []
 
 /**
  * The chats as the tab strip reads them: the array last handed in, kept while
@@ -448,7 +450,7 @@ function agentIdOfTab(node: TabNode, sessions: readonly { sessionId: string; age
 // unconditionally, and a return ahead of them would change how many ran
 // between one render and the next.
 function WorkspaceLayout(props: Props) {
-  const hasLayout = useWorkspaceStore((s) => s.workspaces.find((w) => w.id === props.workspaceId)?.layoutModel != null)
+  const hasLayout = useWorkspaceStore((s) => selectChatViewOfWorkspace(s, props.workspaceId)?.layoutModel != null)
   if (!hasLayout) return null
   return <WorkspaceLayoutBody {...props} />
 }
@@ -467,7 +469,8 @@ function WorkspaceLayoutBody({
   // What each paired machine last listed about its chats, for the tab of a
   // pane open on one: the same mark, clock and card a local chat's tab wears.
   const remoteFacts = useRemoteConversationFacts()
-  const layoutModel = useWorkspaceStore((s) => s.workspaces.find((w) => w.id === workspaceId)?.layoutModel)
+  // The chat's layout and open files are its view's (`windowChatViews.ts`).
+  const layoutModel = useWorkspaceStore((s) => selectChatViewOfWorkspace(s, workspaceId)?.layoutModel)
   const workspaceMode = useWorkspaceStore((s) => s.workspaces.find((w) => w.id === workspaceId)?.mode ?? 'standard')
   // The machine this workspace's chat runs on, for the mark its chat and
   // terminal tabs wear when it is not this computer (owner ruling
@@ -490,7 +493,7 @@ function WorkspaceLayoutBody({
     (s) => s.workspaces.find((w) => w.id === workspaceId)?.agents ?? EMPTY_WORKSPACE_AGENTS,
   )
   const editorOpenFiles = useWorkspaceStore(
-    (s) => s.workspaces.find((w) => w.id === workspaceId)?.editorState?.openFiles ?? EMPTY_OPEN_FILES,
+    (s) => selectChatViewOfWorkspace(s, workspaceId)?.editorState?.openFiles ?? EMPTY_OPEN_FILES,
   )
   // Files an agent in this workspace is reading or editing, as the Files tree
   // marks them: an editor tab on one wears the agent pill.
@@ -595,16 +598,38 @@ function WorkspaceLayoutBody({
   const [renameValue, setRenameValue] = useState('')
   const [tabMenu, setTabMenu] = useState<TabMenuState | null>(null)
 
+  // A layout seeded at this first mount, written back once (below).
+  const seededLayoutRef = useRef<IJsonModel | null>(null)
   if (!modelRef.current) {
     // Mounted only once the workspace has a layout (`WorkspaceLayout` above),
     // and built once; the empty model covers the render in which the layout
-    // is removed, before the parent unmounts this body.
-    modelRef.current = Model.fromJson(layoutModel ?? EMPTY_LAYOUT_MODEL)
+    // is removed, before the parent unmounts this body. A view the registry
+    // made with no tab and no window has laid out yet (a chat opened here
+    // first, `chat_view.open`: its layout stamp is 0) is laid out with its
+    // record's agents, so it opens on its conversations; only a chat with no
+    // agent gets the New chat floor below. A layout a window emptied keeps
+    // that floor. A stand-in has its own floor, its chat's pane.
+    const current = useWorkspaceStore.getState()
+    const record = current.workspaces.find((workspace) => workspace.id === workspaceId)
+    const neverLaidOut = selectChatViewOfWorkspace(current, workspaceId)?.layoutEditedAt === 0
+    const seeded =
+      record && !record.remoteOrigin && neverLaidOut
+        ? layoutSeededFromAgents(layoutModel ?? EMPTY_LAYOUT_MODEL, record.agents ?? {})
+        : null
+    seededLayoutRef.current = seeded
+    modelRef.current = Model.fromJson(seeded ?? layoutModel ?? EMPTY_LAYOUT_MODEL)
     // Applied to EVERY model, not just newly-built ones: a persisted layout
     // carries its own `global` block. The splitter's width and grab area are
     // CSS (`--fl-splitter-size` in index.css), not model attributes.
     modelRef.current.doAction(Actions.updateModelAttributes({ tabEnableRename: false }))
   }
+
+  useEffect(() => {
+    const seeded = seededLayoutRef.current
+    if (!seeded) return
+    seededLayoutRef.current = null
+    updateLayout(workspaceId, seeded)
+  }, [updateLayout, workspaceId])
 
   useEffect(() => {
     logPerfEvent('WorkspaceLayout', 'workspace-layout-mounted', { workspaceId })
