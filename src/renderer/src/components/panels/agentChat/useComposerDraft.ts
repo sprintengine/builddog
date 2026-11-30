@@ -54,6 +54,17 @@ function pendingRecord(input: DraftSendInput): PendingComposerSend {
   }
 }
 
+// The drafts of chats not filed yet (`useComposerDraft`), in this page's memory only.
+let unfiled: ReturnType<typeof createComposerDraftStore> | undefined
+const unfiledDrafts = () => {
+  const memory = new Map<string, string>()
+  return (unfiled ??= createComposerDraftStore({
+    getItem: (name) => memory.get(name) ?? null,
+    setItem: (name, value) => void memory.set(name, value),
+    removeItem: (name) => void memory.delete(name),
+  }))
+}
+
 /**
  * A send clears the draft, on screen and in storage, before it leaves; a send
  * that fails puts it back. What it sent is kept in storage as a pending send
@@ -66,36 +77,29 @@ function pendingRecord(input: DraftSendInput): PendingComposerSend {
  * `address` is the chat's (`formatChatAddress`): the draft is the same
  * whichever window record holds the chat's tab.
  */
-let unfiled: ReturnType<typeof createComposerDraftStore> | undefined
-const unfiledDrafts = () => {
-  const memory = new Map<string, string>()
-  return (unfiled ??= createComposerDraftStore({
-    getItem: (name) => memory.get(name) ?? null,
-    setItem: (name, value) => void memory.set(name, value),
-    removeItem: (name) => void memory.delete(name),
-  }))
-}
-
 export function useComposerDraft(address: string | null, agentId: string, prefill = '') {
-  // Before its environment has said its id the chat has no address, and
-  // nothing can be typed yet (no welcome, nothing it may do): what there is
-  // is kept in memory, filed nowhere.
+  // Before its environment has said its id the chat has no address: what the
+  // composer holds meanwhile (a first message given back, say; nothing can be
+  // typed without a welcome) is kept in memory, filed nowhere, and goes to the
+  // address once there is one and no draft is saved there.
   const chat = address ?? ''
   const filed = address !== null
   const store = useMemo(() => (filed ? composerDraftStore() : unfiledDrafts()), [filed])
   const key = JSON.stringify([chat, agentId])
+  const values = useRef(new Map<string, DraftValue>())
   const initial = useMemo(() => {
     const saved = store.getState().read(chat, agentId)
+    const held = filed && !saved.updatedAt ? values.current.get(JSON.stringify(['', agentId])) : undefined
+    if (held && !isEmpty(held)) return held
     return {
       text: saved.updatedAt ? saved.text : clipKeepingQuotes(prefill, MAX_DRAFT_CHARS),
       skillIds: saved.skillIds,
       mentions: saved.mentions,
       files: saved.files,
     }
-  }, [store, chat, agentId, prefill])
+  }, [store, chat, agentId, prefill, filed])
   const [state, setState] = useState({ key, value: initial })
   const current = state.key === key ? state.value : initial
-  const values = useRef(new Map<string, DraftValue>())
   values.current.set(key, current)
   // The draft each send took (null for a send that took none), held in
   // memory, to put back if it fails.

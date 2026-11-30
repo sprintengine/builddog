@@ -101,3 +101,43 @@ test('debounces persistence, flushes on unmount, restores failed sends and clear
     }
   }
 })
+
+test('what the composer holds before the chat has an address goes to the address once it has one', async () => {
+  const dom = new JSDOM('<!doctype html><body></body>', { url: 'http://localhost', pretendToBeVisual: true })
+  const previous = Object.getOwnPropertyDescriptors(globalThis)
+  Object.assign(globalThis, {
+    window: dom.window,
+    document: dom.window.document,
+    navigator: dom.window.navigator,
+    HTMLElement: dom.window.HTMLElement,
+    Node: dom.window.Node,
+    IS_REACT_ACT_ENVIRONMENT: true,
+  })
+  vi.useFakeTimers()
+  vi.resetModules()
+  const { act, createElement } = await import('react')
+  const { createRoot } = await import('react-dom/client')
+  const { useComposerDraft } = await import('./useComposerDraft')
+  const { composerDraftStore } = await import('./draftStore')
+  let hook!: ReturnType<typeof useComposerDraft>
+  function Harness({ address }: { address: string | null }) {
+    hook = useComposerDraft(address, 'agent')
+    return null
+  }
+  const root = createRoot(document.createElement('div'))
+  try {
+    await act(async () => root.render(createElement(Harness, { address: null })))
+    // A first message given back before the chat's environment said its id.
+    await act(async () => hook.setDraft('fix the login'))
+    await act(async () => vi.advanceTimersByTimeAsync(1000))
+    expect(Object.keys(composerDraftStore().getState().drafts), 'filed nowhere meanwhile').toEqual([])
+    await act(async () => root.render(createElement(Harness, { address: 'env-here:ws' })))
+    expect(hook.draft).toBe('fix the login')
+    await act(async () => vi.advanceTimersByTimeAsync(1000))
+    expect(composerDraftStore().getState().read('env-here:ws', 'agent').text).toBe('fix the login')
+  } finally {
+    await act(async () => root.unmount())
+    vi.useRealTimers()
+    Object.defineProperties(globalThis, previous)
+  }
+})
