@@ -854,8 +854,6 @@ function stampsForCreate(createdAt: number): WorkspaceRegistryFieldStamps {
   return { ...emptyWorkspaceRegistryFieldStamps(), name: createdAt, folderPath: createdAt }
 }
 
-/** The layout of a view made for a record that carried none: a window lays its chat out when it first shows it. */
-
 // A record handed in under the template's id for an agent moves to the id that
 // agent took in this workspace, so it stays the agent behind that tab. A record
 // under any other key is kept as it came.
