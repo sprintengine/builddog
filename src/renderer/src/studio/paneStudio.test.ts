@@ -15,7 +15,9 @@ function distribution(route: string, folders: Array<string | null>, driveMountRo
   return {
     route,
     welcome: () => ({ environment: { driveMountRoot } }),
-    snapshot: () => ({ rows: { browse: { workspaces: folders.map((folderPath, i) => ({ id: `w${i}`, folderPath })) } } }),
+    snapshot: () => ({
+      rows: { browse: { workspaces: folders.map((folderPath, i) => ({ id: `w${i}`, folderPath })) } },
+    }),
   }
 }
 

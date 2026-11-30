@@ -107,15 +107,15 @@ test('a chat on a paired machine names the machine and its project there, not an
 
 // A paired chat's attached record: its address is on that machine.
 const PAIRED = {
-    remoteOrigin: {
-      connectionId: 'connection-1',
-      machineName: 'mac-mini',
-      workspaceId: 'far-workspace',
-      workspaceName: 'demo-app',
-      workspaceRoot: null,
-    },
-    folderPath: null,
-  } as never
+  remoteOrigin: {
+    connectionId: 'connection-1',
+    machineName: 'mac-mini',
+    workspaceId: 'far-workspace',
+    workspaceName: 'demo-app',
+    workspaceRoot: null,
+  },
+  folderPath: null,
+} as never
 
 test('on a paired machine what this computer cannot open says so, and nothing offers a dead click', () => {
   seed(PAIRED)
