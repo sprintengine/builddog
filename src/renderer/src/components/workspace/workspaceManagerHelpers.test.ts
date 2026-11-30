@@ -9,6 +9,7 @@ import {
   getSessionItems,
   groupSessionItems,
   newChatInheritedRemoteProject,
+  activeLayerOf,
   newChatInheritedScope,
   newChatProjectOptionsOf,
   sessionCounts,
@@ -668,4 +669,17 @@ test('failed sessions are counted apart from the running ones', () => {
   assert.equal(words.sessionsMeta(0, 1), '1 failed')
   assert.equal(words.sessionsBadge(1, 0), '1 session running')
   assert.equal(words.sessionsBadge(3, 2), '3 sessions running, 2 sessions failed')
+})
+
+test("another machine's chat in front with no record here enables the window's chat commands", () => {
+  const layer = 'env-desk-b-00000000000001:rw1'
+  const front = { activeRecord: null, activeLayerId: layer, viewOnlyLayerIds: [layer], newChatPanelOpen: false }
+  // Close Tab, the pane opener and the view menu act on it as on any chat.
+  assert.deepEqual(activeLayerOf(front), { id: layer, mode: 'standard' })
+  // New chat over it owns the window; nothing in front is not a chat.
+  assert.equal(activeLayerOf({ ...front, newChatPanelOpen: true }), null)
+  assert.equal(activeLayerOf({ ...front, activeLayerId: null }), null)
+  // A record's chat is the record.
+  const record = { id: 'ws-1', mode: 'standard' as const }
+  assert.equal(activeLayerOf({ ...front, activeRecord: record, activeLayerId: 'ws-1' }), record)
 })

@@ -22,10 +22,12 @@ const fixtures = vi.hoisted(() => ({
 vi.mock('../../../store/workspaceStore', () => ({ useWorkspaceStore: { getState: () => fixtures.state } }))
 // A chat's draft is filed by its address; this computer's chats are at `env-here:<id>`.
 vi.mock('./chatMemory', () => ({
-  layerChatAddressOf: (workspaceId: string) =>
-    (fixtures.state.workspaces as { id: string }[]).some((workspace) => workspace.id === workspaceId)
-      ? `env-here:${workspaceId}`
-      : null,
+  layerChatAddressOf: (workspaceId: string, pane: { connectionId: string; workspaceId: string } | null) =>
+    pane
+      ? `env-paired:${pane.workspaceId}`
+      : (fixtures.state.workspaces as { id: string }[]).some((workspace) => workspace.id === workspaceId)
+        ? `env-here:${workspaceId}`
+        : null,
 }))
 vi.mock('./draftStore', () => ({
   composerDraftStore: () => ({
@@ -204,4 +206,30 @@ test('a diff of one chat’s own changes quotes into that chat, not the one last
   fixtures.state.workspaces = [{ ...(fixtures.state.workspaces[0] as object), lastActiveAgentId: 'first' }]
   expect(deliverQuoteToWorkspaceChat('ws', QUOTE, 'second')).toBe('second')
   expect(fixtures.drafts.get('env-here:ws/second')?.text).toContain('const a = 1')
+})
+
+test("another machine's chat held by address (no record here) takes the diff window's hand-off", async () => {
+  const { publishRemoteChat } = await import('./remoteChatRegistry')
+  const layer = 'env-paired:rw1'
+  fixtures.state.workspaces = []
+  fixtures.state.chatViews = [
+    { ...ownChatView('rw1'), key: layer, route: 'tailnet:pair-1', environmentId: 'env-paired' },
+  ]
+  fixtures.state.workspaceWindows = [{ id: 'win', chats: [layer], activeChat: layer }]
+  // Its pane follows the chat on its machine's list.
+  const unpublish = publishRemoteChat(layer, {
+    agentId: 'agent-r',
+    key: { connectionId: 'pair-1', workspaceId: 'rw1', agentId: 'agent-r' },
+    machineName: 'mac-mini',
+  } as never)
+  const acks: string[] = []
+  try {
+    expect(
+      answerDiffToChat({ requestId: 'req-3', workspaceId: layer, text: QUOTE }, 'win', (id) => acks.push(id)),
+    ).toBe(true)
+    expect(fixtures.drafts.get('env-paired:rw1/agent-r')?.text).toContain('src/a.ts:L3')
+    expect(acks).toEqual(['req-3'])
+  } finally {
+    unpublish()
+  }
 })

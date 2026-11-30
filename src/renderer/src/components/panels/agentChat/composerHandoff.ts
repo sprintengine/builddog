@@ -1,4 +1,4 @@
-import { workspaceIdsOfWindow } from '../../../store/windowChatViews'
+import { chatViewOfWorkspace, workspaceIdsOfWindow } from '../../../store/windowChatViews'
 import { layerChatAddressOf } from './chatMemory'
 import { isSubagentRecord } from '../../../../../shared/agent-state'
 import { useWorkspaceStore } from '../../../store/workspaceStore'
@@ -90,7 +90,9 @@ export function answerDiffToChat(
   ack: (requestId: string) => void,
 ): boolean {
   const state = useWorkspaceStore.getState()
-  if (!state.workspaces.some((workspace) => workspace.id === request.workspaceId)) return false
+  // A record's chat, or another machine's chat this desktop holds by address (a layer by its view's key).
+  if (!chatViewOfWorkspace(state, request.workspaceId) && !state.workspaces.some((w) => w.id === request.workspaceId))
+    return false
   // An unregistered window list (the single-window default) holds everything.
   const windowState = state.workspaceWindows.find((entry) => entry.id === windowId)
   if (windowState && !workspaceIdsOfWindow(state, windowState).includes(request.workspaceId)) return false

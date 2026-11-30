@@ -86,3 +86,18 @@ export function useWorkingLayerIds(): readonly string[] {
   )
   return useMemo(() => (key === '' ? [] : key.split('\u0000')), [key])
 }
+
+/** The title `route`'s environment lists chat `chatId` by now (its chat title, else its first agent's); null when it lists none. */
+export function listedChatTitleOf(route: string, chatId: string): string | null {
+  const source = environmentChatSourceViews().find((candidate) => candidate.route === route)
+  const listed = source?.entry.conversations?.find((conversation) => conversation.workspaceId === chatId)
+  return listed ? listed.chatTitle?.trim() || listed.title || null : null
+}
+
+/** `listedChatTitleOf`, followed as the list moves; null for a null route. */
+export function useListedChatTitle(route: string | null, chatId: string | null): string | null {
+  return useSyncExternalStore(
+    route && chatId && chatSourcesAvailable() ? onFollowedEnvironmentChats : noSubscription,
+    () => (route && chatId && chatSourcesAvailable() ? listedChatTitleOf(route, chatId) : null),
+  )
+}

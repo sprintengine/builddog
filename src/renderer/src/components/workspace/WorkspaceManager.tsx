@@ -166,7 +166,7 @@ import type { AgentState } from '../../../../shared/agent-state'
 import { chatHereOfRows, openChatLink } from './manager/chatLinkOpener'
 import { chatsAtAddress, environmentChatsNow, windowChatsRead } from './remoteBand/environmentChatsNow'
 import { wakeOnOpening } from './remoteBand/environmentChatWake'
-import { useWorkingLayerIds } from './remoteBand/listedChatAgents'
+import { useListedChatTitle, useWorkingLayerIds } from './remoteBand/listedChatAgents'
 import { environmentIdsOf } from '../../../../shared/environment-keys'
 import { currentEnvironments } from '../../hooks/useEnvironments'
 import { setAppCommandRunner } from '../../commands/appCommandRunner'
@@ -262,6 +262,7 @@ import {
   getWorkspaceActivity,
   newChatInheritedScope,
   newChatInheritedRemoteProject,
+  activeLayerOf,
   newChatProjectOptionsOf,
   showsNoWorkspaceState,
   type WorkspaceActivity,
@@ -939,7 +940,21 @@ export default function WorkspaceManager() {
   // is not what the chrome is describing any more. The New chat door counts —
   // and the tab strip's "+" does NOT, because that one lives inside a workspace
   // whose header is still true.
-  const workspaceActionsEnabled = activeWorkspace && !newChatPanelOpen
+  // The chat in front, record or not (another machine's chat held by address).
+  const activeLayer = useMemo(
+    () =>
+      activeLayerOf({
+        activeRecord: activeWorkspace,
+        activeLayerId: windowActiveWorkspaceId,
+        viewOnlyLayerIds,
+        newChatPanelOpen,
+      }),
+    [activeWorkspace, windowActiveWorkspaceId, viewOnlyLayerIds, newChatPanelOpen],
+  )
+  const workspaceActionsEnabled = activeLayer !== null
+  // The chat in front, by its address: New chat over a paired desktop's chat starts in its project there.
+  const activeChatRoute = useWorkspaceStore((s) => chatViewOfWorkspace(s, windowActiveWorkspaceId)?.route ?? null)
+  const activeChatId = useWorkspaceStore((s) => chatViewOfWorkspace(s, windowActiveWorkspaceId)?.chatId ?? null)
   const commandDispatcherRef = useRef(new RendererCommandDispatcher())
   // Per-window visit history backing mouse back/forward workspace navigation.
   // Transient shell state: a ref (not store state) because navigation must not
@@ -973,7 +988,7 @@ export default function WorkspaceManager() {
     // workspace-type registry) gets `panel:<moduleId>` — this is how module
     // commands gate on "my workspace is active" without a shell enum arm per
     // module.
-    const owningModule = getRendererHost().getWorkspaceTypeModule(activeWorkspace.mode)
+    const owningModule = getRendererHost().getWorkspaceTypeModule(activeLayer.mode)
     if (owningModule && selectModuleEnabled(moduleEnablement, owningModule)) {
       scopes.push(`panel:${owningModule}`)
     }
@@ -982,15 +997,15 @@ export default function WorkspaceManager() {
     // registry-backed panel scope for the already-active workspace.
     // moduleEnablement: a live module toggle must drop its panel scope
     // without a reload.
-  }, [activeWorkspace?.mode, workspaceActionsEnabled, moduleRegistryGeneration, moduleEnablement])
+  }, [activeLayer, workspaceActionsEnabled, moduleRegistryGeneration, moduleEnablement])
   // The published context view module availability predicates evaluate
   // against — shared by the dispatcher and the palette so both agree.
   const moduleCommandContext = useMemo(
     (): ModuleCommandContext => ({
       activeWorkspaceId: workspaceActionsEnabled ? (windowActiveWorkspaceId ?? null) : null,
-      activeWorkspaceMode: workspaceActionsEnabled ? (activeWorkspace?.mode ?? null) : null,
+      activeWorkspaceMode: activeLayer?.mode ?? null,
     }),
-    [workspaceActionsEnabled, windowActiveWorkspaceId, activeWorkspace?.mode],
+    [workspaceActionsEnabled, windowActiveWorkspaceId, activeLayer?.mode],
   )
   // Runtime preconditions for registry commands, derived from the same active
   // scopes the dispatcher uses plus the panels' own availability predicates.
@@ -1959,11 +1974,16 @@ export default function WorkspaceManager() {
     })
   }, [closeWorkspaceWindow, isPrimaryWorkspaceWindow, primaryWorkspaceWindowId, workspaceWindowId])
 
+  // Another machine's chat no record keeps is named as its machine lists it.
+  const listedActiveTitle = useListedChatTitle(
+    activeWorkspace ? null : activeChatRoute,
+    activeWorkspace ? null : activeChatId,
+  )
   useEffect(() => {
-    const windowName = activeWorkspace?.name?.trim()
+    const windowName = activeWorkspace?.name?.trim() || listedActiveTitle?.trim()
     const projectName = activeWorkspace?.folderPath ? folderName(activeWorkspace.folderPath) : null
     document.title = [windowName, projectName, 'BuildDog'].filter(Boolean).join(' - ')
-  }, [activeWorkspace?.folderPath, activeWorkspace?.name])
+  }, [activeWorkspace?.folderPath, activeWorkspace?.name, listedActiveTitle])
 
   useEffect(() => {
     if (!windowActiveWorkspaceId) return
@@ -3060,9 +3080,6 @@ export default function WorkspaceManager() {
   // auto-open may do. The panel simply waits under whatever is open.
   const activeFolderPath = activeWorkspace?.folderPath ?? null
   const activeWorktreeRepoRoot = activeWorkspace?.worktree?.repoRoot ?? null
-  // The chat in front, by its address: New chat over a paired desktop's chat starts in its project there.
-  const activeChatRoute = useWorkspaceStore((s) => chatViewOfWorkspace(s, windowActiveWorkspaceId)?.route ?? null)
-  const activeChatId = useWorkspaceStore((s) => chatViewOfWorkspace(s, windowActiveWorkspaceId)?.chatId ?? null)
   const presentNewChatPanel = useCallback(
     (
       folderPath?: string | null,
@@ -5831,7 +5848,7 @@ export default function WorkspaceManager() {
               }
               actionsSlot={
                 <BandActions
-                  activeWorkspace={activeWorkspace}
+                  activeWorkspace={activeLayer}
                   workspaceActionsEnabled={workspaceActionsEnabled}
                   viewMenuRef={viewMenuRef}
                   viewMenuOpen={viewMenuOpen}
