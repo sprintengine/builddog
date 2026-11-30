@@ -94,7 +94,7 @@ test("a followed environment's chats are searched through its Studio, and a matc
   rows[0]!.run()
   // Opened as its row opens it, on the agent the match is in, which its list did not name.
   expect(opened).toHaveLength(1)
-  expect(opened[0]).toMatchObject({ route: 'tailnet:c1', connectionId: 'c1', chatId: 'rw1' })
+  expect(opened[0]).toMatchObject({ route: 'tailnet:c1', chatId: 'rw1' })
   expect(opened[0]!.agent?.agentId).toBe('agent-2')
   // The chat view here reads the jump as it reads a match in this computer's chats.
   let pending: number | null = null

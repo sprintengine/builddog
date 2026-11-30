@@ -1,15 +1,38 @@
 import assert from 'node:assert/strict'
 
 import { JSDOM } from 'jsdom'
-import { afterEach, beforeAll, test } from 'vitest'
+import { afterEach, beforeAll, test, vi } from 'vitest'
 import { chatViewOfWorkspace } from '../../store/windowChatViews'
 import { windowViewsOf, type SeedRecord } from '../../utils/windowViews.test-helper'
 
-// A stand-in (a workspace with `remoteOrigin`) exists to show one chat on a
-// paired machine, so its layout always holds that chat's pane. One whose pane
-// was closed used to fall to the empty-layout floor's New chat tab, and its
-// sidebar row, still matched to the chat by session id, opened a blank
-// composer while the chat ran on over there.
+// A paired desktop's chat is opened here by its address (`chat_view.open`):
+// its view is a window layer whether or not a record here stands for it. Its
+// tabs are its agents, as its machine lists them, never a blank New chat. A
+// view from before (a chat that stood in an attached record) holds panes
+// following its own chat, which become that chat's agent tabs once.
+
+// What the chat's machine lists of its agents, as the test says it.
+const listed = vi.hoisted(() => ({
+  agents: [] as { agentId: string; name: string }[],
+  listeners: new Set<() => void>(),
+}))
+vi.mock('./remoteBand/listedChatAgents', async () => {
+  const React = await import('react')
+  const read = () => JSON.stringify(listed.agents)
+  return {
+    listedAgentsOfChat: () => [...listed.agents],
+    useListedAgentsOfChat: (route: string | null) => {
+      const key = React.useSyncExternalStore(
+        (listener: () => void) => {
+          listed.listeners.add(listener)
+          return () => listed.listeners.delete(listener)
+        },
+        read,
+      )
+      return React.useMemo(() => (route ? (JSON.parse(key) as typeof listed.agents) : []), [key, route])
+    },
+  }
+})
 
 const dom = new JSDOM('<!doctype html><html><body></body></html>', {
   url: 'http://localhost',
@@ -108,14 +131,6 @@ const origin = (sessionId: string | null = SESSION_ID) => ({
 })
 
 type JsonTab = { type: 'tab'; id: string; name: string; component: string; config?: Record<string, unknown> }
-const blankNewChat: JsonTab = {
-  type: 'tab',
-  id: 'new-agent-abc',
-  name: 'Niamh Quinn',
-  component: 'new-agent',
-  config: { agentName: 'Niamh Quinn' },
-}
-
 function layoutOf(tabs: readonly JsonTab[], selected = 0) {
   return {
     global: {},
@@ -134,7 +149,9 @@ async function mount(options: {
   environment?: unknown
   /** The view as `chat_view.open` makes it: no window has laid it out yet. */
   neverLaidOut?: boolean
-}): Promise<{ newChatOpened: () => number }> {
+  /** No record here stands for the chat: the layer is its view's key. */
+  recordless?: boolean
+}): Promise<{ newChatOpened: () => number; layerId: string; unmount: () => void }> {
   const { React, createRoot, WorkspaceLayout, useWorkspaceStore, modelRegistry } = modules
   const { act } = React
   useWorkspaceStore.setState((state) => ({
@@ -156,24 +173,30 @@ async function mount(options: {
     useWorkspaceStore.setState((state) => ({
       chatViews: state.chatViews.map((view) => ({ ...view, layoutEditedAt: 0 })),
     }))
+  const layerId = options.recordless ? useWorkspaceStore.getState().chatViews[0]!.key : 'w1'
+  if (options.recordless) useWorkspaceStore.setState({ workspaces: [] })
   // The "+" as the manager wires it, which the empty-layout floor also calls.
   let opened = 0
   const onNewAgentTab = (hostTabsetId?: string) => {
     opened += 1
-    modelRegistry.addNewAgentTab('w1', 'Cara Doyle', hostTabsetId)
+    modelRegistry.addNewAgentTab(layerId, 'Cara Doyle', hostTabsetId)
   }
   const container = dom.window.document.createElement('div')
   dom.window.document.body.appendChild(container)
   const root = createRoot(container)
   act(() => {
-    root.render(React.createElement(WorkspaceLayout, { workspaceId: 'w1', onNewAgentTab }))
+    root.render(React.createElement(WorkspaceLayout, { workspaceId: layerId, onNewAgentTab }))
   })
   await settle()
-  cleanups.push(() => {
+  let mounted = true
+  const unmount = () => {
+    if (!mounted) return
+    mounted = false
     act(() => root.unmount())
     container.remove()
-  })
-  return { newChatOpened: () => opened }
+  }
+  cleanups.push(unmount)
+  return { newChatOpened: () => opened, layerId, unmount }
 }
 
 async function settle(): Promise<void> {
@@ -186,8 +209,8 @@ async function settle(): Promise<void> {
 }
 
 /** The tabs of the layout as saved: what the registry holds and the next launch restores. */
-function savedTabs(): JsonTab[] {
-  const view = chatViewOfWorkspace(modules.useWorkspaceStore.getState(), 'w1')
+function savedTabs(layerId = 'w1'): JsonTab[] {
+  const view = chatViewOfWorkspace(modules.useWorkspaceStore.getState(), layerId)
   const tabs: JsonTab[] = []
   const walk = (node: unknown): void => {
     if (!node || typeof node !== 'object') return
@@ -199,103 +222,94 @@ function savedTabs(): JsonTab[] {
   return tabs
 }
 
-function assertOwnPane(tab: JsonTab | undefined): void {
-  assert.ok(tab, 'the stand-in holds a tab')
-  assert.equal(tab.component, modules.mesh.MESH_CONVERSATION_COMPONENT, `a pane onto the chat: ${JSON.stringify(tab)}`)
-  assert.deepEqual(
-    {
-      connectionId: tab.config?.connectionId,
-      remoteWorkspaceId: tab.config?.remoteWorkspaceId,
-      remoteAgentId: tab.config?.remoteAgentId,
-      remoteSessionId: tab.config?.remoteSessionId,
-      machineName: tab.config?.machineName,
-    },
-    {
-      connectionId: 'c1',
-      // The chat the session id names, not the seat in `workspaceId`.
-      remoteWorkspaceId: 'rw1',
-      remoteAgentId: 'agent-1',
-      remoteSessionId: SESSION_ID,
-      machineName: 'mac-mini',
-    },
-  )
-  assert.equal((tab as { enableClose?: unknown }).enableClose, false, 'and it carries no close')
-}
-
-test('a stand-in saved with an empty layout gets its chat pane back, not a blank New chat', async () => {
-  const { newChatOpened } = await mount({ layoutModel: layoutOf([]), remoteOrigin: origin() })
-
-  const tabs = savedTabs()
-  assert.equal(tabs.length, 1, `one tab: ${JSON.stringify(tabs)}`)
-  assertOwnPane(tabs[0])
-  assert.equal(newChatOpened(), 0, 'the empty-layout floor opened no New chat tab')
+const paneOnto = (remoteWorkspaceId: string, remoteAgentId: string, title: string): JsonTab => ({
+  type: 'tab',
+  ...modules.mesh.meshConversationTab({ connectionId: 'c1', machineName: 'mac-mini', remoteWorkspaceId, remoteAgentId, title }),
 })
 
-test('a stand-in holding only a blank New chat tab has that tab retyped into its chat pane', async () => {
-  const { newChatOpened } = await mount({ layoutModel: layoutOf([blankNewChat]), remoteOrigin: origin() })
-
-  const tabs = savedTabs()
-  assert.equal(tabs.length, 1, `retyped in place, not a second tab: ${JSON.stringify(tabs)}`)
-  assert.equal(tabs[0].id, blankNewChat.id, 'the same node')
-  assertOwnPane(tabs[0])
-  assert.equal(tabs[0].name, 'Tidy the release notes', 'named for the chat, not the random agent name')
-  assert.equal(newChatOpened(), 0)
-})
-
-test('a healthy stand-in keeps a New chat tab opened with the "+" beside its pane', async () => {
-  const pane = {
-    type: 'tab' as const,
-    ...modules.mesh.meshConversationTab({
-      connectionId: 'c1',
-      machineName: 'mac-mini',
-      remoteWorkspaceId: 'rw1',
-      remoteAgentId: 'agent-1',
-      title: 'Tidy the release notes',
-    }),
-  }
-  await mount({ layoutModel: layoutOf([pane, blankNewChat], 1), remoteOrigin: origin() })
+test("a view at a paired address heals a pane following its own chat into that chat's agent tab, once", async () => {
+  const own = paneOnto('rw1', 'agent-1', 'Tidy the release notes')
+  const other = paneOnto('rw9', 'agent-9', 'Another chat')
+  const first = await mount({ layoutModel: layoutOf([own, other]), remoteOrigin: origin() })
 
   const tabs = savedTabs()
   assert.deepEqual(
-    tabs.map((tab) => tab.id),
-    [pane.id, blankNewChat.id],
-    'both tabs stay, in their order',
+    tabs.map((tab) => [tab.id, tab.component, tab.config]),
+    [
+      [own.id, 'agent', { agentId: 'agent-1' }],
+      [other.id, other.component, other.config],
+    ],
+    'its own chat is its agent tab, in place; a pane onto another chat stays a pane',
   )
-  assertOwnPane(tabs[0])
-  assert.equal(tabs[1].component, 'new-agent', 'the New chat tab is left a New chat tab')
-  assert.deepEqual(tabs[1].config, blankNewChat.config)
+  assert.equal(first.newChatOpened(), 0)
+
+  // The next mount has nothing to heal: the layout and its stamp stay as written.
+  const written = chatViewOfWorkspace(modules.useWorkspaceStore.getState(), 'w1')!
+  first.unmount()
+  const { React, createRoot, WorkspaceLayout } = modules
+  const container = dom.window.document.createElement('div')
+  dom.window.document.body.appendChild(container)
+  const root = createRoot(container)
+  React.act(() => root.render(React.createElement(WorkspaceLayout, { workspaceId: 'w1' })))
+  await settle()
+  cleanups.push(() => {
+    React.act(() => root.unmount())
+    container.remove()
+  })
+  const again = chatViewOfWorkspace(modules.useWorkspaceStore.getState(), 'w1')!
+  assert.equal(again.layoutEditedAt, written.layoutEditedAt, 'safe twice: not written again')
+  assert.deepEqual(again.layoutModel, written.layoutModel)
 })
 
-test('closing the pane of a stand-in leaves it holding its chat', async () => {
-  const { newChatOpened } = await mount({ layoutModel: layoutOf([]), remoteOrigin: origin() })
-  const [pane] = savedTabs()
+test("a paired desktop's chat no record stands for opens on the agents its machine lists", async () => {
+  listed.agents = [
+    { agentId: 'agent-1', name: 'Otter' },
+    { agentId: 'agent-2', name: 'Heron' },
+  ]
+  cleanups.push(() => {
+    listed.agents = []
+  })
+  const { newChatOpened, layerId } = await mount({
+    layoutModel: layoutOf([]),
+    remoteOrigin: origin(),
+    neverLaidOut: true,
+    recordless: true,
+  })
+  assert.match(layerId, /^waiting:tailnet:c1\|rw1$/)
+  assert.deepEqual(
+    savedTabs(layerId).map((tab) => [tab.component, tab.config?.agentId, tab.name]),
+    [
+      ['agent', 'agent-1', 'Otter'],
+      ['agent', 'agent-2', 'Heron'],
+    ],
+  )
+  assert.equal(newChatOpened(), 0, 'never a blank New chat over a chat with a conversation')
+})
 
-  // Primary+W reads the tab's close and does nothing.
-  assert.equal(modules.layoutTabActions.closeActiveLayoutTab('w1', []), false, 'Primary+W cannot close it')
-  // Removed some other way while mounted, it comes straight back.
-  const model = modules.modelRegistry.getModel('w1')
-  assert.ok(model)
+test('a chat its machine lists only after it is drawn takes its agents then, never a blank New chat', async () => {
+  const { newChatOpened, layerId } = await mount({
+    layoutModel: layoutOf([]),
+    remoteOrigin: origin(),
+    neverLaidOut: true,
+    recordless: true,
+  })
+  assert.deepEqual(savedTabs(layerId), [])
+  assert.equal(newChatOpened(), 0, 'no New chat while its machine has not listed it')
+
   const { act } = modules.React
   act(() => {
-    model.doAction(modules.flexlayout.Actions.deleteTab(pane.id))
+    listed.agents = [{ agentId: 'agent-1', name: 'Otter' }]
+    for (const listener of listed.listeners) listener()
+  })
+  cleanups.push(() => {
+    listed.agents = []
   })
   await settle()
-
-  const tabs = savedTabs()
-  assert.equal(tabs.length, 1, `back to one tab: ${JSON.stringify(tabs)}`)
-  assertOwnPane(tabs[0])
-  assert.equal(newChatOpened(), 0, 'never the blank New chat')
-})
-
-test('a row born before the session id was stamped keeps the ordinary empty-layout floor', async () => {
-  // Nothing on it says which chat it was, so there is no pane to put back.
-  const { newChatOpened } = await mount({ layoutModel: layoutOf([]), remoteOrigin: origin(null) })
-
-  assert.equal(newChatOpened(), 1)
   assert.deepEqual(
-    savedTabs().map((tab) => tab.component),
-    ['new-agent'],
+    savedTabs(layerId).map((tab) => [tab.component, tab.config?.agentId]),
+    [['agent', 'agent-1']],
   )
+  assert.equal(newChatOpened(), 0)
 })
 
 test('a local workspace still lands on New chat when it is empty', async () => {

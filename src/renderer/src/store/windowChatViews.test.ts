@@ -72,7 +72,8 @@ test('R2-10: the active record is read again when the environment list changes',
   // Only the SSH copy stands for the view; which record that is depends on the list.
   const state = { workspaces: [copy], chatViews: [{ ...view, fromRecord: undefined }], activeChat: view.key }
   listed.environments = []
-  assert.equal(selectActiveWorkspaceId(state), null, 'its route has not answered')
+  // Until its route has answered, no record here stands for it: it is a layer by its key.
+  assert.equal(selectActiveWorkspaceId(state), view.key, 'its route has not answered')
   listed.environments = [...BOTH_ROUTES]
   assert.equal(selectActiveWorkspaceId(state), 'c-1', 'now it has, as the same store state')
   listed.environments = BOTH_ROUTES

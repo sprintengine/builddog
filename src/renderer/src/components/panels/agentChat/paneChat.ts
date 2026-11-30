@@ -6,6 +6,7 @@ import { pairedConnectionOf, pairedTarget } from '../../../studio/environmentStu
 import { useWorkspaceStore } from '../../../store/workspaceStore'
 import { selectChatViewOfWorkspace } from '../../../store/windowChatViews'
 import { currentEnvironments } from '../../../hooks/useEnvironments'
+import { followedEnvironmentTargets } from '../../../studio/environmentChats'
 import { environmentOfRoute } from '../../../../../shared/environments'
 import { chatTargetOfRecord, type ChatView } from '../../../../../shared/chat-views'
 import { hostIdForFolder, LOCAL_HOST_ID, wslHostId, type ExecutionHostId } from '../../../../../shared/execution-host'
@@ -38,21 +39,32 @@ export type PaneChat = {
 }
 
 /**
- * The name a window gives the machine a route reaches: this desktop's copy of
- * the chat names it (an SSH machine's, a WSL distribution's label), else the
- * environment list does, else the route itself.
+ * The name a window gives the machine a route reaches: the record here that
+ * stands for the chat names it (an SSH machine's or a WSL distribution's
+ * copy, a paired chat attached here before chats opened by address), else the
+ * environment list does, else the name the window follows it by, else the
+ * route itself.
  */
-export function machineNameOfRoute(route: string, record?: Pick<Workspace, 'environment'> | null): string {
+export function machineNameOfRoute(
+  route: string,
+  record?: Pick<Workspace, 'environment' | 'remoteOrigin'> | null,
+): string {
   const copy = environmentTargetOf(record?.environment)
   if (copy?.route === route) return copy.name
+  const origin = record?.remoteOrigin
+  if (origin && pairedConnectionOf(route) === origin.connectionId && origin.machineName) return origin.machineName
   const parsed = parseEnvironmentRoute(route)
-  return (parsed ? environmentOfRoute(currentEnvironments(), parsed)?.displayName : null) ?? route
+  return (
+    (parsed ? environmentOfRoute(currentEnvironments(), parsed)?.displayName : null) ??
+    followedEnvironmentTargets().find((target) => target.route === route)?.name ??
+    route
+  )
 }
 
 /** The chat a view is of, by its address: its environment, its id there, and, for a paired desktop's, its pairing. */
 export function paneChatOfView(
   view: Pick<ChatView, 'route' | 'chatId'>,
-  record?: Pick<Workspace, 'environment'> | null,
+  record?: Pick<Workspace, 'environment' | 'remoteOrigin'> | null,
 ): PaneChat {
   if (view.route === null) return { environment: null, chatId: view.chatId }
   const connectionId = pairedConnectionOf(view.route)

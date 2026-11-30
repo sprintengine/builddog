@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { seedViewOf, type SeedRecord } from '../../utils/windowViews.test-helper'
 
 import { JSDOM } from 'jsdom'
 import { afterAll, beforeAll, test, vi } from 'vitest'
@@ -216,6 +217,7 @@ async function createHarness() {
       (state) =>
         ({
           workspaces,
+          chatViews: (workspaces as SeedRecord[]).map((record) => seedViewOf(record)),
           chatListView: input.view,
           chatListViewOverride: null,
           appSettings: { ...state.appSettings, sidebarWorkingSection: input.working !== false },

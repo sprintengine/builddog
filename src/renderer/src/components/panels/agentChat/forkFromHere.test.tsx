@@ -375,11 +375,12 @@ test('a chat on a paired machine forks over there, and the fork opens here in th
   }
 })
 
-test('a remote fork whose chat has no pane mounted here opens as a chat of its own onto that machine', async () => {
+test('a remote fork whose chat has no pane mounted here opens that chat here by its address, on the fork', async () => {
   const t = remoteSetup({ mounted: false })
-  const added = vi.fn((_template: unknown, _options: unknown) => 'forked-workspace')
-  const addWorkspace = useWorkspaceStore.getState().addWorkspace
-  useWorkspaceStore.setState({ addWorkspace: added as never })
+  const opened = vi.fn(async (_windowId: string, _chat: unknown) => 'env-mini:remote-workspace')
+  const added = vi.fn(() => 'forked-workspace')
+  const { openChatInWindow, addWorkspace } = useWorkspaceStore.getState()
+  useWorkspaceStore.setState({ openChatInWindow: opened as never, addWorkspace: added as never })
   try {
     await forkChat({
       transport: t.transport,
@@ -390,23 +391,17 @@ test('a remote fork whose chat has no pane mounted here opens as a chat of its o
       target: { side: 'assistant', turnId: 'turn_1', draft: { text: 'and the docs?' } },
     })
     const forkId = t.forks[0]!.newAgentId
-    expect(added).toHaveBeenCalledOnce()
-    expect(added.mock.calls[0]![1]).toMatchObject({
-      name: 'Atlas (fork 2)',
-      folderPath: null,
-      remoteOrigin: { ...remoteOrigin, sessionId: `conversation:remote-workspace:${forkId}` },
-      seedAgent: {
-        meshConversation: {
-          connectionId: 'connection',
-          machineName: 'mac-mini',
-          remoteWorkspaceId: 'remote-workspace',
-          remoteAgentId: forkId,
-          title: 'Atlas (fork 2)',
-        },
-      },
+    // The fork is a new agent of the same chat over there: that chat opens here at its address.
+    expect(opened).toHaveBeenCalledOnce()
+    expect(opened.mock.calls[0]![1]).toEqual({
+      chatId: 'remote-workspace',
+      route: 'tailnet:connection',
+      environmentId: null,
     })
+    // No record is made to stand for it.
+    expect(added).not.toHaveBeenCalled()
     expect(composerDraftStore().getState().read(REMOTE_FORK_CHAT, forkId)?.text).toBe('and the docs?')
   } finally {
-    useWorkspaceStore.setState({ addWorkspace })
+    useWorkspaceStore.setState({ openChatInWindow, addWorkspace })
   }
 })

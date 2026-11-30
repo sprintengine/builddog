@@ -22,7 +22,7 @@ const fixtures = vi.hoisted(() => ({
 vi.mock('../../../store/workspaceStore', () => ({ useWorkspaceStore: { getState: () => fixtures.state } }))
 // A chat's draft is filed by its address; this computer's chats are at `env-here:<id>`.
 vi.mock('./chatMemory', () => ({
-  windowRecordChatAddress: (workspaceId: string) =>
+  layerChatAddressOf: (workspaceId: string) =>
     (fixtures.state.workspaces as { id: string }[]).some((workspace) => workspace.id === workspaceId)
       ? `env-here:${workspaceId}`
       : null,
