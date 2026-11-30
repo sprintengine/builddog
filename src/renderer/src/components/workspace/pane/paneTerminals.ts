@@ -1,4 +1,5 @@
 import { useWorkspaceStore } from '../../../store/workspaceStore'
+import { chatViewOfWorkspace } from '../../../store/windowChatViews'
 import type { WorkspacePaneTab } from '../../../../../shared/workspace'
 import { keepFocusOutOfClosedPane } from './paneFocus'
 import { closeTerminal } from '../../../studio/terminals'
@@ -19,6 +20,6 @@ export function closePaneTabAndItsTerminal(workspaceId: string, tab: WorkspacePa
   // The last tab takes the pane with it.
   keepFocusOutOfClosedPane(
     () => useWorkspaceStore.getState().closePaneTab(workspaceId, tab.id),
-    () => Boolean(useWorkspaceStore.getState().workspaces.find((w) => w.id === workspaceId)?.paneState?.open),
+    () => Boolean(chatViewOfWorkspace(useWorkspaceStore.getState(), workspaceId)?.paneState?.open),
   )
 }

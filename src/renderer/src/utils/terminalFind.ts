@@ -1,3 +1,4 @@
+import { selectActiveWorkspaceId } from '../store/windowChatViews'
 import { useWorkspaceStore } from '../store/workspaceStore'
 import { PANEL_COMMAND_EVENT } from './panelCommands'
 
@@ -47,7 +48,7 @@ export function respondToTerminalFind(activeWorkspaceId: string | null): Mounted
 function onTerminalFindPanelCommand(event: Event): void {
   const detail = (event as CustomEvent<{ id?: string }>).detail
   if (detail?.id !== TERMINAL_FIND_COMMAND) return
-  respondToTerminalFind(useWorkspaceStore.getState().activeWorkspaceId ?? null)
+  respondToTerminalFind(selectActiveWorkspaceId(useWorkspaceStore.getState()))
 }
 
 /**

@@ -135,8 +135,7 @@ export function chatKeyOfWorkspace(
   if (!of) return null
   const target = chatTargetOfRecord(of)
   const addressing = windowAddressing(state)
-  const environmentId =
-    target.route === null ? state.ownEnvironmentId : addressing.environmentOfRoute(target.route)
+  const environmentId = target.route === null ? state.ownEnvironmentId : addressing.environmentOfRoute(target.route)
   return chatViewKeyOf({ chatId: target.chatId, route: target.route, environmentId })
 }
 
@@ -241,4 +240,88 @@ export function windowOfWorkspace(
   const view = chatViewOfWorkspace(state, workspaceId)
   if (!view) return undefined
   return state.workspaceWindows.find((windowState) => windowState.chats.includes(view.key))
+}
+
+/**
+ * `workspaceIdsOfWindow`, keeping its last answer while the records, the views
+ * and the window are the same objects: for a selector that runs on every store
+ * change over a window holding hundreds of chats. One per caller.
+ */
+export function memoizedWorkspaceIdsOfWindow(): (
+  state: { workspaces: readonly Workspace[]; chatViews: readonly ChatView[] },
+  windowState: WorkspaceWindowState | undefined,
+) => WorkspaceId[] | null {
+  let last: {
+    workspaces: readonly Workspace[]
+    chatViews: readonly ChatView[]
+    windowState: WorkspaceWindowState
+    ids: WorkspaceId[]
+  } | null = null
+  return (state, windowState) => {
+    if (!windowState) return null
+    if (
+      last &&
+      last.workspaces === state.workspaces &&
+      last.chatViews === state.chatViews &&
+      last.windowState === windowState
+    ) {
+      return last.ids
+    }
+    const ids = workspaceIdsOfWindow(state, windowState)
+    last = { workspaces: state.workspaces, chatViews: state.chatViews, windowState, ids }
+    return ids
+  }
+}
+
+let viewIndexMemo: {
+  workspaces: readonly Workspace[]
+  chatViews: readonly ChatView[]
+  workspaceWindows: readonly WorkspaceWindowState[]
+  byWorkspaceId: ReadonlyMap<WorkspaceId, ChatView>
+} | null = null
+
+/**
+ * `chatViewOfWorkspace` for selectors: the same answer, from an index built
+ * once per records/views/windows change rather than a scan per call, so a
+ * list of rows can each select its own view on every store change. Not for
+ * immer drafts (the index keys on the arrays' identity).
+ */
+export function selectChatViewOfWorkspace<V extends ChatView>(
+  state: {
+    workspaces: readonly Workspace[]
+    chatViews: readonly V[]
+    workspaceWindows: readonly WorkspaceWindowState[]
+  },
+  workspaceId: WorkspaceId | null | undefined,
+): V | undefined {
+  if (!workspaceId) return undefined
+  if (
+    !viewIndexMemo ||
+    viewIndexMemo.workspaces !== state.workspaces ||
+    viewIndexMemo.chatViews !== state.chatViews ||
+    viewIndexMemo.workspaceWindows !== state.workspaceWindows
+  ) {
+    const held = new Set(state.workspaceWindows.flatMap((windowState) => windowState.chats))
+    const byTarget = new Map<string, ChatView[]>()
+    for (const view of state.chatViews) {
+      const target = `${view.route ?? ''}|${view.chatId}`
+      byTarget.set(target, [...(byTarget.get(target) ?? []), view])
+    }
+    const byWorkspaceId = new Map<WorkspaceId, ChatView>()
+    for (const workspace of state.workspaces) {
+      const target = chatTargetOfRecord(workspace)
+      const views = byTarget.get(`${target.route ?? ''}|${target.chatId}`) ?? []
+      // Two views of one chat (a second record of one paired chat): the one a
+      // window holds, as `chatViewOfWorkspace` picks.
+      const view = views.length <= 1 ? views[0] : views.find((candidate) => held.has(candidate.key))
+      if (view) byWorkspaceId.set(workspace.id, view)
+    }
+    viewIndexMemo = {
+      workspaces: state.workspaces,
+      chatViews: state.chatViews,
+      workspaceWindows: state.workspaceWindows,
+      byWorkspaceId,
+    }
+  }
+  return viewIndexMemo.byWorkspaceId.get(workspaceId) as V | undefined
 }

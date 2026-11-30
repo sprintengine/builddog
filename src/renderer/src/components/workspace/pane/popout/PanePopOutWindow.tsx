@@ -4,6 +4,7 @@ import type { PanePopOutState } from '../../../../../../shared/ipc/pane-popout'
 import { normalizeWorkspacePaneState } from '../../../../store/slices/workspacePaneSlice'
 import { getRendererHost, onThirdPartyRendererModulesLoaded, selectModuleEnabled } from '../../../../modules'
 import { useWorkspaceStore, workspaceRegistryReady } from '../../../../store/workspaceStore'
+import { chatViewOfWorkspace } from '../../../../store/windowChatViews'
 import type { WorkspacePaneTab, WorkspacePaneTabKind } from '../../../../../../shared/workspace'
 import { useWindowPageVisible } from '../../../../utils/windowActivity'
 import { ContextMenu, EmptyState, MenuDivider, MenuItem, Spinner, Tabs, TabsScroller } from '../../../ui'
@@ -175,9 +176,9 @@ export default function PanePopOutWindow({ popOutId, workspaceId }: Props) {
   useEffect(() => {
     if (!view || !workspacePresent) return
     useWorkspaceStore.setState((draft) => {
-      const workspace = draft.workspaces.find((w) => w.id === workspaceId)
-      if (!workspace) return
-      workspace.paneState = {
+      const chatView = chatViewOfWorkspace(draft, workspaceId)
+      if (!chatView) return
+      chatView.paneState = {
         open: true,
         activeTabId,
         tabs: view.tabs,

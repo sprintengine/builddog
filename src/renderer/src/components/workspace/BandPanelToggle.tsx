@@ -10,15 +10,14 @@
 import { IconButton, Tooltip } from '../ui'
 import { useNarrowViewport } from '../../hooks/useNarrowViewport'
 import { useWorkspaceStore } from '../../store/workspaceStore'
+import { chatViewOfWorkspace } from '../../store/windowChatViews'
 import type { WorkspaceId } from '../../../../shared/workspace'
 import { getEffectiveKeybindingLabel, platformKeybindingsFromApiPlatform } from '../../commands/effectiveKeybindings'
 
 export function BandPanelToggle({ activeWorkspaceId }: { activeWorkspaceId: WorkspaceId | null }) {
   // Subscribed, so the control follows any path that opens or closes the column:
   // a click, the chord, a reveal from another surface.
-  const paneOpen = useWorkspaceStore(
-    (state) => state.workspaces.find((workspace) => workspace.id === activeWorkspaceId)?.paneState?.open ?? false,
-  )
+  const paneOpen = useWorkspaceStore((state) => chatViewOfWorkspace(state, activeWorkspaceId)?.paneState?.open ?? false)
   const paneMaximised = useWorkspaceStore((state) => state.workspacePaneMaximised)
   const narrow = useNarrowViewport()
   const togglePaneMenu = useWorkspaceStore((state) => state.togglePaneMenu)

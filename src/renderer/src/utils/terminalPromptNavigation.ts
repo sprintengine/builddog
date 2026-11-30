@@ -1,3 +1,4 @@
+import { selectActiveWorkspaceId } from '../store/windowChatViews'
 import { useWorkspaceStore } from '../store/workspaceStore'
 import { PANEL_COMMAND_EVENT } from './panelCommands'
 
@@ -68,7 +69,7 @@ function onTerminalPromptNavigationPanelCommand(event: Event): void {
         ? 'next'
         : null
   if (!direction) return
-  respondToTerminalPromptNavigation(useWorkspaceStore.getState().activeWorkspaceId ?? null, direction)
+  respondToTerminalPromptNavigation(selectActiveWorkspaceId(useWorkspaceStore.getState()), direction)
 }
 
 /**

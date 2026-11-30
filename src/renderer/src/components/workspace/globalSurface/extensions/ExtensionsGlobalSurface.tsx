@@ -32,6 +32,7 @@ import { LOCAL_SKILL_SOURCE_ID_PREFIX, type SkillHarness, type SkillSource } fro
 import { SKILL_PACK_HARNESSES } from '../../../../../../shared/skill-harnesses'
 import type { AgentComposerConnector } from '../../agentComposer/useAgentComposer'
 import { useWorkspaceStore } from '../../../../store/workspaceStore'
+import { selectActiveWorkspace } from '../../../../store/windowChatViews'
 import { useConnectorSources } from '../../../panels/ConnectorsPanel/useConnectorSources'
 import { getExtensionsSurfaceHost } from './extensionsSurfaceHost'
 import { PluginsCatalogue } from './plugins/PluginsCatalogue'
@@ -53,9 +54,7 @@ import { agentSetupApi } from '../../../../studio/agentSetup'
 import { agentSkillsApi } from '../../../../studio/agentSkills'
 
 export default function ExtensionsGlobalSurface(): JSX.Element {
-  const activeWorkspaceRoot = useWorkspaceStore(
-    (s) => s.workspaces.find((workspace) => workspace.id === s.activeWorkspaceId)?.folderPath ?? null,
-  )
+  const activeWorkspaceRoot = useWorkspaceStore((s) => selectActiveWorkspace(s)?.folderPath ?? null)
   const removeMcpServer = useWorkspaceStore((s) => s.removeMcpServer)
   const openSettingsOverlay = useWorkspaceStore((s) => s.openSettingsOverlay)
   const connectors = useConnectorSources(activeWorkspaceRoot)

@@ -1,3 +1,4 @@
+import { selectActiveWorkspace } from '../../store/windowChatViews'
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { VersionControlProviderId, VersionControlProviderProbe } from '../../../../shared/version-control'
 import { useWorkspaceStore } from '../../store/workspaceStore'
@@ -671,9 +672,7 @@ export default function SettingsPanel({
   agentsMachineRequest,
   chrome = 'panel',
 }: Props) {
-  const activeWorkspace = useWorkspaceStore(
-    (s) => s.workspaces.find((workspace) => workspace.id === s.activeWorkspaceId) ?? null,
-  )
+  const activeWorkspace = useWorkspaceStore((s) => selectActiveWorkspace(s) ?? null)
   // The door chrome's back chevron. Closes by Settings' own route — the generic
   // one clears the active surface but not the request that opened this door, so
   // the next cog press would reopen on the tab you left rather than the one you

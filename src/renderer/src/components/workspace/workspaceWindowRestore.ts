@@ -1,9 +1,12 @@
 import type { CreateWorkspaceWindowInput, CreateWorkspaceWindowResult } from '../../../../shared/electron-api'
-import type { WorkspaceWindowId, WorkspaceWindowState } from '../../../../shared/workspace'
+import type { WorkspaceId, WorkspaceWindowId, WorkspaceWindowState } from '../../../../shared/workspace'
 
 export async function restoreDetachedWorkspaceWindowsOnStartup(input: {
   primaryWorkspaceWindowId: WorkspaceWindowId
-  workspaceWindows: Array<Pick<WorkspaceWindowState, 'id' | 'activeWorkspaceId' | 'bounds' | 'isMaximized'>>
+  /** Each window, with the record behind its active view (`activeWorkspaceIdOfWindow`). */
+  workspaceWindows: Array<
+    Pick<WorkspaceWindowState, 'id' | 'bounds' | 'isMaximized'> & { activeWorkspaceId: WorkspaceId | null }
+  >
   createWorkspaceWindow: (input: CreateWorkspaceWindowInput) => Promise<CreateWorkspaceWindowResult>
   closeWorkspaceWindow: (windowId: WorkspaceWindowId, fallbackWindowId: WorkspaceWindowId) => void
 }): Promise<{ restoredWindowIds: WorkspaceWindowId[]; collapsedWindowIds: WorkspaceWindowId[] }> {

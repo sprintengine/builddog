@@ -1,3 +1,4 @@
+import { chatViewOfWorkspace } from '../../store/windowChatViews'
 import React, { memo, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, type JSX } from 'react'
 import {
   backlogOrWorkspacePath,
@@ -257,7 +258,7 @@ export default function BacklogPanel({ workspaceId }: WorkspacePanelProps): JSX.
   // search restore immediately; selection is keyed by relativePath and resolved
   // against the scan below (the scan is usually not ready at mount).
   const initialBacklogState = useMemo(
-    () => useWorkspaceStore.getState().workspaces.find((w) => w.id === workspaceId)?.backlogState ?? null,
+    () => chatViewOfWorkspace(useWorkspaceStore.getState(), workspaceId)?.backlogState ?? null,
     [workspaceId],
   )
 
@@ -712,7 +713,7 @@ export default function BacklogPanel({ workspaceId }: WorkspacePanelProps): JSX.
     if (snapshot.restorePending != null) return
     // Don't create a record just by opening the panel for an untouched workspace;
     // only persist once there is a selection to remember (or a record exists).
-    const hasRecord = Boolean(useWorkspaceStore.getState().workspaces.find((w) => w.id === workspaceId)?.backlogState)
+    const hasRecord = Boolean(chatViewOfWorkspace(useWorkspaceStore.getState(), workspaceId)?.backlogState)
     if (!snapshot.selectedRelativePath && !hasRecord) return
     setBacklogViewState(workspaceId, {
       selectedRelativePath: snapshot.selectedRelativePath,

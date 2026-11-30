@@ -1,3 +1,4 @@
+import { chatViewOfWorkspace } from '../../../store/windowChatViews'
 import React, { useCallback, useEffect, useMemo } from 'react'
 
 import { useWorkspaceStore } from '../../../store/workspaceStore'
@@ -145,7 +146,7 @@ export function useChatActivityCard({
       const row = rows.find((candidate) => candidate.kind === kind)
       if (row) markRowSeen(workspaceId, agentId, kind, row.version)
       bumpSeen()
-      const pane = useWorkspaceStore.getState().workspaces.find((workspace) => workspace.id === workspaceId)?.paneState
+      const pane = chatViewOfWorkspace(useWorkspaceStore.getState(), workspaceId)?.paneState
       switch (kind) {
         case 'changes':
           // The Diff tab reads the workspace's checkout, or, for a chat on a

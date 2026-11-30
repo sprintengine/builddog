@@ -1,3 +1,4 @@
+import { chatViewOfWorkspace } from '../store/windowChatViews'
 import { useEffect, useRef } from 'react'
 
 import type {
@@ -58,10 +59,9 @@ export async function openRevealedFile(
   options: { background: boolean },
 ): Promise<void> {
   const isOpen = (): boolean => {
-    const workspace = useWorkspaceStore.getState().workspaces.find((candidate) => candidate.id === workspaceId)
+    const view = chatViewOfWorkspace(useWorkspaceStore.getState(), workspaceId)
     return Boolean(
-      workspace?.editorState?.openFiles.some((open) => open.path === file.path) ||
-      hasEditorBuffer(workspaceId, file.path),
+      view?.editorState.openFiles.some((open) => open.path === file.path) || hasEditorBuffer(workspaceId, file.path),
     )
   }
   const store = useWorkspaceStore.getState()
@@ -84,8 +84,7 @@ export async function openRevealedFile(
   // it must not be: the explorer follows the active file, and so does what
   // editor.state reports they are looking at.
   const previousActive =
-    useWorkspaceStore.getState().workspaces.find((candidate) => candidate.id === workspaceId)?.editorState
-      ?.activeFilePath ?? null
+    chatViewOfWorkspace(useWorkspaceStore.getState(), workspaceId)?.editorState.activeFilePath ?? null
   openFileSurface({
     workspaceId,
     path: file.path,
@@ -150,8 +149,7 @@ export async function openAwaitingFiles(workspaceId: string): Promise<void> {
 
 function windowStateFor(workspaceId: string): EditorWindowState {
   const store = useWorkspaceStore.getState()
-  const workspace = store.workspaces.find((candidate) => candidate.id === workspaceId)
-  const editorState = workspace?.editorState
+  const editorState = chatViewOfWorkspace(store, workspaceId)?.editorState
   return {
     fileSurface: store.openFilesInExternalWindow ? 'popout' : 'app',
     windowVisible: isWindowVisible(),

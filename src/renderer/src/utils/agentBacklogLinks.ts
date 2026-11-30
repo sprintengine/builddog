@@ -98,11 +98,13 @@ export async function agentBacklogOpenPorts(): Promise<AgentBacklogLinkOpenPorts
     { publishDiagnostic },
     { focusOrAddAgentTab, ensureAgentTabInLayoutModel, flashAgentTab },
     { findAgentWorkspaceFollowingMoves },
+    { chatViewOfWorkspace },
   ] = await Promise.all([
     import('../store/workspaceStore'),
     import('./diagnostics'),
     import('./modelRegistry'),
     import('./agentLocation'),
+    import('../store/windowChatViews'),
   ])
   return {
     focusAgent: ({ agentId, agentName, workspaceId }) => {
@@ -120,10 +122,12 @@ export async function agentBacklogOpenPorts(): Promise<AgentBacklogLinkOpenPorts
         flashAgentTab(workspace.id, agentId)
         return true
       }
+      // Workspace was cold: seed the tab into its view's layout, then latch a
+      // flash that fires once its Model mounts (see consumePendingAgentFlash).
+      const view = chatViewOfWorkspace(useWorkspaceStore.getState(), workspace.id)
+      if (!view) return false
       try {
-        // Workspace was cold: seed the tab into the persisted layout, then latch
-        // a flash that fires once its Model mounts (see consumePendingAgentFlash).
-        store.updateLayout(workspace.id, ensureAgentTabInLayoutModel(workspace.layoutModel, agentId, agentName))
+        store.updateLayout(workspace.id, ensureAgentTabInLayoutModel(view.layoutModel, agentId, agentName))
         flashAgentTab(workspace.id, agentId)
         return true
       } catch {

@@ -4,6 +4,7 @@ import { conversationWorkingRoot } from '../../../../shared/agent-state'
 import type { ConversationKey } from '../../../../shared/conversation-runtime'
 import { normalizeAgentRuntime } from '../../store/slices/agentsSlice'
 import { useWorkspaceStore } from '../../store/workspaceStore'
+import { chatViewOfWorkspace } from '../../store/windowChatViews'
 import type { Workspace } from '../../../../shared/workspace'
 
 /**
@@ -19,8 +20,8 @@ const MAX_PREFETCHED_CHATS = 2
 
 let pending: { workspaceId: string; timer: ReturnType<typeof setTimeout> } | null = null
 
-/** The conversations a workspace shows the moment it is opened. */
-export function shownConversationKeys(workspace: Workspace): ConversationKey[] {
+/** The conversations a workspace shows the moment it is opened, by its chat's view's layout. */
+export function shownConversationKeys(workspace: Workspace, layoutModel: IJsonModel | undefined): ConversationKey[] {
   const keys: ConversationKey[] = []
   const visit = (node: IJsonRowNode | IJsonTabSetNode | undefined) => {
     if (!node || keys.length >= MAX_PREFETCHED_CHATS) return
@@ -37,13 +38,14 @@ export function shownConversationKeys(workspace: Workspace): ConversationKey[] {
     }
     for (const child of (node.children ?? []) as (IJsonRowNode | IJsonTabSetNode)[]) visit(child)
   }
-  visit((workspace.layoutModel as IJsonModel | undefined)?.layout)
+  visit(layoutModel?.layout)
   return keys
 }
 
 function prefetch(workspaceId: string): void {
-  const workspace = useWorkspaceStore.getState().workspaces.find((entry) => entry.id === workspaceId)
-  const keys = workspace ? shownConversationKeys(workspace) : []
+  const state = useWorkspaceStore.getState()
+  const workspace = state.workspaces.find((entry) => entry.id === workspaceId)
+  const keys = workspace ? shownConversationKeys(workspace, chatViewOfWorkspace(state, workspaceId)?.layoutModel) : []
   if (!keys.length) return
   // The chat's code is loaded here too, the first time: the open needs it.
   void Promise.all([

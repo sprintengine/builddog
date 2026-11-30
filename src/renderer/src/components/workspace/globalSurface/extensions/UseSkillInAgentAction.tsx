@@ -20,6 +20,7 @@ import React, { type JSX } from 'react'
 import type { WorkspaceSkill } from '../../../../../../shared/electron-api'
 import { UseSkillInAgentMenu } from '../../../ui/UseSkillInAgentMenu'
 import { useWorkspaceStore } from '../../../../store/workspaceStore'
+import { selectActiveWorkspaceId } from '../../../../store/windowChatViews'
 import { showToast } from '../../../../store/toastStore'
 import {
   NO_WORKSPACE_FOLDER_MESSAGE,
@@ -68,10 +69,11 @@ export function UseSkillInAgentAction({
   const clis = useWorkspaceStore((state) => state.pluginCatalogEntries)
   // The pane the person was last looking at in this workspace, so a workspace
   // with several agents still answers in one click.
-  const activeWorkspaceId = useWorkspaceStore((state) => state.activeWorkspaceId)
-  const focusedAgentId = useWorkspaceStore((state) =>
-    state.activeWorkspaceId ? state.focusedAgentByWorkspaceId[state.activeWorkspaceId] : undefined,
-  )
+  const activeWorkspaceId = useWorkspaceStore(selectActiveWorkspaceId)
+  const focusedAgentId = useWorkspaceStore((state) => {
+    const workspaceId = selectActiveWorkspaceId(state)
+    return workspaceId ? state.focusedAgentByWorkspaceId[workspaceId] : undefined
+  })
 
   // Everything before an agent is named: install if asked, then read the
   // record at click time, never at render — a skill installed a moment ago by

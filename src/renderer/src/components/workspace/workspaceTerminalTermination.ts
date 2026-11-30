@@ -1,6 +1,7 @@
 import { paneTerminalSessionId } from './pane/paneTerminals'
 import type { Workspace } from '../../../../shared/workspace'
 import { useWorkspaceStore } from '../../store/workspaceStore'
+import { chatViewOfWorkspace } from '../../store/windowChatViews'
 import { workspaceIsWorking } from './sidebar/conversationLines'
 import { windowChatServices } from '../panels/agentChat/windowChat'
 import { closeTerminal, listTerminals, suspendTerminal } from '../../studio/terminals'
@@ -27,9 +28,14 @@ type LayoutSessionNode = {
  * layout or agent change alone, so the passed copy can miss a tab opened since.
  * A tab missed here is a pty left running. The passed copy stands in once the
  * workspace has left the store (its folder forgotten before its kills settle).
+ * The layout and the pane are its chat's view's (`windowChatViews.ts`), read
+ * from the store; once the view has gone with the record, only the agents'
+ * sessions are left to name.
  */
 export function workspaceTerminalSessionIds(passed: Workspace): string[] {
-  const workspace = useWorkspaceStore.getState().workspaces.find((candidate) => candidate.id === passed.id) ?? passed
+  const state = useWorkspaceStore.getState()
+  const workspace = state.workspaces.find((candidate) => candidate.id === passed.id) ?? passed
+  const view = chatViewOfWorkspace(state, passed.id)
   const sessionIds = new Set<string>()
 
   Object.values(workspace.agents ?? {}).forEach((agent) => {
@@ -57,10 +63,10 @@ export function workspaceTerminalSessionIds(passed: Workspace): string[] {
   // missing but because Settle now runs this over whatever the sweep decided
   // — a record that predates a field, or one a failed write left half-formed,
   // must not throw inside a sweep and strand the rest of the batch.
-  collectLayoutSessions(workspace.layoutModel?.layout as LayoutSessionNode | undefined)
-  workspace.layoutModel?.borders?.forEach((border) => collectLayoutSessions(border as LayoutSessionNode))
+  collectLayoutSessions(view?.layoutModel?.layout as LayoutSessionNode | undefined)
+  view?.layoutModel?.borders?.forEach((border) => collectLayoutSessions(border as LayoutSessionNode))
   // The pane's terminal tabs own ptys the layout knows nothing about.
-  for (const tab of workspace.paneState?.tabs ?? []) {
+  for (const tab of view?.paneState?.tabs ?? []) {
     if (tab.kind === 'terminal' && tab.terminalId) sessionIds.add(paneTerminalSessionId(tab.terminalId))
   }
 

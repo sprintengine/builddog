@@ -23,6 +23,14 @@ import { SuspenseFallback } from '../ui/SuspenseFallback'
 import { useNotificationStore } from '../../store/notificationStore'
 import { generatedWorkspaceTitleRequester } from '../../store/generatedWorkspaceTitle'
 import { useWorkspaceStore, workspaceRegistryReady } from '../../store/workspaceStore'
+import {
+  activeWorkspaceIdOfWindow,
+  chatViewOfWorkspace,
+  memoizedWorkspaceIdsOfWindow,
+  workspaceIdsOfWindow,
+  windowOfWorkspace,
+  workspaceOfChatView,
+} from '../../store/windowChatViews'
 import type { SoloChatSeed } from '../../store/slices/workspacesSlice'
 import { normalizeAgentRuntime } from '../../store/slices/agentsSlice'
 import { DEFAULT_AGENT_SPAWN_PERMISSION_PRESET, normalizeSelectedCli } from '../../store/slices/settingsSlice'
@@ -447,7 +455,7 @@ const BOOT_COMPOSER_WAIT_MS = 10_000
 
 /** Reads, when called, whether a workspace's pane is open. */
 function paneOpenOf(workspaceId: string): () => boolean {
-  return () => Boolean(useWorkspaceStore.getState().workspaces.find((w) => w.id === workspaceId)?.paneState?.open)
+  return () => Boolean(chatViewOfWorkspace(useWorkspaceStore.getState(), workspaceId)?.paneState?.open)
 }
 
 // Display name for a New Chat project scope: the folder's last path segment.
@@ -532,8 +540,8 @@ export default function WorkspaceManager() {
         // Windows that do not hold this workspace no-op, exactly as the docked
         // file does. An unregistered window list (the single-window default)
         // holds everything.
-        const held = state.workspaceWindows.find((entry) => entry.id === workspaceWindowId)?.workspaceIds
-        if (held && !held.includes(workspaceId)) return
+        const holder = state.workspaceWindows.find((entry) => entry.id === workspaceWindowId)
+        if (holder && !workspaceIdsOfWindow(state, holder).includes(workspaceId)) return
         const opened = openDiffTab(workspaceId, {
           // The window's changelist filter comes home with it (agent changelists).
           diff: { repoRoot, focusPath, focusKind, ...(changelistId ? { changelistId } : {}) },
@@ -708,9 +716,38 @@ export default function WorkspaceManager() {
   const togglePaneMenu = useWorkspaceStore((s) => s.togglePaneMenu)
   const showPaneMenu = useWorkspaceStore((s) => s.showPaneMenu)
   const togglePaneKind = useWorkspaceStore((s) => s.togglePaneKind)
+  // The records behind the views this window holds, and behind its active
+  // view: read by key off the store (`windowChatViews.ts`), compared by value so
+  // a layout write elsewhere re-renders nothing here.
+  const windowWorkspaceIdsOf = useMemo(() => memoizedWorkspaceIdsOfWindow(), [])
+  const currentWindowWorkspaceIds = useWorkspaceStore(
+    useShallow((s) =>
+      windowWorkspaceIdsOf(
+        s,
+        s.workspaceWindows.find((candidate) => candidate.id === workspaceWindowId) ??
+          s.workspaceWindows.find((candidate) => candidate.id === primaryWorkspaceWindowId),
+      ),
+    ),
+  )
+  const currentWindowActiveWorkspaceId = useWorkspaceStore((s) =>
+    activeWorkspaceIdOfWindow(
+      s,
+      s.workspaceWindows.find((candidate) => candidate.id === workspaceWindowId) ??
+        s.workspaceWindows.find((candidate) => candidate.id === primaryWorkspaceWindowId),
+    ),
+  )
   const visibleWorkspaceIdSet = useMemo(
-    () => new Set(currentWorkspaceWindow?.workspaceIds ?? workspaces.map((workspace) => workspace.id)),
-    [currentWorkspaceWindow, workspaces],
+    () => new Set(currentWindowWorkspaceIds ?? workspaces.map((workspace) => workspace.id)),
+    [currentWindowWorkspaceIds, workspaces],
+  )
+  // The records whose view has a browser tab open: a live page is a held
+  // resource, so their layouts stay mounted (the retention effect below).
+  const browserTabWorkspaceIds = useWorkspaceStore(
+    useShallow((s) =>
+      s.chatViews.flatMap((view) =>
+        view.paneState?.tabs?.some((tab) => tab.kind === 'browser') ? (workspaceOfChatView(s, view)?.id ?? []) : [],
+      ),
+    ),
   )
   const visibleWorkspaces = useMemo(
     () => workspaces.filter((workspace) => visibleWorkspaceIdSet.has(workspace.id)),
@@ -729,14 +766,14 @@ export default function WorkspaceManager() {
     [visibleWorkspaces, moduleEnablement],
   )
   const windowActiveWorkspaceId =
-    currentWorkspaceWindow?.activeWorkspaceId && visibleWorkspaceIdSet.has(currentWorkspaceWindow.activeWorkspaceId)
+    currentWindowActiveWorkspaceId && visibleWorkspaceIdSet.has(currentWindowActiveWorkspaceId)
       ? // An explicitly-activated workspace is honored even when it is rail-hidden
         // (the T5 reveal path sets it) — so its terminals render with their whole
         // layout, header, and tabs.
         // Only the implicit fallback refuses to auto-activate a hidden workspace, so
         // a profile holding only hidden ones yields a null active id and the "no
         // workspaces" empty state instead of stranding the user on one.
-        currentWorkspaceWindow.activeWorkspaceId
+        currentWindowActiveWorkspaceId
       : (railWorkspaces[0]?.id ?? null)
   const activeWorkspace = visibleWorkspaces.find((workspace) => workspace.id === windowActiveWorkspaceId) ?? null
   // An agent's editor.open / open_diff: this window opens it when the
@@ -751,7 +788,7 @@ export default function WorkspaceManager() {
   // `paneOwnsRightEdge` itself is derived below, once the New chat door's state
   // is known: the door hides the active workspace's pane.
   const activeWorkspacePaneOpen = useWorkspaceStore(
-    (s) => s.workspaces.find((w) => w.id === windowActiveWorkspaceId)?.paneState?.open ?? false,
+    (s) => chatViewOfWorkspace(s, windowActiveWorkspaceId)?.paneState?.open ?? false,
   )
   const paneMaximised = useWorkspaceStore((s) => s.workspacePaneMaximised)
   // (Was `activePaneOpen`, derived from `activeWorkspace`. Removed: the card's
@@ -946,9 +983,7 @@ export default function WorkspaceManager() {
   // `activeFile` is intentionally omitted: no command declares it yet, and
   // inventing a value here would be a fake precondition.
   const commandAvailability = useMemo((): CommandAvailabilityContext => {
-    const commandWorkspace = windowActiveWorkspaceId
-      ? (useWorkspaceStore.getState().workspaces.find((workspace) => workspace.id === windowActiveWorkspaceId) ?? null)
-      : null
+    const commandView = chatViewOfWorkspace(useWorkspaceStore.getState(), windowActiveWorkspaceId)
     const context: CommandAvailabilityContext = {}
     if (workspaceActionsEnabled) context.activeWorkspace = true
     // The performance diagnostics panel is an engineering tool, offered only in
@@ -961,7 +996,7 @@ export default function WorkspaceManager() {
     // The Git panel mounts only while its pane tab is the one showing (the
     // pane unmounts a hidden Git tab) and the git module is on — a disabled
     // module renders the unavailable surface, whose handlers cannot act.
-    const pane = commandWorkspace?.paneState
+    const pane = commandView?.paneState
     if (
       pane?.open &&
       selectModuleEnabled(moduleEnablement, 'git') &&
@@ -972,7 +1007,8 @@ export default function WorkspaceManager() {
     }
     if (
       terminalSessions.some(
-        (session) => session.kind === 'terminal' && session.workspaceId === commandWorkspace?.id && session.terminalId,
+        (session) =>
+          session.kind === 'terminal' && session.workspaceId === windowActiveWorkspaceId && session.terminalId,
       )
     ) {
       context.terminalActive = true
@@ -1873,7 +1909,13 @@ export default function WorkspaceManager() {
     if (new URL(window.location.href).searchParams.get('restoreDetached') !== '1') return
     void restoreDetachedWorkspaceWindowsOnStartup({
       primaryWorkspaceWindowId: primaryWorkspaceWindowId || PRIMARY_WORKSPACE_WINDOW_ID,
-      workspaceWindows: useWorkspaceStore.getState().workspaceWindows,
+      workspaceWindows: (() => {
+        const state = useWorkspaceStore.getState()
+        return state.workspaceWindows.map((windowState) => ({
+          ...windowState,
+          activeWorkspaceId: activeWorkspaceIdOfWindow(state, windowState),
+        }))
+      })(),
       createWorkspaceWindow: window.api.createWorkspaceWindow,
       closeWorkspaceWindow,
     })
@@ -2033,7 +2075,7 @@ export default function WorkspaceManager() {
       // an agent is driving mid-interaction. None of that survives a remount,
       // and none of its loss is visible until someone comes back to it. An
       // idle-looking workspace with a browser tab open is not idle.
-      if (workspace.paneState?.tabs?.some((tab) => tab.kind === 'browser')) {
+      if (browserTabWorkspaceIds.includes(workspace.id)) {
         busyWorkspaceIds.add(workspace.id)
       }
     }
@@ -2101,6 +2143,7 @@ export default function WorkspaceManager() {
         : next
     })
   }, [
+    browserTabWorkspaceIds,
     conversationSessions,
     mountedWorkspaceIds,
     startingInBackgroundIds,
@@ -2340,9 +2383,11 @@ export default function WorkspaceManager() {
       // Main registers a launched agent in the registry itself, so the record
       // often reaches this window on the sync bus before the session does and
       // there is nothing left to project. Its tab still has to appear here.
+      const launchState = useWorkspaceStore.getState()
       for (const adopted of unrevealedLaunchedAgents({
         sessions,
-        workspaces: useWorkspaceStore.getState().workspaces,
+        workspaces: launchState.workspaces,
+        layoutOf: (workspaceId) => chatViewOfWorkspace(launchState, workspaceId)?.layoutModel,
       })) {
         revealLaunched(adopted)
       }
@@ -3384,9 +3429,11 @@ export default function WorkspaceManager() {
       // is the right place — it is where every install went — but it can no
       // longer be the workspace on screen, and a prompt that SENDS would then be
       // an agent working somewhere nobody is looking.
-      const activeNow =
-        useWorkspaceStore.getState().workspaceWindows.find((windowState) => windowState.id === workspaceWindowId)
-          ?.activeWorkspaceId ?? null
+      const stateNow = useWorkspaceStore.getState()
+      const activeNow = activeWorkspaceIdOfWindow(
+        stateNow,
+        stateNow.workspaceWindows.find((windowState) => windowState.id === workspaceWindowId),
+      )
       const switchedAway =
         windowActiveWorkspaceId !== null && activeNow !== null && activeNow !== windowActiveWorkspaceId
 
@@ -3996,7 +4043,7 @@ export default function WorkspaceManager() {
             if (place === 'new-window') void moveWorkspaceToNewWindow(chatId)
             else if (place === 'main-window') moveWorkspaceToPrimaryWindow(chatId)
             else {
-              const holder = state.workspaceWindows.find((entry) => entry.workspaceIds.includes(chatId))
+              const holder = windowOfWorkspace(state, chatId)
               if (holder && holder.id !== workspaceWindowId) moveWorkspaceToWindow(chatId, workspaceWindowId, holder.id)
               setActiveWorkspaceForWindow(workspaceWindowId, chatId)
             }
@@ -4155,7 +4202,7 @@ export default function WorkspaceManager() {
           openHere: () => {
             const state = useWorkspaceStore.getState()
             if (!state.workspaces.some((workspace) => workspace.id === chatId)) return false
-            const holder = state.workspaceWindows.find((entry) => entry.workspaceIds.includes(chatId))
+            const holder = windowOfWorkspace(state, chatId)
             if (holder && holder.id !== workspaceWindowId) moveWorkspaceToWindow(chatId, workspaceWindowId, holder.id)
             setActiveWorkspaceForWindow(workspaceWindowId, chatId)
             return true
@@ -4450,7 +4497,7 @@ export default function WorkspaceManager() {
         // binding keeps its FlexLayout meaning everywhere else. Read live, not
         // from the render closure: this callback is retained across renders and
         // a stale `paneState` would close (and kill) the wrong tab.
-        const pane = useWorkspaceStore.getState().workspaces.find((w) => w.id === windowActiveWorkspaceId)?.paneState
+        const pane = chatViewOfWorkspace(useWorkspaceStore.getState(), windowActiveWorkspaceId)?.paneState
         // With the menu up the tab in front is not on screen, and a close is not
         // for something nobody can see: it closes the panel.
         if (pane?.open && paneShowsMenu(pane) && isWorkspacePaneFocused()) {
@@ -5164,7 +5211,7 @@ export default function WorkspaceManager() {
             hidden: (mode) => isHiddenFromRail({ mode: mode as WorkspaceMode }, state.appSettings.modules),
             windowAgents: state.workspaces.find((candidate) => candidate.id === chatId)?.agents,
           }),
-        holderOf: (chatId) => state.workspaceWindows.find((entry) => entry.workspaceIds.includes(chatId))?.id ?? null,
+        holderOf: (chatId) => windowOfWorkspace(state, chatId)?.id ?? null,
         windowId: workspaceWindowId,
         moveHere: (chatId, fromWindowId) => moveWorkspaceToWindow(chatId, workspaceWindowId, fromWindowId),
         select: sidebarSelectWorkspace,

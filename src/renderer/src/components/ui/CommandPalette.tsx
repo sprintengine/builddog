@@ -1,7 +1,14 @@
 import React, { useEffect, useMemo, useRef, useState, type JSX } from 'react'
 import { useWorkspaceStore } from '../../store/workspaceStore'
+import { selectActiveWorkspaceId, selectChatViewOfWorkspace } from '../../store/windowChatViews'
 import { ScrollArea } from './ScrollArea'
-import type { Workspace, WorkspaceId, WorkspaceMode, WorkspaceWindowId } from '../../../../shared/workspace'
+import type {
+  EditorState,
+  Workspace,
+  WorkspaceId,
+  WorkspaceMode,
+  WorkspaceWindowId,
+} from '../../../../shared/workspace'
 import type { BuiltinSkill, WorkspaceSkill } from '../../../../shared/electron-api'
 import { openFileSurface } from '../../utils/openFileSurface'
 import { getEffectiveKeybindingLabel, platformKeybindingsFromApiPlatform } from '../../commands/effectiveKeybindings'
@@ -199,7 +206,7 @@ function folderDisplayName(folderPath: string): string {
 // The disk provider is memoized on the open-file list, and a fresh `[]` every
 // render would rebuild it every render — which, since the runner re-runs a
 // provider whose identity changed, would restart ripgrep on every render.
-const EMPTY_OPEN_FILES: NonNullable<Workspace['editorState']>['openFiles'] = []
+const EMPTY_OPEN_FILES: EditorState['openFiles'] = []
 
 // Results are labelled by their path inside the workspace: an absolute path
 // repeats the workspace root on every row and pushes the part that identifies
@@ -332,7 +339,10 @@ export default function CommandPalette({
   const shortcutFor = (commandId: string): string | undefined =>
     getEffectiveKeybindingLabel(commandId, keybindingSettings, keybindingPlatform) ?? undefined
   const activeWorkspace = workspaces.find((workspace) => workspace.id === activeWorkspaceId)
-  const openFiles = activeWorkspace?.editorState?.openFiles ?? EMPTY_OPEN_FILES
+  // Open files are the chat's view's (`windowChatViews.ts`).
+  const openFiles =
+    useWorkspaceStore((state) => selectChatViewOfWorkspace(state, activeWorkspaceId)?.editorState?.openFiles) ??
+    EMPTY_OPEN_FILES
   const activeFolderPath = activeWorkspace?.folderPath ?? null
 
   // The workspace's own skills. Built-in skills are global and always listed;
@@ -919,9 +929,10 @@ export default function CommandPalette({
 
   // The pane the person was last looking at in this workspace, so a workspace
   // with several agents still answers without a question.
-  const focusedAgentId = useWorkspaceStore((state) =>
-    state.activeWorkspaceId ? state.focusedAgentByWorkspaceId[state.activeWorkspaceId] : undefined,
-  )
+  const focusedAgentId = useWorkspaceStore((state) => {
+    const focusedWorkspaceId = selectActiveWorkspaceId(state)
+    return focusedWorkspaceId ? state.focusedAgentByWorkspaceId[focusedWorkspaceId] : undefined
+  })
   const clis = useWorkspaceStore((state) => state.pluginCatalogEntries)
 
   // The second step, when there IS a question: which agent. It replaces the

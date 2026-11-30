@@ -7,6 +7,8 @@ import { type RemoteConversation } from '../remoteBand/remoteSessionsModel'
 import { workspaceProjectRoot, workspaceProjectRootOf } from '../../../utils/workspaceWorktree'
 import { shortMachineName } from '../../remote/machineRowModel'
 import { isMeshConversationPane } from '../../../../../shared/tailnet-mesh'
+import type { ChatView } from '../../../../../shared/chat-views'
+import { workspaceOfChatView } from '../../../store/windowChatViews'
 import {
   isProjectlessChatsRoot,
   PROJECTLESS_CHATS_LABEL,
@@ -313,8 +315,25 @@ export function reorderFolders(
   return remaining.flatMap((g) => g.workspaces.map((w) => w.id))
 }
 
-export function meshPanesOf(workspace: Workspace): Array<{ tabId: string; machineName: string; cli?: string }> {
-  const panes: Array<{ tabId: string; machineName: string; cli?: string }> = []
+/** A pane a chat's layout mounts from another machine. */
+export type MeshPane = { tabId: string; machineName: string; cli?: string }
+
+const NO_MESH_PANES: readonly MeshPane[] = []
+
+// Keyed by layout object: a layout is written whole and never mutated, so the
+// panes found once hold for as long as that object lives.
+const meshPanesByLayout = new WeakMap<object, readonly MeshPane[]>()
+
+/**
+ * The panes a chat's layout (its view's, `windowChatViews.ts`) mounts from
+ * other machines: one per remote conversation tab, with the machine it names
+ * and the CLI mark if the tab carries one.
+ */
+export function meshPanesOf(layoutModel: unknown): readonly MeshPane[] {
+  if (!layoutModel || typeof layoutModel !== 'object') return NO_MESH_PANES
+  const cached = meshPanesByLayout.get(layoutModel)
+  if (cached) return cached
+  const panes: MeshPane[] = []
   const walk = (node: unknown): void => {
     if (!node || typeof node !== 'object') return
     const record = node as { type?: unknown; id?: unknown; component?: unknown; config?: unknown; children?: unknown }
@@ -335,8 +354,45 @@ export function meshPanesOf(workspace: Workspace): Array<{ tabId: string; machin
     }
     if (Array.isArray(record.children)) for (const child of record.children) walk(child)
   }
-  const model = workspace.layoutModel as { layout?: unknown; borders?: unknown } | undefined
-  walk(model?.layout)
-  if (Array.isArray(model?.borders)) for (const border of model.borders) walk(border)
-  return panes
+  const model = layoutModel as { layout?: unknown; borders?: unknown }
+  walk(model.layout)
+  if (Array.isArray(model.borders)) for (const border of model.borders) walk(border)
+  const found = panes.length > 0 ? panes : NO_MESH_PANES
+  meshPanesByLayout.set(layoutModel, found)
+  return found
+}
+
+let meshMemo: {
+  workspaces: readonly Workspace[]
+  chatViews: readonly ChatView[]
+  signature: string
+  byWorkspaceId: ReadonlyMap<WorkspaceId, readonly MeshPane[]>
+} | null = null
+
+/**
+ * Each record's mesh panes, by the layout of its chat's view. The map keeps
+ * its identity while no chat's panes changed, so a sidebar selecting it is not
+ * re-rendered by a tab click or a splitter drag.
+ */
+export function selectMeshPanesByWorkspaceId(state: {
+  workspaces: readonly Workspace[]
+  chatViews: readonly ChatView[]
+}): ReadonlyMap<WorkspaceId, readonly MeshPane[]> {
+  if (meshMemo && meshMemo.workspaces === state.workspaces && meshMemo.chatViews === state.chatViews) {
+    return meshMemo.byWorkspaceId
+  }
+  const byWorkspaceId = new Map<WorkspaceId, readonly MeshPane[]>()
+  for (const view of state.chatViews) {
+    const panes = meshPanesOf(view.layoutModel)
+    if (panes.length === 0) continue
+    const id = workspaceOfChatView(state, view)?.id
+    if (id && !byWorkspaceId.has(id)) byWorkspaceId.set(id, panes)
+  }
+  const signature = JSON.stringify([...byWorkspaceId])
+  if (meshMemo && meshMemo.signature === signature) {
+    meshMemo = { ...meshMemo, workspaces: state.workspaces, chatViews: state.chatViews }
+    return meshMemo.byWorkspaceId
+  }
+  meshMemo = { workspaces: state.workspaces, chatViews: state.chatViews, signature, byWorkspaceId }
+  return byWorkspaceId
 }

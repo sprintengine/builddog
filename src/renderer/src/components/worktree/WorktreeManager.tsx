@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react'
 import { EMPTY_CHAT_TEMPLATE } from '../../layouts/templates'
 import { useWorkspaceStore } from '../../store/workspaceStore'
+import { windowOfWorkspace } from '../../store/windowChatViews'
 import type { WorktreeEntry as StoredWorktreeEntry } from '../../../../shared/workspace'
 import { focusOrAddTerminalTab } from '../../utils/modelRegistry'
 import { pathJoin, samePath, trimPath } from '../../utils/paths'
@@ -199,9 +200,7 @@ export default function WorktreeManager({
   const addWorkspace = useWorkspaceStore((state) => state.addWorkspace)
   const setActiveWorkspaceForWindow = useWorkspaceStore((state) => state.setActiveWorkspaceForWindow)
   const workspaceWindowId = useWorkspaceStore(
-    (state) =>
-      state.workspaceWindows.find((windowState) => windowState.workspaceIds.includes(workspaceId))?.id ??
-      state.primaryWorkspaceWindowId,
+    (state) => windowOfWorkspace(state, workspaceId)?.id ?? state.primaryWorkspaceWindowId,
   )
   const dialog = useConfirmDialog()
   const [open, setOpen] = useState(true)

@@ -25,6 +25,7 @@ import 'flexlayout-react/style/combined.css'
 import { AgentRevealStrip } from './AgentRevealStrip'
 import { FLEX_LAYOUT_ICONS } from './flexLayoutIcons'
 import { useWorkspaceStore } from '../../store/workspaceStore'
+import { selectChatViewOfWorkspace } from '../../store/windowChatViews'
 import { normalizeAgentRuntime } from '../../store/slices/agentsSlice'
 import { openExternalFileWindow } from '../auxWindows/openFileWindow'
 import { getRendererHost, selectModuleEnabled } from '../../modules'
@@ -43,7 +44,7 @@ import {
 import { useRelativeNow } from '../../hooks/useRelativeNow'
 import { createBandStripPin } from './bandStripPin'
 import { formatRelativeMs, formatRelativeMsAgo } from '../../utils/relativeTime'
-import type { HighlightColor, Workspace } from '../../../../shared/workspace'
+import type { EditorState, HighlightColor, Workspace } from '../../../../shared/workspace'
 import {
   NEW_AGENT_TAB_COMPONENT,
   consumePendingAgentFlash,
@@ -280,7 +281,7 @@ function tabMachineMark(identity: MachineIdentity | null, machineName: string): 
 const loadedPanelComponents = new Set<string>()
 const EMPTY_WORKSPACE_AGENTS: Workspace['agents'] = {}
 const NO_CONVERSATION_SESSIONS: readonly ConversationSessionSummary[] = []
-const EMPTY_OPEN_FILES: Workspace['editorState']['openFiles'] = []
+const EMPTY_OPEN_FILES: EditorState['openFiles'] = []
 
 /**
  * The chats as the tab strip reads them: the array last handed in, kept while
@@ -448,7 +449,7 @@ function agentIdOfTab(node: TabNode, sessions: readonly { sessionId: string; age
 // unconditionally, and a return ahead of them would change how many ran
 // between one render and the next.
 function WorkspaceLayout(props: Props) {
-  const hasLayout = useWorkspaceStore((s) => s.workspaces.find((w) => w.id === props.workspaceId)?.layoutModel != null)
+  const hasLayout = useWorkspaceStore((s) => selectChatViewOfWorkspace(s, props.workspaceId)?.layoutModel != null)
   if (!hasLayout) return null
   return <WorkspaceLayoutBody {...props} />
 }
@@ -467,7 +468,8 @@ function WorkspaceLayoutBody({
   // What each paired machine last listed about its chats, for the tab of a
   // pane open on one: the same mark, clock and card a local chat's tab wears.
   const remoteFacts = useRemoteConversationFacts()
-  const layoutModel = useWorkspaceStore((s) => s.workspaces.find((w) => w.id === workspaceId)?.layoutModel)
+  // The chat's layout and open files are its view's (`windowChatViews.ts`).
+  const layoutModel = useWorkspaceStore((s) => selectChatViewOfWorkspace(s, workspaceId)?.layoutModel)
   const workspaceMode = useWorkspaceStore((s) => s.workspaces.find((w) => w.id === workspaceId)?.mode ?? 'standard')
   // The machine this workspace's chat runs on, for the mark its chat and
   // terminal tabs wear when it is not this computer (owner ruling
@@ -490,7 +492,7 @@ function WorkspaceLayoutBody({
     (s) => s.workspaces.find((w) => w.id === workspaceId)?.agents ?? EMPTY_WORKSPACE_AGENTS,
   )
   const editorOpenFiles = useWorkspaceStore(
-    (s) => s.workspaces.find((w) => w.id === workspaceId)?.editorState?.openFiles ?? EMPTY_OPEN_FILES,
+    (s) => selectChatViewOfWorkspace(s, workspaceId)?.editorState?.openFiles ?? EMPTY_OPEN_FILES,
   )
   // Files an agent in this workspace is reading or editing, as the Files tree
   // marks them: an editor tab on one wears the agent pill.

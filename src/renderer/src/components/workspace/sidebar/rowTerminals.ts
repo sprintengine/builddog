@@ -2,11 +2,11 @@
 // their completions the user has not seen yet.
 
 import { finishedUnseen } from '../../../../../shared/workspace-lifecycle'
-import { type Workspace } from '../../../../../shared/workspace'
-import { meshPanesOf } from './folderGroups'
+import { type Workspace, type WorkspaceId } from '../../../../../shared/workspace'
+import { type MeshPane } from './folderGroups'
 
 /**
- * The panes this workspace's layout mounts FROM other machines: one entry per
+ * The panes this workspace's chat's view mounts FROM other machines: one entry per
  * remote conversation tab, with the machine it names and the CLI mark if the
  * tab carries one. The layout JSON is the one durable record of a remote
  * pane, so a walk of it — not a live socket — is what says a workspace
@@ -24,13 +24,14 @@ import { meshPanesOf } from './folderGroups'
 export function rowOpenTerminals(
   workspace: Workspace,
   liveSessionsByWorkspaceId: ReadonlyMap<string, ReadonlyArray<{ sessionId: string; cli?: string }>>,
+  meshPanesByWorkspaceId: ReadonlyMap<WorkspaceId, readonly MeshPane[]>,
 ): Array<{ sessionId: string; cli?: string; remote?: boolean }> {
   return [
     ...(liveSessionsByWorkspaceId.get(workspace.id) ?? []).map((session) => ({
       sessionId: session.sessionId,
       ...(session.cli ? { cli: session.cli } : {}),
     })),
-    ...meshPanesOf(workspace).map((pane) => ({
+    ...(meshPanesByWorkspaceId.get(workspace.id) ?? []).map((pane) => ({
       sessionId: pane.tabId,
       ...(pane.cli ? { cli: pane.cli } : {}),
       remote: true,
@@ -42,8 +43,12 @@ export function rowOpenTerminals(
 export function rowHasOpenTerminals(
   workspace: Workspace,
   liveSessionsByWorkspaceId: ReadonlyMap<string, ReadonlyArray<unknown>>,
+  meshPanesByWorkspaceId: ReadonlyMap<WorkspaceId, readonly MeshPane[]>,
 ): boolean {
-  return (liveSessionsByWorkspaceId.get(workspace.id)?.length ?? 0) > 0 || meshPanesOf(workspace).length > 0
+  return (
+    (liveSessionsByWorkspaceId.get(workspace.id)?.length ?? 0) > 0 ||
+    (meshPanesByWorkspaceId.get(workspace.id)?.length ?? 0) > 0
+  )
 }
 
 /**

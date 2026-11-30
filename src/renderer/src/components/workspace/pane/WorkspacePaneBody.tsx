@@ -2,6 +2,7 @@ import React, { useCallback, useMemo } from 'react'
 
 import { getRendererHost, selectModuleEnabled } from '../../../modules'
 import { useWorkspaceStore } from '../../../store/workspaceStore'
+import { chatViewOfWorkspace } from '../../../store/windowChatViews'
 import { paneKindFloats } from '../../../store/slices/workspacePaneSlice'
 import type { WorkspacePaneTab } from '../../../../../shared/workspace'
 import { SuspenseFallback } from '../../ui/SuspenseFallback'
@@ -162,7 +163,7 @@ function PairedDiffTab({
   const keepStep = useCallback(
     (kept: NonNullable<NonNullable<WorkspacePaneTab['diff']>['kept']>) => {
       const store = useWorkspaceStore.getState()
-      const current = store.workspaces.find((w) => w.id === workspaceId)?.paneState?.tabs.find((t) => t.id === tab.id)
+      const current = chatViewOfWorkspace(store, workspaceId)?.paneState?.tabs.find((t) => t.id === tab.id)
       if (!current?.diff || JSON.stringify(current.diff.kept) === JSON.stringify(kept)) return
       store.updatePaneTab(workspaceId, tab.id, { diff: { ...current.diff, kept } })
     },
@@ -257,7 +258,7 @@ function PaneDiffTab({
   const writeTourFields = useCallback(
     (patch: (diff: NonNullable<WorkspacePaneTab['diff']>) => NonNullable<WorkspacePaneTab['diff']>) => {
       const store = useWorkspaceStore.getState()
-      const current = store.workspaces.find((w) => w.id === workspaceId)?.paneState?.tabs.find((t) => t.id === tab.id)
+      const current = chatViewOfWorkspace(store, workspaceId)?.paneState?.tabs.find((t) => t.id === tab.id)
       if (!current?.diff) return
       const next = patch(current.diff)
       if (JSON.stringify(next) === JSON.stringify(current.diff)) return

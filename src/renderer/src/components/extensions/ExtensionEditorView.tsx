@@ -1,3 +1,4 @@
+import { chatViewOfWorkspace } from '../../store/windowChatViews'
 import { useEffect, useMemo, useState, useSyncExternalStore, type ReactElement, type ReactNode } from 'react'
 
 import { copy } from '../../../../shared/copy'
@@ -53,10 +54,9 @@ type Props = {
 }
 
 function openFileOf(workspaceId: string, path: string) {
-  return useWorkspaceStore
-    .getState()
-    .workspaces.find((workspace) => workspace.id === workspaceId)
-    ?.editorState?.openFiles.find((file) => file.path === path)
+  return chatViewOfWorkspace(useWorkspaceStore.getState(), workspaceId)?.editorState.openFiles.find(
+    (file) => file.path === path,
+  )
 }
 
 const dirtyOf = (workspaceId: string, path: string) => openFileOf(workspaceId, path)?.isDirty ?? false

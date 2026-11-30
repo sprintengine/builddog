@@ -5,7 +5,7 @@ import { isSubagentRecord } from '../../../../../shared/agent-state'
 import type { ReactNode } from 'react'
 import { type Workspace, type HighlightColor } from '../../../../../shared/workspace'
 import { resolveEnabledWorkspaceType } from '../../AppIcons'
-import type { WorkspaceTypeRowAction } from '../../../modules/renderer-host'
+import type { WorkspaceTypeRowAction, WorkspaceTypeSidebarWorkspace } from '../../../modules/renderer-host'
 import {
   type SnoozePresetId,
   isSnoozedWorkspace,
@@ -15,6 +15,7 @@ import {
 import { newChatProjectTarget, type FolderGroup } from './folderGroups'
 import { isSettledWorkspace, normalizeAutoSettleAfterDays } from '../../../utils/workspaceSettle'
 import { useWorkspaceStore } from '../../../store/workspaceStore'
+import { chatViewOfWorkspace } from '../../../store/windowChatViews'
 import {
   ContextMenu,
   MenuItem,
@@ -34,17 +35,14 @@ import { chatMenuTooltips as tips, type ChatMenuPlace } from './chatMenuTooltips
 import type { MeshConversationManage } from '../../../../../shared/tailnet-mesh'
 import { copy as appCopy } from '../../../../../shared/copy'
 
-export function sidebarWorkspaceOf(workspace: Workspace): {
-  id: string
-  name: string
-  mode: Workspace['mode']
-  moduleState: Workspace['moduleState']
-} {
+// The module bag is the chat's view's (`windowChatViews.ts`), read when the
+// menu is built.
+export function sidebarWorkspaceOf(workspace: Workspace): WorkspaceTypeSidebarWorkspace {
   return {
     id: workspace.id,
     name: workspace.name,
     mode: workspace.mode,
-    moduleState: workspace.moduleState,
+    moduleState: chatViewOfWorkspace(useWorkspaceStore.getState(), workspace.id)?.moduleState,
   }
 }
 
