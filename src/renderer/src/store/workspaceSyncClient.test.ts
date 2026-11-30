@@ -21,7 +21,7 @@ import {
 } from './workspaceSyncClient'
 import {
   forgetChatViews,
-  placeChatViews,
+  applyChatViewPlacement,
   type WorkspaceSyncCommand,
   type WorkspaceSyncEvent,
   type WorkspaceSyncSnapshot,
@@ -176,8 +176,8 @@ test('workspaceSyncClient', async () => {
         if (Number.isFinite(createdAt)) target.lastFocusedAt = createdAt
         if (isCurrentWindowTarget) state.activeChat = view.key
       },
-      applyPlaced({ route, environmentId, createdAt }: ChatViewsPlacedApply): void {
-        placeChatViews(state, route, environmentId, createdAt)
+      applyPlaced({ environmentId, becomes, views, createdAt }: ChatViewsPlacedApply): void {
+        applyChatViewPlacement(state, { environmentId, becomes, views }, createdAt)
       },
       applyForgotten({ route, createdAt }: ChatViewsForgottenApply): void {
         forgetChatViews(state, route, createdAt)

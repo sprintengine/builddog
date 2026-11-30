@@ -9,6 +9,7 @@ import {
   type WorkspaceSyncState,
 } from '../shared/workspace-sync'
 import {
+  chatViewPlacement,
   chatViewsDroppedWith,
   chatViewsOfRecord,
   chatViewToOpen,
@@ -997,6 +998,13 @@ function eventPayloadForCommand(
       ...clone(command.payload),
       cliResumeAvailable: caps.resumeSession,
       cliUsesStableSessionId: caps.sessionIdFromCaller,
+    }
+  }
+  if (command.type === 'chat_view.place') {
+    // The registry ranks two views of one address; every window applies its outcome.
+    return {
+      ...clone(command.payload),
+      ...clone(chatViewPlacement(state, command.payload.route, command.payload.environmentId)),
     }
   }
   if (command.type === 'chat_view.open') {

@@ -13,6 +13,7 @@ import {
 import type { Workspace } from './workspace'
 import {
   applyWorkspaceSyncEvent,
+  chatViewPlacement,
   ownChatIdsHeld,
   shownWorkspaceIds,
   type WorkspaceSyncEvent,
@@ -80,6 +81,15 @@ function apply(from: WorkspaceSyncState, type: WorkspaceSyncEvent['type'], paylo
   } as WorkspaceSyncEvent)
   assert.equal(applied.status, 'applied')
   return applied.state
+}
+
+/** The registry's place of tailnet:desk-b at DESK_B, as every window applies it. */
+function place(from: WorkspaceSyncState): WorkspaceSyncState {
+  return apply(from, 'chat_view.placed', {
+    route: 'tailnet:desk-b',
+    environmentId: DESK_B,
+    ...chatViewPlacement(from, 'tailnet:desk-b', DESK_B),
+  })
 }
 
 test('a record’s view is at the address the pane read: this Studio’s, a paired chat’s, or waiting', () => {
@@ -171,17 +181,17 @@ test('placing a route re-keys its waiting views in their window place, once; a t
   const twin = viewOfRecord(attached('ws-3', 'chat-8'), { layoutModel: LAYOUT }, 5, addressing())
   const own = viewOfRecord(record('ws-1'), { layoutModel: LAYOUT }, 5, addressing())
   let next = state([record('ws-1'), attached('ws-2', 'chat-9'), attached('ws-3', 'chat-8')], [own, waitingView, twin])
-  next = apply(next, 'chat_view.placed', { route: 'tailnet:desk-b', environmentId: DESK_B })
+  next = place(next)
   assert.deepEqual(next.workspaceWindows[0]!.chats, [own.key, `${DESK_B}:chat-9`, `${DESK_B}:chat-8`])
   assert.equal(next.workspaceWindows[0]!.activeChat, `${DESK_B}:chat-8`)
   assert.equal(next.activeChat, `${DESK_B}:chat-8`)
-  const again = apply(next, 'chat_view.placed', { route: 'tailnet:desk-b', environmentId: DESK_B })
+  const again = place(next)
   assert.deepEqual(again.chatViews, next.chatViews, 'nothing waits the second time')
 
   // A second record of a chat already placed: the waiting view is the second tab onto it, and goes.
   const placed = { ...waitingView, key: `${DESK_B}:chat-9`, environmentId: DESK_B }
   let merged = state([attached('ws-2', 'chat-9'), attached('ws-4', 'chat-9')], [placed, { ...waitingView }])
-  merged = apply(merged, 'chat_view.placed', { route: 'tailnet:desk-b', environmentId: DESK_B })
+  merged = place(merged)
   assert.deepEqual(
     merged.chatViews.map((view) => view.key),
     [`${DESK_B}:chat-9`],
@@ -212,7 +222,7 @@ test('placing a route re-keys its waiting views in their window place, once; a t
     ],
     activeChat: waitingView.key,
   })
-  const waitingWins = apply(twoWindows(1, 5), 'chat_view.placed', { route: 'tailnet:desk-b', environmentId: DESK_B })
+  const waitingWins = place(twoWindows(1, 5))
   assert.deepEqual(waitingWins.chatViews.find((view) => view.key === `${DESK_B}:chat-9`)?.layoutModel, laidOut)
   assert.ok(waitingWins.chatViews.find((view) => view.key === `${DESK_B}:chat-9`)?.paneState)
   assert.deepEqual(
@@ -224,7 +234,7 @@ test('placing a route re-keys its waiting views in their window place, once; a t
   )
   assert.equal(waitingWins.activeChat, `${DESK_B}:chat-9`)
 
-  const placedWins = apply(twoWindows(5, 1), 'chat_view.placed', { route: 'tailnet:desk-b', environmentId: DESK_B })
+  const placedWins = place(twoWindows(5, 1))
   assert.deepEqual(placedWins.chatViews.find((view) => view.key === `${DESK_B}:chat-9`)?.layoutModel, LAYOUT)
   assert.deepEqual(
     placedWins.workspaceWindows.map((each) => [each.id, each.chats, each.activeChat]),
@@ -234,6 +244,45 @@ test('placing a route re-keys its waiting views in their window place, once; a t
     ],
     'the tab is never moved to the other window, and that window is not removed',
   )
+})
+
+test('R2-3: a window applies the registry’s placement as it is, and never ranks two views itself', () => {
+  const waitingView = viewOfRecord(attached('ws-2', 'chat-9'), { layoutModel: LAYOUT }, 5, addressing())
+  const placed = { ...waitingView, key: `${DESK_B}:chat-9`, environmentId: DESK_B }
+  const laidOut = { ...LAYOUT, global: { tabEnableClose: false } } as ChatView['layoutModel']
+  const window = (id: string, chats: string[], lastFocusedAt: number) => ({
+    id,
+    kind: id === 'primary' ? ('primary' as const) : ('detached' as const),
+    chats,
+    activeChat: chats[0] ?? null,
+    bounds: null,
+    isMaximized: false,
+    displayId: null,
+    createdAt: 0,
+    lastFocusedAt,
+  })
+  const withFocus = (placedFocus: number, waitingFocus: number): WorkspaceSyncState => ({
+    ...state(
+      [attached('ws-2', 'chat-9'), attached('ws-4', 'chat-9')],
+      [placed, { ...waitingView, layoutModel: laidOut }],
+    ),
+    workspaceWindows: [window('primary', [placed.key], placedFocus), window('w2', [waitingView.key], waitingFocus)],
+  })
+  // Main last saw the waiting view's window in front; this window's own copy says the other.
+  const main = withFocus(1, 5)
+  const payload = {
+    route: 'tailnet:desk-b',
+    environmentId: DESK_B,
+    ...chatViewPlacement(main, 'tailnet:desk-b', DESK_B),
+  }
+  const atMain = apply(main, 'chat_view.placed', payload)
+  const here = apply(withFocus(5, 1), 'chat_view.placed', payload)
+  assert.deepEqual(here.chatViews, atMain.chatViews, 'the view main kept')
+  assert.deepEqual(
+    here.workspaceWindows.map((each) => each.chats),
+    atMain.workspaceWindows.map((each) => each.chats),
+  )
+  assert.deepEqual(here.chatViews.find((view) => view.key === placed.key)?.layoutModel, laidOut)
 })
 
 test('forgetting a machine clears its views; a removed record takes its view unless another record holds the chat', () => {

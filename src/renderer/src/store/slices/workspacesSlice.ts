@@ -11,8 +11,8 @@ import {
   dropViewsOfRemovedRecords,
   forgetChatViews,
   normalizeWindowChats,
+  applyChatViewPlacement,
   openChatView,
-  placeChatViews,
 } from '../../../../shared/workspace-sync'
 import { chatTargetOfRecord, viewOfRecord, type ChatView, type ChatViewKey } from '../../../../shared/chat-views'
 import {
@@ -1150,10 +1150,15 @@ export function createWorkspacesSlice(
 
     // The registry's own reducers, so a window places and forgets views by the
     // same rule main does (`shared/workspace-sync.ts`).
-    applyChatViewsPlacedEvent: ({ route, environmentId, createdAt }) =>
+    // The registry's place, applied as it decided it: this window never
+    // ranks two views of one address itself (`applyChatViewPlacement`).
+    applyChatViewsPlacedEvent: ({ environmentId, becomes, views, createdAt }) =>
       set((state) => {
-        placeChatViews(state, route, environmentId, createdAt)
-        // A place never removes a window (`placeChatViews`).
+        applyChatViewPlacement(
+          state,
+          { environmentId, becomes, views: views.map((view) => windowChatView(view)) },
+          createdAt,
+        )
         normalizeWindowAssignments(state, { keepEmptyWindows: true })
       }),
 

@@ -343,12 +343,20 @@ export type WorkspaceSyncEvent =
         droppedChats: ChatViewKey[]
       }
     >
-  | WorkspaceSyncBaseEvent<'chat_view.placed', Extract<WorkspaceSyncCommand, { type: 'chat_view.place' }>['payload']>
+  | WorkspaceSyncBaseEvent<'chat_view.placed', ChatViewsPlacedEventPayload>
   | WorkspaceSyncBaseEvent<
       'chat_view.forgotten',
       Extract<WorkspaceSyncCommand, { type: 'chat_view.forget' }>['payload']
     >
   | WorkspaceSyncBaseEvent<'chat_view.opened', ChatViewOpenedEventPayload>
+
+/**
+ * A place as every window applies it: what the registry decided, so no
+ * window ranks two views of one address by its own idea of which window was
+ * in front (`chatViewPlacement`).
+ */
+export type ChatViewsPlacedEventPayload = Extract<WorkspaceSyncCommand, { type: 'chat_view.place' }>['payload'] &
+  ChatViewPlacement
 
 /** An open as every window applies it: the view the registry made or found, and where it goes. */
 export type ChatViewOpenedEventPayload = { view: ChatView; windowId: WorkspaceWindowId; activate: boolean }
@@ -494,7 +502,7 @@ function applyWorkspaceSyncEventInPlace(state: WorkspaceSyncState, event: Worksp
       removeWorkspaceFromState(state, event.payload.workspaceId, event.payload.droppedChats, event.createdAt)
       break
     case 'chat_view.placed':
-      placeChatViews(state, event.payload.route, event.payload.environmentId, event.createdAt)
+      applyChatViewPlacement(state, event.payload, event.createdAt)
       break
     case 'chat_view.forgotten':
       forgetChatViews(state, event.payload.route, event.createdAt)
@@ -649,19 +657,28 @@ export function duplicatePlaceOf(
 }
 
 /**
+ * What a place does, as the registry decides it: for each key that changes,
+ * the address it comes to and whether its view is the one kept there (the
+ * other is a second view of that address, and goes), and the kept views as
+ * they are after.
+ */
+export type ChatViewPlacement = {
+  becomes: Record<ChatViewKey, { address: ChatViewKey; kept: boolean }>
+  views: ChatView[]
+}
+
+/**
  * A route answered with its id: each view waiting on it is given its address.
  * Where that address is already a view's (another record of the same chat),
  * the two are one view: the one `keepsAddressOver` ranks first keeps its
  * arrangement and its place in its window, and the other's tab goes from its
- * window. No tab moves between windows, and no window is removed here, even
- * one left with no chat.
+ * window. Only the registry ranks; its event carries the outcome.
  */
-export function placeChatViews(
+export function chatViewPlacement(
   state: ViewArrangementState,
   route: string,
   environmentId: string,
-  timestamp: number,
-): void {
+): ChatViewPlacement {
   const renamed = new Map<ChatViewKey, ChatViewKey>()
   for (const view of state.chatViews) {
     if (view.environmentId !== null || view.route !== route) continue
@@ -669,43 +686,71 @@ export function placeChatViews(
     if (isWaitingChatViewKey(key)) continue
     renamed.set(view.key, key)
   }
-  if (renamed.size === 0) return
+  const becomes: ChatViewPlacement['becomes'] = {}
+  const views: ChatView[] = []
+  if (renamed.size === 0) return { becomes, views }
   // The views that end at each address: one already there, and each renamed to it.
+  const targets = new Set(renamed.values())
   const claimants = new Map<ChatViewKey, { view: ChatView; place: DuplicatePlace }[]>()
   for (const [order, view] of state.chatViews.entries()) {
+    if (!renamed.has(view.key) && !targets.has(view.key)) continue
     const address = renamed.get(view.key) ?? view.key
-    if (!renamed.has(view.key) && ![...renamed.values()].includes(view.key)) continue
     claimants.set(address, [
       ...(claimants.get(address) ?? []),
       { view, place: duplicatePlaceOf(state, view.key, order) },
     ])
   }
-  // Old key -> what it becomes: the kept view's its address, the other's nothing.
-  const becomes = new Map<ChatViewKey, ChatViewKey | null>()
   for (const [address, entries] of claimants) {
     let kept = entries[0]!
     for (const entry of entries.slice(1)) if (keepsAddressOver(entry.place, kept.place)) kept = entry
-    for (const entry of entries) becomes.set(entry.view.key, entry === kept ? address : null)
+    for (const entry of entries) becomes[entry.view.key] = { address, kept: entry === kept }
+    views.push({ ...cloneChatView(kept.view), key: address, environmentId })
   }
-  const addressOf = (key: ChatViewKey) => renamed.get(key) ?? key
+  return { becomes, views }
+}
+
+/**
+ * Apply a place as the registry decided it (`chatViewPlacement`): each kept
+ * view renamed to its address, each other one dropped, in the views and in
+ * every window, in its place. A window keeps what it holds of a kept view
+ * (its panels); one it did not have comes from the event. A window whose
+ * active tab went takes the kept view when it holds it, else its first chat.
+ */
+export function applyChatViewPlacement(
+  state: ViewArrangementState,
+  placement: ChatViewPlacement & { environmentId: string },
+  timestamp: number,
+): void {
+  const { becomes, views, environmentId } = placement
+  if (Object.keys(becomes).length === 0) return
+  const change = (key: ChatViewKey) => (Object.hasOwn(becomes, key) ? becomes[key] : undefined)
+  const next = (key: ChatViewKey): ChatViewKey | null => {
+    const changed = change(key)
+    if (!changed) return key
+    return changed.kept ? changed.address : null
+  }
+  const present = new Set<ChatViewKey>()
   state.chatViews = state.chatViews.flatMap((view) => {
-    if (!becomes.has(view.key)) return [view]
-    const key = becomes.get(view.key)
-    return key ? [{ ...view, key, environmentId }] : []
+    const key = next(view.key)
+    if (key === null || present.has(key)) return []
+    present.add(key)
+    return [key === view.key ? view : { ...view, key, environmentId }]
   })
+  for (const view of views) if (!present.has(view.key)) state.chatViews.push(cloneChatView(view))
   for (const windowState of state.workspaceWindows) {
     const active = windowState.activeChat
     windowState.chats = windowState.chats.flatMap((key) => {
-      if (!becomes.has(key)) return [key]
-      const next = becomes.get(key)
-      return next ? [next] : []
+      const renamed = next(key)
+      return renamed === null ? [] : [renamed]
     })
-    if (active === null || !becomes.has(active)) continue
-    // A window whose active tab went takes the kept view when it holds it, else its first chat.
-    const address = addressOf(active)
-    windowState.activeChat = windowState.chats.includes(address) ? address : (windowState.chats[0] ?? null)
+    const changed = active === null ? undefined : change(active)
+    if (!changed) continue
+    windowState.activeChat = windowState.chats.includes(changed.address)
+      ? changed.address
+      : (windowState.chats[0] ?? null)
   }
-  if (state.activeChat !== null && becomes.has(state.activeChat)) state.activeChat = addressOf(state.activeChat)
+  const topChanged = state.activeChat === null ? undefined : change(state.activeChat)
+  if (topChanged) state.activeChat = topChanged.address
   normalizeWorkspaceAssignments(state, timestamp, { keepEmptyWindows: true })
 }
 

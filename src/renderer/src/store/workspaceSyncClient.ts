@@ -6,7 +6,7 @@ import type {
   WorkspaceSyncEvent,
   WorkspaceSyncSnapshot,
 } from '../../../shared/workspace-sync'
-import { agentPatchForWire } from '../../../shared/workspace-sync'
+import { agentPatchForWire, type ChatViewPlacement } from '../../../shared/workspace-sync'
 import type { ChatView, ChatViewArrangement, ChatViewKey } from '../../../shared/chat-views'
 import type {
   AgentCli,
@@ -124,7 +124,8 @@ type WorkspaceLayoutUpdatedApply = {
 }
 
 /** A route answered with its environment id: the views waiting on it take their address. */
-export type ChatViewsPlacedApply = { route: string; environmentId: string; createdAt: number }
+/** A route answered with its id, and what the registry made of its views (`chatViewPlacement`). */
+export type ChatViewsPlacedApply = ChatViewPlacement & { route: string; environmentId: string; createdAt: number }
 
 /** A machine was forgotten on purpose: its views go. */
 export type ChatViewsForgottenApply = { route: string; createdAt: number }
@@ -557,6 +558,8 @@ export function createWorkspaceSyncClient(deps: WorkspaceSyncClientDependencies)
         deps.applyChatViewsPlaced({
           route: event.payload.route,
           environmentId: event.payload.environmentId,
+          becomes: event.payload.becomes,
+          views: event.payload.views,
           createdAt,
         })
         break
