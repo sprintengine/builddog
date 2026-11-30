@@ -123,11 +123,12 @@ export function createWorkspaceRegistryStore(deps: WorkspaceRegistryStoreDeps): 
           return [{ id: row.id }]
         }
       })
-      const chatViews = viewRows.flatMap((row) => {
+      const chatViews = viewRows.map((row) => {
         try {
-          return [{ ...(JSON.parse(row.body) as object), key: row.id }]
+          return { ...(JSON.parse(row.body) as object), key: row.id }
         } catch {
-          return []
+          // A row that does not read is the view parser's to drop, named.
+          return { key: row.id }
         }
       })
       parsed = parseWorkspaceRegistryFile({ ...(JSON.parse(head[0]!.body) as object), workspaces, chatViews })
@@ -154,6 +155,14 @@ export function createWorkspaceRegistryStore(deps: WorkspaceRegistryStoreDeps): 
         level: 'warning',
         title: 'Workspace registry record dropped',
         message: `Workspace "${dropped.id}" was dropped from the registry; the remaining workspaces loaded normally.`,
+        details: `failing_field=${dropped.reason}`,
+      })
+    }
+    for (const dropped of parsed.droppedViews) {
+      deps.logDiagnostic?.({
+        level: 'warning',
+        title: 'Workspace registry view dropped',
+        message: `The view "${dropped.key}" was dropped from the registry; its chat is kept, and a window opens it afresh.`,
         details: `failing_field=${dropped.reason}`,
       })
     }

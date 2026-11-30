@@ -286,6 +286,32 @@ test('a record row that does not read is dropped by name; the rest load', () => 
   )
 })
 
+test('a view row that does not read is dropped by name, said as a record is; its chat stays', () => {
+  const dir = tempDir()
+  seedRegistry(dir, registry('Alpha', 1))
+  const connection = prepareStudioDatabase(join(dir, STUDIO_DATABASE_FILENAME))
+  connection.run("UPDATE chat_views SET body = '{\"chatId\":\"ws-1\",\"route\":null}' WHERE id = ?", [ownChatKey('ws-1')])
+  connection.close()
+  const titles: string[] = []
+  const details: string[] = []
+  const outcome = createWorkspaceRegistryStore({
+    database: testDatabaseAt(dir),
+    logDiagnostic: (diagnostic) => {
+      titles.push(diagnostic.title)
+      details.push(diagnostic.details ?? '')
+    },
+  }).read()
+  assert.equal(outcome.status, 'loaded')
+  if (outcome.status !== 'loaded') return
+  assert.deepEqual(outcome.file.chatViews, [])
+  assert.deepEqual(
+    outcome.file.workspaces.map((entry) => entry.id),
+    ['ws-1'],
+  )
+  assert.deepEqual(titles, ['Workspace registry view dropped'])
+  assert.deepEqual(details, ['failing_field=environmentId'])
+})
+
 test('a write after a registry that did not read replaces every chat row, so none it left comes back', async () => {
   const dir = tempDir()
   seedRegistry(dir, registry('Alpha', 1, ['ws-old']))

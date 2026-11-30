@@ -266,6 +266,12 @@ export type WorkspaceRegistryParseResult = {
    * build can render any more, and a profile can carry a hundred of them.
    */
   retiredRecordIds: string[]
+  /**
+   * Views dropped because they do not read (no layout, no chat id), by key,
+   * with what failed. A retired record's view is not one: it goes with its
+   * record, which `retiredRecordIds` names.
+   */
+  droppedViews: { key: string; reason: string }[]
 }
 
 /**
@@ -316,11 +322,20 @@ export function parseWorkspaceRegistryFile(raw: unknown): WorkspaceRegistryParse
   }
 
   const chatViews: ChatView[] = []
+  const droppedViews: { key: string; reason: string }[] = []
   const viewKeys = new Set<string>()
   const retired = new Set(retiredRecordIds)
-  for (const candidate of Array.isArray(raw.chatViews) ? raw.chatViews : []) {
+  for (const [index, candidate] of (Array.isArray(raw.chatViews) ? raw.chatViews : []).entries()) {
     const view = parseChatView(candidate)
-    if (!view || viewKeys.has(view.key)) continue
+    if (!view) {
+      const key = isRecord(candidate) && typeof candidate.key === 'string' ? candidate.key : `#${index}`
+      droppedViews.push({ key, reason: chatViewFailingField(candidate) })
+      continue
+    }
+    if (viewKeys.has(view.key)) {
+      droppedViews.push({ key: view.key, reason: 'duplicate_key' })
+      continue
+    }
     // A retired record's view goes with it, and so out of its window.
     if (view.route === null && retired.has(view.chatId)) continue
     viewKeys.add(view.key)
@@ -354,7 +369,18 @@ export function parseWorkspaceRegistryFile(raw: unknown): WorkspaceRegistryParse
     registryEmptyState: isRegistryEmptyState(raw.registryEmptyState) ? raw.registryEmptyState : null,
     tombstones: Array.isArray(raw.tombstones) ? raw.tombstones.filter(isTombstone).map((entry) => ({ ...entry })) : [],
   }
-  return { file, droppedRecords, retiredRecordIds }
+  return { file, droppedRecords, retiredRecordIds, droppedViews }
+}
+
+/** The first field a stored view fails on, for the diagnostic naming it. */
+function chatViewFailingField(raw: unknown): string {
+  if (!isRecord(raw)) return 'body'
+  if (typeof raw.key !== 'string' || !raw.key) return 'key'
+  if (typeof raw.chatId !== 'string' || !raw.chatId) return 'chatId'
+  if (raw.route !== null && typeof raw.route !== 'string') return 'route'
+  if (raw.environmentId !== null && typeof raw.environmentId !== 'string') return 'environmentId'
+  if (!isRecord(raw.layoutModel)) return 'layoutModel'
+  return 'body'
 }
 
 type RecordParse = { record: WorkspaceRegistryRecord } | { reason: string }
