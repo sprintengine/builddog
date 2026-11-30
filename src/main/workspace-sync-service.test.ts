@@ -678,6 +678,37 @@ test('Opus 9: a command naming a view by a key the registry has since changed re
   assert.equal(unknown.ok, false)
 })
 
+test('a create of a record standing for another machine’s chat is refused: that chat opens by its address', () => {
+  const registry = createWorkspaceRegistryService({
+    addressing: testChatViewAddressing(),
+    store: createInMemoryWorkspaceRegistryStore({ ...emptyWorkspaceRegistryFile(1), revision: 1 }),
+    now: () => 1234,
+  })
+  const service = createWorkspaceSyncService({ registry, now: () => 1234 })
+  const attached = {
+    id: 'attached-1',
+    name: 'Their chat',
+    mode: 'standard',
+    folderPath: null,
+    templateId: 'solo',
+    agents: {},
+    worktreeState: { containerPath: null, entries: {}, updatedAt: null },
+    createdAt: 1,
+    remoteOrigin: { connectionId: 'desk-b', machineName: 'mac-mini', workspaceId: 'c-1', sessionId: 'conversation:c-1:a-1' },
+  }
+  const created = service.dispatch({
+    sourceWindowId: 'primary',
+    command: {
+      type: 'workspace.created',
+      payload: { workspace: attached, windowId: 'primary', insert: { kind: 'folder_head', folderPath: null } },
+    } as never,
+  })
+  assert.equal(created.ok, false)
+  assert.equal(!created.ok && created.reason, 'remote_origin_retired')
+  assert.deepEqual(registry.getState().workspaces, [])
+  assert.deepEqual(registry.getState().chatViews, [])
+})
+
 test('chat_view.close takes a view out of its window and the registry; refused for a view nobody has', () => {
   const deskB = 'env-desk-b-00000000000001'
   const paired: ChatView = { ...ownView('chat-b'), key: `${deskB}:chat-b`, route: 'tailnet:desk-b', environmentId: deskB }

@@ -197,35 +197,32 @@ test("a tool given a link to an SSH machine's chat drives it there; a paired des
     const windowId = core.workspaceSyncService.getSnapshot().state.primaryWorkspaceWindowId
     const project = join(scratch, 'home', 'repo')
     await mkdir(project, { recursive: true })
-    const attached = core.workspaceSyncService.dispatch({
-      sourceWindowId: windowId,
-      command: {
-        type: 'workspace.created',
-        payload: {
-          workspace: {
-            id: 'ws-attached',
-            name: 'Attached',
-            mode: 'standard',
-            folderPath: project,
-            templateId: 'standard',
-            layoutModel: { global: {}, borders: [], layout: { type: 'row', children: [] } },
-            agents: { 'agent-1': { id: 'agent-1', runtimeKind: 'conversation', cli: 'claude' } },
-            worktreeState: { containerPath: null, entries: {}, updatedAt: null },
-            editorState: { openFiles: [], activeFilePath: null },
-            remoteOrigin: {
-              connectionId: 'conn-1',
-              machineName: 'desk-b',
-              workspaceId: 'ws-p',
-              workspaceName: 'Attached',
-              workspaceRoot: '/Users/dev/repo',
-            },
-          },
-          windowId,
-          insert: { kind: 'folder_head', folderPath: project },
-          activate: false,
+    // One kept from before chats opened by address (an attached record no
+    // window makes any more; `workspace.created` refuses one now).
+    const attached = core.workspaceSyncService.adoptWorkspace(
+      {
+        id: 'ws-attached',
+        name: 'Attached',
+        mode: 'standard',
+        folderPath: project,
+        templateId: 'standard',
+        layoutModel: { global: {}, borders: [], layout: { type: 'row', children: [] } },
+        agents: { 'agent-1': { id: 'agent-1', runtimeKind: 'conversation', cli: 'claude' } },
+        worktreeState: { containerPath: null, entries: {}, updatedAt: null },
+        editorState: { openFiles: [], activeFilePath: null },
+        remoteOrigin: {
+          connectionId: 'conn-1',
+          machineName: 'desk-b',
+          workspaceId: 'ws-p',
+          workspaceName: 'Attached',
+          workspaceRoot: '/Users/dev/repo',
         },
-      },
-    } as never)
+      } as never,
+      windowId,
+      project,
+      'ui',
+      { activate: false },
+    )
     assert.equal(attached.ok, true, JSON.stringify(attached))
     const byRecord = await call('conversation.read', { workspaceId: 'ws-attached' })
     assert.equal(body(byRecord).error.code, 'unavailable')

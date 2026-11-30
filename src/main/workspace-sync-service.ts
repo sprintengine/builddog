@@ -644,6 +644,15 @@ function validateWorkspaceCreated(
   if (!isRecord(payload.workspace.agents)) {
     return reject('invalid_workspace', 'Workspace creation commands require a renderer-compatible workspace payload.')
   }
+  // Another machine's chat is opened by its address (`chat_view.open`), never
+  // made here as a record standing for it. A create an older window queued
+  // before that (a paired chat's attached record) is refused, not given a view.
+  if (payload.workspace.remoteOrigin !== undefined && payload.workspace.remoteOrigin !== null) {
+    return reject(
+      'remote_origin_retired',
+      'A chat on another machine is opened here by its address; no record here stands for it.',
+    )
+  }
   if (!isRecord(payload.insert) || payload.insert.kind !== 'folder_head') {
     return reject('invalid_insert', 'Workspace creation commands require a folder_head insert descriptor.')
   }
