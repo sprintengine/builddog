@@ -1,3 +1,4 @@
+import { STUDIO_PRODUCT_NAME } from '../../shared/product-identity'
 import type { ConversationEvent } from '../../shared/conversation-runtime'
 import type { ConversationProviderModel, LoadedConversationProvider } from '../../shared/plugin-manifest'
 import { isRecord } from '../../shared/records'
@@ -236,7 +237,7 @@ function originBoundUrl(baseUrl: string, path: string): { ok: true; url: string 
 // endpoints ignore unknown headers, so they are safe to send unconditionally.
 const ATTRIBUTION_HEADERS: Record<string, string> = {
   'HTTP-Referer': 'https://sprintengine.ai',
-  'X-Title': 'SprintEngine Studio',
+  'X-Title': STUDIO_PRODUCT_NAME,
 }
 
 function buildHeaders(apiKey: string | null): Record<string, string> {

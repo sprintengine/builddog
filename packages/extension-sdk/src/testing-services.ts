@@ -2453,7 +2453,8 @@ function terminalsRegistry(context: FakeServiceContext): { registry: object; han
   const terminal = (id: unknown): FakeTerminal => {
     if (typeof id !== 'string' || id.length === 0) refuse('invalid_params', '"terminalId" is an id.')
     return (
-      terminals.get(id as string) ?? refuse('unknown_terminal', `There is no terminal "${String(id)}" on this Studio.`)
+      terminals.get(id as string) ??
+      refuse('unknown_terminal', `There is no terminal "${String(id)}" on this BuildDog.`)
     )
   }
   const mayType = (what: string) => {
@@ -2478,7 +2479,7 @@ function terminalsRegistry(context: FakeServiceContext): { registry: object; han
       if (input?.command !== undefined) mayType('Running a command in a terminal')
       const workspace = context.workspaces.all().find((candidate) => candidate.id === input?.workspaceId)
       if (!workspace)
-        refuse('unknown_workspace', `There is no workspace "${String(input?.workspaceId)}" on this Studio.`)
+        refuse('unknown_workspace', `There is no workspace "${String(input?.workspaceId)}" on this BuildDog.`)
       if (!workspace!.folderPath)
         refuse('unavailable', `Workspace "${workspace!.id}" has no folder to open a terminal in.`)
       const id = `terminal-ext-${next++}`

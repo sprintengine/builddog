@@ -57,21 +57,36 @@ test('the prompt says what to do and carries the facts', () => {
     { studioVersion: '0.9.0', node: '22.12.0', platform: 'darwin', osRelease: '25.2.0', arch: 'arm64' },
     ['2026-10-30 error cli Codex could not start'],
   )
-  assert.match(prompt, /SprintEngine Studio 0\.9\.0/u)
+  assert.match(prompt, /BuildDog 0\.9\.0/u)
   assert.match(prompt, /darwin 25\.2\.0 \(arm64\)/u)
   assert.match(prompt, /- 2026-10-30 error cli Codex could not start/u)
   assert.match(prompt, /Ask before running any command that changes something/u)
 })
 
-test('the desktop app’s log folder is looked in first, on each platform', () => {
+test('the desktop app’s log folders, under its old names and its new, are looked in first, on each platform', () => {
   const serverLogsDir = '/Users/dev/.local/state/sprintengine-studio/logs'
   assert.deepEqual(triageLogDirectories({ platform: 'darwin', home: HOME, env: {}, serverLogsDir }), [
     '/Users/dev/Library/Logs/SprintEngine Studio',
+    '/Users/dev/Library/Logs/Code Dog',
+    '/Users/dev/Library/Logs/Build Dog',
+    '/Users/dev/Library/Logs/BuildDog',
     serverLogsDir,
   ])
   assert.equal(
     triageLogDirectories({ platform: 'linux', home: '/home/dev', env: {}, serverLogsDir })[0],
     '/home/dev/.config/SprintEngine Studio/logs',
+  )
+  assert.equal(
+    triageLogDirectories({ platform: 'linux', home: '/home/dev', env: {}, serverLogsDir })[1],
+    '/home/dev/.config/Code Dog/logs',
+  )
+  assert.equal(
+    triageLogDirectories({ platform: 'linux', home: '/home/dev', env: {}, serverLogsDir })[2],
+    '/home/dev/.config/Build Dog/logs',
+  )
+  assert.equal(
+    triageLogDirectories({ platform: 'linux', home: '/home/dev', env: {}, serverLogsDir })[3],
+    '/home/dev/.config/BuildDog/logs',
   )
 })
 
@@ -101,7 +116,7 @@ test('pair and mcp-token say why they cannot reach the server, and name one runn
   const holder = (role: 'server' | 'desktop') => ({ role, pid: 4242, hostname: 'build-box', startedAt: '' })
   assert.match(
     noWebListener('mcp-token', '/srv/studio', null),
-    /No Studio server is running on \/srv\/studio.*serve --web/u,
+    /No BuildDog server is running on \/srv\/studio.*serve --web/u,
   )
   const withoutWeb = noWebListener('mcp-token', '/srv/studio', holder('server'))
   assert.match(withoutWeb, /\(pid 4242\) was started without --web/u)

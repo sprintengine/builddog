@@ -54,7 +54,7 @@ export function describePagesFailure(
   const host = apiHost(repository)
   const text = answer.message
   if (answer.notInstalled) {
-    return `Studio turns on GitHub Pages through the GitHub CLI, which is not installed. Install gh, then sign in with \`gh auth login --hostname ${host}\`.`
+    return `BuildDog turns on GitHub Pages through the GitHub CLI, which is not installed. Install gh, then sign in with \`gh auth login --hostname ${host}\`.`
   }
   if (/plan does not support|upgrade your plan|not available for private|private repositor(y|ies).*plan/i.test(text)) {
     return (

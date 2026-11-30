@@ -374,9 +374,9 @@ export const startDesktopServer: ServerStart = async ({ envelope, rpc, log, requ
 
   // A desktop's Studio is given its extensions above, so they are here.
   const extensions = core.extensions
-  if (!extensions) throw new Error('A desktop’s Studio holds its extensions.')
+  if (!extensions) throw new Error('A desktop’s BuildDog holds its extensions.')
   const artifacts = core.artifacts
-  if (!artifacts) throw new Error('A desktop’s Studio publishes its artifacts.')
+  if (!artifacts) throw new Error('A desktop’s BuildDog publishes its artifacts.')
   const modules = createServerModules({
     platform,
     core,
@@ -787,14 +787,14 @@ export const startDesktopServer: ServerStart = async ({ envelope, rpc, log, requ
   const lockWatch = setInterval(() => {
     if (core.dataDirLock?.isHeld() !== false) return
     clearInterval(lockWatch)
-    requestExit(SERVER_EXIT.dataDirBusy, 'Another Studio took this data directory; stopping.')
+    requestExit(SERVER_EXIT.dataDirBusy, 'Another BuildDog took this data directory; stopping.')
   }, 1_000)
   lockWatch.unref()
   void writeDiagnosticLog({
     level: 'info',
     source: 'workspace',
-    title: 'Studio server started',
-    message: `Studio server ${envelope.app.version} serving ${envelope.dataDir} (pid ${process.pid}).`,
+    title: 'BuildDog server started',
+    message: `BuildDog server ${envelope.app.version} serving ${envelope.dataDir} (pid ${process.pid}).`,
   }).catch(() => undefined)
   return running
 }
@@ -996,7 +996,10 @@ function serveShellRequests(deps: {
   const wslMachine = createWslMachineAccess(
     () => deps.core.wslServers?.manager ?? null,
     (distro) =>
-      new WslSetupError(`Studio cannot start a server in ${distro} on this computer.`, { fatal: true, code: 'start' }),
+      new WslSetupError(`BuildDog cannot start a server in ${distro} on this computer.`, {
+        fatal: true,
+        code: 'start',
+      }),
   )
   rpc.handle(SERVER_METHODS.wslMachine, async (params) => {
     const { distro, method, ask } = (params ?? {}) as { distro?: unknown; method?: unknown; ask?: unknown }

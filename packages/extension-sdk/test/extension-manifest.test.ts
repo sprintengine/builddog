@@ -83,7 +83,7 @@ test('the smallest manifest validates, with no permissions and every point empty
   })
 })
 
-test('$schema is accepted for editors, and left out of what Studio reads', () => {
+test('$schema is accepted for editors, and left out of what BuildDog reads', () => {
   const manifest = accepted(base({ $schema: 'https://example.com/extension.schema.json' }))
   assert.equal('$schema' in manifest, false)
 })
@@ -114,13 +114,13 @@ test('a required field that is missing is named', () => {
 })
 
 test('an unknown key is refused at the top level', () => {
-  refusedAt(base({ displayName: 'Notes' }), 'displayName', /not a field Studio knows/)
-  refusedAt(base({ entry: { main: 'main.js' } }), 'entry', /not a field Studio knows/)
+  refusedAt(base({ displayName: 'Notes' }), 'displayName', /not a field BuildDog knows/)
+  refusedAt(base({ entry: { main: 'main.js' } }), 'entry', /not a field BuildDog knows/)
 })
 
 test('an unknown key is refused inside engines and contributes', () => {
   refusedAt(base({ engines: { studio: `>=${EXTENSION_MANIFEST_SINCE}`, hostApi: 3 } }), 'engines.hostApi')
-  refusedAt(base({ contributes: { workspaceTypes: [] } }), 'contributes.workspaceTypes', /not a field Studio knows/)
+  refusedAt(base({ contributes: { workspaceTypes: [] } }), 'contributes.workspaceTypes', /not a field BuildDog knows/)
 })
 
 test('an unknown key is refused inside every point’s items', () => {
@@ -141,7 +141,7 @@ test('an unknown key is refused inside every point’s items', () => {
     ],
   ]
   for (const [contributes, path] of cases) {
-    refusedAt(base({ ...worker, contributes }), path, /not a field Studio knows/)
+    refusedAt(base({ ...worker, contributes }), path, /not a field BuildDog knows/)
   }
 })
 
@@ -191,7 +191,7 @@ test('a path that leaves the extension, or means something else on another platf
   assert.equal(isSafeExtensionPath('dist/console.js'), true, 'a name that only starts like a device name is fine')
 })
 
-test('a ui entry is a module Studio loads as written: JavaScript, TypeScript or JSX; a worker no JSX', () => {
+test('a ui entry is a module BuildDog loads as written: JavaScript, TypeScript or JSX; a worker no JSX', () => {
   const ui = (entry: string) => base({ tier: 'ui', contributes: { panels: [panel({ entry })] } })
   for (const entry of [
     'src/notes.js',
@@ -304,7 +304,7 @@ test('a command without an action runs worker code, so it needs the worker tier'
   )
 })
 
-test('a worker command may replace one of Studio’s actions, once, and only a worker command', () => {
+test('a worker command may replace one of BuildDog’s actions, once, and only a worker command', () => {
   const worker = (commands: unknown[]) => base({ tier: 'worker', main: 'dist/main.cjs', contributes: { commands } })
   const back = { id: 'notes.back', title: 'Back through notes', replaces: 'workspace.history.back' }
   const manifest = accepted(worker([back]))
@@ -467,13 +467,13 @@ test('display text may not carry control or text-direction characters', () => {
   accepted(base({ description: '' }))
 })
 
-test('engines.studio below the first Studio that reads extension.json always fails', () => {
+test('engines.studio below the first BuildDog that reads extension.json always fails', () => {
   for (const options of [{}, { authoring: true }]) {
     refusedAt(base({ engines: { studio: '>=0.12.9' } }), 'engines.studio', /at least >=0\.13\.0/, options)
   }
 })
 
-test('authoring holds engines.studio to the newest “since” used; Studio reads up to its own version', () => {
+test('authoring holds engines.studio to the newest “since” used; BuildDog reads up to its own version', () => {
   accepted(base(), { authoring: true })
   accepted(base({ engines: { studio: '>=0.14.0' } }), { authoring: true })
   // Studio accepts it as a manifest, and says separately that it cannot run it.
@@ -481,7 +481,7 @@ test('authoring holds engines.studio to the newest “since” used; Studio read
   assert.deepEqual(studioReadsManifest(accepted(base())), { ok: true })
   const refused = studioReadsManifest(newer)
   assert.equal(refused.ok, false)
-  if (!refused.ok) assert.match(refused.message, /needs Studio 99\.0\.0 or newer/)
+  if (!refused.ok) assert.match(refused.message, /needs BuildDog 99\.0\.0 or newer/)
 })
 
 test('a reserved point must be empty for now', () => {
@@ -527,7 +527,7 @@ test('an install key is <publisher>.<id>, and only a well-formed one parses', ()
   assert.equal(isExtensionInstallKey(42), false)
 })
 
-test('reserved ids and publishers are Studio’s own', () => {
+test('reserved ids and publishers are BuildDog’s own', () => {
   assert.equal(isReservedExtensionId('studio-notes'), true)
   assert.equal(isReservedExtensionId('sprintengine-notes'), true)
   assert.equal(isReservedExtensionId('notes'), false)
@@ -601,7 +601,7 @@ test('the terminal permissions are the worker tier’s: no surface has a way to 
   }
 })
 
-test('hooks are the worker tier’s, a point at most once, from the points Studio has, failing by pass or deny', () => {
+test('hooks are the worker tier’s, a point at most once, from the points BuildDog has, failing by pass or deny', () => {
   const worker = (hooks: unknown, extra: Raw = {}) =>
     base({ tier: 'worker', main: 'dist/main.cjs', contributes: { hooks }, ...extra })
   const manifest = accepted(worker([{ point: 'agent.tool.before', onError: 'deny' }, { point: 'agent.tool.after' }]))

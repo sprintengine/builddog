@@ -128,14 +128,14 @@ export function createPreviewService(options: PreviewServiceOptions): PreviewSer
       const port = input.port
       if (typeof port !== 'number' || !Number.isInteger(port) || port < 1 || port > 65535)
         return { ok: false, message: 'A preview is of a port number.' }
-      if (options.ownPorts().includes(port)) return { ok: false, message: `Port ${port} is Studio's own.` }
+      if (options.ownPorts().includes(port)) return { ok: false, message: `Port ${port} is BuildDog's own.` }
       if (port < MIN_TYPED_PORT) return { ok: false, message: `Ports below ${MIN_TYPED_PORT} are not previewed.` }
       // A port the person typed may be any above the system range; one that
       // was not typed must be one an agent listens on.
       if (input.typed !== true) {
         const listed = await listPorts().catch(() => [])
         if (!listed.some((entry) => entry.port === port))
-          return { ok: false, message: `No agent of this Studio listens on port ${port}.` }
+          return { ok: false, message: `No agent of this BuildDog listens on port ${port}.` }
       }
       // The same port twice in one session is one preview, with a fresh way in.
       const existing = [...open.values()].find((entry) => entry.sessionId === input.sessionId && entry.port === port)

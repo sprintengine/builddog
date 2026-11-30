@@ -91,7 +91,7 @@ the band rather than a glyph.
 
 **In Settings** (owner ruling 2026-09-25) the same count marks an update
 waiting to be installed — an agent CLI behind its published release, or a newer
-SprintEngine Studio — from wherever the person is, down to the control that
+BuildDog — from wherever the person is, down to the control that
 installs it:
 
 | Where | Counts | Drawn as |

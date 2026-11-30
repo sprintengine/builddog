@@ -25,7 +25,7 @@ test('with nothing saved, the panel starts empty', async () => {
   assert.equal(await loadNotes(frame.studio(surface)), '')
 })
 
-test('what the panel saves Studio keeps', async () => {
+test('what the panel saves BuildDog keeps', async () => {
   const frame = createFakeFrameStudio({ manifest })
   await saveNotes(frame.studio(surface), 'Call the plumber')
   assert.deepEqual(frame.settings(), { notes: 'Call the plumber' })

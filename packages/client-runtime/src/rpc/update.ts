@@ -142,14 +142,14 @@ export async function openStudioUpdateSession(options: StudioUpdateSessionOption
     if (frame) route(frame)
     // A greeting this client cannot read is said at once, not left to the hello's deadline.
     else if (isKnownStudioServerFrameType(value) && ['welcome', 'incompatible'].includes((value as { t: string }).t))
-      failAll(new StudioError('invalid_frame', 'Studio answered the hello in a shape this client cannot read.'))
+      failAll(new StudioError('invalid_frame', 'BuildDog answered the hello in a shape this client cannot read.'))
   }
   transport.onMessage(receive)
   transport.onClose((error) =>
     failAll(closedWith ?? new StudioError('disconnected', error?.message ?? 'The connection closed.')),
   )
   const timer = setTimeout(
-    () => refuse?.(new StudioError('hello_timeout', 'Studio did not answer the hello in time.')),
+    () => refuse?.(new StudioError('hello_timeout', 'BuildDog did not answer the hello in time.')),
     options.helloTimeoutMs ?? DEFAULT_HELLO_TIMEOUT_MS,
   )
   transport.send(
@@ -177,7 +177,7 @@ export async function openStudioUpdateSession(options: StudioUpdateSessionOption
     return new Promise((resolve, reject) => {
       const timeout = setTimeout(() => {
         pending.delete(id)
-        reject(new StudioError('timeout', `Studio did not answer ${method} in time.`))
+        reject(new StudioError('timeout', `BuildDog did not answer ${method} in time.`))
       }, options.requestTimeoutMs ?? DEFAULT_REQUEST_TIMEOUT_MS)
       pending.set(id, { resolve, reject, timer: timeout })
       transport.send(JSON.stringify({ t: 'req', id, method, params }))
@@ -192,7 +192,7 @@ export async function openStudioUpdateSession(options: StudioUpdateSessionOption
     async status() {
       const status = parseStudioUpdateStatus(await ask('update.status', {}))
       if (!status)
-        throw new StudioError('invalid_frame', 'Studio answered update.status in a shape this client cannot read.')
+        throw new StudioError('invalid_frame', 'BuildDog answered update.status in a shape this client cannot read.')
       return status
     },
     async start(params = {}) {

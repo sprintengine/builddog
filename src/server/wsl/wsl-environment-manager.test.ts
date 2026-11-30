@@ -1091,7 +1091,7 @@ test("the desktop's toolsets are offered to the WSL server, and a second connect
     browser.tools.map((tool) => tool.wireName),
     ['browser.navigate'],
   )
-  assert.equal(browser.offeredBy[0]?.clientName, 'SprintEngine Studio (Windows)')
+  assert.equal(browser.offeredBy[0]?.clientName, 'BuildDog (Windows)')
 })
 
 /**
@@ -1169,7 +1169,7 @@ test('a killed server is not taken for a loopback that failed, says it was kille
   await waitFor(() => wsl.status('Ubuntu').state === 'unavailable', 15_000)
   assert.equal(
     wsl.status('Ubuntu').reason,
-    'The Studio server in Ubuntu stopped unexpectedly (killed). It starts again with the next message.',
+    'The BuildDog server in Ubuntu stopped unexpectedly (killed). It starts again with the next message.',
   )
   assert.deepEqual(
     logs.filter((line) => /loopback did not work|stdio bridge|reconnecting/u.test(line)),

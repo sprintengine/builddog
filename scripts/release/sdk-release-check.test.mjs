@@ -67,7 +67,7 @@ test('the compatibility doc must name that Studio, and the constant', () => {
   const stale = checkSdkRelease(
     inputs({ compatibility: 'extension.json is read from Studio 0.12.0 (`EXTENSION_MANIFEST_SINCE`).' }),
   )
-  assert.match(stale.problems.join('\n'), /does not say that extension\.json is read from Studio 0\.13\.0/)
+  assert.match(stale.problems.join('\n'), /does not say that extension\.json is read from BuildDog 0\.13\.0/)
   const unnamed = checkSdkRelease(inputs({ compatibility: 'extension.json is read from Studio 0.13.0.' }))
   assert.equal(unnamed.ok, false)
 })

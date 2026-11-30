@@ -1,7 +1,7 @@
 # Feature map
 
 Where each feature a person meets lives in the code: the main entry points
-on the server side (the Studio core, in `src/server/` and `src/main/`), in
+on the server side (the BuildDog core, in `src/server/` and `src/main/`), in
 the window (`src/renderer/src/`), on the wire (`packages/studio-protocol`,
 `packages/conversation-protocol`, and the capability a client asks for), and
 the tests to start from. It points; it does not explain. Where a doc already
@@ -13,7 +13,7 @@ When you add a feature, or move one, update its entry in the same change.
 there.
 
 How the pieces fit: every client (the desktop's own window, a paired desktop,
-a browser tab, the phone) is a client of a Studio over the Studio protocol;
+a browser tab, the phone) is a client of a BuildDog over the BuildDog protocol;
 the window has IPC only for the desktop shell (`src/shared/ipc-inventory.ts`).
 See `CONTRIBUTING.md` and `docs/compatibility.md` first.
 
@@ -94,7 +94,7 @@ section (`src/shared/host-context/document.ts`). Wire: `knowledge.resolveRoot` (
 
 ## The MCP gateway (agents' tools)
 
-**Studio's MCP server**: dispatch in `src/main/automation/mcp-dispatch.ts`, the socket in
+**BuildDog's MCP server**: dispatch in `src/main/automation/mcp-dispatch.ts`, the socket in
 `src/main/automation/mcp-socket-server.ts`, the core's tools composed in `src/server/core/studio-gateway.ts`,
 the desktop's in `src/main/automation/desktop-gateway-tools.ts`; mutation classes in
 `src/main/automation/studio-gateway-tools.ts`, what a paired device may call in
@@ -132,19 +132,19 @@ connection over the tailnet"), `docs/compatibility.md`. Tests: `src/main/automat
 **WSL distributions**: `src/main/hosts/` (`wsl-host.ts`, `wsl-install.ts`), `src/server/wsl/`. Doc:
 `docs/wsl-server-checklist.md`, `docs/conversations.md` ("Chats on a WSL machine").
 
-**Environments** (another Studio's chats shown here): `src/main/environments/environment-registry.ts`,
+**Environments** (another BuildDog's chats shown here): `src/main/environments/environment-registry.ts`,
 `src/server/environment/`. Tests: `tests/cross-client/`.
 
 **The phone app**: its own package in `mobile/` (`mobile/README.md`), chats in
 `mobile/src/features/conversations/`, the protocol client in `mobile/src/api/`. Gate: `npm run ci` inside `mobile/`.
 
-**Web client** (a browser tab on a Studio): served by `src/server/web/` (`web-front-door.ts`, `web-listener.ts`),
+**Web client** (a browser tab on a BuildDog): served by `src/server/web/` (`web-front-door.ts`, `web-listener.ts`),
 the browser build's shims in `src/renderer/src/web/`; embedded chats in `src/renderer/src/web/embed/`
 (doc `docs/embedding-a-conversation.md`).
 
-## The Studio server and protocol
+## The BuildDog server and protocol
 
-**Studio core and server**: `src/server/core/studio-core.ts` (what a Studio holds), `src/server/core/studio-rpc.ts`
+**BuildDog core and server**: `src/server/core/studio-core.ts` (what a BuildDog holds), `src/server/core/studio-rpc.ts`
 (what it serves), the router `src/server/rpc/studio-rpc-router.ts` and welcome `src/server/rpc/studio-rpc-server.ts`;
 methods, scopes and capabilities in `packages/studio-protocol/src/` (`methods.ts`, `handshake.ts`, `scopes.ts`).
 Doc: `docs/design/studio-server.md`, `docs/compatibility.md`. Tests: `src/seams/studioRpcSeam.test.ts`,
@@ -206,7 +206,7 @@ by `src/main/browser/browser-tab-auto-close.ts`. Tests: `src/main/browser/browse
 **Scheduled agents**: `src/main/scheduled-agents/` (`scheduler.ts`, `service.ts`), `src/server/schedules/schedules-domain.ts`.
 Wire: `schedules.*`. Tests: `src/main/scheduled-agents/scheduled-agents.test.ts`.
 
-## Extending Studio
+## Extending BuildDog
 
 **Extensions** (installing, switching on, the door): `src/main/modules/`, `src/main/module-host/`,
 `src/server/extensions/extensions-domain.ts`, the door
@@ -217,11 +217,11 @@ capability `extension-host`). Doc: `docs/extension-authors/`, `docs/compatibilit
 **The manifest** (`extension.json`: id, tier, permissions, `main`, `contributes`): the one validator
 `packages/extension-sdk/src/extension-manifest.ts` (the field table, tiers in `manifest-schema.ts`), the
 shipped `packages/extension-sdk/extension.schema.json`, the guide's `packages/extension-sdk/guide/manifest.md`;
-Studio reads it through `src/shared/modules/third-party-manifest.ts`. Tests:
+BuildDog reads it through `src/shared/modules/third-party-manifest.ts`. Tests:
 `packages/extension-sdk/test/extension-manifest.test.ts`.
 
 **Approvals and the host gate** (what an extension may call, and who for): every call an extension makes
-into Studio passes `src/main/module-host/extension-host-gate.ts`, against the table in
+into BuildDog passes `src/main/module-host/extension-host-gate.ts`, against the table in
 `packages/extension-sdk/src/services.ts` (permissions in `permissions.ts`) and the invoker in
 `src/main/module-host/extension-invocation.ts`. Approvals: `src/main/modules/extension-approvals.ts` (an installed extension's bound to its files, a development folder's to
 its folder and access), the review `src/renderer/src/components/settings/ApprovalReviewDialog.tsx`. Wire: `extension.approve`. Doc:
@@ -238,7 +238,7 @@ Wire: `extension.frame`, `extension.call`, `extension.contributions` (capability
 `src/server/extensions/frames/frame-document.test.ts`, `src/renderer/src/modules/extension-frame-host.test.ts`,
 `src/main/module-host/extension-frame-calls.test.ts`.
 
-**Components panels** (a panel with `"ui": "components"`: its module renders a tree of Studio's components, which the
+**Components panels** (a panel with `"ui": "components"`: its module renders a tree of BuildDog's components, which the
 window checks and draws with its own controls, on every client but the phone): the module a panel imports,
 `packages/extension-sdk/src/components/` (atoms, `setup`, the host facades, the catalogue and its limits in
 `catalog.ts`, the tree check in `tree.ts`, the guest's `ui.*` messages in `messages.ts`); bundled for the frame by
@@ -297,9 +297,9 @@ Tests: `src/server/extensions/agent-contributions/projection.test.ts`, `packages
 `worker-env.ts`; its TypeScript loaded as written by `packages/extension-sdk/src/source-hooks.ts`). Tests: `src/server/extensions/workers/worker-lifecycle.test.ts`,
 `src/server/extensions/workers/worker-invocations.test.ts`.
 
-**Studio's events for extensions** (a worker's `contributes.events` and `studio.events.on`, a surface's `studio.on`):
+**BuildDog's events for extensions** (a worker's `contributes.events` and `studio.events.on`, a surface's `studio.on`):
 the events, their permissions and payloads in `packages/extension-sdk/src/events.ts` (the manifest field in
-`packages/extension-sdk/src/extension-manifest.ts`); read off Studio's workspaces, terminals and agents by
+`packages/extension-sdk/src/extension-manifest.ts`); read off BuildDog's workspaces, terminals and agents by
 `src/server/extensions/events/studio-events.ts` and carried by `src/server/extensions/events/extension-events.ts`
 (wired in `src/server/core/studio-core.ts`, bound to the workers in `src/server/desktop/server-modules.ts` and
 `src/main/app-main.ts`); delivered to a worker by `src/server/extensions/workers/worker-manager.ts` (`deliverEvent`)
@@ -374,9 +374,9 @@ Agents' tools: `src/main/automation/extension-dev-tools.ts` (`extension.dev.*`, 
 list, install links): the format, its schema and the release entry in
 `packages/extension-sdk/src/catalogue.ts` (`catalogue.schema.json`, guide `packages/extension-sdk/guide/catalogue.md`),
 a commit's folder written out in `packages/extension-sdk/src/git-source.ts`, the CLI's
-`packages/extension-sdk/src/release-entry.ts`. Studio's side in `src/server/extensions/catalogue/`:
+`packages/extension-sdk/src/release-entry.ts`. BuildDog's side in `src/server/extensions/catalogue/`:
 `extension-catalogue.ts` (the checks, installs, updates and views, hung off the lifecycle in
-`src/main/modules/module-lifecycle.ts`), `catalogue-checkout.ts`, `catalogue-fetch.ts` (the addresses Studio
+`src/main/modules/module-lifecycle.ts`), `catalogue-checkout.ts`, `catalogue-fetch.ts` (the addresses BuildDog
 reads, `EXTENSION_CATALOGUE_BASE`), `catalogue-files.ts` (what it keeps in the data folder), `kill-list.ts`
 and `claude-plugin-extension.ts`; a killed version is held back in `src/main/modules/module-signature.ts`. The
 page: `src/renderer/src/components/settings/ExtensionCatalogueBrowse.tsx` and the git URL dialog
@@ -391,13 +391,13 @@ page: `src/renderer/src/components/settings/ExtensionCatalogueBrowse.tsx` and th
 `src/shared/extension-install-link.test.ts`, `src/main/extension-link-router.test.ts`,
 `src/renderer/src/components/settings/ModulesSettingsTab.test.tsx`, `src/renderer/src/studio/moduleLifecycle.test.ts`.
 
-**Agent hooks** (an extension's worker checks, changes or refuses what agents and Studio are about to do): the
+**Agent hooks** (an extension's worker checks, changes or refuses what agents and BuildDog are about to do): the
 points in `packages/extension-sdk/src/hooks.ts`, the chain in `src/server/extensions/hooks/extension-hooks.ts`
 (who each runs as in `hook-invokers.ts`), served by `src/server/extensions/workers/worker-manager.ts` (`runHook`);
 wired at a Claude Code chat's tool calls (`src/main/providers/claude-agent-provider.ts`, through
 `src/main/conversation-runtime.ts`), launches at one door per runtime (a chat's first session in
 `src/main/conversation-runtime.ts`, a terminal's spawn in `src/server/extensions/hooks/launch-hooks.ts`), every
-message nobody typed at the runtime's `sendTurn` (`hookAs`, set by each of Studio's own senders), terminal agents'
+message nobody typed at the runtime's `sendTurn` (`hookAs`, set by each of BuildDog's own senders), terminal agents'
 prompts and raw writes (`src/server/extensions/hooks/control-plane-hooks.ts`) and a tour's prompt
 (`src/main/tours/tour-service.ts`), new workspaces (`src/main/conversation-launch-service.ts`, before a new chat's
 worktree is cut, and `src/server/extensions/hooks/workspace-hooks.ts`) and editor saves
@@ -416,10 +416,10 @@ CLI).
 `extension.settings`, `extension.setSetting`. Sample: `packages/extension-sdk/examples/content-sample/`. Tests:
 `packages/extension-sdk/test/content-contributions.test.ts`, `src/main/modules/extension-content.test.ts`.
 
-**A command that takes over a Studio action** (`replaces` in `contributes.commands`): the field and its action list
+**A command that takes over a BuildDog action** (`replaces` in `contributes.commands`): the field and its action list
 in `packages/extension-sdk/src/extension-manifest.ts`; counted as access in `src/main/modules/extension-approvals.ts`;
 which extension wins, and the loser's log line, in `src/main/modules/extension-replacement-log.ts`; run in the window,
-with Studio's own after 2 s or a failure, by `src/renderer/src/modules/extension-replacements.ts`, from the command
+with BuildDog's own after 2 s or a failure, by `src/renderer/src/modules/extension-replacements.ts`, from the command
 paths of `src/renderer/src/components/workspace/WorkspaceManager.tsx`; shown in
 `src/renderer/src/components/settings/ApprovalReviewDialog.tsx`. Tests:
 `src/renderer/src/modules/extension-replacements.test.ts`, `src/main/modules/extension-replacement-log.test.ts`,

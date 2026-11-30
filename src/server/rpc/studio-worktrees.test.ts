@@ -240,7 +240,7 @@ test('an agent worktree step on an SSH machine sent to this Studio is refused in
     const answer = await owner.request(method, params)
     assert.deepEqual([method, codeOf(answer)], [method, 'unavailable'])
     // That machine's own Studio makes it; nothing says worktrees are missing there.
-    assert.match(String((answer as Frame).error?.message), /made and removed by that machine's own Studio/)
+    assert.match(String((answer as Frame).error?.message), /made and removed by that machine's own BuildDog/)
     assert.doesNotMatch(String((answer as Frame).error?.message), /not available/i)
   }
   const inventory = resultOf<{ projects: unknown[] }>(await owner.request('worktrees.inventory', { repoRoots: [app] }))

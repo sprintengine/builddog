@@ -1,12 +1,12 @@
 ---
 name: studio-scheduled-agents
-description: List, create, run, pause, resume and remove SprintEngine Studio scheduled agents, and read the agent CLIs, capability modules and marketplace behind them. Use when asked to run an agent on a schedule ("every weekday at 9", "nightly", a cron expression), to check what is scheduled on this computer, to start a scheduled agent's run now, to pause or resume one, to stop one, to find out whether a capability module is enabled, or to browse the extension marketplace the app itself reads.
+description: List, create, run, pause, resume and remove BuildDog scheduled agents, and read the agent CLIs, capability modules and marketplace behind them. Use when asked to run an agent on a schedule ("every weekday at 9", "nightly", a cron expression), to check what is scheduled on this computer, to start a scheduled agent's run now, to pause or resume one, to stop one, to find out whether a capability module is enabled, or to browse the extension marketplace the app itself reads.
 ---
 
 # Scheduled agents
 
 A scheduled agent is a prompt and a schedule. Each time the schedule comes
-round, Studio starts a **new chat** in the scheduled agent's project with that
+round, BuildDog starts a **new chat** in the scheduled agent's project with that
 prompt as its first message — the same chat New chat would start, on the same
 machine, with the model, permission preset, skills, MCP servers and worktree
 choice it was scheduled with. Nothing carries over from one run to the next:

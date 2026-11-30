@@ -435,7 +435,7 @@ async function sweepPluginDirectory(workspaceRoot: string, pluginId: string, dir
 function describeOrigin(plugin: ScannedPlugin): string {
   const origin = plugin.origin
   if (origin.kind === 'linked') return origin.repo || origin.url || 'its repository'
-  if (origin.kind === 'registry') return 'the SprintEngine marketplace, which ships no plugin directory'
+  if (origin.kind === 'registry') return 'the BuildDog marketplace, which ships no plugin directory'
   return 'its source'
 }
 

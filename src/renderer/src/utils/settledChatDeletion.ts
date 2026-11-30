@@ -36,7 +36,7 @@ function keptReason(worktree: SettledChatWorktreePlan): string {
     case 'shared':
       return 'another chat works in it'
     case 'not-made-here':
-      return 'Studio did not make it'
+      return 'BuildDog did not make it'
     case 'other-machine':
       return 'it is on another machine'
     default:

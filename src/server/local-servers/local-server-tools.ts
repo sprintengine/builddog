@@ -33,7 +33,7 @@ export function createLocalServerTools(deps: LocalServerToolsDeps): McpToolRegis
     {
       name: LOCAL_SERVER_LINK_TOOL,
       description:
-        "Record a local server you just started as this conversation's, so SprintEngine Studio shows it on the " +
+        "Record a local server you just started as this conversation's, so BuildDog shows it on the " +
         'conversation with whether it is running, and the person can open it. Call this right after you start a ' +
         'dev server, a preview, or any local web server the person may want to open (on localhost, a LAN address ' +
         'or a tailnet address). Pass the command that starts it and the folder it runs in, so the person can run ' +
@@ -68,7 +68,7 @@ export function createLocalServerTools(deps: LocalServerToolsDeps): McpToolRegis
         if (!conversation) {
           return toolError(
             'not_a_conversation',
-            'Only an agent SprintEngine Studio started can link a local server: it is recorded as that ' +
+            'Only an agent BuildDog started can link a local server: it is recorded as that ' +
               "agent's conversation's.",
           )
         }

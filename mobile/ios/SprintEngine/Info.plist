@@ -7,7 +7,7 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDisplayName</key>
-	<string>Sprint Engine</string>
+	<string>BuildDog</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
@@ -47,15 +47,19 @@
 		<true/>
 	</dict>
 	<key>NSCameraUsageDescription</key>
-	<string>Sprint Engine opens the camera when you scan a pairing code from Sprint Engine Studio, and when you tap Take a photo in a chat to send a picture to the agent on the desktop this phone is paired with.</string>
+	<string>BuildDog opens the camera when you scan a pairing code from BuildDog on your desktop, and when you tap Take a photo in a chat to send a picture to the agent on the desktop this phone is paired with.</string>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>Sprint Engine listens only while you hold the microphone on in a chat, so you can dictate a message to the agent on your paired desktop instead of typing it.</string>
+	<string>BuildDog listens only while you hold the microphone on in a chat, so you can dictate a message to the agent on your paired desktop instead of typing it.</string>
 	<key>NSSpeechRecognitionUsageDescription</key>
-	<string>Sprint Engine turns what you dictate into text for your message. It uses recognition on this iPhone when it can; otherwise Apple processes the audio.</string>
+	<string>BuildDog turns what you dictate into text for your message. It uses recognition on this iPhone when it can; otherwise Apple processes the audio.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
-	<string>Sprint Engine reads a photo only when you pick one to attach, so the agent on your paired desktop can look at it.</string>
+	<string>BuildDog reads a photo only when you pick one to attach, so the agent on your paired desktop can look at it.</string>
 	<key>RCTNewArchEnabled</key>
 	<true/>
+	<key>UIAppFonts</key>
+	<array>
+		<string>YoungSerif-Regular.ttf</string>
+	</array>
 	<key>UILaunchStoryboardName</key>
 	<string>SplashScreen</string>
 	<key>UIRequiredDeviceCapabilities</key>

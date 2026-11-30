@@ -1,6 +1,6 @@
 ---
 name: studio-workspaces
-description: Read and drive SprintEngine Studio's workspaces, agents, terminals, git checkouts and the editor and the workspace browser pane through the workspace_*, agent_*, conversation_*, terminal_*, editor_* and browser_* tools. Use when asked what workspaces or agents exist, to open a workspace or launch an agent, to message, read, wait on or stop another chat, to start or list the agent terminals on this machine or read a terminal's output (a dev server's errors, a test run's failures), to inspect a workspace's branches and worktrees, to show the person specific files, lines or your diff in their editor, to drive or screenshot the in-app browser, or to check the mobile companion snapshot or tailnet pairing.
+description: Read and drive BuildDog's workspaces, agents, terminals, git checkouts and the editor and the workspace browser pane through the workspace_*, agent_*, conversation_*, terminal_*, editor_* and browser_* tools. Use when asked what workspaces or agents exist, to open a workspace or launch an agent, to message, read, wait on or stop another chat, to start or list the agent terminals on this machine or read a terminal's output (a dev server's errors, a test run's failures), to inspect a workspace's branches and worktrees, to show the person specific files, lines or your diff in their editor, to drive or screenshot the in-app browser, or to check the mobile companion snapshot or tailnet pairing.
 ---
 
 # Workspaces and terminals
@@ -184,7 +184,7 @@ loop.
 
 The phone companion pairs with and talks to this desktop only over the tailnet;
 there is no hosted relay. It reads the backlog, the pages this machine shares
-and a pull request over Studio's own protocol, not over MCP tools, so there is
+and a pull request over BuildDog's own protocol, not over MCP tools, so there is
 no tool here to serve it or to call on its behalf.
 
 The `tailnet_*` tools are served **only over the local socket** and are

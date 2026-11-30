@@ -84,7 +84,7 @@ test('a refused Auto-settle is switched back; a field moved again since is left 
 
 test('a window with no Studio to ask keeps its record and says nothing', async () => {
   seed({ highlight: undefined })
-  answers.push({ ok: false, code: 'unavailable', message: 'This window has no Studio to ask.' })
+  answers.push({ ok: false, code: 'unavailable', message: "This window can't reach BuildDog." })
   useWorkspaceStore.getState().setWorkspaceHighlight('chat', { starred: true })
   await settle()
   expect(record().highlight).toEqual({ starred: true, color: null })

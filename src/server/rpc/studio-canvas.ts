@@ -35,7 +35,7 @@ export type StudioCanvasHandlerOptions<A extends Asking = Asking> = {
 }
 
 const unserved = (method: StudioCanvasMethod) =>
-  ({ ok: false, error: { code: 'unavailable', message: `This Studio does not serve ${method}.` } }) as const
+  ({ ok: false, error: { code: 'unavailable', message: `This BuildDog does not serve ${method}.` } }) as const
 
 function answer<T>(outcome: StudioCanvasAnswer<T>): Answer<T> {
   return outcome.ok

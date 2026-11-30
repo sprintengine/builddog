@@ -24,7 +24,7 @@ test('background-mode', async () => {
   {
     const empty = status()
     assert.equal(describeBackgroundSessions(empty), 'No agent sessions running')
-    assert.equal(describeBackgroundGateway(empty), 'Studio gateway not listening')
+    assert.equal(describeBackgroundGateway(empty), 'BuildDog gateway not listening')
     const items = buildBackgroundTrayItems(empty)
     assert.ok(items.some((item) => item.id === 'open'))
     assert.ok(items.some((item) => item.id === 'quit'))
@@ -34,10 +34,10 @@ test('background-mode', async () => {
   {
     const one = status({ agentSessions: 1, gateway: { running: true } })
     assert.equal(describeBackgroundSessions(one), '1 agent session running')
-    assert.equal(describeBackgroundGateway(one), 'Studio gateway listening')
+    assert.equal(describeBackgroundGateway(one), 'BuildDog gateway listening')
     assert.match(
       describeBackgroundTooltip(one),
-      /^SprintEngine — running in the background · 1 agent session running · Studio gateway listening$/,
+      /^BuildDog — running in the background · 1 agent session running · BuildDog gateway listening$/,
     )
 
     const several = status({ agentSessions: 3 })

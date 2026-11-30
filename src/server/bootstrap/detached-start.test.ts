@@ -227,6 +227,6 @@ test('a run lock that names another machine is refused in words, its pid never s
   })
   assert.match(
     result.stdout,
-    /@@SPRINTENGINE_FAIL other-host A Studio server is already running for this home on build-box-2/u,
+    /@@SPRINTENGINE_FAIL other-host A BuildDog server is already running for this home on build-box-2/u,
   )
 })

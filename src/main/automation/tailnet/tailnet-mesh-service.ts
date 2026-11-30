@@ -817,7 +817,7 @@ export function createTailnetMeshService(options: TailnetMeshServiceOptions): Ta
         return {
           ok: false,
           status: 'unsupported',
-          message: `Update Studio on ${connection.machineName} to include its usage.`,
+          message: `Update BuildDog on ${connection.machineName} to include its usage.`,
         }
       if (refused.kind === 'unauthorized') return { ok: false, status: 'unauthorized', message: refused.message }
       if (refused.kind === 'unavailable') return { ok: false, status: 'offline', message: refused.message }

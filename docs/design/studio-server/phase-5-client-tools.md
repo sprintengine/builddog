@@ -29,7 +29,7 @@ bring them back later (section 14).
 
 1. **Client toolsets.** Any attached client can offer the server one or more
    toolsets: a name, and for each tool a name, a description and a JSON Schema
-   for its input. The server lists those tools to agents through the Studio MCP
+   for its input. The server lists those tools to agents through the BuildDog MCP
    gateway they already connect to. When an agent calls one, the server sends
    the call to the client that offered it and hands the client's answer back to
    the agent. This is a public SDK feature. A third-party app (a game offering
@@ -77,7 +77,7 @@ bring them back later (section 14).
    `.codex/config.toml`, `.cursor/mcp.json`, `opencode.json` or `.mcp.json`
    (`studio-mcp-sync.ts:104-150`). A Codex or ACP chat can still start the
    gateway from such a pinned entry, left by an earlier terminal launch in
-   the same folder, if its CLI reads that file. Studio does not arrange it,
+   the same folder, if its CLI reads that file. BuildDog does not arrange it,
    and an ACP chat's environment has every `SPRINTENGINE_*` variable removed
    (`acp-conversation-provider.ts:451-458`), so that connection declares no
    agent and the gateway files it as `external-local`
@@ -107,7 +107,7 @@ bring them back later (section 14).
      stdin in WSL, where it is also the channel token) and puts its value on
      the gateway's entry in `session/new` and `session/load`. The request
      travels on the child's stdin, so the token is never on a command line,
-     in `WSLENV` or in a file Studio writes (OpenCode and Cursor were checked
+     in `WSLENV` or in a file BuildDog writes (OpenCode and Cursor were checked
      not to keep a session's server environment in their own data either). It
      is revoked when the child ends. A branch made
      with `session/fork` is not handed the gateway, since the entry carries
@@ -123,7 +123,7 @@ bring them back later (section 14).
    launch token proves the agent and its conversation; section 7.6.) A connection is
    identified by the `sprintengine.studio/connect` call the stdio bridge sends
    with `workspaceId` and `agentId` (`mcp-stdio-bridge.mjs:182-193`,
-   `mcp-dispatch.ts:181-219`). `{ workspaceId, agentId }` is exactly the Studio
+   `mcp-dispatch.ts:181-219`). `{ workspaceId, agentId }` is exactly the BuildDog
    conversation key (`packages/studio-protocol/src/key.ts`), so per-conversation
    scoping is per-connection scoping. On the local socket that identity is
    advisory, as it already is for every gateway tool (`mcp-socket-server.ts:108-111`).
@@ -230,7 +230,7 @@ bring them back later (section 14).
   (`envelope.ts:90-96`). The owner grant has every scope (`studio-local-app-store.ts:76-82`).
   Every owner connection shares the client id `owner` (`:44`), so a client id
   does not tell two desktops apart.
-- Studio's own windows attach over a port with `ownWindow: true`
+- BuildDog's own windows attach over a port with `ownWindow: true`
   (`src/main/studio-rpc/studio-rpc-service.ts:316-323`). That is the in-process
   precedent for a connection whose kind the transport, not the client, asserts.
 - Scopes: `conversation:read|operate|create`, `providers:read`, `files:read`,
@@ -295,7 +295,7 @@ audits.
 
 ## 4. Protocol
 
-All of this is additive to Studio protocol version 1. A new welcome capability,
+All of this is additive to BuildDog protocol version 1. A new welcome capability,
 `client-tools`, tells a client the server accepts offers. A client that never
 offers never receives a `call`. The new frame types are sent only to a
 connection that has offered a toolset, and the SDK sends `reply` and
@@ -383,7 +383,7 @@ handler and checks its own input, as every gateway tool does today.
 ### 4.4 Frames
 
 ```ts
-// Studio → client
+// BuildDog → client
 export type StudioCallFrame = {
   t: 'call'
   id: string                 // minted by the server; unique for the server's lifetime
@@ -416,7 +416,7 @@ export type StudioToolCallContext = {
   conversation?: { workspaceId: string; agentId: string }
 }
 
-// client → Studio
+// client → BuildDog
 export type StudioReplyFrame =
   | { t: 'reply'; id: string; ok: true; result: McpToolResult }
   | { t: 'reply'; id: string; ok: false; error: { code: string; message: string } }
@@ -484,7 +484,7 @@ What an agent can receive from a client tool, beyond the tool's own errors:
 
 | Code | When | Message the agent reads |
 | --- | --- | --- |
-| `client_unavailable` | listed for this connection, but no client offering it is connected | built-in: "Open Studio on a desktop and connect it to <environment> to use the browser." (canvas: "…to use the canvas.") App: "<App title> is not running. Start it to use <tool>." |
+| `client_unavailable` | listed for this connection, but no client offering it is connected | built-in: "Open BuildDog on a desktop and connect it to <environment> to use the browser." (canvas: "…to use the canvas.") App: "<App title> is not running. Start it to use <tool>." |
 | `tool_withdrawn` | the client withdrew the toolset, or a newer offer from it dropped the tool | "<App title> no longer offers <tool>." |
 | `client_disconnected` | the connection dropped during the call and did not come back in time (8.2) | "<Client> disconnected while running <tool>. It may or may not have finished; check before retrying." |
 | `timeout` | the deadline passed | "<Client> did not answer <tool> within <n> s." |
@@ -530,8 +530,8 @@ The limits are constants in `tools.ts`, so a client can read them.
 
 `McpDispatcher` takes `resolveTools(context)` instead of `resolveTools()`
 (`mcp-dispatch.ts:116-125`). As built, `createStudioGatewayTools` stays as it
-was, Studio's own tools with no context, and the gateway composes the list per
-connection: the client gateway's built-ins for that connection, Studio's own
+was, BuildDog's own tools with no context, and the gateway composes the list per
+connection: the client gateway's built-ins for that connection, BuildDog's own
 tools, then the apps' toolsets for that connection
 (`src/server/core/studio-gateway.ts`). Core and module tools ignore the
 context. Client tools are filtered by it. The `ttlMs` stays at five minutes:
@@ -633,7 +633,7 @@ zero. A standalone, WSL or SSH server sets no expectation and never waits.
 | Grok CLI over ACP (chat) | yes since R86, as OpenCode | unknown; treated as no | at the next session |
 | OpenCode, Cursor and Grok in a terminal | yes, the pinned workspace entry | as their chats | as their chats |
 
-Studio drives no other ACP runtime today (`ACP_PROFILES`,
+BuildDog drives no other ACP runtime today (`ACP_PROFILES`,
 `acp-conversation-provider.ts:118-170`). Every runtime gets its gateway entry
 once, at launch, and nothing re-syncs it during a session.
 
@@ -654,7 +654,7 @@ is one server whose list grows.
 - **Origin in the chat.** The chat view subscribes to `tools.catalog` and
   labels a tool row or an approval card whose wire name belongs to an app
   toolset with the app's title ("from Acme Game"). (As built: the window's own
-  Studio client follows the catalog, `src/renderer/src/studio/clientTools.ts`,
+  BuildDog client follows the catalog, `src/renderer/src/studio/clientTools.ts`,
   only once a tool that could be an app's is shown; `tools.grant` is offered
   from a chat tab's context menu, one ticked row per app toolset.) This needs no change to the
   conversation contract: the label is resolved client-side from the tool name
@@ -754,7 +754,7 @@ the shell included, so no offer can shadow a core or module tool.
 ### 7.3 Approval
 
 - A client tool goes through the calling agent's permission mode exactly like
-  any MCP tool. For a Claude chat that is the SDK's permission check, Studio's
+  any MCP tool. For a Claude chat that is the SDK's permission check, BuildDog's
   approval card and the saved rules. A rule matches
   `mcp__<server>__<toolset>_<tool>` (`approvalRules.ts:629-660`).
 - The card shows the origin (5.5), so "allow" on `game_spawn_enemy` is visibly
@@ -769,7 +769,7 @@ the shell included, so no offer can shadow a core or module tool.
   per-session, are forgotten before the promise it returns settles; a failure
   there is logged.)
 - The launch cap (`launch-permission-cap.ts`) does not apply. A client tool
-  runs in the client, not as a Studio agent launch. An app that starts a
+  runs in the client, not as a BuildDog agent launch. An app that starts a
   conversation from inside a handler does it through its own grant and its own
   ceiling.
 - None of an app's tools is ever added to `AGENT_LAUNCHING_GATEWAY_TOOLS`
@@ -792,7 +792,7 @@ The gateway audit (`gateway-audit.ts`) records:
   a new `servedBy: { clientId, clientName, instanceId, kind }`;
 - refusals on the tailnet, as today.
 
-The Studio RPC audit (`StudioAuditEntry`, `studio-rpc-types.ts:187-198`)
+The BuildDog RPC audit (`StudioAuditEntry`, `studio-rpc-types.ts:187-198`)
 records `tools.offer`, `tools.withdraw` and `tools.grant` with the toolset name
 and the number of tools. It never records input or results.
 
@@ -827,7 +827,7 @@ the token, never from what the connection declares.
   it always was. A tailnet connection never takes a launch's identity.
 - Only a bound conversation counts for an app's reach (5.2). The launch cap and
   the audit read the same metadata, which the token now proves where present.
-- A launch token the app's own process inherited (Studio started from inside
+- A launch token the app's own process inherited (BuildDog started from inside
   an agent's terminal) is stripped from every child that is not that launch.
 
 ## 8. Disconnect, reconnect, cancellation and idempotency
@@ -958,7 +958,7 @@ export type StudioClient = /* existing members */ & {
       reach?: 'own' | 'all'
       tools: ToolDefinition<any>[]
     }): Promise<OfferedToolset>
-    /** Tell Studio which workspaces this client is showing (routing hint). */
+    /** Tell BuildDog which workspaces this client is showing (routing hint). */
     focus(hint: { focused: boolean; workspaceIds: string[]; activeWorkspaceId?: string }): void
     catalog(): Promise<StudioToolsetListing[]>
   }
@@ -1451,7 +1451,7 @@ want unattended tools.
   skipped the canvas shim exported PNGs with no text or arrows, so golden-image
   tests against the Electron worker's output are required.
 - Gaps: **mermaid import needs a real layout engine** (jsdom has no `getBBox`).
-  The headless client answers it with "diagram import needs Studio on a
+  The headless client answers it with "diagram import needs BuildDog on a
   desktop". CJK in Xiaolai ships as 209 subsets and needs codepoint-to-subset
   routing (about 50 lines). Image elements need napi's `Image` mapped in,
   untested. `exportToBlob` is replaced by `exportToCanvas` and `encode()`.

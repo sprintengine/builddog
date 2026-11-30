@@ -1,6 +1,6 @@
 # @sprintengine/client-runtime
 
-What every SprintEngine Studio client runs, whatever draws it: the desktop
+What every BuildDog client runs, whatever draws it: the desktop
 window, a web page, a script through
 [`@sprintengine/agent-sdk`](../agent-sdk/README.md), and the phone app.
 
@@ -12,7 +12,7 @@ window, a web page, a script through
   streams resumed from their cursors after a drop, mutations resent under
   their command ids where that cannot carry them out twice (to the same
   server boot, or anywhere for a method whose receipts are durable; otherwise
-  refused `unknown_outcome`), push topics, tools offered to Studio's agents, a
+  refused `unknown_outcome`), push topics, tools offered to BuildDog's agents, a
   heartbeat, and backpressure from a consumer that falls behind.
 - **`ConnectionSupervisor`**: one owner for a connection that has to stay up:
   an explicit state machine (`idle`, `connecting`, `up`, `backoff`,
@@ -45,4 +45,4 @@ A transport is anything that carries whole frames both ways
 (`StudioTransport`): Node's owner socket (`@sprintengine/agent-sdk/node`), a
 WebSocket (a desktop window's too, to its server's window listener), or a test
 double. `StudioTransportFactory` is
-called again for every reconnect, so it may find Studio somewhere new.
+called again for every reconnect, so it may find BuildDog somewhere new.

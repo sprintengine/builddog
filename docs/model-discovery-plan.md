@@ -83,7 +83,7 @@ What each CLI offers, verified on 2026-09-22:
   probe registry, the Codex JSON parser, the line parsers for Cursor, Grok and
   OpenCode, the Agent SDK probe, freshness and version gating, a main-side cache
   under userData so the renderer's persisted copy and the gating agree. Served
-  as the Studio protocol's `cliModels.discover` and `cliModels.changed`
+  as the BuildDog protocol's `cliModels.discover` and `cliModels.changed`
   (`packages/studio-protocol/src/agent-settings.ts`). A renderer boot module
   that loads the persisted catalogs into the discovery request and applies the
   answer through `setCliModelCatalog`. Normalizer accepts `firstSeenAt`.

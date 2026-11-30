@@ -154,7 +154,7 @@ export function fakeDesktopStudio(input: {
         this.reply({
           t: "welcome",
           ...window,
-          server: { name: "SprintEngine Studio", version: "9.9.9" },
+          server: { name: "BuildDog", version: "9.9.9" },
           environment: { id: "env-mac-mini", hostKind: "local", os: "darwin", arch: "arm64" },
           capabilities: [...STUDIO_CAPABILITIES],
           conversation: {

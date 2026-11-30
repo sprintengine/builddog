@@ -1,7 +1,7 @@
 # Phase 9 — the web client and the embeddable conversation view
 
 Status: scoped, 2026-10-01; built on 2026-10-03, as section 14 records.
-Since 2026-11-26 a tab reaches its Studio on `/ws` alone: `/ws/ipc` and the
+Since 2026-11-26 a tab reaches its BuildDog on `/ws` alone: `/ws/ipc` and the
 IPC tunnel are gone, and the folder browser and previews are the `web-tab`
 protocol methods (`webFolders.browse`, `webPreviews.*`). Where this file
 describes the tunnel as a live wire, it is history. This
@@ -26,12 +26,12 @@ Owner defaults this scope is built on (2026-10-01, as amended):
 
 ## 1. What phase 9 delivers
 
-1. **The web client.** The Studio server serves the renderer as a web app on
+1. **The web client.** The BuildDog server serves the renderer as a web app on
    its loopback listener (and, under the conditions in 6.6, the tailnet). A
    browser pairs once, holds a session cookie, and then runs the same React
    tree the desktop runs, with the shell members of `window.api` filled by
    browser fallbacks and the server members carried by the SDK client.
-2. **The embeddable conversation view.** Another app can show a Studio
+2. **The embeddable conversation view.** Another app can show a BuildDog
    conversation:
    - a headless **timeline layer** that folds protocol events into rows, with
      no React, DOM or Electron in it;
@@ -250,7 +250,7 @@ client `terminals` and a server that advertises them.
 - **Version skew.** The page is served by the server it talks to, so they
   match at load. After a server upgrade, or a rebuild of its web client, the
   bundle the server serves differs from the one the page was loaded from. The
-  page then shows "Studio was updated" with Reload and keeps working inside
+  page then shows "BuildDog was updated" with Reload and keeps working inside
   the protocol window. As built (14.11) the comparison is of web bundle ids,
   read from `/api/session`, not of `welcome.server.buildStamp`.
 - **Unload.** Today's flushes on `beforeunload` also run on `pagehide` and
@@ -287,32 +287,32 @@ loopback to that device).
 | topic `previews.changes` (push) | the session's open previews, whole, on every change                                                                                                                                                                                                                                                                                                                                                 |
 
 **Origin.** Each preview gets its own listener on the server's loopback, on a
-port the OS picks, so its origin differs from Studio's by port:
+port the OS picks, so its origin differs from BuildDog's by port:
 `http://127.0.0.1:<pp>` for a loopback page; on the tailnet, an HTTPS port of
 the node's name mapped to it with `tailscale serve`, the way the app itself is
 served (6.6). The separate origin is what keeps agent-written code away from
-Studio:
+BuildDog:
 
-- the app's script cannot read Studio's DOM, storage or responses;
-- any WebSocket upgrade or non-GET request the app makes to Studio carries
+- the app's script cannot read BuildDog's DOM, storage or responses;
+- any WebSocket upgrade or non-GET request the app makes to BuildDog carries
   `Origin: P`, which the exact-origin rule (6.3) refuses whatever cookie rides
   with it;
-- Studio's authenticated responses gain `Cross-Origin-Resource-Policy:
+- BuildDog's authenticated responses gain `Cross-Origin-Resource-Policy:
 same-origin`, so the app cannot embed them as images or scripts either.
 
 Same host and another port is a different origin but the **same site**, and
 cookies are not isolated by port. So:
 
-- Studio's session cookie (`se_s_<env>`, `HttpOnly`, `SameSite=Strict`) is
+- BuildDog's session cookie (`se_s_<env>`, `HttpOnly`, `SameSite=Strict`) is
   sent to P by the browser. The preview listener strips every `se_` cookie
   from a request before forwarding it: the dev server never sees one.
 - A `Set-Cookie` from the dev server whose name starts `se_` or `__Host-se_`
-  is dropped, so the app cannot overwrite Studio's session.
+  is dropped, so the app cannot overwrite BuildDog's session.
 - The app's script can still set cookies for the host itself
-  (`document.cookie`), which Studio then receives. It cannot replace an
+  (`document.cookie`), which BuildDog then receives. It cannot replace an
   `HttpOnly` cookie, but it can add a same-named one on a narrower path. So
-  Studio reads every `se_s_` value a request carries and accepts the one that
-  verifies, never the first. A page that floods the jar can make Studio's
+  BuildDog reads every `se_s_` value a request carries and accepts the one that
+  verifies, never the first. A page that floods the jar can make BuildDog's
   requests too large until the person clears the host's cookies; that is a
   nuisance the preview's help names, not a way in.
 - A hostname per preview would make a separate site as well, but a loopback
@@ -331,9 +331,9 @@ cookies are not isolated by port. So:
    because the listener must see it on that first navigation; it is spent
    before the page it opens can run, the same reasoning as R17's tickets.
 3. Every later request and upgrade needs that cookie. Without it the listener
-   answers 401 with a one-line page, "Open this preview from Studio". Nothing
+   answers 401 with a one-line page, "Open this preview from BuildDog". Nothing
    under `/__se_preview/` is ever forwarded.
-4. An upgrade must also carry `Origin: P`: no other site, and not Studio's own
+4. An upgrade must also carry `Origin: P`: no other site, and not BuildDog's own
    page, can drive the dev server's socket with the person's cookie.
 5. A preview closes on `previews.close`, when its browser session is revoked,
    after 30 minutes with no request, or when the server stops. A session holds
@@ -345,10 +345,10 @@ dev server with only these changes:
 
 - `Host` becomes `localhost:<dev port>`, because current dev servers refuse an
   unknown `Host` as their own DNS-rebinding guard; an `Origin` equal to P
-  becomes `http://localhost:<dev port>` for the same reason. Studio's cookies
+  becomes `http://localhost:<dev port>` for the same reason. BuildDog's cookies
   are removed. No `X-Forwarded-*` header is added.
 - On the way back, a `Location` naming `localhost:<dev port>` or
-  `127.0.0.1:<dev port>` is rewritten to P; Studio-named `Set-Cookie`s are
+  `127.0.0.1:<dev port>` is rewritten to P; `Set-Cookie`s naming BuildDog's cookies are
   dropped; `X-Frame-Options` is removed and any `frame-ancestors` in the
   app's CSP is replaced by `frame-ancestors S`, so the pane can frame the app
   and no other page can. Bodies are never rewritten, and nothing is injected
@@ -367,7 +367,7 @@ allow-downloads">` (`allow-same-origin` beside `allow-scripts` is safe only
 because P is never S), Reload, "Open in a new tab", and "Open in the desktop
 app" when a desktop is attached to this server. There is no back or forward,
 and the path field shows what the person typed: a cross-origin frame's
-navigations cannot be read, and Studio injects nothing to read them.
+navigations cannot be read, and BuildDog injects nothing to read them.
 
 **Limits, stated in the pane's help.**
 
@@ -484,7 +484,7 @@ Paths are under `src/renderer/src/` unless they start with `src/`.
 | 32  | Design system and theme                                                                                                                                                            | `assets/index.css` imports `design-system/foundations/tokens.css`; `data-theme`, `data-mode`                               | n/a               | Unchanged                                                                                                                                                                                                                                                                                                                                                                |
 | 33  | Fonts: `@fontsource` Inter and JetBrains Mono; canvas scene fonts                                                                                                                  | `index.css:6`, `canvasAssetPath.ts:32`                                                                                     | n/a               | Unchanged; the server must serve `fonts/` beside `index.html`, else the editor falls back to a public CDN                                                                                                                                                                                                                                                                |
 | 34  | Monaco and workers (`?worker`, `loader.config({ monaco })`)                                                                                                                        | `utils/monacoRuntime.ts`                                                                                                   | n/a               | Works unchanged over HTTP. Recommendation: lazy on the web, see 7.6.                                                                                                                                                                                                                                                                                                     |
-| 35  | xterm, terminals (called at boot)                                                                                                                                                  | `utils/createStudioTerminal.ts`; terminals are the Studio protocol's `terminal.*` (`studio/terminals.ts`)                  | none              | Not served: a browser session's grant holds no terminal scope, so the window's terminals answer nothing (ruling a)                                                                                                                                                                                                                                                       |
+| 35  | xterm, terminals (called at boot)                                                                                                                                                  | `utils/createStudioTerminal.ts`; terminals are the BuildDog protocol's `terminal.*` (`studio/terminals.ts`)                | none              | Not served: a browser session's grant holds no terminal scope, so the window's terminals answer nothing (ruling a)                                                                                                                                                                                                                                                       |
 | 36  | Voice dictation `getUserMedia`                                                                                                                                                     | Removed 2026-10-09                                                                                                         | n/a               | Nothing to port: the app no longer asks for the microphone, and the page's Permissions-Policy denies it                                                                                                                                                                                                                                                                  |
 | 37  | Secure-context APIs: `crypto.randomUUID` (4 sites), `navigator.clipboard`, Notifications, service workers                                                                          | `utils/undeliveredPrompt.ts:50`, `utils/diagnostics.ts:35`, …                                                              | n/a               | Loopback (`http://127.0.0.1`, `localhost`) is a secure context. Plain HTTP to a tailnet IP is not. One `randomId()` helper over `crypto.getRandomValues` replaces `randomUUID`, and 6.6 requires HTTPS off loopback.                                                                                                                                                     |
 | 38  | Account sign-in: `authGetState`, `authLogin` (opens a browser and returns through a deep link)                                                                                     | `SidebarAccountBar` (first crash in E3)                                                                                    | none              | The login redirect returns to the server's `/auth/callback` instead of the deep link, or account features are hidden on the web in v1 (owner decision 9)                                                                                                                                                                                                                 |
@@ -698,7 +698,7 @@ trusted apps that already hold credentials.
 
 - `conversation-timeline` declares the conversation protocol window it
   understands and checks `welcome.conversation` on connect. Outside it, the
-  view renders one row: "This Studio server speaks protocol X; this view
+  view renders one row: "This BuildDog server speaks protocol X; this view
   speaks Y–Z."
 - New event types are additive; the projection already skips unknown types,
   and the view renders an unknown tool kind with the generic tool row.
@@ -716,17 +716,17 @@ trusted apps that already hold credentials.
 
 ### 6.1 Threats specific to a browser
 
-| Threat                                                                                             | Why it applies                                                                                                                                                       | Control                                                                                                                                                                                                                                                                                                          |
-| -------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Another site drives the server through the person's browser (CSRF, cross-site WebSocket hijacking) | Browsers attach cookies to cross-site requests and WebSocket upgrades                                                                                                | Exact `Origin` check on every upgrade and every non-GET request (6.3); `SameSite=Strict`; no state change on GET                                                                                                                                                                                                 |
-| **Another local port** drives it                                                                   | Cookies are **not** isolated by port, and `SameSite` treats `127.0.0.1:3000` and `127.0.0.1:4791` as the **same site**. Any dev server the person runs is same-site. | The Origin check compares scheme, host **and port**. `SameSite` is not relied on between local ports.                                                                                                                                                                                                            |
-| DNS rebinding                                                                                      | A hostile name resolving to 127.0.0.1 reaches the loopback listener with the hostile page's origin                                                                   | `Host` must be a loopback name or a configured public origin; `Origin` must equal it                                                                                                                                                                                                                             |
-| Clickjacking                                                                                       | The app framed by a hostile page                                                                                                                                     | `frame-ancestors 'none'` and `X-Frame-Options: DENY` except `/embed/*` (5.4)                                                                                                                                                                                                                                     |
-| Cookie clobbering between servers                                                                  | Several Studio servers on one host's loopback (the desktop's own, WSL forwarded to localhost, SSH tunnels) share one cookie jar for `127.0.0.1`                      | Cookie name carries the environment: `se_s_<first 12 of environment.id>`. The server ignores cookies with other names.                                                                                                                                                                                           |
-| Script injection from transcript content                                                           | Markdown, tool output and HTML artifacts are agent-written                                                                                                           | `react-markdown` (no raw HTML) as today; HTML artifacts stay in sandboxed `srcDoc` iframes; CSP (6.4) as defence in depth                                                                                                                                                                                        |
-| An agent's dev app, shown as a preview, attacks Studio                                             | It is agent-written code running in the person's browser, on the same host as Studio                                                                                 | Its own origin, never Studio's; Studio's cookies stripped from what the preview forwards and Studio-named `Set-Cookie`s dropped; the exact `Origin` rule refuses its requests to Studio; `Cross-Origin-Resource-Policy: same-origin` on Studio's authenticated responses; its own one-time code and cookie (3.6) |
-| Token in a URL                                                                                     | History, logs, `Referer`, chat unfurlers                                                                                                                             | Codes and embed tokens travel only in fragments, are single-use or short-lived, and are stripped from history on load                                                                                                                                                                                            |
-| A stolen session cookie                                                                            | Malware on the client, a shared browser profile                                                                                                                      | `HttpOnly`; sessions bound to the device record and listed under Devices; revocation closes streams with 4401; idle expiry                                                                                                                                                                                       |
+| Threat                                                                                             | Why it applies                                                                                                                                                       | Control                                                                                                                                                                                                                                                                                                                               |
+| -------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Another site drives the server through the person's browser (CSRF, cross-site WebSocket hijacking) | Browsers attach cookies to cross-site requests and WebSocket upgrades                                                                                                | Exact `Origin` check on every upgrade and every non-GET request (6.3); `SameSite=Strict`; no state change on GET                                                                                                                                                                                                                      |
+| **Another local port** drives it                                                                   | Cookies are **not** isolated by port, and `SameSite` treats `127.0.0.1:3000` and `127.0.0.1:4791` as the **same site**. Any dev server the person runs is same-site. | The Origin check compares scheme, host **and port**. `SameSite` is not relied on between local ports.                                                                                                                                                                                                                                 |
+| DNS rebinding                                                                                      | A hostile name resolving to 127.0.0.1 reaches the loopback listener with the hostile page's origin                                                                   | `Host` must be a loopback name or a configured public origin; `Origin` must equal it                                                                                                                                                                                                                                                  |
+| Clickjacking                                                                                       | The app framed by a hostile page                                                                                                                                     | `frame-ancestors 'none'` and `X-Frame-Options: DENY` except `/embed/*` (5.4)                                                                                                                                                                                                                                                          |
+| Cookie clobbering between servers                                                                  | Several BuildDog servers on one host's loopback (the desktop's own, WSL forwarded to localhost, SSH tunnels) share one cookie jar for `127.0.0.1`                    | Cookie name carries the environment: `se_s_<first 12 of environment.id>`. The server ignores cookies with other names.                                                                                                                                                                                                                |
+| Script injection from transcript content                                                           | Markdown, tool output and HTML artifacts are agent-written                                                                                                           | `react-markdown` (no raw HTML) as today; HTML artifacts stay in sandboxed `srcDoc` iframes; CSP (6.4) as defence in depth                                                                                                                                                                                                             |
+| An agent's dev app, shown as a preview, attacks BuildDog                                           | It is agent-written code running in the person's browser, on the same host as BuildDog                                                                               | Its own origin, never BuildDog's; BuildDog's cookies stripped from what the preview forwards and `Set-Cookie`s naming BuildDog's cookies dropped; the exact `Origin` rule refuses its requests to BuildDog; `Cross-Origin-Resource-Policy: same-origin` on BuildDog's authenticated responses; its own one-time code and cookie (3.6) |
+| Token in a URL                                                                                     | History, logs, `Referer`, chat unfurlers                                                                                                                             | Codes and embed tokens travel only in fragments, are single-use or short-lived, and are stripped from history on load                                                                                                                                                                                                                 |
+| A stolen session cookie                                                                            | Malware on the client, a shared browser profile                                                                                                                      | `HttpOnly`; sessions bound to the device record and listed under Devices; revocation closes streams with 4401; idle expiry                                                                                                                                                                                                            |
 
 ### 6.2 Pairing a browser
 
@@ -743,7 +743,7 @@ trusted apps that already hold credentials.
   3. The page goes to `/`.
 
   A wrong or expired code shows "This pairing link was used or has
-  expired — make a new one in Studio", with nothing more.
+  expired — make a new one in BuildDog", with nothing more.
 
 - **Another device on the tailnet.** Approval by comparison code, as the phone
   pairs today:
@@ -1013,8 +1013,8 @@ also lets more chords reach the page (4.2).
   never); `open` refusing a typed port from a non-owner, a port under 1024,
   the server's own port and any non-loopback target; the enter code single
   use and expired at 60 s; requests without the preview cookie answered
-  401; every `se_` cookie stripped from a forwarded request; Studio-named
-  `Set-Cookie`s dropped; `Host`, `Origin` and `Location` rewriting;
+  401; every `se_` cookie stripped from a forwarded request; `Set-Cookie`s
+  naming BuildDog's cookies dropped; `Host`, `Origin` and `Location` rewriting;
   `X-Frame-Options` and `frame-ancestors` replaced; an upgrade with another
   `Origin` refused; idle close at 30 minutes; a script-set `se_s_` cookie on
   a narrower path not shadowing the real session.
@@ -1102,10 +1102,10 @@ Each a test that fails if the control is removed:
 - `/` is served with `frame-ancestors 'none'`;
 - `/embed/*` is served with the embed's origins only;
 - the tailnet phone lane still refuses any `Origin`.
-- a page on a preview origin cannot open `/ws` or `POST` to Studio, even with
-  Studio's cookie in the jar;
+- a page on a preview origin cannot open `/ws` or `POST` to BuildDog, even with
+  BuildDog's cookie in the jar;
 - a preview's dev server never receives a `se_` cookie, and cannot set one;
-- Studio's authenticated responses carry `Cross-Origin-Resource-Policy:
+- BuildDog's authenticated responses carry `Cross-Origin-Resource-Policy:
 same-origin`, so a preview cannot embed them;
 - a preview listener answers nothing without its own cookie.
 
@@ -1143,7 +1143,7 @@ with scratch scripts outside the tree. No product code was changed.
 | Local-port same-site: any local dev server can reach a cookie-authenticated loopback server      | Certain without exact Origin / high   | 6.3: exact `Origin` incl. port on every upgrade and non-GET; tested (8.6)                                                                                                         |
 | Cookie collisions between the local, WSL and tunnelled servers on `127.0.0.1`                    | Likely / medium                       | Cookie name per environment id                                                                                                                                                    |
 | Tailnet over plain HTTP is not a secure context: clipboard, notifications and `randomUUID` break | Certain / high                        | HTTPS through `tailscale serve`, or no tailnet web in v1 (owner decision 1)                                                                                                       |
-| A previewed dev app (agent-written) reaches Studio's session or API                              | Low with the controls / high          | Its own origin, cookie stripping both ways, the exact `Origin` rule, `Cross-Origin-Resource-Policy`, its own one-time code (3.6); the security regressions in 8.6                 |
+| A previewed dev app (agent-written) reaches BuildDog's session or API                            | Low with the controls / high          | Its own origin, cookie stripping both ways, the exact `Origin` rule, `Cross-Origin-Resource-Policy`, its own one-time code (3.6); the security regressions in 8.6                 |
 | A dev app with absolute `localhost` URLs breaks in a preview from another device                 | Likely / low                          | Stated in the pane's help; works from a browser on the server's machine; "Open in the desktop app" where a desktop is attached                                                    |
 | With only web clients attached, agents have no browser                                           | Certain / medium                      | The ruling's intent (no browser in the server, none a page can offer). Agents get `canvas` from the web client; `browser.*` answers `client_unavailable` naming the fix (phase 5) |
 | A hidden web tab answers `canvas` calls slowly                                                   | Medium / low                          | Calls ride socket messages, which are not throttled; the worker waits on no frame or timer; routing prefers a visible client (3.8)                                                |
@@ -1198,7 +1198,7 @@ unchanged)
     (`previews.list/open/close`, the per-preview listener, the one-time code
     and cookie, cookie stripping, `Host`/`Origin` rewriting, WebSocket
     pass-through, frame headers, `tailscale serve` ports for tailnet origins,
-    `Cross-Origin-Resource-Policy` on Studio's responses; tests from 8.1 and
+    `Cross-Origin-Resource-Policy` on BuildDog's responses; tests from 8.1 and
     8.6) and `feat(renderer): the preview pane` (port picker, sandboxed frame,
     open in a new tab)
 17. `feat(renderer): the web client offers the canvas toolset`
@@ -1283,22 +1283,22 @@ parent's "Phase 9 (M)" is low; with the embed this is L.
 
 ## 13. Owner decisions
 
-| #   | Question                                                                                                                                   | Recommendation                                                                                                                                                                                                                                                      |
-| --- | ------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1   | Tailnet web in v1, which requires HTTPS through `tailscale serve`; or loopback and SSH-forwarded only in v1?                               | **Ship it with `tailscale serve`** (commit 21). The phone already proves tailnet use; plain HTTP is not an option.                                                                                                                                                  |
-| 2   | A Content-Security-Policy on the **served web page** (6.4), given the desktop's was removed on 2026-09-27?                                 | **Yes, web only.** The exposure differs: other sites in the same browser are one origin away.                                                                                                                                                                       |
-| 3   | Embed scope: read-only in v1, or also answer approvals and send?                                                                           | **Read-only.** Operating from inside someone else's page needs its own threat model.                                                                                                                                                                                |
-| 4   | Third-party renderer modules on the web in v1?                                                                                             | **Off by default**, a per-server owner switch to turn on. Bundled modules load.                                                                                                                                                                                     |
-| 5   | A narrow layout for the chat route on phones' browsers in v1, given the phone app exists?                                                  | **Yes, the chat route only** (drawer sidebar, full-width chat). No other surface is reworked.                                                                                                                                                                       |
-| 6   | Load Monaco lazily on the web (not a size gate)?                                                                                           | **Yes.** The chat route needs it only for the checkpoint diff.                                                                                                                                                                                                      |
-| 7   | Browser session lifetime                                                                                                                   | **30 days idle, 90 absolute**, listed and revocable with devices                                                                                                                                                                                                    |
-| 8   | Embed delivery                                                                                                                             | **iframe and React component in v1**; the web component later                                                                                                                                                                                                       |
-| 9   | Account sign-in (`authGetState`, `authLogin`) on the web                                                                                   | **Hidden in v1.** Nothing in chat needs it, and its deep-link return needs a redirect route designed with the account service.                                                                                                                                      |
-| 10  | Web keymap: remap the reserved chords to Alt-based defaults (4.2)?                                                                         | **Yes**, as default overrides a person can change                                                                                                                                                                                                                   |
-| 11  | Package names `@sprintengine/conversation-timeline` and `@sprintengine/conversation-view`, or fold the timeline into the protocol package? | **Separate packages.** The protocol package stays types and parsers, which the phone pins.                                                                                                                                                                          |
-| 12  | Service worker                                                                                                                             | **None in v1**; a manifest only                                                                                                                                                                                                                                     |
-| 13  | How the web client shows an agent's dev server (3.6)                                                                                       | **`previews`**: a listener and an origin per preview on the server's loopback, its own one-time code and cookie, Studio's cookies stripped, WebSocket upgrades passed through; offered ports are the agents' listeners plus an owner-typed port, never Studio's own |
-| 14  | The web client offers `canvas` (3.8)                                                                                                       | **Yes, from owner sessions** (`kind: 'web'`); never from a tailnet browser pairing in v1                                                                                                                                                                            |
+| #   | Question                                                                                                                                   | Recommendation                                                                                                                                                                                                                                                          |
+| --- | ------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | Tailnet web in v1, which requires HTTPS through `tailscale serve`; or loopback and SSH-forwarded only in v1?                               | **Ship it with `tailscale serve`** (commit 21). The phone already proves tailnet use; plain HTTP is not an option.                                                                                                                                                      |
+| 2   | A Content-Security-Policy on the **served web page** (6.4), given the desktop's was removed on 2026-09-27?                                 | **Yes, web only.** The exposure differs: other sites in the same browser are one origin away.                                                                                                                                                                           |
+| 3   | Embed scope: read-only in v1, or also answer approvals and send?                                                                           | **Read-only.** Operating from inside someone else's page needs its own threat model.                                                                                                                                                                                    |
+| 4   | Third-party renderer modules on the web in v1?                                                                                             | **Off by default**, a per-server owner switch to turn on. Bundled modules load.                                                                                                                                                                                         |
+| 5   | A narrow layout for the chat route on phones' browsers in v1, given the phone app exists?                                                  | **Yes, the chat route only** (drawer sidebar, full-width chat). No other surface is reworked.                                                                                                                                                                           |
+| 6   | Load Monaco lazily on the web (not a size gate)?                                                                                           | **Yes.** The chat route needs it only for the checkpoint diff.                                                                                                                                                                                                          |
+| 7   | Browser session lifetime                                                                                                                   | **30 days idle, 90 absolute**, listed and revocable with devices                                                                                                                                                                                                        |
+| 8   | Embed delivery                                                                                                                             | **iframe and React component in v1**; the web component later                                                                                                                                                                                                           |
+| 9   | Account sign-in (`authGetState`, `authLogin`) on the web                                                                                   | **Hidden in v1.** Nothing in chat needs it, and its deep-link return needs a redirect route designed with the account service.                                                                                                                                          |
+| 10  | Web keymap: remap the reserved chords to Alt-based defaults (4.2)?                                                                         | **Yes**, as default overrides a person can change                                                                                                                                                                                                                       |
+| 11  | Package names `@sprintengine/conversation-timeline` and `@sprintengine/conversation-view`, or fold the timeline into the protocol package? | **Separate packages.** The protocol package stays types and parsers, which the phone pins.                                                                                                                                                                              |
+| 12  | Service worker                                                                                                                             | **None in v1**; a manifest only                                                                                                                                                                                                                                         |
+| 13  | How the web client shows an agent's dev server (3.6)                                                                                       | **`previews`**: a listener and an origin per preview on the server's loopback, its own one-time code and cookie, BuildDog's cookies stripped, WebSocket upgrades passed through; offered ports are the agents' listeners plus an owner-typed port, never BuildDog's own |
+| 14  | The web client offers `canvas` (3.8)                                                                                                       | **Yes, from owner sessions** (`kind: 'web'`); never from a tailnet browser pairing in v1                                                                                                                                                                                |
 
 ## 14. As built
 
@@ -1327,7 +1327,7 @@ recorded here, with the commit that made it.
   the client's configuration (URL and bearer token) once on stdout. Like
   `pair`, it needs the server to run with `--web`, and says so, naming the
   server's pid, when one runs on the data directory without it. Over the
-  protocol only Studio's own desktop windows may make one (`mcpHttp.create` is
+  protocol only BuildDog's own desktop windows may make one (`mcpHttp.create` is
   `window`-only), so this is how a server with no desktop gets one; an owner's
   web tab lists and revokes them in Settings ▸ MCPs and points here.
 - **Tailnet pairing by approval (6.2, the six-digit flow) is not built.** A
@@ -1335,7 +1335,7 @@ recorded here, with the commit that made it.
   public origin (`studio-server pair --origin https://<node>.ts.net`). A
   session paired on a public origin is never an owner session and never holds
   `tools:offer`, whatever the code was minted for.
-- **Two sockets per tab, not one.** `/ws` carries the Studio protocol as
+- **Two sockets per tab, not one.** `/ws` carries the BuildDog protocol as
   specified. `/ws/ipc` carries the `window.api` domains the server owns, over
   the same IPC tunnel a desktop window uses when its server runs out of
   process (phase 6, 6.2), as JSON frames. It admits owner sessions only, since
@@ -1346,7 +1346,7 @@ recorded here, with the commit that made it.
   the session cookie, checked with the exact `Origin` at the upgrade, is the
   proof, and the connection's authenticator reads the session live (a revoked
   or expired session is refused on its next frame, and its sockets are closed
-  with 4401 at once). An owner's tab is served as Studio's own view
+  with 4401 at once). An owner's tab is served as BuildDog's own view
   (`ownWindow`): unredacted, with a window's request bounds.
 - **App routes.** Only `/` serves the app. Deep routes
   (`/w/<id>/c/<id>`) are not built; `/api/*` and `/ws*` that match nothing
@@ -1382,7 +1382,7 @@ recorded here, with the commit that made it.
   `UnsupportedOnThisClient`, noted once per channel (the missing-member
   report, `window.__studioWebRefusals()`). Members a browser can do are
   replaced, typed: the clipboard and links (R56), `openDir` (the folder
-  browser), the Studio ports (over `/ws`), "New window" (a new tab), and the
+  browser), the BuildDog ports (over `/ws`), "New window" (a new tab), and the
   empty states the boot reads (no terminals, no window placement, signed out,
   no third-party renderer entries (R61), no shell caches).
 - **Tabs and windows (3.5).** A plain tab is the server's `primary` workspace
@@ -1422,7 +1422,7 @@ recorded here, with the commit that made it.
   gives the folder browser: only an owner's tab calls them in v1, which is
   R77's "owner sessions". A `previews:open` grant for tailnet pairings comes
   with the protocol namespace.
-- **The listener checks `Host`** as Studio's does: a request that names
+- **The listener checks `Host`** as BuildDog's does: a request that names
   another host is answered 421 before the cookie is read.
 - **Ports.** `list` walks the server process's own descendants (the agents'
   CLIs and what they started); an owner may type any port from 1024 that is
@@ -1473,7 +1473,7 @@ keeps the same swaps, since the browser's own window still takes
 ### 14.7 The web client's `canvas` (2026-10-03)
 
 - **As 3.8, with these as built.** An owner's tab, once the app has loaded,
-  opens a Studio connection of its own (`kind: 'web'`) and offers `canvas`
+  opens a BuildDog connection of its own (`kind: 'web'`) and offers `canvas`
   with the desktop's tool definitions, answered by the portable canvas
   service running in the page over the server's `files.*` (boards followed
   with `files.watch`). The worker is the bundle's `canvas-worker.html` in a
@@ -1499,7 +1499,7 @@ keeps the same swaps, since the browser's own window still takes
   `github:list-repos`, `scheduled-agents:list` and `mark-seen`. It does not
   reach, and the desktop app alone offers: pairing local apps
   (`studio-local-apps:*`; since, the protocol's `localApps.*`, served to
-  Studio's own desktop windows only, as is minting an MCP HTTP token,
+  BuildDog's own desktop windows only, as is minting an MCP HTTP token,
   `mcpHttp.create`), the tailnet lane's administration (`tailnet:*`),
   other machines (`mesh:*`), setting or clearing provider keys
   (`conversation:secrets:set`/`clear`; a key's status and both of these are
@@ -1511,7 +1511,7 @@ keeps the same swaps, since the browser's own window still takes
   rest are refused in the page and land in the missing-member report); the
   server answers any other channel `DesktopOnly` before a handler sees it
   (`src/shared/web-client.ts`, `src/server/web/web-tunnel-guard.ts`).
-- **Audited as a client.** An owner's tab is Studio's own view (unredacted,
+- **Audited as a client.** An owner's tab is BuildDog's own view (unredacted,
   a window's request bounds), but a client of the server all the same: its
   protocol mutations are audited (`audited` on the connection), and so is
   every tunnel call that changes something, under `web:<session>` and the
@@ -1531,7 +1531,7 @@ keeps the same swaps, since the browser's own window still takes
   with where it paired from, when it was last seen and when its pairing ends,
   and Remove, which closes its connections at once (a removed tab goes back
   to `/pair`). Pending requests wait here. (Since 2026-11-13 this is the
-  Studio protocol's `webDevices.*`, an owner's. "Pair another browser" no
+  BuildDog protocol's `webDevices.*`, an owner's. "Pair another browser" no
   longer makes a link: a one-time pairing link is a credential, and no tab is
   handed one, so a stolen session cannot mint a way in. Another browser asks
   by approval, below, or is paired with `studio-server pair` on the machine.)
@@ -1575,7 +1575,7 @@ keeps the same swaps, since the browser's own window still takes
   follower, read-only, in a shadow root it makes (or under `@layer
 sprintengine` with `isolation="none"`), themed through `--se-*` tokens. Its
   rows are its own compact ones, not the app's: the app's rows depend on
-  Studio's design system, Monaco-free but not Tailwind-free, and drawing them
+  BuildDog's design system, Monaco-free but not Tailwind-free, and drawing them
   outside the app is a larger move. Prose is drawn as React elements from a
   small markdown subset, never as HTML. The token defaults are the semantic
   tokens' values at release, written in the package rather than generated.
@@ -1593,13 +1593,13 @@ sprintengine` with `isolation="none"`), themed through `--se-*` tokens. Its
   comparison would miss a rebuild of the same commit, whose chunk names
   differ, and would prompt for ever, reload or not, when the server and its
   web bundle were built from different commits. The welcome frame and the
-  Studio protocol are unchanged.
+  BuildDog protocol are unchanged.
 - **When the tab asks:** when its tunnel opens again after a drop (the
   router dispatches `sprintengine:web-tunnel-reopened`), when the page comes
   back online, visible or out of the back/forward cache, and every ten
   minutes while it is seen. It offers once per new bundle.
 - **The prompt** is the app-update toast's browser form, recorded in the
-  toast's component.md: "Studio was updated", Later and Reload, kept until
+  toast's component.md: "BuildDog was updated", Later and Reload, kept until
   answered.
 - Verified in Chromium: a tab open while `build:web` rewrote the bundle
   showed the toast on its next check, and Reload loaded the new bundle.

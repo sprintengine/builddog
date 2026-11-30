@@ -45,10 +45,10 @@ const INSTALLS: Record<string, Answer> = {
     ok: true,
     result: { moduleId: 'acme.notes', approval: { state: 'not-needed' } },
   },
-  'acme.killed': { ok: false, code: 'killed', message: 'Studio’s kill list removed acme.killed 1.0.0.' },
+  'acme.killed': { ok: false, code: 'killed', message: 'BuildDog’s kill list removed acme.killed 1.0.0.' },
   'acme.locked': { ok: false, code: 'release_lock_mismatch', message: 'acme.locked 1.0.0 is locked to commit abc.' },
   'acme.moved': { ok: false, code: 'owner_mismatch', message: 'It lists acme.moved from a repository owned by bob.' },
-  'acme/bad@main': { ok: false, code: 'invalid_arguments', message: 'Studio refused the ref.' },
+  'acme/bad@main': { ok: false, code: 'invalid_arguments', message: 'BuildDog refused the ref.' },
   'acme/private': { ok: false, code: 'git_auth_failed', message: 'This machine’s git credentials cannot read it.' },
   'acme.twice': {
     ok: false,
@@ -104,7 +104,7 @@ beforeAll(async () => {
             },
           }
     if (name === 'extension.open')
-      return { ok: false, code: 'no_window', message: 'No Studio window is open on this machine.' }
+      return { ok: false, code: 'no_window', message: 'No BuildDog window is open on this machine.' }
     return { ok: false, code: 'unavailable', message: name }
   }
   server = createServer((socket) => {
@@ -168,7 +168,7 @@ function run(args: string[]): Promise<{ status: number | null; last: Record<stri
 
 const codeOf = (last: Record<string, unknown>) => (last.error as { code?: string } | undefined)?.code
 
-test('each source form reaches Studio as written; what is ready exits 0', async () => {
+test('each source form reaches BuildDog as written; what is ready exits 0', async () => {
   for (const source of [
     'acme/notes@v1',
     'https://git.example.com/acme/notes.git#main',
@@ -186,7 +186,7 @@ test('an install that waits for approval exits 3, and nothing on the command lin
   const { status, last } = await run(['install', 'acme.notes'])
   assert.equal(status, 3)
   assert.equal(codeOf(last), 'approval_required')
-  assert.match(String((last.error as { message: string }).message), /waiting for approval in Studio/)
+  assert.match(String((last.error as { message: string }).message), /waiting for approval in BuildDog/)
   assert.ok(!JSON.stringify(last).includes('--approve'))
   const refused = await run(['install', 'acme.notes', '--approve', 'sha256-x'])
   assert.equal(refused.status, 1)
@@ -205,7 +205,7 @@ test('each refusal leaves with its code: killed, the release lock, another owner
   }
 })
 
-test('--ref and --catalogue reach Studio beside the source; a key named twice asks which catalogue', async () => {
+test('--ref and --catalogue reach BuildDog beside the source; a key named twice asks which catalogue', async () => {
   calls.splice(0)
   const tagged = await run(['install', 'acme/tagged', '--ref', 'v1.4.0'])
   assert.equal(tagged.status, 0)
@@ -225,10 +225,10 @@ test('--ref and --catalogue reach Studio beside the source; a key named twice as
   calls.splice(0)
   const keyRef = await run(['install', 'acme.notes', '--ref', 'v1'])
   assert.equal(codeOf(keyRef.last), 'invalid_argument')
-  assert.deepEqual(calls, [], 'refused before Studio')
+  assert.deepEqual(calls, [], 'refused before BuildDog')
 })
 
-test('a source that is none of the forms never reaches Studio', async () => {
+test('a source that is none of the forms never reaches BuildDog', async () => {
   calls.splice(0)
   const { status, last } = await run(['install', 'notes'])
   assert.equal(status, 1)

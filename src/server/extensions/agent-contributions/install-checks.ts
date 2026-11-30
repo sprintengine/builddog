@@ -20,7 +20,7 @@ export async function agentContributionIssues(
     if (protectedProviderIds.has(provider.id))
       issues.push({
         path: `contributes.providers[${index}].id`,
-        message: `"${provider.id}" is the id of one of Studio’s own providers or agents; choose another.`,
+        message: `"${provider.id}" is the id of one of BuildDog’s own providers or agents; choose another.`,
       })
   return issues
 }

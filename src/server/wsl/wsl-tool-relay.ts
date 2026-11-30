@@ -1,5 +1,6 @@
 import type { Duplex } from 'node:stream'
 
+import { STUDIO_PRODUCT_NAME } from '../../shared/product-identity'
 import {
   connect,
   type StudioClient,
@@ -430,7 +431,7 @@ export function relayShellToolsets(input: {
         const ticket = await readTicket(stream)
         return lineTransport(stream, ticket)
       },
-      client: { name: 'SprintEngine Studio (Windows)', kind: 'desktop' },
+      client: { name: `${STUDIO_PRODUCT_NAME} (Windows)`, kind: 'desktop' },
       // A new server start reaches here as a new connection; this one ends with its server.
       reconnect: false,
     }).then(

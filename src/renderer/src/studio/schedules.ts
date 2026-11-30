@@ -48,7 +48,7 @@ export type SchedulesApi = {
   onScheduledAgentsHeldChanged(cb: (held: string | null) => void): () => void
 }
 
-const UNSERVED = 'This Studio does not serve its scheduled agents to this window.'
+const UNSERVED = 'This copy of BuildDog does not serve its scheduled agents to this window.'
 
 function randomId(): string {
   const crypto = (globalThis as { crypto?: { randomUUID?: () => string } }).crypto

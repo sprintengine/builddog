@@ -65,7 +65,10 @@ test('an agent set up in Studio is found by the command it runs, and one with no
   assert.ok(IMAGE_BASE_COMMANDS.has('sh'))
   const image = imageFor(['codex'], ['Desktop Agent'])
   assert.deepEqual(image.refused, [
-    { cli: 'Desktop Agent', why: 'Desktop Agent has no Linux build Studio can install, so a container cannot run it.' },
+    {
+      cli: 'Desktop Agent',
+      why: 'Desktop Agent has no Linux build BuildDog can install, so a container cannot run it.',
+    },
   ])
 })
 

@@ -73,7 +73,7 @@ export function createWorkspaceTools(deps: WorkspaceToolsDeps): McpToolRegistrat
   const workspaceList: McpToolRegistration = {
     name: 'workspace.list',
     description:
-      'List the workspaces visible to the user in the running SprintEngine instance, with window assignment and agent ids. ' +
+      'List the workspaces visible to the user in the running BuildDog instance, with window assignment and agent ids. ' +
       'Workspaces that survived a restart are listed like any other: main owns the registry, so their name, ' +
       'folder, mode, and agents are real whether or not a window is open.',
     inputSchema: { type: 'object', properties: {}, additionalProperties: false },
@@ -108,7 +108,7 @@ export function createWorkspaceTools(deps: WorkspaceToolsDeps): McpToolRegistrat
   const workspaceCreate: McpToolRegistration = {
     name: 'workspace.create',
     description:
-      'Create a workspace in the running SprintEngine instance. The main process owns the registry, so this ' +
+      'Create a workspace in the running BuildDog instance. The main process owns the registry, so this ' +
       'succeeds with no window open and the returned workspace is immediately addressable by every other tool.',
     inputSchema: {
       type: 'object',

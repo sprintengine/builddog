@@ -668,7 +668,7 @@ test('skillSourcesSeam', async () => {
     assert.equal(SHIPPED_PLUGIN_IDS[0], 'sprintengine-studio', 'and ours is what leads it')
     assert.equal(SHIPPED_PLUGIN_IDS.includes('studio-skills'), false, 'and the retired bundle is not listed')
     assert.equal(studio.skills.length, SHIPPED_SKILL_COUNT)
-    await openSource('SprintEngine Studio')
+    await openSource('BuildDog')
     assert.ok(
       markup().includes(`Showing 1–${Math.min(SHIPPED_SKILL_COUNT, 24)} of ${SHIPPED_SKILL_COUNT}`),
       'the bundled source lists its skills too',

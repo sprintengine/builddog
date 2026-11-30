@@ -40,7 +40,7 @@ export type StudioArtifactsHandlerOptions = {
 
 const unserved = (method: Method): Refused => ({
   ok: false,
-  error: { code: 'unavailable', message: `This Studio does not serve ${method}.` },
+  error: { code: 'unavailable', message: `This BuildDog does not serve ${method}.` },
 })
 
 function ok<T>(result: T): { ok: true; result: T } {

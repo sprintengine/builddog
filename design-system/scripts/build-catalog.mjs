@@ -945,7 +945,7 @@ code {
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
   font-size: 0.95em;
 }
-/* Narrow-pane layout: the catalog's primary home is the studio preview pane,
+/* Narrow-pane layout: the catalog's primary home is the app's preview pane,
    a narrow column. Stack the layout and let token rows wrap. */
 @media (max-width: 640px) {
   .catalog-layout { flex-direction: column; }

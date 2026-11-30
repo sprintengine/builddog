@@ -3,7 +3,7 @@
 The rules this system enforces that tokens alone cannot. Tokens decide what a
 value is; these decide when you are allowed to reach for it.
 
-This file is the authority on how SprintEngine Studio looks. Where it and your
+This file is the authority on how BuildDog looks. Where it and your
 instincts disagree, it wins. Where it is silent, decide, and add the rule here.
 
 ## Restraint
@@ -432,6 +432,11 @@ reads; `font.family.mono` (JetBrains Mono) for identifiers, paths, hashes,
 code, and `kbd`. There is no third family, and no serif anywhere in the
 product. Introducing one is a system change, not a styling choice.
 
+The one exception is the product's own name. The wordmark, "BuildDog", is set
+in Young Serif (SIL Open Font License, bundled with the app) in a single ink,
+with no accent (owner ruling 2026-11-29). It is used for the wordmark and
+nothing else: never for a heading, a label or prose.
+
 The two families are the interface's. Content the app typesets on a person's
 behalf carries the faces its notation needs, and only inside that content
 (owner ruling 2026-10-07):
@@ -492,19 +497,18 @@ a consequence the user cannot see (where a file will be written), or a fact
 they cannot infer (which project this adopted as its home).
 
 **The product does not name itself.** UI copy never says the application's
-name. "SprintEngine Studio will run this command", "cannot be undone from
-SprintEngine Studio", "while SprintEngine Studio is open" — every one of these
+name. "BuildDog will run this command", "cannot be undone from
+BuildDog", "while BuildDog is open" — every one of these
 is the app narrating itself in the third person, and no serious product does
 it. Write the sentence without the name: "Will run:", "cannot be undone from
 here", "while the app is open". The name belongs in exactly four places: the
 window title, the About/version line, the sign-in and account surfaces, and
 first-run onboarding.
 
-The one carve-out is the brand **monogram** — the application icon's "se" —
-which may appear exactly once, as window chrome at the foot of the app rail,
+The one carve-out is the brand **mark** — the application icon's dog — which
+may appear exactly once, as window chrome at the foot of the app rail,
 below Settings, where a click opens the project's repository (owner ruling
-2026-10-30; it replaced the "sprintengine" wordmark at the top of the left
-column). A nightly build draws it on the nightly icon's night tile; a stable
+2026-10-30; it replaced the wordmark at the top of the left column). A nightly build draws it on the nightly icon's night tile; a stable
 build draws it on the rail's own ground. A mark is not a sentence: it
 identifies the window the way a title bar does, and it does not narrate. The
 rule above is unchanged for copy — no label, message, tooltip, or empty state
@@ -741,7 +745,7 @@ walks. Its anatomy:
    person arrives.
 10. **The Settings gear counts the updates waiting inside Settings** (owner
    ruling 2026-09-25): an agent CLI behind its release, and a newer
-   SprintEngine Studio. The same corner counter, and the same count follows the
+   BuildDog. The same corner counter, and the same count follows the
    person in — onto General or Agents in the Settings nav, onto the machine's
    segment on the Agents switcher, and beside the CLI row's Update button (the
    badge entry, "In Settings"). Unlike news, opening Settings reads nothing: an

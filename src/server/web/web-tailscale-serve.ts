@@ -53,7 +53,7 @@ export type WebTailscaleServe = {
 export function checkTailscaleServePort(port: number): string | null {
   if (!Number.isInteger(port) || port < 1 || port > 65535) return '--tailscale-serve-port takes a port number.'
   if (SERVE_PORT_LADDER.includes(port))
-    return `--tailscale-serve-port ${port} is one of the ports Studio shares dev servers on. Pick another, such as 443.`
+    return `--tailscale-serve-port ${port} is one of the ports BuildDog shares dev servers on. Pick another, such as 443.`
   return null
 }
 
@@ -164,7 +164,7 @@ export async function serveWebOnTailnet(input: {
   if (use === null) throw new Error(describeServeDiagnostic('unavailable'))
   if (use.funnel)
     throw new Error(
-      `Tailscale funnel is on for HTTPS port ${servePort} of this machine, which would put Studio on the internet. ` +
+      `Tailscale funnel is on for HTTPS port ${servePort} of this machine, which would put BuildDog on the internet. ` +
         `Pick another port with --tailscale-serve-port, or turn funnel off with: tailscale funnel --https=${servePort} off`,
     )
   const current = use.rootLoopbackPort
@@ -198,7 +198,7 @@ export async function serveWebOnTailnet(input: {
       if (now !== null && (now.rootLoopbackPort !== localPort || now.others || now.funnel)) {
         if (readRecord(runDir)?.localPort === localPort) forgetRecord(runDir)
         if (now.rootLoopbackPort === localPort)
-          input.log?.(`[web] tailscale serve on port ${servePort} carries more than Studio now; left on`)
+          input.log?.(`[web] tailscale serve on port ${servePort} carries more than BuildDog now; left on`)
         return
       }
       const result = await unshareServePort({ servePort }, input.deps)

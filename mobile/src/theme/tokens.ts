@@ -8,7 +8,7 @@
 // below AA for the 11–13px identifiers and meta the phone sets, so the muted and
 // subtle tiers here are one or two steps darker (lighter, in Dark) than the site's.
 //
-// Green is brand, not accent. `accentPrimary` keeps its name for the wordmark,
+// Green is brand, not accent. `accentPrimary` keeps its name for
 // the focus ring and the working mark; the primary action is `buttonBg`/`buttonInk`,
 // exactly the site's "Download now". Green fills only a control whose whole
 // point is "on" or "go": the composer's round send, which wears the accent on

@@ -8,7 +8,7 @@
   },
   "tier": "declarative",
   "name": "{{displayName}}",
-  "description": "{{displayName}}, an extension for SprintEngine Studio.",
+  "description": "{{displayName}}, an extension for BuildDog.",
   "contributes": {
     "skills": [{ "id": "word-budget", "path": "skills/word-budget" }],
     "mcpServers": [

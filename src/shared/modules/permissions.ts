@@ -27,7 +27,7 @@ export type CapabilityPermission = string
 // Plain, sentence-case descriptions for the approval: what the person allows.
 const PERMISSION_DESCRIPTIONS: Record<string, string> = {
   'workspace:read': 'See your workspaces, their folders, branches and remotes',
-  'workspace:operate': 'Make workspaces and put Studio’s skills in them',
+  'workspace:operate': 'Make workspaces and put BuildDog’s skills in them',
   'conversation:read': 'Read every chat on this machine, including what you and the agents wrote (broad)',
   'backlog:read': 'Read Backlog items',
   'backlog:operate': 'Create Backlog items and change their status, triage, links and metadata',
@@ -130,11 +130,11 @@ function tierApprovalCopy(tier: ExtensionTier, permissions: readonly string[]): 
     case 'content':
       return 'It only carries content, and runs nothing.'
     case 'declarative':
-      return 'It adds commands, menu items and buttons to Studio that run Studio’s own actions. It runs no code of its own.'
+      return 'It adds commands, menu items and buttons to BuildDog that run BuildDog’s own actions. It runs no code of its own.'
     case 'ui':
-      return 'Its code runs isolated and can do only what you allow below: it has no network of its own, and everything else goes through Studio, which checks every call.'
+      return 'Its code runs isolated and can do only what you allow below: it has no network of its own, and everything else goes through BuildDog, which checks every call.'
     case 'worker':
-      return 'Its code runs on this machine with full access: your files, your programs, your network and your accounts. Studio checks the calls it makes into Studio against what you allow below; its own code is not limited.'
+      return 'Its code runs on this machine with full access: your files, your programs, your network and your accounts. BuildDog checks the calls it makes into BuildDog against what you allow below; its own code is not limited.'
   }
 }
 

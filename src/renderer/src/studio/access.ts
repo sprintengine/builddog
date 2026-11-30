@@ -48,7 +48,8 @@ function commandId(): string {
 
 async function served() {
   const client = await windowStudioClient()
-  if (!client.supports(STUDIO_ACCESS_CAPABILITY)) throw new Error('This Studio does not say who may reach it.')
+  if (!client.supports(STUDIO_ACCESS_CAPABILITY))
+    throw new Error('This copy of BuildDog does not say who may reach it.')
   return client
 }
 

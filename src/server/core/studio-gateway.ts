@@ -305,8 +305,8 @@ export function createStudioGateway(core: StudioCore, options: StudioGatewayOpti
       void writeDiagnosticLog({
         level: 'warning',
         source: 'workspace',
-        title: 'Studio MCP gateway',
-        message: 'Studio MCP gateway',
+        title: 'BuildDog MCP gateway',
+        message: 'BuildDog MCP gateway',
         details,
       })
     },
@@ -340,7 +340,7 @@ export function createStudioGateway(core: StudioCore, options: StudioGatewayOpti
         args: { toolset: entry.toolset, tools: entry.tools },
         result: entry.ok
           ? toolSuccess({ ok: true })
-          : toolError(entry.code ?? 'refused', 'The Studio RPC request was not carried out.'),
+          : toolError(entry.code ?? 'refused', 'The BuildDog RPC request was not carried out.'),
       }),
     // The person hears once when an app first gives agents tools under a name
     // (decisions R82): the pairing tick was the consent, this is the notice.

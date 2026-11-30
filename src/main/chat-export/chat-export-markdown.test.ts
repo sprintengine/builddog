@@ -45,7 +45,7 @@ test('the document opens with its title, the facts and where it came from', () =
         '**Project:** acme-app  ',
         '**Agent:** Claude Code · claude-sonnet-4-5  ',
         '**Date:** 20 Oct 2026, 09:12–09:13  ',
-        '*Exported from SprintEngine Studio on 20 Oct 2026, 11:00*',
+        '*Exported from BuildDog on 20 Oct 2026, 11:00*',
       ].join('\n'),
     ),
     markdown.slice(0, 400),

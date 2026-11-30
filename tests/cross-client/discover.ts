@@ -20,7 +20,7 @@ export async function discoveredThere(
   expect: { git: boolean },
 ): Promise<void> {
   if (!client.supports(STUDIO_WORKSPACES_CAPABILITY))
-    throw new Error(`${who}: the Studio does not serve ${STUDIO_WORKSPACES_CAPABILITY}`)
+    throw new Error(`${who}: that copy of BuildDog does not serve ${STUDIO_WORKSPACES_CAPABILITY}`)
   const { clis } = await client.request('cliRuntimes.list', {})
   if (!clis.some((row) => row.id === CLI))
     throw new Error(`${who}: cliRuntimes.list does not name ${CLI} (${clis.map((row) => row.id).join(', ')})`)

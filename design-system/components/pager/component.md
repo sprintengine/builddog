@@ -109,7 +109,7 @@ changed.
 ## Accessibility
 
 - The root is `<nav>` with a required `aria-label` naming what is being paged
-  ("Plugins in SprintEngine Studio"), so a page with several lists does not
+  ("Plugins in BuildDog"), so a page with several lists does not
   present several identical "pagination" landmarks.
 - Page numbers are `<button>`s; the current one carries `aria-current="page"`
   and every one carries an `aria-label` ("Page 3") so the number is not read

@@ -49,7 +49,7 @@ export function extensionIdProblem(id: string): string | null {
     return 'Use lowercase letters, digits and hyphens, starting with a letter or digit.'
   }
   if (id.startsWith('studio-') || id.startsWith('sprintengine-')) {
-    return `Ids starting "studio-" or "sprintengine-" are Studio’s own; choose another name.`
+    return `Ids starting "studio-" or "sprintengine-" are BuildDog’s own; choose another name.`
   }
   return null
 }
@@ -79,7 +79,7 @@ export function extensionBriefMarkdown(id: string, request: string): string {
     '',
     quoted || '> -',
     '',
-    '## What it needs from Studio',
+    '## What it needs from BuildDog',
     '',
     '- Which surface: a panel, a door in the Extensions drawer, a top-bar control, a',
     '  command, a Backlog or Files action, an MCP tool, a scheduled agent, a chat it',

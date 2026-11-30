@@ -192,7 +192,7 @@ export function createAgentStateService(options: AgentStateServiceOptions) {
       // here; without it there is no socket there to point a hook at.
       warn(
         'Agent-state hook not installed',
-        `The Studio server in WSL was not running when ${cli} launched, so its hook could not be written. It is tried again on the next launch.`,
+        `The BuildDog server in WSL was not running when ${cli} launched, so its hook could not be written. It is tried again on the next launch.`,
       )
       return
     }

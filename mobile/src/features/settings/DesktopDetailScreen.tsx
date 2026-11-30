@@ -115,7 +115,7 @@ export function DesktopDetailScreen({
           <Field label={copy.phone.settings.desktopDetailScreen.endpoint} mono value={session.baseUrl} />
           <Field label={copy.phone.settings.desktopDetailScreen.thisPhone} mono value={session.deviceId} />
           <Field label={copy.phone.settings.desktopDetailScreen.lastSeen} value={formatTimestamp(session.lastSeenAt ?? session.pairedAt)} />
-          <Field label={copy.phone.settings.desktopDetailScreen.protocol} value={`Studio ${STUDIO_PROTOCOL_VERSION} · ${describeScopes(scopes)}`} />
+          <Field label={copy.phone.settings.desktopDetailScreen.protocol} value={`BuildDog ${STUDIO_PROTOCOL_VERSION} · ${describeScopes(scopes)}`} />
           <Field label={copy.phone.settings.desktopDetailScreen.transport} value={describeTransport(session)} />
           <Field label={copy.phone.settings.desktopDetailScreen.storage} value="Encrypted on this device" />
         </Card>

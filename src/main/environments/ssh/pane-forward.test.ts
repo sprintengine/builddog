@@ -96,7 +96,7 @@ test('without its credential, nothing goes through: 407, for CONNECT and plain r
       `CONNECT localhost:${echoPort} HTTP/1.1\r\nHost: localhost:${echoPort}\r\n\r\n`,
     )
     assert.match(connectAnswer, /^HTTP\/1\.1 407 /u)
-    assert.match(connectAnswer, /Proxy-Authenticate: Basic realm="SprintEngine Studio: build-box"/u)
+    assert.match(connectAnswer, /Proxy-Authenticate: Basic realm="BuildDog: build-box"/u)
     const wrong = await raw(
       port,
       `GET http://localhost:${sitePort}/ HTTP/1.1\r\nHost: localhost\r\nProxy-Authorization: Basic ${Buffer.from('studio:guess').toString('base64')}\r\n\r\n`,

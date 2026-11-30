@@ -195,7 +195,7 @@ export async function installPluginDirectory(
   if (!standing && (await exists(destination))) {
     return {
       ok: false,
-      message: `${destination} already exists and was not written by SprintEngine, so ${options.pluginId} was not installed.`,
+      message: `${destination} already exists and was not written by BuildDog, so ${options.pluginId} was not installed.`,
     }
   }
 

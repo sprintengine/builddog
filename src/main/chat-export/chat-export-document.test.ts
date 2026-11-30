@@ -52,7 +52,7 @@ test('the header names the chat, its project, its agent and model, and when it r
   assert.equal(document.model, 'claude-sonnet-4-5')
   assert.equal(document.startedAt, Date.UTC(2026, 9, 20, 9, 12, 1))
   assert.equal(document.endedAt, Date.UTC(2026, 9, 20, 9, 13, 15))
-  assert.equal(document.generator, 'SprintEngine Studio')
+  assert.equal(document.generator, 'BuildDog')
 })
 
 test('the messages are the two from the person and the two replies, in order', () => {

@@ -62,7 +62,7 @@ export type StudioWebTabHandlerOptions = {
 
 const unserved = (method: Method): Refused => ({
   ok: false,
-  error: { code: 'unavailable', message: `This Studio runs no web listener, so it does not serve ${method}.` },
+  error: { code: 'unavailable', message: `This BuildDog runs no web listener, so it does not serve ${method}.` },
 })
 
 function ok<T>(result: T): { ok: true; result: T } {

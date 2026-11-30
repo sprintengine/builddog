@@ -8,6 +8,7 @@ import { avoidHyprlandColorManagerCrash } from './hyprland-color-manager'
 import { clearStaleGpuCaches } from './gpu-cache'
 import { ensureGuiLocale } from './gui-locale'
 import { REMOVE_INTEGRATIONS_FLAG } from '../shared/integration-removal'
+import { STUDIO_PRODUCT_NAME } from '../shared/product-identity'
 import { buildStamp } from 'virtual:sprintengine-build-stamp'
 import { COMPILE_CACHE_PRUNE_DELAY_MS, compileCacheBuildKey, enableMainCompileCache } from './compile-cache'
 import { guardIpcSenders } from './ipc/ipc-sender-guard'
@@ -73,7 +74,7 @@ installStudioPlatform(createElectronPlatform({ app, safeStorage, BrowserWindow, 
 const headlessRemoval = process.argv.includes(REMOVE_INTEGRATIONS_FLAG)
 
 if (!claimAppInstance(app)) {
-  if (headlessRemoval) process.stdout.write('failed\tremoval\tSprintEngine Studio is running. Quit it first.\n')
+  if (headlessRemoval) process.stdout.write(`failed\tremoval\t${STUDIO_PRODUCT_NAME} is running. Quit it first.\n`)
   // `exit`, not `quit`: nothing has been built, so there is nothing for the
   // quit path to shut down, and no window may flash up on the way out.
   app.exit(headlessRemoval ? 4 : 0)

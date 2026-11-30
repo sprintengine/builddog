@@ -9,6 +9,7 @@
 /* Begin PBXBuildFile section */
 		13B07FBF1A68108700A75B9A /* Images.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 13B07FB51A68108700A75B9A /* Images.xcassets */; };
 		3E461D99554A48A4959DE609 /* SplashScreen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = AA286B85B6C04FC6940260E9 /* SplashScreen.storyboard */; };
+		5A1F0C0DE0B5D06000000002 /* YoungSerif-Regular.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 5A1F0C0DE0B5D06000000001 /* YoungSerif-Regular.ttf */; };
 		970DB0761895E18766A6D6C8 /* libPods-SprintEngine.a in Frameworks */ = {isa = PBXBuildFile; fileRef = B241EA5203D4F3AE0BD6417C /* libPods-SprintEngine.a */; };
 		BB2F792D24A3F905000567C9 /* Expo.plist in Resources */ = {isa = PBXBuildFile; fileRef = BB2F792C24A3F905000567C9 /* Expo.plist */; };
 		C1991115BBBCB8A990C20AAA /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 5187BA02BE24CC7C35154C21 /* PrivacyInfo.xcprivacy */; };
@@ -24,6 +25,7 @@
 		6247E0343F1E2AF7CA01CD25 /* Pods-SprintEngine.debug.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-SprintEngine.debug.xcconfig"; path = "Target Support Files/Pods-SprintEngine/Pods-SprintEngine.debug.xcconfig"; sourceTree = "<group>"; };
 		64428121C4B8DF8C52D39534 /* ExpoModulesProvider.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = ExpoModulesProvider.swift; path = "Pods/Target Support Files/Pods-SprintEngine/ExpoModulesProvider.swift"; sourceTree = "<group>"; };
 		AA286B85B6C04FC6940260E9 /* SplashScreen.storyboard */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = file.storyboard; name = SplashScreen.storyboard; path = SprintEngine/SplashScreen.storyboard; sourceTree = "<group>"; };
+		5A1F0C0DE0B5D06000000001 /* YoungSerif-Regular.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; name = "YoungSerif-Regular.ttf"; path = "SprintEngine/YoungSerif-Regular.ttf"; sourceTree = "<group>"; };
 		B241EA5203D4F3AE0BD6417C /* libPods-SprintEngine.a */ = {isa = PBXFileReference; explicitFileType = archive.ar; includeInIndex = 0; path = "libPods-SprintEngine.a"; sourceTree = BUILT_PRODUCTS_DIR; };
 		B8A8CD98662F5602AC9E89EF /* Pods-SprintEngine.release.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-SprintEngine.release.xcconfig"; path = "Target Support Files/Pods-SprintEngine/Pods-SprintEngine.release.xcconfig"; sourceTree = "<group>"; };
 		BB2F792C24A3F905000567C9 /* Expo.plist */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.plist.xml; path = Expo.plist; sourceTree = "<group>"; };
@@ -70,6 +72,7 @@
 				13B07FB51A68108700A75B9A /* Images.xcassets */,
 				13B07FB61A68108700A75B9A /* Info.plist */,
 				AA286B85B6C04FC6940260E9 /* SplashScreen.storyboard */,
+				5A1F0C0DE0B5D06000000001 /* YoungSerif-Regular.ttf */,
 				5187BA02BE24CC7C35154C21 /* PrivacyInfo.xcprivacy */,
 			);
 			name = SprintEngine;
@@ -195,6 +198,7 @@
 				BB2F792D24A3F905000567C9 /* Expo.plist in Resources */,
 				13B07FBF1A68108700A75B9A /* Images.xcassets in Resources */,
 				3E461D99554A48A4959DE609 /* SplashScreen.storyboard in Resources */,
+				5A1F0C0DE0B5D06000000002 /* YoungSerif-Regular.ttf in Resources */,
 				C1991115BBBCB8A990C20AAA /* PrivacyInfo.xcprivacy in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;

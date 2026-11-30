@@ -127,7 +127,7 @@ test('news for an idle chat goes at once, as one Studio message', async () => {
   tell(wake(234, [{ kind: 'behind' }]))
   await settle()
   assert.equal(sent.length, 1)
-  assert.match(sent[0].text, /^\[SprintEngine Studio\] Pull request #234 is behind main/)
+  assert.match(sent[0].text, /^\[BuildDog\] Pull request #234 is behind main/)
   assert.match(sent[0].commandId, /^pull-request-watch:/)
   assert.deepEqual(untold.chats(), [], 'told, nothing is left to tell')
 })

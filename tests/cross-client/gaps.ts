@@ -45,9 +45,9 @@ export const SCENARIO_WORDS: Record<ScenarioId, string> = {
   unreachable:
     'the phone and a paired desktop cannot reach it: no method lists or tickets it, and no path through the desktop serves it',
   list: 'a chat is listed at its address with what its row draws; a star and a settle asked by one client read back in every list',
-  open: 'a chat is opened by its link: the client finds the Studio the link names, the chat in its list, and reads it',
+  open: 'a chat is opened by its link: the client finds the BuildDog the link names, the chat in its list, and reads it',
   discover:
-    'the CLIs it runs, a project’s checkout and what a chat there can use are answered by the Studio on the machine, to a window and to an agent there',
+    'the CLIs it runs, a project’s checkout and what a chat there can use are answered by BuildDog on the machine, to a window and to an agent there',
 }
 
 /** Which rows each client is held to. A read-only embed is not asked to write. */
@@ -90,13 +90,13 @@ export type KnownGap = { reason: string; closedBy: string; expect: RegExp }
 export const KNOWN_GAPS: Partial<Record<`${ClientId}:${ScenarioId}`, KnownGap>> = {
   'peer:create': {
     reason:
-      'a paired desktop’s window starts a chat by naming a CLI (conversation.create on the Studio protocol, /tailnet/v1/studio), and the fake provider has none; the request is sent and must be refused as it is today',
+      'a paired desktop’s window starts a chat by naming a CLI (conversation.create on the BuildDog protocol, /tailnet/v1/studio), and the fake provider has none; the request is sent and must be refused as it is today',
     closedBy: 'a contract that starts a chat by provider as well as by CLI, or a fake CLI runtime in the gate',
     expect: /does not run as a chat/u,
   },
   'phone:create': {
     reason:
-      'the phone starts a chat by naming a CLI (conversation.create on the Studio protocol, /tailnet/v1/studio), and the fake provider has none; the request is sent and must be refused as it is today',
+      'the phone starts a chat by naming a CLI (conversation.create on the BuildDog protocol, /tailnet/v1/studio), and the fake provider has none; the request is sent and must be refused as it is today',
     closedBy: 'a contract that starts a chat by provider as well as by CLI, or a fake CLI runtime in the gate',
     expect: /cannot run as a chat/u,
   },

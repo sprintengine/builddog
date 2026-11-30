@@ -147,7 +147,9 @@ function opening(path: string, error: unknown): Error {
       `SQLite could not read or write its files there, so it cannot use write-ahead logging (${errorText(error)})`,
       error,
     )
-  return new StudioDatabaseError(`Studio could not open its database at ${path}: ${errorText(error)}`, { cause: error })
+  return new StudioDatabaseError(`BuildDog could not open its database at ${path}: ${errorText(error)}`, {
+    cause: error,
+  })
 }
 
 /** An error a worker sent back, with SQLite's code on it as `node:sqlite` gives it. */

@@ -127,16 +127,16 @@ export function studioIncompatibility(
   client: StudioProtocolWindow,
 ): { compatibility: StudioIncompatibleFrame['compatibility']; message: string } | null {
   const compatibility = studioCompatibility(server, client)
-  const studio = server.version ? `This Studio (${server.version})` : 'This Studio'
+  const studio = server.version ? `This BuildDog (${server.version})` : 'This BuildDog'
   if (compatibility === 'client-outdated')
     return {
       compatibility,
-      message: `${studio} needs Studio protocol ${server.minProtocolVersion} or newer, and this app speaks ${client.protocolVersion}. Update this app.`,
+      message: `${studio} needs BuildDog protocol ${server.minProtocolVersion} or newer, and this app speaks ${client.protocolVersion}. Update this app.`,
     }
   if (compatibility === 'server-outdated')
     return {
       compatibility,
-      message: `${studio} speaks Studio protocol ${server.protocolVersion}, and this app needs ${client.minProtocolVersion} or newer. Update the Studio.`,
+      message: `${studio} speaks BuildDog protocol ${server.protocolVersion}, and this app needs ${client.minProtocolVersion} or newer. Update that BuildDog.`,
     }
   return null
 }
@@ -234,7 +234,7 @@ export function parseStudioIncompatibleFrame(
     protocolVersion: value.protocolVersion,
     minProtocolVersion: value.minProtocolVersion,
     server: {
-      name: words(server.name, 120) ?? 'SprintEngine Studio',
+      name: words(server.name, 120) ?? 'BuildDog',
       version: words(server.version, STUDIO_UPDATE_MAX_VERSION) ?? update.serverVersion,
     },
     environment: {
@@ -251,7 +251,7 @@ export function parseStudioIncompatibleFrame(
         : value.compatibility === 'server-outdated'
           ? 'server-outdated'
           : 'client-outdated',
-    message: words(value.message) ?? 'This app and this Studio do not speak a protocol version in common.',
+    message: words(value.message) ?? 'This app and this BuildDog do not speak a protocol version in common.',
     update,
   }
 }

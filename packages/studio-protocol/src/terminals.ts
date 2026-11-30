@@ -634,7 +634,7 @@ function withSession<P extends object>(
 
 /** Why every terminal method and stream is an owner's. */
 export const STUDIO_TERMINALS_OWNER =
-  'A terminal is a shell on this machine: only Studio’s own windows and the owner’s credential reach it.'
+  'A terminal is a shell on this machine: only BuildDog’s own windows and the owner’s credential reach it.'
 
 const owners = {
   scope: null,

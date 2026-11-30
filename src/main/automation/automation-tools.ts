@@ -861,7 +861,7 @@ export function createAutomationTools(backends: AutomationBackends): McpToolRegi
       'Optionally selects the model, permission preset and connector, and isolates the agent in a ' +
       'git worktree. Success is confirmed by the agent terminal session registering with the main process. ' +
       'Called by an agent of this app, the caller is told when the launched agent finishes a turn, fails or ' +
-      'stops: a short notice from Studio arrives as a new message once the caller is idle (never in the ' +
+      'stops: a short notice from BuildDog arrives as a new message once the caller is idle (never in the ' +
       'middle of its turn), so there is no need to poll agent.status. That the agent waits on the person for ' +
       'an approval or an answer rides along with the next notice. The result\'s "notifyParent" says whether ' +
       'the caller will be told, and "notifyParentReason" why not. A worktree whose project installs its ' +
@@ -1446,7 +1446,7 @@ export function createAutomationTools(backends: AutomationBackends): McpToolRegi
     type: 'string',
     description:
       'Absolute path to the project folder. Optional — when omitted, the tool targets the project this agent ' +
-      'connection was launched from. Only needed when calling from outside a Studio-launched agent.',
+      'connection was launched from. Only needed when calling from outside a BuildDog-launched agent.',
   }
 
   const backlogList: McpToolRegistration = {

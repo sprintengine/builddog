@@ -263,7 +263,7 @@ export function migrate(connection: SyncConnection, migrations: readonly Migrati
     if (name !== row.name)
       throw new StudioDatabaseTooNewError(
         connection.path,
-        `its migration ${row.id} is "${row.name}", which this Studio calls "${name}"`,
+        `its migration ${row.id} is "${row.name}", which this BuildDog calls "${name}"`,
       )
   }
   const done = new Set(recorded.map((row) => row.id))
@@ -281,7 +281,7 @@ export function migrate(connection: SyncConnection, migrations: readonly Migrati
       })
     } catch (error) {
       throw new StudioDatabaseMigrationError(
-        `Studio could not bring its database at ${connection.path} up to date (migration ${migration.id} "${migration.name}" failed and was rolled back): ${errorText(error)}`,
+        `BuildDog could not bring its database at ${connection.path} up to date (migration ${migration.id} "${migration.name}" failed and was rolled back): ${errorText(error)}`,
         error,
       )
     }

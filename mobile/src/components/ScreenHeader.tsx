@@ -6,7 +6,7 @@ import { useThemedStyles } from "../theme/ThemeProvider";
 import { space, typography, type Theme, fontWeight } from "../theme/tokens";
 import { ChevronIcon, iconSize } from "./glyphs";
 import { IconButton } from "./IconButton";
-import { SprintEngineMonogram } from "./SprintEngineMonogram";
+import { BuildDogMark } from "./BuildDogMark";
 import { copy as appCopy } from "../../../src/shared/copy";
 
 interface ScreenHeaderProps {
@@ -20,7 +20,7 @@ interface ScreenHeaderProps {
   backLabel?: string;
   /** Header controls: the desktop picker, a create button. Keep it to two. */
   trailing?: ReactNode;
-  /** The "se" monogram in place of a title — the root screen that carries the brand. */
+  /** The dog mark in place of a title — the root screen that carries the brand. */
   monogram?: boolean;
   /**
    * A line under the title, for the chips a thread carries — the project, the
@@ -94,7 +94,7 @@ export function ScreenHeader({
             </View>
           ) : null}
           <View style={styles.copy}>
-            {monogram ? <SprintEngineMonogram /> : null}
+            {monogram ? <BuildDogMark /> : null}
             {eyebrow ? (
               <Text numberOfLines={1} style={styles.eyebrow}>
                 {eyebrow}

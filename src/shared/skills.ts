@@ -576,7 +576,7 @@ export const SKILL_UNLISTED_GROUP = 'Everything else'
 export const STUDIO_SKILL_SOURCE_REPO = 'sprintengine/studio-releases'
 export const STUDIO_SKILL_SOURCE_ID = `github:${STUDIO_SKILL_SOURCE_REPO}`
 /** What that source is CALLED: the product, not the repository path. */
-export const STUDIO_SKILL_SOURCE_NAME = 'SprintEngine Studio'
+export const STUDIO_SKILL_SOURCE_NAME = 'BuildDog'
 
 // Claude Code's own plugin marketplace, an always-present source since the
 // official-plugins ruling (2026-09-06). Its id is the one `addSource` would
@@ -1014,5 +1014,5 @@ export function sourceUpdateSkipMessage(
  */
 export function sourceUpdateCadenceLine(hasToken: boolean, transport: SkillRepoTransport = 'api'): string | null {
   if (transport === 'git' || hasToken) return null
-  return 'Without a GitHub token, Studio checks plugin sources for updates once a day instead of every hour.'
+  return 'Without a GitHub token, BuildDog checks plugin sources for updates once a day instead of every hour.'
 }

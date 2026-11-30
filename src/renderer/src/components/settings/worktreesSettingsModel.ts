@@ -276,7 +276,7 @@ function slotRow(
     lastUsedAt: entry?.lastUsedAt ?? slot.lastUsedAt,
     removal,
     keptBecause: foreign
-      ? 'Another SprintEngine Studio manages this pool.'
+      ? 'Another copy of BuildDog manages this pool.'
       : state === 'ready'
         ? null
         : state === 'held'
@@ -315,7 +315,7 @@ function otherRow(
     }
   }
   const keptBecause = entry.lockedByOther
-    ? 'It is locked by another Studio profile, or by hand.'
+    ? 'It is locked by another BuildDog profile, or by hand.'
     : chat && !chat.settled
       ? `The chat “${chat.title}” works in it.`
       : entry.changedPaths === null

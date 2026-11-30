@@ -105,7 +105,7 @@ function mainEntryLaunchView(
       status: 'killed',
       hasMainEntry,
       expectedToLoad: false,
-      message: `Studio switched it off: its kill list removed this version. ${standing.killed.reason}`,
+      message: `BuildDog switched it off: its kill list removed this version. ${standing.killed.reason}`,
     }
   }
   if (standing.signature === 'invalid') {

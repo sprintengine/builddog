@@ -178,7 +178,11 @@ export function createClientToolGateway(options: {
   function registration(definition: ClientToolDefinition): McpToolRegistration {
     const description = definition.builtIn
       ? definition.tool.description
-      : [`[From ${definition.title}, an app connected to Studio.]`, definition.description, definition.tool.description]
+      : [
+          `[From ${definition.title}, an app connected to BuildDog.]`,
+          definition.description,
+          definition.tool.description,
+        ]
           .filter(Boolean)
           .join(' ')
     return {

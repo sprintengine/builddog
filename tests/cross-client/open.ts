@@ -29,11 +29,11 @@ export async function openedByLink(who: string, studios: readonly ListReach[], l
   const parsed = parseChatLink(link)
   if (!parsed?.environmentId) throw new Error(`${who}: ${link} is not a chat link with an environment`)
   const studio = await studioOf(studios, parsed.environmentId)
-  if (!studio) throw new Error(`${who}: no Studio it reaches is environment ${parsed.environmentId}`)
+  if (!studio) throw new Error(`${who}: no copy of BuildDog it reaches is environment ${parsed.environmentId}`)
   await studio.ask(async (client) => {
     const { workspaces } = await client.request('workspaces.list', {})
     const row = workspaces.find((workspace) => workspace.id === parsed.chatId)
-    if (!row) throw new Error(`${who}: ${parsed.chatId} is not in the list of the Studio the link names`)
+    if (!row) throw new Error(`${who}: ${parsed.chatId} is not in the list of the BuildDog the link names`)
     const agentId = parsed.agentId ?? row.agentIds?.[0]
     if (!agentId) throw new Error(`${who}: the chat has no agent to open`)
     // Named by the chat and its agent, as a link names it: the Studio finds its folder.

@@ -67,7 +67,7 @@ export function createBrowserTabAutoCloseSetting(deps: {
       try {
         writeFileAtomicSync(path(), `${JSON.stringify({ afterHours: next })}\n`)
       } catch {
-        deps.log?.('The browser tab setting could not be saved; it applies until Studio quits.')
+        deps.log?.('The browser tab setting could not be saved; it applies until BuildDog quits.')
       }
     },
   }

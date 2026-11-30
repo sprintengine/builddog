@@ -43,7 +43,7 @@ import { agentDiscoveredThere, discoveredThere, type AgentToolCall } from './dis
 // client's edge, as the window's are. A chat is made where the machine keeps
 // it: New chat's record in the machine's own registry.
 
-export const SSH_TRANSPORT = 'Studio protocol (window client over the loopback route, SSH environment)'
+export const SSH_TRANSPORT = 'BuildDog protocol (window client over the loopback route, SSH environment)'
 
 const ok = okOf('ssh')
 

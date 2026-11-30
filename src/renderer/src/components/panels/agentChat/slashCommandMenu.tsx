@@ -13,7 +13,7 @@ const SOURCE_ORDER: Record<ConversationCommand['source'], number> = { app: 0, cl
 
 /** The quiet label at a row's trailing edge: where the command comes from. */
 export function commandSourceLabel(source: ConversationCommand['source'], cliLabel: string): string {
-  return source === 'app' ? 'Studio' : source === 'cli' ? cliLabel : source === 'custom' ? 'Custom' : 'Skill'
+  return source === 'app' ? 'BuildDog' : source === 'cli' ? cliLabel : source === 'custom' ? 'Custom' : 'Skill'
 }
 
 // Lower is better. A name (or an alias — `/cost` finds `usage`) beats any

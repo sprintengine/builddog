@@ -56,7 +56,7 @@ const HOP_BY_HOP = new Set([
   'transfer-encoding',
   'upgrade',
 ])
-const NOT_ALLOWED_PAGE = '<!doctype html><title>Preview</title><p>Open this preview from Studio.</p>\n'
+const NOT_ALLOWED_PAGE = '<!doctype html><title>Preview</title><p>Open this preview from BuildDog.</p>\n'
 
 export type PreviewProxyOptions = {
   /** Letters, digits, `-` and `_`: it names the preview's cookie. */

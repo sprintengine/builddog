@@ -84,9 +84,9 @@ const FAILURES_BEFORE_PAUSE = 2
 const PAUSE_MS = 10 * 60_000
 const MAX_PAUSE_MS = 80 * 60_000
 const IDENTITY = {
-  GIT_AUTHOR_NAME: 'SprintEngine Studio',
+  GIT_AUTHOR_NAME: 'BuildDog',
   GIT_AUTHOR_EMAIL: 'studio@example.com',
-  GIT_COMMITTER_NAME: 'SprintEngine Studio',
+  GIT_COMMITTER_NAME: 'BuildDog',
   GIT_COMMITTER_EMAIL: 'studio@example.com',
 }
 

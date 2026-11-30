@@ -131,7 +131,7 @@ function uploadStager(
 
     async function place(upload: StudioStagedUpload) {
       if (upload.purpose === 'attachment') {
-        if (!fileUploads) return refused('This Studio takes pictures only on a send.')
+        if (!fileUploads) return refused('This BuildDog takes pictures only on a send.')
         const spot = fileUploads.place(clientId, upload.name ?? 'file')
         await writeFile(spot.path, upload.bytes)
         return {

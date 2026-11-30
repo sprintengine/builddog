@@ -46,9 +46,9 @@ const CONNECTION_CODES: ReadonlySet<string> = new Set([
 ])
 
 // Words for a Studio older than what was asked of it, for a caller that cannot name it.
-const STUDIO_OLDER_THAN_APP = 'This Studio is older than this app and does not serve this. Update the Studio.'
+const STUDIO_OLDER_THAN_APP = 'This BuildDog is older than this app and does not serve this. Update that BuildDog.'
 const NO_COMMON_VERSION =
-  'This app and this Studio do not speak a Studio protocol version in common. Update whichever is older.'
+  'This app and this BuildDog do not speak a BuildDog protocol version in common. Update whichever is older.'
 
 /**
  * A failed ask, read once for every client: which kind of failure it is, and
@@ -61,9 +61,9 @@ export function presentStudioFailure(error: unknown): StudioFailure {
   if (!(error instanceof StudioError))
     return {
       kind: 'connection',
-      message: error instanceof Error && error.message ? error.message : 'Studio could not answer.',
+      message: error instanceof Error && error.message ? error.message : 'BuildDog could not answer.',
     }
-  const message = error.message || 'Studio could not answer.'
+  const message = error.message || 'BuildDog could not answer.'
   switch (error.code) {
     case 'unsupported_protocol_version': {
       const judged = error.studio ? studioIncompatibility(error.studio, STUDIO_PROTOCOL_WINDOW) : null

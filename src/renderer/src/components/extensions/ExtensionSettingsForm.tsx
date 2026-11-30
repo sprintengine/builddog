@@ -75,8 +75,8 @@ export function ExtensionSettingsForm({
     <SettingCard>
       {state.writable ? null : (
         <p className="px-4 pt-3 text-meta text-[color:var(--text-muted)]">
-          This connection isn’t allowed to read or change Studio’s settings, so each setting shows its default and can’t
-          be changed here.
+          This connection isn’t allowed to read or change BuildDog’s settings, so each setting shows its default and
+          can’t be changed here.
         </p>
       )}
       {settings.map((setting) => (

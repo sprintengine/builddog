@@ -10,11 +10,9 @@ remains the clear visual priority.
 **The chat plates are gone (owner ruling 2026-09-27).** A chat agent is the
 terminal agent's CLI driven as a chat, and its empty state now sits on the
 same plain ground a terminal does. The botanical chat plates, the
-`CreationBackdrop` component and its registry were removed with it. Only
-`backdrop-herbarium-dark-chat.jpg` stays, because the nightly splash
-(`src/renderer/splash.html`) paints it directly. The workspace plates have had
-no host since the New workspace hub was retired; they are kept for the next
-one, which brings its own loader.
+`CreationBackdrop` component and its registry were removed with it. The
+workspace plates have had no host since the New workspace hub was retired;
+they are kept for the next one, which brings its own loader.
 
 ## File convention
 
@@ -73,3 +71,10 @@ mark placed in front of it. It is generated, not painted: rerun
 `node scripts/brand/night-sky.js` to reproduce it byte for byte, and change its
 seed or palette there rather than editing the PNG. Being a PNG rather than a
 JPEG, it is outside the registry test's `.jpg` sets by construction.
+
+## The launch plates
+
+`splash-dawn-mountains.png` (stable) and `splash-night-sky.png` (nightly) are
+the two plates the launch splash (`src/renderer/splash.html`) paints. Both are
+generated, not painted: `node scripts/brand/dawn-mountains.js` and
+`node scripts/brand/night-sky.js` rewrite them byte for byte.

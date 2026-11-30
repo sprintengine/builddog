@@ -143,7 +143,7 @@ export function createDesktopServerHost(options: {
       void writeDiagnosticLog({
         level: 'error',
         source: 'workspace',
-        title: 'Studio server stopped',
+        title: 'BuildDog server stopped',
         message: state.reason,
         details: log.tail().slice(-40).join('\n'),
       }).catch(() => undefined)
@@ -192,13 +192,13 @@ export function createDesktopServerHost(options: {
     onServing: (listener) => supervisor.onReady(() => listener()),
     shellTransport: () => async () => {
       if ((await supervisor.whenReady(SHELL_CONNECT_WAIT_MS)) !== 'ready') {
-        throw new Error('Studio server is not running yet.')
+        throw new Error('BuildDog server is not running yet.')
       }
       const { port1, port2 } = new MessageChannelMain()
       const clientId = prefixedId('shell', 6)
       if (!supervisor.post({ t: 'attach-client', clientId, kind: 'shell' }, [port1])) {
         port2.close()
-        throw new Error('Studio server is restarting.')
+        throw new Error('BuildDog server is restarting.')
       }
       const { ticket } = await supervisor.call<ShellConnectResult>(SERVER_METHODS.shellConnect, { clientId })
       return messagePortTransport(port2, { token: ticket })
@@ -246,8 +246,8 @@ export function createDesktopServerHost(options: {
           const state = supervisor.state
           throw new Error(
             state.kind === 'failed'
-              ? `Studio server stopped, so this window cannot reach its chats. ${state.reason}`
-              : 'Studio server is not running yet, so this window cannot reach its chats yet.',
+              ? `BuildDog server stopped, so this window cannot reach its chats. ${state.reason}`
+              : 'BuildDog server is not running yet, so this window cannot reach its chats yet.',
           )
         }
         return supervisor.call<StudioWindowTicket>(SERVER_METHODS.windowTicket, request)

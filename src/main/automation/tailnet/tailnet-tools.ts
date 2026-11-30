@@ -222,7 +222,7 @@ export function createTailnetTools(options: {
       'read it off that screen; nothing on this machine reports it. Three wrong codes decline the request. The requesting machine collects its ' +
       'device token on its next poll. The scopes are NOT the ones the requester asked for — it cannot influence what ' +
       'approving it grants. An MCP client signing in with OAuth (a request with `oauth`) is refused here: it is ' +
-      'approved in the Studio window only, since an agent that could approve one could open its sign-in page and let ' +
+      'approved in the BuildDog window only, since an agent that could approve one could open its sign-in page and let ' +
       'itself in. Served only over the local socket.',
     inputSchema: {
       type: 'object',
@@ -298,7 +298,7 @@ export function createTailnetTools(options: {
     name: 'tailnet.list_peers',
     description:
       'List the machines on this tailnet, as Tailscale itself reports them, and which of them answer as a ' +
-      "SprintEngine Studio. Never a network scan. Works with this machine's own listener off — finding somewhere to " +
+      "BuildDog. Never a network scan. Works with this machine's own listener off — finding somewhere to " +
       'connect to does not require having opened your own door. Served only over the local socket.',
     inputSchema: { type: 'object', properties: {}, additionalProperties: false },
     handler: async () => {
