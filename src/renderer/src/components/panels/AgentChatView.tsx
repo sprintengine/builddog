@@ -470,6 +470,16 @@ export default function AgentChatView({ workspaceId, agentId, chat }: Props & { 
   return <RecordChatView workspaceId={workspaceId} agentId={agentId} environment={chat.environment} />
 }
 
+/**
+ * Whether a chat pane waits for its machine to list the chat, rather than
+ * saying it has no conversation: another machine's chat opened by its address
+ * before this desktop keeps a record of it (an SSH machine's or a WSL
+ * distribution's New chat a moment ago, until its copy arrives).
+ */
+export function waitsForItsList(input: { bound: boolean; machineName: string | null; kept: boolean }): boolean {
+  return !input.bound && input.machineName !== null && !input.kept
+}
+
 /** A chat whose record this window keeps, over its environment's transport (this window's own Studio's for null). */
 function RecordChatView({
   workspaceId,
@@ -477,12 +487,23 @@ function RecordChatView({
   environment,
 }: Props & { environment: PaneChat['environment'] }): React.JSX.Element {
   const transport = useEnvironmentConversationTransport(environment)
-  const view = <RecordChat workspaceId={workspaceId} agentId={agentId} />
+  const view = <RecordChat workspaceId={workspaceId} agentId={agentId} machineName={environment?.name ?? null} />
   return transport ? <ConversationTransportProvider value={transport}>{view}</ConversationTransportProvider> : view
 }
 
-function RecordChat({ workspaceId, agentId }: Props) {
+function RecordChat({ workspaceId, agentId, machineName }: Props & { machineName: string | null }) {
   const binding = useLocalChatBinding(workspaceId, agentId)
+  // Another machine's chat opened by its address before this desktop's copy
+  // of it is listed (a New chat there, a moment ago): waiting, not an error.
+  const kept = useWorkspaceStore((state) => state.workspaces.some((workspace) => workspace.id === workspaceId))
+  if (waitsForItsList({ bound: binding !== null, machineName, kept }))
+    return (
+      <ChatShell>
+        <p className="mx-3 my-2 text-meta text-[color:var(--text-muted)]" role="status">
+          {appCopy.panels.agentChatView.waitingForMachineToList(machineName)}
+        </p>
+      </ChatShell>
+    )
   if (!binding)
     return (
       <ChatShell>

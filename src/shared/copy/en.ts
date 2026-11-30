@@ -1512,6 +1512,7 @@ export const en = {
       noLongerListsThisSubagent: (machineName: unknown) => `${machineName} no longer lists this subagent.`,
       systemSettingsDidNotOpen: 'System Settings did not open',
       thisAgentHasNoConversation: 'This agent has no conversation provider selected.',
+      waitingForMachineToList: (machineName: unknown) => `Waiting for ${machineName} to list this chat…`,
       providerCheckFailed: 'Provider check failed.',
       turnFailed: (label: unknown) => `${label} turn failed`,
       couldNotStart: (label: unknown) => `${label} could not start`,
