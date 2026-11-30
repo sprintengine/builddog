@@ -1,5 +1,6 @@
 import type { ExecutionHostId } from '../../../../../shared/execution-host'
 import { workspaceProjectRootOf } from '../../../../../shared/worktree-paths'
+import { isMachinePath } from '../../../../../shared/machine-paths'
 import { isProjectlessChatsRoot } from '../../../../../shared/projectless-chats'
 import type { WorkspaceId, WorkspaceWorktree } from '../../../../../shared/workspace'
 import type { NewChatWorktreeResult, PendingNewChatWorktree } from '../../../utils/newChatWorktree'
@@ -83,6 +84,8 @@ export type NewChatConfirmHost = {
   /** A use of the project, which the project pickers order by (shared/project-frecency.ts). */
   recordProjectUse: (folderPath: string) => void
   closePanel: () => void
+  /** Say why nothing started: the folder is another machine's (an SSH machine's `ssh://…`). */
+  refuseElsewhere: (folderPath: string) => void
 }
 
 /** Answers the chat it created, or null when it created none (each refusal says why). */
@@ -91,6 +94,15 @@ export async function confirmNewChatWith(
   request: NewChatConfirmRequest,
 ): Promise<WorkspaceId | null> {
   const { confirm, scopedFolder, startupPrompt, extension, startupImages, startupFiles, background } = request
+  // A folder on an SSH machine is that machine's: a chat there is created
+  // there, by its address, from New chat with that machine picked. This
+  // computer never keeps a record of one, which nothing would run (no row,
+  // sends refused, a terminal in a folder not on this disk). The door stays
+  // open with the draft.
+  if (!extension && scopedFolder && isMachinePath(scopedFolder)) {
+    host.refuseElsewhere(scopedFolder)
+    return null
+  }
   // No project — picked, or none chosen at all — is still somewhere: a folder
   // of the chat's own, made now, so an agent never starts in whatever
   // directory the app itself happens to run from. There is no repository

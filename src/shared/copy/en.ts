@@ -6799,6 +6799,9 @@ export const en = {
         `${machine} lists no agent in this chat that a pane here can follow; open it on ${machine}.`,
       theSoloLayoutTemplateIs2: 'The Solo layout template is missing.',
       couldNotStartAChat: (machineName: unknown) => `Could not start a chat on ${machineName}`,
+      chatNotStarted: 'Chat not started',
+      thatFolderIsOnAnSshMachine:
+        'That folder is on an SSH machine. Connect it in Settings ▸ Machines, then pick it in New chat.',
       startedOnButNoPane: (machineName: unknown) => `Started on ${machineName}, but no pane could open`,
       theSoloLayoutTemplateIs3: (title: unknown) =>
         `The Solo layout template is missing. Find "${title}" under Remote in the sidebar.`,

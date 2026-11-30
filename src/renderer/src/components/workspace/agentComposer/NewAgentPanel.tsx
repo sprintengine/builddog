@@ -908,6 +908,11 @@ export default function NewAgentPanel({
             )
           : null
       if (twin && onSelectProject && twin.path !== workspaceRoot) onSelectProject(twin.path)
+      // A project that is another machine's (an SSH machine's `ssh://…`, the
+      // door opened from one of its chats) is not one of this computer's:
+      // with no clone of it here, This device starts a chat of no project, as
+      // a machine without the project does, never one in that machine's folder.
+      else if (!twin && farFolderOf(scopeFolder)) onStartWithoutProject?.()
       setRemoteTarget(null)
       return
     }
@@ -1007,6 +1012,28 @@ export default function NewAgentPanel({
   }
   const pickRemoteMachineRef = React.useRef(pickRemoteMachine)
   pickRemoteMachineRef.current = pickRemoteMachine
+  // A project carries the machine it is on. One of another machine's picked
+  // after the door opened (its row in the project list here) moves the chat to
+  // that machine, in that folder, as the door opened on one does above; the
+  // launch is then that machine's `conversation.create`. Keyed on the folder
+  // changing, so This device picked over it is not undone while the host
+  // rescopes the door.
+  const scopeFolderSeenRef = React.useRef(scopeFolder)
+  React.useEffect(() => {
+    if (scopeFolderSeenRef.current === scopeFolder) return
+    const far = farFolderOf(scopeFolder)
+    const entry = far
+      ? environments.find(
+          (candidate) => !environmentOnThisComputer(candidate) && environmentRouteOf(candidate) === far.route,
+        )
+      : undefined
+    // A machine not listed yet is waited for, as on opening.
+    if (far && !entry && environments.length === 0) return
+    scopeFolderSeenRef.current = scopeFolder
+    if (!far || !entry || !remoteSelectable || (chatOnly && !remoteSchedulable)) return
+    seededFolderRef.current = far
+    pickRemoteMachineRef.current({ route: far.route, name: entry.displayName }, undefined, false)
+  }, [scopeFolder, remoteSelectable, chatOnly, remoteSchedulable, environments])
   // The picked project's checkout facts (checkout-and-branch-on-remote-create),
   // read over `workspace.checkout` the moment a project is chosen — keyed on
   // the machine and the project, so a re-pick re-reads and a browse settling

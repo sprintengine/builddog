@@ -356,6 +356,8 @@ test('NewAgentPanel', async () => {
       closed: () => number
       text: () => string
       find: (predicate: (el: HTMLElement) => boolean) => HTMLElement | undefined
+      /** The same panel given new props, as its host re-renders it (a project picked, say). */
+      rerender: (next: Record<string, unknown>) => Promise<void>
     }
 
     const render = async (props: Record<string, unknown> = {}): Promise<Harness> => {
@@ -364,7 +366,8 @@ test('NewAgentPanel', async () => {
       const root = createRoot(container)
       const launches: Array<Record<string, unknown>> = []
       let closes = 0
-      await act(async () => {
+      let given = props
+      const draw = () =>
         root.render(
           React.createElement(NewAgentPanel, {
             workspaceId: 'ws-1',
@@ -374,9 +377,11 @@ test('NewAgentPanel', async () => {
             onClose: () => {
               closes += 1
             },
-            ...props,
+            ...given,
           } as never),
         )
+      await act(async () => {
+        draw()
       })
       // Let the preview IPC and the git-repo probe settle.
       await act(async () => {
@@ -395,6 +400,12 @@ test('NewAgentPanel', async () => {
         find: (predicate) =>
           [...container.querySelectorAll('button, span, p')].find((el) => predicate(el as HTMLElement)) as
             HTMLElement | undefined,
+        rerender: async (next) => {
+          given = { ...given, ...next }
+          await act(async () => {
+            draw()
+          })
+        },
       }
       liveViews.add(harness)
       return harness
@@ -1653,6 +1664,113 @@ test('NewAgentPanel', async () => {
         assert.ok(machineTrigger(view)?.textContent?.includes('Mini'), 'the machine is picked')
         assert.ok(buttonWithText(view.container, 'beta'), 'and the project, though there are two')
         view.unmount()
+      },
+    )
+
+    // An SSH machine to aim at, as Settings ▸ Machines lists one, for the checks below.
+    const withSshMachine = async (run: () => Promise<void>) => {
+      const api = (dom.window as unknown as { api: Record<string, unknown> }).api
+      const before = { enabled: api.sshMachinesEnabled, list: api.sshEnvironmentsList }
+      api.sshMachinesEnabled = true
+      api.sshEnvironmentsList = async () => [
+        { id: 'm1', label: 'dev@build-box', destination: 'dev@build-box', resolved: null, state: 'connected' },
+      ]
+      // No project of its own is open on the machine yet.
+      machineBrowse = () => ({
+        reachable: true,
+        unreachableReason: null,
+        unauthorized: false,
+        workspaces: [],
+        gaps: [],
+      })
+      try {
+        await run()
+      } finally {
+        api.sshMachinesEnabled = before.enabled
+        api.sshEnvironmentsList = before.list
+      }
+    }
+    const FAR_PROJECT = 'ssh://m1/home/dev/proj'
+    const folderThere = (view: Harness) =>
+      view.container.querySelector<HTMLInputElement>('input[aria-label^="Folder on"]')?.value
+
+    await check(
+      "an SSH machine's project picked in This device's list moves the chat to that machine, every time",
+      async () => {
+        seedStore()
+        resetRememberedMachineForTests()
+        await withSshMachine(async () => {
+          for (const round of [1, 2]) {
+            const remoteLaunches: Array<Record<string, unknown>> = []
+            const view = await remoteRender({
+              projectOptions: [
+                { path: '/proj', label: 'proj' },
+                { path: FAR_PROJECT, label: 'proj' },
+              ],
+              onLaunchRemote: async (launch: Record<string, unknown>) => {
+                remoteLaunches.push(launch)
+              },
+            })
+            await settle()
+            assert.equal(machineTrigger(view)?.textContent?.trim(), 'This device', `round ${round}: opens here`)
+            // The host scopes the door to the project picked in its list.
+            await view.rerender({ folderPath: FAR_PROJECT })
+            await settle()
+            await settle()
+            assert.equal(
+              machineTrigger(view)?.textContent?.trim(),
+              'dev@build-box',
+              `round ${round}: a project carries its machine`,
+            )
+            assert.equal(folderThere(view), '/home/dev/proj', `round ${round}: in its folder there`)
+            const textarea = composerField(view.container)
+            await act(async () => {
+              typeIntoComposer(textarea, 'fix the build')
+            })
+            await act(async () => {
+              textarea.dispatchEvent(
+                new dom.window.KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }),
+              )
+            })
+            await settle()
+            assert.equal(view.launches.length, 0, `round ${round}: nothing is started on this computer`)
+            assert.equal(remoteLaunches.length, 1, `round ${round}: it is created on that machine`)
+            assert.equal(remoteLaunches[0]?.route, 'ssh:m1')
+            assert.equal(remoteLaunches[0]?.folder, '/home/dev/proj')
+            view.unmount()
+          }
+        })
+      },
+    )
+
+    await check(
+      "This device picked over an SSH machine's project leaves that project: no chat here in another machine's folder",
+      async () => {
+        seedStore()
+        resetRememberedMachineForTests()
+        await withSshMachine(async () => {
+          let withoutProject = 0
+          const selected: string[] = []
+          const view = await remoteRender({
+            // New chat from one of that machine's chats is scoped to its project.
+            folderPath: FAR_PROJECT,
+            projectOptions: [{ path: FAR_PROJECT, label: 'proj' }],
+            onSelectProject: (path: string) => selected.push(path),
+            onStartWithoutProject: () => {
+              withoutProject += 1
+            },
+          })
+          await settle()
+          await settle()
+          assert.equal(machineTrigger(view)?.textContent?.trim(), 'dev@build-box', 'it opens on that machine')
+          await pickMachine(view, 'This device')
+          assert.equal(machineTrigger(view)?.textContent?.trim(), 'This device')
+          // As a machine without the project: a chat of no project here, not
+          // that machine's folder named on this one.
+          assert.equal(withoutProject, 1, 'the door leaves the other machine’s folder')
+          assert.deepEqual(selected, [], 'and picks no other project for the person')
+          view.unmount()
+        })
       },
     )
 

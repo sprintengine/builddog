@@ -77,7 +77,6 @@ import type {
   WorkspaceId,
   WorkspaceWindowId,
   WorkspaceWorktree,
-  WorkspaceEnvironmentRef,
 } from '../../../../shared/workspace'
 import { agentWorktreePaths, workspaceProjectRoot, worktreeIdFromPath } from '../../utils/workspaceWorktree'
 import { ensureSkillForAgent, skillsSpawnAgentPatch } from '../../utils/skillInvocation'
@@ -1504,8 +1503,6 @@ export default function WorkspaceManager() {
       // confirming, else the active workspace's when the folder is inherited
       // from it, else the distribution the folder lives in, else this machine.
       hostId?: ExecutionHostId | null
-      // The SSH machine it is on (phase 8): its folder is that machine's path.
-      environment?: WorkspaceEnvironmentRef | null
       // ⌘⏎ from New chat: created without coming to the front (newChatStay.ts).
       background?: boolean
     }): WorkspaceId | null => {
@@ -1519,12 +1516,11 @@ export default function WorkspaceManager() {
         return null
       }
       const targetFolderPath = opts.folderPath === undefined ? (activeWorkspace?.folderPath ?? null) : opts.folderPath
-      const hostId = opts.environment
-        ? null
-        : (opts.hostId ??
-          newChatHostRef.current ??
-          (opts.folderPath === undefined ? activeWorkspace?.hostId : null) ??
-          hostIdForFolder(targetFolderPath))
+      const hostId =
+        opts.hostId ??
+        newChatHostRef.current ??
+        (opts.folderPath === undefined ? activeWorkspace?.hostId : null) ??
+        hostIdForFolder(targetFolderPath)
       // The id is returned so a caller that must reach the agent it just seeded —
       // the Backlog handoff, which records the item ↔ agent link — can find it
       // without racing the mount. Every other caller ignores it.
@@ -1536,18 +1532,11 @@ export default function WorkspaceManager() {
         seedAgent: opts.seedAgent,
         ...(opts.worktree ? { worktree: opts.worktree } : {}),
         ...(hostId ? { hostId } : {}),
-        ...(opts.environment ? { environment: opts.environment } : {}),
         ...(opts.background ? { activate: false as const } : {}),
       })
       if (createdId && opts.background) {
         newChatStay.started(createdId)
         setStartingInBackgroundIds(newChatStay.starting())
-      }
-      // A remote machine's folder is not this computer's: nothing here to adopt.
-      if (opts.environment) {
-        closeSettingsOverlay()
-        setNotificationsOpen(false)
-        return createdId
       }
       // A real workspace root now exists — for a fresh profile this is the first
       // one — which is the earliest point an existing agent config can be
@@ -3909,6 +3898,12 @@ export default function WorkspaceManager() {
           void generatedWorkspaceTitleRequester().titleFromPrompt(workspaceId, prompt),
         recordProjectUse,
         closePanel: closeNewChatPanel,
+        refuseElsewhere: () =>
+          showToast({
+            tone: 'error',
+            title: appCopy.workspace.workspaceManager.chatNotStarted,
+            description: appCopy.workspace.workspaceManager.thatFolderIsOnAnSshMachine,
+          }),
       },
       {
         confirm,
