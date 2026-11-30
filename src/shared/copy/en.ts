@@ -3544,7 +3544,7 @@ export const en = {
       modelCount: (count: number) => (count === 1 ? '1 model' : `${count} models`),
       favouriteCount: (count: number) => (count === 1 ? '1 favourite' : `${count} favourites`),
       hiddenCount: (count: number) => `${count} hidden`,
-      needUpdateCount: (count: number) => `${count} need an update`,
+      needUpdateCount: (count: number) => (count === 1 ? '1 needs an update' : `${count} need an update`),
       refresh: 'Refresh',
       refreshing: 'Refreshing…',
       filter: 'Filter',

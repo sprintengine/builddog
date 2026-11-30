@@ -480,7 +480,7 @@ export function AgentClisSection({
                       {behind ? (
                         <>
                           {' '}
-                          <MicroChip className="font-mono">
+                          <MicroChip>
                             {appCopy.settings.agentClisSection.updateAvailableChip(advisory.latestVersion)}
                           </MicroChip>
                         </>

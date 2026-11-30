@@ -372,7 +372,7 @@ function ModelRow({
       <IconButton
         size="sm"
         aria-label={starred ? words.unstar(shownName) : words.star(shownName)}
-        pressed={starred}
+        aria-pressed={starred}
         onClick={onToggleStar}
         className={starred ? 'text-[color:var(--text-muted)]' : 'text-[color:var(--text-subtle)]'}
       >

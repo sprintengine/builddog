@@ -161,7 +161,7 @@ export function presentAgentFailure(
       return {
         kind: failure.kind,
         title: `${cli} needs an update`,
-        sentence: `${cli} needs an update for this. Update it in Settings ▸ Agents, then retry.`,
+        sentence: 'Update it in Settings ▸ Agents, then retry.',
         actions: ['update_cli', 'retry'],
       }
     case 'config_unreadable':

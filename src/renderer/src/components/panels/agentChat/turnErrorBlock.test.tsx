@@ -167,7 +167,8 @@ test('a CLI too old for the model says to update it, up front', () => {
   const html = renderToStaticMarkup(
     <TurnErrorBlock entry={failedTurn(failure)} chrome={chrome({ assistantName: 'Codex' })} />,
   )
-  expect(html).toContain('Codex needs an update for this. Update it in Settings ▸ Agents, then retry.')
+  expect(html).toContain('Codex needs an update')
+  expect(html).toContain('Update it in Settings ▸ Agents, then retry.')
   expect(html).not.toContain('Something went wrong')
 })
 
