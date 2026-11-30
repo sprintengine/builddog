@@ -3,6 +3,7 @@ import { useSyncExternalStore } from 'react'
 import { parseEnvironmentRoute } from '../../../../../../packages/studio-protocol/src/environment'
 import { environmentIdsOf } from '../../../../../shared/environment-keys'
 import { currentEnvironments, useEnvironments, watchEnvironments } from '../../../hooks/useEnvironments'
+import { chatViewOfWorkspace } from '../../../store/windowChatViews'
 import { useWorkspaceStore, workspaceRegistryReady } from '../../../store/workspaceStore'
 import { watchWindowStudioWelcome, windowStudioWelcome } from '../../../studio/windowStudioClient'
 import { WINDOW_STUDIO_ROUTE } from '../../../studio/environmentStudio'
@@ -77,9 +78,19 @@ export function useChatAddress(environment: ChatEnvironment, chatId: string): st
   return chatAddressIn(environment.id, chatId) ?? chatAddressOn(environment.route ?? null, chatId, ids)
 }
 
+/** `recordChatAddressOf` over this window's records, their paired tabs read off their views. */
+function recordChatAddressOfWindow(): RecordChatAddress {
+  const state = useWorkspaceStore.getState()
+  return recordChatAddressOf(
+    state.workspaces,
+    windowEnvironmentIds(),
+    (recordId) => chatViewOfWorkspace(state, recordId)?.layoutModel,
+  )
+}
+
 /** The address a window record's agent is at now (`recordChatAddressOf`); null while it cannot be known. */
 export function windowRecordChatAddress(recordId: string, agentId: string): string | null {
-  return recordChatAddressOf(useWorkspaceStore.getState().workspaces, windowEnvironmentIds())(recordId, agentId)
+  return recordChatAddressOfWindow()(recordId, agentId)
 }
 
 /**
@@ -108,7 +119,7 @@ export function followChatMemoryRekey(): () => void {
   // Nothing new is ever filed by record, so once all is moved this stops.
   const run = () => {
     if (stopped) return
-    const left = rekeyChatMemory(recordChatAddressOf(useWorkspaceStore.getState().workspaces, windowEnvironmentIds()))
+    const left = rekeyChatMemory(recordChatAddressOfWindow())
     if (!left) stop()
   }
   void workspaceRegistryReady.then(() => {

@@ -423,7 +423,7 @@ const DRAG_MIME_FOLDER = 'application/x-sprintengine-folder'
 /** The address of the chat a row of this window's records is (`recordChatAddressOf`); null while it is not known. */
 function addressOfRow(workspace: Workspace, environments: readonly EnvironmentEntry[]) {
   return parseChatAddress(
-    recordChatAddressOf([workspace], windowEnvironmentIdsOf(environments, null))(workspace.id, ''),
+    recordChatAddressOf([workspace], windowEnvironmentIdsOf(environments, null), () => undefined)(workspace.id, ''),
   )
 }
 

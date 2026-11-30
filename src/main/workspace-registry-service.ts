@@ -44,6 +44,7 @@ import {
 } from '../shared/workspace-registry'
 import { instantiateTemplateAgentIds } from '../shared/agent-ids'
 import {
+  EMPTY_CHAT_VIEW_LAYOUT,
   splitRecordArrangement,
   viewOfRecord,
   type ChatView,
@@ -502,7 +503,7 @@ export function createWorkspaceRegistryService(options: WorkspaceRegistryService
       file.revision + 1,
       existing?.fieldEditedAt ?? stampsForCreate(createdAt),
     )
-    const layoutModel = arrangement.layoutModel ?? EMPTY_LAYOUT
+    const layoutModel = arrangement.layoutModel ?? EMPTY_CHAT_VIEW_LAYOUT
     return { workspace, view: viewOfRecord(workspace, { ...arrangement, layoutModel }, createdAt, options.addressing) }
   }
 
@@ -854,7 +855,6 @@ function stampsForCreate(createdAt: number): WorkspaceRegistryFieldStamps {
 }
 
 /** The layout of a view made for a record that carried none: a window lays its chat out when it first shows it. */
-const EMPTY_LAYOUT: ChatView['layoutModel'] = { global: {}, layout: { type: 'row', children: [] } }
 
 // A record handed in under the template's id for an agent moves to the id that
 // agent took in this workspace, so it stays the agent behind that tab. A record

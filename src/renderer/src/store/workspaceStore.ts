@@ -3,7 +3,12 @@ import { create, type Mutate, type StoreApi, type UseBoundStore } from 'zustand'
 import { persist, type PersistStorage, type StorageValue } from 'zustand/middleware'
 import { immer } from 'zustand/middleware/immer'
 import type { IJsonModel } from 'flexlayout-react'
-import { splitRecordArrangement, viewOfRecord, type ChatViewKey } from '../../../shared/chat-views'
+import {
+  EMPTY_CHAT_VIEW_LAYOUT,
+  splitRecordArrangement,
+  viewOfRecord,
+  type ChatViewKey,
+} from '../../../shared/chat-views'
 import { dropViewsOfRemovedRecords, normalizeWindowChats } from '../../../shared/workspace-sync'
 import {
   chatViewOfWorkspace,
@@ -747,7 +752,7 @@ function legacyRegistryInWindow(legacy: LegacyRegistryFields): {
     workspaces.push(record as Workspace)
     const view = viewOfRecord(
       legacyWorkspace,
-      { ...arrangement, layoutModel: legacyWorkspace.layoutModel },
+      { ...arrangement, layoutModel: arrangement.layoutModel ?? EMPTY_CHAT_VIEW_LAYOUT },
       0,
       addressing,
     )
@@ -1290,7 +1295,8 @@ export const useWorkspaceStore: WorkspaceStoreHook = create<WorkspaceStore>()(
         // registry (always the authority) arrives.
         legacyRegistryOffer = {
           workspaces: legacyWorkspaces,
-          activeWorkspaceId: persistedActiveWorkspaceId ?? (state?.activeWorkspaceId ? (legacyWorkspaces[0]?.id ?? null) : null),
+          activeWorkspaceId:
+            persistedActiveWorkspaceId ?? (state?.activeWorkspaceId ? (legacyWorkspaces[0]?.id ?? null) : null),
           workspaceWindows: normalizedWindows.windows,
           primaryWorkspaceWindowId: normalizedWindows.primaryWorkspaceWindowId,
           workspaceRegistryEmptyState:

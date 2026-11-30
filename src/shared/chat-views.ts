@@ -60,6 +60,9 @@ export const RECORD_ARRANGEMENT_FIELDS = [
   'gitPanelState',
 ] as const
 
+/** The layout of a view made with none (a copy, a legacy record without one): the window fills it. */
+export const EMPTY_CHAT_VIEW_LAYOUT: IJsonModel = { global: {}, layout: { type: 'row', children: [] } }
+
 const WAITING_PREFIX = 'waiting:'
 
 /** The key of a view whose chat has no address yet. Never parses as an address. */
