@@ -578,32 +578,16 @@ test('New chat opens on the project an open worktree chat was cut from, never th
 })
 
 test("New chat over a paired machine's chat opens on that chat's project there", () => {
-  const remote = {
-    folderPath: null,
-    remoteOrigin: {
-      connectionId: 'conn-mac-mini',
-      machineName: 'mac-mini',
-      workspaceId: 'ws-project-seat',
-      workspaceName: 'app',
-      workspaceRoot: '/Users/dev/app',
-      sessionId: 'conversation:ws-chat-7:agent-1',
-    },
-  } as unknown as Workspace
-  // The chat's own id over there, read off its session, seats the pick.
+  // The chat in front, by its address: a paired desktop's chat there.
+  const remote = { route: 'tailnet:conn-mac-mini', chatId: 'ws-chat-7' }
+  // The chat's own id over there seats the pick.
   assert.deepEqual(newChatInheritedRemoteProject(undefined, null, remote), {
     connectionId: 'conn-mac-mini',
     workspaceId: 'ws-chat-7',
   })
-  // A row born before the session id was stamped falls back to its workspace.
-  const legacy = {
-    remoteOrigin: { ...remote.remoteOrigin!, sessionId: undefined },
-  } as unknown as Workspace
-  assert.deepEqual(newChatInheritedRemoteProject(undefined, null, legacy), {
-    connectionId: 'conn-mac-mini',
-    workspaceId: 'ws-project-seat',
-  })
-  // A local chat, a folder handed in on purpose, or a draft parked on a local project hand on nothing.
-  assert.equal(newChatInheritedRemoteProject(undefined, null, { folderPath: '/Users/dev/app' } as Workspace), null)
+  // A local chat, an SSH machine's, a folder handed in on purpose, or a draft parked on a local project hand on nothing.
+  assert.equal(newChatInheritedRemoteProject(undefined, null, { route: null, chatId: 'ws-1' }), null)
+  assert.equal(newChatInheritedRemoteProject(undefined, null, { route: 'ssh:box1', chatId: 'ws-1' }), null)
   assert.equal(newChatInheritedRemoteProject(null, null, remote), null)
   assert.equal(newChatInheritedRemoteProject('/Users/dev/site', null, remote), null)
   assert.equal(newChatInheritedRemoteProject(undefined, '/Users/dev/site', remote), null)

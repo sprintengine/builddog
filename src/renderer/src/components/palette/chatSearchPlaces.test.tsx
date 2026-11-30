@@ -77,7 +77,7 @@ test("a followed environment's chats are searched through its Studio, and a matc
   const opened: RemoteSessionOpenSpec[] = []
   const places = chatSearchPlaces({
     chats: () => new Map(),
-    records: () => [],
+    windows: () => ({ workspaces: [], chatViews: [] }),
     openEnvironmentChat: (spec) => (opened.push(spec), 'w-here'),
   })
   // This computer's Studio is asked first; the paired desktop after it.

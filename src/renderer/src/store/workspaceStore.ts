@@ -81,6 +81,7 @@ import {
   createWorkspacesSlice,
   getCurrentWorkspaceWindowIdForSlice,
   type SoloChatSeed,
+  type WorkspacesSlice,
   type WorkspacesSliceDependencies,
 } from './slices/workspacesSlice'
 import { createLayoutSlice, healRetiredRailLayout, stripRetiredRailTabsFromLayout } from './slices/layoutSlice'
@@ -282,6 +283,8 @@ export interface WorkspaceStore
   applyChatViewOpenedEvent: (apply: ChatViewOpenedApply) => void
   applyChatViewClosedEvent: (apply: ChatViewClosedApply) => void
   openWorkspaceInWindow: (windowId: WorkspaceWindowId, workspaceId: WorkspaceId) => Promise<boolean>
+  openChatInWindow: WorkspacesSlice['openChatInWindow']
+  closeChatInWindow: (workspaceId: WorkspaceId) => void
   forgetFolder: (folderPath: string) => void
   setWorkspaceHighlight: (id: WorkspaceId, highlight: Partial<WorkspaceHighlight>) => void
   clearWorkspaceHighlight: (id: WorkspaceId) => void

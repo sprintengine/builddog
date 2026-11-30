@@ -12,7 +12,7 @@ import { sortWorkspacesByUserMessage, workspaceLastUserMessageAt } from '../../u
 import { workspaceProjectRoot } from '../../utils/workspaceWorktree'
 import { deriveWorkspaceDisplayActivity, isLiveTerminal } from '../../hooks/useTerminalSessions'
 import type { Workspace } from '../../../../shared/workspace'
-import { remoteOriginChatWorkspaceId } from './remoteBand/remoteSessionsModel'
+import { pairedConnectionOf } from '../../studio/environmentStudio'
 import type { SessionGroup, SessionItem } from './topbar/SessionsPopover'
 import type { ConversationSessionStatus, ConversationSessionSummary } from '../../../../shared/conversation-runtime'
 import { copy } from '../../../../shared/copy'
@@ -538,10 +538,11 @@ export function newChatInheritedScope(
 export function newChatInheritedRemoteProject(
   explicit: string | null | undefined,
   parkedFolder: string | null | undefined,
-  active: Pick<Workspace, 'remoteOrigin'> | null | undefined,
+  /** The address of the chat in front: its route (null for this computer's) and its id there. */
+  active: { route: string | null; chatId: string } | null | undefined,
 ): { connectionId: string; workspaceId: string } | null {
   if (explicit !== undefined || parkedFolder) return null
-  const origin = active?.remoteOrigin
-  if (!origin) return null
-  return { connectionId: origin.connectionId, workspaceId: remoteOriginChatWorkspaceId(origin) }
+  const connectionId = pairedConnectionOf(active?.route ?? null)
+  if (!connectionId || !active) return null
+  return { connectionId, workspaceId: active.chatId }
 }

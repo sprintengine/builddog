@@ -1,13 +1,14 @@
 import { useMemo } from 'react'
 
 import type { ModuleEnablementOverrides } from '../../../../../shared/modules/manifest'
-import type { Workspace, WorkspaceMode } from '../../../../../shared/workspace'
+import type { WorkspaceMode } from '../../../../../shared/workspace'
+import { useWorkspaceStore } from '../../../store/workspaceStore'
 import { useEnvironments } from '../../../hooks/useEnvironments'
 import { reachedOverTailnet } from '../../../studio/environmentStudio'
 import { usePendingChatChanges, withPendingChatChanges } from '../../../studio/pendingChatChanges'
 import { isHiddenFromRail } from '../../../utils/workspaceVisibility'
 import { environmentIdOfRoute } from './environmentChatsNow'
-import { chatRecordsByAddress, environmentChatRows, type RemoteConversation } from './remoteSessionsModel'
+import { chatLayersByAddress, environmentChatRows, type RemoteConversation } from './remoteSessionsModel'
 import { useRemoteSessions } from './useRemoteSessions'
 
 /**
@@ -20,7 +21,6 @@ import { useRemoteSessions } from './useRemoteSessions'
  * say yet (`pendingChatChanges.ts`).
  */
 export function useEnvironmentChatRows(
-  workspaces: readonly Pick<Workspace, 'id' | 'environment' | 'remoteOrigin'>[],
   moduleOverrides: ModuleEnablementOverrides | undefined,
   /** The chats each environment has settled instead (Settings ▸ Settled chats). */
   settled = false,
@@ -28,18 +28,25 @@ export function useEnvironmentChatRows(
   const { sources, link } = useRemoteSessions()
   const environments = useEnvironments()
   const pending = usePendingChatChanges()
+  // Which layer of this desktop's windows shows each chat (`chatLayersByAddress`).
+  const workspaces = useWorkspaceStore((state) => state.workspaces)
+  const chatViews = useWorkspaceStore((state) => state.chatViews)
+  const ownEnvironmentId = useWorkspaceStore((state) => state.ownEnvironmentId)
   const rows = useMemo(
     () =>
       environmentChatRows({
         sources,
         environments,
-        records: chatRecordsByAddress(workspaces, environmentIdOfRoute(environments, sources)),
+        layers: chatLayersByAddress(
+          { workspaces, chatViews, ownEnvironmentId },
+          environmentIdOfRoute(environments, sources),
+        ),
         hiddenMode: (mode) => mode !== null && isHiddenFromRail({ mode: mode as WorkspaceMode }, moduleOverrides),
         onTailnet: link !== 'down',
         reachedOverTailnet,
         settled,
       }),
-    [sources, environments, workspaces, moduleOverrides, link, settled],
+    [sources, environments, workspaces, chatViews, ownEnvironmentId, moduleOverrides, link, settled],
   )
   return useMemo(() => withPendingChatChanges(rows, pending), [rows, pending])
 }

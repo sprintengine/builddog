@@ -469,7 +469,7 @@ test('one summary reads as the same work, from the same start, in this desktopâ€
         },
       ],
       environments: [],
-      records: new Map(),
+      layers: new Map(),
     })
     assert.ok(row, name)
     const remote = { working: row.activity === 'working', since: row.activity === 'working' ? row.since : undefined }

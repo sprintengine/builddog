@@ -13,6 +13,7 @@ import {
   type NodeMouseEvent,
 } from 'flexlayout-react'
 import { closeTerminal } from '../../studio/terminals'
+import { pairedConnectionOf } from '../../studio/environmentStudio'
 // combined.css carries the structural FlexLayout CSS — its theme variables
 // are scoped under `.flexlayout__theme_*` classes that we never apply. Our own
 // `.flexlayout__layout { --fl-*: var(--bg-*) }` block in
@@ -48,10 +49,10 @@ import type { EditorState, HighlightColor, Workspace } from '../../../../shared/
 import {
   NEW_AGENT_TAB_COMPONENT,
   consumePendingAgentFlash,
-  ensureStandInPane,
+  layoutHealedOwnChatTabs,
   layoutSeededFromAgents,
-  holdsMeshConversationPane,
   registerModel,
+  seedAgentTabs,
   removeGitConflictTab,
   unregisterModel,
 } from '../../utils/modelRegistry'
@@ -86,7 +87,8 @@ import { ChatExportMenuItems } from './ChatExportMenuItems'
 import { mountedChatViewFor } from '../panels/agentChat/mountedChatViews'
 import type { ChatExportAction } from '../../../../shared/chat-export'
 import { ModuleContributionBoundary } from '../../modules/ModuleContributionBoundary'
-import { remoteOriginPaneSpec, remotePaneTabLabel } from './remoteBand/remoteSessionsModel'
+import { remotePaneTabLabel } from './remoteBand/remoteSessionsModel'
+import { listedAgentsOfChat, useListedAgentsOfChat } from './remoteBand/listedChatAgents'
 import { shortMachineName } from '../remote/machineRowModel'
 import {
   ContextMenu,
@@ -479,11 +481,13 @@ function WorkspaceLayoutBody({
   // primitives so a write elsewhere on the workspace does not redraw the tabs.
   const paneChat = usePaneChat(workspaceId)
   const workspaceHostId = useWorkspaceStore((s) => s.workspaces.find((w) => w.id === workspaceId)?.hostId ?? null)
-  // What a stand-in for a paired machine's chat is: the chat its pane shows.
-  const workspaceRemoteOrigin = useWorkspaceStore(
-    (s) => s.workspaces.find((w) => w.id === workspaceId)?.remoteOrigin ?? null,
+  // Another machine's chat whose agents no record here keeps (a paired
+  // desktop's, opened by its address): its tabs are the agents its machine
+  // lists, never a blank New chat (`useListedAgentsOfChat` below).
+  const keepsNoAgents = useWorkspaceStore(
+    (s) => Object.keys(s.workspaces.find((w) => w.id === workspaceId)?.agents ?? {}).length === 0,
   )
-  const workspaceName = useWorkspaceStore((s) => s.workspaces.find((w) => w.id === workspaceId)?.name ?? '')
+  const opensOnListedAgents = paneChat.environment !== null && keepsNoAgents
   const workspaceMachineRef = useChatMachineRef(paneChat.environment, workspaceHostId)
   const workspaceMachineIdentity = useMachineIdentity(workspaceMachineRef)
   const workspaceMachineName = chatMachineName(paneChat.environment, workspaceHostId)
@@ -606,17 +610,32 @@ function WorkspaceLayoutBody({
     // is removed, before the parent unmounts this body. A view the registry
     // made with no tab and no window has laid out yet (a chat opened here
     // first, `chat_view.open`: its layout stamp is 0) is laid out with its
-    // record's agents, so it opens on its conversations; only a chat with no
-    // agent gets the New chat floor below. A layout a window emptied keeps
-    // that floor. A stand-in has its own floor, its chat's pane.
+    // record's agents, or for another machine's chat no record here keeps,
+    // the agents its machine lists, so it opens on its conversations; only a
+    // chat of this computer's with no agent gets the New chat floor below. A
+    // layout a window emptied keeps that floor.
+    //
+    // A view at a paired desktop's address from before chats opened by
+    // address holds panes following its own chat (an attached record's); each
+    // becomes that chat's agent tab (`layoutHealedOwnChatTabs`). Both are
+    // written back once; on the next mount there is nothing to do.
     const current = useWorkspaceStore.getState()
     const record = current.workspaces.find((workspace) => workspace.id === workspaceId)
-    const neverLaidOut = selectChatViewOfWorkspace(current, workspaceId)?.layoutEditedAt === 0
-    const seeded =
-      record && !record.remoteOrigin && neverLaidOut
-        ? layoutSeededFromAgents(layoutModel ?? EMPTY_LAYOUT_MODEL, record.agents ?? {})
+    const view = selectChatViewOfWorkspace(current, workspaceId)
+    const pairing = pairedConnectionOf(view?.route ?? null)
+    const healed =
+      view && pairing
+        ? layoutHealedOwnChatTabs(layoutModel ?? EMPTY_LAYOUT_MODEL, { connectionId: pairing, chatId: view.chatId })
         : null
-    seededLayoutRef.current = seeded
+    const agentsToSeed =
+      Object.keys(record?.agents ?? {}).length > 0 || !view?.route
+        ? (record?.agents ?? {})
+        : Object.fromEntries(listedAgentsOfChat(view.route, view.chatId).map((agent) => [agent.agentId, agent]))
+    const seeded =
+      view?.layoutEditedAt === 0
+        ? layoutSeededFromAgents(healed ?? layoutModel ?? EMPTY_LAYOUT_MODEL, agentsToSeed)
+        : null
+    seededLayoutRef.current = seeded ?? healed
     modelRef.current = Model.fromJson(seeded ?? layoutModel ?? EMPTY_LAYOUT_MODEL)
     // Applied to EVERY model, not just newly-built ones: a persisted layout
     // carries its own `global` block. The splitter's width and grab area are
@@ -1942,21 +1961,16 @@ function WorkspaceLayoutBody({
 
   const isEmpty = countOpenTabs(modelRef.current) === 0
 
-  // A stand-in for a chat on a paired machine holds that chat's pane, always
-  // (`ensureStandInPane`). Checked on every render rather than once at mount:
-  // a layout restored without the pane, a workspace focused by any path, and a
-  // pane removed while mounted all come back here. The effect runs on mount
-  // too, which takes the close off a pane saved before it was protected.
-  const standInPane = React.useMemo(
-    () =>
-      workspaceRemoteOrigin ? remoteOriginPaneSpec({ name: workspaceName, remoteOrigin: workspaceRemoteOrigin }) : null,
-    [workspaceName, workspaceRemoteOrigin],
-  )
-  const standInLacksPane =
-    standInPane !== null && modelRef.current !== null && !holdsMeshConversationPane(modelRef.current, standInPane)
+  // Another machine's chat no record here keeps opens on the agents its
+  // machine lists. They may be listed after it is first drawn (a chat just
+  // made there, or a list not read yet): a layout still with no tab takes
+  // them then, as the first mount would have.
+  const listedAgents = useListedAgentsOfChat(opensOnListedAgents ? paneChat.environment!.route : null, paneChat.chatId)
   useEffect(() => {
-    if (standInPane && modelRef.current) ensureStandInPane(modelRef.current, standInPane)
-  }, [standInPane, standInLacksPane])
+    const model = modelRef.current
+    if (!model || !opensOnListedAgents || countOpenTabs(model) > 0) return
+    seedAgentTabs(workspaceId, listedAgents)
+  }, [listedAgents, opensOnListedAgents, workspaceId])
 
   // An empty workspace lands on the New chat surface, not on a launcher page of
   // its own (2026-09-03). The tab the "+" opens IS that surface — same composer,
@@ -1970,13 +1984,13 @@ function WorkspaceLayoutBody({
   // The floor, not a one-shot: close the last tab and another opens, because a
   // workspace with no tabs has nothing to show and no way to start. The handler
   // is absent on background layers and outside standard workspaces, so neither
-  // gets a tab it never asked for. A stand-in's floor is its chat's pane, put
-  // back above, never a blank New chat.
+  // gets a tab it never asked for. Another machine's chat no record here
+  // keeps has its listed agents for a floor (above), never a blank New chat.
   const openNewAgentTabRef = useRef(onNewAgentTab)
   openNewAgentTabRef.current = onNewAgentTab
   // The handler's identity changes every render, so the effect watches whether
   // there is one rather than which one, and calls through the ref.
-  const canOpenNewAgentTab = Boolean(onNewAgentTab) && standInPane === null
+  const canOpenNewAgentTab = Boolean(onNewAgentTab) && !opensOnListedAgents
   useEffect(() => {
     if (!isEmpty || !canOpenNewAgentTab) return
     openNewAgentTabRef.current?.()

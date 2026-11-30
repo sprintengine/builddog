@@ -1,5 +1,4 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react'
-import { useShallow } from 'zustand/react/shallow'
 
 import { useWorkspaceStore } from '../../store/workspaceStore'
 import { showToast } from '../../store/toastStore'
@@ -14,7 +13,7 @@ import {
   normalizeAutoSettleAfterDays,
 } from '../../utils/workspaceSettle'
 import { settledChats, type SettledChatEntry } from './settledChatsModel'
-import { isEnvironmentRecord, type RemoteSessionOpenSpec } from '../workspace/remoteBand/remoteSessionsModel'
+import type { RemoteSessionOpenSpec } from '../workspace/remoteBand/remoteSessionsModel'
 import { useEnvironmentChatRows } from '../workspace/remoteBand/useEnvironmentChatRows'
 import { useRemoteSessions } from '../workspace/remoteBand/useRemoteSessions'
 import { useStableCallback } from '../../hooks/useStableCallback'
@@ -109,11 +108,8 @@ export function SettledChatsSettingsTab({
   // One clock for the visit: "settled 3d ago" does not need to tick while the
   // page is open, and a timer here would re-render the list for nothing.
   const [now] = useState(() => Date.now())
-  // Every environment's settled chats, this computer's included, as each
-  // lists them; the records here of other environments' chats only say which
-  // one opening focuses.
-  const records = useWorkspaceStore(useShallow((s) => s.workspaces.filter(isEnvironmentRecord)))
-  const settledRows = useEnvironmentChatRows(records, moduleOverrides, true)
+  // Every environment's settled chats, this computer's included, as each lists them.
+  const settledRows = useEnvironmentChatRows(moduleOverrides, true)
   const { refresh } = useRemoteSessions()
   const chats = useMemo(() => settledChats(settledRows), [settledRows])
   // Hundreds of chats settle on a long-lived profile; the page draws the most

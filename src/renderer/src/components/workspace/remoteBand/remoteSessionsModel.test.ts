@@ -7,7 +7,7 @@ import type { Workspace } from '../../../../../shared/workspace'
 import {
   canMarkRemoteConversationUnread,
   chatManageOf,
-  chatRecordsByAddress,
+  chatLayersByAddress,
   environmentChatRows,
   interleaveChats,
   isEnvironmentRecord,
@@ -81,7 +81,7 @@ const source = (
 })
 
 const rows = (sources: EnvironmentChatSourceView[], extra: Partial<Parameters<typeof environmentChatRows>[0]> = {}) =>
-  environmentChatRows({ sources, environments: [], records: new Map(), ...extra })
+  environmentChatRows({ sources, environments: [], layers: new Map(), ...extra })
 
 test('a paired desktop’s and an SSH machine’s chats are rows alike, keyed by their address', () => {
   const listed = rows([
@@ -223,21 +223,41 @@ test('a pairing that may only follow a machine’s chats offers no Settle and no
   assert.equal(row!.markUnread, false)
 })
 
-test('a record here of another environment’s chat is not a row; opening the chat’s row focuses it', () => {
+test('a chat a window here shows is drawn by the layer of its view; opening its row asks its address', () => {
+  // The views a window holds: an SSH machine's chat its copy here stands for,
+  // a paired desktop's chat no record stands for, and this computer's own.
   const copy = { id: 'sw1', environment: { kind: 'ssh', id: 'build-box', label: 'build-box' } } as Workspace
+  const local = { id: 'mine' } as Workspace
   const attached = {
     id: 'local-9',
     remoteOrigin: { connectionId: 'c1', workspaceId: 'seat', sessionId: 'conversation:rw1:agent-1' },
   } as Workspace
-  const local = { id: 'mine' } as Workspace
   assert.deepEqual([copy, attached, local].map(isEnvironmentRecord), [true, true, false])
+  const view = (key: string, route: string | null, environmentId: string | null, chatId: string) => ({
+    key,
+    route,
+    environmentId,
+    chatId,
+    layoutModel: { global: {}, layout: { type: 'row' as const, children: [] } },
+    layoutEditedAt: 1,
+  })
   const ids: Record<string, string> = { 'ssh:build-box': BOX_ID, 'tailnet:c1': MINI_ID }
-  const records = chatRecordsByAddress([copy, attached, local], (route) => ids[route] ?? null)
+  const layers = chatLayersByAddress(
+    {
+      workspaces: [copy, local],
+      chatViews: [
+        view(`${BOX_ID}:sw1`, 'ssh:build-box', BOX_ID, 'sw1'),
+        view(`${MINI_ID}:rw1`, 'tailnet:c1', MINI_ID, 'rw1'),
+        view('env-own:mine', null, 'env-own-0000000000000000', 'mine'),
+      ],
+    },
+    (route) => ids[route] ?? null,
+  )
   assert.deepEqual(
-    [...records],
+    [...layers],
     [
       [`${BOX_ID}:sw1`, 'sw1'],
-      [`${MINI_ID}:rw1`, 'local-9'],
+      [`${MINI_ID}:rw1`, `${MINI_ID}:rw1`],
     ],
   )
   const listed = rows(
@@ -245,16 +265,16 @@ test('a record here of another environment’s chat is not a row; opening the ch
       source('tailnet:c1', 'mac-mini', { conversations: [chat('rw1')] }),
       source('ssh:build-box', 'build-box', { conversations: [chat('sw1'), chat('sw2', { agentId: 'agent-2' })] }),
     ],
-    { records },
+    { layers },
   )
   const byChat = new Map(listed.map((row) => [row.workspaceId, row]))
-  assert.equal(byChat.get('rw1')!.attachedWorkspaceId, 'local-9')
-  assert.equal(byChat.get('sw1')!.attachedWorkspaceId, 'sw1')
-  assert.equal(byChat.get('sw2')!.attachedWorkspaceId, null)
+  assert.equal(byChat.get('rw1')!.layerId, `${MINI_ID}:rw1`)
+  assert.equal(byChat.get('sw1')!.layerId, 'sw1')
+  assert.equal(byChat.get('sw2')!.layerId, null)
   const spec = openSpecOfConversation(byChat.get('sw2')!)
   assert.deepEqual(
-    { route: spec.route, connectionId: spec.connectionId, chatId: spec.chatId, agent: spec.agent?.agentId },
-    { route: 'ssh:build-box', connectionId: null, chatId: 'sw2', agent: 'agent-2' },
+    { route: spec.route, environmentId: spec.environmentId, chatId: spec.chatId, agent: spec.agent?.agentId },
+    { route: 'ssh:build-box', environmentId: BOX_ID, chatId: 'sw2', agent: 'agent-2' },
   )
 })
 
@@ -416,10 +436,10 @@ test("this computer's list leaves out the records it keeps of other environments
       ]),
     }),
   ]
-  const records = new Map([[`${MINI_ID}:rw1`, 'ws-attached']])
+  const layers = new Map([[`${MINI_ID}:rw1`, 'ws-attached']])
   for (const settled of [false, true])
     assert.deepEqual(
-      rows(sources, { records, settled }).map((row) => row.workspaceId),
+      rows(sources, { layers, settled }).map((row) => row.workspaceId),
       settled ? ['w1'] : [],
     )
   const active = [
@@ -431,7 +451,7 @@ test("this computer's list leaves out the records it keeps of other environments
     }),
   ]
   assert.deepEqual(
-    rows(active, { records }).map((row) => row.workspaceId),
+    rows(active, { layers }).map((row) => row.workspaceId),
     ['w1'],
   )
 })

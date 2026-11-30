@@ -22,7 +22,8 @@ export type ChatSearchPlacesInput = {
   /** This window's own chats the palette lists (rail-visible, from its own Studio's list), by id. */
   chats: () => ReadonlyMap<string, Pick<Workspace, 'id' | 'mode' | 'folderPath'>>
   /** Every record this window keeps, for which of them follows another environment's chat. */
-  records: () => readonly Pick<Workspace, 'id' | 'environment' | 'remoteOrigin'>[]
+  /** This desktop's records and views, for which layer shows each chat. */
+  windows: () => Parameters<typeof environmentChatsNow>[0]
   /** Open another environment's chat as its row does; the id of the chat here that shows it, or null. */
   openEnvironmentChat: (spec: RemoteSessionOpenSpec) => string | null
 }
@@ -56,14 +57,14 @@ export function chatSearchPlaces(input: ChatSearchPlacesInput): ChatSearchPlace[
           id: workspaceSwitchRowId(key),
           mark: { kind: 'chat', workspaceId: key, mode: 'standard' },
           open: (match) => {
-            const row = environmentChatsNow(input.records()).find(
+            const row = environmentChatsNow(input.windows()).find(
               (candidate) => candidate.route === source.route && candidate.workspaceId === chat.workspaceId,
             )
             if (!row) return
             const spec = openSpecOfConversation(row, match.agentId)
             // The pane follows the agent the match is in, listed or not.
             const opened = input.openEnvironmentChat(
-              spec.attachedWorkspaceId || !spec.agent || spec.agent.agentId === match.agentId
+              !spec.agent || spec.agent.agentId === match.agentId
                 ? spec
                 : {
                     ...spec,

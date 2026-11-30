@@ -1,5 +1,5 @@
 import { workspaceIdsOfWindow } from '../../../store/windowChatViews'
-import { windowRecordChatAddress } from './chatMemory'
+import { layerChatAddressOf } from './chatMemory'
 import { isSubagentRecord } from '../../../../../shared/agent-state'
 import { useWorkspaceStore } from '../../../store/workspaceStore'
 import { composerDraftStore } from './draftStore'
@@ -65,7 +65,9 @@ export function deliverQuoteToWorkspaceChat(workspaceId: string, text: string, c
     return agentId
   }
   // No view open: into its draft, under the chat's address, for when it opens.
-  const chat = windowRecordChatAddress(workspaceId, agentId)
+  // A pane in it following a paired desktop's chat files the draft under that chat.
+  const pane = readRemoteChats(workspaceId).find((entry) => entry.agentId === agentId)?.key ?? null
+  const chat = layerChatAddressOf(workspaceId, pane)
   if (!chat) return null
   const drafts = composerDraftStore().getState()
   const draft = drafts.read(chat, agentId)

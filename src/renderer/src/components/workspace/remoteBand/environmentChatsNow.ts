@@ -1,6 +1,7 @@
 import { formatEnvironmentRoute } from '../../../../../../packages/studio-protocol/src/environment'
 import type { EnvironmentEntry } from '../../../../../shared/environments'
 import type { Workspace } from '../../../../../shared/workspace'
+import type { ChatView } from '../../../../../shared/chat-views'
 import { currentEnvironments } from '../../../hooks/useEnvironments'
 import { tailnetScopesOfGrant } from '../../../studio/environmentDiscovery'
 import {
@@ -13,7 +14,7 @@ import { chatSourcesAvailable, pairedConnectionOf, WINDOW_STUDIO_ROUTE } from '.
 import { publishRemoteConversationList } from './remoteConversationFacts'
 import {
   chatManageOf,
-  chatRecordsByAddress,
+  chatLayersByAddress,
   environmentChatRows,
   openSpecOfConversation,
   type EnvironmentChatSourceView,
@@ -111,18 +112,18 @@ export function environmentIdOfRoute(
 
 /**
  * Every followed environment's chats now, by address, this computer's
- * included, each other environment's with the record here that opening it
- * focuses.
+ * included, each other environment's with the layer of this desktop's windows
+ * that shows it, if one does.
  */
 export function environmentChatsNow(
-  workspaces: readonly Pick<Workspace, 'id' | 'environment' | 'remoteOrigin'>[],
+  windows: { workspaces: readonly Workspace[]; chatViews: readonly ChatView[]; ownEnvironmentId?: string | null },
   /** The chats each has settled instead (`environmentChatRows`' `settled`). */
   settled = false,
 ): RemoteConversation[] {
   const sources = environmentChatSourceViews()
   const environments = currentEnvironments()
-  const records = chatRecordsByAddress(workspaces, environmentIdOfRoute(environments, sources))
-  return environmentChatRows({ sources, environments, records, settled })
+  const layers = chatLayersByAddress(windows, environmentIdOfRoute(environments, sources))
+  return environmentChatRows({ sources, environments, layers, settled })
 }
 
 /**
@@ -152,7 +153,7 @@ export function windowChatsRead(within = 5_000): Promise<void> {
 export type EnvironmentChatTarget = {
   environmentId: string | null
   machineName: string
-  /** What opening it asks: on the link's agent when it is listed and no record here holds the chat. */
+  /** What opening it asks: by its address, on the link's agent when it is listed. */
   spec: RemoteSessionOpenSpec
 }
 
@@ -176,7 +177,7 @@ export function chatsAtAddress(
     found.push({
       environmentId: row.environmentId,
       machineName: row.machineName,
-      spec: openSpecOfConversation(row, row.attachedWorkspaceId ? null : link.agentId),
+      spec: openSpecOfConversation(row, link.agentId),
     })
   }
   return found

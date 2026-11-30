@@ -6,8 +6,9 @@ import { currentEnvironments, useEnvironments, watchEnvironments } from '../../.
 import { chatViewOfWorkspace } from '../../../store/windowChatViews'
 import { useWorkspaceStore, workspaceRegistryReady } from '../../../store/workspaceStore'
 import { watchWindowStudioWelcome, windowStudioWelcome } from '../../../studio/windowStudioClient'
-import { WINDOW_STUDIO_ROUTE } from '../../../studio/environmentStudio'
+import { pairedRoute, WINDOW_STUDIO_ROUTE } from '../../../studio/environmentStudio'
 import type { EnvironmentEntry } from '../../../../../shared/environments'
+import { chatTargetOfRecord } from '../../../../../shared/chat-views'
 import {
   chatAddressIn,
   chatAddressOn,
@@ -88,9 +89,30 @@ function recordChatAddressOfWindow(): RecordChatAddress {
   )
 }
 
-/** The address a window record's agent is at now (`recordChatAddressOf`); null while it cannot be known. */
-export function windowRecordChatAddress(recordId: string, agentId: string): string | null {
-  return recordChatAddressOfWindow()(recordId, agentId)
+/**
+ * The address of the chat a window's layer shows: its view's, or for a record
+ * a window holds no view of, the one it names; null while it cannot be known
+ * (a machine that has not said its id).
+ */
+export function layerChatAddress(layerId: string): string | null {
+  return layerChatAddressOf(layerId, null)
+}
+
+/**
+ * `layerChatAddress`, or for an agent of a pane in that layer following a
+ * paired desktop's chat (`remoteChatRegistry`), that chat's address.
+ */
+export function layerChatAddressOf(
+  layerId: string,
+  pane: { connectionId: string; workspaceId: string } | null,
+): string | null {
+  if (pane) return chatAddressOn(pairedRoute(pane.connectionId), pane.workspaceId, windowEnvironmentIds())
+  const state = useWorkspaceStore.getState()
+  const view = chatViewOfWorkspace(state, layerId)
+  const record = state.workspaces.find((workspace) => workspace.id === layerId)
+  const chat = view ?? (record ? chatTargetOfRecord(record) : null)
+  if (!chat) return null
+  return chatAddressIn(view?.environmentId ?? null, chat.chatId) ?? chatAddressOn(chat.route, chat.chatId, windowEnvironmentIds())
 }
 
 /**

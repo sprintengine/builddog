@@ -35,14 +35,13 @@ function spec(route: string, machineName: string, chatId: string): RemoteSession
   return {
     route,
     machineName,
-    connectionId: route.startsWith('tailnet:') ? route.slice('tailnet:'.length) : null,
     chatId,
+    environmentId: null,
     agent: null,
     title: chatId,
     workspaceName: chatId,
     workspaceRoot: null,
     repository: null,
-    attachedWorkspaceId: null,
   }
 }
 

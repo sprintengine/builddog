@@ -6794,24 +6794,13 @@ export const en = {
       itsFolderCouldNotBe: 'Its folder could not be made.',
       startedInTheBackground: 'Started in the background',
       open: 'Open',
-      couldnTOpenFrom: (title: unknown, machineName: unknown) => `Couldn't open ${title} from ${machineName}`,
-      noAgentListedThere: (machine: unknown) =>
-        `${machine} lists no agent in this chat that a pane here can follow; open it on ${machine}.`,
-      theSoloLayoutTemplateIs2: 'The Solo layout template is missing.',
       couldNotStartAChat: (machineName: unknown) => `Could not start a chat on ${machineName}`,
       chatNotStarted: 'Chat not started',
       thatFolderIsOnAnSshMachine:
         'That folder is on an SSH machine. Connect it in Settings ▸ Machines, then pick it in New chat.',
       startedOnButNoPane: (machineName: unknown) => `Started on ${machineName}, but no pane could open`,
-      theSoloLayoutTemplateIs3: (title: unknown) =>
-        `The Solo layout template is missing. Find "${title}" under Remote in the sidebar.`,
+      findItInTheSidebar: (title: unknown) => `Find "${title}" in the sidebar.`,
       chatStartedOn: (machineName: unknown) => `Chat started on ${machineName}`,
-      openTheChat: 'Open',
-      itOpensHereOnceListed: (title: unknown, machineName: unknown) =>
-        `${title} opens here once this computer lists ${machineName}'s new chat.`,
-      chatNotListedHere: (machineName: unknown) => `${machineName}'s new chat is not listed here yet`,
-      itRunsThereNotListed: (title: unknown, machineName: unknown) =>
-        `${title} runs on ${machineName}. This computer has not listed it yet; Open tries again.`,
       in: (title: unknown, remoteWorkspaceName: unknown, value: unknown) =>
         `${title} in ${remoteWorkspaceName}${value}`,
       noOtherChatsAreWaiting: 'No other chats are waiting on you',

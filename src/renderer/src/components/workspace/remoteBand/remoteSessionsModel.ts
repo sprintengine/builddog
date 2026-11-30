@@ -9,7 +9,6 @@ import {
   type MeshConversation,
   type MeshConversationAccess,
   type MeshConversationManage,
-  type MeshConversationPaneSpec,
   type MeshWorkspace,
 } from '../../../../../shared/tailnet-mesh'
 import type {
@@ -30,8 +29,7 @@ import {
   parseEnvironmentRoute,
 } from '../../../../../../packages/studio-protocol/src/environment'
 import { workspaceProjectRootOf } from '../../../utils/workspaceWorktree'
-import { environmentTargetOf } from '../../panels/agentChat/environmentChat'
-import { pairedRoute, WINDOW_STUDIO_ROUTE } from '../../../studio/environmentStudio'
+import { WINDOW_STUDIO_ROUTE } from '../../../studio/environmentStudio'
 import {
   environmentStatus,
   type EnvironmentStatusKind,
@@ -39,18 +37,20 @@ import {
 import { copy as appCopy } from '../../../../../shared/copy'
 import { remoteLastKnownOf, type RemoteLastKnown } from './remoteListFreshness'
 import type { EnvironmentListFailure } from '../../../studio/environmentChatsFreshness'
+import type { ChatView } from '../../../../../shared/chat-views'
+import { layerIdOfChatView } from '../../../store/windowChatViews'
 
 // The sidebar's rows of every other environment's chats (design-environments
 // PR 3): each followed environment's (a paired desktop, an SSH machine, a WSL
 // distribution) chats, by their address, as its own Studio lists them
 // (`environmentChats.ts`). DOM-free, so the rules (which chats are rows, what
-// each row wears, which record here opening one focuses) are tested without
-// mounting the tree. Nothing here asks what kind of machine a chat is on.
+// each row wears, which layer of this desktop's windows shows one) are
+// tested without mounting the tree. Nothing here asks what kind of machine a
+// chat is on.
 //
-// A record this window keeps of one of those chats (an SSH or WSL copy, a
-// paired chat attached here) is never a row of its own: the chat's address
-// row is, and opening it focuses that record (`chatRecordsByAddress`). That
-// bridge goes once windows arrange chats by address.
+// A chat is opened by its address (`chat_view.open`): its view in a window is
+// the layer that shows it (`chatLayersByAddress`), whether or not a record
+// here stands for it.
 
 /** One machine's last read, as the hook holds it. */
 export type RemoteBrowseEntry = {
@@ -277,8 +277,8 @@ export type RemoteConversation = {
   failed: boolean
   /** When that began, for the row's clock; null when the remote did not say. */
   since: number | null
-  /** The record here that opening it focuses (`chatRecordsByAddress`), when there is one. */
-  attachedWorkspaceId: string | null
+  /** The layer of a window here showing it, by its view at its address (`chatLayersByAddress`); null when no window holds it. */
+  layerId: string | null
   /** Read from an earlier read of an environment that is not answering now. */
   stale: boolean
   /** Its environment's list is a last-known one, and why. */
@@ -374,8 +374,6 @@ export function remoteFinishUnseen(
 export type RemoteSessionOpenSpec = {
   route: string
   machineName: string
-  /** A paired desktop's pairing, which a pane opened here onto the chat names; null on every other kind. */
-  connectionId: string | null
   /** The chat's id there. */
   chatId: string
   /** The agent the pane follows first: the one asked for, else the chat's first listed; null when none is listed. */
@@ -384,7 +382,8 @@ export type RemoteSessionOpenSpec = {
   workspaceName: string | null
   workspaceRoot: string | null
   repository: RepositoryIdentity | null
-  attachedWorkspaceId: string | null
+  /** Its environment's id, as its row says it; null while its route has not answered. */
+  environmentId: string | null
   /**
    * When it wakes, as its row says, while it is snoozed there (or its Woke
    * mark, once that time has passed): opening it spends that, there.
@@ -557,26 +556,23 @@ export function isEnvironmentRecord(workspace: Pick<Workspace, 'environment' | '
 }
 
 /**
- * The records this window keeps of other environments' chats, by the chat's
- * key (`environmentChatKey`): what opening its row focuses. The first in list
- * order wins. This is the one bridge from an address to a record, and it goes
- * when windows arrange chats by address.
+ * The layers this desktop's windows show other environments' chats in, by the
+ * chat's key (`environmentChatKey`): each view at such an address, by the
+ * layer it is (`layerIdOfChatView`: a record standing for it, else the view's
+ * own key). The first view of a key wins.
  */
-export function chatRecordsByAddress(
-  workspaces: readonly Pick<Workspace, 'id' | 'environment' | 'remoteOrigin'>[],
+export function chatLayersByAddress(
+  state: { workspaces: readonly Workspace[]; chatViews: readonly ChatView[]; ownEnvironmentId?: string | null },
   idOfRoute: (route: string) => string | null,
 ): ReadonlyMap<string, string> {
-  const records = new Map<string, string>()
-  for (const workspace of workspaces) {
-    const copy = environmentTargetOf(workspace.environment)
-    const origin = workspace.remoteOrigin
-    const route = copy?.route ?? (origin ? pairedRoute(origin.connectionId) : null)
-    if (!route) continue
-    const chatId = copy ? workspace.id : remoteOriginChatWorkspaceId(origin!)
-    const key = environmentChatKey(idOfRoute(route), route, chatId)
-    if (!records.has(key)) records.set(key, workspace.id)
+  const layers = new Map<string, string>()
+  for (const view of state.chatViews) {
+    if (view.route === null) continue
+    const key = environmentChatKey(view.environmentId ?? idOfRoute(view.route), view.route, view.chatId)
+    const layer = layerIdOfChatView(state, view)
+    if (layer && !layers.has(key)) layers.set(key, layer)
   }
-  return records
+  return layers
 }
 
 /** How an environment's rows stand: a last-known list, and why, or null while its newest read stands. */
@@ -606,7 +602,7 @@ function chatOf(
   rest: {
     writes: RemoteRowWrites
     lastKnown: RemoteLastKnown | null
-    records: ReadonlyMap<string, string>
+    layers: ReadonlyMap<string, string>
     machine: MachineRef
   },
 ): RemoteConversation {
@@ -641,7 +637,7 @@ function chatOf(
     activity,
     failed: activity === 'idle' && agents.some((agent) => agent.phase === 'failed'),
     since: lead?.since ?? row?.lastTurnEndedAt ?? null,
-    attachedWorkspaceId: rest.records.get(key) ?? null,
+    layerId: rest.layers.get(key) ?? null,
     stale: rest.lastKnown !== null,
     lastKnown: rest.lastKnown,
     recencyAt:
@@ -692,8 +688,8 @@ function chatOf(
 export function environmentChatRows(input: {
   sources: readonly EnvironmentChatSourceView[]
   environments: readonly EnvironmentEntry[]
-  /** The records here of other environments' chats, by chat key (`chatRecordsByAddress`). */
-  records: ReadonlyMap<string, string>
+  /** The layers this desktop's windows show other environments' chats in, by chat key (`chatLayersByAddress`). */
+  layers: ReadonlyMap<string, string>
   /** A workspace kind whose workspaces are kept off the sidebar (`isHiddenFromRail`). */
   hiddenMode?: (mode: string | null) => boolean
   onTailnet?: boolean
@@ -705,7 +701,7 @@ export function environmentChatRows(input: {
    */
   settled?: boolean
 }): RemoteConversation[] {
-  const { environments, records, hiddenMode, onTailnet = true, reachedOverTailnet, settled = false } = input
+  const { environments, layers, hiddenMode, onTailnet = true, reachedOverTailnet, settled = false } = input
   const reachable = input.sources.filter((followed) => onTailnet || !reachedOverTailnet?.(followed.route))
   const resolved = reachable.map((followed) => {
     const route = parseEnvironmentRoute(followed.route)
@@ -740,10 +736,10 @@ export function environmentChatRows(input: {
       markUnread: remoteLifecycleWritable(entry),
       manage: remoteManageWritable(entry),
     }
-    // The window's own Studio lists the records this window keeps of other
-    // environments' chats (a paired chat attached here) among its own: each
-    // is that chat's address row, never one of this computer's.
-    const elsewhere = source.route === WINDOW_STUDIO_ROUTE ? new Set(records.values()) : null
+    // A record here that stands for another environment's chat (a copy, a
+    // paired chat attached here before chats opened by address) is that
+    // chat's address row, never one of this computer's.
+    const elsewhere = source.route === WINDOW_STUDIO_ROUTE ? new Set(layers.values()) : null
     // A chat its environment has settled has no row, as it has none in that
     // machine's own sidebar.
     const resting = new Set(
@@ -761,7 +757,7 @@ export function environmentChatRows(input: {
     }
     // An environment the list does not name (a route only a copy here names) is drawn as a machine of that name.
     const machine: MachineRef = environment?.machine ?? { kind: 'paired', name: source.machineName }
-    const rest = { writes, lastKnown, records, machine }
+    const rest = { writes, lastKnown, layers, machine }
     const chats: RemoteConversation[] = []
     if (settled) {
       for (const workspace of browse?.workspaces ?? [])
@@ -864,7 +860,6 @@ export function openSpecOfConversation(
   return {
     route: conversation.route,
     machineName: conversation.machineName,
-    connectionId: conversation.connectionId,
     chatId: conversation.workspaceId,
     agent: agent
       ? { agentId: agent.remoteAgentId, sessionId: agent.sessionId, title: agent.title, cli: agent.cli }
@@ -873,7 +868,7 @@ export function openSpecOfConversation(
     workspaceName: conversation.title,
     workspaceRoot: conversation.workspaceRoot,
     repository: conversation.repository,
-    attachedWorkspaceId: conversation.attachedWorkspaceId,
+    environmentId: conversation.environmentId,
     snoozedUntil: conversation.snoozedUntil,
   }
 }
@@ -903,26 +898,6 @@ export function remoteWorkspaceName(agentTitle: string, remoteChatName: string |
  */
 export function remoteOriginChatWorkspaceId(origin: Pick<WorkspaceRemoteOrigin, 'workspaceId' | 'sessionId'>): string {
   return (origin.sessionId ? parseMeshConversationSessionId(origin.sessionId)?.workspaceId : null) ?? origin.workspaceId
-}
-
-/**
- * The pane a remote-born row exists to show: the chat its session id names, on
- * the machine it came from. Null for a row born before the session id was
- * stamped, which says no more than the project it was opened from.
- */
-export function remoteOriginPaneSpec(
-  workspace: Pick<Workspace, 'name' | 'remoteOrigin'>,
-): MeshConversationPaneSpec | null {
-  const origin = workspace.remoteOrigin
-  const chat = origin?.sessionId ? parseMeshConversationSessionId(origin.sessionId) : null
-  if (!origin || !chat) return null
-  return {
-    connectionId: origin.connectionId,
-    machineName: origin.machineName,
-    remoteWorkspaceId: chat.workspaceId,
-    remoteAgentId: chat.agentId,
-    title: remoteConversationTitle(workspace),
-  }
 }
 
 /**
