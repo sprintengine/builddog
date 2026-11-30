@@ -174,5 +174,34 @@ test('workspaceStore.registrySnapshotHeal', async () => {
   )
   assert.equal(layoutWriteBacks[0].payload.chat, ownChatKey('ws-heal'), 'to the view, by its key')
 
+  // A snapshot whose last chat shown is another window's: this window keeps
+  // showing its own active chat, not the registry-wide one.
+  snapshot = {
+    sequence: 80,
+    state: {
+      workspaces: [workspace('ws-heal'), workspace('ws-other')],
+      chatViews: [ownChatView('ws-heal'), ownChatView('ws-other')],
+      activeChat: ownChatKey('ws-other'),
+      primaryWorkspaceWindowId: 'A',
+      workspaceWindows: [
+        windowState('A', ['ws-heal'], 'ws-heal'),
+        { ...windowState('B', ['ws-other'], 'ws-other'), kind: 'detached' },
+      ],
+    },
+  }
+  for (const listener of broadcastListeners) {
+    listener({
+      id: 'workspace-sync-80',
+      type: 'workspace_window.active_changed',
+      sourceWindowId: 'B',
+      sequence: 80,
+      createdAt: 1_080,
+      payload: { windowId: 'B', chat: ownChatKey('ws-other') },
+    })
+  }
+  await new Promise<void>((resolve) => setTimeout(resolve, 20))
+  assert.equal(useWorkspaceStore.getState().chatViews.length, 2, 'the second snapshot was adopted')
+  assert.equal(useWorkspaceStore.getState().activeChat, ownChatKey('ws-heal'), "this window's own active chat")
+
   console.log('workspaceStore.registrySnapshotHeal.test.ts: ok')
 })

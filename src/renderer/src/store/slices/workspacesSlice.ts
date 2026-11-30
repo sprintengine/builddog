@@ -101,7 +101,7 @@ const PRIMARY_WORKSPACE_WINDOW_ID: WorkspaceWindowId = 'primary'
 // workspaceSyncClient. Used to decide whether a move targets this renderer's
 // window (refocus the moved workspace) or another window (keep global active on
 // the window this renderer displays). Guarded for the non-DOM test environment.
-function getCurrentWorkspaceWindowIdForSlice(): WorkspaceWindowId {
+export function getCurrentWorkspaceWindowIdForSlice(): WorkspaceWindowId {
   if (typeof window === 'undefined') return PRIMARY_WORKSPACE_WINDOW_ID
   try {
     return new URL(window.location.href).searchParams.get('windowId')?.trim() || PRIMARY_WORKSPACE_WINDOW_ID

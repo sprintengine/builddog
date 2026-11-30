@@ -76,7 +76,12 @@ import {
   type WorkspacePaneSliceActions,
 } from './slices/workspacePaneSlice'
 import { createFocusedAgentSlice, type FocusedAgentSlice } from './slices/focusedAgentSlice'
-import { createWorkspacesSlice, type SoloChatSeed, type WorkspacesSliceDependencies } from './slices/workspacesSlice'
+import {
+  createWorkspacesSlice,
+  getCurrentWorkspaceWindowIdForSlice,
+  type SoloChatSeed,
+  type WorkspacesSliceDependencies,
+} from './slices/workspacesSlice'
 import { createLayoutSlice, healRetiredRailLayout, stripRetiredRailTabsFromLayout } from './slices/layoutSlice'
 import {
   createAgentsSlice,
@@ -1550,7 +1555,12 @@ function adoptRegistrySnapshot(rawSnapshot: import('../../../shared/workspace-sy
         existing,
       )
     })
-    const activeChat = snapshot.state.activeChat ?? current.activeChat
+    // This window shows its own window's active chat: the registry's
+    // top-level one is the chat shown last in whichever window.
+    const ownWindow = snapshot.state.workspaceWindows.find(
+      (windowState) => windowState.id === getCurrentWorkspaceWindowIdForSlice(),
+    )
+    const activeChat = ownWindow?.activeChat ?? current.activeChat
     return {
       ...current,
       workspaces,
