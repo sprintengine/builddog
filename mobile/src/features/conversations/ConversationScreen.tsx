@@ -107,6 +107,7 @@ import type {
 } from "../../../../packages/conversation-timeline/src/public";
 import {
   AgentLaneCard,
+  FailedTurnCard,
   SubagentStartRow,
   ThinkingRow,
   ToolGroup,
@@ -2100,6 +2101,8 @@ const ConversationItem = memo(function ConversationItem({
         bubble(row.text || (images.length ? "" : "Image attachment"))
       );
     }
+    if (row.failure)
+      return <FailedTurnCard title={row.failure.title} sentence={row.failure.sentence} detail={row.failure.detail} />;
     return (
       <View style={styles.message}>
         <MarkdownDocument

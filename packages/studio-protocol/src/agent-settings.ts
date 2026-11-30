@@ -17,6 +17,7 @@ import type {
   McpSettings,
 } from './agents.js'
 import { STUDIO_AGENT_RUNTIMES_CAPABILITY, STUDIO_AGENT_SETTINGS_CAPABILITY } from './handshake.js'
+import type { AgentFailure } from './conversation.js'
 
 // How a Studio runs its agents' CLIs, and the settings every launch reads.
 //
@@ -103,6 +104,8 @@ export type CliInstallResult = {
   /** The version found before an update, and the newest the registry published (null when it did not answer). */
   previousVersion?: string | null
   latestVersion?: string | null
+  /** What kind of failure it was, when known; `error` stays the words. */
+  failure?: AgentFailure
 }
 
 /** Where one CLI's update stands. */

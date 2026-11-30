@@ -1371,7 +1371,11 @@ export const en = {
         moreSteps: (length: unknown) => `${length} more steps`,
         backUp: (value: unknown) => `${value} back up`,
         backUpToTheChat: 'Back up to the chat',
-        whyItEnded: 'Why it ended',
+        thisSubagent: 'This subagent',
+        itEndedWithAnError: (name: unknown) => `${name} ended with an error`,
+        askParentToResume: (parent: unknown) => `Ask ${parent} to resume it, or start it again from there.`,
+        resumeFromParent: 'Ask the chat that started it to resume it, or start it again from there.',
+        openParent: (parent: unknown) => `Open ${parent}`,
         toReachThisSubagentSpeak: 'To reach this subagent, speak to ',
         goBack: 'Go back',
       },
@@ -1427,7 +1431,11 @@ export const en = {
         signInFailedOrExpired: 'Sign-in failed or expired. Run',
         inATerminalThenRetry: 'in a terminal, then retry. ',
         turnFailed: 'Turn failed',
-        couldnTFinishThisTurn: ' couldn’t finish this turn',
+        messageIsKept: 'Your message is kept; retrying resumes the same conversation.',
+        updateInSettings: 'Update',
+        installInSettings: 'Install',
+        openAgentSettings: 'Open Settings',
+        compact: 'Compact',
         openPrivacySettings: 'Open Privacy settings',
         signIn: 'Sign in',
         retry: 'Retry',
@@ -1511,6 +1519,7 @@ export const en = {
     },
     // src/renderer/src/components/panels/AgentChatView.tsx
     agentChatView: {
+      signInDidNotOpen: (reason: unknown) => `The sign-in did not open. ${String(reason).trim()}`,
       systemSettingsDidNotOpen: 'System Settings did not open',
       thisAgentHasNoConversation: 'This agent has no conversation provider selected.',
       providerCheckFailed: 'Provider check failed.',
@@ -2586,6 +2595,8 @@ export const en = {
         itsReply: (title: unknown) => `${title}. Its reply`,
         itsStartWasCutTo: "Its start was cut to fit; the agent's own chat has the whole reply.",
         failed2: (label: unknown, failed: unknown) => `${label}, ${failed} failed`,
+        failureDetails: 'Details',
+        failureDetailsOf: (title: unknown) => `${title}. Details`,
       },
       // mobile/src/features/conversations/ConversationPlanScreen.tsx
       conversationPlanScreen: {
@@ -3389,6 +3400,7 @@ export const en = {
       stillOutOfDate: (displayName: unknown) => `${displayName} is still out of date`,
       didNotUpdate: (displayName: unknown) => `${displayName} did not update`,
       didNotFinish: 'The update did not finish.',
+      commandStopped: 'The update command stopped with an error. Show details has what it printed.',
       alreadyUpToDate: (displayName: unknown, version: unknown) =>
         version ? `${displayName} is already up to date (${version}).` : `${displayName} is already up to date.`,
       cannotRunIt: (displayName: unknown, latest: unknown) =>
@@ -4811,6 +4823,9 @@ export const en = {
     // src/renderer/src/components/ui/Toast.tsx
     toast: {
       dismiss: 'Dismiss',
+      copyError: 'Copy error',
+      copied: 'Copied',
+      details: 'Details',
     },
     // src/renderer/src/components/ui/TourCallout.tsx
     tourCallout: {

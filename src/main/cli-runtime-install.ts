@@ -33,6 +33,7 @@ import {
 import { helpListsSubcommand, planCliUpdate } from './cli-update-plan'
 import { compareSemver } from '../shared/semver'
 import { STUDIO_PRODUCT_NAME } from '../shared/product-identity'
+import type { AgentFailure } from '../../packages/conversation-protocol/src/failure'
 import { forgetSharedGhLocation } from './github/gh'
 import { access, constants as fsConstants } from 'node:fs/promises'
 import { cliProbeEnv } from './cli-probe-env'
@@ -1029,6 +1030,7 @@ export async function installCli(
     resolvedPath: detected.resolvedPath,
     log,
     error: ok ? null : (runError ?? (detected.installed ? null : 'CLI not found on PATH after install.')),
+    ...(ok ? {} : { failure: cliRunFailure(input.cli, `${runError ?? ''}\n${log}`) }),
   }
 }
 
@@ -1142,6 +1144,7 @@ export async function updateCli(
       log: '',
       error: before.error ?? `${manifest.displayName} is not installed here, so there is nothing to update.`,
       outcome: 'failed',
+      ...(before.error ? {} : { failure: { kind: 'cli_missing' as const, retryable: false, cli } }),
     }
   }
   const packageName = manifest.package?.npm ?? null
@@ -1180,7 +1183,13 @@ export function settleUpdate(
   result: CliInstallResult,
 ): CliInstallResult {
   const settled: CliInstallResult = { ...result, previousVersion: before.version, latestVersion: latest }
-  if (result.outcome === 'manual' || !result.ok) return { ...settled, outcome: result.outcome ?? 'failed' }
+  if (result.outcome === 'manual') return settled
+  if (!result.ok)
+    return {
+      ...settled,
+      outcome: result.outcome ?? 'failed',
+      failure: result.failure ?? cliRunFailure(result.cli, `${result.error ?? ''}\n${result.log}`),
+    }
   const moved = compareSemver(result.version, before.version)
   const stillBehind = compareSemver(result.version, latest)
   if (moved !== null && moved > 0) return { ...settled, outcome: 'updated' }
@@ -1195,7 +1204,22 @@ export function settleUpdate(
       stillBehind !== null && stillBehind < 0
         ? `${displayName} is still at ${at} after the update, and ${latest} is out. Where it was installed from may not have the new version yet.`
         : `${displayName} is still at ${at} after the update. It may already be the newest version there is.`,
+    failure: { kind: 'cli_outdated', retryable: true, cli: result.cli },
   }
+}
+
+/**
+ * What kind of failure an install or update that ran came to, from what it
+ * printed: a network it could not reach, else unknown. Exported for its tests.
+ */
+export function cliRunFailure(cli: AgentCli, printed: string): AgentFailure {
+  if (
+    /\b(?:ENOTFOUND|ECONNREFUSED|ECONNRESET|ETIMEDOUT|EAI_AGAIN)\b|could not resolve host|network is unreachable|failed to connect/i.test(
+      printed,
+    )
+  )
+    return { kind: 'unreachable', retryable: true, cli }
+  return { kind: 'unknown', retryable: true, cli }
 }
 
 /** The PATH an update runs with: the person's login PATH, then the app's own node and npm. */

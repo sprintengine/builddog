@@ -11,10 +11,6 @@ import {
 import { type ReasoningSegment, type TranscriptEntry, type TranscriptToolEntry } from './conversationProjection'
 import { AttachmentThumbnail } from '../ComposerAttachmentStrip'
 import { ComposerFileChip } from './ComposerFileChip'
-import {
-  hasMacosPrivacyFolderHint,
-  MACOS_PRIVACY_FOLDER_HINT,
-} from '../../../../../shared/conversation/macosPrivacyFolders'
 import { attachedFileName } from '../../../utils/attachedFiles'
 import { useShellReach } from './shellReach'
 import { useWorkspaceStore } from '../../../store/workspaceStore'
@@ -82,6 +78,13 @@ import {
   useStopSubagent,
 } from './subagentStatus'
 import { StopGlyph } from './stopGlyph'
+import {
+  isAuthShapedFailure,
+  isUpdateShapedFailure,
+  permissionDeniedReason,
+  presentAgentFailure,
+  type AgentFailureAction,
+} from '../../../../../../packages/conversation-timeline/src/agentFailure'
 import React, { memo, useId, useMemo, useRef, useState } from 'react'
 import { STUDIO_PRODUCT_NAME } from '../../../../../shared/product-identity'
 import { withoutStudioNoticePrefix } from '../../../../../shared/studio-notice'
@@ -89,59 +92,12 @@ import { QUOTE_SOURCE_ATTRIBUTE } from './quoteAnchors'
 import { quotesToReadableMarkdown } from '../../../../../shared/chat-quotes'
 import { copy as appCopy } from '../../../../../shared/copy'
 
-// Auth-shaped turn failures get a sign-in action in the error block. Whole
-// words and stems, so a path or message that merely contains "author" or a
-// number with 401 in it is not read as a lapsed login. A refusal of access is
-// not one either, though the Claude CLI files a 403 as an authentication
-// failure: signing in again cannot grant what the account is not allowed.
-/**
- * Whether a failure says the CLI is too old for what was asked of it, as a CLI
- * says of a model newer than it knows. That is the one failure retrying cannot
- * fix and the person can, so it is said up front rather than under Details.
- */
-export function isUpdateShapedFailure(reason: string | undefined): boolean {
-  return /\b(?:requires?|needs?)\b[^.]*\bnewer version\b|\bupgrade to the latest\b|\bupdate (?:your |the )?(?:cli|codex)\b/iu.test(
-    reason ?? '',
-  )
-}
+// What a failure means — its title, the sentence of what to do and the
+// actions that help — is read once for every client (presentAgentFailure). The
+// patterns it falls back on for an event with no kind are exported from here
+// as they always were.
+export { isAuthShapedFailure, isUpdateShapedFailure, permissionDeniedReason }
 
-export function isAuthShapedFailure(reason: string | undefined): boolean {
-  return Boolean(
-    reason &&
-    permissionDeniedReason(reason) === undefined &&
-    /authenticat|unauthori[sz]ed|\bauth\b|log ?in|oauth|credential|\b401\b|expired|api key/i.test(reason),
-  )
-}
-
-// The provider's own reason for refusing access ("Your organization does not
-// have access to this model."), read from after the 403; empty when it gave
-// none, undefined when the failure is not a refusal. A JSON error body gives
-// its message. A bare 403 elsewhere in the text counts only beside wording
-// that says access was refused.
-const REFUSAL_WORDING =
-  /permission|forbidden|(?:does not|doesn['’]t|do not|don['’]t) have access|access (?:is )?denied|not allowed/i
-export function permissionDeniedReason(text: string | undefined): string | undefined {
-  if (!text) return undefined
-  const status = /API Error:\s*403\b/i.exec(text) ?? (REFUSAL_WORDING.test(text) ? /\b403\b/.exec(text) : null)
-  if (!status) return undefined
-  const rest = text
-    .slice(status.index + status[0].length)
-    .replace(/^[\s:–—-]*(?:forbidden\b[\s:–—-]*)?/i, '')
-    .trim()
-  if (rest.startsWith('{')) {
-    try {
-      const body = JSON.parse(rest) as { message?: unknown; error?: { message?: unknown } }
-      const message = body.error?.message ?? body.message
-      if (typeof message === 'string') return message.trim()
-    } catch {
-      // Not JSON after all: the text reads as it came.
-    }
-  }
-  return rest
-}
-
-// Chrome the timeline rows need from the component: who is speaking, how to
-// name models, and where Retry routes.
 export type TimelineChrome = {
   checkpointsEnabled?: boolean
   conversationRunning?: boolean
@@ -180,6 +136,12 @@ export type TimelineChrome = {
   // login names that CLI's own sign-in command. Absent for a provider that is
   // not a CLI, which gets the command-free wording.
   cli?: string | null
+  // Opens Settings ▸ Agents, where a CLI is installed or updated: what a
+  // failure that needs one offers. Absent where that is not this window's to
+  // change (another machine's chat).
+  onOpenAgentSettings?: () => void
+  // Compacts the conversation, for a turn that no longer fit its context window.
+  onCompact?: () => void
 }
 
 // Each CLI's own sign-in, as its maker documents it: what someone types in a
@@ -1135,78 +1097,85 @@ export function TurnErrorBlock({
 }) {
   const [showDetails, setShowDetails] = useState(false)
   const [signingIn, setSigningIn] = useState(false)
+  const words = appCopy.panels.agentChat.timelineRows
   const detail = entry.failureDetail ?? entry.failureReason
-  // macOS refused the CLI its folder (Desktop, Documents, Downloads, iCloud
-  // Drive): the fix is a setting, not a sign-in, so it is said first.
-  const privacyBlocked =
-    hasMacosPrivacyFolderHint(entry.failureDetail) || hasMacosPrivacyFolderHint(entry.failureReason)
-  const authShaped = !privacyBlocked && isAuthShapedFailure(`${entry.failureReason ?? ''} ${entry.failureDetail ?? ''}`)
-  const onSignIn = authShaped ? chrome.onSignIn : undefined
+  const presented = presentAgentFailure(
+    { failure: entry.failure, reason: entry.failureReason, detail: entry.failureDetail },
+    { agentName: chrome.assistantName },
+  )
+  const has = (action: AgentFailureAction) => presented.actions.includes(action)
+  const onSignIn = has('sign_in') ? chrome.onSignIn : undefined
   const detailsId = useId()
-  const kept = 'Your message is kept; retrying resumes the same conversation.'
+  const kept = words.messageIsKept
   // Where Studio cannot open the sign-in itself, the copy names the command of
   // the CLI this chat drives, set as code so it reads as something to type.
   // A provider with no known command is told to sign in, not given another
   // CLI's command that would do nothing for it.
   const command = chrome.cli ? CLI_SIGN_IN_COMMAND[chrome.cli] : undefined
-  // A refusal says the provider's own reason up front rather than under
-  // Details: it is what the person has to take to whoever grants access.
-  const refusal = permissionDeniedReason(entry.failureDetail) ?? permissionDeniedReason(entry.failureReason)
-  const refused =
-    refusal === undefined
-      ? undefined
-      : `${chrome.assistantName} was refused access${refusal ? `: ${refusal}${/[.!?]$/.test(refusal) ? '' : '.'}` : '.'}`
-  const updateShaped = isUpdateShapedFailure(`${entry.failureReason ?? ''} ${entry.failureDetail ?? ''}`)
-  const message: React.ReactNode = privacyBlocked ? (
-    `${MACOS_PRIVACY_FOLDER_HINT} ${kept}`
-  ) : updateShaped ? (
-    `${chrome.assistantName} needs an update for this. Update it in Settings ▸ Agents, then retry. ${kept}`
-  ) : !authShaped ? (
-    `${refused ?? 'Something went wrong while responding.'} ${kept}`
-  ) : onSignIn ? (
-    `Sign-in failed or expired. Sign in, then retry.${chrome.signInNote ? ` ${chrome.signInNote}` : ''} ${kept}`
-  ) : command ? (
-    <>
-      {appCopy.panels.agentChat.timelineRows.signInFailedOrExpired}{' '}
-      <code className="rounded-xs border border-[color:var(--border-subtle)] bg-[color:var(--bg-active)] px-[0.3em] py-[0.05em] font-mono text-[0.9em] text-[color:var(--text-strong)] box-decoration-clone">
-        {command}
-      </code>{' '}
-      {appCopy.panels.agentChat.timelineRows.inATerminalThenRetry}
-      {kept}
-    </>
-  ) : (
-    `Sign-in failed or expired. Sign in to ${chrome.assistantName} in a terminal, then retry. ${kept}`
-  )
+  const message: React.ReactNode =
+    presented.kind !== 'auth_expired' ? (
+      `${presented.sentence} ${kept}`
+    ) : onSignIn ? (
+      `${presented.sentence}${chrome.signInNote ? ` ${chrome.signInNote}` : ''} ${kept}`
+    ) : command ? (
+      <>
+        {words.signInFailedOrExpired}{' '}
+        <code className="rounded-xs border border-[color:var(--border-subtle)] bg-[color:var(--bg-active)] px-[0.3em] py-[0.05em] font-mono text-[0.9em] text-[color:var(--text-strong)] box-decoration-clone">
+          {command}
+        </code>{' '}
+        {words.inATerminalThenRetry}
+        {kept}
+      </>
+    ) : (
+      `Sign-in failed or expired. Sign in to ${chrome.assistantName} in a terminal, then retry. ${kept}`
+    )
   const signIn = () => {
     if (!onSignIn || signingIn) return
     setSigningIn(true)
     void onSignIn().finally(() => setSigningIn(false))
   }
+  const settingsAction =
+    chrome.onOpenAgentSettings && (has('update_cli') || has('install_cli') || has('open_settings:agents'))
+      ? has('update_cli')
+        ? words.updateInSettings
+        : has('install_cli')
+          ? words.installInSettings
+          : words.openAgentSettings
+      : null
   return (
     <div
       data-copy-exclude=""
       className="mt-1 max-w-[68ch] rounded-sm border border-[color:var(--border-default)] bg-[color:var(--bg-surface)] px-4 py-3"
     >
       <div className="flex items-center gap-2 text-body font-semibold text-[color:var(--text-strong)]">
-        <LifecycleGlyph state="failed" label={appCopy.panels.agentChat.timelineRows.turnFailed} />
-        {chrome.assistantName}
-        {appCopy.panels.agentChat.timelineRows.couldnTFinishThisTurn}
+        <LifecycleGlyph state="failed" label={words.turnFailed} />
+        {presented.title}
       </div>
       <p className="mb-2.5 mt-1 text-body leading-[1.55] text-[color:var(--text-muted)]">{message}</p>
       <div className="flex items-center gap-2">
-        {privacyBlocked && chrome.onOpenPrivacySettings ? (
+        {presented.kind === 'permission_folder' && chrome.onOpenPrivacySettings ? (
           <OutlineButton size="sm" onClick={chrome.onOpenPrivacySettings}>
-            {appCopy.panels.agentChat.timelineRows.openPrivacySettings}
+            {words.openPrivacySettings}
           </OutlineButton>
         ) : null}
         {onSignIn ? (
           <OutlineButton size="sm" onClick={signIn} disabled={signingIn}>
-            {appCopy.panels.agentChat.timelineRows.signIn}
+            {words.signIn}
+          </OutlineButton>
+        ) : null}
+        {settingsAction ? (
+          <OutlineButton size="sm" onClick={chrome.onOpenAgentSettings}>
+            {settingsAction}
+          </OutlineButton>
+        ) : null}
+        {has('compact') && chrome.onCompact ? (
+          <OutlineButton size="sm" onClick={chrome.onCompact} disabled={chrome.retryDisabled}>
+            {words.compact}
           </OutlineButton>
         ) : null}
         {chrome.retryTurnId === entry.turnId ? (
           <OutlineButton size="sm" onClick={chrome.onRetry} disabled={chrome.retryDisabled}>
-            {appCopy.panels.agentChat.timelineRows.retry}
+            {words.retry}
           </OutlineButton>
         ) : null}
         {detail ? (
@@ -1231,7 +1200,7 @@ export function TurnErrorBlock({
           </pre>
           {/* Placed by its own box: the glyph's wrapper is positioned relative. */}
           <div className="absolute right-1 top-1">
-            <CopyGlyphButton size="xs" label={appCopy.panels.agentChat.timelineRows.copyErrorDetails} text={detail} />
+            <CopyGlyphButton size="xs" label={words.copyErrorDetails} text={detail} />
           </div>
         </div>
       ) : null}

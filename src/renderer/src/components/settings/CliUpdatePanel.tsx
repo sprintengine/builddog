@@ -5,6 +5,7 @@ import { copy } from '../../../../shared/copy'
 import { useAnsiPlainText } from '../../hooks/useAnsiPlainText'
 import { CopyGlyphButton, InlineNotice, OutlineButton, Spinner } from '../ui'
 import { FOCUS_RING_CLASS } from '../ui/tokens'
+import { presentAgentFailure } from '../../../../../packages/conversation-timeline/src/agentFailure'
 import { createCliOutputLatestLineReader, type CliOutputLatestLineReader } from '../workspace/manager/cliUpdateProgress'
 
 /** The row holds more than a toast: one line, up to this long. */
@@ -108,7 +109,7 @@ export function CliUpdatePanel({ displayName, latestVersion, updateCommand, run,
         tone={stillBehind ? 'warn' : 'error'}
         className="mb-3"
         title={stillBehind ? words.stillOutOfDate(displayName) : words.didNotUpdate(displayName)}
-        hint={run?.error ?? result?.error ?? words.didNotFinish}
+        hint={failureSentence(displayName, run, plainLog)}
         {...(plainLog.trim() ? { detail: plainLog } : {})}
         action={retry}
       >
@@ -134,6 +135,22 @@ export function CliUpdatePanel({ displayName, latestVersion, updateCommand, run,
       {runYourself}
     </div>
   )
+}
+
+// One sentence for a failed update. A failure of a kind the shared presenter
+// words (a network it could not reach, a CLI that is not there) is said its
+// way; a command that stopped with an error points at what it printed, which
+// is under Show details rather than quoted here a second time.
+function failureSentence(displayName: string, run: CliUpdateRun | undefined, plainLog: string): string {
+  const words = copy.settings.cliUpdatePanel
+  if (run?.error) return run.error
+  const result = run?.result
+  const kind = result?.failure?.kind
+  if (result?.failure && kind !== 'unknown' && kind !== 'cli_outdated')
+    return presentAgentFailure({ failure: result.failure }, { agentName: displayName }).sentence
+  if (result?.outcome === 'unchanged') return result.error ?? words.didNotFinish
+  if (plainLog.trim() && result?.error?.startsWith('Update command exited')) return words.commandStopped
+  return result?.error ?? words.didNotFinish
 }
 
 function RunYourself({ command, label }: { command: string; label: string }) {

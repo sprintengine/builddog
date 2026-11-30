@@ -948,6 +948,16 @@ holds and what it is sent; one that does not read it merges what it shipped
 with, and a BuildDog built before it leaves it out. A picker's catalog for a
 paired device (`cliRuntimes.list`) names a manifest model's `origin` as
 `discovered`, the value an older phone draws.
+A failure carries an optional `failure` since 2026-11-29: `turn_failed`'s
+payload, and an install's or update's answer (`cliRuntimes.install`,
+`.update`). It is `{ kind, retryable, resetAt?, path?, cli? }`, the kind
+from a closed list that only grows (`AGENT_FAILURE_KINDS` in
+`@sprintengine/conversation-protocol`); a reader reads a kind it does not
+know as `unknown`. `message` (and an answer's `error`) stays the raw words.
+An event or answer from before it has none, and a reader reads its words
+with the patterns it always used (`presentAgentFailure` in
+`@sprintengine/conversation-timeline` does both, for every client). The
+phone's failed-turn row carries the presented `failure` beside its text.
 `agent-setup` (2026-11-12) adds what a BuildDog's agents are set up with beyond
 their CLIs: `knowledge.resolveRoot` (where a project's knowledge folder is,
 the one a launch points its agent at), `mcp.sync`,

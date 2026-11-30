@@ -1,3 +1,4 @@
+import { failurePayload } from './providers/agent-failure-error'
 import { randomUUID } from 'node:crypto'
 import { readdir, stat } from 'fs/promises'
 import { basename, join } from 'node:path'
@@ -1877,7 +1878,12 @@ export class ConversationRuntime {
     session.phase = 'failed'
     session.updatedAt = this.now()
     const message = error instanceof Error ? error.message : 'Conversation turn failed.'
-    const event = this.eventForSession(session, 'turn_failed', { turnId, reason: 'runtime', message })
+    const event = this.eventForSession(session, 'turn_failed', {
+      turnId,
+      reason: 'runtime',
+      message,
+      ...failurePayload(error),
+    })
     // Not written, it is not published either (`lostCommit`).
     const stamped = await this.emit(session, event, { allowCanceledTurnId: turnId }).catch(() => null)
     return stamped ? { ok: false, message, event: stamped } : { ok: false, message }

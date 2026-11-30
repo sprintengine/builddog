@@ -15,6 +15,7 @@ import { hostPlatform } from '../../../clientCapabilities'
 import { createCliOutputLatestLineReader, withLastOutputLine } from './cliUpdateProgress'
 import { agentSettingsApi } from '../../../studio/agentSettings'
 import { copy } from '../../../../../shared/copy'
+import { ansiPlainText } from '../../../../../shared/conversation/ansi'
 
 // The CLI-update toast (owner ruling 2026-09-04): the CLI's glyph,
 // "Update available: Codex 0.153.3", and two buttons — Settings, and Update,
@@ -237,12 +238,26 @@ export async function runCliUpdateFromToast(
         ),
       })
     } else {
+      // A failure: said once, with the command's output under Details and
+      // Copy error beside the one fix, Settings, where the command to run by
+      // hand is (owner ruling 2026-11-29: error toasts may carry a fix).
       showToast({
         id,
-        tone: 'warn',
+        tone: 'error',
         cli,
         title: copy.workspace.manager.cliUpdateToast.didNotUpdate(name),
         description: failure(result.error ?? 'The update did not finish.'),
+        ...(result.log.trim() ? { detail: ansiPlainText(result.log).trim() } : {}),
+        actions: [
+          {
+            id: 'settings',
+            label: words.settings,
+            run: () => {
+              useToastStore.getState().dismissToast(id)
+              useWorkspaceStore.getState().openSettingsOverlay({ initialTab: 'agents', agentsMachine: hostId })
+            },
+          },
+        ],
       })
     }
   } catch (error) {

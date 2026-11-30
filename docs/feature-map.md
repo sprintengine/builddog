@@ -449,6 +449,14 @@ reports, the model manifest and the person's own ids in `src/shared/cli-model-ca
 list in `src/renderer/src/components/settings/CliModelList.tsx`. Wire: `cliModels.*`. Tests:
 `src/shared/cli-model-catalog.test.ts`, `src/main/model-discovery/model-manifest-client.test.ts`.
 
+**Failures with a fix** (a failed turn, a sub-agent that ended, a CLI update): the kinds on the wire in
+`packages/conversation-protocol/src/failure.ts`, filled by the providers (`claudeTurnFailure`,
+`codexTurnFailure`, `src/main/providers/agent-failure-error.ts`); what each means to a person in
+`packages/conversation-timeline/src/agentFailure.ts`, drawn by the desktop's turn card (`TurnErrorBlock` in
+`src/renderer/src/components/panels/agentChat/timelineRows.tsx`) and the phone's
+(`mobile/src/features/conversations/conversationParts.tsx`). Tests:
+`packages/conversation-timeline/test/agentFailure.test.ts`, `src/main/providers/agent-failure-kinds.test.ts`.
+
 **Usage**: `src/main/usage/usage-service.ts`, `src/renderer/src/components/usage/UsageDashboard.tsx`.
 
 **Design system** (every visual change): `design-system/` (`design-system/USAGE.md`, one

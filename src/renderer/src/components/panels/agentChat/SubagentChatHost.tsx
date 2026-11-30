@@ -14,6 +14,7 @@ import {
   type SubagentView,
 } from './subagentViewStack'
 import { copy } from '../../../../../shared/copy'
+import { presentAgentFailure } from '../../../../../../packages/conversation-timeline/src/agentFailure'
 
 // A chat's tab, with the subagents the person went into drawn in its place. The
 // chat itself and any sub-agent chat under the top of the stack stay mounted and
@@ -170,14 +171,50 @@ export function SubagentViewHeader({
 }
 
 /** Why a sub-agent ended, where it failed: said under its header, as its transcript may not. */
-export function SubagentEndNotice({ error }: { error: string | null }): JSX.Element | null {
+/**
+ * Why a sub-agent ended, said once over its chat: what went wrong as a title,
+ * one sentence of what to do (the shared presenter's), its own words under
+ * Show details, and the way back to the chat that runs it, which is where it
+ * is resumed (its parent's `subagent.resume`, or the person asking the parent).
+ */
+export function SubagentEndNotice({
+  error,
+  name,
+  parentName,
+  onOpenParent,
+}: {
+  error: string | null
+  /** The sub-agent, as its header names it. */
+  name?: string
+  parentName?: string
+  onOpenParent?: () => void
+}): JSX.Element | null {
   if (!error) return null
+  const words = copy.panels.agentChat.subagentChatHost
+  const presented = presentAgentFailure({ detail: error }, { agentName: name ?? words.thisSubagent })
+  const title = presented.kind === 'unknown' ? words.itEndedWithAnError(name ?? words.thisSubagent) : presented.title
+  const sentence =
+    presented.kind === 'unknown'
+      ? parentName
+        ? words.askParentToResume(parentName)
+        : words.resumeFromParent
+      : presented.sentence
   return (
     <InlineNotice
       tone="error"
-      title={copy.panels.agentChat.subagentChatHost.whyItEnded}
+      title={title}
+      hint={sentence}
       detail={error}
       className="mx-3 mt-2 shrink-0"
+      {...(onOpenParent && parentName
+        ? {
+            action: (
+              <OutlineButton size="xs" onClick={onOpenParent}>
+                {words.openParent(parentName)}
+              </OutlineButton>
+            ),
+          }
+        : {})}
     />
   )
 }

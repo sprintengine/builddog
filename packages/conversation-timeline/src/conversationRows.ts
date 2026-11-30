@@ -9,6 +9,8 @@
 // difference is an option here (`ConversationRowsOptions`), never a reading of
 // the events of its own.
 
+import { presentAgentFailure, type AgentFailureAction } from './agentFailure.js'
+import type { AgentFailureKind } from './protocol.js'
 import { isStudioCompactionReason } from './protocol.js'
 import type {
   ConversationProjection,
@@ -95,6 +97,19 @@ export type ConversationRow =
       files?: ConversationAttachedFile[]
       /** The pictures the person sent with it; only a person's message has them. */
       images?: SentImage[]
+      /**
+       * A turn that failed, as the person reads it (presentAgentFailure): a
+       * title, one sentence of what to do, and the provider's own words under
+       * it. `text` says the title and the sentence for a view that draws only
+       * the words.
+       */
+      failure?: {
+        kind: AgentFailureKind
+        title: string
+        sentence: string
+        actions: AgentFailureAction[]
+        detail?: string
+      }
     }
   /**
    * A message Studio sent the chat itself: its words without the name they
@@ -218,6 +233,8 @@ export type ConversationRowsOptions = {
   sentImages?: (attachments: readonly ConversationStoredImageAttachment[]) => SentImage[]
   /** A Studio notice's words without the name they open with. */
   studioNoticeText?: (text: string) => string
+  /** Who a failed turn's words name ("Codex"); "The agent" when the view does not say. */
+  agentName?: string
 }
 
 const defaultShownToUser = (tool: RowTool) => tool.name === 'GenerateImage' && tool.status !== 'error'
@@ -638,7 +655,29 @@ export function deriveConversationRows(
     if (!ended) continue
     toolGroup = undefined
     const endedAt = entry.completedAt!
-    if (entry.status === 'failed' || entry.status === 'interrupted')
+    if (entry.status === 'failed') {
+      // Said as what it means, not as the provider's raw words dressed as a
+      // reply; those stay under it as the detail.
+      const presented = presentAgentFailure(
+        { failure: entry.failure, reason: entry.failureReason, detail: entry.failureDetail },
+        { agentName: options.agentName ?? 'The agent' },
+      )
+      const detail = entry.failureDetail ?? entry.failureReason
+      rows.push({
+        kind: 'message',
+        id: `failed:${turn}`,
+        role: 'assistant',
+        text: `${presented.title}. ${presented.sentence}`,
+        at: endedAt,
+        failure: {
+          kind: presented.kind,
+          title: presented.title,
+          sentence: presented.sentence,
+          actions: presented.actions,
+          ...(detail ? { detail } : {}),
+        },
+      })
+    } else if (entry.status === 'interrupted')
       rows.push({
         kind: 'message',
         id: `failed:${turn}`,
