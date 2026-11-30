@@ -636,7 +636,7 @@ function WorkspaceLayoutBody({
         ? layoutSeededFromAgents(healed ?? layoutModel ?? EMPTY_LAYOUT_MODEL, agentsToSeed)
         : null
     seededLayoutRef.current = seeded ?? healed
-    modelRef.current = Model.fromJson(seeded ?? layoutModel ?? EMPTY_LAYOUT_MODEL)
+    modelRef.current = Model.fromJson(seeded ?? healed ?? layoutModel ?? EMPTY_LAYOUT_MODEL)
     // Applied to EVERY model, not just newly-built ones: a persisted layout
     // carries its own `global` block. The splitter's width and grab area are
     // CSS (`--fl-splitter-size` in index.css), not model attributes.

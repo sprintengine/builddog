@@ -264,6 +264,51 @@ test("a view at a paired address heals a pane following its own chat into that c
   assert.deepEqual(again.layoutModel, written.layoutModel)
 })
 
+test('the open window shows the healed tabs: a reveal of that agent adds no second tab, and a later change keeps the heal', async () => {
+  const own = paneOnto('rw1', 'agent-1', 'Tidy the release notes')
+  const other = paneOnto('rw9', 'agent-9', 'Another chat')
+  await mount({ layoutModel: layoutOf([own, other]), remoteOrigin: origin() })
+  const { modelRegistry, flexlayout, React } = modules
+  const liveTabs = () => {
+    const tabs: { id: string; component: string | undefined; agentId: unknown }[] = []
+    modelRegistry.getModel('w1')!.visitNodes((node) => {
+      if (node instanceof flexlayout.TabNode)
+        tabs.push({
+          id: node.getId(),
+          component: node.getComponent(),
+          agentId: (node.getConfig() as { agentId?: unknown })?.agentId,
+        })
+    })
+    return tabs
+  }
+  assert.deepEqual(
+    liveTabs().map((tab) => [tab.id, tab.component]),
+    [
+      [own.id, 'agent'],
+      [other.id, other.component],
+    ],
+    'the live model is the healed one',
+  )
+  // Bringing the chat's agent forward finds its healed tab.
+  React.act(() => {
+    modelRegistry.focusOrAddAgentTab('w1', 'agent-1', 'Tidy the release notes')
+  })
+  await settle()
+  assert.equal(liveTabs().filter((tab) => tab.agentId === 'agent-1').length, 1, 'no second tab for the agent')
+  // A change in the window (selecting the other tab) writes the live layout: the heal stays.
+  React.act(() => {
+    modelRegistry.getModel('w1')!.doAction(flexlayout.Actions.selectTab(other.id))
+  })
+  await settle()
+  assert.deepEqual(
+    savedTabs().map((tab) => [tab.id, tab.component]),
+    [
+      [own.id, 'agent'],
+      [other.id, other.component],
+    ],
+  )
+})
+
 test("a paired desktop's chat no record stands for opens on the agents its machine lists", async () => {
   listed.agents = [
     { agentId: 'agent-1', name: 'Otter' },
