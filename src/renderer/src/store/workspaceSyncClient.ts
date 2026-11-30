@@ -320,7 +320,12 @@ function answerWasLost(error: unknown): boolean {
 
 /** A refusal that says the change is there after all: a create main already has. */
 function landedBefore(command: WorkspaceSyncCommand, reason: string): boolean {
-  return command.type === 'workspace.created' && reason === 'workspace_already_exists'
+  if (command.type === 'workspace.created') return reason === 'workspace_already_exists'
+  // Nothing waited on the route, or nothing was of it: another window's
+  // place or forget already did it, and there is nothing to say.
+  if (command.type === 'chat_view.place') return reason === 'nothing_to_place'
+  if (command.type === 'chat_view.forget') return reason === 'nothing_to_forget'
+  return false
 }
 
 function storedCreates(value: unknown): Array<Extract<WorkspaceSyncCommand, { type: 'workspace.created' }>> {
@@ -781,8 +786,8 @@ export function createWorkspaceSyncClient(deps: WorkspaceSyncClientDependencies)
       return
     }
     if (!result.ok) {
-      if (entry && landedBefore(command, result.reason)) {
-        settle(entry, { ok: true })
+      if (landedBefore(command, result.reason)) {
+        if (entry) settle(entry, { ok: true })
         return
       }
       if (entry) settle(entry, { ok: false, message: result.message })

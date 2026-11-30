@@ -44,7 +44,9 @@ import {
 } from '../shared/workspace-registry'
 import { instantiateTemplateAgentIds } from '../shared/agent-ids'
 import {
+  chatViewKeyOf,
   EMPTY_CHAT_VIEW_LAYOUT,
+  isWaitingChatViewKey,
   splitRecordArrangement,
   viewOfRecord,
   type ChatView,
@@ -356,6 +358,26 @@ export function createWorkspaceRegistryService(options: WorkspaceRegistryService
    */
   function precheckCommand(command: WorkspaceSyncCommand): WorkspaceRegistryPrecheck {
     if (command.type === 'workspace.created') return precheckWorkspaceMode(command.payload.workspace.mode)
+    // A place or a forget that would change nothing is not an event: every
+    // window would apply it and the sequence would move for no change.
+    if (command.type === 'chat_view.place') {
+      const { route, environmentId } = command.payload
+      const waits = state.chatViews.some(
+        (view) =>
+          view.environmentId === null &&
+          view.route === route &&
+          !isWaitingChatViewKey(chatViewKeyOf({ ...view, environmentId })),
+      )
+      return waits
+        ? { ok: true }
+        : { ok: false, reason: 'nothing_to_place', message: `No view waits on "${route}".` }
+    }
+    if (command.type === 'chat_view.forget') {
+      const { route } = command.payload
+      return state.chatViews.some((view) => view.route === route)
+        ? { ok: true }
+        : { ok: false, reason: 'nothing_to_forget', message: `No view is of a chat on "${route}".` }
+    }
     if (command.type === 'workspace.update_layout') {
       const view = state.chatViews.find((candidate) => candidate.key === command.payload.chat)
       if (!view)

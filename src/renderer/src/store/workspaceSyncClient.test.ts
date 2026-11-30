@@ -662,9 +662,9 @@ test('workspaceSyncClient', async () => {
   // AC4: dispatch rejection surfaces a single deduped diagnostic and never throws.
   async function rejectedDispatchLogsOnce(): Promise<void> {
     const diagnostics: WorkspaceSyncDiagnostic[] = []
+    let reason = 'workspace_not_in_window'
     const api: WorkspaceSyncClientApi = {
-      workspaceSyncDispatch: () =>
-        Promise.resolve({ ok: false, reason: 'workspace_not_in_window', message: 'not seeded yet' }),
+      workspaceSyncDispatch: () => Promise.resolve({ ok: false, reason, message: 'not seeded yet' }),
       workspaceSyncGetSnapshot: () => Promise.resolve({ sequence: 0, state: seedSnapshot().state }),
       workspaceSyncGetEventsAfter: () => Promise.resolve([]),
       onWorkspaceSyncEvent: () => () => {},
@@ -682,6 +682,11 @@ test('workspaceSyncClient', async () => {
 
     await client.dispatchSetActiveChat('A', K('wsA1'))
     await client.dispatchSetActiveChat('A', K('wsA1'))
+    // A place or forget that found nothing to do is said by nobody.
+    reason = 'nothing_to_place'
+    await client.dispatchPlaceChatViews('tailnet:desk-b', 'env-desk-b-00000000000001')
+    reason = 'nothing_to_forget'
+    await client.dispatchForgetChatViews('tailnet:desk-b')
 
     assert.equal(diagnostics.length, 1, 'repeated identical rejections are deduped to one diagnostic')
     assert.equal(diagnostics[0].phase, 'dispatch')

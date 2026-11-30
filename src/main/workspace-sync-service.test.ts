@@ -560,12 +560,15 @@ test('a waiting view is placed when its route answers, and goes only when its ma
   assert.equal(service.getSnapshot().state.activeChat, `${deskB}:chat-b`)
   assert.equal(registry.getState().chatViews[1]?.environmentId, deskB)
 
-  // A second answer finds nothing waiting.
+  // A second answer finds nothing waiting: no event, and the sequence stays.
+  const sequence = service.getSnapshot().sequence
   const again = service.dispatch({
     sourceWindowId: 'primary',
     command: { type: 'chat_view.place', payload: { route, environmentId: deskB } },
   })
-  assert.equal(again.ok, true)
+  assert.equal(again.ok, false)
+  assert.equal(again.reason, 'nothing_to_place')
+  assert.equal(service.getSnapshot().sequence, sequence, 'a place that changes nothing is not an event')
   assert.deepEqual(windowOf().chats, [k('ws-one'), `${deskB}:chat-b`])
 
   // Forgetting the machine takes its views out of every window; its own chats stay.
@@ -580,4 +583,12 @@ test('a waiting view is placed when its route answers, and goes only when its ma
     registry.getState().chatViews.map((view) => view.key),
     [k('ws-one')],
   )
+  // Forgetting it again finds nothing to forget: no event either.
+  const forgottenAgain = service.dispatch({
+    sourceWindowId: 'primary',
+    command: { type: 'chat_view.forget', payload: { route } },
+  })
+  assert.equal(forgottenAgain.ok, false)
+  assert.equal(forgottenAgain.reason, 'nothing_to_forget')
+  assert.equal(service.getSnapshot().sequence, sequence + 1)
 })
