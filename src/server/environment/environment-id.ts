@@ -95,22 +95,53 @@ export function readStudioEnvironmentId(dataDir: string, options: { log?: (messa
   if (known) return known
   const id = resolve(path, options.log)
   idsThisRun.set(path, id)
+  const kept = read(path)
+  if (kept.kind !== 'id' || kept.id !== id) runOnly.add(path)
   return id
 }
 
 const idsThisRun = new Map<string, string>()
+/** The paths whose id this run holds is its own, not the kept one. */
+const runOnly = new Set<string>()
+
+/** How long the strict read waits before each try after the first: five reads over about 1.5 s. */
+const KEPT_ID_RETRY_DELAYS_MS: readonly number[] = [100, 200, 400, 800]
+
+function sleepSync(ms: number): void {
+  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms)
+}
 
 /**
- * This Studio's id as kept on disk, for a step that writes it into the data:
- * the id `readStudioEnvironmentId` gives, but never a temporary one. Throws
- * when the file cannot be read or kept, so nothing is written under an id
- * the next run would not have.
+ * This Studio's id as kept on disk, for a step that writes it into the data
+ * and for the start that refuses without it: the id `readStudioEnvironmentId`
+ * gives, but never a temporary one. A file held for a moment (a scanner) is
+ * read again a few times before the start is refused; an id only this run
+ * holds neither answers nor fails it, and once the kept id reads, the run
+ * goes by it. Throws when the file cannot be read or kept after every try,
+ * so nothing is written under an id the next run would not have.
  */
-export function readKeptStudioEnvironmentId(dataDir: string): string {
+export function readKeptStudioEnvironmentId(
+  dataDir: string,
+  options: { retryDelaysMs?: readonly number[]; beforeRetry?: () => void } = {},
+): string {
   const path = join(dataDir, STUDIO_ENVIRONMENT_FILENAME)
-  const id = readStudioEnvironmentId(dataDir)
-  const kept = read(path)
-  if (kept.kind === 'id' && kept.id === id) return id
+  const delays = options.retryDelaysMs ?? KEPT_ID_RETRY_DELAYS_MS
+  let kept: Read = { kind: 'absent' }
+  for (let attempt = 0; attempt <= delays.length; attempt += 1) {
+    if (attempt > 0) {
+      options.beforeRetry?.()
+      sleepSync(delays[attempt - 1]!)
+    }
+    // A run-only id is forgotten, so the lenient read below tries the file
+    // again (and makes it, in a fresh folder).
+    if (runOnly.has(path)) {
+      idsThisRun.delete(path)
+      runOnly.delete(path)
+    }
+    const id = readStudioEnvironmentId(dataDir)
+    kept = read(path)
+    if (kept.kind === 'id' && kept.id === id && !runOnly.has(path)) return id
+  }
   throw new Error(
     `${path} could not be read or kept${kept.kind === 'unreadable' ? ` (${describe(kept.error)})` : ''}, so this BuildDog's id is not known for good. Nothing was changed: make the file readable and start BuildDog again.`,
   )

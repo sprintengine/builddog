@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, test } from 'vitest'
 
-import { STUDIO_ENVIRONMENT_FILENAME, readStudioEnvironmentId } from './environment-id'
+import { STUDIO_ENVIRONMENT_FILENAME, readKeptStudioEnvironmentId, readStudioEnvironmentId } from './environment-id'
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/u
 const KEPT = '0f8e2b1c-3a4d-4e5f-8a9b-1c2d3e4f5a6b'
@@ -82,6 +82,48 @@ test.runIf(process.platform !== 'win32' && process.getuid?.() !== 0)(
     chmodSync(path, 0o600)
     assert.equal(stored(dir), KEPT)
     assert.equal(logs.length, 1)
+  },
+)
+
+test.runIf(process.platform !== 'win32' && process.getuid?.() !== 0)(
+  'the kept id is read again while a file is briefly held, and a run-only id never answers it',
+  () => {
+    const dir = dataDir()
+    const path = join(dir, STUDIO_ENVIRONMENT_FILENAME)
+    writeFileSync(path, JSON.stringify({ id: KEPT }))
+    chmodSync(path, 0o000)
+    // A lenient read while the file is held gives this run a temporary id.
+    const temporary = readStudioEnvironmentId(dir, { log: () => undefined })
+    assert.notEqual(temporary, KEPT)
+    // The strict read tries again; the file is let go between its tries.
+    let tries = 0
+    const id = readKeptStudioEnvironmentId(dir, {
+      retryDelaysMs: [1, 1, 1, 1],
+      beforeRetry: () => {
+        tries += 1
+        if (tries === 2) chmodSync(path, 0o600)
+      },
+    })
+    assert.equal(id, KEPT, 'the kept id, not the temporary one the run had')
+    assert.equal(readStudioEnvironmentId(dir), KEPT, 'and the run goes by it from then on')
+  },
+)
+
+test.runIf(process.platform !== 'win32' && process.getuid?.() !== 0)(
+  'a file held through every try refuses, naming it',
+  () => {
+    const dir = dataDir()
+    const path = join(dir, STUDIO_ENVIRONMENT_FILENAME)
+    writeFileSync(path, JSON.stringify({ id: KEPT }))
+    chmodSync(path, 0o000)
+    let tries = 0
+    assert.throws(
+      () => readKeptStudioEnvironmentId(dir, { retryDelaysMs: [1, 1, 1, 1], beforeRetry: () => (tries += 1) }),
+      new RegExp(STUDIO_ENVIRONMENT_FILENAME),
+    )
+    assert.equal(tries, 4, 'five reads in all')
+    chmodSync(path, 0o600)
+    assert.equal(stored(dir), KEPT, 'nothing written over')
   },
 )
 
