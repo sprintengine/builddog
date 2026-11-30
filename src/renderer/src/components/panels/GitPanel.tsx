@@ -52,6 +52,7 @@ import { GitChangesList } from './git/GitChangesList'
 import { GitChangesToolbar } from './git/GitChangesToolbar'
 import { useCommitMessageDraft } from './git/commitMessageDraft'
 import { splitMainWorktree } from './git/mainWorktree'
+import { lockedAgainstPerson } from '../../utils/worktreeLock'
 import {
   buildGitChangeGroups,
   commitCounts,
@@ -439,7 +440,9 @@ export default function GitPanel({ workspaceId }: { workspaceId: string }) {
         ...fallbackMainScope,
         branch: listedMain?.branch ?? null,
         head: listedMain?.head ?? null,
-        locked: listedMain?.locked ?? false,
+        // A chat's own worktree (a pool slot) is the checkout the panel opens
+        // on, held by its agent's in-use mark: not locked to the person.
+        locked: listedMain ? lockedAgainstPerson(listedMain) : false,
         prunable: listedMain?.prunable ?? false,
       }
 
@@ -454,7 +457,7 @@ export default function GitPanel({ workspaceId }: { workspaceId: string }) {
             branch: worktree.branch,
             head: worktree.head,
             missing,
-            locked: worktree.locked,
+            locked: lockedAgainstPerson(worktree),
             prunable: worktree.prunable,
           }
           return { ...scope, label: formatScopeOptionLabel(scope) }

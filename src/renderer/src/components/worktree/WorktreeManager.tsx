@@ -37,6 +37,7 @@ import { useConfirmDialog } from '../ui/ConfirmDialog'
 import { openTerminal } from '../../studio/terminals'
 import { filesApi } from '../../studio/files'
 import { gitApi } from '../../studio/git'
+import { lockedAgainstPerson } from '../../utils/worktreeLock'
 import { worktreesApi } from '../../studio/worktrees'
 import { copy as appCopy } from '../../../../shared/copy'
 
@@ -275,7 +276,7 @@ export default function WorktreeManager({
             // a lock the person placed: it is not shown, and removing the
             // worktree here releases it (the server's `worktrees.remove`). Another
             // profile's is shown for what it is.
-            locked: worktree.locked && worktree.agentLock !== 'this-profile',
+            locked: lockedAgainstPerson(worktree),
             lockedReason:
               worktree.agentLock === 'other-profile'
                 ? 'In use by an agent in another BuildDog profile'
