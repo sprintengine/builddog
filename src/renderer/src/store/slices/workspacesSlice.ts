@@ -371,8 +371,6 @@ interface WorkspacesSliceActions {
     options?: {
       name?: string
       folderPath?: string | null
-      // Set for a chat created on a paired machine; see Workspace.remoteOrigin.
-      remoteOrigin?: import('../../../../shared/workspace').WorkspaceRemoteOrigin | null
       // The machine on this computer the workspace runs on; see Workspace.hostId.
       hostId?: import('../../../../shared/execution-host').ExecutionHostId | null
       // The SSH machine it is on; see Workspace.environment.
@@ -1710,7 +1708,6 @@ export function createWorkspacesSlice(
           mode: explicitMode ?? 'standard',
           folderPath,
           folderMissing: false,
-          ...(options?.remoteOrigin ? { remoteOrigin: options.remoteOrigin } : {}),
           // Only a machine its folder would not imply is written: an absent
           // hostId already means this machine (or, for a folder inside a
           // distribution, that distribution), so every workspace on macOS and

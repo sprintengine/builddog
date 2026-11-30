@@ -417,8 +417,6 @@ export interface WorkspaceStore
     options?: {
       name?: string
       folderPath?: string | null
-      // Set for a chat created on a paired machine; see Workspace.remoteOrigin.
-      remoteOrigin?: import('../../../shared/workspace').WorkspaceRemoteOrigin | null
       // The machine on this computer the workspace runs on; see Workspace.hostId.
       hostId?: import('../../../shared/execution-host').ExecutionHostId | null
       // The SSH machine it is on; see Workspace.environment.
