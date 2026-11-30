@@ -1737,11 +1737,14 @@ function initWorkspaceSyncClient(): void {
         useWorkspaceStore.getState().applyWorkspaceRemovedEvent(apply.workspaceId, apply.droppedChats),
       ),
     applyChatViewsPlaced: (apply) => {
+      // A detached window the place itself left with no chat closes, as one
+      // whose last chat moved out does (`windowLeftEmpty`). One that held no
+      // chat before it (a window Move to New Window just made, whose entry the
+      // registry has not answered with yet) was not emptied by it, and stays.
+      const windowId = getCurrentWorkspaceWindowIdForSlice()
+      const heldChats = !windowLeftEmpty(useWorkspaceStore.getState(), windowId)
       applyImportedSyncEvent(() => useWorkspaceStore.getState().applyChatViewsPlacedEvent(apply))
-      // A detached window the place left with no chat closes, as one whose
-      // last chat moved out does (`windowLeftEmpty`).
-      if (windowLeftEmpty(useWorkspaceStore.getState(), getCurrentWorkspaceWindowIdForSlice()))
-        void window.api?.windowClose?.()
+      if (heldChats && windowLeftEmpty(useWorkspaceStore.getState(), windowId)) void window.api?.windowClose?.()
     },
     applyChatViewsForgotten: (apply) =>
       applyImportedSyncEvent(() => useWorkspaceStore.getState().applyChatViewsForgottenEvent(apply)),

@@ -114,6 +114,37 @@ test('a detached window a place leaves with no chat closes itself; the primary w
   )
   assert.equal(closes, 1, 'and it asks to close')
 
+  // R2-7b: a window Move to New Window just made can start before the
+  // registry's open that makes its entry lands. A place in that gap did not
+  // empty it, so it stays open.
+  const otherWaiting = { ...waiting, key: 'waiting:tailnet:desk-b|chat-8', chatId: 'chat-8' }
+  const otherPlacedKey = `${DESK_B}:chat-8`
+  useWorkspaceStore.setState({
+    chatViews: [windowChatView(ownChatView('ws-1')), windowChatView(otherWaiting)],
+    activeChat: null,
+    workspaceWindows: [windowState('A', [ownChatKey('ws-1'), otherWaiting.key])],
+  })
+  for (const listener of listeners)
+    listener({
+      id: 'workspace-sync-2',
+      type: 'chat_view.placed',
+      sourceWindowId: 'A',
+      sequence: 2,
+      createdAt: 2_000,
+      payload: {
+        route: 'tailnet:desk-b',
+        environmentId: DESK_B,
+        becomes: { [otherWaiting.key]: { address: otherPlacedKey, kept: true } },
+        views: [{ ...otherWaiting, key: otherPlacedKey, environmentId: DESK_B }],
+      },
+    })
+  await new Promise<void>((resolve) => setTimeout(resolve, 10))
+  assert.ok(
+    useWorkspaceStore.getState().chatViews.some((view) => view.key === otherPlacedKey),
+    'the place was applied',
+  )
+  assert.equal(closes, 1, 'a window with no entry yet is not closed')
+
   // The primary window, left with no chat, stays.
   const { windowLeftEmpty } = await import('./windowChatViews')
   assert.equal(windowLeftEmpty({ workspaceWindows: [], primaryWorkspaceWindowId: 'A' }, 'A'), false)
