@@ -154,6 +154,7 @@ import { obtainNewChatWorktree, prepareNewChatWorktree, takeReadyNewChatWorktree
 import type { AgentState } from '../../../../shared/agent-state'
 import { chatHereOfRows, openChatLink } from './manager/chatLinkOpener'
 import { chatsAtAddress, environmentChatsNow, windowChatsRead } from './remoteBand/environmentChatsNow'
+import { wakeOnOpening } from './remoteBand/environmentChatWake'
 import { environmentIdsOf, environmentRouteOfMeshConnection } from '../../../../shared/environment-keys'
 import { currentEnvironments } from '../../hooks/useEnvironments'
 import { setAppCommandRunner } from '../../commands/appCommandRunner'
@@ -3968,6 +3969,7 @@ export default function WorkspaceManager() {
   // none could be opened yet.
   const openRemoteSession = useCallback(
     (spec: RemoteSessionOpenSpec, place?: RemoteWindowPlace): string | null => {
+      wakeOnOpening(spec)
       if (spec.attachedWorkspaceId) {
         if (place === 'new-window') void moveWorkspaceToNewWindow(spec.attachedWorkspaceId)
         else if (place === 'main-window') moveWorkspaceToPrimaryWindow(spec.attachedWorkspaceId)

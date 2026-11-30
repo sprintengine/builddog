@@ -73,7 +73,6 @@ test('WorkspaceSidebar.bulkSelect', async () => {
 
   const highlights: Array<[string, unknown]> = []
   useWorkspaceStore.setState({
-    recordWorkspaceVisit: () => undefined,
     setWorkspaceHighlight: (id: string, patch: unknown) => {
       highlights.push([id, patch])
     },

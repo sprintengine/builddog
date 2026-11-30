@@ -73,8 +73,6 @@ test('WorkspaceSidebar.markUnread', async () => {
   type SidebarProps = Parameters<typeof WorkspaceSidebar>[0]
   type Workspace = SidebarProps['workspaces'][number]
 
-  useWorkspaceStore.setState({ recordWorkspaceVisit: () => undefined } as never)
-
   const createdAt = Date.now() - 60 * 60_000
   const workspace = (id: string, name: string, fields: Record<string, unknown> = {}) =>
     ({

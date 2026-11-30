@@ -65,7 +65,6 @@ test('WorkspaceSidebar.workingSection', async () => {
   type SidebarProps = Parameters<typeof WorkspaceSidebar>[0]
   type Workspace = SidebarProps['workspaces'][number]
 
-  useWorkspaceStore.setState({ recordWorkspaceVisit: () => undefined } as never)
   const setSwitch = (on: boolean) =>
     useWorkspaceStore.setState(
       (state) => ({ appSettings: { ...state.appSettings, sidebarWorkingSection: on } }) as never,

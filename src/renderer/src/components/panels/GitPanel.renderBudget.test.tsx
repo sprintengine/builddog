@@ -90,7 +90,10 @@ test('writes to its workspace that it draws nothing from leave the Git panel alo
     counter.reset()
     const store = useWorkspaceStore.getState()
     await act(async () => {
-      store.recordWorkspaceVisit('w1', Date.now())
+      // A visit landing on the record, as the registry mirror brings it.
+      useWorkspaceStore.setState((state) => ({
+        workspaces: state.workspaces.map((w) => (w.id === 'w1' ? { ...w, lastVisitedAt: Date.now() } : w)),
+      }))
       store.recordWorkspaceTerminalActivity('w1', Date.now())
     })
     assert.equal(counter.renders('GitPanel'), 0, `renders: ${JSON.stringify(counter.table().slice(0, 5))}`)

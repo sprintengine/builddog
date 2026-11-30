@@ -218,7 +218,6 @@ async function createHarness() {
           workspaces,
           chatListView: input.view,
           chatListViewOverride: null,
-          recordWorkspaceVisit: () => undefined,
           appSettings: { ...state.appSettings, sidebarWorkingSection: input.working !== false },
         }) as never,
     )

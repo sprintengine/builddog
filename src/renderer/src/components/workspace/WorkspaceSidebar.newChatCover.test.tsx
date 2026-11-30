@@ -73,15 +73,18 @@ test('WorkspaceSidebar.newChatCover', async () => {
   const React = await import('react')
   const { act } = React
   const { createRoot } = await import('react-dom/client')
-  const { useWorkspaceStore } = await import('../../store/workspaceStore')
   const { default: WorkspaceSidebar } = await import('./WorkspaceSidebar')
   // This computer's chats are the rows its own Studio lists.
   const { serveWindowChats } = await import('../../studio/windowStudioChats.double')
   type SidebarProps = Parameters<typeof WorkspaceSidebar>[0]
   type Workspace = SidebarProps['workspaces'][number]
 
-  const visits: string[] = []
-  useWorkspaceStore.setState({ recordWorkspaceVisit: (id: string) => void visits.push(id) } as never)
+  // A visit is asked of the chat's own Studio (`conversation.visit`).
+  let windowStudio: ReturnType<typeof serveWindowChats> | null = null
+  const visits = (): string[] =>
+    (windowStudio?.writes() ?? [])
+      .filter((write) => write.method === 'conversation.visit')
+      .map((write) => String(write.params.workspaceId))
 
   const createdAt = Date.now() - 60 * 60_000
   const workspace = (id: string, name: string) =>
@@ -140,7 +143,7 @@ test('WorkspaceSidebar.newChatCover', async () => {
   }
   const render = async (props: SidebarProps): Promise<void> => {
     act(() => {
-      serveWindowChats(window.api, props.workspaces)
+      windowStudio = serveWindowChats(window.api, props.workspaces)
       root.render(React.createElement(WorkspaceSidebar, props))
     })
     await settle()
@@ -152,14 +155,14 @@ test('WorkspaceSidebar.newChatCover', async () => {
 
   try {
     await render(working)
-    assert.deepEqual(visits, [], 'the chat under New chat is not stamped as seen')
+    assert.deepEqual(visits(), [], 'the chat under New chat is not stamped as seen')
     await render(finished)
-    assert.deepEqual(visits, [], 'nor when its turn ends')
+    assert.deepEqual(visits(), [], 'nor when its turn ends')
     assert.equal(alphaMarked(), true, 'its finish earns the mark, as a chat out of sight does')
 
     // Leaving New chat uncovers it: now it is looked at.
     await render({ ...finished, newChatOpen: false } as unknown as SidebarProps)
-    assert.deepEqual(visits, ['w1'], 'uncovered, it is stamped')
+    assert.deepEqual(visits(), ['w1'], 'uncovered, it is stamped on its own Studio')
     assert.equal(alphaMarked(), false, 'and its mark comes down')
   } finally {
     act(() => root.unmount())

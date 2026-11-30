@@ -385,6 +385,11 @@ export type RemoteSessionOpenSpec = {
   workspaceRoot: string | null
   repository: RepositoryIdentity | null
   attachedWorkspaceId: string | null
+  /**
+   * When it wakes, as its row says, while it is snoozed there (or its Woke
+   * mark, once that time has passed): opening it spends that, there.
+   */
+  snoozedUntil?: number | null
 }
 
 /**
@@ -864,6 +869,7 @@ export function openSpecOfConversation(
     workspaceRoot: conversation.workspaceRoot,
     repository: conversation.repository,
     attachedWorkspaceId: conversation.attachedWorkspaceId,
+    snoozedUntil: conversation.snoozedUntil,
   }
 }
 

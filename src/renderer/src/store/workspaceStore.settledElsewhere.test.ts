@@ -109,21 +109,6 @@ test('a patch that settles nothing new is not noted', async () => {
   assert.deepEqual(takeWorkspacesSettledElsewhere(), [])
 })
 
-test('a visit here moves the visit clock forward only, and tells main', () => {
-  dispatched.length = 0
-  const { recordWorkspaceVisit } = store.useWorkspaceStore.getState()
-  recordWorkspaceVisit('ws-resting', 5_000)
-  recordWorkspaceVisit('ws-resting', 4_000)
-  const resting = store.useWorkspaceStore.getState().workspaces.find((w) => w.id === 'ws-resting')
-  assert.equal(resting?.lastVisitedAt, 5_000)
-  assert.equal(resting?.settledAt, 3_000, 'a visit is not activity: a settled chat stays settled')
-  const visits = dispatched.filter((command) => command.type === 'workspace.update_fields')
-  assert.deepEqual(
-    visits.map((command) => command.payload.patch),
-    [{ lastVisitedAt: 5_000 }],
-  )
-})
-
 test('a chat snoozed through a patch from elsewhere is noted for the sidebar to pause, once', async () => {
   takeWorkspacesSnoozedElsewhere()
   const wake = Date.now() + 3_600_000

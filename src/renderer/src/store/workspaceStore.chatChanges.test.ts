@@ -149,3 +149,57 @@ test('Star, colour, Auto-settle and a rename are the chat’s conversation metho
   assert.equal(row('ws-1').name, 'Renamed')
   assert.deepEqual(dispatched, [], 'no workspace.rename or workspace.update_fields for a row fact')
 })
+
+// Opening a chat spends its snooze (a running one and a spent one), and that
+// is a Wake asked of the chat's own Studio, as the row menu's Wake is: never a
+// registry field patch. Whichever door opens it, the same.
+test('opening a snoozed chat wakes it on its Studio, not by a registry patch', async () => {
+  rested.length = 0
+  dispatched.length = 0
+  restAnswer = async () => ({ ok: true })
+  const state = () => store.useWorkspaceStore.getState()
+  state().setActiveWorkspaceForWindow('A', 'ws-2')
+  await state().setWorkspaceSnoozed('ws-1', Date.now() + 3_600_000)
+  rested.length = 0
+  dispatched.length = 0
+  state().setActiveWorkspaceForWindow('A', 'ws-1')
+  assert.equal(row('ws-1').snoozedUntil ?? null, null, 'it wakes at once')
+  await new Promise((resolve) => setTimeout(resolve, 0))
+  assert.deepEqual(rested, [{ workspaceId: 'ws-1', intent: { kind: 'wake' } }])
+  assert.ok(!dispatched.includes('workspace.update_fields'), 'no field patch for the wake')
+
+  // A spent one (its Woke mark), through the other door.
+  state().setActiveWorkspaceForWindow('A', 'ws-2')
+  await state().setWorkspaceSnoozed('ws-1', Date.now() - 1_000)
+  rested.length = 0
+  state().setActiveWorkspace('ws-1')
+  await new Promise((resolve) => setTimeout(resolve, 0))
+  assert.deepEqual(rested, [{ workspaceId: 'ws-1', intent: { kind: 'wake' } }])
+
+  // A chat never snoozed asks nothing.
+  rested.length = 0
+  state().setActiveWorkspaceForWindow('A', 'ws-2')
+  await new Promise((resolve) => setTimeout(resolve, 0))
+  assert.deepEqual(rested, [])
+})
+
+// A record this window keeps of another machine's chat is woken by its
+// address row, on that machine (`openRemoteSession`), not here.
+test("opening a record of another machine's chat asks no wake of it here", async () => {
+  store.useWorkspaceStore.setState((s) => ({
+    workspaces: [
+      ...s.workspaces,
+      workspace('ws-copy', {
+        snoozedUntil: Date.now() + 3_600_000,
+        environment: { kind: 'ssh', id: 'build-box', label: 'build-box' },
+      } as Partial<Workspace>),
+    ],
+    workspaceWindows: s.workspaceWindows.map((w) => ({ ...w, workspaceIds: [...w.workspaceIds, 'ws-copy'] })),
+  }))
+  rested.length = 0
+  dispatched.length = 0
+  store.useWorkspaceStore.getState().setActiveWorkspaceForWindow('A', 'ws-copy')
+  await new Promise((resolve) => setTimeout(resolve, 0))
+  assert.deepEqual(rested, [])
+  assert.ok(!dispatched.includes('workspace.update_fields'))
+})

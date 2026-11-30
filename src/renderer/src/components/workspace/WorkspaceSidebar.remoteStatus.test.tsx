@@ -165,7 +165,7 @@ test('a chat opened here from a paired machine wears the marks its machine lists
   // This computer's chats are the rows its own Studio lists.
   const { serveWindowChats } = await import('../../studio/windowStudioChats.double')
   const { useWorkspaceStore } = await import('../../store/workspaceStore')
-  useWorkspaceStore.setState({ chatListView: 'projects', recordWorkspaceVisit: () => undefined } as never)
+  useWorkspaceStore.setState({ chatListView: 'projects' } as never)
 
   type SidebarProps = Parameters<typeof WorkspaceSidebar>[0]
   const noop = () => {}
