@@ -26,6 +26,7 @@ import { chatViewToOpen } from '../../../../shared/workspace-sync'
 import {
   activeWorkspaceIdOfWindow,
   chatViewOfWorkspace,
+  layerIdOfChat,
   layerIdOfChatView,
   memoizedWorkspaceIdsOfWindow,
   windowAddressing,
@@ -166,6 +167,7 @@ import type { AgentState } from '../../../../shared/agent-state'
 import { chatHereOfRows, openChatLink } from './manager/chatLinkOpener'
 import { chatsAtAddress, environmentChatsNow, windowChatsRead } from './remoteBand/environmentChatsNow'
 import { wakeOnOpening } from './remoteBand/environmentChatWake'
+import { openChatInNewWindow } from './manager/chatInNewWindow'
 import { useListedChatTitle, useWorkingLayerIds } from './remoteBand/listedChatAgents'
 import { environmentIdsOf } from '../../../../shared/environment-keys'
 import { currentEnvironments } from '../../hooks/useEnvironments'
@@ -4069,32 +4071,35 @@ export default function WorkspaceManager() {
         return { layerId, landed: Promise.resolve(true) }
       }
       const open = async (): Promise<boolean> => {
-        let windowId =
+        const windowId =
           place === 'main-window' ? primaryWorkspaceWindowId || PRIMARY_WORKSPACE_WINDOW_ID : workspaceWindowId
-        let newWindow = false
-        if (place === 'new-window') {
-          windowId = `workspace-${nanoid(10)}`
-          newWindow = true
-          registerWorkspaceWindow(windowId, 'detached')
-        }
-        const opening = useWorkspaceStore
-          .getState()
-          .openChatInWindow(windowId, chat, newWindow ? { activate: true, newWindow: true } : {})
-        if (newWindow) {
-          const made = await window.api.createWorkspaceWindow({ windowId }).catch((error: unknown) => ({
-            ok: false as const,
-            message: error instanceof Error ? error.message : String(error),
-          }))
-          if (!made.ok) {
-            publishDiagnosticSync({
-              level: 'error',
-              source: 'workspace',
-              title: appCopy.workspace.workspaceManager.moveToNewWindowFailed,
-              message: made.message,
-            })
-            setNotificationsOpen(true)
-          }
-        }
+        const sourceActive = state.workspaceWindows.find(
+          (windowState) => windowState.id === workspaceWindowId,
+        )?.activeChat
+        const opening =
+          place === 'new-window'
+            ? openChatInNewWindow(chat, {
+                sourceWindowId: workspaceWindowId,
+                newWindowId: `workspace-${nanoid(10)}`,
+                registerWindow: (id) => registerWorkspaceWindow(id, 'detached'),
+                openChatInWindow: (id, target, opened) =>
+                  useWorkspaceStore.getState().openChatInWindow(id, target, opened),
+                createWindow: (id) => window.api.createWorkspaceWindow({ windowId: id }),
+                restoreSourceActive: () => {
+                  const restored = layerIdOfChat(useWorkspaceStore.getState(), sourceActive)
+                  if (restored) setActiveWorkspaceForWindow(workspaceWindowId, restored)
+                },
+                reportFailure: (message) => {
+                  publishDiagnosticSync({
+                    level: 'error',
+                    source: 'workspace',
+                    title: appCopy.workspace.workspaceManager.moveToNewWindowFailed,
+                    message,
+                  })
+                  setNotificationsOpen(true)
+                },
+              })
+            : useWorkspaceStore.getState().openChatInWindow(windowId, chat)
         const landed = await opening
         if (landed && options.revealAgent && spec.agent && (spec.agentAsked || !held))
           revealAgentTabOnMount(landed, spec.agent.agentId, spec.agent.title)

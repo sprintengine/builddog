@@ -1,0 +1,45 @@
+import type { ChatView } from '../../../../../shared/chat-views'
+
+// Move to New Window for a chat opened by its address (another machine's):
+// the registry opens the chat in a window being made now, and the native
+// window is made beside it. A window that could not be made must not strand
+// the chat in a registry window nothing shows: the chat goes back to the
+// window it was asked from, and that window shows what it showed before.
+
+type Chat = Pick<ChatView, 'chatId' | 'route' | 'environmentId'>
+
+export type ChatInNewWindowDeps = {
+  /** The window Move to New Window was asked from. */
+  sourceWindowId: string
+  /** The id the new window takes. */
+  newWindowId: string
+  registerWindow: (windowId: string) => void
+  /** `chat_view.open`: the layer the chat is in that window once it lands, else null. */
+  openChatInWindow: (
+    windowId: string,
+    chat: Chat,
+    options: { activate?: boolean; newWindow?: true },
+  ) => Promise<string | null>
+  createWindow: (windowId: string) => Promise<{ ok: true } | { ok: false; message: string }>
+  /** Bring back what the source window had in front. */
+  restoreSourceActive: () => void
+  reportFailure: (message: string) => void
+}
+
+/** The chat's layer in the new window, or null when the window could not be made (the chat is back where it was). */
+export async function openChatInNewWindow(chat: Chat, deps: ChatInNewWindowDeps): Promise<string | null> {
+  deps.registerWindow(deps.newWindowId)
+  const opening = deps.openChatInWindow(deps.newWindowId, chat, { activate: true, newWindow: true })
+  const made = await deps.createWindow(deps.newWindowId).catch((error: unknown) => ({
+    ok: false as const,
+    message: error instanceof Error ? error.message : String(error),
+  }))
+  const landed = await opening
+  if (made.ok) return landed
+  // Back in the window it was asked from, behind what that window showed; the
+  // registry drops the new window once its only chat has left it.
+  if (landed !== null) await deps.openChatInWindow(deps.sourceWindowId, chat, { activate: false })
+  deps.restoreSourceActive()
+  deps.reportFailure(made.message)
+  return null
+}
