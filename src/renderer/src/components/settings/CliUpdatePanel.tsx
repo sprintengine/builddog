@@ -6,6 +6,7 @@ import { useAnsiPlainText } from '../../hooks/useAnsiPlainText'
 import { CopyGlyphButton, InlineNotice, OutlineButton, Spinner } from '../ui'
 import { FOCUS_RING_CLASS } from '../ui/tokens'
 import { presentAgentFailure } from '../../../../../packages/conversation-timeline/src/agentFailure'
+import { cliUpdateFailureSentence } from '../../../../shared/cli-update-failure'
 import { createCliOutputLatestLineReader, type CliOutputLatestLineReader } from '../workspace/manager/cliUpdateProgress'
 
 /** The row holds more than a toast: one line, up to this long. */
@@ -137,14 +138,19 @@ export function CliUpdatePanel({ displayName, latestVersion, updateCommand, run,
   )
 }
 
-// One sentence for a failed update. A failure of a kind the shared presenter
-// words (a network it could not reach, a CLI that is not there) is said its
-// way; a command that stopped with an error points at what it printed, which
-// is under Show details rather than quoted here a second time.
+// One sentence for a failed update. What the command printed that says why
+// it stopped comes first ("Homebrew stopped: …"), the whole output staying
+// under Show details; then a failure of a kind the shared presenter words (a
+// network it could not reach, a CLI that is not there); then a pointer at
+// what it printed.
 function failureSentence(displayName: string, run: CliUpdateRun | undefined, plainLog: string): string {
   const words = copy.settings.cliUpdatePanel
   if (run?.error) return run.error
   const result = run?.result
+  if (result?.outcome !== 'unchanged') {
+    const telling = cliUpdateFailureSentence(plainLog || result?.log || '', displayName)
+    if (telling) return telling
+  }
   const kind = result?.failure?.kind
   if (result?.failure && kind !== 'unknown' && kind !== 'cli_outdated')
     return presentAgentFailure({ failure: result.failure }, { agentName: displayName }).sentence

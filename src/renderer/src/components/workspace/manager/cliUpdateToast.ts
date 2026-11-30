@@ -16,6 +16,7 @@ import { createCliOutputLatestLineReader, withLastOutputLine } from './cliUpdate
 import { agentSettingsApi } from '../../../studio/agentSettings'
 import { copy } from '../../../../../shared/copy'
 import { ansiPlainText } from '../../../../../shared/conversation/ansi'
+import { cliUpdateFailureSentence } from '../../../../../shared/cli-update-failure'
 
 // The CLI-update toast (owner ruling 2026-09-04): the CLI's glyph,
 // "Update available: Codex 0.153.3", and two buttons — Settings, and Update,
@@ -246,7 +247,8 @@ export async function runCliUpdateFromToast(
         tone: 'error',
         cli,
         title: copy.workspace.manager.cliUpdateToast.didNotUpdate(name),
-        description: failure(result.error ?? 'The update did not finish.'),
+        description:
+          cliUpdateFailureSentence(result.log, name) ?? failure(result.error ?? 'The update did not finish.'),
         ...(result.log.trim() ? { detail: ansiPlainText(result.log).trim() } : {}),
         actions: [
           {

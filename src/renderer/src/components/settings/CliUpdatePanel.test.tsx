@@ -78,6 +78,8 @@ test('a failure is a title, one sentence and Retry, with the log folded', () => 
   )
   const alert = host.querySelector('[role="alert"]')!
   expect(alert.textContent).toContain('Codex did not update')
+  // What went wrong, in the command's own words: its most telling line.
+  expect(alert.textContent).toContain('Homebrew stopped: permission denied.')
   // The log's last line is in the hint once and in the folded details once,
   // not spread over a title, a message, a command and a log.
   expect(alert.querySelectorAll('details')).toHaveLength(1)
@@ -120,4 +122,16 @@ test('already up to date is said, quietly', () => {
     error: null,
   })
   expect(host.textContent).toContain('Codex is already up to date (0.161.0).')
+})
+
+test('with nothing telling in what it printed, the sentence points at the details', () => {
+  render({
+    running: false,
+    log: '$ codex update\nChecking…\n',
+    result: result({ outcome: 'failed', error: 'Update command exited with code 1: Checking…' }),
+    error: null,
+  })
+  expect(host.querySelector('[role="alert"]')?.textContent).toContain(
+    'The update command stopped with an error. Show details has what it printed.',
+  )
 })
