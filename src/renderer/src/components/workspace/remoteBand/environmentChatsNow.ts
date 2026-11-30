@@ -116,11 +116,13 @@ export function environmentIdOfRoute(
  */
 export function environmentChatsNow(
   workspaces: readonly Pick<Workspace, 'id' | 'environment' | 'remoteOrigin'>[],
+  /** The chats each has settled instead (`environmentChatRows`' `settled`). */
+  settled = false,
 ): RemoteConversation[] {
   const sources = environmentChatSourceViews()
   const environments = currentEnvironments()
   const records = chatRecordsByAddress(workspaces, environmentIdOfRoute(environments, sources))
-  return environmentChatRows({ sources, environments, records })
+  return environmentChatRows({ sources, environments, records, settled })
 }
 
 /**

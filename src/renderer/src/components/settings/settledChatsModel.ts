@@ -52,7 +52,13 @@ export function settledChats(rows: readonly RemoteConversation[]): SettledChatEn
           key: here ? row.workspaceId : row.key,
           chatId: row.workspaceId,
           title: row.title,
-          project: here ? folderDisplayName(row.workspaceRoot) : remoteProjectName(row.workspaceRoot, row.machineName),
+          // As the sidebar's header names it: a worktree's project, a chat
+          // started without one as such, and one of this computer's with no
+          // folder as having none.
+          project:
+            here && !row.workspaceRoot
+              ? folderDisplayName(null)
+              : remoteProjectName(row.projectFolder ?? row.workspaceRoot, row.machineName),
           settledAt: row.settledAt,
           environment: here ? null : openSpecOfConversation(row),
         },

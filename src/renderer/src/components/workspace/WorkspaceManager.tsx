@@ -5153,8 +5153,10 @@ export default function WorkspaceManager() {
       // by its chat id alone.
       const ids = environmentIdsOf(currentEnvironments())
       const state = useWorkspaceStore.getState()
-      // Every environment's chats as their lists hold them now, this computer's included.
-      const rows = environmentChatsNow(state.workspaces)
+      // Every environment's chats as their lists hold them now, this
+      // computer's included, and the ones each has settled: a link opens a
+      // settled chat as Settings ▸ Settled chats' Open does.
+      const rows = [...environmentChatsNow(state.workspaces), ...environmentChatsNow(state.workspaces, true)]
       openChatLink(link, {
         localEnvironmentId: ids?.local ?? null,
         getChat: (chatId) =>
