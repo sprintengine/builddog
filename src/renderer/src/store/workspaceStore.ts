@@ -1753,8 +1753,13 @@ function initWorkspaceSyncClient(): void {
     },
     applyChatViewsForgotten: (apply) =>
       applyImportedSyncEvent(() => useWorkspaceStore.getState().applyChatViewsForgottenEvent(apply)),
-    applyChatViewOpened: (apply) =>
-      applyImportedSyncEvent(() => useWorkspaceStore.getState().applyChatViewOpenedEvent(apply)),
+    // An open that took this detached window's last chat elsewhere closes it, as after a place.
+    applyChatViewOpened: (apply) => {
+      const windowId = getCurrentWorkspaceWindowIdForSlice()
+      const heldChats = !windowLeftEmpty(useWorkspaceStore.getState(), windowId)
+      applyImportedSyncEvent(() => useWorkspaceStore.getState().applyChatViewOpenedEvent(apply))
+      if (heldChats && windowLeftEmpty(useWorkspaceStore.getState(), windowId)) void window.api?.windowClose?.()
+    },
     // A detached window whose last chat closed closes, as after a place.
     applyChatViewClosed: (apply) => {
       const windowId = getCurrentWorkspaceWindowIdForSlice()
