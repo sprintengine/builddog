@@ -62,19 +62,20 @@ export function chatSearchPlaces(input: ChatSearchPlacesInput): ChatSearchPlace[
             )
             if (!row) return
             const spec = openSpecOfConversation(row, match.agentId)
-            // The pane follows the agent the match is in, listed or not.
-            const opened = input.openEnvironmentChat(
-              !spec.agent || spec.agent.agentId === match.agentId
-                ? spec
-                : {
-                    ...spec,
-                    agent: {
-                      ...spec.agent,
+            // The pane comes forward on the agent the match is in, listed or not.
+            const opened = input.openEnvironmentChat({
+              ...spec,
+              agent:
+                spec.agent?.agentId === match.agentId
+                  ? spec.agent
+                  : {
                       agentId: match.agentId,
                       sessionId: meshConversationSessionId(chat.workspaceId, match.agentId),
+                      title: spec.agent?.title ?? spec.title,
+                      cli: spec.agent?.cli ?? null,
                     },
-                  },
-            )
+              agentAsked: true,
+            })
             if (opened) requestConversationJump(opened, match.agentId, match.seq)
           },
         }

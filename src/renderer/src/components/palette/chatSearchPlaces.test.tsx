@@ -96,6 +96,8 @@ test("a followed environment's chats are searched through its Studio, and a matc
   expect(opened).toHaveLength(1)
   expect(opened[0]).toMatchObject({ route: 'tailnet:c1', chatId: 'rw1' })
   expect(opened[0]!.agent?.agentId).toBe('agent-2')
+  // Asked for, so it comes to the front even in a chat already laid out here.
+  expect(opened[0]!.agentAsked).toBe(true)
   // The chat view here reads the jump as it reads a match in this computer's chats.
   let pending: number | null = null
   function Probe() {
