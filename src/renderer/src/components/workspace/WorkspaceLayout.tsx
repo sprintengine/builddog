@@ -668,7 +668,7 @@ function WorkspaceLayoutBody({
       registerModel(workspaceId, modelRef.current)
       // Drain a flash latched by a cross-workspace "Open agent" before this
       // workspace's Model existed, now that it is registered.
-      consumePendingAgentFlash(workspaceId)
+      consumePendingAgentFlash(workspaceId, selectChatViewOfWorkspace(useWorkspaceStore.getState(), workspaceId)?.key)
       // Seed the focused agent from the restored layout's selected tab, so a
       // workspace opened from disk follows the agent it was left on rather
       // than waiting for the first click. A focus already recorded this

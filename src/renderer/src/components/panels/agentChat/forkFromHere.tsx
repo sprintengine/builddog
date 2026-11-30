@@ -371,7 +371,7 @@ async function openPairedFork(input: {
       })
       return
     }
-    revealAgentTabOnMount(opened, agentId, name)
+    revealAgentTabOnMount(opened, agentId, name, chatViewOfWorkspace(useWorkspaceStore.getState(), opened)?.key)
   }
   if (target.side === 'user') {
     const { files: _paths, ...draft } = target.draft

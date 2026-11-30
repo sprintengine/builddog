@@ -4067,7 +4067,7 @@ export default function WorkspaceManager() {
         setActiveWorkspaceForWindow(workspaceWindowId, layerId)
         // A chat laid out already keeps its tabs as left; only an agent asked for comes forward.
         if (options.revealAgent && spec.agent && spec.agentAsked)
-          revealAgentTabOnMount(layerId, spec.agent.agentId, spec.agent.title)
+          revealAgentTabOnMount(layerId, spec.agent.agentId, spec.agent.title, held?.key)
         return { layerId, landed: Promise.resolve(true) }
       }
       const open = async (): Promise<boolean> => {
@@ -4102,7 +4102,12 @@ export default function WorkspaceManager() {
             : useWorkspaceStore.getState().openChatInWindow(windowId, chat)
         const landed = await opening
         if (landed && options.revealAgent && spec.agent && (spec.agentAsked || !held))
-          revealAgentTabOnMount(landed, spec.agent.agentId, spec.agent.title)
+          revealAgentTabOnMount(
+            landed,
+            spec.agent.agentId,
+            spec.agent.title,
+            chatViewOfWorkspace(useWorkspaceStore.getState(), landed)?.key,
+          )
         return landed !== null
       }
       return { layerId, landed: open() }
@@ -5197,7 +5202,7 @@ export default function WorkspaceManager() {
           )
           const layer = layerIdOfChatView(state, held)
           if (!layer) return null
-          if (agentId) revealAgentTabOnMount(layer, agentId, agentId)
+          if (agentId) revealAgentTabOnMount(layer, agentId, agentId, held?.key)
           return openWorkspaceInWindow(workspaceWindowId, layer)
         },
         revealAgent: (workspaceId, agentId, name) => revealAgentTerminalTab({ workspaceId, agentId, name }),
