@@ -84,8 +84,8 @@ export function chatViewKeyOf(view: Pick<ChatView, 'chatId' | 'route' | 'environ
 
 /**
  * The chat a record here stands for: the route of the environment that holds
- * it (null for this Studio's own) and its id there. This is what the chat pane
- * read before views (`paneChatOfRecord`): a paired desktop's attached record
+ * it (null for this Studio's own) and its id there, as the chat pane read it
+ * before views: a paired desktop's attached record
  * names that machine and its chat there, an SSH machine's or a WSL
  * distribution's copy names its environment, and every other record is this
  * Studio's own. It goes with the records that stand for other machines' chats

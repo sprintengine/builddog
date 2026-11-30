@@ -92,7 +92,7 @@ const localRow = (workspace: Workspace, projectFolder: string | null = workspace
   mode: workspace.mode,
   repository: null,
   agents: [{ remoteAgentId: 'agent', cli: 'claude', pullRequests: [], branch: null }],
-  attachedWorkspaceId: null,
+  layerId: null,
 })
 const localRows = () => [localRow(workspaces[0]!), localRow(workspaces[1]!, '/Users/dev/app'), localRow(workspaces[2]!)]
 
