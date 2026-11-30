@@ -22,7 +22,7 @@ import {
   startTestServer,
   type LineClient,
 } from './studio-rpc.test-helper'
-import type { StudioChatBackend } from './studio-rpc-types'
+import type { StudioChatBackend, StudioPathPurpose } from './studio-rpc-types'
 
 // The `agent-skills` family over a real socket: every method under an owner,
 // a paired app and a grant that may only read chats; the folders a client
@@ -40,11 +40,14 @@ const ELSEWHERE = '/Users/dev/private'
 /** A local source's id is its folder: one inside what Studio knows, one outside. */
 const LOCAL_HERE = `local:${HERE}/skills`
 const LOCAL_ELSEWHERE = `local:${ELSEWHERE}/skills`
-/** Studio knows HERE and everything under it, as `confineToRoots` holds a path. */
+/** One of Studio's own stores: read from, never written by a client that is not an owner. */
+const STORE = '/Users/dev/data/conversation-attachments'
+const inside = (path: string, root: string) => path === root || path.startsWith(`${root}/`)
+/** Studio knows HERE and everything under it, as `confineToRoots` holds a path, and STORE to read. */
 const knows = {
-  isKnownFolder: async (path: string) => {
+  isKnownFolder: async (path: string, purpose: StudioPathPurpose) => {
     const resolved = resolve(path)
-    return resolved === HERE || resolved.startsWith(`${HERE}/`)
+    return inside(resolved, HERE) || (purpose !== 'write' && inside(resolved, STORE))
   },
 } as unknown as StudioChatBackend
 
@@ -403,6 +406,38 @@ test('a paired app names only the folders Studio knows, on what they resolve to,
     listed.sources.map((source) => source.id),
     ['github:a/b', LOCAL_HERE],
   )
+})
+
+test('a paired app reads from a folder it may only read, and installs, attaches or seeds nothing there', async () => {
+  const { started, asked } = await serve()
+  const scopes: StudioScope[] = [
+    'providers:read',
+    'files:read',
+    'files:write',
+    'settings:write',
+    'environment:maintain',
+  ]
+  const app = await client(started.path, pairFakeClient(started.auth, 'app', scopes))
+  for (const [method, params] of [
+    ['skills.install', { commandId: c(), sourceId: 'github:a/b', skillId: 's', workspaceFolder: STORE }],
+    ['skills.uninstall', { commandId: c(), workspaceFolder: STORE, dirName: 's' }],
+    ['skillSources.sync', { commandId: c(), sourceId: 'github:a/b', workspaceFolder: STORE }],
+    [
+      'installedSkills.remove',
+      { commandId: c(), workspaceFolder: STORE, pluginId: 'claude-code', installationId: 'i' },
+    ],
+    ['agentSkills.attach', { commandId: c(), workspaceFolder: STORE, skillId: 'studio-ship' }],
+    ['designSystem.seed', { commandId: c(), sourceFolder: null, targetFolder: `${STORE}/new`, name: 'N', summary: '' }],
+    ['designSystem.detach', { commandId: c(), workspaceFolder: STORE }],
+  ] as const)
+    assert.deepEqual([method, codeOf(await app.request(method, params))], [method, 'not_found'])
+  assert.deepEqual(asked, [], 'no write reached the domain')
+  for (const [method, params] of [
+    ['workspaceSkills.list', { workspaceFolder: STORE }],
+    ['skills.scan', { sourceId: `local:${STORE}/skills` }],
+    ['designSystem.read', { bundleFolder: `${STORE}/design` }],
+  ] as const)
+    assert.deepEqual([method, codeOf(await app.request(method, params))], [method, null])
 })
 
 test('an update check shows a paired app every repository source, and only the local sources it could name', async () => {

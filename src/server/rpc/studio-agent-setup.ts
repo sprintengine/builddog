@@ -7,7 +7,7 @@ import type {
 import { resolve } from 'node:path'
 import { isMachinePath } from '../../shared/machine-paths'
 import type { StudioAgentSetup } from '../agent-setup/agent-setup-domain'
-import type { StudioRequestContext } from './studio-rpc-types'
+import type { StudioPathPurpose, StudioRequestContext } from './studio-rpc-types'
 
 // The router's answers to `knowledge.resolveRoot`, `mcp.sync`,
 // `agentConfig.*`, `builtinSkills.*` and `areaSkills.*`: each method's domain
@@ -26,8 +26,8 @@ export type StudioAgentSetupHandlers = {
 export type StudioAgentSetupHandlerOptions = {
   /** The services; without them, every method is answered `unavailable`. */
   setup?: StudioAgentSetup
-  /** Whether the asker may name this folder: any, for an owner's own connection; else one Studio knows. */
-  mayName(path: string, asking: Asking): Promise<boolean>
+  /** Whether the asker may name this folder to read or write there: any, for an owner's own connection; else one Studio knows for it. */
+  mayName(path: string, asking: Asking, purpose: StudioPathPurpose): Promise<boolean>
 }
 
 const UNKNOWN_FOLDER = 'That folder is not one BuildDog knows.'
@@ -55,20 +55,22 @@ export function createStudioAgentSetupHandlers(options: StudioAgentSetupHandlerO
    * Answer from the domain about a workspace the asker may name, or why not.
    * A knowledge folder under it is held to the same rule, resolved: a relative
    * root may climb (`../notes`), and it must not climb out of what the asker
-   * may name.
+   * may name. A method that writes into the workspace (`purpose`) names only
+   * one the asker may change.
    */
   async function about<T>(
     method: StudioAgentSetupMethod,
     workspaceRoot: string | null,
     asking: Asking,
+    purpose: StudioPathPurpose,
     answer: (domain: StudioAgentSetup) => Promise<T> | T,
     knowledgeRoot: string | null = null,
   ): Promise<{ ok: true; result: T } | Refused<'unavailable' | 'not_found'>> {
     if (!setup) return unserved(method)
     if (workspaceRoot !== null) {
       if (isMachinePath(workspaceRoot)) return refuse('unavailable', onMachine(method))
-      if (!(await options.mayName(workspaceRoot, asking))) return refuse('not_found', UNKNOWN_FOLDER)
-      if (knowledgeRoot !== null && !(await options.mayName(resolve(workspaceRoot, knowledgeRoot), asking)))
+      if (!(await options.mayName(workspaceRoot, asking, purpose))) return refuse('not_found', UNKNOWN_FOLDER)
+      if (knowledgeRoot !== null && !(await options.mayName(resolve(workspaceRoot, knowledgeRoot), asking, purpose)))
         return refuse('not_found', UNKNOWN_FOLDER)
     }
     return ok(await answer(setup))
@@ -80,19 +82,20 @@ export function createStudioAgentSetupHandlers(options: StudioAgentSetupHandlerO
         'knowledge.resolveRoot',
         workspaceFolder,
         asking,
+        'read',
         (domain) => domain.resolveKnowledgeRoot(workspaceFolder, relativeRoot),
         relativeRoot,
       ),
     'mcp.sync': ({ commandId: _commandId, ...input }, asking) =>
-      about('mcp.sync', input.workspaceRoot, asking, (domain) => domain.syncMcp(input)),
+      about('mcp.sync', input.workspaceRoot, asking, 'write', (domain) => domain.syncMcp(input)),
     'agentConfig.detect': async (input) =>
       setup ? ok(await setup.detectAgentConfig(input)) : unserved('agentConfig.detect'),
     'agentConfig.adopt': ({ commandId: _commandId, ...input }, asking) =>
-      about('agentConfig.adopt', input.workspaceRoot, asking, (domain) => domain.adoptAgentConfig(input)),
+      about('agentConfig.adopt', input.workspaceRoot, asking, 'write', (domain) => domain.adoptAgentConfig(input)),
     'builtinSkills.list': async () =>
       setup ? ok({ skills: await setup.builtinSkills() }) : unserved('builtinSkills.list'),
     'builtinSkills.status': ({ workspaceFolder, skillId }, asking) =>
-      about('builtinSkills.status', workspaceFolder, asking, (domain) =>
+      about('builtinSkills.status', workspaceFolder, asking, 'read', (domain) =>
         domain.builtinSkillStatus(workspaceFolder, skillId),
       ),
     'areaSkills.get': () => (setup ? ok(setup.areaSkills()) : unserved('areaSkills.get')),

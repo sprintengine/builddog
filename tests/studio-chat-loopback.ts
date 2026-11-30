@@ -220,6 +220,7 @@ function chatOver(api: Api) {
     commandReceipt: receipts.receipt,
     // The chat suites name files on a stubbed disk; nothing here is confined but by the stubs.
     readableRoots: () => ['/'],
+    writableRoots: () => ['/'],
     commands: (input) => call(api, 'conversationCommands', input),
     onCommandsChanged: (listener) => {
       const subscribe = api.onConversationCommandsChanged as ((cb: typeof listener) => () => void) | undefined

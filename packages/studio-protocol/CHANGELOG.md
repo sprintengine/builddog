@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+### Changed (where a client that is not an owner starts or writes)
+
+- A connection held to the folders Studio knows reads in Studio's own stores
+  of sent pictures and plans, but starts nothing and writes nothing there:
+  `conversation.create`'s `folder`, a `/` list asked of a folder's CLI
+  (`conversation.commands`, `conversation.listCommands` with `refresh`), a
+  side question, a schedule's run, `mcp.sync`, `agentConfig.adopt`, the
+  backlog's writes, a workspace made by `workspaceSync.dispatch`, and where
+  a skill, plugin or design system is written each name only a chat's folder
+  or its project, and are refused as before for any other.
+
 ### Added (a new chat's mode)
 
 - `conversation.create` takes `mode`: `plan` or `ask` (`default` is read as
@@ -22,10 +33,11 @@
   a whole path (`/…`, `C:\…`, `\\…`) is refused `invalid_params` and one that
   is is taken as one path (`a//b/./c/..` is `a/b`); a folder that is not
   there is refused `folder_missing`, and a connection held to the folders
-  Studio knows is refused `not_found` for any other. Those folders include
-  each chat's project, so a project open there only through worktree chats
-  takes a new chat in its own folder. A Studio that takes it says
-  `new-chat-folder`.
+  Studio knows is refused `not_found` for any but one it may change: a
+  chat's folder or the project it files under, so a project open there only
+  through worktree chats takes a new chat in its own folder, and never
+  Studio's own stores of sent pictures and plans, which such a connection
+  only reads. A Studio that takes it says `new-chat-folder`.
 
 ### Added (a web tab's own asks, and two terminal methods)
 
@@ -110,13 +122,13 @@
   why it could not be read now.
 - **`extension.catalogueEntry`** `{ catalogue, id }`: one extension's page
   (`StudioCatalogueEntryView`). **`extension.catalogueImage`** `{ catalogue,
-  path, sha256 }`: one listing image's bytes, held to its digest.
+path, sha256 }`: one listing image's bytes, held to its digest.
 - **`extension.catalogueAdd`** / **`extension.catalogueRemove`** `{ url,
-  commandId }` (an owner's): a catalogue by its git URL, or `community` for
+commandId }` (an owner's): a catalogue by its git URL, or `community` for
   the community catalogue.
 - **`extension.installFrom`** `{ from, commandId }` (an owner's): from a
   catalogue entry (`{ catalogue, id, version, commit, contentHash, source,
-  ownerId }`, the whole release the person was shown, refused when the
+ownerId }`, the whole release the person was shown, refused when the
   catalogue lists anything else now) or a git URL (`{ git, ref?, path? }`); answers as
   `extension.install`, with `leftOut` for a Claude Code plugin, and a refusal
   names a plugin marketplace's `folders`.

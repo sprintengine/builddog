@@ -6,7 +6,7 @@ import type {
 } from '../../../packages/studio-protocol/src/public'
 import type { CliRuntimes } from '../../main/cli-runtimes'
 import type { StudioAgentSettings } from '../agent-settings/agent-settings-domain'
-import type { StudioRequestContext } from './studio-rpc-types'
+import type { StudioPathPurpose, StudioRequestContext } from './studio-rpc-types'
 
 // The router's answers to `cliRuntimes.*`, `cliVersions.*`, `cliModels.*`,
 // `launchSettings.*`, `textGeneration.*` and `commitMessage.*`: each method's
@@ -27,8 +27,8 @@ export type StudioAgentSettingsHandlerOptions = {
   runtimes?: CliRuntimes
   /** The launch settings and the CLIs' texts; without them, the rest are answered `unavailable`. */
   settings?: StudioAgentSettings
-  /** Whether the asker may name this folder: any, for an owner's own connection; else one Studio knows. */
-  mayName(path: string, asking: Asking): Promise<boolean>
+  /** Whether the asker may name this folder to read or write there: any, for an owner's own connection; else one Studio knows for it. */
+  mayName(path: string, asking: Asking, purpose: StudioPathPurpose): Promise<boolean>
 }
 
 const UNKNOWN_FOLDER = 'That folder is not one BuildDog knows.'
@@ -77,7 +77,7 @@ export function createStudioAgentSettingsHandlers(
       settings ? ok(await settings.chatTitle(request)) : unserved('textGeneration.chatTitle'),
     'commitMessage.draft': async ({ draftId, ...request }, asking) => {
       if (!settings) return unserved('commitMessage.draft')
-      if (!(await options.mayName(request.repoRoot, asking)))
+      if (!(await options.mayName(request.repoRoot, asking, 'read')))
         return { ok: false, error: { code: 'not_found', message: UNKNOWN_FOLDER } }
       return ok(
         await settings.draftCommitMessage(request, draftId === undefined ? null : draftKey(asking.grant, draftId)),

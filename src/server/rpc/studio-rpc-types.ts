@@ -281,6 +281,9 @@ type SessionCommand<T> = T & { commandId: string; commandFingerprint?: string }
  * implementation checks what they mean by the rules its IPC applies. A session
  * command carries a command id already namespaced to its client.
  */
+/** What a request does in a folder it names: read there, or write (change files, or start an agent or CLI there). */
+export type StudioPathPurpose = 'read' | 'write'
+
 export type StudioChatBackend = {
   startSession(input: ChatInput<'session.start'>): Promise<ConversationStartSessionResult>
   sendTurn(
@@ -310,8 +313,13 @@ export type StudioChatBackend = {
   providers(input: ChatInput<'providers.list'>): Promise<ConversationProviderListResult>
   providerModels(input: ChatInput<'providers.models'>): Promise<ConversationProviderModelsResult>
   secretStatus(input: ChatInput<'providers.secretStatus'>): Promise<ConversationSecretStatusResult>
-  /** Whether a folder is inside one a chat can be about: a workspace's, or Studio's own stores. */
-  isKnownFolder?(path: string): Promise<boolean>
+  /**
+   * Whether a folder is inside one this machine knows, for what is done there:
+   * read, inside a chat's folder, its project or BuildDog's own stores; write
+   * (change a file, or start anything that can, an agent or a CLI), only
+   * inside a chat's folder or its project, never the stores.
+   */
+  isKnownFolder?(path: string, purpose: StudioPathPurpose): Promise<boolean>
   listSessions(input: ChatInput<'session.list'>): Promise<ConversationListSessionsResult>
   /** Through the runtime's receipts, as the other session commands. */
   stopSession(input: SessionCommand<ChatInput<'session.stop'>>): Promise<ConversationSessionActionResult>

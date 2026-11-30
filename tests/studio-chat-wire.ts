@@ -52,6 +52,7 @@ export function connectChatOverStudio(service: ConversationService): StudioChatW
   const chat = createStudioChatBackend({
     conversation: service,
     readableRoots: () => ['/'],
+    writableRoots: () => ['/'],
     commandReceipt: async () => 'none',
     commands: notServed,
   })

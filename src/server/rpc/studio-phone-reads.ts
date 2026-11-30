@@ -7,6 +7,7 @@ import type {
   StudioSharesMethodMap,
 } from '../../../packages/studio-protocol/src/public'
 import type { StudioPhoneReads } from '../backlog/backlog-domain'
+import type { StudioPathPurpose } from './studio-rpc-types'
 import { isMachinePath } from '../../shared/machine-paths'
 
 // The router's answers to `backlog.*`, `shares.list` and the pull request
@@ -40,8 +41,8 @@ export type StudioPhoneReadsHandlerOptions<A extends Asking = Asking> = {
     commandId: string,
     work: () => Promise<Answer<R, C>>,
   ): Promise<Answer<R, C | 'unavailable'>>
-  /** Whether the asker may name this folder: any, for an owner's own connection; otherwise one Studio knows. */
-  mayName(folder: string, asking: A): Promise<boolean>
+  /** Whether the asker may name this folder to read or write there: any, for an owner's own connection; otherwise one Studio knows for it. */
+  mayName(folder: string, asking: A, purpose: StudioPathPurpose): Promise<boolean>
 }
 
 const unserved = (method: keyof Map) =>
@@ -71,7 +72,7 @@ export function createStudioPhoneReadsHandlers<A extends Asking>(
   options: StudioPhoneReadsHandlerOptions<A>,
 ): StudioPhoneReadsHandlers<A> {
   const { reads } = options
-  /** A folder method's work, once the folder is one the asker may name; a write's once per command id. */
+  /** A folder method's work, once the folder is one the asker may name; a write's (one with a command id) once per id, in a folder it may change. */
   async function inFolder<R>(
     method: keyof StudioBacklogFolderMethodMap,
     asking: A,
@@ -81,7 +82,7 @@ export function createStudioPhoneReadsHandlers<A extends Asking>(
   ): Promise<Answer<R, 'invalid_params' | 'unavailable'>> {
     if (!reads) return unserved(method)
     if (isMachinePath(workspaceRoot)) return { ok: false, error: { code: 'unavailable', message: SSH_FOLDER } }
-    if (!(await options.mayName(workspaceRoot, asking)))
+    if (!(await options.mayName(workspaceRoot, asking, commandId === null ? 'read' : 'write')))
       return { ok: false, error: { code: 'invalid_params', message: UNKNOWN_FOLDER } }
     const run = async () => ({ ok: true as const, result: await work(reads.backlog.folders) })
     return commandId === null ? run() : options.kept(method, asking, commandId, run)
@@ -92,7 +93,7 @@ export function createStudioPhoneReadsHandlers<A extends Asking>(
     // The folder it points the backlog at is held as the project's is: one a
     // browser on the tailnet could not name, it cannot have read or written.
     'backlog.setRoot': async ({ commandId, workspaceRoot, root }, asking) =>
-      root !== null && (isMachinePath(root) || !(await options.mayName(root, asking)))
+      root !== null && (isMachinePath(root) || !(await options.mayName(root, asking, 'write')))
         ? { ok: false, error: { code: 'invalid_params', message: UNKNOWN_FOLDER } }
         : inFolder('backlog.setRoot', asking, workspaceRoot, commandId, (folders) =>
             folders.setRoot(workspaceRoot, root),

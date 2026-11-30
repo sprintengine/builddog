@@ -9,7 +9,7 @@ import type {
 import { isMachinePath } from '../../shared/machine-paths'
 import { LOCAL_SKILL_SOURCE_ID_PREFIX } from '../../shared/skills'
 import type { StudioAgentSkills } from '../core/studio-agent-skills'
-import type { StudioRequestContext } from './studio-rpc-types'
+import type { StudioPathPurpose, StudioRequestContext } from './studio-rpc-types'
 
 // The router's answers to `agent-skills` (`skillSources.*`, `skills.*`,
 // `skillPlugins.*`, `workspaceSkills.list`, `installedSkills.*`,
@@ -23,11 +23,16 @@ import type { StudioRequestContext } from './studio-rpc-types'
 // bundle, where a new bundle goes and what it is seeded from, a card's
 // workspace, and the folder an id stands for: a library entry's registered
 // folder (an attach or a forget), a local source's own (anything naming the
-// source). A listing (the library, the sources) shows such a client only the
-// entries it could name. A folder on an SSH machine is answered in words until
-// that machine's own server serves it.
+// source). A folder a method writes into (the workspace a skill, plugin or
+// bundle goes into, where a bundle is seeded, a card's workspace) is held to
+// the folders such a client may change, never Studio's own stores. A listing
+// (the library, the sources) shows such a client only the entries it could
+// name. A folder on an SSH machine is answered in words until that machine's
+// own server serves it.
 
 type Asking = { grant: StudioGrant; context: StudioRequestContext }
+/** A folder a method names: null for none, or the home folder's. */
+type Named = string | null | undefined
 
 export type StudioAgentSkillsHandlers = {
   readonly [M in StudioAgentSkillsMethod]: StudioHandlerOf<StudioAgentSkillsMethodMap[M], Asking>
@@ -36,8 +41,8 @@ export type StudioAgentSkillsHandlers = {
 export type StudioAgentSkillsHandlerOptions = {
   /** The domain; without it, every method is answered `unavailable`. */
   skills?: StudioAgentSkills
-  /** Whether the asker may name this folder: any, for an owner's own connection; else one Studio knows. */
-  mayName(path: string, asking: Asking): Promise<boolean>
+  /** Whether the asker may name this folder to read or write there: any, for an owner's own connection; else one Studio knows for it. */
+  mayName(path: string, asking: Asking, purpose: StudioPathPurpose): Promise<boolean>
 }
 
 const UNKNOWN_FOLDER = 'That folder is not one BuildDog knows.'
@@ -101,16 +106,20 @@ export function createStudioAgentSkillsHandlers(options: StudioAgentSkillsHandle
    */
   async function at<T>(
     method: StudioAgentSkillsMethod,
-    folders: ReadonlyArray<string | null | undefined>,
+    folders: { read?: ReadonlyArray<Named>; write?: ReadonlyArray<Named> },
     asking: Asking,
     answer: (domain: StudioAgentSkills) => Promise<T> | T,
   ): Promise<{ ok: true; result: T } | Refused<'unavailable' | 'not_found'>> {
     if (!skills) return refuse('unavailable', `This BuildDog does not serve ${method}.`)
-    for (const folder of folders) {
+    const named = [
+      ...(folders.read ?? []).map((folder) => [folder, 'read'] as const),
+      ...(folders.write ?? []).map((folder) => [folder, 'write'] as const),
+    ]
+    for (const [folder, purpose] of named) {
       if (folder === null || folder === undefined) continue
       if (isMachinePath(folder))
         return refuse('unavailable', `Not available for SSH machines yet (BuildDog's ${method}).`)
-      if (!(await options.mayName(folder, asking))) return refuse('not_found', UNKNOWN_FOLDER)
+      if (!(await options.mayName(folder, asking, purpose))) return refuse('not_found', UNKNOWN_FOLDER)
     }
     return ok(await answer(skills))
   }
@@ -127,7 +136,7 @@ export function createStudioAgentSkillsHandlers(options: StudioAgentSkillsHandle
   /** The entries of a listing the asker may see: those whose folder it may name. */
   async function visible<E extends { path: string }>(entries: readonly E[], asking: Asking): Promise<E[]> {
     const shown: E[] = []
-    for (const entry of entries) if (await options.mayName(entry.path, asking)) shown.push(entry)
+    for (const entry of entries) if (await options.mayName(entry.path, asking, 'read')) shown.push(entry)
     return shown
   }
 
@@ -144,7 +153,7 @@ export function createStudioAgentSkillsHandlers(options: StudioAgentSkillsHandle
         const sources: SkillSource[] = []
         for (const source of listed.sources) {
           const folder = sourceFolder(source.id)
-          if (folder === null || (await options.mayName(folder, asking))) sources.push(source)
+          if (folder === null || (await options.mayName(folder, asking, 'read'))) sources.push(source)
         }
         return { ...listed, sources }
       }),
@@ -152,26 +161,28 @@ export function createStudioAgentSkillsHandlers(options: StudioAgentSkillsHandle
     // asker could name, in each of the check's lists (an id is its folder).
     'skillSources.checkUpdates': (_params, asking) =>
       served('skillSources.checkUpdates', async (d) =>
-        skillSourceUpdatesShown(await d.skills.checkSourceUpdates(), (folder) => options.mayName(folder, asking)),
+        skillSourceUpdatesShown(await d.skills.checkSourceUpdates(), (folder) =>
+          options.mayName(folder, asking, 'read'),
+        ),
       ),
     'skillSources.add': ({ commandId: _commandId, ...input }) =>
       served('skillSources.add', (d) => d.skills.addSource(input)),
     'skillSources.addLocal': ({ folder, replace }, asking) =>
-      at('skillSources.addLocal', [folder], asking, (d) =>
+      at('skillSources.addLocal', { read: [folder] }, asking, (d) =>
         d.skills.addLocalSource({ path: folder, ...(replace ? { replace } : {}) }),
       ),
     'skillSources.remove': ({ sourceId }, asking) =>
-      at('skillSources.remove', [sourceFolder(sourceId)], asking, (d) => d.skills.removeSource({ sourceId })),
+      at('skillSources.remove', { read: [sourceFolder(sourceId)] }, asking, (d) => d.skills.removeSource({ sourceId })),
     'skillSources.sync': ({ sourceId, workspaceFolder, mcpServers }, asking) =>
-      at('skillSources.sync', [sourceFolder(sourceId), workspaceFolder], asking, (d) =>
+      at('skillSources.sync', { read: [sourceFolder(sourceId)], write: [workspaceFolder] }, asking, (d) =>
         d.skills.syncSource({ sourceId, workspaceRoot: workspaceFolder, ...(mcpServers ? { mcpServers } : {}) }),
       ),
     'skills.scan': (input, asking) =>
-      at('skills.scan', [sourceFolder(input.sourceId)], asking, (d) => d.skills.getScan(input)),
+      at('skills.scan', { read: [sourceFolder(input.sourceId)] }, asking, (d) => d.skills.getScan(input)),
     'skills.readFile': (input, asking) =>
-      at('skills.readFile', [sourceFolder(input.sourceId)], asking, (d) => d.skills.readFile(input)),
+      at('skills.readFile', { read: [sourceFolder(input.sourceId)] }, asking, (d) => d.skills.readFile(input)),
     'skills.install': ({ sourceId, skillId, workspaceFolder, scope }, asking) =>
-      at('skills.install', [sourceFolder(sourceId), workspaceFolder], asking, (d) =>
+      at('skills.install', { read: [sourceFolder(sourceId)], write: [workspaceFolder] }, asking, (d) =>
         d.skills.install({
           sourceId,
           skillId,
@@ -180,44 +191,49 @@ export function createStudioAgentSkillsHandlers(options: StudioAgentSkillsHandle
         }),
       ),
     'skills.uninstall': ({ workspaceFolder, dirName }, asking) =>
-      at('skills.uninstall', [workspaceFolder], asking, (d) =>
+      at('skills.uninstall', { write: [workspaceFolder] }, asking, (d) =>
         d.skills.uninstall({ workspaceRoot: workspaceFolder, dirName }),
       ),
     'skills.search': (input) => served('skills.search', (d) => d.skills.search(input)),
     'skills.popularRepos': () => served('skills.popularRepos', (d) => d.skills.listPopularRepos()),
     'skills.ensureUserFolder': () => served('skills.ensureUserFolder', (d) => ({ folder: d.ensureUserSkillsFolder() })),
     'skillPlugins.scanLinked': (input, asking) =>
-      at('skillPlugins.scanLinked', [sourceFolder(input.sourceId)], asking, (d) => d.skills.scanLinkedPlugin(input)),
+      at('skillPlugins.scanLinked', { read: [sourceFolder(input.sourceId)] }, asking, (d) =>
+        d.skills.scanLinkedPlugin(input),
+      ),
     // Owner-only (the table says why), and held to known folders where the owner's connection is.
     'skillPlugins.install': ({ commandId: _commandId, ...input }, asking) =>
-      at('skillPlugins.install', [sourceFolder(input.sourceId), input.workspaceRoot], asking, (d) =>
+      at('skillPlugins.install', { read: [sourceFolder(input.sourceId)], write: [input.workspaceRoot] }, asking, (d) =>
         d.skills.installPlugin(input),
       ),
     'skillPlugins.uninstall': ({ commandId: _commandId, ...input }, asking) =>
-      at('skillPlugins.uninstall', [sourceFolder(input.sourceId), input.workspaceRoot], asking, (d) =>
-        d.skills.uninstallPlugin(input),
+      at(
+        'skillPlugins.uninstall',
+        { read: [sourceFolder(input.sourceId)], write: [input.workspaceRoot] },
+        asking,
+        (d) => d.skills.uninstallPlugin(input),
       ),
     'skillPlugins.listInstalled': ({ workspaceFolder }, asking) =>
-      at('skillPlugins.listInstalled', [workspaceFolder], asking, (d) =>
+      at('skillPlugins.listInstalled', { read: [workspaceFolder] }, asking, (d) =>
         d.skills.listInstalledPlugins({ workspaceRoot: workspaceFolder }),
       ),
     'workspaceSkills.list': ({ workspaceFolder, includeGlobal }, asking) =>
-      at('workspaceSkills.list', [workspaceFolder], asking, (d) =>
+      at('workspaceSkills.list', { read: [workspaceFolder] }, asking, (d) =>
         d.workspaceSkills.listWorkspaceSkills({
           workspaceRoot: workspaceFolder,
           ...(includeGlobal ? { includeGlobal } : {}),
         }),
       ),
     'installedSkills.list': ({ workspaceFolder, ...cli }, asking) =>
-      at('installedSkills.list', [workspaceFolder], asking, (d) =>
+      at('installedSkills.list', { read: [workspaceFolder] }, asking, (d) =>
         d.installedSkills.list({ workspaceRoot: workspaceFolder, ...cli }),
       ),
     'installedSkills.remove': ({ commandId: _commandId, workspaceFolder, ...rest }, asking) =>
-      at('installedSkills.remove', [workspaceFolder], asking, (d) =>
+      at('installedSkills.remove', { write: [workspaceFolder] }, asking, (d) =>
         d.installedSkills.remove({ workspaceRoot: workspaceFolder, ...rest }),
       ),
     'agentCapabilities.resolve': ({ workspaceFolder, pluginId, includeGlobal }, asking) =>
-      at('agentCapabilities.resolve', [workspaceFolder], asking, (d) =>
+      at('agentCapabilities.resolve', { read: [workspaceFolder] }, asking, (d) =>
         d.agentCapabilities.resolve({
           workspaceRoot: workspaceFolder,
           pluginId,
@@ -225,7 +241,7 @@ export function createStudioAgentSkillsHandlers(options: StudioAgentSkillsHandle
         }),
       ),
     'agentSkills.attach': ({ workspaceFolder, skillId }, asking) =>
-      at('agentSkills.attach', [workspaceFolder], asking, (d) =>
+      at('agentSkills.attach', { write: [workspaceFolder] }, asking, (d) =>
         d.agentSkillInstaller.attach({ workspaceRoot: workspaceFolder, skillId }),
       ),
     'designSystem.library': (_params, asking) =>
@@ -237,39 +253,46 @@ export function createStudioAgentSkillsHandlers(options: StudioAgentSkillsHandle
         bundles: await visible((await d.designSystem.arrivals()).bundles, asking),
       })),
     'designSystem.register': ({ folder }, asking) =>
-      at('designSystem.register', [folder], asking, (d) => d.designSystem.register(folder)),
+      at('designSystem.register', { read: [folder] }, asking, (d) => d.designSystem.register(folder)),
     // A library entry is the folder it was registered at: forgetting it is naming that folder.
     'designSystem.forget': async ({ id }, asking) => {
       if (!skills) return refuse('unavailable', 'This BuildDog does not serve designSystem.forget.')
-      return at('designSystem.forget', [await libraryFolder(skills, id)], asking, (d) => d.designSystem.forget(id))
+      return at('designSystem.forget', { read: [await libraryFolder(skills, id)] }, asking, (d) =>
+        d.designSystem.forget(id),
+      )
     },
     'designSystem.read': ({ bundleFolder }, asking) =>
-      at('designSystem.read', [bundleFolder], asking, (d) => d.designSystem.read(bundleFolder)),
+      at('designSystem.read', { read: [bundleFolder] }, asking, (d) => d.designSystem.read(bundleFolder)),
     'designSystem.seed': ({ commandId: _commandId, ...input }, asking) =>
-      at('designSystem.seed', [input.sourceFolder, input.targetFolder], asking, (d) => d.designSystem.seed(input)),
+      at('designSystem.seed', { read: [input.sourceFolder], write: [input.targetFolder] }, asking, (d) =>
+        d.designSystem.seed(input),
+      ),
     // Owner-only (the table says why), and held to known folders where the owner's connection is.
     'designSystem.lint': ({ bundleFolder }, asking) =>
-      at('designSystem.lint', [bundleFolder], asking, (d) => d.designSystem.lint(bundleFolder)),
+      at('designSystem.lint', { read: [bundleFolder] }, asking, (d) => d.designSystem.lint(bundleFolder)),
     'designSystem.attach': async ({ source, workspaceFolder }, asking) => {
       if (source.kind === 'folder')
-        return at('designSystem.attach', [source.folder, workspaceFolder], asking, (d) =>
+        return at('designSystem.attach', { read: [source.folder], write: [workspaceFolder] }, asking, (d) =>
           d.designSystem.attach({ kind: 'folder', path: source.folder }, workspaceFolder),
         )
       // A library entry is the folder it was registered at: that folder is
       // what the attach copies from, so it is what the asker must be able to name.
       if (!skills) return refuse('unavailable', 'This BuildDog does not serve designSystem.attach.')
-      return at('designSystem.attach', [await libraryFolder(skills, source.id), workspaceFolder], asking, (d) =>
-        d.designSystem.attach({ kind: 'library', id: source.id }, workspaceFolder),
+      return at(
+        'designSystem.attach',
+        { read: [await libraryFolder(skills, source.id)], write: [workspaceFolder] },
+        asking,
+        (d) => d.designSystem.attach({ kind: 'library', id: source.id }, workspaceFolder),
       )
     },
     'designSystem.detach': ({ workspaceFolder }, asking) =>
-      at('designSystem.detach', [workspaceFolder], asking, (d) => d.designSystem.detach(workspaceFolder)),
+      at('designSystem.detach', { write: [workspaceFolder] }, asking, (d) => d.designSystem.detach(workspaceFolder)),
     // Owner-only (the table says why), and held to known folders where the owner's
     // connection is: the workspace a card installs into. Its clone parent is the
     // open workspace's parent, never itself a folder Studio knows, and a clone
     // only makes a new folder there (run-card.ts refuses to adopt one that is not
     // that repository's).
     'cards.run': ({ commandId: _commandId, ...input }, asking) =>
-      at('cards.run', [input.workspaceRoot], asking, (d) => d.runCard(input)),
+      at('cards.run', { write: [input.workspaceRoot] }, asking, (d) => d.runCard(input)),
   }
 }

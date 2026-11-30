@@ -198,7 +198,11 @@ The `welcome`'s `grant` is what the connection may do:
   CLI's `command` (in `cliRuntimes` or a detection's or install's `runtime`),
   and names files and folders (a stat, a picture, a search, a file attached to
   a send, a `/` list's folder, an agent's plan file, a commit message's
-  checkout) only inside the folders BuildDog knows. A
+  checkout) only inside the folders BuildDog knows. What starts something in
+  a folder (a chat, a `/` list's CLI, a side question, a schedule's run) or
+  writes there (a skill, a plugin, a design system, an MCP setup, a backlog,
+  a workspace) names only a folder it may change: a chat's folder or its
+  project, never BuildDog's own stores, which it only reads. A
   client asks whether its grant reaches a method with
   `studioGrantAllows(grant, method)` (`STUDIO_METHOD_ACCESS` holds the table)
   rather than reading `grant.owner`.
