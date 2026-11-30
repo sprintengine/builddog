@@ -116,7 +116,10 @@ test('remoteProjects', async () => {
 
   check('a worktree that records its project files under it, wherever the worktree is', () => {
     const workspaces: MeshWorkspace[] = [
-      { ...chat('w4', 'slot', '/var/slots/app-3'), row: { worktree: { branch: 'agent/x', projectFolder: '/srv/app' } } },
+      {
+        ...chat('w4', 'slot', '/var/slots/app-3'),
+        row: { worktree: { branch: 'agent/x', projectFolder: '/srv/app' } },
+      },
     ]
     const projects = remoteProjectsOf(workspaces)
     assert.deepEqual(
