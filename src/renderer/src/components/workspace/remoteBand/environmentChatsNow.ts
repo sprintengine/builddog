@@ -184,3 +184,39 @@ export function chatsAtAddress(
   }
   return found
 }
+
+/**
+ * How a link opens another machine's chat a window here holds a view of at its
+ * address: by that address, as its row opens it (the chat's snooze is spent),
+ * on the link's agent. Its row, when its machine lists it now, says its title
+ * and snooze; one whose machine is away opens from the view alone. Null when
+ * no window holds a view at the address.
+ */
+export function heldChatOpenSpec(
+  views: readonly Pick<ChatView, 'route' | 'environmentId' | 'chatId'>[],
+  rows: readonly RemoteConversation[],
+  address: { environmentId: string; chatId: string },
+  agentId: string | null,
+  machineNameOf: (route: string) => string,
+): RemoteSessionOpenSpec | null {
+  const held = views.find(
+    (view) => view.route !== null && view.environmentId === address.environmentId && view.chatId === address.chatId,
+  )
+  if (!held?.route) return null
+  const row = rows.find(
+    (candidate) => candidate.environmentId === address.environmentId && candidate.workspaceId === address.chatId,
+  )
+  if (row) return openSpecOfConversation(row, agentId)
+  return {
+    route: held.route,
+    machineName: machineNameOf(held.route),
+    chatId: held.chatId,
+    environmentId: held.environmentId,
+    agent: agentId ? { agentId, sessionId: '', title: agentId, cli: null } : null,
+    ...(agentId ? { agentAsked: true } : {}),
+    title: held.chatId,
+    workspaceName: null,
+    workspaceRoot: null,
+    repository: null,
+  }
+}

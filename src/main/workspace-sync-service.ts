@@ -897,10 +897,18 @@ function validateOpen(
         chat: target,
         windowId,
         activate: payload.activate !== false,
+        ...(revealAgentOf(payload.revealAgent) ? { revealAgent: revealAgentOf(payload.revealAgent)! } : {}),
         ...(newWindow ? { newWindow: true as const } : {}),
       },
     },
   }
+}
+
+function revealAgentOf(value: unknown): { agentId: string; name: string } | null {
+  if (!isRecord(value)) return null
+  const agentId = normalizeId(value.agentId)
+  if (!agentId) return null
+  return { agentId, name: typeof value.name === 'string' && value.name.trim() ? value.name.trim() : agentId }
 }
 
 function validateClose(
@@ -1055,6 +1063,7 @@ function eventPayloadForCommand(
       view: clone(chatViewToOpen(state, command.payload.chat, addressing)),
       windowId: command.payload.windowId,
       activate: command.payload.activate,
+      ...(command.payload.revealAgent ? { revealAgent: { ...command.payload.revealAgent } } : {}),
     }
   }
   if (command.type === 'workspace.remove') {

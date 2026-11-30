@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'vitest'
 
-import { chatsAtAddress } from './environmentChatsNow'
+import { chatsAtAddress, heldChatOpenSpec } from './environmentChatsNow'
 import { environmentChatRows, type EnvironmentChatSourceView } from './remoteSessionsModel'
 import type { EnvironmentEntry } from '../../../../../shared/environments'
 import { UNKNOWN_CONNECTION } from '../../../../../shared/environments'
@@ -77,4 +77,30 @@ test('a link names another environment’s chat by its address there, and opens 
   assert.deepEqual(chatsAtAddress(rows, link('env-mini', 'rw1')), [])
   assert.equal(chatsAtAddress(rows, link(null, 'rw1'))[0]?.environmentId, null)
   assert.deepEqual(chatsAtAddress([], link(null, 'rw1')), [], 'rows that no longer hold it open nothing')
+})
+
+test('a link to a chat a window here holds opens by its address, spending its snooze, and asks for its agent', () => {
+  const views = [{ route: 'tailnet:c-mini', environmentId: 'env-mini', chatId: 'rw1' }]
+  const sources = [source('tailnet:c-mini', 'mac-mini', 'c-mini')]
+  const [row] = environmentChatRows({ sources, environments, layers: new Map() })
+  const snoozed = { ...row!, snoozedUntil: 5_000 }
+  const spec = heldChatOpenSpec(
+    views,
+    [snoozed],
+    { environmentId: 'env-mini', chatId: 'rw1' },
+    'agent-1',
+    () => 'mac-mini',
+  )
+  assert.deepEqual(
+    [spec?.route, spec?.chatId, spec?.environmentId, spec?.snoozedUntil, spec?.agent?.agentId, spec?.agentAsked],
+    ['tailnet:c-mini', 'rw1', 'env-mini', 5_000, 'agent-1', true],
+  )
+  // Its machine away (no row): it still opens, by the view's address.
+  const away = heldChatOpenSpec(views, [], { environmentId: 'env-mini', chatId: 'rw1' }, null, () => 'mac-mini')
+  assert.deepEqual([away?.route, away?.machineName, away?.agent], ['tailnet:c-mini', 'mac-mini', null])
+  // No window holds it: not this path.
+  assert.equal(
+    heldChatOpenSpec([], [], { environmentId: 'env-mini', chatId: 'rw1' }, null, () => ''),
+    null,
+  )
 })

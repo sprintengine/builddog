@@ -911,6 +911,53 @@ test('a layout queued by the window whose view lost a merge is refused, and the 
   assert.equal(registry.getState().chatViews.find((view) => view.key === address)?.layoutEditedAt, 3)
 })
 
+test('an open of a chat another window holds brings it to this window, and carries the agent to bring forward there', () => {
+  const deskB = 'env-desk-b-00000000000001'
+  const held: ChatView = { ...ownView('c-1'), key: `${deskB}:c-1`, route: 'tailnet:desk-b', environmentId: deskB }
+  const window = (id: string, chats: string[]) => ({
+    ...emptyWorkspaceRegistryFile(1).workspaceWindows[0]!,
+    id,
+    kind: id === 'primary' ? ('primary' as const) : ('detached' as const),
+    chats,
+    activeChat: chats[0] ?? null,
+  })
+  const registry = createWorkspaceRegistryService({
+    addressing: testChatViewAddressing({ 'tailnet:desk-b': deskB }),
+    store: createInMemoryWorkspaceRegistryStore({
+      ...emptyWorkspaceRegistryFile(1),
+      revision: 1,
+      chatViews: [ownView('ws-one'), held],
+      workspaceWindows: [window('primary', [k('ws-one')]), window('w2', [held.key])],
+      activeChat: k('ws-one'),
+    }),
+    now: () => 1234,
+  })
+  const service = createWorkspaceSyncService({ registry, now: () => 1234 })
+  const opened = service.dispatch({
+    sourceWindowId: 'primary',
+    command: {
+      type: 'chat_view.open',
+      payload: {
+        chat: { chatId: 'c-1', route: 'tailnet:desk-b', environmentId: deskB },
+        windowId: 'primary',
+        activate: true,
+        revealAgent: { agentId: 'agent-2', name: 'Heron' },
+      },
+    },
+  })
+  assert.equal(opened.ok, true, opened.ok ? '' : opened.reason)
+  assert.deepEqual(opened.ok && opened.event.type === 'chat_view.opened' && opened.event.payload.revealAgent, {
+    agentId: 'agent-2',
+    name: 'Heron',
+  })
+  assert.ok(
+    service
+      .getSnapshot()
+      .state.workspaceWindows.find((each) => each.id === 'primary')
+      ?.chats.includes(held.key),
+  )
+})
+
 test('chat_view.close takes a view out of its window and the registry; refused for a view nobody has', () => {
   const deskB = 'env-desk-b-00000000000001'
   const paired: ChatView = {

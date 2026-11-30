@@ -138,6 +138,8 @@ export type ChatViewOpenedApply = {
   view: ChatView
   windowId: WorkspaceWindowId
   activate: boolean
+  /** The agent this window brings to the front when the view opens in it. */
+  revealAgent?: { agentId: string; name: string }
   createdAt: number
   isCurrentWindow: boolean
 }
@@ -279,7 +281,7 @@ export type WorkspaceSyncClient = {
     windowId: WorkspaceWindowId,
     activate: boolean,
     /** Only Move to New Window says it: the registry makes that window. */
-    options?: { newWindow?: true },
+    options?: { newWindow?: true; revealAgent?: { agentId: string; name: string } },
   ) => Promise<void>
   /** Take a chat's view out of its window (`chat_view.close`). */
   dispatchCloseChatView: (chat: ChatViewKey) => Promise<void>
@@ -584,6 +586,7 @@ export function createWorkspaceSyncClient(deps: WorkspaceSyncClientDependencies)
           view: event.payload.view,
           windowId: event.payload.windowId,
           activate: event.payload.activate,
+          ...(event.payload.revealAgent ? { revealAgent: event.payload.revealAgent } : {}),
           createdAt,
           isCurrentWindow: event.payload.windowId === currentWindowId,
         })
@@ -932,11 +935,17 @@ export function createWorkspaceSyncClient(deps: WorkspaceSyncClientDependencies)
     chat: Pick<ChatView, 'chatId' | 'route' | 'environmentId'>,
     windowId: WorkspaceWindowId,
     activate: boolean,
-    options: { newWindow?: true } = {},
+    options: { newWindow?: true; revealAgent?: { agentId: string; name: string } } = {},
   ): Promise<void> =>
     dispatchCommand({
       type: 'chat_view.open',
-      payload: { chat, windowId, activate, ...(options.newWindow ? { newWindow: true as const } : {}) },
+      payload: {
+        chat,
+        windowId,
+        activate,
+        ...(options.newWindow ? { newWindow: true as const } : {}),
+        ...(options.revealAgent ? { revealAgent: options.revealAgent } : {}),
+      },
     })
 
   const dispatchCloseChatView = (chat: ChatViewKey): Promise<void> =>

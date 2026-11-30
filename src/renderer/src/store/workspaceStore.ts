@@ -12,6 +12,7 @@ import {
 import { dropViewsOfRemovedRecords, normalizeWindowChats } from '../../../shared/workspace-sync'
 import {
   chatViewOfWorkspace,
+  layerIdOfChatView,
   ownEnvironmentIdOf,
   selectActiveWorkspaceId,
   windowAddressing,
@@ -19,6 +20,7 @@ import {
   windowLeftEmpty,
   type WindowChatView,
 } from './windowChatViews'
+import { revealAgentTabOnMount } from '../utils/modelRegistry'
 import type {
   Workspace,
   WorkspaceBacklogState,
@@ -1757,6 +1759,13 @@ function initWorkspaceSyncClient(): void {
       const heldChats = !windowLeftEmpty(useWorkspaceStore.getState(), windowId)
       applyImportedSyncEvent(() => useWorkspaceStore.getState().applyChatViewOpenedEvent(apply))
       if (heldChats) closeWindowIfLeftEmpty(windowId)
+      // The agent asked for comes to the front in the window the chat opened in, whichever window asked.
+      if (apply.isCurrentWindow && apply.revealAgent) {
+        const state = useWorkspaceStore.getState()
+        const view = state.chatViews.find((candidate) => candidate.key === apply.view.key)
+        const layer = layerIdOfChatView(state, view)
+        if (layer) revealAgentTabOnMount(layer, apply.revealAgent.agentId, apply.revealAgent.name, apply.view.key)
+      }
     },
     // A detached window whose last chat closed closes, as after a place.
     applyChatViewClosed: (apply) => {

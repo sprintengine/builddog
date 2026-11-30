@@ -15,6 +15,8 @@ export type ChatInNewWindowDeps = {
   primaryWindowId: string
   /** Whether the registry still knows a window. */
   windowKnown: (windowId: string) => boolean
+  /** The agent the new window brings to the front once the chat is drawn there. */
+  revealAgent?: { agentId: string; name: string }
   /** Keep the source window open while the move runs: it may get its chat back (`holdWindowOpenWhile`). */
   holdSourceOpen: <T>(work: () => Promise<T>) => Promise<T>
   /** The id the new window takes. */
@@ -24,7 +26,7 @@ export type ChatInNewWindowDeps = {
   openChatInWindow: (
     windowId: string,
     chat: Chat,
-    options: { activate?: boolean; newWindow?: true },
+    options: { activate?: boolean; newWindow?: true; revealAgent?: { agentId: string; name: string } },
   ) => Promise<string | null>
   createWindow: (windowId: string) => Promise<{ ok: true } | { ok: false; message: string }>
   /** Bring back what the source window had in front. */
@@ -39,7 +41,11 @@ export function openChatInNewWindow(chat: Chat, deps: ChatInNewWindowDeps): Prom
 
 async function moveToNewWindow(chat: Chat, deps: ChatInNewWindowDeps): Promise<string | null> {
   deps.registerWindow(deps.newWindowId)
-  const opening = deps.openChatInWindow(deps.newWindowId, chat, { activate: true, newWindow: true })
+  const opening = deps.openChatInWindow(deps.newWindowId, chat, {
+    activate: true,
+    newWindow: true,
+    ...(deps.revealAgent ? { revealAgent: deps.revealAgent } : {}),
+  })
   const made = await deps.createWindow(deps.newWindowId).catch((error: unknown) => ({
     ok: false as const,
     message: error instanceof Error ? error.message : String(error),

@@ -152,6 +152,8 @@ export type WorkspaceSyncCommand =
          * does not know (one closed meanwhile) is refused.
          */
         newWindow?: true
+        /** An agent to bring to the front once the view is drawn, by the window it opens in. */
+        revealAgent?: { agentId: string; name: string }
       }
     }
   // Take a chat's view out of its window, and so out of the registry: every
@@ -369,7 +371,13 @@ export type ChatViewsPlacedEventPayload = Extract<WorkspaceSyncCommand, { type: 
   ChatViewPlacement
 
 /** An open as every window applies it: the view the registry made or found, and where it goes. */
-export type ChatViewOpenedEventPayload = { view: ChatView; windowId: WorkspaceWindowId; activate: boolean }
+export type ChatViewOpenedEventPayload = {
+  view: ChatView
+  windowId: WorkspaceWindowId
+  activate: boolean
+  /** The agent the window it opens in brings to the front (the renderer that asked may be another window's). */
+  revealAgent?: { agentId: string; name: string }
+}
 
 /**
  * A create as every window applies it: the record without its arrangement,

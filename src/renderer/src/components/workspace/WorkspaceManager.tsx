@@ -165,7 +165,13 @@ import { confirmNewChatWith, type NewChatExtension } from './manager/newChatConf
 import { obtainNewChatWorktree, prepareNewChatWorktree, takeReadyNewChatWorktree } from '../../utils/newChatWorktree'
 import type { AgentState } from '../../../../shared/agent-state'
 import { chatHereOfRows, openChatLink } from './manager/chatLinkOpener'
-import { chatsAtAddress, environmentChatsNow, windowChatsRead } from './remoteBand/environmentChatsNow'
+import {
+  chatsAtAddress,
+  environmentChatsNow,
+  heldChatOpenSpec,
+  windowChatsRead,
+} from './remoteBand/environmentChatsNow'
+import { machineNameOfRoute } from '../panels/agentChat/paneChat'
 import { wakeOnOpening } from './remoteBand/environmentChatWake'
 import { openChatInNewWindow } from './manager/chatInNewWindow'
 import { useListedChatTitle, useWorkingLayerIds } from './remoteBand/listedChatAgents'
@@ -4070,6 +4076,12 @@ export default function WorkspaceManager() {
           revealAgentTabOnMount(layerId, spec.agent.agentId, spec.agent.title, held?.key)
         return { layerId, landed: Promise.resolve(true) }
       }
+      // The agent asked for comes forward in the window the chat opens in, which
+      // may be another renderer's: it travels with the open (`revealAgent`).
+      const asked =
+        options.revealAgent && spec.agent && (spec.agentAsked || !held)
+          ? { agentId: spec.agent.agentId, name: spec.agent.title }
+          : undefined
       const open = async (): Promise<boolean> => {
         const windowId =
           place === 'main-window' ? primaryWorkspaceWindowId || PRIMARY_WORKSPACE_WINDOW_ID : workspaceWindowId
@@ -4085,6 +4097,7 @@ export default function WorkspaceManager() {
                   useWorkspaceStore.getState().workspaceWindows.some((windowState) => windowState.id === id),
                 holdSourceOpen: holdWindowOpenWhile,
                 newWindowId: `workspace-${nanoid(10)}`,
+                ...(asked ? { revealAgent: asked } : {}),
                 registerWindow: (id) => registerWorkspaceWindow(id, 'detached'),
                 openChatInWindow: (id, target, opened) =>
                   useWorkspaceStore.getState().openChatInWindow(id, target, opened),
@@ -4103,15 +4116,8 @@ export default function WorkspaceManager() {
                   setNotificationsOpen(true)
                 },
               })
-            : useWorkspaceStore.getState().openChatInWindow(windowId, chat)
+            : useWorkspaceStore.getState().openChatInWindow(windowId, chat, asked ? { revealAgent: asked } : {})
         const landed = await opening
-        if (landed && options.revealAgent && spec.agent && (spec.agentAsked || !held))
-          revealAgentTabOnMount(
-            landed,
-            spec.agent.agentId,
-            spec.agent.title,
-            chatViewOfWorkspace(useWorkspaceStore.getState(), landed)?.key,
-          )
         return landed !== null
       }
       return { layerId, landed: open() }
@@ -5199,15 +5205,11 @@ export default function WorkspaceManager() {
         select: sidebarSelectWorkspace,
         heldHere: (chatId) => openWorkspaceInWindow(workspaceWindowId, chatId),
         // A view a window here holds at the address opens even while its machine is away.
+        // A view a window here holds at the address opens by that address,
+        // as its row would (its snooze spent), even while its machine is away.
         openHeld: (address, agentId) => {
-          const held = state.chatViews.find(
-            (view) =>
-              view.route !== null && view.environmentId === address.environmentId && view.chatId === address.chatId,
-          )
-          const layer = layerIdOfChatView(state, held)
-          if (!layer) return null
-          if (agentId) revealAgentTabOnMount(layer, agentId, agentId, held?.key)
-          return openWorkspaceInWindow(workspaceWindowId, layer)
+          const spec = heldChatOpenSpec(state.chatViews, rows, address, agentId, (route) => machineNameOfRoute(route))
+          return spec ? openEnvironmentChatAt(spec, undefined, { revealAgent: true }).landed : null
         },
         revealAgent: (workspaceId, agentId, name) => revealAgentTerminalTab({ workspaceId, agentId, name }),
         // Another environment's chat, as its row in the environments' rows

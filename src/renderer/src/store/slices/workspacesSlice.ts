@@ -335,7 +335,7 @@ interface WorkspacesSliceActions {
   openChatInWindow: (
     windowId: WorkspaceWindowId,
     chat: Pick<ChatView, 'chatId' | 'route' | 'environmentId'>,
-    options?: { activate?: boolean; newWindow?: true },
+    options?: { activate?: boolean; newWindow?: true; revealAgent?: { agentId: string; name: string } },
   ) => Promise<WorkspaceId | null>
   /** Take a chat's view out of its window (`chat_view.close`), by its address; nothing when no window holds it. */
   closeChatAtAddress: (chat: Pick<ChatView, 'chatId' | 'route' | 'environmentId'>) => void
@@ -642,7 +642,7 @@ function openChatAt(
   windowId: WorkspaceWindowId,
   chat: Pick<ChatView, 'chatId' | 'route' | 'environmentId'>,
   activate: boolean,
-  options: { newWindow?: true } = {},
+  options: { newWindow?: true; revealAgent?: { agentId: string; name: string } } = {},
 ): Promise<void> {
   const environmentId =
     chat.route === null ? null : (chat.environmentId ?? windowAddressing(state).environmentOfRoute(chat.route))
@@ -1268,13 +1268,10 @@ export function createWorkspacesSlice(
     },
 
     openChatInWindow: async (windowId, chat, options = {}) => {
-      await openChatAt(
-        getState(),
-        windowId,
-        chat,
-        options.activate !== false,
-        options.newWindow ? { newWindow: true } : {},
-      )
+      await openChatAt(getState(), windowId, chat, options.activate !== false, {
+        ...(options.newWindow ? { newWindow: true as const } : {}),
+        ...(options.revealAgent ? { revealAgent: options.revealAgent } : {}),
+      })
       const state = getState()
       const view = viewAtAddress(state, chat)
       if (!view || !state.workspaceWindows.some((each) => each.id === windowId && each.chats.includes(view.key)))
