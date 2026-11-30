@@ -16,13 +16,20 @@ const fixtures = vi.hoisted(() => ({
   drafts: new Map<string, { text: string; skillIds: string[]; mentions: unknown[]; files: string[] }>(),
 }))
 vi.mock('../../../store/workspaceStore', () => ({ useWorkspaceStore: { getState: () => fixtures.state } }))
+// A chat's draft is filed by its address; this computer's chats are at `env-here:<id>`.
+vi.mock('./chatMemory', () => ({
+  windowRecordChatAddress: (workspaceId: string) =>
+    (fixtures.state.workspaces as { id: string }[]).some((workspace) => workspace.id === workspaceId)
+      ? `env-here:${workspaceId}`
+      : null,
+}))
 vi.mock('./draftStore', () => ({
   composerDraftStore: () => ({
     getState: () => ({
-      read: (workspaceId: string, agentId: string) =>
-        fixtures.drafts.get(`${workspaceId}/${agentId}`) ?? { text: '', skillIds: [], mentions: [], files: [] },
-      put: (workspaceId: string, agentId: string, draft: { text: string }) =>
-        fixtures.drafts.set(`${workspaceId}/${agentId}`, draft as never),
+      read: (chat: string, agentId: string) =>
+        fixtures.drafts.get(`${chat}/${agentId}`) ?? { text: '', skillIds: [], mentions: [], files: [] },
+      put: (chat: string, agentId: string, draft: { text: string }) =>
+        fixtures.drafts.set(`${chat}/${agentId}`, draft as never),
     }),
   }),
 }))
@@ -63,9 +70,9 @@ test('the chat drawn in this window takes the quote in its composer', () => {
 
 test('a chat not drawn here has the quote set into its saved draft, after what is there', () => {
   chat({ agent: { conversation: { providerId: 'claude', modelId: 'x' } } })
-  fixtures.drafts.set('ws/agent', { text: 'Look at this:', skillIds: [], mentions: [], files: [] })
+  fixtures.drafts.set('env-here:ws/agent', { text: 'Look at this:', skillIds: [], mentions: [], files: [] })
   expect(deliverQuoteToWorkspaceChat('ws', QUOTE)).toBe('agent')
-  expect(fixtures.drafts.get('ws/agent')?.text).toBe(`Look at this:\n\n${QUOTE}\n\n`)
+  expect(fixtures.drafts.get('env-here:ws/agent')?.text).toBe(`Look at this:\n\n${QUOTE}\n\n`)
 })
 
 test('a workspace with no chat, only terminals, takes nothing, so the next window is asked', () => {
@@ -87,7 +94,7 @@ test("a window answers the diff window's hand-off only for a chat it holds, and 
   // This one holds it: the quote is set into the chat, the chat comes forward, and then the ack.
   fixtures.state.workspaceWindows = [{ id: 'win-b', workspaceIds: ['ws'] }]
   expect(answerDiffToChat(request, 'win-b', (id) => acks.push(id))).toBe(true)
-  expect(fixtures.drafts.get('ws/agent')?.text).toContain('src/a.ts:L3')
+  expect(fixtures.drafts.get('env-here:ws/agent')?.text).toContain('src/a.ts:L3')
   expect(fixtures.state.active).toEqual(['win-b:ws'])
   expect(acks).toEqual(['req-1'])
 })
@@ -145,7 +152,7 @@ test('a quote goes to the sub-agent drawn in its parent’s place, not to the pa
   pushSubagentView('ws', 'parent', { kind: 'chat', agentId: 'child' })
   try {
     expect(deliverQuoteToWorkspaceChat('ws', QUOTE)).toBe('child')
-    expect(fixtures.drafts.get('ws/child')?.text).toContain('src/a.ts:L3')
+    expect(fixtures.drafts.get('env-here:ws/child')?.text).toContain('src/a.ts:L3')
     expect(fixtures.drafts.has('ws/parent')).toBe(false)
   } finally {
     resetSubagentViews()
@@ -189,5 +196,5 @@ test('a diff of one chat’s own changes quotes into that chat, not the one last
   })
   fixtures.state.workspaces = [{ ...(fixtures.state.workspaces[0] as object), lastActiveAgentId: 'first' }]
   expect(deliverQuoteToWorkspaceChat('ws', QUOTE, 'second')).toBe('second')
-  expect(fixtures.drafts.get('ws/second')?.text).toContain('const a = 1')
+  expect(fixtures.drafts.get('env-here:ws/second')?.text).toContain('const a = 1')
 })

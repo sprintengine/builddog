@@ -34,6 +34,8 @@ const ListRow = memo(
   (previous, next) => previous.item === next.item && previous.extraData === next.extraData,
 )
 import { chatStoresDouble, chatStoresDoubleState, resetChatStoresDouble } from '../../../studio/chatStores.double'
+// What the composer's draft is filed under: the chat's address on the loopback Studio.
+const LOOPBACK_CHAT = 'studio-loopback:workspace'
 vi.mock('../../../studio/chatStores', () => import('../../../studio/chatStores.double'))
 vi.mock('@legendapp/list/react', () => ({
   LegendList: forwardRef(function LegendList(
@@ -251,7 +253,7 @@ async function mountChat({
   const { default: AgentChatView } = await import('../AgentChatView')
   const { EditorView } = await import('@codemirror/view')
   const { composerDraftStore } = await import('./draftStore')
-  composerDraftStore().getState().remove('workspace', 'agent')
+  composerDraftStore().getState().remove(LOOPBACK_CHAT, 'agent')
   if (plugins)
     useWorkspaceStore.setState({ pluginCatalogEntries: plugins as never, pluginCatalogStatus: 'ready' as never })
   if (cliModelCatalog)
@@ -1230,7 +1232,7 @@ test('a sent draft leaves storage as the send goes, so a reload mid-turn cannot 
   const turn = runningTurnSend()
   const chat = await mountChat({ sendTurn: turn.sendTurn })
   const { composerDraftStore } = await import('./draftStore')
-  const saved = () => composerDraftStore().getState().read('workspace', 'agent').text
+  const saved = () => composerDraftStore().getState().read(LOOPBACK_CHAT, 'agent').text
   try {
     await chat.act(async () => chat.type('Run the whole suite'))
     await chat.act(async () => chat.enter())
@@ -1272,7 +1274,7 @@ test('a send kept while it is out leaves storage once the chat has it', async ()
   const turn = runningTurnSend()
   const chat = await mountChat({ sendTurn: turn.sendTurn })
   const { composerDraftStore } = await import('./draftStore')
-  const kept = () => composerDraftStore().getState().readSend('workspace', 'agent')
+  const kept = () => composerDraftStore().getState().readSend(LOOPBACK_CHAT, 'agent')
   try {
     await chat.act(async () => chat.type('Run the whole suite'))
     await chat.act(async () => chat.enter())
@@ -1298,7 +1300,7 @@ test('a send a reload cut off comes back to the composer with a notice, and goes
   useToastStore.setState({ toasts: [] })
   const chat = await mountChat({
     sendTurn: turn.sendTurn,
-    beforeRender: () => composerDraftStore().getState().putSend('workspace', 'agent', cutOffSend('cmd-cut-off')),
+    beforeRender: () => composerDraftStore().getState().putSend(LOOPBACK_CHAT, 'agent', cutOffSend('cmd-cut-off')),
   })
   try {
     expect(chat.draft(), 'the words are not lost').toBe('Deploy the staging branch')
@@ -1308,7 +1310,7 @@ test('a send a reload cut off comes back to the composer with a notice, and goes
     await chat.act(async () => chat.enter())
     expect(turn.calls).toMatchObject([{ message: 'Deploy the staging branch' }])
     expect(
-      composerDraftStore().getState().readSend('workspace', 'agent')?.commandId,
+      composerDraftStore().getState().readSend(LOOPBACK_CHAT, 'agent')?.commandId,
       'sent again under its own id: a late copy BuildDog still runs is answered from its receipt',
     ).toBe('cmd-cut-off')
   } finally {
@@ -1322,11 +1324,11 @@ test('a send a reload cut off that the chat’s log shows is let go of: nothing 
   const send = cutOffSend('cmd-landed')
   const chat = await mountChat({
     events: [event('user_message', { turnId: 't1', text: send.text, localTurnId: send.localTurnId })],
-    beforeRender: () => composerDraftStore().getState().putSend('workspace', 'agent', send),
+    beforeRender: () => composerDraftStore().getState().putSend(LOOPBACK_CHAT, 'agent', send),
   })
   try {
     expect(chat.draft()).toBe('')
-    expect(composerDraftStore().getState().readSend('workspace', 'agent')).toBeNull()
+    expect(composerDraftStore().getState().readSend(LOOPBACK_CHAT, 'agent')).toBeNull()
   } finally {
     await chat.unmount()
   }
@@ -1339,7 +1341,7 @@ test('a send that fails puts its draft back, on screen and in storage', async ()
   )
   const chat = await mountChat({ sendTurn })
   const { composerDraftStore } = await import('./draftStore')
-  const saved = () => composerDraftStore().getState().read('workspace', 'agent').text
+  const saved = () => composerDraftStore().getState().read(LOOPBACK_CHAT, 'agent').text
   try {
     await chat.act(async () => chat.type('Rerun the migration'))
     await chat.act(async () => chat.enter())

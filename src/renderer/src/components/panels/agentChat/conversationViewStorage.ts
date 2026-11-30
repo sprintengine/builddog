@@ -6,7 +6,11 @@
 // it can validate rather than all or nothing.
 
 export const CONVERSATION_VIEW_STORAGE_KEY = 'sprintengine-conversation-view'
-const STORAGE_VERSION = 1
+// 2: filed by the chat's address (`chatMemoryKey`). A version 1 blob, filed by
+// `<recordId>:<agentId>`, reads as it is; its keys are moved once the window's
+// records and the environments' ids are known (`rekeyConversationViews`).
+const STORAGE_VERSION = 2
+const READABLE_VERSIONS: readonly unknown[] = [1, STORAGE_VERSION]
 export const MAX_REMEMBERED_CONVERSATIONS = 100
 // A row per tool call is open-able, so a long session can collect hundreds of
 // ids. The most recently toggled ones are the ones a person would notice lost.
@@ -72,7 +76,7 @@ export function readConversationViews(storage: StorageLike | undefined): [string
   }
   if (!envelope || typeof envelope !== 'object') return []
   const { version, conversations } = envelope as { version?: unknown; conversations?: unknown }
-  if (version !== STORAGE_VERSION || !Array.isArray(conversations)) return []
+  if (!READABLE_VERSIONS.includes(version) || !Array.isArray(conversations)) return []
   const views: [string, RememberedConversationView][] = []
   for (const record of conversations.slice(-MAX_REMEMBERED_CONVERSATIONS)) {
     if (!Array.isArray(record) || record.length !== 2) continue
@@ -99,7 +103,8 @@ function withinBudget(entries: ConversationViewEntries) {
   let chars = 0
   for (let index = entries.length - 1; index >= 0; index -= 1) {
     const [key, view] = entries[index]!
-    if (!view.scroll && !view.disclosures.size) continue
+    // An unfiled view ('': a chat whose environment has not said its id) is this session's only.
+    if (!key || (!view.scroll && !view.disclosures.size)) continue
     const record = serializeView(view)
     chars += key.length + JSON.stringify(record).length
     if (kept.length >= MAX_REMEMBERED_CONVERSATIONS || (kept.length > 0 && chars > MAX_VIEW_STATE_CHARS)) break

@@ -36,9 +36,10 @@ export type PaneChat = {
 
 /**
  * The chat a record here shows. This is the one bridge from a window record to
- * a chat's address in the pane (design-environments PR 3c-4a removes it): an
- * SSH machine's or a WSL distribution's copy names its environment, and a
- * paired chat's attached record names that machine and its chat there.
+ * a chat (`recordChatAddressOf` reads its address through it); it goes when
+ * windows arrange chats by address (design-environments PR 3c-4b): an SSH
+ * machine's or a WSL distribution's copy names its environment, and a paired
+ * chat's attached record names that machine and its chat there.
  */
 export function paneChatOfRecord(record: Pick<Workspace, 'id' | 'environment' | 'remoteOrigin'>): PaneChat {
   const origin = record.remoteOrigin

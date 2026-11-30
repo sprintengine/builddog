@@ -5,7 +5,10 @@ import { chatsAtAddress } from './environmentChatsNow'
 import { environmentChatRows, type EnvironmentChatSourceView } from './remoteSessionsModel'
 import type { EnvironmentEntry } from '../../../../../shared/environments'
 import { UNKNOWN_CONNECTION } from '../../../../../shared/environments'
-import { chatLinkOfWorkspace } from '../../../../../shared/environment-keys'
+import { chatLinkFor } from '../../../../../../packages/studio-protocol/src/chat-link'
+import { parseChatAddress } from '../../../../../../packages/studio-protocol/src/environment'
+import type { Workspace } from '../../../../../shared/workspace'
+import { recordChatAddressOf } from '../../panels/agentChat/chatMemoryKeys'
 
 const entry = (environmentId: string, route: EnvironmentEntry['routes'][number]): EnvironmentEntry => ({
   environmentId,
@@ -80,13 +83,22 @@ test('a link names another environment’s chat by its address there, and opens 
   assert.deepEqual(chatsAtAddress([], link(null, 'rw1')), [], 'rows that no longer hold it open nothing')
 
   // A record here of a paired chat copies the same link its environment's own row does.
+  const linkOfRecord = (record: Pick<Workspace, 'id' | 'remoteOrigin'>, ids: { local: string | null }) => {
+    const address = recordChatAddressOf([record], {
+      local: ids.local,
+      ofRoute: (route) => (ids.local && route === 'tailnet:c-mini' ? 'env-mini' : null),
+    })(record.id, '')
+    const parsed = parseChatAddress(address)
+    return parsed ? chatLinkFor(parsed) : null
+  }
+  const origin = { connectionId: 'c-mini', workspaceId: 'rw1' } as Workspace['remoteOrigin']
   assert.equal(
-    chatLinkOfWorkspace({ id: 'ws-here', remoteOrigin: { connectionId: 'c-mini', workspaceId: 'rw1' } }, environments),
+    linkOfRecord({ id: 'ws-here', remoteOrigin: origin }, { local: 'env-here' }),
     'sprintengine://chat/env-mini/rw1',
   )
   assert.equal(
-    chatLinkOfWorkspace({ id: 'ws-here', remoteOrigin: null }, environments),
+    linkOfRecord({ id: 'ws-here', remoteOrigin: null }, { local: 'env-here' }),
     'sprintengine://chat/env-here/ws-here',
   )
-  assert.equal(chatLinkOfWorkspace({ id: 'ws-here' }, []), null, 'no link before this machine’s id is read')
+  assert.equal(linkOfRecord({ id: 'ws-here' }, { local: null }), null, 'no link before this machine’s id is read')
 })

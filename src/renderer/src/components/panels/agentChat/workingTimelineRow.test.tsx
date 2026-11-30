@@ -16,7 +16,7 @@ const row = {
   latestThought: 'Start with the card grid.',
 }
 
-afterEach(() => setConversationDisclosures(':', ['fold:turn-thought'], false))
+afterEach(() => setConversationDisclosures('', ['fold:turn-thought'], false))
 
 test('the thought shows under the label while the turn is folded', () => {
   const html = renderToStaticMarkup(<WorkingTimelineRow row={row} />)
@@ -26,7 +26,7 @@ test('the thought shows under the label while the turn is folded', () => {
 })
 
 test('with the fold open the thought is on screen in full, so the line leaves it out', () => {
-  setConversationDisclosures(':', ['fold:turn-thought'], true)
+  setConversationDisclosures('', ['fold:turn-thought'], true)
   const html = renderToStaticMarkup(<WorkingTimelineRow row={row} />)
   expect(html).not.toContain('Start with the card grid.')
 })

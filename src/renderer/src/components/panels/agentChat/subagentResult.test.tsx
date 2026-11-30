@@ -55,13 +55,13 @@ test('a settled lane shows its report’s first line and opens onto the whole re
   expect(closed).toContain('aria-label="Report: Findings"')
   expect(closed).not.toContain('keyed by path')
   expect(closed).toContain('42s')
-  setConversationDisclosures(':', ['lane-report:lane-1'], true)
+  setConversationDisclosures('', ['lane-report:lane-1'], true)
   try {
     const open = renderToStaticMarkup(<SubagentLane tool={lane()} />)
     expect(open).toContain('keyed by path')
     expect(open).toContain('aria-label="Copy output"')
   } finally {
-    setConversationDisclosures(':', ['lane-report:lane-1'], false)
+    setConversationDisclosures('', ['lane-report:lane-1'], false)
   }
 })
 

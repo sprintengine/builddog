@@ -487,7 +487,7 @@ function UserMessageBody({ id, text }: { id: string; text: string }) {
   const context = useConversationLinkContext()
   return (
     <UserMessageFold
-      conversationKey={`${context?.workspaceId ?? ''}:${context?.agentId ?? ''}`}
+      conversationKey={context?.viewKey ?? ''}
       id={id}
       measureKey={text}
       findSegment={chatFindSegmentKey.user(id)}
@@ -520,11 +520,7 @@ export function AssistantTurnBlock({
   // Folded until asked for, the turn running now included: the steps are how
   // the reply was reached, and the working line already says what is
   // happening (owner ruling 2026-10-02).
-  const [workOpen, setWorkOpen] = useConversationDisclosure(
-    `${context?.workspaceId ?? ''}:${context?.agentId ?? ''}`,
-    `fold:${entry.turnId}`,
-    false,
-  )
+  const [workOpen, setWorkOpen] = useConversationDisclosure(context?.viewKey ?? '', `fold:${entry.turnId}`, false)
   const foldRegionId = useId()
   // Kept while the tools are, so the cards are not redrawn for each token.
   const lanes = useMemo(() => turnAgentLanes(tools), [tools])
@@ -852,7 +848,7 @@ const WorkTimelineGroup = memo(function WorkTimelineGroup({ tools }: { tools: Tr
       summary: summarizeToolGroup(settled.map(toolPresentationInput)),
     }
   }, [tools])
-  const key = `${context?.workspaceId ?? ''}:${context?.agentId ?? ''}`
+  const key = context?.viewKey ?? ''
   const [open, setOpen] = useConversationDisclosure(key, `group:${tools[0]?.id ?? ''}`, false)
   const step = (tool: TranscriptToolEntry) => <WorkTimelineStep key={tool.id} tool={tool} />
   const railId = useId()
@@ -986,13 +982,9 @@ export const SubagentLane = memo(function SubagentLane({ tool }: { tool: Transcr
   const context = useConversationLinkContext()
   // A live lane mounts open so its work is visible while it happens; a lane
   // replayed from history mounts collapsed and stays where the user leaves it.
-  const [open, setOpen] = useConversationDisclosure(
-    `${context?.workspaceId ?? ''}:${context?.agentId ?? ''}`,
-    `lane:${tool.id}`,
-    running,
-  )
+  const [open, setOpen] = useConversationDisclosure(context?.viewKey ?? '', `lane:${tool.id}`, running)
   const [showAllSteps, setShowAllSteps] = useConversationDisclosure(
-    `${context?.workspaceId ?? ''}:${context?.agentId ?? ''}`,
+    context?.viewKey ?? '',
     `lane-all:${tool.id}`,
     false,
   )
@@ -1406,11 +1398,7 @@ export function WorkingTimelineRow({
   // The same disclosure the running turn's fold keeps. Opened, the thinking
   // and the prose between steps are on screen in full, and the line under the
   // label would only repeat the newest of them.
-  const [foldOpen] = useConversationDisclosure(
-    `${context?.workspaceId ?? ''}:${context?.agentId ?? ''}`,
-    `fold:${row.turnId ?? ''}`,
-    false,
-  )
+  const [foldOpen] = useConversationDisclosure(context?.viewKey ?? '', `fold:${row.turnId ?? ''}`, false)
   const thought = foldOpen ? undefined : row.latestThought
   return (
     <div ref={ref} className="pb-2 pl-0.5 text-meta text-[color:var(--text-muted)]">

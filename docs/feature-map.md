@@ -30,7 +30,11 @@ Doc: `docs/conversations.md`. Tests: `src/main/conversation-runtime.test.ts`,
 
 **Composer** (the box a message is typed in): `src/renderer/src/components/panels/agentChat/ComposerField.tsx`,
 `composerControls.tsx`, `composerContextPicker.tsx`; the slash commands in `src/main/conversation-commands/`.
-Tests: `src/renderer/src/components/panels/agentChat/ComposerField.test.tsx`.
+Its draft, and how each conversation was left, are kept on this device by the chat's address
+(`src/renderer/src/components/panels/agentChat/draftStore.ts`, `conversationViewState.ts`, keyed in
+`chatMemoryKeys.ts`; what was filed before addresses is moved by `chatMemory.ts`).
+Tests: `src/renderer/src/components/panels/agentChat/ComposerField.test.tsx`, `draftStore.test.ts`,
+`chatMemoryKeys.test.ts`.
 
 **New chat**: `src/renderer/src/components/workspace/agentComposer/NewAgentPanel.tsx`, its machine picker
 over the one environment list (`src/renderer/src/hooks/useEnvironments.ts`), and the start on another

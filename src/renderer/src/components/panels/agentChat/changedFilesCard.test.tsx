@@ -84,6 +84,7 @@ test('changed files load on disclosure and the tree supports one-tab-stop naviga
       root.render(
         <ConfirmDialogProvider>
           <ConversationLinkProvider
+            viewKey="view"
             workspaceId="card-test"
             workspaceRoot="/workspace/app"
             cwd="/workspace/app"
@@ -192,6 +193,7 @@ test('a small change set shows its tree at once, and its files open in the app d
       root.render(
         <ConfirmDialogProvider>
           <ConversationLinkProvider
+            viewKey="view"
             workspaceId="glance-test"
             workspaceRoot="/workspace/app"
             cwd="/workspace/app"
@@ -301,6 +303,7 @@ test('a revert confirms the exact files shown and asks again when they changed',
       root.render(
         <ConfirmDialogProvider>
           <ConversationLinkProvider
+            viewKey="view"
             workspaceId="revert-test"
             workspaceRoot="/workspace/app"
             cwd="/workspace/app"
@@ -374,6 +377,7 @@ test('undoing a revert that later work followed says it replaces that work, and 
       root.render(
         <ConfirmDialogProvider>
           <ConversationLinkProvider
+            viewKey="view"
             workspaceId="undo-test"
             workspaceRoot="/workspace/app"
             cwd="/workspace/app"

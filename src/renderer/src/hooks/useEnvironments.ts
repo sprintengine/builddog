@@ -73,6 +73,14 @@ export function currentEnvironments(): readonly EnvironmentEntry[] {
   return store.environments
 }
 
+/**
+ * Hear the list change, outside React; the list is read while anyone listens.
+ * Returns the unsubscriber.
+ */
+export function watchEnvironments(listener: () => void): () => void {
+  return subscribe(listener)
+}
+
 /** Ask the owner of an environment's best route to try it again now. */
 export function retryEnvironment(entry: Pick<EnvironmentEntry, 'routes'>): Promise<void> {
   const api = typeof window !== 'undefined' ? (window.api as Partial<Window['api']> | undefined) : undefined

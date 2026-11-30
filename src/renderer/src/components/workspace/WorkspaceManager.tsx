@@ -142,6 +142,7 @@ import { isHiddenFromRail } from '../../utils/workspaceVisibility'
 import { revealAgentTerminalTab } from '../../utils/agentTabReveal'
 import { setWorkspaceChatOpener } from '../../modules/chat-opener'
 import { composerDraftStore } from '../panels/agentChat/draftStore'
+import { followChatMemoryRekey, windowRecordChatAddress } from '../panels/agentChat/chatMemory'
 import { answerDiffToChat } from '../panels/agentChat/composerHandoff'
 import { setBuildExtensionOpener } from '../extensions/buildExtensionHost'
 import { extensionBriefMarkdown } from '../../../../shared/extension-scaffold'
@@ -3546,6 +3547,11 @@ export default function WorkspaceManager() {
   // is mounted — until then `openChat` answers `unavailable`, and
   // `supports('chat.open')` says so. Everything is read at call time, so the
   // opener is made once.
+  // What an earlier build filed by window record (drafts, pending sends, view
+  // memory) moves to each chat's address once, as the records and the
+  // environments' ids are read.
+  useEffect(() => followChatMemoryRekey(), [])
+
   useEffect(() => {
     setWorkspaceChatOpener(
       createWorkspaceChatOpener({
@@ -3563,10 +3569,13 @@ export default function WorkspaceManager() {
         pickName: pickRandomAgentName,
         writeAgent: (workspaceId, agentId, patch) =>
           useWorkspaceStore.getState().updateAgent(workspaceId, agentId, patch),
-        putDraft: (workspaceId, agentId, draft) =>
-          composerDraftStore()
-            .getState()
-            .put(workspaceId, agentId, { ...draft, mentions: [] }),
+        putDraft: (workspaceId, agentId, draft) => {
+          const chat = windowRecordChatAddress(workspaceId, agentId)
+          if (chat)
+            composerDraftStore()
+              .getState()
+              .put(chat, agentId, { ...draft, mentions: [] })
+        },
         ensureSkills: (workspaceRoot, skillIds) => {
           for (const id of skillIds) void ensureSkillForAgent({ workspaceRoot, skill: { id } })
         },
