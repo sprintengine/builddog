@@ -434,7 +434,7 @@ test('a local workspace still lands on New chat when it is empty', async () => {
   )
 })
 
-test('R2-1: a chat whose view has no layout yet opens on its agents, not on New chat', async () => {
+test('a chat whose view has no layout yet opens on its agents, not on New chat', async () => {
   // An SSH machine's chat opened here for the first time: its view was made
   // with an empty layout, and its record already has a conversation.
   const { newChatOpened } = await mount({
@@ -463,7 +463,7 @@ test('R2-1: a chat whose view has no layout yet opens on its agents, not on New 
   assert.equal(newChatOpened(), 0, 'no New chat over it')
 })
 
-test('R2-1: a chat whose tabs a window closed keeps the New chat floor, agents or not', async () => {
+test('a chat whose tabs a window closed keeps the New chat floor, agents or not', async () => {
   const { newChatOpened } = await mount({
     layoutModel: layoutOf([]),
     remoteOrigin: null,

@@ -98,6 +98,9 @@ test('a link to a chat a window here holds opens by its address, spending its sn
   // Its machine away (no row): it still opens, by the view's address.
   const away = heldChatOpenSpec(views, [], { environmentId: 'env-mini', chatId: 'rw1' }, null, () => 'mac-mini')
   assert.deepEqual([away?.route, away?.machineName, away?.agent], ['tailnet:c-mini', 'mac-mini', null])
+  // An agent its machine never listed here is not named by its id.
+  const unnamed = heldChatOpenSpec(views, [], { environmentId: 'env-mini', chatId: 'rw1' }, 'agent-7', () => 'mac-mini')
+  assert.notEqual(unnamed?.agent?.title, 'agent-7')
   // No window holds it: not this path.
   assert.equal(
     heldChatOpenSpec([], [], { environmentId: 'env-mini', chatId: 'rw1' }, null, () => ''),

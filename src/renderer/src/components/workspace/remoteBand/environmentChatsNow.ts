@@ -1,5 +1,6 @@
 import { formatEnvironmentRoute } from '../../../../../../packages/studio-protocol/src/environment'
 import type { EnvironmentEntry } from '../../../../../shared/environments'
+import { copy as appCopy } from '../../../../../shared/copy'
 import type { Workspace } from '../../../../../shared/workspace'
 import type { ChatView } from '../../../../../shared/chat-views'
 import { currentEnvironments } from '../../../hooks/useEnvironments'
@@ -212,7 +213,10 @@ export function heldChatOpenSpec(
     machineName: machineNameOf(held.route),
     chatId: held.chatId,
     environmentId: held.environmentId,
-    agent: agentId ? { agentId, sessionId: '', title: agentId, cli: null } : null,
+    // Its machine has never listed it here: its tab is named as a chat with no list names one.
+    agent: agentId
+      ? { agentId, sessionId: '', title: appCopy.workspace.remoteBand.remoteSessionsModel.conversation, cli: null }
+      : null,
     ...(agentId ? { agentAsked: true } : {}),
     title: held.chatId,
     workspaceName: null,

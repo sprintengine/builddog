@@ -71,7 +71,8 @@ export function chatSearchPlaces(input: ChatSearchPlacesInput): ChatSearchPlace[
                   : {
                       agentId: match.agentId,
                       sessionId: meshConversationSessionId(chat.workspaceId, match.agentId),
-                      title: spec.agent?.title ?? spec.title,
+                      // An agent the list does not name is called by its chat.
+                      title: spec.title,
                       cli: spec.agent?.cli ?? null,
                     },
               agentAsked: true,
