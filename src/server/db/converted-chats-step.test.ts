@@ -865,3 +865,33 @@ test('a terminal chat kept here gets back its scheduled message and held words a
     'neither goes to the distribution',
   )
 })
+
+test("a split keeps the distribution's chat on the tab it had selected", () => {
+  const tab = (agentId: string) => ({ type: 'tab', id: `t-${agentId}`, component: 'agent', config: { agentId } })
+  const arranged = {
+    ...view('mixed', 'wsl:Ubuntu', WSL),
+    layoutModel: {
+      global: {},
+      borders: [],
+      layout: {
+        type: 'row',
+        children: [{ type: 'tabset', selected: 1, children: [tab('wt-a'), tab('wc-a'), tab('wc-b')] }],
+      },
+    },
+  }
+  const plan = planOf(
+    [
+      record('mixed', {
+        environment: ubuntu,
+        hostId: 'wsl:Ubuntu',
+        agents: { 'wt-a': terminalAgent, 'wc-a': chatAgent, 'wc-b': { ...chatAgent, id: 'wc-b' } },
+      }),
+    ],
+    [[addr(WSL, 'mixed'), arranged]],
+  )
+  const changed = JSON.parse(plan.viewsChanged.find((each) => each.id === addr(WSL, 'mixed'))!.body) as {
+    layoutModel: { layout: { children: Array<{ selected: number; children: Array<{ id: string }> }> } }
+  }
+  const [set] = changed.layoutModel.layout.children
+  assert.equal(set!.children[set!.selected]!.id, 't-wc-a', 'the tab it had selected')
+})

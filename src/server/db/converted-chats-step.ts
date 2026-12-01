@@ -182,8 +182,13 @@ function layoutWithout(layout: unknown, moved: ReadonlySet<string>): { kept: unk
     moved.has(node.config.agentId)
   const walk = (node: unknown): unknown => {
     if (!isObject(node) || !Array.isArray(node.children)) return node
+    const wasSelected = typeof node.selected === 'number' ? node.selected : null
     const children: unknown[] = []
-    for (const child of node.children) {
+    // The selected tab keeps the selection where it is now; when it went
+    // itself, the one before it takes it (the first, with none before).
+    let selected: number | undefined
+    let keptBefore = 0
+    for (const [index, child] of node.children.entries()) {
       if (isMoved(child)) {
         taken.push(child)
         continue
@@ -191,10 +196,12 @@ function layoutWithout(layout: unknown, moved: ReadonlySet<string>): { kept: unk
       const next = walk(child)
       if (isObject(next) && next.type === 'tabset' && Array.isArray(next.children) && next.children.length === 0)
         continue
+      if (index === wasSelected) selected = children.length
+      else if (wasSelected !== null && index < wasSelected) keptBefore += 1
       children.push(next)
     }
-    const selected =
-      typeof node.selected === 'number' ? Math.max(0, Math.min(node.selected, children.length - 1)) : undefined
+    if (wasSelected !== null && selected === undefined)
+      selected = Math.max(0, Math.min(keptBefore - 1, children.length - 1))
     return { ...node, children, ...(selected !== undefined ? { selected } : {}) }
   }
   if (!isObject(layout)) return { kept: layout, taken }
