@@ -2971,6 +2971,33 @@ test('Retry re-sends a failed message’s stored images', async () => {
   }
 })
 
+test('a WSL chat’s CLI update opens Settings ▸ Agents on that distribution’s list', async () => {
+  const chat = await mountChat({
+    folderPath: '\\\\wsl.localhost\\Ubuntu\\home\\dev\\app',
+    events: [
+      event('user_message', { turnId: 't1', text: 'Use the newest model' }),
+      event('turn_started', { turnId: 't1' }),
+      event('turn_failed', {
+        turnId: 't1',
+        reason: 'runtime',
+        message: 'This model requires a newer version of Claude Code.',
+        failure: { kind: 'cli_outdated', retryable: false },
+      }),
+    ],
+  })
+  try {
+    const update = chat.button('Update')
+    expect(update, 'the card offers Update').toBeDefined()
+    await chat.act(async () => update!.click())
+    const { useWorkspaceStore } = await import('../../../store/workspaceStore')
+    const overlay = useWorkspaceStore.getState().settingsOverlay
+    expect(overlay.initialTab).toBe('agents')
+    expect(overlay.agentsMachineRequest?.hostId).toBe('wsl:Ubuntu')
+  } finally {
+    await chat.unmount()
+  }
+})
+
 function answeredTurn(turnId: string, question: string, answer: string): ConversationEvent[] {
   return [
     event('user_message', { turnId, text: question }),

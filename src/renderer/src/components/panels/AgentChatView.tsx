@@ -2861,9 +2861,14 @@ function ConversationChatBodyAt({
   const sendTurnRef = useRef(sendTurn)
   sendTurnRef.current = sendTurn
   const compactFromCard = useCallback(() => void sendTurnRef.current('/compact'), [])
+  // Settings ▸ Agents opens on the machine the chat runs on (a WSL
+  // distribution's list, not this PC's), which may not be the one it last showed.
   const openAgentSettingsForChat = useCallback(
-    () => useWorkspaceStore.getState().openSettingsOverlay({ initialTab: 'agents' }),
-    [],
+    () =>
+      useWorkspaceStore
+        .getState()
+        .openSettingsOverlay({ initialTab: 'agents', ...(chatHostId ? { agentsMachine: chatHostId } : {}) }),
+    [chatHostId],
   )
   // The composer's Retry repeats the send that failed. A failed send hands its
   // message back to the composer, so when the composer still holds it the retry
