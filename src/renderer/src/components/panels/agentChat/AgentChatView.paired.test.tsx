@@ -2501,6 +2501,28 @@ test('a sub-agent over there opens from the panel as a chat of its own: its tran
     await chat.unmount()
   }
 })
+test('a sub-agent over there that failed says so by its name, what to do, and leads back to its parent', async () => {
+  const { resetSubagentViews } = await import('./subagentViewStack')
+  const chat = await mountRemote({ access: 'operate' })
+  try {
+    const failed = { ...farChild, status: 'failed' as const, endedAt: 2, error: 'The process exited with code 1' }
+    await chat.act(async () => chat.emit({ type: 'subagents', subagents: [failed] }))
+    await chat.act(async () => panelRow(chat.host, 'Reviewer')!.click())
+    const words = chat.host.textContent ?? ''
+    expect(words).toContain('Reviewer ended with an error')
+    expect(words).toContain('Ask Fix the flaky upload test to resume it, or start it again from there.')
+    expect(words).toContain('The process exited with code 1')
+    const back = [...chat.host.querySelectorAll<HTMLButtonElement>('button')].find(
+      (button) => button.textContent === 'Open Fix the flaky upload test',
+    )
+    expect(back).toBeDefined()
+    await chat.act(async () => back!.click())
+    expect(chat.host.querySelector('[data-subagent-header]')).toBeNull()
+  } finally {
+    await chat.act(async () => resetSubagentViews())
+    await chat.unmount()
+  }
+})
 
 test('what a sub-agent over there asks is answered above its parent’s box, through its own chat', async () => {
   const chat = await mountRemote({ access: 'operate' })

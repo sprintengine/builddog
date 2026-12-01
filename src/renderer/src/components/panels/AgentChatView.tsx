@@ -574,7 +574,12 @@ function ListedChatView(input: ListedChatInput): React.JSX.Element {
               status={shown ? <SubagentStatusWords subagent={shown} /> : undefined}
               onCrumb={onCrumb}
             />
-            <SubagentEndNotice error={row.error ?? null} />
+            <SubagentEndNotice
+              error={row.error ?? null}
+              name={row.title}
+              parentName={parentName}
+              onOpenParent={onBack}
+            />
             <div className="min-h-0 flex-1">
               <ListedChatView
                 workspaceId={workspaceId}
