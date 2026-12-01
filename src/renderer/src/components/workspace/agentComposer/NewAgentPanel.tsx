@@ -1476,8 +1476,17 @@ export default function NewAgentPanel({
   // types, so Enter finds it ready: Worktree on with no name typed (a name is
   // its own branch, made on Enter), for a chat that starts now. Another
   // machine cuts its own when the chat starts there, so it reserves none.
+  // A chat agent in a WSL distribution is started by that distribution, which
+  // cuts its own worktree: none is held here for it.
+  const startsInDistribution = isWslHostId(hostId) && selection.kind === 'conversation'
   useNewChatWorktreeReservation({
-    enabled: worktreeOffered && !remoteTarget && composer.worktreeName === '' && !scheduled && !editing,
+    enabled:
+      worktreeOffered &&
+      !remoteTarget &&
+      !startsInDistribution &&
+      composer.worktreeName === '' &&
+      !scheduled &&
+      !editing,
     folderPath: worktreeSource,
     hostId: hostChoosable ? hostId : null,
   })
