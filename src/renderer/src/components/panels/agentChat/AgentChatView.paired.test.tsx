@@ -2524,6 +2524,28 @@ test('a turn over there that needs its CLI updated says so, with no button into 
   }
 })
 
+test('a config file a CLI over there could not read is named, never opened as a path on this computer', async () => {
+  const chat = await mountRemote({ access: 'operate' })
+  try {
+    await chat.act(async () => {
+      chat.emit({ type: 'event', event: event('user_message', { turnId: 'g', text: 'Go on' }) })
+      chat.emit({ type: 'event', event: event('turn_started', { turnId: 'g' }) })
+      chat.emit({
+        type: 'event',
+        event: event('turn_failed', {
+          turnId: 'g',
+          message: 'Could not parse config.toml',
+          failure: { kind: 'config_unreadable', retryable: false, path: '/Users/dev/app/.codex/config.toml' },
+        }),
+      })
+    })
+    expect(chat.host.textContent).toContain('/Users/dev/app/.codex/config.toml')
+    expect(chat.button('Open the file')).toBeFalsy()
+  } finally {
+    await chat.unmount()
+  }
+})
+
 test('a sub-agent over there that failed says so by its name, what to do, and leads back to its parent', async () => {
   const { resetSubagentViews } = await import('./subagentViewStack')
   const chat = await mountRemote({ access: 'operate' })

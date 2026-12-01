@@ -1108,11 +1108,14 @@ export function TurnErrorBlock({
   const has = (action: AgentFailureAction) => presented.actions.includes(action)
   const onSignIn = has('sign_in') ? chrome.onSignIn : undefined
   // A config file the CLI could not read opens where a file link in this chat
-  // opens, on the chat's own machine.
+  // opens: through the window's own Studio, and only when that Studio is the
+  // chat's. Another machine's path names a file over there, and opened here
+  // it could open a same-named file of this one; its card names the path.
   const linkContext = useConversationLinkContext()
+  const { openDocument } = useShellReach()
   const filePath = entry.failure?.path
   const onOpenFile =
-    has('open_file') && filePath && linkContext
+    has('open_file') && filePath && linkContext && openDocument
       ? () =>
           openFileSurface({
             workspaceId: linkContext.workspaceId,
