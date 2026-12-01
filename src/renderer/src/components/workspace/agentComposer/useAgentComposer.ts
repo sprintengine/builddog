@@ -17,6 +17,7 @@ import { conversationProviderForCli } from '../../../../../shared/conversation-h
 import { useWorkspaceStore } from '../../../store/workspaceStore'
 import { clientSupports } from '../../../clientCapabilities'
 import { subscribeCliKeyChanges } from './cliKeyChanges'
+import { useCliModelManifest } from '../../../store/cliModelManifestStore'
 
 // The agent a composer surface picks. The engine (CLI/model) is bound to the
 // selection and read from the store's remembered defaults, so a confirm only
@@ -226,6 +227,7 @@ export function useAgentCliCatalogOptions(availability?: {
   // would offer only the person's own ids while every other picker offers the
   // CLI's own list.
   const cliModelCatalog = useWorkspaceStore((s) => s.appSettings.cliModelCatalog)
+  const cliModelManifest = useCliModelManifest()
   return React.useMemo(
     () =>
       selectAgentCliCatalog(
@@ -234,8 +236,18 @@ export function useAgentCliCatalogOptions(availability?: {
         cliRuntimes,
         { map: cliAvailability, status: cliAvailabilityStatus },
         cliModelCatalog,
+        Date.now(),
+        cliModelManifest,
       ),
-    [pluginCatalogStatus, pluginCatalogEntries, cliRuntimes, cliAvailability, cliAvailabilityStatus, cliModelCatalog],
+    [
+      pluginCatalogStatus,
+      pluginCatalogEntries,
+      cliRuntimes,
+      cliAvailability,
+      cliAvailabilityStatus,
+      cliModelCatalog,
+      cliModelManifest,
+    ],
   )
 }
 

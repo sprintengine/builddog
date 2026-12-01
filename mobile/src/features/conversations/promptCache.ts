@@ -14,6 +14,7 @@
 // whose desktop went quiet still goes cold on time.
 
 import type { PromptCacheReading, PromptCacheTtl } from "../../../../packages/conversation-protocol/src/public";
+import { autoCompactCoversReading } from "../../../../packages/conversation-timeline/src/promptCache";
 import { copy } from "../../../../src/shared/copy";
 
 export type PromptCacheState =
@@ -106,6 +107,26 @@ export function promptCacheLine(state: Exclude<PromptCacheState, { kind: "warm" 
   if (state.recacheTokens === null) return label;
   const tokens = `~${formatTokenCount(state.recacheTokens)} tokens`;
   return `${label} · ${tokens} ${state.kind === "expiring" ? "cached" : "uncached"}`;
+}
+
+/**
+ * Whether the desktop compacts the chat before this cache goes cold: Auto
+ * compact is on for it there (`autoCompact` on the listed chat, read beside a
+ * Claude provider), the cache is about to go, and the conversation is past
+ * Auto compact's size floor. Then the tray says so instead of asking for a
+ * compaction; a cache already gone reads as any other.
+ */
+export function promptCacheCompactsByItself(
+  state: Exclude<PromptCacheState, { kind: "warm" }>,
+  reading: PromptCacheReading | null | undefined,
+  autoCompact: boolean,
+): state is Extract<PromptCacheState, { kind: "expiring" }> {
+  return state.kind === "expiring" && autoCompact && autoCompactCoversReading(reading);
+}
+
+/** The tray's line for it: "Compacts by itself before the cache goes cold · expires in 8m". */
+export function promptCacheAutoCompactLine(state: Extract<PromptCacheState, { kind: "expiring" }>): string {
+  return copy.phone.conversations.promptCache.compactsByItselfLine(minutes(state.remainingMs));
 }
 
 /** What a "Not now" is about: this reading. The next request writes a new one. */

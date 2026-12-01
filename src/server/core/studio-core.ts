@@ -82,6 +82,7 @@ import { createHostRegistry, installHostRegistry } from '../../main/hosts/host-r
 import { createAgentLaunchSettingsStore } from '../../main/launch-settings-store'
 import { setWorktreeBranchPrefixReader } from '../../main/worktree-branch-prefix'
 import { readDiscoveredCliModelCatalogs } from '../../main/model-discovery/service'
+import { sharedModelManifest } from '../../main/model-discovery/model-manifest-client'
 import { getPluginRegistry, listPluginRegistryEntries } from '../../main/plugin-registry-instance'
 import { powerActivity } from '../../main/power-activity'
 import { getSharedCredentialStore } from '../../main/secret-store'
@@ -858,6 +859,7 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
     readDiscovered: () => readDiscoveredCliModelCatalogs(),
     userModels: (cli) => agentLaunchSettings.get().cliRuntimes[cli]?.models,
     removedModels: (cli) => agentLaunchSettings.get().cliRuntimes[cli]?.removedModels,
+    manifest: () => sharedModelManifest().current(),
   })
 
   // Starting a chat for a caller with no window to start it in (a paired

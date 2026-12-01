@@ -139,6 +139,8 @@ import type {
   ConversationTurnUsage,
 } from '../../shared/conversation-runtime'
 import { addTurnUsage, turnUsageOf } from '../../shared/conversation/turn-usage'
+import type { AgentFailure } from '../../../packages/conversation-protocol/src/failure'
+import { AgentFailureError, failurePayload } from './agent-failure-error'
 import type {
   ConversationProviderAdapter,
   ConversationProviderForkResult,
@@ -1913,6 +1915,7 @@ export function createClaudeAgentProvider(options: ClaudeAgentProviderOptions = 
           turnId: input.turnId,
           reason: 'spawn',
           message: error instanceof Error ? error.message : 'Claude Code could not be started.',
+          ...failurePayload(error),
         })
         return
       }
@@ -3020,8 +3023,9 @@ async function defaultResolveExecutable(cliRuntimes?: ConversationCliRuntimeOver
   const runtime = cliRuntimes?.['claude-code']
   const found = await resolveCliExecutable('claude-code', runtime)
   if (!found.path) {
-    throw new Error(
+    throw new AgentFailureError(
       'Claude Code CLI is not installed. Install it (or set a command override in Settings) to use Claude conversation agents.',
+      { kind: 'cli_missing', retryable: false, cli: 'claude-code' },
     )
   }
   return found.path
@@ -3816,22 +3820,27 @@ export function mapSdkMessage(
         // A turn a usage limit refused: said to whatever waits to resume it,
         // with when the limit lifts if the CLI told us — the last of the
         // refusing windows to reset, and only when each said when.
-        if (
+        const usageLimited =
           state.usageBilling !== 'api' &&
           isClaudeUsageLimitResult(message, { refused: heardRefusal, authFailed, reported })
-        ) {
+        let limitResetsAt: number | null = null
+        if (usageLimited) {
           const latest = refusals.reduce<(typeof refusals)[number] | null>(
             (best, refusal) => (best === null || (refusal.resetsAt ?? 0) > (best.resetsAt ?? 0) ? refusal : best),
             null,
           )
           const everyResetKnown = refusals.length > 0 && refusals.every((refusal) => refusal.resetsAt !== null)
+          limitResetsAt = everyResetKnown ? (latest?.resetsAt ?? null) : null
           usageLimitsStore().noteLimitHit({
             provider: 'claude',
             sessionId: state.sessionId,
             windowId: latest?.windowId ?? null,
-            resetsAt: everyResetKnown ? (latest?.resetsAt ?? null) : null,
+            resetsAt: limitResetsAt,
           })
         }
+        const failure = missingForkPoint
+          ? null
+          : claudeTurnFailure({ authFailed, usageLimited, rateLimited: heardRefusal, resetAt: limitResetsAt, reported })
         if (missingForkPoint) {
           state.resumeAt = null
           // The point it was given is not one to go back to either.
@@ -3849,6 +3858,7 @@ export function mapSdkMessage(
               : [reported || 'Claude Code reported an error for this turn.', refusalExplanation]
                   .filter(Boolean)
                   .join('\n\n'),
+            ...(failure ? { failure } : {}),
             ...providerCursorPayload(state),
           }),
         )
@@ -4596,4 +4606,34 @@ function withValuesByReference(
 function withAgentIdentity(server: ConversationMcpServer, env: Record<string, string>): ConversationMcpServer {
   const identity = Object.fromEntries(AGENT_IDENTITY_ENV_KEYS.flatMap((key) => (env[key] ? [[key, env[key]]] : [])))
   return { ...server, env: { ...server.env, ...identity, SPRINTENGINE_AGENT_CLI: 'claude-code' } }
+}
+
+/**
+ * What kind of failure a Claude Code turn ended in, from what the CLI said
+ * about it: the `authentication_failed` and `rate_limit` codes on its
+ * assistant message, the usage limit it reported, and, for what it gives no
+ * code for, its own words. Null when nothing says (the words stay the detail,
+ * and a client reads them as it always did). Exported for its tests.
+ */
+export function claudeTurnFailure(input: {
+  authFailed: boolean
+  usageLimited: boolean
+  rateLimited: boolean
+  resetAt: number | null
+  reported: string
+}): AgentFailure | null {
+  const cli = 'claude-code'
+  if (input.usageLimited)
+    return { kind: 'usage_limit', retryable: false, cli, ...(input.resetAt !== null ? { resetAt: input.resetAt } : {}) }
+  if (input.authFailed) {
+    // Claude Code files a 403 under authentication too: signing in again
+    // cannot grant what the account is not allowed.
+    if (/\b403\b/.test(input.reported)) return { kind: 'access_refused', retryable: false, cli }
+    return { kind: 'auth_expired', retryable: false, cli }
+  }
+  if (input.rateLimited) return { kind: 'rate_limited', retryable: true, cli }
+  if (/\boverloaded\b|\b529\b/i.test(input.reported)) return { kind: 'overloaded', retryable: true, cli }
+  if (/prompt is too long|context (?:window|length)|exceed(?:s|ed)? the (?:model'?s )?context/i.test(input.reported))
+    return { kind: 'context_full', retryable: false, cli }
+  return null
 }

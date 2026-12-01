@@ -56,22 +56,29 @@ export function workspaceTypeRowActions(
 }
 
 /**
+ * A chat's Auto compact switch as its menu draws it: on or off, whether the
+ * chat is Claude's (the only one it works on yet), and whether that is the
+ * app-wide default's word because the chat left it unset (absent where its
+ * machine does not say).
+ */
+export type AutoCompactSwitch = { on: boolean; claude: boolean; byDefault?: boolean }
+
+/**
  * A chat row's Auto compact switch: on by its own choice, or by the app-wide
  * default where it left that unset; and whether its chat is Claude's, the one
  * it works on yet. Null for a row with no chat in it, or a paired machine's,
  * whose switch is that machine's (`RemoteConversation.autoCompact`).
  */
-export function autoCompactSwitchOf(
-  workspace: Workspace,
-  enabledByDefault: boolean,
-): { on: boolean; claude: boolean } | null {
+export function autoCompactSwitchOf(workspace: Workspace, enabledByDefault: boolean): AutoCompactSwitch | null {
   if (workspace.remoteOrigin) return null
   const chats = Object.values(workspace.agents ?? {}).filter(
     (agent) => agent.runtimeKind === 'conversation' && agent.conversation && !isSubagentRecord(agent),
   )
   if (chats.length === 0) return null
+  const own = workspace.autoCompactEnabled ?? null
   return {
-    on: workspace.autoCompactEnabled ?? enabledByDefault,
+    on: own ?? enabledByDefault,
+    byDefault: own === null,
     claude: chats.some((agent) => cliForConversationProvider(agent.conversation!.providerId) === 'claude-code'),
   }
 }
@@ -150,7 +157,7 @@ function ChatRestAndMarkItems({
    * or a paired machine's chat where that machine does not take the switch
    * from here.
    */
-  autoCompact?: { on: boolean; claude: boolean } | null
+  autoCompact?: AutoCompactSwitch | null
   between?: ReactNode
   onSelect: (action: ChatMarkAction | 'toggle-auto-compact') => void
   onPickColor: (color: HighlightColor) => void
@@ -243,17 +250,21 @@ function ChatRestAndMarkItems({
       {/* Whether Studio compacts the chat by itself before its prompt cache
           expires. Beside Auto-settle, as the other standing rule about what
           happens to an idle chat, and a switch the same way. Off, and said
-          why, for a chat that is not Claude's. */}
+          why, for a chat that is not Claude's. A chat left to the default
+          says so beside the switch, so the switch is not read as its own. */}
       {autoCompact ? (
         <ChatMenuItem
           checked={autoCompact.claude && autoCompact.on}
           disabled={!autoCompact.claude}
           hint={autoCompact.claude ? undefined : appCopy.workspace.sidebar.contextMenus.claudeOnly}
           trailing={<SwitchGlyph checked={autoCompact.claude && autoCompact.on} />}
-          tooltip={tips.autoCompact(autoCompact.claude, where)}
+          tooltip={tips.autoCompact(autoCompact.claude, where, autoCompact.byDefault === true)}
           onClick={() => onSelect('toggle-auto-compact')}
         >
           {appCopy.workspace.sidebar.contextMenus.autoCompact}
+          {autoCompact.claude && autoCompact.byDefault ? (
+            <span className="text-[color:var(--text-subtle)]"> {appCopy.workspace.sidebar.contextMenus.byDefault}</span>
+          ) : null}
         </ChatMenuItem>
       ) : null}
       <MenuSwatchRow
@@ -356,7 +367,7 @@ export function EnvironmentChatContextMenu({
   /** What of the chat's management the machine takes from here; none when absent. */
   manage?: MeshConversationManage
   /** The chat's Auto compact switch as its machine reads it; offered where the machine takes it from here. */
-  autoCompact?: { on: boolean; claude: boolean } | null
+  autoCompact?: AutoCompactSwitch | null
   /** The pull request its machine watches for it, by number, where the machine takes Stop watching from here. */
   watchedPullRequestNumber?: number | null
   /** This pairing may start a chat on the machine: New chat in project opens there, in this chat's project. */

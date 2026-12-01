@@ -103,8 +103,6 @@ export function SettledChatsSettingsTab({
   const keepWithOpenPr = useWorkspaceStore((s) => s.appSettings.keepChatsWithOpenPullRequest)
   const setKeepWithOpenPr = useWorkspaceStore((s) => s.setKeepChatsWithOpenPullRequest)
   const autoSettleDays = normalizeAutoSettleAfterDays(useWorkspaceStore((s) => s.appSettings.autoSettleAfterDays))
-  const autoCompact = useWorkspaceStore((s) => s.appSettings.autoCompactChats)
-  const setAutoCompact = useWorkspaceStore((s) => s.setAutoCompactChats)
   // One clock for the visit: "settled 3d ago" does not need to tick while the
   // page is open, and a timer here would re-render the list for nothing.
   const [now] = useState(() => Date.now())
@@ -183,11 +181,6 @@ export function SettledChatsSettingsTab({
           label={copy.settings.settledChatsSettingsTab.keepChatsWithAnOpen}
           enabled={keepWithOpenPr}
           onChange={setKeepWithOpenPr}
-        />
-        <SettingToggle
-          label={copy.settings.settledChatsSettingsTab.autoCompactIdleChats}
-          enabled={autoCompact}
-          onChange={setAutoCompact}
         />
       </SettingCard>
       {chats.length === 0 ? (

@@ -82,8 +82,11 @@ export const chatMenuTooltips = {
     `Settle after ${days === 1 ? 'a day' : `${days} days`} idle, or when its PRs merge`,
   // Studio's own compaction before a cache expires (conversation-auto-compact.ts):
   // idle, Claude only, at least 100k tokens, a minute or five before expiry.
-  autoCompact: (claude: boolean, _where: ChatMenuPlace = LOCAL) =>
-    claude ? 'Compact while idle, before the cache expires (100k+ tokens)' : 'Claude chats only',
+  // A chat left to the default follows Settings ▸ Agents until switched here.
+  autoCompact: (claude: boolean, _where: ChatMenuPlace = LOCAL, byDefault = false) =>
+    claude
+      ? `Compact while idle, before the cache expires (100k+ tokens)${byDefault ? '. Follows the default in Settings until switched here' : ''}`
+      : 'Claude chats only',
   highlight: (color: HighlightColor | null, where: ChatMenuPlace = LOCAL) =>
     (color === null ? 'Remove highlight' : `Highlight ${getHighlightSwatch(color).label.toLowerCase()}`) +
     markKept(where),

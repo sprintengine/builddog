@@ -22,6 +22,15 @@ import {
 import type { AgentCliAvailabilityMap, PluginCatalogEntry } from '../../../../../shared/workspace'
 import type { DiscoveredCliModel } from '../../../../../shared/cli-model-catalog'
 import { test } from 'vitest'
+import { BUNDLED_CLI_MODEL_MANIFEST } from '../../../../../shared/cli-model-manifest'
+import { useCliModelManifestStore } from '../../../store/cliModelManifestStore'
+
+// These cases are about the CLI's own list and the person's ids; the model
+// manifest's rows are left out of them, and its merge is pinned in
+// src/shared/cli-model-catalog.test.ts and the last case here.
+useCliModelManifestStore.setState({
+  manifest: { schemaVersion: 1, updatedAt: '2026-01-01T00:00:00.000Z', clis: {} },
+})
 
 test('cliRuntimeOptions', async () => {
   function availabilityMap(map: Record<string, boolean>): AgentCliAvailabilityMap {
@@ -766,4 +775,23 @@ test('a runtime that needs a key stays out of the pickers until one is saved', (
   assert.deepEqual(values(new Set(['zai'])), ['codex', 'zai'])
   // Not read yet: nothing leaves, so a picker never flashes empty.
   assert.deepEqual(values(null), ['codex', 'zai', 'kimi-claude'])
+})
+
+test('the shipped model manifest reaches the picker for a CLI whose probe has not answered', () => {
+  const catalog = buildAgentCliCatalog(
+    [
+      {
+        id: 'claude-code',
+        displayName: 'Claude Code',
+        source: 'bundled',
+        modelSelection: { allowCustomId: true },
+      } as PluginCatalogEntry,
+    ],
+    undefined,
+    undefined,
+    Date.now(),
+    BUNDLED_CLI_MODEL_MANIFEST,
+  )
+  const ids = catalog[0]?.modelSelection?.options.map((option) => option.id) ?? []
+  assert.ok(ids.includes('claude-fable-5-2'), ids.join(', '))
 })

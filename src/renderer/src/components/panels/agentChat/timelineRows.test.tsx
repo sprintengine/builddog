@@ -261,27 +261,28 @@ test('the message time is not a tab stop of its own and names the full local dat
   expect(spoken.map((span) => span.textContent).join('')).toBe(formatMessageDateTime(at))
 })
 
-test('the turn fold is a disclosure with a chevron, naming the work it opens', async () => {
+test('a run of steps is a disclosure with a chevron, and the footer counts the turn’s steps', async () => {
+  // Steps of their own: a group another test opened is remembered by its first step.
   const view = await mount(
     <AssistantTurnBlock
-      entry={assistant({ startedAt: 0, completedAt: 5000 })}
-      tools={[tool('a'), tool('b')]}
+      entry={assistant({ startedAt: 0, completedAt: 5000, durationMs: 5000 })}
+      tools={[tool('x'), tool('y')]}
       decisions={[]}
       chrome={{ ...chrome, latestTurnId: 'later' }}
     />,
   )
-  const fold = button(view, /^Worked for 5s/)!
-  expect(fold.getAttribute('aria-expanded')).toBe('false')
-  expect(fold.querySelector('svg')).not.toBeNull()
-  const region = view.querySelector(`[id="${fold.getAttribute('aria-controls')}"]`)
-  expect(region).not.toBeNull()
-  expect(region!.textContent).not.toContain('Read')
-  await click(fold)
-  expect(fold.getAttribute('aria-expanded')).toBe('true')
-  expect(region!.querySelector('button[aria-expanded]')).not.toBeNull()
+  // No line folds the whole turn any more.
+  expect(button(view, /^Worked for/)).toBeUndefined()
+  const run = button(view, /^Read 2 files/)!
+  expect(run.getAttribute('aria-expanded')).toBe('false')
+  expect(run.querySelector('svg')).not.toBeNull()
+  await click(run)
+  expect(run.getAttribute('aria-expanded')).toBe('true')
+  expect(view.querySelector(`[id="${run.getAttribute('aria-controls')}"]`)?.textContent).toContain('x')
+  expect(view.textContent).toContain('2 steps')
 })
 
-test('what the agent made for the person to see stays out of the shut fold', async () => {
+test('what the agent said and made for the person to see is in view, in the order it came', async () => {
   const picture: TranscriptToolEntry = {
     kind: 'tool',
     id: 'picture',
@@ -307,22 +308,18 @@ test('what the agent made for the person to see stays out of the shut fold', asy
       chrome={chrome}
     />,
   )
-  const fold = button(view, /^Worked for 5s · 2 steps/)!
-  expect(fold.getAttribute('aria-expanded')).toBe('false')
-  const region = view.querySelector(`[id="${fold.getAttribute('aria-controls')}"]`)!
-  expect(region.textContent).toBe('')
-  expect(view.textContent).not.toContain('Reading the brief first.')
-  expect(view.textContent).toContain('Here is the layout:')
-  // The picture is drawn (here as its alt text: the test has no file to load).
-  expect(view.textContent).toContain('[Image: Layout]')
-  expect(view.querySelector('[data-tool-kind]')?.textContent).toContain('Generated image')
-  await click(fold)
-  // Opened, the fold holds the steps and the prose that was folded, and draws
-  // nothing that is already shown under it a second time.
-  expect(region.textContent).toContain('Reading the brief first.')
-  expect(region.textContent).not.toContain('Here is the layout:')
-  expect(region.textContent).not.toContain('Generated image')
-  expect(view.textContent!.split('Here is the layout:')).toHaveLength(2)
+  // Everything it said is in view where it said it, and the picture it made
+  // stands on its own after the step before it, never inside a fold.
+  const text = view.textContent!
+  const order = ['Reading the brief first.', 'Here is the layout:', '[Image: Layout]', 'Generated image']
+  for (const words of order) expect(text.split(words)).toHaveLength(2)
+  const at = order.map((words) => text.indexOf(words))
+  expect([...at].sort((a, b) => a - b)).toEqual(at)
+  expect(
+    [...view.querySelectorAll('[data-tool-kind]')].some((row) => row.textContent?.includes('Generated image')),
+  ).toBe(true)
+  // The footer counts the steps it worked with, not the picture it made.
+  expect(text).toContain('2 steps')
 })
 
 test('an open tool group names the rail it controls', async () => {

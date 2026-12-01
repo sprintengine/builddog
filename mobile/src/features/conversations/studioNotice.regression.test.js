@@ -101,7 +101,7 @@ test("the New divider stands above Studio's message that opened the unseen turn,
   // The same turn opened by the person: the divider stays at the reply, under their message.
   const personTurn = [...exchange("t1", 100, 110, { text: "ask t1" }), ...exchange("t2", 200, 210, { text: "ask t2" })];
   const person = projectPhoneConversation(personTurn);
-  assert.equal(unreadDividerRowId(person.rows, unreadDividerTurn(person.replies, opened)), "fold:t2");
+  assert.equal(unreadDividerRowId(person.rows, unreadDividerTurn(person.replies, opened)), "tools:t2-read");
   // A Studio row of another turn just above a reply is not walked over.
   const rows = [
     { kind: "studio", id: "s1", text: "earlier", at: 1, turn: "t1" },

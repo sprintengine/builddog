@@ -61,33 +61,31 @@ function shownTurn({ viewStatus = "ok", offerStatus = "ok" } = {}) {
   ];
 }
 
-const foldOf = (rows) => rows.find((row) => row.kind === "fold");
-const foldedSteps = (fold) => fold.parts.flatMap((part) => (part.kind === "tools" ? part.tools : []));
+const metaOf = (rows) => rows.find((row) => row.kind === "meta");
+const steps = (rows) => rows.flatMap((row) => (row.kind === "tools" ? row.tools : []));
 
 test("with the desktop serving shown files, the file view and the plugin offer are the person's, not counted as steps", () => {
   const { rows } = projectPhoneConversation(shownTurn(), { fileViews: true });
-  const fold = foldOf(rows);
-  assert.match(fold.label, /· 1 step$/u, "only the read is work");
-  // The cards' steps ride with the fold's parts, for the view to draw under its line.
-  assert.deepEqual(foldedSteps(fold).map((tool) => tool.id), ["read", "view", "offer"]);
-  assert.match(rows.find((row) => row.kind === "message" && row.role === "assistant").text, /^Here they are/u);
+  assert.equal(metaOf(rows).steps, 1, "only the read is work");
+  // The cards' steps ride in the run, for the view to draw as cards.
+  assert.deepEqual(steps(rows).map((tool) => tool.id), ["read", "view", "offer"]);
+  assert.match(rows.find((row) => row.kind === "message" && row.role === "assistant" && row.text.startsWith("Here")).text, /^Here they are/u);
 });
 
-test("without it, the file view stays an ordinary step in the fold, counted; the plugin offer needs nothing of the desktop", () => {
+test("without it, the file view stays an ordinary step, counted; the plugin offer needs nothing of the desktop", () => {
   const { rows } = projectPhoneConversation(shownTurn(), { fileViews: false });
-  assert.match(foldOf(rows).label, /· 2 steps$/u, "the read and the file view");
+  assert.equal(metaOf(rows).steps, 2, "the read and the file view");
   // The default, before the desktop has said anything, is the same.
-  assert.match(foldOf(projectPhoneConversation(shownTurn()).rows).label, /· 2 steps$/u);
+  assert.equal(metaOf(projectPhoneConversation(shownTurn()).rows).steps, 2);
 });
 
 test("a call that failed is its step, counted and failed, with or without the card", () => {
   const { rows } = projectPhoneConversation(shownTurn({ viewStatus: "error", offerStatus: "error" }), { fileViews: true });
-  const fold = foldOf(rows);
-  assert.match(fold.label, /· 3 steps$/u);
-  assert.equal(fold.failed, 2);
+  assert.equal(metaOf(rows).steps, 3);
+  assert.equal(metaOf(rows).failed, 2);
 });
 
-test("a turn whose only steps showed the person something has no fold", () => {
+test("a turn whose only steps showed the person something counts no steps", () => {
   const turnId = "only";
   const { rows } = projectPhoneConversation(
     [
@@ -99,6 +97,7 @@ test("a turn whose only steps showed the person something has no fold", () => {
     { fileViews: true },
   );
   assert.deepEqual(rows.map((row) => row.kind), ["tools", "meta"]);
+  assert.equal(rows[1].steps, undefined);
 });
 
 test("a card is Studio's call alone, under any runtime's spelling, and never a failed one", () => {

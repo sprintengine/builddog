@@ -1049,7 +1049,7 @@ export interface SettingsSliceActions {
   setLastSelectedCli: (cli: AgentCli) => void
   /** The prefix new worktree branches start with (Settings ▸ Worktrees); sanitized, `''` for none. */
   setWorktreeBranchPrefix: (prefix: string) => void
-  /** Auto compact for chats that leave it to the default (Settings ▸ Settled chats). */
+  /** Auto compact for chats that leave it to the default (Settings ▸ Agents). */
   setAutoCompactChats: (enabled: boolean) => void
   /**
    * Count a new chat started in the project at `folderPath`, for the project
@@ -1163,7 +1163,7 @@ export interface SettingsSliceActions {
   setTerminalIdleSuspendMinutes: (minutes: number) => void
   setTerminalKeepRecentAlive: (count: number) => void
   setSettleOnPullRequestMerge: (enabled: boolean) => void
-  /** Keep a chat with an open pull request out of the idle rule (Settings ▸ Settled chats). */
+  /** Keep a chat with an open pull request out of the idle rule (Settings ▸ Agents). */
   setKeepChatsWithOpenPullRequest: (enabled: boolean) => void
   setSidebarWorkingSection: (enabled: boolean) => void
   /** Show the collapsed sidebar while the pointer rests at the window's left edge. */

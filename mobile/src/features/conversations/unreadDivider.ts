@@ -72,8 +72,6 @@ export function chatOpenedSince(
 /** The turn a row belongs to, for the rows that are an agent's reply; undefined for the rest. */
 function replyTurn(row: ConversationRow): string | undefined {
   switch (row.kind) {
-    case "fold":
-      return row.turn;
     case "tools":
       return row.turn;
     case "reasoning":

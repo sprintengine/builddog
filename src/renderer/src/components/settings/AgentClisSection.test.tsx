@@ -20,6 +20,13 @@ const { agentSettingsDouble, resetAgentSettingsDouble } = await import('../../st
 /** The window's Studio, as this suite answers for it. */
 const studio = agentSettingsDouble as unknown as Record<string, unknown>
 const { AgentClisSection, AgentsMachineSwitcher, useAgentCliRuns } = await import('./AgentClisSection')
+const { useCliModelManifestStore } = await import('../../store/cliModelManifestStore')
+const { __resetModelFavouritesForTest } = await import('../ui/modelFavourites')
+// The model list's cases are about the CLI's list and the person's edits; the
+// manifest's rows are pinned in src/shared/cli-model-catalog.test.ts.
+useCliModelManifestStore.setState({
+  manifest: { schemaVersion: 1, updatedAt: '2026-01-01T00:00:00.000Z', clis: {} },
+})
 
 // The panel holds the runs; so does this harness.
 const NO_BADGES: ReadonlySet<string> = new Set()
@@ -304,7 +311,7 @@ test('a CLI with a newer release wears its count beside its Update button', asyn
   behindCodex()
   await renderSection(LOCAL, null, new Set(['codex']))
   const codexRow = nameSpan('Codex').closest('li')!
-  const update = Array.from(codexRow.querySelectorAll('button')).find((button) => button.textContent === 'Update')
+  const update = Array.from(codexRow.querySelectorAll('button')).find((button) => button.textContent === 'Update now')
   expect(update).toBeTruthy()
   const badge = codexRow.querySelector('[role="status"][aria-label="Codex — update available: 0.41.0"]')
   expect(badge?.textContent).toBe('1')
@@ -319,7 +326,9 @@ test('a dismissed update keeps its Update button and loses only the badge', asyn
   behindCodex()
   await renderSection(LOCAL, null, new Set())
   const codexRow = nameSpan('Codex').closest('li')!
-  expect(Array.from(codexRow.querySelectorAll('button')).some((button) => button.textContent === 'Update')).toBe(true)
+  expect(Array.from(codexRow.querySelectorAll('button')).some((button) => button.textContent === 'Update now')).toBe(
+    true,
+  )
   expect(codexRow.querySelector('[role="status"]')).toBe(null)
 })
 
@@ -327,7 +336,7 @@ test('this PC’s update runs this PC’s command and reads the result back with
   behindCodex()
   await renderSection(LOCAL, null, new Set(['codex']))
   const codexRow = nameSpan('Codex').closest('li')!
-  const update = Array.from(codexRow.querySelectorAll('button')).find((button) => button.textContent === 'Update')
+  const update = Array.from(codexRow.querySelectorAll('button')).find((button) => button.textContent === 'Update now')
   await act(async () => update!.click())
   expect(updateCalls).toEqual([['codex', { command: '' }]])
   // Main recorded what the update found; nothing here forces a probe.
@@ -347,9 +356,9 @@ test('a WSL machine’s own advisories: its rows offer Update, wear their badge,
   })
   await renderSection(UBUNTU, ubuntuProbe, new Set(['claude']))
   const claudeRow = nameSpan('Claude Code').closest('li')!
-  expect(claudeRow.textContent).toContain('0.41.0 available')
+  expect(claudeRow.textContent).toContain('Update available · 0.41.0')
   expect(claudeRow.querySelector('[role="status"][aria-label="Claude Code — update available: 0.41.0"]')).toBeTruthy()
-  const buttons = Array.from(host.querySelectorAll('button')).filter((button) => button.textContent === 'Update')
+  const buttons = Array.from(host.querySelectorAll('button')).filter((button) => button.textContent === 'Update now')
   expect(buttons).toHaveLength(1)
   // Codex is not installed on Ubuntu, so this PC's advisory for it does not leak in.
   expect(nameSpan('Codex').closest('li')!.textContent).not.toContain('available')
@@ -473,6 +482,8 @@ async function openModels(): Promise<HTMLElement> {
 }
 
 async function typeModel(section: HTMLElement, value: string): Promise<void> {
+  const open = Array.from(section.querySelectorAll('button')).find((button) => button.textContent === '+ Custom model')
+  if (open) await act(async () => open.click())
   const field = section.querySelector<HTMLInputElement>('input[aria-label="Add a model id for Codex"]')!
   const setValue = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!
   await act(async () => {
@@ -482,6 +493,9 @@ async function typeModel(section: HTMLElement, value: string): Promise<void> {
   const add = Array.from(section.querySelectorAll('button')).find((button) => button.textContent === 'Add')!
   await act(async () => add.click())
 }
+
+const visibility = (section: HTMLElement, name: string) =>
+  section.querySelector<HTMLElement>(`[role="switch"][aria-label="Show ${name} in the model picker"]`)
 
 test('a typed model is written to the CLI’s runtime, trimmed', async () => {
   withModels()
@@ -497,39 +511,73 @@ test('a duplicate is refused where it was typed, and writes nothing', async () =
   expect(runtimeWrites).toEqual([])
 })
 
-test('removing a listed model remembers the removal and retires it as a launch default', async () => {
+test('hiding a listed model remembers it and retires it as a launch default', async () => {
   withModels()
   forgotten.length = 0
   const section = await openModels()
-  const remove = section.querySelector<HTMLElement>('button[aria-label="Remove listed-1 from Codex models"]')!
-  await act(async () => remove.click())
+  expect(section.textContent).toContain('1 model')
+  await act(async () => visibility(section, 'Listed One')!.click())
   expect(runtimeWrites).toEqual([['codex', { models: [], removedModels: ['listed-1'] }]])
   expect(forgotten).toEqual([['codex', ['listed-1']]])
 })
 
-test('removing the model new chats start with says what they will use instead', async () => {
+test('hiding the model new chats start with says what they will use instead', async () => {
   withModels()
   ;(fixtures.state.appSettings as Record<string, unknown>).lastSelectedAgentModel = { cli: 'codex', model: 'listed-1' }
   const section = await openModels()
   expect(section.textContent).toContain('New chats')
-  const remove = section.querySelector<HTMLElement>('button[aria-label="Remove listed-1 from Codex models"]')!
-  await act(async () => remove.click())
+  await act(async () => visibility(section, 'Listed One')!.click())
   expect(section.textContent).toContain("New Codex chats will now use Codex's own default model.")
 })
 
-test('a removed model can be brought back from the list', async () => {
+test('a model hidden before the list had switches stays hidden, dimmed under its own heading, and comes back', async () => {
   withModels({ removedModels: ['listed-1'] })
   const section = await openModels()
-  expect(section.querySelector('button[aria-label="Remove listed-1 from Codex models"]')).toBe(null)
-  const show = Array.from(section.querySelectorAll('button')).find(
-    (button) => button.textContent === 'Show removed (1)',
-  )!
-  await act(async () => show.click())
-  const restore = Array.from(section.querySelectorAll('button')).find((button) =>
-    button.textContent?.startsWith('Restore'),
-  )!
-  await act(async () => restore.click())
+  expect(section.textContent).toContain('1 model · 1 hidden')
+  const hidden = section.querySelector<HTMLElement>('ul[aria-label="Hidden from picker"]')
+  expect(hidden?.textContent).toContain('Listed One')
+  const toggle = visibility(section, 'Listed One')!
+  expect(toggle.getAttribute('aria-checked')).toBe('false')
+  await act(async () => toggle.click())
   expect(runtimeWrites).toEqual([['codex', { models: [], removedModels: [] }]])
+})
+
+test('a custom model wears its tag and is the only kind with edit and remove', async () => {
+  withModels({ models: ['mine'] })
+  const section = await openModels()
+  expect(section.querySelector('button[aria-label="Edit mine"]')).toBeTruthy()
+  expect(section.querySelector('button[aria-label="Edit listed-1"]')).toBe(null)
+  expect(section.textContent).toContain('custom')
+  await act(async () =>
+    section.querySelector<HTMLElement>('button[aria-label="Remove mine from Codex models"]')!.click(),
+  )
+  expect(runtimeWrites).toEqual([['codex', { models: [], removedModels: [] }]])
+})
+
+test('a star is the model picker’s own, and a starred model leads under Favourites', async () => {
+  window.localStorage.clear()
+  __resetModelFavouritesForTest()
+  withModels({ models: ['mine'] })
+  const section = await openModels()
+  await act(async () => section.querySelector<HTMLElement>('button[aria-label="Add mine to favourites"]')!.click())
+  expect(JSON.parse(window.localStorage.getItem('sprintengine.model-favourites') ?? '[]')).toEqual(['codex:mine'])
+  expect(section.querySelector('ul[aria-label="Favourites"]')?.textContent).toContain('mine')
+  expect(section.textContent).toContain('2 models · 1 favourite')
+  window.localStorage.clear()
+  __resetModelFavouritesForTest()
+})
+
+test('the filter narrows every group', async () => {
+  withModels({ models: ['mine'] })
+  const section = await openModels()
+  const field = section.querySelector<HTMLInputElement>('input[aria-label="Filter Codex models"]')!
+  const setValue = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!
+  await act(async () => {
+    setValue.call(field, 'listed')
+    field.dispatchEvent(new Event('input', { bubbles: true }))
+  })
+  expect(section.textContent).toContain('Listed One')
+  expect(section.querySelector('button[aria-label="Edit mine"]')).toBe(null)
 })
 
 test('a Refresh that fails says so over the list and points at typing, asking only that CLI', async () => {
@@ -549,9 +597,9 @@ test('a Refresh that fails says so over the list and points at typing, asking on
   expect(section.textContent).toContain('Codex did not list its models.')
   expect(section.textContent).toContain('To use another model, type its id.')
   expect((calls[0] as { clis: string[]; force: boolean }).clis).toEqual(['codex'])
-  // Nothing was lost: the CLI's last list is still shown and the field still takes an id.
+  // Nothing was lost: the CLI's last list is still shown and a custom id can still be added.
   expect(section.textContent).toContain('Listed One')
-  expect(section.querySelector('input[aria-label="Add a model id for Codex"]')).toBeTruthy()
+  expect(Array.from(section.querySelectorAll('button')).some((b) => b.textContent === '+ Custom model')).toBe(true)
 })
 
 test('a Refresh that skipped the CLI says why, where it used to say nothing', async () => {

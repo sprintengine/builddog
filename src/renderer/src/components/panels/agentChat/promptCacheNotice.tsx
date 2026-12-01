@@ -8,13 +8,24 @@
 // it saves: the default is then Handoff, a fresh session handed a file of the
 // conversation's messages, and Compact is still there, a deliberate choice
 // in the menu beside it that says what it re-reads.
+//
+// A chat that compacts by itself (Auto compact on, and big enough for it) is
+// not asked to: while its cache is about to go cold the row says it will be
+// compacted first, in blue and with nothing to press. Once the cache has gone
+// cold it should have been, so the row is the ordinary one again.
 
 import { useState } from 'react'
 import { useRelativeNow } from '../../../hooks/useRelativeNow'
 import { formatTokenCount } from '../../../utils/tokenFormat'
 import { GhostButton, SplitButton } from '../../ui'
 import type { PromptCacheReading } from '../../../../../shared/prompt-cache'
-import { promptCacheNeedsAttention, promptCacheNoticeLine, promptCacheState } from '../../workspace/promptCacheState'
+import {
+  promptCacheAutoCompactNoticeLine,
+  promptCacheMarkTone,
+  promptCacheNeedsAttention,
+  promptCacheNoticeLine,
+  promptCacheState,
+} from '../../workspace/promptCacheState'
 import { ComposerTrayRow } from './composerTray'
 import { CompactGlyph } from './toolRows/ToolKindGlyph'
 import { HandoffGlyph } from './turnMeta'
@@ -39,12 +50,15 @@ export function handoffTooltip(recacheTokens: number | null): string {
 export function PromptCacheComposerNotice({
   reading,
   busy,
+  autoCompact = false,
   onCompact,
   onHandoff,
 }: {
   reading: PromptCacheReading | null
   /** A turn is running or a send is in flight: every request refreshes the cache, and a compaction would queue. */
   busy: boolean
+  /** The chat compacts by itself before its cache goes cold (`useChatCompactsByItself`). */
+  autoCompact?: boolean
   onCompact: () => void
   /** Hand the chat off to a fresh session; absent where the chat cannot be. */
   onHandoff?: () => void
@@ -55,6 +69,16 @@ export function PromptCacheComposerNotice({
   if (busy || !reading || dismissed === readingKey(reading)) return null
   const state = promptCacheState(reading, now)
   if (!promptCacheNeedsAttention(state)) return null
+  if (state.kind === 'expiring' && promptCacheMarkTone(state, reading, autoCompact) === 'auto') {
+    return (
+      <ComposerTrayRow
+        glyph={<CompactGlyph className="icon-sm shrink-0 text-[color:var(--tone-info)]" />}
+        onDismiss={() => setDismissed(readingKey(reading))}
+      >
+        {promptCacheAutoCompactNoticeLine(state)}
+      </ComposerTrayRow>
+    )
+  }
   const compactGlyph = <CompactGlyph className="icon-xs" />
   return (
     <ComposerTrayRow

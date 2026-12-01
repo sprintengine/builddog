@@ -146,7 +146,13 @@ export function createCliRuntimes(
               updateCli(target.cli, target.runtime, onData),
             )
             item.to = done.version
-            if (!done.ok) {
+            if (done.outcome === 'up_to_date') {
+              item.state = 'unchanged'
+            } else if (done.outcome === 'unchanged') {
+              // Ran, and the version did not move: said, not counted as done.
+              item.state = 'unchanged'
+              if (done.error) item.error = done.error
+            } else if (!done.ok) {
               item.state = 'failed'
               item.error = done.error ?? 'The update did not finish.'
             } else {
@@ -179,8 +185,8 @@ export function createCliRuntimes(
       exclusive('install', input.cli, runtime, (onData) =>
         installCli({ cli: input.cli, methodId: input.methodId }, runtime, onData),
       ),
-    // The CLI's own updater where the manifest declares one, else its install
-    // again, on the same output an install writes.
+    // The update that fits where the CLI lives (updateCli), on the same
+    // output an install writes.
     update: (cli, runtime) => exclusive('update', cli, runtime, (onData) => updateCli(cli, runtime, onData)),
     updateAll() {
       updateAll ??= runUpdateAll().finally(() => {

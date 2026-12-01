@@ -68,6 +68,31 @@ export function parsePromptCacheReading(raw: unknown, now = Date.now()): PromptC
 }
 
 /**
+ * Auto compact's size floor: below it a cold resume is cheaper than a warm
+ * compaction is worth, so a chat with Auto compact on is left alone. An
+ * absolute count, since windows are 1M. The runner (main's
+ * conversation-auto-compact.ts) skips a smaller chat, and the marks that say a
+ * chat compacts by itself read the same floor so they never promise one it
+ * will not get.
+ */
+export const AUTO_COMPACT_MIN_TOKENS = 100_000
+
+/**
+ * Whether Auto compact, switched on for a chat, would compact it before this
+ * reading's cache goes cold: something is cached, with a lifetime to count
+ * down, and the conversation is past the size floor. What the chat itself is
+ * (a Claude chat, not settled, Auto compact on) is the caller's to know.
+ */
+export function autoCompactCoversReading(reading: PromptCacheReading | null | undefined): boolean {
+  return (
+    !!reading &&
+    reading.ttl !== null &&
+    reading.expiresAt !== null &&
+    (reading.recacheTokens ?? 0) >= AUTO_COMPACT_MIN_TOKENS
+  )
+}
+
+/**
  * Fold one conversation event into a chat's prompt-cache reading. A provider's
  * per-request report (`usage_updated.promptCache`: the lifetime, whether
  * anything was cached, the conversation's size) goes cold one lifetime after

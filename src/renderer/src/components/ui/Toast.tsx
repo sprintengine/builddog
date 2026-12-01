@@ -5,6 +5,8 @@ import { Spinner } from './Spinner'
 import { StatusDot } from './StatusDot'
 import type { Tone } from './tokens'
 import { copy } from '../../../../shared/copy'
+import { copyToClipboardWithToast } from '../../utils/copyToClipboardWithToast'
+import { COPY_CONFIRM_MS } from './CopyGlyphButton'
 
 const TOAST_ROLE: Record<Tone, 'status' | 'alert'> = {
   neutral: 'status',
@@ -55,9 +57,13 @@ type ToastProps = {
   className?: string
   /** An agent CLI's glyph in place of the tone dot — the CLI-update toast. */
   cli?: string
-  /** The action row. The CLI-update toast is the ONE toast that carries one
-   *  (owner ruling 2026-09-04); the toast spec's action-row variant. */
+  /** The action row (the toast spec's action-row variant). The CLI-update
+   *  toast was its first consumer (owner ruling 2026-09-04); the spec lists
+   *  the rest. An error toast may carry one fix action here, beside the Copy
+   *  error the toast draws itself (owner ruling 2026-11-29). */
   actions?: ReadonlyArray<{ id: string; label: string; primary?: boolean; busy?: boolean; run: () => void }>
+  /** The raw words behind an error, folded under Details and copied whole by Copy error. */
+  detail?: string
   /** The acting body, under the description: the pair-request toast's code
    *  field and its answers (owner ruling 2026-09-05, the toast spec's
    *  answer-in-place variant). One producer; see the store's `content`. */
@@ -75,8 +81,23 @@ export function Toast({
   cli,
   actions,
   content,
+  detail,
 }: ToastProps) {
   const resolved = autoDismissMs ?? TOAST_AUTO_DISMISS_MS[tone]
+  // Every error can be taken somewhere else whole: a bug report, a search, a
+  // message to whoever can fix it (owner ruling 2026-11-29). The button says
+  // Copied for a moment where it was pressed.
+  const [copied, setCopied] = useState(false)
+  const copyError = () => {
+    const text = [title, description, detail].filter((part): part is string => Boolean(part?.trim())).join('\n\n')
+    void copyToClipboardWithToast(text, { success: 'silent' }).then((ok) => {
+      if (!ok) return
+      setCopied(true)
+      window.setTimeout(() => setCopied(false), COPY_CONFIRM_MS)
+    })
+  }
+  const rowActions = actions ?? []
+  const showRow = rowActions.length > 0 || tone === 'error'
 
   // The clock is keyed on the POLICY, never on the callback: a host that
   // passes a fresh `onDismiss` closure each render (the region does, per
@@ -137,9 +158,24 @@ export function Toast({
           <div className="mt-0.5 break-words text-micro leading-snug text-[color:var(--text-muted)]">{description}</div>
         ) : null}
         {content}
-        {actions && actions.length > 0 ? (
+        {detail ? (
+          <details className="mt-1">
+            <summary className="cursor-pointer select-none text-micro text-[color:var(--text-muted)] hover:text-[color:var(--text-default)] focus-visible:focus-ring">
+              {copy.ui.toast.details}
+            </summary>
+            <pre className="mt-1 max-h-32 overflow-auto whitespace-pre-wrap break-words font-mono text-micro leading-snug text-[color:var(--text-muted)]">
+              {detail}
+            </pre>
+          </details>
+        ) : null}
+        {showRow ? (
           <div className="mt-2 flex justify-end gap-1.5">
-            {actions.map((action) =>
+            {tone === 'error' ? (
+              <GhostButton size="xs" onClick={copyError}>
+                {copied ? copy.ui.toast.copied : copy.ui.toast.copyError}
+              </GhostButton>
+            ) : null}
+            {rowActions.map((action) =>
               action.primary ? (
                 // `busy`: the press went through and the work it started is
                 // running (the app-update toast's Restart, owner ruling

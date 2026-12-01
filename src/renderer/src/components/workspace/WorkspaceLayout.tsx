@@ -73,7 +73,7 @@ import { conversationTabSignature } from './stableRowSlices'
 import { conversationSummaryPhase } from '../../../../shared/conversation/phase'
 import { cliForConversationProvider } from '../../../../shared/conversation-harness'
 import { conversationFinishedAt } from './sidebar/conversationLines'
-import { PromptCacheMark } from './PromptCacheMark'
+import { ChatPromptCacheMark, PromptCacheMark } from './PromptCacheMark'
 import CliIcon from '../CliIcon'
 import { AgentTabIdentityPopover, type AgentTabIdentity } from './AgentTabIdentityPopover'
 import { agentCheckoutOf, type AgentTabCheckout } from './agentCheckout'
@@ -1788,7 +1788,16 @@ function WorkspaceLayoutBody({
         <>
           {activityDotMark(activityDot)}
           {recencyIndicator}
-          <PromptCacheMark reading={agentPromptCache} working={isWorking} />
+          {conversation ? (
+            <ChatPromptCacheMark
+              reading={agentPromptCache}
+              working={isWorking}
+              workspaceId={workspaceId}
+              providerId={conversation.providerId}
+            />
+          ) : (
+            <PromptCacheMark reading={agentPromptCache} working={isWorking} />
+          )}
         </>
       )
 

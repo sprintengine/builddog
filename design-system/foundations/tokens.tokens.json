@@ -784,6 +784,22 @@
             }
           }
         },
+        "info": {
+          "$type": "color",
+          "$value": "{ref.color.blue-600}",
+          "$description": "Informational blue: something will happen by itself, so nothing needs doing. The calm counterpart of warn.",
+          "$extensions": {
+            "com.sprintengine": {
+              "role": "status",
+              "use": "A mark that would otherwise wear warn but is already taken care of, such as the prompt cache mark on a chat that compacts by itself before its cache expires.",
+              "doNotUse": "Identity (that is mark.blue), the accent, selection, links, button fills or chrome tints. Status only.",
+              "modes": {
+                "light": "{ref.color.blue-600}",
+                "dark": "{ref.color.blue-400}"
+              }
+            }
+          }
+        },
         "neutral-soft": {
           "$type": "color",
           "$value": "rgba(100, 108, 120, 0.14)",

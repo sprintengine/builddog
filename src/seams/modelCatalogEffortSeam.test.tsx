@@ -4,6 +4,12 @@ import { join } from 'node:path'
 
 import { installJsdomEnvironment } from './jsdomEnvironment'
 import { test, vi } from 'vitest'
+import { useCliModelManifestStore } from '../renderer/src/store/cliModelManifestStore'
+// The model manifest's rows are left out: these cases are about the CLI's own
+// list, and the manifest's merge is pinned in src/shared/cli-model-catalog.test.ts.
+useCliModelManifestStore.setState({
+  manifest: { schemaVersion: 1, updatedAt: '2026-01-01T00:00:00.000Z', clis: {} },
+})
 
 // The IPC wire between the real preload and the real main handlers.
 vi.mock('electron', () => import('../../tests/stubs/electron'))

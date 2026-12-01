@@ -37,8 +37,8 @@ test("the divider goes above the first reply that finished after the chat was la
   const rows = projectPhoneConversation(events).rows;
   // Seen after t1 ended, before t2 did: t2's reply is the first one new.
   const id = divider(events, { openedAt: 1_000, seenAt: 150 });
-  assert.equal(id, "fold:t2");
-  // Above the reply's start, never inside its folded work, and below the person's own message.
+  assert.equal(id, "tools:t2-read");
+  // Above the reply's start, its first run of steps, and below the person's own message.
   const at = rows.findIndex((row) => row.id === id);
   assert.equal(rows[at - 1].kind, "message");
   assert.equal(rows[at - 1].role, "user");
@@ -63,7 +63,7 @@ test("the person's own messages never count, only an agent's reply", () => {
 test("it holds its row while a reply streams, and a reply that starts or ends in view never takes it", () => {
   const opened = { openedAt: 1_000, seenAt: 150 };
   const before = [...exchange("t1", 100, 110), ...exchange("t2", 200, 210), ...exchange("t3", 900, null)];
-  assert.equal(divider(before, opened), "fold:t2");
+  assert.equal(divider(before, opened), "tools:t2-read");
   // t3 streams on and finishes in view, and t4 starts after the opening.
   const after = [
     ...before,
@@ -71,14 +71,14 @@ test("it holds its row while a reply streams, and a reply that starts or ends in
     event("turn_completed", 1_200, { turnId: "t3" }),
     ...exchange("t4", 1_300, 1_400),
   ];
-  assert.equal(divider(after, opened), "fold:t2");
+  assert.equal(divider(after, opened), "tools:t2-read");
 
   // With t1 the only one seen, a reply that was running at the opening and
   // began after the visit is the new one; finishing in view does not move it.
   const watched = { openedAt: 1_000, seenAt: 500 };
   const running = [...exchange("t1", 100, 110), ...exchange("t2", 900, null)];
-  assert.equal(divider(running, watched), "fold:t2");
-  assert.equal(divider([...running, event("turn_completed", 1_050, { turnId: "t2" })], watched), "fold:t2");
+  assert.equal(divider(running, watched), "tools:t2-read");
+  assert.equal(divider([...running, event("turn_completed", 1_050, { turnId: "t2" })], watched), "tools:t2-read");
   // One already under way when the person last looked is one they watched begin.
   const underWay = [...exchange("t1", 100, 110), ...exchange("t2", 400, null)];
   assert.equal(divider(underWay, watched), null);
@@ -95,7 +95,7 @@ test("a compaction on the way into the new turn goes below the divider", () => {
   const rows = projectPhoneConversation(events).rows;
   const id = divider(events, { openedAt: 1_000, seenAt: 150 });
   assert.equal(rows.find((row) => row.id === id).kind, "compaction");
-  assert.equal(rows[rows.findIndex((row) => row.id === id) + 1].id, "fold:t2");
+  assert.equal(rows[rows.findIndex((row) => row.id === id) + 1].id, "tools:t2-read");
 });
 
 test("a reply with no steps lands on its prose, and a turn with no row yet waits for one", () => {
