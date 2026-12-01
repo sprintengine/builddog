@@ -99,7 +99,11 @@ export function refuseOtherEnvironments(
   },
 ): ConversationBackend {
   const platform = deps.platform ?? process.platform
+  // The route a call names, and whether a chat of this computer whose
+  // terminals run in that distribution (a record here) is what names it.
+  let terminalsThere = false
   const elsewhere = (first: unknown): string | null => {
+    terminalsThere = false
     if (typeof first !== 'object' || first === null) return null
     const given = first as {
       workspaceId?: unknown
@@ -114,15 +118,18 @@ export function refuseOtherEnvironments(
     if (isMachinePath(root)) return 'ssh:'
     const workspaceId = given.key?.workspaceId ?? given.workspaceId
     const record = typeof workspaceId === 'string' ? deps.recordOf(workspaceId) : null
-    return (
-      wslRouteOfMachine(record, platform) ??
-      (platform === 'win32' && !record ? (machineRouteOfPath(root) ?? null) : null)
-    )
+    const ofRecord = wslRouteOfMachine(record, platform)
+    terminalsThere = ofRecord !== null
+    return ofRecord ?? (platform === 'win32' && !record ? (machineRouteOfPath(root) ?? null) : null)
   }
-  const message = (route: string) =>
-    route.startsWith('wsl:')
-      ? `This chat is WSL: ${route.slice('wsl:'.length)}'s, and runs on that distribution's own BuildDog server.`
+  const message = (route: string) => {
+    const distro = route.startsWith('wsl:') ? route.slice('wsl:'.length) : null
+    if (distro && terminalsThere)
+      return `This chat's terminals run in WSL: ${distro}, and a chat agent cannot join it here. Start a new chat in WSL: ${distro} to talk to an agent there.`
+    return distro
+      ? `This chat is WSL: ${distro}'s, and runs on that distribution's own BuildDog server.`
       : 'This chat is on an SSH machine. Turn SSH machines on (Settings › Agents › BuildDog server) to open it.'
+  }
   // One wrapper per member, so a member read twice is the same function (a
   // listener handed in and later taken out again is found).
   const wrapped = new Map<PropertyKey, { of: unknown; fn: (...args: unknown[]) => unknown }>()

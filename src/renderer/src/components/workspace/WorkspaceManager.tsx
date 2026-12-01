@@ -166,6 +166,7 @@ import { createWorkspaceChatOpener } from './manager/workspaceChatOpener'
 import { confirmNewChatWith, type NewChatExtension } from './manager/newChatConfirm'
 import { obtainNewChatWorktree, prepareNewChatWorktree, takeReadyNewChatWorktree } from '../../utils/newChatWorktree'
 import type { AgentState } from '../../../../shared/agent-state'
+import { chatAgentsOfferedIn } from './manager/chatAgentsOffered'
 import { chatHereOfRows, openChatLink, redirectedChatLink } from './manager/chatLinkOpener'
 import {
   chatsAtAddress,
@@ -1476,6 +1477,9 @@ export default function WorkspaceManager() {
   // Conversation spawn is offered only in standard workspaces; a module-owned
   // agents stay terminal/MCP-owned (AgentPanel enforces this too).
   const conversationSpawnEnabled = !activeWorkspace || activeWorkspace.mode === 'standard'
+  // A chat's own "+" also leaves it out where the chat's terminals run in a
+  // WSL distribution: a chat agent there is the distribution's (`chatAgentsOfferedIn`).
+  const chatAgentInTabEnabled = chatAgentsOfferedIn(activeWorkspace)
   // Bring over an existing Claude Code / Codex setup, silently, at the first
   // workspace creation. This used to be a question on the wizard's essentials
   // step — "we found N, adopt them?" — whose answer was replayed here. There is
@@ -4898,7 +4902,7 @@ export default function WorkspaceManager() {
       <React.Suspense fallback={null}>
         <NewAgentPanel
           workspaceId={windowActiveWorkspaceId ?? ''}
-          conversationWorkspaceSupported={conversationSpawnEnabled}
+          conversationWorkspaceSupported={chatAgentInTabEnabled}
           initialSelection={lastNewChatAgent}
           initialEngine={focusedChatEngine(windowActiveWorkspaceId)}
           permissionPreset={agentSpawnPermissionPreset}
@@ -4911,7 +4915,7 @@ export default function WorkspaceManager() {
         />
       </React.Suspense>
     ),
-    [windowActiveWorkspaceId, conversationSpawnEnabled, agentSpawnPermissionPreset, lastNewChatAgent],
+    [windowActiveWorkspaceId, chatAgentInTabEnabled, agentSpawnPermissionPreset, lastNewChatAgent],
   )
 
   const startLogin = async () => {
