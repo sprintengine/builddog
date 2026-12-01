@@ -687,3 +687,80 @@ test('a pull request a planned hand-over had taken from a WSL terminal chat kept
     "another chat's pull request still goes",
   )
 })
+
+/** A folder at format 9 whose WSL hand-over still has these pending copies planned, beside the profile's. */
+function folderWithPlanned(
+  copies: Array<{ file: string; copy: Record<string, unknown> }>,
+  extra: Array<Record<string, unknown>> = [],
+) {
+  const dir = profileFolder()
+  const pending = join(dir, 'environment-migration', 'pending', 'm4')
+  mkdirSync(pending, { recursive: true })
+  for (const { file, copy } of copies) writeFileSync(join(pending, file), JSON.stringify(copy))
+  const journal = profileJournal()
+  for (const { file, copy } of copies)
+    journal.environments['wsl:Ubuntu'].records.push({
+      kind: copy.kind as string,
+      id: copy.id as string,
+      digest: 'd',
+      file,
+    })
+  writeFileSync(join(dir, HANDOVER_JOURNAL_FILENAME), JSON.stringify(journal))
+  if (extra.length) {
+    const connection = prepareStudioDatabase(join(dir, STUDIO_DATABASE_FILENAME))
+    try {
+      for (const [index, body] of extra.entries())
+        connection.run('INSERT INTO chats (id, position, body) VALUES (?, ?, ?)', [
+          body.id as string,
+          100 + index,
+          JSON.stringify(body),
+        ])
+    } finally {
+      connection.close()
+    }
+  }
+  return dir
+}
+
+test("a pull request a split's terminal agent had planned for its distribution comes back with its news for the new chat", async () => {
+  const { createPullRequestUntoldWakes } = await import('../pull-requests/pull-request-untold')
+  const url = 'https://github.com/acme/app/pull/11'
+  const wake = { url, number: 11, repo: 'acme/app', news: [{ kind: 'checks-failed' }] }
+  const dir = folderWithPlanned(
+    [
+      {
+        file: 'pr-split.json',
+        copy: {
+          kind: 'pull-request',
+          id: url,
+          digest: 'd',
+          body: {
+            workspaceId: 'orig-mixed',
+            agentId: 'wt-a',
+            url,
+            title: 'Fix',
+            watched: false,
+            untold: [{ conversation: { workspaceId: 'orig-mixed', agentId: 'wt-a' }, wake }],
+          },
+          files: [],
+        },
+      },
+    ],
+    [record('orig-mixed', { hostId: 'wsl:Ubuntu', agents: { 'wt-a': terminalAgent, 'wc-a': chatAgent } })],
+  )
+  const before = Date.now()
+  const connection = prepareStudioDatabase(join(dir, STUDIO_DATABASE_FILENAME))
+  try {
+    convertChats(connection, dir, 'win32')
+    const row = JSON.parse(
+      connection.get<{ body: string }>('SELECT body FROM pull_requests WHERE id = ?', [url])!.body,
+    ) as { openedByWorkspaceId: string; openedAt: number; untold: unknown }
+    assert.equal(row.openedByWorkspaceId, splitTerminalsId('orig-mixed'))
+    const untold = createPullRequestUntoldWakes()
+    untold.load(url, row.untold)
+    assert.deepEqual(untold.chats(), [{ workspaceId: splitTerminalsId('orig-mixed'), agentId: 'wt-a' }])
+    void before
+  } finally {
+    connection.close()
+  }
+})

@@ -196,7 +196,7 @@ function layoutWithout(layout: unknown, moved: ReadonlySet<string>): { kept: unk
  */
 function reassignedText(
   text: string,
-  splits: ReadonlyArray<{ from: string; agents: ReadonlySet<string>; to: string }>,
+  splits: ReadonlyArray<{ from: string; agents: ReadonlySet<string> | null; to: string }>,
 ): string | null {
   let parsed: unknown
   try {
@@ -207,7 +207,10 @@ function reassignedText(
   let changed = false
   const moveTo = (workspaceId: unknown, agentId: unknown): string | null => {
     if (typeof workspaceId !== 'string' || typeof agentId !== 'string') return null
-    return splits.find((split) => split.from === workspaceId && split.agents.has(agentId))?.to ?? null
+    return (
+      splits.find((split) => split.from === workspaceId && (split.agents === null || split.agents.has(agentId)))?.to ??
+      null
+    )
   }
   const walk = (value: unknown): unknown => {
     if (Array.isArray(value)) return value.map(walk)
@@ -282,18 +285,19 @@ export function planConvertedChats(input: ConvertedChatsInput): ConvertedChatsPl
       const body = input.pendingCopy?.(migrationId, each.file)?.body
       if (!isObject(body) || body.workspaceId !== id || typeof body.url !== 'string') return true
       if (options.agents && !(typeof body.agentId === 'string' && options.agents.has(body.agentId))) return true
-      pullRequestsRestored.push({
-        id: body.url,
-        body: JSON.stringify({
-          url: body.url,
-          state: 'open',
-          title: typeof body.title === 'string' ? body.title : '',
-          openedByWorkspaceId: options.to,
-          ...(typeof body.agentId === 'string' ? { openedByAgentId: body.agentId } : {}),
-          ...(body.watched === true ? { watch: { startedAt: input.now ?? 0 } } : {}),
-          ...(Array.isArray(body.untold) && body.untold.length > 0 ? { untold: body.untold } : {}),
-        }),
+      const row = JSON.stringify({
+        url: body.url,
+        state: 'open',
+        title: typeof body.title === 'string' ? body.title : '',
+        openedByWorkspaceId: options.to,
+        ...(typeof body.agentId === 'string' ? { openedByAgentId: body.agentId } : {}),
+        ...(body.watched === true ? { watch: { startedAt: input.now ?? 0 } } : {}),
+        ...(Array.isArray(body.untold) && body.untold.length > 0 ? { untold: body.untold } : {}),
       })
+      // Its news names the chat it was for: the one the agent is in now.
+      const moved =
+        options.to === id ? null : reassignedText(row, [{ from: id, agents: options.agents, to: options.to }])
+      pullRequestsRestored.push({ id: body.url, body: moved ?? row })
       return false
     })
     if (kept.length === entry.records.length) return
