@@ -75,8 +75,8 @@ test('availability', async () => {
   const workspaceScopes: CommandScope[] = ['global', 'workspace', 'workspace-navigation']
   assert.equal(isCommandIdEnabled('panel.git.toggle', workspaceScopes, { activeWorkspace: true }), true)
   assert.equal(isCommandIdEnabled('panel.git.toggle', workspaceScopes, {}), false)
-  assert.equal(isCommandIdEnabled('terminal.new', workspaceScopes, { activeWorkspace: true }), true)
-  assert.equal(isCommandIdEnabled('terminal.new', ['global'], { activeWorkspace: true }), false)
+  assert.equal(isCommandIdEnabled('terminal.new', workspaceScopes, { activeWorkspace: true, activeRecord: true }), true)
+  assert.equal(isCommandIdEnabled('terminal.new', ['global'], { activeWorkspace: true, activeRecord: true }), false)
 
   // Canvas is a module surface: an active workspace is not enough, the module has
   // to be on. The palette row and the keystroke read the same predicate, so this
@@ -120,7 +120,10 @@ test('availability', async () => {
   assert.equal(isCommandIdEnabled('does.not.exist', workspaceScopes, { activeWorkspace: true }), false)
 
   // isCommandEnabled mirrors isCommandIdEnabled for a resolved definition.
-  assert.equal(isCommandEnabled(def('terminal.new'), workspaceScopes, { activeWorkspace: true }), true)
+  assert.equal(
+    isCommandEnabled(def('terminal.new'), workspaceScopes, { activeWorkspace: true, activeRecord: true }),
+    true,
+  )
 
   console.log('availability.test.ts passed')
 })

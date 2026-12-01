@@ -1025,6 +1025,8 @@ export default function WorkspaceManager() {
     const commandView = chatViewOfWorkspace(useWorkspaceStore.getState(), windowActiveWorkspaceId)
     const context: CommandAvailabilityContext = {}
     if (workspaceActionsEnabled) context.activeWorkspace = true
+    // What needs this computer's record of the chat (not another machine's chat held by address).
+    if (workspaceActionsEnabled && activeWorkspace) context.activeRecord = true
     // The performance diagnostics panel is an engineering tool, offered only in
     // dev or when SPRINTENGINE_DIAGNOSTICS=1 (matching the View-menu gate).
     if (window.api.isDevelopment || window.api.isDiagnosticsEnabled) context.diagnosticsEnabled = true
@@ -1053,7 +1055,14 @@ export default function WorkspaceManager() {
       context.terminalActive = true
     }
     return context
-  }, [workspaceActionsEnabled, moduleEnablement, activeCommandScopes, windowActiveWorkspaceId, terminalSessions])
+  }, [
+    workspaceActionsEnabled,
+    activeWorkspace,
+    moduleEnablement,
+    activeCommandScopes,
+    windowActiveWorkspaceId,
+    terminalSessions,
+  ])
   // Resolution runs against EVERY workspace, not just this window's, so a session
   // hosted in another window resolves to its real workspace and is filtered out
   // below — only a session no workspace anywhere claims becomes detached. Detached

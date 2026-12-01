@@ -2333,8 +2333,20 @@ function WorkspaceSidebar({
   // `chat.settle` (⌘⇧S), routed here by the window for the chat on screen: the
   // same toggle as Settle in that row's menu, with the same hand-off.
   const settleFromCommand = useStableCallback((id: WorkspaceId) => {
+    if (id !== activeWorkspaceId) return
     const workspace = workspaceById.get(id)
-    if (!workspace || id !== activeWorkspaceId) return
+    if (!workspace) {
+      // Another machine's chat held by its address: settled there, as its row's Settle does.
+      const row = drawnRemote.find((conversation) => conversation.layerId === id)
+      if (row?.lifecycle) settleRemoteConversation(row)
+      else if (row)
+        showToast({
+          tone: 'neutral',
+          title: appCopy.workspace.workspaceSidebar.wasNotSettled(row.title),
+          description: appCopy.workspace.workspaceSidebar.itsMachineDoesNotTakeSettle(row.machineName),
+        })
+      return
+    }
     const step = chatSettleStep(workspace, rowIsWorking(id))
     if (step === 'restore') setWorkspaceSettled(id, false)
     else if (step === 'settle-remote') {
