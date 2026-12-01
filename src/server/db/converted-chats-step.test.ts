@@ -477,3 +477,57 @@ test('a format 10 that fails is put back as it was, the hand-over journal with i
   assert.deepEqual(dump(dir), before)
   assert.equal(formatOf(dir), 9)
 })
+
+/** A plan of these records and views alone, all in one window, with the profile's machines. */
+function planOf(
+  records: Array<Record<string, unknown>>,
+  views: Array<[string, Record<string, unknown>]>,
+  journal = profileJournal(),
+) {
+  return planConvertedChats({
+    rows: records.map((body, position) => ({ id: body.id as string, position, body: JSON.stringify(body) })),
+    views: views.map(([id, body], position) => ({ id, position, body: JSON.stringify(body) })),
+    head: {
+      workspaceWindows: [
+        { id: 'primary', kind: 'primary', chats: views.map(([id]) => id), activeChat: views[0]?.[0] ?? null },
+      ],
+      primaryWorkspaceWindowId: 'primary',
+      activeChat: null,
+    },
+    journal,
+    ownEnvironmentId: () => OWN,
+    environmentOfRoute: (route) => ROUTES[route] ?? null,
+    platform: 'win32',
+  })
+}
+
+test('a WSL record from before the hand-over takes its view to the distribution, and a split one gets its terminals beside it', () => {
+  const plan = planOf(
+    [
+      record('orig-chat', { hostId: 'wsl:Ubuntu', agents: { 'wc-a': chatAgent } }),
+      record('orig-mixed', { hostId: 'wsl:Ubuntu', agents: { 'wt-a': terminalAgent, 'wc-a': chatAgent } }),
+      record('orig-unheard', { hostId: 'wsl:Debian', agents: { 'wc-a': chatAgent } }),
+    ],
+    [
+      [addr(OWN, 'orig-chat'), { ...view('orig-chat', null, OWN), layoutEditedAt: 9 }],
+      [addr(OWN, 'orig-mixed'), view('orig-mixed', null, OWN)],
+      [addr(OWN, 'orig-unheard'), view('orig-unheard', null, OWN)],
+    ],
+  )
+  const written = new Map(plan.viewsWritten.map((each) => [each.id, JSON.parse(each.body) as Record<string, unknown>]))
+  // Its arrangement goes with it, to its address there.
+  assert.deepEqual(written.get(addr(WSL, 'orig-chat')), {
+    ...view('orig-chat', 'wsl:Ubuntu', WSL),
+    layoutEditedAt: 9,
+  })
+  // A distribution not heard from: the view waits for it.
+  assert.equal(written.get('waiting:wsl:Debian|orig-unheard')?.route, 'wsl:Debian')
+  assert.ok(plan.viewsDeleted.includes(addr(OWN, 'orig-chat')))
+  const [primary] = plan.head!.workspaceWindows as Array<{ chats: string[] }>
+  assert.deepEqual(primary!.chats, [
+    addr(WSL, 'orig-chat'),
+    addr(WSL, 'orig-mixed'),
+    addr(OWN, splitTerminalsId('orig-mixed')),
+    'waiting:wsl:Debian|orig-unheard',
+  ])
+})

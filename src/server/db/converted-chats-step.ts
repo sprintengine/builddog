@@ -306,6 +306,8 @@ export function planConvertedChats(input: ConvertedChatsInput): ConvertedChatsPl
             ...viewOf(route, id),
             waitingKey(route, id),
             ...(addressOn(route, id) ? [addressOn(route, id)!] : []),
+            // A record from before the hand-over was arranged as this computer's.
+            ...(!environment && addressOn(null, id) ? [addressOn(null, id)!] : []),
           ],
           key: address,
           body: {
@@ -330,6 +332,15 @@ export function planConvertedChats(input: ConvertedChatsInput): ConvertedChatsPl
       body: keepBody ? JSON.stringify(body) : null,
     })
     deleted.push({ id, from: row.body })
+    // A record from before the hand-over (no `environment`) was arranged as
+    // this computer's chat: its view goes with it to the distribution, at its
+    // address there, or waiting for it, with its arrangement.
+    const own = environment ? null : addressOn(null, id)
+    if (own && viewRows.has(own))
+      rekeys.set(own, {
+        key: address ?? waitingKey(route, id),
+        body: { ...viewRows.get(own)!.body, route, environmentId: address ? input.environmentOfRoute(route) : null },
+      })
     // A view still waiting for a route that has answered since takes its address.
     const waiting = waitingKey(route, id)
     if (address && viewRows.has(waiting) && !rekeys.has(waiting)) {
