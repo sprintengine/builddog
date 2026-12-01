@@ -28,9 +28,7 @@ import type { ConvertedChatsStore } from './converted-chats'
  * workspace's record does.
  */
 export function scheduleRouteOf(agent: { folderPath: string; hostId?: string | null }): string | null {
-  return isMachinePath(agent.folderPath)
-    ? (machineRouteOfPath(agent.folderPath) ?? null)
-    : wslRouteOfMachine(agent)
+  return isMachinePath(agent.folderPath) ? (machineRouteOfPath(agent.folderPath) ?? null) : wslRouteOfMachine(agent)
 }
 
 /**

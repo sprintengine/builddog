@@ -75,7 +75,7 @@ export function chatViewByKey<V extends ChatView>(
 /**
  * The record behind a view: the one whose chat it is. This Studio's own chat's
  * record has the chat's id; another machine's chat may be stood for by a copy
- * or an attached record here (until design-environments PR 3c-5 removes them),
+ * or an attached record here (format 10 deleted them; the read stays until nothing names them),
  * and by more than one when two routes reach one machine (`viewIsOfRecord`, by
  * address). Of several, the record the view was made from, then the one with
  * the chat's id, then the first: so a rename, a settle or an agent's change

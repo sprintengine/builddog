@@ -88,8 +88,8 @@ export function chatViewKeyOf(view: Pick<ChatView, 'chatId' | 'route' | 'environ
  * before views: a paired desktop's attached record
  * names that machine and its chat there, an SSH machine's or a WSL
  * distribution's copy names its environment, and every other record is this
- * Studio's own. It goes with the records that stand for other machines' chats
- * (design-environments PR 3c-5).
+ * Studio's own. Format 10 deleted the records that stood for other machines'
+ * chats, so every record left is this Studio's own.
  */
 export function chatTargetOfRecord(record: Pick<Workspace, 'id' | 'environment' | 'remoteOrigin'>): {
   route: string | null

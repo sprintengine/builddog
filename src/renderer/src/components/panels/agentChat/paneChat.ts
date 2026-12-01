@@ -23,8 +23,8 @@ import { useRemoteChat } from './remoteChatRegistry'
 // what this window holds. A chat whose record the window keeps (its own, and
 // an SSH machine's or a WSL distribution's copy) is read off that record. A
 // chat the window keeps no record of (a paired desktop's) is read off its
-// environment's list (`listed`). That second kind is every non-local chat once
-// copies go (design-environments PR 3c-5).
+// environment's list (`listed`). Since data format 10 that second kind is
+// every chat of another machine.
 
 export type PaneChat = {
   /** The environment that holds the chat; null for this window's own Studio. */

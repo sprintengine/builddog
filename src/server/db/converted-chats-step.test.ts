@@ -221,13 +221,18 @@ function planInput(): ConvertedChatsInput {
   }
 }
 
-test('each record of another machine\'s chat is deleted, with a row saying where its chat is', () => {
+test("each record of another machine's chat is deleted, with a row saying where its chat is", () => {
   const plan = planConvertedChats(planInput())
   const rows = new Map(plan.converted.map((row) => [row.oldId, row]))
-  assert.deepEqual(
-    plan.deleted.map((record) => record.id).sort(),
-    ['attached-1', 'attached-waiting', 'ssh-copy', 'ssh-late', 'ssh-original', 'wsl-chat', 'wsl-mixed'],
-  )
+  assert.deepEqual(plan.deleted.map((record) => record.id).sort(), [
+    'attached-1',
+    'attached-waiting',
+    'ssh-copy',
+    'ssh-late',
+    'ssh-original',
+    'wsl-chat',
+    'wsl-mixed',
+  ])
   assert.deepEqual(rows.get('attached-1'), {
     oldId: 'attached-1',
     route: 'tailnet:pair1',
@@ -249,14 +254,19 @@ test('a record a hand-over has not delivered keeps its body for it', () => {
   const plan = planConvertedChats(planInput())
   const row = plan.converted.find((each) => each.oldId === 'ssh-original')!
   assert.equal(row.route, 'ssh:box2')
-  assert.deepEqual(JSON.parse(row.body!), profileRecords().find((each) => each.id === 'ssh-original'))
+  assert.deepEqual(
+    JSON.parse(row.body!),
+    profileRecords().find((each) => each.id === 'ssh-original'),
+  )
   // With no journal that reads, every body is kept: the machine answers one it has as its own.
   const unread = planConvertedChats({ ...planInput(), journal: null })
-  assert.ok(unread.converted.filter((each) => !each.here).every((each) => each.oldId.startsWith('attached') || each.body))
+  assert.ok(
+    unread.converted.filter((each) => !each.here).every((each) => each.oldId.startsWith('attached') || each.body),
+  )
   assert.equal(unread.journal, null)
 })
 
-test('a WSL terminal chat becomes this computer\'s, with every field its resume reads, and its view moves here', () => {
+test("a WSL terminal chat becomes this computer's, with every field its resume reads, and its view moves here", () => {
   const plan = planConvertedChats(planInput())
   const change = plan.changed.find((each) => each.id === 'wsl-term')!
   const after = JSON.parse(change.to) as Record<string, unknown>
@@ -355,7 +365,11 @@ function profileFolder(): string {
         JSON.stringify(body),
       ])
     for (const [position, [id, body]] of profileViews().entries())
-      connection.run('INSERT INTO chat_views (id, position, body) VALUES (?, ?, ?)', [id, position, JSON.stringify(body)])
+      connection.run('INSERT INTO chat_views (id, position, body) VALUES (?, ?, ?)', [
+        id,
+        position,
+        JSON.stringify(body),
+      ])
   } finally {
     connection.close()
   }
@@ -390,7 +404,14 @@ test('format 10 runs once, and run again on its own data changes nothing', () =>
   }
   const after = dump(dir)
   const ids = (after.chats as Array<{ id: string }>).map((row) => row.id)
-  assert.deepEqual(ids, ['local-1', 'wsl-empty', 'wsl-mixed-terminals', 'wsl-original-term', 'wsl-term', 'wsl-term-unheard'])
+  assert.deepEqual(ids, [
+    'local-1',
+    'wsl-empty',
+    'wsl-mixed-terminals',
+    'wsl-original-term',
+    'wsl-term',
+    'wsl-term-unheard',
+  ])
   assert.equal((after.converted as unknown[]).length, 11)
   assert.match(after.journal as string, /"s1"/u)
   assert.doesNotMatch(after.journal as string, /wsl-original-term/u)

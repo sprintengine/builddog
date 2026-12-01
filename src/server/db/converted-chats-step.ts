@@ -18,7 +18,7 @@ import { readKeptStudioEnvironmentId } from '../environment/environment-id'
 import { prepareStudioDatabase, STUDIO_DATABASE_FILENAME } from './database'
 import type { SyncConnection } from './sqlite'
 
-// Format 10: chats live only on their machine (design-environments PR 3c-5).
+// Format 10: chats live only on their machine.
 //
 // Before it, this desktop kept a record of chats other machines hold: a copy
 // of each SSH machine's and WSL distribution's chat, and an "attached" record
@@ -165,14 +165,18 @@ export function planConvertedChats(input: ConvertedChatsInput): ConvertedChatsPl
     if (!input.journal) return true
     const entry = input.journal.environments[route]
     if (!entry || entry.workspacesHandedOver !== true) return true
-    return entry.state === 'planned' && (entry.records ?? []).some((each) => each.kind === 'workspace' && each.id === id)
+    return (
+      entry.state === 'planned' && (entry.records ?? []).some((each) => each.kind === 'workspace' && each.id === id)
+    )
   }
   // A chat of this computer now is never handed over: off the journal's planned records.
   const takeOffJournal = (route: string, id: string) => {
     const entry = journal?.environments[route]
     if (!entry || entry.state !== 'planned' || !Array.isArray(entry.records)) return
     const kept = entry.records.filter(
-      (each) => !(each.kind === 'workspace' && each.id === id) && !(each.kind === 'chat' && String(each.id).startsWith(`${id}:`)),
+      (each) =>
+        !(each.kind === 'workspace' && each.id === id) &&
+        !(each.kind === 'chat' && String(each.id).startsWith(`${id}:`)),
     )
     if (kept.length === entry.records.length) return
     entry.records = kept
@@ -214,7 +218,15 @@ export function planConvertedChats(input: ConvertedChatsInput): ConvertedChatsPl
       const session = typeof origin.sessionId === 'string' ? parseMeshConversationSessionId(origin.sessionId) : null
       const chatId = session?.workspaceId ?? (typeof origin.workspaceId === 'string' ? origin.workspaceId : id)
       const route = routeText({ kind: 'tailnet', connection: String(origin.connectionId ?? '') })
-      converted.push({ oldId: id, route, chatId, address: addressOn(route, chatId), here: false, body: null, release: null })
+      converted.push({
+        oldId: id,
+        route,
+        chatId,
+        address: addressOn(route, chatId),
+        here: false,
+        body: null,
+        release: null,
+      })
       deleted.push({ id, from: row.body })
       report.moved += 1
       continue
@@ -264,7 +276,8 @@ export function planConvertedChats(input: ConvertedChatsInput): ConvertedChatsPl
       const newId = splitTerminalsId(id)
       const moved: Record<string, unknown> = {}
       const left: Record<string, unknown> = {}
-      for (const [agentId, agent] of Object.entries(agents)) (terminals.includes(agentId) ? moved : left)[agentId] = agent
+      for (const [agentId, agent] of Object.entries(agents))
+        (terminals.includes(agentId) ? moved : left)[agentId] = agent
       const distro = parseEnvironmentRoute(route)
       const hostId = distro?.kind === 'wsl' ? `wsl:${distro.distro}` : raw.hostId
       const {
@@ -294,7 +307,11 @@ export function planConvertedChats(input: ConvertedChatsInput): ConvertedChatsPl
       const address = addressOn(null, newId)
       if (address)
         besides.push({
-          after: [...viewOf(route, id), waitingKey(route, id), ...(addressOn(route, id) ? [addressOn(route, id)!] : [])],
+          after: [
+            ...viewOf(route, id),
+            waitingKey(route, id),
+            ...(addressOn(route, id) ? [addressOn(route, id)!] : []),
+          ],
           key: address,
           body: {
             chatId: newId,
@@ -322,7 +339,10 @@ export function planConvertedChats(input: ConvertedChatsInput): ConvertedChatsPl
     // A view still waiting for a route that has answered since takes its address.
     const waiting = waitingKey(route, id)
     if (address && viewRows.has(waiting) && !rekeys.has(waiting)) {
-      rekeys.set(waiting, { key: address, body: { ...viewRows.get(waiting)!.body, environmentId: input.environmentOfRoute(route) } })
+      rekeys.set(waiting, {
+        key: address,
+        body: { ...viewRows.get(waiting)!.body, environmentId: input.environmentOfRoute(route) },
+      })
       report.placed += 1
     }
     report.moved += 1
@@ -367,10 +387,12 @@ export function planConvertedChats(input: ConvertedChatsInput): ConvertedChatsPl
             chats.push(beside.key)
           }
       }
-      const active = typeof window.activeChat === 'string' ? (becomes.get(window.activeChat) ?? window.activeChat) : null
+      const active =
+        typeof window.activeChat === 'string' ? (becomes.get(window.activeChat) ?? window.activeChat) : null
       return { ...window, chats, activeChat: active !== null && chats.includes(active) ? active : (chats[0] ?? null) }
     })
-    const top = typeof input.head.activeChat === 'string' ? (becomes.get(input.head.activeChat) ?? input.head.activeChat) : null
+    const top =
+      typeof input.head.activeChat === 'string' ? (becomes.get(input.head.activeChat) ?? input.head.activeChat) : null
     head = { ...input.head, workspaceWindows: nextWindows, activeChat: top }
   }
 

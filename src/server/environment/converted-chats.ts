@@ -41,7 +41,8 @@ const parseRelease = (text: string | null): ConvertedRelease | null => {
   try {
     const parsed = JSON.parse(text) as { chat?: unknown; agents?: unknown }
     if (parsed.chat === true) return { chat: true }
-    if (Array.isArray(parsed.agents)) return { agents: parsed.agents.filter((id): id is string => typeof id === 'string') }
+    if (Array.isArray(parsed.agents))
+      return { agents: parsed.agents.filter((id): id is string => typeof id === 'string') }
   } catch {
     // A release that does not read is none.
   }
@@ -139,7 +140,13 @@ export function createConvertedChatRelease(deps: {
             done =
               (await send({
                 type: 'workspace.update_agent',
-                payload: { workspaceId: chat.chatId, agentId, patch: null, configEditedAt: Date.now(), recordOnly: true },
+                payload: {
+                  workspaceId: chat.chatId,
+                  agentId,
+                  patch: null,
+                  configEditedAt: Date.now(),
+                  recordOnly: true,
+                },
               })) && done
         if (done) await deps.chats.released(chat.oldId)
       } catch (error) {

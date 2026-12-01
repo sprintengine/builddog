@@ -27,7 +27,8 @@ import type { SyncConnection } from './sqlite'
 // After it, the arrangement is a view of the chat at its address
 // (`<environmentId>:<chatId>`) in `chat_views`, and a window lists views by
 // their key. The record keeps everything else, and every record is kept: the
-// copies and attached records go in a later step of their own (3c-5).
+// copies and attached records go in a later step of their own (format 10,
+// `converted-chats-step.ts`).
 //
 // The step is a move, nothing more. Each view is at the address the chat
 // pane already read for that record (`paneChatOfRecord`), so nothing a window

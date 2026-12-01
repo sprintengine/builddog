@@ -31,7 +31,9 @@ async function seeded() {
 test('the records still to hand over are read from where format 10 left them, and let go of once planned', async () => {
   const database = await seeded()
   const chats = createConvertedChatsStore(database)
-  assert.deepEqual(chats.waitingBodies(), [{ oldId: 'ssh-1', route: 'ssh:build-box', body: { id: 'ssh-1', agents: {} } }])
+  assert.deepEqual(chats.waitingBodies(), [
+    { oldId: 'ssh-1', route: 'ssh:build-box', body: { id: 'ssh-1', agents: {} } },
+  ])
   await chats.letGo('ssh-1')
   assert.deepEqual(chats.waitingBodies(), [])
   // Kept so: a later start reads no body either, and still knows where the chat went.
@@ -119,7 +121,12 @@ test('a distribution lets go of its record of a chat that is this computer now, 
   assert.ok(chats.list().every((chat) => chat.release === null))
   await release('wsl:Ubuntu')
   assert.equal(sent.length, 3, 'nothing is asked again')
-  assert.ok(createConvertedChatsStore(database).list().every((chat) => chat.release === null), 'kept so')
+  assert.ok(
+    createConvertedChatsStore(database)
+      .list()
+      .every((chat) => chat.release === null),
+    'kept so',
+  )
 })
 
 test('a release waits for the hand-over to the same machine, and one the machine no longer has is done', async () => {
