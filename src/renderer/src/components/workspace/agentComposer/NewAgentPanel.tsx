@@ -29,6 +29,7 @@ import { folderIdentityKey, useFolderRepositoryIdentities } from '../useFolderRe
 import { ExtensionsGlyph, GitBranchGlyph, SparkGlyph } from '../../AppIcons'
 import {
   distroOfHostId,
+  executionHostLabel,
   hostIdToRecord,
   isWslHostId,
   LOCAL_HOST_ID,
@@ -2122,6 +2123,59 @@ export default function NewAgentPanel({
       return
     }
     const confirm = buildLaunchConfirm(selection)
+    // A chat agent in a WSL distribution is that distribution's own chat: its
+    // BuildDog server starts it, in the folder picked, and this window opens it
+    // by its address, as it does another machine's. Only a terminal agent runs
+    // from this computer, through `wsl.exe`. Never a chat of this computer's
+    // whose chat agent the runtime would refuse.
+    if (hostChoosable && isWslHostId(hostId) && confirm.kind === 'conversation' && !extensionMode) {
+      const machineName =
+        hereEnvironments.find((entry) => environmentRouteOf(entry) === hostId)?.displayName ??
+        executionHostLabel(hostId, 'win32')
+      const refuse = (description: string) =>
+        showToast({
+          tone: 'warn',
+          title: appCopy.workspace.agentComposer.newAgentPanel.chatNotStartedIn(machineName),
+          description,
+        })
+      if (!onLaunchRemote) {
+        refuse(appCopy.workspace.agentComposer.newAgentPanel.aChatThereStartsOnItsServer)
+        return
+      }
+      if (files.length > 0) {
+        refuse(appCopy.workspace.agentComposer.newAgentPanel.removeTheAttachedFilesOr)
+        return
+      }
+      // This computer's skills are picked from this computer's list; the
+      // distribution installs its own, by its own ids.
+      if (confirm.skills?.length) {
+        refuse(appCopy.workspace.agentComposer.newAgentPanel.removeTheAttachedSkillsOr)
+        return
+      }
+      if (remoteLaunching) return
+      const folder = workspaceRoot && !projectless ? workspaceRoot : null
+      setRemoteLaunching(true)
+      onLaunchRemote({
+        route: hostId,
+        machineName,
+        ...(folder !== null ? { folder } : { noProject: true as const }),
+        remoteWorkspaceId: '',
+        remoteWorkspaceName: folder !== null ? basename(folder) : machineName,
+        remoteWorkspaceRoot: folder,
+        prompt: text.trim(),
+        cli: confirm.cli,
+        cliModel: confirm.model ?? null,
+        permissionPreset: effectivePreset,
+        ...(confirm.reasoning ? { effort: confirm.reasoning } : {}),
+        branch: null,
+        ...(confirm.worktree ? { worktree: { kind: 'new' as const, name: confirm.worktree.name.trim() } } : {}),
+        remoteRepository: null,
+        ...(images.length > 0 ? { images: images.map(remoteImage) } : {}),
+      })
+        .finally(() => setRemoteLaunching(false))
+        .catch(() => {})
+      return
+    }
     // A chat sends the attached images as images with its first message. A
     // terminal agent is typed them as paths after the text, quoted only when
     // the path needs it — the terminal drop idiom.

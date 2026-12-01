@@ -5320,6 +5320,10 @@ export const en = {
         whichFolder: 'Which folder?',
         thatChatCannotTravelYet: 'That chat cannot travel yet',
         removeTheAttachedFilesOr: 'Remove the attached files, or start it on This device.',
+        chatNotStartedIn: (machineName: unknown) => `No chat started in ${machineName}`,
+        aChatThereStartsOnItsServer:
+          'A chat agent there runs on that distribution’s own BuildDog server, which this window cannot reach. Start it from the main window, or pick a terminal agent.',
+        removeTheAttachedSkillsOr: 'Remove the attached skills, or start it on This PC.',
         folderOn: (label: unknown) => `Folder on ${label}`,
         folderOnSuchAs: (label: unknown, machineFolderExample: unknown) =>
           `Folder on ${label}, such as ${machineFolderExample}`,
@@ -6870,6 +6874,8 @@ export const en = {
       open: 'Open',
       couldNotStartAChat: (machineName: unknown) => `Could not start a chat on ${machineName}`,
       chatNotStarted: 'Chat not started',
+      aChatAgentInWslStartsThere: (machineName: unknown) =>
+        `A chat agent in ${machineName} runs on that distribution’s own BuildDog server. Start it from New chat with ${machineName} picked, or start a terminal agent here.`,
       thatFolderIsOnAnSshMachine:
         'That folder is on an SSH machine. Connect it in Settings ▸ Machines, then pick it in New chat.',
       startedOnButNoPane: (machineName: unknown) => `Started on ${machineName}, but no pane could open`,

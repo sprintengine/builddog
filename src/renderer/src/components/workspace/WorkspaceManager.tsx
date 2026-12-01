@@ -4,7 +4,13 @@ import { WINDOW_STUDIO_ROUTE } from '../../studio/environmentStudio'
 import type { ChatLink } from '../../../../shared/deep-link'
 import { parseEnvironmentRoute } from '../../../../../packages/studio-protocol/src/environment'
 import { StudioServerBanner } from '../studioServer/StudioServerBanner'
-import { hostIdForFolder, isWslHostId, LOCAL_HOST_ID, type ExecutionHostId } from '../../../../shared/execution-host'
+import {
+  executionHostLabel,
+  hostIdForFolder,
+  isWslHostId,
+  LOCAL_HOST_ID,
+  type ExecutionHostId,
+} from '../../../../shared/execution-host'
 import { isProjectlessChatsRoot, PROJECTLESS_CHATS_LABEL } from '../../../../shared/projectless-chats'
 import { nanoid } from 'nanoid'
 import { useShallow } from 'zustand/react/shallow'
@@ -1622,6 +1628,20 @@ export default function WorkspaceManager() {
         newChatHostRef.current ??
         (opts.folderPath === undefined ? activeWorkspace?.hostId : null) ??
         hostIdForFolder(targetFolderPath)
+      // A chat agent in a WSL distribution is that distribution's own chat
+      // (New chat starts it there); a chat of this computer whose terminals
+      // run there takes terminal agents only, and the runtime would refuse a
+      // chat agent in it. So none is made.
+      if (isWslHostId(hostId) && opts.seedAgent?.agentPatch?.runtimeKind === 'conversation') {
+        showToast({
+          tone: 'error',
+          title: appCopy.workspace.workspaceManager.chatNotStarted,
+          description: appCopy.workspace.workspaceManager.aChatAgentInWslStartsThere(
+            executionHostLabel(hostId, 'win32'),
+          ),
+        })
+        return null
+      }
       // The id is returned so a caller that must reach the agent it just seeded —
       // the Backlog handoff, which records the item ↔ agent link — can find it
       // without racing the mount. Every other caller ignores it.
