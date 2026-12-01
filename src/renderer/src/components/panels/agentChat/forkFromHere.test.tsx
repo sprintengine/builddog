@@ -317,7 +317,7 @@ function remoteSetup(options: { mounted?: boolean; listedTitle?: string } = {}) 
     },
   }
   // The pane hands in how its forks open: as panes onto that machine.
-  const open = pairedForkOpener({ connectionId: 'connection', machineName: 'mac-mini' })
+  const open = pairedForkOpener({ route: 'tailnet:connection', machineName: 'mac-mini' })
   return { ...t, model, forks, transport, open }
 }
 

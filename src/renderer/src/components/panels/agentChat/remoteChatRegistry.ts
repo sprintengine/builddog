@@ -19,6 +19,8 @@ export type RemoteChatEntry = {
   subagentOf?: string
   /** The chat as its machine names it, which a surface reading it apart from the pane follows by. */
   key: MeshConversationKey
+  /** The route its machine is reached by (an SSH machine's, a WSL distribution's); absent, the pairing of `key`. */
+  route?: string
   machineName: string
   /**
    * The machine reads the chat's changes for this window, as its own Diff tab

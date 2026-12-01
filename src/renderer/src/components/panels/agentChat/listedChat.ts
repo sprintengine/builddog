@@ -39,7 +39,7 @@ import {
   type EnvironmentChatSource,
   type EnvironmentChatsSnapshot,
 } from '../../../studio/environmentChats'
-import type { EnvironmentRefusal } from '../../../studio/environmentStudio'
+import { pairedConnectionOf, type EnvironmentRefusal } from '../../../studio/environmentStudio'
 import { listEnvironmentChats } from '../../../studio/environmentChatRecords'
 import { useStudioChatHeld } from './chatServerHeld'
 import { publishRemoteChat } from './remoteChatRegistry'
@@ -350,7 +350,13 @@ export function useListedChat({ workspaceId, agentId: remoteAgentId, chat, subag
   // Held by its route and name: a tab's chat is read afresh on every render.
   const { route, name: machineName } = chat.environment
   const target = useMemo(() => ({ route, name: machineName }), [route, machineName])
-  const { connectionId, title } = chat.listed
+  const { title } = chat.listed
+  // The pairing a paired desktop's chat is followed by; another machine's
+  // chat is followed by its route. An identity for what this window keeps of
+  // the chat (its list's facts, its `/` list), never something to dial: the
+  // route is what is dialled.
+  const connectionId = pairedConnectionOf(route) ?? route
+  const paired = pairedConnectionOf(route) !== null
   const remoteWorkspaceId = chat.chatId
   const key = useMemo<MeshConversationKey>(
     () => ({ connectionId, workspaceId: remoteWorkspaceId, agentId: remoteAgentId }),
@@ -378,6 +384,7 @@ export function useListedChat({ workspaceId, agentId: remoteAgentId, chat, subag
   const transport = useMemo(() => {
     const base = createPairedChatTransport({
       key,
+      target,
       machineName,
       // A pull request Create PR opened there is in the machine's list now:
       // read it again, so the strip says "Open PR #N" without waiting for the
@@ -438,7 +445,7 @@ export function useListedChat({ workspaceId, agentId: remoteAgentId, chat, subag
         environment: Object.getOwnPropertyDescriptor(base, 'environment')!,
       },
     ) as ConversationTransport
-  }, [key, machineName])
+  }, [key, target, machineName])
   const capabilities = transport.capabilities
   // What this pairing may do there: its grant, as the machine's welcome says it.
   const access: MeshConversationAccess | null = welcome ? (capabilities.operate ? 'operate' : 'read') : null
@@ -451,11 +458,11 @@ export function useListedChat({ workspaceId, agentId: remoteAgentId, chat, subag
     return (agentId: string): ConversationTransport => {
       const existing = made.get(agentId)
       if (existing) return existing
-      const transport = createPairedChatTransport({ key: { ...key, agentId }, machineName })
+      const transport = createPairedChatTransport({ key: { ...key, agentId }, target, machineName })
       made.set(agentId, transport)
       return transport
     }
-  }, [key, machineName])
+  }, [key, target, machineName])
 
   // The machine's list names the conversation's title, model and what its
   // provider can do. Read on open, whenever the window reaches the machine
@@ -574,7 +581,7 @@ export function useListedChat({ workspaceId, agentId: remoteAgentId, chat, subag
       workspace: null,
       workspaceRoot: null,
       // No folder of this disk: the chat itself, which its `/` list is kept under here.
-      sessionRoot: pairedCommandsKey(key),
+      sessionRoot: pairedCommandsKey(route, key),
       readiness,
       session,
       // No header of its own (owner, 2026-10-08): the tab names the agent and
@@ -582,7 +589,7 @@ export function useListedChat({ workspaceId, agentId: remoteAgentId, chat, subag
       // machine again; a third line saying both was the same fact once more.
       ...(engine ? { engine } : {}),
       // A fork is made over there and opens as a pane onto that machine.
-      openFork: pairedForkOpener({ connectionId, machineName }),
+      openFork: pairedForkOpener({ route, machineName }),
       hostQueue: held.hostQueue,
       ...(capabilities.hostSchedule ? { hostSchedule: held.hostSchedule } : {}),
       ...(capabilities.hostUsageLimits && held.hostUsageLimits ? { hostUsageLimits: held.hostUsageLimits } : {}),
@@ -612,7 +619,7 @@ export function useListedChat({ workspaceId, agentId: remoteAgentId, chat, subag
       session,
       engine,
       machineName,
-      connectionId,
+      route,
       held,
       capabilities.hostSchedule,
       capabilities.hostUsageLimits,
@@ -629,8 +636,11 @@ export function useListedChat({ workspaceId, agentId: remoteAgentId, chat, subag
         agentId: remoteAgentId,
         ...(subagentOf ? { subagentOf } : {}),
         key,
+        route,
         machineName,
-        hostChanges: capabilities.hostChanges,
+        // Changes read from the machine open in a paired Diff tab, which
+        // follows a pairing: another machine's are read from its folder there.
+        hostChanges: paired && capabilities.hostChanges,
         transport,
         binding,
         subagents: hostSubagents,
@@ -641,6 +651,8 @@ export function useListedChat({ workspaceId, agentId: remoteAgentId, chat, subag
       remoteAgentId,
       subagentOf,
       key,
+      route,
+      paired,
       machineName,
       capabilities.hostChanges,
       transport,

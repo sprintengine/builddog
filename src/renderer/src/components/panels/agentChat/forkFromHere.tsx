@@ -20,7 +20,7 @@ import type { MeshConversationPaneSpec } from '../../../../../shared/tailnet-mes
 import { addAgentTabAfter, addMeshConversationTabAfter, revealAgentTabOnMount } from '../../../utils/modelRegistry'
 import { chatViewOfWorkspace } from '../../../store/windowChatViews'
 import { getCurrentWorkspaceWindowIdForSlice } from '../../../store/slices/workspacesSlice'
-import { pairedConnectionOf, pairedRoute } from '../../../studio/environmentStudio'
+import { pairedConnectionOf } from '../../../studio/environmentStudio'
 import { composerDraftStore, type ComposerDraft } from './draftStore'
 import type { TranscriptEntry } from './conversationProjection'
 import { useConversationTransport, type ConversationTransport } from './conversationTransport'
@@ -299,11 +299,11 @@ export type ForkOpener = (forked: {
   target: ForkFromHereTarget
 }) => Promise<void>
 
-/** How a paired desktop's chat's forks open here: as panes onto that machine (`openPairedFork`). */
-export function pairedForkOpener(machine: { connectionId: string; machineName: string | null }): ForkOpener {
+/** How another machine's chat's forks open here: as panes onto that machine (`openPairedFork`). */
+export function pairedForkOpener(machine: { route: string; machineName: string | null }): ForkOpener {
   return ({ key, address, name, target }) =>
     openPairedFork({
-      connectionId: machine.connectionId,
+      route: machine.route,
       machineName: machine.machineName,
       workspaceId: key.workspaceId,
       remoteWorkspaceId: address.chatId,
@@ -316,8 +316,8 @@ export function pairedForkOpener(machine: { connectionId: string; machineName: s
 }
 
 async function openPairedFork(input: {
-  /** The pairing the machine is reached by, and what it is called. */
-  connectionId: string
+  /** The route the machine is reached by, and what it is called. */
+  route: string
   machineName: string | null
   /** The workspace here whose pane follows the chat. */
   workspaceId: string
@@ -333,34 +333,33 @@ async function openPairedFork(input: {
   target: ForkFromHereTarget
 }): Promise<void> {
   const { target, newAgentId: agentId, name } = input
-  const remote = { connectionId: input.connectionId, workspaceId: input.remoteWorkspaceId }
+  // A pane following the chat from another chat's layout is a paired desktop's alone.
+  const connectionId = pairedConnectionOf(input.route)
+  const remote = { route: input.route, workspaceId: input.remoteWorkspaceId }
   const machineName = input.machineName ?? 'the other machine'
-  const pane: MeshConversationPaneSpec = {
-    connectionId: remote.connectionId,
-    machineName,
-    remoteWorkspaceId: remote.workspaceId,
-    remoteAgentId: agentId,
-    title: name,
-  }
   // The fork is a new agent of the same chat over there. In the chat's own
   // view (opened by its address) it is that chat's agent tab, after the one
   // it was forked from; in a pane following the chat from another chat's
   // layout, a pane after that one. Else the chat is opened here by its address
   // on the fork.
   const view = chatViewOfWorkspace(useWorkspaceStore.getState(), input.workspaceId)
-  const ownChat =
-    view !== undefined && pairedConnectionOf(view.route) === remote.connectionId && view.chatId === remote.workspaceId
+  const ownChat = view !== undefined && view.route === remote.route && view.chatId === remote.workspaceId
+  const pane: MeshConversationPaneSpec | null = connectionId
+    ? { connectionId, machineName, remoteWorkspaceId: remote.workspaceId, remoteAgentId: agentId, title: name }
+    : null
   const placed = ownChat
     ? addAgentTabAfter(input.workspaceId, agentId, name, input.agentId)
-    : addMeshConversationTabAfter(input.workspaceId, pane, {
-        connectionId: remote.connectionId,
-        remoteWorkspaceId: remote.workspaceId,
-        remoteAgentId: input.agentId,
-      })
+    : pane && connectionId
+      ? addMeshConversationTabAfter(input.workspaceId, pane, {
+          connectionId,
+          remoteWorkspaceId: remote.workspaceId,
+          remoteAgentId: input.agentId,
+        })
+      : false
   if (!placed) {
     const opened = await useWorkspaceStore.getState().openChatInWindow(getCurrentWorkspaceWindowIdForSlice(), {
       chatId: remote.workspaceId,
-      route: pairedRoute(remote.connectionId),
+      route: remote.route,
       environmentId: null,
     })
     if (!opened) {
