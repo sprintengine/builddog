@@ -200,7 +200,10 @@ test('the catalog carries the model manifest: a model the CLI has not listed yet
       },
     }),
   })
-  const ids = (catalogOf(clis, 'claude-code').models as Array<{ id: string }>).map((model) => model.id)
+  const models = catalogOf(clis, 'claude-code').models as Array<{ id: string; origin: string }>
+  const ids = models.map((model) => model.id)
   assert.ok(ids.includes('claude-opus-5-1'))
   assert.ok(!ids.includes('claude-opus-6'))
+  // Drawn as the CLI's own row, which a phone built before the manifest knows.
+  assert.equal(models.find((model) => model.id === 'claude-opus-5-1')?.origin, 'discovered')
 })
