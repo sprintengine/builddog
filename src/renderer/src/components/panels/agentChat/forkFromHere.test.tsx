@@ -267,20 +267,11 @@ test('a side question carried on in a new chat forks at the newest reply, with t
   })
 })
 
-// A chat followed from a paired machine: the fork is made over there, and a
-// pane onto it opens here in the tab after this chat's.
+// A chat of this computer's whose layout holds panes following a paired
+// machine's chat: a fork of that chat is made over there, and a pane onto it
+// opens here in the tab after the one it was forked from.
 const REMOTE_WS = 'fork-from-here-remote-ws'
 const REMOTE_FORK_CHAT = 'env-mini:remote-workspace'
-const remoteOrigin = {
-  connectionId: 'connection',
-  machineName: 'mac-mini',
-  workspaceId: 'remote-workspace',
-  workspaceName: 'studio',
-  workspaceRoot: '/Users/other/studio',
-  sessionId: 'conversation:remote-workspace:remote-agent',
-  repository: null,
-  checkout: { mode: 'current' as const, branch: 'main', worktreePath: null },
-}
 const meshTab = (remoteAgentId: string, name: string) => ({
   type: 'tab',
   id: `mesh-conversation:connection:remote-workspace:${remoteAgentId}`,
@@ -292,7 +283,7 @@ const meshTab = (remoteAgentId: string, name: string) => ({
 function remoteSetup(options: { mounted?: boolean; listedTitle?: string } = {}) {
   const t = setup()
   useWorkspaceStore.setState({
-    workspaces: [{ id: REMOTE_WS, name: 'Atlas', agents: {}, remoteOrigin } as unknown as Workspace],
+    workspaces: [{ id: REMOTE_WS, name: 'Atlas', agents: {} } as unknown as Workspace],
   })
   const model = Model.fromJson({
     global: {},

@@ -173,7 +173,7 @@ test('with one machine the Agents tab draws no switcher', async () => {
 test('a Windows PC with no distribution turned on draws no switcher either', async () => {
   listing = {
     ...listing,
-    hosts: listing.hosts.map((entry) => (entry.kind === 'wsl' ? { ...entry, enabled: false } : entry)),
+    hosts: listing.hosts.map((entry) => (entry.kind === 'wsl' ? { ...entry, enabled: false } : entry)), // chat-locality-allow: a machine listing, not a route
   }
   await act(async () => root.render(<Panel initialTab="agents" />))
   await settle()

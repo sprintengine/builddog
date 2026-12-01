@@ -153,7 +153,7 @@ export async function runCliUpdateFromToast(
   id: string,
 ): Promise<void> {
   const api = agentSettingsApi
-  const { cli, hostId } = advisory
+  const { cli, hostId } = advisory // chat-locality-allow: a CLI advisory's machine
   const store = useWorkspaceStore.getState()
   const runtime = cliRuntimeOnMachine(cli, hostId, store.appSettings)
   const before = (hostId === LOCAL_HOST_ID ? store.cliAvailability[cli]?.version : advisory.currentVersion) ?? null

@@ -160,7 +160,7 @@ export function MachinesSettingsTab({
           {environments.map((entry) => {
             const key = environmentKey(entry)
             const best = entry.routes[0]!
-            const { hostId, host, ssh } = routeParts(best)
+            const { hostId, host, ssh } = routeParts(best) // chat-locality-allow: a machine's own settings, not a chat's
             const status = environmentStatus(entry, now)
             const details = entry.routes.flatMap((route) => {
               const parts = routeParts(route)

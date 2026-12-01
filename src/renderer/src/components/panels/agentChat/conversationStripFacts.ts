@@ -32,8 +32,8 @@ const NO_PULL_REQUESTS: never[] = []
 /** The name a machine's tooltip says, from the environment the chat is on. */
 export function stripMachineName(ref: MachineRef, environment: EnvironmentTarget | null): string {
   if (ref.kind === 'paired') return ref.name
-  if (ref.kind === 'ssh') return environment?.name || ref.host
-  if (ref.kind === 'wsl') return distroOfHostId(ref.hostId) ?? 'WSL'
+  if (ref.kind === 'ssh') return environment?.name || ref.host // chat-locality-allow: a machine mark's kind, not a route
+  if (ref.kind === 'wsl') return distroOfHostId(ref.hostId) ?? 'WSL' // chat-locality-allow: a machine mark's kind, not a route
   return 'This computer'
 }
 
