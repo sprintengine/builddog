@@ -178,9 +178,14 @@ of it, untouched (its worktree stays held), and this desktop leaves that
 distribution's row of the chat out of its list. A WSL chat with both terminal
 and chat agents is split: the chat stays the distribution's, and its terminal
 agents move into a new chat of this computer in the same folder, named
-"<name> (terminals)", next to it in its window. The distribution's record
-keeps those agents too; its server runs no terminals, so they do nothing
-there.
+"<name> (terminals)", next to it in its window, with their tabs, which leave
+the distribution's chat's view. The pull requests they opened (with their
+watches and untold news), their held messages and their usage-limit resumes
+move with them. The distribution's record keeps those agents too; its server
+runs no terminals, so they do nothing there. A pull request a planned
+hand-over had already taken from a chat that stays here comes back to it. A
+WSL chat from before its distribution held its chats, which now goes to the
+distribution, takes its view there with it.
 
 ## Hand-over
 
