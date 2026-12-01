@@ -792,3 +792,76 @@ test("a waiting hand-over's copy that cannot be read stops format 10, which is u
   assert.deepEqual(dump(dir), before)
   assert.equal(formatOf(dir), 9)
 })
+
+test('a terminal chat kept here gets back its scheduled message and held words a planned hand-over had taken, with their files', async () => {
+  const { createHash } = await import('node:crypto')
+  const picture = Buffer.from('png bytes')
+  const sha256 = createHash('sha256').update(picture).digest('hex')
+  const dir = folderWithPlanned([
+    {
+      file: 'sm-later.json',
+      copy: {
+        kind: 'scheduled-message',
+        id: 'sm-later',
+        digest: 'd',
+        body: {
+          id: 'sm-later',
+          workspaceId: 'wsl-original-term',
+          agentId: 'wt-a',
+          text: 'run the tests',
+          sendAt: 5,
+          createdAt: 1,
+        },
+        files: [],
+      },
+    },
+    {
+      file: 'sm-held.json',
+      copy: {
+        kind: 'scheduled-message',
+        id: 'sm-held',
+        digest: 'd',
+        body: {
+          id: 'sm-held',
+          workspaceId: 'wsl-original-term',
+          agentId: 'wt-a',
+          text: 'look at this',
+          sendAt: 6,
+          createdAt: 2,
+          queued: true,
+          carried: { images: [{ sha256, name: 'shot.png', bytes: picture.length, mediaType: 'image/png' }] },
+        },
+        files: [{ sha256, name: 'shot.png', mediaType: 'image/png', bytes: picture.length }],
+      },
+    },
+  ])
+  mkdirSync(join(dir, 'environment-migration', 'pending', 'm4', 'files'), { recursive: true })
+  writeFileSync(join(dir, 'environment-migration', 'pending', 'm4', 'files', sha256), picture)
+  const connection = prepareStudioDatabase(join(dir, STUDIO_DATABASE_FILENAME))
+  try {
+    convertChats(connection, dir, 'win32')
+    const store = JSON.parse(
+      connection.get<{ body: string }>("SELECT body FROM store_records WHERE name = 'scheduled_messages'")!.body,
+    ) as {
+      messages: Array<{ id: string; workspaceId: string; carried?: { images: Array<{ path: string; name: string }> } }>
+    }
+    assert.deepEqual(
+      store.messages.map((message) => `${message.id} ${message.workspaceId}`),
+      ['sm-later wsl-original-term', 'sm-held wsl-original-term'],
+    )
+    const image = store.messages[1]!.carried!.images[0]!
+    assert.equal(image.name, 'shot.png')
+    assert.ok(image.path.startsWith(join(dir, 'held-message-pictures')), image.path)
+    assert.deepEqual(readFileSync(image.path), picture, 'its picture is on this disk again')
+  } finally {
+    connection.close()
+  }
+  const journal = JSON.parse(readFileSync(join(dir, HANDOVER_JOURNAL_FILENAME), 'utf8')) as {
+    environments: Record<string, { records: Array<{ id: string }> }>
+  }
+  assert.deepEqual(
+    journal.environments['wsl:Ubuntu']!.records.map((record) => record.id),
+    ['s1'],
+    'neither goes to the distribution',
+  )
+})

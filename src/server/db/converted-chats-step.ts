@@ -1,5 +1,5 @@
-import { existsSync, readFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { copyFileSync, existsSync, mkdirSync, readFileSync } from 'node:fs'
+import { dirname, join } from 'node:path'
 
 import {
   formatChatAddress,
@@ -51,6 +51,14 @@ import type { SyncConnection } from './sqlite'
 /** The `imports` row format 10 leaves; its presence says the step has run. */
 export const CONVERTED_CHATS_SOURCE = 'converted-chats'
 
+/**
+ * Where format 10 puts back the pictures and files of a held message a
+ * planned hand-over had taken, beside the held messages' own pictures
+ * (`server/core/studio-scheduled-messages.ts`). Named among the step's files,
+ * so a step undone takes it away.
+ */
+export const HANDED_BACK_FOLDER = 'held-message-pictures/handed-back-at-format-10'
+
 /** The hand-over journal, which the step takes a converted chat off (`environment-migration.ts`). */
 export const HANDOVER_JOURNAL_FILENAME = 'environment-migration.json'
 
@@ -101,6 +109,10 @@ export type ConvertedChatsInput = {
   pendingCopy?: (migrationId: string, file: string) => Record<string, unknown> | null
   /** When the step runs: a pull request put back is watched again from then. */
   now?: number
+  /** Whether a planned hand-over's folder still holds a carried file, by its digest. */
+  hasPendingFile?: (migrationId: string, sha256: string) => boolean
+  /** The folder a held message's pictures and files are put back into (`HANDED_BACK_FOLDER`), absolute. */
+  handedBackFolder?: string
 }
 
 export type ConvertedChatsPlan = {
@@ -119,7 +131,10 @@ export type ConvertedChatsPlan = {
   pullRequestsChanged: Array<{ id: string; from: string; to: string }>
   /** Pull requests a planned hand-over had taken, put back for a chat of this computer. */
   pullRequestsRestored: Array<{ id: string; body: string }>
-  storesChanged: Array<{ name: string; from: string; to: string }>
+  /** Whole stores changed (`from` null: the store had no row yet). */
+  storesChanged: Array<{ name: string; from: string | null; to: string }>
+  /** Carried files put back, from a planned hand-over's folder (by digest) to where a held message names them. */
+  filesRestored: Array<{ migrationId: string; sha256: string; to: string }>
   head: Record<string, unknown> | null
   /** The journal to write, or null to leave it as it is. */
   journal: Journal | null
@@ -266,10 +281,45 @@ export function planConvertedChats(input: ConvertedChatsInput): ConvertedChatsPl
   }
   // A chat of this computer now is never handed over: off the journal's
   // planned records, its record, its histories, and the pull requests its
-  // agents opened (put back here, under the chat they are now: `to`). Only
-  // these agents' (`agents`, every one when null). A held message or a
-  // usage-limit resume is a chat agent's, which such a chat has none of.
+  // agents opened, the messages scheduled or held for them and their
+  // usage-limit resumes (put back here, under the chat they are now: `to`).
+  // Only these agents' (`agents`, every one when null).
   const pullRequestsRestored: ConvertedChatsPlan['pullRequestsRestored'] = []
+  const messagesRestored: Array<Record<string, unknown>> = []
+  const resumesRestored: Array<Record<string, unknown>> = []
+  const filesRestored: ConvertedChatsPlan['filesRestored'] = []
+  const RESTORED_KINDS: ReadonlySet<unknown> = new Set(['pull-request', 'scheduled-message', 'usage-limit-resume'])
+  // A held message as the store keeps it, from its waiting copy: its words,
+  // under the chat it is in now, and its pictures and files put back on this
+  // disk where they can be read (those the hand-over's folder still holds).
+  const heldMessageOf = (body: Record<string, unknown>, migrationId: string, to: string): Record<string, unknown> => {
+    const carried = isObject(body.carried) ? body.carried : {}
+    const placed = (list: unknown, kind: 'image' | 'file') =>
+      (Array.isArray(list) ? list : []).flatMap((entry, index) => {
+        if (!isObject(entry) || typeof entry.sha256 !== 'string' || typeof entry.name !== 'string') return []
+        if (input.hasPendingFile && !input.hasPendingFile(migrationId, entry.sha256)) return []
+        const path = join(input.handedBackFolder ?? '', String(body.id), `${kind}-${index}`)
+        filesRestored.push({ migrationId, sha256: entry.sha256, to: path })
+        return [
+          {
+            path,
+            name: entry.name,
+            bytes: typeof entry.bytes === 'number' ? entry.bytes : 0,
+            ...(kind === 'image' && typeof entry.mediaType === 'string' ? { mediaType: entry.mediaType } : {}),
+          },
+        ]
+      })
+    const images = placed(carried.images, 'image')
+    const files = placed(carried.files, 'file')
+    const kept = {
+      ...(images.length ? { images } : {}),
+      ...(files.length ? { files } : {}),
+      ...(Array.isArray(carried.skills) && carried.skills.length ? { skills: carried.skills } : {}),
+      ...(Array.isArray(carried.mentions) && carried.mentions.length ? { mentions: carried.mentions } : {}),
+    }
+    const { carried: _carried, ...words } = body
+    return { ...words, workspaceId: to, ...(Object.keys(kept).length ? { carried: kept } : {}) }
+  }
   const takeOffJournal = (
     route: string,
     id: string,
@@ -281,10 +331,20 @@ export function planConvertedChats(input: ConvertedChatsInput): ConvertedChatsPl
     const kept = entry.records.filter((each) => {
       if (options.whole && each.kind === 'workspace' && each.id === id) return false
       if (options.whole && each.kind === 'chat' && String(each.id).startsWith(`${id}:`)) return false
-      if (each.kind !== 'pull-request' || !migrationId || typeof each.file !== 'string') return true
+      if (!RESTORED_KINDS.has(each.kind) || !migrationId || typeof each.file !== 'string') return true
       const body = input.pendingCopy?.(migrationId, each.file)?.body
-      if (!isObject(body) || body.workspaceId !== id || typeof body.url !== 'string') return true
+      if (!isObject(body) || body.workspaceId !== id) return true
       if (options.agents && !(typeof body.agentId === 'string' && options.agents.has(body.agentId))) return true
+      if (each.kind === 'usage-limit-resume') {
+        resumesRestored.push({ ...body, workspaceId: options.to })
+        return false
+      }
+      if (each.kind === 'scheduled-message') {
+        if (typeof body.id !== 'string' || !body.id) return true
+        messagesRestored.push(heldMessageOf(body, migrationId, options.to))
+        return false
+      }
+      if (typeof body.url !== 'string') return true
       const row = JSON.stringify({
         url: body.url,
         state: 'open',
@@ -573,15 +633,43 @@ export function planConvertedChats(input: ConvertedChatsInput): ConvertedChatsPl
   // usage-limit resumes, so no hand-over takes them to the distribution.
   const pullRequestsChanged: ConvertedChatsPlan['pullRequestsChanged'] = []
   const storesChanged: ConvertedChatsPlan['storesChanged'] = []
-  if (splits.length > 0) {
+  if (splits.length > 0)
     for (const row of input.pullRequests ?? []) {
       const to = reassignedText(row.body, splits)
       if (to !== null) pullRequestsChanged.push({ id: row.id, from: row.body, to })
     }
-    for (const store of input.stores ?? []) {
-      const to = reassignedText(store.body, splits)
-      if (to !== null) storesChanged.push({ name: store.name, from: store.body, to })
+  // The held messages and resumes stores: a split's agents' moved, and those
+  // a planned hand-over gave back added (once each).
+  for (const [name, list, added, keyOf] of [
+    ['scheduled_messages', 'messages', messagesRestored, (entry: Record<string, unknown>) => String(entry.id)],
+    [
+      'usage_limit_resumes',
+      'pending',
+      resumesRestored,
+      (entry: Record<string, unknown>) => `${String(entry.workspaceId)}\u0000${String(entry.agentId)}`,
+    ],
+  ] as const) {
+    const from = input.stores?.find((store) => store.name === name)?.body ?? null
+    let text = from
+    if (text !== null && splits.length > 0) text = reassignedText(text, splits) ?? text
+    if (added.length > 0) {
+      let parsed: unknown = null
+      try {
+        parsed = text === null ? null : JSON.parse(text)
+      } catch {
+        parsed = null
+      }
+      const store: Record<string, unknown> = isObject(parsed)
+        ? parsed
+        : name === 'scheduled_messages'
+          ? { version: 1, messages: [], heldSources: [] }
+          : { version: 1, autoResume: false, pending: [], resumed: [] }
+      const existing = (Array.isArray(store[list]) ? store[list] : []) as Array<Record<string, unknown>>
+      const there = new Set(existing.filter(isObject).map(keyOf))
+      store[list] = [...existing, ...added.filter((entry) => !there.has(keyOf(entry)))]
+      text = JSON.stringify(store)
     }
+    if (text !== null && text !== from) storesChanged.push({ name, from, to: text })
   }
 
   if (!journalChanged) journal = null
@@ -596,6 +684,7 @@ export function planConvertedChats(input: ConvertedChatsInput): ConvertedChatsPl
     pullRequestsChanged,
     pullRequestsRestored,
     storesChanged,
+    filesRestored,
     head,
     journal,
     report,
@@ -630,6 +719,10 @@ function readJournal(dataDir: string): Journal | null {
     return null
   }
 }
+
+/** A file a planned hand-over keeps, by its digest, in its folder. */
+const pendingFile = (dataDir: string, migrationId: string, sha256: string) =>
+  join(dataDir, 'environment-migration', 'pending', migrationId, 'files', sha256)
 
 /** Run format 10 on an open connection; null when it has run already. */
 export function convertChats(
@@ -693,7 +786,14 @@ export function convertChats(
       }
     },
     now: Date.now(),
+    hasPendingFile: (migrationId, sha256) => existsSync(pendingFile(dataDir, migrationId, sha256)),
+    handedBackFolder: join(dataDir, HANDED_BACK_FOLDER),
   })
+  // A held message's pictures and files go back before the store names them.
+  for (const file of plan.filesRestored) {
+    mkdirSync(dirname(file.to), { recursive: true, mode: 0o700 })
+    copyFileSync(pendingFile(dataDir, file.migrationId, file.sha256), file.to)
+  }
   connection.transaction(() => {
     for (const row of plan.converted)
       connection.run(
@@ -724,11 +824,14 @@ export function convertChats(
     for (const row of plan.pullRequestsChanged)
       connection.run('UPDATE pull_requests SET body = ? WHERE id = ? AND body = ?', [row.to, row.id, row.from])
     for (const store of plan.storesChanged)
-      connection.run('UPDATE store_records SET body = ? WHERE name = ? AND body = ?', [
-        store.to,
-        store.name,
-        store.from,
-      ])
+      if (store.from === null)
+        connection.run('INSERT OR IGNORE INTO store_records (name, body) VALUES (?, ?)', [store.name, store.to])
+      else
+        connection.run('UPDATE store_records SET body = ? WHERE name = ? AND body = ?', [
+          store.to,
+          store.name,
+          store.from,
+        ])
     for (const view of plan.viewsWritten)
       connection.run('INSERT OR IGNORE INTO chat_views (id, position, body) VALUES (?, ?, ?)', [
         view.id,
@@ -755,7 +858,7 @@ export function convertChats(
 /** The format step that deletes the records standing for other machines' chats: format 9 to 10. */
 export const CONVERTED_CHATS_STEP: DataFormatStep = {
   to: 10,
-  files: [HANDOVER_JOURNAL_FILENAME],
+  files: [HANDOVER_JOURNAL_FILENAME, HANDED_BACK_FOLDER],
   database: true,
   run(dataDir) {
     const connection = prepareStudioDatabase(join(dataDir, STUDIO_DATABASE_FILENAME))
