@@ -4,6 +4,7 @@
 // every function takes its data via arguments.
 
 import { cliForConversationProvider } from '../../../../shared/conversation-harness'
+import { executionHostLabel, isWslHostId, type ExecutionHostId } from '../../../../shared/execution-host'
 import { isProjectlessChatsRoot, projectlessScopeOf } from '../../../../shared/projectless-chats'
 import { workspaceProjectRootOf } from '../../../../shared/worktree-paths'
 import { isStarred } from '../../utils/highlight'
@@ -563,4 +564,20 @@ export function newChatInheritedRemoteProject(
   const connectionId = pairedConnectionOf(active?.route ?? null) // chat-locality-allow: New chat there seats by its pairing
   if (!connectionId || !active?.route) return null
   return { route: active.route, workspaceId: active.chatId }
+}
+
+/**
+ * Why New chat makes no chat of this computer with this seed on this host,
+ * or null when it does. A chat agent in a WSL distribution is that
+ * distribution's own chat (New chat starts it there); a chat of this computer
+ * whose terminals run in one takes terminal agents only, and the runtime would
+ * refuse a chat agent in it. A terminal agent there is this computer's, run
+ * through `wsl.exe`.
+ */
+export function soloChatRefusal(
+  hostId: ExecutionHostId | null | undefined,
+  seedAgent: { agentPatch?: { runtimeKind?: string } } | null | undefined,
+): string | null {
+  if (!isWslHostId(hostId) || seedAgent?.agentPatch?.runtimeKind !== 'conversation') return null
+  return copy.workspace.workspaceManager.aChatAgentInWslStartsThere(executionHostLabel(hostId, 'win32'))
 }
