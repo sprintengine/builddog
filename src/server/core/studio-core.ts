@@ -2012,6 +2012,7 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
         discovered: await readDiscoveredCliModelCatalogs().catch(() => ({})),
         userModels: (cli) => agentLaunchSettings.get().cliRuntimes[cli]?.models,
         removedModels: (cli) => agentLaunchSettings.get().cliRuntimes[cli]?.removedModels,
+        manifest: sharedModelManifest().current(),
       }),
     }),
     conversations,
