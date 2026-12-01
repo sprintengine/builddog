@@ -71,7 +71,7 @@ test('gone cold: the quiet cold mark whether or not Auto compact is on', () => {
   }
 })
 
-test('a tab for another machine’s chat open by its address takes that machine’s Auto compact', () => {
+test('another machine’s chat open by its address takes that machine’s Auto compact, as its composer notice reads it', () => {
   // No record here stands for it: its layer is its view, and its word is the
   // one the sidebar published from that machine's list.
   const layer = 'view:paired:chat-1' as WorkspaceId
