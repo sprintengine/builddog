@@ -1487,7 +1487,7 @@ function WorkspaceSidebar({
   const scheduledEnvironments = useMemo(
     () =>
       remoteLink === 'down'
-        ? environments.filter((entry) => pairedConnectionOf(environmentRouteOf(entry)) === null)
+        ? environments.filter((entry) => pairedConnectionOf(environmentRouteOf(entry)) === null) // chat-locality-allow: off the tailnet, no paired desktop's schedules are read
         : environments,
     [environments, remoteLink],
   )

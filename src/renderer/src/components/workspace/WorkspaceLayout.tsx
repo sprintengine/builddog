@@ -628,7 +628,7 @@ function WorkspaceLayoutBody({
     const current = useWorkspaceStore.getState()
     const record = current.workspaces.find((workspace) => workspace.id === workspaceId)
     const view = selectChatViewOfWorkspace(current, workspaceId)
-    const pairing = pairedConnectionOf(view?.route ?? null)
+    const pairing = pairedConnectionOf(view?.route ?? null) // chat-locality-allow: a paired view's panes heal by its pairing
     const healed =
       view && pairing
         ? layoutHealedOwnChatTabs(layoutModel ?? EMPTY_LAYOUT_MODEL, { connectionId: pairing, chatId: view.chatId })

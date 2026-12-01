@@ -77,7 +77,7 @@ export function environmentChatSourceViews(): EnvironmentChatSourceView[] {
     const live = !environmentResting(source.route)
     let view = made.get(snapshot)
     if (!view || view.live !== live) {
-      const connectionId = pairedConnectionOf(source.route)
+      const connectionId = pairedConnectionOf(source.route) // chat-locality-allow: a paired row's calls go over its pairing
       view = {
         route: source.route,
         machineName: targets[index]?.name ?? source.route,

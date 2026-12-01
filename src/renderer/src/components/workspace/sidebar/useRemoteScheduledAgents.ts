@@ -148,7 +148,7 @@ export function useRemoteScheduledAgents({
       return [
         {
           target: { route, name: entry.displayName } as EnvironmentTarget,
-          connectionId: pairedConnectionOf(route),
+          connectionId: pairedConnectionOf(route), // chat-locality-allow: a paired schedule is written over its pairing
           machine: entry.machine,
         },
       ]

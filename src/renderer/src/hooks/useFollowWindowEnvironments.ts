@@ -33,7 +33,7 @@ export function windowEnvironmentTargets(state: {
   for (const view of state.chatViews) {
     if (view.route === null || targets.has(view.route)) continue
     // A route that does not read (kept as its text) reaches nothing.
-    const kind = parseEnvironmentRoute(view.route)?.kind
+    const kind = parseEnvironmentRoute(view.route)?.kind // chat-locality-allow: a pairing is followed by its own link
     if (!kind || kind === 'tailnet') continue
     targets.set(view.route, { route: view.route, name: machineNameOfRoute(view.route) })
   }

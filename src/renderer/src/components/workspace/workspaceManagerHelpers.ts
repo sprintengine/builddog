@@ -560,7 +560,7 @@ export function newChatInheritedRemoteProject(
   active: { route: string | null; chatId: string } | null | undefined,
 ): { connectionId: string; workspaceId: string } | null {
   if (explicit !== undefined || parkedFolder) return null
-  const connectionId = pairedConnectionOf(active?.route ?? null)
+  const connectionId = pairedConnectionOf(active?.route ?? null) // chat-locality-allow: New chat there seats by its pairing
   if (!connectionId || !active) return null
   return { connectionId, workspaceId: active.chatId }
 }
