@@ -66,13 +66,14 @@ function seed(h: Harness): { workspaceId: string; chat: string } {
   return { workspaceId: created.result.workspace.id, chat: created.result.view.key }
 }
 
-test('case 1: a rename in A and a layout drag in B both land', () => {
+test('case 1: a rename in B and a layout drag in A, the window holding the chat, both land', () => {
   const h = harness()
   try {
     const { workspaceId, chat } = seed(h)
+    // A record's name is any window's to change; a view's layout only the holding window's.
     const rename = h.dispatch(
-      { type: 'workspace.rename', payload: { workspaceId, name: 'Renamed in A', titleLocked: true, editedAt: 5_000 } },
-      WINDOW_A,
+      { type: 'workspace.rename', payload: { workspaceId, name: 'Renamed in B', titleLocked: true, editedAt: 5_000 } },
+      WINDOW_B,
     )
     const layoutModel = {
       global: {},
@@ -81,12 +82,12 @@ test('case 1: a rename in A and a layout drag in B both land', () => {
     }
     const layout = h.dispatch(
       { type: 'workspace.update_layout', payload: { chat, layoutModel, editedAt: 5_001 } },
-      WINDOW_B,
+      WINDOW_A,
     )
     assert.equal(rename.ok, true)
     assert.equal(layout.ok, true)
     const record = h.registry.getRecord(workspaceId)!
-    assert.equal(record.name, 'Renamed in A')
+    assert.equal(record.name, 'Renamed in B')
     const view = h.registry.getState().chatViews.find((candidate) => candidate.key === chat)!
     assert.deepEqual(view.layoutModel, layoutModel)
     // Different commands, different stamps — no contention.
