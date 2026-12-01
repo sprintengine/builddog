@@ -1,7 +1,13 @@
 import assert from 'node:assert/strict'
 import { test, vi } from 'vitest'
 
-import { blocksForeignLoopback, environmentPartition, PanePartitions, type PaneRequest } from './pane-partitions'
+import {
+  blocksForeignLoopback,
+  environmentPartition,
+  PanePartitions,
+  sshMachineOfRoute,
+  type PaneRequest,
+} from './pane-partitions'
 
 // Which partition a workspace's tabs use, and the life of the forward behind
 // an SSH machine's: opened for its first tab, its proxy set before the tab is
@@ -13,7 +19,7 @@ function harness(traffic: 'all' | 'loopback' | 'off' = 'all') {
   const cleared: string[] = []
   const guards = new Map<string, (details: PaneRequest) => boolean>()
   const panes = new PanePartitions({
-    machineOf: (workspaceId) => (workspaceId === 'ws-ssh' ? { id: 'e1', label: 'build-box' } : null),
+    machineOf: (route) => (route === 'ssh:e1' ? { id: 'e1', label: 'build-box' } : null),
     environmentIdOf: () => 'env-1234',
     traffic: () => traffic,
     current: () => null,
@@ -37,8 +43,12 @@ function harness(traffic: 'all' | 'loopback' | 'off' = 'all') {
 
 test("a machine's tabs get its partition, its proxy set to its forward, loopback included", async () => {
   const { panes, proxies } = harness()
-  assert.equal(await panes.forWorkspace('ws-local'), null, "this computer's workspace keeps its partition")
-  const config = await panes.forWorkspace('ws-ssh')
+  assert.equal(
+    await panes.forRoute('tailnet:desk-b'),
+    null,
+    "a chat on any other machine keeps this computer's partition",
+  )
+  const config = await panes.forRoute('ssh:e1')
   assert.deepEqual(config, { partition: 'persist:env-env-1234', label: 'build-box' })
   assert.equal(proxies.length, 1)
   assert.match(proxies[0]!.proxyRules, /^127\.0\.0\.1:\d+$/u)
@@ -68,15 +78,15 @@ test("a machine's tabs get its partition, its proxy set to its forward, loopback
   assert.ok(!panes.isPrepared('persist:env-env-1234'), 'no guest attaches to it until a new forward is open')
 
   // The next tab opens a new forward and points the session at it first.
-  await panes.forWorkspace('ws-ssh')
+  await panes.forRoute('ssh:e1')
   assert.equal(proxies.length, 2)
   await panes.shutdown()
 })
 
 test("a machine whose browser traffic is off uses this computer's partition; forgetting clears its data when asked", async () => {
-  assert.equal(await harness('off').panes.forWorkspace('ws-ssh'), null)
+  assert.equal(await harness('off').panes.forRoute('ssh:e1'), null)
   const { panes, cleared } = harness()
-  await panes.forWorkspace('ws-ssh')
+  await panes.forRoute('ssh:e1')
   await panes.forget('e1', { clearBrowsingData: true, environmentId: 'env-1234' })
   assert.deepEqual(cleared, ['persist:env-env-1234'])
   assert.equal(environmentPartition('e1', null), 'persist:env-ssh-e1')
@@ -85,7 +95,7 @@ test("a machine whose browser traffic is off uses this computer's partition; for
 
 test("a site in a machine's tabs cannot reach that machine's loopback; the person, an agent and a dev page can (V-P3)", async () => {
   const { panes, guards } = harness()
-  await panes.forWorkspace('ws-ssh')
+  await panes.forRoute('ssh:e1')
   const guard = guards.get('persist:env-env-1234')
   assert.ok(guard, 'the guard is set before any tab loads')
   const ask = (url: string, initiatorOrigin: string | undefined, resourceType = 'xhr', method = 'GET') =>
@@ -111,4 +121,12 @@ test("a site in a machine's tabs cannot reach that machine's loopback; the perso
   assert.equal(ask('https://example.com/x.js', 'https://example.com', 'script'), false, 'not loopback')
   assert.equal(blocksForeignLoopback({ url: 'not a url', method: 'GET', resourceType: 'xhr' }), false)
   await panes.shutdown()
+})
+
+test('a tab beside a chat is on the SSH machine its route reaches, while that machine is saved', () => {
+  const saved = (id: string) => (id === 'e1' ? { id: 'e1', label: 'build-box', extra: true } : undefined)
+  assert.deepEqual(sshMachineOfRoute('ssh:e1', saved), { id: 'e1', label: 'build-box' })
+  assert.equal(sshMachineOfRoute('ssh:gone', saved), null, 'a machine forgotten since')
+  for (const route of ['local', 'wsl:Ubuntu', 'tailnet:desk-b', 'not a route'])
+    assert.equal(sshMachineOfRoute(route, saved), null, route)
 })

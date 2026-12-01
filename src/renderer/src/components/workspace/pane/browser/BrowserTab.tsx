@@ -42,6 +42,8 @@ import { buildBrowserElementBlock, normalizePickedElement, readPickTheme, sendTe
 import { usePaneHost } from '../paneHost'
 import { replayGuestFocusAsPress } from './guestPress'
 import { copy as appCopy } from '../../../../../../shared/copy'
+import { usePaneChat } from '../../../panels/agentChat/paneChat'
+import { browserConfig } from './browserConfig'
 
 // The browser tab (browser-pane epic): a `<webview>` guest the renderer mounts
 // and main drives. The element is created once per tab and never re-keyed —
@@ -72,17 +74,6 @@ const WEBVIEW_ALLOW_POPUPS: object = { allowpopups: 'true' }
 const CANVAS_INSET_PX = 12
 const MAX_TITLE_LENGTH = 200
 const MAX_URL_LENGTH = 2048
-
-let configPromise: Promise<BrowserConfig> | null = null
-/** This computer's partition, asked once. */
-function browserConfig(): Promise<BrowserConfig> {
-  configPromise ??= window.api.browserConfig().catch((error: unknown) => {
-    // A failed read must not brick every later tab: forget it and retry.
-    configPromise = null
-    throw error
-  })
-  return configPromise
-}
 
 // Replays a chord the guest swallowed as a keydown on this window, so the
 // app's own bindings (Primary+W, the palette, the pane toggle) act as if the
@@ -185,6 +176,8 @@ export function BrowserTab({ workspaceId, tab, active }: BrowserTabProps) {
   // A stable empty list: a selector minting `[]` per call is a new snapshot
   // every render, which zustand's useSyncExternalStore turns into an update
   // loop (React #185).
+  // The route of the chat this tab sits beside, by its address; null for this computer's.
+  const chatRoute = usePaneChat(workspaceId).environment?.route ?? null
   const recentUrls = useWorkspaceStore(
     (s) => chatViewOfWorkspace(s, workspaceId)?.paneState?.recentUrls ?? NO_RECENT_URLS,
   )
@@ -194,22 +187,23 @@ export function BrowserTab({ workspaceId, tab, active }: BrowserTabProps) {
 
   useEffect(() => {
     let cancelled = false
-    browserConfig().then(
+    browserConfig(chatRoute).then(
       (next) => {
         if (!cancelled) setConfig(next)
       },
-      () => {
+      (error: unknown) => {
         if (!cancelled)
           showToast({
             tone: 'error',
             title: appCopy.workspace.pane.browser.browserTab.theBrowserCouldNotStart,
+            ...(chatRoute && error instanceof Error ? { description: error.message } : {}),
           })
       },
     )
     return () => {
       cancelled = true
     }
-  }, [])
+  }, [chatRoute])
 
   // Register the guest with main once it exists, and let go when the tab
   // unmounts (the tab closing, or the workspace being torn down).

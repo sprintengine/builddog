@@ -16,7 +16,7 @@ import { readStudioEnv } from '../../../shared/studio-env'
 import type { ShellServerLink } from '../../server-supervisor/remote-core'
 import { splicePort } from '../../../server/ipc/port-duplex'
 import { SERVER_EVENTS, SHELL_METHODS } from '../../../server/desktop/server-methods'
-import { PanePartitions } from './pane-partitions'
+import { PanePartitions, sshMachineOfRoute } from './pane-partitions'
 import { SshEnvironments } from './ssh-environments'
 import { broadcastToAllWindows } from '../../window-broadcast'
 import { prefixedId } from '../../../shared/random-id'
@@ -99,9 +99,9 @@ export function createDesktopSsh(deps: {
   // partition, behind an authenticated proxy on loopback that sends their
   // traffic through the machine (phase 8 spec, 6.8; decisions R75, R76).
   const panePartitions: PanePartitions = new PanePartitions({
-    // No chat record here is on an SSH machine (format 10 deleted the copies
-    // of those chats), so a tab is never asked for by one.
-    machineOf: () => null,
+    // A tab beside an SSH machine's chat is asked for by the route of the
+    // chat's address (`ssh:<saved id>`).
+    machineOf: (route) => sshMachineOfRoute(route, (id) => sshEnvironments.get(id) ?? undefined),
     environmentIdOf: (id) => sshEnvironments.get(id)?.environmentId ?? null,
     traffic: (id) => sshEnvironments.get(id)?.settings.paneTraffic ?? 'off',
     current: (id) => sshEnvironments.connection(id),

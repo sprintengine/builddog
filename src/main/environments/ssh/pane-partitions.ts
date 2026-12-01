@@ -1,3 +1,4 @@
+import { parseEnvironmentRoute } from '../../../../packages/studio-protocol/src/environment'
 import type { SshPaneTraffic } from '../../../shared/ssh-environments'
 import { isLoopbackTarget, SshPaneForward } from './pane-forward'
 import type { SshServerConnection } from './ssh-environment'
@@ -70,8 +71,8 @@ export function blocksForeignLoopback(request: PaneRequest): boolean {
 }
 
 export type PanePartitionDeps = {
-  /** The SSH machine a workspace is on, by its saved id, or null for this computer's. */
-  machineOf(workspaceId: string): { id: string; label: string } | null
+  /** The SSH machine a chat's route reaches, by its saved id, or null for any other route. */
+  machineOf(route: string): { id: string; label: string } | null
   /** A saved machine's server environment id, once reached; its partition is named for it. */
   environmentIdOf(id: string): string | null
   traffic(id: string): SshPaneTraffic
@@ -102,6 +103,20 @@ export function environmentPartition(savedId: string, environmentId: string | nu
     : `persist:env-ssh-${savedId.replace(SAFE, '')}`
 }
 
+/**
+ * The SSH machine a chat's route reaches (`ssh:<saved id>`), as the partition
+ * deps name it, from the saved machines; null for any other route, and for a
+ * machine no longer saved.
+ */
+export function sshMachineOfRoute(
+  route: string,
+  saved: (id: string) => { id: string; label: string } | undefined,
+): { id: string; label: string } | null {
+  const parsed = parseEnvironmentRoute(route)
+  const machine = parsed?.kind === 'ssh' ? saved(parsed.machine) : undefined
+  return machine ? { id: machine.id, label: machine.label } : null
+}
+
 export class PanePartitions {
   private readonly byMachine = new Map<string, Forwarded>()
   private readonly tabPartition = new Map<string, string>()
@@ -110,12 +125,13 @@ export class PanePartitions {
   constructor(private readonly deps: PanePartitionDeps) {}
 
   /**
-   * The partition for a workspace's new tab: null for this computer's own, or
-   * the machine's, its forward open and its proxy set before this returns.
-   * A machine whose browser traffic is off uses this computer's partition.
+   * The partition for a new tab beside a chat, by the route of the chat's
+   * address: null for any chat not on an SSH machine, or the machine's, its
+   * forward open and its proxy set before this returns. A machine whose
+   * browser traffic is off uses this computer's partition.
    */
-  async forWorkspace(workspaceId: string): Promise<{ partition: string; label: string } | null> {
-    const machine = this.deps.machineOf(workspaceId)
+  async forRoute(route: string): Promise<{ partition: string; label: string } | null> {
+    const machine = this.deps.machineOf(route)
     if (!machine || this.deps.traffic(machine.id) === 'off') return null
     let entry = this.byMachine.get(machine.id)
     if (!entry) {

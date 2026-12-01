@@ -30,7 +30,7 @@ function subscribe<T>(channel: string, cb: (payload: T) => void): () => void {
 }
 
 export const browserApi = {
-  browserConfig: (input?: { workspaceId?: string }): Promise<BrowserConfig> =>
+  browserConfig: (input?: { route?: string }): Promise<BrowserConfig> =>
     ipcRenderer.invoke('browser:config', input ?? {}),
   browserRegister: (input: BrowserRegisterInput): Promise<BrowserRegisterResult> =>
     ipcRenderer.invoke('browser:register', input),
