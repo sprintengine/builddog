@@ -141,9 +141,10 @@ windows and the active chat name those rows. The records keep the chat itself
 (its name, folder, agents and session ids). A chat of a machine that has not
 said its id yet is held under a waiting key (`waiting:<route>|<chatId>`) and
 moves to its address when that machine is listed with an id. Forgetting a
-machine in Settings (an SSH machine forgotten, a paired desktop revoked, a WSL
-distribution turned off) takes its chats out of the windows; a machine that
-only drops out of the list keeps them. The first start of format 9 makes these
+machine in Settings (an SSH machine forgotten, a paired desktop revoked) takes
+its chats out of the windows; a machine that only drops out of the list keeps
+them, and so does a WSL distribution turned off, whose chats are there again
+when it is turned back on. The first start of format 9 makes these
 rows from the records and windows that format 5 kept, in one transaction,
 after the copy below; two records of one chat get one row.
 

@@ -1,6 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react'
 
-import { forgetMachineChatViews } from '../../store/chatViewPlacement'
 import { formatEnvironmentRoute, type EnvironmentRoute } from '../../../../../packages/studio-protocol/src/environment'
 import { hostIdOfEnvironmentRoute } from '../../../../shared/environment-keys'
 import { environmentStatus } from '../../../../../packages/client-runtime/src/environments/environmentStatus'
@@ -215,11 +214,9 @@ export function MachinesSettingsTab({
                 {...(best.kind === 'wsl' && hostId
                   ? {
                       enabled: settingsOf(hostId).enabled,
-                      onEnabledChange: (enabled: boolean) => {
-                        write(hostId, { enabled })
-                        // A distribution turned off as a machine: its chats' views go.
-                        if (!enabled) forgetMachineChatViews(best)
-                      },
+                      // Turned off, its chats' views wait, as an unreachable
+                      // machine's do, and are there when it is turned on again.
+                      onEnabledChange: (enabled: boolean) => write(hostId, { enabled }),
                     }
                   : {})}
                 {...(details.length > 0
