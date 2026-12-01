@@ -73,6 +73,18 @@ const PROBES = [
     'record-environment',
   ],
   [
+    "a record's environment, destructured from a find",
+    `${R}/hooks/useFar.ts`,
+    'export const far = (s: { workspaces: Array<{ environment?: unknown }> }) => { const { environment } = s.workspaces.find(Boolean)!; return environment }',
+    'record-environment',
+  ],
+  [
+    "a transport's environment, destructured: its address, not a record's",
+    `${R}/components/panels/agentChat/Fork.ts`,
+    'export const where = (transport: { environment: unknown }) => { const { environment } = transport; return environment }',
+    null,
+  ],
+  [
     'a pairing read off a route outside studio/',
     `${R}/hooks/usePairing.ts`,
     'export const pairing = (route: string) => pairedConnectionOf(route)',
@@ -143,6 +155,12 @@ const PROBES = [
     `${R}/components/panels/Term.tsx`,
     'export const host = (record: { hostId?: string }) => { const { hostId } = record; return hostId }',
     'host-id',
+  ],
+  [
+    "a launch's own hostId, destructured: not a record's",
+    `${R}/components/panels/Term.tsx`,
+    'export const host = (launch: { hostId?: string }) => { const { hostId } = launch; return hostId }',
+    null,
   ],
   [
     "a record's hostId read for where its terminals run, saying so on its line",

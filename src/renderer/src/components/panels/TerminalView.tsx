@@ -1020,7 +1020,7 @@ function TerminalViewOnThisComputer({
       recordKeydown: terminalDiagnostics.recordContainerKeydown,
       paste: pasteIntoPane,
       imagePasteKey: () => {
-        const { cli: paneCli, hostId: paneHostId } = launchContextRef.current // chat-locality-allow: where the terminal runs
+        const { cli: paneCli, hostId: paneHostId } = launchContextRef.current
         return claudeImagePasteKey(paneCli, isWslHostId(paneHostId))
       },
     })

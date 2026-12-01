@@ -38,7 +38,7 @@ export function useNewChatWorktreeReservation(input: {
   useEffect(() => {
     if (held) setHadOne(true)
   }, [held])
-  const { enabled, folderPath, hostId } = input // chat-locality-allow: the new chat's machine, where its worktree is cut
+  const { enabled, folderPath, hostId } = input
   useEffect(() => {
     if (!enabled || !folderPath) {
       releaseNewChatWorktreeReservation(owner)

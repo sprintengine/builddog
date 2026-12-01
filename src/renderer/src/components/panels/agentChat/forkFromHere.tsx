@@ -221,7 +221,7 @@ export async function forkChat(input: {
       : { side: 'assistant' as const, turnId: target.turnId }),
   })
   if (!forked.ok) throw new Error(forked.message)
-  const environment = input.transport.environment
+  const { environment } = input.transport
   const lost = 'Forked, but couldn’t find it. Reload the window.'
   if (!forked.name || (environment.id !== null && forked.address.environmentId !== environment.id))
     throw new Error(lost)

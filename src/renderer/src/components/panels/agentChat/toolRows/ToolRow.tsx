@@ -712,7 +712,7 @@ export const ToolRow = memo(function ToolRow({ tool }: { tool: TranscriptToolEnt
   const transport = useConversationTransport()
   const key = `${context?.workspaceId ?? ''}:${context?.agentId ?? ''}`
   // Kept per environment: two Studios' chats may share ids.
-  const environment = transport.environment
+  const { environment } = transport
   const detailKey = `${environment.id ?? environment.route ?? ''}:${key}:${tool.id}`
   // Open or closed is the view's, as every other row's is: filed by its key.
   const [open, setOpen] = useConversationDisclosure(context?.viewKey ?? '', `tool:${tool.id}`, false)

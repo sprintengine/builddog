@@ -20,8 +20,9 @@
 //   - `remoteOrigin`, a record standing for a paired desktop's chat;
 //   - a record's `environment` (`Pick<Workspace, 'environment'>`,
 //     `workspace.environment`, `environment: { kind: 'ssh' }`, a destructured
-//     `{ environment } =`), a record standing for an SSH machine's or a WSL
-//     distribution's chat.
+//     `{ environment } = record` or `= ….find(…)`), a record standing for an SSH
+//     machine's or a WSL distribution's chat. A transport's environment
+//     (`const { environment } = transport`) is its address, not a record's.
 //
 // Outside studio/, where a route is turned into a connection, it fails on:
 //   - `pairedConnectionOf(…)` and `meshConnectionIdOfEnvironmentRoute(…)`;
@@ -31,7 +32,7 @@
 // Under panels/, the embed, workspace/, palette/, settings/ and hooks/ it fails
 // on a record's `hostId` read (`workspace.hostId`, `….find(…)?.hostId`,
 // `workspaceHostIdOf(…)`, `wslRouteOfMachine(…)`, a destructured
-// `{ hostId } =`). `hostId` says only where this computer runs a chat's
+// `{ hostId } = record` or `= ….find(…)`). `hostId` says only where this computer runs a chat's
 // terminals, git or agents, never which machine the chat belongs to; each
 // read that is about that says so on its line.
 //
@@ -85,7 +86,7 @@ const RETIRED_RECORD_RULES = [
   ['remote-origin', /\bremoteOrigin\b/, "no record stands for a paired desktop's chat: hold it by its address"],
   [
     'record-environment',
-    /Pick<\s*Workspace\s*,[^>]*'environment'|\b(workspace|record|ws|w|copy|activeWorkspace|existing)\??\.environment\b|\benvironment:\s*\{\s*kind:\s*'(ssh|wsl)'|\{[^}]*\benvironment\b[^}]*\}\s*=[^=>]/,
+    /Pick<\s*Workspace\s*,[^>]*'environment'|\b(workspace|record|ws|w|copy|activeWorkspace|existing)\??\.environment\b|\benvironment:\s*\{\s*kind:\s*'(ssh|wsl)'|\{[^}]*\benvironment\b[^}]*\}\s*=\s*(?:workspace|record|ws|w|copy|activeWorkspace|existing|chat)\b|\{[^}]*\benvironment\b[^}]*\}\s*=\s*[^;]*\.find\(/,
     "no record names another machine's chat (`environment`): hold it by its address",
   ],
 ]
@@ -106,7 +107,7 @@ const ROUTE_RULES = [
 const HOST_ID_RULES = [
   [
     'host-id',
-    /\b(workspace|record|ws|w|activeWorkspace|existing|chat)\??\.hostId\b|\)\??\.hostId\b|\bworkspaceHostIdOf\s*\(|\bwslRouteOfMachine\s*\(|\{[^}]*\bhostId\b[^}]*\}\s*=[^=>]/,
+    /\b(workspace|record|ws|w|activeWorkspace|existing|chat)\??\.hostId\b|\)\??\.hostId\b|\bworkspaceHostIdOf\s*\(|\bwslRouteOfMachine\s*\(|\{[^}]*\bhostId\b[^}]*\}\s*=\s*(?:workspace|record|ws|w|copy|activeWorkspace|existing|chat)\b|\{[^}]*\bhostId\b[^}]*\}\s*=\s*[^;]*\.find\(/,
     "a record's hostId says where this computer runs its terminals, never where the chat lives",
   ],
 ]
