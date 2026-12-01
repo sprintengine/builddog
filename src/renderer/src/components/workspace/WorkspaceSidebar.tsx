@@ -92,7 +92,7 @@ import {
   type WorkspaceId,
 } from '../../../../shared/workspace'
 import type { MeshConversationChange } from '../../../../shared/tailnet-mesh'
-import { environmentOnThisComputer, environmentRouteOf } from '../../../../shared/environments'
+import { environmentRouteOf } from '../../../../shared/environments'
 import { usePendingEditorReveal } from '../../utils/agentEditorReveal'
 import { hasHighlightOverride, isStarred } from '../../utils/highlight'
 import { projectColorKey, projectHue, resolveProjectColor, type ProjectColor } from '../../utils/projectColor'
@@ -145,6 +145,7 @@ import { followRestAnswer, restRefusalToast, stillWorkingToast } from './sidebar
 import { PANEL_COMMAND_EVENT } from '../../utils/panelCommands'
 import { openDiffTab } from './pane/popout/panePopOutHost'
 import { chatSettleStep } from './chatSettleCommand'
+import { remoteNewChatTarget, type RemoteNewChat } from './sidebar/remoteNewChat'
 import { waitingChatCount, waitingLabel } from './sidebar/projectWaiting'
 import { chatStatusRank, orderByStatus } from './sidebar/statusOrder'
 import {
@@ -1806,22 +1807,17 @@ function WorkspaceSidebar({
     if (unseenDoneIds.has(workspace.id) || unreadOnLeaveRef.current.has(workspace.id)) return false
     return latestFinishOf(workspace, conversationsByWorkspaceId.get(workspace.id) ?? NO_CONVERSATIONS) !== null
   }
-  // New chat in project on another machine's chat (a paired desktop's, an
-  // SSH machine's): New chat opens on that machine, where this window may
-  // start a chat (`conversation.create` on `conversation:operate`), in the
-  // project the chat stands in there. A WSL distribution is a machine of this
-  // computer's, which New chat picks with a folder, not a project there.
-  type RemoteNewChat = { machine: { route: string; workspaceId: string } }
-  const remoteNewChatTargetOf = (conversation: RemoteConversation | undefined): RemoteNewChat | null => {
-    if (!conversation || !onNewChatOnMachine) return null
-    const entry = environments.find((candidate) => environmentRouteOf(candidate) === conversation.route)
-    if (entry && environmentOnThisComputer(entry)) return null
-    const source = environmentSources.find((candidate) => candidate.route === conversation.route)
-    return source?.entry.access === 'operate'
-      ? { machine: { route: conversation.route, workspaceId: conversation.workspaceId } }
-      : null
+  const remoteNewChatTargetOf = (conversation: RemoteConversation | undefined): RemoteNewChat | null =>
+    remoteNewChatTarget(
+      conversation,
+      environments,
+      (route) => environmentSources.find((candidate) => candidate.route === route)?.entry.access,
+      Boolean(onNewChatOnMachine),
+    )
+  const startRemoteNewChat = (target: RemoteNewChat) => {
+    if ('machine' in target) onNewChatOnMachine?.(target.machine)
+    else onNewChatInFolder(target.folder)
   }
-  const startRemoteNewChat = (target: RemoteNewChat) => onNewChatOnMachine?.(target.machine)
   // A header founded by another environment's chats: the first of them names the project there.
   const remoteNewChatOfGroup = (group: FolderGroup | undefined) =>
     group?.remote ? remoteNewChatTargetOf(group.remoteRows[0]) : null
