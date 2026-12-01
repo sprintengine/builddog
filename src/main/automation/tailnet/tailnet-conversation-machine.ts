@@ -47,7 +47,7 @@ import {
 /** This desktop as the identity endpoint names it to a paired device: its kind and colour. */
 export type TailnetSelfMachine = { kind: string; color: string }
 
-/** What a workspace record says about the machine its chats run on. */
+/** What a workspace record says about where this computer runs its chat's terminals. */
 export type ConversationMachineRecord = {
   hostId?: string | null
   folderPath?: string | null
@@ -71,16 +71,15 @@ export function tailnetSelfMachine(
 }
 
 /**
- * The machine a workspace's chats run on, for its rows in the list. `local`
- * for this machine, so a phone can tell it apart and draw no mark for it.
- * Null when the machine cannot be named yet (an SSH machine this process does
- * not hold): the row then carries no `host`, as from an older desktop, rather
- * than a colour that would change once the machine is known.
+ * Where this computer runs a chat's terminals, as its row in the list marks
+ * it: the WSL distribution they run in, or `local` for this machine, so a
+ * phone can tell it apart and draw no mark for it. Every chat here is this
+ * computer's own, so a row always has one.
  */
 export function conversationHostOf(
   workspace: ConversationMachineRecord | null | undefined,
   context: ConversationMachineContext,
-): ConversationWireHost | null {
+): ConversationWireHost {
   const local = (): ConversationWireHost => {
     const self = tailnetSelfMachine(context)
     const label = shortHostName(context.hostName) || executionHostLabel(LOCAL_HOST_ID, context.platform)
