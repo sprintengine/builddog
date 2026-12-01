@@ -77,7 +77,8 @@ type Journal = {
     {
       state?: unknown
       workspacesHandedOver?: unknown
-      records?: Array<{ kind?: unknown; id?: unknown }>
+      records?: Array<{ kind?: unknown; id?: unknown; file?: unknown }>
+      migrationId?: unknown
       [member: string]: unknown
     }
   >
@@ -96,6 +97,10 @@ export type ConvertedChatsInput = {
   pullRequests?: ReadonlyArray<{ id: string; body: string }>
   /** The stores kept whole that name chats' agents (`store_records`), by name. */
   stores?: ReadonlyArray<{ name: string; body: string }>
+  /** A planned hand-over's copy of a record (`environment-migration/pending/<migration>/<file>`), or null. */
+  pendingCopy?: (migrationId: string, file: string) => Record<string, unknown> | null
+  /** When the step runs: a pull request put back is watched again from then. */
+  now?: number
 }
 
 export type ConvertedChatsPlan = {
@@ -112,6 +117,8 @@ export type ConvertedChatsPlan = {
   viewsChanged: Array<{ id: string; body: string }>
   /** Pull request rows and whole stores whose records a split moved to the new chat. */
   pullRequestsChanged: Array<{ id: string; from: string; to: string }>
+  /** Pull requests a planned hand-over had taken, put back for a chat of this computer. */
+  pullRequestsRestored: Array<{ id: string; body: string }>
   storesChanged: Array<{ name: string; from: string; to: string }>
   head: Record<string, unknown> | null
   /** The journal to write, or null to leave it as it is. */
@@ -254,15 +261,41 @@ export function planConvertedChats(input: ConvertedChatsInput): ConvertedChatsPl
       entry.state === 'planned' && (entry.records ?? []).some((each) => each.kind === 'workspace' && each.id === id)
     )
   }
-  // A chat of this computer now is never handed over: off the journal's planned records.
-  const takeOffJournal = (route: string, id: string) => {
+  // A chat of this computer now is never handed over: off the journal's
+  // planned records, its record, its histories, and the pull requests its
+  // agents opened (put back here, under the chat they are now: `to`). Only
+  // these agents' (`agents`, every one when null). A held message or a
+  // usage-limit resume is a chat agent's, which such a chat has none of.
+  const pullRequestsRestored: ConvertedChatsPlan['pullRequestsRestored'] = []
+  const takeOffJournal = (
+    route: string,
+    id: string,
+    options: { whole: boolean; agents: ReadonlySet<string> | null; to: string },
+  ) => {
     const entry = journal?.environments[route]
     if (!entry || entry.state !== 'planned' || !Array.isArray(entry.records)) return
-    const kept = entry.records.filter(
-      (each) =>
-        !(each.kind === 'workspace' && each.id === id) &&
-        !(each.kind === 'chat' && String(each.id).startsWith(`${id}:`)),
-    )
+    const migrationId = typeof entry.migrationId === 'string' ? entry.migrationId : null
+    const kept = entry.records.filter((each) => {
+      if (options.whole && each.kind === 'workspace' && each.id === id) return false
+      if (options.whole && each.kind === 'chat' && String(each.id).startsWith(`${id}:`)) return false
+      if (each.kind !== 'pull-request' || !migrationId || typeof each.file !== 'string') return true
+      const body = input.pendingCopy?.(migrationId, each.file)?.body
+      if (!isObject(body) || body.workspaceId !== id || typeof body.url !== 'string') return true
+      if (options.agents && !(typeof body.agentId === 'string' && options.agents.has(body.agentId))) return true
+      pullRequestsRestored.push({
+        id: body.url,
+        body: JSON.stringify({
+          url: body.url,
+          state: 'open',
+          title: typeof body.title === 'string' ? body.title : '',
+          openedByWorkspaceId: options.to,
+          ...(typeof body.agentId === 'string' ? { openedByAgentId: body.agentId } : {}),
+          ...(body.watched === true ? { watch: { startedAt: input.now ?? 0 } } : {}),
+          ...(Array.isArray(body.untold) && body.untold.length > 0 ? { untold: body.untold } : {}),
+        }),
+      })
+      return false
+    })
     if (kept.length === entry.records.length) return
     entry.records = kept
     journalChanged = true
@@ -343,7 +376,7 @@ export function planConvertedChats(input: ConvertedChatsInput): ConvertedChatsPl
       if (environment) changed.push({ id, from: row.body, to: JSON.stringify(kept) })
       const address = addressOn(null, id)
       converted.push({ oldId: id, route, chatId: id, address, here: true, body: null })
-      takeOffJournal(route, id)
+      takeOffJournal(route, id, { whole: true, agents: null, to: id })
       if (address)
         for (const key of [...viewOf(route, id), waitingKey(route, id)])
           if (viewRows.has(key) && key !== address)
@@ -390,6 +423,7 @@ export function planConvertedChats(input: ConvertedChatsInput): ConvertedChatsPl
       })
       body = { ...raw, agents: left }
       splits.push({ from: id, agents: new Set(terminals), to: newId })
+      takeOffJournal(route, id, { whole: false, agents: new Set(terminals), to: newId })
       // Its terminal agents' tabs go with them: out of this desktop's view of
       // the distribution's chat, into the new chat's.
       const moving = new Set(terminals)
@@ -554,6 +588,7 @@ export function planConvertedChats(input: ConvertedChatsInput): ConvertedChatsPl
     viewsWritten,
     viewsChanged,
     pullRequestsChanged,
+    pullRequestsRestored,
     storesChanged,
     head,
     journal,
@@ -630,6 +665,17 @@ export function convertChats(
     platform,
     pullRequests,
     stores,
+    pendingCopy: (migrationId, file) => {
+      try {
+        const copy: unknown = JSON.parse(
+          readFileSync(join(dataDir, 'environment-migration', 'pending', migrationId, file), 'utf8'),
+        )
+        return isObject(copy) ? copy : null
+      } catch {
+        return null
+      }
+    },
+    now: Date.now(),
   })
   connection.transaction(() => {
     for (const row of plan.converted)
@@ -650,6 +696,14 @@ export function convertChats(
     for (const key of plan.viewsDeleted) connection.run('DELETE FROM chat_views WHERE id = ?', [key])
     for (const view of plan.viewsChanged)
       connection.run('UPDATE chat_views SET body = ? WHERE id = ?', [view.body, view.id])
+    let position =
+      connection.get<{ last: number | null }>('SELECT MAX(position) AS last FROM pull_requests')?.last ?? -1
+    for (const row of plan.pullRequestsRestored)
+      connection.run('INSERT OR IGNORE INTO pull_requests (id, position, body) VALUES (?, ?, ?)', [
+        row.id,
+        ++position,
+        row.body,
+      ])
     for (const row of plan.pullRequestsChanged)
       connection.run('UPDATE pull_requests SET body = ? WHERE id = ? AND body = ?', [row.to, row.id, row.from])
     for (const store of plan.storesChanged)

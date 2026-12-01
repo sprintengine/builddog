@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, test } from 'vitest'
@@ -630,4 +630,60 @@ test("what a split's terminal agent opened or was sent stays here, under the new
   } finally {
     connection.close()
   }
+})
+
+test('a pull request a planned hand-over had taken from a WSL terminal chat kept here is put back here', () => {
+  const dir = profileFolder()
+  const url = 'https://github.com/acme/app/pull/9'
+  const pending = join(dir, 'environment-migration', 'pending', 'm4')
+  mkdirSync(pending, { recursive: true })
+  const copy = (workspaceId: string, prUrl: string) => ({
+    kind: 'pull-request',
+    id: prUrl,
+    digest: 'd',
+    body: {
+      workspaceId,
+      agentId: 'wt-a',
+      url: prUrl,
+      title: 'Port the parser',
+      watched: true,
+      untold: [{ kind: 'checks' }],
+    },
+    files: [],
+  })
+  writeFileSync(join(pending, 'pr-kept.json'), JSON.stringify(copy('wsl-original-term', url)))
+  writeFileSync(
+    join(pending, 'pr-other.json'),
+    JSON.stringify(copy('someone-else', 'https://github.com/acme/app/pull/10')),
+  )
+  const journal = profileJournal()
+  journal.environments['wsl:Ubuntu'].records.push(
+    { kind: 'pull-request', id: url, digest: 'd', file: 'pr-kept.json' },
+    { kind: 'pull-request', id: 'https://github.com/acme/app/pull/10', digest: 'd', file: 'pr-other.json' },
+  )
+  writeFileSync(join(dir, HANDOVER_JOURNAL_FILENAME), JSON.stringify(journal))
+  const connection = prepareStudioDatabase(join(dir, STUDIO_DATABASE_FILENAME))
+  try {
+    convertChats(connection, dir, 'win32')
+    const rows = connection.all<{ id: string; body: string }>('SELECT id, body FROM pull_requests')
+    assert.deepEqual(
+      rows.map((row) => row.id),
+      [url],
+    )
+    const row = JSON.parse(rows[0]!.body) as Record<string, unknown>
+    assert.equal(row.openedByWorkspaceId, 'wsl-original-term')
+    assert.equal(row.openedByAgentId, 'wt-a')
+    assert.deepEqual(row.untold, [{ kind: 'checks' }])
+    assert.ok(typeof (row.watch as { startedAt?: unknown }).startedAt === 'number', 'watched again')
+  } finally {
+    connection.close()
+  }
+  const after = JSON.parse(readFileSync(join(dir, HANDOVER_JOURNAL_FILENAME), 'utf8')) as {
+    environments: Record<string, { records: Array<{ id: string }> }>
+  }
+  assert.deepEqual(
+    after.environments['wsl:Ubuntu']!.records.map((record) => record.id),
+    ['s1', 'https://github.com/acme/app/pull/10'],
+    "another chat's pull request still goes",
+  )
 })
