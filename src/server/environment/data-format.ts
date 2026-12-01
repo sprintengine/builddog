@@ -137,7 +137,13 @@ export type PreparedDataFormat = {
  */
 export function prepareDataFormat(
   dataDir: string,
-  options: { version: string; format?: number; steps?: readonly DataFormatStep[] },
+  options: {
+    version: string
+    format?: number
+    steps?: readonly DataFormatStep[]
+    /** Told what a start did with the database copies that is worth a line in the diagnostics. */
+    log?: (message: string) => void
+  },
 ): PreparedDataFormat {
   const known = options.format ?? STUDIO_DATA_FORMAT
   const steps = options.steps ?? STUDIO_DATA_FORMAT_STEPS
@@ -151,7 +157,7 @@ export function prepareDataFormat(
   const migrated: number[] = []
   // The copy this upgrade keeps: one a start a crash cut short named, else
   // the first this start takes.
-  let keep = upgradeDatabaseCopy(dataDir)
+  let keep = upgradeDatabaseCopy(dataDir, options.log)
   try {
     for (const step of steps) {
       if (step.to <= format || step.to > known) continue
@@ -167,7 +173,7 @@ export function prepareDataFormat(
     }
   } catch (error) {
     // A first step undone takes its copy with it, and the note naming it goes.
-    upgradeDatabaseCopy(dataDir)
+    upgradeDatabaseCopy(dataDir, options.log)
     throw error
   }
   if (!found || migrated.length > 0) writeFormat(dataDir, format, options.version)

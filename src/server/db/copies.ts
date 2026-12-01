@@ -48,37 +48,84 @@ export function copyStudioDatabase(dataDir: string, relative: string): void {
 /** Where an upgrade in progress names the copy it keeps once it has finished. */
 const UPGRADE_FILENAME = 'upgrade.json'
 
+const COPY_NAME = /^studio-before-format-(\d+)\.sqlite$/u
+
 /**
  * The copy the upgrade in progress keeps: the one its first step took, as
- * `upgrade.json` names it. Null when no upgrade is in progress; a note whose
- * copy is gone (its step was undone, and its copy with it) names nothing, and
- * goes.
+ * `upgrade.json` names it. Null when no upgrade is in progress. A note that
+ * names a copy no longer there (its step was undone, and its copy with it)
+ * names nothing, and goes. A note that does not read (a power cut as it was
+ * written) is never read as "no upgrade": the oldest copy in the folder is
+ * kept instead, which is at least as old as the one the note named, the note
+ * is written again naming it, and `log` says so. Without that, a later copy
+ * would be kept and the one the build before reads deleted.
  */
-export function upgradeDatabaseCopy(dataDir: string): string | null {
-  const note = join(dataDir, DATABASE_COPIES_DIRNAME, UPGRADE_FILENAME)
-  let keep: unknown
+export function upgradeDatabaseCopy(dataDir: string, log: (message: string) => void = () => undefined): string | null {
+  const folder = join(dataDir, DATABASE_COPIES_DIRNAME)
+  const note = join(folder, UPGRADE_FILENAME)
+  let text: string
   try {
-    keep = (JSON.parse(readFileSync(note, 'utf8')) as { keep?: unknown }).keep
+    text = readFileSync(note, 'utf8')
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === 'ENOENT') return null
-    keep = null
+    text = ''
   }
-  // A bare file name in the copies folder, never a path out of it.
-  const name = typeof keep === 'string' && keep === basename(keep) ? join(DATABASE_COPIES_DIRNAME, keep) : null
-  if (name && existsSync(join(dataDir, name))) return name
-  rmSync(note, { force: true })
-  return null
+  let keep: unknown = null
+  try {
+    keep = (JSON.parse(text) as { keep?: unknown } | null)?.keep
+  } catch {
+    // Said below.
+  }
+  // A bare copy's name in the copies folder, never a path out of it.
+  if (typeof keep === 'string' && COPY_NAME.test(keep)) {
+    const name = join(DATABASE_COPIES_DIRNAME, keep)
+    if (existsSync(join(dataDir, name))) return name
+    rmSync(note, { force: true })
+    flushFolderSync(folder)
+    return null
+  }
+  const oldest = oldestDatabaseCopy(folder)
+  if (!oldest) {
+    rmSync(note, { force: true })
+    flushFolderSync(folder)
+    log(`${note} did not read, and there is no database copy to keep; it was removed.`)
+    return null
+  }
+  markUpgradeDatabaseCopy(dataDir, join(DATABASE_COPIES_DIRNAME, oldest))
+  log(
+    `${note} did not read, so the oldest database copy, ${oldest}, is kept as the way back to the build before this upgrade.`,
+  )
+  return join(DATABASE_COPIES_DIRNAME, oldest)
+}
+
+/** The lowest-numbered `studio-before-format-<n>.sqlite` in the copies folder, by name. */
+function oldestDatabaseCopy(folder: string): string | null {
+  let names: string[]
+  try {
+    names = readdirSync(folder)
+  } catch {
+    return null
+  }
+  let oldest: { name: string; format: number } | null = null
+  for (const name of names) {
+    const format = Number(COPY_NAME.exec(name)?.[1] ?? NaN)
+    if (Number.isSafeInteger(format) && (!oldest || format < oldest.format)) oldest = { name, format }
+  }
+  return oldest?.name ?? null
 }
 
 /**
  * Name `copy` (relative to the data folder) as the one this upgrade keeps,
- * durably, before the step it was taken for changes anything: a crash before
- * the upgrade finishes leaves it named for the start that finishes it.
+ * durably (its contents and its name both on the disk) before the step it
+ * was taken for changes anything: a crash or power cut before the upgrade
+ * finishes leaves it named for the start that finishes it.
  */
 export function markUpgradeDatabaseCopy(dataDir: string, copy: string): void {
   const folder = join(dataDir, DATABASE_COPIES_DIRNAME)
-  writeFileAtomicSync(join(folder, UPGRADE_FILENAME), `${JSON.stringify({ keep: basename(copy) })}\n`, { mode: 0o600 })
-  flushFolderSync(folder)
+  writeFileAtomicSync(join(folder, UPGRADE_FILENAME), `${JSON.stringify({ keep: basename(copy) })}\n`, {
+    mode: 0o600,
+    durable: true,
+  })
 }
 
 /**
@@ -100,4 +147,5 @@ export function keepOnlyDatabaseCopy(dataDir: string, keep: string): void {
   }
   flushFolderSync(folder)
   rmSync(join(folder, UPGRADE_FILENAME), { force: true })
+  flushFolderSync(folder)
 }

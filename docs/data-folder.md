@@ -63,8 +63,10 @@ pool of readers, so a slow disk delays writes without holding up the server.
   step opens the database, so it is the database exactly as the build before
   left it, and that build reads it. An upgrade a crash cuts short between
   steps names its first copy in `database-copies/upgrade.json`, so the start
-  that finishes it keeps that one. The step that makes the database (format 2)
-  has nothing to copy: the files it reads are the way back.
+  that finishes it keeps that one. A note a power cut left unreadable is never
+  read as no upgrade: the oldest copy in the folder is kept instead, and the
+  diagnostics log says so. The step that makes the database (format 2) has
+  nothing to copy: the files it reads are the way back.
 
 ## Chat history
 

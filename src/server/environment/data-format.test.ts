@@ -265,6 +265,39 @@ test("a format 5 folder brought to this build's format in one start keeps a copy
   assert.deepEqual(migrationIds(join(dir, DATABASE_COPIES_DIRNAME, 'studio-before-format-6.sqlite')), [1, 2, 3, 4])
 })
 
+test('a note naming the first copy that a power cut left unreadable keeps the oldest copy, never a later one', () => {
+  const dir = dataDir({ [DATA_FORMAT_FILENAME]: '{"format":5,"writtenBy":"5.0.0"}' })
+  prepareStudioDatabase(databaseIn(dir), MIGRATIONS_AT_FORMAT_5).close()
+  const crashed = join(dataDir(), 'crashed')
+  // Format 6 stood and the step to 7 was under way when the power went.
+  const steps = STUDIO_DATA_FORMAT_STEPS.map((step) =>
+    step.to === 7
+      ? {
+          ...step,
+          run: (at: string) => {
+            cpSync(at, crashed, { recursive: true })
+            step.run(at)
+          },
+        }
+      : step,
+  )
+  prepareDataFormat(dir, { version: '9.0.0', steps })
+  writeFileSync(join(crashed, DATABASE_COPIES_DIRNAME, 'upgrade.json'), '{"keep":"studio-befo')
+
+  const logged: string[] = []
+  const result = prepareDataFormat(crashed, {
+    version: '9.0.0',
+    steps: STUDIO_DATA_FORMAT_STEPS,
+    log: (message) => logged.push(message),
+  })
+  assert.equal(result.restored, true)
+  assert.deepEqual(result.migrated, [7, 8, 9])
+  assert.deepEqual(copies(crashed), ['studio-before-format-6.sqlite'])
+  assert.deepEqual(migrationIds(join(crashed, DATABASE_COPIES_DIRNAME, 'studio-before-format-6.sqlite')), [1, 2, 3, 4])
+  assert.equal(logged.length, 1)
+  assert.match(logged[0]!, /did not read, so the oldest database copy, studio-before-format-6\.sqlite, is kept/u)
+})
+
 test('a format 8 folder brought to format 9 keeps the copy from before format 9', () => {
   const dir = dataDir({ [DATA_FORMAT_FILENAME]: '{"format":5,"writtenBy":"5.0.0"}' })
   prepareStudioDatabase(databaseIn(dir), MIGRATIONS_AT_FORMAT_5).close()
