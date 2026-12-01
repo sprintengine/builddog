@@ -356,7 +356,6 @@ export function useListedChat({ workspaceId, agentId: remoteAgentId, chat, subag
   // the chat (its list's facts, its `/` list), never something to dial: the
   // route is what is dialled.
   const connectionId = pairedConnectionOf(route) ?? route
-  const paired = pairedConnectionOf(route) !== null
   const remoteWorkspaceId = chat.chatId
   const key = useMemo<MeshConversationKey>(
     () => ({ connectionId, workspaceId: remoteWorkspaceId, agentId: remoteAgentId }),
@@ -638,9 +637,8 @@ export function useListedChat({ workspaceId, agentId: remoteAgentId, chat, subag
         key,
         route,
         machineName,
-        // Changes read from the machine open in a paired Diff tab, which
-        // follows a pairing: another machine's are read from its folder there.
-        hostChanges: paired && capabilities.hostChanges,
+        // Changes read from the machine open in a Diff tab that follows its route.
+        hostChanges: capabilities.hostChanges,
         transport,
         binding,
         subagents: hostSubagents,
@@ -652,7 +650,6 @@ export function useListedChat({ workspaceId, agentId: remoteAgentId, chat, subag
       subagentOf,
       key,
       route,
-      paired,
       machineName,
       capabilities.hostChanges,
       transport,

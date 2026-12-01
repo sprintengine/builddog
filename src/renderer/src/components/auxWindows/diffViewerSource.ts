@@ -55,9 +55,16 @@ export function pairedChangesRoot(key: MeshConversationKey): string {
  * own pane is open in this window; the client follows again after a drop and
  * is told how the checkout stands now.
  */
-export function createPairedDiffSource(input: { key: MeshConversationKey; machineName: string }): DiffViewerSource {
+export function createPairedDiffSource(input: {
+  key: MeshConversationKey
+  machineName: string
+  /** The machine's route (an SSH machine's, a WSL distribution's); absent, the pairing of `key`. */
+  route?: string
+}): DiffViewerSource {
   const { key, machineName } = input
-  const target = pairedTarget({ id: key.connectionId, machineName })
+  const target = input.route
+    ? { route: input.route, name: machineName }
+    : pairedTarget({ id: key.connectionId, machineName })
   const services = environmentConversationTransport(target).services
   const chat = { workspaceId: key.workspaceId, agentId: key.agentId }
   const listeners = new Set<(reading: DiffSourceReading) => void>()

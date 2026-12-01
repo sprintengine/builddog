@@ -27,7 +27,7 @@ export function openPairedChanges(workspaceId: string, agentId: string): boolean
     diff: {
       focusPath: null,
       focusKind: null,
-      paired: { ...entry.key, agentId, machineName: entry.machineName },
+      paired: { ...entry.key, agentId, machineName: entry.machineName, ...(entry.route ? { route: entry.route } : {}) },
     },
   })
   return true

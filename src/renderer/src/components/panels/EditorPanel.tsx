@@ -69,6 +69,7 @@ import { ExtensionEditorView } from '../extensions/ExtensionEditorView'
 import { EditorViewPicker } from '../extensions/EditorViewPicker'
 import { gitApi } from '../../studio/git'
 import { copy as appCopy } from '../../../../shared/copy'
+import { usePaneFolder } from './agentChat/paneFolder'
 
 // The editor's three non-content states, each in its own kit idiom so a failed
 // read never renders like an empty pane (principles.md → Accessibility;
@@ -140,7 +141,8 @@ export default function EditorPanel({ workspaceId, filePath }: Props) {
   const monacoTheme = useMonacoBaseTheme()
   const codeFontFamily = useCodeFontFamily()
   const editorState = useWorkspaceStore((s) => chatViewOfWorkspace(s, workspaceId)?.editorState)
-  const folderPath = useWorkspaceStore((s) => s.workspaces.find((w) => w.id === workspaceId)?.folderPath ?? null)
+  // Its record's, or for a chat kept by its address alone, its machine's list's (`usePaneFolder`).
+  const folderPath = usePaneFolder(workspaceId).folderPath
   const setActiveFile = useWorkspaceStore((s) => s.setActiveFile)
   const openFile = useWorkspaceStore((s) => s.openFile)
   const updateFileContent = useWorkspaceStore((s) => s.updateFileContent)

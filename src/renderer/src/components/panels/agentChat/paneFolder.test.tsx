@@ -1,0 +1,119 @@
+// @vitest-environment jsdom
+import React, { act } from 'react'
+import { createRoot } from 'react-dom/client'
+import { expect, test, vi } from 'vitest'
+
+import type { PaneFolder } from './paneFolder'
+
+// The folder the panes beside a chat work in: its record's, or for another
+// machine's chat kept by its address alone, the one that machine's list says,
+// spelled as this computer asks that machine for it.
+
+const BOX = 'env-box1-0000000000000001'
+const rows = {
+  browse: {
+    workspaces: [
+      {
+        id: 'ssh-chat',
+        folderPath: '/home/dev/proj',
+        row: { worktree: { branch: 'agent/x', projectFolder: '/home/dev/proj' } },
+      },
+    ],
+  },
+}
+const source = {
+  snapshot: () => ({ rows }),
+  welcome: () => null,
+  subscribe: () => () => undefined,
+  watchOpen: () => () => undefined,
+}
+vi.mock('../../../studio/environmentChats', async (original) => ({
+  ...(await original<typeof import('../../../studio/environmentChats')>()),
+  environmentChatSourceFor: () => source,
+}))
+
+const { useWorkspaceStore } = await import('../../../store/workspaceStore')
+const { listedChatFolderOf, usePaneFolder } = await import('./paneFolder')
+
+async function paneFolderOf(workspaceId: string): Promise<PaneFolder> {
+  ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
+  let seen: PaneFolder | null = null
+  function Probe() {
+    seen = usePaneFolder(workspaceId)
+    return null
+  }
+  const root = createRoot(document.createElement('div'))
+  await act(async () => root.render(<Probe />))
+  await act(async () => root.unmount())
+  return seen!
+}
+
+test("an SSH machine's chat with no record here has its folder and worktree from that machine's list", async () => {
+  const key = `${BOX}:ssh-chat`
+  useWorkspaceStore.setState({
+    workspaces: [],
+    chatViews: [
+      {
+        key,
+        chatId: 'ssh-chat',
+        route: 'ssh:box1',
+        environmentId: BOX,
+        layoutModel: { global: {}, layout: { type: 'row', children: [] } },
+        layoutEditedAt: 0,
+      },
+    ] as never,
+    workspaceWindows: [{ id: 'primary', kind: 'primary', chats: [key], activeChat: key }] as never,
+  })
+  expect(await paneFolderOf(key)).toEqual({
+    found: true,
+    folderPath: 'ssh://box1/home/dev/proj',
+    worktree: { branch: 'agent/x', repoRoot: 'ssh://box1/home/dev/proj' },
+  })
+})
+
+test("a WSL distribution's folder is spelled as this computer reaches it, and an unknown chat has none", () => {
+  const wsl = { rows: { browse: { workspaces: [{ id: 'w', folderPath: '/mnt/c/code/repo' }] } } } as never
+  const [found, folder] = JSON.parse(listedChatFolderOf(wsl, 'wsl:Ubuntu', 'w')) as [boolean, string]
+  expect(found).toBe(true)
+  expect(folder.toLowerCase()).toBe('c:\\code\\repo')
+  expect(JSON.parse(listedChatFolderOf(wsl, 'wsl:Ubuntu', 'other'))).toEqual([false, null, null])
+})
+
+test('Files and a pane terminal of a record-less SSH chat work in its folder there', async () => {
+  const { useWorkspaceFolderStatus } = await import('../../../hooks/useWorkspaceFolderStatus')
+  const key = `${BOX}:ssh-chat`
+  let seen: string | null = null
+  function Probe() {
+    seen = useWorkspaceFolderStatus(key).folderPath
+    return null
+  }
+  const root = createRoot(document.createElement('div'))
+  await act(async () => root.render(<Probe />))
+  await act(async () => root.unmount())
+  expect(seen).toBe('ssh://box1/home/dev/proj')
+})
+
+test("a Diff tab reading another machine's changes keeps that machine's route across a restart", async () => {
+  const { normalizeWorkspacePaneState } = await import('../../../store/slices/workspacePaneSlice')
+  const pane = normalizeWorkspacePaneState({
+    open: true,
+    tabs: [
+      {
+        id: 'd1',
+        kind: 'diff',
+        diff: {
+          focusPath: null,
+          focusKind: null,
+          paired: {
+            connectionId: 'ssh:box1',
+            workspaceId: 'ssh-chat',
+            agentId: 'a1',
+            machineName: 'dev@build-box',
+            route: 'ssh:box1',
+          },
+        },
+      },
+    ],
+  })
+  expect(pane?.tabs[0]?.diff?.paired?.route).toBe('ssh:box1')
+})

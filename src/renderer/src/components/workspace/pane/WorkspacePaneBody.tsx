@@ -149,14 +149,15 @@ function PairedDiffTab({
   active: boolean
   onDiffCountChange?: (count: number | null) => void
 }) {
-  const { connectionId, workspaceId: remoteWorkspaceId, agentId, machineName } = paired
+  const { connectionId, workspaceId: remoteWorkspaceId, agentId, machineName, route } = paired
   const source = useMemo(
     () =>
       createPairedDiffSource({
         key: { connectionId, workspaceId: remoteWorkspaceId, agentId },
         machineName: machineName || 'the other machine',
+        ...(route ? { route } : {}),
       }),
-    [connectionId, remoteWorkspaceId, agentId, machineName],
+    [connectionId, remoteWorkspaceId, agentId, machineName, route],
   )
   // The step the viewer has open, kept as the local tab keeps it.
   const keptStep = tab.diff?.kept ?? null

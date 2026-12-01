@@ -1,4 +1,5 @@
 import { nanoid } from 'nanoid'
+import { parseEnvironmentRoute } from '../../../../../packages/studio-protocol/src/environment'
 import { rememberClosedPaneTab } from '../../utils/recentlyClosedTabs'
 import { BROWSER_MAX_RECENT_URLS } from '../../../../shared/browser'
 import { normalizeBrowserViewport } from '../../../../shared/browser-devices'
@@ -291,7 +292,14 @@ function normalizeDiffPaired(value: unknown): NonNullable<NonNullable<WorkspaceP
   const raw = value as Record<string, unknown>
   if (!pairedId(raw.connectionId) || !pairedId(raw.workspaceId) || !pairedId(raw.agentId)) return null
   const machineName = typeof raw.machineName === 'string' ? raw.machineName.slice(0, 200) : ''
-  return { connectionId: raw.connectionId, workspaceId: raw.workspaceId, agentId: raw.agentId, machineName }
+  const route = typeof raw.route === 'string' && parseEnvironmentRoute(raw.route) !== null ? raw.route : null
+  return {
+    connectionId: raw.connectionId,
+    workspaceId: raw.workspaceId,
+    agentId: raw.agentId,
+    machineName,
+    ...(route ? { route } : {}),
+  }
 }
 
 /**

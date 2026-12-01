@@ -5,6 +5,7 @@ import { ensureChatWorktree } from '../utils/chatWorktreeRestore'
 import { filesApi } from '../studio/files'
 import { copy } from '../../../shared/copy'
 import { usePaneReach } from '../components/panels/agentChat/paneChat'
+import { usePaneFolder } from '../components/panels/agentChat/paneFolder'
 
 type FolderCheckState = {
   path: string | null
@@ -56,9 +57,9 @@ export function useWorkspaceFolderStatus(workspaceId: string): WorkspaceFolderSt
   // reaching it says only that the machine is away, and its own record is
   // that machine's.
   const reach = usePaneReach(workspaceId)
-  const folderPath = useWorkspaceStore((s) =>
-    reach.files ? (s.workspaces.find((w) => w.id === workspaceId)?.folderPath ?? null) : null,
-  )
+  // Its record's, or for a chat kept by its address alone, its machine's list's (`usePaneFolder`).
+  const paneFolder = usePaneFolder(workspaceId)
+  const folderPath = reach.files ? paneFolder.folderPath : null
   const marksMissing = reach.machine === null
   const persistedMissing = useWorkspaceStore(
     (s) => marksMissing && (s.workspaces.find((w) => w.id === workspaceId)?.folderMissing ?? false),
