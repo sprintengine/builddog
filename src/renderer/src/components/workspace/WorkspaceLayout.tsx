@@ -1973,10 +1973,21 @@ function WorkspaceLayoutBody({
   // them then, as the first mount would have. It is the floor, not a one-shot:
   // close its last tab and its agents come back (`isEmpty`).
   const listedAgents = useListedAgentsOfChat(opensOnListedAgents ? paneChat.environment!.route : null, paneChat.chatId)
+  // A layout that held tabs this mount and was emptied by the person gets ONE
+  // tab back (the agent last in front, else the first listed), not every agent
+  // they closed; one that never held a tab is laid out with all of them.
+  const heldTabsRef = useRef(false)
+  if (!isEmpty) heldTabsRef.current = true
   useEffect(() => {
     const model = modelRef.current
     if (!model || !opensOnListedAgents || countOpenTabs(model) > 0) return
-    seedAgentTabs(workspaceId, listedAgents)
+    if (!heldTabsRef.current) {
+      seedAgentTabs(workspaceId, listedAgents)
+      return
+    }
+    const lastFocused = useWorkspaceStore.getState().focusedAgentByWorkspaceId[workspaceId]
+    const agent = listedAgents.find((candidate) => candidate.agentId === lastFocused) ?? listedAgents[0]
+    if (agent) seedAgentTabs(workspaceId, [agent])
   }, [isEmpty, listedAgents, opensOnListedAgents, workspaceId])
   // With nothing listed to open on, its floor is a door to New chat, never nothing.
   const showsListedFloorDoor = opensOnListedAgents && isEmpty && listedAgents.length === 0

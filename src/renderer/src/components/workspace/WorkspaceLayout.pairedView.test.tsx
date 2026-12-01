@@ -398,6 +398,32 @@ test("closing the last tab of another machine's chat brings its listed agent's t
   assert.equal(newChatOpened(), 0, 'no blank New chat tab over it')
 })
 
+test("closing every tab of another machine's chat brings back one, not every agent closed", async () => {
+  listed.agents = [
+    { agentId: 'agent-1', name: 'Otter' },
+    { agentId: 'agent-2', name: 'Heron' },
+  ]
+  cleanups.push(() => {
+    listed.agents = []
+  })
+  const { layerId } = await mount({
+    layoutModel: layoutOf([]),
+    remoteOrigin: origin(),
+    neverLaidOut: true,
+    recordless: true,
+  })
+  const { modelRegistry, flexlayout, React } = modules
+  assert.equal(savedTabs(layerId).length, 2, 'first opened on every listed agent')
+  for (const tab of savedTabs(layerId)) {
+    React.act(() => {
+      modelRegistry.getModel(layerId)!.doAction(flexlayout.Actions.deleteTab(tab.id))
+    })
+    await settle()
+  }
+  const back = savedTabs(layerId)
+  assert.equal(back.length, 1, `one tab back: ${JSON.stringify(back)}`)
+})
+
 test('a local workspace still lands on New chat when it is empty', async () => {
   const { newChatOpened } = await mount({ layoutModel: layoutOf([]), remoteOrigin: null })
 
