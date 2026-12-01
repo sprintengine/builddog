@@ -509,3 +509,34 @@ test('closing the diff window closes the Diff tab; the window cannot send it to 
   )
   assert.equal(after?.activeTabId, 'files')
 })
+
+test("a pane popped out of another machine's chat, held by its address alone, is pushed its tabs", async () => {
+  const useWorkspaceStore = await store()
+  const key = 'env-box1-0000000000000001:far-chat'
+  useWorkspaceStore.setState({
+    workspaces: [],
+    chatViews: [
+      {
+        key,
+        chatId: 'far-chat',
+        route: 'ssh:box1',
+        environmentId: 'env-box1-0000000000000001',
+        layoutModel: { global: {}, layout: { type: 'row', children: [] } },
+        layoutEditedAt: 0,
+        paneState: structuredClone(TABS),
+      },
+    ] as never,
+    workspaceWindows: [{ id: 'primary', kind: 'primary', chats: [key], activeChat: key }] as never,
+  })
+  await mountHost(new Set([key]))
+  const { popOutPaneTabs } = await import('./panePopOutHost')
+  let ok = false
+  await act(async () => {
+    ok = await popOutPaneTabs(key, ['git'])
+  })
+  assert.equal(ok, true)
+  const popOutId = opened.at(-1)!.popOutId
+  const last = pushes.filter((push) => push.popOutId === popOutId).at(-1)
+  assert.ok(last, 'its tabs went to the window')
+  assert.deepEqual(last.state.tabs, [{ id: 'git', kind: 'git' }])
+})
