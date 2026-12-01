@@ -182,8 +182,12 @@ agents move into a new chat of this computer in the same folder, named
 the distribution's chat's view. The pull requests they opened (with their
 watches and untold news), their held messages and their usage-limit resumes
 move with them. The distribution's record keeps those agents too; its server
-runs no terminals, so they do nothing there. A pull request a planned
-hand-over had already taken from a chat that stays here comes back to it. A
+runs no terminals, so they do nothing there. What a planned hand-over had
+already taken from a chat that stays here (or from a split's terminal
+agents) comes back to it: its pull requests, its scheduled messages and held
+words, with their pictures and files (copied back into
+`held-message-pictures/handed-back-at-format-10/`), and its usage-limit
+resumes. A
 WSL chat from before its distribution held its chats, which now goes to the
 distribution, takes its view there with it.
 
@@ -290,7 +294,14 @@ the records the step deleted, as they were, and nothing on a distribution
 changed. One thing outside the database is not put back: the hand-over
 journal (`environment-migration.json`) keeps the change the step made to it,
 taking a WSL terminal chat it kept here (and what was planned with it) off a
-planned hand-over.
+planned hand-over. So what the step gave back to such a chat (a pull
+request, a scheduled message or held words, a usage-limit resume) is in
+neither place after going back: the restored database is from before it
+came back, and the journal no longer plans it. Its copy is still in the
+hand-over's folder (`environment-migration/pending/` until that hand-over is
+done, then `environment-migration/delivered/`), for putting back by hand,
+and a message's pictures and files stay in
+`held-message-pictures/handed-back-at-format-10/`.
 
 A desktop also updates the BuildDog server on each SSH machine and WSL
 distribution it reaches, and that server upgrades its own data folder. Going
