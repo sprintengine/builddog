@@ -759,7 +759,7 @@ test("a pull request a split's terminal agent had planned for its distribution c
     const untold = createPullRequestUntoldWakes()
     untold.load(url, row.untold)
     assert.deepEqual(untold.chats(), [{ workspaceId: splitTerminalsId('orig-mixed'), agentId: 'wt-a' }])
-    void before
+    assert.ok(row.openedAt >= before, 'it sorts as put back now, not as the oldest')
   } finally {
     connection.close()
   }

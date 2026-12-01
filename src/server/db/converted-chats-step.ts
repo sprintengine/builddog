@@ -289,6 +289,8 @@ export function planConvertedChats(input: ConvertedChatsInput): ConvertedChatsPl
         url: body.url,
         state: 'open',
         title: typeof body.title === 'string' ? body.title : '',
+        // When it was put back: it sorts among the chat's newest, not as the oldest.
+        openedAt: input.now ?? 0,
         openedByWorkspaceId: options.to,
         ...(typeof body.agentId === 'string' ? { openedByAgentId: body.agentId } : {}),
         ...(body.watched === true ? { watch: { startedAt: input.now ?? 0 } } : {}),
