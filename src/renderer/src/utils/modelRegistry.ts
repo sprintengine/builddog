@@ -258,6 +258,24 @@ export function revealAgentTabOnMount(workspaceId: string, agentId: string, name
   pendingAgentReveals.set(viewKey ?? workspaceId, { agentId, name, at: now })
 }
 
+/**
+ * A place re-keyed views (`chat_view.placed`): a reveal latched under a waiting
+ * key moves to the address it became, whether its view was kept there or merged
+ * into the one kept.
+ */
+export function renamePendingAgentReveals(
+  becomes: Readonly<Record<string, { address: string; kept?: boolean }>>,
+): void {
+  for (const [from, to] of Object.entries(becomes)) {
+    const reveal = pendingAgentReveals.get(from)
+    if (!reveal || from === to.address) continue
+    pendingAgentReveals.delete(from)
+    // The kept view's own reveal wins over a merged one's.
+    if (pendingAgentReveals.has(to.address) && to.kept === false) continue
+    pendingAgentReveals.set(to.address, reveal)
+  }
+}
+
 /** How many reveals wait for a layer to mount (for tests). */
 export function pendingAgentRevealCount(): number {
   return pendingAgentReveals.size

@@ -7,6 +7,7 @@ import {
   consumePendingAgentFlash,
   pendingAgentRevealCount,
   registerModel,
+  renamePendingAgentReveals,
   revealAgentTabOnMount,
   unregisterModel,
 } from './modelRegistry'
@@ -66,5 +67,24 @@ test('a reveal for a layer that never mounts is dropped, not kept', () => {
     assert.deepEqual(agentTabs(model), [])
   } finally {
     unregisterModel('other-layer')
+  }
+})
+
+test('a reveal latched under a waiting key lands after the view is placed at its address before mounting', () => {
+  const waiting = 'waiting:tailnet:desk-b|c-2'
+  const loser = 'waiting:ssh:box1|c-2'
+  const address = 'env-desk-b-00000000000001:c-2'
+  revealAgentTabOnMount(waiting, 'agent-1', 'Otter', waiting)
+  revealAgentTabOnMount(loser, 'agent-9', 'Wren', loser)
+  // The route answered: one view kept at the address, the other merged into it.
+  renamePendingAgentReveals({ [waiting]: { address, kept: true }, [loser]: { address, kept: false } })
+  const model = emptyModel()
+  registerModel(address, model)
+  try {
+    consumePendingAgentFlash(address, address)
+    assert.deepEqual(agentTabs(model), ['agent-1'], "the kept view's reveal reaches the placed view")
+    assert.equal(pendingAgentRevealCount(), 0)
+  } finally {
+    unregisterModel(address)
   }
 })

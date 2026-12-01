@@ -20,7 +20,7 @@ import {
   windowLeftEmpty,
   type WindowChatView,
 } from './windowChatViews'
-import { revealAgentTabOnMount } from '../utils/modelRegistry'
+import { renamePendingAgentReveals, revealAgentTabOnMount } from '../utils/modelRegistry'
 import type {
   Workspace,
   WorkspaceBacklogState,
@@ -1748,6 +1748,7 @@ function initWorkspaceSyncClient(): void {
       // registry has not answered with yet) was not emptied by it, and stays.
       const windowId = getCurrentWorkspaceWindowIdForSlice()
       const heldChats = !windowLeftEmpty(useWorkspaceStore.getState(), windowId)
+      renamePendingAgentReveals(apply.becomes)
       applyImportedSyncEvent(() => useWorkspaceStore.getState().applyChatViewsPlacedEvent(apply))
       if (heldChats) closeWindowIfLeftEmpty(windowId)
     },
