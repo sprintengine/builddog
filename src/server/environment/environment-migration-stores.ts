@@ -86,8 +86,15 @@ export function studioMigrationStores(stores: {
   /** This desktop's saved approvals, and the way one is let go. */
   approvalRules?: Pick<ConversationApprovalRuleStore, 'list' | 'revoke'>
 }): EnvironmentMigrationStores {
+  // What the last collect found through each waiting record's body (its chats'
+  // histories, its folders' approvals), by the record: the body is the only
+  // way back to them, so it is let go of only once they are planned too.
+  let foundThrough = new Map<string, Set<string>>()
+  const keyOf = (record: Pick<MigratingRecord, 'kind' | 'id'>) => `${record.kind}\u0000${record.id}`
   return {
     async collect() {
+      const through = new Map<string, Set<string>>()
+      foundThrough = through
       const found: MigratingRecord[] = []
       // The chats another environment holds, by the route they went to.
       const routeOfWorkspace = new Map<string, string>()
@@ -95,8 +102,18 @@ export function studioMigrationStores(stores: {
         const kind = parseEnvironmentRoute(chat.route)?.kind
         if (!chat.here && (kind === 'ssh' || kind === 'wsl')) routeOfWorkspace.set(chat.oldId, chat.route)
       }
-      // The folders a WSL workspace's chats work in, by route.
+      // The folders a WSL workspace's chats work in, by route, and the records waiting by each.
       const rootsOf = new Map<string, string>()
+      const recordsOfRoot = new Map<string, string[]>()
+      const rooted = (root: string, route: string, oldId: string) => {
+        rootsOf.set(root, route)
+        recordsOfRoot.set(root, [...(recordsOfRoot.get(root) ?? []), oldId])
+      }
+      const dependsOn = (oldId: string, record: Pick<MigratingRecord, 'kind' | 'id'>) => {
+        const keys = through.get(oldId) ?? new Set<string>()
+        keys.add(keyOf(record))
+        through.set(oldId, keys)
+      }
       for (const { oldId, route, body } of stores.convertedChats.waitingBodies()) {
         found.push({ route, kind: 'workspace', id: oldId, body })
         // A WSL workspace's chats ran through `wsl.exe` on this desktop, which
@@ -111,7 +128,7 @@ export function studioMigrationStores(stores: {
         for (const [agentId, agent] of Object.entries(agents)) {
           const workspaceRoot = conversationWorkingRoot(agent, folderPath)
           if (!workspaceRoot) continue
-          rootsOf.set(workspaceRoot, route)
+          rooted(workspaceRoot, route, oldId)
           if (!agent.conversation || !stores.chatSources) continue
           const files = await stores.chatSources({
             distro: distro.distro,
@@ -119,7 +136,7 @@ export function studioMigrationStores(stores: {
             workspaceId: oldId,
             agentId,
           })
-          if (files.length)
+          if (files.length) {
             found.push({
               route,
               kind: 'chat',
@@ -127,15 +144,19 @@ export function studioMigrationStores(stores: {
               body: { workspaceId: oldId, agentId, workspaceRoot },
               chatFiles: files,
             })
+            dependsOn(oldId, { kind: 'chat', id: `${oldId}:${agentId}` })
+          }
         }
-        if (folderPath) rootsOf.set(folderPath, route)
+        if (folderPath) rooted(folderPath, route, oldId)
       }
       // The approvals saved for the folders those chats work in. (A share's
       // folder a chat on This PC works in keeps its own: decision R88.)
       for (const rule of (await stores.approvalRules?.list()) ?? []) {
         const route = rootsOf.get(rule.workspaceRoot)
-        if (route)
-          found.push({ route, kind: 'approval-rule', id: rule.id, body: rule as unknown as Record<string, unknown> })
+        if (!route) continue
+        found.push({ route, kind: 'approval-rule', id: rule.id, body: rule as unknown as Record<string, unknown> })
+        for (const oldId of recordsOfRoot.get(rule.workspaceRoot) ?? [])
+          dependsOn(oldId, { kind: 'approval-rule', id: rule.id })
       }
       await stores.scheduledAgents.loaded()
       for (const agent of stores.scheduledAgents.list()) {
@@ -220,11 +241,16 @@ export function studioMigrationStores(stores: {
     },
     async release(records) {
       const urls: string[] = []
+      const taken = new Set(records.map(keyOf))
       for (const record of records) {
         switch (record.kind) {
           case 'workspace':
-            // Its copy waits in the hand-over's journal now; nothing here keeps it.
-            await stores.convertedChats.letGo(record.id)
+            // Its copy waits in the hand-over's journal now; nothing here
+            // keeps it, once what was found through it waits there too. One
+            // not planned this time (a history that could not be read) is
+            // found through it again next time.
+            if ([...(foundThrough.get(record.id) ?? [])].every((key) => taken.has(key)))
+              await stores.convertedChats.letGo(record.id)
             break
           case 'chat':
             // Its files stay where they are, never written again: the

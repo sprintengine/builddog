@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import { test } from 'vitest'
 
 import { openTestDatabase } from '../../../tests/studio-database'
@@ -74,4 +75,65 @@ test("the hand-over hands a former SSH chat's pull request row and held message 
     ],
     "a WSL terminal chat that is this computer's keeps its own",
   )
+})
+
+test("a chat's history that could not be read when its record was planned is read and planned the next time", async () => {
+  const { mkdtempSync, writeFileSync } = await import('node:fs')
+  const { tmpdir } = await import('node:os')
+  const { join } = await import('node:path')
+  const { createEnvironmentMigration } = await import('./environment-migration')
+  const { machineSpellingOf } = await import('../../shared/machine-spelling')
+  const database = openTestDatabase()
+  const body = {
+    id: 'wsl-1',
+    name: 'repo',
+    folderPath: 'C:\\code\\repo',
+    hostId: 'wsl:Ubuntu',
+    agents: { a1: { conversation: { providerId: 'mock-provider' } } },
+  }
+  await database.run(
+    'INSERT INTO converted_chats (old_id, route, chat_id, address, here, body) VALUES (?, ?, ?, ?, ?, ?)',
+    ['wsl-1', 'wsl:Ubuntu', 'wsl-1', null, 0, JSON.stringify(body)],
+  )
+  const sources = mkdtempSync(join(tmpdir(), 'converted-history-'))
+  const transcript = join(sources, 'a1.jsonl')
+  const chats = createConvertedChatsStore(database)
+  const stores = studioMigrationStores({
+    convertedChats: chats,
+    scheduledAgents: { loaded: async () => undefined, list: () => [], remove: async () => undefined } as never,
+    scheduledMessages: {
+      state: () => ({ messages: [] }),
+      carriedOf: () => null,
+      loaded: async () => undefined,
+    } as never,
+    usageLimitResumes: { state: () => ({ notices: [] }) } as never,
+    pullRequests: { whenLoaded: async () => undefined, handingOver: () => [] } as never,
+    // The transcript is not there to read the first time (a transient failure).
+    chatSources: async () => [{ place: 'store', path: 'a1.jsonl', source: transcript }],
+  })
+  const dataDir = mkdtempSync(join(tmpdir(), 'converted-handover-'))
+  const migration = createEnvironmentMigration({
+    dataDir,
+    stores,
+    clients: {
+      clientFor: async () => ({ ok: false, code: 'unavailable', message: 'away' }),
+      onConnected: () => () => undefined,
+    },
+    spellingOf: () => machineSpellingOf('wsl:Ubuntu'),
+  })
+  const planned = () =>
+    (
+      JSON.parse(readFileSync(join(dataDir, 'environment-migration.json'), 'utf8')) as {
+        environments: Record<string, { records: Array<{ kind: string; id: string }> }>
+      }
+    ).environments['wsl:Ubuntu']!.records.map((record) => `${record.kind} ${record.id}`)
+
+  await migration.plan()
+  assert.deepEqual(planned(), ['workspace wsl-1'])
+  assert.equal(chats.waitingBodies().length, 1, 'the record is kept until its history is planned too')
+
+  writeFileSync(transcript, '{"line":1}\n')
+  await migration.plan()
+  assert.deepEqual(planned(), ['workspace wsl-1', 'chat wsl-1:a1'])
+  assert.deepEqual(chats.waitingBodies(), [], 'and let go of once it is')
 })
