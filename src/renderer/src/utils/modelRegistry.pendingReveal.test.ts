@@ -3,14 +3,8 @@ import assert from 'node:assert/strict'
 import { Model, TabNode, type IJsonModel } from 'flexlayout-react'
 import { afterEach, test, vi } from 'vitest'
 
-import {
-  consumePendingAgentFlash,
-  pendingAgentRevealCount,
-  registerModel,
-  renamePendingAgentReveals,
-  revealAgentTabOnMount,
-  unregisterModel,
-} from './modelRegistry'
+import { consumePendingAgentFlash, registerModel, revealAgentTabOnMount, unregisterModel } from './modelRegistry'
+import { pendingAgentRevealCount, renamePendingAgentReveals } from './pendingAgentReveals'
 
 // A reveal asked for a layer before it mounts waits for its model. Another
 // machine's chat is a layer by its view's key until this desktop's copy of it

@@ -20,7 +20,7 @@ import {
   windowLeftEmpty,
   type WindowChatView,
 } from './windowChatViews'
-import { renamePendingAgentReveals, revealAgentTabOnMount } from '../utils/modelRegistry'
+import { renamePendingAgentReveals, requestAgentReveal } from '../utils/pendingAgentReveals'
 import type {
   Workspace,
   WorkspaceBacklogState,
@@ -1765,7 +1765,7 @@ function initWorkspaceSyncClient(): void {
         const state = useWorkspaceStore.getState()
         const view = state.chatViews.find((candidate) => candidate.key === apply.view.key)
         const layer = layerIdOfChatView(state, view)
-        if (layer) revealAgentTabOnMount(layer, apply.revealAgent.agentId, apply.revealAgent.name, apply.view.key)
+        if (layer) requestAgentReveal(layer, apply.revealAgent.agentId, apply.revealAgent.name, apply.view.key)
       }
     },
     // A detached window whose last chat closed closes, as after a place.

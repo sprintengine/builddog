@@ -1,5 +1,6 @@
 import { Actions, DockLocation, Model, TabNode, TabSetNode, type IJsonModel } from 'flexlayout-react'
 import { basename, isPathOrChild, pathSeparatorFor } from './paths'
+import { requestAgentReveal, setAgentRevealApplier, takeAgentReveal } from './pendingAgentReveals'
 import {
   isMeshConversationPane,
   parseMeshConversationSessionId,
@@ -234,62 +235,26 @@ export function flashAgentTab(workspaceId: string, agentId: string): boolean {
 
 // Drain and apply a pending flash for a workspace whose Model just registered.
 // Called once on WorkspaceLayout mount.
-const pendingAgentReveals = new Map<string, { agentId: string; name: string; at: number }>()
-/** A reveal latched for a layer that never mounts (closed, moved away) is dropped after this. */
-const PENDING_REVEAL_TTL_MS = 60_000
-
 /**
  * Bring an agent's tab to the front of a layer, added when the layout has
  * none, whether or not a record here keeps the agent (another machine's chat,
- * opened by its address). A layer not mounted yet (a view that just landed)
- * gets it when it mounts (`consumePendingAgentFlash`). It is latched by the
- * chat's view key when given: a layer can be renamed before it mounts (another
- * machine's chat is a layer by its view's key until this desktop's copy of it
- * arrives, then by the copy's id), and the view key names it either way.
+ * opened by its address). A layer not mounted yet gets it when it mounts
+ * (`pendingAgentReveals.ts`, applied by `consumePendingAgentFlash`).
  */
 export function revealAgentTabOnMount(workspaceId: string, agentId: string, name: string, viewKey?: string): void {
-  if (focusOrAddAgentTab(workspaceId, agentId, name)) {
-    flashAgentTab(workspaceId, agentId)
-    return
-  }
-  const now = Date.now()
-  for (const [key, reveal] of pendingAgentReveals)
-    if (now - reveal.at > PENDING_REVEAL_TTL_MS) pendingAgentReveals.delete(key)
-  pendingAgentReveals.set(viewKey ?? workspaceId, { agentId, name, at: now })
+  requestAgentReveal(workspaceId, agentId, name, viewKey)
 }
 
-/**
- * A place re-keyed views (`chat_view.placed`): a reveal latched under a waiting
- * key moves to the address it became, whether its view was kept there or merged
- * into the one kept.
- */
-export function renamePendingAgentReveals(
-  becomes: Readonly<Record<string, { address: string; kept?: boolean }>>,
-): void {
-  for (const [from, to] of Object.entries(becomes)) {
-    const reveal = pendingAgentReveals.get(from)
-    if (!reveal || from === to.address) continue
-    pendingAgentReveals.delete(from)
-    // The kept view's own reveal wins over a merged one's.
-    if (pendingAgentReveals.has(to.address) && to.kept === false) continue
-    pendingAgentReveals.set(to.address, reveal)
-  }
-}
-
-/** How many reveals wait for a layer to mount (for tests). */
-export function pendingAgentRevealCount(): number {
-  return pendingAgentReveals.size
-}
+setAgentRevealApplier((layerId, agentId, name) => {
+  if (!focusOrAddAgentTab(layerId, agentId, name)) return false
+  flashAgentTab(layerId, agentId)
+  return true
+})
 
 /** Apply what waited for this layer's model: a reveal latched by its id or its view's key, and a flash. */
 export function consumePendingAgentFlash(workspaceId: string, viewKey?: string): void {
-  for (const key of viewKey ? [workspaceId, viewKey] : [workspaceId]) {
-    const reveal = pendingAgentReveals.get(key)
-    if (!reveal) continue
-    pendingAgentReveals.delete(key)
-    if (Date.now() - reveal.at > PENDING_REVEAL_TTL_MS) continue
-    if (focusOrAddAgentTab(workspaceId, reveal.agentId, reveal.name)) flashAgentTab(workspaceId, reveal.agentId)
-  }
+  const reveal = takeAgentReveal(workspaceId, viewKey)
+  if (reveal && focusOrAddAgentTab(workspaceId, reveal.agentId, reveal.name)) flashAgentTab(workspaceId, reveal.agentId)
   const agentId = pendingAgentFlashes.get(workspaceId)
   if (agentId === undefined) return
   pendingAgentFlashes.delete(workspaceId)
