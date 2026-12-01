@@ -531,3 +531,45 @@ test('a WSL record from before the hand-over takes its view to the distribution,
     'waiting:wsl:Debian|orig-unheard',
   ])
 })
+
+test("a split moves its terminal agents' tabs into the new chat's view, and leaves the distribution's view the rest", () => {
+  const tab = (agentId: string) => ({ type: 'tab', id: `t-${agentId}`, component: 'agent', config: { agentId } })
+  const files = { type: 'tab', id: 'files', component: 'files' }
+  const arranged = {
+    ...view('mixed', 'wsl:Ubuntu', WSL),
+    layoutModel: {
+      global: { tabEnableClose: true },
+      borders: [],
+      layout: {
+        type: 'row',
+        children: [
+          { type: 'tabset', selected: 2, children: [tab('wc-a'), files, tab('wt-a')] },
+          { type: 'tabset', selected: 0, children: [tab('wt-b')] },
+        ],
+      },
+    },
+  }
+  const plan = planOf(
+    [
+      record('mixed', {
+        environment: ubuntu,
+        hostId: 'wsl:Ubuntu',
+        agents: { 'wc-a': chatAgent, 'wt-a': terminalAgent, 'wt-b': { ...terminalAgent, id: 'wt-b' } },
+      }),
+    ],
+    [[addr(WSL, 'mixed'), arranged]],
+  )
+  const changed = new Map(plan.viewsChanged.map((each) => [each.id, JSON.parse(each.body) as Record<string, unknown>]))
+  // The distribution's chat keeps its own tabs and the rest of its arrangement.
+  assert.deepEqual(changed.get(addr(WSL, 'mixed'))!.layoutModel, {
+    global: { tabEnableClose: true },
+    borders: [],
+    layout: { type: 'row', children: [{ type: 'tabset', selected: 1, children: [tab('wc-a'), files] }] },
+  })
+  const terminals = plan.viewsWritten.find((each) => each.id === addr(OWN, splitTerminalsId('mixed')))!
+  assert.deepEqual((JSON.parse(terminals.body) as { layoutModel: unknown }).layoutModel, {
+    global: {},
+    borders: [],
+    layout: { type: 'row', children: [{ type: 'tabset', selected: 0, children: [tab('wt-a'), tab('wt-b')] }] },
+  })
+})

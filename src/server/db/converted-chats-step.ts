@@ -102,9 +102,10 @@ export type ConvertedChatsPlan = {
   changed: Array<{ id: string; from: string; to: string }>
   /** Records made (a mixed chat's terminals). */
   made: Array<{ id: string; position: number; body: string }>
-  /** Views whose key goes, and views written (new, or under a new key). */
+  /** Views whose key goes, views written (new, or under a new key), and views changed where they are. */
   viewsDeleted: string[]
   viewsWritten: Array<{ id: string; position: number; body: string }>
+  viewsChanged: Array<{ id: string; body: string }>
   head: Record<string, unknown> | null
   /** The journal to write, or null to leave it as it is. */
   journal: Journal | null
@@ -135,6 +136,43 @@ const isTerminalAgent = (agent: unknown): boolean =>
   isObject(agent) && (agent.runtimeKind === undefined || agent.runtimeKind === 'terminal')
 
 const waitingKey = (route: string | null, chatId: string) => `waiting:${route ?? ''}|${chatId}`
+
+/**
+ * A layout without the tabs of the agents `moved`, and those tabs, in order. A
+ * tab set left empty goes, and one whose selected tab went selects the one
+ * before it.
+ */
+function layoutWithout(layout: unknown, moved: ReadonlySet<string>): { kept: unknown; taken: unknown[] } {
+  const taken: unknown[] = []
+  const isMoved = (node: unknown) =>
+    isObject(node) &&
+    node.type === 'tab' &&
+    node.component === 'agent' &&
+    isObject(node.config) &&
+    typeof node.config.agentId === 'string' &&
+    moved.has(node.config.agentId)
+  const walk = (node: unknown): unknown => {
+    if (!isObject(node) || !Array.isArray(node.children)) return node
+    const children: unknown[] = []
+    for (const child of node.children) {
+      if (isMoved(child)) {
+        taken.push(child)
+        continue
+      }
+      const next = walk(child)
+      if (isObject(next) && next.type === 'tabset' && Array.isArray(next.children) && next.children.length === 0)
+        continue
+      children.push(next)
+    }
+    const selected =
+      typeof node.selected === 'number' ? Math.max(0, Math.min(node.selected, children.length - 1)) : undefined
+    return { ...node, children, ...(selected !== undefined ? { selected } : {}) }
+  }
+  if (!isObject(layout)) return { kept: layout, taken }
+  const kept: Record<string, unknown> = { ...layout, layout: walk(layout.layout) }
+  if (Array.isArray(layout.borders)) kept.borders = layout.borders.map((border) => walk(border))
+  return { kept, taken }
+}
 
 /** The id a mixed chat's terminals move to. Stable, so a plan made twice makes the same chat. */
 export const splitTerminalsId = (id: string) => `${id}-terminals`
@@ -182,20 +220,21 @@ export function planConvertedChats(input: ConvertedChatsInput): ConvertedChatsPl
   }
 
   // View moves, applied to the views and windows below: key → new key and body.
-  const viewRows = new Map(
-    input.views.flatMap((row) => {
-      try {
-        const body: unknown = JSON.parse(row.body)
-        return isObject(body) ? [[row.id, { position: row.position, body }] as const] : []
-      } catch {
-        return []
-      }
-    }),
-  )
+  const viewRows = new Map<string, { position: number; body: Record<string, unknown> }>()
+  for (const row of input.views) {
+    try {
+      const body: unknown = JSON.parse(row.body)
+      if (isObject(body)) viewRows.set(row.id, { position: row.position, body })
+    } catch {
+      // A view that does not read is left as it is.
+    }
+  }
   const rekeys = new Map<string, { key: string; body: Record<string, unknown> }>()
   const viewOf = (route: string, chatId: string): string[] =>
     [...viewRows].filter(([, row]) => row.body.route === route && row.body.chatId === chatId).map(([key]) => key)
   const besides: Array<{ after: string[]; key: string; body: Record<string, unknown> }> = []
+  // Views whose layout a split changed, by key.
+  const edited = new Set<string>()
 
   let nextPosition = Math.max(-1, ...input.rows.map((row) => row.position)) + 1
 
@@ -299,6 +338,32 @@ export function planConvertedChats(input: ConvertedChatsInput): ConvertedChatsPl
         }),
       })
       body = { ...raw, agents: left }
+      // Its terminal agents' tabs go with them: out of this desktop's view of
+      // the distribution's chat, into the new chat's.
+      const moving = new Set(terminals)
+      const taken: unknown[] = []
+      for (const key of new Set([
+        ...viewOf(route, id),
+        waitingKey(route, id),
+        ...(addressOn(route, id) ? [addressOn(route, id)!] : []),
+        ...(!environment && addressOn(null, id) ? [addressOn(null, id)!] : []),
+      ])) {
+        const held = viewRows.get(key)
+        if (!held) continue
+        const split = layoutWithout(held.body.layoutModel, moving)
+        if (split.taken.length === 0) continue
+        held.body = { ...held.body, layoutModel: split.kept }
+        edited.add(key)
+        if (taken.length === 0) taken.push(...split.taken)
+      }
+      const terminalsLayout =
+        taken.length > 0
+          ? {
+              global: {},
+              borders: [],
+              layout: { type: 'row', children: [{ type: 'tabset', selected: 0, children: taken }] },
+            }
+          : EMPTY_LAYOUT
       const address = addressOn(null, newId)
       if (address)
         besides.push({
@@ -314,7 +379,7 @@ export function planConvertedChats(input: ConvertedChatsInput): ConvertedChatsPl
             chatId: newId,
             route: null,
             environmentId: input.ownEnvironmentId(),
-            layoutModel: EMPTY_LAYOUT,
+            layoutModel: terminalsLayout,
             layoutEditedAt: 0,
           },
         })
@@ -406,8 +471,13 @@ export function planConvertedChats(input: ConvertedChatsInput): ConvertedChatsPl
     if (besideInWindow.has(beside.key))
       viewsWritten.push({ id: beside.key, position: ++lastPosition, body: JSON.stringify(beside.body) })
 
+  // A view a split changed that keeps its key is written where it is.
+  const viewsChanged = [...edited]
+    .filter((key) => !rekeys.has(key))
+    .map((key) => ({ id: key, body: JSON.stringify(viewRows.get(key)!.body) }))
+
   if (!journalChanged) journal = null
-  return { converted, deleted, changed, made, viewsDeleted, viewsWritten, head, journal, report }
+  return { converted, deleted, changed, made, viewsDeleted, viewsWritten, viewsChanged, head, journal, report }
 }
 
 /** The ids `environments.json` said each route answered as; none when it does not read. This step's own copy. */
@@ -487,6 +557,8 @@ export function convertChats(
         record.body,
       ])
     for (const key of plan.viewsDeleted) connection.run('DELETE FROM chat_views WHERE id = ?', [key])
+    for (const view of plan.viewsChanged)
+      connection.run('UPDATE chat_views SET body = ? WHERE id = ?', [view.body, view.id])
     for (const view of plan.viewsWritten)
       connection.run('INSERT OR IGNORE INTO chat_views (id, position, body) VALUES (?, ?, ?)', [
         view.id,
