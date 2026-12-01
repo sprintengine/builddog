@@ -168,7 +168,10 @@ history in one project and the chat in another.
 Once per start, in the background, the server removes what nothing in its data
 folder points at any more: picture folders of first messages no row names,
 terminal snapshots a stop left half-written more than an hour ago, and the
-chat histories written out for a hand-over in an earlier run. It never looks
+chat histories written out for a hand-over in an earlier run. A history a
+planned hand-over still has to send is not among them: it moves into that
+hand-over's own folder (`environment-migration/pending/`) when it is planned,
+and stays there until the machine has taken it. It never looks
 in the project stores in the home folder: those are shared with every other
 data folder on the machine.
 

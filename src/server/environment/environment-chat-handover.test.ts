@@ -18,7 +18,8 @@ import type { EnvironmentClients } from '../../shared/environment-clients'
 import { machineSpellingOf } from '../../shared/machine-spelling'
 import { machineStudioClient } from '../../shared/machine-studio-client'
 import { createEnvironmentAdoption, type EnvironmentAdoptionStores } from './environment-adoption'
-import { chatSourceFiles } from './environment-chat-sources'
+import { chatSourceFiles, HANDOVER_EXPORTS_DIRNAME } from './environment-chat-sources'
+import { setHandoverExportsAside, sweepDataFolder } from '../core/data-folder-sweep'
 import { createEnvironmentMigration } from './environment-migration'
 import { studioMigrationStores } from './environment-migration-stores'
 
@@ -173,8 +174,17 @@ test('a chat is written out for a hand-over a page of rows at a time, whole and 
   )
 })
 
+/** A chat's history written out for a hand-over, where `chatSourceFiles` writes it. */
+function exportOf(desktopDir: string, transcript: Buffer): string {
+  const out = join(desktopDir, HANDOVER_EXPORTS_DIRNAME, 'ws-1', 'a1')
+  rmSync(out, { recursive: true, force: true })
+  mkdirSync(out, { recursive: true })
+  writeFileSync(join(out, 'a1.jsonl'), transcript)
+  return join(out, 'a1.jsonl')
+}
+
 /** This desktop with one WSL workspace, its chat and a saved approval, and the distribution's real adoption. */
-function handOverRig() {
+function handOverRig(options: { exported?: boolean; refuseChats?: () => boolean } = {}) {
   process.env.SPRINTENGINE_STORE_HOME = temp('chat-handover-home-')
   const desktopDir = temp('chat-handover-desktop-')
   const machineDir = temp('chat-handover-machine-')
@@ -269,11 +279,21 @@ function handOverRig() {
           ]),
         )
         if ((params.records as unknown[]).length === 0) partsCalls++
-        return adoption.adopt({
+        // A machine that takes the workspace but not, for now, its chat.
+        const records = params.records as Array<{ kind: string; id: string }>
+        const later = options.refuseChats?.() ? records.filter((record) => record.kind === 'chat') : []
+        const answer = await adoption.adopt({
           migrationId: String(params.migrationId),
-          records: params.records as never,
+          records: records.filter((record) => !later.includes(record)) as never,
           files,
         })
+        return {
+          ...answer,
+          refused: [
+            ...(answer.refused ?? []),
+            ...later.map(({ kind, id }) => ({ kind, id, reason: 'Its folder is busy; try again.' })),
+          ],
+        }
       }
       throw new Error(`not served: ${method}`)
     },
@@ -284,30 +304,37 @@ function handOverRig() {
     onConnected: () => () => undefined,
   }
 
-  const migration = createEnvironmentMigration({
-    dataDir: desktopDir,
-    clients,
-    spellingOf: () => spelling,
-    stores: studioMigrationStores({
-      workspaceRegistry: { getRecords: () => [record] as never },
-      scheduledAgents: { loaded: async () => undefined, list: () => [], remove: async () => undefined } as never,
-      scheduledMessages: {
-        state: () => ({ messages: [] }),
-        carriedOf: () => null,
-        update: () => undefined,
-        loaded: async () => undefined,
-      } as never,
-      usageLimitResumes: { state: () => ({ notices: [] }), update: () => undefined } as never,
-      pullRequests: { whenLoaded: async () => undefined, handingOver: () => [], letGo: () => undefined } as never,
-      chatSources: async () => [
-        { place: 'store', path: 'a1.jsonl', source: join(sourceDir, 'a1.jsonl') },
-        { place: 'attachments', path: `${'b'.repeat(32)}/shot.png`, source: join(sourceDir, 'shot.png') },
-      ],
-      approvalRules: desktopRules,
-    }),
-  })
+  // This desktop's hand-over as each start makes it, on the same data folder.
+  const start = () =>
+    createEnvironmentMigration({
+      dataDir: desktopDir,
+      clients,
+      spellingOf: () => spelling,
+      stores: studioMigrationStores({
+        workspaceRegistry: { getRecords: () => [record] as never },
+        scheduledAgents: { loaded: async () => undefined, list: () => [], remove: async () => undefined } as never,
+        scheduledMessages: {
+          state: () => ({ messages: [] }),
+          carriedOf: () => null,
+          update: () => undefined,
+          loaded: async () => undefined,
+        } as never,
+        usageLimitResumes: { state: () => ({ notices: [] }), update: () => undefined } as never,
+        pullRequests: { whenLoaded: async () => undefined, handingOver: () => [], letGo: () => undefined } as never,
+        chatSources: async () => [
+          options.exported
+            ? // Its history written out of this desktop's database, as `chatSourceFiles` does.
+              { place: 'store', path: 'a1.jsonl', source: exportOf(desktopDir, transcript) }
+            : { place: 'store', path: 'a1.jsonl', source: join(sourceDir, 'a1.jsonl') },
+          { place: 'attachments', path: `${'b'.repeat(32)}/shot.png`, source: join(sourceDir, 'shot.png') },
+        ],
+        approvalRules: desktopRules,
+      }),
+    })
+  const migration = start()
   return {
     migration,
+    restart: start,
     theirs,
     machineDir,
     desktopDir,
@@ -360,6 +387,29 @@ test("a WSL workspace's chat, its files and its saved approvals reach the distri
   await migration.plan()
   assert.equal(await migration.deliver('wsl:Ubuntu'), true)
   assert.equal(uploads(), before)
+})
+
+test("a chat's written-out history a machine has not taken yet survives a restart's sweep, and goes on the next connect", async () => {
+  let refusing = true
+  const first = handOverRig({ exported: true, refuseChats: () => refusing })
+  await first.migration.plan()
+  assert.equal(await first.migration.deliver('wsl:Ubuntu'), true)
+  assert.ok(first.theirs.has('ws-1'), 'the workspace went')
+  const store = workspaceStorePath('/mnt/c/code/repo', 'conversations', 'ws-1')
+  assert.throws(() => readFileSync(join(store, 'a1.jsonl')), 'its chat waits')
+
+  // The desktop restarts: the exports from the last run are set aside and swept.
+  setHandoverExportsAside(first.desktopDir)
+  await sweepDataFolder({
+    dataDir: first.desktopDir,
+    firstMessages: { sweep: async () => 0 },
+    log: () => undefined,
+  })
+  refusing = false
+  const again = first.restart()
+  await again.plan()
+  assert.equal(await again.deliver('wsl:Ubuntu'), true)
+  assert.deepEqual(readFileSync(join(store, 'a1.jsonl')), first.transcript, 'the transcript went, whole')
 })
 
 test('a chat whose files changed after it was planned is left here as a conflict; the rest of the hand-over goes on', async () => {

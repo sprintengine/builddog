@@ -1,7 +1,7 @@
 import { createHash, randomUUID } from 'node:crypto'
 import { createReadStream, existsSync } from 'node:fs'
 import { copyFile, mkdir, open, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises'
-import { join } from 'node:path'
+import { dirname, join, relative, sep } from 'node:path'
 
 import {
   MAX_ADOPTED_FILES,
@@ -19,7 +19,7 @@ import { machinePathsIn } from '../../shared/machine-path-edge'
 import { machineSpellingOf, type MachineSpelling } from '../../shared/machine-spelling'
 import { writeFileAtomic } from '../platform/atomic-file'
 import { adoptedRecordDigest } from './environment-adoption'
-import type { ChatSourceFile } from './environment-chat-sources'
+import { HANDOVER_EXPORTS_DIRNAME, type ChatSourceFile } from './environment-chat-sources'
 
 // The hand-over of what this desktop kept for the chats another environment
 // holds (design-environment-migration's "Hand-over spec"; design-wsl-ssh-direct
@@ -410,6 +410,23 @@ export function createEnvironmentMigration(deps: {
     return spelled
   }
 
+  /**
+   * A chat's history written out for this hand-over (`handover-exports`)
+   * moves into the migration's pending folder with its record, so it lives as
+   * long as the record waits: a start sets the exports folder aside, and a
+   * record still planned then (a machine that took the workspace but not yet
+   * its chat) must still find what it sends. A chat's own files elsewhere are
+   * read where they lie.
+   */
+  async function keepExport(folder: string, source: string): Promise<string> {
+    const exports = join(deps.dataDir, HANDOVER_EXPORTS_DIRNAME)
+    if (!source.startsWith(`${exports}${sep}`)) return source
+    const kept = join(folder, 'exports', relative(exports, source))
+    await mkdir(dirname(kept), { recursive: true, mode: 0o700 })
+    await rename(source, kept)
+    return kept
+  }
+
   /** Copy a record and what it carries under the migration's pending folder. */
   async function writePending(migrationId: string, record: MigratingRecord): Promise<JournalRecord> {
     const folder = pendingDir(migrationId)
@@ -454,8 +471,9 @@ export function createEnvironmentMigration(deps: {
     if (record.chatFiles) {
       const listed: Array<Record<string, unknown>> = []
       for (const entry of record.chatFiles) {
-        const read = await digestInParts(entry.source)
-        chatSources.push({ sha256: read.sha256, source: entry.source, bytes: read.bytes, parts: read.parts })
+        const source = await keepExport(folder, entry.source)
+        const read = await digestInParts(source)
+        chatSources.push({ sha256: read.sha256, source, bytes: read.bytes, parts: read.parts })
         listed.push({ place: entry.place, path: entry.path, sha256: read.sha256, bytes: read.bytes, parts: read.parts })
       }
       body.files = listed

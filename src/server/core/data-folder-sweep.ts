@@ -21,8 +21,9 @@ const STALE_EXPORTS_SUFFIX = '.stale'
 
 /**
  * Put the hand-over's exports from the last run aside, at once, before
- * anything this run can export: each send writes its chat's anew, so none of
- * them is read again.
+ * anything this run can export: a plan writes each chat's anew, and one a
+ * hand-over has planned moved into that hand-over's own folder
+ * (environment-migration.ts `keepExport`), so none left here is read again.
  */
 export function setHandoverExportsAside(dataDir: string, now: number = Date.now()): void {
   try {
