@@ -714,7 +714,8 @@ export const ToolRow = memo(function ToolRow({ tool }: { tool: TranscriptToolEnt
   // Kept per environment: two Studios' chats may share ids.
   const { environment } = transport
   const detailKey = `${environment.id ?? environment.route ?? ''}:${key}:${tool.id}`
-  const [open, setOpen] = useConversationDisclosure(key, `tool:${tool.id}`, false)
+  // Open or closed is the view's, as every other row's is: filed by its key.
+  const [open, setOpen] = useConversationDisclosure(context?.viewKey ?? '', `tool:${tool.id}`, false)
   const [detail, setDetail] = useState<ConversationToolDetail | undefined>(() => cachedDetail(detailKey))
   // Output fetched while the tool was still running is a snapshot of a moving
   // target: it is shown but never cached, and can be fetched again.
