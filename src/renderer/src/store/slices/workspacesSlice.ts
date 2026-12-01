@@ -1039,7 +1039,9 @@ export function createWorkspacesSlice(
       // Re-focusing the already-active chat bumps lastFocusedAt locally but
       // emits no cross-window event. Fire-and-forget: dispatch failures are
       // logged, never thrown.
-      if (changed) void workspaceSyncClient.dispatchSetActiveChat(windowId, changed)
+      // Only this renderer's own window says what it has in front.
+      if (changed && windowId === getCurrentWorkspaceWindowIdForSlice())
+        void workspaceSyncClient.dispatchSetActiveChat(windowId, changed)
     },
 
     // Applies an accepted/broadcast active_changed event without re-dispatching,

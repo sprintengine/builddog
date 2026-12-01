@@ -1583,8 +1583,16 @@ function adoptRegistrySnapshot(rawSnapshot: import('../../../shared/workspace-sy
       workspaceRegistryEmptyState: workspaces.length === 0 ? current.workspaceRegistryEmptyState : null,
     }
   })
+  // Only this window's own views are written back: another window heals and
+  // writes its own, and the registry refuses a layout from a window that does
+  // not hold the view (a refusal reads the registry again, which would heal
+  // and write again).
+  const ownChats = new Set(
+    rawSnapshot.state.workspaceWindows.find((windowState) => windowState.id === getCurrentWorkspaceWindowIdForSlice())
+      ?.chats ?? [],
+  )
   for (const healed of healedLayouts) {
-    void workspaceSyncClient.dispatchUpdateChatLayout(healed.chat, healed.layoutModel)
+    if (ownChats.has(healed.chat)) void workspaceSyncClient.dispatchUpdateChatLayout(healed.chat, healed.layoutModel)
   }
   // A window may still remember a name that main lost. Persist that recovery
   // before consulting terminal metadata, which may carry an older launch name.

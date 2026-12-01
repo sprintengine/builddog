@@ -3,6 +3,7 @@ import { adoptLegacyBacklogTab, dropRetiredPaneTabs, paneStateFromLegacyLayout }
 import { workspaceSyncClient } from '../workspaceSyncClient'
 import type { Workspace, WorkspaceId, WorkspacePaneState, WorkspaceWindowState } from '../../../../shared/workspace'
 import { chatViewOfWorkspace, type WindowChatView } from '../windowChatViews'
+import { getCurrentWorkspaceWindowIdForSlice } from './workspacesSlice'
 
 export function modelContainsComponent(value: unknown, component: string): boolean {
   if (!value) return false
@@ -172,14 +173,20 @@ export function createLayoutSlice(set: LayoutSliceSet): LayoutSlice {
     // formed, and a workspace with no layout is not.
     updateLayout: (id, model) => {
       let chat: string | null = null
+      let held = false
       set((state) => {
         const view = chatViewOfWorkspace(state, id)
         if (!view) return
         view.layoutModel = model
         view.layoutEditedAt = Date.now()
         chat = view.key
+        // Only the window holding a view writes its layout to the registry.
+        held =
+          state.workspaceWindows
+            .find((windowState) => windowState.id === getCurrentWorkspaceWindowIdForSlice())
+            ?.chats.includes(view.key) ?? false
       })
-      if (chat) void workspaceSyncClient.dispatchUpdateChatLayout(chat, model)
+      if (chat && held) void workspaceSyncClient.dispatchUpdateChatLayout(chat, model)
     },
   }
 }

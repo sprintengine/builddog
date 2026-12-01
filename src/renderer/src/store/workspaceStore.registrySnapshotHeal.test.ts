@@ -203,5 +203,41 @@ test('workspaceStore.registrySnapshotHeal', async () => {
   assert.equal(useWorkspaceStore.getState().chatViews.length, 2, 'the second snapshot was adopted')
   assert.equal(useWorkspaceStore.getState().activeChat, ownChatKey('ws-heal'), "this window's own active chat")
 
+  // A snapshot whose view needing the heal is held by another window (B):
+  // this window heals its own copy, but writes back only views it holds. B
+  // heals and writes its own; a write here would be refused and loop.
+  const writesBefore = dispatchCalls.filter((command) => command.type === 'workspace.update_layout').length
+  snapshot = {
+    sequence: 120,
+    state: {
+      workspaces: [workspace('ws-heal'), workspace('ws-other')],
+      chatViews: [ownChatView('ws-heal'), ownChatView('ws-other', railLayout as unknown as IJsonModel)],
+      activeChat: ownChatKey('ws-heal'),
+      primaryWorkspaceWindowId: 'A',
+      workspaceWindows: [
+        windowState('A', ['ws-heal'], 'ws-heal'),
+        { ...windowState('B', ['ws-other'], 'ws-other'), kind: 'detached' },
+      ],
+    },
+  }
+  for (const listener of broadcastListeners) {
+    listener({
+      id: 'workspace-sync-120',
+      type: 'workspace_window.active_changed',
+      sourceWindowId: 'B',
+      sequence: 120,
+      createdAt: 1_120,
+      payload: { windowId: 'B', chat: ownChatKey('ws-other') },
+    })
+  }
+  await new Promise<void>((resolve) => setTimeout(resolve, 20))
+  const otherHealed = useWorkspaceStore.getState().chatViews.find((view) => view.key === ownChatKey('ws-other'))
+  assert.equal(JSON.stringify(otherHealed?.layoutModel).includes('"component":"backlog"'), false, 'healed here too')
+  assert.equal(
+    dispatchCalls.filter((command) => command.type === 'workspace.update_layout').length,
+    writesBefore,
+    "no layout write for another window's view",
+  )
+
   console.log('workspaceStore.registrySnapshotHeal.test.ts: ok')
 })
