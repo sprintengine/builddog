@@ -258,9 +258,8 @@ export const STUDIO_MIGRATIONS: readonly Migration[] = [
     id: 10,
     name: 'converted-chats',
     // The records that stood here for another machine's chat, gone since
-    // format 10 (`db/converted-chats-step.ts`): where each chat is now, the
-    // body a hand-over still waits to deliver, and what its machine is yet to
-    // let go of (`environment/converted-chats.ts`).
+    // format 10 (`db/converted-chats-step.ts`): where each chat is now, and
+    // the body a hand-over still waits to deliver (`environment/converted-chats.ts`).
     up: (db) =>
       db.exec(`
         CREATE TABLE converted_chats (
@@ -269,8 +268,7 @@ export const STUDIO_MIGRATIONS: readonly Migration[] = [
           chat_id TEXT NOT NULL,
           address TEXT,
           here INTEGER NOT NULL,
-          body TEXT,
-          release TEXT
+          body TEXT
         );
       `),
   },

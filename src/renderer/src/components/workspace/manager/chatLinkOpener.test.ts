@@ -223,9 +223,9 @@ test("another machine's chat a window here holds opens from the link while its m
 
 test('a link naming a record format 10 let go of goes to where its chat went', () => {
   const converted = [
-    { oldId: 'ssh-copy', route: 'ssh:box1', chatId: 'ssh-copy', address: null, here: false, release: null },
-    { oldId: 'attached', route: 'tailnet:pair-1', chatId: 'remote-1', address: null, here: false, release: null },
-    { oldId: 'wsl-term', route: 'wsl:Ubuntu', chatId: 'wsl-term', address: null, here: true, release: null },
+    { oldId: 'ssh-copy', route: 'ssh:box1', chatId: 'ssh-copy', address: null, here: false },
+    { oldId: 'attached', route: 'tailnet:pair-1', chatId: 'remote-1', address: null, here: false },
+    { oldId: 'wsl-term', route: 'wsl:Ubuntu', chatId: 'wsl-term', address: null, here: true },
   ]
   const ids = {
     local: HERE,

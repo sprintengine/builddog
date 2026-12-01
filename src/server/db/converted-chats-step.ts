@@ -34,11 +34,13 @@ import type { SyncConnection } from './sqlite'
 // terminals run on this computer through `wsl.exe`, so it becomes a chat of
 // this computer, keeping its id and every field its resume reads; only the
 // mark that said it was the distribution's goes. Its view moves to this
-// computer's address, and the distribution lets go of its own record of it on
-// its next connect (`release`). A WSL chat that holds terminal agents and chat
-// agents both is split: the chat stays the distribution's, and its terminal
-// agents move, with their sessions, into a new chat of this computer in the
-// same folder, put beside it in its window.
+// computer's address. The distribution keeps its own record of it, which
+// this desktop leaves out of that distribution's list. A WSL chat that holds
+// terminal agents and chat agents both is split: the chat stays the
+// distribution's, and its terminal agents move, with their sessions, into a
+// new chat of this computer in the same folder, put beside it in its window.
+// The distribution's record keeps those agents, which nothing there can run
+// (its server has no terminals).
 //
 // Frozen: a later change to how the app reads records must not change what
 // this step did. It reads the database, `studio-environment.json`,
@@ -57,19 +59,15 @@ const ENVIRONMENTS_FILENAME = 'environments.json'
 /** The layout of a view made with none: the window fills it. */
 const EMPTY_LAYOUT = { global: {}, layout: { type: 'row', children: [] } }
 
-/** What a machine is yet to let go of: its whole record of the chat, or these agents of it. */
-export type ConvertedRelease = { chat: true } | { agents: string[] }
-
 export type ConvertedChatRow = {
   oldId: string
   route: string
   chatId: string
   address: string | null
-  /** The chat is this computer's now, under `oldId`; `route` is only where it is let go of. */
+  /** The chat is this computer's now, under `oldId`; `route` is the distribution whose row of it is left out. */
   here: boolean
   /** The record, kept for a hand-over that has not delivered it. */
   body: string | null
-  release: ConvertedRelease | null
 }
 
 type Journal = {
@@ -225,7 +223,6 @@ export function planConvertedChats(input: ConvertedChatsInput): ConvertedChatsPl
         address: addressOn(route, chatId),
         here: false,
         body: null,
-        release: null,
       })
       deleted.push({ id, from: row.body })
       report.moved += 1
@@ -255,7 +252,7 @@ export function planConvertedChats(input: ConvertedChatsInput): ConvertedChatsPl
       const { environment: _environment, ...kept } = raw
       if (environment) changed.push({ id, from: row.body, to: JSON.stringify(kept) })
       const address = addressOn(null, id)
-      converted.push({ oldId: id, route, chatId: id, address, here: true, body: null, release: { chat: true } })
+      converted.push({ oldId: id, route, chatId: id, address, here: true, body: null })
       takeOffJournal(route, id)
       if (address)
         for (const key of [...viewOf(route, id), waitingKey(route, id)])
@@ -271,7 +268,6 @@ export function planConvertedChats(input: ConvertedChatsInput): ConvertedChatsPl
     // The chat is its machine's. A mixed WSL chat's terminal agents move into a
     // new chat of this computer, in the same folder, beside it.
     let body = raw
-    let release: ConvertedRelease | null = null
     if (isWsl && terminals.length > 0) {
       const newId = splitTerminalsId(id)
       const moved: Record<string, unknown> = {}
@@ -303,7 +299,6 @@ export function planConvertedChats(input: ConvertedChatsInput): ConvertedChatsPl
         }),
       })
       body = { ...raw, agents: left }
-      release = { agents: terminals }
       const address = addressOn(null, newId)
       if (address)
         besides.push({
@@ -333,7 +328,6 @@ export function planConvertedChats(input: ConvertedChatsInput): ConvertedChatsPl
       address,
       here: false,
       body: keepBody ? JSON.stringify(body) : null,
-      release,
     })
     deleted.push({ id, from: row.body })
     // A view still waiting for a route that has answered since takes its address.
@@ -468,16 +462,8 @@ export function convertChats(
   connection.transaction(() => {
     for (const row of plan.converted)
       connection.run(
-        'INSERT OR IGNORE INTO converted_chats (old_id, route, chat_id, address, here, body, release) VALUES (?, ?, ?, ?, ?, ?, ?)',
-        [
-          row.oldId,
-          row.route,
-          row.chatId,
-          row.address,
-          row.here ? 1 : 0,
-          row.body,
-          row.release ? JSON.stringify(row.release) : null,
-        ],
+        'INSERT OR IGNORE INTO converted_chats (old_id, route, chat_id, address, here, body) VALUES (?, ?, ?, ?, ?, ?)',
+        [row.oldId, row.route, row.chatId, row.address, row.here ? 1 : 0, row.body],
       )
     for (const record of plan.deleted)
       connection.run('DELETE FROM chats WHERE id = ? AND body = ?', [record.id, record.from])

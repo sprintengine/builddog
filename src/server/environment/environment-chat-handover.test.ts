@@ -308,7 +308,7 @@ function handOverRig(options: { exported?: boolean; refuseChats?: () => boolean 
   // The record as format 10 kept it for the hand-over (`converted_chats`), until it is planned.
   let body: Record<string, unknown> | null = record as unknown as Record<string, unknown>
   const convertedChats = {
-    list: () => [{ oldId: 'ws-1', route: 'wsl:Ubuntu', chatId: 'ws-1', address: null, here: false, release: null }],
+    list: () => [{ oldId: 'ws-1', route: 'wsl:Ubuntu', chatId: 'ws-1', address: null, here: false }],
     waitingBodies: () => (body ? [{ oldId: 'ws-1', route: 'wsl:Ubuntu', body }] : []),
     letGo: async () => {
       body = null

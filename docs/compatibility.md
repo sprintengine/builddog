@@ -1295,13 +1295,7 @@ registry under the other name (one a desktop started is updated to its
 version first), while its chats, and every phone and paired desktop, keep
 working on protocol 1. A desktop handing a workspace record over to a machine
 without `workspace-sync-views` adds the empty layout that machine's records
-require. `workspace.remove` and `workspace.update_agent` (removing an agent)
-may say `recordOnly` (2026-12-01): the record lets go of the chat or agent
-and nothing else, no worktree lease ends and no session is forgotten. A
-desktop sends it to a WSL distribution whose chat is the desktop's own now
-(a terminal chat, since data format 10); a BuildDog from before it refuses
-neither, and would end what the record held, so it is sent only to a
-distribution the desktop started, which runs its version. `workspaceSync.snapshot`'s
+require. `workspaceSync.snapshot`'s
 answer may carry `convertedChats`, where each record data format 10 let go of
 stood for; a window from before it ignores the member. A `workspace.created` queued
 by a window before the change is still taken: its arrangement goes into the

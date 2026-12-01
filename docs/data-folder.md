@@ -173,12 +173,14 @@ row to the chat.
 A WSL chat whose agents all run in a terminal is the one kind that stays: its
 terminals run on this computer through `wsl.exe`, so it becomes this
 computer's chat, with the same id and every session id its resume reads. Its
-view moves to this computer's address, and the distribution is asked, on its
-next connect, to let go of its own record of it (record only: its folder,
-worktree and sessions there are left alone). A WSL chat with both terminal and
-chat agents is split: the chat stays the distribution's, and its terminal
+view moves to this computer's address. The distribution keeps its own record
+of it, untouched (its worktree stays held), and this desktop leaves that
+distribution's row of the chat out of its list. A WSL chat with both terminal
+and chat agents is split: the chat stays the distribution's, and its terminal
 agents move into a new chat of this computer in the same folder, named
-"<name> (terminals)", next to it in its window.
+"<name> (terminals)", next to it in its window. The distribution's record
+keeps those agents too; its server runs no terminals, so they do nothing
+there.
 
 ## Hand-over
 
@@ -279,14 +281,11 @@ again, and nothing is lost. Started on the restored copy instead, the newer
 build converts it again.
 
 Going back from format 10 with `studio-before-format-10.sqlite` brings back
-the records the step deleted, as they were. Two things outside the database
-are not put back. The hand-over journal (`environment-migration.json`) keeps
-the one change the step made to it: a WSL terminal chat it kept here is no
-longer on a planned hand-over. And a WSL distribution that was already asked
-to let go of its own record of such a chat does not get that record back. The
-build before reads that chat as the distribution's, so once it reads the
-distribution it drops its copy here, session ids and all. The chat's own
-history stays in the distribution, where its CLI keeps it.
+the records the step deleted, as they were, and nothing on a distribution
+changed. One thing outside the database is not put back: the hand-over
+journal (`environment-migration.json`) keeps the change the step made to it,
+taking a WSL terminal chat it kept here (and what was planned with it) off a
+planned hand-over.
 
 A desktop also updates the BuildDog server on each SSH machine and WSL
 distribution it reaches, and that server upgrades its own data folder. Going

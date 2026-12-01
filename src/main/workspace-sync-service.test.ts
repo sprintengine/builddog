@@ -1238,7 +1238,7 @@ test('an open of this Studio’s removed chat is refused; another machine’s ch
   )
 })
 
-test('a record let go of because another machine runs its chat now says so on its events', () => {
+test('a removal ends what the chat held, whatever a caller adds to it: no flag keeps its worktree lease or sessions', () => {
   const chat = {
     id: 'c-1',
     name: 'c-1',
@@ -1264,13 +1264,14 @@ test('a record let go of because another machine runs its chat now says so on it
     command: {
       type: 'workspace.update_agent',
       payload: { workspaceId: 'c-1', agentId: 'a-1', patch: null, configEditedAt: 2000, recordOnly: true },
-    },
+    } as never,
   })
-  assert.ok(agent.ok && agent.event.type === 'workspace.agents_updated' && agent.event.payload.recordOnly === true)
+  assert.ok(agent.ok)
+  assert.equal((agent.event.payload as Record<string, unknown>).recordOnly, undefined)
   const removed = service.dispatch({
     sourceWindowId: 'primary',
-    command: { type: 'workspace.remove', payload: { workspaceId: 'c-1', recordOnly: true } },
+    command: { type: 'workspace.remove', payload: { workspaceId: 'c-1', recordOnly: true } } as never,
   })
-  assert.ok(removed.ok && removed.event.type === 'workspace.removed' && removed.event.payload.recordOnly === true)
-  assert.deepEqual(service.getSnapshot().state.workspaces, [])
+  assert.ok(removed.ok)
+  assert.equal((removed.event.payload as Record<string, unknown>).recordOnly, undefined)
 })

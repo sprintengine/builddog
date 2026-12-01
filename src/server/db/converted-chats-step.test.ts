@@ -240,7 +240,6 @@ test("each record of another machine's chat is deleted, with a row saying where 
     address: addr(PAIRED, 'remote-chat-1'),
     here: false,
     body: null,
-    release: null,
   })
   assert.equal(rows.get('attached-waiting')?.address, null, 'a machine not heard from is not guessed')
   assert.equal(rows.get('attached-waiting')?.chatId, 'remote-chat-4')
@@ -283,7 +282,6 @@ test("a WSL terminal chat becomes this computer's, with every field its resume r
       address: addr(OWN, 'wsl-term'),
       here: true,
       body: null,
-      release: { chat: true },
     },
   )
   // Its view, and a waiting one of a distribution never heard from, are at this computer's address.
@@ -325,7 +323,6 @@ test('a WSL chat of terminal and chat agents is split: its terminals move into a
   assert.equal(body.highlight, undefined, 'marks stay with the chat')
   assert.deepEqual(body.agents, { 'wt-a': terminalAgent })
   const row = plan.converted.find((each) => each.oldId === 'wsl-mixed')!
-  assert.deepEqual(row.release, { agents: ['wt-a'] }, 'the distribution lets go of the moved agents')
   assert.equal(row.here, false)
   const [, detached] = plan.head!.workspaceWindows as Array<{ chats: string[] }>
   assert.deepEqual(detached!.chats.slice(0, 2), [addr(WSL, 'wsl-mixed'), addr(OWN, newId)])
@@ -393,6 +390,21 @@ function dump(dir: string): Record<string, unknown> {
 
 const formatOf = (dir: string) =>
   (JSON.parse(readFileSync(join(dir, DATA_FORMAT_FILENAME), 'utf8')) as { format: number }).format
+
+test('format 10 keeps where each chat went and the records still to hand over, and asks nothing of any machine', () => {
+  const dir = profileFolder()
+  const connection = prepareStudioDatabase(join(dir, STUDIO_DATABASE_FILENAME))
+  try {
+    assert.deepEqual(
+      connection
+        .all<{ name: string }>('SELECT name FROM pragma_table_info(?)', ['converted_chats'])
+        .map((row) => row.name),
+      ['old_id', 'route', 'chat_id', 'address', 'here', 'body'],
+    )
+  } finally {
+    connection.close()
+  }
+})
 
 test('format 10 runs once, and run again on its own data changes nothing', () => {
   const dir = profileFolder()

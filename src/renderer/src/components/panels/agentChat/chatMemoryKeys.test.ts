@@ -101,12 +101,12 @@ test('rekeying moves only what it can, and twice is once', () => {
 
 test('what was filed under a record format 10 let go of moves to where its chat went', () => {
   const converted = [
-    { oldId: 'ssh-gone', route: 'ssh:m1', chatId: 'ssh-gone', address: null, here: false, release: null },
-    { oldId: 'paired-gone', route: 'tailnet:pair-1', chatId: 'chat-there', address: null, here: false, release: null },
+    { oldId: 'ssh-gone', route: 'ssh:m1', chatId: 'ssh-gone', address: null, here: false },
+    { oldId: 'paired-gone', route: 'tailnet:pair-1', chatId: 'chat-there', address: null, here: false },
     // A machine that has never answered: moved once it does.
-    { oldId: 'late-gone', route: 'ssh:never-answered', chatId: 'late', address: null, here: false, release: null },
+    { oldId: 'late-gone', route: 'ssh:never-answered', chatId: 'late', address: null, here: false },
     // A WSL terminal chat that is this computer's now, still a record here.
-    { oldId: 'wsl-kept', route: 'wsl:Ubuntu', chatId: 'wsl-kept', address: null, here: true, release: { chat: true } },
+    { oldId: 'wsl-kept', route: 'wsl:Ubuntu', chatId: 'wsl-kept', address: null, here: true },
   ] as const
   const addressOf = recordChatAddressOf([{ id: 'wsl-kept' }], ids, () => undefined, converted)
   expect(addressOf('ssh-gone', 'a1')).toBe('env-build-box:ssh-gone')

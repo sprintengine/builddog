@@ -122,7 +122,7 @@ import { createLocalServerDomain } from '../local-servers/local-server-domain'
 import { createAgentProcessDomain } from '../processes/agent-process-domain'
 import { localConversationBackend, refuseOtherEnvironments, type ConversationBackend } from './conversation-backend'
 import { environmentRouteOfRecord, type EnvironmentClients } from '../../shared/environment-clients'
-import { createConvertedChatRelease, createConvertedChatsStore } from '../environment/converted-chats'
+import { createConvertedChatsStore } from '../environment/converted-chats'
 import { createEnvironmentMigration } from '../environment/environment-migration'
 import { chatSourceFiles } from '../environment/environment-chat-sources'
 import {
@@ -725,8 +725,7 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
     if (event.type === 'workspace.agents_updated') subagents.onAgentsChanged(event.payload.workspaceId)
     // A chat that is gone takes its sessions and their processes with it,
     // rather than leaving them listed under no chat until the app quits.
-    // A record let go of because another machine runs the chat now (`recordOnly`) ends nothing here.
-    if (event.type === 'workspace.removed' && !event.payload.recordOnly) {
+    if (event.type === 'workspace.removed') {
       const { workspaceId } = event.payload
       void conversationRuntime
         .forgetWorkspaceSessions(workspaceId, {
@@ -1766,19 +1765,6 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
         },
       })
     : null
-  // A distribution lets go of its own record of a chat that is this
-  // computer's now, once nothing of its hand-over still waits.
-  const releaseConverted =
-    environmentMigration && environmentClients
-      ? createConvertedChatRelease({
-          chats: convertedChats,
-          clients: environmentClients,
-          waiting: () => environmentMigration.waiting(),
-          log: (message) => {
-            void writeDiagnosticLog({ level: 'info', source: 'workspace', title: 'Another machine', message })
-          },
-        })
-      : null
   const handOver = async (route: string) => {
     if (!environmentMigration || !environmentClients) return
     // A WSL distribution says how it spells a drive path only once its
@@ -1789,7 +1775,6 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
     if (!environmentClients.spellingOf(route) && !(await environmentClients.clientFor(route)).ok) return
     await environmentMigration.plan()
     await environmentMigration.deliver(route)
-    await releaseConverted?.(route)
   }
   if (environmentMigration && environmentClients) {
     environmentClients.onConnected((route) => void handOver(route).catch(() => undefined))

@@ -810,7 +810,6 @@ function validateUpdateAgent(payload: Record<string, unknown>): ValidationResult
         agentId,
         patch: payload.patch === null ? null : (clone(payload.patch) as Partial<AgentState>),
         configEditedAt,
-        ...(payload.patch === null && payload.recordOnly === true ? { recordOnly: true as const } : {}),
       },
     },
   }
@@ -908,13 +907,7 @@ function validateClose(
 function validateRemove(payload: Record<string, unknown>): ValidationResult {
   const workspaceId = normalizeId(payload.workspaceId)
   if (!workspaceId) return reject('invalid_workspace_id', 'Remove commands require a workspace id.')
-  return {
-    ok: true,
-    command: {
-      type: 'workspace.remove',
-      payload: { workspaceId, ...(payload.recordOnly === true ? { recordOnly: true as const } : {}) },
-    },
-  }
+  return { ok: true, command: { type: 'workspace.remove', payload: { workspaceId } } }
 }
 
 function validateAssignSession(
@@ -1058,7 +1051,6 @@ function eventPayloadForCommand(
       workspaceId: command.payload.workspaceId,
       removedAt: now(),
       droppedChats: removed ? chatViewsDroppedWith(remaining, [removed], addressing) : [],
-      ...(command.payload.recordOnly ? { recordOnly: true as const } : {}),
     }
   }
   return clone(command.payload)

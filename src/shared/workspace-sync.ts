@@ -121,23 +121,11 @@ export type WorkspaceSyncCommand =
          */
         patch: Partial<AgentState> | null
         configEditedAt: number
-        /**
-         * Only the record lets go of the agent (a chat whose terminals another
-         * machine now runs): its worktree lease and sessions are left alone.
-         */
-        recordOnly?: true
       }
     }
   | {
       type: 'workspace.remove'
-      payload: {
-        workspaceId: WorkspaceId
-        /**
-         * Only the record goes (a chat another machine keeps as its own now):
-         * its worktree leases, sessions and folder are left alone.
-         */
-        recordOnly?: true
-      }
+      payload: { workspaceId: WorkspaceId }
     }
   // A route answered with its environment id: every view waiting on it is
   // given its address. Safe twice; nothing waits the second time.
@@ -365,8 +353,6 @@ export type WorkspaceSyncEvent =
         removedAt: number
         /** The views that went with the record, which no record left names (`chatViewsDroppedWith`). */
         droppedChats: ChatViewKey[]
-        /** Only the record went (`workspace.remove`'s `recordOnly`). */
-        recordOnly?: true
       }
     >
   | WorkspaceSyncBaseEvent<'chat_view.placed', ChatViewsPlacedEventPayload>
@@ -431,15 +417,13 @@ export type ViewArrangementState = Pick<
   'chatViews' | 'workspaceWindows' | 'activeChat' | 'primaryWorkspaceWindowId'
 >
 
-/** What a machine is yet to let go of: its whole record of a chat, or these agents of it. */
-export type ConvertedRelease = { chat: true } | { agents: string[] }
-
 /**
  * A record that stood here for another machine's chat until format 10
  * (`server/db/converted-chats-step.ts`), and where its chat is now: on
  * `route` under `chatId` (at `address` once that machine's id is known), or,
  * `here`, this computer's own under the same id (a WSL terminal chat), with
- * `route` the distribution that is to let go of its record (`release`).
+ * `route` the distribution whose own record of it this desktop leaves out of
+ * that distribution's list.
  */
 export type ConvertedChat = {
   oldId: WorkspaceId
@@ -447,7 +431,6 @@ export type ConvertedChat = {
   chatId: string
   address: string | null
   here: boolean
-  release: ConvertedRelease | null
 }
 
 export type WorkspaceSyncSnapshot = {
