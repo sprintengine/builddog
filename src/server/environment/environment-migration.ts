@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from 'node:crypto'
-import { createReadStream, existsSync } from 'node:fs'
+import { createReadStream, existsSync, mkdirSync, readdirSync, readFileSync, renameSync } from 'node:fs'
 import { copyFile, mkdir, open, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises'
 import { dirname, join, relative, sep } from 'node:path'
 
@@ -17,7 +17,7 @@ import type { StudioClient } from '../../../packages/client-runtime/src/public'
 import type { EnvironmentClients } from '../../shared/environment-clients'
 import { machinePathsIn } from '../../shared/machine-path-edge'
 import { machineSpellingOf, type MachineSpelling } from '../../shared/machine-spelling'
-import { writeFileAtomic } from '../platform/atomic-file'
+import { writeFileAtomic, writeFileAtomicSync } from '../platform/atomic-file'
 import { adoptedRecordDigest } from './environment-adoption'
 import { HANDOVER_EXPORTS_DIRNAME, type ChatSourceFile } from './environment-chat-sources'
 
@@ -192,6 +192,70 @@ export class EnvironmentMigrationUnreadable extends Error {
       { cause },
     )
     this.name = 'EnvironmentMigrationUnreadable'
+  }
+}
+
+/**
+ * Where a hand-over keeps a chat's export it plans (`source`, under
+ * `handover-exports`) in its pending `folder`; null for a file that is not an
+ * export, which is read where it lies.
+ */
+function keptExportPath(dataDir: string, folder: string, source: string): string | null {
+  const exports = join(dataDir, HANDOVER_EXPORTS_DIRNAME)
+  return source.startsWith(`${exports}${sep}`) ? join(folder, 'exports', relative(exports, source)) : null
+}
+
+/**
+ * Before a start sets the exports folder aside: move each export a pending
+ * copy still names into that hand-over's pending folder, and name it there.
+ * A build before hand-overs kept their own left them in `handover-exports`,
+ * and a hand-over it planned may still be waiting for its machine. Safe to
+ * run again after a crash anywhere in it: an export already moved is only
+ * named again. One that cannot be moved is left, and said.
+ */
+export function keepPlannedHandoverExports(dataDir: string, log: (message: string) => void = () => undefined): void {
+  const pendingRoot = join(dataDir, DIR, 'pending')
+  let migrations: string[]
+  try {
+    migrations = readdirSync(pendingRoot)
+  } catch {
+    return
+  }
+  for (const migrationId of migrations) {
+    const folder = join(pendingRoot, migrationId)
+    let names: string[]
+    try {
+      names = readdirSync(folder).filter((name) => name.endsWith('.json') && name !== ROUTE_FILE)
+    } catch {
+      continue
+    }
+    for (const name of names) {
+      const path = join(folder, name)
+      let copy: PendingCopy | null
+      try {
+        copy = pendingCopyIn(readFileSync(path, 'utf8'))
+      } catch {
+        continue
+      }
+      if (!copy?.chatSources?.length) continue
+      let moved = false
+      const chatSources = copy.chatSources.map((source) => {
+        const kept = keptExportPath(dataDir, folder, source.source)
+        if (!kept) return source
+        try {
+          if (!existsSync(kept)) {
+            mkdirSync(dirname(kept), { recursive: true, mode: 0o700 })
+            renameSync(source.source, kept)
+          }
+        } catch (error) {
+          log(`A waiting hand-over's copy of ${source.source} could not be kept with it: ${messageOf(error)}`)
+          return source
+        }
+        moved = true
+        return { ...source, source: kept }
+      })
+      if (moved) writeFileAtomicSync(path, JSON.stringify({ ...copy, chatSources }), { mode: 0o600, durable: true })
+    }
   }
 }
 
@@ -419,9 +483,8 @@ export function createEnvironmentMigration(deps: {
    * read where they lie.
    */
   async function keepExport(folder: string, source: string): Promise<string> {
-    const exports = join(deps.dataDir, HANDOVER_EXPORTS_DIRNAME)
-    if (!source.startsWith(`${exports}${sep}`)) return source
-    const kept = join(folder, 'exports', relative(exports, source))
+    const kept = keptExportPath(deps.dataDir, folder, source)
+    if (!kept) return source
     await mkdir(dirname(kept), { recursive: true, mode: 0o700 })
     await rename(source, kept)
     return kept
@@ -568,8 +631,12 @@ export function createEnvironmentMigration(deps: {
     client: StudioClient,
     migrationId: string,
     copies: PendingCopy[],
-  ): Promise<Map<PendingCopy, string>> {
-    const unsent = new Map<PendingCopy, string>()
+  ): Promise<Map<PendingCopy, { reason: string; waits: boolean }>> {
+    // Each chat not sent, and whether it waits: one whose export (this data
+    // folder's own copy of its history) is missing is never let go as if its
+    // files had changed, only one whose files where they lie did.
+    const unsent = new Map<PendingCopy, { reason: string; waits: boolean }>()
+    const ours = [join(deps.dataDir, DIR), join(deps.dataDir, HANDOVER_EXPORTS_DIRNAME)].map((root) => `${root}${sep}`)
     let staged: Array<{ uploadId: string; digest: string }> = []
     let stagedBytes = 0
     let calls = 0
@@ -590,12 +657,18 @@ export function createEnvironmentMigration(deps: {
         if (unsent.has(copy)) break
         const handle = await open(source.source, 'r').catch(() => null)
         if (!handle) {
-          unsent.set(copy, `${source.source} is gone since it was planned.`)
+          const waits = ours.some((root) => source.source.startsWith(root))
+          unsent.set(copy, {
+            reason: waits
+              ? `${source.source}, this desktop's copy of its history for the hand-over, is missing; the chat stays here, planned.`
+              : `${source.source} is gone since it was planned.`,
+            waits,
+          })
           break
         }
         try {
           if ((await handle.stat()).size !== source.bytes) {
-            unsent.set(copy, `${source.source} changed since it was planned.`)
+            unsent.set(copy, { reason: `${source.source} changed since it was planned.`, waits: false })
             break
           }
           for (const [index, digest] of source.parts.entries()) {
@@ -604,7 +677,7 @@ export function createEnvironmentMigration(deps: {
             const bytes = Buffer.alloc(length)
             await handle.read(bytes, 0, length, index * MAX_ADOPTED_PART_BYTES)
             if (createHash('sha256').update(bytes).digest('hex') !== digest) {
-              unsent.set(copy, `${source.source} changed since it was planned.`)
+              unsent.set(copy, { reason: `${source.source} changed since it was planned.`, waits: false })
               break
             }
             if (staged.length >= 5 || stagedBytes + length > 4 * STUDIO_MAX_UPLOAD_BYTES) await flush()
@@ -711,6 +784,8 @@ export function createEnvironmentMigration(deps: {
         const refused: NonNullable<JournalEntry['refused']> = []
         // Chats left here because their files changed since the plan: told, not sent again.
         const stayed: NonNullable<JournalEntry['refused']> = []
+        // Chats whose own export here is missing: kept planned, and said in the log.
+        const waiting: NonNullable<JournalEntry['refused']> = []
         let calls = 0
         try {
           // A part at a time, each with the files its records carry; every
@@ -728,9 +803,12 @@ export function createEnvironmentMigration(deps: {
             // handed over, and the rest of the hand-over goes on rather than
             // waiting on it every connect (its digests would never match again).
             const unsent = await stageChatParts(reached.client, working.migrationId, part)
-            for (const [copy, reason] of unsent) {
-              conflicts.push({ kind: copy.kind, id: copy.id, reason })
-              stayed.push({ kind: copy.kind, id: copy.id, reason })
+            for (const [copy, { reason, waits }] of unsent) {
+              if (waits) waiting.push({ kind: copy.kind, id: copy.id, reason })
+              else {
+                conflicts.push({ kind: copy.kind, id: copy.id, reason })
+                stayed.push({ kind: copy.kind, id: copy.id, reason })
+              }
               part = part.filter((each) => each !== copy)
             }
             // A carried file too large to stage whole, or past what one call
@@ -804,19 +882,21 @@ export function createEnvironmentMigration(deps: {
             )
         }
         const waits = (record: { kind: string; id: string }) =>
-          refused.some((each) => each.kind === record.kind && each.id === record.id)
-        if (refused.length) {
+          [...refused, ...waiting].some((each) => each.kind === record.kind && each.id === record.id)
+        if (refused.length || waiting.length) {
           // Not handed over: kept planned, and sent again on the next
           // connect. Everything else of this hand-over is the machine's now.
           working.records = working.records.filter(waits)
-          working.refused = refused
+          if (refused.length) working.refused = refused
+          else delete working.refused
           if (!working.records.some((record) => record.kind === 'workspace')) working.workspacesHandedOver = true
           for (const each of refused)
             deps.log?.(
               `${route} did not take ${each.kind} ${each.id}; it is sent again on the next connect: ${each.reason}`,
             )
+          for (const each of waiting) deps.log?.(`${each.kind} ${each.id} was not sent to ${route}: ${each.reason}`)
           await write(next)
-          deps.onRefused?.({ route, name: reached.name }, [...refused, ...stayed])
+          if (refused.length || stayed.length) deps.onRefused?.({ route, name: reached.name }, [...refused, ...stayed])
           return true
         }
         delete working.refused

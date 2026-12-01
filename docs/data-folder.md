@@ -178,7 +178,11 @@ terminal snapshots a stop left half-written more than an hour ago, and the
 chat histories written out for a hand-over in an earlier run. A history a
 planned hand-over still has to send is not among them: it moves into that
 hand-over's own folder (`environment-migration/pending/`) when it is planned,
-and stays there until the machine has taken it. It never looks
+and stays there until the machine has taken it. A hand-over an earlier build
+planned still names its histories in the exports folder: each start moves
+them into that hand-over's folder before setting the rest aside. A planned
+chat whose history is missing here is not let go: it stays planned, and the
+diagnostics log says why. It never looks
 in the project stores in the home folder: those are shared with every other
 data folder on the machine.
 

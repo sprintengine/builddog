@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
@@ -305,8 +305,10 @@ function handOverRig(options: { exported?: boolean; refuseChats?: () => boolean 
   }
 
   // This desktop's hand-over as each start makes it, on the same data folder.
+  const logs: string[] = []
   const start = () =>
     createEnvironmentMigration({
+      log: (message) => void logs.push(message),
       dataDir: desktopDir,
       clients,
       spellingOf: () => spelling,
@@ -335,6 +337,7 @@ function handOverRig(options: { exported?: boolean; refuseChats?: () => boolean 
   return {
     migration,
     restart: start,
+    logs,
     theirs,
     machineDir,
     desktopDir,
@@ -410,6 +413,82 @@ test("a chat's written-out history a machine has not taken yet survives a restar
   await again.plan()
   assert.equal(await again.deliver('wsl:Ubuntu'), true)
   assert.deepEqual(readFileSync(join(store, 'a1.jsonl')), first.transcript, 'the transcript went, whole')
+})
+
+/**
+ * The hand-over's pending copies as a build before hand-overs kept their own
+ * exports wrote them: each export left in `handover-exports`, and named there.
+ */
+function asAnEarlierBuildLeftThem(desktopDir: string): string[] {
+  const pending = join(desktopDir, 'environment-migration', 'pending')
+  const named: string[] = []
+  for (const migrationId of readdirSync(pending))
+    for (const name of readdirSync(join(pending, migrationId))) {
+      if (!name.startsWith('chat-')) continue
+      const path = join(pending, migrationId, name)
+      const copy = JSON.parse(readFileSync(path, 'utf8')) as { chatSources: Array<{ source: string }> }
+      const exportsAt = join(pending, migrationId, 'exports')
+      for (const source of copy.chatSources) {
+        if (!source.source.startsWith(exportsAt)) continue
+        const back = join(desktopDir, HANDOVER_EXPORTS_DIRNAME, source.source.slice(exportsAt.length + 1))
+        mkdirSync(join(back, '..'), { recursive: true })
+        renameSync(source.source, back)
+        source.source = back
+        named.push(back)
+      }
+      writeFileSync(path, JSON.stringify(copy))
+    }
+  return named
+}
+
+test("a hand-over an earlier build planned, its chat's history still in the exports folder, sends it whole after this build's first start", async () => {
+  let refusing = true
+  const rig = handOverRig({ exported: true, refuseChats: () => refusing })
+  await rig.migration.plan()
+  assert.equal(await rig.migration.deliver('wsl:Ubuntu'), true)
+  assert.ok(rig.theirs.has('ws-1'), 'the workspace went; its chat waits')
+  assert.equal(asAnEarlierBuildLeftThem(rig.desktopDir).length, 1)
+
+  // This build's first start: the exports from the last run are set aside and swept.
+  const logged: string[] = []
+  setHandoverExportsAside(rig.desktopDir, Date.now(), (message) => logged.push(message))
+  await sweepDataFolder({ dataDir: rig.desktopDir, firstMessages: { sweep: async () => 0 }, log: () => undefined })
+  assert.deepEqual(logged, [])
+  refusing = false
+  const again = rig.restart()
+  await again.plan()
+  assert.equal(await again.deliver('wsl:Ubuntu'), true)
+  const store = workspaceStorePath('/mnt/c/code/repo', 'conversations', 'ws-1')
+  assert.deepEqual(readFileSync(join(store, 'a1.jsonl')), rig.transcript, 'the transcript went, whole')
+})
+
+test('a planned chat whose own export here is missing stays planned, said in the log, and is never let go unsent', async () => {
+  let refusing = true
+  const rig = handOverRig({ exported: true, refuseChats: () => refusing })
+  await rig.migration.plan()
+  assert.equal(await rig.migration.deliver('wsl:Ubuntu'), true)
+  // Its export is gone from where the hand-over keeps it.
+  const pending = join(rig.desktopDir, 'environment-migration', 'pending')
+  for (const migrationId of readdirSync(pending))
+    rmSync(join(pending, migrationId, 'exports'), { recursive: true, force: true })
+  refusing = false
+  assert.equal(await rig.migration.deliver('wsl:Ubuntu'), true)
+  const store = workspaceStorePath('/mnt/c/code/repo', 'conversations', 'ws-1')
+  assert.throws(() => readFileSync(join(store, 'a1.jsonl')), 'nothing was sent')
+  const journal = JSON.parse(readFileSync(join(rig.desktopDir, 'environment-migration.json'), 'utf8')) as {
+    environments: Record<string, { state: string; records: Array<{ kind: string }> }>
+  }
+  const entry = journal.environments['wsl:Ubuntu']!
+  assert.equal(entry.state, 'planned')
+  assert.deepEqual(
+    entry.records.map((record) => record.kind),
+    ['chat'],
+    'the chat stays planned',
+  )
+  assert.ok(
+    rig.logs.some((line) => /chat ws-1:a1 was not sent to wsl:Ubuntu: .* is missing/u.test(line)),
+    rig.logs.join('\n'),
+  )
 })
 
 test('a chat whose files changed after it was planned is left here as a conflict; the rest of the hand-over goes on', async () => {
