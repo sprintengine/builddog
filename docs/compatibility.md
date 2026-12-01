@@ -799,9 +799,10 @@ beside the conversation contract, not only with the chat surface. Every BuildDog
 all four from its own records and its own machine, an SSH machine's and a WSL
 distribution's included: `workspaces.list` is the chats it holds,
 `cliRuntimes.list` the CLIs it runs, and `workspaces.checkout` and
-`workspaces.extensions` read the project's folder where it is. None reaches a
-desktop's copies of another environment's chats: the list leaves them out and
-the two project reads refuse them as `not_found`. `conversation.create`
+`workspaces.extensions` read the project's folder where it is. A desktop keeps
+no copy of another environment's chat since data format 10; one still in an
+SSH machine's folder is left out of the list, and the two project reads
+refuse it as `not_found`. `conversation.create`
 takes New chat's own options beside the contract's request (`newChat`,
 `worktree`, `worktreeName`, `inWorktree`, `effort`, and `noProject` in place of
 `workspaceId`), held to the same rules the gateway's tool holds them to; a
@@ -1271,9 +1272,9 @@ does it when it has deleted another machine's chat there (or that machine said i
 already). No signal tells a desktop that another client deleted a chat: `conversations.changed`
 only says to read a list again, and a list without a chat cannot tell a deleted chat from a
 hidden or unreadable one. So a view of a paired desktop's chat that was deleted there stays
-until it is closed here. A view of an SSH machine's or a WSL distribution's chat also closes
-when replica reconciliation removes the copy behind it (the machine's registry no longer has
-the record), since that removal's `workspace.removed` names the views that went with it. A `workspace.created` whose
+until it is closed here, and so does a view of an SSH machine's or a WSL distribution's chat:
+since data format 10 a desktop keeps no copy of another machine's chat, so no removal here
+names it. A `workspace.created` whose
 record names another machine's chat (`remoteOrigin`, the retired attach path)
 is refused (`remote_origin_retired`). A command naming a view by a key the
 registry has since changed (a waiting key it placed or merged, or an address a
@@ -1289,11 +1290,20 @@ advertised, so it needs no capability or protocol change of its own; a
 `workspace.removed` event names the views that went with the record
 (`droppedChats`). That shape
 is not additive, which is why the capability was renamed rather than the
-protocol bumped: a desktop following an SSH machine's or a WSL distribution's
-registry (`environment-replicas.ts`) asks for `workspace-sync-views`, so a
-server on the other side of the change is not followed (one a desktop
-started is updated to its version first), while its chats, and every phone
-and paired desktop, keep working on protocol 1. A `workspace.created` queued
+protocol bumped: a server on the other side of the change offers its
+registry under the other name (one a desktop started is updated to its
+version first), while its chats, and every phone and paired desktop, keep
+working on protocol 1. A desktop handing a workspace record over to a machine
+without `workspace-sync-views` adds the empty layout that machine's records
+require. `workspace.remove` and `workspace.update_agent` (removing an agent)
+may say `recordOnly` (2026-12-01): the record lets go of the chat or agent
+and nothing else, no worktree lease ends and no session is forgotten. A
+desktop sends it to a WSL distribution whose chat is the desktop's own now
+(a terminal chat, since data format 10); a BuildDog from before it refuses
+neither, and would end what the record held, so it is sent only to a
+distribution the desktop started, which runs its version. `workspaceSync.snapshot`'s
+answer may carry `convertedChats`, where each record data format 10 let go of
+stood for; a window from before it ignores the member. A `workspace.created` queued
 by a window before the change is still taken: its arrangement goes into the
 chat's view.
 `extension-editors` (2026-11-22) says the BuildDog opens files in its
