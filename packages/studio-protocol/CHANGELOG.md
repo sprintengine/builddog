@@ -10,6 +10,9 @@
 - A workspace record no longer carries `environment` or `remoteOrigin`. A
   record kept from before format 10 may still hold them in its stored body;
   every reader ignores them.
+- A `workspace.created` an older window queued whose record names the SSH
+  machine or WSL distribution its chat was a copy of (`environment`) is
+  accepted without that field, as this computer's chat.
 
 ### Changed (a window holds chats by view; `workspace-sync` is now `workspace-sync-views`)
 
