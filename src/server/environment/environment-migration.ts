@@ -108,6 +108,8 @@ export type EnvironmentMigration = {
   deliver(route: string): Promise<boolean>
   /** The routes with records still waiting for their machine. */
   waiting(): string[]
+  /** Every route this desktop has handed records to, or has records waiting for. */
+  routes(): string[]
 }
 
 type JournalRecord = { kind: StudioAdoptedRecordKind; id: string; digest: string; file: string }
@@ -916,6 +918,7 @@ export function createEnvironmentMigration(deps: {
     plan,
     planned,
     deliver,
+    routes: () => Object.keys(journal?.environments ?? {}),
     waiting: () =>
       Object.entries(journal?.environments ?? {})
         .filter(([, entry]) => entry.state !== 'retired')

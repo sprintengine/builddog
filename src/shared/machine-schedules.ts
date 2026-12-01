@@ -2,7 +2,6 @@ import type { StudioClient } from '../../packages/client-runtime/src/public'
 import { STUDIO_SCHEDULES_CAPABILITY } from '../../packages/studio-protocol/src/handshake'
 import type { StudioSchedule } from '../../packages/studio-protocol/src/schedules'
 import type { EnvironmentClients } from './environment-clients'
-import type { ConvertedChat } from './workspace-sync'
 
 // The schedules of the machines this desktop owns (an SSH machine's, a WSL
 // distribution's), as the agents' `schedule.*` tools reach them: each read
@@ -114,21 +113,18 @@ export function createMachineSchedules(deps: {
 }
 
 /**
- * The schedules of the machines a Studio core reaches (its SSH machines and
- * WSL distributions), at the routes of the chats this desktop kept records
- * of until format 10 (`converted_chats`): where its schedules were handed
- * over to. Null where it reaches none.
+ * The schedules of the machines a Studio core reaches: the SSH machines and
+ * WSL distributions it knows (`machineRoutes`). Null where it reaches none.
  */
 export function machineSchedulesOf(core: {
   environmentClients: EnvironmentClients | null
-  convertedChats: { list(): ReadonlyArray<Pick<ConvertedChat, 'route' | 'here'>> }
+  machineRoutes(): Iterable<string>
 }): MachineSchedules | undefined {
   const clients = core.environmentClients
   if (!clients) return undefined
   return createMachineSchedules({
     clients,
-    routes: () =>
-      core.convertedChats.list().flatMap((chat) => (!chat.here && /^(ssh|wsl):/u.test(chat.route) ? [chat.route] : [])),
+    routes: () => [...core.machineRoutes()].filter((route) => /^(ssh|wsl):/u.test(route)),
     commandId: () => globalThis.crypto.randomUUID(),
   })
 }

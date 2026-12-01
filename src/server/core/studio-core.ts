@@ -123,6 +123,7 @@ import { createAgentProcessDomain } from '../processes/agent-process-domain'
 import { localConversationBackend, refuseOtherEnvironments, type ConversationBackend } from './conversation-backend'
 import { environmentRouteOfRecord, type EnvironmentClients } from '../../shared/environment-clients'
 import { createConvertedChatsStore, routesToHandOverAtStart } from '../environment/converted-chats'
+import { knownMachineRoutes } from '../environment/known-machines'
 import { createEnvironmentMigration } from '../environment/environment-migration'
 import { chatSourceFiles } from '../environment/environment-chat-sources'
 import {
@@ -1950,6 +1951,17 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
     environmentClients,
     /** Where each record that stood here for another machine's chat went (format 10). */
     convertedChats,
+    /**
+     * The SSH machines and WSL distributions this desktop knows: the ones
+     * saved or answered, the ones it has handed records to, and the ones a
+     * record format 10 let go of went to. Where their schedules are.
+     */
+    machineRoutes: () =>
+      new Set([
+        ...knownMachineRoutes(dataDir),
+        ...(environmentMigration?.routes() ?? []),
+        ...convertedChats.list().flatMap((chat) => (chat.here ? [] : [chat.route])),
+      ]),
     platform,
     role: options.role,
     /** Null only in a desktop that could not take the directory and carried on, as builds before the lock did. */
