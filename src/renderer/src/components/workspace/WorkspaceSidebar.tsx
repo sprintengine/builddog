@@ -4827,7 +4827,7 @@ const WorkspaceRow = React.memo(function WorkspaceRow({
   // row), so the one it wears is the WSL distribution its terminals run in.
   // Null on this computer, which wears no mark.
   const workspaceMachineRef = useChatMachineRef(null, workspace.hostId) // chat-locality-allow: the row's mark of where its terminals run
-  const rowMachineName = chatMachineName(null, workspace.hostId) // chat-locality-allow: as above
+  const rowMachineName = chatMachineName(null, workspace.hostId) // chat-locality-allow: the row's name for where its terminals run
   const rowMachine: RowMachine | null =
     rowMachineName && workspaceMachineRef ? { ref: workspaceMachineRef, name: rowMachineName } : null
   // A chat whose agent has Studio watching a pull request reads as working

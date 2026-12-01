@@ -1657,7 +1657,7 @@ export default function WorkspaceManager() {
     },
     [
       activeWorkspace?.folderPath,
-      activeWorkspace?.hostId, // chat-locality-allow: as above
+      activeWorkspace?.hostId, // chat-locality-allow: New chat's terminal host follows the chat in front
       addWorkspace,
       closeSettingsOverlay,
       newChatStay,

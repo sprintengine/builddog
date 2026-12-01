@@ -110,7 +110,7 @@ export type PaneReach = {
 export function chatHostIdOf(route: string | null, folderPath: string | null | undefined): ExecutionHostId | undefined {
   const parsed = route ? parseEnvironmentRoute(route) : null
   if (parsed?.kind === 'wsl') return wslHostId(parsed.distro) // chat-locality-allow: what this window opens beside a chat is read off its route here
-  if (parsed?.kind === 'ssh' || parsed?.kind === 'tailnet') return undefined // chat-locality-allow: as above
+  if (parsed?.kind === 'ssh' || parsed?.kind === 'tailnet') return undefined // chat-locality-allow: a chat on another computer runs its own CLI there
   return hostIdForFolder(folderPath) ?? LOCAL_HOST_ID
 }
 
@@ -120,7 +120,7 @@ export function chatHostIdOf(route: string | null, folderPath: string | null | u
  * WSL distribution's server opens none for this window (design-wsl-ssh-direct).
  */
 export function chatServerOpensPullRequests(route: string | null): boolean {
-  const kind = route ? parseEnvironmentRoute(route)?.kind : null // chat-locality-allow: as above
+  const kind = route ? parseEnvironmentRoute(route)?.kind : null // chat-locality-allow: which servers open a pull request for this window
   return kind !== 'ssh' && kind !== 'wsl'
 }
 
@@ -129,8 +129,8 @@ export function paneReachOf(chat: Pick<PaneChat, 'environment'>): PaneReach {
   if (!chat.environment) return { machine: null, files: true, terminal: {} }
   const route = parseEnvironmentRoute(chat.environment.route)
   const machine = chat.environment.name
-  if (route?.kind === 'wsl') return { machine, files: true, terminal: { hostId: wslHostId(route.distro) } } // chat-locality-allow: as above
-  if (route?.kind === 'ssh') return { machine, files: true, terminal: null } // chat-locality-allow: as above
+  if (route?.kind === 'wsl') return { machine, files: true, terminal: { hostId: wslHostId(route.distro) } } // chat-locality-allow: a distribution's terminal runs through wsl.exe here
+  if (route?.kind === 'ssh') return { machine, files: true, terminal: null } // chat-locality-allow: an SSH machine's server carries no terminals
   return { machine, files: false, terminal: null }
 }
 
