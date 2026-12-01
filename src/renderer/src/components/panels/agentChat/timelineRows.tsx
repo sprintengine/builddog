@@ -11,12 +11,9 @@ import {
 import { type ReasoningSegment, type TranscriptEntry, type TranscriptToolEntry } from './conversationProjection'
 import { AttachmentThumbnail } from '../ComposerAttachmentStrip'
 import { ComposerFileChip } from './ComposerFileChip'
-import {
-  hasMacosPrivacyFolderHint,
-  MACOS_PRIVACY_FOLDER_HINT,
-} from '../../../../../shared/conversation/macosPrivacyFolders'
 import { attachedFileName } from '../../../utils/attachedFiles'
-import { useShellReach } from './shellReach'
+import { chatFileToOpen, useShellReach } from './shellReach'
+import { useConversationTransport } from './conversationTransport'
 import { useWorkspaceStore } from '../../../store/workspaceStore'
 import { StoredAttachmentThumbnail } from './storedAttachments'
 import {
@@ -33,6 +30,7 @@ import {
   Tooltip,
 } from '../../ui'
 import { ConversationFileLink, ConversationMarkdown, useConversationLinkContext } from './conversationLinks'
+import { openFileSurface } from '../../../utils/openFileSurface'
 import { stepWentWrong, ToolRow, toolGlyphInk, toolPresentationInput } from './toolRows/ToolRow'
 import { useConversationDisclosure } from './conversationViewState'
 import { UserMessageFold } from './userMessageFold'
@@ -41,14 +39,12 @@ import { CHAT_FIND_SEGMENT_ATTRIBUTE, chatFindSegmentKey } from './chatFindSegme
 import { presentToolItem, summarizeToolGroup } from '../../../../../shared/conversation/presentation'
 import type { ConversationToolKind } from '../../../../../shared/conversation-runtime'
 import {
-  deriveTurnFold,
   isFileView,
   isPluginOffer,
+  stepShownToUser,
   turnAgentLanes,
-  turnFoldedProse,
   turnFoldedSteps,
   turnFoldFailures,
-  turnShownWork,
 } from './turnFolds'
 import { formatStepDuration } from './stepDuration'
 import { useLiveRowMotion } from './liveVisibility'
@@ -82,6 +78,13 @@ import {
   useStopSubagent,
 } from './subagentStatus'
 import { StopGlyph } from './stopGlyph'
+import {
+  isAuthShapedFailure,
+  isUpdateShapedFailure,
+  permissionDeniedReason,
+  presentAgentFailure,
+  type AgentFailureAction,
+} from '../../../../../../packages/conversation-timeline/src/agentFailure'
 import React, { memo, useId, useMemo, useRef, useState } from 'react'
 import { STUDIO_PRODUCT_NAME } from '../../../../../shared/product-identity'
 import { withoutStudioNoticePrefix } from '../../../../../shared/studio-notice'
@@ -89,59 +92,12 @@ import { QUOTE_SOURCE_ATTRIBUTE } from './quoteAnchors'
 import { quotesToReadableMarkdown } from '../../../../../shared/chat-quotes'
 import { copy as appCopy } from '../../../../../shared/copy'
 
-// Auth-shaped turn failures get a sign-in action in the error block. Whole
-// words and stems, so a path or message that merely contains "author" or a
-// number with 401 in it is not read as a lapsed login. A refusal of access is
-// not one either, though the Claude CLI files a 403 as an authentication
-// failure: signing in again cannot grant what the account is not allowed.
-/**
- * Whether a failure says the CLI is too old for what was asked of it, as a CLI
- * says of a model newer than it knows. That is the one failure retrying cannot
- * fix and the person can, so it is said up front rather than under Details.
- */
-export function isUpdateShapedFailure(reason: string | undefined): boolean {
-  return /\b(?:requires?|needs?)\b[^.]*\bnewer version\b|\bupgrade to the latest\b|\bupdate (?:your |the )?(?:cli|codex)\b/iu.test(
-    reason ?? '',
-  )
-}
+// What a failure means — its title, the sentence of what to do and the
+// actions that help — is read once for every client (presentAgentFailure). The
+// patterns it falls back on for an event with no kind are exported from here
+// as they always were.
+export { isAuthShapedFailure, isUpdateShapedFailure, permissionDeniedReason }
 
-export function isAuthShapedFailure(reason: string | undefined): boolean {
-  return Boolean(
-    reason &&
-    permissionDeniedReason(reason) === undefined &&
-    /authenticat|unauthori[sz]ed|\bauth\b|log ?in|oauth|credential|\b401\b|expired|api key/i.test(reason),
-  )
-}
-
-// The provider's own reason for refusing access ("Your organization does not
-// have access to this model."), read from after the 403; empty when it gave
-// none, undefined when the failure is not a refusal. A JSON error body gives
-// its message. A bare 403 elsewhere in the text counts only beside wording
-// that says access was refused.
-const REFUSAL_WORDING =
-  /permission|forbidden|(?:does not|doesn['’]t|do not|don['’]t) have access|access (?:is )?denied|not allowed/i
-export function permissionDeniedReason(text: string | undefined): string | undefined {
-  if (!text) return undefined
-  const status = /API Error:\s*403\b/i.exec(text) ?? (REFUSAL_WORDING.test(text) ? /\b403\b/.exec(text) : null)
-  if (!status) return undefined
-  const rest = text
-    .slice(status.index + status[0].length)
-    .replace(/^[\s:–—-]*(?:forbidden\b[\s:–—-]*)?/i, '')
-    .trim()
-  if (rest.startsWith('{')) {
-    try {
-      const body = JSON.parse(rest) as { message?: unknown; error?: { message?: unknown } }
-      const message = body.error?.message ?? body.message
-      if (typeof message === 'string') return message.trim()
-    } catch {
-      // Not JSON after all: the text reads as it came.
-    }
-  }
-  return rest
-}
-
-// Chrome the timeline rows need from the component: who is speaking, how to
-// name models, and where Retry routes.
 export type TimelineChrome = {
   checkpointsEnabled?: boolean
   conversationRunning?: boolean
@@ -180,6 +136,12 @@ export type TimelineChrome = {
   // login names that CLI's own sign-in command. Absent for a provider that is
   // not a CLI, which gets the command-free wording.
   cli?: string | null
+  // Opens Settings ▸ Agents, where a CLI is installed or updated: what a
+  // failure that needs one offers. Absent where that is not this window's to
+  // change (another machine's chat).
+  onOpenAgentSettings?: () => void
+  // Compacts the conversation, for a turn that no longer fit its context window.
+  onCompact?: () => void
 }
 
 // Each CLI's own sign-in, as its maker documents it: what someone types in a
@@ -498,9 +460,10 @@ function UserMessageBody({ id, text }: { id: string; text: string }) {
   )
 }
 
-// One assistant turn: the fold over its work (the steps, and the reasoning and
-// prose that came between them) → what it made for the person to see → the
-// agents it sent off → decisions → prose → meta line. Glyph-led, no avatar bubble; the reading text gets real size,
+// One assistant turn, in the order it happened: what the agent thought and
+// said between its steps, each run of steps folded behind its own line, the
+// agents it sent off, the thinking since its last step → decisions → the reply
+// → meta line. Glyph-led, no avatar bubble; the reading text gets real size,
 // chrome stays small and quiet.
 export function AssistantTurnBlock({
   entry,
@@ -515,37 +478,20 @@ export function AssistantTurnBlock({
   chrome: TimelineChrome
   modelSwitched?: boolean
 }) {
-  const context = useConversationLinkContext()
-  const derivedFold = deriveTurnFold(entry, tools)
-  // Folded until asked for, the turn running now included: the steps are how
-  // the reply was reached, and the working line already says what is
-  // happening (owner ruling 2026-10-02).
-  const [workOpen, setWorkOpen] = useConversationDisclosure(context?.viewKey ?? '', `fold:${entry.turnId}`, false)
-  const foldRegionId = useId()
   // Kept while the tools are, so the cards are not redrawn for each token.
   const lanes = useMemo(() => turnAgentLanes(tools), [tools])
   const failed = useMemo(() => turnFoldFailures(tools), [tools])
-  const foldedSteps = useMemo(() => turnFoldedSteps(tools).length, [tools])
-  const foldedProse = useMemo(() => turnFoldedProse(entry.intermediateText), [entry.intermediateText])
-  const shown = useMemo(() => turnShownWork(tools, entry.intermediateText), [tools, entry.intermediateText])
+  const steps = useMemo(() => turnFoldedSteps(tools).length, [tools])
   const settledReply = entry.status !== 'streaming' && hasReply(entry)
-  // While the turn works its thinking is shown in the open, in one box above
-  // the reply; once it settles the box goes and the thoughts are the fold's.
   const working = entry.status === 'streaming'
-  const thoughts = useMemo(
-    () =>
-      working
-        ? [...(entry.reasoningSegments ?? []).map((segment) => segment.text), entry.reasoning].filter((text) =>
-            text.trim(),
-          )
-        : [],
-    [working, entry.reasoningSegments, entry.reasoning],
-  )
-  const boxed = thoughts.length > 0
-  // The box holds the thinking, so a fold with nothing else under it (its
-  // steps all shown to the person) would open onto nothing: there is none.
-  const fold = boxed && !foldedSteps && !foldedProse?.length ? null : derivedFold
-  const open = !fold || workOpen
+  // While the turn works, its newest stretch of thinking is open in a box
+  // where it happened (owner ruling 2026-11-20): it often says what the agent
+  // is about to do, and what follows assumes the person read it. That is the
+  // thinking since the last step, else the stretch before the latest step that
+  // had one, with the steps after it below. Once the turn settles every stretch
+  // rests closed as "Thought for …".
+  const trailing = entry.reasoning.trim() ? entry.reasoning : ''
+  const boxedSegment = working && !trailing ? latestThoughtBefore(entry.reasoningSegments) : undefined
   const copy = useMessageCopyMenu(
     settledReply
       ? {
@@ -562,61 +508,28 @@ export function AssistantTurnBlock({
       {/* No byline: the tab already says which agent this is, as it does for a
           terminal agent, and the model is on the composer's engine chip. The
           meta line under the reply names it again only after a switch. */}
-      {fold ? (
-        <GhostButton
-          size="inline"
-          tone="subtle"
-          aria-expanded={workOpen}
-          aria-controls={foldRegionId}
-          aria-label={failed ? appCopy.panels.agentChat.timelineRows.failed(fold.label, failed) : undefined}
-          onClick={() => setWorkOpen(!workOpen)}
-          className="group/fold"
-        >
-          {fold.label}
-          {failed ? <span className="text-[color:var(--tone-error)]">· {failed} failed</span> : null}
-          {/* The same turn-to-open chevron every other disclosure in the
-              transcript carries, so the fold reads as one before it is tried. */}
-          <ChevronRightGlyph
-            className={`icon-xs shrink-0 text-[color:var(--text-disabled)] transition-transform group-hover/fold:text-[color:var(--text-subtle)] ${workOpen ? 'rotate-90' : ''}`}
-          />
-        </GhostButton>
+      {tools.length ? (
+        <WorkTimeline
+          tools={tools}
+          live={working}
+          intermediateText={entry.intermediateText}
+          reasoning={entry.reasoningSegments}
+          turnId={entry.turnId}
+          boxedThought={boxedSegment}
+          inTurn
+        />
       ) : null}
-      {/* What the fold opens and closes. The agents and what the agent showed
-          are drawn under it, so the timeline inside leaves them out. */}
-      <div id={foldRegionId}>
-        {open && (foldedSteps || foldedProse?.length || (!boxed && entry.reasoningSegments?.length)) ? (
-          <WorkTimeline
-            tools={tools}
-            live={entry.status === 'streaming'}
-            intermediateText={foldedProse}
-            reasoning={boxed ? undefined : entry.reasoningSegments}
-            turnId={entry.turnId}
-            foldedOnly
-          />
-        ) : null}
-        {/* Thinking since the last step: the whole turn's when it ran none. */}
-        {open && !boxed && entry.reasoning.trim() ? (
-          <ReasoningBlock
-            text={entry.reasoning}
-            duration={
-              entry.reasoningDurationMs !== undefined ? formatStepDuration(entry.reasoningDurationMs) : undefined
-            }
-            live={entry.status === 'streaming' && entry.reasoningLive === true}
-            disclosureId={entry.turnId}
-          />
-        ) : null}
-      </div>
-      {boxed ? <ReasoningBox texts={thoughts} live={entry.reasoningLive === true} disclosureId={entry.turnId} /> : null}
-      {shown.map((item) =>
-        item.kind === 'step' ? (
-          <WorkTimelineStep key={item.id} tool={item.tool} />
-        ) : (
-          <div key={item.id} className="mb-2 min-w-0" {...{ [QUOTE_SOURCE_ATTRIBUTE]: entry.turnId }}>
-            <ConversationMarkdown text={item.text} />
-          </div>
-        ),
-      )}
       {lanes.length > 0 ? <AgentLaneCards lanes={lanes} /> : null}
+      {/* Thinking since the last step: the whole turn's when it ran none. */}
+      {trailing && working ? (
+        <ReasoningBox texts={[trailing]} live={entry.reasoningLive === true} disclosureId={entry.turnId} />
+      ) : trailing ? (
+        <ReasoningBlock
+          text={entry.reasoning}
+          duration={entry.reasoningDurationMs !== undefined ? formatStepDuration(entry.reasoningDurationMs) : undefined}
+          disclosureId={entry.turnId}
+        />
+      ) : null}
       <ResolvedDecisions rows={decisions} className={entry.text.trim() ? 'mb-3' : undefined} />
       {entry.text.trim() ? (
         // The pane's full width, as the composer below it: the column's edges
@@ -643,6 +556,14 @@ export function AssistantTurnBlock({
         // words, never "42s · 10:15" trailing after them.
         <div data-copy-exclude="" className="flex items-center gap-2 text-meta text-[color:var(--text-muted)]">
           {entry.durationMs !== undefined ? <span>{formatStepDuration(entry.durationMs)}</span> : null}
+          {/* What the turn's runs of steps add up to, and what went wrong in
+              them, now that no single line folds the whole turn. */}
+          {steps ? (
+            <span>
+              {steps} {steps === 1 ? 'step' : 'steps'}
+              {failed ? <span className="text-[color:var(--tone-error)]"> · {failed} failed</span> : null}
+            </span>
+          ) : null}
           <TurnMeta entry={entry} modelSwitched={modelSwitched} />
           <MessageTimestamp at={entry.startedAt} />
           {settledReply ? (
@@ -688,10 +609,19 @@ export function AssistantTurnBlock({
   )
 }
 
-// The reply is the answer: the prose after the turn's last step, which is what
-// a person reads as what the agent said. The prose between steps narrates the
-// work, as the steps and the reasoning do, so it stays out with them; a turn
-// that ran no steps is all answer. A follow-up Codex suggests is its label, as
+// The step before which the turn's newest stretch of thinking came, when it
+// has one with words in it.
+function latestThoughtBefore(segments: readonly ReasoningSegment[] | undefined): string | undefined {
+  for (let index = (segments?.length ?? 0) - 1; index >= 0; index--) {
+    if (segments![index].text.trim()) return segments![index].beforeToolUseId
+  }
+  return undefined
+}
+
+// The reply is what a copy of the turn takes: the prose after the turn's last
+// step. The prose between steps is drawn in place, where the agent said it,
+// and copied as any text on the page is; a turn that ran no steps is all
+// answer. A follow-up Codex suggests is its label, as
 // the page shows it. Built when it is copied, not on every render.
 function replyText(entry: Extract<TranscriptEntry, { kind: 'assistant' }>): string {
   return showCodexFollowupLabels(entry.text)
@@ -752,7 +682,8 @@ export const WorkTimeline = memo(function WorkTimeline({
   intermediateText,
   reasoning,
   turnId = '',
-  foldedOnly = false,
+  inTurn = false,
+  boxedThought,
 }: {
   tools: TranscriptToolEntry[]
   live: boolean
@@ -762,10 +693,13 @@ export const WorkTimeline = memo(function WorkTimeline({
   reasoning?: ReasoningSegment[]
   // Scopes each reasoning block's open state to its turn.
   turnId?: string
-  // Inside a turn's fold: its agents and what it showed the person are drawn
-  // under the fold, so their rows are left out, while the prose and reasoning
-  // written before them stay in place.
-  foldedOnly?: boolean
+  // A turn's own work: its agents are cards drawn under it, so their rows are
+  // left out; what it showed the person stands between its runs of steps,
+  // never folded into one; its prose quotes as the turn's.
+  inTurn?: boolean
+  // The step before which the stretch of thinking drawn as the working turn's
+  // open Reasoning box came.
+  boxedThought?: string
 }) {
   const parts = useMemo(
     () => partitionWorkTimeline(tools, intermediateText, reasoning),
@@ -782,23 +716,62 @@ export const WorkTimeline = memo(function WorkTimeline({
     <div className="mb-2" aria-busy={live}>
       {parts.map((part) => (
         <React.Fragment key={part.tools[0].id}>
-          {part.reasoning?.map((segment) => (
-            <ReasoningBlock
-              key={`thought:${segment.beforeToolUseId}`}
-              text={segment.text}
-              duration={segment.durationMs !== undefined ? formatStepDuration(segment.durationMs) : undefined}
-              disclosureId={`${turnId}:${segment.beforeToolUseId}`}
+          {part.reasoning?.map((segment) =>
+            segment.beforeToolUseId === boxedThought ? (
+              <ReasoningBox key={`thought:${segment.beforeToolUseId}`} texts={[segment.text]} disclosureId={turnId} />
+            ) : (
+              <ReasoningBlock
+                key={`thought:${segment.beforeToolUseId}`}
+                text={segment.text}
+                duration={segment.durationMs !== undefined ? formatStepDuration(segment.durationMs) : undefined}
+                disclosureId={`${turnId}:${segment.beforeToolUseId}`}
+              />
+            ),
+          )}
+          {part.text.map((text, index) => (
+            <TimedProse
+              key={index}
+              text={text}
+              at={timesBefore.get(part.tools[0].id)?.[index]}
+              quoteSource={inTurn ? turnId : undefined}
             />
           ))}
-          {part.text.map((text, index) => (
-            <TimedProse key={index} text={text} at={timesBefore.get(part.tools[0].id)?.[index]} />
-          ))}
-          <WorkTimelineGroup tools={foldedOnly ? turnFoldedSteps(part.tools) : part.tools} />
+          {inTurn ? (
+            turnRuns(part.tools).map((run) =>
+              run.shown ? (
+                <WorkTimelineStep key={run.shown.id} tool={run.shown} />
+              ) : (
+                <WorkTimelineGroup key={run.tools[0].id} tools={run.tools} />
+              ),
+            )
+          ) : (
+            <WorkTimelineGroup tools={part.tools} />
+          )}
         </React.Fragment>
       ))}
     </div>
   )
 })
+
+// A part of a turn's steps as it is drawn: its agents left out (they are
+// cards under the turn), and what it showed the person standing on its own
+// between the runs folded around it.
+function turnRuns(
+  tools: readonly TranscriptToolEntry[],
+): ({ shown: TranscriptToolEntry; tools?: never } | { shown?: never; tools: TranscriptToolEntry[] })[] {
+  const runs: ({ shown: TranscriptToolEntry; tools?: never } | { shown?: never; tools: TranscriptToolEntry[] })[] = []
+  for (const tool of tools) {
+    if (tool.subagentLane) continue
+    if (stepShownToUser(tool)) {
+      runs.push({ shown: tool })
+      continue
+    }
+    const last = runs.at(-1)
+    if (last?.tools) last.tools.push(tool)
+    else runs.push({ tools: [tool] })
+  }
+  return runs
+}
 
 // What a collapsed group says about itself: the kind of step it is mostly made
 // of (its glyph) and how many of its steps went wrong, a lane's own steps and a
@@ -905,7 +878,7 @@ export const WorkTimelineStep = memo(function WorkTimelineStep({ tool }: { tool:
   return <ToolRow tool={tool} />
 })
 
-// The agents a turn sent off, one card each, outside the turn's fold: the
+// The agents a turn sent off, one card each, outside its runs of steps: the
 // fan-out is the part of the work worth seeing at a glance. A card opens the
 // agent as a chat of its own in the chat's place, a chat on another machine's
 // as well. Where it cannot be opened, each agent is its lane, which opens in
@@ -1127,78 +1100,112 @@ export function TurnErrorBlock({
 }) {
   const [showDetails, setShowDetails] = useState(false)
   const [signingIn, setSigningIn] = useState(false)
+  const words = appCopy.panels.agentChat.timelineRows
   const detail = entry.failureDetail ?? entry.failureReason
-  // macOS refused the CLI its folder (Desktop, Documents, Downloads, iCloud
-  // Drive): the fix is a setting, not a sign-in, so it is said first.
-  const privacyBlocked =
-    hasMacosPrivacyFolderHint(entry.failureDetail) || hasMacosPrivacyFolderHint(entry.failureReason)
-  const authShaped = !privacyBlocked && isAuthShapedFailure(`${entry.failureReason ?? ''} ${entry.failureDetail ?? ''}`)
-  const onSignIn = authShaped ? chrome.onSignIn : undefined
+  const presented = presentAgentFailure(
+    { failure: entry.failure, reason: entry.failureReason, detail: entry.failureDetail },
+    { agentName: chrome.assistantName },
+  )
+  const has = (action: AgentFailureAction) => presented.actions.includes(action)
+  const onSignIn = has('sign_in') ? chrome.onSignIn : undefined
+  // A config file the CLI could not read opens on the chat's own machine: as
+  // it is for a chat of the window's own Studio, and an SSH machine's or a WSL
+  // distribution's by the spelling the file pane asks that machine by
+  // (`chatFileToOpen`). Never as a path of this disk for another machine's
+  // chat, which could open a same-named file here; a paired desktop's card
+  // names the path.
+  const linkContext = useConversationLinkContext()
+  const reach = useShellReach()
+  const route = useConversationTransport().environment.route
+  const filePath = entry.failure?.path
+  const fileHere = has('open_file') && filePath ? chatFileToOpen(filePath, reach, route) : null
+  const onOpenFile =
+    fileHere && linkContext
+      ? () =>
+          openFileSurface({
+            workspaceId: linkContext.workspaceId,
+            path: fileHere,
+            name: fileHere.split(/[\\/]/).pop() ?? fileHere,
+            // The editor window's tree, on the same machine as the file.
+            rootPath: (linkContext.cwd && chatFileToOpen(linkContext.cwd, reach, route)) || undefined,
+          })
+      : undefined
   const detailsId = useId()
-  const kept = 'Your message is kept; retrying resumes the same conversation.'
+  const kept = words.messageIsKept
   // Where Studio cannot open the sign-in itself, the copy names the command of
   // the CLI this chat drives, set as code so it reads as something to type.
   // A provider with no known command is told to sign in, not given another
   // CLI's command that would do nothing for it.
   const command = chrome.cli ? CLI_SIGN_IN_COMMAND[chrome.cli] : undefined
-  // A refusal says the provider's own reason up front rather than under
-  // Details: it is what the person has to take to whoever grants access.
-  const refusal = permissionDeniedReason(entry.failureDetail) ?? permissionDeniedReason(entry.failureReason)
-  const refused =
-    refusal === undefined
-      ? undefined
-      : `${chrome.assistantName} was refused access${refusal ? `: ${refusal}${/[.!?]$/.test(refusal) ? '' : '.'}` : '.'}`
-  const updateShaped = isUpdateShapedFailure(`${entry.failureReason ?? ''} ${entry.failureDetail ?? ''}`)
-  const message: React.ReactNode = privacyBlocked ? (
-    `${MACOS_PRIVACY_FOLDER_HINT} ${kept}`
-  ) : updateShaped ? (
-    `${chrome.assistantName} needs an update for this. Update it in Settings ▸ Agents, then retry. ${kept}`
-  ) : !authShaped ? (
-    `${refused ?? 'Something went wrong while responding.'} ${kept}`
-  ) : onSignIn ? (
-    `Sign-in failed or expired. Sign in, then retry.${chrome.signInNote ? ` ${chrome.signInNote}` : ''} ${kept}`
-  ) : command ? (
-    <>
-      {appCopy.panels.agentChat.timelineRows.signInFailedOrExpired}{' '}
-      <code className="rounded-xs border border-[color:var(--border-subtle)] bg-[color:var(--bg-active)] px-[0.3em] py-[0.05em] font-mono text-[0.9em] text-[color:var(--text-strong)] box-decoration-clone">
-        {command}
-      </code>{' '}
-      {appCopy.panels.agentChat.timelineRows.inATerminalThenRetry}
-      {kept}
-    </>
-  ) : (
-    `Sign-in failed or expired. Sign in to ${chrome.assistantName} in a terminal, then retry. ${kept}`
-  )
+  const message: React.ReactNode =
+    presented.kind !== 'auth_expired' ? (
+      `${presented.sentence} ${kept}`
+    ) : onSignIn ? (
+      `${presented.sentence}${chrome.signInNote ? ` ${chrome.signInNote}` : ''} ${kept}`
+    ) : command ? (
+      <>
+        {words.signInFailedOrExpired}{' '}
+        <code className="rounded-xs border border-[color:var(--border-subtle)] bg-[color:var(--bg-active)] px-[0.3em] py-[0.05em] font-mono text-[0.9em] text-[color:var(--text-strong)] box-decoration-clone">
+          {command}
+        </code>{' '}
+        {words.inATerminalThenRetry}
+        {kept}
+      </>
+    ) : (
+      `Sign-in failed or expired. Sign in to ${chrome.assistantName} in a terminal, then retry. ${kept}`
+    )
   const signIn = () => {
     if (!onSignIn || signingIn) return
     setSigningIn(true)
     void onSignIn().finally(() => setSigningIn(false))
   }
+  const settingsAction =
+    chrome.onOpenAgentSettings && (has('update_cli') || has('install_cli') || has('open_settings:agents'))
+      ? has('update_cli')
+        ? words.updateInSettings
+        : has('install_cli')
+          ? words.installInSettings
+          : words.openAgentSettings
+      : null
   return (
     <div
       data-copy-exclude=""
       className="mt-1 max-w-[68ch] rounded-sm border border-[color:var(--border-default)] bg-[color:var(--bg-surface)] px-4 py-3"
     >
       <div className="flex items-center gap-2 text-body font-semibold text-[color:var(--text-strong)]">
-        <LifecycleGlyph state="failed" label={appCopy.panels.agentChat.timelineRows.turnFailed} />
-        {chrome.assistantName}
-        {appCopy.panels.agentChat.timelineRows.couldnTFinishThisTurn}
+        <LifecycleGlyph state="failed" label={words.turnFailed} />
+        {presented.title}
       </div>
       <p className="mb-2.5 mt-1 text-body leading-[1.55] text-[color:var(--text-muted)]">{message}</p>
       <div className="flex items-center gap-2">
-        {privacyBlocked && chrome.onOpenPrivacySettings ? (
+        {presented.kind === 'permission_folder' && chrome.onOpenPrivacySettings ? (
           <OutlineButton size="sm" onClick={chrome.onOpenPrivacySettings}>
-            {appCopy.panels.agentChat.timelineRows.openPrivacySettings}
+            {words.openPrivacySettings}
           </OutlineButton>
         ) : null}
         {onSignIn ? (
           <OutlineButton size="sm" onClick={signIn} disabled={signingIn}>
-            {appCopy.panels.agentChat.timelineRows.signIn}
+            {words.signIn}
+          </OutlineButton>
+        ) : null}
+        {settingsAction ? (
+          <OutlineButton size="sm" onClick={chrome.onOpenAgentSettings}>
+            {settingsAction}
+          </OutlineButton>
+        ) : null}
+        {onOpenFile ? (
+          <OutlineButton size="sm" onClick={onOpenFile}>
+            {words.openTheFile}
+          </OutlineButton>
+        ) : null}
+        {has('compact') && chrome.onCompact ? (
+          <OutlineButton size="sm" onClick={chrome.onCompact} disabled={chrome.retryDisabled}>
+            {words.compact}
           </OutlineButton>
         ) : null}
         {chrome.retryTurnId === entry.turnId ? (
           <OutlineButton size="sm" onClick={chrome.onRetry} disabled={chrome.retryDisabled}>
-            {appCopy.panels.agentChat.timelineRows.retry}
+            {words.retry}
           </OutlineButton>
         ) : null}
         {detail ? (
@@ -1223,7 +1230,7 @@ export function TurnErrorBlock({
           </pre>
           {/* Placed by its own box: the glyph's wrapper is positioned relative. */}
           <div className="absolute right-1 top-1">
-            <CopyGlyphButton size="xs" label={appCopy.panels.agentChat.timelineRows.copyErrorDetails} text={detail} />
+            <CopyGlyphButton size="xs" label={words.copyErrorDetails} text={detail} />
           </div>
         </div>
       ) : null}
@@ -1394,12 +1401,9 @@ export function WorkingTimelineRow({
   const detailsId = useId()
   useLiveRowMotion(ref, true)
   const openSubagents = useOpenSubagentsPanel()
-  const context = useConversationLinkContext()
-  // The same disclosure the running turn's fold keeps. Opened, the thinking
-  // and the prose between steps are on screen in full, and the line under the
-  // label would only repeat the newest of them.
-  const [foldOpen] = useConversationDisclosure(context?.viewKey ?? '', `fold:${row.turnId ?? ''}`, false)
-  const thought = foldOpen ? undefined : row.latestThought
+  // Only ever the agent's thinking: what it said between its steps is in the
+  // turn above, in its own words.
+  const thought = row.latestThought
   return (
     <div ref={ref} className="pb-2 pl-0.5 text-meta text-[color:var(--text-muted)]">
       <div className="flex items-baseline gap-2">
@@ -1466,19 +1470,23 @@ export function TimedProse({
   text,
   at,
   className = 'mb-2 min-w-0',
+  quoteSource,
 }: {
   text: string
   at?: number
   className?: string
+  // The turn a passage quoted out of it belongs to.
+  quoteSource?: string
 }) {
+  const quote = quoteSource === undefined ? {} : { [QUOTE_SOURCE_ATTRIBUTE]: quoteSource }
   if (at === undefined)
     return (
-      <div className={className}>
+      <div className={className} {...quote}>
         <ConversationMarkdown text={text} />
       </div>
     )
   return (
-    <div className={`group/conversation ${className}`}>
+    <div className={`group/conversation ${className}`} {...quote}>
       <ConversationMarkdown text={text} />
       <div className="mt-0.5 flex">
         <MessageTimestamp at={at} />

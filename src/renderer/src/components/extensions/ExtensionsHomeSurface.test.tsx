@@ -29,6 +29,12 @@ import { setExtensionsSurfaceHost } from '../workspace/globalSurface/extensions/
 import { cardRunsAModel, type CardLaunchChoice } from '../workspace/globalSurface/extensions/home/CardGoPicker'
 import { __resetCliPermissionPresetsForTest, setCliPermissionPreset } from '../ui/cliPermissionPresets'
 import { test, vi } from 'vitest'
+import { useCliModelManifestStore } from '../../store/cliModelManifestStore'
+// The model manifest's rows are left out: these cases are about the CLI's own
+// list, and the manifest's merge is pinned in src/shared/cli-model-catalog.test.ts.
+useCliModelManifestStore.setState({
+  manifest: { schemaVersion: 1, updatedAt: '2026-01-01T00:00:00.000Z', clis: {} },
+})
 vi.mock('../../studio/agentSkills', () => import('../../studio/agentSkills.double'))
 
 test('ExtensionsHomeSurface', async () => {

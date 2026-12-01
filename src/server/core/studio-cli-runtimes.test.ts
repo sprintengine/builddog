@@ -178,3 +178,32 @@ test('the phone’s catalog honours what was typed and what was removed on this 
     ['claude-opus-5', 'claude-opus-5[1m]', 'claude-haiku-5'],
   )
 })
+
+test('the catalog carries the model manifest: a model the CLI has not listed yet joins, one it is too old for does not', async () => {
+  const clis = await list({
+    readCliModelSources: async () => ({
+      ...SOURCES,
+      discovered: {
+        'claude-code': { ...SOURCES.discovered['claude-code']!, cliVersion: '3.0.0' },
+      },
+      manifest: {
+        schemaVersion: 1,
+        updatedAt: '2026-11-30T00:00:00Z',
+        clis: {
+          'claude-code': {
+            models: [
+              { id: 'claude-opus-5-1', displayName: 'Opus 5.1' },
+              { id: 'claude-opus-6', displayName: 'Opus 6', minCliVersion: '4.0.0' },
+            ],
+          },
+        },
+      },
+    }),
+  })
+  const models = catalogOf(clis, 'claude-code').models as Array<{ id: string; origin: string }>
+  const ids = models.map((model) => model.id)
+  assert.ok(ids.includes('claude-opus-5-1'))
+  assert.ok(!ids.includes('claude-opus-6'))
+  // Drawn as the CLI's own row, which a phone built before the manifest knows.
+  assert.equal(models.find((model) => model.id === 'claude-opus-5-1')?.origin, 'discovered')
+})

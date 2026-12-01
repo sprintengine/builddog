@@ -37,7 +37,13 @@ import type { AgentLaunchSettings } from '../shared/launch-settings'
 import type { PluginManifest } from '../shared/plugin-manifest'
 import { studioPlatform } from '../server/platform/platform'
 import { detectAgentCliAvailability, knownCliAvailability, recordCliDetection } from './cli-availability'
-import { fetchNpmLatestVersion, outdatedClis, resolveCliVersionAdvisories } from './cli-version-advisory'
+import {
+  fetchNpmLatestVersion,
+  localCliInstallFs,
+  outdatedClis,
+  resolveCliVersionAdvisories,
+} from './cli-version-advisory'
+import { planUpdateCommand } from './cli-update-plan'
 import { getPluginManifest, listPluginRegistryEntries } from './plugin-registry-instance'
 
 /** One machine whose CLIs are checked, with each CLI's command on it. */
@@ -308,6 +314,8 @@ export async function readCliVersionAdvisories(
           getManifest: service.getManifest,
           fetchLatest,
           force,
+          fs: localCliInstallFs,
+          planUpdate: planUpdateCommand,
         })
       }),
     )
@@ -367,7 +375,8 @@ export async function outdatedCliTargets(): Promise<
   const targets: CliUpdateTarget[] = []
   for (const machine of current().machines()) {
     for (const advisory of outdatedClis(read.advisories[machine.hostId] ?? {})) {
-      if (!advisory.updateCommand) continue
+      // One the person runs themselves is not Update everything's to run.
+      if (!advisory.updateCommand || advisory.updateCommand.manual) continue
       targets.push({
         hostId: machine.hostId,
         cli: advisory.cli,

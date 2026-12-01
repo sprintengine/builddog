@@ -254,6 +254,19 @@ export type ResolveCliVersionAdvisoriesDeps = {
   force?: boolean
   /** This machine's files, read to tell who installed a CLI; another machine's are not read. */
   fs?: CliInstallFs
+  /** This machine's OS; a Mac or Linux machine's update is chosen by where the file lives. */
+  platform?: NodeJS.Platform
+  /**
+   * The update a Mac or Linux machine runs for a CLI (cli-update-plan.ts), so
+   * the command Settings shows is the one Update runs. Injected: that module
+   * reads this one.
+   */
+  planUpdate?: (input: {
+    cli: string
+    manifest: PluginManifest
+    resolvedPath: string
+    fs: CliInstallFs
+  }) => CliUpdateCommand | null
 }
 
 // One advisory per CLI in the availability map. Only an installed CLI with a
@@ -274,13 +287,22 @@ export async function resolveCliVersionAdvisories(
     Object.values(availability).map(async (entry) => {
       if (!entry) return
       const manifest = deps.getManifest(entry.cli)
-      const updateCommand = manifest
-        ? chooseCliUpdateCommand({
-            manifest,
-            resolvedPath: entry.resolvedPath,
-            fs: hostId === LOCAL_HOST_ID ? deps.fs : null,
-          })
-        : null
+      const local = hostId === LOCAL_HOST_ID
+      const platform = deps.platform ?? process.platform
+      const planned =
+        manifest && local && deps.planUpdate && deps.fs && entry.resolvedPath && platform !== 'win32'
+          ? deps.planUpdate({ cli: entry.cli, manifest, resolvedPath: entry.resolvedPath, fs: deps.fs })
+          : undefined
+      const updateCommand =
+        planned !== undefined
+          ? planned
+          : manifest
+            ? chooseCliUpdateCommand({
+                manifest,
+                resolvedPath: entry.resolvedPath,
+                fs: hostId === LOCAL_HOST_ID ? deps.fs : null,
+              })
+            : null
       const packageName = manifest?.package?.npm ?? null
       const currentVersion = entry.version?.trim() || null
       const latestVersion =
@@ -300,6 +322,7 @@ export async function resolveCliVersionAdvisories(
 }
 
 // Which CLIs are behind, in a stable order, for the toast and the bell row.
+// A CLI whose update is the person's to run is still behind, and still said.
 export function outdatedClis(advisories: CliVersionAdvisoryMap): CliVersionAdvisory[] {
   return Object.values(advisories)
     .filter((entry): entry is CliVersionAdvisory => !!entry && entry.status === 'behind_latest')

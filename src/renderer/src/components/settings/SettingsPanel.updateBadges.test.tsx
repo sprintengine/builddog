@@ -232,7 +232,7 @@ test('a WSL machine’s CLI update rolls up to the gear’s Agents and its own s
   // The segment's text carries its badge's count after the label.
   expect(checkedMachine()).toBe('WSL: Ubuntu1')
   expect(host.querySelector('[aria-label="Codex — update available: 0.41.0"]')).toBeTruthy()
-  expect(Array.from(host.querySelectorAll('button')).some((button) => button.textContent === 'Update')).toBe(true)
+  expect(Array.from(host.querySelectorAll('button')).some((button) => button.textContent === 'Update now')).toBe(true)
 
   // Dismissing the WSL notice leaves this PC's update counted.
   await act(async () => useNotificationStore.getState().dismissUpdate('cli:wsl:Ubuntu|codex@0.41.0'))
@@ -278,7 +278,7 @@ test('a dismissed CLI update loses every badge but keeps its Update button', asy
   expect(navBadge('agents')).toBe(null)
   expect(segments()[0].querySelector('[role="status"]')).toBe(null)
   expect(host.querySelector('[aria-label="Codex — update available: 0.41.0"]')).toBe(null)
-  expect(Array.from(host.querySelectorAll('button')).some((button) => button.textContent === 'Update')).toBe(true)
+  expect(Array.from(host.querySelectorAll('button')).some((button) => button.textContent === 'Update now')).toBe(true)
 })
 
 test('an app update badges General and fills the version row; it clears when installed or dismissed', async () => {

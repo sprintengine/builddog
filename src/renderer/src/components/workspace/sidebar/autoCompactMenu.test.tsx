@@ -38,11 +38,12 @@ const chat = (providerId: string, overrides: Partial<Workspace> = {}) =>
   }) as unknown as Workspace
 
 test('the switch follows the chat’s own choice, else the default, and knows a Claude chat', () => {
-  expect(autoCompactSwitchOf(chat('claude-agent'), false)).toEqual({ on: false, claude: true })
-  expect(autoCompactSwitchOf(chat('claude-agent'), true)).toEqual({ on: true, claude: true })
+  expect(autoCompactSwitchOf(chat('claude-agent'), false)).toEqual({ on: false, claude: true, byDefault: true })
+  expect(autoCompactSwitchOf(chat('claude-agent'), true)).toEqual({ on: true, claude: true, byDefault: true })
   expect(autoCompactSwitchOf(chat('claude-agent', { autoCompactEnabled: false }), true)).toEqual({
     on: false,
     claude: true,
+    byDefault: false,
   })
   expect(autoCompactSwitchOf(chat('codex-agent'), true)?.claude).toBe(false)
   expect(autoCompactSwitchOf(chat('claude-agent', { agents: {} } as Partial<Workspace>), true)).toBeNull()
@@ -50,7 +51,7 @@ test('the switch follows the chat’s own choice, else the default, and knows a 
   expect(autoCompactSwitchOf(remote, true)).toBeNull()
 })
 
-function open(autoCompact: { on: boolean; claude: boolean }, picked: EnvironmentChatMenuAction[]) {
+function open(autoCompact: { on: boolean; claude: boolean; byDefault?: boolean }, picked: EnvironmentChatMenuAction[]) {
   act(() =>
     root.render(
       <EnvironmentChatContextMenu
@@ -99,4 +100,12 @@ test('a chat that is not Claude’s is offered it switched off, and says why', (
   const item = open({ on: false, claude: false }, picked)
   expect(item?.disabled).toBe(true)
   expect(item?.textContent).toContain('Claude only')
+})
+
+test('a chat left to the default says so beside its name; one switched by hand does not', () => {
+  expect(open({ on: true, claude: true, byDefault: true }, [])?.textContent).toContain('Auto compact (default)')
+  expect(open({ on: false, claude: true, byDefault: true }, [])?.textContent).toContain('Auto compact (default)')
+  expect(open({ on: true, claude: true, byDefault: false }, [])?.textContent).not.toContain('(default)')
+  // A paired machine's chat, whose machine does not say which it is.
+  expect(open({ on: true, claude: true }, [])?.textContent).not.toContain('(default)')
 })

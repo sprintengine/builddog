@@ -14,13 +14,14 @@ import { reasoningPreview } from './conversationTimeline'
 // working line reads the same preview for the thought it shows.
 export { reasoningPreview }
 
-// The turn's reasoning while it is still working, out in the open rather than
-// behind the fold (owner ruling 2026-11-20): an agent's thinking often says
-// what it is about to do and why, and its later words assume the person read
-// it. A labelled box of its own, so it never reads as the reply; it follows
-// the newest text down until the person scrolls up to read, and its header
-// collapses it. Once the turn settles it is gone, and the same thoughts live
-// on behind the fold as the quiet "Thought for …" rows below.
+// The newest stretch of a working turn's reasoning, out in the open where it
+// happened (owner ruling 2026-11-20): an agent's thinking often says what it is
+// about to do and why, and its later words assume the person read it. The
+// steps that follow it come in below it. A labelled box of its own, so it
+// never reads as the reply; it follows the newest text down until the person
+// scrolls up to read, and its header collapses it. Once a newer stretch begins,
+// or the turn settles, it rests in the same place as a quiet "Thought for …"
+// row below.
 export const ReasoningBox = memo(function ReasoningBox({
   texts,
   live = false,

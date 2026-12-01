@@ -107,13 +107,13 @@ import type {
 } from "../../../../packages/conversation-timeline/src/public";
 import {
   AgentLaneCard,
+  FailedTurnCard,
   SubagentStartRow,
   ThinkingRow,
   ToolGroup,
   AgentNoticeRow,
   SideQuestionRow,
   ReasoningBox,
-  TurnFold,
   type StepDetailSource,
 } from "./conversationParts";
 import { markUnreadOffered } from "./chatLifecycleLogic";
@@ -157,6 +157,8 @@ import {
   type SubagentChatParent,
 } from "./subagentLogic";
 import {
+  promptCacheAutoCompactLine,
+  promptCacheCompactsByItself,
   promptCacheLine,
   promptCacheNeedsAttention,
   promptCacheReadingKey,
@@ -988,7 +990,16 @@ export function ConversationScreen({
     cacheState.kind !== "warm" &&
     promptCacheNeedsAttention(cacheState) &&
     cacheDismissed !== promptCacheReadingKey(chat.promptCache)
-      ? { key: promptCacheReadingKey(chat.promptCache), line: promptCacheLine(cacheState, now) }
+      ? promptCacheCompactsByItself(
+          cacheState,
+          chat.promptCache,
+          // The desktop's Auto compact switch for the chat, which works on a
+          // Claude chat alone.
+          listedThread.autoCompact === true &&
+            (activeThread.models?.cli ?? cliForChatProvider(activeThread.providerId)) === "claude-code",
+        )
+        ? { key: promptCacheReadingKey(chat.promptCache), line: promptCacheAutoCompactLine(cacheState), auto: true }
+        : { key: promptCacheReadingKey(chat.promptCache), line: promptCacheLine(cacheState, now), auto: false }
       : null;
   // Messages drawn in the queued bubble rather than at the transcript's foot:
   // the phone's own and those on their way to the desktop.
@@ -1275,7 +1286,7 @@ export function ConversationScreen({
           onOpenQuote={item.kind === "message" && item.role === "user" ? openSentQuote : undefined}
           onQuoteReply={item.kind === "meta" && canOperate ? quoteReply : undefined}
           marks={
-            (item.kind === "message" && item.role === "assistant") || item.kind === "fold"
+            item.kind === "message" && item.role === "assistant"
               ? item.turn
                 ? marksByTurn.get(item.turn)
                 : undefined
@@ -1713,8 +1724,14 @@ export function ConversationScreen({
                 {cacheRow ? (
                   <ComposerTrayRow
                     key="cache"
-                    tone="warn"
-                    actions={<ComposerTrayAction label={appCopy.phone.conversations.conversationScreen.compact} onPress={compact} />}
+                    // A chat the desktop compacts by itself is told so, with
+                    // nothing to press; otherwise the cache is a warning.
+                    tone={cacheRow.auto ? "neutral" : "warn"}
+                    actions={
+                      cacheRow.auto ? undefined : (
+                        <ComposerTrayAction label={appCopy.phone.conversations.conversationScreen.compact} onPress={compact} />
+                      )
+                    }
                     onDismiss={() => setCacheDismissed(cacheRow.key)}
                   >
                     {cacheRow.line}
@@ -2100,6 +2117,8 @@ const ConversationItem = memo(function ConversationItem({
         bubble(row.text || (images.length ? "" : "Image attachment"))
       );
     }
+    if (row.failure)
+      return <FailedTurnCard title={row.failure.title} sentence={row.failure.sentence} detail={row.failure.detail} />;
     return (
       <View style={styles.message}>
         <MarkdownDocument
@@ -2163,10 +2182,6 @@ const ConversationItem = memo(function ConversationItem({
       </View>
     );
   }
-  if (row.kind === "fold")
-    return (
-      <TurnFold label={row.label} failed={row.failed} parts={row.parts} source={source} live={streaming} marks={marks} />
-    );
   if (row.kind === "agent")
     return (
       <AgentLaneCard

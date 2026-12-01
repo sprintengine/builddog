@@ -1,21 +1,7 @@
 const assert = require("node:assert/strict");
 const { test } = require("node:test");
-const { projectPhoneConversation, keepUnchangedRows, mergeConversationEvents, parseConversationLink, parseAppLink, modelControl, modelLabel, compactionLabel, handoffLabel, turnMetaParts, planTitle, planBody, describeToolGroup, toolStep, cliModelLabel, permissionLabel, permissionChoices, retryLabel, turnChangesLabel, turnFoldLabel, composerActionKind, SEND_SETTLE_MS, reasoningPreview, rowStreaming } = require("../../../.mobile-test-build/mobile/src/features/conversations/conversationLogic.js");
+const { projectPhoneConversation, keepUnchangedRows, mergeConversationEvents, parseConversationLink, parseAppLink, modelControl, modelLabel, compactionLabel, handoffLabel, turnMetaParts, planTitle, planBody, describeToolGroup, toolStep, cliModelLabel, permissionLabel, permissionChoices, retryLabel, turnChangesLabel, composerActionKind, SEND_SETTLE_MS, reasoningPreview, rowStreaming } = require("../../../.mobile-test-build/mobile/src/features/conversations/conversationLogic.js");
 
-// A turn's steps rest inside its fold; these tests read the groups as the fold
-// holds them, in place, as the fold draws them when it is opened.
-const unfold = (rows) =>
-  rows.flatMap((row) =>
-    row.kind === "fold"
-      ? row.parts.map((part) =>
-          part.kind === "tools"
-            ? { kind: "tools", id: part.id, tools: part.tools }
-            : part.kind === "reasoning"
-              ? { kind: "reasoning", id: part.id, text: part.text }
-              : { kind: "message", role: "assistant", id: part.id, text: part.text },
-        )
-      : [row],
-  );
 function event(seq, type, payload) { return { id: `event-${seq}`, seq, sessionId: "session", workspaceId: "workspace", agentId: "agent", createdAt: seq, type, payload }; }
 test("sequence replay merges old pages without duplicates", () => {
   const existing = [event(3, "user_message", { text: "third" })];
@@ -32,7 +18,7 @@ test("prose divides collapsed work groups and acknowledgements use exact command
     event(5, "content_delta", { turnId: "turn", text: "Now check it." }),
     event(6, "tool_started", { toolUseId: "test", name: "Bash", input: { command: "npm test" } }),
   ]);
-  const rows = unfold(value.rows);
+  const rows = value.rows;
   assert.deepEqual(rows.map((row) => row.kind), ["message", "tools", "message", "tools"]);
   assert.equal(rows[1].tools[0].status, "ok");
   assert.equal(rows[3].tools[0].status, "running");
@@ -78,7 +64,7 @@ test("canonical tool kinds and final statuses survive wire projection", () => {
     event(4, "tool_started", { toolUseId: "custom", name: "read_workspace", kind: "file_read" }),
     event(5, "tool_started", { toolUseId: "shell", tool: "Bash", kind: "command" }),
     event(6, "tool_output", { toolUseId: "shell", status: "error", preview: "Failed", exitCode: 1 }),
-  ]).rows.flatMap((row) => unfold([row]));
+  ]).rows;
   assert.equal(rows.length, 1);
   assert.equal(rows[0].tools.length, 2);
   assert.equal(rows[0].tools[0].kind, "file_read");
@@ -99,7 +85,7 @@ test("session close clears pending work and stops unfinished tool rows", () => {
   ]);
   assert.equal(value.busy, false);
   assert.deepEqual(value.pending, []);
-  assert.equal(unfold(value.rows)[0].tools[0].status, "stopped");
+  assert.equal(value.rows[0].tools[0].status, "stopped");
 });
 
 test("tool-only turns remain separate groups and output updates are linear keyed lookups", () => {
@@ -112,9 +98,8 @@ test("tool-only turns remain separate groups and output updates are linear keyed
     event(6, "tool_output", { toolUseId: "two", status: "stopped" }),
   ]);
   // The first turn's footer sits between them.
-  const rows = unfold(value.rows);
+  const rows = value.rows;
   const groups = rows.filter((row) => row.kind === "tools");
-  assert.deepEqual(value.rows.map((row) => row.kind), ["fold", "meta", "fold"]);
   assert.deepEqual(rows.map((row) => row.kind), ["tools", "meta", "tools"]);
   assert.equal(groups[0].tools[0].status, "running", "a background tool may finish after the turn result");
   assert.equal(groups[1].tools[0].status, "stopped");
@@ -166,10 +151,10 @@ test("an agent is a lane of its own, its steps nest under it, and the main group
     event(6, "tool_started", { turnId: "turn", toolUseId: "child", name: "Grep", parentToolUseId: "task", input: { pattern: "create" } }),
     event(7, "tool_started", { turnId: "turn", toolUseId: "after", name: "Read", input: { path: "b.ts" } }),
   ]);
-  // The turn's own steps rest in its fold; the agent is a card outside it.
-  assert.deepEqual(value.rows.map((row) => row.kind), ["message", "fold", "agent"]);
-  assert.deepEqual(value.rows[1].parts.map((part) => part.tools.map((tool) => tool.id)), [["read"], ["after"]]);
-  assert.equal(value.rows[1].parts.flatMap((part) => part.tools).some((tool) => tool.id === "child"), false, "an agent's step never joins the turn's groups");
+  // The turn's own steps are runs either side of the agent, a card of its own.
+  assert.deepEqual(value.rows.map((row) => row.kind), ["message", "tools", "agent", "tools"]);
+  assert.deepEqual([value.rows[1], value.rows[3]].map((row) => row.tools.map((tool) => tool.id)), [["read"], ["after"]]);
+  assert.equal(value.rows.flatMap((row) => row.tools ?? []).some((tool) => tool.id === "child"), false, "an agent's step never joins the turn's groups");
   const lane = value.rows[2].lane;
   assert.equal(lane.subagentType, "Explore");
   assert.equal(lane.task, "Map the tools");
@@ -337,7 +322,7 @@ test("a chat's permission menu offers what its desktop and provider run, and alw
   assert.deepEqual(ids(current, { providerId: "claude-agent", permissionPreset: "auto" }), ["manual", "auto", "bypass", "none"]);
 });
 
-test("a finished turn's steps and in-between prose rest behind one line, and its reply stays as written", () => {
+test("a finished turn reads as it happened: its words between its steps in view, each run of steps a group, its footer counting them", () => {
   const value = projectPhoneConversation([
     event(1, "user_message", { text: "fix the tests", turnId: "turn" }),
     { ...event(2, "turn_started", { turnId: "turn" }), createdAt: 1_000 },
@@ -360,29 +345,28 @@ test("a finished turn's steps and in-between prose rest behind one line, and its
       createdAt: 135_000,
     },
   ]);
-  assert.deepEqual(value.rows.map((row) => row.kind), ["message", "fold", "message", "meta", "diff"]);
-  const fold = value.rows[1];
-  // The generated picture is drawn under the line, not counted as a step.
-  assert.equal(fold.label, "Worked for 2m 14s · 2 steps");
-  assert.equal(fold.failed, 1, "a failure inside the fold still shows on it");
-  assert.equal(fold.live, false);
-  assert.deepEqual(fold.parts.map((part) => part.kind), ["prose", "tools", "prose", "tools"]);
-  assert.match(value.rows[2].text, /^Fixed\./u, "the reply after the last step is not folded");
-  assert.deepEqual(value.rows[4].changes, { files: 3, addedLines: 42, removedLines: 7 });
-  assert.equal(value.rows[4].turnSeq, 1);
-  assert.equal(turnChangesLabel(value.rows[4].changes), "3 files changed · +42 \u22127");
+  assert.deepEqual(
+    value.rows.map((row) => (row.kind === "message" ? row.text : row.kind === "tools" ? row.tools.map((tool) => tool.id).join("+") : row.kind)),
+    ["fix the tests", "Let me look.", "read", "Now the tests.", "test+picture", "Fixed. Here it is: ![chart](out.png)", "meta", "diff"],
+  );
+  const meta = value.rows[6];
+  // The generated picture is drawn as its card, not counted as a step.
+  assert.equal(meta.steps, 2);
+  assert.equal(meta.failed, 1, "a step that went wrong still shows on the footer");
+  assert.deepEqual(turnMetaParts(meta).slice(-2), ["2 steps", "1 failed"]);
+  assert.deepEqual(value.rows[7].changes, { files: 3, addedLines: 42, removedLines: 7 });
+  assert.equal(value.rows[7].turnSeq, 1);
+  assert.equal(turnChangesLabel(value.rows[7].changes), "3 files changed · +42 \u22127");
 });
 
-test("the running turn folds too, an agent stays a card, and a turn without steps has no fold", () => {
+test("the running turn's steps are a run of their own, an agent stays a card, and a turn without steps has none", () => {
   const running = projectPhoneConversation([
     event(1, "user_message", { text: "go", turnId: "turn" }),
     event(2, "turn_started", { turnId: "turn" }),
     event(3, "tool_started", { turnId: "turn", toolUseId: "read", name: "Read" }),
     event(4, "tool_started", { turnId: "turn", toolUseId: "task", name: "Task", subagentLane: true, input: { description: "Map it" } }),
   ]);
-  assert.deepEqual(running.rows.map((row) => row.kind), ["message", "fold", "agent"]);
-  assert.equal(running.rows[1].label, "Working · 1 step");
-  assert.equal(running.rows[1].live, true);
+  assert.deepEqual(running.rows.map((row) => row.kind), ["message", "tools", "agent"]);
   const plain = projectPhoneConversation([
     event(1, "user_message", { text: "hi", turnId: "t" }),
     event(2, "turn_started", { turnId: "t" }),
@@ -390,8 +374,7 @@ test("the running turn folds too, an agent stays a card, and a turn without step
     event(4, "turn_completed", { turnId: "t" }),
   ]);
   assert.deepEqual(plain.rows.map((row) => row.kind), ["message", "message", "meta"]);
-  assert.equal(turnFoldLabel({ status: "interrupted", durationMs: 4_000 }, 3), "You stopped after 4s · 3 steps");
-  assert.equal(turnFoldLabel({ status: "failed" }, 1), "Failed · 1 step");
+  assert.equal(plain.rows[2].steps, undefined, "a turn without steps counts none");
 });
 
 test("a turn's file counts come from the desktop's checkpoint, else from what its steps reported", () => {
@@ -474,7 +457,7 @@ test("a retry notice ends with its turn, even when the stop names no turn", () =
   assert.equal(value.retrying, null, "the next turn is not said to be retrying the last one's call");
 });
 
-test("a turn whose only step made a picture has nothing to fold, as on the desktop", () => {
+test("a picture a turn made is not counted as one of its steps, as on the desktop", () => {
   const value = projectPhoneConversation([
     event(1, "turn_started", { turnId: "t" }),
     event(2, "tool_started", { turnId: "t", toolUseId: "img", name: "GenerateImage", input: { prompt: "a chart" } }),
@@ -482,15 +465,16 @@ test("a turn whose only step made a picture has nothing to fold, as on the deskt
     event(4, "turn_completed", { turnId: "t" }),
   ]);
   assert.deepEqual(value.rows.map((row) => row.kind), ["tools", "meta"]);
-  // A picture beside real work is folded with it and drawn under the line.
+  assert.equal(value.rows[1].steps, undefined);
+  // A picture beside real work is in the same run, and not counted either.
   const mixed = projectPhoneConversation([
     event(1, "turn_started", { turnId: "t" }),
     event(2, "tool_started", { turnId: "t", toolUseId: "read", name: "Read", input: { path: "a.ts" } }),
     event(3, "tool_started", { turnId: "t", toolUseId: "img", name: "GenerateImage", input: { prompt: "a chart" } }),
     event(4, "turn_completed", { turnId: "t" }),
   ]);
-  assert.equal(mixed.rows[0].kind, "fold");
-  assert.match(mixed.rows[0].label, /· 1 step$/u);
+  assert.deepEqual(mixed.rows.map((row) => row.kind), ["tools", "meta"]);
+  assert.equal(mixed.rows[1].steps, 1);
 });
 
 test("the composer's button turns to Stop only when no Send could have been meant", () => {
@@ -529,11 +513,11 @@ test("a streamed delta hands the list one new row and keeps every other as it wa
   assert.deepEqual(changed.map((row) => row.kind === "message" && row.text), ["Done. More."]);
   // Nothing moved: the same list, so the list itself is not handed anything new.
   assert.equal(keepUnchangedRows(after, projectPhoneConversation([...events, event(40, "content_delta", { turnId: "t2", text: " More." })]).rows), after);
-  // A step finishing inside a fold changes the fold, and only it.
+  // A step finishing changes its run, and only it.
   const running = [...events.slice(0, -2), event(41, "content_delta", { turnId: "t2", text: "Checking." })];
   const first = projectPhoneConversation(running).rows;
   const settled = keepUnchangedRows(first, projectPhoneConversation([...running, event(42, "tool_output", { turnId: "t2", toolUseId: "read2", output: "x" })]).rows);
-  assert.deepEqual(settled.filter((row, index) => row !== first[index]).map((row) => row.kind), ["fold"]);
+  assert.deepEqual(settled.filter((row, index) => row !== first[index]).map((row) => row.kind), ["tools"]);
 });
 
 test("an agent that takes another step keeps its earlier steps as they were drawn", () => {
@@ -654,40 +638,37 @@ test("each stretch of thinking keeps its place among the turn's words and steps"
     event(11, "content_delta", { turnId: "t", text: "Fixed." }),
     event(12, "turn_completed", { turnId: "t" }),
   ]);
-  // Thinking before the last step folds with the work; the thinking after it
-  // stays in view above the reply.
-  assert.deepEqual(value.rows.map((row) => row.kind), ["message", "fold", "reasoning", "message", "meta"]);
-  const fold = value.rows[1];
+  // Every stretch where it happened, the steps after it below it.
   assert.deepEqual(
-    fold.parts.map((part) => [part.kind, part.kind === "tools" ? part.tools.map((tool) => tool.id).join() : part.text]),
+    value.rows.map((row) => [row.kind, row.kind === "tools" ? row.tools.map((tool) => tool.id).join() : (row.text ?? "")]),
     [
+      ["message", "fix it"],
       ["reasoning", "Look at the test."],
       ["tools", "a"],
       ["reasoning", "The fixture is stale."],
-      ["prose", "Updating it."],
+      ["message", "Updating it."],
       ["tools", "b"],
+      ["reasoning", "Now it passes."],
+      ["message", "Fixed."],
+      ["meta", ""],
     ],
   );
-  assert.match(fold.label, / · 2 steps$/, "a thought is not a step");
-  assert.equal(value.rows[2].text, "Now it passes.");
-  assert.equal(value.rows[3].text, "Fixed.");
+  assert.equal(value.rows.at(-1).steps, 2, "a thought is not a step");
 });
 
 test("thinking between steps splits their group, as the agent's words do", () => {
-  const rows = unfold(
-    projectPhoneConversation([
-      event(1, "turn_started", { turnId: "t" }),
-      event(2, "tool_started", { turnId: "t", toolUseId: "a", name: "Read", input: { path: "a.ts" } }),
-      event(3, "reasoning_delta", { turnId: "t", text: "Next file." }),
-      event(4, "tool_started", { turnId: "t", toolUseId: "b", name: "Read", input: { path: "b.ts" } }),
-      event(5, "turn_completed", { turnId: "t" }),
-    ]).rows,
-  );
+  const rows = projectPhoneConversation([
+    event(1, "turn_started", { turnId: "t" }),
+    event(2, "tool_started", { turnId: "t", toolUseId: "a", name: "Read", input: { path: "a.ts" } }),
+    event(3, "reasoning_delta", { turnId: "t", text: "Next file." }),
+    event(4, "tool_started", { turnId: "t", toolUseId: "b", name: "Read", input: { path: "b.ts" } }),
+    event(5, "turn_completed", { turnId: "t" }),
+  ]).rows;
   // Settled, so the thought rests among the steps rather than in the open box.
   assert.deepEqual(rows.slice(0, 3).map((row) => row.kind), ["tools", "reasoning", "tools"]);
 });
 
-test("a working turn's box stands right after its fold, before its agents, and stays there when the reply starts", () => {
+test("a working turn's newest thinking is the open box where it happened, the agent's card and the reply after it", () => {
   const events = [
     event(1, "user_message", { text: "look", turnId: "turn" }),
     event(2, "turn_started", { turnId: "turn" }),
@@ -697,31 +678,28 @@ test("a working turn's box stands right after its fold, before its agents, and s
     event(6, "subagent_status", { toolUseId: "task", status: "running", background: true }),
     event(7, "reasoning_delta", { turnId: "turn", text: "Waiting on the map." }),
   ];
-  const thinking = projectPhoneConversation(events).rows;
-  assert.deepEqual(thinking.map((row) => row.kind), ["message", "fold", "reasoning", "agent"]);
-  assert.deepEqual(thinking[2].texts, ["Map it first.", "Waiting on the map."]);
+  const shape = (rows) => rows.map((row) => (row.kind === "reasoning" ? `${row.box ? "box" : "thought"}:${row.text}` : row.kind));
+  assert.deepEqual(shape(projectPhoneConversation(events).rows), ["message", "thought:Map it first.", "tools", "agent", "box:Waiting on the map."]);
   const replying = projectPhoneConversation([...events, event(8, "content_delta", { turnId: "turn", text: "Here." })]).rows;
-  assert.deepEqual(replying.map((row) => row.kind), ["message", "fold", "reasoning", "agent", "message"]);
+  assert.deepEqual(shape(replying), ["message", "thought:Map it first.", "tools", "agent", "box:Waiting on the map.", "message"]);
 });
 
-test("while a turn works its thinking is one open box above the reply, and folds back once it settles", () => {
+test("while a turn works its newest thinking stays the open box as later steps come in below it, and rests closed once it settles", () => {
   const events = [
     event(1, "user_message", { text: "fix it" }),
     event(2, "turn_started", { turnId: "t" }),
     event(3, "reasoning_delta", { turnId: "t", text: "Look at the test." }),
     event(4, "tool_started", { turnId: "t", toolUseId: "a", name: "Read", input: { path: "a.ts" } }),
     event(5, "tool_output", { toolUseId: "a", output: "x" }),
-    event(6, "reasoning_delta", { turnId: "t", text: "The fixture is stale." }),
-    event(7, "content_delta", { turnId: "t", text: "Fixed." }),
+    event(6, "tool_started", { turnId: "t", toolUseId: "b", name: "Read", input: { path: "b.ts" } }),
   ];
   const working = projectPhoneConversation(events).rows;
-  assert.deepEqual(working.map((row) => row.kind), ["message", "fold", "reasoning", "message"]);
-  assert.equal(working[2].box, true);
-  assert.deepEqual(working[2].texts, ["Look at the test.", "The fixture is stale."]);
-  assert.equal(working[1].parts.some((part) => part.kind === "reasoning"), false);
-  const settled = projectPhoneConversation([...events, event(8, "turn_completed", { turnId: "t" })]).rows;
+  assert.deepEqual(working.map((row) => row.kind), ["message", "reasoning", "tools"]);
+  assert.equal(working[1].box, true);
+  assert.deepEqual(working[1].texts, ["Look at the test."]);
+  const settled = projectPhoneConversation([...events, event(7, "content_delta", { turnId: "t", text: "Fixed." }), event(8, "turn_completed", { turnId: "t" })]).rows;
   assert.equal(settled.some((row) => row.box), false);
-  assert.equal(settled[1].parts[0].kind, "reasoning");
+  assert.deepEqual(settled.map((row) => row.kind), ["message", "reasoning", "tools", "message", "meta"]);
 });
 
 test("empty reasoning produces no row, and a stretch that opens blank starts at its words", () => {
@@ -779,9 +757,9 @@ test("a kept side question is a row of its own after its turn, the reply left wh
     event(7, "side_question", { question: "Why?", answer: "A stale fixture.", truncated: true }),
     event(8, "side_question", { question: "  ", answer: "nothing asked" }),
   ]);
-  const kinds = unfold(value.rows).map((row) => row.kind);
+  const kinds = value.rows.map((row) => row.kind);
   assert.deepEqual(kinds.slice(kinds.indexOf("sideQuestion")), ["sideQuestion", "sideQuestion"]);
-  const replies = unfold(value.rows).filter((row) => row.kind === "message" && row.role === "assistant");
+  const replies = value.rows.filter((row) => row.kind === "message" && row.role === "assistant");
   assert.deepEqual(replies.map((row) => row.text), ["Looking. Fixed."]);
   const asides = value.rows.filter((row) => row.kind === "sideQuestion");
   assert.deepEqual(asides[0], { kind: "sideQuestion", id: "event-4", question: "Which test?", answer: "The parser one." });

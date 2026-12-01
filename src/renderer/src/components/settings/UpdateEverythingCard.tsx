@@ -55,7 +55,7 @@ export function UpdateEverythingCard() {
     const machines = new Set<string>()
     for (const [hostId, map] of Object.entries(advisories ?? {})) {
       for (const advisory of Object.values(map ?? {})) {
-        if (advisory?.status !== 'behind_latest' || !advisory.updateCommand) continue
+        if (advisory?.status !== 'behind_latest' || !advisory.updateCommand || advisory.updateCommand.manual) continue
         count += 1
         machines.add(hostId)
       }

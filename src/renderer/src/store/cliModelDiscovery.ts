@@ -16,6 +16,7 @@ import type { CliModelDiscoveryResult } from '../../../shared/ipc/cli-model-disc
 import { windowActivity, type WindowActivity } from '../utils/windowActivity'
 import type { AppSettings } from '../../../shared/workspace'
 import { agentSettingsApi, windowHasStudio, type AgentSettingsApi } from '../studio/agentSettings'
+import { takeCliModelManifest } from './cliModelManifestStore'
 
 type CliModelDiscoveryApi = Pick<AgentSettingsApi, 'cliModelsDiscover' | 'onCliModelsChanged'>
 
@@ -37,6 +38,7 @@ export type CliModelDiscoveryHandle = {
 // good catalog stays exactly where it is (rule 3 of the plan).
 function applyResult(store: CliModelDiscoveryStore, result: CliModelDiscoveryResult | null | undefined): void {
   if (!result || !Array.isArray(result.entries)) return
+  takeCliModelManifest(result.manifest)
   const { setCliModelCatalog } = store.getState()
   for (const entry of result.entries) {
     if (entry?.catalog) setCliModelCatalog(entry.cli, entry.catalog)

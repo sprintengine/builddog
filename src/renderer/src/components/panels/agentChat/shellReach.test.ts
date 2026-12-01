@@ -2,7 +2,7 @@ import { afterEach, expect, test, vi } from 'vitest'
 
 import { installStudioLoopback } from '../../../../../../tests/studio-chat-loopback'
 import { configureWindowStudio, windowStudioWelcome } from '../../../studio/windowStudioClient'
-import { shellReachOf } from './shellReach'
+import { chatFileToOpen, shellReachOf } from './shellReach'
 
 // What a window and its shell reach of a chat's disk, by the chat's
 // environment: the window reads the files of its own Studio's, and the shell
@@ -63,4 +63,26 @@ test("the window's transport names its Studio's environment, unnamed: the chat i
   expect(environment).toEqual({ id: 'studio-here', label: null, route: null })
   expect(localConversationTransport.environment).toBe(environment)
   expect(shellReachOf(environment.id, window.api as object)).toMatchObject({ openDocument: true, sameDisk: true })
+})
+
+test('a file a chat names opens on its own machine: as it is here, by the machine’s spelling over there, never a paired desktop’s', () => {
+  const config = '/home/dev/.codex/config.toml'
+  // The window's own Studio's chat: the path as it is.
+  expect(chatFileToOpen(config, { openDocument: true }, null)).toBe(config)
+  // A WSL distribution's chat: the distribution's share, which its own Studio answers.
+  expect(chatFileToOpen(config, { openDocument: false }, 'wsl:Ubuntu')).toBe(
+    '\\\\wsl.localhost\\Ubuntu\\home\\dev\\.codex\\config.toml',
+  )
+  // …and a path already spelled for that distribution is left as it is.
+  const share = '\\\\wsl.localhost\\Ubuntu\\home\\dev\\.codex\\config.toml'
+  expect(chatFileToOpen(share, { openDocument: false }, 'wsl:Ubuntu')).toBe(share)
+  // An SSH machine's chat: the machine's path as this computer names it there.
+  expect(chatFileToOpen(config, { openDocument: false }, 'ssh:build-box')).toBe(
+    'ssh://build-box/home/dev/.codex/config.toml',
+  )
+  // A paired desktop's chat, or one this window cannot place: not opened here.
+  expect(chatFileToOpen(config, { openDocument: false }, 'tailnet:c1')).toBeNull()
+  expect(chatFileToOpen(config, { openDocument: false }, null)).toBeNull()
+  // A path the machine did not spell whole is not guessed at.
+  expect(chatFileToOpen('.codex/config.toml', { openDocument: false }, 'wsl:Ubuntu')).toBeNull()
 })

@@ -6,6 +6,7 @@ import { pairedScheduledAgentAction } from '../../studio/pairedSchedules'
 import { ChatGlyph, NewChatIcon, RemoteMachineGlyph, ScheduleGlyph, resolveEnabledWorkspaceType } from '../AppIcons'
 import CliIcon from '../CliIcon'
 import { PromptCacheMark } from './PromptCacheMark'
+import { chatCompactsByItself, usePairedAutoCompactStore } from './chatAutoCompact'
 import type { ConversationSessionSummary } from '../../../../shared/conversation-runtime'
 import type { BranchPullRequest } from '../../../../shared/git/pull-request'
 import { conversationSummaryPhase } from '../../../../shared/conversation/phase'
@@ -1439,6 +1440,19 @@ function WorkspaceSidebar({
     () => listedRows.filter((conversation) => conversation.route !== WINDOW_STUDIO_ROUTE),
     [listedRows],
   )
+  // The Auto compact switch each other machine's chat open here reads over
+  // there, by the layer it is open in, for the tab and the chat view, which
+  // read no machine's list of their own. A settled chat still open keeps its
+  // word too.
+  const publishPairedAutoCompact = usePairedAutoCompactStore((s) => s.publish)
+  useEffect(() => {
+    const byWorkspace = new Map<WorkspaceId, boolean>()
+    for (const conversation of [...environmentRows, ...settledRows]) {
+      if (conversation.route === WINDOW_STUDIO_ROUTE || conversation.layerId === null) continue
+      if (conversation.autoCompact) byWorkspace.set(conversation.layerId as WorkspaceId, conversation.autoCompact.on)
+    }
+    publishPairedAutoCompact(byWorkspace)
+  }, [environmentRows, settledRows, publishPairedAutoCompact])
   // This computer's chats, as its own Studio lists them, each drawn over the
   // window's record of it (`localChatRows`). Rail-hidden kinds (the background
   // Automations host, and any module-registered type that declares itself
@@ -4840,6 +4854,11 @@ const WorkspaceRow = React.memo(function WorkspaceRow({
   })
   // An agent's editor reveal waiting for this workspace to be shown.
   const revealPending = usePendingEditorReveal(workspace.id)
+  // Whether a chat line's agent compacts by itself before its cache goes
+  // cold, so its mark says so in blue rather than warning (chatAutoCompact.ts).
+  const autoCompactByDefault = useWorkspaceStore((s) => s.appSettings.autoCompactChats)
+  const compactsByItself = (session: ConversationSessionSummary) =>
+    chatCompactsByItself(workspace, session.providerId, autoCompactByDefault)
   const flatProject = options?.flatProject ?? null
   // The machine the row runs on, for its mark (owner ruling 2026-10-04). A
   // row here is this computer's chat (another environment's is its address
@@ -5728,6 +5747,7 @@ const WorkspaceRow = React.memo(function WorkspaceRow({
                   reading={session.promptCache}
                   working={conversationFinishedAt(session) === null}
                   includeCold={false}
+                  autoCompact={compactsByItself(session)}
                 />
                 {statusSeat}
               </>
@@ -5735,6 +5755,7 @@ const WorkspaceRow = React.memo(function WorkspaceRow({
               <ConversationLineSeat
                 session={session}
                 now={now}
+                autoCompact={compactsByItself(session)}
                 watching={watchedPullRequest(chatLinePullRequestsOf(session.agentId))?.number ?? null}
               />
             ) : (
@@ -5744,6 +5765,7 @@ const WorkspaceRow = React.memo(function WorkspaceRow({
                 reading={session.promptCache}
                 working={conversationFinishedAt(session) === null}
                 includeCold={false}
+                autoCompact={compactsByItself(session)}
               />
             )}
           </div>
@@ -5781,9 +5803,12 @@ function ConversationLineSeat({
   session,
   now,
   watching = null,
+  autoCompact = false,
 }: {
   session: ConversationSessionSummary
   now: number
+  /** The chat compacts by itself before its cache goes cold (`chatCompactsByItself`). */
+  autoCompact?: boolean
   /** The number of the pull request Studio is watching for this chat, if any: it reads as working until woken. */
   watching?: number | null
 }) {
@@ -5797,7 +5822,7 @@ function ConversationLineSeat({
   else if (finishedAt !== null && formatRelativeMs(finishedAt, now)) {
     content = (
       <>
-        <PromptCacheMark reading={session.promptCache} working={false} includeCold={false} />
+        <PromptCacheMark reading={session.promptCache} working={false} includeCold={false} autoCompact={autoCompact} />
         <RowTooltip content={`${formatRelativeMsAgo(finishedAt, now)} (${new Date(finishedAt).toLocaleString()})`}>
           <span className="text-meta tabular-nums text-[color:var(--text-subtle)]">
             <span aria-hidden="true">{formatRelativeMs(finishedAt, now)}</span>

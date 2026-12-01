@@ -1,12 +1,20 @@
 import type { CliModelDiscoveryInput, CliModelDiscoveryResult } from '../../shared/ipc/cli-model-discovery'
 import { discoverCliModels } from './service'
+import type { CliModelManifest } from '../../shared/cli-model-manifest'
+import { sharedModelManifest } from './model-manifest-client'
 
 export type CliModelDiscoveryPassDeps = {
   discover?: (input: CliModelDiscoveryInput) => Promise<CliModelDiscoveryResult>
   // The CLI command and WSL overrides a pass runs with when its caller sends
   // none; defaults to the resolver the composition installs (below).
   mainCliRuntimes?: () => CliModelDiscoveryInput['cliRuntimes']
+  /** The model manifest a pass hands every client; the shared one, refreshed hourly (or now, on a forced pass). */
+  manifest?: (force: boolean) => Promise<CliModelManifest | null>
 }
+
+// The manifest last handed to followers, so a newer one is pushed once even
+// when no CLI produced a new catalog.
+let lastToldManifestAt: string | null = null
 
 // A pass the Studio starts on its own — the boot pass, the pass after an
 // install — has no client to hand it the person's per-CLI command and WSL
@@ -46,6 +54,28 @@ export function onCliModelsChanged(listener: (result: CliModelDiscoveryResult) =
   return () => void changedListeners.delete(listener)
 }
 
+// The manifest held now, without waiting on GitHub: a pass is not held up by
+// the network. The ask runs beside it, and a newer copy it brings back is told
+// to every follower on its own.
+async function defaultManifest(force: boolean): Promise<CliModelManifest> {
+  const client = sharedModelManifest()
+  void client
+    .refresh({ force })
+    .then((manifest) => {
+      if (manifest.updatedAt === lastToldManifestAt) return
+      lastToldManifestAt = manifest.updatedAt
+      const payload: CliModelDiscoveryResult = {
+        entries: [],
+        startedAt: new Date().toISOString(),
+        finishedAt: new Date().toISOString(),
+        manifest,
+      }
+      for (const listener of [...changedListeners]) listener(payload)
+    })
+    .catch(() => undefined)
+  return client.current()
+}
+
 // Runs a discovery pass and tells every follower each catalog a probe actually
 // produced, so a client that did not ask (a second window, or any window when
 // the pass came from the Studio at boot or after an install) still updates its
@@ -54,11 +84,16 @@ export async function discoverAndBroadcastCliModels(
   input: CliModelDiscoveryInput = {},
   deps: CliModelDiscoveryPassDeps = {},
 ): Promise<CliModelDiscoveryResult> {
-  const result = await (deps.discover ?? discoverCliModels)(
-    withMainCliRuntimes(input, deps.mainCliRuntimes ?? resolveMainCliRuntimes),
-  )
+  const readManifest = deps.manifest ?? defaultManifest
+  const [discovered, manifest] = await Promise.all([
+    (deps.discover ?? discoverCliModels)(withMainCliRuntimes(input, deps.mainCliRuntimes ?? resolveMainCliRuntimes)),
+    readManifest(input.force === true).catch(() => null),
+  ])
+  const result: CliModelDiscoveryResult = manifest ? { ...discovered, manifest } : discovered
   const produced = result.entries.filter((entry) => entry.catalog && !entry.skipped)
-  if (produced.length > 0) {
+  const newManifest = manifest !== null && manifest.updatedAt !== lastToldManifestAt
+  if (produced.length > 0 || newManifest) {
+    if (manifest) lastToldManifestAt = manifest.updatedAt
     const payload: CliModelDiscoveryResult = { ...result, entries: produced }
     for (const listener of [...changedListeners]) listener(payload)
   }

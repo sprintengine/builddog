@@ -50,7 +50,7 @@ import {
 import { copy as appCopy } from '../../../../../../shared/copy'
 
 // How a step reads, and whether it went wrong, are the timeline package's:
-// the turn fold counts what went wrong without drawing a row.
+// a turn's footer counts what went wrong without drawing a row.
 export { stepWentWrong, toolPresentationInput }
 function pretty(value: ConversationJsonValue | undefined): string {
   return typeof value === 'string' ? value : value == null ? '' : JSON.stringify(value, null, 2)

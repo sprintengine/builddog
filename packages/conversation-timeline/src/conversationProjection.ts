@@ -17,6 +17,8 @@ import type {
   ConversationSubagentMessage,
 } from './protocol.js'
 import {
+  readAgentFailure,
+  type AgentFailure,
   readConversationMessageOrigin,
   readConversationSideQuestion,
   readConversationSubagentMessage,
@@ -158,6 +160,10 @@ export type TranscriptEntry =
       // Full provider failure message (payload `message`), for the error
       // block's "Show details" disclosure; failureReason is the short code.
       failureDetail?: string
+      // What kind of failure it was, when the provider knew (payload
+      // `failure`); absent on an event from before kinds, which is read from
+      // its words (presentAgentFailure).
+      failure?: AgentFailure
       startedAt?: number
       completedAt?: number
       // Model the turn actually ran on (from the turn's events), for the byline.
@@ -657,6 +663,7 @@ export type TurnAccumulator = {
   status: 'streaming' | 'complete' | 'failed' | 'interrupted'
   failureReason?: string
   failureDetail?: string
+  failure?: AgentFailure
   startedAt?: number
   completedAt?: number
   modelId?: string
@@ -1484,6 +1491,9 @@ export function projectConversation(
           turn.compacting = undefined
           turn.failureReason = reason
           turn.failureDetail = readString(event.payload, 'message') ?? turn.failureDetail
+          const failure = readAgentFailure((event.payload as Record<string, unknown> | undefined)?.failure)
+          if (failure) turn.failure = failure
+          else if (interrupted) turn.failure = undefined
           turn.completedAt = event.createdAt
           turn.checkpointTurnSeq = readNumber(event.payload, 'checkpointTurnSeq') ?? turn.checkpointTurnSeq
           turn.checkpointAvailable = readBoolean(event.payload, 'checkpointAvailable') ?? turn.checkpointAvailable
@@ -1567,6 +1577,7 @@ export function projectConversation(
       status: turn.status,
       failureReason: turn.failureReason,
       failureDetail: turn.failureDetail,
+      ...(turn.failure ? { failure: turn.failure } : {}),
       startedAt: turn.startedAt,
       completedAt: turn.completedAt,
       modelId: turn.modelId,

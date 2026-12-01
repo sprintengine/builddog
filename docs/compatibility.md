@@ -965,6 +965,32 @@ can run is `providers:read`; a title or a commit message is
 `command` (in `cliRuntimes` or `runtime`), and names a commit message's
 checkout only inside the folders the BuildDog knows. The desktop's own windows,
 Settings included, reach all of them only this way: their window IPC is gone.
+An update's answer (`cliRuntimes.update`) carries optional members since
+2026-11-29: `outcome` (`updated`, `up_to_date`, `unchanged`, `manual`,
+`failed`), the `command` that ran, the `manualCommand` to run by hand, and
+`previousVersion` and `latestVersion`. An advisory's `updateCommand` may say
+`manual: true`, and its `kind` may name `pnpm`, `bun`, `yarn`, `volta`, `mise`
+or `manual`. All additive: a client that does not read them shows `ok` and
+`error` as before, and a BuildDog built before them leaves them out, which a
+client reads as the answer it always got.
+A discovery answer (`cliModels.discover`, `cliModels.changed`) carries an
+optional `manifest` since 2026-11-29: the BuildDog's model manifest, the
+newest copy it holds, by `updatedAt`. A push may carry it with no entries,
+when a newer copy arrived between passes. A client keeps the newer of what it
+holds and what it is sent; one that does not read it merges what it shipped
+with, and a BuildDog built before it leaves it out. A picker's catalog for a
+paired device (`cliRuntimes.list`) names a manifest model's `origin` as
+`discovered`, the value an older phone draws.
+A failure carries an optional `failure` since 2026-11-29: `turn_failed`'s
+payload, and an install's or update's answer (`cliRuntimes.install`,
+`.update`). It is `{ kind, retryable, resetAt?, path?, cli? }`, the kind
+from a closed list that only grows (`AGENT_FAILURE_KINDS` in
+`@sprintengine/conversation-protocol`); a reader reads a kind it does not
+know as `unknown`. `message` (and an answer's `error`) stays the raw words.
+An event or answer from before it has none, and a reader reads its words
+with the patterns it always used (`presentAgentFailure` in
+`@sprintengine/conversation-timeline` does both, for every client). The
+phone's failed-turn row carries the presented `failure` beside its text.
 `agent-setup` (2026-11-12) adds what a BuildDog's agents are set up with beyond
 their CLIs: `knowledge.resolveRoot` (where a project's knowledge folder is,
 the one a launch points its agent at), `mcp.sync`,

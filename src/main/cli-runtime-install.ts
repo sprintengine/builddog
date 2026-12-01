@@ -11,6 +11,7 @@ import type { PluginInstallMethod, PluginInstallPlatform, PluginManifest } from 
 import { getPluginManifest } from './plugin-registry-instance'
 import {
   chooseCliUpdateCommand,
+  fetchNpmLatestVersion,
   foreignPackageManager,
   installedByHomebrew,
   installedByWinGet,
@@ -22,7 +23,17 @@ import { knownDefaultWslDistro, resolveDefaultWslDistro, wslLoginScript, wslScri
 import { hostRegistry } from './hosts/host-registry'
 import { LOCAL_HOST_ID, distroOfHostId, isWslHostId, type ExecutionHostId } from '../shared/execution-host'
 import { ansiPlainText } from '../shared/conversation/ansi'
-import { findExecutable, searchDirectories, sharedLoginShellPath } from './login-shell-path'
+import {
+  findExecutable,
+  lastKnownLoginShellEnv,
+  searchDirectories,
+  sharedLoginShellPath,
+  withLoginShellEnv,
+} from './login-shell-path'
+import { helpListsSubcommand, planCliUpdate } from './cli-update-plan'
+import { compareSemver } from '../shared/semver'
+import { STUDIO_PRODUCT_NAME } from '../shared/product-identity'
+import type { AgentFailure } from '../../packages/conversation-protocol/src/failure'
 import { forgetSharedGhLocation } from './github/gh'
 import { access, constants as fsConstants } from 'node:fs/promises'
 import { cliProbeEnv } from './cli-probe-env'
@@ -1019,6 +1030,7 @@ export async function installCli(
     resolvedPath: detected.resolvedPath,
     log,
     error: ok ? null : (runError ?? (detected.installed ? null : 'CLI not found on PATH after install.')),
+    ...(ok ? {} : { failure: cliRunFailure(input.cli, `${runError ?? ''}\n${log}`) }),
   }
 }
 
@@ -1063,6 +1075,7 @@ async function runCliUpdate(
   command: string,
   descriptor: SpawnDescriptor,
   onData?: (chunk: string) => void,
+  env?: NodeJS.ProcessEnv,
 ): Promise<CliInstallResult> {
   const banner = `$ ${command}\n`
   onData?.(banner)
@@ -1071,7 +1084,7 @@ async function runCliUpdate(
     log += chunk
     onData?.(chunk)
   }
-  const updateEnv = managedInstallEnv() ?? undefined
+  const updateEnv = env ?? managedInstallEnv() ?? undefined
   let runError: string | null = null
   try {
     const outcome = await runDescriptor(descriptor, capture, updateEnv)
@@ -1090,15 +1103,208 @@ async function runCliUpdate(
     resolvedPath: detected.resolvedPath,
     log,
     error: ok ? null : (runError ?? (detected.installed ? null : 'CLI not found on PATH after update.')),
+    outcome: ok ? 'updated' : 'failed',
+    command,
   }
 }
 
-// Update an installed CLI. No staleness detection: a CLI's "latest"
-// belongs to the vendor's channel, so this is an action, not a state. Where
-// the manifest declares an `update` spec the CLI's own updater runs; otherwise
-// the manager that installed it updates it (chooseCliUpdateCommand), and when
-// none can be named the install spec is re-run.
+// Update an installed CLI: detect it, ask its registry for the newest version
+// (an update already done is said, not run), run the update that fits where
+// it lives, and detect it again. A run that leaves the version where it was is
+// not a success: "still out of date" names what happened, where a green
+// "updated" would hide it.
 export async function updateCli(
+  cli: AgentCli,
+  runtime: Partial<CliRuntimeSettings> | undefined,
+  onData?: (chunk: string) => void,
+  deps: { latestVersion?: (packageName: string) => Promise<string | null> } = {},
+): Promise<CliInstallResult> {
+  const manifest = getPluginManifest(cli)
+  if (!manifest) {
+    return {
+      ok: false,
+      cli,
+      installed: false,
+      version: null,
+      resolvedPath: null,
+      log: '',
+      error: `No plugin manifest found for "${cli}".`,
+      outcome: 'failed',
+    }
+  }
+  const target = resolveInstallPlatform(process.platform, runtime?.hostId)
+  const before = await detectCli(cli, runtime, undefined, { force: true })
+  if (!before.installed) {
+    return {
+      ok: false,
+      cli,
+      installed: false,
+      version: null,
+      resolvedPath: null,
+      log: '',
+      error: before.error ?? `${manifest.displayName} is not installed here, so there is nothing to update.`,
+      outcome: 'failed',
+      ...(before.error ? {} : { failure: { kind: 'cli_missing' as const, retryable: false, cli } }),
+    }
+  }
+  const packageName = manifest.package?.npm ?? null
+  const latestVersion = deps.latestVersion ?? ((name: string) => fetchNpmLatestVersion(name, { force: true }))
+  const latest = packageName ? await latestVersion(packageName).catch(() => null) : null
+  const ahead = compareSemver(before.version, latest)
+  if (ahead !== null && ahead >= 0) {
+    return {
+      ok: true,
+      cli,
+      installed: true,
+      version: before.version,
+      resolvedPath: before.resolvedPath,
+      log: '',
+      error: null,
+      outcome: 'up_to_date',
+      previousVersion: before.version,
+      latestVersion: latest,
+    }
+  }
+  const result =
+    isHostPosixTarget(target) && before.resolvedPath
+      ? await updateHostCli(cli, manifest, runtime, before, onData)
+      : await updateCliThroughShell(cli, runtime, onData)
+  return settleUpdate(manifest.displayName, before, latest, result)
+}
+
+/**
+ * What an update that ran comes to, from the versions before and after it.
+ * Exported for its tests.
+ */
+export function settleUpdate(
+  displayName: string,
+  before: Pick<CliDetectResult, 'version'>,
+  latest: string | null,
+  result: CliInstallResult,
+): CliInstallResult {
+  const settled: CliInstallResult = { ...result, previousVersion: before.version, latestVersion: latest }
+  if (result.outcome === 'manual') return settled
+  if (!result.ok)
+    return {
+      ...settled,
+      outcome: result.outcome ?? 'failed',
+      failure: result.failure ?? cliRunFailure(result.cli, `${result.error ?? ''}\n${result.log}`),
+    }
+  const moved = compareSemver(result.version, before.version)
+  const stillBehind = compareSemver(result.version, latest)
+  if (moved !== null && moved > 0) return { ...settled, outcome: 'updated' }
+  if (moved === null && result.version?.trim() !== before.version?.trim()) return { ...settled, outcome: 'updated' }
+  // It ran, said nothing went wrong, and the version is the one it started at.
+  const at = result.version ?? before.version ?? 'the same version'
+  return {
+    ...settled,
+    ok: false,
+    outcome: 'unchanged',
+    error:
+      stillBehind !== null && stillBehind < 0
+        ? `${displayName} is still at ${at} after the update, and ${latest} is out. Where it was installed from may not have the new version yet.`
+        : `${displayName} is still at ${at} after the update. It may already be the newest version there is.`,
+    failure: { kind: 'cli_outdated', retryable: true, cli: result.cli },
+  }
+}
+
+/**
+ * What kind of failure an install or update that ran came to, from what it
+ * printed: a network it could not reach, else unknown. Exported for its tests.
+ */
+export function cliRunFailure(cli: AgentCli, printed: string): AgentFailure {
+  if (
+    /\b(?:ENOTFOUND|ECONNREFUSED|ECONNRESET|ETIMEDOUT|EAI_AGAIN)\b|could not resolve host|network is unreachable|failed to connect/i.test(
+      printed,
+    )
+  )
+    return { kind: 'unreachable', retryable: true, cli }
+  return { kind: 'unknown', retryable: true, cli }
+}
+
+/** The PATH an update runs with: the person's login PATH, then the app's own node and npm. */
+async function updateEnvironment(): Promise<{ env: Record<string, string>; directories: string[] }> {
+  const base = managedInstallEnv() ?? stringProcessEnv()
+  const loginPath = await loginShellPath.resolve(base)
+  const directories = searchDirectories(loginPath, base.PATH)
+  return {
+    env: withLoginShellEnv({ ...base, PATH: directories.join(':') }, lastKnownLoginShellEnv()),
+    directories,
+  }
+}
+
+function manualResult(
+  cli: AgentCli,
+  before: CliDetectResult,
+  command: string | null,
+  reason: string,
+  log = '',
+): CliInstallResult {
+  return {
+    ok: false,
+    cli,
+    installed: true,
+    version: before.version,
+    resolvedPath: before.resolvedPath,
+    log,
+    error: reason,
+    outcome: 'manual',
+    manualCommand: command,
+  }
+}
+
+// macOS and Linux: the file detection found, updated by whatever put it there
+// (planCliUpdate), run as a program with its arguments rather than a shell
+// line, so the person's shell, and which shell that is, has no say in it.
+async function updateHostCli(
+  cli: AgentCli,
+  manifest: PluginManifest,
+  runtime: Partial<CliRuntimeSettings> | undefined,
+  before: CliDetectResult,
+  onData?: (chunk: string) => void,
+): Promise<CliInstallResult> {
+  const resolvedPath = before.resolvedPath!
+  const plan = planCliUpdate({
+    cli,
+    manifest,
+    resolvedPath,
+    realPath: localCliInstallFs.realPath(resolvedPath),
+    fs: localCliInstallFs,
+  })
+  if (plan.kind === 'manual') return manualResult(cli, before, plan.command, plan.reason)
+  const { env, directories } = await updateEnvironment()
+  const file =
+    'path' in plan.executable ? plan.executable.path : await findExecutable(plan.executable.onPath, directories)
+  if (!file) {
+    const tool = 'onPath' in plan.executable ? plan.executable.onPath : plan.command
+    return manualResult(
+      cli,
+      before,
+      plan.command,
+      `${STUDIO_PRODUCT_NAME} could not find ${tool} on your PATH to run the update.`,
+    )
+  }
+  const runEnv = { ...env, ...plan.env }
+  if (plan.requiresSubcommand) {
+    const help = await runDescriptor({ file, args: ['--help'] }, undefined, runEnv, PROBE_TIMEOUT_MS)
+    if (!helpListsSubcommand(`${help.stdout}\n${help.stderr}`, plan.requiresSubcommand)) {
+      return manualResult(
+        cli,
+        before,
+        plan.fallbackCommand ?? null,
+        `This ${manifest.displayName} (${before.version ?? 'an older version'}) cannot update itself. Run its installer again to update it.`,
+      )
+    }
+  }
+  return runCliUpdate(cli, runtime, plan.command, { file, args: plan.args }, onData, runEnv)
+}
+
+// Windows and WSL: where the manifest declares an `update` spec the CLI's own
+// updater runs; otherwise the manager that installed it updates it
+// (chooseCliUpdateCommand), and when none can be named the install spec is
+// re-run. A Mac or Linux machine reads where the file lives instead
+// (updateHostCli).
+async function updateCliThroughShell(
   cli: AgentCli,
   runtime: Partial<CliRuntimeSettings> | undefined,
   onData?: (chunk: string) => void,

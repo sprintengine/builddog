@@ -1369,7 +1369,11 @@ export const en = {
         moreSteps: (length: unknown) => `${length} more steps`,
         backUp: (value: unknown) => `${value} back up`,
         backUpToTheChat: 'Back up to the chat',
-        whyItEnded: 'Why it ended',
+        thisSubagent: 'This subagent',
+        itEndedWithAnError: (name: unknown) => `${name} ended with an error`,
+        askParentToResume: (parent: unknown) => `Ask ${parent} to resume it, or start it again from there.`,
+        resumeFromParent: 'Ask the chat that started it to resume it, or start it again from there.',
+        openParent: (parent: unknown) => `Open ${parent}`,
         toReachThisSubagentSpeak: 'To reach this subagent, speak to ',
         goBack: 'Go back',
       },
@@ -1413,7 +1417,6 @@ export const en = {
         folder: (path: unknown) => `Folder: ${path}`,
         attachedFiles: 'Attached files',
         copyReply: 'Copy reply',
-        failed: (label: unknown, failed: unknown) => `${label}, ${failed} failed`,
         interrupted: 'Interrupted',
         failed2: (summary: unknown, failed: unknown) => `${summary}, ${failed} failed`,
         agents: 'Agents',
@@ -1425,7 +1428,12 @@ export const en = {
         signInFailedOrExpired: 'Sign-in failed or expired. Run',
         inATerminalThenRetry: 'in a terminal, then retry. ',
         turnFailed: 'Turn failed',
-        couldnTFinishThisTurn: ' couldn’t finish this turn',
+        messageIsKept: 'Your message is kept; retrying resumes the same conversation.',
+        updateInSettings: 'Update',
+        installInSettings: 'Install',
+        openAgentSettings: 'Open Settings',
+        compact: 'Compact',
+        openTheFile: 'Open the file',
         openPrivacySettings: 'Open Privacy settings',
         signIn: 'Sign in',
         retry: 'Retry',
@@ -1510,6 +1518,7 @@ export const en = {
     // src/renderer/src/components/panels/AgentChatView.tsx
     agentChatView: {
       noLongerListsThisSubagent: (machineName: unknown) => `${machineName} no longer lists this subagent.`,
+      signInDidNotOpen: (reason: unknown) => `The sign-in did not open. ${String(reason).trim()}`,
       systemSettingsDidNotOpen: 'System Settings did not open',
       thisAgentHasNoConversation: 'This agent has no conversation provider selected.',
       waitingForMachineToList: (machineName: unknown) => `Waiting for ${machineName} to list this chat…`,
@@ -2585,7 +2594,8 @@ export const en = {
         answerTooLongToKeep: 'Answer too long to keep; showing the start.',
         itsReply: (title: unknown) => `${title}. Its reply`,
         itsStartWasCutTo: "Its start was cut to fit; the agent's own chat has the whole reply.",
-        failed2: (label: unknown, failed: unknown) => `${label}, ${failed} failed`,
+        failureDetails: 'Details',
+        failureDetailsOf: (title: unknown) => `${title}. Details`,
       },
       // mobile/src/features/conversations/ConversationPlanScreen.tsx
       conversationPlanScreen: {
@@ -2820,6 +2830,8 @@ export const en = {
         cacheCold: 'Cache cold',
         theNextMessageReSends: (tokens: unknown) =>
           `The next message re-sends ${tokens} uncached, a compaction included. Compacting shrinks later messages.`,
+        compactsByItselfLine: (minutes: unknown) =>
+          `Compacts by itself before the cache goes cold · expires in ${minutes}`,
       },
       // mobile/src/features/conversations/questionStepLogic.ts
       questionStepLogic: {
@@ -3365,9 +3377,9 @@ export const en = {
       install: 'Install',
       updateAvailable: (displayName: unknown, latestVersion: unknown) =>
         `${displayName} — update available: ${latestVersion}`,
-      update: 'Update',
-      didNotUpdate: (displayName: unknown) => `${displayName} did not update.`,
-      updateOutput: (displayName: unknown) => `${displayName} update output`,
+      update: 'Update now',
+      howToUpdate: 'How to update',
+      updateAvailableChip: (latestVersion: unknown) => `Update available · ${latestVersion}`,
       commandOverride: 'Command override',
       commandOverrideOn: (displayName: unknown, label: unknown) => `${displayName} command override on ${label}`,
       commandOverride2: (displayName: unknown) => `${displayName} command override`,
@@ -3376,6 +3388,25 @@ export const en = {
       pasteAPIKey: 'Paste API key',
       setByAnEnvironmentVariable: 'Set by an environment variable. Change it there.',
       keptUntilTheAppQuits: 'BuildDog keeps this key only until you quit the app.',
+    },
+    // src/renderer/src/components/settings/CliUpdatePanel.tsx
+    cliUpdatePanel: {
+      updating: (displayName: unknown) => `Updating ${displayName}…`,
+      progress: (displayName: unknown) => `${displayName} update progress`,
+      starting: 'Starting…',
+      updateOutput: (displayName: unknown) => `${displayName} update output`,
+      retry: 'Retry',
+      copyCommand: (displayName: unknown) => `Copy the command that updates ${displayName}`,
+      runItYourselfTitle: (displayName: unknown) => `Update ${displayName} yourself`,
+      stillOutOfDate: (displayName: unknown) => `${displayName} is still out of date`,
+      didNotUpdate: (displayName: unknown) => `${displayName} did not update`,
+      didNotFinish: 'The update did not finish.',
+      commandStopped: 'The update command stopped with an error. Show details has what it printed.',
+      alreadyUpToDate: (displayName: unknown, version: unknown) =>
+        version ? `${displayName} is already up to date (${version}).` : `${displayName} is already up to date.`,
+      cannotRunIt: (displayName: unknown, latest: unknown) =>
+        `${latest} is out. BuildDog cannot update this copy of ${displayName}; run this yourself:`,
+      orRunItYourself: 'Or run this yourself:',
     },
     // src/renderer/src/components/settings/AgentNotificationsSetting.tsx
     agentNotificationsSetting: {
@@ -3511,14 +3542,41 @@ export const en = {
       models: 'Models',
       models2: (name: unknown) => `${name} models`,
       newChats: 'New chats',
-      addedByYou: 'Added by you',
-      removeFromTheList: 'Remove from the list',
-      removeFromModels: (id: unknown, name: unknown) => `Remove ${id} from ${name} models`,
+      modelCount: (count: number) => (count === 1 ? '1 model' : `${count} models`),
+      favouriteCount: (count: number) => (count === 1 ? '1 favourite' : `${count} favourites`),
+      hiddenCount: (count: number) => `${count} hidden`,
+      needUpdateCount: (count: number) => (count === 1 ? '1 needs an update' : `${count} need an update`),
+      refresh: 'Refresh',
+      refreshing: 'Refreshing…',
+      filter: 'Filter',
+      filterModels: (name: unknown) => `Filter ${name} models`,
+      customModel: '+ Custom model',
       addAModelIdFor: (name: unknown) => `Add a model id for ${name}`,
+      editModelId: (id: unknown) => `New id for ${id}`,
       typeAModelId: 'Type a model id',
       add: 'Add',
-      modelsRemovedFrom: (name: unknown) => `Models removed from ${name}`,
-      restore: 'Restore',
+      save: 'Save',
+      cancel: 'Cancel',
+      favourites: 'Favourites',
+      all: 'All',
+      hiddenFromPicker: 'Hidden from picker',
+      needsAnUpdate: (name: unknown) => `Needs a newer ${name}`,
+      noModels: 'No models on the list.',
+      noModelsYetAddOne: 'No models on the list yet. Add a custom model id to offer one.',
+      noModelMatches: (filter: unknown) => `No model matches “${filter}”.`,
+      star: (name: unknown) => `Add ${name} to favourites`,
+      unstar: (name: unknown) => `Remove ${name} from favourites`,
+      reasoning: 'Reasoning',
+      custom: 'custom',
+      edit: 'Edit',
+      editModel: (id: unknown) => `Edit ${id}`,
+      removeCustomModel: 'Remove this custom model',
+      removeFromModels: (id: unknown, name: unknown) => `Remove ${id} from ${name} models`,
+      showInPicker: (name: unknown) => `Show ${name} in the model picker`,
+      needsVersion: (version: unknown) => `Needs v${String(version).replace(/^v/, '')}`,
+      update: 'Update',
+      updateFor: (name: unknown, id: unknown) => `Update ${name} to use ${id}`,
+      newChatsUseDefault: (name: unknown) => `New ${name} chats will now use ${name}'s own default model.`,
     },
     // src/renderer/src/components/settings/ContainerMachinesSection.tsx
     containerMachinesSection: {
@@ -4029,7 +4087,6 @@ export const en = {
       settledChats: 'Settled chats',
       settleWhenItsPullRequests: 'Settle when its pull requests merge',
       keepChatsWithAnOpen: 'Keep chats with an open pull request',
-      autoCompactIdleChats: 'Auto compact idle chats',
       noSettledChats: 'No settled chats.',
       settleAChatFromIts: (quietDays: unknown) =>
         `Settle a chat from its menu, or let Auto-settle do it after ${quietDays} without activity.`,
@@ -4208,6 +4265,12 @@ export const en = {
       updateEverything: 'Update everything',
       nothingToUpdate: 'Nothing to update',
       updatesOn: (executionHostLabel: unknown) => `Updates on ${executionHostLabel}`,
+    },
+    // src/renderer/src/components/settings/AutoCompactChatsSetting.tsx
+    autoCompactChatsSetting: {
+      autoCompactChatsByDefault: 'Auto compact chats by default',
+      compactsAnIdleClaudeChat:
+        'Compacts an idle Claude chat just before its prompt cache expires, so the next message doesn’t pay to re-read the whole conversation. A chat’s own menu can switch it for that chat.',
     },
     // src/renderer/src/components/settings/UsageLimitResumeSettings.tsx
     usageLimitResumeSettings: {
@@ -4771,6 +4834,9 @@ export const en = {
     // src/renderer/src/components/ui/Toast.tsx
     toast: {
       dismiss: 'Dismiss',
+      copyError: 'Copy error',
+      copied: 'Copied',
+      details: 'Details',
     },
     // src/renderer/src/components/ui/TourCallout.tsx
     tourCallout: {
@@ -5905,6 +5971,10 @@ export const en = {
         updating: (name: unknown) => `Updating ${name}…`,
         updatedTo: (name: unknown, trim: unknown) => `${name} updated to ${trim}`,
         didNotUpdate: (name: unknown) => `${name} did not update`,
+        alreadyUpToDate: (name: unknown) => `${name} is already up to date`,
+        stillOutOfDate: (name: unknown) => `${name} is still out of date`,
+        updateItYourself: (name: unknown) => `Update ${name} yourself`,
+        settingsHasTheCommand: 'Settings › Agents has the command to run.',
       },
       // src/renderer/src/components/workspace/manager/worktreeInstallToast.ts
       worktreeInstallToast: {
@@ -6371,6 +6441,9 @@ export const en = {
       cacheCold: 'Cache cold',
       theNextMessageReSends: (tokens: unknown) =>
         `The next message re-sends ${tokens} uncached, a compaction included. Compacting shrinks later messages.`,
+      compactsByItself: 'Compacts by itself before the cache goes cold',
+      autoCompactIsOn: (span: unknown) => `Cache expires in ${span}. Auto compact is on for this chat.`,
+      compactsByItselfLine: (span: unknown) => `Compacts by itself before the cache goes cold · expires in ${span}`,
     },
     // src/renderer/src/components/workspace/PullRequestMark.tsx
     pullRequestMark: {
@@ -6450,6 +6523,7 @@ export const en = {
         autoSettle: 'Auto-settle',
         claudeOnly: 'Claude only',
         autoCompact: 'Auto compact',
+        byDefault: '(default)',
         highlightColor: 'Highlight color',
         workspaceActions: (name: unknown) => `Workspace actions: ${name}`,
         open: 'Open',

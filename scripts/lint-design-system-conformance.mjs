@@ -1470,6 +1470,7 @@ const APP_TO_BUNDLE = new Map(
     '--tone-warn': '--sem-color-status-warn',
     '--tone-error': '--sem-color-status-danger',
     '--tone-merged': '--sem-color-status-merged',
+    '--tone-info': '--sem-color-status-info',
     '--tone-neutral-soft': '--sem-color-status-neutral-soft',
     '--tone-good-soft': '--sem-color-status-good-soft',
     '--tone-warn-soft': '--sem-color-status-warn-soft',

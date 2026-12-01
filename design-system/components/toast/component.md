@@ -171,8 +171,18 @@ file manager" on Linux, the app's one name for that move). It is a polite
 report on the tone's own timer, and missing it loses nothing: the file is
 where the person just chose to put it. Pressing the button takes the toast
 down and shows the file in its folder. Its copying rows report "Chat copied"
-without a button, as every copy does. These six are the only toasts in the
-system with buttons.
+without a button, as every copy does. These six, and error toasts (below),
+are the only toasts in the system with buttons.
+
+**Error toasts (owner ruling 2026-11-29).** Every error toast carries
+**Copy error** (ghost), drawn by the toast itself rather than by its producer:
+it copies the title, the description and the detail whole, and reads
+"Copied" for a moment where it was pressed. An error may also carry **one**
+fix action of its own beside it (the failed CLI update's **Settings**, where
+the command to run by hand is), and a **Details** disclosure under the
+description holding the raw words (a command's output, a provider's message),
+so the title and the description stay one plain line each. A second fix is
+a sign the error belongs on the surface that failed, not in the corner.
 
 **In a browser tab (2026-10-03).** A web tab has no installer: the server it
 talks to is updated, and the tab is a reload away from the new version. So the

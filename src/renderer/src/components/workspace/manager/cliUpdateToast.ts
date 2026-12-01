@@ -15,6 +15,8 @@ import { hostPlatform } from '../../../clientCapabilities'
 import { createCliOutputLatestLineReader, withLastOutputLine } from './cliUpdateProgress'
 import { agentSettingsApi } from '../../../studio/agentSettings'
 import { copy } from '../../../../../shared/copy'
+import { ansiPlainText } from '../../../../../shared/conversation/ansi'
+import { cliUpdateFailureSentence } from '../../../../../shared/cli-update-failure'
 
 // The CLI-update toast (owner ruling 2026-09-04): the CLI's glyph,
 // "Update available: Codex 0.153.3", and two buttons — Settings, and Update,
@@ -127,14 +129,20 @@ function presentCliUpdateToast(advisory: CliVersionAdvisory): void {
           useWorkspaceStore.getState().openSettingsOverlay({ initialTab: 'agents', agentsMachine: advisory.hostId })
         },
       },
-      {
-        id: 'update',
-        label: copy.workspace.manager.cliUpdateToast.update,
-        primary: true,
-        run: () => {
-          void runCliUpdateFromToast(advisory, machine ? `${name} (${machine})` : name, id)
-        },
-      },
+      // An update the person has to run themselves has nothing to press
+      // here: Settings shows the command.
+      ...(advisory.updateCommand?.manual
+        ? []
+        : [
+            {
+              id: 'update',
+              label: copy.workspace.manager.cliUpdateToast.update,
+              primary: true,
+              run: () => {
+                void runCliUpdateFromToast(advisory, machine ? `${name} (${machine})` : name, id)
+              },
+            },
+          ]),
     ],
   })
 }
@@ -194,7 +202,26 @@ export async function runCliUpdateFromToast(
   const failure = (description: string): string => withLastOutputLine(description, output.latest())
   try {
     const result = await api.cliUpdate(cli, runtime)
-    if (result.ok && result.version && result.version.trim() !== (before ?? '').trim()) {
+    const words = copy.workspace.manager.cliUpdateToast
+    if (result.outcome === 'up_to_date') {
+      showToast({ id, tone: 'good', cli, title: words.alreadyUpToDate(name) })
+    } else if (result.outcome === 'manual') {
+      showToast({
+        id,
+        tone: 'warn',
+        cli,
+        title: words.updateItYourself(name),
+        description: `${result.error ?? ''} ${words.settingsHasTheCommand}`.trim(),
+      })
+    } else if (result.outcome === 'unchanged') {
+      showToast({
+        id,
+        tone: 'warn',
+        cli,
+        title: words.stillOutOfDate(name),
+        description: failure(result.error ?? words.settingsHasTheCommand),
+      })
+    } else if (result.ok && result.version && result.version.trim() !== (before ?? '').trim()) {
       showToast({
         id,
         tone: 'good',
@@ -212,12 +239,27 @@ export async function runCliUpdateFromToast(
         ),
       })
     } else {
+      // A failure: said once, with the command's output under Details and
+      // Copy error beside the one fix, Settings, where the command to run by
+      // hand is (owner ruling 2026-11-29: error toasts may carry a fix).
       showToast({
         id,
-        tone: 'warn',
+        tone: 'error',
         cli,
         title: copy.workspace.manager.cliUpdateToast.didNotUpdate(name),
-        description: failure(result.error ?? 'The update did not finish.'),
+        description:
+          cliUpdateFailureSentence(result.log, name) ?? failure(result.error ?? 'The update did not finish.'),
+        ...(result.log.trim() ? { detail: ansiPlainText(result.log).trim() } : {}),
+        actions: [
+          {
+            id: 'settings',
+            label: words.settings,
+            run: () => {
+              useToastStore.getState().dismissToast(id)
+              useWorkspaceStore.getState().openSettingsOverlay({ initialTab: 'agents', agentsMachine: hostId })
+            },
+          },
+        ],
       })
     }
   } catch (error) {

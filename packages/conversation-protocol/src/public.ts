@@ -23,3 +23,5 @@ export * from './messageParts.js'
 export * from './send.js'
 // The UTF-8 length a send is held to, counted the same in every client.
 export * from './decode.js'
+// What went wrong, as a kind: a failed turn, a sub-agent that ended, a CLI update.
+export * from './failure.js'
