@@ -3939,8 +3939,10 @@ function ConversationChatBodyAt({
         : undefined
   // A failure that needs a CLI installed or updated opens this machine's
   // Settings ▸ Agents on the machine the chat runs on; another machine's
-  // chat says where in words instead.
-  const onOpenAgentSettings = machineId ? undefined : openAgentSettingsForChat
+  // chat (an SSH machine's, a paired desktop's) says where in words instead.
+  // A WSL distribution's CLIs are this PC's Settings ▸ Agents' to update.
+  const onOpenAgentSettings =
+    chatRoute?.kind === 'ssh' || chatRoute?.kind === 'tailnet' ? undefined : openAgentSettingsForChat
   const onCompact = operate ? compactFromCard : undefined
   const chrome: TimelineChrome =
     oldChrome &&

@@ -2501,6 +2501,29 @@ test('a sub-agent over there opens from the panel as a chat of its own: its tran
     await chat.unmount()
   }
 })
+test('a turn over there that needs its CLI updated says so, with no button into this computer’s Settings', async () => {
+  const chat = await mountRemote({ access: 'operate' })
+  try {
+    await chat.act(async () => {
+      chat.emit({ type: 'event', event: event('user_message', { turnId: 'f', text: 'Use the newest model' }) })
+      chat.emit({ type: 'event', event: event('turn_started', { turnId: 'f' }) })
+      chat.emit({
+        type: 'event',
+        event: event('turn_failed', {
+          turnId: 'f',
+          message: 'This model requires a newer version of Codex.',
+          failure: { kind: 'cli_outdated', retryable: false },
+        }),
+      })
+    })
+    expect(chat.host.textContent).toContain('needs an update')
+    // Its CLI is that machine's: Settings ▸ Agents here would update this computer's.
+    expect(chat.button('Update')).toBeFalsy()
+  } finally {
+    await chat.unmount()
+  }
+})
+
 test('a sub-agent over there that failed says so by its name, what to do, and leads back to its parent', async () => {
   const { resetSubagentViews } = await import('./subagentViewStack')
   const chat = await mountRemote({ access: 'operate' })
