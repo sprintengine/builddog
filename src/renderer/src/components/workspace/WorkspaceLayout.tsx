@@ -486,7 +486,7 @@ function WorkspaceLayoutBody({
   // the host its terminals run on (a WSL project's `wsl.exe`). Read as
   // primitives so a write elsewhere on the workspace does not redraw the tabs.
   const paneChat = usePaneChat(workspaceId)
-  const workspaceHostId = useWorkspaceStore((s) => s.workspaces.find((w) => w.id === workspaceId)?.hostId ?? null)
+  const workspaceHostId = useWorkspaceStore((s) => s.workspaces.find((w) => w.id === workspaceId)?.hostId ?? null) // chat-locality-allow: the mark its terminal tabs wear
   // Another machine's chat whose agents no record here keeps (a paired
   // desktop's, opened by its address): its tabs are the agents its machine
   // lists, never a blank New chat (`useListedAgentsOfChat` below).

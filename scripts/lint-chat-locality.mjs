@@ -56,8 +56,6 @@ const PANEL_RULES = [
   ],
 ]
 
-const HOST_ID = 'hostId'
-
 const RECORD_RULES = [
   [/\bremoteOrigin\b/, "no record stands for a paired desktop's chat: hold it by its address"],
   [
@@ -75,29 +73,8 @@ const RECORD_RULES = [
   [
     /\b(workspace|record|ws|w|activeWorkspace|existing|chat)\??\.hostId\b|\)\??\.hostId\b/,
     "a record's hostId says where this computer runs its terminals, never where the chat lives",
-    HOST_ID,
   ],
 ]
-
-// The files that read a record's `hostId` for where this computer runs the
-// chat's terminals, git or agents, each with its reason. (The terminal
-// itself, git's `gitHostIdForPath` and the runtime's refusal of chat agents,
-// `conversation-backend.ts`, live outside these folders.)
-const HOST_ID_READERS = new Map([
-  ['src/renderer/src/components/palette/InstalledSkillsPanel.tsx', 'the skills its CLI reads where its terminals run'],
-  ['src/renderer/src/components/workspace/WorkspaceLayout.tsx', 'the mark its terminal tabs wear'],
-  [
-    'src/renderer/src/components/workspace/WorkspaceManager.tsx',
-    'New chat runs its terminals where the chat in front runs them',
-  ],
-  ['src/renderer/src/components/workspace/WorkspaceSidebar.tsx', "the row's mark of where its terminals run"],
-  [
-    'src/renderer/src/components/workspace/agentComposer/NewAgentPanel.tsx',
-    'a file dropped on a chat whose terminals run in WSL is typed as its path',
-  ],
-  ['src/renderer/src/components/workspace/conversationPeekRow.ts', "where the chat's terminal agent runs, on its card"],
-  ['src/renderer/src/components/workspace/manager/chatAgentsOffered.ts', 'no chat agent joins a WSL terminal chat'],
-])
 
 const SCOPES = [
   { dirs: ['src/renderer/src/components/panels', 'src/renderer/src/web/embed'], rules: PANEL_RULES },
@@ -142,9 +119,8 @@ for (const scope of SCOPES) {
         .forEach((line, index) => {
           // A reviewed exception says why on its line.
           if (/chat-locality-allow:\s*\S/.test(line)) return
-          for (const [pattern, message, kind] of scope.rules) {
+          for (const [pattern, message] of scope.rules) {
             if (!pattern.test(line)) continue
-            if (kind === HOST_ID && HOST_ID_READERS.has(subject)) continue
             if (message.startsWith('chat code does not ask') && ROUTE_KIND_FILES.has(subject)) continue
             violations.push(`${path}:${index + 1}: ${message}`)
           }

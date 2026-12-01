@@ -61,10 +61,16 @@ const PROBES = [
     true,
   ],
   [
-    "a record's hostId in a file that reads it for its terminals",
+    "a record's hostId read for where its terminals run, saying so on its line",
+    'src/renderer/src/components/workspace/conversationPeekRow.ts',
+    'export const host = (workspace: { hostId?: string }) => workspace.hostId // chat-locality-allow: its terminals',
+    false,
+  ],
+  [
+    "a record's hostId read with no reason, in a file that reads it for its terminals elsewhere",
     'src/renderer/src/components/workspace/conversationPeekRow.ts',
     'export const host = (workspace: { hostId?: string }) => workspace.hostId',
-    false,
+    true,
   ],
   [
     'a reviewed exception, with its reason',

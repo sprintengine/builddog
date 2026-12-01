@@ -94,7 +94,7 @@ type PlaceWorkspace = Partial<Pick<Workspace, 'hostId' | 'worktree'>>
  * the unmarked default.
  */
 export function peekMachineOf(workspace: PlaceWorkspace, platform: string): ConversationPeekMachine | null {
-  const hostId = workspace.hostId ?? LOCAL_HOST_ID
+  const hostId = workspace.hostId ?? LOCAL_HOST_ID // chat-locality-allow: where the chat's terminal agent runs, on its card
   return isWslHostId(hostId) ? { label: executionHostLabel(hostId, platform), kind: 'wsl' } : null
 }
 

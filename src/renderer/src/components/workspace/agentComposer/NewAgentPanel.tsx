@@ -1167,7 +1167,7 @@ export default function NewAgentPanel({
   // path, so there a file is typed as its path, as it always was, and main is
   // not told about it.
   const tabChat = usePaneChat(workspaceId)
-  const tabHostId = useWorkspaceStore((s) => s.workspaces.find((w) => w.id === workspaceId)?.hostId ?? null)
+  const tabHostId = useWorkspaceStore((s) => s.workspaces.find((w) => w.id === workspaceId)?.hostId ?? null) // chat-locality-allow: a file dropped on a chat whose terminals run in WSL is typed as its path
   const tabWorkspaceRunsHere = chatRunsHere(tabChat.environment, tabHostId)
   const filesAsCards =
     clientSupports('drag-paths') && !remoteTarget && hostId === LOCAL_HOST_ID && (hostChoosable || tabWorkspaceRunsHere)

@@ -33,7 +33,9 @@ built on.
   only where this computer runs the chat's terminals (`wsl.exe` for a WSL
   terminal chat), never where the chat lives. The same lint keeps records of
   other machines' chats, route-kind tests and `hostId` reads out of
-  `components/workspace/`, `palette/`, `settings/` and `hooks/`.
+  `components/workspace/`, `palette/`, `settings/` and `hooks/`, except on
+  the lines marked `chat-locality-allow:` with the reason (a `hostId` read for
+  where the chat's terminals run says so there).
 - When a feature needs something the wire does not carry, carry it. Add it
   behind a capability (`docs/compatibility.md`). The fallback for an older peer
   is for that peer only, and it says so in words or stays as good as it was.

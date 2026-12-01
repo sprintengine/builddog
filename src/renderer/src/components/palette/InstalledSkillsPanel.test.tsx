@@ -258,7 +258,7 @@ test('a Claude Code session running in WSL asks main for its WSL-side skills', a
 test("a session on a named WSL machine asks for that distribution's skills", async () => {
   fixtures.sessions[0].cli = 'claude-code'
   fixtures.sessions[0].pathStyle = 'wsl'
-  ;(fixtures.sessions[0] as { hostId?: string }).hostId = 'wsl:Ubuntu'
+  ;(fixtures.sessions[0] as { hostId?: string }).hostId = 'wsl:Ubuntu' // chat-locality-allow: a session's machine
   await render()
   expect(list).toHaveBeenCalledWith({
     workspaceRoot: '/Users/dev/project',

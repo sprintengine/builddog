@@ -1626,7 +1626,7 @@ export default function WorkspaceManager() {
       const hostId =
         opts.hostId ??
         newChatHostRef.current ??
-        (opts.folderPath === undefined ? activeWorkspace?.hostId : null) ??
+        (opts.folderPath === undefined ? activeWorkspace?.hostId : null) ?? // chat-locality-allow: New chat runs its terminals where the chat in front runs them
         hostIdForFolder(targetFolderPath)
       // A chat agent in a WSL distribution is that distribution's own chat
       // (New chat starts it there); a chat of this computer whose terminals
@@ -1670,7 +1670,7 @@ export default function WorkspaceManager() {
     },
     [
       activeWorkspace?.folderPath,
-      activeWorkspace?.hostId,
+      activeWorkspace?.hostId, // chat-locality-allow: as above
       addWorkspace,
       closeSettingsOverlay,
       newChatStay,

@@ -2002,7 +2002,7 @@ test('NewAgentPanel', async () => {
           await act(async () => {
             start!.dispatchEvent(new dom.window.MouseEvent('click', { bubbles: true }))
           })
-          assert.equal(view.launches.at(-1)?.hostId, 'wsl:Debian', 'the machine rides the launch')
+          assert.equal(view.launches.at(-1)?.hostId, 'wsl:Debian', 'the machine rides the launch') // chat-locality-allow: the launch's machine
           view.unmount()
 
           // Debian is then turned off: the remembered pick no longer counts.
@@ -2052,7 +2052,7 @@ test('NewAgentPanel', async () => {
           await act(async () => {
             startHere!.dispatchEvent(new dom.window.MouseEvent('click', { bubbles: true }))
           })
-          assert.equal(inDistro.launches.at(-1)?.hostId, 'local', 'This PC rides the launch')
+          assert.equal(inDistro.launches.at(-1)?.hostId, 'local', 'This PC rides the launch') // chat-locality-allow: the launch's machine
           inDistro.unmount()
         } finally {
           hostsAnswer = { hosts: [], wsl: null }

@@ -10,5 +10,5 @@ import type { Workspace } from '../../../../../shared/workspace'
  */
 export function chatAgentsOfferedIn(workspace: Pick<Workspace, 'mode' | 'hostId'> | null | undefined): boolean {
   if (!workspace) return true
-  return workspace.mode === 'standard' && !isWslHostId(workspace.hostId)
+  return workspace.mode === 'standard' && !isWslHostId(workspace.hostId) // chat-locality-allow: no chat agent joins a WSL terminal chat
 }
