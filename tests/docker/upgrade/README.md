@@ -39,14 +39,16 @@ node tests/docker/upgrade/check.mjs same "$WORK/after-1.json" "$WORK/after-2.jso
 node tests/docker/studio-docker.mjs down after
 
 # 4. The older build refuses the newer format (its window says so); go back as
-#    docs/data-folder.md says, and it starts as it was.
+#    docs/data-folder.md says, and it starts as it was. The folder went from
+#    format 5 to 9 in one start, so the copy kept is the one from before
+#    format 6, and format.json goes back to 5.
 node tests/docker/studio-docker.mjs up single --name refuse --keep-data upg
 node tests/docker/studio-docker.mjs down refuse
 docker run --rm -u tester -v upg-desk-a:/data --entrypoint sh sprintengine-studio-desktop:latest -c '
   cd /data/profile && mkdir -p /data/moved-aside &&
   mv studio.sqlite studio.sqlite-wal studio.sqlite-shm /data/moved-aside/ 2>/dev/null;
-  cp database-copies/studio-before-format-9.sqlite studio.sqlite && chmod 600 studio.sqlite &&
-  printf "{\"format\":8,\"writtenBy\":\"rollback\"}\n" > format.json'
+  cp database-copies/studio-before-format-6.sqlite studio.sqlite && chmod 600 studio.sqlite &&
+  printf "{\"format\":5,\"writtenBy\":\"rollback\"}\n" > format.json'
 node tests/docker/studio-docker.mjs up single --name rollback --keep-data upg
 node tests/docker/upgrade/inspect.mjs rollback "$WORK/rollback.json"
 node tests/docker/upgrade/check.mjs same "$WORK/before.json" "$WORK/rollback.json"

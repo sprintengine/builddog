@@ -163,7 +163,7 @@ async function main() {
       ownEnvironmentId: readJson(container, 'studio-environment.json')?.id ?? null,
     },
     db: databaseDump(container),
-    // The copy the last format step kept: the database as it was just before that step.
+    // The copy the last upgrade kept: the database as it was just before its first step.
     copy: null,
     processes: exec(container, 'ps -eo args')
       .split('\n')

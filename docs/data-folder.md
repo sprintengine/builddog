@@ -51,10 +51,17 @@ pool of readers, so a slow disk delays writes without holding up the server.
   short carries on after the last one that finished. A database a newer BuildDog
   migrated is refused rather than written on.
 - **One copy.** Before a format step changes the database, BuildDog copies it to
-  `database-copies/studio-before-format-<n>.sqlite` (`VACUUM INTO`), and keeps
-  only that latest copy. A step that fails, or that a crash cuts short, is put
-  back from it before anything reads the data. The step that makes the database
-  (format 2) has nothing to copy: the files it reads are the way back.
+  `database-copies/studio-before-format-<n>.sqlite` (`VACUUM INTO`). A step that
+  fails, or that a crash cuts short, is put back from its copy before anything
+  reads the data. One start may run several steps (a folder at format 5 goes
+  to 9 in one start); once they have all worked, BuildDog keeps only the copy
+  from before the first of them, the oldest this upgrade took, and removes the
+  rest and any an earlier upgrade kept. That copy is taken before the first
+  step opens the database, so it is the database exactly as the build before
+  left it, and that build reads it. An upgrade a crash cuts short between
+  steps names its first copy in `database-copies/upgrade.json`, so the start
+  that finishes it keeps that one. The step that makes the database (format 2)
+  has nothing to copy: the files it reads are the way back.
 
 ## Chat history
 
@@ -204,20 +211,35 @@ What you did after the upgrade is in the database you moved aside. Put it back
 again, and nothing is lost. Started without it, the newer build imports the
 old files afresh.
 
-### Going back from format 9
+### Going back with the kept copy
 
-A build from before format 9 refuses a folder in format 9. The copy the first
-start of format 9 kept is the way back:
+A build that reads an older format refuses a folder in a newer one. The copy
+the last upgrade kept is the way back to the build that ran before it:
 
 1. Quit BuildDog (or stop the server).
-2. Move `studio.sqlite`, and any `studio.sqlite-wal` and `studio.sqlite-shm`
+2. Look in `database-copies/`: it holds one copy,
+   `studio-before-format-<n>.sqlite`. The `<n>` is the format the first step of
+   the last upgrade brought the folder to, so the build before reads format
+   `<n-1>`. A folder that went from format 5 to 9 in one start keeps
+   `studio-before-format-6.sqlite`.
+3. Move `studio.sqlite`, and any `studio.sqlite-wal` and `studio.sqlite-shm`
    beside it, out of the data folder.
-3. Copy `database-copies/studio-before-format-9.sqlite` into the data folder as
-   `studio.sqlite`.
-4. Edit `format.json` to say `{"format":8,"writtenBy":"rollback"}`.
-5. Start the older build. It runs on the database as it was at the upgrade.
+4. Copy `database-copies/studio-before-format-<n>.sqlite` into the data folder
+   as `studio.sqlite`.
+5. Edit `format.json` to say `<n-1>`, for example
+   `{"format":5,"writtenBy":"rollback"}` for `studio-before-format-6.sqlite`.
+6. Start the older build. It runs on the database as it was at the upgrade.
 
 What you did after the upgrade is in the database you moved aside. Put it back
-(and `format.json` back to 9) before you start the newer build again, and
-nothing is lost. Started on the restored copy instead, the newer build converts
-it again.
+(and `format.json` back to the newer format) before you start the newer build
+again, and nothing is lost. Started on the restored copy instead, the newer
+build converts it again.
+
+A desktop also updates the BuildDog server on each SSH machine and WSL
+distribution it reaches, and that server upgrades its own data folder. Going
+back with the desktop means going back on each of those too: stop the
+machine's server, and restore its data folder the same way, from its own
+`database-copies/`. An older desktop attached to a newer machine's server
+lists none of that machine's chats, because the two no longer share a way to
+keep their windows in step (the newer one offers `workspace-sync-views`, the
+older asks for `workspace-sync`).

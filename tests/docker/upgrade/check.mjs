@@ -3,7 +3,7 @@
 // files `inspect.mjs` writes.
 //
 //   node tests/docker/upgrade/check.mjs views <before.json> <after.json>
-//     format 9 on real data: the copy kept, a view per chat at the address
+//     format 9 on real data: the copy from before the first step kept, a view per chat at the address
 //     its pane read (waiting for a route with no id, one view for records of
 //     one chat), the windows as they were, layouts and session ids kept, the
 //     records without their arrangement.
@@ -82,10 +82,19 @@ function views(beforeFile, afterFile) {
   const after = read(afterFile)
   const copy = after.copy
   check('format.json says 9', after.files.format?.format === 9, JSON.stringify(after.files.format))
+  // The one copy kept is the one from before the upgrade's first step: the
+  // database as the older build left it, which that build reads.
+  const first = `studio-before-format-${(before.files.format?.format ?? 0) + 1}.sqlite`
   check(
-    'the copy before format 9 is kept',
-    copy?.name === 'studio-before-format-9.sqlite' && copy.chats.length > 0,
+    `only the copy from before the first step (${first}) is kept`,
+    copy?.name === first && after.files.copies.length === 1 && copy.chats.length > 0,
     after.files.copies.join(', '),
+  )
+  const migrationsOf = (db) => (db?.migrations ?? []).map((row) => `${row.id} ${row.name}`)
+  check(
+    "the copy has the older build's migrations and no other",
+    isDeepStrictEqual(migrationsOf(copy), migrationsOf(before.db)),
+    migrationsOf(copy).join(', '),
   )
   check(
     'migration 9 ran',
