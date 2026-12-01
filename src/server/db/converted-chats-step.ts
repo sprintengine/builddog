@@ -92,6 +92,10 @@ export type ConvertedChatsInput = {
   ownEnvironmentId: () => string
   environmentOfRoute: (route: string) => string | null
   platform: string
+  /** The pull request record's rows (`pull_requests`), which name the chat and agent that opened each. */
+  pullRequests?: ReadonlyArray<{ id: string; body: string }>
+  /** The stores kept whole that name chats' agents (`store_records`), by name. */
+  stores?: ReadonlyArray<{ name: string; body: string }>
 }
 
 export type ConvertedChatsPlan = {
@@ -106,6 +110,9 @@ export type ConvertedChatsPlan = {
   viewsDeleted: string[]
   viewsWritten: Array<{ id: string; position: number; body: string }>
   viewsChanged: Array<{ id: string; body: string }>
+  /** Pull request rows and whole stores whose records a split moved to the new chat. */
+  pullRequestsChanged: Array<{ id: string; from: string; to: string }>
+  storesChanged: Array<{ name: string; from: string; to: string }>
   head: Record<string, unknown> | null
   /** The journal to write, or null to leave it as it is. */
   journal: Journal | null
@@ -174,6 +181,48 @@ function layoutWithout(layout: unknown, moved: ReadonlySet<string>): { kept: unk
   return { kept, taken }
 }
 
+/**
+ * A stored body with every record of a moved agent named under the chat it
+ * moved to: a `{ workspaceId, agentId }` pair, or a pull request's
+ * `{ openedByWorkspaceId, openedByAgentId }`, wherever it sits. Null when
+ * nothing in it changes (or it does not read).
+ */
+function reassignedText(
+  text: string,
+  splits: ReadonlyArray<{ from: string; agents: ReadonlySet<string>; to: string }>,
+): string | null {
+  let parsed: unknown
+  try {
+    parsed = JSON.parse(text)
+  } catch {
+    return null
+  }
+  let changed = false
+  const moveTo = (workspaceId: unknown, agentId: unknown): string | null => {
+    if (typeof workspaceId !== 'string' || typeof agentId !== 'string') return null
+    return splits.find((split) => split.from === workspaceId && split.agents.has(agentId))?.to ?? null
+  }
+  const walk = (value: unknown): unknown => {
+    if (Array.isArray(value)) return value.map(walk)
+    if (!isObject(value)) return value
+    const next: Record<string, unknown> = {}
+    for (const [key, member] of Object.entries(value)) next[key] = walk(member)
+    const to = moveTo(next.workspaceId, next.agentId)
+    if (to) {
+      next.workspaceId = to
+      changed = true
+    }
+    const opener = moveTo(next.openedByWorkspaceId, next.openedByAgentId)
+    if (opener) {
+      next.openedByWorkspaceId = opener
+      changed = true
+    }
+    return next
+  }
+  const result = walk(parsed)
+  return changed ? JSON.stringify(result) : null
+}
+
 /** The id a mixed chat's terminals move to. Stable, so a plan made twice makes the same chat. */
 export const splitTerminalsId = (id: string) => `${id}-terminals`
 
@@ -235,6 +284,8 @@ export function planConvertedChats(input: ConvertedChatsInput): ConvertedChatsPl
   const besides: Array<{ after: string[]; key: string; body: Record<string, unknown> }> = []
   // Views whose layout a split changed, by key.
   const edited = new Set<string>()
+  // Each split: the chat, its terminal agents, and the chat they moved to.
+  const splits: Array<{ from: string; agents: ReadonlySet<string>; to: string }> = []
 
   let nextPosition = Math.max(-1, ...input.rows.map((row) => row.position)) + 1
 
@@ -338,6 +389,7 @@ export function planConvertedChats(input: ConvertedChatsInput): ConvertedChatsPl
         }),
       })
       body = { ...raw, agents: left }
+      splits.push({ from: id, agents: new Set(terminals), to: newId })
       // Its terminal agents' tabs go with them: out of this desktop's view of
       // the distribution's chat, into the new chat's.
       const moving = new Set(terminals)
@@ -476,8 +528,37 @@ export function planConvertedChats(input: ConvertedChatsInput): ConvertedChatsPl
     .filter((key) => !rekeys.has(key))
     .map((key) => ({ id: key, body: JSON.stringify(viewRows.get(key)!.body) }))
 
+  // What a moved agent opened or was sent is the new chat's: its pull
+  // requests (with their watches and untold news), held messages and
+  // usage-limit resumes, so no hand-over takes them to the distribution.
+  const pullRequestsChanged: ConvertedChatsPlan['pullRequestsChanged'] = []
+  const storesChanged: ConvertedChatsPlan['storesChanged'] = []
+  if (splits.length > 0) {
+    for (const row of input.pullRequests ?? []) {
+      const to = reassignedText(row.body, splits)
+      if (to !== null) pullRequestsChanged.push({ id: row.id, from: row.body, to })
+    }
+    for (const store of input.stores ?? []) {
+      const to = reassignedText(store.body, splits)
+      if (to !== null) storesChanged.push({ name: store.name, from: store.body, to })
+    }
+  }
+
   if (!journalChanged) journal = null
-  return { converted, deleted, changed, made, viewsDeleted, viewsWritten, viewsChanged, head, journal, report }
+  return {
+    converted,
+    deleted,
+    changed,
+    made,
+    viewsDeleted,
+    viewsWritten,
+    viewsChanged,
+    pullRequestsChanged,
+    storesChanged,
+    head,
+    journal,
+    report,
+  }
 }
 
 /** The ids `environments.json` said each route answered as; none when it does not read. This step's own copy. */
@@ -529,6 +610,14 @@ export function convertChats(
   const views = connection
     .all<{ id: string; position: number; body: string }>('SELECT id, position, body FROM chat_views ORDER BY position')
     .map((row) => ({ ...row }))
+  const pullRequests = connection
+    .all<{ id: string; body: string }>('SELECT id, body FROM pull_requests ORDER BY position')
+    .map((row) => ({ ...row }))
+  const stores = connection
+    .all<{ name: string; body: string }>(
+      "SELECT name, body FROM store_records WHERE name IN ('scheduled_messages', 'usage_limit_resumes')",
+    )
+    .map((row) => ({ ...row }))
   let own: string | null = null
   const routeIds = readRouteIds(dataDir)
   const plan = planConvertedChats({
@@ -539,6 +628,8 @@ export function convertChats(
     ownEnvironmentId: () => (own ??= readKeptStudioEnvironmentId(dataDir)),
     environmentOfRoute: (route) => routeIds.get(route) ?? null,
     platform,
+    pullRequests,
+    stores,
   })
   connection.transaction(() => {
     for (const row of plan.converted)
@@ -559,6 +650,14 @@ export function convertChats(
     for (const key of plan.viewsDeleted) connection.run('DELETE FROM chat_views WHERE id = ?', [key])
     for (const view of plan.viewsChanged)
       connection.run('UPDATE chat_views SET body = ? WHERE id = ?', [view.body, view.id])
+    for (const row of plan.pullRequestsChanged)
+      connection.run('UPDATE pull_requests SET body = ? WHERE id = ? AND body = ?', [row.to, row.id, row.from])
+    for (const store of plan.storesChanged)
+      connection.run('UPDATE store_records SET body = ? WHERE name = ? AND body = ?', [
+        store.to,
+        store.name,
+        store.from,
+      ])
     for (const view of plan.viewsWritten)
       connection.run('INSERT OR IGNORE INTO chat_views (id, position, body) VALUES (?, ?, ?)', [
         view.id,

@@ -573,3 +573,61 @@ test("a split moves its terminal agents' tabs into the new chat's view, and leav
     layout: { type: 'row', children: [{ type: 'tabset', selected: 0, children: [tab('wt-a'), tab('wt-b')] }] },
   })
 })
+
+test("what a split's terminal agent opened or was sent stays here, under the new chat; the chat agent's goes on", () => {
+  const dir = profileFolder()
+  const opened = (url: string, agentId: string) => ({
+    url,
+    state: 'open',
+    title: 'Fix',
+    openedByWorkspaceId: 'wsl-mixed',
+    openedByAgentId: agentId,
+    watch: { startedAt: 1 },
+    untold: [{ conversation: { workspaceId: 'wsl-mixed', agentId }, kind: 'checks' }],
+  })
+  const connection = prepareStudioDatabase(join(dir, STUDIO_DATABASE_FILENAME))
+  try {
+    for (const [position, row] of [
+      opened('https://github.com/acme/app/pull/7', 'wt-a'),
+      opened('https://github.com/acme/app/pull/8', 'wc-a'),
+    ].entries())
+      connection.run('INSERT INTO pull_requests (id, position, body) VALUES (?, ?, ?)', [
+        row.url,
+        position,
+        JSON.stringify(row),
+      ])
+    connection.run('INSERT INTO store_records (name, body) VALUES (?, ?)', [
+      'scheduled_messages',
+      JSON.stringify({
+        version: 1,
+        messages: [
+          { id: 'm-1', workspaceId: 'wsl-mixed', agentId: 'wt-a', text: 'later' },
+          { id: 'm-2', workspaceId: 'wsl-mixed', agentId: 'wc-a', text: 'later' },
+        ],
+        heldSources: [],
+      }),
+    ])
+    convertChats(connection, dir, 'win32')
+    const rows = new Map(
+      connection
+        .all<{ id: string; body: string }>('SELECT id, body FROM pull_requests')
+        .map((row) => [row.id, JSON.parse(row.body) as ReturnType<typeof opened>]),
+    )
+    const moved = rows.get('https://github.com/acme/app/pull/7')!
+    assert.equal(moved.openedByWorkspaceId, splitTerminalsId('wsl-mixed'))
+    assert.deepEqual(moved.untold[0]!.conversation, { workspaceId: splitTerminalsId('wsl-mixed'), agentId: 'wt-a' })
+    assert.deepEqual(moved.watch, { startedAt: 1 }, 'its watch kept')
+    assert.equal(rows.get('https://github.com/acme/app/pull/8')!.openedByWorkspaceId, 'wsl-mixed')
+    const messages = (
+      JSON.parse(
+        connection.get<{ body: string }>("SELECT body FROM store_records WHERE name = 'scheduled_messages'")!.body,
+      ) as { messages: Array<{ id: string; workspaceId: string }> }
+    ).messages
+    assert.deepEqual(
+      messages.map((message) => `${message.id} ${message.workspaceId}`),
+      [`m-1 ${splitTerminalsId('wsl-mixed')}`, 'm-2 wsl-mixed'],
+    )
+  } finally {
+    connection.close()
+  }
+})
