@@ -198,6 +198,9 @@ export function recordChatAddressOf(
     if (!record) {
       const went = convertedById.get(recordId)
       if (!went) return null
+      // An agent of its view following another paired chat is that chat's, as it was before.
+      const pane = pairedTabOf(layoutOf(recordId), agentId)
+      if (pane) return chatAddressOn(pairedRoute(pane.connectionId), pane.remoteWorkspaceId, ids)
       return went.here ? chatAddressIn(ids.local, went.oldId) : chatAddressOn(went.route, went.chatId, ids)
     }
     const tab = pairedTabOf(layoutOf(recordId), agentId)

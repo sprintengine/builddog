@@ -85,7 +85,10 @@ function recordChatAddressOfWindow(): RecordChatAddress {
   return recordChatAddressOf(
     state.workspaces,
     windowEnvironmentIds(),
-    (recordId) => chatViewOfWorkspace(state, recordId)?.layoutModel,
+    // A record format 10 let go of is read off the view made from it.
+    (recordId) =>
+      (chatViewOfWorkspace(state, recordId) ?? state.chatViews.find((view) => view.fromRecord === recordId))
+        ?.layoutModel,
     state.convertedChats ?? [],
   )
 }

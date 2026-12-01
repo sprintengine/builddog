@@ -143,3 +143,17 @@ test('what was filed under a record format 10 let go of moves to where its chat 
   )
   expect(later[chatMemoryKey('env-late:late', 'a1')]).toBe(2)
 })
+
+test("an old draft of an agent following another paired chat in a converted record's view goes to that chat", () => {
+  const converted = [{ oldId: 'attached-a', route: 'tailnet:pair-1', chatId: 'chat-a', address: null, here: false }]
+  // The attached record's view: its own chat A, and a pane following chat B.
+  const layout = layoutWith({ type: 'tab', ...pairedTab('chat-b', 'remote-b') })
+  const addressOf = recordChatAddressOf(
+    [],
+    ids,
+    (recordId) => (recordId === 'attached-a' ? layout : undefined),
+    converted,
+  )
+  expect(addressOf('attached-a', 'remote-b')).toBe('env-mac-mini:chat-b')
+  expect(addressOf('attached-a', 'remote-a')).toBe('env-mac-mini:chat-a')
+})
