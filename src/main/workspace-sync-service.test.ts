@@ -714,6 +714,39 @@ test('a create of a record standing for another machine’s chat is refused: tha
   assert.deepEqual(registry.getState().chatViews, [])
 })
 
+test('a create an older window queued with a record of an SSH or WSL chat is made this computer’s chat, without it', () => {
+  const registry = createWorkspaceRegistryService({
+    addressing: testChatViewAddressing(),
+    store: createInMemoryWorkspaceRegistryStore({ ...emptyWorkspaceRegistryFile(1), revision: 1 }),
+    now: () => 1234,
+  })
+  const service = createWorkspaceSyncService({ registry, now: () => 1234 })
+  const queued = {
+    id: 'ws-wsl',
+    name: 'Terminals',
+    mode: 'standard',
+    folderPath: null,
+    templateId: 'solo',
+    agents: {},
+    worktreeState: { containerPath: null, entries: {}, updatedAt: null },
+    createdAt: 1,
+    hostId: 'wsl:Ubuntu',
+    environment: { kind: 'wsl', id: 'Ubuntu', label: 'WSL: Ubuntu' },
+  }
+  const created = service.dispatch({
+    sourceWindowId: 'primary',
+    command: {
+      type: 'workspace.created',
+      payload: { workspace: queued, windowId: 'primary', insert: { kind: 'folder_head', folderPath: null } },
+    } as never,
+  })
+  assert.equal(created.ok, true)
+  const [record] = registry.getState().workspaces
+  assert.equal(record?.id, 'ws-wsl')
+  assert.equal('environment' in (record ?? {}), false, 'the retired field is not kept')
+  assert.equal(record?.hostId, 'wsl:Ubuntu', 'where its terminals run is kept')
+})
+
 test('a waiting key whose view was merged into another route’s view of the chat reaches the merged view', () => {
   // One machine, paired and saved over SSH: its chat c-1 has a placed view by
   // the paired route and a view still waiting on the SSH route.

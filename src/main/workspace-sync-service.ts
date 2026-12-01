@@ -650,7 +650,10 @@ function validateWorkspaceCreated(
     command: {
       type: 'workspace.created',
       payload: {
-        workspace: clone(payload.workspace) as Workspace,
+        // A create an older window queued may still name the machine an SSH
+        // or WSL chat was a copy of (`environment`): no record does since
+        // format 10, so the record is this computer's chat without it.
+        workspace: withoutRetiredFields(clone(payload.workspace)) as Workspace,
         windowId,
         insert: { kind: 'folder_head', folderPath },
         // A chat started from this window without being brought to the
@@ -659,6 +662,12 @@ function validateWorkspaceCreated(
       },
     },
   }
+}
+
+/** A created record without the fields that once named another machine's chat. */
+function withoutRetiredFields(workspace: Record<string, unknown>): Record<string, unknown> {
+  const { environment: _environment, remoteOrigin: _remoteOrigin, ...kept } = workspace
+  return kept
 }
 
 function validateRename(payload: Record<string, unknown>): ValidationResult {
