@@ -10,6 +10,7 @@ import { chatViewOfWorkspace } from '../../../../store/windowChatViews'
 import type { WorkspaceId, WorkspacePaneTab, WorkspacePaneTabKind } from '../../../../../../shared/workspace'
 import { openFileSurface } from '../../../../utils/openFileSurface'
 import { readAuxWindowBounds } from '../../../auxWindows/auxWindowPlacement'
+import { defaultDiffOf } from '../defaultDiffSource'
 import type { PaneKindDefinition } from '../paneKinds'
 import { copy } from '../../../../../../shared/copy'
 
@@ -152,7 +153,10 @@ export function openDiffTab(
   input: { diff?: WorkspacePaneTab['diff']; activate?: boolean; focus?: boolean } = {},
 ): string | null {
   const store = useWorkspaceStore.getState()
-  const request = { kind: 'diff' as const, ...(input.diff ? { diff: input.diff } : {}) }
+  // One the pane's own "+" opens names no source: another machine's chat's is
+  // settled here, where its list and pane are (`defaultDiffOf`).
+  const diff = input.diff ?? defaultDiffOf(store, workspaceId)
+  const request = { kind: 'diff' as const, ...(diff ? { diff } : {}) }
   if (!diffShowsInWindow()) {
     return store.openPaneTab(workspaceId, { ...request, ...(input.activate === false ? { activate: false } : {}) })
   }

@@ -20,6 +20,9 @@ import { useAgentPresentTabIds } from './agentPresence'
 import { createPairedDiffSource } from '../../auxWindows/diffViewerSource'
 import { copy as appCopy } from '../../../../../shared/copy'
 import { ExtensionSurfaceMount } from '../../extensions/ExtensionSurfaceMount'
+import { usePaneFolder } from '../../panels/agentChat/paneFolder'
+import { useRemoteChat } from '../../panels/agentChat/remoteChatRegistry'
+import { defaultDiffSource } from './defaultDiffSource'
 
 // The pane's content region: one layer per tab that needs to stay mounted
 // (terminal, browser, canvas) plus the active tab. Inactive retained layers are
@@ -348,6 +351,11 @@ function PaneTabPanel({ workspaceId, tab, active, onDiffCountChange }: PaneTabPa
     if (!ws) return null
     return resolveWorkspaceWorktree(ws)?.gitRoot ?? ws.folderPath ?? null
   })
+  // A chat held by its address alone: its folder from its machine's list,
+  // and the chat as its pane follows it there (`defaultDiffSource`).
+  const recorded = useWorkspaceStore((s) => s.workspaces.some((w) => w.id === workspaceId))
+  const paneFolder = usePaneFolder(workspaceId)
+  const listedChat = useRemoteChat(workspaceId, null)
   switch (tab.kind) {
     case 'files':
       return selectModuleEnabled(moduleOverrides, 'dev-tools') ? (
@@ -431,7 +439,27 @@ function PaneTabPanel({ workspaceId, tab, active, onDiffCountChange }: PaneTabPa
         ) : (
           <PaneUnavailable />
         )
-      const repoRoot = tab.diff?.repoRoot ?? diffRepoRoot
+      const fallback = tab.diff?.repoRoot
+        ? null
+        : defaultDiffSource({
+            recordRoot: diffRepoRoot,
+            recorded,
+            listedFolder: paneFolder.folderPath,
+            listed: listedChat,
+          })
+      if (fallback?.kind === 'paired')
+        return selectModuleEnabled(moduleOverrides, 'git') ? (
+          <PairedDiffTab
+            workspaceId={workspaceId}
+            paired={fallback.paired}
+            tab={tab}
+            active={active}
+            onDiffCountChange={onDiffCountChange}
+          />
+        ) : (
+          <PaneUnavailable />
+        )
+      const repoRoot = tab.diff?.repoRoot ?? (fallback?.kind === 'repo' ? fallback.repoRoot : null)
       return repoRoot && selectModuleEnabled(moduleOverrides, 'git') ? (
         <PaneDiffTab
           workspaceId={workspaceId}
