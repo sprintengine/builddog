@@ -172,7 +172,7 @@ test("a second attached record of one paired chat, merged into the other's view,
       chatId: 'chat-a',
       layoutModel: layoutWith({ type: 'tab', ...pairedTab('chat-b', 'remote-b') }),
     },
-  ]
+  ] as never[]
   const addressOf = recordChatAddressOf(
     [],
     ids,
