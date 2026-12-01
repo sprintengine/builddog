@@ -18,10 +18,8 @@ export function workspaceManagerWorkspaceFieldsEqual(left: Workspace, right: Wor
     left.mode === right.mode &&
     left.folderPath === right.folderPath &&
     left.folderMissing === right.folderMissing &&
-    // The row's provenance and machine: the remote badge and grouping, the
-    // parked worktree branch, and the machine the manager opens this chat's
-    // new terminals on.
-    left.remoteOrigin === right.remoteOrigin &&
+    // The parked worktree branch, and where the manager opens this chat's
+    // new terminals (`hostId`).
     left.hostId === right.hostId &&
     left.worktree === right.worktree &&
     left.templateId === right.templateId &&

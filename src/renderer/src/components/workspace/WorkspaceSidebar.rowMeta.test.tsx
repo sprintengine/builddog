@@ -465,18 +465,6 @@ test('WorkspaceSidebar.rowMeta', async () => {
       layoutModel: { layout: { type: 'row', children: [] } },
     } as unknown as Workspace
     assert.equal(groupKeyOf(plain), '/users/me/app')
-    const remote = {
-      folderPath: null,
-      remoteOrigin: {
-        connectionId: 'c1',
-        machineName: 'Air',
-        workspaceId: 'rw1',
-        workspaceName: 'app',
-        workspaceRoot: '/Users/me/app',
-      },
-      layoutModel: { layout: { type: 'row', children: [] } },
-    } as unknown as Workspace
-    assert.equal(groupKeyOf(remote), 'remote:c1:rw1')
     const mesh = {
       folderPath: null,
       layoutModel: {

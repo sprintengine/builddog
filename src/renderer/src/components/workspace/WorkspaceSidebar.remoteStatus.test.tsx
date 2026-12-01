@@ -1,10 +1,9 @@
 import assert from 'node:assert/strict'
-import { seedViewOf, type SeedRecord } from '../../utils/windowViews.test-helper'
+import { farViewOf, seedViewOf, type SeedRecord } from '../../utils/windowViews.test-helper'
 
 import { JSDOM } from 'jsdom'
 import { test, vi } from 'vitest'
 
-import { meshConversationSessionId } from '../../../../shared/tailnet-mesh'
 import { terminalsDouble } from '../../studio/terminals.double'
 
 vi.mock('../../studio/terminals', () => import('../../studio/terminals.double'))
@@ -170,36 +169,10 @@ test('a chat opened here from a paired machine wears the marks its machine lists
 
   type SidebarProps = Parameters<typeof WorkspaceSidebar>[0]
   const noop = () => {}
-  // Opened here: a workspace of this desktop following the chat over there.
-  const opened = (id: string, name: string, remoteWorkspaceId: string) => ({
-    id,
-    name,
-    mode: 'standard',
-    folderPath: null,
-    agents: {},
-    createdAt: now - 300 * minute,
-    remoteOrigin: {
-      connectionId: 'c1',
-      machineName: 'mac-mini',
-      workspaceId: remoteWorkspaceId,
-      workspaceName: remoteWorkspaceId,
-      workspaceRoot: `/Users/dev/${remoteWorkspaceId}`,
-      sessionId: meshConversationSessionId(remoteWorkspaceId, 'agent-1'),
-    },
-  })
+  // Opened here: views of the chats over there, by their address, with no record.
+  const held = ['rw1', 'rw2', 'rw3', 'rw5'].map((chatId) => farViewOf('tailnet:c1', chatId))
   const workspaces = [
     { id: 'w1', name: 'Local idle', mode: 'standard', folderPath: '/projA', lastUserMessageAt: now - minute },
-    opened('w-approval', 'Asks approval', 'rw1'),
-    opened('w-working', 'Builds away', 'rw2'),
-    opened('w-done', 'Finished unseen', 'rw3'),
-    {
-      ...opened('w-renamed', 'Followed from a rename', 'rw5'),
-      remoteOrigin: {
-        ...opened('w-renamed', 'Followed from a rename', 'rw5').remoteOrigin,
-        workspaceRoot: '/Users/dev/.sprintengine-worktrees/demo-app/demo-app-07',
-        repository: { ...DEMO_APP, canonicalKey: 'github.com/old-org/demo-app' },
-      },
-    },
   ]
   const props = {
     workspaces,
@@ -209,13 +182,7 @@ test('a chat opened here from a paired machine wears the marks its machine lists
     sidebarCollapsed: false,
     chromeSlot: null,
     // What this desktop's own sessions say: nothing runs here for any of them.
-    activityByWorkspaceId: {
-      w1: 'idle',
-      'w-approval': 'idle',
-      'w-working': 'idle',
-      'w-done': 'idle',
-      'w-renamed': 'idle',
-    },
+    activityByWorkspaceId: { w1: 'idle' },
     residentWorkspaceIds: new Set<string>(),
     terminalRecencyByWorkspaceId: {},
     onSelectWorkspace: noop,
@@ -233,7 +200,7 @@ test('a chat opened here from a paired machine wears the marks its machine lists
   } as unknown as SidebarProps
   useWorkspaceStore.setState({
     workspaces,
-    chatViews: (workspaces as SeedRecord[]).map((record) => seedViewOf(record)),
+    chatViews: [...(workspaces as SeedRecord[]).map((record) => seedViewOf(record)), ...held],
   } as never)
 
   const container = dom.window.document.createElement('div')
@@ -253,10 +220,9 @@ test('a chat opened here from a paired machine wears the marks its machine lists
     })
     await settle()
   }
-  // A record here of a chat over there is not a row: the chat's own row, at
-  // its address, is (before the machine has said its id, its route and the
-  // chat's id). Each is named here by the record that holds it; the stopped
-  // chat, which no record here holds, by a name of its own.
+  // A chat over there is drawn by its own row, at its address (before the
+  // machine has said its id, its route and the chat's id). Each is named here
+  // by a name of its own.
   const addressOf: Record<string, string> = {
     'w-approval': 'tailnet:c1:rw1',
     'w-working': 'tailnet:c1:rw2',
@@ -304,8 +270,7 @@ test('a chat opened here from a paired machine wears the marks its machine lists
       'a chat a failed turn stopped over there waits on the person, as a local one does',
     )
 
-    // One project, whichever slot and whatever an opened row was stamped with:
-    // one name, one hue.
+    // One project, whichever slot: one name, one hue.
     const projectLines = [...list.querySelectorAll<HTMLElement>('[role="treeitem"]')].filter((row) =>
       /Stopped by an error|Followed from a rename/u.test(row.textContent ?? ''),
     )
@@ -316,7 +281,7 @@ test('a chat opened here from a paired machine wears the marks its machine lists
     }
     const hues = projectLines.map((row) => row.querySelector('svg[data-project-hue]')?.getAttribute('data-project-hue'))
     assert.ok(hues[0], 'the project wears a hue')
-    assert.equal(hues[0], hues[1], 'and the row stamped with the old name wears the same one')
+    assert.equal(hues[0], hues[1], 'and the other row wears the same one')
 
     const fold = [...list.querySelectorAll<HTMLButtonElement>('button[aria-expanded]')].find((button) =>
       button.textContent?.startsWith('Working'),
@@ -325,7 +290,7 @@ test('a chat opened here from a paired machine wears the marks its machine lists
     assert.equal(fold?.getAttribute('aria-expanded'), 'false', 'closed until opened')
 
     // The chat in front is sorted with the rest, and not lost in a closed fold.
-    const front = { ...props, activeWorkspaceId: 'w-working' } as SidebarProps
+    const front = { ...props, activeWorkspaceId: held[1]!.key } as SidebarProps
     act(() => {
       serveWindowChats(window.api, front.workspaces)
       root.render(React.createElement(WorkspaceSidebar, front))

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import type { Workspace, WorkspaceWindowState } from '../../../shared/workspace'
 import type { WorkspaceSyncEvent } from '../../../shared/workspace-sync'
 import { test } from 'vitest'
+import { waitingChatViewKey } from '../../../shared/chat-views'
 import { ownChatKey, ownChatView } from '../../../shared/chat-views.test-helper'
 import { selectActiveWorkspaceId, windowChatView } from './windowChatViews'
 
@@ -46,7 +47,7 @@ test('workspaceStore.activeSync', async () => {
       const asked = command as { type: string; payload: Record<string, unknown> }
       if (asked.type === 'chat_view.open') {
         const chat = asked.payload.chat as { chatId: string; route: string | null }
-        if (chat.chatId === 'ssh-gone')
+        if (chat.chatId === 'late-gone')
           return Promise.resolve({ ok: false as const, reason: 'no_chat_record', message: 'removed' })
         return Promise.resolve({
           ok: true as const,
@@ -58,7 +59,7 @@ test('workspaceStore.activeSync', async () => {
             createdAt: 4_000,
             payload: {
               view: {
-                key: `waiting:${chat.route}|${chat.chatId}`,
+                key: waitingChatViewKey(chat.route, chat.chatId),
                 chatId: chat.chatId,
                 route: chat.route,
                 environmentId: null,
@@ -328,40 +329,39 @@ test('workspaceStore.activeSync', async () => {
   console.log('workspaceStore.activeSync.test.ts: registry edits dispatch stamped commands — ok')
 
   // ── CASE 7 ────────────────────────────────────────────────────────────────
-  // A chat with no view (an SSH machine's copy kept for no window) opens: the
+  // A chat of this computer with no view (kept for no window) opens: the
   // window asks the registry to open it, once, and shows it when the answer
   // lands; selecting it never blanks what the window shows meanwhile.
   seedTwoWindows()
   useWorkspaceStore.setState((state) => ({
-    workspaces: [
-      ...state.workspaces,
-      { ...workspace('ssh-1'), environment: { kind: 'ssh', id: 'box1', label: 'build-box' } } as Workspace,
-    ],
+    workspaces: [...state.workspaces, workspace('late-1')],
   }))
   const beforeOpen = dispatchCalls.length
-  useWorkspaceStore.getState().setActiveWorkspace('ssh-1')
+  useWorkspaceStore.getState().setActiveWorkspace('late-1')
   assert.equal(useWorkspaceStore.getState().activeChat, ownChatKey('wsA1'), 'the window is not blanked meanwhile')
-  const opened = await useWorkspaceStore.getState().openWorkspaceInWindow('A', 'ssh-1')
+  const opened = await useWorkspaceStore.getState().openWorkspaceInWindow('A', 'late-1')
   assert.equal(opened, true, 'it reports opened once its view is in the window')
   const opens = (dispatchCalls.slice(beforeOpen) as Array<{ type: string; payload: Record<string, unknown> }>).filter(
     (command) => command.type === 'chat_view.open',
   )
   assert.equal(opens.length, 1, 'one gesture asks once')
   assert.deepEqual(opens[0]!.payload, {
-    chat: { chatId: 'ssh-1', route: 'ssh:box1', environmentId: null },
+    chat: { chatId: 'late-1', route: null, environmentId: null },
     windowId: 'A',
     activate: true,
   })
   const windowA = useWorkspaceStore.getState().workspaceWindows.find((w) => w.id === 'A')!
-  assert.ok(windowA.chats.includes('waiting:ssh:box1|ssh-1'))
-  assert.equal(windowA.activeChat, 'waiting:ssh:box1|ssh-1')
-  assert.equal(selectActiveWorkspaceId(useWorkspaceStore.getState()), 'ssh-1')
+  assert.ok(windowA.chats.includes(waitingChatViewKey(null, 'late-1')))
+  assert.equal(windowA.activeChat, waitingChatViewKey(null, 'late-1'))
+  assert.equal(selectActiveWorkspaceId(useWorkspaceStore.getState()), 'late-1')
   console.log('workspaceStore.activeSync.test.ts: a chat with no view opens through the registry — ok')
 
   // ── CASE 8 (an open in another window) ────────────────────────────────────
   // Window B opens the same chat: the registry moves its view there. This
   // window (A) no longer holds it, so it shows its own window's active chat.
-  const openedView = useWorkspaceStore.getState().chatViews.find((view) => view.key === 'waiting:ssh:box1|ssh-1')!
+  const openedView = useWorkspaceStore
+    .getState()
+    .chatViews.find((view) => view.key === waitingChatViewKey(null, 'late-1'))!
   emitBroadcast({
     id: 'workspace-sync-5',
     type: 'chat_view.opened',
@@ -373,7 +373,7 @@ test('workspaceStore.activeSync', async () => {
   await new Promise<void>((resolve) => setTimeout(resolve, 10))
   const afterMove = useWorkspaceStore.getState()
   const ownWindow = afterMove.workspaceWindows.find((w) => w.id === 'A')!
-  assert.equal(ownWindow.chats.includes('waiting:ssh:box1|ssh-1'), false, 'the view left this window')
+  assert.equal(ownWindow.chats.includes(waitingChatViewKey(null, 'late-1')), false, 'the view left this window')
   assert.ok(afterMove.activeChat && ownWindow.chats.includes(afterMove.activeChat), 'its active chat is one it holds')
   assert.equal(afterMove.activeChat, ownWindow.activeChat)
   console.log('workspaceStore.activeSync.test.ts: an open elsewhere leaves this window on a chat it holds — ok')
@@ -381,12 +381,9 @@ test('workspaceStore.activeSync', async () => {
   // ── CASE 9 (a refused open) ───────────────────────────────────────────────
   // An open the registry refuses (the chat went meanwhile) is not an open.
   useWorkspaceStore.setState((state) => ({
-    workspaces: [
-      ...state.workspaces,
-      { ...workspace('ssh-gone'), environment: { kind: 'ssh', id: 'box1', label: 'build-box' } } as Workspace,
-    ],
+    workspaces: [...state.workspaces, workspace('late-gone')],
   }))
-  assert.equal(await useWorkspaceStore.getState().openWorkspaceInWindow('A', 'ssh-gone'), false)
+  assert.equal(await useWorkspaceStore.getState().openWorkspaceInWindow('A', 'late-gone'), false)
   console.log('workspaceStore.activeSync.test.ts: a refused open says it did not open — ok')
 
   // ── CASE 10 (chat_view.close) ─────────────────────────────────────────────

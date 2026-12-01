@@ -122,44 +122,32 @@ test('WorkspaceSidebar.settledInFront', async () => {
     { id: 'w1', name: 'Alpha', mode: 'standard', folderPath: '/projA' },
     { id: 'w2', name: 'Local rest', mode: 'standard', folderPath: '/projA', settledAt: 1 },
   ] as unknown as Workspace[]
-  // What this window holds of the other two: the SSH machine's copy, and the
-  // paired chat attached here. Opening each from Settled chats puts it in front.
-  const held = [
-    {
-      id: 'sw1',
-      name: 'Build box rest',
-      mode: 'standard',
-      folderPath: '/Users/dev/p',
-      environment: { kind: 'ssh', id: 'm1', label: 'build-box' },
-    },
-    {
-      id: 'pw1',
-      name: 'Paired rest',
-      mode: 'standard',
-      folderPath: null,
-      remoteOrigin: {
-        connectionId: 'c1',
-        machineName: 'mac-mini',
-        workspaceId: 'rw1',
-        workspaceRoot: '/Users/dev/p',
-        workspaceName: 'p',
-      },
-    },
-  ] as unknown as Workspace[]
-  // The chat in front is the window's active view (`windowChatViews.ts`):
-  // the store holds a view of each record's chat, the one in front active.
+  // What this window holds of the other two: a view of each, by its address,
+  // with no record. Opening each from Settled chats puts it in front.
   const { useWorkspaceStore } = await import('../../store/workspaceStore')
-  const { windowViewsOf } = await import('../../utils/windowViews.test-helper')
-  const inFront = (activeWorkspaceId: string) =>
-    useWorkspaceStore.setState(
-      windowViewsOf([...local, ...held] as Parameters<typeof windowViewsOf>[0], {
-        active: activeWorkspaceId,
-        windowId: 'win1',
-      }),
-    )
+  const { farViewOf, windowViewsOf } = await import('../../utils/windowViews.test-helper')
+  const held = [farViewOf('ssh:m1', 'sw1'), farViewOf('tailnet:c1', 'rw1')]
+  // The chat in front is the window's active view (`windowChatViews.ts`).
+  const inFront = (layerId: string) => {
+    const seeded = windowViewsOf(local as Parameters<typeof windowViewsOf>[0], {
+      active: local.some((record) => record.id === layerId) ? layerId : null,
+      windowId: 'win1',
+    })
+    const activeChat = seeded.activeChat ?? layerId
+    useWorkspaceStore.setState({
+      ...seeded,
+      chatViews: [...seeded.chatViews, ...held],
+      activeChat,
+      workspaceWindows: seeded.workspaceWindows.map((each) => ({
+        ...each,
+        chats: [...each.chats, ...held.map((view) => view.key)],
+        activeChat,
+      })),
+    })
+  }
   const props = (activeWorkspaceId: string) =>
     ({
-      workspaces: [...local, ...held],
+      workspaces: local,
       activeWorkspaceId,
       workspaceWindowId: 'win1',
       isDetachedWindow: false,
@@ -213,8 +201,8 @@ test('WorkspaceSidebar.settledInFront', async () => {
 
     for (const [id, name] of [
       ['w2', 'Local rest'],
-      ['sw1', 'Build box rest'],
-      ['pw1', 'Paired rest'],
+      [held[0]!.key, 'Build box rest'],
+      [held[1]!.key, 'Paired rest'],
     ] as const) {
       act(() => {
         inFront(id)

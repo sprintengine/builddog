@@ -9,7 +9,7 @@ import React, { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { chatSearchPlaces } from './chatSearchPlaces'
 import { createConversationHistoryProvider } from './conversationHistoryProvider'
-import type { RemoteSessionOpenSpec } from '../workspace/remoteBand/remoteSessionsModel'
+import type { RemoteSessionOpenSpec } from '../workspace/otherMachines/remoteSessionsModel'
 
 // The palette asks a followed environment's own Studio what was said in its
 // chats, and a match opens the chat as its row does, at the message.

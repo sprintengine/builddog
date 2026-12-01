@@ -71,7 +71,7 @@ const sessions = (body) =>
     agent.harnessSessionId ?? null,
   ])
 
-/** The chat a paired record shows: its session id's chat, else the chat it was opened from (`remoteOriginChatWorkspaceId`). */
+/** The chat a paired record shows: its session id's chat, else the chat it was opened from. */
 function remoteChatId(origin) {
   const match = /^conversation:([^:]+):[^:]+$/u.exec(origin.sessionId ?? '')
   return match ? match[1] : origin.workspaceId

@@ -121,7 +121,7 @@ import { createPullRequestDomain } from '../pull-requests/pull-request-domain'
 import { createLocalServerDomain } from '../local-servers/local-server-domain'
 import { createAgentProcessDomain } from '../processes/agent-process-domain'
 import { localConversationBackend, refuseOtherEnvironments, type ConversationBackend } from './conversation-backend'
-import { environmentRouteOfRecord, type EnvironmentClients } from '../../shared/environment-clients'
+import type { EnvironmentClients } from '../../shared/environment-clients'
 import { createConvertedChatsStore, routesToHandOverAtStart } from '../environment/converted-chats'
 import { knownMachineRoutes } from '../environment/known-machines'
 import { createEnvironmentMigration } from '../environment/environment-migration'
@@ -264,12 +264,6 @@ export type StudioCoreOptions = {
    * there, as a client of that machine (design-wsl-ssh-direct PR 1d).
    */
   environmentClients?: EnvironmentClients | null
-  /**
-   * A saved SSH machine's host, as its SSH config resolves it (else as it was
-   * typed), and its resolved port: what its kind and colour are keyed by.
-   * Without it a paired phone is not told which SSH machine a chat runs on.
-   */
-  sshMachineOf?(savedId: string): { host: string; port?: number | null } | null
 }
 
 export { StudioDataDirBusyError, StudioDataDirUnusableError } from './take-data-dir'
@@ -676,17 +670,8 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
     return workspaceRoot ? { ...chat, workspaceRoot } : null
   }
   const subagents = createSubagentLifecycle({
-    // This core's chats only: a copy of another environment's chat has its
-    // sub-agents there, and their ends are that Studio's to record.
-    agentsOf: (workspaceId) => {
-      const record = workspaceRegistry.getRecord(workspaceId)
-      return record && !environmentRouteOfRecord(record) ? record.agents : null
-    },
-    workspaceIds: () =>
-      workspaceRegistry
-        .getRecords()
-        .filter((record) => !environmentRouteOfRecord(record))
-        .map((record) => record.id),
+    agentsOf: (workspaceId) => workspaceRegistry.getRecord(workspaceId)?.agents ?? null,
+    workspaceIds: () => workspaceRegistry.getRecords().map((record) => record.id),
     writeEnd: ({ workspaceId, agentId }, subagentEnd) => {
       workspaceSyncService.updateWorkspaceAgent(workspaceId, agentId, { subagentEnd }, 'system')
     },
@@ -812,7 +797,7 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
       if (!record) return null
       return {
         folderPath: record.folderPath ?? null,
-        remote: Boolean(record.environment) || workspaceHostIdOf(record) !== LOCAL_HOST_ID,
+        remote: workspaceHostIdOf(record) !== LOCAL_HOST_ID,
       }
     },
   })
@@ -1111,7 +1096,6 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
     hostName: readHostName(),
     platform: process.platform,
     marks: agentLaunchSettings.get().machineMarks,
-    ...(options.sshMachineOf ? { sshMachineOf: (id: string) => options.sshMachineOf?.(id) ?? null } : {}),
   })
   const listMarks = {
     // What a paired desktop's management of each chat reads: whether it
@@ -1151,25 +1135,20 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
       )
     },
     selfMachine: () => tailnetSelfMachine(machineContext()),
-    // Only a folder on this computer: one on an SSH machine is that
-    // machine's path, and this disk has nothing to read at it.
     branchesOf: (workspaceIds: string[]) =>
       conversationBranchesOf(
         workspaceIds,
-        (workspaceId) => {
-          const record = workspaceRegistry.getRecord(workspaceId)
-          return record && !record.environment ? (record.folderPath ?? null) : null
-        },
+        (workspaceId) => workspaceRegistry.getRecord(workspaceId)?.folderPath ?? null,
         resolveCheckoutForCwd,
       ),
     // The chat's own folder (its worktree, when the agent works in one),
-    // counted from the sidebar's shared reading; again only on this computer.
+    // counted from the sidebar's shared reading.
     checkoutsOf: (keys: Array<{ workspaceId: string; agentId: string; live: boolean }>) =>
       conversationCheckoutsOf(
         keys,
         ({ workspaceId, agentId }) => {
           const record = workspaceRegistry.getRecord(workspaceId)
-          if (!record || record.environment) return null
+          if (!record) return null
           const agent = record.agents[agentId]
           const path = conversationWorkingRoot(agent, record.folderPath)
           if (!path) return null
@@ -1443,17 +1422,8 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
           },
         },
         // A paired desktop's composer: the files a mention names, searched as
-        // the @ picker here searches, and the chat CLI's `/` list. Only a
-        // folder on this computer is searched: an SSH machine's path names
-        // nothing on this disk, and its command list is the one its sessions
-        // published, never a probe started here.
+        // the @ picker here searches, and the chat CLI's `/` list.
         searchFiles: async (input) => {
-          if (workspaceRegistry.getRecord(input.workspaceId)?.environment)
-            return {
-              ok: false,
-              message: 'This chat runs on an SSH machine, whose files are not searched from here.',
-              engine: null,
-            }
           // Loaded on the first search: the searcher's ignore-file reader is
           // a dependency a server bundle resolves only beside node_modules,
           // and starting must not need it.
@@ -1471,7 +1441,6 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
             cli: input.cli,
             cwd: input.cwd,
             ...(input.refresh ? { refresh: true } : {}),
-            ...(workspaceRegistry.getRecord(input.workspaceId)?.environment ? { probe: false as const } : {}),
           }),
         // A message a paired machine scheduled into a chat here for a time is
         // kept among the same scheduled messages, and sent from here then.
@@ -1486,11 +1455,11 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
           onRecords: (listener) => workspaceRegistry.subscribe(listener),
         }),
         // A paired machine's Diff tab for a chat here: read in the chat's own
-        // folder, and only a folder on this computer, as its counts are.
+        // folder, as its counts are.
         checkoutChanges: createConversationCheckoutChanges({
           checkoutOf: ({ workspaceId, agentId }) => {
             const record = workspaceRegistry.getRecord(workspaceId)
-            if (!record || record.environment) return null
+            if (!record) return null
             return conversationWorkingRoot(record.agents[agentId], record.folderPath)
           },
         }),

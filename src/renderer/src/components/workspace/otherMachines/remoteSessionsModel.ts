@@ -4,7 +4,6 @@ import { cliForConversationProvider } from '../../../../../shared/conversation-h
 import {
   meshConversationPresence,
   meshConversationSessionId,
-  parseMeshConversationSessionId,
   type MeshBrowse,
   type MeshConversation,
   type MeshConversationAccess,
@@ -17,7 +16,7 @@ import type {
 } from '../../../../../../packages/conversation-protocol/src/public'
 import { classifyPullRequestUrl } from '../../../../../shared/git/pr-url'
 import { pullRequestRepository, type BranchPullRequest } from '../../../../../shared/git/pull-request'
-import type { Workspace, WorkspaceHighlight, WorkspaceRemoteOrigin } from '../../../../../shared/workspace'
+import type { Workspace, WorkspaceHighlight } from '../../../../../shared/workspace'
 import { workspaceLastUserMessageAt } from '../../../utils/workspaceRecency'
 import { finishedUnseen } from '../../../../../shared/workspace-lifecycle'
 import type { Tone } from '../../ui'
@@ -433,12 +432,12 @@ function remoteChatRowOf(
     repository: remoteWorkspace?.repository ?? null,
     status:
       presence === 'running'
-        ? { label: appCopy.workspace.remoteBand.remoteSessionsModel.running, tone: 'accent' }
+        ? { label: appCopy.workspace.otherMachines.remoteSessionsModel.running, tone: 'accent' }
         : presence === 'needs-input'
-          ? { label: appCopy.workspace.remoteBand.remoteSessionsModel.needsApproval, tone: 'warn' }
+          ? { label: appCopy.workspace.otherMachines.remoteSessionsModel.needsApproval, tone: 'warn' }
           : conversation.phase === 'failed'
-            ? { label: appCopy.workspace.remoteBand.remoteSessionsModel.failed, tone: 'error' }
-            : { label: appCopy.workspace.remoteBand.remoteSessionsModel.done, tone: 'neutral' },
+            ? { label: appCopy.workspace.otherMachines.remoteSessionsModel.failed, tone: 'error' }
+            : { label: appCopy.workspace.otherMachines.remoteSessionsModel.done, tone: 'neutral' },
     activity: presence === 'running' ? 'working' : presence === 'needs-input' ? 'needs-input' : 'idle',
     phase: conversation.phase,
     replyPreview: conversation.lastAssistantText ?? null,
@@ -549,19 +548,10 @@ export function environmentChatKey(environmentId: string | null, route: string, 
 }
 
 /**
- * A record this window keeps of another environment's chat (an SSH or WSL
- * copy, a paired chat attached here). It is never drawn as a row of its own:
- * the chat's address row is (design-environments PR 3).
- */
-export function isEnvironmentRecord(workspace: Pick<Workspace, 'environment' | 'remoteOrigin'>): boolean {
-  return Boolean(workspace.environment || workspace.remoteOrigin)
-}
-
-/**
  * The layers this desktop's windows show other environments' chats in, by the
  * chat's key (`environmentChatKey`): each view at such an address, by the
- * layer it is (`layerIdOfChatView`: a record standing for it, else the view's
- * own key). The first view of a key wins.
+ * layer it is (`layerIdOfChatView`: the view's own key). The first view of a
+ * key wins.
  */
 export function chatLayersByAddress(
   state: { workspaces: readonly Workspace[]; chatViews: readonly ChatView[]; ownEnvironmentId?: string | null },
@@ -628,7 +618,7 @@ function chatOf(
     machineName: source.machineName,
     machine: rest.machine,
     // The list says the chat's title fresher than the browse does.
-    title: lead?.chatTitle ?? workspace?.name ?? appCopy.workspace.remoteBand.remoteSessionsModel.conversation,
+    title: lead?.chatTitle ?? workspace?.name ?? appCopy.workspace.otherMachines.remoteSessionsModel.conversation,
     workspaceId: chatId,
     workspaceRoot,
     projectFolder: row?.worktree?.projectFolder ?? workspaceProjectRootOf({ folderPath: workspaceRoot }),
@@ -693,11 +683,6 @@ export function environmentChatRows(input: {
   /** The layers this desktop's windows show other environments' chats in, by chat key (`chatLayersByAddress`). */
   layers: ReadonlyMap<string, string>
   /**
-   * The records here that stand for another environment's chat (`isEnvironmentRecord`), held in a
-   * window or not: never one of this computer's rows. Until design-environments PR 3c-6.
-   */
-  elsewhereRecords?: Iterable<string>
-  /**
    * Chats a machine still lists that are this computer's now (a WSL terminal
    * chat, since format 10), by route and id there: this computer's row is
    * theirs, and the machine's own row of it, which it keeps, is always left out.
@@ -717,7 +702,6 @@ export function environmentChatRows(input: {
   const {
     environments,
     layers,
-    elsewhereRecords = [],
     keptHere = [],
     hiddenMode,
     onTailnet = true,
@@ -759,12 +743,11 @@ export function environmentChatRows(input: {
       markUnread: remoteLifecycleWritable(entry),
       manage: remoteManageWritable(entry),
     }
-    // A record here that stands for another environment's chat (a copy, a
-    // paired chat attached here before chats opened by address) is that
-    // chat's address row, never one of this computer's.
+    // A layer a window shows another environment's chat in is that chat's
+    // address row, never one of this computer's.
     const elsewhere =
       source.route === WINDOW_STUDIO_ROUTE
-        ? new Set([...layers.values(), ...elsewhereRecords])
+        ? new Set(layers.values())
         : new Set(kept.filter((chat) => chat.route === source.route).map((chat) => chat.chatId))
     // A chat its environment has settled has no row, as it has none in that
     // machine's own sidebar.
@@ -916,18 +899,6 @@ export function remoteWorkspaceName(agentTitle: string, remoteChatName: string |
 }
 
 /**
- * The id of the chat a remote-born row is, on its machine. Read off the
- * session id the row was stamped with, which names the chat itself: rows
- * started from New chat were stored with the PROJECT's workspace there in
- * `workspaceId` (the chat the project picker was seated on), so a settle, a
- * visit or a bring-back asked about that chat instead, and the row followed
- * that chat's settle off the sidebar while its own chat ran on.
- */
-export function remoteOriginChatWorkspaceId(origin: Pick<WorkspaceRemoteOrigin, 'workspaceId' | 'sessionId'>): string {
-  return (origin.sessionId ? parseMeshConversationSessionId(origin.sessionId)?.workspaceId : null) ?? origin.workspaceId
-}
-
-/**
  * The name a remote pane's tab shows: its agent's, and nothing else (owner,
  * 2026-10-08, REVERSING the machine-in-the-name rule: "all we need to show here
  * is in the tab the name of the agent, and then the computer icon to show that
@@ -941,34 +912,6 @@ export function remoteOriginChatWorkspaceId(origin: Pick<WorkspaceRemoteOrigin, 
 export function remotePaneTabLabel(name: string, machineName: string | null | undefined): string {
   const suffix = machineName ? ` · ${machineName}` : null
   return suffix && name.endsWith(suffix) && name.length > suffix.length ? name.slice(0, -suffix.length) : name
-}
-
-/**
- * A remote-born row's title, for rows that already exist.
- *
- * `workspace.name` is the answer, except for the rows minted under the old
- * `${agentName} · ${chatName}` rule: those are already in people's stores and
- * would keep reading as strangers forever. A name that ends in exactly its own
- * provenance's chat name, with something in front of it, IS one of those, and
- * the chat name is what it should have been called. A person who renamed the
- * row themselves keeps their name — unless they happened to type that exact
- * shape, in which case they get the chat's name, which is not a bad one.
- */
-export function remoteConversationTitle(
-  workspace: Pick<Workspace, 'name' | 'remoteOrigin'>,
-  listedTitle?: string | null,
-): string {
-  const chatName = workspace.remoteOrigin?.workspaceName?.trim()
-  // A row still named what it was born as follows the chat's title over
-  // there, as a local chat's row follows its own: the machine names a new
-  // chat once its first turn has been read, and a rename there reaches here.
-  // A row renamed here keeps the person's name.
-  const listed = listedTitle?.trim()
-  if (listed && workspace.name.trim() === (chatName ?? '')) return listed
-  if (!chatName) return workspace.name
-  const suffix = ` · ${chatName}`
-  if (workspace.name.length > suffix.length && workspace.name.endsWith(suffix)) return chatName
-  return workspace.name
 }
 
 /**

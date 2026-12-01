@@ -11,7 +11,8 @@ import { distroOfHostId, workspaceHostIdOf } from './execution-host'
 // desktop's own server process over a stream main opens for it
 // (server/desktop/shell-environment-clients.ts); a WSL distribution's by the
 // core that supervises it (server/wsl/wsl-environment-clients.ts). No
-// server-to-server call, no routing table: the route is the chat's record's.
+// server-to-server call, no routing table: the route is the one the chat's
+// address or folder names.
 
 export type EnvironmentClientAnswer =
   { ok: true; client: StudioClient; name: string } | { ok: false; code: string; message: string }
@@ -21,27 +22,6 @@ export type EnvironmentClients = {
   clientFor(route: string, capability?: StudioCapability | null): Promise<EnvironmentClientAnswer>
   /** Hear each route whose machine has just connected (a new server connection). Returns the unsubscriber. */
   onConnected(listener: (route: string) => void): () => void
-}
-
-/**
- * The route of the environment a chat's record here says holds it, or null
- * for a chat this desktop's own Studio holds: the SSH machine or WSL
- * distribution its `environment` names. Since format 10 no record names
- * one (`server/db/converted-chats-step.ts`); a record whose terminals run in
- * a distribution (`hostId` `wsl:<distro>`) is this computer's chat.
- */
-export function environmentRouteOfRecord(
-  record:
-    | {
-        environment?: { kind: 'ssh' | 'wsl'; id: string } | null
-      }
-    | null
-    | undefined,
-): string | null {
-  const environment = record?.environment
-  if (environment?.kind === 'ssh') return formatEnvironmentRoute({ kind: 'ssh', machine: environment.id })
-  if (environment?.kind === 'wsl') return formatEnvironmentRoute({ kind: 'wsl', distro: environment.id })
-  return null
 }
 
 /**

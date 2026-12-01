@@ -3,7 +3,7 @@
 
 import { type Workspace, type WorkspaceId } from '../../../../../shared/workspace'
 import type { RepositoryIdentity } from '../../../../../shared/repository-identity'
-import { type RemoteConversation } from '../remoteBand/remoteSessionsModel'
+import { type RemoteConversation } from '../otherMachines/remoteSessionsModel'
 import { workspaceProjectRoot, workspaceProjectRootOf } from '../../../utils/workspaceWorktree'
 import { shortMachineName } from '../../remote/machineRowModel'
 import { isMeshConversationPane } from '../../../../../shared/tailnet-mesh'

@@ -120,9 +120,7 @@ test('a checkout another chat is working in, a linked worktree, and a chat that 
 
   outcome = await makeCatchUp({ chat: { folderPath: checkout, worktree: { branch: 'agent/x' } } }).catchUp()
   assert.equal(outcome.kind, 'skipped')
-  outcome = await makeCatchUp({
-    chat: { folderPath: checkout, worktree: null, environment: { kind: 'ssh' } },
-  }).catchUp()
+  outcome = await makeCatchUp({ chat: { folderPath: checkout, worktree: null, hostId: 'wsl:Ubuntu' } }).catchUp()
   assert.equal(outcome.kind, 'skipped')
   assert.equal(await git(checkout, 'rev-parse', 'HEAD'), old, 'none of them moved it')
 

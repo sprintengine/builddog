@@ -1009,96 +1009,25 @@ test('chat_view.close takes a view out of its window and the registry; refused f
   assert.equal(!again.ok && again.reason, 'unknown_chat_view')
 })
 
-test('two records naming one address by two routes share its view: each is held by it, and it goes with the last', () => {
-  // One machine both paired (tailnet:desk-b) and saved over SSH (ssh:box1):
-  // its chat c-1 has an attached record here and an SSH copy, and one view.
-  const deskB = 'env-desk-b-00000000000001'
-  const record = (id: string, extra: Partial<Workspace>): Workspace =>
-    ({
-      id,
-      name: id,
-      mode: 'standard',
-      folderPath: null,
-      templateId: 'solo',
-      agents: {},
-      worktreeState: { containerPath: null, entries: {}, updatedAt: null },
-      createdAt: 1,
-      ...extra,
-    }) as Workspace
-  const attached = record('attached-1', {
-    remoteOrigin: { connectionId: 'desk-b', machineName: 'build-box', workspaceId: 'c-1' } as never,
-  })
-  const copy = record('c-1', { environment: { kind: 'ssh', id: 'box1', label: 'build-box' } as never })
-  const view: ChatView = { ...ownView('c-1'), key: `${deskB}:c-1`, route: 'tailnet:desk-b', environmentId: deskB }
-  const registry = createWorkspaceRegistryService({
-    addressing: testChatViewAddressing({ 'tailnet:desk-b': deskB, 'ssh:box1': deskB }),
-    store: createInMemoryWorkspaceRegistryStore({
-      ...emptyWorkspaceRegistryFile(1),
-      revision: 1,
-      workspaces: [toWorkspaceRegistryRecord(attached, 1), toWorkspaceRegistryRecord(copy, 1)],
-      chatViews: [view],
-      workspaceWindows: [
-        { ...emptyWorkspaceRegistryFile(1).workspaceWindows[0]!, chats: [view.key], activeChat: view.key },
-      ],
-      activeChat: view.key,
-    }),
-    now: () => 1234,
-  })
-  const service = createWorkspaceSyncService({ registry, now: () => 1234 })
-
-  // The window holds the copy's chat by its address, though the view came by the other route.
-  const assigned = service.dispatch({
-    sourceWindowId: 'primary',
-    command: {
-      type: 'agent_terminal.assign_session',
-      payload: { workspaceId: 'c-1', agentId: 'a-1', sessionId: 's-1', cli: 'claude' },
-    },
-  })
-  assert.equal(assigned.ok, true, assigned.ok ? '' : assigned.reason)
-
-  // The attached record goes: the copy still names the address, so the view stays.
-  const first = service.dispatch({
-    sourceWindowId: 'primary',
-    command: { type: 'workspace.remove', payload: { workspaceId: 'attached-1' } },
-  })
-  assert.equal(first.ok, true)
-  assert.deepEqual(first.ok && first.event.type === 'workspace.removed' ? first.event.payload.droppedChats : null, [])
-  assert.deepEqual(service.getSnapshot().state.workspaceWindows[0]!.chats, [view.key])
-
-  // The copy goes too: nothing names it now.
-  const last = service.dispatch({
-    sourceWindowId: 'primary',
-    command: { type: 'workspace.remove', payload: { workspaceId: 'c-1' } },
-  })
-  assert.equal(last.ok, true)
-  assert.deepEqual(last.ok && last.event.type === 'workspace.removed' ? last.event.payload.droppedChats : null, [
-    view.key,
-  ])
-  assert.deepEqual(service.getSnapshot().state.chatViews, [])
-})
-
 test('a chat with no view opens by its address: the registry makes its view in that window, once', () => {
-  // An SSH machine's copy kept here with no view (adopted for no window).
+  // An SSH machine's chat, with no record and no view here.
   const ssh = 'env-box1-0000000000000001'
-  const copy = {
-    id: 'c-1',
-    name: 'c-1',
+  const base = {
+    id: 'ws-one',
+    name: 'ws-one',
     mode: 'standard',
     folderPath: null,
     templateId: 'solo',
     agents: {},
     worktreeState: { containerPath: null, entries: {}, updatedAt: null },
     createdAt: 1,
-    environment: { kind: 'ssh', id: 'box1', label: 'build-box' },
   } as unknown as Workspace
   const registry = createWorkspaceRegistryService({
     addressing: testChatViewAddressing({ 'ssh:box1': ssh }),
     store: createInMemoryWorkspaceRegistryStore({
       ...emptyWorkspaceRegistryFile(1),
       revision: 1,
-      workspaces: [toWorkspaceRegistryRecord(copy, 1)].concat(
-        ['ws-one', 'ws-two'].map((id) => toWorkspaceRegistryRecord({ ...copy, id, environment: undefined }, 1)),
-      ),
+      workspaces: ['ws-one', 'ws-two'].map((id) => toWorkspaceRegistryRecord({ ...base, id, name: id }, 1)),
       chatViews: [ownView('ws-one'), ownView('ws-two')],
       workspaceWindows: [
         { ...emptyWorkspaceRegistryFile(1).workspaceWindows[0]!, chats: [k('ws-one')], activeChat: k('ws-one') },
@@ -1196,13 +1125,12 @@ test('an open of this Studio’s removed chat is refused; another machine’s ch
       createdAt: 1,
       ...extra,
     }) as Workspace
-  const copy = record('c-1', { environment: { kind: 'ssh', id: 'box1', label: 'build-box' } as never })
   const registry = createWorkspaceRegistryService({
     addressing: testChatViewAddressing({ 'ssh:box1': ssh }),
     store: createInMemoryWorkspaceRegistryStore({
       ...emptyWorkspaceRegistryFile(1),
       revision: 1,
-      workspaces: [toWorkspaceRegistryRecord(record('ws-one'), 1), toWorkspaceRegistryRecord(copy, 1)],
+      workspaces: [toWorkspaceRegistryRecord(record('ws-one'), 1)],
       chatViews: [ownView('ws-one')],
       workspaceWindows: [
         { ...emptyWorkspaceRegistryFile(1).workspaceWindows[0]!, chats: [k('ws-one')], activeChat: k('ws-one') },
@@ -1227,9 +1155,7 @@ test('an open of this Studio’s removed chat is refused; another machine’s ch
   assert.deepEqual(registry.getState().chatViews, [])
 
   // Another machine's chat is that machine's: it opens at its address with
-  // no record here (a paired desktop's chat never has one; an SSH machine's
-  // once its copies go, design-environments PR 3c-5).
-  assert.equal(service.removeWorkspace('c-1', 'ui').ok, true)
+  // no record here.
   const elsewhere = open({ chatId: 'c-1', route: 'ssh:box1' })
   assert.equal(elsewhere.ok, true, elsewhere.ok ? '' : elsewhere.reason)
   assert.deepEqual(

@@ -120,7 +120,6 @@ const workspaces: WorktreeChatSource[] = [
   { id: 'w2', name: 'Remote reconnect hardening', folderPath: REPO, agents: { 'agent-b': {} } },
   { id: 'w3', name: 'Open chat', folderPath: '/code/open-chat', agents: {} },
   { id: 'w4', name: 'Hero copy', folderPath: '/code/settled-chat', settledAt: NOW - MIN, agents: {} },
-  { id: 'w5', name: 'On a machine elsewhere', folderPath: '/remote/x', remoteOrigin: {}, agents: {} },
 ]
 
 const [project] = buildWorktreeProjects(inventory, workspaces, NOW)

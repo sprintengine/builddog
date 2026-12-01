@@ -17,7 +17,7 @@ import { formatElapsedMs } from '../../../utils/relativeTime'
 import { useRelativeNow } from '../../../hooks/useRelativeNow'
 import { useWorkspaceStore } from '../../../store/workspaceStore'
 import { copy } from '../../../../../shared/copy'
-import { remoteLastKnownWords, type RemoteLastKnown } from '../remoteBand/remoteListFreshness'
+import { remoteLastKnownWords, type RemoteLastKnown } from '../otherMachines/remoteListFreshness'
 import { useOpenRemoteSettings } from '../topbar/remoteGlyph'
 
 // A shelf's fold row (settled-chats, 2026-09-07): the one line a folder shows
@@ -284,13 +284,13 @@ export function RemoteLastKnownMark({
             underline="never"
             size="inherit"
             ink="quiet"
-            aria-label={copy.workspace.remoteBand.remoteListFreshness.pairAgainWith(short)}
+            aria-label={copy.workspace.otherMachines.remoteListFreshness.pairAgainWith(short)}
             onClick={(event) => {
               event.stopPropagation()
               pairAgain()
             }}
           >
-            {copy.workspace.remoteBand.remoteListFreshness.pairAgain}
+            {copy.workspace.otherMachines.remoteListFreshness.pairAgain}
           </LinkButton>
         </>
       ) : null}

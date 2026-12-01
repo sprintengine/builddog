@@ -116,7 +116,6 @@ export function shouldAutoSettleWorkspace(workspace: Workspace, now: number, con
   // the caller's terms and is not a settle candidate anyway.
   if (isSnoozeUnexpired(workspace, now)) return false
   if (isStarred(workspace.highlight)) return false
-  if (workspace.remoteOrigin) return false
   if (context.runState && PINNED_RUN_STATES.has(context.runState)) return false
   // Quiet since its last activity, or since it woke if that is later. A snooze
   // is the person putting the chat aside, not the chat going idle: one snoozed

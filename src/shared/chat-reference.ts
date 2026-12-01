@@ -26,15 +26,14 @@ export function chatReferenceMarkdown(title: string, address: ChatAddress): stri
 
 /**
  * Puts a chat's reference on a drag, so a composer the drag is dropped on
- * types it where it lands. A chat on a paired machine is not one this
- * machine's agents can read, so it carries none; nor does a chat with no
- * address yet (`address` null: this machine's id not read).
+ * types it where it lands. A chat with no address yet (`address` null: this
+ * machine's id not read) carries none.
  */
 export function setChatReferenceDragData(
   transfer: Pick<DataTransfer, 'setData'>,
-  chat: { id: string; name: string; remote: boolean; address: ChatAddress | null },
+  chat: { id: string; name: string; address: ChatAddress | null },
 ): boolean {
-  if (chat.remote || !chat.address) return false
+  if (!chat.address) return false
   const reference = chatReferenceMarkdown(chat.name, chat.address)
   if (!reference) return false
   transfer.setData(CHAT_REFERENCE_MIME, chat.id)

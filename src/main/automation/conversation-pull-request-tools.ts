@@ -119,12 +119,6 @@ export function chatCheckoutFromRegistry(
       return { ok: false, code: 'unknown_workspace', message: `Workspace "${key.workspaceId}" is not known here.` }
     const agent = record.agents[key.agentId]
     if (!agent) return { ok: false, code: 'unknown_conversation', message: 'That chat is not known here.' }
-    if (record.environment)
-      return {
-        ok: false,
-        code: 'checkout_elsewhere',
-        message: "That chat's checkout is on another machine, and Create PR works in this machine's checkouts only.",
-      }
     const root = conversationWorkingRoot(agent, record.folderPath)
     if (!root) return { ok: false, code: 'workspace_without_folder', message: 'That chat has no folder here.' }
     return { ok: true, root }

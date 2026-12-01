@@ -173,11 +173,11 @@ import {
   environmentChatsNow,
   heldChatOpenSpec,
   windowChatsRead,
-} from './remoteBand/environmentChatsNow'
+} from './otherMachines/environmentChatsNow'
 import { machineNameOfRoute } from '../panels/agentChat/paneChat'
-import { wakeOnOpening } from './remoteBand/environmentChatWake'
+import { wakeOnOpening } from './otherMachines/environmentChatWake'
 import { openChatInNewWindow } from './manager/chatInNewWindow'
-import { useListedChatTitle, useWorkingLayerIds } from './remoteBand/listedChatAgents'
+import { useListedChatTitle, useWorkingLayerIds } from './otherMachines/listedChatAgents'
 import { environmentIdsOf } from '../../../../shared/environment-keys'
 import { currentEnvironments } from '../../hooks/useEnvironments'
 import { setAppCommandRunner } from '../../commands/appCommandRunner'
@@ -199,11 +199,7 @@ import { SidebarChrome } from './SidebarChrome'
 import { SidebarRevealFrame, SidebarRevealZones, useFineHover, useSidebarHoverReveal } from './sidebarHoverReveal'
 import { useStableCallback } from '../../hooks/useStableCallback'
 import { useNarrowViewport } from '../../hooks/useNarrowViewport'
-import {
-  remoteConversationTitle,
-  type RemoteSessionOpenSpec,
-  type RemoteWindowPlace,
-} from './remoteBand/remoteSessionsModel'
+import { type RemoteSessionOpenSpec, type RemoteWindowPlace } from './otherMachines/remoteSessionsModel'
 import { useSurfaceView } from './surfaceView'
 import type { NewAgentPanelMode, RemoteNewChatLaunch } from './agentComposer/NewAgentPanel'
 import { useScheduledAgents } from '../../store/scheduledAgentsStore'
@@ -327,7 +323,7 @@ import {
 // deferred chunk.
 import { paletteScopeForCommand, type PaletteScope } from '../commandPaletteSearch'
 import { subscribePaletteOpenRequest, type PaletteAgentTarget } from '../palette/paletteOpenRequest'
-import { subscribeEnvironmentChatOpenRequest } from './remoteBand/environmentChatOpenRequest'
+import { subscribeEnvironmentChatOpenRequest } from './otherMachines/environmentChatOpenRequest'
 import { isGlobalShortcutSuppressedTarget, isTerminalKeyTarget } from '../../utils/keyboard'
 import { controlTabContextItemOf, controlTabContextOf, cycleFocusedControlTabScope } from '../../utils/controlTab'
 import { useExtensionsDrawerRows } from './extensionsDrawerRows'
@@ -525,7 +521,7 @@ export default function WorkspaceManager() {
   const sidebarDeleteSettledChat = useCallback(
     (workspaceId: string) => {
       const workspace = useWorkspaceStore.getState().workspaces.find((candidate) => candidate.id === workspaceId)
-      const title = workspace ? remoteConversationTitle(workspace) : 'this chat'
+      const title = workspace?.name ?? 'this chat'
       void deleteSettledChats([{ key: workspaceId, chatId: workspaceId, title, environment: null }])
     },
     [deleteSettledChats],

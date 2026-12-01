@@ -14,25 +14,23 @@ import type { Workspace, WorkspaceId } from '../../../../shared/workspace'
 import { isSettledWorkspace } from '../../../../shared/workspace-lifecycle'
 import { cliForConversationProvider } from '../../../../shared/conversation-harness'
 import { useWorkspaceStore } from '../../store/workspaceStore'
-import { isEnvironmentRecord } from './remoteBand/remoteSessionsModel'
 
 /**
  * The effective switch for one chat in a workspace: its machine's word for
  * another machine's chat (`paired`, null where that machine does not say),
- * whether this window holds a record of it (`isEnvironmentRecord`: a paired
- * desktop's, an SSH machine's, a WSL distribution's) or none (opened by its
- * address); else the workspace's own choice, else the default. Off for a
+ * which has no record here (it is opened by its address); else the
+ * workspace's own choice, else the default. Off for a
  * chat that is not Claude's or a workspace that is settled, which Auto compact
  * passes over.
  */
 export function chatCompactsByItself(
-  workspace: Pick<Workspace, 'autoCompactEnabled' | 'remoteOrigin' | 'environment' | 'settledAt'> | null | undefined,
+  workspace: Pick<Workspace, 'autoCompactEnabled' | 'settledAt'> | null | undefined,
   providerId: string | null | undefined,
   enabledByDefault: boolean,
   paired?: boolean | null,
 ): boolean {
   if (cliForConversationProvider(providerId) !== 'claude-code') return false
-  if (!workspace || isEnvironmentRecord(workspace)) return paired === true
+  if (!workspace) return paired === true
   if (isSettledWorkspace(workspace)) return false
   return workspace.autoCompactEnabled ?? enabledByDefault
 }

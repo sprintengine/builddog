@@ -1,7 +1,6 @@
 import { parseConversationWireHighlight } from '../../../packages/conversation-protocol/src/serverFrames'
 import { shownWorkspaceIds, windowOfRecord } from '../../shared/workspace-sync'
 import type { StudioWorkspace } from '../../../packages/studio-protocol/src/public'
-import { environmentRouteOfRecord } from '../../shared/environment-clients'
 import { isMachinePath } from '../../shared/machine-paths'
 import { projectFrecency, projectUsageKey, type ProjectUsageMap } from '../../shared/project-frecency'
 import { projectColorKey, projectHue } from '../../shared/project-hue'
@@ -27,10 +26,9 @@ export type StudioWorkspaceListing = {
 
 export type StudioWorkspaceList = {
   /**
-   * The chats this Studio holds. `ownOnly` leaves out what another
-   * environment holds (this desktop's copies of an SSH machine's or a WSL
-   * distribution's chats, and a record still in such a machine's folder):
-   * whoever asks from outside reaches those on that machine, not through here.
+   * The chats this Studio holds. `ownOnly` leaves out a record still in an
+   * SSH machine's folder: whoever asks from outside reaches that chat on that
+   * machine, not through here.
    */
   list(options: { ownOnly: boolean }): Promise<StudioWorkspaceListing>
 }
@@ -46,12 +44,12 @@ export type StudioWorkspaceListDeps = {
 
 /**
  * Whether a record is this Studio's own chat, and not one another environment
- * holds: one still in an SSH machine's folder. (The records that stood for an
- * SSH machine's or WSL distribution's chat, or a paired desktop's, went at
- * format 10; a WSL terminal chat whose terminals run here is this Studio's.)
+ * holds: one still in an SSH machine's folder. (Every other record is this
+ * Studio's own since format 10; a WSL terminal chat whose terminals run in a
+ * distribution included.)
  */
 export function isThisMachinesChat(workspace: Workspace): boolean {
-  return !workspace.remoteOrigin && !environmentRouteOfRecord(workspace) && !isMachinePath(workspace.folderPath)
+  return !isMachinePath(workspace.folderPath)
 }
 
 /** A record as the gateway's workspace tools and the list name it. */

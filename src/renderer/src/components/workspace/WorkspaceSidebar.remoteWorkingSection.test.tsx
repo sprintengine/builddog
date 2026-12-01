@@ -1,10 +1,9 @@
 import assert from 'node:assert/strict'
-import { seedViewOf, type SeedRecord } from '../../utils/windowViews.test-helper'
+import { farViewOf, seedViewOf, type SeedRecord } from '../../utils/windowViews.test-helper'
 
 import { JSDOM } from 'jsdom'
 import { afterAll, beforeAll, test, vi } from 'vitest'
 
-import { meshConversationSessionId } from '../../../../shared/tailnet-mesh'
 import { terminalsDouble } from '../../studio/terminals.double'
 
 vi.mock('../../studio/terminals', () => import('../../studio/terminals.double'))
@@ -150,23 +149,8 @@ async function createHarness() {
     createdAt: now - 300 * minute,
     lastUserMessageAt: now - minutesAgo * minute,
   })
-  // Opened here: a workspace of this desktop following the chat over there.
-  const opened = (id: string, name: string, remoteWorkspaceId: string) => ({
-    id,
-    name,
-    mode: 'standard',
-    folderPath: null,
-    agents: {},
-    createdAt: now - 300 * minute,
-    remoteOrigin: {
-      connectionId: 'c1',
-      machineName: 'mac-mini',
-      workspaceId: remoteWorkspaceId,
-      workspaceName: remoteWorkspaceId,
-      workspaceRoot: '/Users/dev/demo-app',
-      sessionId: meshConversationSessionId(remoteWorkspaceId, 'agent-1'),
-    },
-  })
+  // Opened here: a view of the chat over there, by its address, with no record.
+  const opened = (remoteWorkspaceId: string) => farViewOf('tailnet:c1', remoteWorkspaceId)
   const baseProps = {
     activeWorkspaceId: 'w-idle',
     workspaceWindowId: 'win1',
@@ -208,7 +192,8 @@ async function createHarness() {
     view: 'all' | 'projects' | 'status'
     working?: boolean
     conversations: Listed[]
-    workspaces?: ReturnType<typeof local | typeof opened>[]
+    workspaces?: ReturnType<typeof local>[]
+    held?: ReturnType<typeof opened>[]
     activeWorkspaceId?: string
   }): Promise<void> => {
     const workspaces = input.workspaces ?? [local('w-idle', 'Local idle', 30), local('w-busy', 'Local busy', 10)]
@@ -217,7 +202,7 @@ async function createHarness() {
       (state) =>
         ({
           workspaces,
-          chatViews: (workspaces as SeedRecord[]).map((record) => seedViewOf(record)),
+          chatViews: [...(workspaces as SeedRecord[]).map((record) => seedViewOf(record)), ...(input.held ?? [])],
           chatListView: input.view,
           chatListViewOverride: null,
           appSettings: { ...state.appSettings, sidebarWorkingSection: input.working !== false },
@@ -324,8 +309,9 @@ test('with nothing at work on this computer, a chat on a paired machine alone op
   const { show, section, rowsIn, opened } = harness
   await show({
     view: 'all',
-    workspaces: [opened('w-open', 'Open here', 'rw2')],
-    activeWorkspaceId: 'w-open',
+    workspaces: [],
+    held: [opened('rw2')],
+    activeWorkspaceId: opened('rw2').key,
     conversations: [listed('rw1', 'Builds away', 'running', 2), listed('rw2', 'Open here', 'completed', 5)],
   })
   assert.deepEqual(rowsIn(section()), [chatKey('rw1')])
@@ -384,13 +370,12 @@ test('background work over there keeps a chat in the section, and stopping puts 
 
 test('a chat open here reads the same whether in front or not', async () => {
   const { show, section, rowsIn, outside, opened } = harness
-  const workspaces = [opened('w-open', 'Builds away', 'rw1'), opened('w-other', 'Other', 'rw2')]
+  const held = [opened('rw1'), opened('rw2')]
   const conversations = [listed('rw1', 'Builds away', 'running', 2), listed('rw2', 'Other', 'completed', 5)]
-  await show({ view: 'all', workspaces, activeWorkspaceId: 'w-other', conversations })
-  // The record here is not a row: the chat's own row, at its address, is.
+  await show({ view: 'all', workspaces: [], held, activeWorkspaceId: held[1]!.key, conversations })
   assert.deepEqual(rowsIn(section()), [chatKey('rw1')], 'open behind another chat, it is in the section')
 
-  await show({ view: 'all', workspaces, activeWorkspaceId: 'w-open', conversations })
+  await show({ view: 'all', workspaces: [], held, activeWorkspaceId: held[0]!.key, conversations })
   // `ok`, not `equal`: a failing equal would diff a whole DOM element.
   assert.ok(!section(), 'the chat in front stays where it is')
   assert.ok(outside().includes(chatKey('rw1')))

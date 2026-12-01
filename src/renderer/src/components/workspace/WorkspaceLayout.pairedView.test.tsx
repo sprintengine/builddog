@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { JSDOM } from 'jsdom'
 import { afterEach, beforeAll, test, vi } from 'vitest'
 import { chatViewOfWorkspace } from '../../store/windowChatViews'
-import { windowViewsOf, type SeedRecord } from '../../utils/windowViews.test-helper'
+import { farViewOf, windowViewsOf, type SeedRecord } from '../../utils/windowViews.test-helper'
 
 // A paired desktop's chat is opened here by its address (`chat_view.open`):
 // its view is a window layer whether or not a record here stands for it. Its
@@ -16,7 +16,7 @@ const listed = vi.hoisted(() => ({
   agents: [] as { agentId: string; name: string }[],
   listeners: new Set<() => void>(),
 }))
-vi.mock('./remoteBand/listedChatAgents', async () => {
+vi.mock('./otherMachines/listedChatAgents', async () => {
   const React = await import('react')
   const read = () => JSON.stringify(listed.agents)
   return {
@@ -143,35 +143,42 @@ async function mount(options: {
   layoutModel: unknown
   remoteOrigin: ReturnType<typeof origin> | null
   agents?: Record<string, unknown>
-  environment?: unknown
   /** The view as `chat_view.open` makes it: no window has laid it out yet. */
   neverLaidOut?: boolean
-  /** No record here stands for the chat: the layer is its view's key. */
-  recordless?: boolean
 }): Promise<{ newChatOpened: () => number; layerId: string; unmount: () => void }> {
   const { React, createRoot, WorkspaceLayout, useWorkspaceStore, modelRegistry } = modules
   const { act } = React
+  const seeded = windowViewsOf([
+    {
+      id: 'w1',
+      name: 'Tidy the release notes',
+      mode: 'standard',
+      folderPath: null,
+      agents: options.agents ?? {},
+      layoutModel: options.layoutModel,
+    } as SeedRecord,
+  ])
+  // A paired desktop's chat is held by its address: no record stands for it.
+  const far = options.remoteOrigin
+    ? { ...farViewOf('tailnet:c1', 'rw1'), layoutModel: options.layoutModel as never }
+    : null
   useWorkspaceStore.setState((state) => ({
     ...state,
-    ...windowViewsOf([
-      {
-        id: 'w1',
-        name: 'Tidy the release notes',
-        mode: 'standard',
-        folderPath: null,
-        agents: options.agents ?? {},
-        ...(options.environment ? { environment: options.environment } : {}),
-        layoutModel: options.layoutModel,
-        ...(options.remoteOrigin ? { remoteOrigin: options.remoteOrigin } : {}),
-      } as SeedRecord,
-    ]),
+    ...seeded,
+    ...(far
+      ? {
+          workspaces: [],
+          chatViews: [far],
+          activeChat: far.key,
+          workspaceWindows: seeded.workspaceWindows.map((each) => ({ ...each, chats: [far.key], activeChat: far.key })),
+        }
+      : {}),
   }))
   if (options.neverLaidOut)
     useWorkspaceStore.setState((state) => ({
       chatViews: state.chatViews.map((view) => ({ ...view, layoutEditedAt: 0 })),
     }))
-  const layerId = options.recordless ? useWorkspaceStore.getState().chatViews[0]!.key : 'w1'
-  if (options.recordless) useWorkspaceStore.setState({ workspaces: [] })
+  const layerId = far ? far.key : 'w1'
   // The "+" as the manager wires it, which the empty-layout floor also calls.
   let opened = 0
   const onNewAgentTab = (hostTabsetId?: string) => {
@@ -234,8 +241,9 @@ test("a view at a paired address heals a pane following its own chat into that c
   const own = paneOnto('rw1', 'agent-1', 'Tidy the release notes')
   const other = paneOnto('rw9', 'agent-9', 'Another chat')
   const first = await mount({ layoutModel: layoutOf([own, other]), remoteOrigin: origin() })
+  const { layerId } = first
 
-  const tabs = savedTabs()
+  const tabs = savedTabs(layerId)
   assert.deepEqual(
     tabs.map((tab) => [tab.id, tab.component, tab.config]),
     [
@@ -247,19 +255,19 @@ test("a view at a paired address heals a pane following its own chat into that c
   assert.equal(first.newChatOpened(), 0)
 
   // The next mount has nothing to heal: the layout and its stamp stay as written.
-  const written = chatViewOfWorkspace(modules.useWorkspaceStore.getState(), 'w1')!
+  const written = chatViewOfWorkspace(modules.useWorkspaceStore.getState(), layerId)!
   first.unmount()
   const { React, createRoot, WorkspaceLayout } = modules
   const container = dom.window.document.createElement('div')
   dom.window.document.body.appendChild(container)
   const root = createRoot(container)
-  React.act(() => root.render(React.createElement(WorkspaceLayout, { workspaceId: 'w1' })))
+  React.act(() => root.render(React.createElement(WorkspaceLayout, { workspaceId: layerId })))
   await settle()
   cleanups.push(() => {
     React.act(() => root.unmount())
     container.remove()
   })
-  const again = chatViewOfWorkspace(modules.useWorkspaceStore.getState(), 'w1')!
+  const again = chatViewOfWorkspace(modules.useWorkspaceStore.getState(), layerId)!
   assert.equal(again.layoutEditedAt, written.layoutEditedAt, 'safe twice: not written again')
   assert.deepEqual(again.layoutModel, written.layoutModel)
 })
@@ -267,11 +275,11 @@ test("a view at a paired address heals a pane following its own chat into that c
 test('the open window shows the healed tabs: a reveal of that agent adds no second tab, and a later change keeps the heal', async () => {
   const own = paneOnto('rw1', 'agent-1', 'Tidy the release notes')
   const other = paneOnto('rw9', 'agent-9', 'Another chat')
-  await mount({ layoutModel: layoutOf([own, other]), remoteOrigin: origin() })
+  const { layerId } = await mount({ layoutModel: layoutOf([own, other]), remoteOrigin: origin() })
   const { modelRegistry, flexlayout, React } = modules
   const liveTabs = () => {
     const tabs: { id: string; component: string | undefined; agentId: unknown }[] = []
-    modelRegistry.getModel('w1')!.visitNodes((node) => {
+    modelRegistry.getModel(layerId)!.visitNodes((node) => {
       if (node instanceof flexlayout.TabNode)
         tabs.push({
           id: node.getId(),
@@ -291,17 +299,17 @@ test('the open window shows the healed tabs: a reveal of that agent adds no seco
   )
   // Bringing the chat's agent forward finds its healed tab.
   React.act(() => {
-    modelRegistry.focusOrAddAgentTab('w1', 'agent-1', 'Tidy the release notes')
+    modelRegistry.focusOrAddAgentTab(layerId, 'agent-1', 'Tidy the release notes')
   })
   await settle()
   assert.equal(liveTabs().filter((tab) => tab.agentId === 'agent-1').length, 1, 'no second tab for the agent')
   // A change in the window (selecting the other tab) writes the live layout: the heal stays.
   React.act(() => {
-    modelRegistry.getModel('w1')!.doAction(flexlayout.Actions.selectTab(other.id))
+    modelRegistry.getModel(layerId)!.doAction(flexlayout.Actions.selectTab(other.id))
   })
   await settle()
   assert.deepEqual(
-    savedTabs().map((tab) => [tab.id, tab.component]),
+    savedTabs(layerId).map((tab) => [tab.id, tab.component]),
     [
       [own.id, 'agent'],
       [other.id, other.component],
@@ -321,7 +329,6 @@ test("a paired desktop's chat no record stands for opens on the agents its machi
     layoutModel: layoutOf([]),
     remoteOrigin: origin(),
     neverLaidOut: true,
-    recordless: true,
   })
   assert.match(layerId, /^waiting:tailnet:c1\|rw1$/)
   assert.deepEqual(
@@ -339,7 +346,6 @@ test('a chat its machine lists only after it is drawn takes its agents then, nev
     layoutModel: layoutOf([]),
     remoteOrigin: origin(),
     neverLaidOut: true,
-    recordless: true,
   })
   assert.deepEqual(savedTabs(layerId), [])
   assert.equal(newChatOpened(), 0, 'no New chat while its machine has not listed it')
@@ -369,7 +375,6 @@ test("closing the last tab of another machine's chat brings its listed agent's t
     layoutModel: layoutOf([]),
     remoteOrigin: origin(),
     neverLaidOut: true,
-    recordless: true,
   })
   const { modelRegistry, flexlayout, React } = modules
   const [tab] = savedTabs(layerId)
@@ -410,7 +415,6 @@ test("closing every tab of another machine's chat brings back one, not every age
     layoutModel: layoutOf([]),
     remoteOrigin: origin(),
     neverLaidOut: true,
-    recordless: true,
   })
   const { modelRegistry, flexlayout, React } = modules
   assert.equal(savedTabs(layerId).length, 2, 'first opened on every listed agent')
@@ -435,13 +439,12 @@ test('a local workspace still lands on New chat when it is empty', async () => {
 })
 
 test('a chat whose view has no layout yet opens on its agents, not on New chat', async () => {
-  // An SSH machine's chat opened here for the first time: its view was made
-  // with an empty layout, and its record already has a conversation.
+  // A chat opened here for the first time: its view was made with an empty
+  // layout, and its record already has a conversation.
   const { newChatOpened } = await mount({
     layoutModel: layoutOf([]),
     remoteOrigin: null,
     neverLaidOut: true,
-    environment: { kind: 'ssh', id: 'box1', label: 'build-box' },
     agents: {
       'agent-7': {
         id: 'agent-7',

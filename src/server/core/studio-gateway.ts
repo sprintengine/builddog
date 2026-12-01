@@ -48,7 +48,6 @@ import { createCliRuntimeTools } from './cli-runtime-tools'
 import type { StudioCore } from './studio-core'
 import { studioBridgeScriptPath } from '../platform/studio-paths'
 import type { ConversationPermissionPreset, ConversationSessionSummary } from '../../shared/conversation-runtime'
-import { environmentRouteOfRecord } from '../../shared/environment-clients'
 import type { StudioWorkspace } from '../../../packages/studio-protocol/src/workspaces'
 import { readStudioEnvironmentId } from '../environment/environment-id'
 import { isMachinePath } from '../../shared/machine-paths'
@@ -221,11 +220,7 @@ export function createStudioGateway(core: StudioCore, options: StudioGatewayOpti
         ...chats,
         // A sub-agent runs here, beside the chat that started it.
         session: localSessionOf(core),
-        agentsOf: (workspaceId) => {
-          const record = core.workspaceRegistry.getRecord(workspaceId)
-          // A sub-agent runs beside a chat this core holds; never a copy's.
-          return record && !record.remoteOrigin && !record.environment ? record.agents : null
-        },
+        agentsOf: (workspaceId) => core.workspaceRegistry.getRecord(workspaceId)?.agents ?? null,
       },
     }),
     // A paired desktop's Create PR on one of this machine's chats: the
@@ -678,15 +673,11 @@ function subagentTaskSender(core: StudioCore) {
   }
 }
 
-/** The folders of the workspaces this core holds itself: never a copy of another environment's chat. */
+/** The folders of the workspaces this core holds: never a folder spelled on another machine. */
 function ownWorkspaceFolders(core: StudioCore): string[] {
   return core.workspaceRegistry
     .getRecords()
-    .flatMap((record) =>
-      record.folderPath && !environmentRouteOfRecord(record) && !isMachinePath(record.folderPath)
-        ? [record.folderPath]
-        : [],
-    )
+    .flatMap((record) => (record.folderPath && !isMachinePath(record.folderPath) ? [record.folderPath] : []))
 }
 
 /** This core's own sessions of a chat, newest first: what a sub-agent here is read by. */

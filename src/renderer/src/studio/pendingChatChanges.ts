@@ -5,7 +5,7 @@ import type {
   MeshConversationChange,
   MeshSettleConversationResult,
 } from '../../../shared/tailnet-mesh'
-import type { RemoteChatPending, RemoteConversation } from '../components/workspace/remoteBand/remoteSessionsModel'
+import type { RemoteChatPending, RemoteConversation } from '../components/workspace/otherMachines/remoteSessionsModel'
 import { changeEnvironmentChat, settleEnvironmentChat, type ChatRestAsked } from './environmentChatRecords'
 import { followedEnvironmentChats, onFollowedEnvironmentChats } from './environmentChats'
 import type { EnvironmentTarget } from './environmentStudio'

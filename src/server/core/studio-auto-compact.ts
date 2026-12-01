@@ -76,12 +76,10 @@ export type StudioAutoCompactDeps = {
     listSessions(): { ok: true; sessions: ConversationSessionSummary[] } | { ok: false; message?: string }
     onEvent(listener: (event: ConversationEvent) => void): () => void
   }
-  /** A workspace's record: its chats, whether it is settled, its Auto compact choice, a paired machine's origin. */
+  /** A workspace's record: its chats, whether it is settled, its Auto compact choice. */
   workspaceRecord: (workspaceId: string) => {
     settledAt?: number | null
     autoCompactEnabled?: boolean | null
-    remoteOrigin?: unknown
-    environment?: unknown
     agents: Record<string, unknown>
   } | null
   enabledByDefault: () => boolean
@@ -110,8 +108,6 @@ export function createStudioAutoCompact(deps: StudioAutoCompactDeps): AutoCompac
       return {
         autoCompactEnabled: typeof record.autoCompactEnabled === 'boolean' ? record.autoCompactEnabled : null,
         settled: isSettledWorkspace(record),
-        // Another environment's chat (a copy here) is compacted where it runs.
-        remote: Boolean(record.remoteOrigin || record.environment),
       }
     },
     enabledByDefault: deps.enabledByDefault,

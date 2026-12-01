@@ -10,12 +10,7 @@ import { reachedOverTailnet } from '../../../studio/environmentStudio'
 import { usePendingChatChanges, withPendingChatChanges } from '../../../studio/pendingChatChanges'
 import { isHiddenFromRail } from '../../../utils/workspaceVisibility'
 import { environmentIdOfRoute } from './environmentChatsNow'
-import {
-  environmentChatKey,
-  environmentChatRows,
-  isEnvironmentRecord,
-  type RemoteConversation,
-} from './remoteSessionsModel'
+import { environmentChatKey, environmentChatRows, type RemoteConversation } from './remoteSessionsModel'
 import { layerIdOfChatView } from '../../../store/windowChatViews'
 import { useRemoteSessions } from './useRemoteSessions'
 
@@ -71,13 +66,6 @@ export function useEnvironmentChatRows(
   const pending = usePendingChatChanges()
   // Which layer of this desktop's windows shows each chat (`chatLayersByAddress`).
   const layersText = useWorkspaceStore(otherMachinesLayers)
-  // Records here standing for another machine's chat, held in a window or not.
-  const elsewhereText = useWorkspaceStore((state) =>
-    state.workspaces
-      .filter(isEnvironmentRecord)
-      .map((workspace) => workspace.id)
-      .join('\u0000'),
-  )
   // A distribution's chats that are this computer's now (format 10); none
   // before the registry's first snapshot.
   const convertedChats = useWorkspaceStore((state) => state.convertedChats ?? NO_CONVERTED_CHATS)
@@ -87,14 +75,13 @@ export function useEnvironmentChatRows(
         sources,
         environments,
         layers: layersByAddress(layersText, environmentIdOfRoute(environments, sources)),
-        elsewhereRecords: elsewhereText === '' ? [] : elsewhereText.split('\u0000'),
         keptHere: convertedChats.filter((chat) => chat.here),
         hiddenMode: (mode) => mode !== null && isHiddenFromRail({ mode: mode as WorkspaceMode }, moduleOverrides),
         onTailnet: link !== 'down',
         reachedOverTailnet,
         settled,
       }),
-    [sources, environments, layersText, elsewhereText, convertedChats, moduleOverrides, link, settled],
+    [sources, environments, layersText, convertedChats, moduleOverrides, link, settled],
   )
   return useMemo(() => withPendingChatChanges(rows, pending), [rows, pending])
 }

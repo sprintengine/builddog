@@ -190,7 +190,7 @@ the view and its key in `src/shared/chat-views.ts`, the registry's views and the
 `src/renderer/src/store/slices/workspacesSlice.ts` (`openChatInWindow`, `closeChatAtAddress`), waiting views placed and
 machines' views forgotten in `src/renderer/src/store/chatViewPlacement.ts`. Opening any machine's chat by its address:
 `openEnvironmentChatAt` in `src/renderer/src/components/workspace/WorkspaceManager.tsx`; a view's tabs from the agents its
-machine lists in `src/renderer/src/components/workspace/remoteBand/listedChatAgents.ts`, and the heal of a paired view's
+machine lists in `src/renderer/src/components/workspace/otherMachines/listedChatAgents.ts`, and the heal of a paired view's
 own panes into agent tabs (`layoutHealedOwnChatTabs`) in `src/renderer/src/utils/modelRegistry.ts`. Doc:
 `docs/data-folder.md`. Tests: `src/shared/chat-views.test.ts`, `src/server/db/chat-views-step.test.ts`,
 `src/main/workspace-sync-service.test.ts`, `src/renderer/src/store/workspaceSyncClient.test.ts`,

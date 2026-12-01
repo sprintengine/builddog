@@ -185,12 +185,11 @@ test('a folder that is not there, not absolute, or the no-project root is refuse
   assert.deepEqual(f.steps, [])
 })
 
-test('a chat in a worktree, on another machine, or opened from a paired one stays where it is', async () => {
+test('a chat in a worktree, or whose terminals run in WSL, stays where it is', async () => {
   const cases: Array<[string, Partial<WorkspaceRegistryRecord>]> = [
     ['a worktree chat', { worktree: { branch: 'agent/x', repoRoot: '/Users/dev/code/app' } as never }],
     ['an agent in a worktree', { agents: { a: { execution: { mode: 'worktree', cwd: '/x' } } } as never }],
     ['a WSL chat', { hostId: 'wsl:Ubuntu' as never }],
-    ['a paired chat', { remoteOrigin: { machineId: 'mac-mini' } as never }],
   ]
   for (const [what, record] of cases) {
     const f = fixture({ record })

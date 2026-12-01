@@ -35,7 +35,6 @@ function session(overrides: Partial<ConversationSessionSummary> = {}): Conversat
 const chat = (overrides: Partial<AutoCompactChat> = {}): AutoCompactChat => ({
   autoCompactEnabled: true,
   settled: false,
-  remote: false,
   ...overrides,
 })
 
@@ -86,9 +85,8 @@ test('only while idle: no turn, no card waiting, no agent, shell or monitor', ()
   assert.equal(busy({ resting: true }).kind, 'at')
 })
 
-test('a settled chat, a paired machine’s, a chat that is not Claude, or one switched off, is left alone', () => {
+test('a settled chat, a chat that is not Claude, or one switched off, is left alone', () => {
   assert.deepEqual(autoCompactPlan(session(), chat({ settled: true }), false, NOW), { kind: 'skip', reason: 'settled' })
-  assert.deepEqual(autoCompactPlan(session(), chat({ remote: true }), false, NOW), { kind: 'skip', reason: 'remote' })
   assert.deepEqual(autoCompactPlan(session({ providerId: 'codex' }), chat(), false, NOW), {
     kind: 'skip',
     reason: 'not Claude',
@@ -232,10 +230,9 @@ test('a session that has gone is forgotten, its timer with it', () => {
   assert.deepEqual(s.sent, [])
 })
 
-test('settled, paired-machine and non-Claude chats arm nothing', () => {
+test('settled and non-Claude chats arm nothing', () => {
   for (const each of [
     scheduler({ chat: chat({ settled: true }) }),
-    scheduler({ chat: chat({ remote: true }) }),
     scheduler({ sessions: [session({ providerId: 'codex' })] }),
   ]) {
     each.compact.recompute()

@@ -21,7 +21,6 @@ function worktree(patch: Partial<SettledChatWorktreePlan> = {}): SettledChatWork
 
 const plan = (workspaceId: string, patch: Partial<SettledChatDeletionPlan> = {}): SettledChatDeletionPlan => ({
   workspaceId,
-  remoteMachine: null,
   worktrees: [],
   ...patch,
 })
@@ -51,19 +50,12 @@ test('a pool slot goes back to the pool; one with changes is kept, and the dialo
   )
 })
 
-test("a paired machine's chat is removed from this computer only, and the dialog says it stays there", () => {
-  const confirmation = deletionConfirmation([plan('w1', { remoteMachine: 'mac-mini' })], titleOf)
-  expect(confirmation.title).toBe('Remove “Fix the login banner” from this computer?')
-  expect(confirmation.confirmLabel).toBe('Remove')
-  expect(confirmation.paragraphs[0]).toContain('the chat, its history and its worktree stay on mac-mini')
-})
-
-test('many chats: one count, what goes, what stays and why, and the ones that live elsewhere', () => {
+test('many chats: one count, what goes, and what stays and why', () => {
   const confirmation = deletionConfirmation(
     [
       plan('w1', { worktrees: [worktree({ unpushedCommits: 1 })] }),
       plan('w2', { worktrees: [worktree({ name: 'pool-04', fate: 'keep', keptBecause: 'changes', changedPaths: 3 })] }),
-      plan('w3', { remoteMachine: 'mac-mini' }),
+      plan('w3'),
     ],
     titleOf,
     1,
@@ -74,7 +66,6 @@ test('many chats: one count, what goes, what stays and why, and the ones that li
     "Their history is deleted for good. Deleted chats can't be brought back.",
     "1 worktree is removed or goes back to the pool, and its branch is kept. 1 commit that isn't pushed stays on that branch.",
     'Kept: pool-04 (it has 3 uncommitted changes).',
-    '1 of them runs on a paired machine: it is removed from this computer only, and stays on that machine.',
     "1 other chat can't be deleted now and is left as it is.",
   ])
 })

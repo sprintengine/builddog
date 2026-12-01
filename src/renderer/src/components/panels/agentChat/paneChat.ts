@@ -2,7 +2,7 @@ import { useMemo } from 'react'
 
 import { parseEnvironmentRoute } from '../../../../../../packages/studio-protocol/src/environment'
 import type { EnvironmentTarget } from '../../../studio/environmentStudio'
-import { pairedConnectionOf, pairedRoute, pairedTarget } from '../../../studio/environmentStudio'
+import { pairedRoute, pairedTarget } from '../../../studio/environmentStudio'
 import { useWorkspaceStore } from '../../../store/workspaceStore'
 import { selectChatViewOfWorkspace } from '../../../store/windowChatViews'
 import { currentEnvironments } from '../../../hooks/useEnvironments'
@@ -10,8 +10,6 @@ import { followedEnvironmentTargets } from '../../../studio/environmentChats'
 import { environmentOfRoute } from '../../../../../shared/environments'
 import { chatTargetOfRecord, type ChatView } from '../../../../../shared/chat-views'
 import { hostIdForFolder, LOCAL_HOST_ID, wslHostId, type ExecutionHostId } from '../../../../../shared/execution-host'
-import type { Workspace } from '../../../../../shared/workspace'
-import { environmentTargetOf } from './environmentChat'
 import { useRemoteChat } from './remoteChatRegistry'
 
 // The chat a pane shows, by where it lives: the environment whose Studio holds
@@ -20,11 +18,9 @@ import { useRemoteChat } from './remoteChatRegistry'
 // that environment (`AgentChatView`).
 //
 // What the pane reads of the chat's agents comes from one of two places, by
-// what this window holds. A chat whose record the window keeps (its own, and
-// an SSH machine's or a WSL distribution's copy) is read off that record. A
-// chat the window keeps no record of (a paired desktop's) is read off its
-// environment's list (`listed`). Since data format 10 that second kind is
-// every chat of another machine.
+// where the chat lives. This window's own chat is read off its record. Every
+// chat of another machine is read off its environment's list (`listed`): no
+// record here stands for it.
 
 export type PaneChat = {
   /** The environment that holds the chat; null for this window's own Studio. */
@@ -40,20 +36,10 @@ export type PaneChat = {
 }
 
 /**
- * The name a window gives the machine a route reaches: the record here that
- * stands for the chat names it (an SSH machine's or a WSL distribution's
- * copy, a paired chat attached here before chats opened by address), else the
- * environment list does, else the name the window follows it by, else the
- * route itself.
+ * The name a window gives the machine a route reaches: the environment list's,
+ * else the name the window follows it by, else the route itself.
  */
-export function machineNameOfRoute(
-  route: string,
-  record?: Pick<Workspace, 'environment' | 'remoteOrigin'> | null,
-): string {
-  const copy = environmentTargetOf(record?.environment)
-  if (copy?.route === route) return copy.name
-  const origin = record?.remoteOrigin
-  if (origin && pairedConnectionOf(route) === origin.connectionId && origin.machineName) return origin.machineName
+export function machineNameOfRoute(route: string): string {
   const parsed = parseEnvironmentRoute(route)
   return (
     (parsed ? environmentOfRoute(currentEnvironments(), parsed)?.displayName : null) ??
@@ -63,13 +49,10 @@ export function machineNameOfRoute(
 }
 
 /** The chat a view is of, by its address: its environment, its id there, and, for a paired desktop's, its pairing. */
-export function paneChatOfView(
-  view: Pick<ChatView, 'route' | 'chatId'>,
-  record?: Pick<Workspace, 'environment' | 'remoteOrigin'> | null,
-): PaneChat {
+export function paneChatOfView(view: Pick<ChatView, 'route' | 'chatId'>): PaneChat {
   if (view.route === null) return { environment: null, chatId: view.chatId }
   return {
-    environment: { route: view.route, name: machineNameOfRoute(view.route, record) },
+    environment: { route: view.route, name: machineNameOfRoute(view.route) },
     chatId: view.chatId,
     // Another machine's chat is read off its list: no record here stands for it.
     listed: {},
@@ -87,10 +70,9 @@ export function paneChatOfView(
  */
 export function usePaneChat(workspaceId: string): PaneChat {
   const key = useWorkspaceStore((state) => {
-    const record = state.workspaces.find((workspace) => workspace.id === workspaceId)
     const view = selectChatViewOfWorkspace(state, workspaceId)
     // A record a window holds no view of yet is read by the address it names.
-    const chat = paneChatOfView(view ?? chatTargetOfRecord(record ?? { id: workspaceId }), record)
+    const chat = paneChatOfView(view ?? chatTargetOfRecord({ id: workspaceId }))
     return JSON.stringify([chat.environment?.route ?? null, chat.chatId, chat.environment?.name ?? null])
   })
   return useMemo(() => {

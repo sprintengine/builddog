@@ -13,9 +13,9 @@ import {
   normalizeAutoSettleAfterDays,
 } from '../../utils/workspaceSettle'
 import { settledChats, type SettledChatEntry } from './settledChatsModel'
-import type { RemoteSessionOpenSpec } from '../workspace/remoteBand/remoteSessionsModel'
-import { useEnvironmentChatRows } from '../workspace/remoteBand/useEnvironmentChatRows'
-import { useRemoteSessions } from '../workspace/remoteBand/useRemoteSessions'
+import type { RemoteSessionOpenSpec } from '../workspace/otherMachines/remoteSessionsModel'
+import { useEnvironmentChatRows } from '../workspace/otherMachines/useEnvironmentChatRows'
+import { useRemoteSessions } from '../workspace/otherMachines/useRemoteSessions'
 import { useStableCallback } from '../../hooks/useStableCallback'
 import { useDeleteSettledChats } from '../../hooks/useDeleteSettledChats'
 import { settleEnvironmentChat } from '../../studio/environmentChatRecords'

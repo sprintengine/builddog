@@ -289,16 +289,6 @@ async function startListener() {
       name: 'repo',
       mode: 'agents',
       folderPath: 'ssh://build-box/home/dev/repo',
-      environment: { kind: 'ssh', id: 'build-box', label: 'build-box' },
-      agents: {},
-    },
-    {
-      id: 'w-wsl',
-      name: 'distro-app',
-      mode: 'agents',
-      folderPath: '/home/dev/distro-app',
-      hostId: 'wsl:Ubuntu',
-      environment: { kind: 'wsl', id: 'Ubuntu', label: 'Ubuntu' },
       agents: {},
     },
   ]
@@ -520,7 +510,7 @@ test("a device cannot start a chat on an SSH machine or in a WSL distribution, o
   }
 })
 
-test("a device lists and reads only this machine's own workspaces, never the copies of another environment's chats", async () => {
+test("a device lists and reads only this machine's own workspaces, never another environment's chats", async () => {
   const listener = await startListener()
   try {
     for (const call of [listener.overMcp, listener.overStream]) {

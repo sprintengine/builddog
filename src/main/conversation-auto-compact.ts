@@ -55,8 +55,6 @@ export type AutoCompactChat = {
   /** The chat's own choice, or null to follow the app-wide default. */
   autoCompactEnabled: boolean | null
   settled: boolean
-  /** A paired machine's chat, shown here: that machine compacts it, if anyone does. */
-  remote: boolean
 }
 
 export type AutoCompactDeps = {
@@ -89,7 +87,6 @@ export function autoCompactPlan(
   if (!(chat.autoCompactEnabled ?? enabledByDefault)) return { kind: 'skip', reason: 'off' }
   if (cliForConversationProvider(session.providerId) !== 'claude-code') return { kind: 'skip', reason: 'not Claude' }
   if (chat.settled) return { kind: 'skip', reason: 'settled' }
-  if (chat.remote) return { kind: 'skip', reason: 'remote' }
   // Idle as the idle sweep reads it: no turn starting, running or waiting on
   // the person, no agent, shell or monitor still running in its child.
   if (session.status !== 'ready' && session.status !== 'failed') return { kind: 'skip', reason: 'busy' }

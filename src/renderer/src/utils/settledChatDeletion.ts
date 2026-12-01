@@ -82,16 +82,6 @@ export function deletionConfirmation(
   if (plans.length === 1) {
     const [plan] = plans
     const title = titleOf(plan.workspaceId)
-    if (plan.remoteMachine) {
-      return {
-        title: copy.utils.settledChatDeletion.removeFromThisComputer(title),
-        paragraphs: [
-          `It runs on ${plan.remoteMachine}. This removes it from this computer only: the chat, its history and its worktree stay on ${plan.remoteMachine}, where it can be deleted.`,
-          ...left,
-        ],
-        confirmLabel: copy.utils.settledChatDeletion.remove,
-      }
-    }
     return {
       title: copy.utils.settledChatDeletion.delete(title),
       paragraphs: [
@@ -107,7 +97,6 @@ export function deletionConfirmation(
   const going = worktrees.filter((worktree) => worktree.fate === 'remove')
   const kept = worktrees.filter((worktree) => worktree.fate === 'keep')
   const unpushed = going.reduce((sum, worktree) => sum + (worktree.branch ? (worktree.unpushedCommits ?? 0) : 0), 0)
-  const remote = plans.filter((plan) => plan.remoteMachine).length
   const paragraphs = ["Their history is deleted for good. Deleted chats can't be brought back."]
   if (going.length > 0) {
     paragraphs.push(
@@ -119,11 +108,6 @@ export function deletionConfirmation(
   }
   if (kept.length > 0) {
     paragraphs.push(`Kept: ${listed(kept.map((worktree) => `${worktree.name} (${keptReason(worktree)})`))}.`)
-  }
-  if (remote > 0) {
-    paragraphs.push(
-      `${plural(remote, 'of them runs', 'of them run')} on a paired machine: ${remote === 1 ? 'it is' : 'those are'} removed from this computer only, and stay${remote === 1 ? 's' : ''} on that machine.`,
-    )
   }
   paragraphs.push(...left)
   return {

@@ -106,11 +106,10 @@ export function workspaceOfChat(
 }
 
 /**
- * What a window's layer of a view is called: the record behind it, when a
- * record here stands for its chat, else the view's own key. Another
- * machine's chat is opened by its address (`chat_view.open`) and no record
- * here stands for it (a paired desktop's never has one), so its view is a
- * layer by its key. Every reader of "the chat this layer shows" that takes a
+ * What a window's layer of a view is called: the record behind it, for this
+ * Studio's own chat, else the view's own key. Another machine's chat is
+ * opened by its address (`chat_view.open`) and no record here stands for it,
+ * so its view is a layer by its key. Every reader of "the chat this layer shows" that takes a
  * workspace id takes either (`chatViewOfWorkspace`).
  */
 export function layerIdOfChatView(
@@ -130,9 +129,8 @@ export function layerIdOfChat(
 }
 
 /**
- * The view of the chat a record here stands for, by its address (a view two
- * records share is each one's): the one a window holds when there are two (a
- * second record's view still waiting on a route the first's answered).
+ * The view of the chat a record here stands for, by its address: the one a
+ * window holds when there are two (an old waiting view of it still kept).
  */
 export function chatViewOfWorkspace<V extends ChatView>(
   state: {
@@ -170,7 +168,7 @@ export function chatKeyOfWorkspace(
     ownEnvironmentId: string | null
   },
   workspaceId: WorkspaceId | null | undefined,
-  record?: Pick<Workspace, 'id' | 'environment' | 'remoteOrigin'>,
+  record?: Pick<Workspace, 'id'>,
 ): ChatViewKey | null {
   if (!workspaceId) return null
   const view = record ? undefined : chatViewOfWorkspace(state, workspaceId)
@@ -399,10 +397,9 @@ export function selectChatViewOfWorkspace<V extends ChatView>(
     const byWorkspaceId = new Map<WorkspaceId, ChatView>()
     for (const workspace of state.workspaces) {
       const target = chatTargetOfRecord(workspace)
-      // Its route's views, and the view at its address whichever route made
-      // it (a copy and an attached record of one machine's chat share one
-      // view), each kept only when it is the record's (`viewIsOfRecord`: a
-      // placed view by address once the route has answered).
+      // Its route's views, and the view at its address, each kept only when
+      // it is the record's (`viewIsOfRecord`: a placed view by address once
+      // this Studio's id is known).
       const views = (byTarget.get(`${target.route ?? ''}|${target.chatId}`) ?? []).filter((candidate) =>
         viewIsOfRecord(candidate, workspace, addressing),
       )

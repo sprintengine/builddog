@@ -49,9 +49,9 @@ import {
   openSpecOfConversation,
   type RemoteConversation,
   type RemoteSessionOpenSpec,
-} from '../workspace/remoteBand/remoteSessionsModel'
+} from '../workspace/otherMachines/remoteSessionsModel'
 import { WINDOW_STUDIO_ROUTE } from '../../studio/environmentStudio'
-import { useEnvironmentChatRows } from '../workspace/remoteBand/useEnvironmentChatRows'
+import { useEnvironmentChatRows } from '../workspace/otherMachines/useEnvironmentChatRows'
 import { chatSearchPlaces } from '../palette/chatSearchPlaces'
 import { paletteBackdropIsConversation } from '../palette/paletteBackdrop'
 import {

@@ -1,10 +1,8 @@
 import assert from 'node:assert/strict'
-import { seedViewOf, type SeedRecord } from '../../utils/windowViews.test-helper'
+import { farViewOf, seedViewOf, type SeedRecord } from '../../utils/windowViews.test-helper'
 
 import { JSDOM } from 'jsdom'
 import { test } from 'vitest'
-
-import { meshConversationSessionId } from '../../../../shared/tailnet-mesh'
 
 test('WorkspaceSidebar.remoteOpening', async () => {
   // A chat followed from a paired machine has the "New" divider a chat here
@@ -126,25 +124,11 @@ test('WorkspaceSidebar.remoteOpening', async () => {
 
   type SidebarProps = Parameters<typeof WorkspaceSidebar>[0]
   const noop = () => {}
-  const followed = {
-    id: 'w-followed',
-    name: 'Another chat',
-    mode: 'standard',
-    folderPath: null,
-    agents: {},
-    createdAt: Date.now() - hour,
-    remoteOrigin: {
-      connectionId: 'c1',
-      machineName: 'mac-mini',
-      workspaceId: 'rw4',
-      workspaceName: 'parser',
-      workspaceRoot: '/Users/dev/parser',
-      sessionId: meshConversationSessionId('rw4', 'agent-1'),
-    },
-  }
+  // The mac-mini's chat, open here by its address: no record stands for it.
+  const followed = farViewOf('tailnet:c1', 'rw4')
   const props = (activeWorkspaceId: string) =>
     ({
-      workspaces: [{ id: 'w1', name: 'Alpha', mode: 'standard', folderPath: '/projA' }, followed],
+      workspaces: [{ id: 'w1', name: 'Alpha', mode: 'standard', folderPath: '/projA' }],
       activeWorkspaceId,
       workspaceWindowId: 'win1',
       isDetachedWindow: false,
@@ -179,7 +163,7 @@ test('WorkspaceSidebar.remoteOpening', async () => {
   // What the chat view reads: the opening of the followed chat, if any.
   const seen: Array<ReturnType<typeof useChatOpening>> = []
   function Probe() {
-    seen.push(useChatOpening('w-followed'))
+    seen.push(useChatOpening(followed.key))
     return null
   }
 
@@ -197,7 +181,10 @@ test('WorkspaceSidebar.remoteOpening', async () => {
     act(() => {
       useWorkspaceStore.setState({
         workspaces: props(activeWorkspaceId).workspaces,
-        chatViews: (props(activeWorkspaceId).workspaces as SeedRecord[]).map((record) => seedViewOf(record)),
+        chatViews: [
+          ...(props(activeWorkspaceId).workspaces as SeedRecord[]).map((record) => seedViewOf(record)),
+          followed,
+        ],
       } as never)
       serveWindowChats(window.api, props(activeWorkspaceId).workspaces)
       root.render(
@@ -214,7 +201,7 @@ test('WorkspaceSidebar.remoteOpening', async () => {
     await settle()
     assert.equal(seen.at(-1), null, 'a chat not in front has no opening')
 
-    render('w-followed')
+    render(followed.key)
     await settle()
     const opening = seen.at(-1)
     assert.ok(opening, 'the followed chat in front has an opening')

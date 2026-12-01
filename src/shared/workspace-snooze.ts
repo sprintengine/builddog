@@ -59,16 +59,12 @@ export function isSnoozedWorkspace(workspace: Pick<Workspace, 'snoozedUntil' | '
  * the agent processes, and an agent working in the background does not come
  * back on the wake.
  *
- * The two that may not are the two with nowhere to sleep. A settled row is
+ * The one that may not is the one with nowhere to sleep. A settled row is
  * already out of the list, so a snooze underneath it would do nothing visible
- * and then expire into a Woke mark on a row nobody woke. A row born on a paired
- * machine lives in the Remote band, which has no shelves — the same rule Settle
- * follows for the same reason.
+ * and then expire into a Woke mark on a row nobody woke.
  */
-export function canSnoozeWorkspace(workspace: Pick<Workspace, 'settledAt' | 'remoteOrigin'>): boolean {
-  if (typeof workspace.settledAt === 'number') return false
-  if (workspace.remoteOrigin) return false
-  return true
+export function canSnoozeWorkspace(workspace: Pick<Workspace, 'settledAt'>): boolean {
+  return typeof workspace.settledAt !== 'number'
 }
 
 /**

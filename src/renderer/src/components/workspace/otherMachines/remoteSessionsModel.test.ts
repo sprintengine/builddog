@@ -10,12 +10,9 @@ import {
   chatLayersByAddress,
   environmentChatRows,
   interleaveChats,
-  isEnvironmentRecord,
   openSpecOfConversation,
-  remoteConversationTitle,
   remoteHighlightAfter,
   remoteLinkStateOf,
-  remoteOriginChatWorkspaceId,
   remotePaneTabLabel,
   remoteRowActivity,
   remoteRowFinishUnseen,
@@ -224,15 +221,9 @@ test('a pairing that may only follow a machine’s chats offers no Settle and no
 })
 
 test('a chat a window here shows is drawn by the layer of its view; opening its row asks its address', () => {
-  // The views a window holds: an SSH machine's chat its copy here stands for,
-  // a paired desktop's chat no record stands for, and this computer's own.
-  const copy = { id: 'sw1', environment: { kind: 'ssh', id: 'build-box', label: 'build-box' } } as Workspace
+  // The views a window holds: an SSH machine's chat and a paired desktop's,
+  // no record standing for either, and this computer's own.
   const local = { id: 'mine' } as Workspace
-  const attached = {
-    id: 'local-9',
-    remoteOrigin: { connectionId: 'c1', workspaceId: 'seat', sessionId: 'conversation:rw1:agent-1' },
-  } as Workspace
-  assert.deepEqual([copy, attached, local].map(isEnvironmentRecord), [true, true, false])
   const view = (key: string, route: string | null, environmentId: string | null, chatId: string) => ({
     key,
     route,
@@ -244,7 +235,7 @@ test('a chat a window here shows is drawn by the layer of its view; opening its 
   const ids: Record<string, string> = { 'ssh:build-box': BOX_ID, 'tailnet:c1': MINI_ID }
   const layers = chatLayersByAddress(
     {
-      workspaces: [copy, local],
+      workspaces: [local],
       chatViews: [
         view(`${BOX_ID}:sw1`, 'ssh:build-box', BOX_ID, 'sw1'),
         view(`${MINI_ID}:rw1`, 'tailnet:c1', MINI_ID, 'rw1'),
@@ -256,7 +247,7 @@ test('a chat a window here shows is drawn by the layer of its view; opening its 
   assert.deepEqual(
     [...layers],
     [
-      [`${BOX_ID}:sw1`, 'sw1'],
+      [`${BOX_ID}:sw1`, `${BOX_ID}:sw1`],
       [`${MINI_ID}:rw1`, `${MINI_ID}:rw1`],
     ],
   )
@@ -269,7 +260,7 @@ test('a chat a window here shows is drawn by the layer of its view; opening its 
   )
   const byChat = new Map(listed.map((row) => [row.workspaceId, row]))
   assert.equal(byChat.get('rw1')!.layerId, `${MINI_ID}:rw1`)
-  assert.equal(byChat.get('sw1')!.layerId, 'sw1')
+  assert.equal(byChat.get('sw1')!.layerId, `${BOX_ID}:sw1`)
   assert.equal(byChat.get('sw2')!.layerId, null)
   const spec = openSpecOfConversation(byChat.get('sw2')!)
   assert.deepEqual(
@@ -356,7 +347,7 @@ test('the helpers a record of another environment’s chat still reads', () => {
   assert.equal(remotePaneTabLabel(' · mac-mini', 'mac-mini'), ' · mac-mini', 'never down to nothing')
   assert.equal(remotePaneTabLabel('Aidan Darcy · mac-mini', undefined), 'Aidan Darcy · mac-mini')
 
-  // ── remoteWorkspaceName / remoteConversationTitle ────────────────────────
+  // ── remoteWorkspaceName ──────────────────────────────────────────────────
   // The CHAT's name, never the agent's (owner, 2026-09-13).
   assert.equal(remoteWorkspaceName('Tara Boyle', 'sprintengine'), 'sprintengine')
   assert.equal(
@@ -366,49 +357,7 @@ test('the helpers a record of another environment’s chat still reads', () => {
   )
   assert.equal(remoteWorkspaceName('Tara Boyle', null), 'Tara Boyle')
 
-  const titled = (name: string, workspaceName: string | undefined) =>
-    remoteConversationTitle({ name, remoteOrigin: workspaceName === undefined ? null : ({ workspaceName } as never) })
-  assert.equal(
-    titled('Tara Boyle · sprintengine', 'sprintengine'),
-    'sprintengine',
-    'a row stored under the old rule is rescued',
-  )
-  assert.equal(titled('sprintengine', 'sprintengine'), 'sprintengine', 'a row already named for its chat is left alone')
-  assert.equal(titled('Ship the release', 'sprintengine'), 'Ship the release', 'a name a person chose is theirs')
-  const listedAs = (name: string, workspaceName: string, listed: string) =>
-    remoteConversationTitle({ name, remoteOrigin: { workspaceName } as never }, listed)
-  assert.equal(
-    listedAs('New chat', 'New chat', 'Fix the release script'),
-    'Fix the release script',
-    'a row still named as it was born follows the title its machine gives the chat',
-  )
-  assert.equal(
-    listedAs('Ship the release', 'New chat', 'Fix the release script'),
-    'Ship the release',
-    'a row renamed here keeps the name',
-  )
-  assert.equal(
-    titled(' · sprintengine', 'sprintengine'),
-    ' · sprintengine',
-    'no agent in front of it: not the old rule, not rewritten',
-  )
-  assert.equal(
-    titled('Tara Boyle · sprintengine', undefined),
-    'Tara Boyle · sprintengine',
-    'a local row is never touched',
-  )
-  assert.equal(titled('Tara Boyle', ''), 'Tara Boyle', 'a remote that never named its chat leaves the name as it is')
-
   console.log('remote sessions model tests passed')
-})
-
-test('a remote-born row names its chat by the session it was stamped with', () => {
-  assert.equal(
-    remoteOriginChatWorkspaceId({ workspaceId: 'seat', sessionId: 'conversation:new-chat:agent-9' }),
-    'new-chat',
-  )
-  assert.equal(remoteOriginChatWorkspaceId({ workspaceId: 'ws:1', sessionId: 'conversation:ws:1:agent-9' }), 'ws:1')
-  assert.equal(remoteOriginChatWorkspaceId({ workspaceId: 'seat' }), 'seat', 'a row born before the stamp')
 })
 
 test('what of its chats a machine takes from here is read off its Studio’s welcome', () => {
@@ -456,11 +405,6 @@ test("this computer's list leaves out the records it keeps of other environments
   ]
   assert.deepEqual(
     rows(active, { layers }).map((row) => row.workspaceId),
-    ['w1'],
-  )
-  // An attached record no window holds a view of is left out all the same.
-  assert.deepEqual(
-    rows(active, { layers: new Map(), elsewhereRecords: ['ws-attached'] }).map((row) => row.workspaceId),
     ['w1'],
   )
 })

@@ -1,11 +1,9 @@
 import { useSyncExternalStore } from 'react'
 
 import type { StudioClient } from '../../../../../../packages/client-runtime/src/public'
-import { formatEnvironmentRoute } from '../../../../../../packages/studio-protocol/src/environment'
 import { environmentChatSourceFor, type EnvironmentChatSource } from '../../../studio/environmentChats'
 import type { EnvironmentTarget } from '../../../studio/environmentStudio'
 import { routeStudioClient } from '../../../../../shared/machine-studio-client'
-import type { WorkspaceEnvironmentRef } from '../../../../../shared/workspace'
 import {
   localConversationTransport,
   studioConversationTransport,
@@ -25,16 +23,6 @@ import { createStudioChatServices, createStudioConversationParts } from './studi
 // computer spells it (`ssh://<id>/…`, `\\wsl.localhost\<distro>\…`, or a
 // drive the distribution mounts); its client respells at the edge
 // (`machine-studio-client.ts`).
-
-/** The environment a chat's record says it is on, as the route the window reaches it by; null for this machine's. */
-export function environmentTargetOf(ref: WorkspaceEnvironmentRef | null | undefined): EnvironmentTarget | null {
-  if (!ref) return null
-  const route =
-    ref.kind === 'wsl'
-      ? formatEnvironmentRoute({ kind: 'wsl', distro: ref.id })
-      : formatEnvironmentRoute({ kind: 'ssh', machine: ref.id })
-  return { route, name: ref.label }
-}
 
 /** The client the window's callers read, its paths spelled as this computer spells them on a route that needs it. */
 export function windowClientOfRoute(client: StudioClient, route: string): StudioClient {
@@ -91,17 +79,10 @@ export function useEnvironmentConversationTransport(target: EnvironmentTarget | 
   return target && route ? environmentConversationTransport(target) : null
 }
 
-/** The transport of the chat a record names: its environment's, or this window's own Studio's. */
-export function conversationTransportOfRecord(ref: WorkspaceEnvironmentRef | null | undefined): ConversationTransport {
-  const target = environmentTargetOf(ref)
-  return target ? environmentConversationTransport(target) : localConversationTransport
-}
-
 /**
  * The transport of the chat a key names, read off its folder alone, for a
  * caller that has no record (an aux window): an SSH machine's chat keeps its
- * folder spelled `ssh://<id>/…` here, a WSL distribution's by its share. (A
- * distribution's chat in a Windows drive folder is told only by its record.)
+ * folder spelled `ssh://<id>/…` here, a WSL distribution's by its share.
  */
 export function conversationTransportOfKey(key: { workspaceRoot: string }): ConversationTransport {
   const route = machineRouteOfPath(key.workspaceRoot)

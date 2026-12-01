@@ -13,7 +13,7 @@ import type { Workspace, WorkspaceId, WorkspaceWindowId } from '../../../../shar
 import type { ModuleCommandContext } from '../../commands/types'
 import type { CommandAvailabilityContext } from '../../commands/availability'
 import type { PaletteScope } from '../commandPaletteSearch'
-import type { RemoteSessionOpenSpec } from '../workspace/remoteBand/remoteSessionsModel'
+import type { RemoteSessionOpenSpec } from '../workspace/otherMachines/remoteSessionsModel'
 
 const fixtures = vi.hoisted(() => ({
   state: {
@@ -48,7 +48,7 @@ vi.mock('../../hooks/useTerminalSessions', () => ({
   isLiveTerminal: () => false,
 }))
 // Other environments' chats, as their environments list them.
-vi.mock('../workspace/remoteBand/useEnvironmentChatRows', () => ({
+vi.mock('../workspace/otherMachines/useEnvironmentChatRows', () => ({
   useEnvironmentChatRows: () => fixtures.environmentRows,
 }))
 vi.mock('../workspace/useConversationPullRequests', () => ({

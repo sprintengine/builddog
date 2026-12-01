@@ -78,7 +78,7 @@ export function remoteLastKnownWords(
   machineName: string,
   now: number,
 ): RemoteLastKnownWords {
-  const words = copy.workspace.remoteBand.remoteListFreshness
+  const words = copy.workspace.otherMachines.remoteListFreshness
   const age = lastKnown.since !== null ? formatRelativeMs(lastKnown.since, now) : ''
   const read = lastKnown.since !== null ? words.readAt(formatRelativeMsAgo(lastKnown.since, now)) : words.readEarlier
   const said = (headline: string, text: string, pairAgain: boolean, sentence: string): RemoteLastKnownWords => ({

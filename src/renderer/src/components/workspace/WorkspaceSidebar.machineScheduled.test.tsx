@@ -166,17 +166,8 @@ test('WorkspaceSidebar.machineScheduled', async () => {
   useWorkspaceStore.setState({ chatListView: 'projects' })
   type SidebarProps = Parameters<typeof WorkspaceSidebar>[0]
   type Workspace = SidebarProps['workspaces'][number]
-  // A chat on the machine: the window follows the machine's chats for it.
-  const workspaces = [
-    {
-      id: 'w-box',
-      name: 'On the box',
-      mode: 'standard',
-      folderPath: 'ssh://m1/home/dev/proj',
-      environment: { kind: 'ssh', id: 'm1', label: 'dev@build-box' },
-      createdAt,
-    } as unknown as Workspace,
-  ]
+  // The window follows the machine's chats; no record here stands for them.
+  const workspaces: Workspace[] = []
   followEnvironmentChats([{ route: 'ssh:m1', name: 'dev@build-box' }])
 
   const noop = () => {}
@@ -405,23 +396,11 @@ test('WorkspaceSidebar.machineScheduled', async () => {
       'and its schedules are listed from that read',
     )
 
-    // The box's chat is its row by address, not the copy's; New chat in
-    // project opens in the copy's folder there, as the copy's own row did.
+    // The box's chat is its row by address.
     const chatRow = [...container.querySelectorAll<HTMLElement>('[data-remote-conversation]')].find((candidate) =>
       (candidate.textContent ?? '').includes('On the box'),
     )
     assert.ok(chatRow, 'the box’s chat is a row')
-    act(() => {
-      chatRow.dispatchEvent(new dom.window.MouseEvent('contextmenu', { bubbles: true, clientX: 10, clientY: 10 }))
-    })
-    const newChat = [...dom.window.document.querySelectorAll<HTMLElement>('[role="menu"] [role^="menuitem"]')].find(
-      (item) => (item.textContent ?? '').trim().startsWith('New chat in project'),
-    )
-    assert.ok(newChat, 'its menu offers New chat in project')
-    act(() => {
-      newChat.click()
-    })
-    assert.deepEqual(newChatFolders, ['ssh://m1/home/dev/proj'])
   } finally {
     act(() => {
       root.unmount()

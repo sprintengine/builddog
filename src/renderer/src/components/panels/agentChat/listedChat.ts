@@ -32,7 +32,7 @@ import type { CliRuntimeOption } from '../../ui/CliModelPicker'
 import {
   publishRemoteConversationList,
   useRemoteConversationFactsOf,
-} from '../../workspace/remoteBand/remoteConversationFacts'
+} from '../../workspace/otherMachines/remoteConversationFacts'
 import { remoteFileCountsOf } from '../../workspace/terminalLines'
 import {
   environmentChatSourceFor,

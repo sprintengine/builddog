@@ -5080,8 +5080,6 @@ export const en = {
     },
     // src/renderer/src/utils/settledChatDeletion.ts
     settledChatDeletion: {
-      removeFromThisComputer: (title: unknown) => `Remove “${title}” from this computer?`,
-      remove: 'Remove',
       delete: (title: unknown) => `Delete “${title}”?`,
       delete2: 'Delete',
       deleteSettledChats: (length: unknown) => `Delete ${length} settled chats?`,
@@ -6455,8 +6453,8 @@ export const en = {
       stopWatchingPullRequest: (number: unknown) => `Stop watching pull request ${number}`,
       allPullRequestsInThis2: (length: unknown) => `All pull requests in this chat, ${length}, and Stop watching`,
     },
-    remoteBand: {
-      // src/renderer/src/components/workspace/remoteBand/remoteSessionsModel.ts
+    otherMachines: {
+      // src/renderer/src/components/workspace/otherMachines/remoteSessionsModel.ts
       remoteSessionsModel: {
         running: 'Running',
         needsApproval: 'Needs approval',
@@ -6464,7 +6462,7 @@ export const en = {
         done: 'Done',
         conversation: 'Conversation',
       },
-      // src/renderer/src/components/workspace/remoteBand/remoteListFreshness.ts
+      // src/renderer/src/components/workspace/otherMachines/remoteListFreshness.ts
       remoteListFreshness: {
         signedOut: 'Signed out',
         notConnected: 'Not connected',
@@ -6916,7 +6914,6 @@ export const en = {
       isStillWorking: (name: unknown) => `${name} is still working`,
       itCanBeSettledOnce: 'It can be settled once its agents finish.',
       wasNotRenamed: (name: unknown) => `${name} was not renamed`,
-      chatsFromAPairedMachine: 'Chats from a paired machine are named there.',
       thereSNothingInIt: "There's nothing in it to name it from yet.",
       wasNotRenamed2: (before: unknown) => `${before} was not renamed`,
       agentNotMoved: 'Agent not moved',

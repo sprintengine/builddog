@@ -188,9 +188,7 @@ export function formerRecordLayout(
  * pending send, a chat's view memory) belongs now: a paired chat's tab (in the
  * record attached for it, or in any other) is that machine's chat, under the
  * agent id the tab names, which is the id the old key filed it by; else the
- * chat the record names (`chatTargetOfRecord`): this computer's, or an SSH
- * machine's or WSL distribution's copy under its own id there, or the paired
- * chat an attached record was made for.
+ * chat the record names (`chatTargetOfRecord`): this computer's.
  *
  * A record format 10 let go of (`converted`) is the chat it stood for, where
  * that chat went: another machine's under its id there (moved once that
@@ -201,7 +199,7 @@ export function formerRecordLayout(
  * nothing files a chat by its record any more.
  */
 export function recordChatAddressOf(
-  workspaces: readonly Pick<Workspace, 'id' | 'environment' | 'remoteOrigin'>[],
+  workspaces: readonly Pick<Workspace, 'id'>[],
   ids: WindowEnvironmentIds,
   // The layout of the record's chat's view (`windowChatViews.ts`), where its paired tabs are.
   layoutOf: (recordId: string) => unknown,

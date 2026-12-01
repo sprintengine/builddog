@@ -110,12 +110,6 @@ const RENDERED_FIELD_CHANGES: { [K in keyof Workspace]?: Workspace[K] } = {
   mode: 'weather-deck',
   folderPath: '/Users/dev/other',
   folderMissing: true,
-  remoteOrigin: {
-    connectionId: 'conn-1',
-    machineName: 'mac-mini',
-    workspaceId: 'remote-ws',
-    workspaceName: 'Remote chat',
-  } as Workspace['remoteOrigin'],
   hostId: 'wsl:Ubuntu',
   worktree: { branch: 'feature/row' },
   templateId: 'template-2',

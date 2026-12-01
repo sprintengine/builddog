@@ -547,9 +547,8 @@ export function newChatInheritedScope(
 
 /**
  * The paired machine's project a plain New chat opens on, when the open chat
- * runs on one. That chat's row here has no folder — its project is a folder on
- * the other machine, kept in `remoteOrigin` — so `newChatInheritedScope` finds
- * nothing, and the door used to open on the machine with its project unpicked.
+ * runs on one. That chat has no record here — its project is a folder on the
+ * other machine — so `newChatInheritedScope` finds nothing, and the door used to open on the machine with its project unpicked.
  * The open chat's own id seats the pick: the panel resolves it to the project
  * that chat stands in. A folder handed in on purpose, or a parked draft scoped
  * to a project here, is a local choice and wins.

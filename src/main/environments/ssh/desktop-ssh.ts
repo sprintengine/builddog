@@ -13,7 +13,6 @@ import { detectAgentCliAvailability } from '../../cli-availability'
 import { listPluginRegistryEntries } from '../../plugin-registry-instance'
 import { channelForVersion } from '../../update-channel-store'
 import { readStudioEnv } from '../../../shared/studio-env'
-import type { WorkspaceEnvironmentRef } from '../../../shared/workspace'
 import type { ShellServerLink } from '../../server-supervisor/remote-core'
 import { splicePort } from '../../../server/ipc/port-duplex'
 import { SERVER_EVENTS, SHELL_METHODS } from '../../../server/desktop/server-methods'
@@ -38,8 +37,6 @@ export function createDesktopSsh(deps: {
   version: string
   /** The desktop's server, when it runs as a process of its own: its chats on SSH machines go through ports. */
   server?: ShellServerLink | null
-  /** The SSH machine a workspace is on, from main's registry. */
-  workspaceEnvironment(workspaceId: string): WorkspaceEnvironmentRef | null
 }): DesktopSsh {
   // The first containers kept a sealed agent token and per-request receipts
   // here (one nightly only); neither is read any more, so neither is kept.
@@ -102,12 +99,9 @@ export function createDesktopSsh(deps: {
   // partition, behind an authenticated proxy on loopback that sends their
   // traffic through the machine (phase 8 spec, 6.8; decisions R75, R76).
   const panePartitions: PanePartitions = new PanePartitions({
-    machineOf: (workspaceId) => {
-      const environment = deps.workspaceEnvironment(workspaceId)
-      return environment?.kind === 'ssh' && sshEnvironments.get(environment.id)
-        ? { id: environment.id, label: sshEnvironments.get(environment.id)?.label ?? environment.label }
-        : null
-    },
+    // No chat record here is on an SSH machine (format 10 deleted the copies
+    // of those chats), so a tab is never asked for by one.
+    machineOf: () => null,
     environmentIdOf: (id) => sshEnvironments.get(id)?.environmentId ?? null,
     traffic: (id) => sshEnvironments.get(id)?.settings.paneTraffic ?? 'off',
     current: (id) => sshEnvironments.connection(id),

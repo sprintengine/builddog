@@ -391,36 +391,3 @@ test('a pool slot goes back to the pool, and one with changes is held there for 
     ['returned', 'kept'],
   )
 })
-
-test("a paired machine's chat loses this computer's record and nothing else", async () => {
-  const touched: string[] = []
-  const untouchable: SettledChatWorktreeOps = {
-    isPoolSlot: async () => (touched.push('pool'), false),
-    exists: async () => (touched.push('exists'), true),
-    inspect: async () => (touched.push('inspect'), null),
-    releaseSlot: async () => (touched.push('release'), { result: 'returned' }),
-    removeWorktree: async () => (touched.push('remove'), { ok: true }),
-  }
-  const remote = settled('remote', {
-    folderPath: '/Users/dev/app',
-    worktree: { branch: 'agent/remote' },
-    remoteOrigin: {
-      connectionId: 'c1',
-      machineName: 'mac-mini',
-      workspaceId: 'remote-w',
-      workspaceName: 'Fix the login banner',
-      workspaceRoot: '/Users/dev/app',
-    },
-  })
-  const { deletion, calls, records } = harness([remote], { worktrees: untouchable })
-
-  const [plan] = await deletion.plan(['remote'])
-  assert.deepEqual(plan, { workspaceId: 'remote', remoteMachine: 'mac-mini', worktrees: [] })
-
-  const [outcome] = await deletion.delete(['remote'])
-  assert.deepEqual(outcome, { workspaceId: 'remote', ok: true, worktrees: [] })
-  assert.deepEqual(records, [])
-  assert.deepEqual(calls.transcripts, [], 'its history is on mac-mini')
-  assert.deepEqual(calls.folders, [])
-  assert.deepEqual(touched, [], 'its worktree is on mac-mini')
-})

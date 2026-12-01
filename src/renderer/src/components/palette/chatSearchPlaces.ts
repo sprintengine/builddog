@@ -5,12 +5,12 @@ import { windowStudioClient } from '../../studio/windowStudioClient'
 import { WINDOW_STUDIO_ROUTE } from '../../studio/environmentStudio'
 import { openConversationMatch, requestConversationJump } from '../../utils/conversationHistoryNavigation'
 import { workspaceSwitchRowId } from '../commandPaletteSearch'
-import { environmentChatSourceViews, environmentChatsNow } from '../workspace/remoteBand/environmentChatsNow'
+import { environmentChatSourceViews, environmentChatsNow } from '../workspace/otherMachines/environmentChatsNow'
 import {
   environmentChatKey,
   openSpecOfConversation,
   type RemoteSessionOpenSpec,
-} from '../workspace/remoteBand/remoteSessionsModel'
+} from '../workspace/otherMachines/remoteSessionsModel'
 import type { ChatSearchPlace } from './conversationHistoryProvider'
 
 // The environments whose chats the palette searches (design-environments

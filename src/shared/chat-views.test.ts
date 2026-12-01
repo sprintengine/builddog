@@ -3,7 +3,6 @@ import { test } from 'vitest'
 
 import {
   chatTargetOfRecord,
-  chatViewKeyOf,
   splitRecordArrangement,
   viewIsOfRecord,
   viewOfRecord,
@@ -42,8 +41,15 @@ function record(id: string, extra: Partial<Workspace> = {}): Workspace {
   } as Workspace
 }
 
-const attached = (id: string, chatId: string) =>
-  record(id, { remoteOrigin: { connectionId: 'desk-b', machineName: 'build-box', workspaceId: chatId } as never })
+/** A view of desk-b's chat, opened by its address: placed once its route has answered, else waiting. */
+const farView = (chatId: string, environmentId: string | null = null): ChatView => ({
+  key: environmentId ? `${environmentId}:${chatId}` : waitingChatViewKey('tailnet:desk-b', chatId),
+  chatId,
+  route: 'tailnet:desk-b',
+  environmentId,
+  layoutModel: LAYOUT,
+  layoutEditedAt: 5,
+})
 
 function state(records: Workspace[], views: ChatView[]): WorkspaceSyncState {
   return {
@@ -92,74 +98,23 @@ function place(from: WorkspaceSyncState): WorkspaceSyncState {
   })
 }
 
-test('a record’s view is at the address the pane read: this Studio’s, a paired chat’s, or waiting', () => {
+test('a record’s view is at this Studio’s address', () => {
   assert.deepEqual(chatTargetOfRecord(record('ws-1')), { route: null, chatId: 'ws-1' })
-  assert.deepEqual(chatTargetOfRecord(attached('ws-2', 'chat-9')), { route: 'tailnet:desk-b', chatId: 'chat-9' })
   assert.equal(viewOfRecord(record('ws-1'), { layoutModel: LAYOUT }, 5, addressing()).key, `${OWN}:ws-1`)
-  const known = viewOfRecord(
-    attached('ws-2', 'chat-9'),
-    { layoutModel: LAYOUT },
-    5,
-    addressing({ 'tailnet:desk-b': DESK_B }),
-  )
-  assert.equal(known.key, `${DESK_B}:chat-9`)
-  const waiting = viewOfRecord(attached('ws-2', 'chat-9'), { layoutModel: LAYOUT }, 5, addressing())
-  assert.equal(waiting.key, waitingChatViewKey('tailnet:desk-b', 'chat-9'))
-  assert.equal(waiting.environmentId, null)
 })
 
-test('a chat whose route does not read is never this Studio’s: it waits under its route’s own text', () => {
-  const unreadable = record('ws-5', {
-    remoteOrigin: { connectionId: 'has space', machineName: 'desk-d', workspaceId: 'ws-6' } as never,
-  })
-  assert.deepEqual(chatTargetOfRecord(unreadable), { route: 'tailnet:has space', chatId: 'ws-6' })
-  const view = viewOfRecord(unreadable, { layoutModel: LAYOUT }, 5, addressing())
-  assert.equal(view.key, waitingChatViewKey('tailnet:has space', 'ws-6'))
-  assert.equal(view.key, chatViewKeyOf(view), 'its key is the one its body says')
-  // A local chat of the same id is not that chat.
-  assert.equal(viewIsOfRecord(view, record('ws-6')), false)
-  const held = state([unreadable], [view])
+test('another machine’s chat is never a record’s of the same id, placed or waiting', () => {
+  const known = addressing({ 'tailnet:desk-b': DESK_B })
+  for (const view of [farView('chat-9', DESK_B), farView('chat-9')]) {
+    assert.equal(viewIsOfRecord(view, record('chat-9'), known), false)
+    assert.equal(viewIsOfRecord(view, record('chat-9')), false)
+  }
+  const held = state([record('chat-9')], [farView('chat-9', DESK_B)])
   assert.deepEqual(ownChatIdsHeld(held), [])
   assert.deepEqual([...shownWorkspaceIds(held)], [])
   // Nor is a view with no route that has no address of this Studio's.
-  const unplaced = { ...view, route: null, key: waitingChatViewKey(null, 'ws-6') }
-  assert.deepEqual(ownChatIdsHeld(state([unreadable], [unplaced])), [])
-})
-
-test('a placed view is every record’s whose route answered as its environment, with its chat', () => {
-  const copy = record('chat-9', { environment: { kind: 'ssh', id: 'box1', label: 'build-box' } as never })
-  const view = viewOfRecord(
-    attached('ws-2', 'chat-9'),
-    { layoutModel: LAYOUT },
-    5,
-    addressing({ 'tailnet:desk-b': DESK_B }),
-  )
-  const both = addressing({ 'tailnet:desk-b': DESK_B, 'ssh:box1': DESK_B })
-  assert.equal(viewIsOfRecord(view, copy, both), true, 'the SSH copy names the same address')
-  assert.equal(
-    viewIsOfRecord(view, copy, addressing({ 'tailnet:desk-b': DESK_B })),
-    false,
-    'not before its route answers',
-  )
-  assert.equal(viewIsOfRecord(view, record('chat-9'), both), false, 'this Studio’s chat of that id is another chat')
-})
-
-test('a placed view is matched by address once the record’s route has answered, never by route alone', () => {
-  const view = viewOfRecord(
-    attached('ws-2', 'chat-9'),
-    { layoutModel: LAYOUT },
-    5,
-    addressing({ 'tailnet:desk-b': DESK_B }),
-  )
-  const OTHER = 'env-other-000000000000001'
-  // The saved route now answers as another machine: its chat-9 is another chat.
-  assert.equal(viewIsOfRecord(view, attached('ws-2', 'chat-9'), addressing({ 'tailnet:desk-b': OTHER })), false)
-  // While the route has not answered, or with no addressing, the route still tells.
-  assert.equal(viewIsOfRecord(view, attached('ws-2', 'chat-9'), addressing()), true)
-  assert.equal(viewIsOfRecord(view, attached('ws-2', 'chat-9')), true)
-  // A waiting view is by route.
-  const waiting = viewOfRecord(attached('ws-3', 'chat-8'), { layoutModel: LAYOUT }, 5, addressing())
-  assert.equal(viewIsOfRecord(waiting, attached('ws-3', 'chat-8'), addressing({ 'tailnet:desk-b': OTHER })), true)
+  const unplaced = { ...farView('ws-6'), route: null, key: waitingChatViewKey(null, 'ws-6') }
+  assert.deepEqual(ownChatIdsHeld(state([], [unplaced])), [])
 })
 
 test('a body’s arrangement is taken out of the record, its stamp with it', () => {
@@ -177,10 +132,10 @@ test('a body’s arrangement is taken out of the record, its stamp with it', () 
 })
 
 test('placing a route re-keys its waiting views in their window place, once; a taken address merges', () => {
-  const waitingView = viewOfRecord(attached('ws-2', 'chat-9'), { layoutModel: LAYOUT }, 5, addressing())
-  const twin = viewOfRecord(attached('ws-3', 'chat-8'), { layoutModel: LAYOUT }, 5, addressing())
+  const waitingView = farView('chat-9')
+  const twin = farView('chat-8')
   const own = viewOfRecord(record('ws-1'), { layoutModel: LAYOUT }, 5, addressing())
-  let next = state([record('ws-1'), attached('ws-2', 'chat-9'), attached('ws-3', 'chat-8')], [own, waitingView, twin])
+  let next = state([record('ws-1')], [own, waitingView, twin])
   next = place(next)
   assert.deepEqual(next.workspaceWindows[0]!.chats, [own.key, `${DESK_B}:chat-9`, `${DESK_B}:chat-8`])
   assert.equal(next.workspaceWindows[0]!.activeChat, `${DESK_B}:chat-8`)
@@ -188,9 +143,9 @@ test('placing a route re-keys its waiting views in their window place, once; a t
   const again = place(next)
   assert.deepEqual(again.chatViews, next.chatViews, 'nothing waits the second time')
 
-  // A second record of a chat already placed: the waiting view is the second tab onto it, and goes.
+  // A chat already placed: its waiting view is the second tab onto it, and goes.
   const placed = { ...waitingView, key: `${DESK_B}:chat-9`, environmentId: DESK_B }
-  let merged = state([attached('ws-2', 'chat-9'), attached('ws-4', 'chat-9')], [placed, { ...waitingView }])
+  let merged = state([], [placed, { ...waitingView }])
   merged = place(merged)
   assert.deepEqual(
     merged.chatViews.map((view) => view.key),
@@ -215,7 +170,7 @@ test('placing a route re-keys its waiting views in their window place, once; a t
   const laidOut = { ...LAYOUT, global: { tabEnableClose: false } } as ChatView['layoutModel']
   const waitingLaidOut = { ...waitingView, layoutModel: laidOut, paneState: { tabs: [] } as never }
   const twoWindows = (placedFocus: number, waitingFocus: number): WorkspaceSyncState => ({
-    ...state([attached('ws-2', 'chat-9'), attached('ws-4', 'chat-9'), record('ws-1')], [placed, waitingLaidOut, own]),
+    ...state([record('ws-1')], [placed, waitingLaidOut, own]),
     workspaceWindows: [
       window('primary', [own.key, placed.key], placed.key, placedFocus),
       window('w2', [waitingView.key], waitingView.key, waitingFocus),
@@ -244,7 +199,7 @@ test('placing a route re-keys its waiting views in their window place, once; a t
 })
 
 test('a window applies the registry’s placement as it is, and never ranks two views itself', () => {
-  const waitingView = viewOfRecord(attached('ws-2', 'chat-9'), { layoutModel: LAYOUT }, 5, addressing())
+  const waitingView = farView('chat-9')
   const placed = { ...waitingView, key: `${DESK_B}:chat-9`, environmentId: DESK_B }
   const laidOut = { ...LAYOUT, global: { tabEnableClose: false } } as ChatView['layoutModel']
   const window = (id: string, chats: string[], lastFocusedAt: number) => ({
@@ -259,10 +214,7 @@ test('a window applies the registry’s placement as it is, and never ranks two 
     lastFocusedAt,
   })
   const withFocus = (placedFocus: number, waitingFocus: number): WorkspaceSyncState => ({
-    ...state(
-      [attached('ws-2', 'chat-9'), attached('ws-4', 'chat-9')],
-      [placed, { ...waitingView, layoutModel: laidOut }],
-    ),
+    ...state([], [placed, { ...waitingView, layoutModel: laidOut }]),
     workspaceWindows: [window('primary', [placed.key], placedFocus), window('w2', [waitingView.key], waitingFocus)],
   })
   // Main last saw the waiting view's window in front; this window's own copy says the other.
@@ -282,30 +234,19 @@ test('a window applies the registry’s placement as it is, and never ranks two 
   assert.deepEqual(here.chatViews.find((view) => view.key === placed.key)?.layoutModel, laidOut)
 })
 
-test('forgetting a machine clears its views; a removed record takes its view unless another record holds the chat', () => {
+test('forgetting a machine clears its views; a removed record takes its view', () => {
   const own = viewOfRecord(record('ws-1'), { layoutModel: LAYOUT }, 5, addressing())
-  const paired = viewOfRecord(
-    attached('ws-2', 'chat-9'),
-    { layoutModel: LAYOUT },
-    5,
-    addressing({ 'tailnet:desk-b': DESK_B }),
-  )
-  const base = state([record('ws-1'), attached('ws-2', 'chat-9'), attached('ws-3', 'chat-9')], [own, paired])
+  const paired = farView('chat-9', DESK_B)
+  const base = state([record('ws-1')], [own, paired])
   const forgotten = apply(base, 'chat_view.forgotten', { route: 'tailnet:desk-b' })
   assert.deepEqual(forgotten.workspaceWindows[0]!.chats, [own.key])
   assert.equal(forgotten.activeChat, own.key)
 
-  const oneGone = apply(base, 'workspace.removed', { workspaceId: 'ws-2', removedAt: 10, droppedChats: [] })
-  assert.deepEqual(oneGone.workspaceWindows[0]!.chats, [own.key, paired.key], 'ws-3 still stands for the chat')
-  const bothGone = apply(oneGone, 'workspace.removed', {
-    workspaceId: 'ws-3',
-    removedAt: 10,
-    droppedChats: [paired.key],
-  })
-  assert.deepEqual(bothGone.workspaceWindows[0]!.chats, [own.key])
+  const gone = apply(base, 'workspace.removed', { workspaceId: 'ws-1', removedAt: 10, droppedChats: [own.key] })
+  assert.deepEqual(gone.workspaceWindows[0]!.chats, [paired.key], 'another machine’s chat stays open by its address')
 })
 
-test('a create joins its window by its view; a copy made with no view joins none; a layout lands on its view', () => {
+test('a create joins its window by its view; one made with no view joins none; a layout lands on its view', () => {
   const base = state([], [])
   const view = viewOfRecord(record('ws-1'), { layoutModel: LAYOUT }, 5, addressing())
   const created = apply(base, 'workspace.created', {
@@ -318,7 +259,7 @@ test('a create joins its window by its view; a copy made with no view joins none
   assert.equal(created.activeChat, view.key)
 
   const copy = apply(created, 'workspace.created', {
-    workspace: record('ws-2', { environment: { kind: 'ssh', id: 'build-box', label: 'build-box' } }),
+    workspace: record('ws-2'),
     view: null,
     windowId: 'primary',
     insert: { kind: 'folder_head', folderPath: '/Users/dev/app' },

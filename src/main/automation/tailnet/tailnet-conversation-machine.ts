@@ -51,8 +51,6 @@ export type TailnetSelfMachine = { kind: string; color: string }
 export type ConversationMachineRecord = {
   hostId?: string | null
   folderPath?: string | null
-  environment?: { kind: 'ssh' | 'wsl'; id: string; label: string } | null
-  remoteOrigin?: { machineName: string } | null
 }
 
 export type ConversationMachineContext = {
@@ -62,13 +60,6 @@ export type ConversationMachineContext = {
   platform: string
   /** The person's kinds and colours, by machine id (`AgentLaunchSettings.machineMarks`). */
   marks: MachineMarkSettings | null | undefined
-  /**
-   * An SSH machine by its saved id: the host its SSH config resolves to (else
-   * what was typed) and the resolved port, as Settings › Machines keys its
-   * mark (`sshMachineRef`). Null when this process does not hold the SSH
-   * machines.
-   */
-  sshMachineOf?: (savedId: string) => { host: string; port?: number | null } | null
 }
 
 /** This desktop's own kind and colour, as the identity endpoint sends them. */
@@ -99,15 +90,6 @@ export function conversationHostOf(
   const marked = (ref: MachineRef, label: string): ConversationWireHost | null => {
     const identity = resolveMachineIdentity(ref, context.marks)
     return identity ? { id: identity.id, kind: identity.kind, label, color: identity.colour } : null
-  }
-  if (workspace.environment?.kind === 'ssh') {
-    const ssh = context.sshMachineOf?.(workspace.environment.id)
-    const host = ssh?.host.trim()
-    return host ? marked({ kind: 'ssh', host, port: ssh?.port ?? null }, workspace.environment.label || host) : null
-  }
-  if (workspace.remoteOrigin?.machineName) {
-    const name = workspace.remoteOrigin.machineName
-    return marked({ kind: 'paired', name }, name)
   }
   if (context.platform === 'win32') {
     const hostId = workspaceHostIdOf(workspace)

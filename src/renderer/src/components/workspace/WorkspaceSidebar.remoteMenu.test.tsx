@@ -3,8 +3,6 @@ import assert from 'node:assert/strict'
 import { JSDOM } from 'jsdom'
 import { test } from 'vitest'
 
-import { meshConversationSessionId } from '../../../../shared/tailnet-mesh'
-
 test('WorkspaceSidebar.remoteMenu', async () => {
   // A chat on a paired machine that no window here has open offers the menu
   // a local chat does (owner report 2026-10-21: "There should effectively be
@@ -158,26 +156,7 @@ test('WorkspaceSidebar.remoteMenu', async () => {
     const noop = () => {}
     const opened: unknown[] = []
     const props = {
-      workspaces: [
-        { id: 'w1', name: 'Alpha', mode: 'standard', folderPath: '/projA' },
-        // The fourth chat, opened here: a row of this desktop's following it.
-        {
-          id: 'w-followed',
-          name: 'Another chat',
-          mode: 'standard',
-          folderPath: null,
-          agents: {},
-          createdAt: Date.now() - hour,
-          remoteOrigin: {
-            connectionId: 'c1',
-            machineName: 'mac-mini',
-            workspaceId: 'rw4',
-            workspaceName: 'parser',
-            workspaceRoot: '/Users/dev/parser',
-            sessionId: meshConversationSessionId('rw4', 'agent-1'),
-          },
-        },
-      ],
+      workspaces: [{ id: 'w1', name: 'Alpha', mode: 'standard', folderPath: '/projA' }],
       activeWorkspaceId: 'w1',
       workspaceWindowId: 'win1',
       isDetachedWindow: false,
@@ -322,14 +301,13 @@ test('WorkspaceSidebar.remoteMenu', async () => {
       assert.equal((opened.at(-1) as { place: unknown }).place, 'new-window')
       assert.equal((opened.at(-1) as { spec: { chatId: string } }).spec.chatId, 'rw1')
 
-      // The chat opened here from that machine: its record here is not a row,
-      // the chat's own row is, once, and its menu's marks are the chat's
-      // there, asked of that machine.
+      // The fourth chat of that machine: its own row, once, and its menu's
+      // marks are the chat's there, asked of that machine.
       const anotherRows = [...container.querySelectorAll<HTMLElement>('[role="treeitem"]')].filter((row) =>
         (row.textContent ?? '').includes('Another chat'),
       )
       assert.equal(anotherRows.length, 1, 'the opened chat is one row')
-      assert.ok(anotherRows[0]!.hasAttribute('data-remote-conversation'), 'its address row, not the record here')
+      assert.ok(anotherRows[0]!.hasAttribute('data-remote-conversation'), 'its address row')
       const followedMenu = await openMenuOf('Another chat')
       const followedItems = itemsOf(followedMenu)
       for (const label of ['Star', 'Snooze', 'Auto-settle', 'Settle'])

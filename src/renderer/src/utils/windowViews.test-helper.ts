@@ -1,6 +1,12 @@
 import type { IJsonModel } from 'flexlayout-react'
 
-import { splitRecordArrangement, viewOfRecord, type ChatView, type ChatViewKey } from '../../../shared/chat-views'
+import {
+  splitRecordArrangement,
+  viewOfRecord,
+  waitingChatViewKey,
+  type ChatView,
+  type ChatViewKey,
+} from '../../../shared/chat-views'
 import { TEST_OWN_ENVIRONMENT_ID, testChatViewAddressing } from '../../../shared/chat-views.test-helper'
 import type {
   EditorState,
@@ -39,16 +45,28 @@ const EMPTY_LAYOUT = { global: {}, borders: [], layout: { type: 'row', children:
 export function seedViewOf(record: SeedRecord, known: Record<string, string> = {}): WindowChatView {
   const { arrangement } = splitRecordArrangement(record)
   const view: ChatView = viewOfRecord(
-    {
-      id: record.id,
-      environment: record.environment ?? null,
-      remoteOrigin: record.remoteOrigin ?? null,
-    } as Pick<Workspace, 'id' | 'environment' | 'remoteOrigin'>,
+    { id: record.id },
     { ...arrangement, layoutModel: (record.layoutModel as IJsonModel | undefined) ?? EMPTY_LAYOUT },
     1,
     testChatViewAddressing(known),
   )
   return windowChatView(view, record)
+}
+
+/**
+ * A view of another machine's chat, held by its address with no record here
+ * (its layer is its key): placed when `environmentId` is given, else waiting.
+ */
+export function farViewOf(route: string, chatId: string, environmentId: string | null = null): WindowChatView {
+  const view: ChatView = {
+    key: environmentId ? `${environmentId}:${chatId}` : waitingChatViewKey(route, chatId),
+    chatId,
+    route,
+    environmentId,
+    layoutModel: EMPTY_LAYOUT,
+    layoutEditedAt: 1,
+  }
+  return windowChatView(view)
 }
 
 /**

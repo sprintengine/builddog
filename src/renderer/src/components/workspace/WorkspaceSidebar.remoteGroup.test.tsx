@@ -156,19 +156,6 @@ test('WorkspaceSidebar.remoteGroup', async () => {
       ({ id, name, mode: 'standard', folderPath, ...extra }) as unknown
 
     const workspaces = [
-      // A chat of the Air's, opened here before its row came from the Air's
-      // list: the record is not a row; the chat's row is, under its project.
-      workspace('w0', 'Zulu', null, {
-        remoteOrigin: {
-          connectionId: 'c1',
-          machineName: 'MacBook Air',
-          workspaceId: 'rw3',
-          workspaceName: 'sprintengine',
-          workspaceRoot: '/Users/dev/sprintengine',
-          repository: SPRINTENGINE,
-        },
-        layoutModel: { layout: { type: 'row', children: [] } },
-      }),
       workspace('w1', 'Alpha', '/projA'),
       workspace('w2', 'Bravo', '/projA'),
       // A genuinely folderless local row keeps its old home.

@@ -2,7 +2,6 @@ import { useEffect } from 'react'
 
 import { formatEnvironmentRoute, parseEnvironmentRoute } from '../../../../packages/studio-protocol/src/environment'
 import { machineNameOfRoute } from '../components/panels/agentChat/paneChat'
-import { workspaceOfChatView } from '../store/windowChatViews'
 import type { ChatView } from '../../../shared/chat-views'
 import {
   WINDOW_STUDIO_TARGET,
@@ -36,9 +35,7 @@ export function windowEnvironmentTargets(state: {
     // A route that does not read (kept as its text) reaches nothing.
     const kind = parseEnvironmentRoute(view.route)?.kind
     if (!kind || kind === 'tailnet') continue
-    const record = workspaceOfChatView(state, view)
-    const name = machineNameOfRoute(view.route, record)
-    targets.set(view.route, { route: view.route, name })
+    targets.set(view.route, { route: view.route, name: machineNameOfRoute(view.route) })
   }
   return [...targets.values()]
 }

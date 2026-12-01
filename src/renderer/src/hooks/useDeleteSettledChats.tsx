@@ -39,7 +39,6 @@ async function planHere(chats: readonly SettledChatToDelete[]): Promise<Planned[
 
 const missingPlan = (workspaceId: string): SettledChatDeletionPlan => ({
   workspaceId,
-  remoteMachine: null,
   worktrees: [],
   refused: 'This chat is not here any more.',
 })
@@ -48,7 +47,7 @@ const missingPlan = (workspaceId: string): SettledChatDeletionPlan => ({
 async function planThere(chat: SettledChatToDelete, target: EnvironmentTarget): Promise<Planned> {
   const refused = (message: string): Planned => ({
     chat,
-    plan: { workspaceId: chat.key, remoteMachine: null, worktrees: [], refused: message },
+    plan: { workspaceId: chat.key, worktrees: [], refused: message },
     gone: false,
   })
   try {
@@ -58,7 +57,6 @@ async function planThere(chat: SettledChatToDelete, target: EnvironmentTarget): 
       chat,
       plan: {
         workspaceId: chat.key,
-        remoteMachine: null,
         // A worktree there is named, never pathed: its path is that machine's.
         worktrees: plan.worktrees.map((tree) => ({ ...tree, path: tree.name })),
         ...(plan.refused ? { refused: plan.refused } : {}),

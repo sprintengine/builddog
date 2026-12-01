@@ -87,8 +87,8 @@ import { ChatExportMenuItems } from './ChatExportMenuItems'
 import { mountedChatViewFor } from '../panels/agentChat/mountedChatViews'
 import type { ChatExportAction } from '../../../../shared/chat-export'
 import { ModuleContributionBoundary } from '../../modules/ModuleContributionBoundary'
-import { remotePaneTabLabel } from './remoteBand/remoteSessionsModel'
-import { listedAgentsOfChat, useListedAgentsOfChat } from './remoteBand/listedChatAgents'
+import { remotePaneTabLabel } from './otherMachines/remoteSessionsModel'
+import { listedAgentsOfChat, useListedAgentsOfChat } from './otherMachines/listedChatAgents'
 import { shortMachineName } from '../remote/machineRowModel'
 import {
   ContextMenu,
@@ -109,7 +109,7 @@ import {
   meshConversationSessionId,
   MESH_CONVERSATION_COMPONENT,
 } from '../../../../shared/tailnet-mesh'
-import { remoteConversationFactsKey, useRemoteConversationFacts } from './remoteBand/remoteConversationFacts'
+import { remoteConversationFactsKey, useRemoteConversationFacts } from './otherMachines/remoteConversationFacts'
 import { isImeKey } from '../../utils/imeKey'
 import { agentPanelChunk, AgentChatView } from '../panels/agentPanelChunks'
 import { ChatViewErrorBoundary } from '../panels/agentChat/ChatViewErrorBoundary'

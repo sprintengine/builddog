@@ -127,14 +127,13 @@ export function keepUnvisitedCompletions(input: {
  * chat is marked by). This is what survives a reload or a window hidden
  * overnight, where the transitions `deriveUnseenCompletions` watches for
  * were never seen; and what makes the green row here and on a paired machine
- * the same. The chat on screen is being looked at, and a chat followed from a
- * paired machine keeps its read state there, so neither is marked. Answers
+ * the same. The chat on screen is being looked at, so it is not marked. Answers
  * `previous` itself when the marks are the same, so a caller keeps its identity.
  *
  * `visitedAt` reads the chat's visit clock somewhere other than the record
  * handed in, for a caller whose records can be a visit behind.
  */
-export function visitClockCompletions<W extends Pick<Workspace, 'id' | 'lastVisitedAt' | 'remoteOrigin'>>(input: {
+export function visitClockCompletions<W extends Pick<Workspace, 'id' | 'lastVisitedAt'>>(input: {
   workspaces: readonly W[]
   /** When an agent in the chat last finished a turn, as far as this window knows. */
   finishedAt: (workspace: W) => number | null
@@ -145,7 +144,7 @@ export function visitClockCompletions<W extends Pick<Workspace, 'id' | 'lastVisi
 }): ReadonlySet<string> {
   const next = new Set<string>()
   for (const workspace of input.workspaces) {
-    if (workspace.id === input.onScreenWorkspaceId || workspace.remoteOrigin) continue
+    if (workspace.id === input.onScreenWorkspaceId) continue
     if (
       finishedUnseen({
         idle: input.idle(workspace.id),

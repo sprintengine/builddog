@@ -6,11 +6,10 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { StudioError } from '../../../../../../../packages/client-runtime/src/public'
 import { fakePairedStudios } from '../../../../studio/environmentStudio.double'
 import { useWorkspaceStore } from '../../../../store/workspaceStore'
-import type { Workspace } from '../../../../../../shared/workspace'
 import { CanvasTab } from '../canvas/CanvasTab'
 import { ChatPanel } from './ChatPanel'
 import { chatViewOfWorkspace } from '../../../../store/windowChatViews'
-import { windowViewsOf, type SeedRecord } from '../../../../utils/windowViews.test-helper'
+import { farViewOf, windowViewsOf } from '../../../../utils/windowViews.test-helper'
 
 // The panel's Canvases row on a chat of a paired machine: the row opens the
 // pane's Canvas tab, and that tab's picker lists the boards of the machine the
@@ -21,7 +20,9 @@ vi.mock('./useWorkspaceCheckoutFacts', () => ({
   useWorkspaceCheckoutFacts: () => ({ branch: null, changes: null }),
 }))
 
-const WS = 'ws-paired'
+// A paired desktop's chat, held here by its address: no record stands for it.
+const FAR = farViewOf('tailnet:connection', 'far-workspace')
+const WS = FAR.key
 // One of that machine's boards, as its Studio's `canvas.list` names it.
 const farBoard = (path: string) => ({
   id: null,
@@ -74,22 +75,12 @@ beforeEach(() => {
     boards: [farBoard('diagrams/flow.excalidraw'), farBoard('diagrams/plan.excalidraw')],
   }))
   fakePairedStudios(window.api, { 'canvas.list': (params) => canvasList(params) })
+  const seeded = windowViewsOf([])
   useWorkspaceStore.setState({
-    ...windowViewsOf([
-      {
-        id: WS,
-        name: 'demo-app',
-        folderPath: '',
-        agents: {},
-        remoteOrigin: {
-          connectionId: 'connection',
-          machineName: 'mac-mini',
-          workspaceId: 'far-workspace',
-          workspaceName: 'demo-app',
-          workspaceRoot: null,
-        },
-      } as unknown as Workspace,
-    ] as SeedRecord[]),
+    ...seeded,
+    chatViews: [FAR],
+    activeChat: WS,
+    workspaceWindows: seeded.workspaceWindows.map((each) => ({ ...each, chats: [WS], activeChat: WS })),
     focusedAgentByWorkspaceId: {},
   })
 })

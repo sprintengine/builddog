@@ -26,34 +26,7 @@ async function paneChatOf(workspaceId: string): Promise<PaneChat> {
   return seen!
 }
 
-const attached = {
-  id: 'attached-1',
-  name: 'Router work',
-  agents: {},
-  remoteOrigin: { connectionId: 'pair-1', machineName: 'mac-mini', workspaceId: 'far-chat' },
-} as never
-
 test("this computer's chat is its own Studio's, by its id", async () => {
   useWorkspaceStore.setState(windowViewsOf([{ id: 'own-1', name: 'Own', agents: {} }]))
   expect(await paneChatOf('own-1')).toEqual({ environment: null, chatId: 'own-1' })
-})
-
-test("a waiting view's chat is its route's, by its chat id there", async () => {
-  useWorkspaceStore.setState(windowViewsOf([attached]))
-  expect(useWorkspaceStore.getState().chatViews[0]?.key).toBe('waiting:tailnet:pair-1|far-chat')
-  expect(await paneChatOf('attached-1')).toEqual({
-    environment: { route: 'tailnet:pair-1', name: 'mac-mini' },
-    chatId: 'far-chat',
-    listed: {},
-  })
-})
-
-test('a placed view reads the same chat at its address', async () => {
-  useWorkspaceStore.setState(windowViewsOf([attached], { known: { 'tailnet:pair-1': 'env-desk-b-000000000001' } }))
-  expect(useWorkspaceStore.getState().chatViews[0]?.key).toBe('env-desk-b-000000000001:far-chat')
-  expect(await paneChatOf('attached-1')).toEqual({
-    environment: { route: 'tailnet:pair-1', name: 'mac-mini' },
-    chatId: 'far-chat',
-    listed: {},
-  })
 })
