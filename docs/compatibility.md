@@ -1247,9 +1247,13 @@ only says to read a list again, and a list without a chat cannot tell a deleted 
 hidden or unreadable one, so such a view stays until it is closed here. A `workspace.created` whose
 record names another machine's chat (`remoteOrigin`, the retired attach path)
 is refused (`remote_origin_retired`). A command naming a view by a key the
-registry has since changed (a waiting key it placed, or an address a window
-guessed while the view still waits) reaches that view, and its event carries
-the registry's key. `chat_view.placed` carries the registry's
+registry has since changed (a waiting key it placed or merged, or an address a
+window guessed while the view still waits) reaches that view only when exactly
+one view the key could mean is held by the command's window; otherwise it is
+refused (`unknown_chat_view`, `ambiguous_chat_view`), and its event carries the
+registry's key. `chat_view.open` may carry `revealAgent {agentId, name}`, which
+its `chat_view.opened` event repeats, so the window the chat opens in brings
+that agent forward. `chat_view.placed` carries the registry's
 outcome (`becomes`, `views`), which every window applies without ranking two
 views of one address itself. It is a command inside `workspace-sync-views`, which a BuildDog without it has never
 advertised, so it needs no capability or protocol change of its own; a

@@ -29,8 +29,12 @@
   and the registry (`chat_view.closed`). A `workspace.created` whose record
   names another machine's chat (`remoteOrigin`) is refused
   (`remote_origin_retired`). `set_active`, `move_to_window`, `update_layout`
-  and `close` reach a view the registry has re-keyed (a placed waiting key, or
-  a guessed address still waiting), and their events carry the registry's key. `chat_view.placed` carries `becomes` (each changed key's address,
+  and `close` reach a view the registry has re-keyed (a placed or merged waiting
+  key, or a guessed address still waiting) only when exactly one such view is
+  held by the command's window, else are refused (`unknown_chat_view`,
+  `ambiguous_chat_view`); their events carry the registry's key.
+  `chat_view.open` may carry `revealAgent {agentId, name}`, repeated on
+  `chat_view.opened` for the window the chat opens in. `chat_view.placed` carries `becomes` (each changed key's address,
   and whether its view is the one kept) and the kept `views`. A
   `workspace.removed` event carries `droppedChats`, the views that went with
   the record.
