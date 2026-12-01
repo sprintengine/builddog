@@ -11,7 +11,7 @@ import { refuseOtherEnvironments, type ConversationBackend } from './conversatio
 
 function guard(
   platform: string,
-  records: Record<string, { hostId?: string; environment?: { kind: 'wsl'; id: string } }> = {},
+  records: Record<string, { hostId?: string; folderPath?: string }> = {},
 ) {
   const calls: string[] = []
   const runtime = {
@@ -46,10 +46,10 @@ test('a chat on an SSH machine is refused in words; anything else reaches the ru
   assert.equal(guarded.onEvent, guarded.onEvent, 'a member read twice is the same function')
 })
 
-test("a WSL distribution's chat is refused here, by its record or its share; a share's chat This PC runs is not", async () => {
+test("a chat run in a WSL distribution is refused here, by its record's machine or its share; a share's chat This PC runs is not", async () => {
   const { guarded, calls } = guard('win32', {
     w1: { hostId: 'wsl:Ubuntu' },
-    w2: { environment: { kind: 'wsl', id: 'Ubuntu' } },
+    w2: { folderPath: '\\\\wsl.localhost\\Ubuntu\\home\\dev' },
     w3: { hostId: 'local' },
   })
   const drive = (await guarded.sendTurn!({ key: { workspaceId: 'w1', workspaceRoot: 'C:\\code\\repo' } })) as {
@@ -68,7 +68,7 @@ test("a WSL distribution's chat is refused here, by its record or its share; a s
   }
   assert.match(share.message, /WSL: Debian's/u)
   assert.deepEqual(calls, [])
-  // Picked to run on This PC (decision R88): this runtime's.
+  // Picked to run on This PC: this runtime's.
   assert.deepEqual(
     await guarded.sendTurn!({ key: { workspaceId: 'w3', workspaceRoot: '\\\\wsl.localhost\\Ubuntu\\home\\dev' } }),
     { ok: true },

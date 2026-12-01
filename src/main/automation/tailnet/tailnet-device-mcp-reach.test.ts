@@ -305,7 +305,12 @@ async function startListener() {
   const snapshot = {
     state: { workspaces, chatViews: [], workspaceWindows: [], activeChat: null, primaryWorkspaceWindowId: null },
   } as unknown as WorkspaceSyncSnapshot
-  const recordOf = (id: string) => workspaces.find((workspace) => workspace.id === id) as never
+  // The SSH and WSL chats as format 10 left them: records let go of, their chats on their machines.
+  const converted: Record<string, { route: string; chatId: string; here: boolean }> = {
+    'w-ssh': { route: 'ssh:build-box', chatId: 'w-ssh', here: false },
+    'w-wsl': { route: 'wsl:Ubuntu', chatId: 'w-wsl', here: false },
+  }
+  const convertedOf = (id: string) => converted[id] ?? null
   const reached: string[] = []
   const clients: EnvironmentClients = {
     clientFor: async (route) => {
@@ -372,7 +377,7 @@ async function startListener() {
         launchedHere.push(request)
         return { ok: false, code: 'launched_here', message: 'launched on this machine' }
       },
-      environments: chatEnvironments({ clients, ownEnvironmentId: () => 'env-here', routesOf: null, recordOf }),
+      environments: chatEnvironments({ clients, ownEnvironmentId: () => 'env-here', routesOf: null, convertedOf }),
       resolveAgentPermissionPreset: () => null,
       lifecycle: {} as never,
       moveChat: async (workspaceId, folder) => {

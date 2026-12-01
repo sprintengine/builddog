@@ -42,7 +42,7 @@ type Core = Pick<
   | 'settledChatsSettings'
   | 'settlement'
   | 'platform'
-  | 'environmentReplicas'
+  | 'convertedChats'
 >
 
 export function createStudioWorkspaceSync(core: Core): StudioWorkspaceSync {
@@ -53,14 +53,18 @@ export function createStudioWorkspaceSync(core: Core): StudioWorkspaceSync {
   let unsubscribe: (() => void) | null = null
   const asEvent = (event: unknown) => event as StudioWorkspaceSyncEvent
   return {
-    snapshot: () => sync.getSnapshot() as unknown as StudioWorkspaceSyncSnapshot,
+    // With where each record format 10 let go of stood for: a window moves
+    // what it filed under one, and leaves out a distribution's row of a chat
+    // that is this computer's now.
+    snapshot: () => {
+      const snapshot = sync.getSnapshot()
+      const convertedChats = core.convertedChats.list()
+      return (
+        convertedChats.length ? { ...snapshot, state: { ...snapshot.state, convertedChats } } : snapshot
+      ) as unknown as StudioWorkspaceSyncSnapshot
+    },
     eventsAfter: (sequence) => sync.getEventsAfter(sequence).map(asEvent),
     async dispatch(command, windowId) {
-      // A change to the record of a chat another environment holds is made
-      // there first, and here as that environment then reads
-      // (environment-replicas.ts); the window's arrangement is made here.
-      const forwarded = await core.environmentReplicas?.dispatch(command)
-      if (forwarded) return forwarded
       const result = sync.dispatch({ command, sourceWindowId: windowId })
       // A window's change is recorded without a broadcast of its own (the
       // IPC sent it to every other window); here every follower hears it on

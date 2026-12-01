@@ -14,7 +14,8 @@ import {
 } from '../../../packages/studio-protocol/src/public'
 import type { ConversationCommand } from '../../../packages/conversation-protocol/src/public'
 import type { ConversationEvent, ConversationKey } from '../../shared/conversation-runtime'
-import { environmentRouteOfRecord, type EnvironmentClients } from '../../shared/environment-clients'
+import type { EnvironmentClients } from '../../shared/environment-clients'
+import type { ConvertedChat } from '../../shared/workspace-sync'
 import type { ConversationGatewayCommandResult } from './conversation-host'
 import type { ConversationLaunchResult } from '../../main/conversation-launch-service'
 import type { McpConnectionContext } from '../../shared/modules/mcp-tools'
@@ -25,14 +26,12 @@ import type {
   EnvironmentLaunchRequest,
 } from '../../main/automation/conversation-tools'
 
-type EnvironmentRecord = NonNullable<Parameters<typeof environmentRouteOfRecord>[0]>
-
 // A chat another environment holds, acted on from this desktop's own callers
 // (the gateway's conversation tools, modules): the same protocol method a
 // window sends, on this desktop's own client of that environment's Studio
 // (`EnvironmentClients`), never through this core's runtime (orchestrator
 // ruling 1). No server-to-server call, no routing table: the route is the
-// chat's record's. A machine that cannot be reached is said so in words.
+// chat's address's. A machine that cannot be reached is said so in words.
 
 /** The method a conversation command is on a Studio, by its kind. */
 const COMMAND_METHOD_OF = new Map<string, StudioCommandMethod>(
@@ -119,9 +118,9 @@ const DEVICE_RELAY =
  * A chat is named by its address: this Studio's own id is this core; another
  * environment's id is routed by the shell's environment registry (`routesOf`).
  * Only an SSH machine's or a WSL distribution's Studio has a client here; a
- * paired desktop's chat is refused in words. Until the copies go
- * (design-environments PR 3c-5), a copy's workspace id is turned into its
- * machine's route by its record, here and nowhere else.
+ * paired desktop's chat is refused in words. An id that named a record this
+ * desktop kept for another machine's chat until format 10 (`converted_chats`)
+ * is that machine's chat, under its id there.
  *
  * Only for this machine's own callers: a call goes out on this desktop's owner
  * connection to that machine, so a paired device asking for it would be
@@ -135,20 +134,25 @@ export function chatEnvironments(deps: {
   ownEnvironmentId: () => string
   /** The routes this computer reaches an environment by, best first; none for one it does not know. */
   routesOf: ((environmentId: string) => Promise<readonly string[]>) | null
-  /** A workspace's record here, if this core holds one. */
-  recordOf: (workspaceId: string) => (EnvironmentRecord & { remoteOrigin?: unknown }) | null
+  /** Where a record that stood here for another machine's chat went (format 10), by its id here. */
+  convertedOf: (workspaceId: string) => Pick<ConvertedChat, 'route' | 'chatId' | 'here'> | null
 }): ConversationEnvironments {
   const place = async (
     where: { environmentId: string | null; chatId: string | null },
     caller?: McpConnectionContext,
   ): Promise<ChatPlace> => {
-    const { environmentId, chatId } = where
+    const { environmentId } = where
+    let { chatId } = where
     let route: string | null
     if (environmentId === null || environmentId === deps.ownEnvironmentId()) {
-      const record = chatId ? deps.recordOf(chatId) : null
-      if (record?.remoteOrigin) return { ok: false, code: 'unavailable', message: PAIRED_DESKTOP }
-      // A copy of a machine's chat (until 3c-5) is that machine's, under the same id.
-      route = environmentRouteOfRecord(record)
+      route = null
+      const converted = chatId ? deps.convertedOf(chatId) : null
+      if (converted && !converted.here) {
+        const kind = parseEnvironmentRoute(converted.route)?.kind
+        if (kind !== 'ssh' && kind !== 'wsl') return { ok: false, code: 'unavailable', message: PAIRED_DESKTOP }
+        route = converted.route
+        chatId = converted.chatId
+      }
     } else {
       const routes = (await deps.routesOf?.(environmentId).catch(() => [])) ?? []
       if (routes.length === 0)

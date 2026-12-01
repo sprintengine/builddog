@@ -1,22 +1,24 @@
 import type { ScheduledAgentsService } from '../../main/scheduled-agents/service'
 import type { ScheduledMessages } from '../../main/scheduled-messages/scheduled-messages'
 import type { UsageLimitResumer } from '../../main/usage-limits/resume'
-import type { WorkspaceRegistryService } from '../../main/workspace-registry-service'
-import { environmentRouteOfRecord } from '../../shared/environment-clients'
+import { wslRouteOfMachine } from '../../shared/environment-clients'
 import { isMachinePath } from '../../shared/machine-paths'
 import { machineRouteOfPath } from '../../shared/machine-spelling'
 import { parseEnvironmentRoute } from '../../../packages/studio-protocol/src/environment'
 import type { PullRequestRecord } from '../pull-requests/pull-request-record'
 import type { ConversationApprovalRuleStore } from '../../main/conversation-approval-rules'
 import { conversationWorkingRoot } from '../../shared/agent-state'
+import type { AgentState } from '../../shared/workspace'
 import type { EnvironmentMigrationStores, MigratingRecord } from './environment-migration'
 import type { ChatSourceFile } from './environment-chat-sources'
+import type { ConvertedChatsStore } from './converted-chats'
 
 // This desktop's stores as the hand-over reads and empties them
 // (environment-migration.ts): each record that names a chat or folder another
-// environment holds, found by the chat's record here (its `environment`, or
-// a WSL workspace's `hostId`) or by its folder (`ssh://<id>/…`, a WSL share),
-// and taken out through the store's own way.
+// environment holds, found by where its chat went at format 10
+// (`converted_chats`: a record a hand-over has yet to deliver, and every chat
+// of that machine this desktop kept a record of) or by its folder
+// (`ssh://<id>/…`, a WSL share), and taken out through the store's own way.
 
 /**
  * The environment a schedule kept here runs in, as its folder's machine says
@@ -28,7 +30,7 @@ import type { ChatSourceFile } from './environment-chat-sources'
 export function scheduleRouteOf(agent: { folderPath: string; hostId?: string | null }): string | null {
   return isMachinePath(agent.folderPath)
     ? (machineRouteOfPath(agent.folderPath) ?? null)
-    : environmentRouteOfRecord(agent)
+    : wslRouteOfMachine(agent)
 }
 
 /**
@@ -65,7 +67,8 @@ export function handOverSchedulesWhenSaved(
 }
 
 export function studioMigrationStores(stores: {
-  workspaceRegistry: Pick<WorkspaceRegistryService, 'getRecords'>
+  /** Where each record that stood here for another machine's chat went (format 10). */
+  convertedChats: Pick<ConvertedChatsStore, 'list' | 'waitingBodies' | 'letGo'>
   scheduledAgents: Pick<ScheduledAgentsService, 'loaded' | 'list' | 'remove'>
   scheduledMessages: Pick<ScheduledMessages, 'state' | 'carriedOf' | 'update' | 'loaded'>
   usageLimitResumes: Pick<UsageLimitResumer, 'state' | 'update'>
@@ -86,49 +89,54 @@ export function studioMigrationStores(stores: {
   approvalRules?: Pick<ConversationApprovalRuleStore, 'list' | 'revoke'>
 }): EnvironmentMigrationStores {
   return {
-    async collect(workspacesOf) {
+    async collect() {
       const found: MigratingRecord[] = []
-      // The chats another environment holds, by the route of their record here.
+      // The chats another environment holds, by the route they went to.
       const routeOfWorkspace = new Map<string, string>()
+      for (const chat of stores.convertedChats.list()) {
+        const kind = parseEnvironmentRoute(chat.route)?.kind
+        if (!chat.here && (kind === 'ssh' || kind === 'wsl')) routeOfWorkspace.set(chat.oldId, chat.route)
+      }
       // The folders a WSL workspace's chats work in, by route.
       const rootsOf = new Map<string, string>()
-      for (const record of stores.workspaceRegistry.getRecords()) {
-        const route = environmentRouteOfRecord(record)
-        if (!route) continue
-        routeOfWorkspace.set(record.id, route)
-        if (!workspacesOf(route)) continue
-        found.push({ route, kind: 'workspace', id: record.id, body: record as unknown as Record<string, unknown> })
+      for (const { oldId, route, body } of stores.convertedChats.waitingBodies()) {
+        found.push({ route, kind: 'workspace', id: oldId, body })
         // A WSL workspace's chats ran through `wsl.exe` on this desktop, which
         // kept their files: they go with the record, with the folders they work in.
         const distro = parseEnvironmentRoute(route)
         if (distro?.kind !== 'wsl') continue
-        for (const [agentId, agent] of Object.entries(record.agents ?? {})) {
-          const workspaceRoot = conversationWorkingRoot(agent, record.folderPath)
+        const folderPath = typeof body.folderPath === 'string' ? body.folderPath : null
+        const agents = (typeof body.agents === 'object' && body.agents !== null ? body.agents : {}) as Record<
+          string,
+          AgentState
+        >
+        for (const [agentId, agent] of Object.entries(agents)) {
+          const workspaceRoot = conversationWorkingRoot(agent, folderPath)
           if (!workspaceRoot) continue
           rootsOf.set(workspaceRoot, route)
           if (!agent.conversation || !stores.chatSources) continue
           const files = await stores.chatSources({
             distro: distro.distro,
             workspaceRoot,
-            workspaceId: record.id,
+            workspaceId: oldId,
             agentId,
           })
           if (files.length)
             found.push({
               route,
               kind: 'chat',
-              id: `${record.id}:${agentId}`,
-              body: { workspaceId: record.id, agentId, workspaceRoot },
+              id: `${oldId}:${agentId}`,
+              body: { workspaceId: oldId, agentId, workspaceRoot },
               chatFiles: files,
             })
         }
-        if (record.folderPath) rootsOf.set(record.folderPath, route)
+        if (folderPath) rootsOf.set(folderPath, route)
       }
       // The approvals saved for the folders those chats work in. (A share's
       // folder a chat on This PC works in keeps its own: decision R88.)
       for (const rule of (await stores.approvalRules?.list()) ?? []) {
         const route = rootsOf.get(rule.workspaceRoot)
-        if (route && workspacesOf(route))
+        if (route)
           found.push({ route, kind: 'approval-rule', id: rule.id, body: rule as unknown as Record<string, unknown> })
       }
       await stores.scheduledAgents.loaded()
@@ -217,7 +225,8 @@ export function studioMigrationStores(stores: {
       for (const record of records) {
         switch (record.kind) {
           case 'workspace':
-            // Stays, as the machine's copy.
+            // Its copy waits in the hand-over's journal now; nothing here keeps it.
+            await stores.convertedChats.letGo(record.id)
             break
           case 'chat':
             // Its files stay where they are, never written again: the

@@ -25,28 +25,35 @@ export type EnvironmentClients = {
 
 /**
  * The route of the environment a chat's record here says holds it, or null
- * for a chat this desktop's own Studio holds. An SSH machine's chat is that
- * machine's (design-wsl-ssh-direct PR 1d), and a WSL distribution's is that
- * distribution's (PR 3c): its record here is only a copy. A WSL workspace this
- * desktop recorded before its distribution held its chats (`hostId`
- * `wsl:<distro>`, or a folder in the distribution with none) is the
- * distribution's all the same, on Windows, the one platform that has any: it
- * waits to be handed over, and nothing here runs it meanwhile.
+ * for a chat this desktop's own Studio holds: the SSH machine or WSL
+ * distribution its `environment` names. Since format 10 no record names
+ * one (`server/db/converted-chats-step.ts`); a record whose terminals run in
+ * a distribution (`hostId` `wsl:<distro>`) is this computer's chat.
  */
 export function environmentRouteOfRecord(
   record:
     | {
         environment?: { kind: 'ssh' | 'wsl'; id: string } | null
-        hostId?: string | null
-        folderPath?: string | null
       }
     | null
     | undefined,
-  platform: string = process.platform,
 ): string | null {
   const environment = record?.environment
   if (environment?.kind === 'ssh') return formatEnvironmentRoute({ kind: 'ssh', machine: environment.id })
   if (environment?.kind === 'wsl') return formatEnvironmentRoute({ kind: 'wsl', distro: environment.id })
-  const distro = record ? distroOfHostId(workspaceHostIdOf(record), platform) : null
+  return null
+}
+
+/**
+ * The WSL distribution something set to run in one runs in, as a route: its
+ * `hostId` `wsl:<distro>`, or with none a folder in the distribution; null
+ * for This PC (a folder in a distribution picked to run here included),
+ * and everywhere off Windows, where a `wsl:` id names nothing.
+ */
+export function wslRouteOfMachine(
+  given: { hostId?: string | null; folderPath?: string | null } | null | undefined,
+  platform: string = process.platform,
+): string | null {
+  const distro = given ? distroOfHostId(workspaceHostIdOf(given), platform) : null
   return distro ? formatEnvironmentRoute({ kind: 'wsl', distro }) : null
 }

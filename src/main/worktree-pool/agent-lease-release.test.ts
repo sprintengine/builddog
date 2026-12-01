@@ -46,6 +46,19 @@ test('a settle, a removal, an agent removed and a sub-agent’s end each end lea
   )
 })
 
+test('a record let go of because another machine runs its chat now ends no lease', () => {
+  assert.deepEqual(
+    leaseOwnersEndedBy(event('workspace.removed', { workspaceId: 'ws-1', removedAt: 5, recordOnly: true })),
+    [],
+  )
+  assert.deepEqual(
+    leaseOwnersEndedBy(
+      event('workspace.agents_updated', { workspaceId: 'ws-1', agentId: 'a-1', patch: null, recordOnly: true }),
+    ),
+    [],
+  )
+})
+
 test('the release waits for the chat’s processes to end, and asks once per burst', async () => {
   const jobs: Array<{ job: () => void; ms: number }> = []
   const released: unknown[] = []

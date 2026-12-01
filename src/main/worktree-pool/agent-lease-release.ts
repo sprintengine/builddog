@@ -22,12 +22,13 @@ export type AgentLeaseOwner = { workspaceId: string; agentId?: string }
 export function leaseOwnersEndedBy(event: WorkspaceSyncEvent): AgentLeaseOwner[] {
   switch (event.type) {
     case 'workspace.removed':
-      return [{ workspaceId: event.payload.workspaceId }]
+      // A record let go of because another machine runs the chat now ends nothing here.
+      return event.payload.recordOnly ? [] : [{ workspaceId: event.payload.workspaceId }]
     case 'workspace.fields_updated':
       return typeof event.payload.patch.settledAt === 'number' ? [{ workspaceId: event.payload.workspaceId }] : []
     case 'workspace.agents_updated': {
       const { workspaceId, agentId, patch } = event.payload
-      if (patch === null) return [{ workspaceId, agentId }]
+      if (patch === null) return event.payload.recordOnly ? [] : [{ workspaceId, agentId }]
       const ended = (patch as { subagentEnd?: unknown }).subagentEnd
       return ended !== null && typeof ended === 'object' ? [{ workspaceId, agentId }] : []
     }

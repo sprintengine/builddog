@@ -260,6 +260,7 @@ function handOverRig(options: { exported?: boolean; refuseChats?: () => boolean 
   let uploads = 0
   let partsCalls = 0
   const raw = {
+    supports: () => true,
     async request(method: string, params: Record<string, unknown>) {
       if (method === 'uploads.begin') {
         const uploadId = `up-${++uploads}`
@@ -304,6 +305,16 @@ function handOverRig(options: { exported?: boolean; refuseChats?: () => boolean 
     onConnected: () => () => undefined,
   }
 
+  // The record as format 10 kept it for the hand-over (`converted_chats`), until it is planned.
+  let body: Record<string, unknown> | null = record as unknown as Record<string, unknown>
+  const convertedChats = {
+    list: () => [{ oldId: 'ws-1', route: 'wsl:Ubuntu', chatId: 'ws-1', address: null, here: false, release: null }],
+    waitingBodies: () => (body ? [{ oldId: 'ws-1', route: 'wsl:Ubuntu', body }] : []),
+    letGo: async () => {
+      body = null
+    },
+  }
+
   // This desktop's hand-over as each start makes it, on the same data folder.
   const logs: string[] = []
   const start = () =>
@@ -313,7 +324,7 @@ function handOverRig(options: { exported?: boolean; refuseChats?: () => boolean 
       clients,
       spellingOf: () => spelling,
       stores: studioMigrationStores({
-        workspaceRegistry: { getRecords: () => [record] as never },
+        convertedChats,
         scheduledAgents: { loaded: async () => undefined, list: () => [], remove: async () => undefined } as never,
         scheduledMessages: {
           state: () => ({ messages: [] }),
@@ -355,7 +366,7 @@ test("a WSL workspace's chat, its files and its saved approvals reach the distri
     handOverRig()
   await migration.plan()
   assert.equal(await migration.deliver('wsl:Ubuntu'), true)
-  assert.equal(migration.handedOver('wsl:Ubuntu'), true)
+  assert.deepEqual(migration.waiting(), [])
 
   // The record, in the distribution's own spelling, with nothing of this PC's machine.
   const there = theirs.get('ws-1') as { folderPath: string; hostId?: string; environment?: unknown }
@@ -497,7 +508,6 @@ test('a chat whose files changed after it was planned is left here as a conflict
   // The transcript is written again between the plan and the delivery.
   writeFileSync(join(sourceDir, 'a1.jsonl'), 'another transcript')
   assert.equal(await migration.deliver('wsl:Ubuntu'), true, 'not held up on every connect')
-  assert.equal(migration.handedOver('wsl:Ubuntu'), true)
   assert.ok(theirs.has('ws-1'), 'the workspace went')
   assert.equal((await new ConversationApprovalRuleStore(machineDatabase).list()).length, 1, 'its approval went')
   const store = workspaceStorePath('/mnt/c/code/repo', 'conversations', 'ws-1')
@@ -505,10 +515,10 @@ test('a chat whose files changed after it was planned is left here as a conflict
   assert.equal(readFileSync(join(sourceDir, 'a1.jsonl'), 'utf8'), 'another transcript', 'left where it lies')
 })
 
-test("a schedule goes with its folder's machine; one picked to run on This PC in a distribution's folder stays (R88)", async () => {
+test("a schedule goes with its folder's machine; one picked to run on This PC in a distribution's folder stays", async () => {
   const schedule = (id: string, folderPath: string, hostId: string | null) => ({ id, folderPath, hostId, prompt: 'p' })
   const stores = studioMigrationStores({
-    workspaceRegistry: { getRecords: () => [] },
+    convertedChats: { list: () => [], waitingBodies: () => [], letGo: async () => undefined },
     scheduledAgents: {
       loaded: async () => undefined,
       list: () => [
@@ -522,7 +532,7 @@ test("a schedule goes with its folder's machine; one picked to run on This PC in
     usageLimitResumes: { state: () => ({ notices: [] }) } as never,
     pullRequests: { whenLoaded: async () => undefined, handingOver: () => [] } as never,
   })
-  const found = await stores.collect(() => true)
+  const found = await stores.collect()
   assert.deepEqual(
     found.filter((record) => record.kind === 'schedule').map((record) => `${record.id} ${record.route}`),
     ['on-ssh ssh:build-box'],

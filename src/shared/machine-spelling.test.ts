@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'vitest'
 
-import { environmentRouteOfRecord } from './environment-clients'
+import { environmentRouteOfRecord, wslRouteOfMachine } from './environment-clients'
 import { machinePanePathsIn, machinePathsIn, machinePathsOut } from './machine-path-edge'
 import { machineRouteOfPath, machineSpellingOf } from './machine-spelling'
 
@@ -68,14 +68,18 @@ test('the machine a path is on: an SSH machine, a WSL share; a drive is this com
   assert.equal(machineSpellingOf('tailnet:pair-1'), null)
 })
 
-test("a chat's record says where it is: its environment, else on Windows a WSL workspace's machine", () => {
-  assert.equal(environmentRouteOfRecord({ environment: { kind: 'ssh', id: 'box-1' } }, 'darwin'), 'ssh:box-1')
-  assert.equal(environmentRouteOfRecord({ environment: { kind: 'wsl', id: 'Ubuntu' } }, 'win32'), 'wsl:Ubuntu')
-  assert.equal(environmentRouteOfRecord({ hostId: 'wsl:Ubuntu', folderPath: 'C:\\code' }, 'win32'), 'wsl:Ubuntu')
-  assert.equal(environmentRouteOfRecord({ folderPath: '\\\\wsl.localhost\\Ubuntu\\home\\dev' }, 'win32'), 'wsl:Ubuntu')
-  // Picked to run on This PC (decision R88).
-  assert.equal(environmentRouteOfRecord({ hostId: 'local', folderPath: '\\\\wsl.localhost\\Ubuntu\\x' }, 'win32'), null)
+test("a chat's record says where it is by its environment only; a WSL host is this computer's chat", () => {
+  assert.equal(environmentRouteOfRecord({ environment: { kind: 'ssh', id: 'box-1' } }), 'ssh:box-1')
+  assert.equal(environmentRouteOfRecord({ environment: { kind: 'wsl', id: 'Ubuntu' } }), 'wsl:Ubuntu')
+  assert.equal(environmentRouteOfRecord({ hostId: 'wsl:Ubuntu', folderPath: 'C:\\code' } as never), null)
+})
+
+test('what is set to run in a distribution runs there: its host, else on Windows its folder', () => {
+  assert.equal(wslRouteOfMachine({ hostId: 'wsl:Ubuntu', folderPath: 'C:\\code' }, 'win32'), 'wsl:Ubuntu')
+  assert.equal(wslRouteOfMachine({ folderPath: '\\\\wsl.localhost\\Ubuntu\\home\\dev' }, 'win32'), 'wsl:Ubuntu')
+  // A folder in a distribution picked to run on This PC.
+  assert.equal(wslRouteOfMachine({ hostId: 'local', folderPath: '\\\\wsl.localhost\\Ubuntu\\x' }, 'win32'), null)
   // Off Windows a `wsl:` id names nothing.
-  assert.equal(environmentRouteOfRecord({ hostId: 'wsl:Ubuntu', folderPath: '/Users/dev' }, 'darwin'), null)
-  assert.equal(environmentRouteOfRecord({ folderPath: 'C:\\code' }, 'win32'), null)
+  assert.equal(wslRouteOfMachine({ hostId: 'wsl:Ubuntu', folderPath: '/Users/dev' }, 'darwin'), null)
+  assert.equal(wslRouteOfMachine({ folderPath: 'C:\\code' }, 'win32'), null)
 })

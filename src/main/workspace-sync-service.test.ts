@@ -1237,3 +1237,40 @@ test('an open of this Studio’s removed chat is refused; another machine’s ch
     [`${ssh}:c-1`],
   )
 })
+
+test('a record let go of because another machine runs its chat now says so on its events', () => {
+  const chat = {
+    id: 'c-1',
+    name: 'c-1',
+    mode: 'standard',
+    folderPath: null,
+    templateId: 'solo',
+    agents: { 'a-1': defaultAgent('a-1') },
+    worktreeState: { containerPath: null, entries: {}, updatedAt: null },
+    createdAt: 1,
+  } as unknown as Workspace
+  const registry = createWorkspaceRegistryService({
+    addressing: testChatViewAddressing({}),
+    store: createInMemoryWorkspaceRegistryStore({
+      ...emptyWorkspaceRegistryFile(1),
+      revision: 1,
+      workspaces: [toWorkspaceRegistryRecord(chat, 1)],
+    }),
+    now: () => 1234,
+  })
+  const service = createWorkspaceSyncService({ registry, now: () => 1234 })
+  const agent = service.dispatch({
+    sourceWindowId: 'primary',
+    command: {
+      type: 'workspace.update_agent',
+      payload: { workspaceId: 'c-1', agentId: 'a-1', patch: null, configEditedAt: 2000, recordOnly: true },
+    },
+  })
+  assert.ok(agent.ok && agent.event.type === 'workspace.agents_updated' && agent.event.payload.recordOnly === true)
+  const removed = service.dispatch({
+    sourceWindowId: 'primary',
+    command: { type: 'workspace.remove', payload: { workspaceId: 'c-1', recordOnly: true } },
+  })
+  assert.ok(removed.ok && removed.event.type === 'workspace.removed' && removed.event.payload.recordOnly === true)
+  assert.deepEqual(service.getSnapshot().state.workspaces, [])
+})

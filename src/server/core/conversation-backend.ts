@@ -1,4 +1,4 @@
-import { environmentRouteOfRecord } from '../../shared/environment-clients'
+import { wslRouteOfMachine } from '../../shared/environment-clients'
 import { isMachinePath } from '../../shared/machine-paths'
 import { machineRouteOfPath } from '../../shared/machine-spelling'
 import type { ConversationRuntime } from '../../main/conversation-runtime'
@@ -83,8 +83,9 @@ export function localConversationBackend(runtime: ConversationRuntime): Conversa
 /**
  * This process's runtime, refusing a chat another environment holds: one whose
  * folder is on an SSH machine (`ssh://…`, shared/machine-paths.ts), or in a
- * WSL distribution, or whose record here says it is that environment's
- * (`environmentRouteOfRecord`). It is that environment's Studio's to run
+ * WSL distribution, or whose record here runs in a distribution
+ * (`wslRouteOfMachine`: a WSL terminal chat of this computer, whose chat
+ * agents would be the distribution's). It is that environment's Studio's to run
  * (design-wsl-ssh-direct PR 1d, PR 3c): a path in that spelling handed to
  * this computer's runtime would be read as a folder here, and a WSL chat run
  * here would run on Windows. Every member answers such a call as it fails,
@@ -93,7 +94,7 @@ export function localConversationBackend(runtime: ConversationRuntime): Conversa
 export function refuseOtherEnvironments(
   backend: ConversationBackend,
   deps: {
-    recordOf(workspaceId: string): Parameters<typeof environmentRouteOfRecord>[0] | null
+    recordOf(workspaceId: string): Parameters<typeof wslRouteOfMachine>[0] | null
     platform?: string
   },
 ): ConversationBackend {
@@ -114,7 +115,7 @@ export function refuseOtherEnvironments(
     const workspaceId = given.key?.workspaceId ?? given.workspaceId
     const record = typeof workspaceId === 'string' ? deps.recordOf(workspaceId) : null
     return (
-      environmentRouteOfRecord(record, platform) ??
+      wslRouteOfMachine(record, platform) ??
       (platform === 'win32' && !record ? (machineRouteOfPath(root) ?? null) : null)
     )
   }
