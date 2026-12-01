@@ -2,7 +2,13 @@ import assert from 'node:assert/strict'
 import { test } from 'vitest'
 
 import type { ChatLink } from '../../../../../shared/deep-link'
-import { chatHereOfRows, openChatLink, type ChatLinkOpenerDeps, type RemoteChatChoice } from './chatLinkOpener'
+import {
+  chatHereOfRows,
+  openChatLink,
+  redirectedChatLink,
+  type ChatLinkOpenerDeps,
+  type RemoteChatChoice,
+} from './chatLinkOpener'
 
 type Chat = { agents: Record<string, { name: string }> }
 
@@ -213,4 +219,40 @@ test("another machine's chat a window here holds opens from the link while its m
   const { deps, calls } = harness({}, { held: [`${MINI}:rw1`] })
   assert.equal(await openChatLink(link(MINI, 'rw1', 'agent-2'), deps), true)
   assert.deepEqual(calls, [`open held ${MINI}:rw1 on agent-2`])
+})
+
+test('a link naming a record format 10 let go of goes to where its chat went', () => {
+  const converted = [
+    { oldId: 'ssh-copy', route: 'ssh:box1', chatId: 'ssh-copy', address: null, here: false },
+    { oldId: 'attached', route: 'tailnet:pair-1', chatId: 'remote-1', address: null, here: false },
+    { oldId: 'wsl-term', route: 'wsl:Ubuntu', chatId: 'wsl-term', address: null, here: true },
+  ]
+  const ids = {
+    local: HERE,
+    ofRoute: (route: string) =>
+      ({ 'ssh:box1': BOX, 'tailnet:pair-1': MINI, 'wsl:Ubuntu': 'env-ubuntu' })[route] ?? null,
+  }
+  const link = (environmentId: string | null, chatId: string): ChatLink => ({
+    kind: 'chat',
+    environmentId,
+    chatId,
+    agentId: 'a1',
+  })
+  // Copied before 3a (no environment), or by this machine's id: the SSH chat on its machine.
+  assert.deepEqual(redirectedChatLink(link(null, 'ssh-copy'), converted, ids), link(BOX, 'ssh-copy'))
+  assert.deepEqual(redirectedChatLink(link(HERE, 'ssh-copy'), converted, ids), link(BOX, 'ssh-copy'))
+  // A paired chat an attached record stood for, under its id there.
+  assert.deepEqual(redirectedChatLink(link(null, 'attached'), converted, ids), link(MINI, 'remote-1'))
+  // A WSL terminal chat that is this computer's now opens here.
+  assert.deepEqual(redirectedChatLink(link('env-ubuntu', 'wsl-term'), converted, ids), link(HERE, 'wsl-term'))
+  // Every other link is as it was.
+  const other = link(BOX, 'ssh-copy')
+  assert.equal(redirectedChatLink(other, converted, ids), other)
+  const local = link(HERE, 'mine')
+  assert.equal(redirectedChatLink(local, converted, ids), local)
+  // A machine that has not said its id: matched by the chat's id there alone.
+  assert.deepEqual(
+    redirectedChatLink(link(null, 'ssh-copy'), converted, { local: HERE, ofRoute: () => null }),
+    link(null, 'ssh-copy'),
+  )
 })

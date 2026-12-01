@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState, useSyncExtern
 import { createEnvironmentChat } from '../../studio/environmentDiscovery'
 import { WINDOW_STUDIO_ROUTE } from '../../studio/environmentStudio'
 import type { ChatLink } from '../../../../shared/deep-link'
+import { parseEnvironmentRoute } from '../../../../../packages/studio-protocol/src/environment'
 import { StudioServerBanner } from '../studioServer/StudioServerBanner'
 import { hostIdForFolder, isWslHostId, LOCAL_HOST_ID, type ExecutionHostId } from '../../../../shared/execution-host'
 import { isProjectlessChatsRoot, PROJECTLESS_CHATS_LABEL } from '../../../../shared/projectless-chats'
@@ -165,7 +166,8 @@ import { createWorkspaceChatOpener } from './manager/workspaceChatOpener'
 import { confirmNewChatWith, type NewChatExtension } from './manager/newChatConfirm'
 import { obtainNewChatWorktree, prepareNewChatWorktree, takeReadyNewChatWorktree } from '../../utils/newChatWorktree'
 import type { AgentState } from '../../../../shared/agent-state'
-import { chatHereOfRows, openChatLink } from './manager/chatLinkOpener'
+import { chatAgentsOfferedIn } from './manager/chatAgentsOffered'
+import { chatHereOfRows, openChatLink, redirectedChatLink } from './manager/chatLinkOpener'
 import {
   chatsAtAddress,
   environmentChatsNow,
@@ -1475,6 +1477,9 @@ export default function WorkspaceManager() {
   // Conversation spawn is offered only in standard workspaces; a module-owned
   // agents stay terminal/MCP-owned (AgentPanel enforces this too).
   const conversationSpawnEnabled = !activeWorkspace || activeWorkspace.mode === 'standard'
+  // A chat's own "+" also leaves it out where the chat's terminals run in a
+  // WSL distribution: a chat agent there is the distribution's (`chatAgentsOfferedIn`).
+  const chatAgentInTabEnabled = chatAgentsOfferedIn(activeWorkspace)
   // Bring over an existing Claude Code / Codex setup, silently, at the first
   // workspace creation. This used to be a question on the wizard's essentials
   // step — "we found N, adopt them?" — whose answer was replayed here. There is
@@ -4897,7 +4902,7 @@ export default function WorkspaceManager() {
       <React.Suspense fallback={null}>
         <NewAgentPanel
           workspaceId={windowActiveWorkspaceId ?? ''}
-          conversationWorkspaceSupported={conversationSpawnEnabled}
+          conversationWorkspaceSupported={chatAgentInTabEnabled}
           initialSelection={lastNewChatAgent}
           initialEngine={focusedChatEngine(windowActiveWorkspaceId)}
           permissionPreset={agentSpawnPermissionPreset}
@@ -4910,7 +4915,7 @@ export default function WorkspaceManager() {
         />
       </React.Suspense>
     ),
-    [windowActiveWorkspaceId, conversationSpawnEnabled, agentSpawnPermissionPreset, lastNewChatAgent],
+    [windowActiveWorkspaceId, chatAgentInTabEnabled, agentSpawnPermissionPreset, lastNewChatAgent],
   )
 
   const startLogin = async () => {
@@ -5213,7 +5218,15 @@ export default function WorkspaceManager() {
       // computer's included, and the ones each has settled: a link opens a
       // settled chat as Settings ▸ Settled chats' Open does.
       const rows = [...environmentChatsNow(state), ...environmentChatsNow(state, true)]
-      void openChatLink(link, {
+      // A link naming a record format 10 let go of goes to where its chat went.
+      const redirected = redirectedChatLink(link, state.convertedChats ?? [], {
+        local: ids?.local ?? null,
+        ofRoute: (route) => {
+          const parsed = parseEnvironmentRoute(route)
+          return parsed ? (ids?.ofRoute(parsed) ?? null) : null
+        },
+      })
+      void openChatLink(redirected, {
         localEnvironmentId: ids?.local ?? null,
         getChat: (chatId) =>
           chatHereOfRows(rows, chatId, {

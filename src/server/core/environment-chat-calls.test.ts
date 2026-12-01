@@ -80,24 +80,40 @@ test('a machine that cannot be reached, or refuses, is answered in words', async
   assert.ok(!unread.ok)
 })
 
-test("a chat is placed on the machine its address or its copy's record names; this core's own is here", async () => {
+test("a chat is placed on the machine its address names, or the one a record let go of at format 10 went to; this core's own is here", async () => {
   const { clients } = machine(() => ({}))
   const environments = chatEnvironments({
     clients,
     ownEnvironmentId: () => 'env-here',
     routesOf: async (id) => (id === 'env-ssh' ? [ROUTE] : []),
-    recordOf: (workspaceId) => (workspaceId === 'w1' ? { environment: { kind: 'ssh', id: 'build-box' } } : {}),
+    convertedOf: (workspaceId) =>
+      workspaceId === 'w1'
+        ? { route: ROUTE, chatId: 'w1', here: false }
+        : workspaceId === 'w-paired'
+          ? { route: 'tailnet:pair-1', chatId: 'remote-1', here: false }
+          : workspaceId === 'w-kept'
+            ? { route: 'wsl:Ubuntu', chatId: 'w-kept', here: true }
+            : null,
   })
   assert.deepEqual(await environments.place({ environmentId: 'env-ssh', chatId: 'w9' }), {
     ok: true,
     route: ROUTE,
     workspaceId: 'w9',
   })
-  // A copy's id (until the copies go) is its machine's chat, under the same id.
+  // The id of a record that stood for a machine's chat is that machine's chat.
   assert.deepEqual(await environments.place({ environmentId: null, chatId: 'w1' }), {
     ok: true,
     route: ROUTE,
     workspaceId: 'w1',
+  })
+  // A paired desktop's chat an attached record stood for is refused in words.
+  const paired = await environments.place({ environmentId: null, chatId: 'w-paired' })
+  assert.ok(!paired.ok && paired.code === 'unavailable')
+  // A WSL terminal chat that is this computer's now is here.
+  assert.deepEqual(await environments.place({ environmentId: 'env-here', chatId: 'w-kept' }), {
+    ok: true,
+    route: null,
+    workspaceId: 'w-kept',
   })
   assert.deepEqual(await environments.place({ environmentId: 'env-here', chatId: 'w-local' }), {
     ok: true,
@@ -124,7 +140,7 @@ test("a chat started on a machine is that machine's conversation.create, answere
     clients,
     ownEnvironmentId: () => 'env-here',
     routesOf: null,
-    recordOf: () => null,
+    convertedOf: () => null,
   })
   const there = await environments.launch(ROUTE, {
     workspaceId: 'w1',

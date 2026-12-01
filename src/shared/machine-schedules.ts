@@ -1,7 +1,7 @@
 import type { StudioClient } from '../../packages/client-runtime/src/public'
 import { STUDIO_SCHEDULES_CAPABILITY } from '../../packages/studio-protocol/src/handshake'
 import type { StudioSchedule } from '../../packages/studio-protocol/src/schedules'
-import { environmentRouteOfRecord, type EnvironmentClients } from './environment-clients'
+import type { EnvironmentClients } from './environment-clients'
 
 // The schedules of the machines this desktop owns (an SSH machine's, a WSL
 // distribution's), as the agents' `schedule.*` tools reach them: each read
@@ -113,19 +113,18 @@ export function createMachineSchedules(deps: {
 }
 
 /**
- * The schedules of the machines a Studio core reaches (its SSH machines and
- * WSL distributions), at the routes of the chats it holds of them; null
- * where it reaches none.
+ * The schedules of the machines a Studio core reaches: the SSH machines and
+ * WSL distributions it knows (`machineRoutes`). Null where it reaches none.
  */
 export function machineSchedulesOf(core: {
   environmentClients: EnvironmentClients | null
-  workspaceRegistry: { getRecords(): ReadonlyArray<Parameters<typeof environmentRouteOfRecord>[0]> }
+  machineRoutes(): Iterable<string>
 }): MachineSchedules | undefined {
   const clients = core.environmentClients
   if (!clients) return undefined
   return createMachineSchedules({
     clients,
-    routes: () => core.workspaceRegistry.getRecords().flatMap((record) => environmentRouteOfRecord(record) ?? []),
+    routes: () => [...core.machineRoutes()].filter((route) => /^(ssh|wsl):/u.test(route)),
     commandId: () => globalThis.crypto.randomUUID(),
   })
 }

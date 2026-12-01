@@ -1,4 +1,4 @@
-import { environmentRouteOfRecord } from '../../shared/environment-clients'
+import { wslRouteOfMachine } from '../../shared/environment-clients'
 import { isMachinePath } from '../../shared/machine-paths'
 import { machineRouteOfPath } from '../../shared/machine-spelling'
 import type { ConversationRuntime } from '../../main/conversation-runtime'
@@ -83,8 +83,9 @@ export function localConversationBackend(runtime: ConversationRuntime): Conversa
 /**
  * This process's runtime, refusing a chat another environment holds: one whose
  * folder is on an SSH machine (`ssh://…`, shared/machine-paths.ts), or in a
- * WSL distribution, or whose record here says it is that environment's
- * (`environmentRouteOfRecord`). It is that environment's Studio's to run
+ * WSL distribution, or whose record here runs in a distribution
+ * (`wslRouteOfMachine`: a WSL terminal chat of this computer, whose chat
+ * agents would be the distribution's). It is that environment's Studio's to run
  * (design-wsl-ssh-direct PR 1d, PR 3c): a path in that spelling handed to
  * this computer's runtime would be read as a folder here, and a WSL chat run
  * here would run on Windows. Every member answers such a call as it fails,
@@ -93,12 +94,16 @@ export function localConversationBackend(runtime: ConversationRuntime): Conversa
 export function refuseOtherEnvironments(
   backend: ConversationBackend,
   deps: {
-    recordOf(workspaceId: string): Parameters<typeof environmentRouteOfRecord>[0] | null
+    recordOf(workspaceId: string): Parameters<typeof wslRouteOfMachine>[0] | null
     platform?: string
   },
 ): ConversationBackend {
   const platform = deps.platform ?? process.platform
+  // The route a call names, and whether a chat of this computer whose
+  // terminals run in that distribution (a record here) is what names it.
+  let terminalsThere = false
   const elsewhere = (first: unknown): string | null => {
+    terminalsThere = false
     if (typeof first !== 'object' || first === null) return null
     const given = first as {
       workspaceId?: unknown
@@ -113,15 +118,18 @@ export function refuseOtherEnvironments(
     if (isMachinePath(root)) return 'ssh:'
     const workspaceId = given.key?.workspaceId ?? given.workspaceId
     const record = typeof workspaceId === 'string' ? deps.recordOf(workspaceId) : null
-    return (
-      environmentRouteOfRecord(record, platform) ??
-      (platform === 'win32' && !record ? (machineRouteOfPath(root) ?? null) : null)
-    )
+    const ofRecord = wslRouteOfMachine(record, platform)
+    terminalsThere = ofRecord !== null
+    return ofRecord ?? (platform === 'win32' && !record ? (machineRouteOfPath(root) ?? null) : null)
   }
-  const message = (route: string) =>
-    route.startsWith('wsl:')
-      ? `This chat is WSL: ${route.slice('wsl:'.length)}'s, and runs on that distribution's own BuildDog server.`
+  const message = (route: string) => {
+    const distro = route.startsWith('wsl:') ? route.slice('wsl:'.length) : null
+    if (distro && terminalsThere)
+      return `This chat's terminals run in WSL: ${distro}, and a chat agent cannot join it here. Start a new chat in WSL: ${distro} to talk to an agent there.`
+    return distro
+      ? `This chat is WSL: ${distro}'s, and runs on that distribution's own BuildDog server.`
       : 'This chat is on an SSH machine. Turn SSH machines on (Settings › Agents › BuildDog server) to open it.'
+  }
   // One wrapper per member, so a member read twice is the same function (a
   // listener handed in and later taken out again is found).
   const wrapped = new Map<PropertyKey, { of: unknown; fn: (...args: unknown[]) => unknown }>()

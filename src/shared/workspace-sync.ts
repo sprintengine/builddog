@@ -417,9 +417,28 @@ export type ViewArrangementState = Pick<
   'chatViews' | 'workspaceWindows' | 'activeChat' | 'primaryWorkspaceWindowId'
 >
 
+/**
+ * A record that stood here for another machine's chat until format 10
+ * (`server/db/converted-chats-step.ts`), and where its chat is now: on
+ * `route` under `chatId` (at `address` once that machine's id is known), or,
+ * `here`, this computer's own under the same id (a WSL terminal chat), with
+ * `route` the distribution whose own record of it this desktop leaves out of
+ * that distribution's list.
+ */
+export type ConvertedChat = {
+  oldId: WorkspaceId
+  route: string
+  chatId: string
+  address: string | null
+  here: boolean
+}
+
 export type WorkspaceSyncSnapshot = {
   sequence: number
-  state: Omit<WorkspaceSyncState, 'lastAppliedWorkspaceSyncSequence'>
+  state: Omit<WorkspaceSyncState, 'lastAppliedWorkspaceSyncSequence'> & {
+    /** Where each record format 10 let go of stood for: only on `workspaceSync.snapshot`'s answer. */
+    convertedChats?: ConvertedChat[]
+  }
 }
 
 export type WorkspaceSyncCommandResult =

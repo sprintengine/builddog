@@ -12,6 +12,7 @@ import { chatTargetOfRecord } from '../../../../../shared/chat-views'
 import {
   chatAddressIn,
   chatAddressOn,
+  formerRecordLayout,
   recordChatAddressOf,
   type RecordChatAddress,
   type WindowEnvironmentIds,
@@ -85,7 +86,11 @@ function recordChatAddressOfWindow(): RecordChatAddress {
   return recordChatAddressOf(
     state.workspaces,
     windowEnvironmentIds(),
-    (recordId) => chatViewOfWorkspace(state, recordId)?.layoutModel,
+    // A record format 10 let go of is read off the view it left behind (`formerRecordLayout`).
+    (recordId) =>
+      chatViewOfWorkspace(state, recordId)?.layoutModel ??
+      formerRecordLayout(state.chatViews, state.convertedChats ?? [], recordId),
+    state.convertedChats ?? [],
   )
 }
 
@@ -149,11 +154,12 @@ export function followChatMemoryRekey(): () => void {
   }
   void workspaceRegistryReady.then(() => {
     if (stopped) return
-    let workspaces = useWorkspaceStore.getState().workspaces
+    let { workspaces, convertedChats } = useWorkspaceStore.getState()
     stops.push(
       useWorkspaceStore.subscribe((state) => {
-        if (state.workspaces === workspaces) return
+        if (state.workspaces === workspaces && state.convertedChats === convertedChats) return
         workspaces = state.workspaces
+        convertedChats = state.convertedChats
         run()
       }),
       watchEnvironments(run),

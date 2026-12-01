@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { mkdirSync } from 'node:fs'
 import { mkdir, mkdtemp, realpath, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -9,6 +10,7 @@ import type { McpConnectionContext, McpToolResult } from '../../shared/modules/m
 import type { EnvironmentClients } from '../../shared/environment-clients'
 import { createNodeStudioPlatform, resetStudioPlatform } from '../platform/platform'
 import { readStudioEnvironmentId } from '../environment/environment-id'
+import { prepareStudioDatabase, STUDIO_DATABASE_FILENAME } from '../db/database'
 import { createStudioCore } from './studio-core'
 import { createStudioGateway } from './studio-gateway'
 
@@ -168,6 +170,8 @@ const body = (result: McpToolResult) => result.structuredContent as Record<strin
 
 test("a tool given a link to an SSH machine's chat drives it there; a paired desktop's is refused in words", async () => {
   const dataDir = join(scratch, 'data')
+  // A paired desktop's chat a record attached here stood for until format 10.
+  seedConvertedChats(dataDir, [{ oldId: 'ws-attached', route: 'tailnet:conn-1', chatId: 'ws-p' }])
   const machine = sshMachine()
   const core = createStudioCore(createNodeStudioPlatform({ dataDir, packaged: false, version: '0.0.0-test' }), {
     role: 'server',
@@ -213,38 +217,8 @@ test("a tool given a link to an SSH machine's chat drives it there; a paired des
     assert.equal(body(missing).error.code, 'unknown_workspace')
     assert.match(body(missing).error.message, /build-box/u)
 
-    // A paired desktop's chat was never reachable by its attached record here
-    // either: the record names a chat this core does not run.
-    const windowId = core.workspaceSyncService.getSnapshot().state.primaryWorkspaceWindowId
-    const project = join(scratch, 'home', 'repo')
-    await mkdir(project, { recursive: true })
-    // One kept from before chats opened by address (an attached record no
-    // window makes any more; `workspace.created` refuses one now).
-    const attached = core.workspaceSyncService.adoptWorkspace(
-      {
-        id: 'ws-attached',
-        name: 'Attached',
-        mode: 'standard',
-        folderPath: project,
-        templateId: 'standard',
-        layoutModel: { global: {}, borders: [], layout: { type: 'row', children: [] } },
-        agents: { 'agent-1': { id: 'agent-1', runtimeKind: 'conversation', cli: 'claude' } },
-        worktreeState: { containerPath: null, entries: {}, updatedAt: null },
-        editorState: { openFiles: [], activeFilePath: null },
-        remoteOrigin: {
-          connectionId: 'conn-1',
-          machineName: 'desk-b',
-          workspaceId: 'ws-p',
-          workspaceName: 'Attached',
-          workspaceRoot: '/Users/dev/repo',
-        },
-      } as never,
-      windowId,
-      project,
-      'ui',
-      { activate: false },
-    )
-    assert.equal(attached.ok, true, JSON.stringify(attached))
+    // The id of a record attached here for a paired desktop's chat names that
+    // chat, which an agent here cannot reach: refused in words.
     const byRecord = await call('conversation.read', { workspaceId: 'ws-attached' })
     assert.equal(body(byRecord).error.code, 'unavailable')
     assert.match(body(byRecord).error.message, /paired desktop/u)
@@ -362,9 +336,27 @@ test("an agent capped below a machine's chat may not message it when the machine
   }
 })
 
+/** Where format 10 recorded the chats a record of this desktop stood for, before the core reads its data folder. */
+function seedConvertedChats(dataDir: string, rows: Array<{ oldId: string; route: string; chatId: string }>): void {
+  mkdirSync(dataDir, { recursive: true })
+  const connection = prepareStudioDatabase(join(dataDir, STUDIO_DATABASE_FILENAME))
+  try {
+    for (const row of rows)
+      connection.run('INSERT INTO converted_chats (old_id, route, chat_id, address, here) VALUES (?, ?, ?, NULL, 0)', [
+        row.oldId,
+        row.route,
+        row.chatId,
+      ])
+  } finally {
+    connection.close()
+  }
+}
+
 /** A core and gateway whose environment registry knows the SSH machine and a paired desktop. */
 function machineGateway() {
   const dataDir = join(scratch, 'data-tidy')
+  // The record that stood here for the SSH machine's chat until format 10.
+  seedConvertedChats(dataDir, [{ oldId: 'ws-deploy', route: SSH_ROUTE, chatId: 'ws-deploy' }])
   const machine = sshMachine()
   const core = createStudioCore(createNodeStudioPlatform({ dataDir, packaged: false, version: '0.0.0-test' }), {
     role: 'server',
@@ -458,7 +450,7 @@ test("each lifecycle tool given an SSH machine's chat by address changes the mac
   assert.equal(body(both).error.code, 'invalid_arguments')
 })
 
-test('conversation.create starts a chat on an SSH machine by its environment, and by a copy of its project', async () => {
+test('conversation.create starts a chat on an SSH machine by its environment, and by the id of a record format 10 let go of', async () => {
   const { core, machine, call } = tidy()
   const started = await call('conversation.create', {
     environment: 'env-ssh',
@@ -513,37 +505,13 @@ test('conversation.create starts a chat on an SSH machine by its environment, an
     machine.studio.takesMode = true
   }
 
-  // Until the copies go, a copy's workspace id still starts the chat on its machine.
-  const windowId = core.workspaceSyncService.getSnapshot().state.primaryWorkspaceWindowId
-  const copied = core.workspaceSyncService.dispatch({
-    sourceWindowId: windowId,
-    command: {
-      type: 'workspace.created',
-      payload: {
-        workspace: {
-          id: 'ws-deploy',
-          name: 'Deploy fix',
-          mode: 'standard',
-          folderPath: SSH_ROOT,
-          templateId: 'standard',
-          layoutModel: { global: {}, borders: [], layout: { type: 'row', children: [] } },
-          agents: { 'agent-1': { id: 'agent-1', runtimeKind: 'conversation', cli: 'claude' } },
-          worktreeState: { containerPath: null, entries: {}, updatedAt: null },
-          editorState: { openFiles: [], activeFilePath: null },
-          environment: { kind: 'ssh', id: 'build-box' },
-        },
-        windowId,
-        insert: { kind: 'folder_head', folderPath: SSH_ROOT },
-        activate: false,
-      },
-    },
-  } as never)
-  assert.equal(copied.ok, true, JSON.stringify(copied))
+  // The id of the record that stood here for the machine's chat until format 10
+  // still starts the chat on its machine.
   const byCopy = await call('conversation.create', { workspaceId: 'ws-deploy', prompt: 'Again', notifyParent: false })
   assert.equal(byCopy.isError, undefined, JSON.stringify(body(byCopy)))
   assert.equal(machine.asked.at(-1)?.method, 'conversation.create')
   assert.equal(machine.asked.at(-1)?.params.prompt, 'Again')
-  // And a lifecycle tool given the copy's id changes the machine's record, not the copy.
+  // And a lifecycle tool given that id changes the machine's record; nothing here keeps one.
   const starred = await call('conversation.highlight', { workspaceId: 'ws-deploy', starred: true })
   assert.equal(starred.isError, undefined, JSON.stringify(body(starred)))
   assert.equal(machine.asked.at(-1)?.method, 'conversation.highlight')

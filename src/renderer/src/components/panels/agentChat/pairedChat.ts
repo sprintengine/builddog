@@ -9,7 +9,7 @@ import type { ConversationSendTurnInput } from '../../../../../shared/conversati
 import type { MeshConversationKey } from '../../../../../shared/tailnet-mesh'
 import { randomId } from '../../../../../shared/random-id'
 import { environmentChatSourceFor } from '../../../studio/environmentChats'
-import { pairedTarget } from '../../../studio/environmentStudio'
+import { pairedTarget, type EnvironmentTarget } from '../../../studio/environmentStudio'
 import { changeEnvironmentChat } from '../../../studio/environmentChatRecords'
 import type { ChatEnvironment, ConversationTransport, ConversationTransportCapabilities } from './conversationTransport'
 import { environmentConversationTransport } from './environmentChat'
@@ -36,9 +36,9 @@ import { copy } from '../../../../../shared/copy'
 // What it may do is read off that machine's welcome and this pairing's grant
 // there (`negotiateChatCapabilities`), as every chat's is.
 
-/** How a paired machine's chat's `/` list is kept in this window: under the chat, as no folder of this disk names it. */
-export function pairedCommandsKey(key: MeshConversationKey): string {
-  return `tailnet:${key.connectionId}/${key.workspaceId}/${key.agentId}`
+/** How another machine's chat's `/` list is kept in this window: under the chat, as no folder of this disk names it. */
+export function pairedCommandsKey(route: string, key: Pick<MeshConversationKey, 'workspaceId' | 'agentId'>): string {
+  return `${route}/${key.workspaceId}/${key.agentId}`
 }
 
 type Result = { ok: true; notice?: string } | { ok: false; message: string; code?: string }
@@ -55,12 +55,14 @@ type CommandMethod = keyof typeof STUDIO_COMMAND_METHODS
 /** A paired machine's chat, driven over this window's client of that machine. */
 export function createPairedChatTransport(input: {
   key: MeshConversationKey
+  /** The machine the chat is on (an SSH machine, a WSL distribution); by default the paired desktop of `key`. */
+  target?: EnvironmentTarget
   machineName: string
   /** Told once a pull request Create PR opened there is recorded as the chat's. */
   onPullRequestRecorded?: () => void
 }): ConversationTransport {
   const { key, machineName } = input
-  const target = pairedTarget({ id: key.connectionId, machineName })
+  const target = input.target ?? pairedTarget({ id: key.connectionId, machineName })
   const source = environmentChatSourceFor(target)
   const client = () => source.client()
   // The view's key names the pane's workspace here; the chat is that
@@ -270,7 +272,7 @@ export function createPairedChatTransport(input: {
       })
       return {
         cli: listed.cli,
-        cwd: pairedCommandsKey(key),
+        cwd: pairedCommandsKey(target.route, key),
         commands: listed.commands,
         fetchedAt: listed.fetchedAt,
         ...(listed.error ? { error: listed.error } : {}),
@@ -288,7 +290,7 @@ export function createPairedChatTransport(input: {
     },
     // The pull request's, on that machine's Studio; one that cannot take it says so in words.
     unwatchPullRequest: async (asked) => {
-      const answer = await changeEnvironmentChat(pairedTarget({ id: key.connectionId, machineName }), key.workspaceId, {
+      const answer = await changeEnvironmentChat(target, key.workspaceId, {
         kind: 'unwatch-pull-request',
         agentId: key.agentId,
         url: asked.url,

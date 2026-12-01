@@ -44,7 +44,7 @@ test("a waiting view's chat is its route's, by its chat id there", async () => {
   expect(await paneChatOf('attached-1')).toEqual({
     environment: { route: 'tailnet:pair-1', name: 'mac-mini' },
     chatId: 'far-chat',
-    listed: { connectionId: 'pair-1' },
+    listed: {},
   })
 })
 
@@ -54,6 +54,6 @@ test('a placed view reads the same chat at its address', async () => {
   expect(await paneChatOf('attached-1')).toEqual({
     environment: { route: 'tailnet:pair-1', name: 'mac-mini' },
     chatId: 'far-chat',
-    listed: { connectionId: 'pair-1' },
+    listed: {},
   })
 })

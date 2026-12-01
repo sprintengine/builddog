@@ -86,6 +86,7 @@ import { openTerminal, writeTerminal } from '../../studio/terminals'
 import { filesApi } from '../../studio/files'
 import { gitApi } from '../../studio/git'
 import { copy as appCopy } from '../../../../shared/copy'
+import { usePaneFolder } from './agentChat/paneFolder'
 
 /** How long a success line stays under the panel before it clears. */
 const SUCCESS_MESSAGE_MS = 6000
@@ -331,12 +332,11 @@ export default function GitPanel({ workspaceId }: { workspaceId: string }) {
   // the visit stamp every few seconds while its chat is on screen, terminal
   // input, layout moves — and selecting it whole re-rendered the panel on
   // every one.
-  const workspaceFolderPath = useWorkspaceStore((s) => s.workspaces.find((w) => w.id === workspaceId)?.folderPath)
-  const workspaceWorktreeRecord = useWorkspaceStore((s) => s.workspaces.find((w) => w.id === workspaceId)?.worktree)
-  const workspaceFound = useWorkspaceStore((s) => s.workspaces.some((w) => w.id === workspaceId))
+  // Its record's, or for a chat kept by its address alone, its machine's list's (`usePaneFolder`).
+  const paneFolder = usePaneFolder(workspaceId)
   const workspace = useMemo(
-    () => (workspaceFound ? { folderPath: workspaceFolderPath ?? null, worktree: workspaceWorktreeRecord } : null),
-    [workspaceFound, workspaceFolderPath, workspaceWorktreeRecord],
+    () => (paneFolder.found ? { folderPath: paneFolder.folderPath, worktree: paneFolder.worktree } : null),
+    [paneFolder],
   )
   const folderPath = workspace?.folderPath ?? null
   // For a worktree-backed workspace the Git view should resolve to the

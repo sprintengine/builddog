@@ -46,9 +46,9 @@ export type StudioWorkspaceListDeps = {
 
 /**
  * Whether a record is this Studio's own chat, and not one another environment
- * holds: an SSH machine's or WSL distribution's (by its route or its folder),
- * or a paired desktop's, which a record attached before chats opened by
- * address stands in for (`remoteOrigin`), in a folder of this machine's.
+ * holds: one still in an SSH machine's folder. (The records that stood for an
+ * SSH machine's or WSL distribution's chat, or a paired desktop's, went at
+ * format 10; a WSL terminal chat whose terminals run here is this Studio's.)
  */
 export function isThisMachinesChat(workspace: Workspace): boolean {
   return !workspace.remoteOrigin && !environmentRouteOfRecord(workspace) && !isMachinePath(workspace.folderPath)

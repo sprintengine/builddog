@@ -259,27 +259,6 @@ export function createWorkspaceSyncService(options: WorkspaceSyncServiceOptions)
   }
 
   /**
-   * A copy's fields as the environment that holds the chat has them
-   * (`server/environment/environment-replicas.ts`): written as that
-   * environment wrote them, its Mark unread's `visitRewoundAt` included, since
-   * the decision was made there and this record only follows it.
-   */
-  function mirrorWorkspaceFields(
-    workspaceId: WorkspaceId,
-    patch: WorkspaceFieldsPatch,
-    actor: WorkspaceMutationActor,
-  ): WorkspaceSyncCommandResult {
-    if (!registry.getRecord(workspaceId)) {
-      return failure('unknown_workspace', `Workspace "${workspaceId}" is not in the registry.`)
-    }
-    return emit(
-      { type: 'workspace.update_fields', payload: { workspaceId, patch, editedAt: now() } },
-      registry.getState().primaryWorkspaceWindowId,
-      actor,
-    )
-  }
-
-  /**
    * Mark unread's write, and the only one that may move a chat's visit clock
    * back: `lastVisitedAt` goes to `lastVisitedAt`, stamped with a
    * `visitRewoundAt` of now, which is what lets every reducer take the
@@ -378,7 +357,6 @@ export function createWorkspaceSyncService(options: WorkspaceSyncServiceOptions)
     whenWritten: () => registry.whenWritten(),
     getEventsAfter,
     getSnapshot,
-    mirrorWorkspaceFields,
     removeWorkspace,
     renameWorkspace,
     rewindVisit,

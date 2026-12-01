@@ -254,6 +254,24 @@ export const STUDIO_MIGRATIONS: readonly Migration[] = [
     // modules), a row each, keyed by the view's key (`db/chat-views-step.ts`).
     up: (db) => db.exec(recordTableSql('chat_views')),
   },
+  {
+    id: 10,
+    name: 'converted-chats',
+    // The records that stood here for another machine's chat, gone since
+    // format 10 (`db/converted-chats-step.ts`): where each chat is now, and
+    // the body a hand-over still waits to deliver (`environment/converted-chats.ts`).
+    up: (db) =>
+      db.exec(`
+        CREATE TABLE converted_chats (
+          old_id TEXT PRIMARY KEY,
+          route TEXT NOT NULL,
+          chat_id TEXT NOT NULL,
+          address TEXT,
+          here INTEGER NOT NULL,
+          body TEXT
+        );
+      `),
+  },
 ]
 
 /** Run the migrations `connection` has not had, in order; returns the ids it ran. */

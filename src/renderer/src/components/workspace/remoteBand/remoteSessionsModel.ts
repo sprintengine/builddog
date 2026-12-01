@@ -697,6 +697,12 @@ export function environmentChatRows(input: {
    * window or not: never one of this computer's rows. Until design-environments PR 3c-6.
    */
   elsewhereRecords?: Iterable<string>
+  /**
+   * Chats a machine still lists that are this computer's now (a WSL terminal
+   * chat, since format 10), by route and id there: this computer's row is
+   * theirs, and the machine's own row of it, which it keeps, is always left out.
+   */
+  keptHere?: Iterable<{ route: string; chatId: string }>
   /** A workspace kind whose workspaces are kept off the sidebar (`isHiddenFromRail`). */
   hiddenMode?: (mode: string | null) => boolean
   onTailnet?: boolean
@@ -712,11 +718,13 @@ export function environmentChatRows(input: {
     environments,
     layers,
     elsewhereRecords = [],
+    keptHere = [],
     hiddenMode,
     onTailnet = true,
     reachedOverTailnet,
     settled = false,
   } = input
+  const kept = [...keptHere]
   const reachable = input.sources.filter((followed) => onTailnet || !reachedOverTailnet?.(followed.route))
   const resolved = reachable.map((followed) => {
     const route = parseEnvironmentRoute(followed.route)
@@ -754,7 +762,10 @@ export function environmentChatRows(input: {
     // A record here that stands for another environment's chat (a copy, a
     // paired chat attached here before chats opened by address) is that
     // chat's address row, never one of this computer's.
-    const elsewhere = source.route === WINDOW_STUDIO_ROUTE ? new Set([...layers.values(), ...elsewhereRecords]) : null
+    const elsewhere =
+      source.route === WINDOW_STUDIO_ROUTE
+        ? new Set([...layers.values(), ...elsewhereRecords])
+        : new Set(kept.filter((chat) => chat.route === source.route).map((chat) => chat.chatId))
     // A chat its environment has settled has no row, as it has none in that
     // machine's own sidebar.
     const resting = new Set(

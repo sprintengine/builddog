@@ -677,12 +677,14 @@ export type WorkspacePaneTab = {
   diff?: {
     repoRoot?: string
     /**
-     * A chat on a paired machine whose changes the tab reads, from that
+     * A chat on another machine whose changes the tab reads, from that
      * machine (`conversation-changes`), in place of a repository here: the chat
-     * as its machine names it, and that machine's name for words. Kept across
-     * a restart, as the tab is; opening a local diff retargets the tab off it.
+     * as its machine names it, and that machine's name for words. `route` is
+     * the machine's (an SSH machine's, a WSL distribution's); absent, the
+     * pairing `connectionId` names. Kept across a restart, as the tab is;
+     * opening a local diff retargets the tab off it.
      */
-    paired?: { connectionId: string; workspaceId: string; agentId: string; machineName: string }
+    paired?: { connectionId: string; workspaceId: string; agentId: string; machineName: string; route?: string }
     focusPath: string | null
     focusKind: 'staged' | 'unstaged' | null
     /** Filter the viewer to one changelist (an agent's is `changelistOwnerId`); absent = all. */

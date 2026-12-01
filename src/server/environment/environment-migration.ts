@@ -12,7 +12,10 @@ import {
   type StudioAdoptedRecordKind,
   type StudioAdoptResult,
 } from '../../../packages/studio-protocol/src/public'
-import { STUDIO_ENVIRONMENT_ADOPT_CAPABILITY } from '../../../packages/studio-protocol/src/handshake'
+import {
+  STUDIO_ENVIRONMENT_ADOPT_CAPABILITY,
+  STUDIO_WORKSPACE_SYNC_CAPABILITY,
+} from '../../../packages/studio-protocol/src/handshake'
 import type { StudioClient } from '../../../packages/client-runtime/src/public'
 import type { EnvironmentClients } from '../../shared/environment-clients'
 import { machinePathsIn } from '../../shared/machine-path-edge'
@@ -28,8 +31,9 @@ import { HANDOVER_EXPORTS_DIRNAME, type ChatSourceFile } from './environment-cha
 // and files), the resumes after a usage limit and the pull requests its chats
 // opened, with the news their watches have not told yet. Once handed over, the
 // machine's own Studio keeps and runs them with no desktop watching, and this
-// desktop's stores hold none of them; its workspace records stay as the
-// machine's copies (environment-replicas.ts).
+// desktop's stores hold none of them, its workspace records included: a
+// record still to be handed over waits in `converted_chats` (format 10) until
+// it is planned, and no copy of it is kept here after.
 //
 // One journal, `<dataDir>/environment-migration.json` (0600, renamed into
 // place), one entry per route: planned → delivered → retired.
@@ -46,8 +50,8 @@ import { HANDOVER_EXPORTS_DIRNAME, type ChatSourceFile } from './environment-cha
 // - **Retire**: the copies move to `environment-migration/delivered/` (never
 //   read again; kept for the owner to recover by hand), and the entry is done.
 //
-// A machine's workspace records are handed over once: from then on every
-// record of its chats is the machine's, a copy here.
+// A machine's workspace records are handed over once: from then on the
+// machine holds them, and this desktop keeps no copy.
 
 /** A record this desktop keeps that a chat or folder of another environment names. */
 export type MigratingRecord = {
@@ -74,13 +78,9 @@ export type MigratingRecord = {
 }
 
 export type EnvironmentMigrationStores = {
-  /**
-   * Every record here naming another environment's chat or folder. Workspace
-   * records only for the routes in `workspacesOf`: a route whose workspaces
-   * were handed over keeps them as the machine's copies.
-   */
-  collect(workspacesOf: (route: string) => boolean): Promise<MigratingRecord[]>
-  /** Take them out of this desktop's live stores. A workspace record stays, as the machine's copy. */
+  /** Every record here naming another environment's chat or folder. */
+  collect(): Promise<MigratingRecord[]>
+  /** Take them out of this desktop's live stores. */
   release(records: MigratingRecord[]): Promise<void>
 }
 
@@ -106,10 +106,10 @@ export type EnvironmentMigration = {
    * was not reached or the hand-over stopped.
    */
   deliver(route: string): Promise<boolean>
-  /** Whether the route's workspace records are the machine's now, this desktop's only copies of them. */
-  handedOver(route: string): boolean
   /** The routes with records still waiting for their machine. */
   waiting(): string[]
+  /** Every route this desktop has handed records to, or has records waiting for. */
+  routes(): string[]
 }
 
 type JournalRecord = { kind: StudioAdoptedRecordKind; id: string; digest: string; file: string }
@@ -118,8 +118,6 @@ type JournalEntry = {
   state: 'planned' | 'delivered' | 'retired'
   migrationId: string
   records: JournalRecord[]
-  /** The workspace records of this route were handed over: every one here is the machine's copy. */
-  workspacesHandedOver?: true
   /** What the machine kept its own copy of instead, and why: said in the diagnostics. */
   conflicts?: Array<{ kind: StudioAdoptedRecordKind; id: string; reason: string }>
   /**
@@ -172,6 +170,14 @@ function carryingParts(body: Record<string, unknown>, partsOf: ReadonlyMap<strin
     ...(carried.files !== undefined ? { files: named(carried.files) } : {}),
   }
   return changed ? { ...body, carried: next } : body
+}
+
+/** The layout of a chat made with none, for a machine whose records still carry one. */
+const EMPTY_LAYOUT = { global: {}, layout: { type: 'row', children: [] } }
+
+/** A workspace's body with an empty layout, when it has none. */
+function withLayout(body: Record<string, unknown>): Record<string, unknown> {
+  return body.layoutModel === undefined ? { ...body, layoutModel: EMPTY_LAYOUT } : body
 }
 
 const safeName = (value: string): string => createHash('sha256').update(value).digest('hex').slice(0, 32)
@@ -566,23 +572,19 @@ export function createEnvironmentMigration(deps: {
     const current = await read()
     await sweepUnlisted(current)
     // A route whose spelling is not known yet is planned once it is (on its connect).
-    const found = (await deps.stores.collect((route) => !current.environments[route]?.workspacesHandedOver)).filter(
-      (record) => spellingOf(record.route) !== null,
-    )
+    const found = (await deps.stores.collect()).filter((record) => spellingOf(record.route) !== null)
     if (found.length === 0) return
     const next: Journal = { v: 1, environments: { ...current.environments } }
     const taken: MigratingRecord[] = []
     for (const record of found) {
       let entry = next.environments[record.route]
       if (!entry || entry.state !== 'planned') {
-        // A route whose last hand-over finished starts another; what it
-        // learned (its workspaces handed over) stays.
+        // A route whose last hand-over finished starts another.
         if (entry?.state === 'delivered') await retire(entry)
         entry = {
           state: 'planned',
           migrationId: `${safeName(record.route).slice(0, 12)}-${randomUUID()}`,
           records: [],
-          ...(entry?.workspacesHandedOver ? { workspacesHandedOver: true as const } : {}),
         }
       } else entry = { ...entry, records: [...entry.records] }
       next.environments[record.route] = entry
@@ -828,8 +830,12 @@ export function createEnvironmentMigration(deps: {
                 if (!whole.has(file.sha256) || files.some((each) => each.digest === file.sha256)) continue
                 files.push({ uploadId: await upload(reached.client, folder, file), digest: file.sha256 })
               }
+            // A machine from before chats were arranged by view requires a
+            // workspace to carry a layout, and would refuse it each connect.
+            const viewless = !reached.client.supports(STUDIO_WORKSPACE_SYNC_CAPABILITY)
             const records: StudioAdoptedRecord[] = part.map(({ kind, id, digest, body }) => {
-              const named = carryingParts(body, partsOf)
+              const laid = kind === 'workspace' && viewless ? withLayout(body) : body
+              const named = carryingParts(laid, partsOf)
               return { kind, id, digest: named === body ? digest : adoptedRecordDigest(named), body: named }
             })
             if (records.length) {
@@ -889,7 +895,6 @@ export function createEnvironmentMigration(deps: {
           working.records = working.records.filter(waits)
           if (refused.length) working.refused = refused
           else delete working.refused
-          if (!working.records.some((record) => record.kind === 'workspace')) working.workspacesHandedOver = true
           for (const each of refused)
             deps.log?.(
               `${route} did not take ${each.kind} ${each.id}; it is sent again on the next connect: ${each.reason}`,
@@ -901,7 +906,6 @@ export function createEnvironmentMigration(deps: {
         }
         delete working.refused
         working.state = 'delivered'
-        working.workspacesHandedOver = true
         await write(next)
         if (stayed.length) deps.onRefused?.({ route, name: reached.name }, stayed)
       }
@@ -914,17 +918,7 @@ export function createEnvironmentMigration(deps: {
     plan,
     planned,
     deliver,
-    // Not before the journal is read; a route with nothing ever planned has
-    // nothing of this desktop's to hand over.
-    // A route whose workspace records were taken: those still planned are
-    // only the ones the machine did not take (or new ones not yet sent).
-    handedOver: (route) => {
-      if (!journal) return false
-      const entry = journal.environments[route]
-      if (!entry) return true
-      if (entry.workspacesHandedOver !== true) return false
-      return entry.state !== 'planned' || !entry.records.some((record) => record.kind === 'workspace')
-    },
+    routes: () => Object.keys(journal?.environments ?? {}),
     waiting: () =>
       Object.entries(journal?.environments ?? {})
         .filter(([, entry]) => entry.state !== 'retired')

@@ -146,7 +146,7 @@ export function createStudioGateway(core: StudioCore, options: StudioGatewayOpti
     clients: core.environmentClients,
     ownEnvironmentId: () => (ownEnvironmentId ??= readStudioEnvironmentId(core.platform.paths.dataDir())),
     routesOf: options.environmentRoutes ?? null,
-    recordOf: (workspaceId) => core.workspaceRegistry.getRecord(workspaceId),
+    convertedOf: (workspaceId) => core.convertedChats.list().find((chat) => chat.oldId === workspaceId) ?? null,
   })
   const chats = studioChatControl(core, environments)
   const coreTools = [

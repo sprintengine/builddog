@@ -2,7 +2,7 @@ import { useMemo } from 'react'
 
 import { parseEnvironmentRoute } from '../../../../../../packages/studio-protocol/src/environment'
 import type { EnvironmentTarget } from '../../../studio/environmentStudio'
-import { pairedConnectionOf, pairedTarget } from '../../../studio/environmentStudio'
+import { pairedConnectionOf, pairedRoute, pairedTarget } from '../../../studio/environmentStudio'
 import { useWorkspaceStore } from '../../../store/workspaceStore'
 import { selectChatViewOfWorkspace } from '../../../store/windowChatViews'
 import { currentEnvironments } from '../../../hooks/useEnvironments'
@@ -23,8 +23,8 @@ import { useRemoteChat } from './remoteChatRegistry'
 // what this window holds. A chat whose record the window keeps (its own, and
 // an SSH machine's or a WSL distribution's copy) is read off that record. A
 // chat the window keeps no record of (a paired desktop's) is read off its
-// environment's list (`listed`). That second kind is every non-local chat once
-// copies go (design-environments PR 3c-5).
+// environment's list (`listed`). Since data format 10 that second kind is
+// every chat of another machine.
 
 export type PaneChat = {
   /** The environment that holds the chat; null for this window's own Studio. */
@@ -32,10 +32,11 @@ export type PaneChat = {
   /** The chat's id on that environment. */
   chatId: string
   /**
-   * Set for a chat whose record this window does not keep: what its tab
-   * carries to follow it on its environment's list until that list is read.
+   * Set for a chat whose record this window does not keep (every other
+   * machine's chat since data format 10): what its tab carries to follow it
+   * on its environment's list until that list is read.
    */
-  listed?: { connectionId: string; title?: string }
+  listed?: { title?: string }
 }
 
 /**
@@ -67,12 +68,11 @@ export function paneChatOfView(
   record?: Pick<Workspace, 'environment' | 'remoteOrigin'> | null,
 ): PaneChat {
   if (view.route === null) return { environment: null, chatId: view.chatId }
-  const connectionId = pairedConnectionOf(view.route)
   return {
     environment: { route: view.route, name: machineNameOfRoute(view.route, record) },
     chatId: view.chatId,
-    // A paired desktop's chat is read off its list: no record here stands for it.
-    ...(connectionId ? { listed: { connectionId } } : {}),
+    // Another machine's chat is read off its list: no record here stands for it.
+    listed: {},
   }
 }
 
@@ -96,12 +96,7 @@ export function usePaneChat(workspaceId: string): PaneChat {
   return useMemo(() => {
     const [route, chatId, name] = JSON.parse(key) as [string | null, string, string | null]
     if (route === null) return { environment: null, chatId }
-    const connectionId = pairedConnectionOf(route)
-    return {
-      environment: { route, name: name ?? route },
-      chatId,
-      ...(connectionId ? { listed: { connectionId } } : {}),
-    }
+    return { environment: { route, name: name ?? route }, chatId, listed: {} }
   }, [key])
 }
 
@@ -159,17 +154,17 @@ export function paneReachOf(chat: Pick<PaneChat, 'environment'>): PaneReach {
 
 /**
  * What this window opens beside the chat a pane belongs to. Given the agent in
- * view, a chat its pane follows on a paired desktop's list (`remoteChatRegistry`)
- * is that desktop's, whatever record holds its tab.
+ * view, a chat its pane follows on another machine's list (`remoteChatRegistry`)
+ * is that machine's, whatever record holds its tab.
  */
 export function usePaneReach(workspaceId: string, agentId: string | null = null): PaneReach {
   const chat = usePaneChat(workspaceId)
   const listed = useRemoteChat(workspaceId, agentId)
-  const connectionId = listed?.key.connectionId ?? null
+  const route = listed ? (listed.route ?? pairedRoute(listed.key.connectionId)) : null
   const machineName = listed?.machineName ?? ''
   return useMemo(
-    () => paneReachOf(connectionId ? { environment: pairedTarget({ id: connectionId, machineName }) } : chat),
-    [chat, connectionId, machineName],
+    () => paneReachOf(route ? { environment: { route, name: machineName } } : chat),
+    [chat, route, machineName],
   )
 }
 
@@ -194,7 +189,7 @@ export function paneChatOfPairedTab(
         machineName: config.machineName ?? 'Remote machine',
       }),
       chatId: config.remoteWorkspaceId,
-      listed: { connectionId: config.connectionId, ...(config.title ? { title: config.title } : {}) },
+      listed: config.title ? { title: config.title } : {},
     },
     agentId: config.remoteAgentId,
   }

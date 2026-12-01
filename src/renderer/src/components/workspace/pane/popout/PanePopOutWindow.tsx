@@ -64,6 +64,15 @@ function nextFront(
   return next[0]?.id ?? null
 }
 
+/**
+ * Whether the chat a pop-out window shows is still here: its record, or, for
+ * a chat held by its address alone (another machine's, which keeps no record
+ * here), the view a window holds of it.
+ */
+export function popOutChatPresent(state: Parameters<typeof chatViewOfWorkspace>[0], workspaceId: string): boolean {
+  return state.workspaces.some((w) => w.id === workspaceId) || chatViewOfWorkspace(state, workspaceId) !== undefined
+}
+
 export default function PanePopOutWindow({ popOutId, workspaceId }: Props) {
   const isMac = window.api.platform === 'darwin'
   const [registryReady, setRegistryReady] = useState(false)
@@ -76,7 +85,8 @@ export default function PanePopOutWindow({ popOutId, workspaceId }: Props) {
   const activeRef = useRef<string | null>(null)
   const revealKeyRef = useRef<number | null>(null)
   const workspaceName = useWorkspaceStore((s) => s.workspaces.find((w) => w.id === workspaceId)?.name ?? '')
-  const workspacePresent = useWorkspaceStore((s) => s.workspaces.some((w) => w.id === workspaceId))
+  // Its record, or for another machine's chat kept by its address alone, its view.
+  const workspacePresent = useWorkspaceStore((s) => popOutChatPresent(s, workspaceId))
   const pageVisible = useWindowPageVisible()
   const moduleOverrides = useWorkspaceStore((s) => s.appSettings.modules)
   // A module that finishes loading after the window renders adds its row

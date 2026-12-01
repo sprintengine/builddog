@@ -44,6 +44,8 @@ function rig(
     /** How the machine answers a call's records; held, all of them, unless said. */
     answer?: (sent: Sent[]) => Partial<StudioAdoptResult>
     chunkBytes?: number
+    /** A machine from before chats were arranged by view (no `workspace-sync-views`). */
+    viewless?: boolean
   } = {},
 ) {
   const dataDir = options.dataDir ?? mkdtempSync(join(tmpdir(), 'environment-migration-'))
@@ -52,14 +54,14 @@ function rig(
   const released: string[] = []
   let failRelease = false
   const stores: EnvironmentMigrationStores = {
-    async collect(workspacesOf) {
-      return [...live.values()].filter((record) => record.kind !== 'workspace' || workspacesOf(record.route))
+    async collect() {
+      return [...live.values()]
     },
     async release(taken) {
       if (failRelease) throw new Error('crashed before the stores were rewritten')
       for (const record of taken) {
         released.push(`${record.kind}:${record.id}`)
-        if (record.kind !== 'workspace') live.delete(`${record.kind}:${record.id}`)
+        live.delete(`${record.kind}:${record.id}`)
       }
     },
   }
@@ -67,6 +69,8 @@ function rig(
   let reachable = options.reachable ?? true
   let uploads = 0
   const client = {
+    // A machine that arranges chats by view, unless the test says it is older.
+    supports: (capability: string) => capability !== 'workspace-sync-views' || !options.viewless,
     async request(method: string, params: Record<string, unknown>) {
       asked.push({ method, params })
       if (method === 'uploads.begin') return { uploadId: `up-${++uploads}`, chunkBytes: options.chunkBytes ?? 4 }
@@ -137,9 +141,8 @@ test('a plan writes the copies aside, then the journal, then empties the live st
   assert.equal(journal.environments[ROUTE]?.state, 'planned')
   assert.equal((statSync(join(dataDir, 'environment-migration.json')).mode & 0o777).toString(8), '600')
   assert.deepEqual(released, ['workspace:ws-1', 'schedule:sa-1'])
-  assert.ok(live.has('workspace:ws-1'), "a workspace record stays, as the machine's copy")
+  assert.ok(!live.has('workspace:ws-1'), 'no copy of the workspace record is kept')
   assert.ok(!live.has('schedule:sa-1'))
-  assert.equal(migration.handedOver(ROUTE), false, 'not until it is delivered')
 
   assert.equal(await migration.deliver(ROUTE), true)
   const adopt = asked.find((entry) => entry.method === 'environment.adopt')?.params as {
@@ -155,9 +158,9 @@ test('a plan writes the copies aside, then the journal, then empties the live st
   assert.equal(journalOf(dataDir).environments[ROUTE]?.state, 'retired')
   assert.ok(existsSync(join(dataDir, 'environment-migration', 'delivered', adopt.migrationId)))
   assert.ok(!existsSync(join(dataDir, 'environment-migration', 'pending', adopt.migrationId)))
-  assert.equal(migration.handedOver(ROUTE), true)
+  assert.deepEqual(migration.waiting(), [])
 
-  // Handed over once: the machine's copies here are never planned again.
+  // Handed over once: nothing of it is planned again.
   await migration.plan()
   assert.equal(released.length, 2)
 })
@@ -334,7 +337,6 @@ test('what the machine did not take stays planned and goes again; what it keeps 
     'only what was not taken waits',
   )
   assert.deepEqual(migration.waiting(), [ROUTE])
-  assert.equal(migration.handedOver(ROUTE), true, 'its workspace was taken, so the replicas follow')
   assert.deepEqual(
     refusals,
     [{ route: ROUTE, name: 'dev@build-box', ids: ['sa-1'] }],
@@ -437,4 +439,27 @@ test('a rebuild that cannot read the copies waiting aside stops, and one whose r
   await again.migration.plan()
   assert.deepEqual(again.migration.waiting(), [ROUTE])
   assert.ok(existsSync(join(lost, 'schedule-y.json')), 'copies with no route are kept aside, not swept')
+})
+
+test('a machine from before chats were arranged by view is handed a workspace with an empty layout, which it requires', async () => {
+  const { migration, asked } = rig([WORKSPACE], { viewless: true })
+  await migration.plan()
+  assert.equal(await migration.deliver(ROUTE), true)
+  const adopt = asked.find((entry) => entry.method === 'environment.adopt')?.params as {
+    records: Array<{ kind: string; digest: string; body: Record<string, unknown> }>
+  }
+  const workspace = adopt.records.find((entry) => entry.kind === 'workspace')!
+  assert.deepEqual(workspace.body.layoutModel, { global: {}, layout: { type: 'row', children: [] } })
+  assert.equal(workspace.digest, adoptedRecordDigest(workspace.body), 'its digest is of the body it is sent')
+
+  // A machine that arranges chats by view is handed the record as it is.
+  const current = rig([WORKSPACE])
+  await current.migration.plan()
+  await current.migration.deliver(ROUTE)
+  const sent = (
+    current.asked.find((entry) => entry.method === 'environment.adopt')?.params as {
+      records: Array<{ kind: string; body: Record<string, unknown> }>
+    }
+  ).records.find((entry) => entry.kind === 'workspace')!
+  assert.equal(sent.body.layoutModel, undefined)
 })

@@ -1,5 +1,5 @@
 import { useCallback, useSyncExternalStore } from 'react'
-import { recordKeyOf, chatMemoryKey, holdsRecordKeys, type RecordChatAddress } from './chatMemoryKeys'
+import { holdsRecordKeys, movedChatMemoryKey, type RecordChatAddress } from './chatMemoryKeys'
 import {
   createConversationViewWriter,
   MAX_DISCLOSURES_PER_CONVERSATION,
@@ -137,10 +137,8 @@ export function rekeyConversationViews(addressOf: RecordChatAddress): boolean {
   const all = state()
   const moved: string[] = []
   for (const [key, view] of [...all]) {
-    const old = recordKeyOf(key)
-    const address = old ? addressOf(old.recordId, old.agentId) : null
-    if (!old || !address) continue
-    const target = chatMemoryKey(address, old.agentId)
+    const target = movedChatMemoryKey(key, addressOf)
+    if (!target) continue
     all.delete(key)
     if (!all.has(target)) all.set(target, view)
     moved.push(target)

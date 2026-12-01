@@ -244,10 +244,10 @@ test('an upgrade a crash cut short between its steps keeps its first copy once a
 // The builds before format 6 read format 5 with schema migrations 1 to 4 and
 // refuse a database with a migration they do not know.
 const MIGRATIONS_AT_FORMAT_5 = STUDIO_MIGRATIONS.filter((migration) => migration.id <= 4)
-const migrationIds = (path: string): number[] => {
+const migrationIds = (path: string, known: readonly Migration[] = MIGRATIONS_AT_FORMAT_5): number[] => {
   const scratch = join(dataDir(), 'probe.sqlite')
   cpSync(path, scratch)
-  const connection = prepareStudioDatabase(scratch, MIGRATIONS_AT_FORMAT_5)
+  const connection = prepareStudioDatabase(scratch, known)
   try {
     return connection.all<{ id: number }>('SELECT id FROM schema_migrations ORDER BY id').map((row) => row.id)
   } finally {
@@ -259,7 +259,7 @@ test("a format 5 folder brought to this build's format in one start keeps a copy
   const dir = dataDir({ [DATA_FORMAT_FILENAME]: '{"format":5,"writtenBy":"5.0.0"}' })
   prepareStudioDatabase(databaseIn(dir), MIGRATIONS_AT_FORMAT_5).close()
   const result = prepareDataFormat(dir, { version: '9.0.0', steps: STUDIO_DATA_FORMAT_STEPS })
-  assert.deepEqual(result.migrated, [6, 7, 8, 9])
+  assert.deepEqual(result.migrated, [6, 7, 8, 9, 10])
   assert.deepEqual(copies(dir), ['studio-before-format-6.sqlite'])
   // Opened as that build opens it: no migration it does not know, nothing run.
   assert.deepEqual(migrationIds(join(dir, DATABASE_COPIES_DIRNAME, 'studio-before-format-6.sqlite')), [1, 2, 3, 4])
@@ -291,7 +291,7 @@ test('a note naming the first copy that a power cut left unreadable keeps the ol
     log: (message) => logged.push(message),
   })
   assert.equal(result.restored, true)
-  assert.deepEqual(result.migrated, [7, 8, 9])
+  assert.deepEqual(result.migrated, [7, 8, 9, 10])
   assert.deepEqual(copies(crashed), ['studio-before-format-6.sqlite'])
   assert.deepEqual(migrationIds(join(crashed, DATABASE_COPIES_DIRNAME, 'studio-before-format-6.sqlite')), [1, 2, 3, 4])
   assert.equal(logged.length, 1)
@@ -305,6 +305,21 @@ test('a format 8 folder brought to format 9 keeps the copy from before format 9'
   assert.deepEqual(copies(dir), ['studio-before-format-6.sqlite'])
   prepareDataFormat(dir, { version: '9.0.0', format: 9, steps: STUDIO_DATA_FORMAT_STEPS })
   assert.deepEqual(copies(dir), ['studio-before-format-9.sqlite'])
+})
+
+test('a format 9 folder brought to format 10 keeps the copy from before format 10, which format 9 reads', () => {
+  // A folder as the format 9 build left it: its schema has migrations 1 to 9.
+  const atFormat9 = STUDIO_MIGRATIONS.filter((migration) => migration.id <= 9)
+  const dir = dataDir({ [DATA_FORMAT_FILENAME]: '{"format":9,"writtenBy":"9.0.0"}' })
+  prepareStudioDatabase(databaseIn(dir), atFormat9).close()
+  const result = prepareDataFormat(dir, { version: '10.0.0', steps: STUDIO_DATA_FORMAT_STEPS })
+  assert.deepEqual(result.migrated, [10])
+  assert.deepEqual(copies(dir), ['studio-before-format-10.sqlite'])
+  // Opened as the format 9 build opens it: no migration it does not know.
+  assert.deepEqual(
+    migrationIds(join(dir, DATABASE_COPIES_DIRNAME, 'studio-before-format-10.sqlite'), atFormat9),
+    [1, 2, 3, 4, 5, 6, 7, 8, 9],
+  )
 })
 
 test('a database step that fails puts the database back from its copy, and the copy before stays the kept one', () => {

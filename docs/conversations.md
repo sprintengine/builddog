@@ -862,9 +862,10 @@ chat is refused in words. The agent's `conversation.create` takes
 with its `conversation.create`. A `plan` or `ask` chat goes with its `mode`,
 which that machine's launch holds on the chat as it does for its own creates;
 a machine whose BuildDog is too old to take a mode (no `new-chat-mode`) is
-refused `unsupported_mode`, never started writable. Until the copies of
-those machines' chats go, a copy's `workspaceId` reaches its machine the same
-way.
+refused `unsupported_mode`, never started writable. The `workspaceId` of a
+record this desktop kept for such a machine's chat until data format 10
+reaches that machine's chat the same way, through where it went
+(`converted_chats`).
 
 - **`conversation.settle`** `{ chat | workspaceId, settled? }` (default `true`)
   writes the same patch as the row menu's Settle, or with `false` its

@@ -10,6 +10,7 @@ import { chatViewOfWorkspace } from '../../../../store/windowChatViews'
 import type { WorkspaceId, WorkspacePaneTab, WorkspacePaneTabKind } from '../../../../../../shared/workspace'
 import { openFileSurface } from '../../../../utils/openFileSurface'
 import { readAuxWindowBounds } from '../../../auxWindows/auxWindowPlacement'
+import { defaultDiffOf } from '../defaultDiffSource'
 import type { PaneKindDefinition } from '../paneKinds'
 import { copy } from '../../../../../../shared/copy'
 
@@ -152,7 +153,10 @@ export function openDiffTab(
   input: { diff?: WorkspacePaneTab['diff']; activate?: boolean; focus?: boolean } = {},
 ): string | null {
   const store = useWorkspaceStore.getState()
-  const request = { kind: 'diff' as const, ...(input.diff ? { diff: input.diff } : {}) }
+  // One the pane's own "+" opens names no source: another machine's chat's is
+  // settled here, where its list and pane are (`defaultDiffOf`).
+  const diff = input.diff ?? defaultDiffOf(store, workspaceId)
+  const request = { kind: 'diff' as const, ...(diff ? { diff } : {}) }
   if (!diffShowsInWindow()) {
     return store.openPaneTab(workspaceId, { ...request, ...(input.activate === false ? { activate: false } : {}) })
   }
@@ -457,15 +461,27 @@ export function usePanePopOutHost(windowWorkspaceIds: ReadonlySet<WorkspaceId> |
         // Pane tabs are a view's: a second record of one paired chat shares
         // its view, whose tabs are counted once.
         const seenViews = new Set<string>()
+        // Each layer with its view: a record's, then a view no record here
+        // stands for (another machine's chat, held by its address), whose
+        // layer is its key (`layerIdOfChatView`).
+        const layers: Array<{ id: WorkspaceId; view: NonNullable<ReturnType<typeof chatViewOfWorkspace>> }> = []
         for (const workspace of state.workspaces) {
           const view = chatViewOfWorkspace(state, workspace.id)
           if (!view || seenViews.has(view.key)) continue
           seenViews.add(view.key)
+          layers.push({ id: workspace.id, view })
+        }
+        for (const view of state.chatViews)
+          if (!seenViews.has(view.key) && chatViewOfWorkspace(state, view.key) === view) {
+            seenViews.add(view.key)
+            layers.push({ id: view.key, view })
+          }
+        for (const { id: layerId, view } of layers) {
           const pane = view.paneState
           if (!pane) continue
           const active = pane.activeTabId
-          const previous = lastActive.get(workspace.id)
-          lastActive.set(workspace.id, active)
+          const previous = lastActive.get(layerId)
+          lastActive.set(layerId, active)
           if (previous !== undefined && active && active !== previous) {
             const tab = pane.tabs.find((candidate) => candidate.id === active)
             if (tab?.poppedOut && popOuts.has(tab.poppedOut)) bumpReveal(tab.poppedOut, active)
@@ -474,12 +490,12 @@ export function usePanePopOutHost(windowWorkspaceIds: ReadonlySet<WorkspaceId> |
             if (!tab.poppedOut) continue
             const record = popOuts.get(tab.poppedOut)
             const membership = windowWorkspaceIdsRef.current
-            if (!record || record.workspaceId !== workspace.id || (membership && !membership.has(workspace.id))) {
-              strays.push({ workspaceId: workspace.id, popOutId: tab.poppedOut })
+            if (!record || record.workspaceId !== layerId || (membership && !membership.has(layerId))) {
+              strays.push({ workspaceId: layerId, popOutId: tab.poppedOut })
               continue
             }
             const group = held.get(tab.poppedOut) ?? {
-              workspaceId: workspace.id,
+              workspaceId: layerId,
               tabs: [],
               recentUrls: pane.recentUrls,
             }

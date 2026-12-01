@@ -9,10 +9,7 @@ import { refuseOtherEnvironments, type ConversationBackend } from './conversatio
 // folder's share. Such a chat is refused in words instead of being read as a
 // folder of this computer, or run on Windows.
 
-function guard(
-  platform: string,
-  records: Record<string, { hostId?: string; environment?: { kind: 'wsl'; id: string } }> = {},
-) {
+function guard(platform: string, records: Record<string, { hostId?: string; folderPath?: string }> = {}) {
   const calls: string[] = []
   const runtime = {
     sendTurn: async (input: { workspaceRoot?: string }) => (calls.push(`send ${input.workspaceRoot}`), { ok: true }),
@@ -46,29 +43,30 @@ test('a chat on an SSH machine is refused in words; anything else reaches the ru
   assert.equal(guarded.onEvent, guarded.onEvent, 'a member read twice is the same function')
 })
 
-test("a WSL distribution's chat is refused here, by its record or its share; a share's chat This PC runs is not", async () => {
+test("a chat run in a WSL distribution is refused here, by its record's machine or its share; a share's chat This PC runs is not", async () => {
   const { guarded, calls } = guard('win32', {
     w1: { hostId: 'wsl:Ubuntu' },
-    w2: { environment: { kind: 'wsl', id: 'Ubuntu' } },
+    w2: { folderPath: '\\\\wsl.localhost\\Ubuntu\\home\\dev' },
     w3: { hostId: 'local' },
   })
   const drive = (await guarded.sendTurn!({ key: { workspaceId: 'w1', workspaceRoot: 'C:\\code\\repo' } })) as {
     message: string
   }
-  assert.match(drive.message, /WSL: Ubuntu's/u)
+  // A chat of this computer whose terminals run there says where a chat agent can be started instead.
+  assert.match(drive.message, /terminals run in WSL: Ubuntu.*Start a new chat in WSL: Ubuntu/u)
   const copy = (await guarded.sendTurn!({
     key: { workspaceId: 'w2', workspaceRoot: '\\\\wsl.localhost\\Ubuntu\\home\\dev' },
   })) as {
     message: string
   }
-  assert.match(copy.message, /WSL: Ubuntu's/u)
+  assert.match(copy.message, /Start a new chat in WSL: Ubuntu/u)
   // No record: the folder's share says.
   const share = (await guarded.sendTurn!({ key: { workspaceId: 'gone', workspaceRoot: '\\\\wsl$\\Debian\\srv' } })) as {
     message: string
   }
   assert.match(share.message, /WSL: Debian's/u)
   assert.deepEqual(calls, [])
-  // Picked to run on This PC (decision R88): this runtime's.
+  // Picked to run on This PC: this runtime's.
   assert.deepEqual(
     await guarded.sendTurn!({ key: { workspaceId: 'w3', workspaceRoot: '\\\\wsl.localhost\\Ubuntu\\home\\dev' } }),
     { ok: true },

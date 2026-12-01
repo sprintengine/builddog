@@ -13,9 +13,7 @@ import {
   type FollowedEnvironment,
 } from '../studio/environmentChats'
 import { chatSourcesAvailable, environmentStudioAvailable, type EnvironmentTarget } from '../studio/environmentStudio'
-import { useWorkspaceStore, workspaceRegistryReady } from '../store/workspaceStore'
-import { windowEnvironmentChatsCache } from '../studio/environmentChatsCache'
-import { seedEnvironmentChatsOnce } from '../studio/environmentChatsSeed'
+import { useWorkspaceStore } from '../store/workspaceStore'
 import type { Workspace } from '../../../shared/workspace'
 import { currentEnvironments, useEnvironments } from './useEnvironments'
 
@@ -76,28 +74,15 @@ export function useFollowWindowEnvironments(): void {
         : [WINDOW_STUDIO_TARGET],
     )
   }, [recorded, listed])
-  // Which environment each route is, for the rows the window last read of it:
-  // seeded once from the window's own records of their chats, then drawn.
+  // Which environment each route is, for the rows the window last read of it.
   useEffect(() => {
     if (!environmentStudioAvailable() || environments.length === 0) return
-    const routes = new Map<string, string>()
-    const entries = environments.map((entry) => {
-      const formatted = entry.routes.map((route) => formatEnvironmentRoute(route))
-      if (entry.environmentId) for (const route of formatted) routes.set(route, entry.environmentId)
-      return { environmentId: entry.environmentId, routes: formatted }
-    })
-    let current = true
-    void seedEnvironmentChatsOnce({
-      ready: workspaceRegistryReady,
-      workspaces: () => useWorkspaceStore.getState().workspaces,
-      idOfRoute: (route) => routes.get(route) ?? null,
-      cache: windowEnvironmentChatsCache(),
-    }).finally(() => {
-      if (current) knowEnvironments(entries)
-    })
-    return () => {
-      current = false
-    }
+    knowEnvironments(
+      environments.map((entry) => ({
+        environmentId: entry.environmentId,
+        routes: entry.routes.map((route) => formatEnvironmentRoute(route)),
+      })),
+    )
   }, [environments])
   useEffect(() => () => followEnvironmentChats([]), [])
 }

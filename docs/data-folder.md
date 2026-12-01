@@ -21,6 +21,7 @@ in `src/server/db/`.
 | 7            | the worktree records: the branches BuildDog made for worktrees, and each worktree pool's record                                                                                      |
 | 8            | the hand-over's adoption ledger: what a machine kept from a desktop's hand-over, a row per record, under which digest                                                                |
 | 9            | how a window arranges each chat it holds (`chat_views`): its layout, pane tabs and module state, by the chat's address, out of the chat records                                      |
+| 10           | where each chat a record of this desktop stood for went (`converted_chats`), once those records are deleted: no copy of another machine's chat is kept                               |
 
 A paired machine's token is kept sealed by the platform's cipher, as its file
 kept it; an old file that still held one in plaintext is not imported, and
@@ -156,6 +157,40 @@ rows from the records and windows that format 5 kept, in one transaction,
 after the database is copied (see "How it is kept safe"); two records of one
 chat get one row.
 
+## Chats on other machines
+
+Since format 10 this desktop keeps no record of a chat another machine holds.
+Before it, an SSH machine's or a WSL distribution's chat had a copy here, and a
+paired desktop's chat opened here could have an attached record. The first
+start of format 10 deletes those records in one transaction, after the
+database is copied, and leaves a row in `converted_chats` for each: the
+machine's route, the chat's id there, its address when that machine has said
+its id, and, for a record a hand-over has not delivered yet, the record
+itself, which the hand-over sends from there. The chat's view stays where it
+is, and drafts, view memory and links filed under the old record follow the
+row to the chat.
+
+A WSL chat whose agents all run in a terminal is the one kind that stays: its
+terminals run on this computer through `wsl.exe`, so it becomes this
+computer's chat, with the same id and every session id its resume reads. Its
+view moves to this computer's address. The distribution keeps its own record
+of it, untouched (its worktree stays held), and this desktop leaves that
+distribution's row of the chat out of its list. A WSL chat with both terminal
+and chat agents is split: the chat stays the distribution's, and its terminal
+agents move into a new chat of this computer in the same folder, named
+"<name> (terminals)", next to it in its window, with their tabs, which leave
+the distribution's chat's view. The pull requests they opened (with their
+watches and untold news), their held messages and their usage-limit resumes
+move with them. The distribution's record keeps those agents too; its server
+runs no terminals, so they do nothing there. What a planned hand-over had
+already taken from a chat that stays here (or from a split's terminal
+agents) comes back to it: its pull requests, its scheduled messages and held
+words, with their pictures and files (copied back into
+`held-message-pictures/handed-back-at-format-10/`), and its usage-limit
+resumes. A
+WSL chat from before its distribution held its chats, which now goes to the
+distribution, takes its view there with it.
+
 ## Hand-over
 
 What a machine's BuildDog kept from a desktop's hand-over, under which digest,
@@ -236,8 +271,9 @@ the last upgrade kept is the way back to the build that ran before it:
 2. Look in `database-copies/`: it holds one copy,
    `studio-before-format-<n>.sqlite`. The `<n>` is the format the first step of
    the last upgrade brought the folder to, so the build before reads format
-   `<n-1>`. A folder that went from format 5 to 9 in one start keeps
-   `studio-before-format-6.sqlite`. If there is more than one (an upgrade that
+   `<n-1>`. A folder that went from format 5 to 10 in one start keeps
+   `studio-before-format-6.sqlite`; one that went from 9 to 10 keeps
+   `studio-before-format-10.sqlite`. If there is more than one (an upgrade that
    did not finish), use the lowest-numbered one, which `upgrade.json` names,
    and set the format to one below it.
 3. Move `studio.sqlite`, and any `studio.sqlite-wal` and `studio.sqlite-shm`
@@ -252,6 +288,20 @@ What you did after the upgrade is in the database you moved aside. Put it back
 (and `format.json` back to the newer format) before you start the newer build
 again, and nothing is lost. Started on the restored copy instead, the newer
 build converts it again.
+
+Going back from format 10 with `studio-before-format-10.sqlite` brings back
+the records the step deleted, as they were, and nothing on a distribution
+changed. One thing outside the database is not put back: the hand-over
+journal (`environment-migration.json`) keeps the change the step made to it,
+taking a WSL terminal chat it kept here (and what was planned with it) off a
+planned hand-over. So what the step gave back to such a chat (a pull
+request, a scheduled message or held words, a usage-limit resume) is in
+neither place after going back: the restored database is from before it
+came back, and the journal no longer plans it. Its copy is still in the
+hand-over's folder (`environment-migration/pending/` until that hand-over is
+done, then `environment-migration/delivered/`), for putting back by hand,
+and a message's pictures and files stay in
+`held-message-pictures/handed-back-at-format-10/`.
 
 A desktop also updates the BuildDog server on each SSH machine and WSL
 distribution it reaches, and that server upgrades its own data folder. Going

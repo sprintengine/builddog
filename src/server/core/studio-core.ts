@@ -122,7 +122,8 @@ import { createLocalServerDomain } from '../local-servers/local-server-domain'
 import { createAgentProcessDomain } from '../processes/agent-process-domain'
 import { localConversationBackend, refuseOtherEnvironments, type ConversationBackend } from './conversation-backend'
 import { environmentRouteOfRecord, type EnvironmentClients } from '../../shared/environment-clients'
-import { createEnvironmentReplicas } from '../environment/environment-replicas'
+import { createConvertedChatsStore, routesToHandOverAtStart } from '../environment/converted-chats'
+import { knownMachineRoutes } from '../environment/known-machines'
 import { createEnvironmentMigration } from '../environment/environment-migration'
 import { chatSourceFiles } from '../environment/environment-chat-sources'
 import {
@@ -470,18 +471,10 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
       : null,
     options.environmentClients ?? null,
   )
-  // This desktop's copies of the chats another environment holds (an SSH
-  // machine's, a WSL distribution's), written only from what that Studio
-  // says (environment-replicas.ts), and followed from each time it connects.
-  const environmentReplicas = environmentClients
-    ? createEnvironmentReplicas({
-        clients: environmentClients,
-        sync: workspaceSyncService,
-        log: (message) => {
-          void writeDiagnosticLog({ level: 'info', source: 'workspace', title: 'Another machine', message })
-        },
-      })
-    : null
+  // Where each record that stood here for another machine's chat went at
+  // format 10 (environment/converted-chats.ts): the hand-over reads the
+  // records it has yet to deliver from it, and a window where each chat is now.
+  const convertedChats = createConvertedChatsStore(database)
 
   // Git for a repository runs on the machine of the open workspace holding
   // it, which is where its agents run theirs: a `C:\` folder of a WSL
@@ -1741,15 +1734,14 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
   // What this desktop kept for another environment's chats (an SSH machine's,
   // a WSL distribution's) goes to that environment's Studio
   // (environment-migration.ts): planned at start and on each connect,
-  // delivered once it is reachable. Only then are this desktop's records of
-  // its chats the machine's copies, followed from what it says.
+  // delivered once it is reachable. This desktop keeps no copy of it after.
   const environmentMigration = environmentClients
     ? createEnvironmentMigration({
         dataDir,
         clients: environmentClients,
         spellingOf: (route) => environmentClients.spellingOf(route),
         stores: studioMigrationStores({
-          workspaceRegistry,
+          convertedChats,
           scheduledAgents: scheduledAgents.service,
           scheduledMessages,
           usageLimitResumes,
@@ -1775,7 +1767,7 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
       })
     : null
   const handOver = async (route: string) => {
-    if (!environmentMigration || !environmentReplicas || !environmentClients) return
+    if (!environmentMigration || !environmentClients) return
     // A WSL distribution says how it spells a drive path only once its
     // server is up, and its records are planned only then: reach it first
     // (starting it, so a distribution with chats or schedules runs from the
@@ -1783,8 +1775,7 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
     // them is taken for handed over.
     if (!environmentClients.spellingOf(route) && !(await environmentClients.clientFor(route)).ok) return
     await environmentMigration.plan()
-    if ((await environmentMigration.deliver(route)) && environmentMigration.handedOver(route))
-      await environmentReplicas.follow(route)
+    await environmentMigration.deliver(route)
   }
   if (environmentMigration && environmentClients) {
     environmentClients.onConnected((route) => void handOver(route).catch(() => undefined))
@@ -1794,8 +1785,8 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
     // if the machine is connected, else on its next connect. Its own planning
     // takes it out of the store, which changes the list again, without it.
     void firstPlan.then(() => handOverSchedulesWhenSaved(scheduledAgents.service, handOver))
-    // At start: every machine this desktop holds chats or waiting records
-    // for, reached if it is connected already; the rest wait for their connect.
+    // At start: every machine this desktop has records waiting for, reached
+    // if it is connected already; the rest wait for their connect.
     // The schedulers wait for a plan that finished (`firstPlan`), so nothing
     // it takes out also runs here, a crash between its journal and its
     // release included. One that failed (a journal there but unreadable)
@@ -1821,12 +1812,8 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
     })
     void planned
       .then(() => {
-        const routes = new Set(environmentMigration.waiting())
-        for (const record of workspaceRegistry.getRecords()) {
-          const route = environmentRouteOfRecord(record)
-          if (route) routes.add(route)
-        }
-        for (const route of routes) void handOver(route).catch(() => undefined)
+        for (const route of routesToHandOverAtStart(environmentMigration.waiting(), convertedChats))
+          void handOver(route).catch(() => undefined)
       })
       .catch(() => undefined)
   } else firstPlanDone()
@@ -1962,8 +1949,19 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
     agentStarterOf,
     /** Other environments' Studios, as this desktop's callers reach a chat one holds; null where it reaches none. */
     environmentClients,
-    /** This desktop's copies of the chats other environments hold; null where it reaches none. */
-    environmentReplicas,
+    /** Where each record that stood here for another machine's chat went (format 10). */
+    convertedChats,
+    /**
+     * The SSH machines and WSL distributions this desktop knows: the ones
+     * saved or answered, the ones it has handed records to, and the ones a
+     * record format 10 let go of went to. Where their schedules are.
+     */
+    machineRoutes: () =>
+      new Set([
+        ...knownMachineRoutes(dataDir),
+        ...(environmentMigration?.routes() ?? []),
+        ...convertedChats.list().flatMap((chat) => (chat.here ? [] : [chat.route])),
+      ]),
     platform,
     role: options.role,
     /** Null only in a desktop that could not take the directory and carried on, as builds before the lock did. */
