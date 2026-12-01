@@ -122,7 +122,7 @@ import { createLocalServerDomain } from '../local-servers/local-server-domain'
 import { createAgentProcessDomain } from '../processes/agent-process-domain'
 import { localConversationBackend, refuseOtherEnvironments, type ConversationBackend } from './conversation-backend'
 import { environmentRouteOfRecord, type EnvironmentClients } from '../../shared/environment-clients'
-import { createConvertedChatsStore } from '../environment/converted-chats'
+import { createConvertedChatsStore, routesToHandOverAtStart } from '../environment/converted-chats'
 import { createEnvironmentMigration } from '../environment/environment-migration'
 import { chatSourceFiles } from '../environment/environment-chat-sources'
 import {
@@ -1811,7 +1811,8 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
     })
     void planned
       .then(() => {
-        for (const route of environmentMigration.waiting()) void handOver(route).catch(() => undefined)
+        for (const route of routesToHandOverAtStart(environmentMigration.waiting(), convertedChats))
+          void handOver(route).catch(() => undefined)
       })
       .catch(() => undefined)
   } else firstPlanDone()

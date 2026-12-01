@@ -63,3 +63,17 @@ export function createConvertedChatsStore(database: Pick<StudioDatabase, 'readNo
     },
   }
 }
+
+/**
+ * The machines a start reaches for their hand-over: those the journal has
+ * records waiting for, and those a record format 10 kept is still to be
+ * handed to, which no plan has listed yet (a WSL distribution is planned only
+ * once it has said how it spells a drive path). Never a machine with nothing
+ * waiting for it.
+ */
+export function routesToHandOverAtStart(
+  waiting: readonly string[],
+  chats: Pick<ConvertedChatsStore, 'waitingBodies'>,
+): string[] {
+  return [...new Set([...waiting, ...chats.waitingBodies().map((record) => record.route)])]
+}

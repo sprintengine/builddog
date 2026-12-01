@@ -137,3 +137,13 @@ test("a chat's history that could not be read when its record was planned is rea
   assert.deepEqual(planned(), ['workspace wsl-1', 'chat wsl-1:a1'])
   assert.deepEqual(chats.waitingBodies(), [], 'and let go of once it is')
 })
+
+test('a start reaches the machines a hand-over waits for, and those a converted record is still to go to, and no other', async () => {
+  const { routesToHandOverAtStart } = await import('./converted-chats')
+  const chats = createConvertedChatsStore(await seeded())
+  // ssh:build-box still has a record to deliver; the WSL distribution and the paired desktop do not.
+  assert.deepEqual(routesToHandOverAtStart([], chats), ['ssh:build-box'])
+  assert.deepEqual(routesToHandOverAtStart(['ssh:mac-mini', 'ssh:build-box'], chats), ['ssh:mac-mini', 'ssh:build-box'])
+  await chats.letGo('ssh-1')
+  assert.deepEqual(routesToHandOverAtStart([], chats), [])
+})
