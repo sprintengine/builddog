@@ -27,6 +27,10 @@ export type ShellCommandScope = PublishedCommandScope | 'new-chat'
 export type CommandAvailability =
   | 'always'
   | 'activeWorkspace'
+  // A record on this computer stands for the chat in front: it is not another
+  // machine's chat held by its address. What needs that record (its local
+  // folder, a terminal of this computer, its title) is offered only then.
+  | 'activeRecord'
   | 'activeFile'
   // The canvas capability module is enabled, so the pane can actually mount a
   // Canvas tab. Without it the toggle would open a tab that renders the

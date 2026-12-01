@@ -74,6 +74,7 @@ import {
   registerMountedChatView,
   respondToModelPickerToggle,
   type MountedChatView,
+  waitsForItsList,
 } from './AgentChatView'
 import { dispatchPanelCommandEvent } from '../../utils/panelCommands'
 import { useToastStore } from '../../store/toastStore'
@@ -2057,4 +2058,14 @@ test('a queued message refused busy goes again when the chat asked, within a qua
   assert.equal(queuedBusyRetryDelay(0), 250)
   assert.equal(queuedBusyRetryDelay(60_000), 5_000)
   assert.equal(queuedBusyRetryDelay(Number.NaN), 1_000)
+})
+
+test("another machine's chat not listed here yet waits for its machine, rather than reading as a chat with no conversation", () => {
+  // An SSH machine's New chat a moment ago: opened by address, no record here yet.
+  assert.equal(waitsForItsList({ bound: false, machineName: 'build-box', kept: false }), true)
+  // Once its copy is here, a missing conversation is the record's to say.
+  assert.equal(waitsForItsList({ bound: false, machineName: 'build-box', kept: true }), false)
+  // This computer's chat never waits on a list.
+  assert.equal(waitsForItsList({ bound: false, machineName: null, kept: false }), false)
+  assert.equal(waitsForItsList({ bound: true, machineName: 'build-box', kept: false }), false)
 })

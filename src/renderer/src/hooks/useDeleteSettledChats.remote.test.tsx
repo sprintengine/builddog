@@ -2,11 +2,13 @@
 import { fakePairedStudios } from '../studio/environmentStudio.double'
 import React, { act } from 'react'
 import { createRoot } from 'react-dom/client'
-import { afterEach, beforeEach, expect, test } from 'vitest'
+import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 
 import { ConfirmDialogProvider } from '../components/ui/ConfirmDialog'
 import type { RemoteSessionOpenSpec } from '../components/workspace/remoteBand/remoteSessionsModel'
 import { useToastStore } from '../store/toastStore'
+import { useWorkspaceStore } from '../store/workspaceStore'
+import { workspaceSyncClient } from '../store/workspaceSyncClient'
 import { useDeleteSettledChats, type SettledChatToDelete } from './useDeleteSettledChats'
 
 // Another environment's settled chat is deleted there, as that environment
@@ -35,14 +37,13 @@ function spec(route: string, machineName: string, chatId: string): RemoteSession
   return {
     route,
     machineName,
-    connectionId: route.startsWith('tailnet:') ? route.slice('tailnet:'.length) : null,
     chatId,
+    environmentId: null,
     agent: null,
     title: chatId,
     workspaceName: chatId,
     workspaceRoot: null,
     repository: null,
-    attachedWorkspaceId: null,
   }
 }
 
@@ -123,6 +124,21 @@ test('a paired machine’s settled chat is deleted there after the person confir
       ],
     },
   })
+  // A window here has the chat open, at its address on that machine.
+  const closed = vi.spyOn(workspaceSyncClient, 'dispatchCloseChatView').mockResolvedValue(undefined)
+  useWorkspaceStore.setState({
+    chatViews: [
+      {
+        key: 'env-mini:rw4',
+        chatId: 'rw4',
+        route: 'tailnet:c1',
+        environmentId: 'env-mini',
+        layoutModel: { global: {}, layout: { type: 'row', children: [] } },
+        layoutEditedAt: 1,
+        editorState: { openFiles: [], activeFilePath: null },
+      },
+    ],
+  })
   const { run, root } = await mount()
   let done: Promise<string[]> | null = null
   await act(async () => {
@@ -140,6 +156,42 @@ test('a paired machine’s settled chat is deleted there after the person confir
     ['delete there', { route: 'c1', workspaceId: 'rw4', commanded: true }],
   ])
   expect(deletedThere).toEqual(['tailnet:c1'])
+  // Gone there, its view goes from this desktop's windows.
+  expect(closed).toHaveBeenCalledWith('env-mini:rw4')
+  closed.mockRestore()
+  useWorkspaceStore.setState({ chatViews: [] })
+  await act(async () => root.unmount())
+})
+
+test('a chat its machine says is gone already leaves this desktop’s windows too', async () => {
+  api({ c1: { gone: true, worktrees: [] } })
+  const closed = vi.spyOn(workspaceSyncClient, 'dispatchCloseChatView').mockResolvedValue(undefined)
+  useWorkspaceStore.setState({
+    chatViews: [
+      {
+        key: 'env-mini:rw4',
+        chatId: 'rw4',
+        route: 'tailnet:c1',
+        environmentId: 'env-mini',
+        layoutModel: { global: {}, layout: { type: 'row', children: [] } },
+        layoutEditedAt: 1,
+        editorState: { openFiles: [], activeFilePath: null },
+      },
+    ],
+  })
+  const { run, root } = await mount()
+  let done: Promise<string[]> | null = null
+  await act(async () => {
+    done = run([PAIRED])
+  })
+  await settle()
+  const confirm = confirmButton()
+  if (confirm) await act(async () => confirm.click())
+  expect(await done!).toEqual(['env-mini:rw4'])
+  expect(calls.some(([what]) => what === 'delete there')).toBe(false)
+  expect(closed).toHaveBeenCalledWith('env-mini:rw4')
+  closed.mockRestore()
+  useWorkspaceStore.setState({ chatViews: [] })
   await act(async () => root.unmount())
 })
 

@@ -92,7 +92,7 @@ const localRow = (workspace: Workspace, projectFolder: string | null = workspace
   mode: workspace.mode,
   repository: null,
   agents: [{ remoteAgentId: 'agent', cli: 'claude', pullRequests: [], branch: null }],
-  attachedWorkspaceId: null,
+  layerId: null,
 })
 const localRows = () => [localRow(workspaces[0]!), localRow(workspaces[1]!, '/Users/dev/app'), localRow(workspaces[2]!)]
 
@@ -346,7 +346,7 @@ test("another environment's chat is one row from its environment's list, and a r
       projectFolder: '/home/dev/harbour',
       repository: null,
       agents: [],
-      attachedWorkspaceId: 'ws-copy',
+      layerId: 'ws-copy',
     },
   ]
   const copy = {
@@ -373,8 +373,8 @@ test("another environment's chat is one row from its environment's list, and a r
   expect(rows[0]!.textContent).toContain('harbour')
   expect(rows[0]!.textContent).not.toContain('pool-02')
   await act(async () => rows[0]!.click())
-  expect(opened.map((spec) => [spec.route, spec.chatId, spec.attachedWorkspaceId])).toEqual([
-    ['ssh:build-box', 'rw1', 'ws-copy'],
+  expect(opened.map((spec) => [spec.route, spec.chatId, spec.environmentId])).toEqual([
+    ['ssh:build-box', 'rw1', 'env-ssh'],
   ])
 })
 

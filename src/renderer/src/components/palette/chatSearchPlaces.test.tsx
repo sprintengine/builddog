@@ -77,7 +77,7 @@ test("a followed environment's chats are searched through its Studio, and a matc
   const opened: RemoteSessionOpenSpec[] = []
   const places = chatSearchPlaces({
     chats: () => new Map(),
-    records: () => [],
+    windows: () => ({ workspaces: [], chatViews: [] }),
     openEnvironmentChat: (spec) => (opened.push(spec), 'w-here'),
   })
   // This computer's Studio is asked first; the paired desktop after it.
@@ -94,8 +94,12 @@ test("a followed environment's chats are searched through its Studio, and a matc
   rows[0]!.run()
   // Opened as its row opens it, on the agent the match is in, which its list did not name.
   expect(opened).toHaveLength(1)
-  expect(opened[0]).toMatchObject({ route: 'tailnet:c1', connectionId: 'c1', chatId: 'rw1' })
+  expect(opened[0]).toMatchObject({ route: 'tailnet:c1', chatId: 'rw1' })
   expect(opened[0]!.agent?.agentId).toBe('agent-2')
+  // Asked for, so it comes to the front even in a chat already laid out here.
+  expect(opened[0]!.agentAsked).toBe(true)
+  // Its list does not name that agent, so its tab is called by its chat, not by another agent.
+  expect(opened[0]!.agent?.title).toBe(opened[0]!.title)
   // The chat view here reads the jump as it reads a match in this computer's chats.
   let pending: number | null = null
   function Probe() {

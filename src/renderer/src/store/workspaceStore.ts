@@ -12,6 +12,7 @@ import {
 import { dropViewsOfRemovedRecords, normalizeWindowChats } from '../../../shared/workspace-sync'
 import {
   chatViewOfWorkspace,
+  layerIdOfChatView,
   ownEnvironmentIdOf,
   selectActiveWorkspaceId,
   windowAddressing,
@@ -19,6 +20,7 @@ import {
   windowLeftEmpty,
   type WindowChatView,
 } from './windowChatViews'
+import { renamePendingAgentReveals, requestAgentReveal } from '../utils/pendingAgentReveals'
 import type {
   Workspace,
   WorkspaceBacklogState,
@@ -81,6 +83,7 @@ import {
   createWorkspacesSlice,
   getCurrentWorkspaceWindowIdForSlice,
   type SoloChatSeed,
+  type WorkspacesSlice,
   type WorkspacesSliceDependencies,
 } from './slices/workspacesSlice'
 import { createLayoutSlice, healRetiredRailLayout, stripRetiredRailTabsFromLayout } from './slices/layoutSlice'
@@ -125,6 +128,7 @@ import {
   type WorkspaceMovedApply,
   type WorkspacePlacementApply,
   type ChatViewOpenedApply,
+  type ChatViewClosedApply,
   type ChatViewsForgottenApply,
   type ChatViewsPlacedApply,
 } from './workspaceSyncClient'
@@ -279,7 +283,10 @@ export interface WorkspaceStore
   applyWorkspaceRemovedEvent: (workspaceId: WorkspaceId, droppedChats?: readonly ChatViewKey[]) => void
   applyChatViewsForgottenEvent: (apply: ChatViewsForgottenApply) => void
   applyChatViewOpenedEvent: (apply: ChatViewOpenedApply) => void
+  applyChatViewClosedEvent: (apply: ChatViewClosedApply) => void
   openWorkspaceInWindow: (windowId: WorkspaceWindowId, workspaceId: WorkspaceId) => Promise<boolean>
+  openChatInWindow: WorkspacesSlice['openChatInWindow']
+  closeChatAtAddress: WorkspacesSlice['closeChatAtAddress']
   forgetFolder: (folderPath: string) => void
   setWorkspaceHighlight: (id: WorkspaceId, highlight: Partial<WorkspaceHighlight>) => void
   clearWorkspaceHighlight: (id: WorkspaceId) => void
@@ -412,8 +419,6 @@ export interface WorkspaceStore
     options?: {
       name?: string
       folderPath?: string | null
-      // Set for a chat created on a paired machine; see Workspace.remoteOrigin.
-      remoteOrigin?: import('../../../shared/workspace').WorkspaceRemoteOrigin | null
       // The machine on this computer the workspace runs on; see Workspace.hostId.
       hostId?: import('../../../shared/execution-host').ExecutionHostId | null
       // The SSH machine it is on; see Workspace.environment.
@@ -1578,8 +1583,16 @@ function adoptRegistrySnapshot(rawSnapshot: import('../../../shared/workspace-sy
       workspaceRegistryEmptyState: workspaces.length === 0 ? current.workspaceRegistryEmptyState : null,
     }
   })
+  // Only this window's own views are written back: another window heals and
+  // writes its own, and the registry refuses a layout from a window that does
+  // not hold the view (a refusal reads the registry again, which would heal
+  // and write again).
+  const ownChats = new Set(
+    rawSnapshot.state.workspaceWindows.find((windowState) => windowState.id === getCurrentWorkspaceWindowIdForSlice())
+      ?.chats ?? [],
+  )
   for (const healed of healedLayouts) {
-    void workspaceSyncClient.dispatchUpdateChatLayout(healed.chat, healed.layoutModel)
+    if (ownChats.has(healed.chat)) void workspaceSyncClient.dispatchUpdateChatLayout(healed.chat, healed.layoutModel)
   }
   // A window may still remember a name that main lost. Persist that recovery
   // before consulting terminal metadata, which may carry an older launch name.
@@ -1743,13 +1756,33 @@ function initWorkspaceSyncClient(): void {
       // registry has not answered with yet) was not emptied by it, and stays.
       const windowId = getCurrentWorkspaceWindowIdForSlice()
       const heldChats = !windowLeftEmpty(useWorkspaceStore.getState(), windowId)
+      renamePendingAgentReveals(apply.becomes)
       applyImportedSyncEvent(() => useWorkspaceStore.getState().applyChatViewsPlacedEvent(apply))
-      if (heldChats && windowLeftEmpty(useWorkspaceStore.getState(), windowId)) void window.api?.windowClose?.()
+      if (heldChats) closeWindowIfLeftEmpty(windowId)
     },
     applyChatViewsForgotten: (apply) =>
       applyImportedSyncEvent(() => useWorkspaceStore.getState().applyChatViewsForgottenEvent(apply)),
-    applyChatViewOpened: (apply) =>
-      applyImportedSyncEvent(() => useWorkspaceStore.getState().applyChatViewOpenedEvent(apply)),
+    // An open that took this detached window's last chat elsewhere closes it, as after a place.
+    applyChatViewOpened: (apply) => {
+      const windowId = getCurrentWorkspaceWindowIdForSlice()
+      const heldChats = !windowLeftEmpty(useWorkspaceStore.getState(), windowId)
+      applyImportedSyncEvent(() => useWorkspaceStore.getState().applyChatViewOpenedEvent(apply))
+      if (heldChats) closeWindowIfLeftEmpty(windowId)
+      // The agent asked for comes to the front in the window the chat opened in, whichever window asked.
+      if (apply.isCurrentWindow && apply.revealAgent) {
+        const state = useWorkspaceStore.getState()
+        const view = state.chatViews.find((candidate) => candidate.key === apply.view.key)
+        const layer = layerIdOfChatView(state, view)
+        if (layer) requestAgentReveal(layer, apply.revealAgent.agentId, apply.revealAgent.name, apply.view.key)
+      }
+    },
+    // A detached window whose last chat closed closes, as after a place.
+    applyChatViewClosed: (apply) => {
+      const windowId = getCurrentWorkspaceWindowIdForSlice()
+      const heldChats = !windowLeftEmpty(useWorkspaceStore.getState(), windowId)
+      applyImportedSyncEvent(() => useWorkspaceStore.getState().applyChatViewClosedEvent(apply))
+      if (heldChats) closeWindowIfLeftEmpty(windowId)
+    },
     applyActiveChanged: (apply: WorkspaceActiveChangedApply) =>
       applyImportedSyncEvent(() => useWorkspaceStore.getState().applyWorkspaceActiveChangedEvent(apply)),
     applyWorkspaceMoved: (apply: WorkspaceMovedApply) =>
@@ -1880,5 +1913,35 @@ export function adoptStoredSettings(settings: Partial<WorkspaceStore>): void {
     useWorkspaceStore.setState(settings)
   } finally {
     adoptingStoredSettings = false
+  }
+}
+
+// A detached window an event left with no chat closes itself, as one whose
+// last chat moved out does. Not while this window's own Move to New Window is
+// in flight: the chat may come back to it if the new window cannot be made, so
+// it decides once that settles (`holdWindowOpenWhile`).
+let windowHolds = 0
+let closeDeferred = false
+
+function closeWindowIfLeftEmpty(windowId: string): void {
+  if (!windowLeftEmpty(useWorkspaceStore.getState(), windowId)) return
+  if (windowHolds > 0) {
+    closeDeferred = true
+    return
+  }
+  void window.api?.windowClose?.()
+}
+
+/** Keep this window open while `work` runs; then close it if it was left with no chat meanwhile. */
+export async function holdWindowOpenWhile<T>(work: () => Promise<T>): Promise<T> {
+  windowHolds += 1
+  try {
+    return await work()
+  } finally {
+    windowHolds -= 1
+    if (windowHolds === 0 && closeDeferred) {
+      closeDeferred = false
+      closeWindowIfLeftEmpty(getCurrentWorkspaceWindowIdForSlice())
+    }
   }
 }

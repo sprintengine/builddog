@@ -320,7 +320,7 @@ export default function CommandPalette({
   // This computer's are the ones this window holds: its views' keys, which
   // for this computer's chats are their addresses (`windowChatViews.ts`);
   // every other environment's are by address, opened as their row opens them.
-  const environmentRows = useEnvironmentChatRows(workspaces, moduleEnablement)
+  const environmentRows = useEnvironmentChatRows(moduleEnablement)
   const heldChats = useWorkspaceStore(
     (state) => state.workspaceWindows.find((windowState) => windowState.id === workspaceWindowId)?.chats,
   )
@@ -1324,7 +1324,7 @@ export default function CommandPalette({
         getPlaces: () =>
           chatSearchPlaces({
             chats: () => searchableChatsRef.current,
-            records: () => useWorkspaceStore.getState().workspaces,
+            windows: () => useWorkspaceStore.getState(),
             openEnvironmentChat: (spec) => openEnvironmentChatRef.current?.(spec) ?? null,
           }),
       }),

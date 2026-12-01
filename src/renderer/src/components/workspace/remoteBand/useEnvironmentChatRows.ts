@@ -2,13 +2,51 @@ import { useMemo } from 'react'
 
 import type { ModuleEnablementOverrides } from '../../../../../shared/modules/manifest'
 import type { Workspace, WorkspaceMode } from '../../../../../shared/workspace'
+import { useWorkspaceStore } from '../../../store/workspaceStore'
+import type { ChatView } from '../../../../../shared/chat-views'
 import { useEnvironments } from '../../../hooks/useEnvironments'
 import { reachedOverTailnet } from '../../../studio/environmentStudio'
 import { usePendingChatChanges, withPendingChatChanges } from '../../../studio/pendingChatChanges'
 import { isHiddenFromRail } from '../../../utils/workspaceVisibility'
 import { environmentIdOfRoute } from './environmentChatsNow'
-import { chatRecordsByAddress, environmentChatRows, type RemoteConversation } from './remoteSessionsModel'
+import {
+  environmentChatKey,
+  environmentChatRows,
+  isEnvironmentRecord,
+  type RemoteConversation,
+} from './remoteSessionsModel'
+import { layerIdOfChatView } from '../../../store/windowChatViews'
 import { useRemoteSessions } from './useRemoteSessions'
+
+const NO_VIEWS: readonly ChatView[] = []
+
+type LayerState = {
+  workspaces: readonly Workspace[]
+  chatViews?: readonly ChatView[]
+  ownEnvironmentId?: string | null
+}
+
+// The other machines' views the windows hold, each with the layer it is, as
+// text: a store write that changes none of them (a layout drag, a rename of
+// this computer's chat) redraws nothing that reads rows. Kept while the
+// records and views are the same objects.
+let layersMemo: { workspaces: unknown; chatViews: unknown; text: string } | null = null
+function otherMachinesLayers(state: LayerState): string {
+  const chatViews = state.chatViews ?? NO_VIEWS
+  if (layersMemo && layersMemo.workspaces === state.workspaces && layersMemo.chatViews === chatViews)
+    return layersMemo.text
+  const others = chatViews.filter((view) => view.route !== null)
+  const text = JSON.stringify(
+    others.map((view) => [
+      view.route,
+      view.environmentId,
+      view.chatId,
+      layerIdOfChatView({ ...state, chatViews }, view),
+    ]),
+  )
+  layersMemo = { workspaces: state.workspaces, chatViews, text }
+  return text
+}
 
 /**
  * Every followed environment's chats as rows, by address, kept current as
@@ -20,7 +58,6 @@ import { useRemoteSessions } from './useRemoteSessions'
  * say yet (`pendingChatChanges.ts`).
  */
 export function useEnvironmentChatRows(
-  workspaces: readonly Pick<Workspace, 'id' | 'environment' | 'remoteOrigin'>[],
   moduleOverrides: ModuleEnablementOverrides | undefined,
   /** The chats each environment has settled instead (Settings ▸ Settled chats). */
   settled = false,
@@ -28,18 +65,38 @@ export function useEnvironmentChatRows(
   const { sources, link } = useRemoteSessions()
   const environments = useEnvironments()
   const pending = usePendingChatChanges()
+  // Which layer of this desktop's windows shows each chat (`chatLayersByAddress`).
+  const layersText = useWorkspaceStore(otherMachinesLayers)
+  // Records here standing for another machine's chat, held in a window or not.
+  const elsewhereText = useWorkspaceStore((state) =>
+    state.workspaces
+      .filter(isEnvironmentRecord)
+      .map((workspace) => workspace.id)
+      .join('\u0000'),
+  )
   const rows = useMemo(
     () =>
       environmentChatRows({
         sources,
         environments,
-        records: chatRecordsByAddress(workspaces, environmentIdOfRoute(environments, sources)),
+        layers: layersByAddress(layersText, environmentIdOfRoute(environments, sources)),
+        elsewhereRecords: elsewhereText === '' ? [] : elsewhereText.split('\u0000'),
         hiddenMode: (mode) => mode !== null && isHiddenFromRail({ mode: mode as WorkspaceMode }, moduleOverrides),
         onTailnet: link !== 'down',
         reachedOverTailnet,
         settled,
       }),
-    [sources, environments, workspaces, moduleOverrides, link, settled],
+    [sources, environments, layersText, elsewhereText, moduleOverrides, link, settled],
   )
   return useMemo(() => withPendingChatChanges(rows, pending), [rows, pending])
+}
+
+/** `chatLayersByAddress` of the views `otherMachinesLayers` read. */
+function layersByAddress(text: string, idOfRoute: (route: string) => string | null): ReadonlyMap<string, string> {
+  const layers = new Map<string, string>()
+  for (const [route, environmentId, chatId, layer] of JSON.parse(text) as [string, string | null, string, string][]) {
+    const key = environmentChatKey(environmentId ?? idOfRoute(route), route, chatId)
+    if (!layers.has(key)) layers.set(key, layer)
+  }
+  return layers
 }

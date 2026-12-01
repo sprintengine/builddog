@@ -27,7 +27,8 @@ import { ModuleContributionBoundary } from '../../modules/ModuleContributionBoun
 import { copy } from '../../../../shared/copy'
 
 export type BandActionsProps = {
-  activeWorkspace: Workspace | null
+  /** The chat in front: its layer and its kind (a record's, or another machine's chat held by address). */
+  activeWorkspace: Pick<Workspace, 'id' | 'mode'> | null
   workspaceActionsEnabled: boolean | null
 
   viewMenuRef: React.RefObject<HTMLDivElement | null>

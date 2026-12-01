@@ -4,9 +4,9 @@ import {
   parseChatAddress,
 } from '../../../../../../packages/studio-protocol/src/environment'
 import { isMeshConversationPane } from '../../../../../shared/tailnet-mesh'
+import { chatTargetOfRecord } from '../../../../../shared/chat-views'
 import type { Workspace } from '../../../../../shared/workspace'
 import { pairedRoute } from '../../../studio/environmentStudio'
-import { paneChatOfRecord } from './paneChat'
 
 // What this window remembers of a chat (its agents' drafts, pending sends and
 // how each conversation was left) is filed under the chat's address and the
@@ -131,16 +131,16 @@ function pairedTabOf(
 }
 
 /**
- * The address of the chat a window record's agent is: a paired chat's tab
- * (in the record attached for it, or in any other) is that machine's chat,
- * under the agent id the tab names, which is the id the old key filed it by;
- * else the chat the record names (`paneChatOfRecord`): this computer's, or an
- * SSH machine's or WSL distribution's copy under its own id there, or the
- * paired chat an attached record was made for.
+ * Where what an earlier build filed by a window record's agent (a draft, a
+ * pending send, a chat's view memory) belongs now: a paired chat's tab (in the
+ * record attached for it, or in any other) is that machine's chat, under the
+ * agent id the tab names, which is the id the old key filed it by; else the
+ * chat the record names (`chatTargetOfRecord`): this computer's, or an SSH
+ * machine's or WSL distribution's copy under its own id there, or the paired
+ * chat an attached record was made for.
  *
- * This is the one bridge from a window record to an address, for what still
- * names a chat by its record (design-environments PR 3c-4b removes it, when
- * windows arrange chats by address).
+ * Only the one-time move of those old keys reads it (`followChatMemoryRekey`):
+ * nothing files a chat by its record any more.
  */
 export function recordChatAddressOf(
   workspaces: readonly Pick<Workspace, 'id' | 'environment' | 'remoteOrigin'>[],
@@ -154,8 +154,8 @@ export function recordChatAddressOf(
     if (!record) return null
     const tab = pairedTabOf(layoutOf(recordId), agentId)
     if (tab) return chatAddressOn(pairedRoute(tab.connectionId), tab.remoteWorkspaceId, ids)
-    const chat = paneChatOfRecord(record)
-    return chatAddressOn(chat.environment?.route ?? null, chat.chatId, ids)
+    const chat = chatTargetOfRecord(record)
+    return chatAddressOn(chat.route, chat.chatId, ids)
   }
   return Object.assign(addressOf, { holds: (recordId: string) => byId.has(recordId) })
 }

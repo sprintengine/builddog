@@ -9,6 +9,7 @@ import {
   getSessionItems,
   groupSessionItems,
   newChatInheritedRemoteProject,
+  activeLayerOf,
   newChatInheritedScope,
   newChatProjectOptionsOf,
   sessionCounts,
@@ -578,32 +579,16 @@ test('New chat opens on the project an open worktree chat was cut from, never th
 })
 
 test("New chat over a paired machine's chat opens on that chat's project there", () => {
-  const remote = {
-    folderPath: null,
-    remoteOrigin: {
-      connectionId: 'conn-mac-mini',
-      machineName: 'mac-mini',
-      workspaceId: 'ws-project-seat',
-      workspaceName: 'app',
-      workspaceRoot: '/Users/dev/app',
-      sessionId: 'conversation:ws-chat-7:agent-1',
-    },
-  } as unknown as Workspace
-  // The chat's own id over there, read off its session, seats the pick.
+  // The chat in front, by its address: a paired desktop's chat there.
+  const remote = { route: 'tailnet:conn-mac-mini', chatId: 'ws-chat-7' }
+  // The chat's own id over there seats the pick.
   assert.deepEqual(newChatInheritedRemoteProject(undefined, null, remote), {
     connectionId: 'conn-mac-mini',
     workspaceId: 'ws-chat-7',
   })
-  // A row born before the session id was stamped falls back to its workspace.
-  const legacy = {
-    remoteOrigin: { ...remote.remoteOrigin!, sessionId: undefined },
-  } as unknown as Workspace
-  assert.deepEqual(newChatInheritedRemoteProject(undefined, null, legacy), {
-    connectionId: 'conn-mac-mini',
-    workspaceId: 'ws-project-seat',
-  })
-  // A local chat, a folder handed in on purpose, or a draft parked on a local project hand on nothing.
-  assert.equal(newChatInheritedRemoteProject(undefined, null, { folderPath: '/Users/dev/app' } as Workspace), null)
+  // A local chat, an SSH machine's, a folder handed in on purpose, or a draft parked on a local project hand on nothing.
+  assert.equal(newChatInheritedRemoteProject(undefined, null, { route: null, chatId: 'ws-1' }), null)
+  assert.equal(newChatInheritedRemoteProject(undefined, null, { route: 'ssh:box1', chatId: 'ws-1' }), null)
   assert.equal(newChatInheritedRemoteProject(null, null, remote), null)
   assert.equal(newChatInheritedRemoteProject('/Users/dev/site', null, remote), null)
   assert.equal(newChatInheritedRemoteProject(undefined, '/Users/dev/site', remote), null)
@@ -684,4 +669,17 @@ test('failed sessions are counted apart from the running ones', () => {
   assert.equal(words.sessionsMeta(0, 1), '1 failed')
   assert.equal(words.sessionsBadge(1, 0), '1 session running')
   assert.equal(words.sessionsBadge(3, 2), '3 sessions running, 2 sessions failed')
+})
+
+test("another machine's chat in front with no record here enables the window's chat commands", () => {
+  const layer = 'env-desk-b-00000000000001:rw1'
+  const front = { activeRecord: null, activeLayerId: layer, viewOnlyLayerIds: [layer], newChatPanelOpen: false }
+  // Close Tab, the pane opener and the view menu act on it as on any chat.
+  assert.deepEqual(activeLayerOf(front), { id: layer, mode: 'standard' })
+  // New chat over it owns the window; nothing in front is not a chat.
+  assert.equal(activeLayerOf({ ...front, newChatPanelOpen: true }), null)
+  assert.equal(activeLayerOf({ ...front, activeLayerId: null }), null)
+  // A record's chat is the record.
+  const record = { id: 'ws-1', mode: 'standard' as const }
+  assert.equal(activeLayerOf({ ...front, activeRecord: record, activeLayerId: 'ws-1' }), record)
 })

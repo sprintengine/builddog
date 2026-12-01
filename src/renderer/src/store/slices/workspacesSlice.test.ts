@@ -832,39 +832,6 @@ test('workspacesSlice', async () => {
   assert.equal(firstTab({ layoutModel: swapped } as never)?.component, 'terminal')
   assert.equal(firstTab({ layoutModel: seedSource } as never)?.component, 'agent')
 
-  // The remote conversation seed (remote-sessions-ux / new-chat-on-a-remote-machine):
-  // the lone agent tab becomes a chat pane onto a conversation on another
-  // machine — no local agent, and an id keyed on the remote workspace and agent
-  // so a later open focuses this pane instead of opening a second one.
-  const remote = applySoloChatSeed(seedSource, {
-    tabName: 'Air · Rook',
-    meshConversation: {
-      connectionId: 'conn-1',
-      machineName: 'Air',
-      remoteWorkspaceId: 'ws two',
-      remoteAgentId: 'agent-2',
-      title: 'Rook',
-    },
-  })
-  const remoteTab = firstTab({ layoutModel: remote } as never) as
-    { component?: string; id?: string; name?: string; config?: Record<string, unknown> } | undefined
-  assert.equal(remoteTab?.component, 'mesh-conversation')
-  assert.equal(remoteTab?.id, 'mesh-conversation:conn-1:ws%20two:agent-2')
-  assert.equal(remoteTab?.name, 'Air · Rook')
-  assert.deepEqual(remoteTab?.config, {
-    connectionId: 'conn-1',
-    machineName: 'Air',
-    remoteWorkspaceId: 'ws two',
-    remoteAgentId: 'agent-2',
-    remoteSessionId: 'conversation:ws two:agent-2',
-    title: 'Rook',
-  })
-  assert.equal(
-    firstTab({ layoutModel: seedSource } as never)?.component,
-    'agent',
-    'the source template is never mutated',
-  )
-
   // --- Explicit module-registered mode ----------------------------------------
   // An explicit non-standard `mode` is honored at creation: it is the identity
   // every mode-derived surface keys on.

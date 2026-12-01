@@ -8,7 +8,8 @@ import { isSettledWorkspace } from './workspaceSettle'
 import { filesApi } from '../studio/files'
 import { worktreesApi } from '../studio/worktrees'
 import { copy } from '../../../shared/copy'
-import { paneChatOfRecord, paneReachOf } from '../components/panels/agentChat/paneChat'
+import { paneChatOfView, paneReachOf } from '../components/panels/agentChat/paneChat'
+import { chatTargetOfRecord } from '../../../shared/chat-views'
 
 /**
  * The way back into a chat whose worktree was given back.
@@ -62,7 +63,7 @@ function restoreCandidate(workspace: Workspace | undefined): workspace is Restor
   // its own way back. One on an SSH machine or in a WSL distribution is
   // brought back as a chat here is, by that machine's own Studio
   // (`studio/worktrees.ts` asks it there).
-  if (!paneReachOf(paneChatOfRecord(workspace)).files) return false
+  if (!paneReachOf(paneChatOfView(chatTargetOfRecord(workspace), workspace)).files) return false
   if (workspace.worktree.reclaimedAt !== undefined) return true
   // The branches the agent worktree cleanup may remove a worktree of
   // (agent-worktree-cleanup.ts): a `sprintengine/<slug>` worktree opened as a

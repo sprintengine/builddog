@@ -1234,10 +1234,26 @@ carry no arrangement, and `chat_view.place` and `chat_view.forget` give a
 waiting view its address and take a forgotten machine's views out.
 `chat_view.open` opens a chat in a window by its address (or, for a machine
 that has not said its id, its route and chat id): the registry makes its view,
-with an empty layout, when there is none, and moves it otherwise. It refuses
-an open no record here stands for (`no_chat_record`) and one into a window it
-does not know (`unknown_window`), unless the open says it makes that window
-(`newWindow`, Move to New Window). `chat_view.placed` carries the registry's
+with an empty layout, when there is none, and moves it otherwise. It is the one
+way any machine's chat opens in a window: another machine's chat opens at its
+address whether or not a record here stands for it, and this Studio's own chat
+opens only while its record is here (`no_chat_record` otherwise). It refuses an
+open into a window it does not know (`unknown_window`), unless the open says it
+makes that window (`newWindow`, Move to New Window). `chat_view.close {chat}`
+takes a view out of its window and the registry (`chat_view.closed`); a window
+does it when it has deleted another machine's chat there (or that machine said it was gone
+already). No signal tells a desktop that another client deleted a chat: `conversations.changed`
+only says to read a list again, and a list without a chat cannot tell a deleted chat from a
+hidden or unreadable one, so such a view stays until it is closed here. A `workspace.created` whose
+record names another machine's chat (`remoteOrigin`, the retired attach path)
+is refused (`remote_origin_retired`). A command naming a view by a key the
+registry has since changed (a waiting key it placed or merged, or an address a
+window guessed while the view still waits) reaches that view only when exactly
+one view the key could mean is held by the command's window; otherwise it is
+refused (`unknown_chat_view`, `ambiguous_chat_view`), and its event carries the
+registry's key. `chat_view.open` may carry `revealAgent {agentId, name}`, which
+its `chat_view.opened` event repeats, so the window the chat opens in brings
+that agent forward. `chat_view.placed` carries the registry's
 outcome (`becomes`, `views`), which every window applies without ranking two
 views of one address itself. It is a command inside `workspace-sync-views`, which a BuildDog without it has never
 advertised, so it needs no capability or protocol change of its own; a

@@ -168,7 +168,8 @@ import { DraftsSection } from './sidebar/DraftsSection'
 import { setChatReferenceDragData } from '../../../../shared/chat-reference'
 import { parseChatAddress } from '../../../../../packages/studio-protocol/src/environment'
 import type { EnvironmentEntry } from '../../../../shared/environments'
-import { recordChatAddressOf } from '../panels/agentChat/chatMemoryKeys'
+import { chatAddressIn, chatAddressOn } from '../panels/agentChat/chatMemoryKeys'
+import { chatTargetOfRecord } from '../../../../shared/chat-views'
 import { windowEnvironmentIdsOf } from '../panels/agentChat/chatMemory'
 import {
   remoteScheduleActionWords,
@@ -420,10 +421,16 @@ const NO_WORKING_REMOTE: readonly RemoteConversation[] = []
 const DRAG_MIME_WORKSPACE = 'application/x-sprintengine-workspace'
 const DRAG_MIME_FOLDER = 'application/x-sprintengine-folder'
 
-/** The address of the chat a row of this window's records is (`recordChatAddressOf`); null while it is not known. */
+/**
+ * The address of the chat a row of this window's records is: its view's, where
+ * a window holds one, else the one its record names; null while it is not known.
+ */
 function addressOfRow(workspace: Workspace, environments: readonly EnvironmentEntry[]) {
+  const view = chatViewOfWorkspace(useWorkspaceStore.getState(), workspace.id)
+  const chat = view ?? chatTargetOfRecord(workspace)
   return parseChatAddress(
-    recordChatAddressOf([workspace], windowEnvironmentIdsOf(environments, null), () => undefined)(workspace.id, ''),
+    chatAddressIn(view?.environmentId ?? null, chat.chatId) ??
+      chatAddressOn(chat.route, chat.chatId, windowEnvironmentIdsOf(environments, null)),
   )
 }
 
@@ -1425,9 +1432,9 @@ function WorkspaceSidebar({
   // How each machine stands (design-environments), for whether its rows are a last read.
   const environments = useEnvironments()
   const { sources: environmentSources, link: remoteLink, refresh: refreshRemote } = remoteSessions
-  const listedRows = useEnvironmentChatRows(workspaces, moduleOverrides)
+  const listedRows = useEnvironmentChatRows(moduleOverrides)
   // The chats this computer has settled, for the one in front, which keeps its row until it is left (`isShelved`).
-  const settledRows = useEnvironmentChatRows(workspaces, moduleOverrides, true)
+  const settledRows = useEnvironmentChatRows(moduleOverrides, true)
   const environmentRows = useMemo(
     () => listedRows.filter((conversation) => conversation.route !== WINDOW_STUDIO_ROUTE),
     [listedRows],
@@ -1563,8 +1570,8 @@ function WorkspaceSidebar({
     (state) => state.workspaceWindows.find((windowState) => windowState.id === workspaceWindowId)?.activeChat ?? null,
   )
   const drawnRemote = useMemo(
-    () => drawnEnvironmentRows(environmentRows, settledRows, newChatOpen ? null : windowActiveChat),
-    [environmentRows, settledRows, newChatOpen, windowActiveChat],
+    () => drawnEnvironmentRows(environmentRows, settledRows, newChatOpen ? null : windowActiveChat, activeWorkspaceId),
+    [environmentRows, settledRows, newChatOpen, windowActiveChat, activeWorkspaceId],
   )
   // When each of this window's own chats was last written to.
   const chatRecency = workspaceLastUserMessageAt
@@ -1582,7 +1589,7 @@ function WorkspaceSidebar({
       if (!environmentStudioAvailable()) return
       // Settling the chat you are in moves you on, as a local Settle does: the
       // successor is read off the rail before the row moves.
-      const held = conversation.attachedWorkspaceId
+      const held = conversation.layerId
       const handOff = held ? handOffFrom(held) : () => {}
       const restore = (message: string) => {
         showToast({
@@ -1719,12 +1726,13 @@ function WorkspaceSidebar({
   const visitTarget = useMemo((): VisitTarget | null => {
     if (!frontWorkspaceId) return null
     const workspace = workspaces.find((candidate) => candidate.id === frontWorkspaceId)
-    if (!workspace) return null
-    // A record here of another environment's chat stamps the chat's visit
-    // there, where its read state is kept, when it keeps one.
-    if (isEnvironmentRecord(workspace)) {
-      const row = drawnRemote.find((conversation) => conversation.attachedWorkspaceId === workspace.id)
+    // Another environment's chat in front (by its address, whether or not a
+    // record here stands for it) stamps the chat's visit there, where its read
+    // state is kept, when it keeps one.
+    const row = drawnRemote.find((conversation) => conversation.layerId === frontWorkspaceId)
+    if (row || !workspace || isEnvironmentRecord(workspace)) {
       if (!row?.lifecycle || !environmentStudioAvailable()) return null
+      const layerId = frontWorkspaceId
       return {
         key: `environment:${row.key}`,
         turnEndedAt: row.lastTurnEndedAt,
@@ -1736,8 +1744,8 @@ function WorkspaceSidebar({
         },
         // The "New" divider weighs the environment's visit clock, as its list
         // said it before this opening's first stamp, against the replies it timed.
-        opened: () => noteChatOpened(workspace.id, row.lastVisitedAt, Date.now()),
-        left: () => noteChatLeft(workspace.id),
+        opened: () => noteChatOpened(layerId, row.lastVisitedAt, Date.now()),
+        left: () => noteChatLeft(layerId),
       }
     }
     // This computer's chat, as its own Studio lists it: the visit is asked
@@ -1807,7 +1815,7 @@ function WorkspaceSidebar({
         ? { machine: { connectionId, workspaceId: conversation.workspaceId } }
         : null
     }
-    const copy = conversation.attachedWorkspaceId ? workspaceById.get(conversation.attachedWorkspaceId) : undefined
+    const copy = conversation.layerId ? workspaceById.get(conversation.layerId) : undefined
     const folder = copy?.environment ? newChatProjectTarget(copy) : null
     return folder ? { folder } : null
   }
@@ -1818,16 +1826,13 @@ function WorkspaceSidebar({
   // A header founded by another environment's chats: the first of them names the project there.
   const remoteNewChatOfGroup = (group: FolderGroup | undefined) =>
     group?.remote ? remoteNewChatTargetOf(group.remoteRows[0]) : null
-  const renameRemoteChat = (
-    target: RemoteChatTarget & Pick<RemoteConversation, 'attachedWorkspaceId'>,
-    typed: string,
-  ) => {
+  const renameRemoteChat = (target: RemoteChatTarget & Pick<RemoteConversation, 'layerId'>, typed: string) => {
     const name = typed.trim()
     if (!name || name === target.title) return
     // A chat attached here takes the name here too once its machine took it,
     // so its window and tabs read what every device lists (a copy's name is
     // mirrored from its machine).
-    const held = target.attachedWorkspaceId
+    const held = target.layerId
     const attached = held !== null && workspaces.some((w) => w.id === held && w.remoteOrigin)
     changeRemoteChat(target, { kind: 'rename', name }, { title: name }, () => {
       if (attached) renameWorkspace(held, name)
@@ -2293,9 +2298,7 @@ function WorkspaceSidebar({
         {
           starred: false,
           front:
-            chatListView !== 'status' &&
-            conversation.attachedWorkspaceId !== null &&
-            conversation.attachedWorkspaceId === frontWorkspaceId,
+            chatListView !== 'status' && conversation.layerId !== null && conversation.layerId === frontWorkspaceId,
         },
         {
           activity: remoteRowActivity(conversation),
@@ -2330,13 +2333,25 @@ function WorkspaceSidebar({
   // `chat.settle` (⌘⇧S), routed here by the window for the chat on screen: the
   // same toggle as Settle in that row's menu, with the same hand-off.
   const settleFromCommand = useStableCallback((id: WorkspaceId) => {
+    if (id !== activeWorkspaceId) return
     const workspace = workspaceById.get(id)
-    if (!workspace || id !== activeWorkspaceId) return
+    if (!workspace) {
+      // Another machine's chat held by its address: settled there, as its row's Settle does.
+      const row = drawnRemote.find((conversation) => conversation.layerId === id)
+      if (row?.lifecycle) settleRemoteConversation(row)
+      else if (row)
+        showToast({
+          tone: 'neutral',
+          title: appCopy.workspace.workspaceSidebar.wasNotSettled(row.title),
+          description: appCopy.workspace.workspaceSidebar.itsMachineDoesNotTakeSettle(row.machineName),
+        })
+      return
+    }
     const step = chatSettleStep(workspace, rowIsWorking(id))
     if (step === 'restore') setWorkspaceSettled(id, false)
     else if (step === 'settle-remote') {
       // A record here of another environment's chat: the chat is settled there.
-      const row = drawnRemote.find((conversation) => conversation.attachedWorkspaceId === id)
+      const row = drawnRemote.find((conversation) => conversation.layerId === id)
       if (row?.lifecycle) settleRemoteConversation(row)
     } else if (step === 'settle') settleWorkspaceById(id)
     else
@@ -3003,10 +3018,7 @@ function WorkspaceSidebar({
     const rowKey = `${options?.keyPrefix ?? ''}remote-session-${conversation.key}`
     const open = () => onOpenRemoteSession?.(openSpecOfConversation(conversation))
     // The record here that holds the chat is the window's chat in front: the row is the current one.
-    const active =
-      !globalSurfaceActive &&
-      conversation.attachedWorkspaceId !== null &&
-      conversation.attachedWorkspaceId === activeWorkspaceId
+    const active = !globalSurfaceActive && conversation.layerId !== null && conversation.layerId === activeWorkspaceId
     const needsAttention = conversation.activity === 'needs-input'
     const unseenDone = !needsAttention && !active && remoteRowFinishUnseen(conversation, now)
     const scheduledAgentId = conversation.scheduledAgentId
@@ -3228,7 +3240,7 @@ function WorkspaceSidebar({
             <span className="sr-only">
               {appCopy.workspace.workspaceSidebar.on}
               {conversation.machineName}
-              {conversation.attachedWorkspaceId === null ? appCopy.workspace.workspaceSidebar.notOpenHere : null}
+              {conversation.layerId === null ? appCopy.workspace.workspaceSidebar.notOpenHere : null}
             </span>
             {asleepUntil !== null ? (
               <span className="sr-only">{appCopy.workspace.workspaceSidebar.snoozed}</span>
@@ -3538,7 +3550,7 @@ function WorkspaceSidebar({
     const holdsFront =
       frontWorkspaceId !== null &&
       (workingIds.has(frontWorkspaceId) ||
-        workingRemote.some((conversation) => conversation.attachedWorkspaceId === frontWorkspaceId))
+        workingRemote.some((conversation) => conversation.layerId === frontWorkspaceId))
     const expanded = expandedShelves[STATUS_WORKING_SHELF_KEY] ?? holdsFront
     return (
       <>

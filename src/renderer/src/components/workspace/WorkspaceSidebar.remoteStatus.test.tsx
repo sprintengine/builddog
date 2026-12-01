@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { seedViewOf, type SeedRecord } from '../../utils/windowViews.test-helper'
 
 import { JSDOM } from 'jsdom'
 import { test, vi } from 'vitest'
@@ -230,7 +231,10 @@ test('a chat opened here from a paired machine wears the marks its machine lists
     sidebarWidth: 260,
     onSetSidebarWidth: noop,
   } as unknown as SidebarProps
-  useWorkspaceStore.setState({ workspaces } as never)
+  useWorkspaceStore.setState({
+    workspaces,
+    chatViews: (workspaces as SeedRecord[]).map((record) => seedViewOf(record)),
+  } as never)
 
   const container = dom.window.document.createElement('div')
   dom.window.document.body.appendChild(container)

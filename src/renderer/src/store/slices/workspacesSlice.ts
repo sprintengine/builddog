@@ -9,6 +9,8 @@ import { hasSnooze, snoozeWorkspacePatch, wakeSnoozedWorkspacePatch } from '../.
 import type { WorkspaceFieldsPatch } from '../../../../shared/workspace-sync'
 import {
   dropViewsOfRemovedRecords,
+  chatViewToOpen,
+  closeChatView,
   forgetChatViews,
   normalizeWindowChats,
   applyChatViewPlacement,
@@ -16,6 +18,7 @@ import {
 } from '../../../../shared/workspace-sync'
 import { chatTargetOfRecord, viewOfRecord, type ChatView, type ChatViewKey } from '../../../../shared/chat-views'
 import {
+  layerIdOfChatView,
   chatKeyOfWorkspace,
   chatViewByKey,
   chatViewOfWorkspace,
@@ -47,6 +50,7 @@ import { releaseWorktreeEntriesOwnedBy } from './worktreesSlice'
 import {
   workspaceSyncClient,
   type ChatViewOpenedApply,
+  type ChatViewClosedApply,
   type ChatViewsForgottenApply,
   type ChatViewsPlacedApply,
   type WorkspaceActiveChangedApply,
@@ -77,7 +81,6 @@ import type {
   WorkspaceWorktreeState,
 } from '../../../../shared/workspace'
 import { deriveWorkspaceTitle, isDefaultWorkspaceName } from '../../../../shared/workspace-title'
-import { meshConversationTab, type MeshConversationPaneSpec } from '../../../../shared/tailnet-mesh'
 
 // How far the person's last-input clock may run ahead of main's copy before
 // the next report is sent as a field patch (recordWorkspaceTerminalActivity).
@@ -315,12 +318,27 @@ interface WorkspacesSliceActions {
   applyChatViewsForgottenEvent: (apply: ChatViewsForgottenApply) => void
   /** The registry opened a chat in a window (`chat_view.opened`). */
   applyChatViewOpenedEvent: (apply: ChatViewOpenedApply) => void
+  /** The registry took a chat's view out of its window (`chat_view.closed`). */
+  applyChatViewClosedEvent: (apply: ChatViewClosedApply) => void
   /**
    * Open a record's chat in a window, in front: moved there when another
    * window holds its view, and asked of the registry (`chat_view.open`) when
    * it has none. True once its view is in that window.
    */
   openWorkspaceInWindow: (windowId: WorkspaceWindowId, workspaceId: WorkspaceId) => Promise<boolean>
+  /**
+   * Open any environment's chat in a window by its address (`chat_view.open`),
+   * whether or not a record here stands for it: in front unless `activate` is
+   * false. Resolves to the layer it is (`layerIdOfChatView`) once its view is
+   * in that window, or null when it is not (the registry refused).
+   */
+  openChatInWindow: (
+    windowId: WorkspaceWindowId,
+    chat: Pick<ChatView, 'chatId' | 'route' | 'environmentId'>,
+    options?: { activate?: boolean; newWindow?: true; revealAgent?: { agentId: string; name: string } },
+  ) => Promise<WorkspaceId | null>
+  /** Take a chat's view out of its window (`chat_view.close`), by its address; nothing when no window holds it. */
+  closeChatAtAddress: (chat: Pick<ChatView, 'chatId' | 'route' | 'environmentId'>) => void
   setWorkspaceHighlight: (id: WorkspaceId, highlight: Partial<WorkspaceHighlight>) => void
   clearWorkspaceHighlight: (id: WorkspaceId) => void
   /**
@@ -353,8 +371,6 @@ interface WorkspacesSliceActions {
     options?: {
       name?: string
       folderPath?: string | null
-      // Set for a chat created on a paired machine; see Workspace.remoteOrigin.
-      remoteOrigin?: import('../../../../shared/workspace').WorkspaceRemoteOrigin | null
       // The machine on this computer the workspace runs on; see Workspace.hostId.
       hostId?: import('../../../../shared/execution-host').ExecutionHostId | null
       // The SSH machine it is on; see Workspace.environment.
@@ -612,17 +628,46 @@ function openChatOfRecord(
 ): Promise<void> {
   const record = state.workspaces.find((workspace) => workspace.id === workspaceId)
   if (!record) return Promise.resolve()
-  const ticket = `${windowId}\u0000${workspaceId}`
+  const target = chatTargetOfRecord(record)
+  return openChatAt(state, windowId, { ...target, environmentId: null }, activate, options)
+}
+
+/**
+ * Ask the registry to open a chat in a window by its address: the one way a
+ * window makes a view, for any environment's chat. One ask per window and
+ * chat at a time; the view arrives with the registry's answer.
+ */
+function openChatAt(
+  state: WorkspacesSliceCarrier,
+  windowId: WorkspaceWindowId,
+  chat: Pick<ChatView, 'chatId' | 'route' | 'environmentId'>,
+  activate: boolean,
+  options: { newWindow?: true; revealAgent?: { agentId: string; name: string } } = {},
+): Promise<void> {
+  const environmentId =
+    chat.route === null ? null : (chat.environmentId ?? windowAddressing(state).environmentOfRoute(chat.route))
+  const ticket = `${windowId}\u0000${chat.route ?? ''}\u0000${chat.chatId}`
   const pending = openingChats.get(ticket)
   if (pending) return pending
-  const target = chatTargetOfRecord(record)
-  const environmentId = target.route === null ? null : windowAddressing(state).environmentOfRoute(target.route)
   const opening = workspaceSyncClient
-    .dispatchOpenChatView({ ...target, environmentId }, windowId, activate, options)
+    .dispatchOpenChatView({ chatId: chat.chatId, route: chat.route, environmentId }, windowId, activate, options)
     .catch(() => undefined)
     .finally(() => openingChats.delete(ticket))
   openingChats.set(ticket, opening)
   return opening
+}
+
+/** The view this window holds at a chat's address, or waiting on its route; undefined when there is none. */
+function viewAtAddress(
+  state: WorkspacesSliceCarrier,
+  chat: Pick<ChatView, 'chatId' | 'route' | 'environmentId'>,
+): WindowChatView | undefined {
+  const found = chatViewToOpen(state, chat, windowAddressing(state))
+  // A view the registry placed by an id this window's list does not know yet is the same chat's.
+  return (
+    state.chatViews.find((view) => view.key === found.key) ??
+    state.chatViews.find((view) => view.route === chat.route && view.chatId === chat.chatId)
+  )
 }
 
 /** Move every mention of view key `from` to `to` (a guess the registry answered differently). */
@@ -657,13 +702,6 @@ export type SoloChatSeed = {
   agentPatch?: Partial<AgentState>
   tabName?: string
   terminal?: { terminalId: string }
-  /**
-   * Swap it instead for a chat pane following a conversation on another
-   * machine (remote-sessions-ux / new-chat-on-a-remote-machine). Like
-   * `terminal`, no local agent record is created — the conversation lives on
-   * the remote machine; this workspace is the pane onto it.
-   */
-  meshConversation?: MeshConversationPaneSpec
 }
 
 // Transform the single-agent solo-chat layout for a seed: rename the lone agent
@@ -677,11 +715,6 @@ export function applySoloChatSeed(layout: IJsonModel, seed: SoloChatSeed): IJson
     if (!node || done) return
     if (node.component === 'agent') {
       const target = node as { component?: unknown; id?: unknown; name?: unknown; config?: Record<string, unknown> }
-      if (seed.meshConversation) {
-        Object.assign(target, meshConversationTab(seed.meshConversation, seed.tabName ?? seed.meshConversation.title))
-        done = true
-        return
-      }
       if (seed.terminal) {
         target.component = 'terminal'
         target.name = seed.tabName ?? 'Terminal'
@@ -1006,7 +1039,9 @@ export function createWorkspacesSlice(
       // Re-focusing the already-active chat bumps lastFocusedAt locally but
       // emits no cross-window event. Fire-and-forget: dispatch failures are
       // logged, never thrown.
-      if (changed) void workspaceSyncClient.dispatchSetActiveChat(windowId, changed)
+      // Only this renderer's own window says what it has in front.
+      if (changed && windowId === getCurrentWorkspaceWindowIdForSlice())
+        void workspaceSyncClient.dispatchSetActiveChat(windowId, changed)
     },
 
     // Applies an accepted/broadcast active_changed event without re-dispatching,
@@ -1202,18 +1237,53 @@ export function createWorkspacesSlice(
         normalizeWindowAssignments(state)
       }),
 
+    applyChatViewClosedEvent: ({ chat, createdAt }) =>
+      set((state) => {
+        const shown = state.activeChat
+        closeChatView(state, chat, createdAt)
+        // This window shows its own window's active chat when the closed one was in front here.
+        if (shown === chat) {
+          const own = state.workspaceWindows.find(
+            (windowState) => windowState.id === getCurrentWorkspaceWindowIdForSlice(),
+          )
+          state.activeChat = own?.activeChat ?? null
+        }
+        normalizeWindowAssignments(state)
+      }),
+
     openWorkspaceInWindow: async (windowId, workspaceId) => {
       const actions = getState() as unknown as Pick<
         WorkspacesSliceActions,
         'moveWorkspaceToWindow' | 'setActiveWorkspaceForWindow'
       >
       const before = getState()
-      if (!before.workspaces.some((workspace) => workspace.id === workspaceId)) return false
+      // A record's chat, or another machine's held by address (a layer by its view's key).
+      const isRecord = before.workspaces.some((workspace) => workspace.id === workspaceId)
+      if (!isRecord && !chatViewByKey(before, workspaceId)) return false
       const holder = windowOfWorkspace(before, workspaceId)
       if (holder && holder.id !== windowId) actions.moveWorkspaceToWindow(workspaceId, windowId, holder.id)
       actions.setActiveWorkspaceForWindow(windowId, workspaceId)
-      await openingChats.get(`${windowId}\u0000${workspaceId}`)
+      const record = getState().workspaces.find((workspace) => workspace.id === workspaceId)
+      const target = record ? chatTargetOfRecord(record) : null
+      if (target) await openingChats.get(`${windowId}\u0000${target.route ?? ''}\u0000${target.chatId}`)
       return windowOfWorkspace(getState(), workspaceId)?.id === windowId
+    },
+
+    openChatInWindow: async (windowId, chat, options = {}) => {
+      await openChatAt(getState(), windowId, chat, options.activate !== false, {
+        ...(options.newWindow ? { newWindow: true as const } : {}),
+        ...(options.revealAgent ? { revealAgent: options.revealAgent } : {}),
+      })
+      const state = getState()
+      const view = viewAtAddress(state, chat)
+      if (!view || !state.workspaceWindows.some((each) => each.id === windowId && each.chats.includes(view.key)))
+        return null
+      return layerIdOfChatView(state, view)
+    },
+
+    closeChatAtAddress: (chat) => {
+      const view = viewAtAddress(getState(), chat)
+      if (view) void workspaceSyncClient.dispatchCloseChatView(view.key)
     },
 
     // A star and a colour are the person's marks on the record, reported as
@@ -1593,11 +1663,9 @@ export function createWorkspacesSlice(
             delete moveFrom.agents[agentId]
             movedInAgentIds.push(agentId)
           }
-        } else if (options?.seedAgent?.terminal || options?.seedAgent?.meshConversation) {
-          // Terminal and remote seeds: the lone agent tab is swapped for a
-          // terminal / remote-pane tab in the layout below, so no local agent
-          // record is created for it — a remote chat's agent lives on the
-          // other machine.
+        } else if (options?.seedAgent?.terminal) {
+          // A terminal seed: the lone agent tab is swapped for a terminal tab
+          // in the layout below, so no agent record is created for it.
         } else {
           const templateAgentCli =
             typeof options?.templateAgentCli === 'string' && options.templateAgentCli.trim()
@@ -1624,8 +1692,7 @@ export function createWorkspacesSlice(
         // Standard/dev templates: when a seed renames the lone tab or swaps it
         // for a terminal, apply that transform.
         const standardLayout =
-          options?.seedAgent &&
-          (options.seedAgent.tabName || options.seedAgent.terminal || options.seedAgent.meshConversation)
+          options?.seedAgent && (options.seedAgent.tabName || options.seedAgent.terminal)
             ? applySoloChatSeed(templateLayout, options.seedAgent)
             : templateLayout
         const newWorkspace: Workspace = {
@@ -1640,7 +1707,6 @@ export function createWorkspacesSlice(
           mode: explicitMode ?? 'standard',
           folderPath,
           folderMissing: false,
-          ...(options?.remoteOrigin ? { remoteOrigin: options.remoteOrigin } : {}),
           // Only a machine its folder would not imply is written: an absent
           // hostId already means this machine (or, for a folder inside a
           // distribution, that distribution), so every workspace on macOS and

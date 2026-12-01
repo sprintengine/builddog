@@ -13,6 +13,7 @@ import {
   chatViewsDroppedWith,
   chatViewsOfRecord,
   chatViewToOpen,
+  resolveChatViewKey,
   findChatView,
   type WorkspaceCreatedEventPayload,
 } from '../shared/workspace-sync'
@@ -448,9 +449,9 @@ function validateCommand(
 
   switch (input.type) {
     case 'workspace_window.set_active':
-      return validateSetActive(input.payload, state, sourceWindowId)
+      return validateSetActive(input.payload, state, sourceWindowId, addressing)
     case 'workspace.move_to_window':
-      return validateMoveToWindow(input.payload, state, sourceWindowId)
+      return validateMoveToWindow(input.payload, state, sourceWindowId, addressing)
     case 'workspace_window.update_placement':
       return validatePlacement(input.payload, state, sourceWindowId)
     case 'workspace_window.close':
@@ -464,7 +465,7 @@ function validateCommand(
     case 'workspace.rename':
       return validateRename(input.payload)
     case 'workspace.update_layout':
-      return validateUpdateLayout(input.payload, state)
+      return validateUpdateLayout(input.payload, state, sourceWindowId, addressing)
     case 'workspace.update_fields':
       return validateUpdateFields(input.payload)
     case 'workspace.update_agent':
@@ -477,6 +478,8 @@ function validateCommand(
       return validateForget(input.payload)
     case 'chat_view.open':
       return validateOpen(input.payload, state, addressing)
+    case 'chat_view.close':
+      return validateClose(input.payload, state, sourceWindowId, addressing)
     default:
       return reject('unknown_command_type', `Workspace sync command type "${input.type}" is not supported.`)
   }
@@ -486,6 +489,7 @@ function validateSetActive(
   payload: Record<string, unknown>,
   state: WorkspaceSyncState,
   sourceWindowId: string,
+  addressing: ChatViewAddressing,
 ): ValidationResult {
   const windowId = normalizeId(payload.windowId)
   if (!windowId) return reject('invalid_window_id', 'Active workspace commands require a window id.')
@@ -497,10 +501,14 @@ function validateSetActive(
   }
   const windowState = state.workspaceWindows.find((candidate) => candidate.id === windowId)
   if (!windowState) return reject('unknown_window', `Window "${windowId}" is not known to workspace sync.`)
-  const chat = payload.chat === null ? null : normalizeId(payload.chat)
-  if (payload.chat !== null && !chat) {
+  const named = payload.chat === null ? null : normalizeId(payload.chat)
+  if (payload.chat !== null && !named) {
     return reject('invalid_chat', 'Active chat commands require a chat view key or null.')
   }
+  // A key this window had before the registry re-keyed the view reaches it, never another window's view.
+  const resolved = named === null ? null : resolveChatViewKey(state, named, addressing, sourceWindowId)
+  if (resolved && !resolved.ok) return reject(resolved.reason, `Chat "${named}" is not one view this window holds.`)
+  const chat = resolved ? resolved.key : null
   if (chat && !windowState.chats.includes(chat)) {
     return reject('chat_not_in_window', `Chat "${chat}" is not held by window "${windowId}".`)
   }
@@ -511,8 +519,11 @@ function validateMoveToWindow(
   payload: Record<string, unknown>,
   state: WorkspaceSyncState,
   sourceWindowId: string,
+  addressing: ChatViewAddressing,
 ): ValidationResult {
-  const chat = normalizeId(payload.chat)
+  const named = normalizeId(payload.chat)
+  const resolved = named ? resolveChatViewKey(state, named, addressing, sourceWindowId) : null
+  const chat = resolved?.ok ? resolved.key : named
   const toWindowId = normalizeId(payload.toWindowId)
   const fromWindowId = payload.fromWindowId === null ? null : normalizeId(payload.fromWindowId)
   if (!chat || !toWindowId || (payload.fromWindowId !== null && !fromWindowId)) {
@@ -636,6 +647,15 @@ function validateWorkspaceCreated(
   if (!isRecord(payload.workspace.agents)) {
     return reject('invalid_workspace', 'Workspace creation commands require a renderer-compatible workspace payload.')
   }
+  // Another machine's chat is opened by its address (`chat_view.open`), never
+  // made here as a record standing for it. A create an older window queued
+  // before that (a paired chat's attached record) is refused, not given a view.
+  if (payload.workspace.remoteOrigin !== undefined && payload.workspace.remoteOrigin !== null) {
+    return reject(
+      'remote_origin_retired',
+      'A chat on another machine is opened here by its address; no record here stands for it.',
+    )
+  }
   if (!isRecord(payload.insert) || payload.insert.kind !== 'folder_head') {
     return reject('invalid_insert', 'Workspace creation commands require a folder_head insert descriptor.')
   }
@@ -688,10 +708,17 @@ function validateRename(payload: Record<string, unknown>): ValidationResult {
   }
 }
 
-function validateUpdateLayout(payload: Record<string, unknown>, state: WorkspaceSyncState): ValidationResult {
-  const chat = normalizeId(payload.chat)
-  if (!chat) return reject('invalid_chat', 'Layout commands require a chat view key.')
-  if (!findChatView(state, chat)) return reject('unknown_chat_view', `Chat "${chat}" is not held by any window.`)
+function validateUpdateLayout(
+  payload: Record<string, unknown>,
+  state: WorkspaceSyncState,
+  sourceWindowId: string,
+  addressing: ChatViewAddressing,
+): ValidationResult {
+  const named = normalizeId(payload.chat)
+  if (!named) return reject('invalid_chat', 'Layout commands require a chat view key.')
+  const resolved = resolveChatViewKey(state, named, addressing, sourceWindowId)
+  if (!resolved.ok) return reject(resolved.reason, `Chat "${named}" is not one view this window holds.`)
+  const chat = resolved.key
   if (!isRecord(payload.layoutModel)) {
     return reject('invalid_layout_model', 'Layout commands require a FlexLayout model object.')
   }
@@ -855,12 +882,13 @@ function validateOpen(
     route: route ? formatEnvironmentRoute(route) : null,
     environmentId: typeof chat.environmentId === 'string' ? chat.environmentId : null,
   }
-  // Only a chat a record here stands for opens: an open sent before its
-  // chat was removed, or its machine forgotten and its records gone, would
-  // otherwise bring a view of nothing back.
+  // This Studio's own chat opens only while its record is here: an open sent
+  // before the chat was removed would otherwise bring a view of nothing back.
+  // Another machine's chat is that machine's, opened by its address whether
+  // or not a record here stands for it (a paired desktop's never has one).
   const view = chatViewToOpen(state, target, addressing)
-  if (!state.workspaces.some((record) => viewIsOfRecord(view, record, addressing)))
-    return reject('no_chat_record', `No chat here is "${view.key}"; it was removed, or its machine forgotten.`)
+  if (target.route === null && !state.workspaces.some((record) => viewIsOfRecord(view, record, addressing)))
+    return reject('no_chat_record', `No chat here is "${view.key}"; it was removed.`)
   return {
     ok: true,
     command: {
@@ -869,10 +897,33 @@ function validateOpen(
         chat: target,
         windowId,
         activate: payload.activate !== false,
+        ...(revealAgentOf(payload.revealAgent) ? { revealAgent: revealAgentOf(payload.revealAgent)! } : {}),
         ...(newWindow ? { newWindow: true as const } : {}),
       },
     },
   }
+}
+
+function revealAgentOf(value: unknown): { agentId: string; name: string } | null {
+  if (!isRecord(value)) return null
+  const agentId = normalizeId(value.agentId)
+  if (!agentId) return null
+  return { agentId, name: typeof value.name === 'string' && value.name.trim() ? value.name.trim() : agentId }
+}
+
+function validateClose(
+  payload: Record<string, unknown>,
+  state: WorkspaceSyncState,
+  sourceWindowId: string,
+  addressing: ChatViewAddressing,
+): ValidationResult {
+  const named = normalizeId(payload.chat)
+  if (!named) return reject('invalid_chat', 'Closing a chat requires its view key.')
+  // A chat deleted on its machine closes from any window; a guessed key only reaches this window's view.
+  const resolved = resolveChatViewKey(state, named, addressing, sourceWindowId, { anyWindow: true })
+  if (!resolved.ok) return reject(resolved.reason, `Chat "${named}" is not one view this window holds.`)
+  const chat = resolved.key
+  return { ok: true, command: { type: 'chat_view.close', payload: { chat } } }
 }
 
 function validateRemove(payload: Record<string, unknown>): ValidationResult {
@@ -1012,6 +1063,7 @@ function eventPayloadForCommand(
       view: clone(chatViewToOpen(state, command.payload.chat, addressing)),
       windowId: command.payload.windowId,
       activate: command.payload.activate,
+      ...(command.payload.revealAgent ? { revealAgent: { ...command.payload.revealAgent } } : {}),
     }
   }
   if (command.type === 'workspace.remove') {
@@ -1058,6 +1110,8 @@ function eventTypeForCommand(command: WorkspaceSyncCommand): WorkspaceSyncEventT
       return 'chat_view.forgotten'
     case 'chat_view.open':
       return 'chat_view.opened'
+    case 'chat_view.close':
+      return 'chat_view.closed'
   }
 }
 

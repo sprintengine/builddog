@@ -21,7 +21,7 @@ import { revealBacklogItemInPane } from '../workspace/pane/backlogPaneReveal'
 import { requestPaletteOpen } from '../palette/paletteOpenRequest'
 import { CliInstallCta } from '../workspace/cliInstallRoute'
 import { ChatViewErrorBoundary } from './agentChat/ChatViewErrorBoundary'
-import { paneChatOfRecord } from './agentChat/paneChat'
+import { usePaneChat } from './agentChat/paneChat'
 import { AgentChatView } from './agentPanelChunks'
 import { setTerminalReapExempt, suspendTerminal } from '../../studio/terminals'
 import { copy } from '../../../../shared/copy'
@@ -73,16 +73,17 @@ export function agentPaneMountsTerminal(input: { agentCliUnavailable: boolean })
 
 export default function AgentPanel({ workspaceId, agentId, sessionId, shouldKillTerminalOnUnmount }: Props) {
   const agent = useWorkspaceStore((s) => s.workspaces.find((w) => w.id === workspaceId)?.agents[agentId])
-  // The chat this pane shows, by where it lives: read off its record here in this one place.
-  const environment = useWorkspaceStore((s) => s.workspaces.find((w) => w.id === workspaceId)?.environment)
-  const chat = useMemo(() => paneChatOfRecord({ id: workspaceId, environment }), [workspaceId, environment])
+  // The chat this pane shows, by its view's address.
+  const chat = usePaneChat(workspaceId)
   const cliRuntimes = useWorkspaceStore((s) => s.appSettings.cliRuntimes)
   const pluginCatalogEntries = useWorkspaceStore((s) => s.pluginCatalogEntries)
   const pluginCatalogStatus = useWorkspaceStore((s) => s.pluginCatalogStatus)
   const cliAvailability = useWorkspaceStore((s) => s.cliAvailability)
   const cliAvailabilityStatus = useWorkspaceStore((s) => s.cliAvailabilityStatus)
   const runtimeKind = resolveAgentRuntimeKind(agent)
-  const isConversationRuntime = runtimeKind === 'conversation'
+  // An agent of another machine's chat that no record here keeps (a paired
+  // desktop's, opened by its address) is that machine's chat agent.
+  const isConversationRuntime = runtimeKind === 'conversation' || (!agent && chat.environment !== null)
   const cli = agent?.cli
   const agentCliUnavailable = useMemo(
     // Missing-CLI blocking is a terminal-runtime concern only; provider-backed

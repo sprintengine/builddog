@@ -1,22 +1,28 @@
 import { expect, test } from 'vitest'
 
 import { environmentConversationTransport } from './environmentChat'
-import { paneChatOfPairedTab, paneChatOfRecord, paneReachOf } from './paneChat'
+import { paneChatOfPairedTab, paneChatOfView, paneReachOf } from './paneChat'
 
-// Every chat pane is given its chat by where it lives. A record here names its
-// chat on this computer, an SSH machine or a WSL distribution; a paired chat's
-// tab names it on that machine, as a chat this window keeps no record of.
+// Every chat pane is given its chat by where it lives: its view's address. A
+// paired desktop's chat is read off that machine's list, as a chat this window
+// keeps no record of.
 
 test("a chat of this computer is its own Studio's, by its id", () => {
-  expect(paneChatOfRecord({ id: 'chat-1', environment: undefined })).toEqual({ environment: null, chatId: 'chat-1' })
+  expect(paneChatOfView({ route: null, chatId: 'chat-1' })).toEqual({ environment: null, chatId: 'chat-1' })
 })
 
 test("an SSH machine's chat and a WSL distribution's are those environments', and their transport is theirs", () => {
-  const ssh = paneChatOfRecord({ id: 'chat-2', environment: { kind: 'ssh', id: 'build-box', label: 'build-box' } })
+  const ssh = paneChatOfView(
+    { route: 'ssh:build-box', chatId: 'chat-2' },
+    { environment: { kind: 'ssh', id: 'build-box', label: 'build-box' } },
+  )
   expect(ssh).toEqual({ environment: { route: 'ssh:build-box', name: 'build-box' }, chatId: 'chat-2' })
   expect(environmentConversationTransport(ssh.environment!).environment.route).toBe('ssh:build-box')
 
-  const wsl = paneChatOfRecord({ id: 'chat-3', environment: { kind: 'wsl', id: 'Ubuntu', label: 'WSL: Ubuntu' } })
+  const wsl = paneChatOfView(
+    { route: 'wsl:Ubuntu', chatId: 'chat-3' },
+    { environment: { kind: 'wsl', id: 'Ubuntu', label: 'WSL: Ubuntu' } },
+  )
   expect(wsl).toEqual({ environment: { route: 'wsl:Ubuntu', name: 'WSL: Ubuntu' }, chatId: 'chat-3' })
   expect(environmentConversationTransport(wsl.environment!).environment.route).toBe('wsl:Ubuntu')
 })
@@ -42,17 +48,13 @@ test("a paired chat's tab names its chat on that machine, read off that machine'
   expect(paneChatOfPairedTab(undefined)).toBeNull()
 })
 
-test("a paired chat's attached record names that machine and its chat there", () => {
-  const origin = {
-    connectionId: 'connection',
-    machineName: 'mac-mini',
-    workspaceId: 'far-project',
-    workspaceName: 'demo-app',
-    workspaceRoot: '/Users/dev/demo-app',
-    sessionId: 'conversation:far-chat:far-agent',
-  }
-  const chat = paneChatOfRecord({ id: 'attached', environment: undefined, remoteOrigin: origin })
-  expect(chat).toEqual({ environment: { route: 'tailnet:connection', name: 'mac-mini' }, chatId: 'far-chat' })
+test("a view at a paired desktop's address is that machine's chat, read off its list", () => {
+  const chat = paneChatOfView({ route: 'tailnet:connection', chatId: 'far-chat' })
+  expect(chat).toEqual({
+    environment: { route: 'tailnet:connection', name: 'tailnet:connection' },
+    chatId: 'far-chat',
+    listed: { connectionId: 'connection' },
+  })
 })
 
 test('what opens beside a chat is read off its address, for all four kinds', () => {

@@ -1,6 +1,8 @@
 import { formatEnvironmentRoute } from '../../../../../../packages/studio-protocol/src/environment'
 import type { EnvironmentEntry } from '../../../../../shared/environments'
+import { copy as appCopy } from '../../../../../shared/copy'
 import type { Workspace } from '../../../../../shared/workspace'
+import type { ChatView } from '../../../../../shared/chat-views'
 import { currentEnvironments } from '../../../hooks/useEnvironments'
 import { tailnetScopesOfGrant } from '../../../studio/environmentDiscovery'
 import {
@@ -13,8 +15,9 @@ import { chatSourcesAvailable, pairedConnectionOf, WINDOW_STUDIO_ROUTE } from '.
 import { publishRemoteConversationList } from './remoteConversationFacts'
 import {
   chatManageOf,
-  chatRecordsByAddress,
+  chatLayersByAddress,
   environmentChatRows,
+  isEnvironmentRecord,
   openSpecOfConversation,
   type EnvironmentChatSourceView,
   type RemoteBrowseEntry,
@@ -111,18 +114,19 @@ export function environmentIdOfRoute(
 
 /**
  * Every followed environment's chats now, by address, this computer's
- * included, each other environment's with the record here that opening it
- * focuses.
+ * included, each other environment's with the layer of this desktop's windows
+ * that shows it, if one does.
  */
 export function environmentChatsNow(
-  workspaces: readonly Pick<Workspace, 'id' | 'environment' | 'remoteOrigin'>[],
+  windows: { workspaces: readonly Workspace[]; chatViews: readonly ChatView[]; ownEnvironmentId?: string | null },
   /** The chats each has settled instead (`environmentChatRows`' `settled`). */
   settled = false,
 ): RemoteConversation[] {
   const sources = environmentChatSourceViews()
   const environments = currentEnvironments()
-  const records = chatRecordsByAddress(workspaces, environmentIdOfRoute(environments, sources))
-  return environmentChatRows({ sources, environments, records, settled })
+  const layers = chatLayersByAddress(windows, environmentIdOfRoute(environments, sources))
+  const elsewhereRecords = windows.workspaces.filter(isEnvironmentRecord).map((workspace) => workspace.id)
+  return environmentChatRows({ sources, environments, layers, elsewhereRecords, settled })
 }
 
 /**
@@ -152,7 +156,7 @@ export function windowChatsRead(within = 5_000): Promise<void> {
 export type EnvironmentChatTarget = {
   environmentId: string | null
   machineName: string
-  /** What opening it asks: on the link's agent when it is listed and no record here holds the chat. */
+  /** What opening it asks: by its address, on the link's agent when it is listed. */
   spec: RemoteSessionOpenSpec
 }
 
@@ -176,8 +180,47 @@ export function chatsAtAddress(
     found.push({
       environmentId: row.environmentId,
       machineName: row.machineName,
-      spec: openSpecOfConversation(row, row.attachedWorkspaceId ? null : link.agentId),
+      spec: openSpecOfConversation(row, link.agentId),
     })
   }
   return found
+}
+
+/**
+ * How a link opens another machine's chat a window here holds a view of at its
+ * address: by that address, as its row opens it (the chat's snooze is spent),
+ * on the link's agent. Its row, when its machine lists it now, says its title
+ * and snooze; one whose machine is away opens from the view alone. Null when
+ * no window holds a view at the address.
+ */
+export function heldChatOpenSpec(
+  views: readonly Pick<ChatView, 'route' | 'environmentId' | 'chatId'>[],
+  rows: readonly RemoteConversation[],
+  address: { environmentId: string; chatId: string },
+  agentId: string | null,
+  machineNameOf: (route: string) => string,
+): RemoteSessionOpenSpec | null {
+  const held = views.find(
+    (view) => view.route !== null && view.environmentId === address.environmentId && view.chatId === address.chatId,
+  )
+  if (!held?.route) return null
+  const row = rows.find(
+    (candidate) => candidate.environmentId === address.environmentId && candidate.workspaceId === address.chatId,
+  )
+  if (row) return openSpecOfConversation(row, agentId)
+  return {
+    route: held.route,
+    machineName: machineNameOf(held.route),
+    chatId: held.chatId,
+    environmentId: held.environmentId,
+    // Its machine has never listed it here: its tab is named as a chat with no list names one.
+    agent: agentId
+      ? { agentId, sessionId: '', title: appCopy.workspace.remoteBand.remoteSessionsModel.conversation, cli: null }
+      : null,
+    ...(agentId ? { agentAsked: true } : {}),
+    title: held.chatId,
+    workspaceName: null,
+    workspaceRoot: null,
+    repository: null,
+  }
 }

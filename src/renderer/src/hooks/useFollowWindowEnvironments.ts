@@ -1,7 +1,7 @@
 import { useEffect } from 'react'
 
 import { formatEnvironmentRoute, parseEnvironmentRoute } from '../../../../packages/studio-protocol/src/environment'
-import { paneChatOfRecord } from '../components/panels/agentChat/paneChat'
+import { machineNameOfRoute } from '../components/panels/agentChat/paneChat'
 import { workspaceOfChatView } from '../store/windowChatViews'
 import type { ChatView } from '../../../shared/chat-views'
 import {
@@ -39,7 +39,7 @@ export function windowEnvironmentTargets(state: {
     const kind = parseEnvironmentRoute(view.route)?.kind
     if (!kind || kind === 'tailnet') continue
     const record = workspaceOfChatView(state, view)
-    const name = record ? (paneChatOfRecord(record).environment?.name ?? view.route) : view.route
+    const name = machineNameOfRoute(view.route, record)
     targets.set(view.route, { route: view.route, name })
   }
   return [...targets.values()]

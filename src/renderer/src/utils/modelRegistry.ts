@@ -1,8 +1,9 @@
 import { Actions, DockLocation, Model, TabNode, TabSetNode, type IJsonModel } from 'flexlayout-react'
 import { basename, isPathOrChild, pathSeparatorFor } from './paths'
+import { requestAgentReveal, setAgentRevealApplier, takeAgentReveal } from './pendingAgentReveals'
 import {
   isMeshConversationPane,
-  meshConversationSessionId,
+  parseMeshConversationSessionId,
   meshConversationTab,
   type MeshConversationPaneSpec,
 } from '../../../shared/tailnet-mesh'
@@ -234,7 +235,26 @@ export function flashAgentTab(workspaceId: string, agentId: string): boolean {
 
 // Drain and apply a pending flash for a workspace whose Model just registered.
 // Called once on WorkspaceLayout mount.
-export function consumePendingAgentFlash(workspaceId: string): void {
+/**
+ * Bring an agent's tab to the front of a layer, added when the layout has
+ * none, whether or not a record here keeps the agent (another machine's chat,
+ * opened by its address). A layer not mounted yet gets it when it mounts
+ * (`pendingAgentReveals.ts`, applied by `consumePendingAgentFlash`).
+ */
+export function revealAgentTabOnMount(workspaceId: string, agentId: string, name: string, viewKey?: string): void {
+  requestAgentReveal(workspaceId, agentId, name, viewKey)
+}
+
+setAgentRevealApplier((layerId, agentId, name) => {
+  if (!focusOrAddAgentTab(layerId, agentId, name)) return false
+  flashAgentTab(layerId, agentId)
+  return true
+})
+
+/** Apply what waited for this layer's model: a reveal latched by its id or its view's key, and a flash. */
+export function consumePendingAgentFlash(workspaceId: string, viewKey?: string): void {
+  const reveal = takeAgentReveal(workspaceId, viewKey)
+  if (reveal && focusOrAddAgentTab(workspaceId, reveal.agentId, reveal.name)) flashAgentTab(workspaceId, reveal.agentId)
   const agentId = pendingAgentFlashes.get(workspaceId)
   if (agentId === undefined) return
   pendingAgentFlashes.delete(workspaceId)
@@ -436,6 +456,30 @@ export function removeAgentTab(workspaceId: string, agentId: string): boolean {
 }
 
 /**
+ * A mounted layout with no tab yet takes one tab per agent, in order, in one
+ * tabset, the first in front: what a first mount seeds (`layoutSeededFromAgents`)
+ * for agents that became known after it. False when the layout is not
+ * mounted, already holds a tab, or there is no agent.
+ */
+export function seedAgentTabs(workspaceId: string, agents: readonly { agentId: string; name: string }[]): boolean {
+  const model = models.get(workspaceId)
+  const [first, ...rest] = agents
+  if (!model || !first) return false
+  let holdsTab = false
+  model.visitNodes((node) => {
+    if (node instanceof TabNode) holdsTab = true
+  })
+  if (holdsTab || !addAgentTabTiled(workspaceId, first.agentId, first.name)) return false
+  const tabset = activeContentTabset(model)
+  if (!tabset) return true
+  for (const agent of rest)
+    model.doAction(
+      Actions.addNode(agentTabNode(agent.agentId, agent.name), tabset.getId(), DockLocation.CENTER, -1, false),
+    )
+  return true
+}
+
+/**
  * A layout with no tab yet (a view the registry made empty, for a chat that
  * had none: an SSH machine's or a WSL distribution's chat opened here first),
  * seeded with one tab per agent its record already has, in the record's
@@ -451,6 +495,46 @@ export function layoutSeededFromAgents(
   let layout = layoutModel
   for (const [agentId, agent] of entries) layout = ensureAgentTabInLayoutModel(layout, agentId, agent.name || agentId)
   return layout
+}
+
+/**
+ * A view at a paired desktop's address from the time its chat stood in an
+ * attached record here holds tabs onto that chat as panes following it
+ * (`MESH_CONVERSATION_COMPONENT`). The chat is the view's own now, so each
+ * such tab becomes the chat's agent tab, `{ component: 'agent', config:
+ * { agentId } }`, keeping its id, name and place. A tab onto another chat is
+ * left as it is. Null when there is nothing to heal, so a second run changes
+ * nothing.
+ */
+export function layoutHealedOwnChatTabs(
+  layoutModel: IJsonModel,
+  chat: { connectionId: string; chatId: string },
+): IJsonModel | null {
+  let healed = false
+  const heal = (node: unknown): unknown => {
+    if (!node || typeof node !== 'object') return node
+    const record = node as { type?: unknown; component?: unknown; config?: unknown; children?: unknown }
+    if (record.type === 'tab' && typeof record.component === 'string' && isMeshConversationPane(record.component)) {
+      const config = (record.config ?? {}) as Partial<
+        Record<'connectionId' | 'remoteWorkspaceId' | 'remoteAgentId' | 'remoteSessionId', unknown>
+      >
+      const session =
+        typeof config.remoteSessionId === 'string' ? parseMeshConversationSessionId(config.remoteSessionId) : null
+      const chatId = typeof config.remoteWorkspaceId === 'string' ? config.remoteWorkspaceId : session?.workspaceId
+      const agentId = typeof config.remoteAgentId === 'string' ? config.remoteAgentId : session?.agentId
+      if (config.connectionId === chat.connectionId && chatId === chat.chatId && agentId) {
+        healed = true
+        return { ...record, component: 'agent', config: { agentId } }
+      }
+      return node
+    }
+    if (Array.isArray(record.children)) return { ...record, children: record.children.map(heal) }
+    return node
+  }
+  const layout = heal(layoutModel.layout) as IJsonModel['layout']
+  const borders = layoutModel.borders?.map((border) => heal(border)) as IJsonModel['borders']
+  if (!healed) return null
+  return { ...layoutModel, layout, ...(borders ? { borders } : {}) }
 }
 
 function layoutHoldsTab(node: unknown): boolean {
@@ -675,83 +759,6 @@ export function convertNewAgentTabToAgent(
   )
   model.doAction(Actions.selectTab(tabId))
   window.setTimeout(() => clearAgentSpawnFlash(model, agentId), AGENT_TAB_SPAWN_FLASH_CLEAR_MS)
-  return true
-}
-
-/**
- * Whether a layout tab is the pane onto `pane`'s chat. Read by its config, not
- * its id: a pane retyped from a new-agent tab keeps that tab's id.
- */
-function isPaneOnto(node: TabNode, pane: MeshConversationPaneSpec): boolean {
-  if (!isMeshConversationPane(node.getComponent())) return false
-  const config = node.getConfig() as
-    Partial<Record<'connectionId' | 'remoteWorkspaceId' | 'remoteAgentId' | 'remoteSessionId', unknown>> | undefined
-  if (config?.connectionId !== pane.connectionId) return false
-  const sessionId = meshConversationSessionId(pane.remoteWorkspaceId, pane.remoteAgentId)
-  return (
-    config.remoteSessionId === sessionId ||
-    (config.remoteWorkspaceId === pane.remoteWorkspaceId && config.remoteAgentId === pane.remoteAgentId)
-  )
-}
-
-/** Whether a mounted layout holds the pane onto `pane`'s chat. */
-export function holdsMeshConversationPane(model: Model, pane: MeshConversationPaneSpec): boolean {
-  let found = false
-  model.visitNodes((node) => {
-    if (!found && node instanceof TabNode && isPaneOnto(node, pane)) found = true
-  })
-  return found
-}
-
-/**
- * Give a stand-in for a chat on a paired machine (a workspace with
- * `remoteOrigin`) the pane it exists to show, and keep that pane open. Before
- * this, a stand-in whose only pane was closed fell to the empty-layout floor's
- * New chat tab. Its row still matched the chat by session id, so a click on it
- * opened a blank composer while the chat kept running over there.
- *
- * - The pane is there: it loses its close, so the strip's close, Primary+W and
- *   a middle-click cannot leave the stand-in without its chat. A pane saved
- *   before this gets the same on its next mount.
- * - The only tab is a New chat tab (what the floor left behind): that same
- *   node is retyped into the pane, as a spawn retypes it into an agent, so the
- *   stand-in does not end up with the pane beside a blank tab.
- * - Anything else, an empty layout included: the pane is added and selected.
- *   Other tabs, a New chat opened with the "+" among them, stay as they are.
- *
- * Returns whether the layout changed.
- */
-export function ensureStandInPane(model: Model, pane: MeshConversationPaneSpec): boolean {
-  const tabs: TabNode[] = []
-  model.visitNodes((node) => {
-    if (node instanceof TabNode) tabs.push(node)
-  })
-  const own = tabs.find((tab) => isPaneOnto(tab, pane))
-  if (own) {
-    if (!own.isEnableClose()) return false
-    model.doAction(Actions.updateNodeAttributes(own.getId(), { enableClose: false }))
-    return true
-  }
-  const tab = { ...meshConversationTab(pane), enableClose: false }
-  const lone = tabs.length === 1 ? tabs[0] : null
-  if (lone && lone.getComponent() === NEW_AGENT_TAB_COMPONENT) {
-    model.doAction(
-      Actions.updateNodeAttributes(lone.getId(), {
-        name: tab.name,
-        component: tab.component,
-        config: tab.config,
-        enableClose: false,
-      }),
-    )
-    model.doAction(Actions.selectTab(lone.getId()))
-    return true
-  }
-  const tabset = activeContentTabset(model)
-  model.doAction(
-    tabset
-      ? Actions.addNode({ type: 'tab', ...tab }, tabset.getId(), DockLocation.CENTER, -1, true)
-      : Actions.addNode({ type: 'tab', ...tab }, rootRowId(model), DockLocation.RIGHT, -1, true),
-  )
   return true
 }
 

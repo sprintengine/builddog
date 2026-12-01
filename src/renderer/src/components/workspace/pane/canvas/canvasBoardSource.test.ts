@@ -9,6 +9,7 @@ const state = vi.hoisted(() => ({
   openPaneTab: vi.fn(),
   setActiveWorkspace: vi.fn(),
   addWorkspace: vi.fn(() => 'local-chat'),
+  openChatInWindow: vi.fn(async () => 'env-mini:new-far'),
 }))
 
 vi.mock('../../../../store/workspaceStore', () => ({
@@ -145,7 +146,14 @@ test('continuing on a paired machine starts the chat there, naming the board, wi
   const asked = studio.calls[0]!.params as { workspaceId: string; prompt: string }
   expect(asked.workspaceId).toBe('far-project')
   expect(asked.prompt).toContain(ID)
-  expect(state.openPaneTab).toHaveBeenCalledWith('local-chat', {
+  // The chat is that machine's, opened here by its address; no record stands for it.
+  expect(state.openChatInWindow).toHaveBeenCalledWith(expect.any(String), {
+    chatId: 'new-far',
+    route: 'tailnet:conn-1',
+    environmentId: null,
+  })
+  expect(state.addWorkspace).not.toHaveBeenCalled()
+  expect(state.openPaneTab).toHaveBeenCalledWith('env-mini:new-far', {
     kind: 'canvas',
     canvas: { path: 'fleet.excalidraw', store: STORE },
   })

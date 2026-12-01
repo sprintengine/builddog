@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { seedViewOf, type SeedRecord } from '../../utils/windowViews.test-helper'
 
 import { JSDOM } from 'jsdom'
 import { test, vi } from 'vitest'
@@ -228,6 +229,10 @@ test('WorkspaceSidebar.machineScheduled', async () => {
 
   try {
     act(() => {
+      useWorkspaceStore.setState({
+        workspaces: props.workspaces,
+        chatViews: (props.workspaces as SeedRecord[]).map((record) => seedViewOf(record)),
+      } as never)
       serveWindowChats(window.api, props.workspaces)
       root.render(React.createElement(WorkspaceSidebar, props))
     })

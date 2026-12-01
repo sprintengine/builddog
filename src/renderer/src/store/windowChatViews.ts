@@ -106,6 +106,30 @@ export function workspaceOfChat(
 }
 
 /**
+ * What a window's layer of a view is called: the record behind it, when a
+ * record here stands for its chat, else the view's own key. Another
+ * machine's chat is opened by its address (`chat_view.open`) and no record
+ * here stands for it (a paired desktop's never has one), so its view is a
+ * layer by its key. Every reader of "the chat this layer shows" that takes a
+ * workspace id takes either (`chatViewOfWorkspace`).
+ */
+export function layerIdOfChatView(
+  state: { workspaces: readonly Workspace[]; chatViews: readonly ChatView[]; ownEnvironmentId?: string | null },
+  view: ChatView | undefined,
+): WorkspaceId | null {
+  if (!view) return null
+  return workspaceOfChatView(state, view)?.id ?? view.key
+}
+
+/** `layerIdOfChatView` of the view at `key`. */
+export function layerIdOfChat(
+  state: { workspaces: readonly Workspace[]; chatViews: readonly ChatView[]; ownEnvironmentId?: string | null },
+  key: ChatViewKey | null | undefined,
+): WorkspaceId | null {
+  return layerIdOfChatView(state, chatViewByKey(state, key))
+}
+
+/**
  * The view of the chat a record here stands for, by its address (a view two
  * records share is each one's): the one a window holds when there are two (a
  * second record's view still waiting on a route the first's answered).
@@ -121,7 +145,8 @@ export function chatViewOfWorkspace<V extends ChatView>(
 ): V | undefined {
   if (!workspaceId) return undefined
   const record = state.workspaces.find((workspace) => workspace.id === workspaceId)
-  if (!record) return undefined
+  // A layer no record stands for is its view's key (`layerIdOfChatView`).
+  if (!record) return chatViewByKey(state, workspaceId)
   const addressing = windowAddressing(state)
   const views = state.chatViews.filter((view) => viewIsOfRecord(view, record, addressing))
   if (views.length <= 1) return views[0]
@@ -208,7 +233,8 @@ let activeMemo: {
 } | null = null
 
 /**
- * The record of the chat this window shows, by its active view. Selected on
+ * The layer of the chat this window shows, by its active view: its record's
+ * id, or the view's key when no record stands for it (`layerIdOfChatView`). Selected on
  * every store change by many readers, so the last answer is kept while the
  * three inputs and the environment list (which tells a route's address) are
  * the same objects.
@@ -228,7 +254,7 @@ export function selectActiveWorkspaceId(state: {
   ) {
     return activeMemo.id
   }
-  const id = workspaceOfChat(state, state.activeChat)?.id ?? null
+  const id = layerIdOfChat(state, state.activeChat)
   activeMemo = {
     activeChat: state.activeChat,
     chatViews: state.chatViews,
@@ -255,22 +281,25 @@ export function selectActiveChatView<V extends ChatView>(state: {
   return chatViewByKey(state, state.activeChat)
 }
 
-/** The record behind a window's active view. */
+/** The layer of a window's active view (`layerIdOfChatView`). */
 export function activeWorkspaceIdOfWindow(
   state: { workspaces: readonly Workspace[]; chatViews: readonly ChatView[] },
   windowState: Pick<WorkspaceWindowState, 'activeChat'> | undefined,
 ): WorkspaceId | null {
-  return workspaceOfChat(state, windowState?.activeChat)?.id ?? null
+  return layerIdOfChat(state, windowState?.activeChat)
 }
 
-/** The records behind the views a window holds, in its order; a view with no record here is skipped. */
+/**
+ * The layers of the views a window holds, in its order: the record behind
+ * each, or the view's key where no record here stands for its chat.
+ */
 export function workspaceIdsOfWindow(
   state: { workspaces: readonly Workspace[]; chatViews: readonly ChatView[] },
   windowState: Pick<WorkspaceWindowState, 'chats'> | undefined,
 ): WorkspaceId[] {
   const ids: WorkspaceId[] = []
   for (const key of windowState?.chats ?? []) {
-    const id = workspaceOfChat(state, key)?.id
+    const id = layerIdOfChat(state, key)
     if (id && !ids.includes(id)) ids.push(id)
   }
   return ids
@@ -393,5 +422,8 @@ export function selectChatViewOfWorkspace<V extends ChatView>(
       byWorkspaceId,
     }
   }
-  return viewIndexMemo.byWorkspaceId.get(workspaceId) as V | undefined
+  return (viewIndexMemo.byWorkspaceId.get(workspaceId) ??
+    (state.workspaces.some((workspace) => workspace.id === workspaceId)
+      ? undefined
+      : chatViewByKey(state, workspaceId))) as V | undefined
 }

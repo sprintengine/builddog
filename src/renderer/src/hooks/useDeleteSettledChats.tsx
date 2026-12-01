@@ -6,6 +6,7 @@ import type {
   SettledChatDeletionPlan,
 } from '../../../../packages/studio-protocol/src/public'
 
+import { useWorkspaceStore } from '../store/workspaceStore'
 import { showToast } from '../store/toastStore'
 import { useConfirmDialog } from '../components/ui/ConfirmDialog'
 import type { SettledChatEntry } from '../components/settings/settledChatsModel'
@@ -83,13 +84,19 @@ async function deleteThere(
   target: EnvironmentTarget,
   gone: boolean,
 ): Promise<SettledChatDeletionOutcome> {
-  // Gone there already: there is nothing left to delete.
-  if (gone) return { workspaceId: chat.key, ok: true, worktrees: [] }
+  // Gone there, so its view goes from this desktop's windows (`chat_view.close`).
+  const closeHere = () =>
+    useWorkspaceStore.getState().closeChatAtAddress({ chatId: chat.chatId, route: target.route, environmentId: null })
+  // Gone there already (its machine's plan said so): nothing left to delete there.
+  if (gone) {
+    closeHere()
+    return { workspaceId: chat.key, ok: true, worktrees: [] }
+  }
   try {
     const deleted = await changeEnvironmentChat(target, chat.chatId, { kind: 'delete' })
-    return deleted.ok
-      ? { workspaceId: chat.key, ok: true, worktrees: [] }
-      : { workspaceId: chat.key, ok: false, message: deleted.message }
+    if (!deleted.ok) return { workspaceId: chat.key, ok: false, message: deleted.message }
+    closeHere()
+    return { workspaceId: chat.key, ok: true, worktrees: [] }
   } catch (error) {
     return { workspaceId: chat.key, ok: false, message: errorText(error) }
   }

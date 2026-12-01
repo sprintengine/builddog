@@ -16,10 +16,11 @@ import { GhostButton, Tooltip } from '../../ui'
 import { showToast } from '../../../store/toastStore'
 import { useWorkspaceStore } from '../../../store/workspaceStore'
 import { placeSpawnedAgentTab } from '../../workspace/manager/layoutTabActions'
-import { SOLO_CHAT_TEMPLATE_ID } from '../../../../../shared/layouts/templates'
-import { meshConversationSessionId, type MeshConversationPaneSpec } from '../../../../../shared/tailnet-mesh'
-import { LAYOUT_TEMPLATES } from '../../../layouts/templates'
-import { addMeshConversationTabAfter } from '../../../utils/modelRegistry'
+import type { MeshConversationPaneSpec } from '../../../../../shared/tailnet-mesh'
+import { addAgentTabAfter, addMeshConversationTabAfter, revealAgentTabOnMount } from '../../../utils/modelRegistry'
+import { chatViewOfWorkspace } from '../../../store/windowChatViews'
+import { getCurrentWorkspaceWindowIdForSlice } from '../../../store/slices/workspacesSlice'
+import { pairedConnectionOf, pairedRoute } from '../../../studio/environmentStudio'
 import { composerDraftStore, type ComposerDraft } from './draftStore'
 import type { TranscriptEntry } from './conversationProjection'
 import { useConversationTransport, type ConversationTransport } from './conversationTransport'
@@ -333,10 +334,7 @@ async function openPairedFork(input: {
 }): Promise<void> {
   const { target, newAgentId: agentId, name } = input
   const remote = { connectionId: input.connectionId, workspaceId: input.remoteWorkspaceId }
-  const origin = useWorkspaceStore
-    .getState()
-    .workspaces.find((candidate) => candidate.id === input.workspaceId)?.remoteOrigin
-  const machineName = input.machineName ?? origin?.machineName ?? 'the other machine'
+  const machineName = input.machineName ?? 'the other machine'
   const pane: MeshConversationPaneSpec = {
     connectionId: remote.connectionId,
     machineName,
@@ -344,16 +342,28 @@ async function openPairedFork(input: {
     remoteAgentId: agentId,
     title: name,
   }
-  if (
-    !addMeshConversationTabAfter(input.workspaceId, pane, {
-      connectionId: remote.connectionId,
-      remoteWorkspaceId: remote.workspaceId,
-      remoteAgentId: input.agentId,
+  // The fork is a new agent of the same chat over there. In the chat's own
+  // view (opened by its address) it is that chat's agent tab, after the one
+  // it was forked from; in a pane following the chat from another chat's
+  // layout, a pane after that one. Else the chat is opened here by its address
+  // on the fork.
+  const view = chatViewOfWorkspace(useWorkspaceStore.getState(), input.workspaceId)
+  const ownChat =
+    view !== undefined && pairedConnectionOf(view.route) === remote.connectionId && view.chatId === remote.workspaceId
+  const placed = ownChat
+    ? addAgentTabAfter(input.workspaceId, agentId, name, input.agentId)
+    : addMeshConversationTabAfter(input.workspaceId, pane, {
+        connectionId: remote.connectionId,
+        remoteWorkspaceId: remote.workspaceId,
+        remoteAgentId: input.agentId,
+      })
+  if (!placed) {
+    const opened = await useWorkspaceStore.getState().openChatInWindow(getCurrentWorkspaceWindowIdForSlice(), {
+      chatId: remote.workspaceId,
+      route: pairedRoute(remote.connectionId),
+      environmentId: null,
     })
-  ) {
-    const template = LAYOUT_TEMPLATES.find((candidate) => candidate.id === SOLO_CHAT_TEMPLATE_ID)
-    // Made all the same, and listed with that machine's chats.
-    if (!template || !origin) {
+    if (!opened) {
       showToast({
         tone: 'neutral',
         title: copy.panels.agentChat.forkFromHere.forkedIntoOn(name, machineName),
@@ -361,15 +371,7 @@ async function openPairedFork(input: {
       })
       return
     }
-    useWorkspaceStore.getState().addWorkspace(template, {
-      name,
-      folderPath: null,
-      // The chat over there is in the same workspace as the one it was forked
-      // from, so it is known by the same project and checkout; only the
-      // session the band recognises it by is its own.
-      remoteOrigin: { ...origin, sessionId: meshConversationSessionId(remote.workspaceId, agentId) },
-      seedAgent: { tabName: name, meshConversation: pane },
-    })
+    revealAgentTabOnMount(opened, agentId, name, chatViewOfWorkspace(useWorkspaceStore.getState(), opened)?.key)
   }
   if (target.side === 'user') {
     const { files: _paths, ...draft } = target.draft
