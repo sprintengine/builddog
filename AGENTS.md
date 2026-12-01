@@ -27,6 +27,13 @@ built on.
   local chat got a chip and a paired one a plain blockquote), and
   `scripts/lint-chat-locality.mjs`, run by `npm run lint`, keeps it out of
   the chat view.
+- No chat record names another machine. Every record a desktop keeps is its
+  own chat; another machine's chat is read from that machine's list and held
+  in a window by its address, with no record here. A record's `hostId` says
+  only where this computer runs the chat's terminals (`wsl.exe` for a WSL
+  terminal chat), never where the chat lives. The same lint keeps records of
+  other machines' chats, route-kind tests and `hostId` reads out of
+  `components/workspace/`, `palette/`, `settings/` and `hooks/`.
 - When a feature needs something the wire does not carry, carry it. Add it
   behind a capability (`docs/compatibility.md`). The fallback for an older peer
   is for that peer only, and it says so in words or stays as good as it was.

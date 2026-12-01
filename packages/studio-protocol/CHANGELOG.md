@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+### Changed (no chat record names another machine)
+
+- `settledChats.planDelete`'s plans no longer carry `remoteMachine`: since
+  data format 10 no record here stands for another machine's chat, so every
+  plan is this machine's own chat. An older client reads the field as absent.
+- A workspace record no longer carries `environment` or `remoteOrigin`. A
+  record kept from before format 10 may still hold them in its stored body;
+  every reader ignores them.
+
 ### Changed (a window holds chats by view; `workspace-sync` is now `workspace-sync-views`)
 
 - The owner's workspace registry keeps how a window arranges each chat as a

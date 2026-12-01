@@ -201,7 +201,9 @@ As built (2026-10-03):
   section 12 asks. Since design-wsl-ssh-direct PR 1d such a workspace's
   chats are the machine's BuildDog's, its record here a copy the machine feeds
   (see "The machine's own chats" below); the core's router no longer sends
-  them anywhere.
+  them anywhere. _Superseded (data format 10): no record here names an SSH
+  machine; the machine's chats are rows from its own list, held in a window
+  by their address._
 - Settings › Machines shows on every platform now, with an "SSH machines"
   section: the add field (suggestions from the plain `Host` names of
   `~/.ssh/config`, then the resolved route shown before saving), each machine
@@ -1423,7 +1425,10 @@ out), and do not reach the machine: an SSH machine is reached only from the
 desktop that holds its connection. (A device route through the desktop,
 built on 2026-11-13, was removed on 2026-11-14.) A settled chat of the machine is deleted by the
 machine's own BuildDog (`settledChats.*` on the window's client of it), and a
-schedule handed over takes the pictures its prompt names.
+schedule handed over takes the pictures its prompt names. _Superseded (data
+format 10): the desktop keeps no copy of the machine's chats. The hand-over
+reads what it has yet to deliver from `converted_chats`; the window lists the
+machine's chats from the machine and holds each by its address._
 
 The jump-host and password variants of 9.3 ran against containers' sshd
 (`ssh-variants.docker.test.ts`): a machine reachable only through a bastion
