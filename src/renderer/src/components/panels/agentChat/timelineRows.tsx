@@ -12,7 +12,8 @@ import { type ReasoningSegment, type TranscriptEntry, type TranscriptToolEntry }
 import { AttachmentThumbnail } from '../ComposerAttachmentStrip'
 import { ComposerFileChip } from './ComposerFileChip'
 import { attachedFileName } from '../../../utils/attachedFiles'
-import { useShellReach } from './shellReach'
+import { chatFileToOpen, useShellReach } from './shellReach'
+import { useConversationTransport } from './conversationTransport'
 import { useWorkspaceStore } from '../../../store/workspaceStore'
 import { StoredAttachmentThumbnail } from './storedAttachments'
 import {
@@ -1107,21 +1108,26 @@ export function TurnErrorBlock({
   )
   const has = (action: AgentFailureAction) => presented.actions.includes(action)
   const onSignIn = has('sign_in') ? chrome.onSignIn : undefined
-  // A config file the CLI could not read opens where a file link in this chat
-  // opens: through the window's own Studio, and only when that Studio is the
-  // chat's. Another machine's path names a file over there, and opened here
-  // it could open a same-named file of this one; its card names the path.
+  // A config file the CLI could not read opens on the chat's own machine: as
+  // it is for a chat of the window's own Studio, and an SSH machine's or a WSL
+  // distribution's by the spelling the file pane asks that machine by
+  // (`chatFileToOpen`). Never as a path of this disk for another machine's
+  // chat, which could open a same-named file here; a paired desktop's card
+  // names the path.
   const linkContext = useConversationLinkContext()
-  const { openDocument } = useShellReach()
+  const reach = useShellReach()
+  const route = useConversationTransport().environment.route
   const filePath = entry.failure?.path
+  const fileHere = has('open_file') && filePath ? chatFileToOpen(filePath, reach, route) : null
   const onOpenFile =
-    has('open_file') && filePath && linkContext && openDocument
+    fileHere && linkContext
       ? () =>
           openFileSurface({
             workspaceId: linkContext.workspaceId,
-            path: filePath,
-            name: filePath.split(/[\\/]/).pop() ?? filePath,
-            rootPath: linkContext.cwd,
+            path: fileHere,
+            name: fileHere.split(/[\\/]/).pop() ?? fileHere,
+            // The editor window's tree, on the same machine as the file.
+            rootPath: (linkContext.cwd && chatFileToOpen(linkContext.cwd, reach, route)) || undefined,
           })
       : undefined
   const detailsId = useId()
