@@ -764,3 +764,31 @@ test("a pull request a split's terminal agent had planned for its distribution c
     connection.close()
   }
 })
+
+test("a waiting hand-over's copy that cannot be read stops format 10, which is undone and changes nothing", async () => {
+  if (process.platform === 'win32' || process.getuid?.() === 0) return
+  const { chmodSync } = await import('node:fs')
+  const url = 'https://github.com/acme/app/pull/12'
+  const dir = folderWithPlanned([
+    {
+      file: 'pr-locked.json',
+      copy: {
+        kind: 'pull-request',
+        id: url,
+        digest: 'd',
+        body: { workspaceId: 'wsl-original-term', agentId: 'wt-a', url },
+        files: [],
+      },
+    },
+  ])
+  const before = dump(dir)
+  const locked = join(dir, 'environment-migration', 'pending', 'm4', 'pr-locked.json')
+  chmodSync(locked, 0o000)
+  try {
+    assert.throws(() => prepareDataFormat(dir, { version: '2.0.0' }), StudioDataMigrationError)
+  } finally {
+    chmodSync(locked, 0o600)
+  }
+  assert.deepEqual(dump(dir), before)
+  assert.equal(formatOf(dir), 9)
+})

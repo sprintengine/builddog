@@ -671,11 +671,22 @@ export function convertChats(
     platform,
     pullRequests,
     stores,
+    // A copy gone for good, or torn, says nothing of whose it is. One that is
+    // there but cannot be read now stops the step, which is undone and run
+    // again at the next start, rather than leave a chat's records to go to
+    // the wrong machine.
     pendingCopy: (migrationId, file) => {
+      let text: string
       try {
-        const copy: unknown = JSON.parse(
-          readFileSync(join(dataDir, 'environment-migration', 'pending', migrationId, file), 'utf8'),
+        text = readFileSync(join(dataDir, 'environment-migration', 'pending', migrationId, file), 'utf8')
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code === 'ENOENT') return null
+        throw new Error(
+          `A waiting hand-over's copy ${file} could not be read (${error instanceof Error ? error.message : String(error)}).`,
         )
+      }
+      try {
+        const copy: unknown = JSON.parse(text)
         return isObject(copy) ? copy : null
       } catch {
         return null
