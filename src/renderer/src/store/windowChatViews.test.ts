@@ -68,7 +68,7 @@ test('two records of one address by two routes each find its view; the view acts
   assert.equal(workspaceOfChatView(state, { ...view, fromRecord: undefined })?.id, 'c-1')
 })
 
-test('R2-10: the active record is read again when the environment list changes', () => {
+test('the active record is read again when the environment list changes', () => {
   // Only the SSH copy stands for the view; which record that is depends on the list.
   const state = { workspaces: [copy], chatViews: [{ ...view, fromRecord: undefined }], activeChat: view.key }
   listed.environments = []
@@ -79,7 +79,7 @@ test('R2-10: the active record is read again when the environment list changes',
   listed.environments = BOTH_ROUTES
 })
 
-test('R2-4: a route repointed to another machine no longer finds the old machine’s view', () => {
+test('a route repointed to another machine no longer finds the old machine’s view', () => {
   const state = { workspaces: [attached], chatViews: [view], workspaceWindows: [primary], ownEnvironmentId: null }
   listed.environments = [
     { environmentId: 'env-other-000000000000001', routes: [{ kind: 'tailnet', connection: 'desk-b' }] },

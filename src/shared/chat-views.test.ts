@@ -144,7 +144,7 @@ test('a placed view is every record’s whose route answered as its environment,
   assert.equal(viewIsOfRecord(view, record('chat-9'), both), false, 'this Studio’s chat of that id is another chat')
 })
 
-test('R2-4: a placed view is matched by address once the record’s route has answered, never by route alone', () => {
+test('a placed view is matched by address once the record’s route has answered, never by route alone', () => {
   const view = viewOfRecord(
     attached('ws-2', 'chat-9'),
     { layoutModel: LAYOUT },
@@ -239,11 +239,11 @@ test('placing a route re-keys its waiting views in their window place, once; a t
   assert.deepEqual(
     placedWins.workspaceWindows.map((each) => [each.id, each.chats, each.activeChat]),
     [['primary', [own.key, `${DESK_B}:chat-9`], `${DESK_B}:chat-9`]],
-    'the tab is never moved to the other window; R2-7: a detached window left with no chat goes, and closes',
+    'the tab is never moved to the other window, and a detached window left with no chat goes, and closes',
   )
 })
 
-test('R2-3: a window applies the registry’s placement as it is, and never ranks two views itself', () => {
+test('a window applies the registry’s placement as it is, and never ranks two views itself', () => {
   const waitingView = viewOfRecord(attached('ws-2', 'chat-9'), { layoutModel: LAYOUT }, 5, addressing())
   const placed = { ...waitingView, key: `${DESK_B}:chat-9`, environmentId: DESK_B }
   const laidOut = { ...LAYOUT, global: { tabEnableClose: false } } as ChatView['layoutModel']

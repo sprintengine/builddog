@@ -6,7 +6,7 @@ import { test } from 'vitest'
 import { ownChatKey, ownChatView } from '../../../shared/chat-views.test-helper'
 import { windowChatView } from './windowChatViews'
 
-// R2-7: a place can leave a detached window with no chat (its one tab was a
+// A place can leave a detached window with no chat (its one tab was a
 // second view of an address another window keeps). The registry drops that
 // window, and the window closes itself, as a window whose last chat moved
 // out does: it never goes on showing the primary window's chats.
@@ -114,7 +114,7 @@ test('a detached window a place leaves with no chat closes itself; the primary w
   )
   assert.equal(closes, 1, 'and it asks to close')
 
-  // R2-7b: a window Move to New Window just made can start before the
+  // A window Move to New Window just made can start before the
   // registry's open that makes its entry lands. A place in that gap did not
   // empty it, so it stays open.
   const otherWaiting = { ...waiting, key: 'waiting:tailnet:desk-b|chat-8', chatId: 'chat-8' }

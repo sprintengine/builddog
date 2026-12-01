@@ -107,7 +107,7 @@ test.runIf(process.platform !== 'win32' && process.getuid?.() !== 0)(
 )
 
 test.runIf(process.platform !== 'win32' && process.getuid?.() !== 0)(
-  'R2-8: a run that already handed out a temporary id refuses the kept one, rather than going by two',
+  'a run that already handed out a temporary id refuses the kept one, rather than going by two',
   () => {
     const dir = dataDir()
     const path = join(dir, STUDIO_ENVIRONMENT_FILENAME)
