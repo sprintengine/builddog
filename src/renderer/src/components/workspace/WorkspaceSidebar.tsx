@@ -6,7 +6,7 @@ import { pairedScheduledAgentAction } from '../../studio/pairedSchedules'
 import { ChatGlyph, NewChatIcon, RemoteMachineGlyph, ScheduleGlyph, resolveEnabledWorkspaceType } from '../AppIcons'
 import CliIcon from '../CliIcon'
 import { PromptCacheMark } from './PromptCacheMark'
-import { chatCompactsByItself } from './chatAutoCompact'
+import { chatCompactsByItself, usePairedAutoCompactStore } from './chatAutoCompact'
 import type { ConversationSessionSummary } from '../../../../shared/conversation-runtime'
 import type { BranchPullRequest } from '../../../../shared/git/pull-request'
 import { conversationSummaryPhase } from '../../../../shared/conversation/phase'
@@ -1440,6 +1440,19 @@ function WorkspaceSidebar({
     () => listedRows.filter((conversation) => conversation.route !== WINDOW_STUDIO_ROUTE),
     [listedRows],
   )
+  // The Auto compact switch each other machine's chat open here reads over
+  // there, by the layer it is open in, for the tab and the chat view, which
+  // read no machine's list of their own. A settled chat still open keeps its
+  // word too.
+  const publishPairedAutoCompact = usePairedAutoCompactStore((s) => s.publish)
+  useEffect(() => {
+    const byWorkspace = new Map<WorkspaceId, boolean>()
+    for (const conversation of [...environmentRows, ...settledRows]) {
+      if (conversation.route === WINDOW_STUDIO_ROUTE || conversation.layerId === null) continue
+      if (conversation.autoCompact) byWorkspace.set(conversation.layerId as WorkspaceId, conversation.autoCompact.on)
+    }
+    publishPairedAutoCompact(byWorkspace)
+  }, [environmentRows, settledRows, publishPairedAutoCompact])
   // This computer's chats, as its own Studio lists them, each drawn over the
   // window's record of it (`localChatRows`). Rail-hidden kinds (the background
   // Automations host, and any module-registered type that declares itself

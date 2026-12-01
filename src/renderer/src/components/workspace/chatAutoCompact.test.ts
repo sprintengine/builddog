@@ -41,6 +41,13 @@ test('a paired machine’s chat reads that machine’s switch, never this one’
   expect(chatCompactsByItself(chat({ remote: true }), 'codex-agent', true, true)).toBe(false)
 })
 
+test('a chat open here by its address alone, with no record, reads its machine’s word', () => {
+  expect(chatCompactsByItself(null, 'claude-agent', false, true)).toBe(true)
+  expect(chatCompactsByItself(undefined, 'claude-agent', true, false)).toBe(false)
+  expect(chatCompactsByItself(null, 'claude-agent', true, null)).toBe(false)
+  expect(chatCompactsByItself(null, 'codex-agent', true, true)).toBe(false)
+})
+
 test('the paired switches are published only when they change', () => {
   const { publish } = usePairedAutoCompactStore.getState()
   publish(new Map([['ws-1', true]]))

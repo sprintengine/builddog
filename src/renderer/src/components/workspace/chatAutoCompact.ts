@@ -3,8 +3,9 @@
 // cache notice. Auto compact (main's conversation-auto-compact.ts) takes an
 // idle Claude chat that is not settled, by the chat's own switch or, where it
 // left that unset, by the app-wide default (Settings ▸ Agents). A chat opened
-// here from a paired machine is compacted there, by that machine's switch and
-// default, which its list says (`RemoteConversation.autoCompact`).
+// here from another machine is compacted there, by that machine's switch and
+// default, which its list says (`RemoteConversation.autoCompact`), whether this
+// window keeps a record of it or only its address.
 
 import { create } from 'zustand'
 
@@ -14,10 +15,12 @@ import { cliForConversationProvider } from '../../../../shared/conversation-harn
 import { useWorkspaceStore } from '../../store/workspaceStore'
 
 /**
- * The effective switch for one chat in a workspace: its machine's word for a
- * paired machine's chat (`paired`, null where that machine does not say), else
- * the workspace's own choice, else the default. Off for a chat that is not
- * Claude's or a workspace that is settled, which Auto compact passes over.
+ * The effective switch for one chat in a workspace: its machine's word for
+ * another machine's chat (`paired`, null where that machine does not say),
+ * which is all there is for a chat this window holds no record of (opened by
+ * its address); else the workspace's own choice, else the default. Off for a
+ * chat that is not Claude's or a workspace that is settled, which Auto compact
+ * passes over.
  */
 export function chatCompactsByItself(
   workspace: Pick<Workspace, 'autoCompactEnabled' | 'remoteOrigin' | 'settledAt'> | null | undefined,
@@ -25,15 +28,16 @@ export function chatCompactsByItself(
   enabledByDefault: boolean,
   paired?: boolean | null,
 ): boolean {
-  if (!workspace || cliForConversationProvider(providerId) !== 'claude-code') return false
-  if (workspace.remoteOrigin) return paired === true
+  if (cliForConversationProvider(providerId) !== 'claude-code') return false
+  if (!workspace || workspace.remoteOrigin) return paired === true
   if (isSettledWorkspace(workspace)) return false
   return workspace.autoCompactEnabled ?? enabledByDefault
 }
 
 /**
- * The switch each paired machine's chat opened here reads over there, by the
- * workspace it is open in, as the sidebar last read the machines' lists. The
+ * The switch each other machine's chat opened here reads over there, by the
+ * layer it is open in (its record here, else its view), as the sidebar last
+ * read the machines' lists. The
  * sidebar is what reads them, so it publishes them here for the tab and the
  * chat view; a window with no sidebar reading them knows none, and its marks
  * stay the plain warning they were.

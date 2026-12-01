@@ -272,6 +272,12 @@ test('WorkspaceSidebar.remoteManage', async () => {
     })
     await settle()
 
+    // ── What the tab and chat view read ──
+    // The chat open here takes its machine's Auto compact word by the layer
+    // it is open in; one no window here holds is not open, so has no layer.
+    const { usePairedAutoCompactStore } = await import('./chatAutoCompact')
+    assert.deepEqual([...usePairedAutoCompactStore.getState().byWorkspace], [['w-followed', true]])
+
     // ── Rename ──
     // A chat no window here holds is renamed in its row, and asked of its machine.
     const surface = await openMenuOn(remoteRowOf('Review the parser'))
