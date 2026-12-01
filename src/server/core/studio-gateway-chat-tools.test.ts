@@ -53,6 +53,16 @@ function sshMachine() {
   // Whether its Studio takes a create's mode (`new-chat-mode`); refused before
   // it is sent otherwise, as the client runtime refuses it.
   const studio = { takesMode: true }
+  // What the machine says of its chat's preset: its sessions (none once its
+  // server restarted, or a read that fails), and its chat list, which reads
+  // the agent record's saved preset.
+  const chatPreset: {
+    sessions: 'fail' | Array<Record<string, unknown>>
+    listed: string | null
+  } = {
+    sessions: [{ permissionPreset: 'auto' }],
+    listed: 'auto',
+  }
   const client = {
     async request(method: string, params: Record<string, unknown>) {
       if (method === 'conversation.create' && params.mode !== undefined && !studio.takesMode)
@@ -104,19 +114,30 @@ function sshMachine() {
         return {
           workspaces: [{ id: 'ws-deploy', name: 'Deploy fix', folderPath: SSH_ROOT, agentIds: ['agent-1'] }],
         }
-      if (method === 'session.list')
+      if (method === 'session.list') {
+        if (chatPreset.sessions === 'fail') throw new StudioError('unavailable', 'The machine went away.')
         return {
           ok: true,
-          sessions: [
+          sessions: chatPreset.sessions.map((session) => ({
+            sessionId: 's-1',
+            workspaceId: 'ws-deploy',
+            agentId: 'agent-1',
+            status: 'ready',
+            phase: 'completed',
+            createdAt: 1,
+            updatedAt: 2,
+            ...session,
+          })),
+        }
+      }
+      if (method === 'conversation.list')
+        return {
+          conversations: [
             {
-              sessionId: 's-1',
               workspaceId: 'ws-deploy',
               agentId: 'agent-1',
-              status: 'ready',
-              phase: 'completed',
-              permissionPreset: 'auto',
-              createdAt: 1,
-              updatedAt: 2,
+              title: 'Deploy fix',
+              ...(chatPreset.listed ? { permissionPreset: chatPreset.listed } : {}),
             },
           ],
         }
@@ -139,7 +160,7 @@ function sshMachine() {
     },
     onConnected: () => () => undefined,
   }
-  return { clients, asked, record, capabilities, studio }
+  return { clients, asked, record, capabilities, studio, chatPreset }
 }
 
 const script: McpConnectionContext = { metadata: { kind: 'external-local' } }
@@ -237,6 +258,103 @@ test("a tool given a link to an SSH machine's chat drives it there; a paired des
   } finally {
     // Shut once the file is done: what the core starts (its hand-over plan)
     // must not be cut short by a shutdown, nor log after the platform goes.
+    stopLater(async () => {
+      await gateway.shutdown()
+      await core.shutdown()
+    })
+  }
+})
+
+test("an agent capped below a machine's chat may not message it when the machine cannot say how loose it runs", async () => {
+  const dataDir = join(scratch, 'data-ceiling')
+  const machine = sshMachine()
+  const core = createStudioCore(createNodeStudioPlatform({ dataDir, packaged: false, version: '0.0.0-test' }), {
+    role: 'server',
+    environmentClients: machine.clients,
+  })
+  const gateway = createStudioGateway(core, {
+    environmentRoutes: async (environmentId) => (environmentId === 'env-ssh' ? [SSH_ROUTE] : []),
+  })
+  try {
+    // The caller: an agent here whose record holds it to `manual`.
+    const project = join(scratch, 'home', 'ceiling')
+    await mkdir(project, { recursive: true })
+    const windowId = core.workspaceSyncService.getSnapshot().state.primaryWorkspaceWindowId
+    const made = core.workspaceSyncService.dispatch({
+      sourceWindowId: windowId,
+      command: {
+        type: 'workspace.created',
+        payload: {
+          workspace: {
+            id: 'ws-caller',
+            name: 'Caller',
+            mode: 'standard',
+            folderPath: project,
+            templateId: 'standard',
+            layoutModel: { global: {}, borders: [], layout: { type: 'row', children: [] } },
+            agents: {
+              'agent-c': { id: 'agent-c', runtimeKind: 'conversation', cli: 'claude', cliPermissionPreset: 'manual' },
+            },
+            worktreeState: { containerPath: null, entries: {}, updatedAt: null },
+            editorState: { openFiles: [], activeFilePath: null },
+          },
+          windowId,
+          insert: { kind: 'folder_head', folderPath: project },
+          activate: false,
+        },
+      },
+    } as never)
+    assert.equal(made.ok, true, JSON.stringify(made))
+    const capped: McpConnectionContext = {
+      metadata: { kind: 'studio-agent', agentId: 'agent-c', workspaceId: 'ws-caller' },
+    } as never
+    const send = (message: string) =>
+      gateway
+        .ownTools()
+        .find((each) => each.name === 'conversation.send')!
+        .handler({ chat: 'env-ssh:ws-deploy', message }, capped) as Promise<McpToolResult>
+    const sends = () => machine.asked.filter((entry) => entry.method === 'conversation.send').length
+
+    // Saved on `bypass`, and its server restarted: no session says so, but the
+    // record the machine's chat list reads does.
+    machine.chatPreset.sessions = []
+    machine.chatPreset.listed = 'bypass'
+    const saved = await send('Ship it.')
+    assert.equal(body(saved).error.code, 'permission_escalation')
+    assert.match(body(saved).error.message, /"bypass"/u)
+    assert.equal(sends(), 0)
+
+    // Neither a session nor the list names a preset: treated as the loosest.
+    machine.chatPreset.listed = null
+    const unknown = await send('Ship it.')
+    assert.equal(body(unknown).error.code, 'permission_escalation')
+    assert.match(body(unknown).error.message, /could not be read/u)
+
+    // The machine's session read fails: refused, never let through.
+    machine.chatPreset.sessions = 'fail'
+    const failed = await send('Ship it.')
+    assert.equal(body(failed).error.code, 'permission_escalation')
+    assert.match(body(failed).error.message, /could not be read/u)
+
+    // A live session started with tools it may use unasked runs them as `bypass` would.
+    machine.chatPreset.sessions = [{ permissionPreset: 'manual', allowsUnaskedTools: true }]
+    const unasked = await send('Ship it.')
+    assert.equal(body(unasked).error.code, 'permission_escalation')
+    assert.equal(sends(), 0)
+
+    // A chat on `manual` with a live session is the caller's level: sent.
+    machine.chatPreset.sessions = [{ permissionPreset: 'manual' }]
+    const allowed = await send('Ship it.')
+    assert.equal(allowed.isError, undefined, JSON.stringify(body(allowed)))
+    assert.equal(sends(), 1)
+
+    // And one resting on `manual` with no session, by its saved record.
+    machine.chatPreset.sessions = []
+    machine.chatPreset.listed = 'manual'
+    const resting = await send('Again.')
+    assert.equal(resting.isError, undefined, JSON.stringify(body(resting)))
+    assert.equal(sends(), 2)
+  } finally {
     stopLater(async () => {
       await gateway.shutdown()
       await core.shutdown()

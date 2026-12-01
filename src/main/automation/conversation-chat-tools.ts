@@ -104,8 +104,12 @@ export type ConversationChatControl = {
   chatTitle(workspaceId: string): string | undefined
   /** The chat's live (or resting) session, if it has one, asked of the environment that holds it. */
   session(target: ChatTarget): ConversationSessionSummary | undefined | Promise<ConversationSessionSummary | undefined>
-  /** The preset the chat runs on now, or would resume on. */
-  permissionOf(target: ChatTarget): ConversationPermissionPreset | Promise<ConversationPermissionPreset>
+  /**
+   * The preset the chat runs on now, or would resume on, as the Studio holding
+   * it stores it. Null when that cannot be established, which a ceiling
+   * treats as the loosest preset.
+   */
+  permissionOf(target: ChatTarget): ConversationPermissionPreset | null | Promise<ConversationPermissionPreset | null>
   /** Carry out one command as a paired device's would be: resuming, holding, steering. */
   command(
     target: ChatTarget,
