@@ -117,3 +117,44 @@ test("a Diff tab reading another machine's changes keeps that machine's route ac
   })
   expect(pane?.tabs[0]?.diff?.paired?.route).toBe('ssh:box1')
 })
+
+test("a paired desktop's chat has no folder here, though one of the same name exists on this computer", async () => {
+  const paired = {
+    rows: {
+      browse: {
+        workspaces: [
+          {
+            id: 'far',
+            folderPath: '/Users/dev/proj',
+            row: { worktree: { branch: 'b', projectFolder: '/Users/dev/proj' } },
+          },
+        ],
+      },
+    },
+  } as never
+  expect(JSON.parse(listedChatFolderOf(paired, 'tailnet:pair-1', 'far'))).toEqual([true, null, { branch: 'b' }])
+  // Every panel that works by path reads the one hook: Files, a pane terminal, Git and the editor get nothing to open.
+  const key = 'env-desk-b-00000000000001:far-chat'
+  rows.browse.workspaces.push({
+    id: 'far-chat',
+    folderPath: '/Users/dev/proj',
+    row: { worktree: { branch: 'agent/x', projectFolder: '/Users/dev/proj' } },
+  })
+  useWorkspaceStore.setState({
+    workspaces: [],
+    chatViews: [
+      {
+        key,
+        chatId: 'far-chat',
+        route: 'tailnet:pair-1',
+        environmentId: 'env-desk-b-00000000000001',
+        layoutModel: { global: {}, layout: { type: 'row', children: [] } },
+        layoutEditedAt: 0,
+      },
+    ] as never,
+    workspaceWindows: [{ id: 'primary', kind: 'primary', chats: [key], activeChat: key }] as never,
+  })
+  const folder = await paneFolderOf(key)
+  expect(folder.folderPath).toBeNull()
+  expect(folder.worktree?.repoRoot).toBeUndefined()
+})
