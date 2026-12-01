@@ -237,7 +237,9 @@ the last upgrade kept is the way back to the build that ran before it:
    `studio-before-format-<n>.sqlite`. The `<n>` is the format the first step of
    the last upgrade brought the folder to, so the build before reads format
    `<n-1>`. A folder that went from format 5 to 9 in one start keeps
-   `studio-before-format-6.sqlite`.
+   `studio-before-format-6.sqlite`. If there is more than one (an upgrade that
+   did not finish), use the lowest-numbered one, which `upgrade.json` names,
+   and set the format to one below it.
 3. Move `studio.sqlite`, and any `studio.sqlite-wal` and `studio.sqlite-shm`
    beside it, out of the data folder.
 4. Copy `database-copies/studio-before-format-<n>.sqlite` into the data folder
