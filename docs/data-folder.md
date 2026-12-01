@@ -17,6 +17,9 @@ in `src/server/db/`.
 | 3            | the devices paired with this BuildDog and the machines it is paired with, browser sessions, embeds, linked local servers, apps' toolsets, file views, extension approvals            |
 | 4            | chat history: each chat's events and command receipts, the chat list's rows, search, the list of turns a stop may have left open, and tools' details and streamed output             |
 | 5            | the chat records (the workspace registry: a row per chat, and one for its windows, active chat and revision), the schedules with their runs, scheduled messages, usage-limit resumes |
+| 6            | the pull request record: a row per pull request, with who opened it, its state as last read, the watch an agent asked for and the news its chat was not told yet                     |
+| 7            | the worktree records: the branches BuildDog made for worktrees, and each worktree pool's record                                                                                      |
+| 8            | the hand-over's adoption ledger: what a machine kept from a desktop's hand-over, a row per record, under which digest                                                                |
 | 9            | how a window arranges each chat it holds (`chat_views`): its layout, pane tabs and module state, by the chat's address, out of the chat records                                      |
 
 A paired machine's token is kept sealed by the platform's cipher, as its file
@@ -134,6 +137,8 @@ each `worktree-pool/pool-<id>.json` are imported once; a file that does not
 read is skipped and counted (that pool's slots are adopted as held on next
 use), and every file stays as it was.
 
+## Chat views
+
 Since format 9 a window holds chats by their address (`<environmentId>:<chatId>`,
 `src/shared/chat-views.ts`), not by record: each chat a window shows has a row
 in `chat_views` with its layout, its pane tabs and its modules' state, and the
@@ -146,7 +151,8 @@ its chats out of the windows; a machine that only drops out of the list keeps
 them, and so does a WSL distribution turned off, whose chats are there again
 when it is turned back on. The first start of format 9 makes these
 rows from the records and windows that format 5 kept, in one transaction,
-after the copy below; two records of one chat get one row.
+after the database is copied (see "How it is kept safe"); two records of one
+chat get one row.
 
 ## Hand-over
 

@@ -1270,7 +1270,10 @@ takes a view out of its window and the registry (`chat_view.closed`); a window
 does it when it has deleted another machine's chat there (or that machine said it was gone
 already). No signal tells a desktop that another client deleted a chat: `conversations.changed`
 only says to read a list again, and a list without a chat cannot tell a deleted chat from a
-hidden or unreadable one, so such a view stays until it is closed here. A `workspace.created` whose
+hidden or unreadable one. So a view of a paired desktop's chat that was deleted there stays
+until it is closed here. A view of an SSH machine's or a WSL distribution's chat also closes
+when replica reconciliation removes the copy behind it (the machine's registry no longer has
+the record), since that removal's `workspace.removed` names the views that went with it. A `workspace.created` whose
 record names another machine's chat (`remoteOrigin`, the retired attach path)
 is refused (`remote_origin_retired`). A command naming a view by a key the
 registry has since changed (a waiting key it placed or merged, or an address a
