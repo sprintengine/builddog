@@ -128,9 +128,7 @@ export function machineSchedulesOf(core: {
   return createMachineSchedules({
     clients,
     routes: () =>
-      core.convertedChats
-        .list()
-        .flatMap((chat) => (!chat.here && /^(ssh|wsl):/u.test(chat.route) ? [chat.route] : [])),
+      core.convertedChats.list().flatMap((chat) => (!chat.here && /^(ssh|wsl):/u.test(chat.route) ? [chat.route] : [])),
     commandId: () => globalThis.crypto.randomUUID(),
   })
 }

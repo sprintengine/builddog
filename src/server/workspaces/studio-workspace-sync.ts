@@ -37,12 +37,7 @@ export type StudioWorkspaceSync = {
 
 type Core = Pick<
   StudioCore,
-  | 'workspaceSyncService'
-  | 'workspaceRegistry'
-  | 'settledChatsSettings'
-  | 'settlement'
-  | 'platform'
-  | 'convertedChats'
+  'workspaceSyncService' | 'workspaceRegistry' | 'settledChatsSettings' | 'settlement' | 'platform' | 'convertedChats'
 >
 
 export function createStudioWorkspaceSync(core: Core): StudioWorkspaceSync {
@@ -59,9 +54,9 @@ export function createStudioWorkspaceSync(core: Core): StudioWorkspaceSync {
     snapshot: () => {
       const snapshot = sync.getSnapshot()
       const convertedChats = core.convertedChats.list()
-      return (
-        convertedChats.length ? { ...snapshot, state: { ...snapshot.state, convertedChats } } : snapshot
-      ) as unknown as StudioWorkspaceSyncSnapshot
+      return (convertedChats.length
+        ? { ...snapshot, state: { ...snapshot.state, convertedChats } }
+        : snapshot) as unknown as StudioWorkspaceSyncSnapshot
     },
     eventsAfter: (sequence) => sync.getEventsAfter(sequence).map(asEvent),
     async dispatch(command, windowId) {

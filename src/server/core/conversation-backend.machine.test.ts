@@ -9,10 +9,7 @@ import { refuseOtherEnvironments, type ConversationBackend } from './conversatio
 // folder's share. Such a chat is refused in words instead of being read as a
 // folder of this computer, or run on Windows.
 
-function guard(
-  platform: string,
-  records: Record<string, { hostId?: string; folderPath?: string }> = {},
-) {
+function guard(platform: string, records: Record<string, { hostId?: string; folderPath?: string }> = {}) {
   const calls: string[] = []
   const runtime = {
     sendTurn: async (input: { workspaceRoot?: string }) => (calls.push(`send ${input.workspaceRoot}`), { ok: true }),
