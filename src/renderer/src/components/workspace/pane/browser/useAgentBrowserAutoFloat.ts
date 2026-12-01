@@ -2,6 +2,7 @@ import { useEffect, useRef, useSyncExternalStore } from 'react'
 
 import type { BrowserTabState } from '../../../../../../shared/browser'
 import { useWorkspaceStore } from '../../../../store/workspaceStore'
+import { chatViewOfWorkspace } from '../../../../store/windowChatViews'
 import type { WorkspaceId } from '../../../../../../shared/workspace'
 import { agentBrowserTracker, shouldFloatForAgent } from './agentBrowserFloat'
 import { canvasPushMatchesBoard } from '../canvas/canvasSync'
@@ -37,7 +38,7 @@ export function floatForAgent(workspaceId: WorkspaceId, tabId: string, now: numb
   const store = useWorkspaceStore.getState()
   if (!store.appSettings.browserAutoFloatAgentPreview) return false
   if (agentBrowserTracker.isSuppressed(tabId, now)) return false
-  const pane = store.workspaces.find((w) => w.id === workspaceId)?.paneState
+  const pane = chatViewOfWorkspace(store, workspaceId)?.paneState
   if (!shouldFloatForAgent(pane, tabId)) return false
   store.setPaneTabFloating(workspaceId, tabId, true)
   return true
@@ -76,14 +77,12 @@ export function useAgentBrowserAutoFloat(activeWorkspaceId: WorkspaceId | null, 
     () =>
       window.api.onCanvasPresence((presence) => {
         const store = useWorkspaceStore.getState()
-        const tab = store.workspaces
-          .find((w) => w.id === presence.workspaceId)
-          ?.paneState?.tabs.find(
-            (candidate) =>
-              candidate.kind === 'canvas' &&
-              candidate.canvas !== undefined &&
-              canvasPushMatchesBoard(presence, { workspaceId: presence.workspaceId, path: candidate.canvas.path }),
-          )
+        const tab = chatViewOfWorkspace(store, presence.workspaceId)?.paneState?.tabs.find(
+          (candidate) =>
+            candidate.kind === 'canvas' &&
+            candidate.canvas !== undefined &&
+            canvasPushMatchesBoard(presence, { workspaceId: presence.workspaceId, path: candidate.canvas.path }),
+        )
         if (!tab) return
         const now = Date.now()
         const tookOver = agentBrowserTracker.observe(tab.id, presence.controller, now)
@@ -101,9 +100,7 @@ export function useAgentBrowserAutoFloat(activeWorkspaceId: WorkspaceId | null, 
   useEffect(() => {
     const paneOf = () => {
       const { activeWorkspaceId: workspaceId } = target.current
-      return workspaceId
-        ? useWorkspaceStore.getState().workspaces.find((w) => w.id === workspaceId)?.paneState
-        : undefined
+      return workspaceId ? chatViewOfWorkspace(useWorkspaceStore.getState(), workspaceId)?.paneState : undefined
     }
     let watching = target.current.activeWorkspaceId
     let wasOpen = paneOf()?.open ?? false

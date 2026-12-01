@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'vitest'
 
 import { markChatsReclaimed, poolChatsOf } from './pool-chats'
+import { ownChatKey, ownChatView } from '../../shared/chat-views.test-helper'
 
 type Records = Parameters<typeof poolChatsOf>[0]['workspaces']
 
@@ -18,7 +19,7 @@ function chat(id: string, patch: Partial<Records[number]> = {}): Records[number]
 }
 
 test('a registry with no chats is unknown, not empty: nothing may be taken on its say-so', () => {
-  assert.equal(poolChatsOf({ workspaces: [], activeWorkspaceId: null, workspaceWindows: [] }), null)
+  assert.equal(poolChatsOf({ workspaces: [], activeChat: null, workspaceWindows: [], chatViews: [] }), null)
 })
 
 test('each chat names its folder, its branch, the other folders its agents work in, and when it was last active', () => {
@@ -44,8 +45,9 @@ test('each chat names its folder, its branch, the other folders its agents work 
         } as unknown as Records[number]['worktreeState'],
       }),
     ],
-    activeWorkspaceId: null,
+    activeChat: null,
     workspaceWindows: [],
+    chatViews: [],
   })!
   assert.equal(one.workspaceId, 'one')
   assert.equal(one.folderPath, `${CONTAINER}/one`)
@@ -68,8 +70,12 @@ test('a chat on screen in any window is open; a settled one counts only while so
       chat('settled-open', { settledAt: 5 }),
       chat('plain', { worktree: null, folderPath: '/Users/dev/app' }),
     ],
-    activeWorkspaceId: 'active',
-    workspaceWindows: [{ activeWorkspaceId: 'detached' }, { activeWorkspaceId: 'settled-open' }],
+    activeChat: ownChatKey('active'),
+    workspaceWindows: [
+      { activeChat: ownChatKey('detached') },
+      { activeChat: ownChatKey('settled-open') },
+    ] as Parameters<typeof poolChatsOf>[0]['workspaceWindows'],
+    chatViews: ['active', 'detached', 'settled', 'settled-open', 'plain'].map((id) => ownChatView(id)),
   })!
   const byId = new Map(chats.map((entry) => [entry.workspaceId, entry]))
   assert.equal(byId.get('active')?.open, true)
@@ -83,8 +89,9 @@ test('a chat on screen in any window is open; a settled one counts only while so
 test('each chat carries its name, so a refusal can say whose a slot is', () => {
   const [named, unnamed] = poolChatsOf({
     workspaces: [chat('named', { name: 'Fix the login' } as Partial<Records[number]>), chat('unnamed')],
-    activeWorkspaceId: null,
+    activeChat: null,
     workspaceWindows: [],
+    chatViews: [],
   })!
   assert.equal(named.name, 'Fix the login')
   assert.equal(unnamed.name, null)

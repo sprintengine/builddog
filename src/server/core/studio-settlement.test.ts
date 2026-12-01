@@ -8,6 +8,7 @@ import { normalizeSettledChatsSettings } from '../../shared/workspace-settlement
 import { createConversationLifecycle } from '../../main/automation/conversation-lifecycle'
 import type { SettlementTerminal } from '../../main/automation/workspace-settlement-sweep'
 import { createStudioSettlement } from './studio-settlement'
+import { ownChatKey, ownChatView } from '../../shared/chat-views.test-helper'
 
 // The rest sweep as the core wires it: what it reads of the core's state, the
 // triggers it listens to, and what a settle it makes puts away. No window.
@@ -28,9 +29,11 @@ function harness(records: Array<Partial<WorkspaceRegistryRecord>>, options: { kn
       revision: 1,
       ...fields,
     } as WorkspaceRegistryRecord)
+  // Every record's chat is this Studio's own, so each has a view at its own address.
   const state = {
-    activeWorkspaceId: null as string | null,
-    workspaceWindows: [] as Array<{ activeWorkspaceId: string | null }>,
+    activeChat: null as string | null,
+    workspaceWindows: [] as Array<{ activeChat: string | null }>,
+    chatViews: records.map((fields) => ownChatView(fields.id!)),
   }
   const registryListeners = new Set<() => void>()
   const eventListeners = new Set<(event: ConversationEvent) => void>()
@@ -54,7 +57,6 @@ function harness(records: Array<Partial<WorkspaceRegistryRecord>>, options: { kn
     },
     rewindVisit: () => assert.fail('not here'),
     isWorking: () => false,
-    isBusy: (workspaceId) => settlement.isBusy(workspaceId),
     now: () => clock,
   })
   const settlement = createStudioSettlement({
@@ -178,12 +180,12 @@ test('a settle the sweep makes suspends the chat’s idle sessions and ends its 
 
 test('the chats on screen in any window are never settled, and one a window leaves is looked at again', async () => {
   const h = harness([{ id: 'shown' }, { id: 'other' }])
-  h.state.workspaceWindows = [{ activeWorkspaceId: 'shown' }]
+  h.state.workspaceWindows = [{ activeChat: ownChatKey('shown') }]
   h.settlement.start()
   await h.flush()
   assert.equal(h.row('shown').settledAt ?? null, null)
   assert.equal(typeof h.row('other').settledAt, 'number')
-  h.state.workspaceWindows = [{ activeWorkspaceId: null }]
+  h.state.workspaceWindows = [{ activeChat: null }]
   // Any registry change is what says so.
   h.lifecycle.visit('other', BORN + 4 * DAY, 'ui')
   await h.flush()
@@ -213,17 +215,6 @@ test('a chat whose agent starts working wakes on the chat event, and on the term
   ])
   await h.flush()
   assert.equal(h.row('term').settledAt ?? null, null, 'woken by the terminal list')
-})
-
-test('a window’s Settle is held to busy: a chat waiting on a question may be settled, one at work may not', () => {
-  const h = harness([{ id: 'asking' }, { id: 'working' }])
-  h.setChats([
-    { sessionId: 'a', workspaceId: 'asking', agentId: 'agent-1', status: 'active', phase: 'waiting_for_input' },
-    { sessionId: 'b', workspaceId: 'working', agentId: 'agent-1', status: 'active', phase: 'running' },
-  ])
-  assert.equal(h.settlement.isBusy('asking'), false)
-  assert.equal(h.settlement.isBusy('working'), true)
-  assert.equal(h.settlement.isBusy('nobody'), false)
 })
 
 test('a module chat settles on the run state a window pushed, and never on a guess', async () => {

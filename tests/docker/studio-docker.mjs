@@ -4,12 +4,12 @@
 // says what each topology is and how to drive one.
 //
 //   node tests/docker/studio-docker.mjs build                  build the images from this checkout
-//   node tests/docker/studio-docker.mjs up <topology> [--name <stack>] [--json]
+//   node tests/docker/studio-docker.mjs up <topology> [--name <stack>] [--keep-data <prefix>] [--json]
 //   node tests/docker/studio-docker.mjs ls
 //   node tests/docker/studio-docker.mjs smoke <stack>
 //   node tests/docker/studio-docker.mjs open-dir <stack> <desktop> <path>
 //   node tests/docker/studio-docker.mjs pair <stack>                a fresh pairing link (web topology)
-//   node tests/docker/studio-docker.mjs down <stack>... | --all
+//   node tests/docker/studio-docker.mjs down <stack>... | --all [--drop-data]
 //
 // Every container, network and port it makes carries the label
 // `studio-harness.stack=<stack>`, so `down` removes exactly what `up` made, and
@@ -17,6 +17,12 @@
 // on 127.0.0.1 only, on free ports `up` picks and writes into the container,
 // so they stay the same across `docker restart` (the web topology's is also
 // the same number inside, because the web client checks its origin's port).
+//
+// `--keep-data <prefix>` puts each node's data on a named volume,
+// `<prefix>-<node>`, that outlives the stack: a later `up` with the same
+// prefix (another image, `STUDIO_DOCKER_TAG`) starts on what the last one
+// left, which is how an upgrade is tried for real. Only `down --drop-data`
+// removes those volumes.
 
 import { execFileSync, spawnSync } from 'node:child_process'
 import { existsSync } from 'node:fs'
@@ -28,6 +34,8 @@ const here = dirname(fileURLToPath(import.meta.url))
 const root = resolve(here, '..', '..')
 
 const LABEL = 'studio-harness.stack'
+/** On a kept data volume, and on each container that mounts one: its `--keep-data` prefix. */
+const DATA_LABEL = 'studio-harness.data'
 /** The images' tag: an agent building its own checkout beside others names its own (`STUDIO_DOCKER_TAG`). */
 const TAG = process.env.STUDIO_DOCKER_TAG?.trim() || 'latest'
 const APP_IMAGE = `sprintengine-studio-app:${TAG}`
@@ -228,6 +236,18 @@ async function waitForWindow(cdpPort, container) {
   throw new Error(`${container}: no window on its DevTools port in ${READY_MS / 1000} s`)
 }
 
+/**
+ * `docker run` arguments that mount the node's kept data volume at `path`,
+ * made (labelled with its prefix) the first time; none without `--keep-data`.
+ */
+function keptData(prefix, node, path) {
+  if (!prefix) return []
+  const volume = `${prefix}-${node}`
+  if (!dockerOk(['volume', 'inspect', volume]))
+    docker(['volume', 'create', '--label', `${DATA_LABEL}=${prefix}`, volume])
+  return ['-v', `${volume}:${path}`, '--label', `${DATA_LABEL}=${prefix}`]
+}
+
 async function startDesktop(stack, network, name, ip, nodes, options) {
   const container = `${stack}-${name}`
   const env = {
@@ -272,6 +292,8 @@ async function startDesktop(stack, network, name, ip, nodes, options) {
       DESKTOP_MEMORY,
       '--cpus',
       DESKTOP_CPUS,
+      // The profile (/data/profile) and the projects (/data/projects).
+      ...keptData(options.keepData, name, '/data'),
       ...Object.entries(env).flatMap(([key, value]) => ['-e', `${key}=${value}`]),
       ...Object.keys(keys).flatMap((key) => ['-e', key]),
       DESKTOP_IMAGE,
@@ -282,7 +304,7 @@ async function startDesktop(stack, network, name, ip, nodes, options) {
   return container
 }
 
-async function startSshMachine(stack, network, ip) {
+async function startSshMachine(stack, network, ip, keepData) {
   const container = `${stack}-build-box`
   await runPublishing(
     container,
@@ -303,6 +325,8 @@ async function startSshMachine(stack, network, ip) {
       'build-box',
       '--ip',
       ip,
+      // `dev`'s home: the project, admitted keys, and the data folder of the server BuildDog installs.
+      ...keptData(keepData, 'build-box', '/home/dev'),
       SSH_MACHINE_IMAGE,
     ],
   )
@@ -399,6 +423,9 @@ async function up(topologyName, options) {
   if (!hasImage(DESKTOP_IMAGE) || (topology.ssh && !hasImage(SSH_MACHINE_IMAGE))) build()
   if (options.name && !/^[a-z0-9][a-z0-9-]{0,30}$/u.test(options.name))
     throw new Error('A stack name is lower-case letters, digits and dashes.')
+  if (options.keepData && !/^[a-z0-9][a-z0-9-]{0,30}$/u.test(options.keepData))
+    throw new Error('A --keep-data prefix is lower-case letters, digits and dashes.')
+  if (options.keepData && topology.web) throw new Error('--keep-data is for desktops and the SSH machine.')
   // The network claims the name; an automatic name moves on past one a parallel `up` took.
   let stack = options.name
   let network = stack ? createNetwork(stack) : null
@@ -428,14 +455,19 @@ async function up(topologyName, options) {
       .join(',')
     const desktops = []
     for (const name of topology.desktops) {
-      desktops.push(await startDesktop(stack, network.name, name, ips[name], nodes, { ssh: topology.ssh }))
+      desktops.push(
+        await startDesktop(stack, network.name, name, ips[name], nodes, {
+          ssh: topology.ssh,
+          keepData: options.keepData,
+        }),
+      )
     }
     let machine = null
     if (topology.ssh) {
-      machine = await startSshMachine(stack, network.name, `${network.prefix}.20`)
+      machine = await startSshMachine(stack, network.name, `${network.prefix}.20`, options.keepData)
       await admitKey(desktops[0], machine)
     }
-    const info = { stack, topology: topologyName, desktops: [], sshMachine: null }
+    const info = { stack, topology: topologyName, keepData: options.keepData ?? null, desktops: [], sshMachine: null }
     for (const [index, container] of desktops.entries()) {
       const cdp = publishedPort(container, 9222)
       await waitForWindow(cdp, container)
@@ -459,6 +491,7 @@ async function up(topologyName, options) {
       }
     return info
   } catch (error) {
+    // Kept data stays: it is what the next try starts on.
     say(`studio-docker: up failed (${error.message.split('\n')[0]}); removing stack ${stack}`)
     down([stack])
     throw error
@@ -492,23 +525,50 @@ function printInfo(info) {
     console.log(`    from this Mac     ${info.sshMachine.fromHost}`)
     console.log(`    project           ${info.sshMachine.project}`)
   }
-  console.log(`  down: node tests/docker/studio-docker.mjs down ${info.stack}`)
+  if (info.keepData) {
+    const nodes = [...info.desktops.map((desktop) => desktop.name), ...(info.sshMachine ? ['build-box'] : [])]
+    console.log(`  kept data         ${nodes.map((node) => `${info.keepData}-${node}`).join(', ')} (volumes)`)
+  }
+  console.log(
+    `  down: node tests/docker/studio-docker.mjs down ${info.stack}${info.keepData ? '   (add --drop-data to remove its data)' : ''}`,
+  )
 }
 
 // ── down, ls ─────────────────────────────────────────────────────────────
 
-function down(names) {
+function down(names, options = {}) {
   for (const stack of names) {
     const ids = docker(['ps', '-aq', '--filter', `label=${LABEL}=${stack}`])
       .split('\n')
       .filter(Boolean)
+    const prefixes = new Set(
+      ids.length
+        ? docker(['inspect', '-f', `{{index .Config.Labels "${DATA_LABEL}"}}`, ...ids])
+            .split('\n')
+            .filter((prefix) => prefix && prefix !== '<no value>')
+        : [],
+    )
+    // Kept data is quit as on a desktop (the entry script asks the app to quit), not killed.
+    if (prefixes.size) spawnSync('docker', ['stop', '-t', '20', ...ids], { stdio: 'ignore' })
     if (ids.length) spawnSync('docker', ['rm', '-f', '-v', ...ids], { stdio: 'ignore' })
     const nets = docker(['network', 'ls', '-q', '--filter', `label=${LABEL}=${stack}`])
       .split('\n')
       .filter(Boolean)
     if (nets.length) spawnSync('docker', ['network', 'rm', ...nets], { stdio: 'ignore' })
     say(`studio-docker: ${stack} removed (${ids.length} container${ids.length === 1 ? '' : 's'})`)
+    for (const prefix of prefixes) {
+      if (options.dropData) dropData(`label=${DATA_LABEL}=${prefix}`)
+      else say(`studio-docker: its data is kept (${prefix}-*); \`down ${stack} --drop-data\` would remove it`)
+    }
   }
+  // Every kept volume, the running stacks' or not.
+  if (options.dropData && options.all) dropData(`label=${DATA_LABEL}`)
+}
+
+function dropData(filter) {
+  const volumes = docker(['volume', 'ls', '-q', '--filter', filter]).split('\n').filter(Boolean)
+  if (volumes.length) docker(['volume', 'rm', ...volumes])
+  if (volumes.length) say(`studio-docker: data removed (${volumes.join(', ')})`)
 }
 
 function envOf(container, key) {
@@ -590,7 +650,8 @@ async function main() {
     case 'up': {
       const json = rest.includes('--json')
       const name = flag('--name')
-      const info = await up(rest.filter((arg) => arg !== '--json')[0] ?? 'single', { name })
+      const keepData = flag('--keep-data')
+      const info = await up(rest.filter((arg) => arg !== '--json')[0] ?? 'single', { name, keepData })
       if (json) console.log(JSON.stringify(info, null, 2))
       else printInfo(info)
       break
@@ -614,12 +675,15 @@ async function main() {
     case 'open-dir':
       await openDir(rest[0], rest[1], rest[2])
       break
-    case 'down':
-      down(rest.includes('--all') ? stacks() : rest)
+    case 'down': {
+      const all = rest.includes('--all')
+      const dropData = rest.includes('--drop-data')
+      down(all ? stacks() : rest.filter((arg) => arg !== '--drop-data'), { dropData, all })
       break
+    }
     default:
       console.log(
-        'usage: node tests/docker/studio-docker.mjs build | up <single|ssh|paired|web> [--name <stack>] [--json] | ls | smoke <stack> | pair <stack> | open-dir <stack> <desktop> <path> | down <stack>... | down --all',
+        'usage: node tests/docker/studio-docker.mjs build | up <single|ssh|paired|web> [--name <stack>] [--keep-data <prefix>] [--json] | ls | smoke <stack> | pair <stack> | open-dir <stack> <desktop> <path> | down <stack>... | down --all [--drop-data]',
       )
       process.exitCode = command ? 1 : 0
   }

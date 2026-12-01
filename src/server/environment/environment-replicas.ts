@@ -1,7 +1,6 @@
 import { randomUUID } from 'node:crypto'
 
 import type {
-  StudioWorkspaceLifecycleResult,
   StudioWorkspaceSyncCommandResult,
   StudioWorkspaceSyncEvent,
   StudioWorkspaceSyncSnapshot,
@@ -11,6 +10,7 @@ import type { StudioClient } from '../../../packages/client-runtime/src/public'
 import { parseEnvironmentRoute } from '../../../packages/studio-protocol/src/environment'
 import type { WorkspaceSyncService } from '../../main/workspace-sync-service'
 import type { AgentState, Workspace } from '../../shared/workspace'
+import type { ChatView } from '../../shared/chat-views'
 import { environmentRouteOfRecord, type EnvironmentClients } from '../../shared/environment-clients'
 import type { WorkspaceFieldsPatch, WorkspaceSyncEvent } from '../../shared/workspace-sync'
 
@@ -77,7 +77,7 @@ const COPIED_TAB_COMPONENTS: ReadonlySet<string> = new Set(['agent', 'new-agent'
  * config: a tab's config names what a window here opens (a file, a conflict
  * to resolve, a terminal), and a machine never names that.
  */
-function copyLayout(given: unknown, agentIds: ReadonlySet<string>): Workspace['layoutModel'] {
+function copyLayout(given: unknown, agentIds: ReadonlySet<string>): ChatView['layoutModel'] {
   const layout = isRecord(given) ? given : {}
   const global: Record<string, unknown> = {}
   if (isRecord(layout.global))
@@ -88,7 +88,7 @@ function copyLayout(given: unknown, agentIds: ReadonlySet<string>): Workspace['l
     global,
     borders: [],
     layout: root && root.type === 'row' ? root : { type: 'row', children: root ? [root] : [] },
-  } as Workspace['layoutModel']
+  } as ChatView['layoutModel']
 }
 
 function copyLayoutNode(node: unknown, agentIds: ReadonlySet<string>): Record<string, unknown> | null {
@@ -164,8 +164,6 @@ export type EnvironmentReplicas = {
    * and is made there first; null when it is this desktop's own to make.
    */
   dispatch(command: Record<string, unknown>): Promise<StudioWorkspaceSyncCommandResult | null>
-  /** A window's Settle, Un-settle, Snooze or Wake: the machine's for a copy; null for this desktop's own chat. */
-  lifecycle(request: Record<string, unknown>): Promise<StudioWorkspaceLifecycleResult | null>
   close(): void
 }
 
@@ -244,10 +242,8 @@ export function createEnvironmentReplicas(deps: EnvironmentReplicaDeps): Environ
       templateId: typeof workspace.templateId === 'string' ? workspace.templateId : '',
       createdAt: typeof workspace.createdAt === 'number' ? workspace.createdAt : 0,
       ...(typeof editedName === 'number' ? ({ fieldEditedAt: { name: editedName } } as object) : {}),
-      layoutModel: copyLayout(workspace.layoutModel, new Set(Object.keys(agents))),
       agents,
       worktreeState: { containerPath: null, entries: {}, updatedAt: null },
-      editorState: { openFiles: [], activeFilePath: null },
       ...(machine?.kind === 'wsl'
         ? {
             environment: { kind: 'wsl', id: machine.distro, label: name },
@@ -330,17 +326,23 @@ export function createEnvironmentReplicas(deps: EnvironmentReplicaDeps): Environ
       const copy = copyOf(route, name, workspace)
       const local = here.workspaces.find((each) => each.id === workspace.id) as Workspace | undefined
       if (!local) {
-        // A chat born there (its own schedule's run, a phone's New chat) joins
-        // the primary window here without being brought to the front; one a
-        // window here asked for joins that window as it asked.
+        // A chat born there (its own schedule's run, a phone's New chat) is
+        // kept here and joins no window: the sidebar lists it, and a window
+        // opens it. One a window here asked for joins that window as it
+        // asked, laid out as the machine laid it out.
         const placed = placing?.id === workspace.id && here.workspaceWindows.some((w) => w.id === placing.windowId)
-        const adopted = sync.adoptWorkspace(
-          copy,
-          placed ? placing.windowId : primary,
-          copy.folderPath,
-          'system',
-          placed && placing.activate ? {} : { activate: false },
-        )
+        const theirView = (Array.isArray(snapshot.state.chatViews) ? snapshot.state.chatViews : []).find(
+          (view: unknown) => isRecord(view) && view.route === null && view.chatId === workspace.id,
+        ) as { layoutModel?: unknown } | undefined
+        const adopted = placed
+          ? sync.adoptWorkspace(
+              { ...copy, layoutModel: copyLayout(theirView?.layoutModel, new Set(Object.keys(copy.agents))) },
+              placing.windowId,
+              copy.folderPath,
+              'system',
+              placing.activate ? {} : { activate: false },
+            )
+          : sync.adoptWorkspace(copy, primary, copy.folderPath, 'system', { activate: false, held: false })
         if (!adopted.ok) deps.log?.(`Could not keep a copy of ${name}'s chat ${workspace.id}: ${adopted.message}`)
         continue
       }
@@ -512,37 +514,10 @@ export function createEnvironmentReplicas(deps: EnvironmentReplicaDeps): Environ
     })
   }
 
-  async function lifecycle(request: Record<string, unknown>): Promise<StudioWorkspaceLifecycleResult | null> {
-    const id = typeof request.workspaceId === 'string' ? request.workspaceId : null
-    const route = id ? environmentRouteOfRecord(recordOf(id)) : null
-    if (!route) return null
-    return serial(route, async (): Promise<StudioWorkspaceLifecycleResult> => {
-      const reached = await reach(route)
-      if (!reached.ok)
-        return { ok: false, code: 'environment_unreachable', message: notConnected(route, reached.message) }
-      try {
-        const answer = (await reached.client.request('workspaceSync.lifecycle', {
-          commandId: `replica-${randomUUID()}`,
-          request,
-        })) as StudioWorkspaceLifecycleResult
-        const after = (await reached.client.request('workspaceSync.snapshot', {})) as StudioWorkspaceSyncSnapshot
-        reconcile(route, reached.name, after, followed.has(route))
-        return answer
-      } catch (error) {
-        return {
-          ok: false,
-          code: 'environment_unreachable',
-          message: `${reached.name}: ${error instanceof Error ? error.message : String(error)}`,
-        }
-      }
-    })
-  }
-
   return {
     follow,
     refresh,
     dispatch,
-    lifecycle,
     close() {
       closed = true
       for (const each of followed.values()) each.stop()

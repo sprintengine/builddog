@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type SetStateAction } from 'react'
 import {
   composerDraftStore,
+  createComposerDraftStore,
   MAX_DRAFT_CHARS,
   MAX_PENDING_PICTURE_CHARS,
   type ComposerDraft,
@@ -53,6 +54,17 @@ function pendingRecord(input: DraftSendInput): PendingComposerSend {
   }
 }
 
+// The drafts of a composer whose chat has no address yet: its own, in this
+// page's memory only, so nothing it held is ever offered to another chat.
+function unfiledDrafts() {
+  const memory = new Map<string, string>()
+  return createComposerDraftStore({
+    getItem: (name) => memory.get(name) ?? null,
+    setItem: (name, value) => void memory.set(name, value),
+    removeItem: (name) => void memory.delete(name),
+  })
+}
+
 /**
  * A send clears the draft, on screen and in storage, before it leaves; a send
  * that fails puts it back. What it sent is kept in storage as a pending send
@@ -61,22 +73,34 @@ function pendingRecord(input: DraftSendInput): PendingComposerSend {
  * (`settlePendingSend`): there, it is let go of; not there, it comes back to
  * the composer with a notice, under its command id, so a late copy Studio
  * still carries out is answered from its receipt rather than run twice.
+ *
+ * `address` is the chat's (`formatChatAddress`): the draft is the same
+ * whichever window record holds the chat's tab.
  */
-export function useComposerDraft(workspaceId: string, agentId: string, prefill = '') {
-  const store = useMemo(() => composerDraftStore(), [])
-  const key = JSON.stringify([workspaceId, agentId])
+export function useComposerDraft(address: string | null, agentId: string, prefill = '') {
+  // Before its environment has said its id the chat has no address: what the
+  // composer holds meanwhile (a first message given back, say; nothing can be
+  // typed without a welcome) is kept in memory, filed nowhere, and goes to the
+  // address once there is one and no draft is saved there.
+  const chat = address ?? ''
+  const filed = address !== null
+  const [unfiled] = useState(unfiledDrafts)
+  const store = filed ? composerDraftStore() : unfiled
+  const key = JSON.stringify([chat, agentId])
+  const values = useRef(new Map<string, DraftValue>())
   const initial = useMemo(() => {
-    const saved = store.getState().read(workspaceId, agentId)
+    const saved = store.getState().read(chat, agentId)
+    const held = filed && !saved.updatedAt ? values.current.get(JSON.stringify(['', agentId])) : undefined
+    if (held && !isEmpty(held)) return held
     return {
       text: saved.updatedAt ? saved.text : clipKeepingQuotes(prefill, MAX_DRAFT_CHARS),
       skillIds: saved.skillIds,
       mentions: saved.mentions,
       files: saved.files,
     }
-  }, [store, workspaceId, agentId, prefill])
+  }, [store, chat, agentId, prefill, filed])
   const [state, setState] = useState({ key, value: initial })
   const current = state.key === key ? state.value : initial
-  const values = useRef(new Map<string, DraftValue>())
   values.current.set(key, current)
   // The draft each send took (null for a send that took none), held in
   // memory, to put back if it fails.
@@ -84,9 +108,9 @@ export function useComposerDraft(workspaceId: string, agentId: string, prefill =
   // A send a reload or a restart cut off, found when the chat opened, until
   // the chat view settles it. One still out from this page is the send's own.
   const foundSend = useMemo(() => {
-    const send = store.getState().readSend(workspaceId, agentId)
+    const send = store.getState().readSend(chat, agentId)
     return send && !send.restored && !sendsOut.has(send.commandId) ? send : null
-  }, [store, workspaceId, agentId])
+  }, [store, chat, agentId])
   const [settledSends, setSettledSends] = useState<ReadonlySet<string>>(() => new Set())
   const pendingSend = foundSend && !settledSends.has(foundSend.commandId) ? foundSend : null
   const activeKeys = useRef(new Set<string>())
@@ -102,7 +126,7 @@ export function useComposerDraft(workspaceId: string, agentId: string, prefill =
     },
     [store],
   )
-  const flushDraft = useCallback(() => write(key, workspaceId, agentId), [key, workspaceId, agentId, write])
+  const flushDraft = useCallback(() => write(key, chat, agentId), [key, chat, agentId, write])
   const update = useCallback(
     (value: DraftValue) => {
       values.current.set(key, value)
@@ -136,7 +160,7 @@ export function useComposerDraft(workspaceId: string, agentId: string, prefill =
     activeKeys.current.add(key)
     // Leaving the page or the chat cannot wait for the store's write delay.
     const flush = () => {
-      write(key, workspaceId, agentId)
+      write(key, chat, agentId)
       store.flushDrafts()
     }
     window.addEventListener('pagehide', flush)
@@ -145,7 +169,7 @@ export function useComposerDraft(workspaceId: string, agentId: string, prefill =
       activeKeys.current.delete(key)
       window.removeEventListener('pagehide', flush)
     }
-  }, [key, workspaceId, agentId, write, store])
+  }, [key, chat, agentId, write, store])
 
   const beginDraftSend = useCallback(
     (input: DraftSendInput): symbol => {
@@ -157,7 +181,7 @@ export function useComposerDraft(workspaceId: string, agentId: string, prefill =
       sendsOut.add(input.commandId)
       // Kept before it goes, and written now, not after the store's write
       // delay: a reload once it has left finds the send, and not a draft.
-      store.getState().putSend(workspaceId, agentId, pendingRecord(input))
+      store.getState().putSend(chat, agentId, pendingRecord(input))
       if (takesDraft) {
         update(empty())
         flushDraft()
@@ -165,7 +189,7 @@ export function useComposerDraft(workspaceId: string, agentId: string, prefill =
       store.flushDrafts()
       return token
     },
-    [key, initial, update, flushDraft, store, workspaceId, agentId],
+    [key, initial, update, flushDraft, store, chat, agentId],
   )
   const finishDraftSend = useCallback(
     (token: symbol | null, succeeded: boolean) => {
@@ -174,8 +198,8 @@ export function useComposerDraft(workspaceId: string, agentId: string, prefill =
       pending.current.delete(key)
       sendsOut.delete(attempt.commandId)
       // Answered: the send is let go of. A failed one comes back below, as a draft.
-      if (store.getState().readSend(workspaceId, agentId)?.commandId === attempt.commandId)
-        store.getState().putSend(workspaceId, agentId, null)
+      if (store.getState().readSend(chat, agentId)?.commandId === attempt.commandId)
+        store.getState().putSend(chat, agentId, null)
       const active = activeKeys.current.has(key)
       if (succeeded) {
         if (active) flushDraft()
@@ -190,8 +214,8 @@ export function useComposerDraft(workspaceId: string, agentId: string, prefill =
       // Failed: the draft comes back, unless a newer one was begun meanwhile
       // (the failed text stays on the error's Retry).
       if (!active) {
-        if (isEmpty(store.getState().read(workspaceId, agentId))) {
-          store.getState().put(workspaceId, agentId, attempt.snapshot)
+        if (isEmpty(store.getState().read(chat, agentId))) {
+          store.getState().put(chat, agentId, attempt.snapshot)
           store.flushDrafts()
         }
         return
@@ -204,7 +228,7 @@ export function useComposerDraft(workspaceId: string, agentId: string, prefill =
       flushDraft()
       store.flushDrafts()
     },
-    [key, update, flushDraft, store, workspaceId, agentId],
+    [key, update, flushDraft, store, chat, agentId],
   )
   /**
    * Settle the send found when the chat opened, once its log is read: one the
@@ -220,10 +244,10 @@ export function useComposerDraft(workspaceId: string, agentId: string, prefill =
       setSettledSends((current) => new Set(current).add(send.commandId))
       const state = store.getState()
       // A newer send from this page holds the record now; it is that send's.
-      const stored = state.readSend(workspaceId, agentId)
+      const stored = state.readSend(chat, agentId)
       const recordIsThis = stored?.commandId === send.commandId
       if (landed) {
-        if (recordIsThis) state.putSend(workspaceId, agentId, null)
+        if (recordIsThis) state.putSend(chat, agentId, null)
         store.flushDrafts()
         return null
       }
@@ -239,11 +263,11 @@ export function useComposerDraft(workspaceId: string, agentId: string, prefill =
             },
       )
       flushDraft()
-      if (recordIsThis) state.putSend(workspaceId, agentId, { ...send, attachments: [], restored: true })
+      if (recordIsThis) state.putSend(chat, agentId, { ...send, attachments: [], restored: true })
       store.flushDrafts()
       return send
     },
-    [pendingSend, store, workspaceId, agentId, key, initial, update, flushDraft],
+    [pendingSend, store, chat, agentId, key, initial, update, flushDraft],
   )
   /**
    * The command id a send of `message` goes under: a send given back keeps
@@ -252,11 +276,11 @@ export function useComposerDraft(workspaceId: string, agentId: string, prefill =
    */
   const commandIdFor = useCallback(
     (message: string): string => {
-      const given = store.getState().readSend(workspaceId, agentId)
+      const given = store.getState().readSend(chat, agentId)
       if (given?.restored && given.text === message.trim()) return given.commandId
       return crypto.randomUUID()
     },
-    [store, workspaceId, agentId],
+    [store, chat, agentId],
   )
   const clearDraft = useCallback(() => {
     pending.current.delete(key)

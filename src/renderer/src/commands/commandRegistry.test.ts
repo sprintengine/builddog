@@ -193,7 +193,7 @@ test('the settle chord ships free of conflicts and reaches the chat from its com
 test('regenerating a chat title is bindable but ships with no chord', () => {
   const regenerate = getCommandDefinition('chat.regenerateTitle')
   assert.deepEqual(regenerate?.defaultKeybindings, [])
-  assert.deepEqual(regenerate?.availability, ['activeWorkspace'])
+  assert.deepEqual(regenerate?.availability, ['activeWorkspace', 'activeRecord'])
   assert.deepEqual(regenerate?.scopes, ['workspace'])
   assert.equal(regenerate?.allowInEditableTarget, true)
 })

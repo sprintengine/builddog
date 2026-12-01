@@ -65,6 +65,7 @@ async function mount(entry: UserEntry, options: { canRestoreFiles: boolean; rewi
     root.render(
       <ConfirmDialogProvider>
         <ConversationLinkProvider
+          viewKey="view"
           workspaceId="edit-test"
           workspaceRoot="/workspace/app"
           cwd="/workspace/app"

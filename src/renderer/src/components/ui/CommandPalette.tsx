@@ -1,11 +1,16 @@
-import { isSubagentRecord } from '../../../../shared/agent-state'
 import React, { useEffect, useMemo, useRef, useState, type JSX } from 'react'
 import { useWorkspaceStore } from '../../store/workspaceStore'
+import { selectActiveWorkspaceId, selectChatViewOfWorkspace } from '../../store/windowChatViews'
 import { ScrollArea } from './ScrollArea'
-import type { Workspace, WorkspaceId, WorkspaceWindowId } from '../../../../shared/workspace'
+import type {
+  EditorState,
+  Workspace,
+  WorkspaceId,
+  WorkspaceMode,
+  WorkspaceWindowId,
+} from '../../../../shared/workspace'
 import type { BuiltinSkill, WorkspaceSkill } from '../../../../shared/electron-api'
 import { openFileSurface } from '../../utils/openFileSurface'
-import { isHiddenFromRail } from '../../utils/workspaceVisibility'
 import { getEffectiveKeybindingLabel, platformKeybindingsFromApiPlatform } from '../../commands/effectiveKeybindings'
 import { isCommandEnabled, isCommandIdEnabled, type CommandAvailabilityContext } from '../../commands/availability'
 import type { CommandScope, ModuleCommandContext } from '../../commands/types'
@@ -39,16 +44,22 @@ import {
   type ExtensionSkillRow,
   type ExtensionSourceRow,
 } from '../palette/extensionsProvider'
-import { createConversationHistoryProvider, type SearchableChat } from '../palette/conversationHistoryProvider'
-import { createRemoteConversationHistoryProvider } from '../palette/remoteConversationHistoryProvider'
-import { paletteBackdropIsConversation } from '../palette/paletteBackdrop'
-import { sortWorkspacesByUserMessage } from '../../utils/workspaceRecency'
+import { createConversationHistoryProvider } from '../palette/conversationHistoryProvider'
 import {
-  chatBranch,
+  openSpecOfConversation,
+  type RemoteConversation,
+  type RemoteSessionOpenSpec,
+} from '../workspace/remoteBand/remoteSessionsModel'
+import { WINDOW_STUDIO_ROUTE } from '../../studio/environmentStudio'
+import { useEnvironmentChatRows } from '../workspace/remoteBand/useEnvironmentChatRows'
+import { chatSearchPlaces } from '../palette/chatSearchPlaces'
+import { paletteBackdropIsConversation } from '../palette/paletteBackdrop'
+import {
   chatMatchReason,
-  chatProjectName,
   chatPullRequestShown,
   chatSearchKeywords,
+  environmentChatFacts,
+  type EnvironmentChatFacts,
   mergeChatPullRequests,
   sameChatPullRequests,
 } from '../palette/chatSearchTerms'
@@ -76,7 +87,6 @@ import { requestTerminalFocus, type TerminalFocusTarget } from '../../utils/term
 import { acquireTerminalRepaintPause } from '../../utils/terminalRepaintPause'
 import { isLiveTerminal, useTerminalSessions } from '../../hooks/useTerminalSessions'
 import { ChatGlyph, GeneralSettingsIcon, NewChatIcon, RemoteMachineGlyph, WorkspaceTypeIcon } from '../AppIcons'
-import { cliForConversationProvider } from '../../../../shared/conversation-harness'
 import { ConversationResultRow } from '../palette/ConversationResultRow'
 import { shapeSnippet, snippetSpeaker } from '../palette/conversationSnippet'
 import CliIcon from '../CliIcon'
@@ -196,7 +206,7 @@ function folderDisplayName(folderPath: string): string {
 // The disk provider is memoized on the open-file list, and a fresh `[]` every
 // render would rebuild it every render — which, since the runner re-runs a
 // provider whose identity changed, would restart ripgrep on every render.
-const EMPTY_OPEN_FILES: NonNullable<Workspace['editorState']>['openFiles'] = []
+const EMPTY_OPEN_FILES: EditorState['openFiles'] = []
 
 // Results are labelled by their path inside the workspace: an absolute path
 // repeats the workspace root on every row and pushes the part that identifies
@@ -230,6 +240,8 @@ interface Props {
   onRunCommand: (commandId: string) => boolean
   /** Settings, opened on the Remote tab: the machines this one is paired with. */
   onOpenRemoteConnections: () => void
+  /** Open another environment's chat as its sidebar row does; the id of the chat here that shows it, or null. */
+  onOpenEnvironmentChat?: (spec: RemoteSessionOpenSpec) => string | null
   workspaceWindowId: WorkspaceWindowId
   workspaces: Workspace[]
   activeWorkspaceId: WorkspaceId | null
@@ -255,10 +267,17 @@ interface Props {
   preferredTarget?: PaletteAgentTarget | null
 }
 
+/** A chat the palette lists: its environment's row, what it is found and drawn by, and whether it is this computer's. */
+type PaletteChatRow = { row: RemoteConversation; facts: EnvironmentChatFacts; here: boolean }
+
+/** The kind of workspace a chat's row says it is, for its mark. */
+const modeOfRow = (row: RemoteConversation): WorkspaceMode => (row.mode ?? 'standard') as WorkspaceMode
+
 export default function CommandPalette({
   onClose,
   onRunCommand,
   onOpenRemoteConnections,
+  onOpenEnvironmentChat,
   workspaceWindowId,
   workspaces,
   activeWorkspaceId,
@@ -295,6 +314,26 @@ export default function CommandPalette({
   const openExtensionsSurface = useWorkspaceStore((state) => state.openExtensionsSurface)
   const keybindingSettings = useWorkspaceStore((state) => state.appSettings.keybindings)
   const moduleEnablement = useWorkspaceStore((state) => state.appSettings.modules)
+  // Every environment's chats, this computer's included, as the sidebar lists
+  // them (`useEnvironmentChatRows`): each a switch row of its own, drawn with
+  // its name, project, branch and pull requests from its environment's row.
+  // This computer's are the ones this window holds: its views' keys, which
+  // for this computer's chats are their addresses (`windowChatViews.ts`);
+  // every other environment's are by address, opened as their row opens them.
+  const environmentRows = useEnvironmentChatRows(moduleEnablement)
+  const heldChats = useWorkspaceStore(
+    (state) => state.workspaceWindows.find((windowState) => windowState.id === workspaceWindowId)?.chats,
+  )
+  const chatRows = useMemo(() => {
+    const heldHere = new Set<string>(heldChats ?? [])
+    const rows = new Map<string, PaletteChatRow>()
+    for (const row of environmentRows) {
+      const here = row.route === WINDOW_STUDIO_ROUTE
+      if (here && !(row.address !== null && heldHere.has(row.address))) continue
+      rows.set(here ? row.workspaceId : row.key, { row, facts: environmentChatFacts(row), here })
+    }
+    return rows
+  }, [environmentRows, heldChats])
   const usageLimitsShown = useWorkspaceStore((state) => state.appSettings.appearance.usageLimits)
   // Scheduled agents, for their pause rows: gone with their module.
   const scheduledAgents = useScheduledAgents()
@@ -303,7 +342,10 @@ export default function CommandPalette({
   const shortcutFor = (commandId: string): string | undefined =>
     getEffectiveKeybindingLabel(commandId, keybindingSettings, keybindingPlatform) ?? undefined
   const activeWorkspace = workspaces.find((workspace) => workspace.id === activeWorkspaceId)
-  const openFiles = activeWorkspace?.editorState?.openFiles ?? EMPTY_OPEN_FILES
+  // Open files are the chat's view's (`windowChatViews.ts`).
+  const openFiles =
+    useWorkspaceStore((state) => selectChatViewOfWorkspace(state, activeWorkspaceId)?.editorState?.openFiles) ??
+    EMPTY_OPEN_FILES
   const activeFolderPath = activeWorkspace?.folderPath ?? null
 
   // The workspace's own skills. Built-in skills are global and always listed;
@@ -454,20 +496,21 @@ export default function CommandPalette({
     const previous = chatPullRequestsRef.current
     const next = new Map<string, readonly BranchPullRequest[]>()
     let changed = false
-    for (const workspace of workspaces) {
-      const merged = mergeChatPullRequests(recordedPullRequests[workspace.id], live.get(workspace.id) ?? [])
+    for (const [id, { here, facts }] of chatRows) {
+      if (!here) continue
+      const merged = mergeChatPullRequests(recordedPullRequests[id], [...(live.get(id) ?? []), facts.pullRequests])
       if (merged.length === 0) continue
-      const before = previous.get(workspace.id)
-      if (before && sameChatPullRequests(before, merged)) next.set(workspace.id, before)
+      const before = previous.get(id)
+      if (before && sameChatPullRequests(before, merged)) next.set(id, before)
       else {
-        next.set(workspace.id, merged)
+        next.set(id, merged)
         changed = true
       }
     }
     if (!changed && next.size === previous.size) return previous
     chatPullRequestsRef.current = next
     return next
-  }, [workspaces, recordedPullRequests, terminalSessions])
+  }, [chatRows, recordedPullRequests, terminalSessions])
 
   const commands = useMemo((): Command[] => {
     // A panel command is offered only when its scope is active and its runtime
@@ -727,35 +770,37 @@ export default function CommandPalette({
       // every project — including the historical ones no workspace holds. The
       // folder path rides `description` so typing a path filters here too,
       // preserving the sidebar's path matching.
-      ...workspaces
-        .filter((workspace) => !isHiddenFromRail(workspace, moduleEnablement))
-        .map((workspace): Command => ({
-          id: workspaceSwitchRowId(workspace.id),
-          // The chat's own title, the way the sidebar lists it: the group
-          // heading already says these are conversations, and a "Switch to:"
-          // in front of every one of them was the verb said eight times.
-          // "switch" still finds them, through the keywords.
-          label: workspace.name,
-          // Its folder, pull requests and branch ride the keywords: found by
-          // a path, `#482` or the branch name. None is printed under the
-          // title as a matter of course — the row names its project beside
-          // the title, and says which of these matched when one did
-          // (`chatMatchReason`).
-          keywords: [
-            'switch to',
-            workspaceSearchKeywords(workspace.mode),
-            workspace.folderPath,
-            chatSearchKeywords(chatPullRequests.get(workspace.id) ?? [], chatBranch(workspace)),
-          ]
-            .filter(Boolean)
-            .join(' '),
-          mark: { kind: 'chat', workspaceId: workspace.id, mode: workspace.mode },
-          group: 'agents',
-          run: () => {
-            setActiveWorkspaceForWindow(workspaceWindowId, workspace.id)
-            onClose()
-          },
-        })),
+      // Every chat, from its environment's row: this computer's by its id
+      // here, every other environment's by its address, the id its
+      // environment's search rows wear (`chatSearchPlaces.ts`), so a match on
+      // what was said folds into it. Its folder, pull requests and branch ride
+      // the keywords: found by a path, `#482` or the branch name. None is
+      // printed under the title as a matter of course — the row names its
+      // project beside the title, and says which of these matched when one
+      // did (`chatMatchReason`).
+      ...[...chatRows].map(([id, { row, facts, here }]): Command => ({
+        id: workspaceSwitchRowId(id),
+        // The chat's own title, the way the sidebar lists it: the group
+        // heading already says these are conversations, and a "Switch to:"
+        // in front of every one of them was the verb said eight times.
+        // "switch" still finds them, through the keywords.
+        label: row.title,
+        keywords: [
+          'switch to',
+          here ? workspaceSearchKeywords(modeOfRow(row)) : row.machineName,
+          facts.folderPath,
+          chatSearchKeywords(here ? (chatPullRequests.get(id) ?? []) : facts.pullRequests, facts.branch),
+        ]
+          .filter(Boolean)
+          .join(' '),
+        mark: { kind: 'chat', workspaceId: id, mode: modeOfRow(row) },
+        group: 'agents',
+        run: () => {
+          if (here) setActiveWorkspaceForWindow(workspaceWindowId, row.workspaceId as WorkspaceId)
+          else onOpenEnvironmentChat?.(openSpecOfConversation(row))
+          onClose()
+        },
+      })),
       ...registryCommands,
       // Actions — the five verbs the launcher opens on (owner rulings
       // 2026-09-11): start a chat, find a file, search the project's text,
@@ -853,7 +898,8 @@ export default function CommandPalette({
         : []),
     ]
   }, [
-    workspaces,
+    chatRows,
+    onOpenEnvironmentChat,
     activeWorkspace,
     activeWorkspaceId,
     activeFolderPath,
@@ -886,9 +932,10 @@ export default function CommandPalette({
 
   // The pane the person was last looking at in this workspace, so a workspace
   // with several agents still answers without a question.
-  const focusedAgentId = useWorkspaceStore((state) =>
-    state.activeWorkspaceId ? state.focusedAgentByWorkspaceId[state.activeWorkspaceId] : undefined,
-  )
+  const focusedAgentId = useWorkspaceStore((state) => {
+    const focusedWorkspaceId = selectActiveWorkspaceId(state)
+    return focusedWorkspaceId ? state.focusedAgentByWorkspaceId[focusedWorkspaceId] : undefined
+  })
   const clis = useWorkspaceStore((state) => state.pluginCatalogEntries)
 
   // The second step, when there IS a question: which agent. It replaces the
@@ -1243,27 +1290,25 @@ export default function CommandPalette({
     [],
   )
 
-  // What was said in every chat the sidebar lists, not only the open one's:
-  // a person searching for a conversation is rarely sitting in it. Most
-  // recently spoken in first, so the likely answer lands first. Read through a
-  // ref, because the list is a new array on most store writes and a provider
-  // rebuilt for that would restart a search of every transcript.
+  // What was said in every environment's chats, not only the open one's: a
+  // person searching for a conversation is rarely sitting in it. Each
+  // environment is asked through its own Studio (`chatSearchPlaces.ts`); this
+  // computer's matches are drawn only for the chats this list holds. Read
+  // through refs, because the lists are new arrays on most store writes and a
+  // provider rebuilt for that would restart every search.
   const searchableChats = useMemo(
-    (): SearchableChat[] =>
-      sortWorkspacesByUserMessage(workspaces)
-        .filter((workspace) => !isHiddenFromRail(workspace, moduleEnablement))
-        // A chat on a paired or SSH machine keeps its history over there.
-        .filter((workspace) => workspace.folderPath && !workspace.remoteOrigin && !workspace.environment)
-        .map((workspace) => ({
-          workspaceId: workspace.id,
-          workspaceRoot: workspace.folderPath!,
-          name: workspace.name,
-          mode: workspace.mode,
-        })),
-    [workspaces, moduleEnablement],
+    () =>
+      new Map(
+        [...chatRows].flatMap(([id, { row, here }]) =>
+          here ? [[id, { id, mode: modeOfRow(row), folderPath: row.workspaceRoot }] as const] : [],
+        ),
+      ),
+    [chatRows],
   )
   const searchableChatsRef = useRef(searchableChats)
   searchableChatsRef.current = searchableChats
+  const openEnvironmentChatRef = useRef(onOpenEnvironmentChat)
+  openEnvironmentChatRef.current = onOpenEnvironmentChat
   // Only the providers whose groups the scope admits. A provider whose rows
   // would be filtered out anyway must not RUN: Find-in-Path would otherwise
   // read every source's scan for a list it hides, and the terminal star would
@@ -1274,11 +1319,17 @@ export default function CommandPalette({
   // is how the runner is told to ask again. The provider objects are unchanged,
   // so a warm already done is not repeated.
   const conversationHistoryProvider = useMemo(
-    () => createConversationHistoryProvider({ getChats: () => searchableChatsRef.current }),
+    () =>
+      createConversationHistoryProvider({
+        getPlaces: () =>
+          chatSearchPlaces({
+            chats: () => searchableChatsRef.current,
+            windows: () => useWorkspaceStore.getState(),
+            openEnvironmentChat: (spec) => openEnvironmentChatRef.current?.(spec) ?? null,
+          }),
+      }),
     [],
   )
-  // …and the paired machines' chats, each machine asked for itself.
-  const remoteConversationHistoryProvider = useMemo(() => createRemoteConversationHistoryProvider(), [])
   // "Build your own extension", among the Extensions rows: it opens the New
   // chat door in extension mode.
   const buildExtensionProvider = useMemo(() => createBuildExtensionPaletteProvider(), [])
@@ -1289,17 +1340,9 @@ export default function CommandPalette({
     if (groupInScope('skills', scope)) active.push(skillsProvider)
     if (groupInScope('extensions', scope)) active.push(extensionsProvider, buildExtensionProvider)
     if (groupInScope('files', scope) || groupInScope('content', scope)) active.push(diskProvider)
-    if (groupInScope('agents', scope)) active.push(conversationHistoryProvider, remoteConversationHistoryProvider)
+    if (groupInScope('agents', scope)) active.push(conversationHistoryProvider)
     return active
-  }, [
-    skillsProvider,
-    extensionsProvider,
-    buildExtensionProvider,
-    diskProvider,
-    conversationHistoryProvider,
-    remoteConversationHistoryProvider,
-    scope,
-  ])
+  }, [skillsProvider, extensionsProvider, buildExtensionProvider, diskProvider, conversationHistoryProvider, scope])
   const providerContext = useMemo(
     (): PaletteProviderContext => ({
       workspaceRoot: activeFolderPath,
@@ -1375,23 +1418,16 @@ export default function CommandPalette({
     return map
   }, [terminalSessions])
 
-  // The chats by id, for the rows that draw one: its project, its pull
-  // request, and why it matched are read off the workspace, not the row.
-  const workspaceById = useMemo(() => new Map(workspaces.map((workspace) => [workspace.id, workspace])), [workspaces])
   // The agent a chat's mark shows. A chat tab has no terminal session, so the
   // sessions alone left every agent chat on the workspace type's terminal
   // glyph — the mark a search for "wave" showed beside two chats, which says
-  // nothing about them. Its agents say which CLI it rides, the way the
-  // sidebar's chat line reads it (`conversationLineMark`); a chat whose
-  // provider is not a CLI keeps the chat glyph.
-  const chatAgentMark = (workspaceId: string): { cli: string | null; chat: boolean } => {
-    const fromSession = cliByWorkspaceId.get(workspaceId)
+  // nothing about them. Its listed agents say which CLI it rides, the way the
+  // sidebar's chat line reads it (`conversationLineMark`).
+  const chatAgentMark = (id: string): { cli: string | null; chat: boolean } => {
+    const fromSession = cliByWorkspaceId.get(id)
     if (fromSession?.alive) return { cli: fromSession.cli, chat: false }
-    const workspace = workspaceById.get(workspaceId as WorkspaceId)
-    const conversation = Object.values(workspace?.agents ?? {}).find(
-      (agent) => agent.runtimeKind === 'conversation' && agent.conversation && !isSubagentRecord(agent),
-    )
-    if (conversation) return { cli: cliForConversationProvider(conversation.conversation?.providerId), chat: true }
+    const agents = chatRows.get(id)?.row.agents ?? []
+    if (agents.length > 0) return { cli: agents.find((agent) => agent.cli)?.cli ?? null, chat: true }
     return { cli: fromSession?.cli ?? null, chat: false }
   }
 
@@ -1497,8 +1533,14 @@ export default function CommandPalette({
   }
 
   const renderChatRow = (command: Command, mark: Extract<PaletteRowMark, { kind: 'chat' }>): React.ReactNode => {
-    const workspace = workspaceById.get(mark.workspaceId as WorkspaceId)
-    const pullRequests = chatPullRequests.get(mark.workspaceId) ?? []
+    // This computer's chat by its id, another environment's by its address.
+    const listed = chatRows.get(mark.workspaceId)
+    const chat = listed?.facts ?? null
+    const pullRequests = listed
+      ? listed.here
+        ? (chatPullRequests.get(mark.workspaceId) ?? [])
+        : listed.facts.pullRequests
+      : []
     // The pull request the query names when it names one, so a search for
     // `#482` shows which chat holds it; otherwise the one the sidebar shows.
     const pullRequest = chatPullRequestShown(pullRequests, query)
@@ -1506,17 +1548,14 @@ export default function CommandPalette({
     const said = command.conversationMatch
     const shaped = said ? shapeSnippet(said.snippet, q) : null
     const reason =
-      !shaped && workspace
-        ? chatMatchReason(
-            { name: command.label, folderPath: workspace.folderPath, pullRequests, branch: chatBranch(workspace) },
-            q,
-          )
+      !shaped && chat
+        ? chatMatchReason({ name: command.label, folderPath: chat.folderPath, pullRequests, branch: chat.branch }, q)
         : null
     return (
       <ConversationResultRow
         title={command.label}
         query={q}
-        project={workspace ? chatProjectName(workspace) : null}
+        project={chat?.project ?? null}
         pullRequest={pullRequest ? { number: pullRequest.number, state: pullRequest.state } : null}
         line={
           shaped && said

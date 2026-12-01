@@ -4,6 +4,7 @@ import { createModuleWorkspaceContextService, createModuleWorkspaceService } fro
 import { createWorkspaceRegistryService } from '../workspace-registry-service'
 import { createInMemoryWorkspaceRegistryStore } from '../workspace-registry-store'
 import { createWorkspaceSyncService } from '../workspace-sync-service'
+import { testChatViewAddressing } from '../../shared/chat-views.test-helper'
 
 // The delegate-then-poll shape these tests used to assert is gone:
 // there is no renderer round trip to observe and no bus confirmation to time
@@ -12,6 +13,7 @@ import { createWorkspaceSyncService } from '../workspace-sync-service'
 function harness() {
   let ids = 0
   const registry = createWorkspaceRegistryService({
+    addressing: testChatViewAddressing(),
     store: createInMemoryWorkspaceRegistryStore(),
     now: () => 1_000,
     newWorkspaceId: () => `ws-${++ids}`,

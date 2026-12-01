@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react'
 import { EMPTY_CHAT_TEMPLATE } from '../../layouts/templates'
 import { useWorkspaceStore } from '../../store/workspaceStore'
+import { windowOfWorkspace } from '../../store/windowChatViews'
 import type { WorktreeEntry as StoredWorktreeEntry } from '../../../../shared/workspace'
 import { focusOrAddTerminalTab } from '../../utils/modelRegistry'
 import { pathJoin, samePath, trimPath } from '../../utils/paths'
@@ -37,6 +38,7 @@ import { useConfirmDialog } from '../ui/ConfirmDialog'
 import { openTerminal } from '../../studio/terminals'
 import { filesApi } from '../../studio/files'
 import { gitApi } from '../../studio/git'
+import { lockedAgainstPerson } from '../../utils/worktreeLock'
 import { worktreesApi } from '../../studio/worktrees'
 import { copy as appCopy } from '../../../../shared/copy'
 
@@ -198,9 +200,7 @@ export default function WorktreeManager({
   const addWorkspace = useWorkspaceStore((state) => state.addWorkspace)
   const setActiveWorkspaceForWindow = useWorkspaceStore((state) => state.setActiveWorkspaceForWindow)
   const workspaceWindowId = useWorkspaceStore(
-    (state) =>
-      state.workspaceWindows.find((windowState) => windowState.workspaceIds.includes(workspaceId))?.id ??
-      state.primaryWorkspaceWindowId,
+    (state) => windowOfWorkspace(state, workspaceId)?.id ?? state.primaryWorkspaceWindowId,
   )
   const dialog = useConfirmDialog()
   const [open, setOpen] = useState(true)
@@ -275,7 +275,7 @@ export default function WorktreeManager({
             // a lock the person placed: it is not shown, and removing the
             // worktree here releases it (the server's `worktrees.remove`). Another
             // profile's is shown for what it is.
-            locked: worktree.locked && worktree.agentLock !== 'this-profile',
+            locked: lockedAgainstPerson(worktree),
             lockedReason:
               worktree.agentLock === 'other-profile'
                 ? 'In use by an agent in another BuildDog profile'

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
+import { forgetMachineChatViews } from '../../store/chatViewPlacement'
 import { encodeQrCode } from '../../../../shared/qr-code'
 import {
   type TailnetDevice,
@@ -23,7 +24,7 @@ import {
   StatusDot,
 } from '../ui'
 import { SettingCard, SettingsPageHeader, SettingsSectionTitle, SettingToggle } from './SettingsAtoms'
-import { outstandingPairingNote, pairingExpiry, tailnetReadiness } from './tailnetPanelModel'
+import { outstandingPairingNote, pairingExpiry, revokedPairingRoute, tailnetReadiness } from './tailnetPanelModel'
 import { MachineList, MachineRow } from '../remote/MachineRow'
 import { PairDeviceModal, type PairDeviceTarget } from '../remote/PairDeviceModal'
 import { pairRoute } from '../remote/pairRouteModel'
@@ -245,6 +246,10 @@ export function RemoteTailnetSettingsTab() {
         connectionId: machine.outbound?.connectionId,
       })
       setStatus(result.status)
+      // Its chats' views go from the windows with the pairing, once the
+      // revoke says the pairing went (a failed revoke throws before here).
+      const route = revokedPairingRoute(result, machine.outbound?.connectionId)
+      if (route) forgetMachineChatViews(route)
     })
 
   const grantStandard = (machine: TailnetMachine): Promise<void> => {

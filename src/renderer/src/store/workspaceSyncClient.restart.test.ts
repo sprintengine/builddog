@@ -19,6 +19,7 @@ import { createMemoryChannel, type MemoryChannelEnd } from '../../../../tests/me
 import { memoryWebSocketClass } from '../../../../tests/memory-websocket'
 import type { Workspace } from '../../../shared/workspace'
 import { createWorkspaceSyncClient, type WorkspaceSyncClientApi } from './workspaceSyncClient'
+import { testChatViewAddressing } from '../../../shared/chat-views.test-helper'
 
 // A window's new chat across a kill -9 of its Studio, on the real registry,
 // its file on disk, the real protocol server and the window's real client. A
@@ -49,7 +50,7 @@ function studio(dataDir: string, options: { writesHang?: boolean } = {}) {
     // A write that never lands: the kill comes in the middle of it.
     const never = () => new Promise<void>(() => undefined)
     const store: WorkspaceRegistryStore = hang ? { ...real, flush: never, whenWritten: never } : real
-    registry = createWorkspaceRegistryService({ store })
+    registry = createWorkspaceRegistryService({ addressing: testChatViewAddressing(), store })
     const workspaceSyncService = createWorkspaceSyncService({ registry })
     port += 1
     server = createStudioRpcServer({
@@ -162,6 +163,10 @@ async function windowOn(target: ReturnType<typeof studio>) {
     applyWorkspaceFieldsUpdated: ignore,
     applyWorkspaceAgentUpdated: ignore,
     applyWorkspaceRemoved: ignore,
+    applyChatViewsPlaced: ignore,
+    applyChatViewsForgotten: ignore,
+    applyChatViewOpened: ignore,
+    applyChatViewClosed: ignore,
     applyRegistrySnapshot: (snapshot: WorkspaceSyncSnapshot) =>
       adopted.push(snapshot.state.workspaces.map((workspace) => workspace.id)),
     logDiagnostic: ignore,

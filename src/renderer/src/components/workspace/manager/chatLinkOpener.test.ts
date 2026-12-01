@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'vitest'
 
 import type { ChatLink } from '../../../../../shared/deep-link'
-import { openChatLink, type ChatLinkOpenerDeps, type RemoteChatChoice } from './chatLinkOpener'
+import { chatHereOfRows, openChatLink, type ChatLinkOpenerDeps, type RemoteChatChoice } from './chatLinkOpener'
 
 type Chat = { agents: Record<string, { name: string }> }
 
@@ -14,7 +14,10 @@ function harness(
   chats: Record<string, Chat>,
   options: {
     holders?: Record<string, string>
-    followers?: Record<string, string>
+    /** Chats whose view the registry refuses to put in this window. */
+    refused?: string[]
+    /** Other machines' chats a window here holds a view of, by address. */
+    held?: string[]
     remote?: (RemoteChatChoice & { chatId: string })[]
     localEnvironmentId?: string | null
   } = {},
@@ -23,8 +26,12 @@ function harness(
   const deps: ChatLinkOpenerDeps = {
     localEnvironmentId: options.localEnvironmentId === undefined ? HERE : options.localEnvironmentId,
     getChat: (chatId) => chats[chatId] ?? null,
+    openHeld: (address, agentId) =>
+      options.held?.includes(`${address.environmentId}:${address.chatId}`)
+        ? (calls.push(`open held ${address.environmentId}:${address.chatId}${agentId ? ` on ${agentId}` : ''}`),
+          Promise.resolve(true))
+        : null,
     holderOf: (chatId) => options.holders?.[chatId] ?? null,
-    followerOf: (address) => options.followers?.[`${address.environmentId}:${address.chatId}`] ?? null,
     remoteChats: (link) =>
       (options.remote ?? []).filter(
         (choice) =>
@@ -33,6 +40,7 @@ function harness(
     windowId: 'primary',
     moveHere: (chatId, from) => void calls.push(`move ${chatId} from ${from ?? 'nowhere'}`),
     select: (chatId) => void calls.push(`select ${chatId}`),
+    heldHere: (chatId) => Promise.resolve(!options.refused?.includes(chatId)),
     revealAgent: (chatId, agentId, name) => void calls.push(`reveal ${chatId}/${agentId} ${name}`),
     several: (places) => void calls.push(`several: ${places.join(', ')}`),
     notOnThisMachine: () => void calls.push('not on this machine'),
@@ -47,108 +55,162 @@ const link = (environmentId: string | null, chatId: string, agentId: string | nu
   agentId,
 })
 
-const remoteChoice = (environmentId: string | null, chatId: string, machineName: string, calls: string[]) => ({
+const remoteChoice = (
+  environmentId: string | null,
+  chatId: string,
+  machineName: string,
+  calls: string[],
+  lands = true,
+) => ({
   environmentId,
   chatId,
   machineName,
-  open: () => void calls.push(`open ${chatId} on ${machineName}`),
+  open: () => {
+    calls.push(`open ${chatId} on ${machineName}`)
+    return Promise.resolve(lands)
+  },
 })
 
 const chat: Chat = { agents: { 'agent-claude-1': { name: 'Otter' }, 'agent-codex-2': { name: 'Heron' } } }
 
-test('a chat this window holds is selected, and nothing else happens', () => {
+test('a chat this window holds is selected, and nothing else happens', async () => {
   const { deps, calls } = harness({ ws1: chat }, { holders: { ws1: 'primary' } })
-  assert.equal(openChatLink(link(HERE, 'ws1'), deps), true)
+  assert.equal(await openChatLink(link(HERE, 'ws1'), deps), true)
   assert.deepEqual(calls, ['select ws1'])
 })
 
-test('the named agent of the chat comes forward after the chat is selected', () => {
+test('the named agent of the chat comes forward after the chat is selected', async () => {
   const { deps, calls } = harness({ ws1: chat }, { holders: { ws1: 'primary' } })
-  openChatLink(link(HERE, 'ws1', 'agent-codex-2'), deps)
+  await openChatLink(link(HERE, 'ws1', 'agent-codex-2'), deps)
   assert.deepEqual(calls, ['select ws1', 'reveal ws1/agent-codex-2 Heron'])
 })
 
-test('an agent the chat no longer has still opens the chat', () => {
+test('an agent the chat no longer has still opens the chat', async () => {
   const { deps, calls } = harness({ ws1: chat }, { holders: { ws1: 'primary' } })
-  assert.equal(openChatLink(link(HERE, 'ws1', 'agent-gone'), deps), true)
+  assert.equal(await openChatLink(link(HERE, 'ws1', 'agent-gone'), deps), true)
   assert.deepEqual(calls, ['select ws1'])
 })
 
-test('a chat of this machine that is not here says so and selects nothing', () => {
+test('a chat of this machine that is not here says so and selects nothing', async () => {
   const { deps, calls } = harness({ ws1: chat })
-  assert.equal(openChatLink(link(HERE, 'ws-elsewhere', 'agent-claude-1'), deps), false)
+  assert.equal(await openChatLink(link(HERE, 'ws-elsewhere', 'agent-claude-1'), deps), false)
   assert.deepEqual(calls, ['not on this machine'])
 })
 
-test('a chat filed under a window that is not this one is moved here first', () => {
+test('a chat filed under a window that is not this one is moved here first', async () => {
   const { deps, calls } = harness({ ws1: chat, ws2: chat }, { holders: { ws1: 'detached-a' } })
-  openChatLink(link(HERE, 'ws1'), deps)
-  openChatLink(link(HERE, 'ws2'), deps)
+  await openChatLink(link(HERE, 'ws1'), deps)
+  await openChatLink(link(HERE, 'ws2'), deps)
   assert.deepEqual(calls, ['move ws1 from detached-a', 'select ws1', 'move ws2 from nowhere', 'select ws2'])
 })
 
-test("another environment's chat is never this machine's chat of the same id", () => {
+test("another environment's chat is never this machine's chat of the same id", async () => {
   const { deps, calls } = harness({ ws1: chat })
-  assert.equal(openChatLink(link(MINI, 'ws1'), deps), false)
+  assert.equal(await openChatLink(link(MINI, 'ws1'), deps), false)
   assert.deepEqual(calls, ['not on this machine'])
 })
 
-test("a paired machine's chat opens as its row does, by its address there", () => {
+test("a paired machine's chat opens as its row does, by its address there", async () => {
   const calls: string[] = []
   const { deps } = harness(
     {},
     { remote: [remoteChoice(MINI, 'rw1', 'mac-mini', calls), remoteChoice(BOX, 'rw1', 'build-box', calls)] },
   )
-  assert.equal(openChatLink(link(BOX, 'rw1'), deps), true)
+  assert.equal(await openChatLink(link(BOX, 'rw1'), deps), true)
   assert.equal(
-    openChatLink(link(MINI, 'rw-gone'), { ...deps, notOnThisMachine: () => void calls.push('not here') }),
+    await openChatLink(link(MINI, 'rw-gone'), { ...deps, notOnThisMachine: () => void calls.push('not here') }),
     false,
   )
   assert.deepEqual(calls, ['open rw1 on build-box', 'not here'])
 })
 
-test("a row here that follows a paired machine's chat opens here, before the machine's list is asked", () => {
+test("another machine's chat has opened only once its view is in this window", async () => {
   const calls: string[] = []
-  const { deps, calls: local } = harness(
-    { 'ws-follow': chat },
-    { followers: { [`${MINI}:rw1`]: 'ws-follow' }, remote: [remoteChoice(MINI, 'rw1', 'mac-mini', calls)] },
+  const { deps } = harness({}, { remote: [remoteChoice(MINI, 'rw1', 'mac-mini', calls, false)] })
+  const said: string[] = []
+  assert.equal(
+    await openChatLink(link(MINI, 'rw1'), { ...deps, notOnThisMachine: () => void said.push('not here') }),
+    false,
   )
-  assert.equal(openChatLink(link(MINI, 'rw1', 'agent-claude-1'), deps), true)
-  assert.deepEqual(local, ['move ws-follow from nowhere', 'select ws-follow', 'reveal ws-follow/agent-claude-1 Otter'])
-  assert.deepEqual(calls, [])
+  assert.deepEqual(calls, ['open rw1 on mac-mini'])
+  assert.deepEqual(said, ['not here'], 'a refused open says so, as a chat not found does')
 })
 
-test('an old link that names no environment opens the one chat of that id any machine lists', () => {
+test("this computer's chat the registry did not open here is not opened", async () => {
+  const { deps, calls } = harness({ ws1: chat }, { refused: ['ws1'] })
+  assert.equal(await openChatLink(link(HERE, 'ws1', 'agent-claude-1'), deps), false)
+  assert.deepEqual(calls, ['move ws1 from nowhere', 'select ws1', 'not on this machine'])
+})
+
+test('an old link that names no environment opens the one chat of that id any machine lists', async () => {
   const calls: string[] = []
   const here = harness(
     { ws1: chat },
     { holders: { ws1: 'primary' }, remote: [remoteChoice(MINI, 'rw1', 'mac-mini', calls)] },
   )
-  assert.equal(openChatLink(link(null, 'ws1'), here.deps), true)
-  assert.equal(openChatLink(link(null, 'rw1'), here.deps), true)
+  assert.equal(await openChatLink(link(null, 'ws1'), here.deps), true)
+  assert.equal(await openChatLink(link(null, 'rw1'), here.deps), true)
   assert.deepEqual(here.calls, ['select ws1'])
   assert.deepEqual(calls, ['open rw1 on mac-mini'])
 })
 
-test('an old link several machines list a chat for opens none and names them', () => {
+test('an old link several machines list a chat for opens none and names them', async () => {
   const calls: string[] = []
   const { deps, calls: said } = harness(
     { ws1: chat },
     { remote: [remoteChoice(MINI, 'ws1', 'mac-mini', calls), remoteChoice(BOX, 'ws1', 'build-box', calls)] },
   )
-  assert.equal(openChatLink(link(null, 'ws1'), deps), false)
+  assert.equal(await openChatLink(link(null, 'ws1'), deps), false)
   assert.deepEqual(said, ['several: this computer, mac-mini, build-box'])
   assert.deepEqual(calls, [])
 })
 
-test('an old link no machine lists a chat for says so', () => {
+test('an old link no machine lists a chat for says so', async () => {
   const { deps, calls } = harness({ ws1: chat })
-  assert.equal(openChatLink(link(null, 'ws-gone'), deps), false)
+  assert.equal(await openChatLink(link(null, 'ws-gone'), deps), false)
   assert.deepEqual(calls, ['not on this machine'])
 })
 
-test("while this machine's id is not known, a link is read as one that names no environment", () => {
+test("while this machine's id is not known, a link is read as one that names no environment", async () => {
   const { deps, calls } = harness({ ws1: chat }, { localEnvironmentId: null, holders: { ws1: 'primary' } })
-  assert.equal(openChatLink(link(HERE, 'ws1'), deps), true)
+  assert.equal(await openChatLink(link(HERE, 'ws1'), deps), true)
   assert.deepEqual(calls, ['select ws1'])
+})
+
+// This computer's chat is found as its own Studio lists it, as any other
+// environment's is in its list: a record the list does not name is no chat to
+// open, and a kind the rail does not draw is none either.
+test("this computer's chat is the one its own Studio lists, with its listed agents and the window's terminal agents", async () => {
+  const rows = [
+    {
+      route: 'local',
+      workspaceId: 'w1',
+      mode: 'standard',
+      agents: [{ remoteAgentId: 'chat-agent', title: 'Art Shea' }],
+    },
+    { route: 'local', workspaceId: 'w-hidden', mode: 'automations', agents: [] },
+    { route: 'ssh:build-box', workspaceId: 'w2', mode: 'standard', agents: [] },
+  ] as unknown as Parameters<typeof chatHereOfRows>[0]
+  const hidden = (mode: string) => mode === 'automations'
+  assert.deepEqual(
+    chatHereOfRows(rows, 'w1', {
+      hidden,
+      windowAgents: {
+        term: { name: 'Shell agent', runtimeKind: 'terminal' },
+        'chat-agent': { name: 'Stale name', runtimeKind: 'conversation' },
+      },
+    }),
+    { agents: { term: { name: 'Shell agent' }, 'chat-agent': { name: 'Art Shea' } } },
+  )
+  assert.equal(chatHereOfRows(rows, 'w-hidden', { hidden }), null)
+  // Another environment's chat of that id is not this computer's.
+  assert.equal(chatHereOfRows(rows, 'w2', { hidden }), null)
+  assert.equal(chatHereOfRows(rows, 'w-gone', { hidden }), null)
+})
+
+test("another machine's chat a window here holds opens from the link while its machine is away", async () => {
+  // Its machine lists nothing now (offline after a restart): its rows are empty.
+  const { deps, calls } = harness({}, { held: [`${MINI}:rw1`] })
+  assert.equal(await openChatLink(link(MINI, 'rw1', 'agent-2'), deps), true)
+  assert.deepEqual(calls, [`open held ${MINI}:rw1 on agent-2`])
 })

@@ -10,6 +10,7 @@ import { createUnavailableSecretCipher } from '../platform/secret-cipher'
 import { acquireDataDirLock, DATA_DIR_RECORD_FILE, DISPLACED_SERVER_FILE } from './data-dir'
 import { STUDIO_DATABASE_FILENAME } from '../db/database'
 import { STUDIO_DATA_FORMAT } from '../environment/data-format'
+import { STUDIO_ENVIRONMENT_FILENAME } from '../environment/environment-id'
 import { openDataDirDatabase, StudioDataDirBusyError, StudioDataDirUnusableError, takeDataDir } from './take-data-dir'
 
 const directories: string[] = []
@@ -247,4 +248,31 @@ test("a database that cannot be opened stops a server's start in its own words a
       error instanceof StudioDataDirUnusableError && /damaged or is not a SQLite database/u.test(error.message),
   )
   assert.equal(taken.lock?.isHeld(), false, 'the lock is let go on refusal')
+})
+
+test('a fresh data folder is taken and its id made; one whose id file does not read is refused, naming the file, on either side', () => {
+  // Fresh: the id is created, and kept for the next start.
+  const fresh = dataDir()
+  for (const role of ['desktop', 'server'] as const) {
+    const taken = takeDataDir(platformAt(fresh, role === 'desktop'), role, { log: () => undefined })
+    taken.lock?.release()
+  }
+  const kept = JSON.parse(readFileSync(join(fresh, STUDIO_ENVIRONMENT_FILENAME), 'utf8')) as { id: string }
+  assert.match(kept.id, /^[0-9a-f-]{36}$/u)
+
+  // There, but not readable (a directory stands in for a file a scanner holds):
+  // never a run under an id the next run would not have.
+  for (const role of ['desktop', 'server'] as const) {
+    const dir = dataDir()
+    mkdirSync(join(dir, STUDIO_ENVIRONMENT_FILENAME))
+    assert.throws(
+      () => takeDataDir(platformAt(dir, role === 'desktop'), role, { log: () => undefined }),
+      (error: unknown) =>
+        error instanceof StudioDataDirUnusableError &&
+        error.message.includes(join(dir, STUDIO_ENVIRONMENT_FILENAME)) &&
+        /not known for good/u.test(error.message),
+      role,
+    )
+    assert.equal(existsSync(join(dir, 'run', 'studio.lock')), false, `${role}: the lock is let go`)
+  }
 })

@@ -22,6 +22,7 @@ import {
   pairFakeClient,
   startTestServer,
 } from './studio-rpc.test-helper'
+import { testChatViewAddressing } from '../../shared/chat-views.test-helper'
 
 // The desktop's own windows' workspace registry over the Studio socket,
 // answered by the real registry and sync service: a window seeds its mirror,
@@ -43,13 +44,12 @@ function registry(options: { inDatabase?: boolean } = {}) {
   const store = options.inDatabase
     ? createWorkspaceRegistryStore({ database: testDatabaseAt(dataDir) })
     : createInMemoryWorkspaceRegistryStore()
-  const workspaceRegistry = createWorkspaceRegistryService({ store })
+  const workspaceRegistry = createWorkspaceRegistryService({ addressing: testChatViewAddressing(), store })
   const workspaceSyncService = createWorkspaceSyncService({ registry: workspaceRegistry })
   const told = { settled: [] as unknown[], runStates: [] as unknown[] }
   const sync = createStudioWorkspaceSync({
     workspaceSyncService,
     workspaceRegistry,
-    conversationLifecycle: { fromWindow: () => ({ ok: false, code: 'unknown', message: 'No such chat.' }) },
     settledChatsSettings: { set: (settings: unknown) => void told.settled.push(settings) },
     settlement: { setModuleRunStates: (states: unknown) => void told.runStates.push(states) },
     platform: { paths: { dataDir: () => dataDir } },
@@ -130,7 +130,8 @@ test('a window seeds its mirror, makes a change once and hears it on the stream,
   const started = await startTestServer({ workspaceSync: sync })
   cleanups.push(() => started.dispose())
   const window = await client(started.path, OWNER_TOKEN)
-  assert.ok(window.welcome.capabilities.includes('workspace-sync'))
+  assert.ok(window.welcome.capabilities.includes('workspace-sync-views'))
+  assert.equal(window.welcome.capabilities.includes('workspace-sync'), false, 'the shape before views is not offered')
 
   const snapshot = resultOf<{ sequence: number; state: { workspaces: unknown[] } }>(
     await window.request('workspaceSync.snapshot', {}),
@@ -213,7 +214,18 @@ test('a paired device reaches none of it, whatever it holds', async () => {
 
 test('a browser’s window-only state is not taken, and a tailnet browser makes a workspace only in a known folder', async () => {
   const { sync, told } = registry()
-  const router = createStudioRpcRouter({ backend: createFakeBackend(), info: () => ({}) as never, workspaceSync: sync })
+  // Studio knows its own stores only to read from: no workspace is made in one.
+  const chat = () =>
+    ({
+      isKnownFolder: async (path: string, purpose: string) =>
+        purpose !== 'write' && path.startsWith('/Users/dev/data/'),
+    }) as never
+  const router = createStudioRpcRouter({
+    backend: createFakeBackend(),
+    info: () => ({}) as never,
+    workspaceSync: sync,
+    chat,
+  })
   cleanups.push(() => router.close())
   const grant: StudioGrant = studioWindowGrant()
   const window = { connectionId: 'w', slot: 1, ownWindow: true }
@@ -253,6 +265,15 @@ test('a browser’s window-only state is not taken, and a tailnet browser makes 
 
   const refused = await ask('workspaceSync.dispatch', created, tailnet)
   assert.equal(refused.error?.code, 'invalid_params')
+  const inStore = {
+    ...created,
+    commandId: 'c-3',
+    command: {
+      type: 'workspace.created',
+      payload: { insert: { kind: 'folder_head', folderPath: '/Users/dev/data/conversation-attachments' } },
+    },
+  }
+  assert.equal((await ask('workspaceSync.dispatch', inStore, tailnet)).error?.code, 'invalid_params')
   // Studio's own window names any folder; the registry decides the rest.
   assert.notEqual(
     (await ask('workspaceSync.dispatch', { ...created, commandId: 'c-2' }, window)).error?.code,

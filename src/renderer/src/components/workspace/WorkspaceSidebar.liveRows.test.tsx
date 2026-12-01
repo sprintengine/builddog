@@ -95,6 +95,9 @@ test('WorkspaceSidebar.liveRows', async () => {
     const { act } = React
     const { createRoot } = await import('react-dom/client')
     const { default: WorkspaceSidebar, rowHasOpenTerminals, rowOpenTerminals } = await import('./WorkspaceSidebar')
+    // This computer's chats are the rows its own Studio lists.
+    const { serveWindowChats } = await import('../../studio/windowStudioChats.double')
+    const { meshPanesOf } = await import('./sidebar/folderGroups')
     type SidebarProps = Parameters<typeof WorkspaceSidebar>[0]
     type Workspace = SidebarProps['workspaces'][number]
 
@@ -139,26 +142,28 @@ test('WorkspaceSidebar.liveRows', async () => {
       },
     }
     const live = new Map([['w1', [{ sessionId: 's1', cli: 'claude-code' }]]])
-    assert.equal(rowHasOpenTerminals(workspace('w1', 'a', '/p'), live), true)
+    // A row's mesh panes are its chat's view's layout's (`selectMeshPanesByWorkspaceId`).
+    const meshOf = (id: string, layoutModel?: unknown) => new Map([[id, meshPanesOf(layoutModel)]])
+    assert.equal(rowHasOpenTerminals(workspace('w1', 'a', '/p'), live, meshOf('w1')), true)
     assert.equal(
-      rowHasOpenTerminals(workspace('w2', 'b', '/p'), live),
+      rowHasOpenTerminals(workspace('w2', 'b', '/p'), live, meshOf('w2')),
       false,
       'an exited session was filtered before the map was built',
     )
     assert.equal(
-      rowHasOpenTerminals(workspace('w3', 'c', '/p', { layoutModel: meshLayout }), live),
+      rowHasOpenTerminals(workspace('w3', 'c', '/p'), live, meshOf('w3', meshLayout)),
       true,
       'a mounted mesh pane is an open terminal',
     )
-    assert.deepEqual(rowOpenTerminals(workspace('w3', 'c', '/p', { layoutModel: meshLayout }), live), [
+    assert.deepEqual(rowOpenTerminals(workspace('w3', 'c', '/p'), live, meshOf('w3', meshLayout)), [
       { sessionId: 'mesh-conversation:c1:rw9:agent-9', remote: true },
     ])
     assert.equal(
-      rowHasOpenTerminals(workspace('w4', 'd', '/p', { layoutModel: staleLayout }), live),
+      rowHasOpenTerminals(workspace('w4', 'd', '/p'), live, meshOf('w4', staleLayout)),
       false,
       'a stale mesh-terminal tab is not an open terminal',
     )
-    assert.deepEqual(rowOpenTerminals(workspace('w4', 'd', '/p', { layoutModel: staleLayout }), live), [])
+    assert.deepEqual(rowOpenTerminals(workspace('w4', 'd', '/p'), live, meshOf('w4', staleLayout)), [])
 
     const workspaces = [
       workspace('w1', 'Alpha', '/projA'),
@@ -201,6 +206,7 @@ test('WorkspaceSidebar.liveRows', async () => {
     dom.window.document.body.appendChild(container)
     const root = createRoot(container)
     act(() => {
+      serveWindowChats(window.api, props.workspaces)
       root.render(React.createElement(WorkspaceSidebar, props))
     })
     try {

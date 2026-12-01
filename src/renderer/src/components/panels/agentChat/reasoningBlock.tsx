@@ -36,11 +36,7 @@ export const ReasoningBox = memo(function ReasoningBox({
   const ref = useRef<HTMLDivElement>(null)
   useLiveRowMotion(ref, live)
   const context = useConversationLinkContext()
-  const [open, setOpen] = useConversationDisclosure(
-    `${context?.workspaceId ?? ''}:${context?.agentId ?? ''}`,
-    `reasoning-box:${disclosureId}`,
-    true,
-  )
+  const [open, setOpen] = useConversationDisclosure(context?.viewKey ?? '', `reasoning-box:${disclosureId}`, true)
   const bodyId = useId()
   const bodyRef = useRef<HTMLDivElement>(null)
   const atEndRef = useRef(true)
@@ -142,11 +138,7 @@ export const ReasoningBlock = memo(function ReasoningBlock({
   const ref = useRef<HTMLDivElement>(null)
   useLiveRowMotion(ref, live)
   const context = useConversationLinkContext()
-  const [open, setOpen] = useConversationDisclosure(
-    `${context?.workspaceId ?? ''}:${context?.agentId ?? ''}`,
-    `thought:${disclosureId}`,
-    false,
-  )
+  const [open, setOpen] = useConversationDisclosure(context?.viewKey ?? '', `thought:${disclosureId}`, false)
   const bodyId = useId()
   const bodyRef = useRef<HTMLDivElement>(null)
   const atEndRef = useRef(true)

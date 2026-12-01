@@ -4,17 +4,28 @@ import { createRoot } from 'react-dom/client'
 import { afterEach, expect, test, vi } from 'vitest'
 import { create } from 'zustand'
 
+import type { ChatView } from '../../../shared/chat-views'
+import { ownChatKey, ownChatView } from '../../../shared/chat-views.test-helper'
+
 type FakeWorkspace = { id: string; folderPath: string; worktree: { branch: string; reclaimedAt?: number } }
+// A window's chats are views by key (`windowChatViews.ts`): what is in front
+// is a view key, read back to its record.
+type FakeWindow = { chats: string[]; activeChat: string | null }
 type FakeState = {
   workspaces: FakeWorkspace[]
-  activeWorkspaceId: string | null
-  workspaceWindows: Array<{ activeWorkspaceId: string | null }>
+  chatViews: ChatView[]
+  activeChat: string | null
+  workspaceWindows: FakeWindow[]
   setFolderMissing: (id: string, missing: boolean) => void
 }
 
+const VIEWS = ['rested', 'other', 'another'].map((id) => ownChatView(id))
+const showing = (id: string): FakeWindow => ({ chats: [ownChatKey(id)], activeChat: ownChatKey(id) })
+
 const store = create<FakeState>(() => ({
   workspaces: [],
-  activeWorkspaceId: null,
+  chatViews: VIEWS,
+  activeChat: null,
   workspaceWindows: [],
   setFolderMissing: () => {},
 }))
@@ -67,7 +78,7 @@ afterEach(() => {
 test('a mark arriving while the chat is open brings the worktree back and looks at the folder again', async () => {
   store.setState({
     workspaces: [{ id: 'rested', folderPath: FOLDER, worktree: { branch: 'agent/rested' } }],
-    activeWorkspaceId: 'rested',
+    activeChat: ownChatKey('rested'),
     workspaceWindows: [],
   })
   const unmount = await mounted()
@@ -83,8 +94,8 @@ test('a mark arriving while the chat is open brings the worktree back and looks 
 test('a chat kept mounted behind another looks again at its folder, but brings the worktree back only once opened', async () => {
   store.setState({
     workspaces: [{ id: 'rested', folderPath: FOLDER, worktree: { branch: 'agent/rested' } }],
-    activeWorkspaceId: 'other',
-    workspaceWindows: [{ activeWorkspaceId: 'another' }],
+    activeChat: ownChatKey('other'),
+    workspaceWindows: [showing('another')],
   })
   const unmount = await mounted()
   expect(ensureChatWorktree).toHaveBeenCalledTimes(1)
@@ -94,7 +105,7 @@ test('a chat kept mounted behind another looks again at its folder, but brings t
   expect(checks).toEqual([FOLDER, FOLDER])
 
   // Opened in a second window.
-  await act(async () => store.setState({ workspaceWindows: [{ activeWorkspaceId: 'rested' }] }))
+  await act(async () => store.setState({ workspaceWindows: [showing('rested')] }))
   expect(ensureChatWorktree).toHaveBeenCalledTimes(2)
   expect(ensureChatWorktree).toHaveBeenLastCalledWith('rested')
   expect(checks).toHaveLength(3)
@@ -105,7 +116,7 @@ test('a worktree that could not be brought back reads as missing, even with some
   const missing: boolean[] = []
   store.setState({
     workspaces: [{ id: 'rested', folderPath: FOLDER, worktree: { branch: 'agent/rested', reclaimedAt: 7 } }],
-    activeWorkspaceId: 'rested',
+    activeChat: ownChatKey('rested'),
     workspaceWindows: [],
     setFolderMissing: (_id, value) => missing.push(value),
   })

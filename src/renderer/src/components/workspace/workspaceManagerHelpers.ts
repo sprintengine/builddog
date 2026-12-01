@@ -12,7 +12,7 @@ import { sortWorkspacesByUserMessage, workspaceLastUserMessageAt } from '../../u
 import { workspaceProjectRoot } from '../../utils/workspaceWorktree'
 import { deriveWorkspaceDisplayActivity, isLiveTerminal } from '../../hooks/useTerminalSessions'
 import type { Workspace } from '../../../../shared/workspace'
-import { remoteOriginChatWorkspaceId } from './remoteBand/remoteSessionsModel'
+import { pairedConnectionOf } from '../../studio/environmentStudio'
 import type { SessionGroup, SessionItem } from './topbar/SessionsPopover'
 import type { ConversationSessionStatus, ConversationSessionSummary } from '../../../../shared/conversation-runtime'
 import { copy } from '../../../../shared/copy'
@@ -468,6 +468,25 @@ export function buildSidebarWorkspaceOrder(workspaces: Workspace[]): Map<string,
 // Whether the canvas draws "No workspace open" and its New chat button. Not
 // under the New chat panel: the panel covers it, and the covered button was
 // still a Tab stop and the covered title was still read aloud.
+/**
+ * The chat in front as the window's commands and chrome read it: a record's
+ * layer, or another machine's chat held by address with no record here
+ * (`layerIdOfChatView`), which is a standard chat. Null while nothing is in
+ * front, or a full-canvas surface (New chat) owns the window.
+ */
+export function activeLayerOf(input: {
+  activeRecord: Pick<Workspace, 'id' | 'mode'> | null
+  activeLayerId: string | null
+  viewOnlyLayerIds: readonly string[]
+  newChatPanelOpen: boolean
+}): Pick<Workspace, 'id' | 'mode'> | null {
+  if (input.newChatPanelOpen) return null
+  if (input.activeRecord) return input.activeRecord
+  if (input.activeLayerId !== null && input.viewOnlyLayerIds.includes(input.activeLayerId))
+    return { id: input.activeLayerId, mode: 'standard' }
+  return null
+}
+
 export function showsNoWorkspaceState(input: {
   railWorkspaceCount: number
   hasActiveWorkspace: boolean
@@ -538,10 +557,11 @@ export function newChatInheritedScope(
 export function newChatInheritedRemoteProject(
   explicit: string | null | undefined,
   parkedFolder: string | null | undefined,
-  active: Pick<Workspace, 'remoteOrigin'> | null | undefined,
+  /** The address of the chat in front: its route (null for this computer's) and its id there. */
+  active: { route: string | null; chatId: string } | null | undefined,
 ): { connectionId: string; workspaceId: string } | null {
   if (explicit !== undefined || parkedFolder) return null
-  const origin = active?.remoteOrigin
-  if (!origin) return null
-  return { connectionId: origin.connectionId, workspaceId: remoteOriginChatWorkspaceId(origin) }
+  const connectionId = pairedConnectionOf(active?.route ?? null)
+  if (!connectionId || !active) return null
+  return { connectionId, workspaceId: active.chatId }
 }

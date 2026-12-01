@@ -2,11 +2,11 @@
 // their completions the user has not seen yet.
 
 import { finishedUnseen } from '../../../../../shared/workspace-lifecycle'
-import { type Workspace } from '../../../../../shared/workspace'
-import { meshPanesOf, meshMachineNamesOf } from './folderGroups'
+import { type Workspace, type WorkspaceId } from '../../../../../shared/workspace'
+import { type MeshPane } from './folderGroups'
 
 /**
- * The panes this workspace's layout mounts FROM other machines: one entry per
+ * The panes this workspace's chat's view mounts FROM other machines: one entry per
  * remote conversation tab, with the machine it names and the CLI mark if the
  * tab carries one. The layout JSON is the one durable record of a remote
  * pane, so a walk of it — not a live socket — is what says a workspace
@@ -24,13 +24,14 @@ import { meshPanesOf, meshMachineNamesOf } from './folderGroups'
 export function rowOpenTerminals(
   workspace: Workspace,
   liveSessionsByWorkspaceId: ReadonlyMap<string, ReadonlyArray<{ sessionId: string; cli?: string }>>,
+  meshPanesByWorkspaceId: ReadonlyMap<WorkspaceId, readonly MeshPane[]>,
 ): Array<{ sessionId: string; cli?: string; remote?: boolean }> {
   return [
     ...(liveSessionsByWorkspaceId.get(workspace.id) ?? []).map((session) => ({
       sessionId: session.sessionId,
       ...(session.cli ? { cli: session.cli } : {}),
     })),
-    ...meshPanesOf(workspace).map((pane) => ({
+    ...(meshPanesByWorkspaceId.get(workspace.id) ?? []).map((pane) => ({
       sessionId: pane.tabId,
       ...(pane.cli ? { cli: pane.cli } : {}),
       remote: true,
@@ -42,21 +43,12 @@ export function rowOpenTerminals(
 export function rowHasOpenTerminals(
   workspace: Workspace,
   liveSessionsByWorkspaceId: ReadonlyMap<string, ReadonlyArray<unknown>>,
+  meshPanesByWorkspaceId: ReadonlyMap<WorkspaceId, readonly MeshPane[]>,
 ): boolean {
-  return (liveSessionsByWorkspaceId.get(workspace.id)?.length ?? 0) > 0 || meshPanesOf(workspace).length > 0
-}
-
-/**
- * The machines a row says it lives on. `remoteOrigin` is the primary source —
- * set once at creation and kept when the pane closes — and the layout walk is
- * the fallback for rows that predate it, plus any machine a local workspace
- * has since mounted a pane from. Local is the unmarked default (decision 7).
- */
-export function provenanceMachinesOf(workspace: Workspace): string[] {
-  const names = new Set<string>()
-  if (workspace.remoteOrigin) names.add(workspace.remoteOrigin.machineName)
-  for (const name of meshMachineNamesOf(workspace)) names.add(name)
-  return [...names]
+  return (
+    (liveSessionsByWorkspaceId.get(workspace.id)?.length ?? 0) > 0 ||
+    (meshPanesByWorkspaceId.get(workspace.id)?.length ?? 0) > 0
+  )
 }
 
 /**

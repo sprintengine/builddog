@@ -1,4 +1,5 @@
 import { environmentRouteOfRecord } from '../../shared/environment-clients'
+import { shownWorkspaceIds } from '../../shared/workspace-sync'
 import type { ConversationEvent, ConversationSessionSummary } from '../../shared/conversation-runtime'
 import { conversationSessionWorking } from '../../shared/conversation/phase'
 import type { BranchPullRequest } from '../../shared/git/pull-request'
@@ -50,7 +51,7 @@ export type StudioSettlementDeps = {
   registry: {
     getRecords(): readonly WorkspaceRegistryRecord[]
     getRecord(workspaceId: string): WorkspaceRegistryRecord | null
-    getState(): Pick<WorkspaceSyncState, 'activeWorkspaceId' | 'workspaceWindows'>
+    getState(): Pick<WorkspaceSyncState, 'activeChat' | 'workspaceWindows' | 'chatViews'>
     subscribe(listener: () => void): () => void
   }
   conversations: {
@@ -133,13 +134,7 @@ export function createStudioSettlement(deps: StudioSettlementDeps) {
       const record = deps.registry.getRecord(workspaceId)
       return record && !environmentRouteOfRecord(record) ? record : null
     },
-    onScreen: () => {
-      const state = deps.registry.getState()
-      const ids = new Set<string>()
-      for (const id of [state.activeWorkspaceId, ...state.workspaceWindows.map((window) => window.activeWorkspaceId)])
-        if (id) ids.add(id)
-      return ids
-    },
+    onScreen: () => shownWorkspaceIds(deps.registry.getState()),
     live,
     pullRequests: pullRequestsOf,
     settings: () => deps.settings.get(),
@@ -199,15 +194,6 @@ export function createStudioSettlement(deps: StudioSettlementDeps) {
   }
 
   return {
-    /**
-     * Whether an agent in the workspace is at work, leaving out one stopped on
-     * the person's answer: what a window's Settle and Snooze are held to.
-     */
-    isBusy(workspaceId: string): boolean {
-      const record = deps.registry.getRecord(workspaceId)
-      return record ? live()(record).busy : false
-    },
-
     /** The windows' module run states, by workspace: a full reading that replaces the last. */
     setModuleRunStates(states: unknown): void {
       if (typeof states !== 'object' || states === null) return

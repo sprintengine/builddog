@@ -1,9 +1,4 @@
 import type {
-  WorkspaceLifecycleRequest,
-  WorkspaceLifecycleResult,
-  WorkspaceLifecycleSnapshot,
-} from '../../../shared/workspace-lifecycle'
-import type {
   WindowPlacement,
   WorkspaceFieldsPatch,
   WorkspaceSyncCommand,
@@ -11,7 +6,8 @@ import type {
   WorkspaceSyncEvent,
   WorkspaceSyncSnapshot,
 } from '../../../shared/workspace-sync'
-import { agentPatchForWire } from '../../../shared/workspace-sync'
+import { agentPatchForWire, type ChatViewPlacement } from '../../../shared/workspace-sync'
+import type { ChatView, ChatViewArrangement, ChatViewKey } from '../../../shared/chat-views'
 import type {
   AgentCli,
   AgentId,
@@ -45,15 +41,14 @@ const PRIMARY_WORKSPACE_WINDOW_ID: WorkspaceWindowId = 'primary'
 export type WorkspaceSyncClientApi = Pick<
   WorkspaceSyncApi,
   'workspaceSyncDispatch' | 'workspaceSyncGetSnapshot' | 'workspaceSyncGetEventsAfter' | 'onWorkspaceSyncEvent'
-> &
-  Partial<Pick<WorkspaceSyncApi, 'workspaceLifecycle'>>
+>
 
 // Local application of an active_changed event. `isCurrentWindow` is true only
 // for the renderer that owns `windowId`; remote windows update the targeted
 // window's record without claiming global active selection.
 export type WorkspaceActiveChangedApply = {
   windowId: WorkspaceWindowId
-  workspaceId: WorkspaceId | null
+  chat: ChatViewKey | null
   createdAt: number
   isCurrentWindow: boolean
 }
@@ -62,7 +57,7 @@ export type WorkspaceActiveChangedApply = {
 // only for the renderer that owns the destination window; only that renderer
 // adopts the moved workspace as its global active selection.
 export type WorkspaceMovedApply = {
-  workspaceId: WorkspaceId
+  chat: ChatViewKey
   fromWindowId: WorkspaceWindowId | null
   toWindowId: WorkspaceWindowId
   makeActive: boolean
@@ -76,7 +71,7 @@ export type WorkspaceMovedApply = {
 export type WorkspaceClosedApply = {
   windowId: WorkspaceWindowId
   fallbackWindowId: WorkspaceWindowId
-  movedWorkspaceIds: WorkspaceId[]
+  movedChats: ChatViewKey[]
   createdAt: number
 }
 
@@ -92,6 +87,8 @@ export type WorkspacePlacementApply = WindowPlacement & {
 // the target window claims the moved-in workspace as its global active.
 export type WorkspaceCreatedApply = {
   workspace: Workspace
+  /** The view of its chat the registry made; null for a copy no window holds. */
+  view: ChatView | null
   windowId: WorkspaceWindowId
   folderPath: string | null
   createdAt: number
@@ -121,8 +118,30 @@ type WorkspaceRenamedApply = {
 }
 
 type WorkspaceLayoutUpdatedApply = {
-  workspaceId: WorkspaceId
-  layoutModel: Workspace['layoutModel']
+  chat: ChatViewKey
+  layoutModel: ChatView['layoutModel']
+  editedAt: number
+}
+
+/** A route answered with its environment id: the views waiting on it take their address. */
+/** A route answered with its id, and what the registry made of its views (`chatViewPlacement`). */
+export type ChatViewsPlacedApply = ChatViewPlacement & { route: string; environmentId: string; createdAt: number }
+
+/** A machine was forgotten on purpose: its views go. */
+export type ChatViewsForgottenApply = { route: string; createdAt: number }
+
+/** A chat's view taken out of its window and the registry (`chat_view.closed`). */
+export type ChatViewClosedApply = { chat: ChatViewKey; createdAt: number }
+
+/** A chat opened in a window by the registry (`chat_view.opened`); `isCurrentWindow` when it is this one. */
+export type ChatViewOpenedApply = {
+  view: ChatView
+  windowId: WorkspaceWindowId
+  activate: boolean
+  /** The agent this window brings to the front when the view opens in it. */
+  revealAgent?: { agentId: string; name: string }
+  createdAt: number
+  isCurrentWindow: boolean
 }
 
 type WorkspaceFieldsUpdatedApply = {
@@ -140,6 +159,8 @@ type WorkspaceAgentUpdatedApply = {
 
 type WorkspaceRemovedApply = {
   workspaceId: WorkspaceId
+  /** The views that went with it, as the registry named them; absent from an event that predates them. */
+  droppedChats?: ChatViewKey[]
 }
 
 export type AgentTerminalLaunchStateApply = {
@@ -173,6 +194,10 @@ export type WorkspaceSyncClientDependencies = {
   applyWorkspaceFieldsUpdated: (apply: WorkspaceFieldsUpdatedApply) => void
   applyWorkspaceAgentUpdated: (apply: WorkspaceAgentUpdatedApply) => void
   applyWorkspaceRemoved: (apply: WorkspaceRemovedApply) => void
+  applyChatViewsPlaced: (apply: ChatViewsPlacedApply) => void
+  applyChatViewsForgotten: (apply: ChatViewsForgottenApply) => void
+  applyChatViewOpened: (apply: ChatViewOpenedApply) => void
+  applyChatViewClosed: (apply: ChatViewClosedApply) => void
   /**
    * Adopt main's full registry wholesale. Used to seed the mirror at start and
    * to recover from a sequence gap the bounded replay log can no longer bridge —
@@ -180,14 +205,12 @@ export type WorkspaceSyncClientDependencies = {
    */
   applyRegistrySnapshot: (snapshot: WorkspaceSyncSnapshot) => void
   logDiagnostic?: (diagnostic: WorkspaceSyncDiagnostic) => void
-  /** How long a gesture on a chat's rest waits for main's answer; `LIFECYCLE_ANSWER_MS` when absent. */
-  lifecycleAnswerMs?: number
   /**
    * This window's own record of a workspace, as it stands now: a new chat
    * whose create is sent again goes as the window holds it, with what was
    * done to it since. Absent, it goes as it was first proposed.
    */
-  currentWorkspace?: (workspaceId: WorkspaceId) => Workspace | null
+  currentWorkspace?: (workspaceId: WorkspaceId) => (Workspace & Partial<ChatViewArrangement>) | null
   /**
    * Where a new chat main never took is told: refused, or unanswered however
    * often it was sent. The window shows it; a chat is never dropped unseen.
@@ -206,11 +229,11 @@ export type WorkspaceCreateOutcome = { ok: true } | { ok: false; message: string
 export type WorkspaceSyncClient = {
   /** Subscribe to broadcasts and seed the sequence baseline. Returns cleanup. */
   start: () => () => void
-  /** Dispatch a user-initiated active workspace selection through main. */
-  dispatchSetActiveWorkspace: (windowId: WorkspaceWindowId, workspaceId: WorkspaceId) => Promise<void>
-  /** Dispatch an ownership transfer of a workspace to another window. */
-  dispatchMoveWorkspaceToWindow: (
-    workspaceId: WorkspaceId,
+  /** Dispatch a user-initiated active chat selection through main. */
+  dispatchSetActiveChat: (windowId: WorkspaceWindowId, chat: ChatViewKey) => Promise<void>
+  /** Dispatch an ownership transfer of a chat's view to another window. */
+  dispatchMoveChatToWindow: (
+    chat: ChatViewKey,
     fromWindowId: WorkspaceWindowId | null,
     toWindowId: WorkspaceWindowId,
     makeActive: boolean,
@@ -221,7 +244,7 @@ export type WorkspaceSyncClient = {
   dispatchUpdatePlacement: (placement: WindowPlacement & { windowId: WorkspaceWindowId }) => Promise<void>
   /** Dispatch a newly created workspace's window assignment. */
   dispatchCreateWorkspace: (
-    workspace: Workspace,
+    workspace: Workspace & Partial<ChatViewArrangement>,
     windowId: WorkspaceWindowId,
     folderPath: string | null,
     /** `activate: false`: it joins the window without coming to the front. */
@@ -240,10 +263,28 @@ export type WorkspaceSyncClient = {
     agentId: AgentId,
     update: Omit<AgentTerminalLaunchStateApply, 'workspaceId' | 'agentId'>,
   ) => Promise<void>
-  /** Ask main to rename a workspace; stamped at the gesture for last-write-wins. */
-  dispatchRenameWorkspace: (workspaceId: WorkspaceId, name: string, titleLocked?: boolean) => Promise<void>
-  /** Ask main to store a layout the window just computed (renderer-authored, main-persisted). */
-  dispatchUpdateWorkspaceLayout: (workspaceId: WorkspaceId, layoutModel: Workspace['layoutModel']) => Promise<void>
+  /** Ask main to store a layout the window just computed for a view (renderer-authored, main-persisted). */
+  dispatchUpdateChatLayout: (chat: ChatViewKey, layoutModel: ChatView['layoutModel']) => Promise<void>
+  /**
+   * A route first answered with its id while a view waits on it: ask main to
+   * place its waiting views at their addresses.
+   */
+  dispatchPlaceChatViews: (route: string, environmentId: string) => Promise<void>
+  /** A machine was forgotten on purpose (never a route leaving a list): its views go. */
+  dispatchForgetChatViews: (route: string) => Promise<void>
+  /**
+   * Open a chat in a window by its address (`chat_view.open`): the registry
+   * makes its view when there is none. Settles once the answer is applied here.
+   */
+  dispatchOpenChatView: (
+    chat: Pick<ChatView, 'chatId' | 'route' | 'environmentId'>,
+    windowId: WorkspaceWindowId,
+    activate: boolean,
+    /** Only Move to New Window says it: the registry makes that window. */
+    options?: { newWindow?: true; revealAgent?: { agentId: string; name: string } },
+  ) => Promise<void>
+  /** Take a chat's view out of its window (`chat_view.close`). */
+  dispatchCloseChatView: (chat: ChatViewKey) => Promise<void>
   /** Ask main to change user-editable record fields (folder, memory, archive, highlight). */
   dispatchUpdateWorkspaceFields: (workspaceId: WorkspaceId, patch: WorkspaceFieldsPatch) => Promise<void>
   /** Ask main to change one agent's durable config, or `null` to remove the agent. */
@@ -260,18 +301,9 @@ export type WorkspaceSyncClient = {
    * started before: a crash then never leaves a conversation no chat lists.
    */
   whenCreated: (workspaceId: WorkspaceId) => Promise<WorkspaceCreateOutcome>
-  /**
-   * Ask main to settle, un-settle, snooze or wake a chat on this window's
-   * reading of it. Never throws: a window with no main to ask is answered
-   * `unavailable`, and one whose main could not be reached `unreachable`.
-   */
-  dispatchLifecycleIntent: (request: WorkspaceLifecycleRequest) => Promise<WorkspaceLifecycleResult>
   /** Stop listeners and reset sequence/diagnostic state (used by tests). */
   reset: () => void
 }
-
-/** How long a gesture on a chat's rest waits for main's answer before it is asked again. */
-const LIFECYCLE_ANSWER_MS = 4_000
 
 // A change main may not have, sent again until it answers. Main answers a
 // change only once it is on disk (studio-workspace-sync.ts), so one with no
@@ -318,9 +350,21 @@ function answerWasLost(error: unknown): boolean {
   return typeof code !== 'string' || LOST_ANSWER_CODES.has(code)
 }
 
+/** Refusals that say this window named a view by a key it no longer holds as one view. */
+const VIEW_KEY_REFUSALS: ReadonlySet<string> = new Set([
+  'unknown_chat_view',
+  'ambiguous_chat_view',
+  'chat_not_in_window',
+])
+
 /** A refusal that says the change is there after all: a create main already has. */
 function landedBefore(command: WorkspaceSyncCommand, reason: string): boolean {
-  return command.type === 'workspace.created' && reason === 'workspace_already_exists'
+  if (command.type === 'workspace.created') return reason === 'workspace_already_exists'
+  // Nothing waited on the route, or nothing was of it: another window's
+  // place or forget already did it, and there is nothing to say.
+  if (command.type === 'chat_view.place') return reason === 'nothing_to_place'
+  if (command.type === 'chat_view.forget') return reason === 'nothing_to_forget'
+  return false
 }
 
 function storedCreates(value: unknown): Array<Extract<WorkspaceSyncCommand, { type: 'workspace.created' }>> {
@@ -332,36 +376,6 @@ function storedCreates(value: unknown): Array<Extract<WorkspaceSyncCommand, { ty
       (entry as { type?: unknown }).type === 'workspace.created' &&
       typeof (entry as { payload?: { workspace?: { id?: unknown } } }).payload?.workspace?.id === 'string',
   )
-}
-
-function withinMs<T>(answer: Promise<T>, ms: number): Promise<T> {
-  return new Promise<T>((resolve, reject) => {
-    const timer = setTimeout(() => reject(new Error(`no answer in ${ms} ms`)), ms)
-    answer.then(
-      (value) => {
-        clearTimeout(timer)
-        resolve(value)
-      },
-      (error: unknown) => {
-        clearTimeout(timer)
-        reject(error)
-      },
-    )
-  })
-}
-
-/** Whether a chat's rest as main has it is what the gesture asked for. */
-function intentStands(request: WorkspaceLifecycleRequest, rest: WorkspaceLifecycleSnapshot): boolean {
-  switch (request.intent.kind) {
-    case 'settle':
-      return rest.settledAt !== null && rest.settledOverride === 'settled'
-    case 'unsettle':
-      return rest.settledAt === null
-    case 'snooze':
-      return rest.snoozedUntil === request.intent.until
-    case 'wake':
-      return rest.snoozedUntil === null
-  }
 }
 
 export function createWorkspaceSyncClient(deps: WorkspaceSyncClientDependencies): WorkspaceSyncClient {
@@ -471,14 +485,14 @@ export function createWorkspaceSyncClient(deps: WorkspaceSyncClientDependencies)
       case 'workspace_window.active_changed':
         deps.applyActiveChanged({
           windowId: event.payload.windowId,
-          workspaceId: event.payload.workspaceId,
+          chat: event.payload.chat,
           createdAt,
           isCurrentWindow: event.payload.windowId === currentWindowId,
         })
         break
       case 'workspace.moved_to_window':
         deps.applyWorkspaceMoved({
-          workspaceId: event.payload.workspaceId,
+          chat: event.payload.chat,
           fromWindowId: event.payload.fromWindowId,
           toWindowId: event.payload.toWindowId,
           makeActive: event.payload.makeActive,
@@ -499,13 +513,14 @@ export function createWorkspaceSyncClient(deps: WorkspaceSyncClientDependencies)
         deps.applyWorkspaceClosed({
           windowId: event.payload.windowId,
           fallbackWindowId: event.payload.fallbackWindowId,
-          movedWorkspaceIds: event.payload.movedWorkspaceIds,
+          movedChats: event.payload.movedChats ?? [],
           createdAt,
         })
         break
       case 'workspace.created':
         deps.applyWorkspaceCreated({
           workspace: event.payload.workspace,
+          view: event.payload.view ?? null,
           windowId: event.payload.windowId,
           folderPath: event.payload.insert.folderPath,
           createdAt,
@@ -528,8 +543,9 @@ export function createWorkspaceSyncClient(deps: WorkspaceSyncClientDependencies)
         break
       case 'workspace.layout_updated':
         deps.applyWorkspaceLayoutUpdated({
-          workspaceId: event.payload.workspaceId,
+          chat: event.payload.chat,
           layoutModel: event.payload.layoutModel,
+          editedAt: event.payload.editedAt,
         })
         break
       case 'workspace.fields_updated':
@@ -547,7 +563,36 @@ export function createWorkspaceSyncClient(deps: WorkspaceSyncClientDependencies)
         })
         break
       case 'workspace.removed':
-        deps.applyWorkspaceRemoved({ workspaceId: event.payload.workspaceId })
+        deps.applyWorkspaceRemoved({
+          workspaceId: event.payload.workspaceId,
+          // Absent from an event that predates it: the window then drops what it can tell itself.
+          droppedChats: event.payload.droppedChats,
+        })
+        break
+      case 'chat_view.placed':
+        deps.applyChatViewsPlaced({
+          route: event.payload.route,
+          environmentId: event.payload.environmentId,
+          becomes: event.payload.becomes,
+          views: event.payload.views,
+          createdAt,
+        })
+        break
+      case 'chat_view.forgotten':
+        deps.applyChatViewsForgotten({ route: event.payload.route, createdAt })
+        break
+      case 'chat_view.opened':
+        deps.applyChatViewOpened({
+          view: event.payload.view,
+          windowId: event.payload.windowId,
+          activate: event.payload.activate,
+          ...(event.payload.revealAgent ? { revealAgent: event.payload.revealAgent } : {}),
+          createdAt,
+          isCurrentWindow: event.payload.windowId === currentWindowId,
+        })
+        break
+      case 'chat_view.closed':
+        deps.applyChatViewClosed({ chat: event.payload.chat, createdAt })
         break
     }
     lastAppliedSequence = event.sequence
@@ -799,11 +844,14 @@ export function createWorkspaceSyncClient(deps: WorkspaceSyncClientDependencies)
       return
     }
     if (!result.ok) {
-      if (entry && landedBefore(command, result.reason)) {
-        settle(entry, { ok: true })
+      if (landedBefore(command, result.reason)) {
+        if (entry) settle(entry, { ok: true })
         return
       }
       if (entry) settle(entry, { ok: false, message: result.message })
+      // A view key the registry could not place among this window's views: this
+      // window is behind on its views, and reads them again.
+      if (VIEW_KEY_REFUSALS.has(result.reason)) void resync()
       log({
         phase: 'dispatch',
         reason: result.reason,
@@ -815,18 +863,18 @@ export function createWorkspaceSyncClient(deps: WorkspaceSyncClientDependencies)
     await enqueueEvent(result.event)
   }
 
-  const dispatchSetActiveWorkspace = (windowId: WorkspaceWindowId, workspaceId: WorkspaceId): Promise<void> =>
-    dispatchCommand({ type: 'workspace_window.set_active', payload: { windowId, workspaceId } })
+  const dispatchSetActiveChat = (windowId: WorkspaceWindowId, chat: ChatViewKey): Promise<void> =>
+    dispatchCommand({ type: 'workspace_window.set_active', payload: { windowId, chat } })
 
-  const dispatchMoveWorkspaceToWindow = (
-    workspaceId: WorkspaceId,
+  const dispatchMoveChatToWindow = (
+    chat: ChatViewKey,
     fromWindowId: WorkspaceWindowId | null,
     toWindowId: WorkspaceWindowId,
     makeActive: boolean,
   ): Promise<void> =>
     dispatchCommand({
       type: 'workspace.move_to_window',
-      payload: { workspaceId, fromWindowId, toWindowId, makeActive },
+      payload: { chat, fromWindowId, toWindowId, makeActive },
     })
 
   const dispatchCloseWorkspaceWindow = (
@@ -838,7 +886,7 @@ export function createWorkspaceSyncClient(deps: WorkspaceSyncClientDependencies)
     dispatchCommand({ type: 'workspace_window.update_placement', payload: placement })
 
   const dispatchCreateWorkspace = (
-    workspace: Workspace,
+    workspace: Workspace & Partial<ChatViewArrangement>,
     windowId: WorkspaceWindowId,
     folderPath: string | null,
     options: { activate?: false } = {},
@@ -874,23 +922,37 @@ export function createWorkspaceSyncClient(deps: WorkspaceSyncClientDependencies)
       payload: { workspaceId, agentId, ...update },
     })
 
-  // `editedAt` is stamped HERE, at the user gesture, not on arrival in main:
-  // a stamp assigned on arrival would make last-write-wins ordering depend on
-  // IPC latency, which is the bug the rule exists to prevent.
-  const dispatchRenameWorkspace = (workspaceId: WorkspaceId, name: string, titleLocked?: boolean): Promise<void> =>
-    dispatchCommand({
-      type: 'workspace.rename',
-      payload: { workspaceId, name, ...(titleLocked !== undefined ? { titleLocked } : {}), editedAt: Date.now() },
-    })
-
-  const dispatchUpdateWorkspaceLayout = (
-    workspaceId: WorkspaceId,
-    layoutModel: Workspace['layoutModel'],
-  ): Promise<void> =>
+  const dispatchUpdateChatLayout = (chat: ChatViewKey, layoutModel: ChatView['layoutModel']): Promise<void> =>
     dispatchCommand({
       type: 'workspace.update_layout',
-      payload: { workspaceId, layoutModel, editedAt: Date.now() },
+      payload: { chat, layoutModel, editedAt: Date.now() },
     })
+
+  const dispatchPlaceChatViews = (route: string, environmentId: string): Promise<void> =>
+    dispatchCommand({ type: 'chat_view.place', payload: { route, environmentId } })
+
+  const dispatchOpenChatView = (
+    chat: Pick<ChatView, 'chatId' | 'route' | 'environmentId'>,
+    windowId: WorkspaceWindowId,
+    activate: boolean,
+    options: { newWindow?: true; revealAgent?: { agentId: string; name: string } } = {},
+  ): Promise<void> =>
+    dispatchCommand({
+      type: 'chat_view.open',
+      payload: {
+        chat,
+        windowId,
+        activate,
+        ...(options.newWindow ? { newWindow: true as const } : {}),
+        ...(options.revealAgent ? { revealAgent: options.revealAgent } : {}),
+      },
+    })
+
+  const dispatchCloseChatView = (chat: ChatViewKey): Promise<void> =>
+    dispatchCommand({ type: 'chat_view.close', payload: { chat } })
+
+  const dispatchForgetChatViews = (route: string): Promise<void> =>
+    dispatchCommand({ type: 'chat_view.forget', payload: { route } })
 
   const dispatchUpdateWorkspaceFields = (workspaceId: WorkspaceId, patch: WorkspaceFieldsPatch): Promise<void> =>
     dispatchCommand({
@@ -931,62 +993,6 @@ export function createWorkspaceSyncClient(deps: WorkspaceSyncClientDependencies)
     })
   }
 
-  // A row-menu gesture on a chat's rest. The store has applied it already, as
-  // it does every hand edit; main decides it on the reading it was made on,
-  // and a refusal comes back with the chat as main has it, for the store to
-  // put the row back. The accepted change reaches every window, this one
-  // included, as a sync event.
-  //
-  // A call that throws reached nobody (out of process, the server may be
-  // restarting under the window), and one with no answer within
-  // `LIFECYCLE_ANSWER_MS` is taken as one that did: it is asked once more, and
-  // then answered `unreachable`, which is a no, never `unavailable`, which is
-  // a window with no main to ask at all. Without the limit, a call that never
-  // answers would hold every later gesture on the chat behind it.
-  //
-  // The second ask carries the first's reading, so if the first did land and
-  // only its answer was lost, main calls the second stale. A stale answer
-  // whose chat already stands as the gesture asked is that lost yes.
-  const dispatchLifecycleIntent = async (request: WorkspaceLifecycleRequest): Promise<WorkspaceLifecycleResult> => {
-    const api = deps.getApi()
-    if (!api?.workspaceLifecycle) {
-      log({
-        phase: 'dispatch',
-        reason: 'api_unavailable',
-        message: copy.store.workspaceSyncClient.workspaceSyncAPIIsUnavailable4(request.intent.kind),
-      })
-      return { ok: false, code: 'unavailable', message: copy.store.workspaceSyncClient.thisWindowHasNoMain }
-    }
-    const answerMs = deps.lifecycleAnswerMs ?? LIFECYCLE_ANSWER_MS
-    let lastError: unknown = null
-    for (let attempt = 0; attempt < 2; attempt += 1) {
-      try {
-        const result = await withinMs(api.workspaceLifecycle(request), answerMs)
-        if (!result.ok && attempt > 0 && result.code === 'stale' && result.current)
-          if (intentStands(request, result.current))
-            return { ok: true, workspaceId: request.workspaceId, committed: result.current }
-        if (!result.ok)
-          log({
-            phase: 'dispatch',
-            reason: result.code,
-            message: copy.store.workspaceSyncClient.mainRefusedA(request.intent.kind, result.code, result.message),
-          })
-        return result
-      } catch (error) {
-        lastError = error
-      }
-    }
-    log({
-      phase: 'dispatch',
-      reason: 'dispatch_threw',
-      message: copy.store.workspaceSyncClient.aGotNoAnswer(
-        request.intent.kind,
-        lastError instanceof Error ? lastError.message : copy.store.workspaceSyncClient.unknownError,
-      ),
-    })
-    return { ok: false, code: 'unreachable', message: copy.store.workspaceSyncClient.couldnTReachStudioTry }
-  }
-
   const reset = (): void => {
     stop()
     lastAppliedSequence = 0
@@ -998,20 +1004,22 @@ export function createWorkspaceSyncClient(deps: WorkspaceSyncClientDependencies)
 
   return {
     start,
-    dispatchSetActiveWorkspace,
-    dispatchMoveWorkspaceToWindow,
+    dispatchSetActiveChat,
+    dispatchMoveChatToWindow,
     dispatchCloseWorkspaceWindow,
     dispatchUpdatePlacement,
     dispatchCreateWorkspace,
     dispatchAssignTerminalSession,
     dispatchUpdateTerminalLaunchState,
-    dispatchRenameWorkspace,
-    dispatchUpdateWorkspaceLayout,
+    dispatchUpdateChatLayout,
+    dispatchPlaceChatViews,
+    dispatchForgetChatViews,
+    dispatchOpenChatView,
+    dispatchCloseChatView,
     dispatchUpdateWorkspaceFields,
     dispatchUpdateWorkspaceAgent,
     dispatchRemoveWorkspace,
     whenCreated,
-    dispatchLifecycleIntent,
     reset,
   }
 }
@@ -1049,8 +1057,12 @@ export type WorkspaceSyncEventHandlers = {
   applyWorkspaceFieldsUpdated: (apply: WorkspaceFieldsUpdatedApply) => void
   applyWorkspaceAgentUpdated: (apply: WorkspaceAgentUpdatedApply) => void
   applyWorkspaceRemoved: (apply: WorkspaceRemovedApply) => void
+  applyChatViewsPlaced: (apply: ChatViewsPlacedApply) => void
+  applyChatViewsForgotten: (apply: ChatViewsForgottenApply) => void
+  applyChatViewOpened: (apply: ChatViewOpenedApply) => void
+  applyChatViewClosed: (apply: ChatViewClosedApply) => void
   applyRegistrySnapshot: (snapshot: WorkspaceSyncSnapshot) => void
-  currentWorkspace?: (workspaceId: WorkspaceId) => Workspace | null
+  currentWorkspace?: (workspaceId: WorkspaceId) => (Workspace & Partial<ChatViewArrangement>) | null
   reportUnsavedWorkspace?: (workspace: Workspace, message: string) => void
 }
 
@@ -1091,6 +1103,10 @@ export const workspaceSyncClient = createWorkspaceSyncClient({
   applyWorkspaceFieldsUpdated: (apply) => configuredHandlers?.applyWorkspaceFieldsUpdated(apply),
   applyWorkspaceAgentUpdated: (apply) => configuredHandlers?.applyWorkspaceAgentUpdated(apply),
   applyWorkspaceRemoved: (apply) => configuredHandlers?.applyWorkspaceRemoved(apply),
+  applyChatViewsPlaced: (apply) => configuredHandlers?.applyChatViewsPlaced(apply),
+  applyChatViewsForgotten: (apply) => configuredHandlers?.applyChatViewsForgotten(apply),
+  applyChatViewOpened: (apply) => configuredHandlers?.applyChatViewOpened(apply),
+  applyChatViewClosed: (apply) => configuredHandlers?.applyChatViewClosed(apply),
   applyRegistrySnapshot: (snapshot) => configuredHandlers?.applyRegistrySnapshot(snapshot),
   currentWorkspace: (workspaceId) => configuredHandlers?.currentWorkspace?.(workspaceId) ?? null,
   reportUnsavedWorkspace: (workspace, message) => configuredHandlers?.reportUnsavedWorkspace?.(workspace, message),

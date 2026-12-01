@@ -131,7 +131,9 @@ export function noteLaunchedAgentArrived(workspaceId: string, agentId: string): 
  */
 export function unrevealedLaunchedAgents(input: {
   sessions: ReadonlyArray<TerminalSessionSnapshot>
-  workspaces: ReadonlyArray<Pick<Workspace, 'id' | 'agents' | 'layoutModel'>>
+  workspaces: ReadonlyArray<Pick<Workspace, 'id' | 'agents'>>
+  /** The layout of the view of a record's chat (`chatViewOfWorkspace`); undefined with no view. */
+  layoutOf: (workspaceId: WorkspaceId) => unknown
 }): Array<{ workspaceId: WorkspaceId; agentId: string; name: string }> {
   if (arrivedAgents.size === 0) return []
   const revealed: Array<{ workspaceId: WorkspaceId; agentId: string; name: string }> = []
@@ -146,7 +148,7 @@ export function unrevealedLaunchedAgents(input: {
     if (!workspace || !agent) continue
     // Considered once: whether or not it needs a tab, it is no longer news.
     arrivedAgents.delete(key)
-    if (layoutHasAgentTab(workspace.layoutModel, record.agentId)) continue
+    if (layoutHasAgentTab(input.layoutOf(workspace.id), record.agentId)) continue
     revealed.push({ workspaceId: workspace.id, agentId: record.agentId, name: agent.name || record.name })
   }
   return revealed

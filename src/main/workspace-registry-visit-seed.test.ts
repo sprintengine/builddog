@@ -7,6 +7,7 @@ import { savedRegistry, seedRegistry, testDatabaseAt } from '../../tests/studio-
 import { createWorkspaceRegistryStore } from './workspace-registry-store'
 import { createWorkspaceRegistryService } from './workspace-registry-service'
 import { createWorkspaceSyncService } from './workspace-sync-service'
+import { testChatViewAddressing } from '../shared/chat-views.test-helper'
 
 // The visit clock's first load: everything from before the build that keeps
 // it counts as seen, once, and a chat made since never does by default.
@@ -14,7 +15,12 @@ import { createWorkspaceSyncService } from './workspace-sync-service'
 function boot(dir: string, now: number) {
   const store = createWorkspaceRegistryStore({ database: testDatabaseAt(dir) })
   let ids = 0
-  const registry = createWorkspaceRegistryService({ store, now: () => now, newWorkspaceId: () => `ws-${++ids}` })
+  const registry = createWorkspaceRegistryService({
+    addressing: testChatViewAddressing(),
+    store,
+    now: () => now,
+    newWorkspaceId: () => `ws-${++ids}`,
+  })
   const sync = createWorkspaceSyncService({ registry, now: () => now })
   return { store, registry, sync }
 }

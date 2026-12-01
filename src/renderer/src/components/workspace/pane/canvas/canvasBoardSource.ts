@@ -1,3 +1,5 @@
+import { useMemo } from 'react'
+
 import { isRecord } from '../../../../../../shared/records'
 import {
   PAIRED_CANVAS_LINK,
@@ -8,7 +10,7 @@ import {
   windowPairedCanvas,
 } from '../../../../studio/pairedCanvas'
 import { createEnvironmentChat } from '../../../../studio/environmentDiscovery'
-import { environmentStudioAvailable, pairedTarget } from '../../../../studio/environmentStudio'
+import { environmentStudioAvailable, pairedConnectionOf, pairedTarget } from '../../../../studio/environmentStudio'
 import { canvasContinuePrompt, parseCanvasBoardId } from '../../../../../../shared/canvas/paths'
 import type {
   CanvasBoardRef,
@@ -23,12 +25,9 @@ import type {
   CanvasScenePush,
 } from '../../../../../../shared/canvas/types'
 import { canvasFail, canvasOk } from '../../../../../../shared/canvas/types'
-import { SOLO_CHAT_TEMPLATE_ID } from '../../../../../../shared/layouts/templates'
-import { meshConversationSessionId } from '../../../../../../shared/tailnet-mesh'
-import { LAYOUT_TEMPLATES } from '../../../../layouts/templates'
 import { useWorkspaceStore } from '../../../../store/workspaceStore'
-import type { Workspace } from '../../../../../../shared/workspace'
-import { remoteOriginChatWorkspaceId } from '../../remoteBand/remoteSessionsModel'
+import { getCurrentWorkspaceWindowIdForSlice } from '../../../../store/slices/workspacesSlice'
+import { usePaneChat, type PaneChat } from '../../../panels/agentChat/paneChat'
 import { copy as appCopy } from '../../../../../../shared/copy'
 
 // Where a Canvas tab's boards are, behind the one list the picker asks.
@@ -61,16 +60,21 @@ export type CanvasPickerBoard = Omit<CanvasBoardSummary, 'id'> & {
 
 export type CanvasBoardList = { boards: CanvasPickerBoard[]; note: string | null }
 
-/** Whose boards a workspace's Canvas tab shows. */
-export function canvasBoardSourceOf(workspace: Pick<Workspace, 'remoteOrigin'> | null | undefined): CanvasBoardSource {
-  const origin = workspace?.remoteOrigin
-  if (!origin) return { kind: 'here' }
-  return {
-    kind: 'paired',
-    connectionId: origin.connectionId,
-    machineName: origin.machineName,
-    remoteWorkspaceId: remoteOriginChatWorkspaceId(origin),
-  }
+/**
+ * Whose boards a chat's Canvas tab shows, by the chat's address: a paired
+ * desktop's chat's are that desktop's (`canvas-boards` on its Studio); every
+ * other chat's are this window's canvas service's.
+ */
+export function canvasBoardSourceOf(chat: Pick<PaneChat, 'environment' | 'chatId'> | null): CanvasBoardSource {
+  const connectionId = pairedConnectionOf(chat?.environment?.route ?? null)
+  if (!chat?.environment || !connectionId) return { kind: 'here' }
+  return { kind: 'paired', connectionId, machineName: chat.environment.name, remoteWorkspaceId: chat.chatId }
+}
+
+/** The board source of the chat a pane belongs to; stable while it names the same chat. */
+export function usePaneCanvasSource(workspaceId: string): CanvasBoardSource {
+  const chat = usePaneChat(workspaceId)
+  return useMemo(() => canvasBoardSourceOf(chat), [chat])
 }
 
 async function listPaired(
@@ -302,7 +306,6 @@ function showBoardInChat(workspaceId: string, board: Pick<CanvasPickerBoard, 'pa
 
 async function continuePaired(
   source: Extract<CanvasBoardSource, { kind: 'paired' }>,
-  workspaceId: string,
   board: CanvasPickerBoard,
 ): Promise<CanvasResult<void>> {
   const created = await createEnvironmentChat(
@@ -313,40 +316,16 @@ async function continuePaired(
     },
   )
   if (!created.ok) return canvasFail('forbidden', created.message)
-  const store = useWorkspaceStore.getState()
-  const origin = store.workspaces.find((candidate) => candidate.id === workspaceId)?.remoteOrigin
-  const template = LAYOUT_TEMPLATES.find((candidate) => candidate.id === SOLO_CHAT_TEMPLATE_ID)
-  // Made all the same, and listed with that machine's chats.
-  if (!origin || !template) {
-    return canvasFail('forbidden', `The chat started on ${source.machineName}, but no pane could open for it here.`)
-  }
-  const chat = store.addWorkspace(template, {
-    name: created.title,
-    folderPath: null,
-    remoteOrigin: {
-      ...origin,
-      // The chat that was created, as a New chat's pane is: settle, visit and
-      // bring-back ask about this id.
-      workspaceId: created.workspaceId,
-      workspaceName: board.project ?? origin.workspaceName,
-      // The project it starts in may not be this chat's, and only that machine
-      // has its folder; the row reads its branch from what the machine lists.
-      ...(board.workspaceId && board.workspaceId !== source.remoteWorkspaceId
-        ? { workspaceRoot: null, repository: null, checkout: null }
-        : {}),
-      sessionId: meshConversationSessionId(created.workspaceId, created.agentId),
-    },
-    seedAgent: {
-      tabName: created.title,
-      meshConversation: {
-        connectionId: source.connectionId,
-        machineName: source.machineName,
-        remoteWorkspaceId: created.workspaceId,
-        remoteAgentId: created.agentId,
-        title: created.title,
-      },
-    },
+  // The chat is that machine's: opened here by its address, in this window.
+  const chat = await useWorkspaceStore.getState().openChatInWindow(getCurrentWorkspaceWindowIdForSlice(), {
+    chatId: created.workspaceId,
+    route: pairedTarget({ id: source.connectionId, machineName: source.machineName }).route,
+    environmentId: null,
   })
+  // Made all the same, and listed with that machine's chats.
+  if (!chat) {
+    return canvasFail('forbidden', `The chat started on ${source.machineName}, but it did not open here.`)
+  }
   showBoardInChat(chat, board)
   return canvasOk(undefined)
 }
@@ -362,7 +341,7 @@ export async function continueBoardInNewChat(
   board: CanvasPickerBoard,
 ): Promise<CanvasResult<void>> {
   try {
-    if (source.kind === 'paired') return await continuePaired(source, workspaceId, board)
+    if (source.kind === 'paired') return await continuePaired(source, board)
     if (!board.id) return canvasFail('forbidden', 'This board has no id a chat could name it by.')
     const started = await window.api.canvasContinueInNewChat({
       workspaceId,

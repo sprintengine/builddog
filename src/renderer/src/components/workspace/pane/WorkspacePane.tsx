@@ -4,6 +4,7 @@ import { getRendererHost, onThirdPartyRendererModulesLoaded, selectModuleEnabled
 import { paneShowsMenu } from '../../../store/slices/workspacePaneSlice'
 import { useNarrowViewport } from '../../../hooks/useNarrowViewport'
 import { useWorkspaceStore } from '../../../store/workspaceStore'
+import { chatViewOfWorkspace } from '../../../store/windowChatViews'
 import type { WorkspacePaneTab, WorkspacePaneTabKind } from '../../../../../shared/workspace'
 import {
   ContextMenu,
@@ -114,7 +115,7 @@ type WorkspacePaneProps = {
 }
 
 export default function WorkspacePane({ workspaceId, active }: WorkspacePaneProps) {
-  const paneState = useWorkspaceStore((s) => s.workspaces.find((w) => w.id === workspaceId)?.paneState)
+  const paneState = useWorkspaceStore((s) => chatViewOfWorkspace(s, workspaceId)?.paneState)
   const moduleOverrides = useWorkspaceStore((s) => s.appSettings.modules)
   const maximised = useWorkspaceStore((s) => s.workspacePaneMaximised)
   // Floating over a narrow window the column sits below the band, as it does

@@ -20,12 +20,21 @@ import { CLIENT_TOOLSETS_FILENAME, readClientToolsetsFile } from '../tools/clien
 import { EMBEDS_FILENAME, readEmbedsFile } from '../web/embeds'
 import { readWebSessionsFile, WEB_SESSIONS_FILENAME } from '../web/web-sessions'
 import type { RecordTableName } from './record-table'
-import { readWorkspaceRegistryFile, WORKSPACE_REGISTRY_FILE_NAME } from '../../main/workspace-registry-store'
+import { WORKSPACE_REGISTRY_FILE_NAME } from '../../main/workspace-registry-store'
+import { isRetiredWorkspaceMode } from '../../shared/workspace-mode'
 import { SCHEDULED_AGENTS_FILE, scheduledAgentsFileReads } from '../../main/scheduled-agents/store'
 import { SCHEDULED_MESSAGES_FILE, scheduledMessagesFileReads } from '../../main/scheduled-messages/scheduled-messages'
 import { USAGE_LIMIT_RESUMES_FILE, usageLimitResumesFileReads } from '../../main/usage-limits/resume'
 import { CONVERSATION_OUTBOX_FILENAME_FOR_IMPORT, readConversationOutboxFile } from '../../main/conversation-outbox'
 import type { DataFormatStep } from '../environment/data-format'
+import { readWorktreeBranchesFile, WORKTREE_BRANCHES_FILE } from '../../main/worktree-branch-ledger'
+import { ADOPTIONS_LEDGER_FILE, readAdoptionsLedgerFile } from '../environment/environment-adoption'
+import { parsePoolRecord, POOL_DIR_NAME, POOL_RECORD_FILE_PATTERN } from '../../main/worktree-pool/pool-store'
+import {
+  legacyPullRequestRows,
+  PULL_REQUEST_RECORD_FILE,
+  pullRequestRecordFileRows,
+} from '../pull-requests/pull-request-record'
 import { prepareStudioDatabase, STUDIO_DATABASE_FILENAME } from './database'
 import type { SyncConnection } from './sqlite'
 
@@ -338,6 +347,74 @@ export const CHAT_HISTORY_STEP: DataFormatStep = {
 }
 
 /**
+ * The registry `workspace-registry.json` holds, rows and head apart, as
+ * format 5 brought it in: a window listed record ids and each record carried
+ * its own layout (format 9 moves that to views, `chat-views-step.ts`). Frozen
+ * here, apart from the running registry's parser, which reads only what
+ * format 9 writes. A record that does not read (or of a retired mode, left
+ * out quietly, as a load left it out) is not brought in; the malformed ones
+ * are counted in `skipped`. Null when the file does not read.
+ */
+export function readFormat5RegistryFile(
+  raw: string,
+): { head: string; records: Array<{ id: string; body: string }>; skipped: number } | null {
+  let parsed: unknown
+  try {
+    parsed = JSON.parse(raw)
+  } catch {
+    return null
+  }
+  const isObject = (value: unknown): value is Record<string, unknown> =>
+    typeof value === 'object' && value !== null && !Array.isArray(value)
+  if (!isObject(parsed) || parsed.schemaVersion !== 1) return null
+  const { revision, workspaces } = parsed
+  if (typeof revision !== 'number' || !Number.isInteger(revision) || revision < 0 || !Array.isArray(workspaces))
+    return null
+  const records: Array<{ id: string; body: string }> = []
+  const retired = new Set<string>()
+  let skipped = 0
+  for (const candidate of workspaces) {
+    if (isObject(candidate) && typeof candidate.id === 'string' && isRetiredWorkspaceMode(candidate.mode)) {
+      retired.add(candidate.id)
+      continue
+    }
+    const reads =
+      isObject(candidate) &&
+      typeof candidate.id === 'string' &&
+      candidate.id.trim() !== '' &&
+      typeof candidate.name === 'string' &&
+      typeof candidate.mode === 'string' &&
+      candidate.mode !== '' &&
+      typeof candidate.templateId === 'string' &&
+      candidate.templateId !== '' &&
+      isObject(candidate.layoutModel) &&
+      isObject(candidate.agents) &&
+      (candidate.folderPath === null || typeof candidate.folderPath === 'string')
+    if (!reads) {
+      skipped += 1
+      continue
+    }
+    records.push({ id: candidate.id as string, body: JSON.stringify(candidate) })
+  }
+  const listed = (value: unknown) => (typeof value === 'string' && !retired.has(value) ? value : null)
+  const { workspaces: _records, ...head } = parsed
+  const windows = Array.isArray(head.workspaceWindows) ? head.workspaceWindows.filter(isObject) : []
+  return {
+    head: JSON.stringify({
+      ...head,
+      workspaceWindows: windows.map((window) => ({
+        ...window,
+        workspaceIds: Array.isArray(window.workspaceIds) ? window.workspaceIds.filter((id) => listed(id) !== null) : [],
+        activeWorkspaceId: listed(window.activeWorkspaceId),
+      })),
+      activeWorkspaceId: listed(head.activeWorkspaceId),
+    }),
+    records,
+    skipped,
+  }
+}
+
+/**
  * Format 5: the chat records (the workspace registry, a row each) and the
  * stores kept whole as one record (schedules with their runs, scheduled
  * messages, usage-limit resumes). A whole-store file is brought in as it was
@@ -348,7 +425,7 @@ export function importChatRecords(connection: SyncConnection, dataDir: string): 
   const imports = [
     importFile(connection, dataDir, WORKSPACE_REGISTRY_FILE_NAME, (text) => {
       if (text === null) return { records: 0, skipped: 0 }
-      const registry = readWorkspaceRegistryFile(text)
+      const registry = readFormat5RegistryFile(text)
       if (!registry) return { records: 0, skipped: 1 }
       connection.run('INSERT OR IGNORE INTO chat_registry (id, body) VALUES (1, ?)', [registry.head])
       let records = 0
@@ -389,6 +466,140 @@ export const CHAT_RECORDS_STEP: DataFormatStep = {
     const connection = prepareStudioDatabase(join(dataDir, STUDIO_DATABASE_FILENAME))
     try {
       reportSkipped(importChatRecords(connection, dataDir))
+    } finally {
+      connection.close()
+    }
+  },
+}
+
+/**
+ * Format 6: the pull request record, a row per pull request. From
+ * `pull-requests/opened.json` as its store read it; with none, from the
+ * per-repository files the rule before it wrote (only the rows a chat's
+ * capture filed), which that store used to read once and delete. Both are
+ * left as they were.
+ */
+export function importPullRequestRecords(connection: SyncConnection, dataDir: string): FileImport[] {
+  const imported = importFile(connection, dataDir, PULL_REQUEST_RECORD_FILE, (text) => {
+    const read = text === null ? legacyPullRequestRows(dataDir) : pullRequestRecordFileRows(text)
+    if (!read) return { records: 0, skipped: 1 }
+    let records = 0
+    for (const [position, row] of read.rows.entries())
+      records += connection.run('INSERT OR IGNORE INTO pull_requests (id, position, body) VALUES (?, ?, ?)', [
+        row.id,
+        position,
+        row.body,
+      ]).changes
+    return { records, skipped: read.skipped }
+  })
+  return imported ? [imported] : []
+}
+
+/** The format step that moves the pull request record: format 5 to 6. */
+export const PULL_REQUEST_RECORD_STEP: DataFormatStep = {
+  to: 6,
+  files: [],
+  database: true,
+  run(dataDir) {
+    const connection = prepareStudioDatabase(join(dataDir, STUDIO_DATABASE_FILENAME))
+    try {
+      reportSkipped(importPullRequestRecords(connection, dataDir))
+    } finally {
+      connection.close()
+    }
+  },
+}
+
+/**
+ * Format 7: the worktree records. The branches Studio made for worktrees,
+ * each repository's in the order they were recorded and the repositories in
+ * the order they were last recorded in, and each pool's record from its
+ * `worktree-pool/pool-<id>.json`, each file its own import. A pool file that
+ * does not read is skipped and left as it was; its pool's slots are adopted
+ * as held on next use, as an unreadable record's were.
+ */
+export function importWorktreeRecords(connection: SyncConnection, dataDir: string): FileImport[] {
+  const imports = [
+    importFile(connection, dataDir, WORKTREE_BRANCHES_FILE, (text) => {
+      if (text === null) return { records: 0, skipped: 0 }
+      const repos = readWorktreeBranchesFile(text)
+      if (!repos) return { records: 0, skipped: 1 }
+      let records = 0
+      for (const { repo, branches } of repos)
+        for (const branch of branches)
+          records += connection.run('INSERT OR IGNORE INTO worktree_branches (repo, branch) VALUES (?, ?)', [
+            repo,
+            branch,
+          ]).changes
+      return { records, skipped: 0 }
+    }),
+  ]
+  let names: string[] = []
+  try {
+    names = readdirSync(join(dataDir, POOL_DIR_NAME)).sort()
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error
+  }
+  for (const name of names) {
+    const poolId = POOL_RECORD_FILE_PATTERN.exec(name)?.[1]
+    if (!poolId) continue
+    imports.push(
+      importFile(connection, dataDir, `${POOL_DIR_NAME}/${name}`, (text) => {
+        if (text === null) return { records: 0, skipped: 0 }
+        const record = parsePoolRecord(text)
+        if (!record || record.poolId !== poolId) return { records: 0, skipped: 1 }
+        connection.run('INSERT OR IGNORE INTO pool_records (pool_id, body) VALUES (?, ?)', [poolId, text])
+        return { records: 1, skipped: 0 }
+      }),
+    )
+  }
+  return imports.filter((entry): entry is FileImport => entry !== null)
+}
+
+/** The format step that moves the worktree records: format 6 to 7. */
+export const WORKTREE_RECORDS_STEP: DataFormatStep = {
+  to: 7,
+  files: [],
+  database: true,
+  run(dataDir) {
+    const connection = prepareStudioDatabase(join(dataDir, STUDIO_DATABASE_FILENAME))
+    try {
+      reportSkipped(importWorktreeRecords(connection, dataDir))
+    } finally {
+      connection.close()
+    }
+  },
+}
+
+/**
+ * Format 8: what a hand-over kept here under which digest
+ * (`environment-adoptions.json`), a row per record, pending marks included.
+ */
+export function importAdoptions(connection: SyncConnection, dataDir: string): FileImport[] {
+  const imported = importFile(connection, dataDir, ADOPTIONS_LEDGER_FILE, (text) => {
+    if (text === null) return { records: 0, skipped: 0 }
+    const entries = readAdoptionsLedgerFile(text)
+    if (!entries) return { records: 0, skipped: 1 }
+    let records = 0
+    for (const { key, entry } of entries)
+      records += connection.run(
+        'INSERT OR IGNORE INTO adoptions (key, digest, migration_id, at, pending) VALUES (?, ?, ?, ?, ?)',
+        [key, entry.digest, entry.migrationId, entry.at, entry.pending ? 1 : 0],
+      ).changes
+    return { records, skipped: 0 }
+  })
+  return imported ? [imported] : []
+}
+
+/** The format step that moves the hand-over's adoption ledger: format 7 to 8. */
+export const ADOPTIONS_STEP: DataFormatStep = {
+  to: 8,
+  files: [],
+  database: true,
+  run(dataDir) {
+    const connection = prepareStudioDatabase(join(dataDir, STUDIO_DATABASE_FILENAME))
+    try {
+      reportSkipped(importAdoptions(connection, dataDir))
     } finally {
       connection.close()
     }

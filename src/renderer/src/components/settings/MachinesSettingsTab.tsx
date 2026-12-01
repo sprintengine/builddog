@@ -183,7 +183,11 @@ export function MachinesSettingsTab({
             })
             const isOpen = expanded === key
             const act = (): void => {
-              if (status.action === 'retry') void retryEnvironment(entry)
+              // An SSH machine's Sign in is the person's own connect: ssh may
+              // then ask them (a new host key, a password) in Studio's dialogs,
+              // which a background try never does.
+              if (status.action === 'retry' || (best.kind === 'ssh' && status.kind === 'signed-out'))
+                void retryEnvironment(entry)
               else if (best.kind === 'tailnet') onOpenRemoteSettings?.()
               else setExpanded(key)
             }
@@ -210,6 +214,8 @@ export function MachinesSettingsTab({
                 {...(best.kind === 'wsl' && hostId
                   ? {
                       enabled: settingsOf(hostId).enabled,
+                      // Turned off, its chats' views wait, as an unreachable
+                      // machine's do, and are there when it is turned on again.
                       onEnabledChange: (enabled: boolean) => write(hostId, { enabled }),
                     }
                   : {})}

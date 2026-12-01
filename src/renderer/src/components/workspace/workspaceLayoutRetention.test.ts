@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import {
   computeRetainedWorkspaceLayoutIds,
+  layerRetentionInputs,
   WORKSPACE_LAYOUT_BUSY_RETAINED_LIMIT,
   WORKSPACE_LAYOUT_IDLE_UNLOAD_MS,
   WORKSPACE_LAYOUT_RETAINED_INACTIVE_LIMIT,
@@ -234,4 +235,41 @@ test('only a chat starting a terminal agent is warm; one starting a conversation
   })
   assert.deepEqual(layers.rendered, ['open', 'terminal', ...started], 'every one is mounted, so its agent starts')
   assert.deepEqual([...layers.warm], ['terminal'], 'however many ⌘⏎ started, only the terminal one is composited')
+})
+
+test("a busy chat no record keeps (another machine's, held by address) stays mounted when the window switches away", () => {
+  const NOW = 10_000_000
+  const paired = 'env-desk-b-00000000000001:chat-9'
+  const inputs = layerRetentionInputs({
+    recordIds: ['mine'],
+    viewOnlyLayerIds: [paired],
+    activeRecordIds: [],
+    browserLayerIds: [],
+    sessionLayerIds: [],
+    workingLayerIds: [paired],
+    startingIds: [],
+  })
+  assert.deepEqual(inputs.visibleWorkspaceIds, ['mine', paired])
+  const retained = computeRetainedWorkspaceLayoutIds({
+    ...inputs,
+    activeWorkspaceId: 'mine',
+    mountedWorkspaceIds: ['mine', paired],
+    lastFocusedAtByWorkspaceId: { mine: NOW, [paired]: NOW - 2 * WORKSPACE_LAYOUT_IDLE_UNLOAD_MS },
+    now: NOW,
+    idleUnloadMs: WORKSPACE_LAYOUT_IDLE_UNLOAD_MS,
+    inactiveLimit: WORKSPACE_LAYOUT_RETAINED_INACTIVE_LIMIT,
+    busyLimit: WORKSPACE_LAYOUT_BUSY_RETAINED_LIMIT,
+  })
+  assert.ok(retained.retainedWorkspaceIds.includes(paired), 'kept, as busy')
+  // A browser tab in it holds it the same way.
+  const browsing = layerRetentionInputs({
+    recordIds: [],
+    viewOnlyLayerIds: [paired],
+    activeRecordIds: [],
+    browserLayerIds: [paired],
+    sessionLayerIds: [],
+    workingLayerIds: [],
+    startingIds: [],
+  })
+  assert.ok(browsing.busyWorkspaceIds.has(paired))
 })

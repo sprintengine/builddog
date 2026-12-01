@@ -335,10 +335,7 @@ export type TerminalLine = {
   promptCache?: PromptCacheReading | null
 }
 
-export type TerminalLinesWorkspace = Pick<
-  Workspace,
-  'folderPath' | 'worktree' | 'moduleState' | 'agents' | 'remoteOrigin'
->
+export type TerminalLinesWorkspace = Pick<Workspace, 'folderPath' | 'worktree' | 'agents' | 'remoteOrigin'>
 
 function launchIntentOf(workspace: TerminalLinesWorkspace, session: TerminalSessionSnapshot) {
   const worktree = resolveWorkspaceWorktree(workspace)

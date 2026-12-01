@@ -4,6 +4,7 @@ import { JSDOM } from 'jsdom'
 import { test, vi } from 'vitest'
 import { installStudioLoopback } from '../../../../../tests/studio-chat-loopback'
 import { terminalsDouble } from '../../studio/terminals.double'
+import { windowViewsOf, type SeedRecord } from '../../utils/windowViews.test-helper'
 
 vi.mock('../../studio/terminals', () => import('../../studio/terminals.double'))
 
@@ -105,13 +106,29 @@ test('WorkspaceSidebar.settled', async () => {
     const { act } = React
     const { createRoot } = await import('react-dom/client')
     const { default: WorkspaceSidebar } = await import('./WorkspaceSidebar')
+    // This computer's chats are the rows its own Studio lists.
+    const { serveWindowChats } = await import('../../studio/windowStudioChats.double')
+    const { useWorkspaceStore } = await import('../../store/workspaceStore')
     type SidebarProps = Parameters<typeof WorkspaceSidebar>[0]
     type Workspace = SidebarProps['workspaces'][number]
 
     const DAY = 24 * 60 * 60 * 1000
     const createdAt = Date.now()
-    const workspace = (id: string, name: string, fields: Partial<Workspace> = {}) =>
-      ({ id, name, mode: 'standard', folderPath: '/projA', createdAt, ...fields }) as unknown as Workspace
+    const workspace = (
+      id: string,
+      name: string,
+      fields: Partial<Workspace> = {},
+      arrangement: Partial<SeedRecord> = {},
+    ) =>
+      ({
+        id,
+        name,
+        mode: 'standard',
+        folderPath: '/projA',
+        createdAt,
+        ...fields,
+        ...arrangement,
+      }) as unknown as Workspace & SeedRecord
 
     // Alpha is active; Bravo and Charlie have come to rest, Charlie worked a
     // day more recently than Bravo — outside the sort's 30-minute "just now"
@@ -188,6 +205,7 @@ test('WorkspaceSidebar.settled', async () => {
 
     const render = async (next: SidebarProps): Promise<void> => {
       act(() => {
+        serveWindowChats(window.api, next.workspaces)
         root.render(React.createElement(WorkspaceSidebar, next))
       })
       await settle()
@@ -348,9 +366,9 @@ test('WorkspaceSidebar.settled', async () => {
       assert.deepEqual(deletes, ['w2'], 'choosing it asks to delete that chat')
       assert.equal(dom.window.document.querySelector('[role="menu"]'), null, 'and closes the menu')
 
-      // A row born on a paired machine whose machine keeps no rest settles
-      // here alone (`settleOpenedRemote`), so it wears the tick like any other
-      // row rather than the ✕ it kept before Close went.
+      // A record here of a chat on a paired machine is not a row of its own,
+      // so it wears no tick here: the chat's own row, drawn from its machine's
+      // list, settles it there (WorkspaceSidebar.remoteRow.test.tsx).
       await render({
         ...props,
         workspaces: [
@@ -368,11 +386,8 @@ test('WorkspaceSidebar.settled', async () => {
         ],
         activityByWorkspaceId: { w1: 'idle', w4: 'idle' },
       } as unknown as SidebarProps)
-      assert.ok(actionLabel('Settle Delta'), 'a remote-band row offers Settle in its seat')
-      assert.equal(actionLabel('Close Delta'), null, 'and no Close')
-      const remoteMenu = await openMenuOn('Delta')
-      assert.ok(remoteMenu.includes('Settle'), `and in its menu (got ${remoteMenu.join(' | ')})`)
-      assert.equal(remoteMenu.includes('Close workspace'), false)
+      assert.equal(actionLabel('Settle Delta'), null, 'the record is not a row')
+      assert.ok(actionLabel('Settle Alpha'), 'and the chat here still is')
 
       // A chat-agent row has no pty, and settling it still ends its agent's
       // process: the live chat is suspended, the stopped one left alone, and
@@ -397,18 +412,29 @@ test('WorkspaceSidebar.settled', async () => {
       // holds neither the tick nor the kill: before, the tick refused it while
       // the shell had printed in the last few seconds, and Close was the only
       // way to put the row away.
+      // Its shell is a tab of its chat's view's pane, which the kill reads
+      // from the window's store.
+      const hotel = windowViewsOf(
+        [
+          workspace(
+            'w8',
+            'Hotel',
+            {},
+            {
+              paneState: {
+                open: true,
+                activeTabId: 'tab-1',
+                tabs: [{ id: 'tab-1', kind: 'terminal', terminalId: 'hotel-shell' }],
+              },
+            },
+          ),
+        ],
+        { active: null },
+      )
+      useWorkspaceStore.setState({ workspaces: hotel.workspaces, chatViews: hotel.chatViews })
       await render({
         ...props,
-        workspaces: [
-          workspace('w1', 'Alpha'),
-          workspace('w8', 'Hotel', {
-            paneState: {
-              open: true,
-              activeTabId: 'tab-1',
-              tabs: [{ id: 'tab-1', kind: 'terminal', terminalId: 'hotel-shell' }],
-            },
-          }),
-        ],
+        workspaces: [workspace('w1', 'Alpha'), ...hotel.workspaces],
         // What the window reads for a row whose shell has just printed.
         activityByWorkspaceId: { w1: 'idle', w8: 'working' },
       } as unknown as SidebarProps)

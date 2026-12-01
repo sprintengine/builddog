@@ -1,4 +1,5 @@
-import { NotOnMachineYet, useWorkspaceMachine } from '../environments/NotOnMachineYet'
+import { NotOnMachineYet } from '../environments/NotOnMachineYet'
+import { usePaneReach } from './agentChat/paneChat'
 import React, { useEffect, useRef, useState } from 'react'
 import { useWorkspaceStore } from '../../store/workspaceStore'
 import { useWorkspaceFolderStatus } from '../../hooks/useWorkspaceFolderStatus'
@@ -102,6 +103,10 @@ function PlainTerminalPanelOnThisComputer({
     checkingFolder,
     message: folderStatusMessage,
   } = useWorkspaceFolderStatus(workspaceId)
+  // The host the shell runs on, by the chat's route: a WSL distribution's
+  // chat's shell is `wsl.exe` there; this computer's chats leave it to main
+  // (their folder's distribution, else this machine).
+  const terminalHostId = usePaneReach(workspaceId).terminal?.hostId
   // Derived string, not the workspace object: a workspace record churns object
   // identity on every store write, but the gitRoot string is stable, so the
   // spawn effect below re-runs at most once (null -> path).
@@ -502,6 +507,7 @@ function PlainTerminalPanelOnThisComputer({
           workspaceId,
           terminalId,
           visible: true,
+          ...(terminalHostId ? { hostId: terminalHostId } : {}),
         })
           .then((spawnResult) => {
             replayGate.finishReplayWait()
@@ -599,6 +605,7 @@ function PlainTerminalPanelOnThisComputer({
     killOnUnmount,
     savedFolderPath,
     shouldKillOnUnmount,
+    terminalHostId,
     terminalId,
     workspaceId,
     workspaceWorktreeGitRoot,
@@ -724,9 +731,13 @@ function PlainTerminalPanelOnThisComputer({
   )
 }
 
-/** A terminal runs on this computer; a workspace on an SSH machine says so instead (phase 8). */
+/**
+ * A terminal is a pty of this computer's, on the host its chat runs on (a WSL
+ * distribution's through `wsl.exe`, picked by the chat's route). A chat whose
+ * terminals cannot run from here (an SSH machine's, a paired desktop's) says so.
+ */
 export default function PlainTerminalPanel(props: Props) {
-  const machine = useWorkspaceMachine(props.workspaceId)
-  if (machine) return <NotOnMachineYet what="Terminals" machine={machine} />
+  const reach = usePaneReach(props.workspaceId)
+  if (!reach.terminal && reach.machine) return <NotOnMachineYet what="Terminals" machine={reach.machine} />
   return <PlainTerminalPanelOnThisComputer {...props} />
 }

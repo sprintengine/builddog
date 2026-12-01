@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict'
+import { createStudioWorkspaceList } from '../server/workspaces/studio-workspace-list'
+import { createWorkspaceTools, type WorkspaceToolsDeps } from '../server/workspaces/workspace-tools'
 import { test } from 'vitest'
 
 import type { TerminalSessionSnapshot } from '../shared/electron-api'
@@ -12,6 +14,7 @@ import { createLaunchedAgentRegistration, withLaunchedAgentRegistration } from '
 import { createWorkspaceRegistryService } from './workspace-registry-service'
 import { createInMemoryWorkspaceRegistryStore } from './workspace-registry-store'
 import { createWorkspaceSyncService } from './workspace-sync-service'
+import { testChatViewAddressing } from '../shared/chat-views.test-helper'
 
 // The host is the source of truth for what runs on it. These cases compose
 // main the way app-services does — the real registry, the real sync bus, the
@@ -65,6 +68,7 @@ function host() {
   let clock = 1_000
   let suffix = 0
   const registry = createWorkspaceRegistryService({
+    addressing: testChatViewAddressing(),
     store: createInMemoryWorkspaceRegistryStore(),
     now: () => (clock += 1),
     newWorkspaceId: () => 'ws-host',
@@ -136,7 +140,18 @@ function host() {
     resolveAgentPermissionPreset: () => null,
     sleep: async () => {},
   }
-  const tools = createAutomationTools(backends as AutomationBackends)
+  // `workspace.list`: every Studio's own tool, over the core's list.
+  const workspaceDeps: Partial<WorkspaceToolsDeps> = {
+    getWorkspaceSyncSnapshot: () => workspaceSync.getSnapshot(),
+    listWorkspaces: createStudioWorkspaceList({
+      snapshot: () => workspaceSync.getSnapshot(),
+      readRepositoryIdentity: async () => null,
+    }).list,
+  }
+  const tools = [
+    ...createAutomationTools(backends as AutomationBackends),
+    ...createWorkspaceTools(workspaceDeps as WorkspaceToolsDeps),
+  ]
 
   return { registry, workspaceSync, announced, sessions, kills, registration, launchService, tools, workspaceId }
 }
@@ -238,7 +253,11 @@ test('a terminal agent launched with a starter keeps it on its registered record
 
 test('the registration persists with the registry like any other agent', async () => {
   const store = createInMemoryWorkspaceRegistryStore()
-  const registry = createWorkspaceRegistryService({ store, newWorkspaceId: () => 'ws-host' })
+  const registry = createWorkspaceRegistryService({
+    addressing: testChatViewAddressing(),
+    store,
+    newWorkspaceId: () => 'ws-host',
+  })
   const workspaceSync = createWorkspaceSyncService({ registry })
   const created = workspaceSync.createWorkspace({ name: 'App', folderPath: '/Users/dev/app' }, 'ui')
   assert.ok(created.ok)
@@ -248,7 +267,7 @@ test('the registration persists with the registry like any other agent', async (
   store.flush()
 
   // A restart: a fresh registry over the same store.
-  const restarted = createWorkspaceRegistryService({ store })
+  const restarted = createWorkspaceRegistryService({ addressing: testChatViewAddressing(), store })
   assert.equal(restarted.getRecord('ws-host')?.agents['agent-claude-code-4f2a1c']?.name, 'Scout')
 })
 

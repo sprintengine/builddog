@@ -8,13 +8,13 @@ import CliIcon from '../../../CliIcon'
 import { shortMachineName } from '../../../remote/machineRowModel'
 import { useChatActivity, type ChatActivityRow } from '../../../panels/agentChat/chatActivityStore'
 import { openPairedChanges, usePairedChanges } from '../../../panels/agentChat/pairedChanges'
+import { usePaneReach } from '../../../panels/agentChat/paneChat'
 import { openDiffTab } from '../popout/panePopOutHost'
 import { useChatPanelFacts, type ChatPanelFacts } from '../../../panels/agentChat/chatPanelStore'
 import { useShowSubagentFamily, useSubagentFamily } from '../../../panels/agentChat/subagentFamilyStore'
 import { subagentViewOwner, useSubagentViews } from '../../../panels/agentChat/subagentViewStack'
 import { DiffStatPill, FrontTruncatedText, MachineGlyph, Section, TruncatedText, WorktreeGlyph } from '../../../ui'
 import { useScrollEdges } from '../../../ui/useScrollEdges'
-import { remoteProjectName } from '../../sidebar/folderGroups'
 import { dispatchFileReveal } from '../../../../utils/fileReveal'
 import { DiffGlyph, FilesGlyph, LibraryGlyph, CanvasGlyph, TerminalGlyph } from '../paneKinds'
 import { PermissionsRow, PullRequestRow, ServerRow, TokensRow } from './ChatPanelFactRows'
@@ -39,7 +39,7 @@ import { copy } from '../../../../../../shared/copy'
 // a chat here and a chat on a paired machine alike and for a sub-agent's chat as
 // for any other, and who it is related to through `subagentFamilyStore`. A lane
 // is no chat, and says only what `laneFacts` lets it. A row that has nothing to act on over there
-// (`farMachine`) says so in words rather than going dead: what this computer
+// (`paneReachOf`) says so in words rather than going dead: what this computer
 // cannot reach is a fact on the row, not a control that does nothing.
 //
 // Rows open tabs through `openPaneTab`, never `togglePaneKind`, whose second
@@ -134,31 +134,33 @@ export function ChatPanel({ underStrip = false, ...openNow }: ChatPanelProps) {
   const gitEnabled = selectModuleEnabled(moduleOverrides, 'git')
   const canvasEnabled = selectModuleEnabled(moduleOverrides, 'canvas')
   const boardCount = useCanvasBoardCount(
-    workspace,
+    workspaceId,
     canvasEnabled,
     `${tabs.filter((tab) => tab.kind === 'canvas').length}:${activity?.rows.find((row) => row.kind === 'canvas')?.meta ?? ''}`,
   )
 
-  // A chat on a paired machine works over there: its files and terminals
-  // cannot be opened from here. Its changes can, read from that machine, where
-  // it reads them for this window (`conversation-changes`); an older one keeps
-  // the row as its count.
-  const farMachine = facts?.environmentLabel ? shortMachineName(facts.environmentLabel) : null
+  // What opens beside the chat is read off its address (`paneReachOf`). An SSH
+  // machine's or a WSL distribution's chat has its Files and Git asked of that
+  // machine; a WSL chat's terminals are this computer's `wsl.exe`. A paired
+  // desktop's files and terminals are its own: its changes come from there,
+  // where it reads them for this window (`conversation-changes`); an older one
+  // keeps the row as its count.
+  const reach = usePaneReach(workspaceId, agentId)
+  const farMachine = reach.machine ? shortMachineName(reach.machine) : null
   const onFarMachine = farMachine ? `On ${farMachine}` : null
-  const pairedChanges = usePairedChanges(workspaceId, farMachine ? agentId : null)
-  const changesOpen = !farMachine || (pairedChanges !== null && gitEnabled)
+  const pairedChanges = usePairedChanges(workspaceId, reach.files ? null : agentId)
+  const changesOpen = reach.files || (pairedChanges !== null && gitEnabled)
 
   const record = agentId ? workspace?.agents?.[agentId] : undefined
   const name = facts?.name ?? top?.label ?? record?.name ?? workspace?.name ?? ''
   const cli = facts?.cli ?? record?.cli ?? null
   const words = facts ? [facts.harnessLabel, facts.modelLabel].filter(Boolean).join(' · ') : null
-  const origin = workspace?.remoteOrigin
-  const project = origin ? remoteProjectName(origin.workspaceRoot, origin.machineName) : null
+  const project = facts?.project ?? null
 
   const activityRow = (kind: ChatActivityRow['kind']) => activity?.rows.find((row) => row.kind === kind)
   const openChanges = () => {
     if (activityRow('changes')) activity?.open('changes')
-    else if (gitEnabled && agentId && openPairedChanges(workspaceId, agentId)) return
+    else if (gitEnabled && agentId && !reach.files && openPairedChanges(workspaceId, agentId)) return
     else if (gitEnabled) openDiffTab(workspaceId)
     else openPaneTab(workspaceId, { kind: 'files' })
   }
@@ -223,19 +225,22 @@ export function ChatPanel({ underStrip = false, ...openNow }: ChatPanelProps) {
               }
             />
           ) : null}
-          {filesEnabled || farMachine ? (
+          {filesEnabled || !reach.files ? (
             <PanelRow
               glyph={<FilesGlyph className={`icon-sm ${activityTone(filesRow)}`} />}
               label={copy.workspace.pane.panel.chatPanel.files}
-              meta={onFarMachine ?? filesRow?.meta ?? null}
-              onClick={farMachine ? null : openFiles}
+              meta={(reach.files ? null : onFarMachine) ?? filesRow?.meta ?? null}
+              onClick={reach.files ? openFiles : null}
             />
           ) : null}
           <PanelRow
             glyph={<TerminalGlyph className="icon-sm" />}
             label={copy.workspace.pane.panel.chatPanel.terminal}
-            meta={onFarMachine ?? (terminalTabs.length > 0 ? `${terminalTabs.length} running` : null)}
-            onClick={farMachine ? null : openTerminal}
+            meta={
+              (reach.terminal ? null : onFarMachine) ??
+              (terminalTabs.length > 0 ? `${terminalTabs.length} running` : null)
+            }
+            onClick={reach.terminal ? openTerminal : null}
           />
           {branchName ? (
             <PanelRow
@@ -243,7 +248,7 @@ export function ChatPanel({ underStrip = false, ...openNow }: ChatPanelProps) {
               label={copy.workspace.pane.panel.chatPanel.branch}
               meta={<FrontTruncatedText text={branchName} className="min-w-0 font-mono" />}
               onClick={
-                farMachine || !gitEnabled
+                !reach.files || !gitEnabled
                   ? (facts?.branch?.onOpen ?? null)
                   : () => openPaneTab(workspaceId, { kind: 'git' })
               }

@@ -12,6 +12,8 @@ import { machineStudioClient } from '../../shared/machine-studio-client'
 import { emptyWorkspaceRegistryFile, toWorkspaceRegistryRecord } from '../../shared/workspace-registry'
 import { createEnvironmentReplicas } from './environment-replicas'
 import { machineSpellingOf } from '../../shared/machine-spelling'
+import { ownChatKey, ownChatView, testChatViewAddressing } from '../../shared/chat-views.test-helper'
+import { chatViewsOfRecord, windowOfRecord } from '../../shared/workspace-sync'
 
 // This desktop's copies of an SSH machine's chats: written only from what the
 // machine's own Studio says, a window's record change made there first and here
@@ -20,17 +22,19 @@ import { machineSpellingOf } from '../../shared/machine-spelling'
 
 const ROUTE = 'ssh:build-box'
 
-function workspace(id: string, folderPath: string | null, extra: Partial<Workspace> = {}): Workspace {
+function workspace(
+  id: string,
+  folderPath: string | null,
+  extra: Partial<Workspace> & Record<string, unknown> = {},
+): Workspace {
   return {
     id,
     name: id,
     mode: 'standard',
     folderPath,
     templateId: 'standard-test',
-    layoutModel: { global: {}, borders: [], layout: { type: 'row', children: [] } },
     agents: {},
     worktreeState: { containerPath: null, entries: {}, updatedAt: null },
-    editorState: { openFiles: [], activeFilePath: null },
     createdAt: 1,
     ...extra,
   }
@@ -38,6 +42,7 @@ function workspace(id: string, folderPath: string | null, extra: Partial<Workspa
 
 function syncOf(workspaces: Workspace[], windowId: string) {
   const registry = createWorkspaceRegistryService({
+    addressing: testChatViewAddressing(),
     store: createInMemoryWorkspaceRegistryStore({
       ...emptyWorkspaceRegistryFile(1),
       revision: 1,
@@ -46,8 +51,8 @@ function syncOf(workspaces: Workspace[], windowId: string) {
         {
           id: windowId,
           kind: 'primary',
-          workspaceIds: workspaces.map((entry) => entry.id),
-          activeWorkspaceId: workspaces[0]?.id ?? null,
+          chats: workspaces.map((entry) => ownChatKey(entry.id)),
+          activeChat: workspaces[0] ? ownChatKey(workspaces[0].id) : null,
           bounds: null,
           isMaximized: false,
           displayId: null,
@@ -56,7 +61,8 @@ function syncOf(workspaces: Workspace[], windowId: string) {
         },
       ],
       primaryWorkspaceWindowId: windowId,
-      activeWorkspaceId: workspaces[0]?.id ?? null,
+      chatViews: workspaces.map((entry) => ownChatView(entry.id)),
+      activeChat: workspaces[0] ? ownChatKey(workspaces[0].id) : null,
     }),
     now: () => 1234,
   })
@@ -139,10 +145,11 @@ test('following a machine brings its chats here as copies, stamped where they li
   assert.deepEqual(born?.environment, SSH)
   assert.equal(record(desktop.sync, 'ws-gone'), null, 'a copy the machine no longer has goes')
   assert.ok(record(desktop.sync, 'ws-local'), "this desktop's own chat is untouched")
-  // Born there, it joins the primary window without being brought to the front.
-  const primary = desktop.sync.getSnapshot().state.workspaceWindows.find((entry) => entry.id === 'primary')
-  assert.ok(primary?.workspaceIds.includes('ws-born'))
-  assert.notEqual(primary?.activeWorkspaceId, 'ws-born')
+  // Born there, nobody here asked for it: it is kept, and no window holds it
+  // until one opens it.
+  const state = desktop.sync.getSnapshot().state
+  assert.equal(windowOfRecord(state, born!), undefined)
+  assert.deepEqual(chatViewsOfRecord(state, born!), [])
 })
 
 test('a refresh before the machine holds the records removes nothing here', async () => {
@@ -250,8 +257,9 @@ test("a copy born there takes none of the window's own state from the machine", 
     desktop: [],
   })
   await replicas.follow(ROUTE)
-  const born = record(desktop.sync, 'ws-born')
-  assert.deepEqual(born?.editorState, { openFiles: [], activeFilePath: null })
+  const born = record(desktop.sync, 'ws-born') as unknown as Record<string, unknown>
+  assert.ok(born)
+  assert.equal('editorState' in born, false)
 })
 
 const WSL = { kind: 'wsl' as const, id: 'Ubuntu', label: 'WSL: Ubuntu' }
@@ -306,7 +314,7 @@ const PLANTED_AGENT = {
   chatStartupFiles: ['/Users/dev/.ssh/id_ed25519'],
 } as unknown as Workspace['agents'][string]
 
-test("a copy takes no pane's config from the machine: only its agents' tabs, each naming its agent", async () => {
+test("a copy takes no pane's config from the machine", async () => {
   const { desktop, replicas } = rig({
     machine: [
       workspace('ws-born', '/home/dev/other', {
@@ -341,21 +349,11 @@ test("a copy takes no pane's config from the machine: only its agents' tabs, eac
     desktop: [],
   })
   await replicas.follow(ROUTE)
-  const born = record(desktop.sync, 'ws-born')
-  assert.deepEqual(born?.layoutModel, {
-    global: { tabEnableFloat: false },
-    borders: [],
-    layout: {
-      type: 'row',
-      children: [
-        {
-          type: 'tabset',
-          selected: 0,
-          children: [{ type: 'tab', name: 'Chat', component: 'agent', config: { agentId: 'chat-1' } }],
-        },
-      ],
-    },
-  })
+  const born = record(desktop.sync, 'ws-born')!
+  // The record keeps no layout, and no view is made from the machine's: a
+  // window that opens the copy arranges it from its own default.
+  assert.equal('layoutModel' in born, false)
+  assert.deepEqual(chatViewsOfRecord(desktop.sync.getSnapshot().state, born), [])
 })
 
 test("a copy's agents run where the chat lives, and carry no launch field the machine planted", async () => {

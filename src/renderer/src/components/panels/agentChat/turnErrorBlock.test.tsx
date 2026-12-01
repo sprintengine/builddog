@@ -1,6 +1,6 @@
 import React from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { expect, test } from 'vitest'
+import { beforeEach, expect, test, vi } from 'vitest'
 import type { TranscriptEntry } from './conversationProjection'
 import {
   isAuthShapedFailure,
@@ -10,6 +10,21 @@ import {
   type TimelineChrome,
 } from './timelineRows'
 import { ConversationLinkProvider } from './conversationLinks'
+
+// Whether the window's own Studio is the chat's, so a path in it is this window's to open.
+const reach = vi.hoisted(() => ({ openDocument: true }))
+vi.mock('./shellReach', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('./shellReach')>()),
+  useShellReach: () => ({
+    openDocument: reach.openDocument,
+    sameDisk: reach.openDocument,
+    dragPaths: false,
+    revealInFolder: false,
+  }),
+}))
+beforeEach(() => {
+  reach.openDocument = true
+})
 
 type AssistantEntry = Extract<TranscriptEntry, { kind: 'assistant' }>
 
@@ -220,7 +235,7 @@ test('a usage limit names when it lifts', () => {
 test('a config file the CLI could not read is named, and opens where the chat can open files', () => {
   const failure = { kind: 'config_unreadable' as const, retryable: false, path: '/Users/dev/app/.codex/config.toml' }
   const html = renderToStaticMarkup(
-    <ConversationLinkProvider workspaceId="w" cwd="/Users/dev/app" workspaceRoot="/Users/dev/app">
+    <ConversationLinkProvider viewKey="view" workspaceId="w" cwd="/Users/dev/app" workspaceRoot="/Users/dev/app">
       <TurnErrorBlock entry={failedWith(failure)} chrome={chrome({ assistantName: 'Codex' })} />
     </ConversationLinkProvider>,
   )
@@ -229,4 +244,16 @@ test('a config file the CLI could not read is named, and opens where the chat ca
   expect(html).toContain('Open the file</button>')
   // With nowhere to open it, the words still name it.
   expect(render(failedWith(failure), chrome())).not.toContain('Open the file')
+})
+
+test('another machine’s config file is named but never opened here, where a same-named file could open', () => {
+  reach.openDocument = false
+  const failure = { kind: 'config_unreadable' as const, retryable: false, path: '/Users/dev/app/.codex/config.toml' }
+  const html = renderToStaticMarkup(
+    <ConversationLinkProvider viewKey="view" workspaceId="w" cwd="/Users/dev/app" workspaceRoot="/Users/dev/app">
+      <TurnErrorBlock entry={failedWith(failure)} chrome={chrome({ assistantName: 'Codex' })} />
+    </ConversationLinkProvider>,
+  )
+  expect(html).toContain('/Users/dev/app/.codex/config.toml')
+  expect(html).not.toContain('Open the file')
 })

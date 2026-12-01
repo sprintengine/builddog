@@ -2,8 +2,9 @@
  * Persistence for the main-owned workspace registry (shapes and record
  * math in `src/shared/workspace-registry.ts`).
  *
- * In the data folder's database: a row per chat record (`chats`) and one row
- * for the rest of the registry (`chat_registry`: its revision, windows, the
+ * In the data folder's database: a row per chat record (`chats`), a row per
+ * view of a chat a window holds (`chat_views`, by its key), and one row for
+ * the rest of the registry (`chat_registry`: its revision, windows, the
  * active chat, tombstones). A mutation that spans several records (closing a
  * window re-homes every workspace it held) is one transaction, and each write
  * changes only the rows that changed, so a settle or a snooze is a few hundred
@@ -15,7 +16,9 @@
  * degrades to a warning diagnostic, memory still authoritative for the
  * session, and the next write writes every row that differs again.
  */
-import type { StudioDatabase } from '../server/db/database'
+import type { SqlStatement, StudioDatabase } from '../server/db/database'
+import { rowChangeStatements } from '../server/db/record-table'
+import { chatViewBody } from '../shared/chat-views'
 import { parseWorkspaceRegistryFile, type WorkspaceRegistryFile } from '../shared/workspace-registry'
 
 /** The file builds before the database kept the registry in, under the data folder; read once, by the import. */
@@ -45,9 +48,9 @@ export type WorkspaceRegistryStore = {
   flush(): Promise<void>
 }
 
-/** The registry without its records: the `chat_registry` row's body. */
+/** The registry without its records and views: the `chat_registry` row's body. */
 function headOf(file: WorkspaceRegistryFile): string {
-  const { workspaces: _workspaces, ...head } = file
+  const { workspaces: _workspaces, chatViews: _views, ...head } = file
   return JSON.stringify(head)
 }
 
@@ -57,6 +60,7 @@ export function createWorkspaceRegistryStore(deps: WorkspaceRegistryStoreDeps): 
   // and one that differs in nothing is no write.
   let writtenHead: string | null = null
   let writtenRows = new Map<string, { position: number; body: string }>()
+  let writtenViews = new Map<string, { position: number; body: string }>()
   // Whether `writtenRows` is known to be every row there is: only once the
   // registry loaded or a write replaced them all. Until then (none read, or
   // one that did not read) the first write replaces every row, so a record
@@ -75,10 +79,14 @@ export function createWorkspaceRegistryStore(deps: WorkspaceRegistryStoreDeps): 
   function read(): WorkspaceRegistryReadOutcome {
     let head: Array<{ body: string }>
     let rows: Array<{ id: string; position: number; body: string }>
+    let viewRows: Array<{ id: string; position: number; body: string }>
     try {
       head = db.readNow<{ body: string }>('SELECT body FROM chat_registry WHERE id = 1')
       rows = db.readNow<{ id: string; position: number; body: string }>(
         'SELECT id, position, body FROM chats ORDER BY position',
+      )
+      viewRows = db.readNow<{ id: string; position: number; body: string }>(
+        'SELECT id, position, body FROM chat_views ORDER BY position',
       )
     } catch (error) {
       const details = error instanceof Error ? error.message : 'unknown_read_error'
@@ -115,7 +123,15 @@ export function createWorkspaceRegistryStore(deps: WorkspaceRegistryStoreDeps): 
           return [{ id: row.id }]
         }
       })
-      parsed = parseWorkspaceRegistryFile({ ...(JSON.parse(head[0]!.body) as object), workspaces })
+      const chatViews = viewRows.map((row) => {
+        try {
+          return { ...(JSON.parse(row.body) as object), key: row.id }
+        } catch {
+          // A row that does not read is the view parser's to drop, named.
+          return { key: row.id }
+        }
+      })
+      parsed = parseWorkspaceRegistryFile({ ...(JSON.parse(head[0]!.body) as object), workspaces, chatViews })
     } catch (error) {
       const details = error instanceof Error ? error.message : 'unknown_parse_error'
       deps.logDiagnostic?.({
@@ -142,8 +158,17 @@ export function createWorkspaceRegistryStore(deps: WorkspaceRegistryStoreDeps): 
         details: `failing_field=${dropped.reason}`,
       })
     }
+    for (const dropped of parsed.droppedViews) {
+      deps.logDiagnostic?.({
+        level: 'warning',
+        title: 'Workspace registry view dropped',
+        message: `The view "${dropped.key}" was dropped from the registry; its chat is kept, and a window opens it afresh.`,
+        details: `failing_field=${dropped.reason}`,
+      })
+    }
     writtenHead = head[0]!.body
     writtenRows = new Map(rows.map((row) => [row.id, { position: row.position, body: row.body }]))
+    writtenViews = new Map(viewRows.map((row) => [row.id, { position: row.position, body: row.body }]))
     rowsKnown = true
     return { status: 'loaded', file: parsed.file, droppedRecords: parsed.droppedRecords }
   }
@@ -166,29 +191,21 @@ export function createWorkspaceRegistryStore(deps: WorkspaceRegistryStoreDeps): 
       const rows = new Map(
         file.workspaces.map((record, position) => [record.id, { position, body: JSON.stringify(record) }]),
       )
-      const statements: Array<{ sql: string; params: Array<string | number> }> = []
+      const views = new Map(file.chatViews.map((view, position) => [view.key, { position, body: chatViewBody(view) }]))
+      const statements: SqlStatement[] = []
       if (head !== writtenHead)
         statements.push({
           sql: 'INSERT INTO chat_registry (id, body) VALUES (1, ?) ON CONFLICT (id) DO UPDATE SET body = excluded.body',
           params: [head],
         })
-      if (!rowsKnown) statements.push({ sql: 'DELETE FROM chats', params: [] })
-      const before = rowsKnown ? writtenRows : new Map<string, { position: number; body: string }>()
-      for (const id of before.keys())
-        if (!rows.has(id)) statements.push({ sql: 'DELETE FROM chats WHERE id = ?', params: [id] })
-      for (const [id, row] of rows) {
-        const was = before.get(id)
-        if (was && was.body === row.body && was.position === row.position) continue
-        statements.push({
-          sql: `INSERT INTO chats (id, position, body) VALUES (?, ?, ?)
-                ON CONFLICT (id) DO UPDATE SET position = excluded.position, body = excluded.body`,
-          params: [id, row.position, row.body],
-        })
-      }
+      statements.push(...rowChangeStatements('chats', rowsKnown ? writtenRows : null, rows))
+      // A record, its view and the windows listing it commit together.
+      statements.push(...rowChangeStatements('chat_views', rowsKnown ? writtenViews : null, views))
       if (statements.length === 0) return
       await db.batch(statements)
       writtenHead = head
       writtenRows = rows
+      writtenViews = views
       rowsKnown = true
     } catch (error) {
       // Never a silent success: in-memory state stays authoritative for the
@@ -241,30 +258,6 @@ export function createWorkspaceRegistryStore(deps: WorkspaceRegistryStoreDeps): 
     whenWritten: () => writing,
     /** Everything accepted so far, committed: the quit's last write. */
     flush: () => writing,
-  }
-}
-
-/**
- * The registry the file builds before the database wrote holds, rows and
- * head apart (the import), read with the store's own parser: a record it
- * drops as malformed is counted in `skipped` (one of a retired mode is left
- * out without being counted, as a load leaves it out quietly). Null when the
- * file does not read.
- */
-export function readWorkspaceRegistryFile(
-  raw: string,
-): { head: string; records: Array<{ id: string; body: string }>; skipped: number } | null {
-  let parsed: ReturnType<typeof parseWorkspaceRegistryFile>
-  try {
-    parsed = parseWorkspaceRegistryFile(JSON.parse(raw))
-  } catch {
-    return null
-  }
-  if (!parsed) return null
-  return {
-    head: headOf(parsed.file),
-    records: parsed.file.workspaces.map((record) => ({ id: record.id, body: JSON.stringify(record) })),
-    skipped: parsed.droppedRecords.length,
   }
 }
 

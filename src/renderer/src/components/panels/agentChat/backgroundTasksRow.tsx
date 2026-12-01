@@ -34,11 +34,7 @@ export function BackgroundTasksTrayRow({
   stopping?: boolean
 }): JSX.Element | null {
   const context = useConversationLinkContext()
-  const [open, setOpen] = useConversationDisclosure(
-    `${context?.workspaceId ?? ''}:${context?.agentId ?? ''}`,
-    'background-tasks',
-    false,
-  )
+  const [open, setOpen] = useConversationDisclosure(context?.viewKey ?? '', 'background-tasks', false)
   const line = describeBackgroundTasks(tasks)
   if (!line) return null
   const waiting = backgroundTasksWakeAgent(tasks)

@@ -45,7 +45,7 @@ test('the row keeps to one line until it is opened, then lists one task a line',
   expect(closed).toContain('truncate')
   expect(closed).not.toContain('<li')
 
-  setConversationDisclosures(':', ['background-tasks'], true)
+  setConversationDisclosures('', ['background-tasks'], true)
   try {
     const opened = renderToStaticMarkup(<BackgroundTasksTrayRow tasks={tasks} />)
     expect(opened).toContain('aria-expanded="true"')
@@ -54,7 +54,7 @@ test('the row keeps to one line until it is opened, then lists one task a line',
     expect(opened.match(/<li/g)).toHaveLength(2)
     expect(opened).toContain('>npm run dev</li>')
   } finally {
-    setConversationDisclosures(':', ['background-tasks'], false)
+    setConversationDisclosures('', ['background-tasks'], false)
   }
 })
 

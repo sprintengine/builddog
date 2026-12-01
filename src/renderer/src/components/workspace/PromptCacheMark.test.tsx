@@ -4,7 +4,9 @@ import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, expect, test } from 'vitest'
 
 import type { PromptCacheReading } from '../../../../shared/prompt-cache'
-import { PromptCacheMark } from './PromptCacheMark'
+import type { WorkspaceId } from '../../../../shared/workspace'
+import { usePairedAutoCompactStore } from './chatAutoCompact'
+import { ChatPromptCacheMark, PromptCacheMark } from './PromptCacheMark'
 
 // The compact mark on a chat's sidebar line and tab: warn ink while its cache
 // is about to go cold, blue and saying so when the chat compacts by itself
@@ -67,4 +69,23 @@ test('gone cold: the quiet cold mark whether or not Auto compact is on', () => {
     expect(drawn?.className).toContain('--text-subtle')
     expect(drawn?.getAttribute('aria-label')).toMatch(/^Cache expired 2h ago\./)
   }
+})
+
+test('another machine’s chat open by its address takes that machine’s Auto compact, as its composer notice reads it', () => {
+  // No record here stands for it: its layer is its view, and its word is the
+  // one the sidebar published from that machine's list.
+  const layer = 'view:paired:chat-1' as WorkspaceId
+  const tab = () => {
+    act(() =>
+      root.render(
+        <ChatPromptCacheMark reading={expiring()} working={false} workspaceId={layer} providerId="claude-agent" />,
+      ),
+    )
+    return host.querySelector<HTMLElement>('[role="img"]')
+  }
+  act(() => usePairedAutoCompactStore.getState().publish(new Map([[layer, true]])))
+  expect(tab()?.dataset.tone).toBe('auto')
+  act(() => usePairedAutoCompactStore.getState().publish(new Map([[layer, false]])))
+  expect(tab()?.dataset.tone).toBe('warn')
+  act(() => usePairedAutoCompactStore.getState().publish(new Map()))
 })

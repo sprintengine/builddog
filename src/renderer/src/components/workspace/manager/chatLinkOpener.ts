@@ -1,4 +1,7 @@
+import type { AgentState } from '../../../../../shared/workspace'
 import type { ChatLink } from '../../../../../shared/deep-link'
+import { WINDOW_STUDIO_ROUTE } from '../../../studio/environmentStudio'
+import type { RemoteConversation } from '../remoteBand/remoteSessionsModel'
 
 // What a window does with a `sprintengine://chat/…` link main handed it
 // (main/chat-link-router.ts picked the window): select the chat, and bring the
@@ -8,9 +11,12 @@ import type { ChatLink } from '../../../../../shared/deep-link'
 // A link names a chat by its address, the environment that holds it and its
 // id there (`packages/studio-protocol/src/chat-link.ts`):
 //
-//   - this machine's environment: the chat of that id in this window's store;
-//   - a paired machine's: the row here that follows that chat, else the chat
-//     as that machine lists it, opened as its sidebar row opens it;
+//   - this machine's environment: the chat of that id its own Studio lists
+//     (`chatHereOfRows`), as every other environment's is found in its list;
+//   - another environment's (a paired desktop's, an SSH machine's, a WSL
+//     distribution's): the view a window here holds at its address, which
+//     opens even while its machine is away; else the chat as that environment
+//     lists it, opened by its address as its sidebar row opens it;
 //   - none, a link from before links named one: every machine's chat of that
 //     id is a candidate. One opens; several are named and none opens, since
 //     the link cannot say which; none is said.
@@ -22,26 +28,32 @@ import type { ChatLink } from '../../../../../shared/deep-link'
 // leave the person somewhere the rail cannot take them back from.
 //
 // Main sends the link to the window that holds the chat. One filed under a
-// window that is not open is moved here, as "Move to Main Window" would.
+// window that is not open is moved here, as "Move to Main Window" would. The
+// link has opened once the chat's view is in this window, not when it is asked.
 //
 // Store-free, so every path is tested without a window: WorkspaceManager hands
 // in the reads and writes.
 
-/** A paired machine's chat a link can open (`remoteChatLinks.ts`). */
+/** Another environment's chat a link can open (`environmentChatsNow.ts`'s `chatsAtAddress`). */
 export type RemoteChatChoice = {
   environmentId: string | null
   machineName: string
-  open: () => void
+  /** Whether its view is in this window once the registry answered. */
+  open: () => Promise<boolean>
 }
 
 export type ChatLinkOpenerDeps = {
   /** This machine's environment id; null while the environment list has not said it. */
   localEnvironmentId: string | null
-  /** The chat, when this window's store has one the rail lists; null otherwise. */
+  /** This computer's chat, when its own Studio lists one the rail draws (`chatHereOfRows`); null otherwise. */
   getChat: (chatId: string) => { agents: Record<string, { name: string }> } | null
-  /** The chat here that follows a paired machine's chat at this address, by its id here; null for none. */
-  followerOf: (address: { environmentId: string; chatId: string }) => string | null
-  /** The paired machines' chats the link names (`remoteChatLinkTargets`). */
+  /**
+   * Another environment's chat a window here holds a view of at this address:
+   * brought here, on the link's agent, without asking its machine. Whether it
+   * landed; null when no window holds it.
+   */
+  openHeld: (address: { environmentId: string; chatId: string }, agentId: string | null) => Promise<boolean> | null
+  /** Other environments' chats the link names, from their rows (`chatsAtAddress`). */
   remoteChats: (link: ChatLink) => RemoteChatChoice[]
   /** The window the store files the chat under, if any. */
   holderOf: (chatId: string) => string | null
@@ -50,6 +62,8 @@ export type ChatLinkOpenerDeps = {
   moveHere: (chatId: string, fromWindowId: string | null) => void
   /** What a click on the chat's sidebar row does. */
   select: (chatId: string) => void
+  /** Whether the chat's view is in this window, once what was asked of the registry is answered. */
+  heldHere: (chatId: string) => Promise<boolean>
   revealAgent: (chatId: string, agentId: string, name: string) => void
   /** An old link that more than one machine has a chat for: where they are, this computer as "this computer". */
   several: (places: string[]) => void
@@ -58,26 +72,23 @@ export type ChatLinkOpenerDeps = {
 
 const THIS_COMPUTER = 'this computer'
 
-/** True when the chat was opened. */
-export function openChatLink(link: ChatLink, deps: ChatLinkOpenerDeps): boolean {
+/** True once the chat's view is in this window. */
+export async function openChatLink(link: ChatLink, deps: ChatLinkOpenerDeps): Promise<boolean> {
   // While this machine's id is not known the link cannot be placed, so it is
   // read as an old one: its chat id among every machine's.
   const environmentId = link.environmentId !== null && deps.localEnvironmentId !== null ? link.environmentId : null
 
   if (environmentId === deps.localEnvironmentId && environmentId !== null) {
-    if (openHere(link.chatId, link.agentId, deps)) return true
+    if (await openHere(link.chatId, link.agentId, deps)) return true
     deps.notOnThisMachine()
     return false
   }
 
   if (environmentId !== null) {
-    const follower = deps.followerOf({ environmentId, chatId: link.chatId })
-    if (follower && openHere(follower, link.agentId, deps)) return true
+    const held = deps.openHeld({ environmentId, chatId: link.chatId }, link.agentId)
+    if (held && (await held)) return true
     const remote = deps.remoteChats(link)[0]
-    if (remote) {
-      remote.open()
-      return true
-    }
+    if (remote && (await remote.open())) return true
     deps.notOnThisMachine()
     return false
   }
@@ -94,19 +105,44 @@ export function openChatLink(link: ChatLink, deps: ChatLinkOpenerDeps): boolean 
     return false
   }
   if (here.length > 0) return openHere(link.chatId, link.agentId, deps)
-  remote[0]!.open()
-  return true
+  return remote[0]!.open()
 }
 
-function openHere(chatId: string, agentId: string | null, deps: ChatLinkOpenerDeps): boolean {
+async function openHere(chatId: string, agentId: string | null, deps: ChatLinkOpenerDeps): Promise<boolean> {
   const chat = deps.getChat(chatId)
   if (!chat) return false
   const holder = deps.holderOf(chatId)
   if (holder !== deps.windowId) deps.moveHere(chatId, holder)
   deps.select(chatId)
+  if (!(await deps.heldHere(chatId))) return false
   // An agent the chat no longer has (closed since the link was copied) still
   // lands on the chat, as it was left.
   const agent = agentId ? chat.agents[agentId] : undefined
   if (agentId && agent) deps.revealAgent(chatId, agentId, agent.name)
   return true
+}
+
+/**
+ * This computer's chat of that id, as its own Studio lists it now, with the
+ * agents a link can bring forward: the ones the list names, and the window's
+ * own terminal agents in it, which the window keeps (they are not on the
+ * protocol yet). Null when the list has no such chat, or it is of a kind the
+ * rail does not draw.
+ */
+export function chatHereOfRows(
+  rows: readonly Pick<RemoteConversation, 'route' | 'workspaceId' | 'mode' | 'agents'>[],
+  chatId: string,
+  options: {
+    hidden: (mode: string) => boolean
+    /** The window's record of the chat's agents, for its terminal agents. */
+    windowAgents?: Readonly<Record<string, Pick<AgentState, 'name' | 'runtimeKind'>>>
+  },
+): { agents: Record<string, { name: string }> } | null {
+  const row = rows.find((candidate) => candidate.route === WINDOW_STUDIO_ROUTE && candidate.workspaceId === chatId)
+  if (!row || (row.mode && options.hidden(row.mode))) return null
+  const agents: Record<string, { name: string }> = {}
+  for (const [agentId, agent] of Object.entries(options.windowAgents ?? {}))
+    if (agent.runtimeKind !== 'conversation') agents[agentId] = { name: agent.name }
+  for (const agent of row.agents) agents[agent.remoteAgentId] = { name: agent.title }
+  return { agents }
 }

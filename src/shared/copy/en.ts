@@ -570,6 +570,7 @@ export const en = {
     notOnMachineYet: {
       thisChatSFolderIs: (machine: unknown) => `This chat's folder is on ${machine} and can't be browsed from here.`,
       onCannotBeOpened: (what: unknown, machine: unknown) => `${what} on ${machine} can't be opened from here.`,
+      folderNotReached: (machine: unknown) => `Can't reach this chat's folder on ${machine}`,
     },
     // src/renderer/src/components/environments/SshPromptDialog.tsx
     sshPromptDialog: {
@@ -685,9 +686,6 @@ export const en = {
     useDeleteSettledChats: {
       theChatWasNotDeleted: 'The chat was not deleted',
       theChatsWereNotDeleted: 'The chats were not deleted',
-      deleteOn: (title: unknown, machineName: unknown) => `Delete “${title}” on ${machineName}?`,
-      delete: 'Delete',
-      deletedOn: (title: unknown, machineName: unknown) => `Deleted “${title}” on ${machineName}`,
     },
     // src/renderer/src/hooks/useWorkspaceFolderStatus.ts
     useWorkspaceFolderStatus: {
@@ -1298,8 +1296,8 @@ export const en = {
         quoteInReply2: 'Quote in reply',
         quote: 'Quote',
       },
-      // src/renderer/src/components/panels/agentChat/RemoteConversationPanel.tsx
-      remoteConversationPanel: {
+      // src/renderer/src/components/panels/agentChat/listedChat.ts
+      listedChat: {
         updateStudioOnToDrive: (machineName: unknown) => `Update BuildDog on ${machineName} to drive its chats.`,
         connectingTo: (machineName: unknown) => `Connecting to ${machineName}.`,
         isnTAnsweringShowingWhat: (machineName: unknown) =>
@@ -1519,9 +1517,11 @@ export const en = {
     },
     // src/renderer/src/components/panels/AgentChatView.tsx
     agentChatView: {
+      noLongerListsThisSubagent: (machineName: unknown) => `${machineName} no longer lists this subagent.`,
       signInDidNotOpen: (reason: unknown) => `The sign-in did not open. ${String(reason).trim()}`,
       systemSettingsDidNotOpen: 'System Settings did not open',
       thisAgentHasNoConversation: 'This agent has no conversation provider selected.',
+      waitingForMachineToList: (machineName: unknown) => `Waiting for ${machineName} to list this chat…`,
       providerCheckFailed: 'Provider check failed.',
       turnFailed: (label: unknown) => `${label} turn failed`,
       couldNotStart: (label: unknown) => `${label} could not start`,
@@ -4450,6 +4450,10 @@ export const en = {
       noMessageOfYoursTo: 'No message of yours to title this chat from.',
       theModelAnsweredWithNo: 'The model answered with no title.',
     },
+    // src/renderer/src/store/slices/workspacesSlice.ts
+    workspacesSlice: {
+      wasNotChanged: (name: unknown) => `“${name}” was not changed`,
+    },
     // src/renderer/src/store/workspaceStore.ts
     workspaceStore: {
       wasNotSaved: (name: unknown) => `“${name}” was not saved`,
@@ -4526,8 +4530,9 @@ export const en = {
       nameTheWorkspaceWhoseBoards: 'Name the workspace whose boards to list.',
       nameTheBoardToShow: 'Name the board to show.',
     },
-    // src/renderer/src/studio/pairedChats.ts
+    // src/renderer/src/studio/environmentChatRecords.ts
     pairedChats: {
+      thisComputer: 'This computer',
       canTFromHereYet: (machineName: unknown, doing: unknown) =>
         `${machineName} can’t ${doing} from here yet. Update BuildDog there.`,
       canTListItsChats: (machineName: unknown) =>
@@ -6457,20 +6462,18 @@ export const en = {
         needsApproval: 'Needs approval',
         failed: 'Failed',
         done: 'Done',
+        conversation: 'Conversation',
       },
       // src/renderer/src/components/workspace/remoteBand/remoteListFreshness.ts
       remoteListFreshness: {
         signedOut: 'Signed out',
-        notPaired: 'Not paired',
-        oldPairing: 'Old pairing',
-        pairedAgainSince: (machine: unknown) =>
-          `${machine} was paired again since this chat was opened here; open it from the list to follow it over the new pairing.`,
+        notConnected: 'Not connected',
+        isNotRunning: (machine: unknown) => `${machine} is not running; it is not started just to list its chats.`,
         outOfDate: 'Out of date',
         notAnswering: 'Not answering',
         pairAgain: 'pair again',
         pairAgainWith: (machine: unknown) => `Pair again with ${machine} in Settings`,
         refusedThisDevice: (machine: unknown) => `${machine} no longer accepts this device.`,
-        noLongerPaired: (machine: unknown) => `${machine} is no longer paired with this device.`,
         shareNoProtocol: (machine: unknown) =>
           `${machine} runs a copy of BuildDog this app cannot read; update one of them.`,
         isNotAnswering: (machine: unknown) => `${machine} is not answering.`,
@@ -6807,6 +6810,7 @@ export const en = {
     },
     // src/renderer/src/components/workspace/WorkspaceLayout.tsx
     workspaceLayout: {
+      noAgentListedYet: (machineName: unknown) => `${machineName} lists no agent in this chat yet.`,
       panelUnavailable: 'Panel unavailable',
       itsFeatureMayBeOff: 'Its feature may be off, or the tab is out of date.',
       on: (name: unknown) => `On ${name}`,
@@ -6866,19 +6870,13 @@ export const en = {
       itsFolderCouldNotBe: 'Its folder could not be made.',
       startedInTheBackground: 'Started in the background',
       open: 'Open',
-      couldnTOpenFrom: (title: unknown, machineName: unknown) => `Couldn't open ${title} from ${machineName}`,
-      theSoloLayoutTemplateIs2: 'The Solo layout template is missing.',
       couldNotStartAChat: (machineName: unknown) => `Could not start a chat on ${machineName}`,
+      chatNotStarted: 'Chat not started',
+      thatFolderIsOnAnSshMachine:
+        'That folder is on an SSH machine. Connect it in Settings ▸ Machines, then pick it in New chat.',
       startedOnButNoPane: (machineName: unknown) => `Started on ${machineName}, but no pane could open`,
-      theSoloLayoutTemplateIs3: (title: unknown) =>
-        `The Solo layout template is missing. Find "${title}" under Remote in the sidebar.`,
+      findItInTheSidebar: (title: unknown) => `Find "${title}" in the sidebar.`,
       chatStartedOn: (machineName: unknown) => `Chat started on ${machineName}`,
-      openTheChat: 'Open',
-      itOpensHereOnceListed: (title: unknown, machineName: unknown) =>
-        `${title} opens here once this computer lists ${machineName}'s new chat.`,
-      chatNotListedHere: (machineName: unknown) => `${machineName}'s new chat is not listed here yet`,
-      itRunsThereNotListed: (title: unknown, machineName: unknown) =>
-        `${title} runs on ${machineName}. This computer has not listed it yet; Open tries again.`,
       in: (title: unknown, remoteWorkspaceName: unknown, value: unknown) =>
         `${title} in ${remoteWorkspaceName}${value}`,
       noOtherChatsAreWaiting: 'No other chats are waiting on you',
@@ -6910,6 +6908,7 @@ export const en = {
       didNotRun: 'Did not run',
       scheduledAgentClosed: 'Scheduled agent closed',
       notClosed: 'Not closed',
+      itsMachineDoesNotTakeSettle: (machineName: unknown) => `${machineName} does not take a Settle from this device.`,
       wasNotSettled: (title: unknown) => `${title} was not settled`,
       notMarkedUnread: 'Not marked unread',
       wasNotSettled2: (name: unknown) => `${name} was not settled`,

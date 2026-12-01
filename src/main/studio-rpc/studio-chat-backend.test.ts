@@ -44,6 +44,7 @@ function deps(overrides: Partial<StudioChatBackendDeps['conversation']> = {}) {
     conversation,
     commandReceipt: async () => 'none',
     readableRoots: () => [tmpdir()],
+    writableRoots: () => [tmpdir()],
     commands: async (input) => ({ cli: input.cli, cwd: input.cwd, commands: [], fetchedAt: 0 }),
     onCommandsChanged: () => () => undefined,
   }

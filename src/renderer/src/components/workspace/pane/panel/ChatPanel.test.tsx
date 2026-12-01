@@ -11,6 +11,8 @@ import { panelFacts } from './panelFactsFixture'
 import { publishRemoteChat } from '../../../panels/agentChat/remoteChatRegistry'
 import type { ChatBinding } from '../../../panels/agentChat/chatBinding'
 import type { ConversationTransport } from '../../../panels/agentChat/conversationTransport'
+import { chatViewOfWorkspace } from '../../../../store/windowChatViews'
+import { windowViewsOf, type SeedRecord } from '../../../../utils/windowViews.test-helper'
 
 // The panel's own reading of the checkout, for a tab with no chat to say.
 const checkout = vi.hoisted(() => ({
@@ -27,7 +29,9 @@ let host: HTMLElement
 
 function seed(workspace: Partial<Workspace> = {}, focused: string | null = AGENT) {
   useWorkspaceStore.setState({
-    workspaces: [{ id: WS, name: 'demo-app', folderPath: '/Users/dev/demo-app', agents: {}, ...workspace }] as never,
+    ...windowViewsOf([
+      { id: WS, name: 'demo-app', folderPath: '/Users/dev/demo-app', agents: {}, ...workspace },
+    ] as SeedRecord[]),
     focusedAgentByWorkspaceId: focused ? { [WS]: focused } : {},
   })
 }
@@ -81,9 +85,8 @@ test('the head says what the chat is and how it runs', () => {
 })
 
 test('a chat on a paired machine names the machine and its project there, not an address', () => {
-  seed({
-    remoteOrigin: { machineName: 'mac-mini.tail1234.ts.net', workspaceRoot: '/Users/dev/demo-app' },
-  } as never)
+  // The record says nothing of the project: the chat publishes it, read off its address.
+  seed({ folderPath: null } as never)
   render()
   act(() =>
     publishChatPanelFacts(
@@ -91,6 +94,7 @@ test('a chat on a paired machine names the machine and its project there, not an
       AGENT,
       panelFacts({
         environmentLabel: 'mac-mini.tail1234.ts.net',
+        project: 'demo-app',
         machine: { name: 'mac-mini.tail1234.ts.net', identity: MACHINE },
       }),
     ),
@@ -100,8 +104,35 @@ test('a chat on a paired machine names the machine and its project there, not an
   expect(host.querySelector('header')?.textContent).toContain('demo-app')
 })
 
-test('on a paired machine what this computer cannot open says so, and nothing offers a dead click', () => {
+test("an SSH machine's chat names its project there as a paired one does, and this computer's names none", () => {
   seed()
+  render()
+  act(() =>
+    publishChatPanelFacts(
+      WS,
+      AGENT,
+      panelFacts({ environmentLabel: 'build-box', project: 'api', machine: { name: 'build-box', identity: MACHINE } }),
+    ),
+  )
+  expect(host.querySelector('header')?.textContent).toContain('api')
+  act(() => publishChatPanelFacts(WS, AGENT, panelFacts({ project: null })))
+  expect(host.querySelector('header')?.textContent).not.toContain('demo-app')
+})
+
+// A paired chat's attached record: its address is on that machine.
+const PAIRED = {
+  remoteOrigin: {
+    connectionId: 'connection-1',
+    machineName: 'mac-mini',
+    workspaceId: 'far-workspace',
+    workspaceName: 'demo-app',
+    workspaceRoot: null,
+  },
+  folderPath: null,
+} as never
+
+test('on a paired machine what this computer cannot open says so, and nothing offers a dead click', () => {
+  seed(PAIRED)
   render()
   act(() =>
     publishChatPanelFacts(
@@ -139,7 +170,7 @@ function publishPaired(hostChanges: boolean) {
 }
 
 test('on a paired machine that reads them, Changes opens the chat’s changes from there', () => {
-  seed()
+  seed(PAIRED)
   const take = publishPaired(true)
   try {
     render()
@@ -154,7 +185,7 @@ test('on a paired machine that reads them, Changes opens the chat’s changes fr
     expect(row('Changes')?.getAttribute('data-panel-row')).toBe('action')
     expect(row('Files')?.getAttribute('data-panel-row'), 'Files stays on the machine').toBe('fact')
     act(() => row('Changes')!.click())
-    const tabs = useWorkspaceStore.getState().workspaces[0]!.paneState?.tabs ?? []
+    const tabs = chatViewOfWorkspace(useWorkspaceStore.getState(), WS)?.paneState?.tabs ?? []
     expect(tabs.map((tab) => [tab.kind, tab.diff?.paired])).toEqual([
       ['diff', { connectionId: 'connection-1', workspaceId: 'far-workspace', agentId: AGENT, machineName: 'mac-mini' }],
     ])
@@ -164,7 +195,7 @@ test('on a paired machine that reads them, Changes opens the chat’s changes fr
 })
 
 test('on a paired machine that does not read them, Changes stays its count and opens nothing', () => {
-  seed()
+  seed(PAIRED)
   const take = publishPaired(false)
   try {
     render()
@@ -184,6 +215,57 @@ test('on a paired machine that does not read them, Changes stays its count and o
   } finally {
     act(() => take())
   }
+})
+
+test('an SSH machine’s chat opens its Files, Changes and Branch there, and says its terminals stay there', () => {
+  seed({
+    folderPath: 'ssh://build-box/home/dev/demo-app',
+    environment: { kind: 'ssh', id: 'build-box', label: 'dev@build-box' },
+  } as never)
+  render()
+  act(() =>
+    publishChatPanelFacts(
+      WS,
+      AGENT,
+      panelFacts({
+        environmentLabel: 'dev@build-box',
+        machine: { name: 'dev@build-box', identity: MACHINE },
+        branch: { name: 'agent/calendar', worktree: false, onOpen: null },
+        changes: { added: 3, removed: 1, phrase: '3 files added, 1 removed' },
+      }),
+    ),
+  )
+  for (const name of ['Changes', 'Files', 'Branch'])
+    expect(row(name)?.getAttribute('data-panel-row'), name).toBe('action')
+  expect(row('Files')?.textContent).not.toContain('On ')
+  expect(row('Terminal')?.getAttribute('data-panel-row')).toBe('fact')
+  expect(row('Terminal')?.textContent).toContain('On dev@build-box')
+  act(() => row('Files')!.click())
+  act(() => row('Changes')!.click())
+  const tabs = chatViewOfWorkspace(useWorkspaceStore.getState(), WS)?.paneState?.tabs ?? []
+  expect(tabs.map((tab) => tab.kind)).toEqual(['files', 'diff'])
+  expect(tabs[1]?.diff?.paired).toBeUndefined()
+})
+
+test('a WSL distribution’s chat opens its Files and a terminal, which runs in the distribution', () => {
+  seed({
+    folderPath: 'C:\\code\\demo-app',
+    environment: { kind: 'wsl', id: 'Ubuntu', label: 'WSL: Ubuntu' },
+  } as never)
+  render()
+  act(() =>
+    publishChatPanelFacts(
+      WS,
+      AGENT,
+      panelFacts({ environmentLabel: 'WSL: Ubuntu', machine: { name: 'WSL: Ubuntu', identity: MACHINE } }),
+    ),
+  )
+  for (const name of ['Changes', 'Files', 'Terminal'])
+    expect(row(name)?.getAttribute('data-panel-row'), name).toBe('action')
+  act(() => row('Terminal')!.click())
+  expect(chatViewOfWorkspace(useWorkspaceStore.getState(), WS)?.paneState?.tabs.map((tab) => tab.kind)).toEqual([
+    'terminal',
+  ])
 })
 
 test('a tab with no chat to say still reads its checkout', () => {

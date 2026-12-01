@@ -61,7 +61,7 @@ test('an answered plan stays readable in the transcript with its outcome', () =>
 test('inside a conversation a long plan rests as a preview that opens in the pane', () => {
   const inConversation = (entry: Approval) =>
     renderToStaticMarkup(
-      <ConversationLinkProvider workspaceId="ws" agentId="agent" cwd="/repo" workspaceRoot="/repo">
+      <ConversationLinkProvider viewKey="view" workspaceId="ws" agentId="agent" cwd="/repo" workspaceRoot="/repo">
         <ResolvedDecisionRow entry={entry} />
       </ConversationLinkProvider>,
     )
@@ -83,7 +83,7 @@ test('a find that lands past the preview shows the whole plan, and searches only
   const render = (entry: Approval) =>
     act(async () =>
       root.render(
-        <ConversationLinkProvider workspaceId="ws" agentId="agent" cwd="/repo" workspaceRoot="/repo">
+        <ConversationLinkProvider viewKey="view" workspaceId="ws" agentId="agent" cwd="/repo" workspaceRoot="/repo">
           <ResolvedDecisionRow entry={entry} />
         </ConversationLinkProvider>,
       ),

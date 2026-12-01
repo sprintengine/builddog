@@ -24,6 +24,7 @@ const facts = (patch: Partial<ChatPanelFacts> = {}): ChatPanelFacts => ({
   modelLabel: 'Opus 5.5',
   machine: null,
   environmentLabel: null,
+  project: null,
   branch: null,
   changes: null,
   pullRequests: NO_PULL_REQUESTS,

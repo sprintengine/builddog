@@ -85,6 +85,7 @@ async function render(tool: TranscriptToolEntry, transport: ConversationTranspor
     root.render(
       <ConversationTransportProvider value={transport}>
         <ConversationLinkProvider
+          viewKey="view"
           workspaceId="ws"
           agentId="agent-1"
           cwd="/Users/dev/app"

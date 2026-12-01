@@ -34,6 +34,10 @@ const ListRow = memo(
   (previous, next) => previous.item === next.item && previous.extraData === next.extraData,
 )
 import { chatStoresDouble, chatStoresDoubleState, resetChatStoresDouble } from '../../../studio/chatStores.double'
+import { selectActiveWorkspaceId } from '../../../store/windowChatViews'
+import { windowViewsOf } from '../../../utils/windowViews.test-helper'
+// What the composer's draft is filed under: the chat's address on the loopback Studio.
+const LOOPBACK_CHAT = 'studio-loopback:workspace'
 vi.mock('../../../studio/chatStores', () => import('../../../studio/chatStores.double'))
 vi.mock('@legendapp/list/react', () => ({
   LegendList: forwardRef(function LegendList(
@@ -251,15 +255,15 @@ async function mountChat({
   const { default: AgentChatView } = await import('../AgentChatView')
   const { EditorView } = await import('@codemirror/view')
   const { composerDraftStore } = await import('./draftStore')
-  composerDraftStore().getState().remove('workspace', 'agent')
+  composerDraftStore().getState().remove(LOOPBACK_CHAT, 'agent')
   if (plugins)
     useWorkspaceStore.setState({ pluginCatalogEntries: plugins as never, pluginCatalogStatus: 'ready' as never })
   if (cliModelCatalog)
     useWorkspaceStore.setState((state) => ({
       appSettings: { ...state.appSettings, cliModelCatalog: cliModelCatalog as never },
     }))
-  useWorkspaceStore.setState({
-    workspaces: [
+  useWorkspaceStore.setState(
+    windowViewsOf([
       {
         id: 'workspace',
         name: 'Project',
@@ -275,19 +279,24 @@ async function mountChat({
           },
         },
       },
-    ] as never,
-  })
+    ] as never),
+  )
   beforeRender?.()
   const host = dom.window.document.createElement('div')
   dom.window.document.body.appendChild(host)
   const root = createRoot(host)
   const { ConfirmDialogProvider } = await import('../../ui/ConfirmDialog')
-  const bareChatView = () => createElement(AgentChatView, { workspaceId: 'workspace', agentId: 'agent' })
+  const bareChatView = () =>
+    createElement(AgentChatView, {
+      workspaceId: 'workspace',
+      agentId: 'agent',
+      chat: { environment: null, chatId: 'workspace' },
+    })
   const chatView = () => (confirmDialogs ? createElement(ConfirmDialogProvider, null, bareChatView()) : bareChatView())
   function FrontChat() {
-    return useWorkspaceStore((state) => state.activeWorkspaceId) === 'workspace' ? chatView() : null
+    return useWorkspaceStore(selectActiveWorkspaceId) === 'workspace' ? chatView() : null
   }
-  if (whenActive) useWorkspaceStore.setState({ activeWorkspaceId: null } as never)
+  if (whenActive) useWorkspaceStore.setState({ activeChat: null })
   const { ChatPanel } = await import('../../workspace/pane/panel/ChatPanel')
   useWorkspaceStore.setState({ focusedAgentByWorkspaceId: { workspace: 'agent' } } as never)
   const panel = withPanel
@@ -1225,7 +1234,7 @@ test('a sent draft leaves storage as the send goes, so a reload mid-turn cannot 
   const turn = runningTurnSend()
   const chat = await mountChat({ sendTurn: turn.sendTurn })
   const { composerDraftStore } = await import('./draftStore')
-  const saved = () => composerDraftStore().getState().read('workspace', 'agent').text
+  const saved = () => composerDraftStore().getState().read(LOOPBACK_CHAT, 'agent').text
   try {
     await chat.act(async () => chat.type('Run the whole suite'))
     await chat.act(async () => chat.enter())
@@ -1267,7 +1276,7 @@ test('a send kept while it is out leaves storage once the chat has it', async ()
   const turn = runningTurnSend()
   const chat = await mountChat({ sendTurn: turn.sendTurn })
   const { composerDraftStore } = await import('./draftStore')
-  const kept = () => composerDraftStore().getState().readSend('workspace', 'agent')
+  const kept = () => composerDraftStore().getState().readSend(LOOPBACK_CHAT, 'agent')
   try {
     await chat.act(async () => chat.type('Run the whole suite'))
     await chat.act(async () => chat.enter())
@@ -1293,7 +1302,7 @@ test('a send a reload cut off comes back to the composer with a notice, and goes
   useToastStore.setState({ toasts: [] })
   const chat = await mountChat({
     sendTurn: turn.sendTurn,
-    beforeRender: () => composerDraftStore().getState().putSend('workspace', 'agent', cutOffSend('cmd-cut-off')),
+    beforeRender: () => composerDraftStore().getState().putSend(LOOPBACK_CHAT, 'agent', cutOffSend('cmd-cut-off')),
   })
   try {
     expect(chat.draft(), 'the words are not lost').toBe('Deploy the staging branch')
@@ -1303,7 +1312,7 @@ test('a send a reload cut off comes back to the composer with a notice, and goes
     await chat.act(async () => chat.enter())
     expect(turn.calls).toMatchObject([{ message: 'Deploy the staging branch' }])
     expect(
-      composerDraftStore().getState().readSend('workspace', 'agent')?.commandId,
+      composerDraftStore().getState().readSend(LOOPBACK_CHAT, 'agent')?.commandId,
       'sent again under its own id: a late copy BuildDog still runs is answered from its receipt',
     ).toBe('cmd-cut-off')
   } finally {
@@ -1317,11 +1326,11 @@ test('a send a reload cut off that the chat’s log shows is let go of: nothing 
   const send = cutOffSend('cmd-landed')
   const chat = await mountChat({
     events: [event('user_message', { turnId: 't1', text: send.text, localTurnId: send.localTurnId })],
-    beforeRender: () => composerDraftStore().getState().putSend('workspace', 'agent', send),
+    beforeRender: () => composerDraftStore().getState().putSend(LOOPBACK_CHAT, 'agent', send),
   })
   try {
     expect(chat.draft()).toBe('')
-    expect(composerDraftStore().getState().readSend('workspace', 'agent')).toBeNull()
+    expect(composerDraftStore().getState().readSend(LOOPBACK_CHAT, 'agent')).toBeNull()
   } finally {
     await chat.unmount()
   }
@@ -1334,7 +1343,7 @@ test('a send that fails puts its draft back, on screen and in storage', async ()
   )
   const chat = await mountChat({ sendTurn })
   const { composerDraftStore } = await import('./draftStore')
-  const saved = () => composerDraftStore().getState().read('workspace', 'agent').text
+  const saved = () => composerDraftStore().getState().read(LOOPBACK_CHAT, 'agent').text
   try {
     await chat.act(async () => chat.type('Rerun the migration'))
     await chat.act(async () => chat.enter())
@@ -2957,6 +2966,33 @@ test('Retry re-sends a failed message’s stored images', async () => {
     expect(sent[0]?.attachments).toEqual([
       { id: 'img-1', mediaType: 'image/png', dataBase64: 'iVBORw0KGgo=', byteLength: 8, name: 'shot.png' },
     ])
+  } finally {
+    await chat.unmount()
+  }
+})
+
+test('a WSL chat’s CLI update opens Settings ▸ Agents on that distribution’s list', async () => {
+  const chat = await mountChat({
+    folderPath: '\\\\wsl.localhost\\Ubuntu\\home\\dev\\app',
+    events: [
+      event('user_message', { turnId: 't1', text: 'Use the newest model' }),
+      event('turn_started', { turnId: 't1' }),
+      event('turn_failed', {
+        turnId: 't1',
+        reason: 'runtime',
+        message: 'This model requires a newer version of Claude Code.',
+        failure: { kind: 'cli_outdated', retryable: false },
+      }),
+    ],
+  })
+  try {
+    const update = chat.button('Update')
+    expect(update, 'the card offers Update').toBeDefined()
+    await chat.act(async () => update!.click())
+    const { useWorkspaceStore } = await import('../../../store/workspaceStore')
+    const overlay = useWorkspaceStore.getState().settingsOverlay
+    expect(overlay.initialTab).toBe('agents')
+    expect(overlay.agentsMachineRequest?.hostId).toBe('wsl:Ubuntu')
   } finally {
     await chat.unmount()
   }

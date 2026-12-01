@@ -11,7 +11,9 @@ import React, { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeAll, test } from 'vitest'
 
-import type { Workspace, WorkspacePaneState } from '../../../../shared/workspace'
+import type { WorkspacePaneState } from '../../../../shared/workspace'
+import { chatViewOfWorkspace } from '../../store/windowChatViews'
+import { windowViewsOf } from '../../utils/windowViews.test-helper'
 
 const WS = 'ws-pane-switch'
 
@@ -61,9 +63,7 @@ afterEach(() => {
 async function renderSwitches(paneState: WorkspacePaneState, maximised: boolean): Promise<HTMLElement> {
   const { useWorkspaceStore } = await import('../../store/workspaceStore')
   useWorkspaceStore.setState({
-    workspaces: [
-      { id: WS, name: 'Switch', folderPath: '/Users/dev/switch', agents: {}, paneState } as unknown as Workspace,
-    ],
+    ...windowViewsOf([{ id: WS, name: 'Switch', folderPath: '/Users/dev/switch', agents: {}, paneState }]),
     workspacePaneMaximised: maximised,
   })
   const { BandPanelToggle } = await import('./BandPanelToggle')
@@ -90,7 +90,7 @@ test('a closed pane keeps the header switch, which opens it', async () => {
   act(() => toggle.click())
 
   const { useWorkspaceStore } = await import('../../store/workspaceStore')
-  const pane = useWorkspaceStore.getState().workspaces.find((workspace) => workspace.id === WS)?.paneState
+  const pane = chatViewOfWorkspace(useWorkspaceStore.getState(), WS)?.paneState
   assert.equal(pane?.open, true, 'the click opened the pane')
   assert.equal(pane?.menu, true, 'on its menu, whatever tab it last showed')
   assert.equal(paneSwitch(container), null, 'once docked open, the switch steps aside for the strip’s own close')

@@ -13,7 +13,7 @@ import type { CapabilityManifest } from '../../../shared/modules/manifest'
 import { COMMAND_REGISTRY } from '../commands/commandRegistry'
 import { collapseDuplicateKeybindings } from '../commands/keybindings'
 import type { CommandAvailability, CommandContribution, CommandScope, ModuleCommandContext } from '../commands/types'
-import type { AppNotification, LayoutTemplate, Workspace } from '../../../shared/workspace'
+import type { AppNotification, LayoutTemplate, WorkspaceModuleStateBag } from '../../../shared/workspace'
 import type { BacklogItem, BacklogItemLink, BacklogItemStatus, BacklogResolvedLink } from '../utils/backlog'
 import type { ModuleWorkspaceGitInfoResult, ModuleWorkspaceView } from '../../../shared/modules/workspace-view'
 import { AGENT_RUNTIME_MODULE_ID } from '../../../shared/backlog/agent-links'
@@ -83,7 +83,7 @@ export type WorkspaceTypeSidebarWorkspace = {
   id: string
   name: string
   mode: WorkspaceRunGlyphProviderInput['mode']
-  moduleState?: Workspace['moduleState']
+  moduleState?: WorkspaceModuleStateBag
 }
 
 /**

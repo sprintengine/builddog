@@ -198,7 +198,11 @@ The `welcome`'s `grant` is what the connection may do:
   CLI's `command` (in `cliRuntimes` or a detection's or install's `runtime`),
   and names files and folders (a stat, a picture, a search, a file attached to
   a send, a `/` list's folder, an agent's plan file, a commit message's
-  checkout) only inside the folders BuildDog knows. A
+  checkout) only inside the folders BuildDog knows. What starts something in
+  a folder (a chat, a `/` list's CLI, a side question, a schedule's run) or
+  writes there (a skill, a plugin, a design system, an MCP setup, a backlog,
+  a workspace) names only a folder it may change: a chat's folder or its
+  project, never BuildDog's own stores, which it only reads. A
   client asks whether its grant reaches a method with
   `studioGrantAllows(grant, method)` (`STUDIO_METHOD_ACCESS` holds the table)
   rather than reading `grant.owner`.
@@ -316,7 +320,8 @@ Staged pictures are the client's, counted against the connection that staged
 them, and expire unsent after ten minutes (a minute once that connection has
 closed and no other has taken them up); `uploads.discard` gives back what will
 not be sent. `files.stat` and `files.readImage`, and the rest of the files by
-path (`file-system`), read only inside a workspace's folder or BuildDog's own
+path (`file-system`), read only inside a workspace's folder, the project it
+files under (the checkout a worktree chat was cut from) or BuildDog's own
 stores of sent pictures and plans, and refuse a path that is not the plain
 spelling of where it really is; an owner's connection not held to known
 folders (BuildDog's own window) reads any path, as the window always could.

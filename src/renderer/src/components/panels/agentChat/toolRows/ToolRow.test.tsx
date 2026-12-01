@@ -262,6 +262,7 @@ test('truncated output is fetched only on request and failures can be retried', 
     await act(async () =>
       root.render(
         <ConversationLinkProvider
+          viewKey="view"
           workspaceId="tool-detail-test"
           workspaceRoot="/workspace/app"
           cwd="/workspace/app"
@@ -296,6 +297,7 @@ test('truncated output is fetched only on request and failures can be retried', 
     // keeps the fetched output without asking for it again.
     const row = (
       <ConversationLinkProvider
+        viewKey="view"
         workspaceId="tool-detail-test"
         workspaceRoot="/workspace/app"
         cwd="/workspace/app"
@@ -371,6 +373,7 @@ test('a change that crossed without its bodies is read whole when its row opens,
     await act(async () =>
       root.render(
         <ConversationLinkProvider
+          viewKey="view"
           workspaceId="cut-input-test"
           workspaceRoot="/workspace/app"
           cwd="/workspace/app"
@@ -510,6 +513,7 @@ async function withToolDetailDom(
         act(async () => {
           const shown = (
             <ConversationLinkProvider
+              viewKey="view"
               workspaceId={workspaceId}
               workspaceRoot="/workspace/app"
               cwd="/workspace/app"
@@ -653,7 +657,12 @@ test('an opened step sits in one contained panel with a copy action, not loose t
 test('a row names its file relative to the workspace and keeps the full path as the link target', async () => {
   const html = await onWindowStudio(() =>
     renderToStaticMarkup(
-      <ConversationLinkProvider workspaceId="w" cwd="/Users/dev/project" workspaceRoot="/Users/dev/project">
+      <ConversationLinkProvider
+        viewKey="view"
+        workspaceId="w"
+        cwd="/Users/dev/project"
+        workspaceRoot="/Users/dev/project"
+      >
         <ToolRow
           tool={tool({ name: 'Read', toolKind: 'file_read', input: { path: '/Users/dev/project/src/app.ts' } })}
         />
@@ -852,7 +861,12 @@ test('a long search output links only its first lines, and only words that look 
   const output = Array.from({ length: 400 }, (_, index) => `src/file${index}.ts:${index + 1}: match here`).join('\n')
   const document = new JSDOM(
     renderToStaticMarkup(
-      <ConversationLinkProvider workspaceId="w" cwd="/Users/dev/project" workspaceRoot="/Users/dev/project">
+      <ConversationLinkProvider
+        viewKey="view"
+        workspaceId="w"
+        cwd="/Users/dev/project"
+        workspaceRoot="/Users/dev/project"
+      >
         <ToolBody tool={tool({ toolKind: 'search', name: 'Grep', input: { pattern: 'match' }, output })} />
       </ConversationLinkProvider>,
     ),
@@ -899,7 +913,12 @@ test('a file step names its file once: the label has the name, the link beside i
   const row = (path: string) =>
     new JSDOM(
       renderToStaticMarkup(
-        <ConversationLinkProvider workspaceId="w" cwd="/Users/dev/project" workspaceRoot="/Users/dev/project">
+        <ConversationLinkProvider
+          viewKey="view"
+          workspaceId="w"
+          cwd="/Users/dev/project"
+          workspaceRoot="/Users/dev/project"
+        >
           <ToolRow tool={tool({ name: 'Read', toolKind: 'file_read', input: { path } })} />
         </ConversationLinkProvider>,
       ),
@@ -945,6 +964,7 @@ test('a generated picture shows under its row unopened, opens in the system view
     await act(async () =>
       root.render(
         <ConversationLinkProvider
+          viewKey="view"
           workspaceId="generated-image"
           workspaceRoot="/workspace/app"
           cwd="/workspace/app"
@@ -1038,7 +1058,13 @@ test('a remote chat asks its machine for a step’s picture by the step, and say
     act(async () =>
       root.render(
         <ConversationTransportProvider value={transport}>
-          <ConversationLinkProvider workspaceId="remote-workspace" workspaceRoot="" cwd="" agentId="agent">
+          <ConversationLinkProvider
+            viewKey="view"
+            workspaceId="remote-workspace"
+            workspaceRoot=""
+            cwd=""
+            agentId="agent"
+          >
             <ToolRow tool={entry} />
           </ConversationLinkProvider>
         </ConversationTransportProvider>,

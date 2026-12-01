@@ -8,6 +8,7 @@ import type {
   SurfaceIconComponent,
 } from '../../modules/renderer-host'
 import { useWorkspaceStore } from '../../store/workspaceStore'
+import { selectActiveWorkspaceId } from '../../store/windowChatViews'
 import { DRAWER_ROWS, EXTENSIONS_CATALOGUE_SURFACE_ID } from './extensionsDrawer'
 import { extensionContributionRows } from './extensionContributionRows'
 import { BacklogGlyph } from './pane/paneKinds'
@@ -200,7 +201,7 @@ export function useExtensionsDrawerRows(): ExtensionsDrawerRowView[] {
             Icon: BacklogGlyph,
             active: false,
             open: () => {
-              const { activeWorkspaceId } = useWorkspaceStore.getState()
+              const activeWorkspaceId = selectActiveWorkspaceId(useWorkspaceStore.getState())
               if (activeWorkspaceId) openPaneTab(activeWorkspaceId, { kind: 'backlog' })
             },
           },

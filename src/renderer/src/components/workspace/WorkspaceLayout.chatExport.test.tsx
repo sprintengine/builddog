@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 
 import { JSDOM } from 'jsdom'
 import { afterAll, beforeAll, test, vi } from 'vitest'
+import { windowViewsOf, type SeedRecord } from '../../utils/windowViews.test-helper'
 
 import type { ChatExportInput } from '../../../../shared/chat-export'
 import type { ConversationSessionSummary } from '../../../../shared/conversation-runtime'
@@ -124,7 +125,7 @@ async function setup() {
   })
   useWorkspaceStore.setState((state) => ({
     ...state,
-    workspaces: [
+    ...windowViewsOf([
       {
         id: 'w1',
         name: 'acme-app',
@@ -161,7 +162,7 @@ async function setup() {
           },
         },
       },
-    ] as never,
+    ] as SeedRecord[]),
   }))
   // Main lists both chats' sessions: the first has been written to, the second not yet.
   const session = (agentId: string, extra: Partial<ConversationSessionSummary>): ConversationSessionSummary => ({

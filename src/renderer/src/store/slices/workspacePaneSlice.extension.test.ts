@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict'
 import { test } from 'vitest'
 
-import type { Workspace, WorkspacePaneState } from '../../../../shared/workspace'
+import type { WorkspacePaneState } from '../../../../shared/workspace'
+import { paneCarrier } from './workspacePaneSlice.test-helper'
 import {
   createWorkspacePaneSlice,
   normalizeWorkspacePaneState,
@@ -16,10 +17,9 @@ import {
 const NOTES = { key: 'acme.notes', panel: 'notes' }
 
 function carrierWith(paneState?: WorkspacePaneState) {
-  const workspace = { id: 'ws-ext', paneState } as unknown as Workspace
-  const carrier = { workspaces: [workspace] }
+  const carrier = paneCarrier('ws-ext', paneState)
   const slice = createWorkspacePaneSlice((mutator) => mutator(carrier))
-  return { slice, pane: () => carrier.workspaces[0].paneState! }
+  return { slice, pane: () => carrier.chatViews[0].paneState! }
 }
 
 test('opening a panel shows it in the pane, and opening it again focuses the same tab', () => {

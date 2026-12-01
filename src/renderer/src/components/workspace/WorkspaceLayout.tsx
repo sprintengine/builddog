@@ -13,6 +13,7 @@ import {
   type NodeMouseEvent,
 } from 'flexlayout-react'
 import { closeTerminal } from '../../studio/terminals'
+import { pairedConnectionOf } from '../../studio/environmentStudio'
 // combined.css carries the structural FlexLayout CSS — its theme variables
 // are scoped under `.flexlayout__theme_*` classes that we never apply. Our own
 // `.flexlayout__layout { --fl-*: var(--bg-*) }` block in
@@ -25,6 +26,7 @@ import 'flexlayout-react/style/combined.css'
 import { AgentRevealStrip } from './AgentRevealStrip'
 import { FLEX_LAYOUT_ICONS } from './flexLayoutIcons'
 import { useWorkspaceStore } from '../../store/workspaceStore'
+import { selectChatViewOfWorkspace } from '../../store/windowChatViews'
 import { normalizeAgentRuntime } from '../../store/slices/agentsSlice'
 import { openExternalFileWindow } from '../auxWindows/openFileWindow'
 import { getRendererHost, selectModuleEnabled } from '../../modules'
@@ -43,13 +45,14 @@ import {
 import { useRelativeNow } from '../../hooks/useRelativeNow'
 import { createBandStripPin } from './bandStripPin'
 import { formatRelativeMs, formatRelativeMsAgo } from '../../utils/relativeTime'
-import type { HighlightColor, Workspace } from '../../../../shared/workspace'
+import type { EditorState, HighlightColor, Workspace } from '../../../../shared/workspace'
 import {
   NEW_AGENT_TAB_COMPONENT,
   consumePendingAgentFlash,
-  ensureStandInPane,
-  holdsMeshConversationPane,
+  layoutHealedOwnChatTabs,
+  layoutSeededFromAgents,
   registerModel,
+  seedAgentTabs,
   removeGitConflictTab,
   unregisterModel,
 } from '../../utils/modelRegistry'
@@ -59,13 +62,12 @@ import { rememberClosedLayoutTab } from '../../utils/recentlyClosedTabs'
 import { getHighlightSwatch } from '../../utils/highlight'
 import { resolveWorkspaceWorktree } from '../../utils/workspaceWorktree'
 import { ChatGlyph, GitBranchGlyph } from '../AppIcons'
-import { AgentPill, MachineGlyph } from '../ui'
+import { AgentPill, EmptyState as KitEmptyState, MachineGlyph, PrimaryButton } from '../ui'
 import { ViewedAgentTabLogo, ViewedAgentTabName } from '../panels/agentChat/ViewedAgentTab'
 import { useAgentFileTrail } from '../panels/useAgentFileTrail'
 import { normalizePathKey } from '../../hooks/useGitStatus'
 import { resolveMachineIdentity, type MachineIdentity } from '../../../../shared/machine-identity'
-import { distroOfHostId, isWslHostId } from '../../../../shared/execution-host'
-import { useMachineIdentity, useWorkspaceMachineRef } from '../../hooks/useMachineIdentity'
+import { chatMachineName, useChatMachineRef, useMachineIdentity } from '../../hooks/useMachineIdentity'
 import type { ConversationSessionSummary } from '../../../../shared/conversation-runtime'
 import { conversationTabSignature } from './stableRowSlices'
 import { conversationSummaryPhase } from '../../../../shared/conversation/phase'
@@ -85,7 +87,8 @@ import { ChatExportMenuItems } from './ChatExportMenuItems'
 import { mountedChatViewFor } from '../panels/agentChat/mountedChatViews'
 import type { ChatExportAction } from '../../../../shared/chat-export'
 import { ModuleContributionBoundary } from '../../modules/ModuleContributionBoundary'
-import { remoteOriginPaneSpec, remotePaneTabLabel } from './remoteBand/remoteSessionsModel'
+import { remotePaneTabLabel } from './remoteBand/remoteSessionsModel'
+import { listedAgentsOfChat, useListedAgentsOfChat } from './remoteBand/listedChatAgents'
 import { shortMachineName } from '../remote/machineRowModel'
 import {
   ContextMenu,
@@ -108,7 +111,9 @@ import {
 } from '../../../../shared/tailnet-mesh'
 import { remoteConversationFactsKey, useRemoteConversationFacts } from './remoteBand/remoteConversationFacts'
 import { isImeKey } from '../../utils/imeKey'
-import { agentPanelChunk } from '../panels/agentPanelChunks'
+import { agentPanelChunk, AgentChatView } from '../panels/agentPanelChunks'
+import { ChatViewErrorBoundary } from '../panels/agentChat/ChatViewErrorBoundary'
+import { paneChatOfPairedTab, usePaneChat, type PairedChatTabConfig } from '../panels/agentChat/paneChat'
 import { filesApi } from '../../studio/files'
 import { copy } from '../../../../shared/copy'
 
@@ -123,6 +128,11 @@ interface Props {
   // Absent → no plus: background layers and hosts that are not agent
   // workspaces (the Automations host) do not open one.
   onNewAgentTab?: (hostTabsetId?: string) => void
+  /**
+   * New chat, from the floor of another machine's chat no record here keeps
+   * whose machine lists no agent in it: it starts on that machine's project.
+   */
+  onNewChat?: () => void
   // Renders the launch surface inside that tab. `tabId` is the node the spawn
   // retypes in place, so the terminal appears where the surface was.
   renderNewAgentPanel?: (tabId: string, agentName?: string) => React.ReactNode
@@ -196,7 +206,6 @@ const AgentPanel = agentPanelChunk.Component
 const EditorPanel = React.lazy(() => import('../panels/EditorPanel'))
 const GitConflictResolverPanel = React.lazy(() => import('../panels/GitConflictResolverPanel'))
 const PlainTerminalPanel = React.lazy(() => import('../panels/PlainTerminalPanel'))
-const RemoteConversationPanel = React.lazy(() => import('../panels/agentChat/RemoteConversationPanel'))
 // Files, Git and the Skills aside are no longer FlexLayout components: Files
 // and Git are workspace-pane tabs (pane/WorkspacePaneBody.tsx) and the Skills
 // aside was retired (browser-pane epic). Store v73 strips their tabs from
@@ -280,7 +289,7 @@ function tabMachineMark(identity: MachineIdentity | null, machineName: string): 
 const loadedPanelComponents = new Set<string>()
 const EMPTY_WORKSPACE_AGENTS: Workspace['agents'] = {}
 const NO_CONVERSATION_SESSIONS: readonly ConversationSessionSummary[] = []
-const EMPTY_OPEN_FILES: Workspace['editorState']['openFiles'] = []
+const EMPTY_OPEN_FILES: EditorState['openFiles'] = []
 
 /**
  * The chats as the tab strip reads them: the array last handed in, kept while
@@ -448,7 +457,7 @@ function agentIdOfTab(node: TabNode, sessions: readonly { sessionId: string; age
 // unconditionally, and a return ahead of them would change how many ran
 // between one render and the next.
 function WorkspaceLayout(props: Props) {
-  const hasLayout = useWorkspaceStore((s) => s.workspaces.find((w) => w.id === props.workspaceId)?.layoutModel != null)
+  const hasLayout = useWorkspaceStore((s) => selectChatViewOfWorkspace(s, props.workspaceId)?.layoutModel != null)
   if (!hasLayout) return null
   return <WorkspaceLayoutBody {...props} />
 }
@@ -456,6 +465,7 @@ function WorkspaceLayout(props: Props) {
 function WorkspaceLayoutBody({
   workspaceId,
   onNewAgentTab,
+  onNewChat,
   renderNewAgentPanel,
   conversationSessions: conversationSessionsProp = NO_CONVERSATION_SESSIONS,
 }: Props) {
@@ -467,55 +477,33 @@ function WorkspaceLayoutBody({
   // What each paired machine last listed about its chats, for the tab of a
   // pane open on one: the same mark, clock and card a local chat's tab wears.
   const remoteFacts = useRemoteConversationFacts()
-  const layoutModel = useWorkspaceStore((s) => s.workspaces.find((w) => w.id === workspaceId)?.layoutModel)
+  // The chat's layout and open files are its view's (`windowChatViews.ts`).
+  const layoutModel = useWorkspaceStore((s) => selectChatViewOfWorkspace(s, workspaceId)?.layoutModel)
   const workspaceMode = useWorkspaceStore((s) => s.workspaces.find((w) => w.id === workspaceId)?.mode ?? 'standard')
-  // The machine this workspace runs on, for the mark its chat and terminal
-  // tabs wear when it is not this computer (owner ruling 2026-10-04). Read as
+  // The machine this workspace's chat runs on, for the mark its chat and
+  // terminal tabs wear when it is not this computer (owner ruling
+  // 2026-10-04): read off the chat's address, and for this computer's chat
+  // the host its terminals run on (a WSL project's `wsl.exe`). Read as
   // primitives so a write elsewhere on the workspace does not redraw the tabs.
+  const paneChat = usePaneChat(workspaceId)
   const workspaceHostId = useWorkspaceStore((s) => s.workspaces.find((w) => w.id === workspaceId)?.hostId ?? null)
-  const workspaceSshId = useWorkspaceStore((s) => {
-    const environment = s.workspaces.find((w) => w.id === workspaceId)?.environment
-    return environment?.kind === 'ssh' ? environment.id : null
-  })
-  const workspaceSshLabel = useWorkspaceStore((s) => {
-    const environment = s.workspaces.find((w) => w.id === workspaceId)?.environment
-    return environment?.kind === 'ssh' ? environment.label : null
-  })
-  const workspaceRemoteName = useWorkspaceStore(
-    (s) => s.workspaces.find((w) => w.id === workspaceId)?.remoteOrigin?.machineName ?? null,
+  // Another machine's chat whose agents no record here keeps (a paired
+  // desktop's, opened by its address): its tabs are the agents its machine
+  // lists, never a blank New chat (`useListedAgentsOfChat` below).
+  const keepsNoAgents = useWorkspaceStore(
+    (s) => Object.keys(s.workspaces.find((w) => w.id === workspaceId)?.agents ?? {}).length === 0,
   )
-  // What a stand-in for a paired machine's chat is: the chat its pane shows.
-  const workspaceRemoteOrigin = useWorkspaceStore(
-    (s) => s.workspaces.find((w) => w.id === workspaceId)?.remoteOrigin ?? null,
-  )
-  const workspaceName = useWorkspaceStore((s) => s.workspaces.find((w) => w.id === workspaceId)?.name ?? '')
-  const workspaceMachineRef = useWorkspaceMachineRef(
-    React.useMemo(
-      () => ({
-        hostId: workspaceHostId,
-        environment:
-          workspaceSshId && workspaceSshLabel
-            ? { kind: 'ssh' as const, id: workspaceSshId, label: workspaceSshLabel }
-            : null,
-        remoteOrigin: workspaceRemoteName ? { machineName: workspaceRemoteName } : null,
-      }),
-      [workspaceHostId, workspaceRemoteName, workspaceSshId, workspaceSshLabel],
-    ),
-  )
+  const opensOnListedAgents = paneChat.environment !== null && keepsNoAgents
+  const workspaceMachineRef = useChatMachineRef(paneChat.environment, workspaceHostId)
   const workspaceMachineIdentity = useMachineIdentity(workspaceMachineRef)
-  const workspaceMachineName =
-    workspaceSshLabel ??
-    workspaceRemoteName ??
-    (workspaceHostId && isWslHostId(workspaceHostId)
-      ? `WSL: ${distroOfHostId(workspaceHostId) ?? workspaceHostId}`
-      : null)
+  const workspaceMachineName = chatMachineName(paneChat.environment, workspaceHostId)
   const machineMarks = useWorkspaceStore((s) => s.appSettings.machineMarks)
   const openSettingsOverlay = useWorkspaceStore((s) => s.openSettingsOverlay)
   const workspaceAgents = useWorkspaceStore(
     (s) => s.workspaces.find((w) => w.id === workspaceId)?.agents ?? EMPTY_WORKSPACE_AGENTS,
   )
   const editorOpenFiles = useWorkspaceStore(
-    (s) => s.workspaces.find((w) => w.id === workspaceId)?.editorState?.openFiles ?? EMPTY_OPEN_FILES,
+    (s) => selectChatViewOfWorkspace(s, workspaceId)?.editorState?.openFiles ?? EMPTY_OPEN_FILES,
   )
   // Files an agent in this workspace is reading or editing, as the Files tree
   // marks them: an editor tab on one wears the agent pill.
@@ -620,16 +608,53 @@ function WorkspaceLayoutBody({
   const [renameValue, setRenameValue] = useState('')
   const [tabMenu, setTabMenu] = useState<TabMenuState | null>(null)
 
+  // A layout seeded at this first mount, written back once (below).
+  const seededLayoutRef = useRef<IJsonModel | null>(null)
   if (!modelRef.current) {
     // Mounted only once the workspace has a layout (`WorkspaceLayout` above),
     // and built once; the empty model covers the render in which the layout
-    // is removed, before the parent unmounts this body.
-    modelRef.current = Model.fromJson(layoutModel ?? EMPTY_LAYOUT_MODEL)
+    // is removed, before the parent unmounts this body. A view the registry
+    // made with no tab and no window has laid out yet (a chat opened here
+    // first, `chat_view.open`: its layout stamp is 0) is laid out with its
+    // record's agents, or for another machine's chat no record here keeps,
+    // the agents its machine lists, so it opens on its conversations; only a
+    // chat of this computer's with no agent gets the New chat floor below. A
+    // layout a window emptied keeps that floor.
+    //
+    // A view at a paired desktop's address from before chats opened by
+    // address holds panes following its own chat (an attached record's); each
+    // becomes that chat's agent tab (`layoutHealedOwnChatTabs`). Both are
+    // written back once; on the next mount there is nothing to do.
+    const current = useWorkspaceStore.getState()
+    const record = current.workspaces.find((workspace) => workspace.id === workspaceId)
+    const view = selectChatViewOfWorkspace(current, workspaceId)
+    const pairing = pairedConnectionOf(view?.route ?? null)
+    const healed =
+      view && pairing
+        ? layoutHealedOwnChatTabs(layoutModel ?? EMPTY_LAYOUT_MODEL, { connectionId: pairing, chatId: view.chatId })
+        : null
+    const agentsToSeed =
+      Object.keys(record?.agents ?? {}).length > 0 || !view?.route
+        ? (record?.agents ?? {})
+        : Object.fromEntries(listedAgentsOfChat(view.route, view.chatId).map((agent) => [agent.agentId, agent]))
+    const seeded =
+      view?.layoutEditedAt === 0
+        ? layoutSeededFromAgents(healed ?? layoutModel ?? EMPTY_LAYOUT_MODEL, agentsToSeed)
+        : null
+    seededLayoutRef.current = seeded ?? healed
+    modelRef.current = Model.fromJson(seeded ?? healed ?? layoutModel ?? EMPTY_LAYOUT_MODEL)
     // Applied to EVERY model, not just newly-built ones: a persisted layout
     // carries its own `global` block. The splitter's width and grab area are
     // CSS (`--fl-splitter-size` in index.css), not model attributes.
     modelRef.current.doAction(Actions.updateModelAttributes({ tabEnableRename: false }))
   }
+
+  useEffect(() => {
+    const seeded = seededLayoutRef.current
+    if (!seeded) return
+    seededLayoutRef.current = null
+    updateLayout(workspaceId, seeded)
+  }, [updateLayout, workspaceId])
 
   useEffect(() => {
     logPerfEvent('WorkspaceLayout', 'workspace-layout-mounted', { workspaceId })
@@ -643,7 +668,7 @@ function WorkspaceLayoutBody({
       registerModel(workspaceId, modelRef.current)
       // Drain a flash latched by a cross-workspace "Open agent" before this
       // workspace's Model existed, now that it is registered.
-      consumePendingAgentFlash(workspaceId)
+      consumePendingAgentFlash(workspaceId, selectChatViewOfWorkspace(useWorkspaceStore.getState(), workspaceId)?.key)
       // Seed the focused agent from the restored layout's selected tab, so a
       // workspace opened from disk follows the agent it was left on rather
       // than waiting for the first click. A focus already recorded this
@@ -822,34 +847,23 @@ function WorkspaceLayoutBody({
             renderNewAgentPanelRef.current?.(node.getId(), (config as { agentName?: string } | undefined)?.agentName) ??
             null
           )
-        // A conversation on another machine, in the regular chat view. Core
-        // chrome, not a module: tailnet remote control is a built-in opt-in
-        // feature, and a pane that vanished with a module toggle would strand a
-        // person mid-conversation on another machine. (The Fleet panel, retired
-        // on 2026-09-05, and the remote terminal pane, retired on 2026-09-29,
-        // left persisted tabs behind; both take the default branch's
-        // unavailable surface.)
+        // A chat on a paired machine, in the one chat pane by its address
+        // there (`paneChatOfPairedTab`). Core chrome, not a module: tailnet
+        // remote control is a built-in opt-in feature, and a pane that
+        // vanished with a module toggle would strand a person mid-conversation
+        // on another machine. (The Fleet panel, retired on 2026-09-05, and the
+        // remote terminal pane, retired on 2026-09-29, left persisted tabs
+        // behind; both take the default branch's unavailable surface.)
         case MESH_CONVERSATION_COMPONENT: {
-          const remote = config as
-            | {
-                connectionId?: string
-                machineName?: string
-                remoteWorkspaceId?: string
-                remoteAgentId?: string
-                title?: string
-              }
-            | undefined
-          return remote?.connectionId && remote.remoteWorkspaceId && remote.remoteAgentId
+          const opened = paneChatOfPairedTab(config as PairedChatTabConfig | undefined)
+          return opened
             ? timedPanel(
-                'RemoteConversationPanel',
-                <RemoteConversationPanel
-                  workspaceId={workspaceId}
-                  connectionId={remote.connectionId}
-                  machineName={remote.machineName ?? 'Remote machine'}
-                  remoteWorkspaceId={remote.remoteWorkspaceId}
-                  remoteAgentId={remote.remoteAgentId}
-                  title={remote.title}
-                />,
+                'AgentChatView',
+                <ChatViewErrorBoundary
+                  chatKey={`${opened.chat.environment?.route}:${opened.chat.chatId}:${opened.agentId}`}
+                >
+                  <AgentChatView workspaceId={workspaceId} agentId={opened.agentId} chat={opened.chat} />
+                </ChatViewErrorBoundary>,
               )
             : DISABLED_SURFACE
         }
@@ -1962,21 +1976,30 @@ function WorkspaceLayoutBody({
 
   const isEmpty = countOpenTabs(modelRef.current) === 0
 
-  // A stand-in for a chat on a paired machine holds that chat's pane, always
-  // (`ensureStandInPane`). Checked on every render rather than once at mount:
-  // a layout restored without the pane, a workspace focused by any path, and a
-  // pane removed while mounted all come back here. The effect runs on mount
-  // too, which takes the close off a pane saved before it was protected.
-  const standInPane = React.useMemo(
-    () =>
-      workspaceRemoteOrigin ? remoteOriginPaneSpec({ name: workspaceName, remoteOrigin: workspaceRemoteOrigin }) : null,
-    [workspaceName, workspaceRemoteOrigin],
-  )
-  const standInLacksPane =
-    standInPane !== null && modelRef.current !== null && !holdsMeshConversationPane(modelRef.current, standInPane)
+  // Another machine's chat no record here keeps opens on the agents its
+  // machine lists. They may be listed after it is first drawn (a chat just
+  // made there, or a list not read yet): a layout still with no tab takes
+  // them then, as the first mount would have. It is the floor, not a one-shot:
+  // close its last tab and its agents come back (`isEmpty`).
+  const listedAgents = useListedAgentsOfChat(opensOnListedAgents ? paneChat.environment!.route : null, paneChat.chatId)
+  // A layout that held tabs this mount and was emptied by the person gets ONE
+  // tab back (the agent last in front, else the first listed), not every agent
+  // they closed; one that never held a tab is laid out with all of them.
+  const heldTabsRef = useRef(false)
+  if (!isEmpty) heldTabsRef.current = true
   useEffect(() => {
-    if (standInPane && modelRef.current) ensureStandInPane(modelRef.current, standInPane)
-  }, [standInPane, standInLacksPane])
+    const model = modelRef.current
+    if (!model || !opensOnListedAgents || countOpenTabs(model) > 0) return
+    if (!heldTabsRef.current) {
+      seedAgentTabs(workspaceId, listedAgents)
+      return
+    }
+    const lastFocused = useWorkspaceStore.getState().focusedAgentByWorkspaceId[workspaceId]
+    const agent = listedAgents.find((candidate) => candidate.agentId === lastFocused) ?? listedAgents[0]
+    if (agent) seedAgentTabs(workspaceId, [agent])
+  }, [isEmpty, listedAgents, opensOnListedAgents, workspaceId])
+  // With nothing listed to open on, its floor is a door to New chat, never nothing.
+  const showsListedFloorDoor = opensOnListedAgents && isEmpty && listedAgents.length === 0
 
   // An empty workspace lands on the New chat surface, not on a launcher page of
   // its own (2026-09-03). The tab the "+" opens IS that surface — same composer,
@@ -1990,13 +2013,13 @@ function WorkspaceLayoutBody({
   // The floor, not a one-shot: close the last tab and another opens, because a
   // workspace with no tabs has nothing to show and no way to start. The handler
   // is absent on background layers and outside standard workspaces, so neither
-  // gets a tab it never asked for. A stand-in's floor is its chat's pane, put
-  // back above, never a blank New chat.
+  // gets a tab it never asked for. Another machine's chat no record here
+  // keeps has its listed agents for a floor (above), never a blank New chat.
   const openNewAgentTabRef = useRef(onNewAgentTab)
   openNewAgentTabRef.current = onNewAgentTab
   // The handler's identity changes every render, so the effect watches whether
   // there is one rather than which one, and calls through the ref.
-  const canOpenNewAgentTab = Boolean(onNewAgentTab) && standInPane === null
+  const canOpenNewAgentTab = Boolean(onNewAgentTab) && !opensOnListedAgents
   useEffect(() => {
     if (!isEmpty || !canOpenNewAgentTab) return
     openNewAgentTabRef.current?.()
@@ -2049,6 +2072,22 @@ function WorkspaceLayoutBody({
         <AgentRevealStrip workspaceId={workspaceId} />
       </div>
       <div className="relative min-h-0 flex-1">
+        {showsListedFloorDoor ? (
+          <div className="absolute inset-0 z-[var(--z-float)]" data-listed-floor-door="">
+            <KitEmptyState
+              title={copy.workspace.workspaceLayout.noAgentListedYet(paneChat.environment?.name ?? '')}
+              {...(onNewChat
+                ? {
+                    action: (
+                      <PrimaryButton onClick={() => onNewChat()}>
+                        {copy.workspace.workspaceManager.newChat}
+                      </PrimaryButton>
+                    ),
+                  }
+                : {})}
+            />
+          </div>
+        ) : null}
         <Layout
           model={modelRef.current}
           factory={factory}

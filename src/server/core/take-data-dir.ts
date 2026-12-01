@@ -17,6 +17,7 @@ import {
 } from './data-dir'
 import { errorMessage } from '../../shared/errors'
 import { prepareDataFormat } from '../environment/data-format'
+import { readKeptStudioEnvironmentId } from '../environment/environment-id'
 import { openStudioDatabase, type StudioDatabase } from '../db/database'
 
 // How a core takes its data directory: the run lock, then the record of whose
@@ -161,6 +162,11 @@ function takeForDesktop(
 
   try {
     prepareFormat(deps)(dataDir, platform.identity.version())
+    // This Studio's id as kept on disk (made on a fresh folder). Windows keep
+    // this Studio's chats at their address, which is this id: a run under an
+    // id that lasts one run would keep them under keys the next never reads,
+    // so a file that is there and does not read refuses the start, naming it.
+    readKeptStudioEnvironmentId(dataDir)
   } catch (error) {
     lock?.release()
     // Its own words: "this data was written by Studio X; update this server".
@@ -170,7 +176,15 @@ function takeForDesktop(
 }
 
 function prepareFormat(deps: TakeDataDirDeps): (dataDir: string, version: string) => void {
-  return deps.prepareFormat ?? ((dataDir, version) => void prepareDataFormat(dataDir, { version }))
+  return (
+    deps.prepareFormat ??
+    ((dataDir, version) =>
+      void prepareDataFormat(dataDir, {
+        version,
+        log: (message) =>
+          void writeDiagnosticLog({ level: 'warning', source: 'workspace', title: 'Database copy', message }),
+      }))
+  )
 }
 
 function takeForServer(platform: StudioPlatform, deps: TakeDataDirDeps): TakenDataDir {
@@ -208,6 +222,7 @@ function takeForServer(platform: StudioPlatform, deps: TakeDataDirDeps): TakenDa
   }
   try {
     prepareFormat(deps)(dataDir, platform.identity.version())
+    readKeptStudioEnvironmentId(dataDir)
   } catch (error) {
     lock.release()
     // Its own words: "this data was written by Studio X; update this server".

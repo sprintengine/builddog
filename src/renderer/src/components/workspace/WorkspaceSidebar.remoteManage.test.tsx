@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { seedViewOf, type SeedRecord } from '../../utils/windowViews.test-helper'
 
 import { JSDOM } from 'jsdom'
 import { test } from 'vitest'
@@ -137,12 +138,17 @@ test('WorkspaceSidebar.remoteManage', async () => {
     'conversation.setAutoCompact': (params) => ({ enabled: params.enabled }),
     'pullRequests.unwatch': () => ({ watched: true }),
   })
+  // The window follows the machine it is paired with (`useFollowWindowEnvironments`).
+  const { followEnvironmentChats } = await import('../../studio/environmentChats')
+  followEnvironmentChats([{ route: 'tailnet:c1', name: 'mac-mini' }])
   const last = () => studio.writes().at(-1)
 
   const React = await import('react')
   const { act } = React
   const { createRoot } = await import('react-dom/client')
   const { default: WorkspaceSidebar } = await import('./WorkspaceSidebar')
+  // This computer's chats are the rows its own Studio lists.
+  const { serveWindowChats } = await import('../../studio/windowStudioChats.double')
   const { useWorkspaceStore } = await import('../../store/workspaceStore')
   useWorkspaceStore.setState({ chatListView: 'projects' })
 
@@ -220,10 +226,8 @@ test('WorkspaceSidebar.remoteManage', async () => {
     [...container.querySelectorAll<HTMLElement>('[data-remote-conversation]')].find((row) =>
       (row.textContent ?? '').includes(title),
     )
-  const followedRow = () =>
-    [...container.querySelectorAll<HTMLElement>('[role="treeitem"]')].find(
-      (row) => !row.hasAttribute('data-remote-conversation') && (row.textContent ?? '').includes('Another chat'),
-    )
+  // The chat opened here: its record here is not a row; the chat's own row, at its address, is.
+  const followedRow = () => remoteRowOf('Another chat')
   const menu = () => dom.window.document.querySelector<HTMLElement>('[role="menu"]')
   const itemsOf = (surface: HTMLElement) =>
     [...surface.querySelectorAll<HTMLElement>('[role^="menuitem"]')]
@@ -259,9 +263,20 @@ test('WorkspaceSidebar.remoteManage', async () => {
   }
   try {
     act(() => {
+      useWorkspaceStore.setState({
+        workspaces: props.workspaces,
+        chatViews: (props.workspaces as SeedRecord[]).map((record) => seedViewOf(record)),
+      } as never)
+      serveWindowChats(window.api, props.workspaces)
       root.render(React.createElement(WorkspaceSidebar, props))
     })
     await settle()
+
+    // ── What the tab and chat view read ──
+    // The chat open here takes its machine's Auto compact word by the layer
+    // it is open in; one no window here holds is not open, so has no layer.
+    const { usePairedAutoCompactStore } = await import('./chatAutoCompact')
+    assert.deepEqual([...usePairedAutoCompactStore.getState().byWorkspace], [['w-followed', true]])
 
     // ── Rename ──
     // A chat no window here holds is renamed in its row, and asked of its machine.
@@ -279,10 +294,10 @@ test('WorkspaceSidebar.remoteManage', async () => {
     })
     assert.ok(remoteRowOf('Parser, reviewed'), 'the row reads the new name')
 
-    // A row opened here is renamed there too, and takes the name here once taken.
+    // A chat opened here is renamed there too, and its record here takes the name once taken.
     const followedMenu = await openMenuOn(followedRow())
     await click(followedMenu, 'Rename')
-    const followedField = container.querySelector<HTMLInputElement>('[role="treeitem"] input')
+    const followedField = container.querySelector<HTMLInputElement>('input[aria-label="Rename Another chat"]')
     assert.ok(followedField, 'the opened row turns into a field')
     await typeInto(followedField, 'Another chat, renamed')
     await settle()
@@ -366,5 +381,6 @@ test('WorkspaceSidebar.remoteManage', async () => {
     act(() => {
       root.unmount()
     })
+    followEnvironmentChats([])
   }
 })

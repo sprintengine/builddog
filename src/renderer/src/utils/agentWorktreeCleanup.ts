@@ -3,6 +3,7 @@ import { agentLeaseKey } from '../../../shared/ipc/worktree-pool'
 import { workspaceProjectRootOf } from '../../../shared/worktree-paths'
 import type { Workspace } from '../../../shared/workspace'
 import { samePath } from './paths'
+import { activeWorkspaceIdOfWindow, selectActiveWorkspaceId, type WindowViewsState } from '../store/windowChatViews'
 import { isSettledWorkspace } from './workspaceSettle'
 
 type CleanupWorkspace = Pick<Workspace, 'id' | 'folderPath' | 'worktree' | 'agents' | 'worktreeState' | 'settledAt'>
@@ -102,11 +103,11 @@ export function agentWorktreeCleanupPlan(
 }
 
 /** Every window's open chat: a settled chat someone is reading keeps its worktree meanwhile. */
-export function openWorkspaceIds(state: {
-  activeWorkspaceId: string | null
-  workspaceWindows: ReadonlyArray<{ activeWorkspaceId: string | null }>
-}): Array<string | null> {
-  return [state.activeWorkspaceId, ...state.workspaceWindows.map((windowState) => windowState.activeWorkspaceId)]
+export function openWorkspaceIds(state: WindowViewsState): Array<string | null> {
+  return [
+    selectActiveWorkspaceId(state),
+    ...state.workspaceWindows.map((windowState) => activeWorkspaceIdOfWindow(state, windowState)),
+  ]
 }
 
 /**

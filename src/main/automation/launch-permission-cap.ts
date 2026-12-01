@@ -190,13 +190,24 @@ export function refuseScheduledAgentRun(
  * Whether an agent under `ceiling` may send a message to a chat running on
  * `target`: refused when the chat runs looser than the caller, since its next
  * turn would then carry out the caller's words with permissions the caller
- * does not have (conversation-chat-tools.ts).
+ * does not have (conversation-chat-tools.ts). A chat whose preset cannot be
+ * established (`null`: its machine did not say) counts as the loosest, so only
+ * a caller with no ceiling below `bypass` may drive it.
  */
 export function refuseDrivingLooserChat(
-  target: CliPermissionPreset,
+  target: CliPermissionPreset | null,
   ceiling: CliPermissionPreset | null,
 ): LaunchPermissionRefusal | null {
-  if (ceiling === null || !isLooserCliPermissionPreset(target, ceiling)) return null
+  if (ceiling === null || isMostPermissiveCliPermissionPreset(ceiling)) return null
+  if (target === null)
+    return {
+      code: 'permission_escalation',
+      message:
+        `This agent runs on the "${ceiling}" permission preset, and the permission preset that chat would run on ` +
+        'could not be read from the machine that holds it (it has no live session there, or the machine did not ' +
+        'answer), so it is treated as the loosest. An agent may only message chats known to run at its level or stricter.',
+    }
+  if (!isLooserCliPermissionPreset(target, ceiling)) return null
   return {
     code: 'permission_escalation',
     message:

@@ -1,4 +1,5 @@
 import { app, ipcMain, protocol, shell } from 'electron'
+import { windowOfRecord } from '../shared/workspace-sync'
 import { shellTrash } from './cards/shell-trash'
 import { createElectronThumbnailer } from './artifacts/artifact-thumbnail-electron'
 import { askToSetUpArtifacts } from './artifacts/artifacts-setup-consent-electron'
@@ -211,10 +212,11 @@ registerAppLifecycle({
     void parseAuthCallbackFromArgv(services.sprintengineAuth, argv)
   },
   chatWindows: {
-    holderOf: (chatId) =>
-      services.workspaceSyncService
-        .getSnapshot()
-        .state.workspaceWindows.find((windowState) => windowState.workspaceIds.includes(chatId))?.id ?? null,
+    holderOf: (chatId) => {
+      const { state } = services.workspaceSyncService.getSnapshot()
+      const record = state.workspaces.find((workspace) => workspace.id === chatId)
+      return (record && windowOfRecord(state, record)?.id) ?? null
+    },
     primaryWindowId: () => services.workspaceSyncService.getSnapshot().state.primaryWorkspaceWindowId,
   },
 })

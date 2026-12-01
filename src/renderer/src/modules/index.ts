@@ -22,6 +22,7 @@ import { setContributedSyntaxes } from '../lib/highlight/contributedSyntaxes'
 import { extensionsApi } from '../studio/extensions'
 import { watchWindowStudio, windowHasStudio, windowStudioState } from '../studio/windowStudioClient'
 import { copy } from '../../../shared/copy'
+import { activeWorkspaceIdOfWindow, chatViewOfWorkspace, windowOfWorkspace } from '../store/windowChatViews'
 
 // Bundled renderer capability modules. Features migrate onto the host one at a
 // time; this list grows as each renderer surface is extracted from the
@@ -170,7 +171,7 @@ if (typeof window !== 'undefined') {
             }),
           focusWorkspace: (workspaceId) => {
             const state = useWorkspaceStore.getState()
-            const owner = state.workspaceWindows.find((entry) => entry.workspaceIds.includes(workspaceId))?.id
+            const owner = windowOfWorkspace(state, workspaceId)?.id
             if (owner !== currentWindowId) state.moveWorkspaceToWindow(workspaceId, currentWindowId, owner)
             useWorkspaceStore.getState().setActiveWorkspaceForWindow(currentWindowId, workspaceId)
           },
@@ -293,13 +294,11 @@ if (typeof window !== 'undefined') {
           }),
         )
         // Per-module workspace-state bag: reads come straight off the
-        // store's `Workspace.moduleState`; writes go through the store action so
-        // persistence and cross-window sync see them like any workspace field.
+        // store's view of the chat (`ChatView.moduleState`); writes go through
+        // the store action so the window sees them like any view field.
         rendererHost.setWorkspaceModuleStateStore({
-          get: (workspaceId, moduleId) => {
-            const workspace = useWorkspaceStore.getState().workspaces.find((entry) => entry.id === workspaceId)
-            return workspace?.moduleState?.[moduleId]
-          },
+          get: (workspaceId, moduleId) =>
+            chatViewOfWorkspace(useWorkspaceStore.getState(), workspaceId)?.moduleState?.[moduleId],
           set: (workspaceId, moduleId, state) =>
             useWorkspaceStore.getState().setWorkspaceModuleState(workspaceId, moduleId, state),
         })
@@ -404,12 +403,12 @@ if (typeof window !== 'undefined') {
             revealAgentTab: (workspaceId, agentId, name) => {
               if (modelRegistry.focusOrAddAgentTab(workspaceId, agentId, name)) return
               const state = useWorkspaceStore.getState()
-              const workspace = state.workspaces.find((entry) => entry.id === workspaceId)
-              if (!workspace) return
+              const view = chatViewOfWorkspace(state, workspaceId)
+              if (!view) return
               try {
                 state.updateLayout(
                   workspaceId,
-                  modelRegistry.ensureAgentTabInLayoutModel(workspace.layoutModel, agentId, name),
+                  modelRegistry.ensureAgentTabInLayoutModel(view.layoutModel, agentId, name),
                 )
               } catch {
                 // The chat stays available even if layout persistence is busy.
@@ -453,12 +452,16 @@ if (typeof window !== 'undefined') {
             const windowState =
               state.workspaceWindows.find((entry) => entry.id === currentWindowId) ??
               state.workspaceWindows.find((entry) => entry.id === (state.primaryWorkspaceWindowId || 'primary'))
-            const id = windowState?.activeWorkspaceId ?? null
-            return id && state.workspaces.some((workspace) => workspace.id === id) ? id : null
+            return activeWorkspaceIdOfWindow(state, windowState)
           },
           subscribe: (onChange) =>
             useWorkspaceStore.subscribe((state, prev) => {
-              if (state.workspaceWindows !== prev.workspaceWindows || state.workspaces !== prev.workspaces) onChange()
+              if (
+                state.workspaceWindows !== prev.workspaceWindows ||
+                state.workspaces !== prev.workspaces ||
+                state.chatViews !== prev.chatViews
+              )
+                onChange()
             }),
         })
         // Boot measurement: the deferred batch above is the one part of

@@ -31,7 +31,12 @@ afterAll(() => {
 
 function render(text: string) {
   return renderToStaticMarkup(
-    <ConversationLinkProvider workspaceId="workspace" workspaceRoot="/workspace/app" cwd="/workspace/app">
+    <ConversationLinkProvider
+      viewKey="view"
+      workspaceId="workspace"
+      workspaceRoot="/workspace/app"
+      cwd="/workspace/app"
+    >
       <ConversationMarkdown text={text} />
     </ConversationLinkProvider>,
   )
@@ -191,7 +196,12 @@ test('an image in a reply is shown: a data URL directly, a local path once it is
 test('an image path from another machine says where it is instead of loading', () => {
   const html = renderToStaticMarkup(
     <RemoteFiles>
-      <ConversationLinkProvider workspaceId="workspace" workspaceRoot="/workspace/app" cwd="/workspace/app">
+      <ConversationLinkProvider
+        viewKey="view"
+        workspaceId="workspace"
+        workspaceRoot="/workspace/app"
+        cwd="/workspace/app"
+      >
         <ConversationMarkdown text="![Screenshot](/Users/dev/Desktop/shot.png)" />
       </ConversationLinkProvider>
     </RemoteFiles>,
@@ -213,14 +223,19 @@ const WSL_ROOT = '\\\\wsl.localhost\\Ubuntu\\home\\dev\\app'
 
 test('an image in the home folder of a chat in WSL or on another machine is not looked for here', () => {
   const wsl = renderToStaticMarkup(
-    <ConversationLinkProvider workspaceId="workspace" workspaceRoot={WSL_ROOT} cwd={WSL_ROOT}>
+    <ConversationLinkProvider viewKey="view" workspaceId="workspace" workspaceRoot={WSL_ROOT} cwd={WSL_ROOT}>
       <ConversationMarkdown text="![shot](~/Desktop/shot.png)" />
     </ConversationLinkProvider>,
   )
   expect(wsl).toContain('[Image: shot]')
   const remote = renderToStaticMarkup(
     <RemoteFiles>
-      <ConversationLinkProvider workspaceId="workspace" workspaceRoot="/workspace/app" cwd="/workspace/app">
+      <ConversationLinkProvider
+        viewKey="view"
+        workspaceId="workspace"
+        workspaceRoot="/workspace/app"
+        cwd="/workspace/app"
+      >
         <ConversationMarkdown text="![shot](~/Desktop/shot.png)" />
       </ConversationLinkProvider>
     </RemoteFiles>,
@@ -248,7 +263,12 @@ test('a finished shell block offers to paste itself into a terminal; other block
   expect(render('```\nnpm test\n```')).not.toContain('aria-label="Paste into terminal"')
   const remote = renderToStaticMarkup(
     <RemoteFiles>
-      <ConversationLinkProvider workspaceId="workspace" workspaceRoot="/workspace/app" cwd="/workspace/app">
+      <ConversationLinkProvider
+        viewKey="view"
+        workspaceId="workspace"
+        workspaceRoot="/workspace/app"
+        cwd="/workspace/app"
+      >
         <ConversationMarkdown text={'```bash\nnpm test\n```'} />
       </ConversationLinkProvider>
     </RemoteFiles>,
@@ -322,7 +342,12 @@ test('prose words that cannot be links stay text, and every word that can keeps 
 test('a paragraph at a time, a streaming reply shows its finished blocks and all of it once it ends', () => {
   const draw = (streaming: boolean) =>
     renderToStaticMarkup(
-      <ConversationLinkProvider workspaceId="workspace" workspaceRoot="/workspace/app" cwd="/workspace/app">
+      <ConversationLinkProvider
+        viewKey="view"
+        workspaceId="workspace"
+        workspaceRoot="/workspace/app"
+        cwd="/workspace/app"
+      >
         <ConversationMarkdown text={'First.\n\nStill being writ'} streaming={streaming} />
       </ConversationLinkProvider>,
     )

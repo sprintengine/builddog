@@ -15,7 +15,11 @@ import type { CommandAvailabilityContext } from '../../commands/availability'
 
 const fixtures = vi.hoisted(() => ({
   state: {
-    activeWorkspaceId: 'ws-1',
+    // The window's chats are views by key (`windowChatViews.ts`); it holds none here.
+    workspaces: [] as unknown[],
+    chatViews: [] as unknown[],
+    activeChat: null,
+    workspaceWindows: [] as unknown[],
     focusedAgentByWorkspaceId: {} as Record<string, string>,
     pluginCatalogEntries: [],
     appSettings: { keybindings: {}, modules: {}, appearance: { usageLimits: false } },

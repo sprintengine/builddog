@@ -2,6 +2,7 @@ import React, { useEffect } from 'react'
 
 import { useNarrowViewport } from '../../../hooks/useNarrowViewport'
 import { useWorkspaceStore } from '../../../store/workspaceStore'
+import { chatViewOfWorkspace } from '../../../store/windowChatViews'
 import type { WorkspaceId } from '../../../../../shared/workspace'
 import { WorkspaceAsideColumn } from '../workspaceAsideColumn'
 import WorkspacePane from './WorkspacePane'
@@ -11,7 +12,7 @@ import { useAgentBrowserAutoFloat } from './browser/useAgentBrowserAutoFloat'
 import { hiddenBrowserLayerStyle } from './WorkspacePaneBody'
 import { useRecordingWorkspaceIds } from './browser/recordingTabs'
 import { revealPoppedOutTab, showPaneTab, usePanePopOutHost } from './popout/panePopOutHost'
-import { canvasBoardSourceOf, watchPairedCanvasOpens } from './canvas/canvasBoardSource'
+import { usePaneCanvasSource, watchPairedCanvasOpens } from './canvas/canvasBoardSource'
 import { copy } from '../../../../../shared/copy'
 import { closePaneTabAndItsTerminal } from './paneTerminals'
 
@@ -54,7 +55,7 @@ function floatAgentOpen(
   request: { url: string | null; tabId: string | null; floatingTabId: string | null },
 ): void {
   const store = useWorkspaceStore.getState()
-  const pane = store.workspaces.find((w) => w.id === workspaceId)?.paneState
+  const pane = chatViewOfWorkspace(store, workspaceId)?.paneState
   if (request.floatingTabId) {
     if (!request.tabId && request.url)
       store.openPaneTab(workspaceId, { kind: 'browser', url: rewriteUnroutableHost(request.url), activate: false })
@@ -82,7 +83,7 @@ function floatAgentOpen(
 
 /** The pane's front tab when it is a browser, else null. */
 function activeBrowserTabId(workspaceId: WorkspaceId): string | null {
-  const pane = useWorkspaceStore.getState().workspaces.find((w) => w.id === workspaceId)?.paneState
+  const pane = chatViewOfWorkspace(useWorkspaceStore.getState(), workspaceId)?.paneState
   const active = pane?.tabs.find((tab) => tab.id === pane.activeTabId)
   return active?.kind === 'browser' ? active.id : null
 }
@@ -105,21 +106,18 @@ export function WorkspacePaneColumn({
   // Too narrow for two columns, the panel floats over the chat.
   const narrow = useNarrowViewport()
   const activeOpen =
-    useWorkspaceStore((s) => s.workspaces.find((w) => w.id === activeWorkspaceId)?.paneState?.open ?? false) &&
-    !suppressed
+    useWorkspaceStore((s) => chatViewOfWorkspace(s, activeWorkspaceId)?.paneState?.open ?? false) && !suppressed
   // A floating player paints outside the column, so a collapsed column must
   // stay interactive for it (WorkspaceAsideColumn.keepInteractive); the pane
   // marks its own clipped chrome inert instead.
   const activeFloating = useWorkspaceStore(
-    (s) => s.workspaces.find((w) => w.id === activeWorkspaceId)?.paneState?.tabs.some((tab) => tab.floating) ?? false,
+    (s) => chatViewOfWorkspace(s, activeWorkspaceId)?.paneState?.tabs.some((tab) => tab.floating) ?? false,
   )
   // Ids with something to keep alive: a workspace with no tabs has nothing to
   // retain and mounts only while it is the active one.
   const mountedIds = useWorkspaceStore((s) =>
     renderedWorkspaceIds
-      .filter(
-        (id) => id === activeWorkspaceId || (s.workspaces.find((w) => w.id === id)?.paneState?.tabs.length ?? 0) > 0,
-      )
+      .filter((id) => id === activeWorkspaceId || (chatViewOfWorkspace(s, id)?.paneState?.tabs.length ?? 0) > 0)
       .join('\n'),
   )
   const ids = mountedIds ? mountedIds.split('\n') : []
@@ -139,7 +137,7 @@ export function WorkspacePaneColumn({
       window.api.onBrowserOpenRequest(({ workspaceId, url, tabId }) => {
         if (workspaceId !== activeWorkspaceId) return
         const store = useWorkspaceStore.getState()
-        const pane = store.workspaces.find((w) => w.id === workspaceId)?.paneState
+        const pane = chatViewOfWorkspace(store, workspaceId)?.paneState
         // A floating tab is already in view. Re-opening the pane on top of it
         // would put the same page on screen twice and take back the width the
         // person floated it to reclaim.
@@ -174,7 +172,7 @@ export function WorkspacePaneColumn({
   useEffect(
     () =>
       window.api.onBrowserCloseRequest?.(({ workspaceId, tabId }) => {
-        const pane = useWorkspaceStore.getState().workspaces.find((w) => w.id === workspaceId)?.paneState
+        const pane = chatViewOfWorkspace(useWorkspaceStore.getState(), workspaceId)?.paneState
         const tab = pane?.tabs.find((candidate) => candidate.id === tabId)
         if (tab) closePaneTabAndItsTerminal(workspaceId, tab)
       }),
@@ -214,27 +212,10 @@ export function WorkspacePaneColumn({
   // The same, for a chat on a paired machine: its agent's canvas.open is told
   // over that machine's canvas lane while this window shows the chat, and the
   // tab it opens is the board in the same editor (`canvas-boards` on its Studio).
-  const pairedCanvasKey = useWorkspaceStore((s) => {
-    const origin = s.workspaces.find((w) => w.id === activeWorkspaceId)?.remoteOrigin
-    return origin
-      ? JSON.stringify([origin.connectionId, origin.machineName, origin.workspaceId, origin.sessionId ?? ''])
-      : ''
-  })
+  const canvasSource = usePaneCanvasSource(activeWorkspaceId ?? '')
   useEffect(() => {
-    if (!pairedCanvasKey || !activeWorkspaceId) return
-    const [connectionId, machineName, workspaceId, sessionId] = JSON.parse(pairedCanvasKey) as string[]
-    const source = canvasBoardSourceOf({
-      remoteOrigin: {
-        connectionId,
-        machineName,
-        workspaceId,
-        workspaceName: '',
-        workspaceRoot: null,
-        ...(sessionId ? { sessionId } : {}),
-      },
-    })
-    if (source.kind !== 'paired') return
-    return watchPairedCanvasOpens(source, ({ path, store }) => {
+    if (!activeWorkspaceId || canvasSource.kind !== 'paired') return
+    return watchPairedCanvasOpens(canvasSource, ({ path, store }) => {
       const opened = useWorkspaceStore.getState().openPaneTab(activeWorkspaceId, {
         kind: 'canvas',
         canvas: { path, ...(store ? { store } : {}) },
@@ -242,7 +223,7 @@ export function WorkspacePaneColumn({
       })
       if (opened !== null) showPaneTab(activeWorkspaceId, opened)
     })
-  }, [activeWorkspaceId, pairedCanvasKey])
+  }, [activeWorkspaceId, canvasSource])
 
   // tour.create from an agent: dock the Diff tab with the tour offered on it,
   // WITHOUT selecting it or opening the pane — an agent finishing its tour must
@@ -255,7 +236,7 @@ export function WorkspacePaneColumn({
       window.api.onTourRevealRequest(({ requestId, workspaceId, tourId }) => {
         if (workspaceId !== activeWorkspaceId) return
         const store = useWorkspaceStore.getState()
-        const pane = store.workspaces.find((w) => w.id === workspaceId)?.paneState
+        const pane = chatViewOfWorkspace(store, workspaceId)?.paneState
         const existing = pane?.tabs.find((tab) => tab.kind === 'diff')
         const opened = store.openPaneTab(workspaceId, {
           kind: 'diff',

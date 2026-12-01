@@ -2,6 +2,75 @@
 
 ## Unreleased
 
+### Changed (a window holds chats by view; `workspace-sync` is now `workspace-sync-views`)
+
+- The owner's workspace registry keeps how a window arranges each chat as a
+  view at the chat's address (`<environmentId>:<chatId>`, or a waiting key
+  for a machine whose id is not known yet). `workspaceSync.snapshot`'s state
+  carries `chatViews` and `activeChat`; a window lists `chats` and its
+  `activeChat`, where it listed `workspaceIds` and `activeWorkspaceId`.
+  Records no longer carry `layoutModel`, `paneState`, `moduleState` or the
+  window-only panel states. `workspace_window.set_active` and
+  `workspace.move_to_window` name a `chat`, `workspace.update_layout` names a
+  `chat`, and `workspace_window.closed` carries `movedChats`. A
+  `workspace.created` command may still carry an arrangement (a create queued
+  before this change): its event carries the record without it and the
+  chat's `view`, or null for a copy no window asked for. New: `chat_view.place
+{route, environmentId}` gives every view waiting on that route its address,
+  and `chat_view.forget {route}` takes a forgotten machine's views out.
+  `chat_view.open {chat, windowId, activate}` opens a chat in a window by its
+  address (`chat` names `chatId`, `route` and `environmentId`, null while it
+  waits): the registry makes its view, with an empty layout, when there is
+  none, and its `chat_view.opened` event carries that `view`. It is refused
+  for this Studio's own chat when its record is gone (`no_chat_record`;
+  another machine's chat opens at its address with no record here) and for a
+  window the registry does not know (`unknown_window`) unless `newWindow` says
+  the open makes it. `chat_view.close {chat}` takes a view out of its window
+  and the registry (`chat_view.closed`). A `workspace.created` whose record
+  names another machine's chat (`remoteOrigin`) is refused
+  (`remote_origin_retired`). `set_active`, `move_to_window`, `update_layout`
+  and `close` reach a view the registry has re-keyed (a placed or merged waiting
+  key, or a guessed address still waiting) only when exactly one such view is
+  held by the command's window, else are refused (`unknown_chat_view`,
+  `ambiguous_chat_view`); their events carry the registry's key.
+  `chat_view.open` may carry `revealAgent {agentId, name}`, repeated on
+  `chat_view.opened` for the window the chat opens in. `chat_view.placed` carries `becomes` (each changed key's address,
+  and whether its view is the one kept) and the kept `views`. A
+  `workspace.removed` event carries `droppedChats`, the views that went with
+  the record.
+- Not additive, so the capability is renamed: a BuildDog advertises
+  `workspace-sync-views` and no longer `workspace-sync`. A desktop does not
+  follow the registry of a BuildDog on the other side of the change (an SSH
+  machine's server a desktop started is updated to the desktop's version
+  before it is followed, as before); nothing else it serves is refused, and
+  `STUDIO_PROTOCOL_VERSION` stays 1.
+
+### Changed (where a client that is not an owner starts or writes, and where a schedule runs)
+
+- A connection held to the folders Studio knows reads in Studio's own stores
+  of sent pictures and plans, but starts nothing and writes nothing there:
+  `conversation.create`'s `folder`, a `/` list asked of a folder's CLI
+  (`conversation.commands`, `conversation.listCommands` with `refresh`), a
+  side question, a schedule's run, `mcp.sync`, `agentConfig.adopt`, the
+  backlog's writes, a workspace made by `workspaceSync.dispatch`, and where
+  a skill, plugin or design system is written each name only a chat's folder
+  or its project, and are refused as before for any other.
+- `schedules.create` and `.update` by a workspace in a worktree run in the
+  project it files under even where the workspace recorded none (a chat
+  started in a pool slot by its folder): the project the worktree's
+  container names, as the machine's own sidebar files it.
+
+### Added (a new chat's mode)
+
+- `conversation.create` takes `mode`: `plan` or `ask` (`default` is read as
+  none), the mode every turn of the new chat runs in, its first included,
+  held on the chat as a create on that machine's own window holds it. A
+  chat whose agent cannot run it is refused `unsupported_mode`, a new error
+  code, and never started. A Studio that takes it says `new-chat-mode`; the
+  client runtime refuses a create with a mode to one that does not
+  (`unsupported_mode`), since it would drop the member and start the chat
+  writable.
+
 ### Added (New chat in a folder)
 
 - `conversation.create` takes `folder` in place of `workspaceId`: a new chat in
@@ -11,8 +80,11 @@
   a whole path (`/…`, `C:\…`, `\\…`) is refused `invalid_params` and one that
   is is taken as one path (`a//b/./c/..` is `a/b`); a folder that is not
   there is refused `folder_missing`, and a connection held to the folders
-  Studio knows is refused `not_found` for any other. A Studio that takes it
-  says `new-chat-folder`.
+  Studio knows is refused `not_found` for any but one it may change: a
+  chat's folder or the project it files under, so a project open there only
+  through worktree chats takes a new chat in its own folder, and never
+  Studio's own stores of sent pictures and plans, which such a connection
+  only reads. A Studio that takes it says `new-chat-folder`.
 
 ### Added (a web tab's own asks, and two terminal methods)
 
@@ -97,13 +169,13 @@
   why it could not be read now.
 - **`extension.catalogueEntry`** `{ catalogue, id }`: one extension's page
   (`StudioCatalogueEntryView`). **`extension.catalogueImage`** `{ catalogue,
-  path, sha256 }`: one listing image's bytes, held to its digest.
+path, sha256 }`: one listing image's bytes, held to its digest.
 - **`extension.catalogueAdd`** / **`extension.catalogueRemove`** `{ url,
-  commandId }` (an owner's): a catalogue by its git URL, or `community` for
+commandId }` (an owner's): a catalogue by its git URL, or `community` for
   the community catalogue.
 - **`extension.installFrom`** `{ from, commandId }` (an owner's): from a
   catalogue entry (`{ catalogue, id, version, commit, contentHash, source,
-  ownerId }`, the whole release the person was shown, refused when the
+ownerId }`, the whole release the person was shown, refused when the
   catalogue lists anything else now) or a git URL (`{ git, ref?, path? }`); answers as
   `extension.install`, with `leftOut` for a Claude Code plugin, and a refusal
   names a plugin marketplace's `folders`.

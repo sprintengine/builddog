@@ -9,6 +9,7 @@ const state = vi.hoisted(() => ({
   openPaneTab: vi.fn(),
   setActiveWorkspace: vi.fn(),
   addWorkspace: vi.fn(() => 'local-chat'),
+  openChatInWindow: vi.fn(async () => 'env-mini:new-far'),
 }))
 
 vi.mock('../../../../store/workspaceStore', () => ({
@@ -104,9 +105,14 @@ afterEach(() => {
   state.workspaces = []
 })
 
-test('a chat with a remote origin reads its boards from that machine', async () => {
-  expect(canvasBoardSourceOf({ remoteOrigin: origin })).toEqual(paired)
-  expect(canvasBoardSourceOf({ remoteOrigin: null })).toEqual({ kind: 'here' })
+test('a paired chat reads its boards from that machine, by its address; every other chat here', async () => {
+  expect(
+    canvasBoardSourceOf({ environment: { route: 'tailnet:conn-1', name: 'mac-mini' }, chatId: 'far-chat' }),
+  ).toEqual(paired)
+  expect(canvasBoardSourceOf({ environment: null, chatId: 'chat-1' })).toEqual({ kind: 'here' })
+  expect(canvasBoardSourceOf({ environment: { route: 'ssh:build-box', name: 'build-box' }, chatId: 'c' })).toEqual({
+    kind: 'here',
+  })
   stand.listPairedBoards.mockResolvedValue({
     ok: true,
     allBoards: true,
@@ -140,7 +146,14 @@ test('continuing on a paired machine starts the chat there, naming the board, wi
   const asked = studio.calls[0]!.params as { workspaceId: string; prompt: string }
   expect(asked.workspaceId).toBe('far-project')
   expect(asked.prompt).toContain(ID)
-  expect(state.openPaneTab).toHaveBeenCalledWith('local-chat', {
+  // The chat is that machine's, opened here by its address; no record stands for it.
+  expect(state.openChatInWindow).toHaveBeenCalledWith(expect.any(String), {
+    chatId: 'new-far',
+    route: 'tailnet:conn-1',
+    environmentId: null,
+  })
+  expect(state.addWorkspace).not.toHaveBeenCalled()
+  expect(state.openPaneTab).toHaveBeenCalledWith('env-mini:new-far', {
     kind: 'canvas',
     canvas: { path: 'fleet.excalidraw', store: STORE },
   })

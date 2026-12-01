@@ -1,5 +1,16 @@
 import assert from 'node:assert/strict'
+import { mkdirSync, mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { afterEach, test } from 'vitest'
+
+import {
+  CONVERSATION_ATTACHMENTS_DIRECTORY,
+  CONVERSATION_TOOL_IMAGES_DIRECTORY,
+} from '../../main/conversation-attachment-store'
+import { CONVERSATION_PLANS_DIRECTORY } from '../../main/conversation-plan-store'
+import { createStudioChatBackend } from '../../main/studio-rpc/studio-chat-backend'
+import { knownFolders, workspaceFolders } from '../files/known-folders'
 
 import type { StudioParsedServerFrame } from '../../../packages/studio-protocol/src/public'
 import {
@@ -898,5 +909,48 @@ test('a create in a folder: any folder for the owner, only one Studio knows for 
   assert.deepEqual(
     backend.creates.map((made) => made.request.folder),
     ['/srv/elsewhere', '/home/dev/app', '/srv/elsewhere/x'],
+  )
+})
+
+test('a client held to known folders starts a chat only where it may change files, never in BuildDog’s own stores', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'create-stores-'))
+  cleanups.push(() => rmSync(root, { recursive: true, force: true }))
+  const project = join(root, 'app')
+  const dataDir = join(root, 'data')
+  const stores = [CONVERSATION_ATTACHMENTS_DIRECTORY, CONVERSATION_PLANS_DIRECTORY, CONVERSATION_TOOL_IMAGES_DIRECTORY]
+  for (const folder of [project, ...stores.map((store) => join(dataDir, store))]) mkdirSync(folder, { recursive: true })
+  const registry = { getRecords: () => [{ folderPath: project }] }
+  // The chat surface as the servers wire it, over the folders this machine knows.
+  const chat = createStudioChatBackend({
+    conversation: {} as never,
+    commandReceipt: async () => 'none',
+    readableRoots: () => knownFolders(registry, dataDir),
+    writableRoots: () => workspaceFolders(registry),
+    commands: async (input) => ({ cli: input.cli, cwd: input.cwd, commands: [], fetchedAt: 0 }),
+  })
+  const backend = createFakeBackend()
+  const router = createStudioRpcRouter({ backend, info: () => ({}) as never, chat: () => chat })
+  cleanups.push(() => router.close())
+  const device = { connectionId: 'd', slot: 1, ownWindow: false, knownFoldersOnly: true }
+  const paired = { clientId: 'desk', name: 'desk', owner: false, scopes: ['conversation:create'], ceiling: 'bypass' }
+  const create = (folder: string, commandId: string) =>
+    router.handle(
+      paired as StudioGrant,
+      'conversation.create',
+      { folder, commandId } as never,
+      device as never,
+    ) as Promise<{
+      ok: boolean
+      error?: { code: string }
+    }>
+  for (const [index, store] of stores.entries()) {
+    const refused = await create(join(dataDir, store), `s${index}`)
+    assert.equal(!refused.ok && refused.error?.code, 'not_found', store)
+  }
+  await create(project, 'p1')
+  assert.deepEqual(
+    backend.creates.map((made) => made.request.folder),
+    [project],
+    'only the project reached the backend: a store is read from, never a place an agent starts',
   )
 })

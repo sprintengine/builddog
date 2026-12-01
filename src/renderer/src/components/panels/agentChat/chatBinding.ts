@@ -19,6 +19,7 @@ import {
   subscribeNewChatWorktreeAttempts,
 } from '../../../utils/newChatWorktree'
 import type { CliRuntimeOption } from '../../ui/CliModelPicker'
+import type { ForkOpener } from './forkFromHere'
 import type { ChatReadiness } from './chatStates'
 import { useStudioChatHeld } from './chatServerHeld'
 import { usePullRequestsOfConversation } from '../../workspace/useConversationPullRequests'
@@ -45,21 +46,19 @@ export type ChatAgentFields = Pick<
 > & { conversation: NonNullable<AgentState['conversation']> }
 
 /**
- * What a chat reads of the workspace it sits in: its name, its folder, and the
- * machine and worktree it runs in. Only these, so the chat redraws when one of
+ * What a chat reads of the workspace it sits in: its name, its folder and the
+ * worktree it runs in. Where it runs is its address's, read off its transport
+ * (`transport.environment`), never the record. Only these, so the chat redraws when one of
  * them changes and not when the workspace record does — which it does every
  * few seconds while the chat is on screen (the visit stamp), and on every tab,
  * layout and draft change besides.
  */
-export type ChatWorkspace = Pick<
-  Workspace,
-  'id' | 'name' | 'folderPath' | 'environment' | 'remoteOrigin' | 'hostId' | 'worktree'
->
+export type ChatWorkspace = Pick<Workspace, 'id' | 'name' | 'folderPath' | 'worktree'>
 
 export type ChatBinding = {
   agent: ChatAgentFields
   update(patch: Partial<ChatAgentFields>): void
-  /** The workspace here, for a local chat: its name, folder and machine. */
+  /** The workspace here, for a chat whose record this window keeps: its name, folder and worktree. */
   workspace: ChatWorkspace | null
   /** This machine's folder the chat works in; null for one on another machine. */
   workspaceRoot: string | null
@@ -79,6 +78,11 @@ export type ChatBinding = {
   session?: ConversationSessionSummary | null
   /** Stamp the sidebar's ordering clock: a sent turn is a user message, as a CLI prompt is. */
   recordUserMessage?(at: number): void
+  /**
+   * How a fork of this chat opens here, for a chat whose record this window
+   * does not keep; absent, a fork opens by its record here.
+   */
+  openFork?: ForkOpener
   /** Remember a picked model as the next chat's default. */
   rememberModel?(choice: ChatAgentFields['conversation']): void
   /**
@@ -130,6 +134,8 @@ export type ChatBinding = {
     worktree: boolean
     files: ChangedFileCounts | null
     pullRequests: readonly BranchPullRequest[]
+    /** Its folder over there, as that machine lists it; null where it did not say. */
+    folder?: string | null
     /** The local servers its agents linked over there, as that machine last checked them. */
     localServers?: readonly StudioLocalServer[]
   }
@@ -148,9 +154,6 @@ export function useLocalChatBinding(workspaceId: string, agentId: string): ChatB
             id: found.id,
             name: found.name,
             folderPath: found.folderPath,
-            environment: found.environment,
-            remoteOrigin: found.remoteOrigin,
-            hostId: found.hostId,
             worktree: found.worktree,
           }
         : null

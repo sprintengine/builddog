@@ -8,13 +8,14 @@ import {
   DATA_FORMAT_FILENAME,
   MIGRATION_BACKUP_DIRNAME,
   prepareDataFormat,
+  STUDIO_DATA_FORMAT_STEPS,
   StudioDataMigrationError,
   StudioDataTooNewError,
   type DataFormatStep,
 } from './data-format'
 import { DATABASE_COPIES_DIRNAME } from '../db/copies'
 import { prepareStudioDatabase, STUDIO_DATABASE_FILENAME } from '../db/database'
-import type { Migration } from '../db/migrations'
+import { STUDIO_MIGRATIONS, type Migration } from '../db/migrations'
 
 const dirs: string[] = []
 afterEach(() => {
@@ -184,7 +185,7 @@ const noteStep = (to: number, body: string, after?: (dir: string) => void): Data
 })
 const copies = (dir: string) => readdirSync(join(dir, DATABASE_COPIES_DIRNAME)).sort()
 
-test('a step that changes the database copies it first, and keeps only the latest copy', () => {
+test("a step that changes the database copies it first, and keeps only the copy its upgrade's first step took", () => {
   const dir = dataDir({ [DATA_FORMAT_FILENAME]: '{"format":2,"writtenBy":"2.0.0"}' })
   addNote(dir, 'from format 2')
   prepareDataFormat(dir, { version: '3.0.0', format: 3, steps: [noteStep(3, 'by step 3')] })
@@ -192,8 +193,8 @@ test('a step that changes the database copies it first, and keeps only the lates
   assert.deepEqual(notes(join(dir, DATABASE_COPIES_DIRNAME, 'studio-before-format-3.sqlite')), ['from format 2'])
   assert.deepEqual(notes(databaseIn(dir)), ['from format 2', 'by step 3'])
 
-  // The next step's copy replaces it: after the first step the files are no
-  // longer the way back, so this copy is, and one is enough.
+  // The next upgrade's copy replaces it: after the first step the files are
+  // no longer the way back, so this copy is, and one is enough.
   prepareDataFormat(dir, { version: '4.0.0', format: 4, steps: [noteStep(3, 'by step 3'), noteStep(4, 'by step 4')] })
   assert.deepEqual(copies(dir), ['studio-before-format-4.sqlite'])
   assert.deepEqual(notes(join(dir, DATABASE_COPIES_DIRNAME, 'studio-before-format-4.sqlite')), [
@@ -201,6 +202,109 @@ test('a step that changes the database copies it first, and keeps only the lates
     'by step 3',
   ])
   assert.ok(!existsSync(join(dir, MIGRATION_BACKUP_DIRNAME)))
+})
+
+test('an upgrade of several steps in one start keeps the copy from before its first, which the build before reads', () => {
+  const dir = dataDir({ [DATA_FORMAT_FILENAME]: '{"format":2,"writtenBy":"2.0.0"}' })
+  addNote(dir, 'from format 2')
+  const result = prepareDataFormat(dir, {
+    version: '5.0.0',
+    format: 5,
+    steps: [noteStep(3, 'by step 3'), noteStep(4, 'by step 4'), noteStep(5, 'by step 5')],
+  })
+  assert.deepEqual(result.migrated, [3, 4, 5])
+  assert.deepEqual(copies(dir), ['studio-before-format-3.sqlite'])
+  assert.deepEqual(notes(join(dir, DATABASE_COPIES_DIRNAME, 'studio-before-format-3.sqlite')), ['from format 2'])
+})
+
+test('an upgrade a crash cut short between its steps keeps its first copy once a later start finishes it', () => {
+  const dir = dataDir({ [DATA_FORMAT_FILENAME]: '{"format":2,"writtenBy":"2.0.0"}' })
+  addNote(dir, 'from format 2')
+  // The copy an earlier upgrade kept: no longer the way back once this one has run.
+  mkdirSync(join(dir, DATABASE_COPIES_DIRNAME), { recursive: true })
+  writeFileSync(join(dir, DATABASE_COPIES_DIRNAME, 'studio-before-format-2.sqlite'), 'older')
+  const crashed = join(dataDir(), 'crashed')
+  const all = (snapshot?: (dir: string) => void) => [
+    noteStep(3, 'by step 3'),
+    noteStep(4, 'by step 4', snapshot),
+    noteStep(5, 'by step 5'),
+  ]
+  // Step 3 stood and step 4 was under way when the machine stopped.
+  prepareDataFormat(dir, { version: '5.0.0', format: 5, steps: all((at) => cpSync(at, crashed, { recursive: true })) })
+  assert.ok(existsSync(join(crashed, DATABASE_COPIES_DIRNAME, 'studio-before-format-3.sqlite')))
+
+  const result = prepareDataFormat(crashed, { version: '5.0.0', format: 5, steps: all() })
+  assert.equal(result.restored, true)
+  assert.deepEqual(result.migrated, [4, 5])
+  assert.deepEqual(copies(crashed), ['studio-before-format-3.sqlite'])
+  assert.deepEqual(notes(join(crashed, DATABASE_COPIES_DIRNAME, 'studio-before-format-3.sqlite')), ['from format 2'])
+  assert.deepEqual(notes(databaseIn(crashed)), ['from format 2', 'by step 3', 'by step 4', 'by step 5'])
+})
+
+// The builds before format 6 read format 5 with schema migrations 1 to 4 and
+// refuse a database with a migration they do not know.
+const MIGRATIONS_AT_FORMAT_5 = STUDIO_MIGRATIONS.filter((migration) => migration.id <= 4)
+const migrationIds = (path: string): number[] => {
+  const scratch = join(dataDir(), 'probe.sqlite')
+  cpSync(path, scratch)
+  const connection = prepareStudioDatabase(scratch, MIGRATIONS_AT_FORMAT_5)
+  try {
+    return connection.all<{ id: number }>('SELECT id FROM schema_migrations ORDER BY id').map((row) => row.id)
+  } finally {
+    connection.close()
+  }
+}
+
+test("a format 5 folder brought to this build's format in one start keeps a copy the build before reads", () => {
+  const dir = dataDir({ [DATA_FORMAT_FILENAME]: '{"format":5,"writtenBy":"5.0.0"}' })
+  prepareStudioDatabase(databaseIn(dir), MIGRATIONS_AT_FORMAT_5).close()
+  const result = prepareDataFormat(dir, { version: '9.0.0', steps: STUDIO_DATA_FORMAT_STEPS })
+  assert.deepEqual(result.migrated, [6, 7, 8, 9])
+  assert.deepEqual(copies(dir), ['studio-before-format-6.sqlite'])
+  // Opened as that build opens it: no migration it does not know, nothing run.
+  assert.deepEqual(migrationIds(join(dir, DATABASE_COPIES_DIRNAME, 'studio-before-format-6.sqlite')), [1, 2, 3, 4])
+})
+
+test('a note naming the first copy that a power cut left unreadable keeps the oldest copy, never a later one', () => {
+  const dir = dataDir({ [DATA_FORMAT_FILENAME]: '{"format":5,"writtenBy":"5.0.0"}' })
+  prepareStudioDatabase(databaseIn(dir), MIGRATIONS_AT_FORMAT_5).close()
+  const crashed = join(dataDir(), 'crashed')
+  // Format 6 stood and the step to 7 was under way when the power went.
+  const steps = STUDIO_DATA_FORMAT_STEPS.map((step) =>
+    step.to === 7
+      ? {
+          ...step,
+          run: (at: string) => {
+            cpSync(at, crashed, { recursive: true })
+            step.run(at)
+          },
+        }
+      : step,
+  )
+  prepareDataFormat(dir, { version: '9.0.0', steps })
+  writeFileSync(join(crashed, DATABASE_COPIES_DIRNAME, 'upgrade.json'), '{"keep":"studio-befo')
+
+  const logged: string[] = []
+  const result = prepareDataFormat(crashed, {
+    version: '9.0.0',
+    steps: STUDIO_DATA_FORMAT_STEPS,
+    log: (message) => logged.push(message),
+  })
+  assert.equal(result.restored, true)
+  assert.deepEqual(result.migrated, [7, 8, 9])
+  assert.deepEqual(copies(crashed), ['studio-before-format-6.sqlite'])
+  assert.deepEqual(migrationIds(join(crashed, DATABASE_COPIES_DIRNAME, 'studio-before-format-6.sqlite')), [1, 2, 3, 4])
+  assert.equal(logged.length, 1)
+  assert.match(logged[0]!, /did not read, so the oldest database copy, studio-before-format-6\.sqlite, is kept/u)
+})
+
+test('a format 8 folder brought to format 9 keeps the copy from before format 9', () => {
+  const dir = dataDir({ [DATA_FORMAT_FILENAME]: '{"format":5,"writtenBy":"5.0.0"}' })
+  prepareStudioDatabase(databaseIn(dir), MIGRATIONS_AT_FORMAT_5).close()
+  prepareDataFormat(dir, { version: '8.0.0', format: 8, steps: STUDIO_DATA_FORMAT_STEPS })
+  assert.deepEqual(copies(dir), ['studio-before-format-6.sqlite'])
+  prepareDataFormat(dir, { version: '9.0.0', format: 9, steps: STUDIO_DATA_FORMAT_STEPS })
+  assert.deepEqual(copies(dir), ['studio-before-format-9.sqlite'])
 })
 
 test('a database step that fails puts the database back from its copy, and the copy before stays the kept one', () => {

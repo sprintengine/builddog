@@ -169,7 +169,13 @@ the names it carried for New chat on another machine (`new-chat-worktree`,
 answers each CLI's catalog. A BuildDog that also serves `new-chat-folder`
 (2026-11-25) takes `folder` in place of `workspaceId`: New chat's folder on
 another machine, browsed or typed, that no workspace there names yet; a client
-offers a typed folder only to a BuildDog that says it. Every `conversation-`
+offers a typed folder only to a BuildDog that says it. A BuildDog that serves
+`new-chat-mode` (2026-11-28) takes `mode` (`plan` or `ask`; `default` is the
+same as none) on `conversation.create` and holds it on the chat for every
+turn. A BuildDog before it reads the create without the member and would start
+the chat writable, so the client runtime refuses a create with a mode to it
+(`unsupported_mode`) before anything is sent, judged on each connection's
+welcome. Every `conversation-`
 capability a BuildDog advertises
 is one `@sprintengine/conversation-protocol` names, since its welcome lists
 them from the package (`studioRpcConversationCapabilities`).
@@ -238,6 +244,17 @@ owner's reads each address without its query, fragment or userinfo, and each
 title as its other reads are redacted); offered only by a desktop
 whose shell has the browser pane. A BuildDog before it does not list it, and a
 client shows no tabs for it.
+
+A Settle or Snooze from a chat's row carries the chat as the row drew it
+(capability `chat-rest-seen`, 2026-11-28): `conversation.settle` and
+`conversation.snooze` take `seen` (`settledAt`, `snoozedUntil`, and
+`activityAt`, which `workspaces.list` rows and `conversation.list` threads now
+list), and a settle may take `lastInputAt`, the asking window's last keystroke
+in the chat (never moved past the BuildDog's own clock). The chat's BuildDog
+refuses the change `conflict` when the chat reads otherwise now or has had
+activity since. It is additive: a BuildDog before it does not list the
+capability, and a client sends neither member to it, so the change is decided
+on the chat as it stands there, as before.
 
 Bump the version instead when the change is not additive: a field that changes
 meaning or type, a field that is removed, a response whose shape a peer is
@@ -774,14 +791,30 @@ its chat surface (`STUDIO_CHAT_CAPABILITIES`), and a client asks for none its
 BuildDog leaves out.
 `workspaces` is what a client reads before it starts a chat:
 `workspaces.list`, `cliRuntimes.list`, `workspaces.checkout` and
-`workspaces.extensions`, answered by the gateway tools of the same purpose
-(`workspace.list`, `cli.runtime.list`, `workspace.checkout`,
-`workspace.extensions`), so the two read one thing; it is served beside the
-conversation contract, not only with the chat surface. `conversation.create`
+`workspaces.extensions`, which read the same core methods as the gateway
+tools of the same purpose (`workspace.list`, `cli.runtime.list`,
+`workspace.checkout`, `workspace.extensions`), so the two read one thing,
+and every BuildDog's agents get those tools from its own gateway; it is served
+beside the conversation contract, not only with the chat surface. Every BuildDog answers
+all four from its own records and its own machine, an SSH machine's and a WSL
+distribution's included: `workspaces.list` is the chats it holds,
+`cliRuntimes.list` the CLIs it runs, and `workspaces.checkout` and
+`workspaces.extensions` read the project's folder where it is. None reaches a
+desktop's copies of another environment's chats: the list leaves them out and
+the two project reads refuse them as `not_found`. `conversation.create`
 takes New chat's own options beside the contract's request (`newChat`,
 `worktree`, `worktreeName`, `inWorktree`, `effort`, and `noProject` in place of
 `workspaceId`), held to the same rules the gateway's tool holds them to; a
 BuildDog from before them refuses them as `invalid_params`.
+`chat-rows` (2026-11-28) widens `workspaces.list`'s rows with what a chat's
+row draws: `createdAt`, `recencyAt`, `lastUserMessageAt`, `lastTurnEndedAt`,
+`lastVisitedAt`, `visitRewoundAt`, `scheduledAgentId`, `snoozedUntil` (only a
+snooze still ahead), `highlight`, `autoSettle` and `worktree` (`branch`,
+`projectFolder`), each left out when there is nothing true to say. A client
+lists a machine's chats from these rows alone, a chat no session holds
+included. Additive: a BuildDog from before it does not list the capability, and
+a client takes those facts from its listed chats (`conversation.list`) as
+before.
 `conversation-handoff` (2026-10-21) adds the owner-only
 `conversation.handoff`, a chat handed off to a fresh session instead of
 compacted, answered with the path of the file its messages were saved to.
@@ -964,7 +997,9 @@ the one a launch points its agent at), `mcp.sync`,
 `agentConfig.detect` and `.adopt`, `builtinSkills.list` and `.status`, and
 `areaSkills.*` with `areaSkills.changed`. A workspace is named by its folder
 (`workspaceFolder`), held to the folders the BuildDog knows for any client that
-is not an owner, and one on an SSH machine is refused in words for now.
+is not an owner (one it writes into to the folders such a client may change,
+never the BuildDog's own stores), and one on an SSH machine is refused in words
+for now.
 `mcp.sync` and `agentConfig.adopt` are an owner's: they write what the agent
 CLIs run. Every BuildDog advertises
 `agent-setup` too, about its own machine; the first builds with it did so only
@@ -976,7 +1011,9 @@ cards a BuildDog's agents are given: `skillSources.*` with
 (or an owner's connection held to known folders) names, by its path or by an
 id that stands for it (a workspace, a local source, a bundle, a library
 entry's registered folder, a card's workspace), is held to the folders the
-BuildDog knows, on the path it resolves to, and the design library, the
+BuildDog knows, on the path it resolves to (where a skill, plugin or bundle is
+written, to the ones such a client may change: never the BuildDog's own
+stores), and the design library, the
 source list and an update check, asked or pushed, show such a client only
 those. A plugin's
 install and uninstall, a bundle's lint (it runs the bundle's own script) and a
@@ -1063,8 +1100,8 @@ records: [{ kind, id, digest, body }] }` → `{ held, conflicts }`, the shell's)
 desktop kept for a machine's chats, kept by that machine's BuildDog from then on. The kinds are
 `workspace`, `schedule`, `scheduled-message`, `usage-limit-resume` and `pull-request`, each
 going into its own store through that store's own way in. `digest` is the sha-256 of the body
-as canonical JSON (keys sorted, no spaces). It is safe to repeat: a ledger,
-`environment-adoptions.json` (0600), says what was kept under which digest. A record kept
+as canonical JSON (keys sorted, no spaces). It is safe to repeat: a ledger in the
+machine's database (`adoptions`, a row per record) says what was kept under which digest. A record kept
 under the same digest is held again and nothing is written; one already here under another,
 or by another way in, is left as it is and reported in `conflicts`. The answer comes once the
 stores and the ledger are written. What a hand-over is about to keep goes in the ledger first,
@@ -1163,7 +1200,7 @@ BuildDog's core serves it, with `files-mention` (`files.search`, `files.stat` by
 path, `files.readImage`, `files.repoRoot`), which no longer waits for the chat
 surface. A client that is not an owner names a path only where it really is
 inside the folders the BuildDog knows, and writes only inside its workspaces'
-folders. A BuildDog with no Trash on its machine refuses `files.trash` in words.
+folders and the projects they file under (a worktree chat's project). A BuildDog with no Trash on its machine refuses `files.trash` in words.
 Additive: an older BuildDog leaves the capability out, and the desktop's window
 says the BuildDog does not serve its files. The desktop's windows reach the
 files only this way: their window IPC is gone.
@@ -1191,7 +1228,8 @@ under `conversation:operate`) reaches what a paired device's Delete on a chat
 reaches. A folder on an SSH machine is refused in words. Additive: an older
 BuildDog leaves `worktrees` out. The desktop's windows reach the pool and
 settled-chat deletion only this way: their window IPC is gone.
-`workspace-sync` (2026-11-13) is the desktop's own windows' workspace
+`workspace-sync-views` (2026-11-30; `workspace-sync` from 2026-11-13 until
+then) is the desktop's own windows' workspace
 registry: `workspaceSync.snapshot`, `.eventsAfter` and the
 `workspaceSync.events` stream (every recorded change, sequenced; the window
 that made it hears it too and takes it once by its sequence; a server that
@@ -1206,15 +1244,58 @@ chat before its create is answered), `.lifecycle` (Settle, Un-settle, Snooze or
 Wake on the reading the window made it on), `.setSettledChatsSettings` and
 `.setModuleRunStates` (what only a desktop window knows; a browser's is
 answered and not applied), the one-time hydration (`workspaceRegistry.*`),
-the window's backup of its own copy (`workspaceBackup.*`) and the folders of
+the window's backup of its own settings (`workspaceBackup.*`) and the folders of
 chats without a project (`projectlessChats.*`). Each is an owner's, with the
 reason in the table; a browser on the tailnet makes a workspace only inside
-the folders BuildDog knows. The registry's records cross as the desktop defines
+the folders it may change (a chat's folder or its project, never BuildDog's own
+stores). The registry's records cross as the desktop defines
 them (`src/shared/workspace-sync.ts`), checked by main's registry. Mark unread
 from a window is the chat's `conversation.markUnread`. The window's 14
 `workspace-sync:*`, `workspace-registry:*`, `workspace-backup:*` and
 `chats:projectless-*` IPC channels are gone; a desktop's window and its own
-BuildDog are one build.
+BuildDog are one build. Since 2026-11-30 a window holds chats by view: how it
+arranges a chat (its layout, pane tabs, module state) is kept at the chat's
+address in `chatViews`, a window lists `chats` and its `activeChat`, records
+carry no arrangement, and `chat_view.place` and `chat_view.forget` give a
+waiting view its address and take a forgotten machine's views out.
+`chat_view.open` opens a chat in a window by its address (or, for a machine
+that has not said its id, its route and chat id): the registry makes its view,
+with an empty layout, when there is none, and moves it otherwise. It is the one
+way any machine's chat opens in a window: another machine's chat opens at its
+address whether or not a record here stands for it, and this Studio's own chat
+opens only while its record is here (`no_chat_record` otherwise). It refuses an
+open into a window it does not know (`unknown_window`), unless the open says it
+makes that window (`newWindow`, Move to New Window). `chat_view.close {chat}`
+takes a view out of its window and the registry (`chat_view.closed`); a window
+does it when it has deleted another machine's chat there (or that machine said it was gone
+already). No signal tells a desktop that another client deleted a chat: `conversations.changed`
+only says to read a list again, and a list without a chat cannot tell a deleted chat from a
+hidden or unreadable one. So a view of a paired desktop's chat that was deleted there stays
+until it is closed here. A view of an SSH machine's or a WSL distribution's chat also closes
+when replica reconciliation removes the copy behind it (the machine's registry no longer has
+the record), since that removal's `workspace.removed` names the views that went with it. A `workspace.created` whose
+record names another machine's chat (`remoteOrigin`, the retired attach path)
+is refused (`remote_origin_retired`). A command naming a view by a key the
+registry has since changed (a waiting key it placed or merged, or an address a
+window guessed while the view still waits) reaches that view only when exactly
+one view the key could mean is held by the command's window; otherwise it is
+refused (`unknown_chat_view`, `ambiguous_chat_view`), and its event carries the
+registry's key. `chat_view.open` may carry `revealAgent {agentId, name}`, which
+its `chat_view.opened` event repeats, so the window the chat opens in brings
+that agent forward. `chat_view.placed` carries the registry's
+outcome (`becomes`, `views`), which every window applies without ranking two
+views of one address itself. It is a command inside `workspace-sync-views`, which a BuildDog without it has never
+advertised, so it needs no capability or protocol change of its own; a
+`workspace.removed` event names the views that went with the record
+(`droppedChats`). That shape
+is not additive, which is why the capability was renamed rather than the
+protocol bumped: a desktop following an SSH machine's or a WSL distribution's
+registry (`environment-replicas.ts`) asks for `workspace-sync-views`, so a
+server on the other side of the change is not followed (one a desktop
+started is updated to its version first), while its chats, and every phone
+and paired desktop, keep working on protocol 1. A `workspace.created` queued
+by a window before the change is still taken: its arrangement goes into the
+chat's view.
 `extension-editors` (2026-11-22) says the BuildDog opens files in its
 extensions' custom editors: `extension.frame` takes `point: 'customEditors'`,
 and a frame's `files.read` and `files.write` carry bytes (`encoding: 'base64'`),
@@ -1440,7 +1521,15 @@ rows, search, the open-turn list and tools' details); a chat's old transcript
 is imported when the chat is first taken up, keeping its numbers and
 generation, so a client's cursor carries over. Format 5 moves the chat records
 (the workspace registry, a row per chat), the schedules and their runs, the
-scheduled messages and the usage-limit resumes. `docs/data-folder.md` says what is in it and how to go back to an older build.
+scheduled messages and the usage-limit resumes. Format 6 moves the pull
+request record (a row per pull request, with its watch and the news its chat
+was not told yet). Format 7 moves the worktree records (the branches BuildDog
+made for worktrees, and each worktree pool's record). Format 8 moves the
+hand-over's adoption ledger (what a machine kept from a desktop, under which digest).
+Format 9 takes how a window arranges each chat (its layout, pane tabs and
+module state) out of the chat records into a row per chat it holds, by the
+chat's address (`chat_views`); the windows and the active chat name those rows.
+`docs/data-folder.md` says what is in it and how to go back to an older build.
 
 **The `incompatible` frame, `update.status`, `update.start`, their params,
 results and codes never change shape**, since they are what two ends that

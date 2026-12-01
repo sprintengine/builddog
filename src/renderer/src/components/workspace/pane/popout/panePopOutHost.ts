@@ -6,6 +6,7 @@ import type { PanePopOutAction, PanePopOutState } from '../../../../../../shared
 import { clientSupports } from '../../../../clientCapabilities'
 import { showToast } from '../../../../store/toastStore'
 import { useWorkspaceStore } from '../../../../store/workspaceStore'
+import { chatViewOfWorkspace } from '../../../../store/windowChatViews'
 import type { WorkspaceId, WorkspacePaneTab, WorkspacePaneTabKind } from '../../../../../../shared/workspace'
 import { openFileSurface } from '../../../../utils/openFileSurface'
 import { readAuxWindowBounds } from '../../../auxWindows/auxWindowPlacement'
@@ -49,7 +50,7 @@ export function canPopOutPane(): boolean {
 }
 
 function paneTabs(workspaceId: WorkspaceId): WorkspacePaneTab[] {
-  return useWorkspaceStore.getState().workspaces.find((w) => w.id === workspaceId)?.paneState?.tabs ?? []
+  return chatViewOfWorkspace(useWorkspaceStore.getState(), workspaceId)?.paneState?.tabs ?? []
 }
 
 function bumpReveal(popOutId: string, tabId: string): void {
@@ -73,7 +74,7 @@ export async function popOutPaneTabs(
   tabIds: readonly string[],
   options: { focus?: boolean } = {},
 ): Promise<boolean> {
-  const before = useWorkspaceStore.getState().workspaces.find((w) => w.id === workspaceId)?.paneState
+  const before = chatViewOfWorkspace(useWorkspaceStore.getState(), workspaceId)?.paneState
   const tabs = (before?.tabs ?? []).filter((tab) => tabIds.includes(tab.id) && !tab.poppedOut)
   if (tabs.length === 0) return false
   const popOutId = nanoid(10)
@@ -453,8 +454,14 @@ export function usePanePopOutHost(windowWorkspaceIds: ReadonlySet<WorkspaceId> |
         const state = useWorkspaceStore.getState()
         const held = new Map<string, { workspaceId: WorkspaceId; tabs: WorkspacePaneTab[]; recentUrls?: string[] }>()
         const strays: Array<{ workspaceId: WorkspaceId; popOutId: string }> = []
+        // Pane tabs are a view's: a second record of one paired chat shares
+        // its view, whose tabs are counted once.
+        const seenViews = new Set<string>()
         for (const workspace of state.workspaces) {
-          const pane = workspace.paneState
+          const view = chatViewOfWorkspace(state, workspace.id)
+          if (!view || seenViews.has(view.key)) continue
+          seenViews.add(view.key)
+          const pane = view.paneState
           if (!pane) continue
           const active = pane.activeTabId
           const previous = lastActive.get(workspace.id)

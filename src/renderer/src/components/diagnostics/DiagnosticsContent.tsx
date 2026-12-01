@@ -1,3 +1,4 @@
+import { activeWorkspaceIdOfWindow } from '../../store/windowChatViews'
 import React, { useEffect, useId, useMemo, useRef, useState } from 'react'
 import type {
   ProcessMetricKind,
@@ -219,7 +220,8 @@ function useWorkspaceSyncContext(): SyncContext {
           for (const workspace of snapshot.state.workspaces) workspaceNames.set(workspace.id, workspace.name)
           const activeWorkspaceIds = new Set<string>()
           for (const win of snapshot.state.workspaceWindows) {
-            if (win.activeWorkspaceId) activeWorkspaceIds.add(win.activeWorkspaceId)
+            const active = activeWorkspaceIdOfWindow(snapshot.state, win)
+            if (active) activeWorkspaceIds.add(active)
           }
           setContext({ workspaceNames, activeWorkspaceIds })
         })

@@ -113,6 +113,7 @@ import type {
   StudioDiscoveryAnswer,
   StudioChatBackend,
   StudioComposerRead,
+  StudioPathPurpose,
   StudioConversationBackend,
   StudioRequestContext,
   StudioChatExportRead,
@@ -366,6 +367,7 @@ const STABLE_MESSAGES: Readonly<Record<StableCode, string>> = {
   conversation_start_failed: 'The conversation could not be started.',
   worktree_unavailable: 'No worktree could be made or found for the chat here, so nothing was started.',
   unsupported_effort: "That effort is not one this chat's agent CLI offers here.",
+  unsupported_mode: 'That agent CLI cannot run a chat in that mode here, so nothing was started.',
   command_id_conflict: 'That command id was already used for a different command. Send this one under a new id.',
   // Another send to the chat is being prepared: the client tries again after
   // `retryAfterMs` (the SDK does so by itself), rather than failing for good.
@@ -782,10 +784,11 @@ export function createStudioRpcRouter(options: StudioRpcRouterOptions): StudioRp
   ): Promise<StudioRpcAnswer<'conversation.create'>> {
     const { commandId, ...asked } = params
     // A folder no workspace names yet, as one path (`a//b/./c/..` is `a/b`),
-    // judged where it lands: any for the owner's own connection, only one
-    // Studio knows for a connection held to those.
+    // judged where it lands: any for the owner's own connection; for a
+    // connection held to the folders Studio knows, only one it may change
+    // (an agent writes where it starts), never Studio's own stores.
     const request = asked.folder !== undefined ? { ...asked, folder: oneFolderPath(asked.folder) } : asked
-    if (request.folder !== undefined && !(await mayName(request.folder, { grant, context })))
+    if (request.folder !== undefined && !(await mayName(request.folder, { grant, context }, 'write')))
       return refuse('not_found', UNKNOWN_FOLDER)
     if (request.allowedTools?.length && !ceilingAllowsUnaskedTools(grant.ceiling))
       return refuse(
@@ -869,11 +872,15 @@ export function createStudioRpcRouter(options: StudioRpcRouterOptions): StudioRp
     })
   }
   const unserved = (method: StudioMethod) => refuse('unavailable', `This BuildDog does not serve ${method}.`)
-  /** Whether a request may name a folder: any, for an owner's own connection; otherwise one Studio knows. */
-  const mayName = async (path: string, asking: PathAsker): Promise<boolean> => {
+  /**
+   * Whether a request may name a folder for what it does there: any, for an
+   * owner's own connection; otherwise one Studio knows, and to write there
+   * (or start an agent or CLI there) one it may change.
+   */
+  const mayName = async (path: string, asking: PathAsker, purpose: StudioPathPurpose): Promise<boolean> => {
     if (namesAnyPath(asking)) return true
     const chat = options.chat?.()
-    return chat ? folderAllowed(chat, asking, path) : false
+    return chat ? folderAllowed(chat, asking, path, purpose) : false
   }
   const caller = (context: StudioRequestContext): StudioTerminalCaller => ({
     connectionId: context.connectionId,
@@ -1109,10 +1116,14 @@ export function createStudioRpcRouter(options: StudioRpcRouterOptions): StudioRp
    * connection that is (a browser on the tailnet): a search or a command
    * list there must not reach a folder by naming it.
    */
-  async function resolveInFolder(wire: StudioConversationKey, asking: Asking): Promise<ConversationKey | null> {
+  async function resolveInFolder(
+    wire: StudioConversationKey,
+    asking: Asking,
+    purpose: StudioPathPurpose,
+  ): Promise<ConversationKey | null> {
     if (wire.workspaceRoot !== undefined && !namesAnyPath(asking)) {
       const chat = options.chat?.() ?? null
-      if (!chat || !(await folderAllowed(chat, asking, wire.workspaceRoot))) return null
+      if (!chat || !(await folderAllowed(chat, asking, wire.workspaceRoot, purpose))) return null
     }
     return resolve(wire, asking.grant)
   }
@@ -1152,7 +1163,7 @@ export function createStudioRpcRouter(options: StudioRpcRouterOptions): StudioRp
     method: StudioMethod,
   ): Refused<'not_found' | 'conflict' | 'unavailable'> {
     if (done.code === 'unknown_workspace') return noChat(workspaceId)
-    if (done.code === 'working') return refuse('conflict', done.message)
+    if (done.code === 'working' || done.code === 'stale') return refuse('conflict', done.message)
     return voice.failed('unavailable', done.message, method)
   }
 
@@ -1366,7 +1377,8 @@ export function createStudioRpcRouter(options: StudioRpcRouterOptions): StudioRp
       const { grant, voice } = asking
       const ask = followed.askSideQuestion
       if (!ask) return unserved('conversation.askSideQuestion')
-      const key = await resolveInFolder(wire, asking)
+      // The answer is an agent's, started in the chat's folder.
+      const key = await resolveInFolder(wire, asking, 'write')
       if (!key) return notFound(wire)
       return once(
         keptId('conversation.askSideQuestion', grant, commandId),
@@ -1399,7 +1411,7 @@ export function createStudioRpcRouter(options: StudioRpcRouterOptions): StudioRp
     'conversation.contextBreakdown': async ({ key: wire }, asking) => {
       const read = followed.contextBreakdown
       if (!read) return unserved('conversation.contextBreakdown')
-      const key = await resolveInFolder(wire, asking)
+      const key = await resolveInFolder(wire, asking, 'read')
       if (!key) return notFound(wire)
       return { ok: true, result: asking.voice.redact(await read(key)) }
     },
@@ -1407,7 +1419,7 @@ export function createStudioRpcRouter(options: StudioRpcRouterOptions): StudioRp
       const { grant, voice } = asking
       const search = followed.searchFiles
       if (!search) return unserved('conversation.searchFiles')
-      const key = await resolveInFolder(wire, asking)
+      const key = await resolveInFolder(wire, asking, 'read')
       if (!key) return notFound(wire)
       // An empty query matches nothing, as the composer's own picker asks none.
       if (!query) return { ok: true, result: { entries: [], truncated: false } }
@@ -1421,11 +1433,11 @@ export function createStudioRpcRouter(options: StudioRpcRouterOptions): StudioRp
       // chat, as the lane's refresh was.
       if (refresh && !studioGrantPrincipal(grant).permissions.has('conversation:operate'))
         return refuse('scope_required', 'This app\'s grant does not include "conversation:operate".')
-      const key = await resolveInFolder(wire, asking)
+      const key = await resolveInFolder(wire, asking, refresh ? 'write' : 'read')
       if (!key) return notFound(wire)
       return composerAnswer(await list(key, refresh === true), wire, voice, 'conversation.listCommands')
     },
-    'conversation.settle': async ({ workspaceId, commandId, settled }, { grant, voice }) => {
+    'conversation.settle': async ({ workspaceId, commandId, settled, seen, lastInputAt }, { grant, voice }) => {
       const settle = followed.settle
       if (!settle) return unserved('conversation.settle')
       // A retry under its command id is answered with the first answer, not
@@ -1433,7 +1445,8 @@ export function createStudioRpcRouter(options: StudioRpcRouterOptions): StudioRp
       return once(
         keptId('conversation.settle', grant, commandId),
         async () => {
-          const done = settle(workspaceId, settled !== false, grant.owner)
+          const asked = { ...(seen ? { seen } : {}), ...(lastInputAt !== undefined ? { lastInputAt } : {}) }
+          const done = settle(workspaceId, settled !== false, grant.owner, asked)
           if (done.ok) return { ok: true as const, result: { settledAt: done.settledAt } }
           return settleRefusal(done, workspaceId, voice, 'conversation.settle')
         },
@@ -1701,7 +1714,7 @@ export function createStudioRpcRouter(options: StudioRpcRouterOptions): StudioRp
       // plan: for a client that is not an owner, only inside the folders
       // Studio knows. Elsewhere, Studio keeps a copy of its own instead.
       const own =
-        planFilePath !== undefined && (await folderAllowed(chat, { context, grant }, planFilePath))
+        planFilePath !== undefined && (await folderAllowed(chat, { context, grant }, planFilePath, 'read'))
           ? { planFilePath }
           : {}
       return { ok: true, result: voice.redact(await chat.planDocument({ ...key, ...input, ...own })) }
@@ -1741,8 +1754,9 @@ export function createStudioRpcRouter(options: StudioRpcRouterOptions): StudioRp
       const chat = chatOr('conversation.commands')
       if (isRefusal(chat)) return chat
       // Asking for a folder's list may run its CLI there (a probe): a client
-      // that is not an owner names only a folder Studio knows.
-      if (!(await folderAllowed(chat, { context, grant }, input.cwd))) return refuse('not_found', UNKNOWN_FOLDER)
+      // that is not an owner names only a folder Studio knows it may change.
+      if (!(await folderAllowed(chat, { context, grant }, input.cwd, 'write')))
+        return refuse('not_found', UNKNOWN_FOLDER)
       return { ok: true, result: { catalog: voice.redact(await chat.commands(input)) } }
     },
     'providers.list': async (input, { voice }) => {
@@ -2223,7 +2237,7 @@ export function createStudioRpcRouter(options: StudioRpcRouterOptions): StudioRp
     ...createStudioWorkspaceSyncHandlers({
       ...(options.workspaceSync ? { sync: options.workspaceSync } : {}),
       kept: (method, { grant, voice }, commandId, work) => once(keptId(method, grant, commandId), work, voice, method),
-      mayName: (folder, asking) => mayName(folder, asking),
+      mayName: (folder, asking, purpose) => mayName(folder, asking, purpose),
     }),
 
     // ── What the Studio is extended with ───────────────────────────────────
@@ -2555,7 +2569,7 @@ export function createStudioRpcRouter(options: StudioRpcRouterOptions): StudioRp
     ...createStudioSchedulesHandlers({
       ...(options.schedules ? { schedules: options.schedules } : {}),
       kept: (method, { grant, voice }, commandId, work) => once(keptId(method, grant, commandId), work, voice, method),
-      mayName: (folder, asking) => mayName(folder, asking),
+      mayName: (folder, asking, purpose) => mayName(folder, asking, purpose),
     }),
 
     // ── Backlogs, shares, pull request reads ───────────────────────────────
@@ -2563,7 +2577,7 @@ export function createStudioRpcRouter(options: StudioRpcRouterOptions): StudioRp
     ...createStudioPhoneReadsHandlers({
       ...(options.phoneReads ? { reads: options.phoneReads } : {}),
       kept: (method, { grant, voice }, commandId, work) => once(keptId(method, grant, commandId), work, voice, method),
-      mayName: (folder, asking) => mayName(folder, asking),
+      mayName: (folder, asking, purpose) => mayName(folder, asking, purpose),
     }),
 
     // ── A chat's record beyond its rest ────────────────────────────────────
@@ -2642,7 +2656,8 @@ export function createStudioRpcRouter(options: StudioRpcRouterOptions): StudioRp
     },
     watchPath: (params, asking, listener) => fileSystem.watch(params, asking, listener),
     followCheckout: (checkoutPath, asking, listener) => gitRouting.followCheckout(checkoutPath, asking, listener),
-    skillSourceUpdatesFor: (check, asking) => skillSourceUpdatesShown(check, (folder) => mayName(folder, asking)),
+    skillSourceUpdatesFor: (check, asking) =>
+      skillSourceUpdatesShown(check, (folder) => mayName(folder, asking, 'read')),
     git: options.git ?? null,
     worktrees: options.worktrees ?? null,
     workspaceSync: options.workspaceSync ?? null,
@@ -2778,16 +2793,24 @@ function namesAnyPath(asking: PathAsker): boolean {
   return asking.grant.owner && !asking.context.knownFoldersOnly
 }
 
-/** Whether a connection may name this path: any, if `namesAnyPath`; otherwise only inside the folders Studio knows. */
-async function folderAllowed(chat: StudioChatBackend, asking: PathAsker, path: string): Promise<boolean> {
+/**
+ * Whether a connection may name this path for `purpose`: any, if
+ * `namesAnyPath`; otherwise only inside the folders Studio knows for it.
+ */
+async function folderAllowed(
+  chat: StudioChatBackend,
+  asking: PathAsker,
+  path: string,
+  purpose: StudioPathPurpose,
+): Promise<boolean> {
   if (namesAnyPath(asking)) return true
-  return chat.isKnownFolder ? chat.isKnownFolder(path).catch(() => false) : false
+  return chat.isKnownFolder ? chat.isKnownFolder(path, purpose).catch(() => false) : false
 }
 
-/** As `folderAllowed`, for a path a send names: a relative one is the chat's own, unless it climbs out. */
+/** As `folderAllowed`, for a path a send names for the agent to read: a relative one is the chat's own, unless it climbs out. */
 async function pathAllowed(chat: StudioChatBackend, asking: PathAsker, path: string): Promise<boolean> {
   const absolute = path.startsWith('/') || path.startsWith('\\') || /^[A-Za-z]:[\\/]/u.test(path)
-  if (absolute) return folderAllowed(chat, asking, path)
+  if (absolute) return folderAllowed(chat, asking, path, 'read')
   return namesAnyPath(asking) || !path.split(/[\\/]/u).includes('..')
 }
 

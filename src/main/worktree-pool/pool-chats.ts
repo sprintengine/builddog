@@ -1,4 +1,5 @@
 import type { Workspace, WorkspaceId } from '../../shared/workspace'
+import { shownWorkspaceIds, type WorkspaceSyncState } from '../../shared/workspace-sync'
 import { comparablePath } from '../../shared/host-paths'
 import { isSettledWorkspace } from '../../shared/workspace-lifecycle'
 import type { WorkspaceSyncService } from '../workspace-sync-service'
@@ -29,17 +30,14 @@ type ChatRecord = Pick<
  * read as a machine with none, and read as "no chat uses these" it would let
  * every slot go (`chatIdsOnRecord` reasons the same way).
  */
-export function poolChatsOf(state: {
-  workspaces: readonly ChatRecord[]
-  activeWorkspaceId: WorkspaceId | null
-  workspaceWindows: ReadonlyArray<{ activeWorkspaceId: WorkspaceId | null }>
-}): PoolChat[] | null {
+export function poolChatsOf(
+  state: { workspaces: readonly ChatRecord[] } & Pick<
+    WorkspaceSyncState,
+    'activeChat' | 'workspaceWindows' | 'chatViews'
+  >,
+): PoolChat[] | null {
   if (state.workspaces.length === 0) return null
-  const open = new Set<string>(
-    [state.activeWorkspaceId, ...state.workspaceWindows.map((window) => window.activeWorkspaceId)].filter(
-      (id): id is WorkspaceId => typeof id === 'string',
-    ),
-  )
+  const open: ReadonlySet<WorkspaceId> = shownWorkspaceIds(state)
   const chats: PoolChat[] = []
   for (const workspace of state.workspaces) {
     const onScreen = open.has(workspace.id)

@@ -74,12 +74,14 @@ import {
   registerMountedChatView,
   respondToModelPickerToggle,
   type MountedChatView,
+  waitsForItsList,
 } from './AgentChatView'
 import { dispatchPanelCommandEvent } from '../../utils/panelCommands'
 import { useToastStore } from '../../store/toastStore'
 import { useWorkspaceStore } from '../../store/workspaceStore'
 import { test, vi } from 'vitest'
 import { installStudioLoopback } from '../../../../../tests/studio-chat-loopback'
+import { windowViewsOf } from '../../utils/windowViews.test-helper'
 
 test('AgentChatView', async () => {
   // Most of this suite reads static markup, which needs no DOM. The composer
@@ -1945,7 +1947,19 @@ test('AgentChatView', async () => {
     // The event helper builds a `CustomEvent` from the global; under jsdom the
     // window only accepts its own.
     anyGlobal.CustomEvent = dom.window.CustomEvent
-    useWorkspaceStore.setState({ activeWorkspaceId: 'ws-active' } as never)
+    // The active workspace is the record behind the window's active view.
+    const seeded = windowViewsOf(
+      [
+        { id: 'ws-active', agents: {} },
+        { id: 'ws-background', agents: {} },
+      ],
+      { active: 'ws-active' },
+    )
+    useWorkspaceStore.setState((state) => ({
+      workspaces: [...state.workspaces, ...seeded.workspaces],
+      chatViews: [...state.chatViews, ...seeded.chatViews],
+      activeChat: seeded.activeChat,
+    }))
     const toggled: string[] = []
     const entry = (workspaceId: string, focused = false): MountedChatView => ({
       workspaceId,
@@ -2044,4 +2058,14 @@ test('a queued message refused busy goes again when the chat asked, within a qua
   assert.equal(queuedBusyRetryDelay(0), 250)
   assert.equal(queuedBusyRetryDelay(60_000), 5_000)
   assert.equal(queuedBusyRetryDelay(Number.NaN), 1_000)
+})
+
+test("another machine's chat not listed here yet waits for its machine, rather than reading as a chat with no conversation", () => {
+  // An SSH machine's New chat a moment ago: opened by address, no record here yet.
+  assert.equal(waitsForItsList({ bound: false, machineName: 'build-box', kept: false }), true)
+  // Once its copy is here, a missing conversation is the record's to say.
+  assert.equal(waitsForItsList({ bound: false, machineName: 'build-box', kept: true }), false)
+  // This computer's chat never waits on a list.
+  assert.equal(waitsForItsList({ bound: false, machineName: null, kept: false }), false)
+  assert.equal(waitsForItsList({ bound: true, machineName: 'build-box', kept: false }), false)
 })

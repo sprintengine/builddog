@@ -8,10 +8,12 @@ import { useWorkspaceStore } from '../../../store/workspaceStore'
 import { useToastStore } from '../../../store/toastStore'
 import { addAgentTabAfter, registerModel, unregisterModel } from '../../../utils/modelRegistry'
 import { composerDraftStore } from './draftStore'
-import { forkChat, takeForkedAttachments } from './forkFromHere'
+import { forkChat, pairedForkOpener, takeForkedAttachments } from './forkFromHere'
 import { forkName, forkedAgentPatch } from '../../../../../shared/conversation/fork'
 
 const WS = 'fork-from-here-ws'
+// Where the fork's Studio says it is: its draft is filed under that address.
+const FORK_CHAT = `env-studio:${WS}`
 const root = '/Users/dev/app-worktree'
 
 // The chat forked from: a Claude chat in a worktree, with its own engine settings.
@@ -125,7 +127,7 @@ test('a fork opens where its Studio says it is, beside the chat it came from, wi
   // Its record is the Studio's, which arrived before its tab opened; the
   // window wrote none of its own.
   expect(useWorkspaceStore.getState().workspaces[0].agents[asked.newAgentId]).toMatchObject({ name: 'Atlas (fork)' })
-  expect(composerDraftStore().getState().read(WS, asked.newAgentId)).toMatchObject({
+  expect(composerDraftStore().getState().read(FORK_CHAT, asked.newAgentId)).toMatchObject({
     text: 'try again',
     // The files it attached by path come back as the fork composer's cards.
     files: ['/Users/dev/Desktop/spec.pdf'],
@@ -153,12 +155,12 @@ test('a message forked before goes to the fork’s composer with its images, han
     },
   })
   const forkId = t.forks[0].newAgentId
-  expect(takeForkedAttachments(WS, 'parent')).toEqual([])
-  expect(takeForkedAttachments(WS, forkId)).toEqual([image])
-  expect(takeForkedAttachments(WS, forkId)).toEqual([])
+  expect(takeForkedAttachments(FORK_CHAT, 'parent')).toEqual([])
+  expect(takeForkedAttachments(FORK_CHAT, forkId)).toEqual([image])
+  expect(takeForkedAttachments(FORK_CHAT, forkId)).toEqual([])
 })
 
-test('a fork’s images are let go when nobody takes them: its chat removed, an hour gone, or newer forks past four', async () => {
+test('a fork’s images are let go when nobody takes them: an hour gone, or newer forks past four', async () => {
   const t = setup()
   const image = { id: 'img-1', mediaType: 'image/png', dataBase64: 'iVBORw0KGgo=', byteLength: 8, name: 'layout.png' }
   const fork = async () => {
@@ -175,27 +177,12 @@ test('a fork’s images are let go when nobody takes them: its chat removed, an 
     })
     return t.forks.at(-1)!.newAgentId
   }
-  const removeAgent = (agentId: string) =>
-    useWorkspaceStore.setState((state) => ({
-      workspaces: state.workspaces.map((workspace) => {
-        const { [agentId]: _removed, ...agents } = workspace.agents
-        return { ...workspace, agents }
-      }),
-    }))
-
-  // Its chat closed before its view ever mounted.
-  const removed = await fork()
-  removeAgent(removed)
-  const kept = await fork()
-  expect(takeForkedAttachments(WS, removed)).toEqual([])
-  expect(takeForkedAttachments(WS, kept)).toEqual([image])
-
   // Left unopened past the hour.
   vi.useFakeTimers({ toFake: ['Date'] })
   try {
     const late = await fork()
     vi.setSystemTime(Date.now() + 61 * 60 * 1000)
-    expect(takeForkedAttachments(WS, late)).toEqual([])
+    expect(takeForkedAttachments(FORK_CHAT, late)).toEqual([])
   } finally {
     vi.useRealTimers()
   }
@@ -203,8 +190,8 @@ test('a fork’s images are let go when nobody takes them: its chat removed, an 
   // Only the newest four wait.
   const forks: string[] = []
   for (let index = 0; index < 5; index++) forks.push(await fork())
-  expect(takeForkedAttachments(WS, forks[0]!)).toEqual([])
-  for (const id of forks.slice(1)) expect(takeForkedAttachments(WS, id)).toEqual([image])
+  expect(takeForkedAttachments(FORK_CHAT, forks[0]!)).toEqual([])
+  for (const id of forks.slice(1)) expect(takeForkedAttachments(FORK_CHAT, id)).toEqual([image])
 })
 
 test('a refused fork opens nothing', async () => {
@@ -273,7 +260,7 @@ test('a side question carried on in a new chat forks at the newest reply, with t
   })
   const [asked] = t.forks
   expect(asked).toMatchObject({ side: 'assistant', turnId: 'turn_7' })
-  expect(composerDraftStore().getState().read(WS, asked.newAgentId)).toMatchObject({
+  expect(composerDraftStore().getState().read(FORK_CHAT, asked.newAgentId)).toMatchObject({
     text: 'Which file is the parser in?',
     skillIds: [],
     files: [],
@@ -283,6 +270,7 @@ test('a side question carried on in a new chat forks at the newest reply, with t
 // A chat followed from a paired machine: the fork is made over there, and a
 // pane onto it opens here in the tab after this chat's.
 const REMOTE_WS = 'fork-from-here-remote-ws'
+const REMOTE_FORK_CHAT = 'env-mini:remote-workspace'
 const remoteOrigin = {
   connectionId: 'connection',
   machineName: 'mac-mini',
@@ -328,7 +316,9 @@ function remoteSetup(options: { mounted?: boolean; listedTitle?: string } = {}) 
       }
     },
   }
-  return { ...t, model, forks, transport }
+  // The pane hands in how its forks open: as panes onto that machine.
+  const open = pairedForkOpener({ connectionId: 'connection', machineName: 'mac-mini' })
+  return { ...t, model, forks, transport, open }
 }
 
 const meshTabsOf = (model: Model) => {
@@ -347,6 +337,7 @@ test('a chat on a paired machine forks over there, and the fork opens here in th
   try {
     await forkChat({
       transport: t.transport,
+      open: t.open,
       key: { workspaceRoot: '', workspaceId: REMOTE_WS, agentId: 'remote-agent' },
       providerId: 'claude-agent',
       name: 'Atlas',
@@ -375,7 +366,7 @@ test('a chat on a paired machine forks over there, and the fork opens here in th
     // No record here: the chat lives over there.
     expect(useWorkspaceStore.getState().workspaces[0]!.agents).toEqual({})
     // The message waits in the fork's composer, without the files: their paths are on that machine.
-    const draft = composerDraftStore().getState().read(REMOTE_WS, asked.newAgentId)
+    const draft = composerDraftStore().getState().read(REMOTE_FORK_CHAT, asked.newAgentId)
     expect(draft?.text).toBe('try again')
     expect(draft?.files ?? []).toEqual([])
     expect(useToastStore.getState().toasts.at(-1)?.title).toContain('on mac-mini')
@@ -384,37 +375,33 @@ test('a chat on a paired machine forks over there, and the fork opens here in th
   }
 })
 
-test('a remote fork whose chat has no pane mounted here opens as a chat of its own onto that machine', async () => {
+test('a remote fork whose chat has no pane mounted here opens that chat here by its address, on the fork', async () => {
   const t = remoteSetup({ mounted: false })
-  const added = vi.fn((_template: unknown, _options: unknown) => 'forked-workspace')
-  const addWorkspace = useWorkspaceStore.getState().addWorkspace
-  useWorkspaceStore.setState({ addWorkspace: added as never })
+  const opened = vi.fn(async (_windowId: string, _chat: unknown) => 'env-mini:remote-workspace')
+  const added = vi.fn(() => 'forked-workspace')
+  const { openChatInWindow, addWorkspace } = useWorkspaceStore.getState()
+  useWorkspaceStore.setState({ openChatInWindow: opened as never, addWorkspace: added as never })
   try {
     await forkChat({
       transport: t.transport,
+      open: t.open,
       key: { workspaceRoot: '', workspaceId: REMOTE_WS, agentId: 'remote-agent' },
       providerId: 'claude-agent',
       name: 'Atlas',
       target: { side: 'assistant', turnId: 'turn_1', draft: { text: 'and the docs?' } },
     })
     const forkId = t.forks[0]!.newAgentId
-    expect(added).toHaveBeenCalledOnce()
-    expect(added.mock.calls[0]![1]).toMatchObject({
-      name: 'Atlas (fork 2)',
-      folderPath: null,
-      remoteOrigin: { ...remoteOrigin, sessionId: `conversation:remote-workspace:${forkId}` },
-      seedAgent: {
-        meshConversation: {
-          connectionId: 'connection',
-          machineName: 'mac-mini',
-          remoteWorkspaceId: 'remote-workspace',
-          remoteAgentId: forkId,
-          title: 'Atlas (fork 2)',
-        },
-      },
+    // The fork is a new agent of the same chat over there: that chat opens here at its address.
+    expect(opened).toHaveBeenCalledOnce()
+    expect(opened.mock.calls[0]![1]).toEqual({
+      chatId: 'remote-workspace',
+      route: 'tailnet:connection',
+      environmentId: null,
     })
-    expect(composerDraftStore().getState().read('forked-workspace', forkId)?.text).toBe('and the docs?')
+    // No record is made to stand for it.
+    expect(added).not.toHaveBeenCalled()
+    expect(composerDraftStore().getState().read(REMOTE_FORK_CHAT, forkId)?.text).toBe('and the docs?')
   } finally {
-    useWorkspaceStore.setState({ addWorkspace })
+    useWorkspaceStore.setState({ openChatInWindow, addWorkspace })
   }
 })

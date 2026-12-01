@@ -1,3 +1,5 @@
+import { chatViewOfWorkspace, workspaceIdsOfWindow } from '../../../store/windowChatViews'
+import { layerChatAddressOf } from './chatMemory'
 import { isSubagentRecord } from '../../../../../shared/agent-state'
 import { useWorkspaceStore } from '../../../store/workspaceStore'
 import { composerDraftStore } from './draftStore'
@@ -62,10 +64,15 @@ export function deliverQuoteToWorkspaceChat(workspaceId: string, text: string, c
     view.insertQuote(text)
     return agentId
   }
+  // No view open: into its draft, under the chat's address, for when it opens.
+  // A pane in it following a paired desktop's chat files the draft under that chat.
+  const pane = readRemoteChats(workspaceId).find((entry) => entry.agentId === agentId)?.key ?? null
+  const chat = layerChatAddressOf(workspaceId, pane)
+  if (!chat) return null
   const drafts = composerDraftStore().getState()
-  const draft = drafts.read(workspaceId, agentId)
+  const draft = drafts.read(chat, agentId)
   const next = insertQuoteIntoDraft(draft.text, text, draft.text.length)
-  drafts.put(workspaceId, agentId, { ...draft, text: next.text })
+  drafts.put(chat, agentId, { ...draft, text: next.text })
   return agentId
 }
 
@@ -83,10 +90,12 @@ export function answerDiffToChat(
   ack: (requestId: string) => void,
 ): boolean {
   const state = useWorkspaceStore.getState()
-  if (!state.workspaces.some((workspace) => workspace.id === request.workspaceId)) return false
+  // A record's chat, or another machine's chat this desktop holds by address (a layer by its view's key).
+  if (!chatViewOfWorkspace(state, request.workspaceId) && !state.workspaces.some((w) => w.id === request.workspaceId))
+    return false
   // An unregistered window list (the single-window default) holds everything.
-  const held = state.workspaceWindows.find((entry) => entry.id === windowId)?.workspaceIds
-  if (held && !held.includes(request.workspaceId)) return false
+  const windowState = state.workspaceWindows.find((entry) => entry.id === windowId)
+  if (windowState && !workspaceIdsOfWindow(state, windowState).includes(request.workspaceId)) return false
   if (!deliverQuoteToWorkspaceChat(request.workspaceId, request.text)) return false
   state.setActiveWorkspaceForWindow(windowId, request.workspaceId)
   ack(request.requestId)

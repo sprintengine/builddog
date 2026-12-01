@@ -12,7 +12,8 @@ import { type ReasoningSegment, type TranscriptEntry, type TranscriptToolEntry }
 import { AttachmentThumbnail } from '../ComposerAttachmentStrip'
 import { ComposerFileChip } from './ComposerFileChip'
 import { attachedFileName } from '../../../utils/attachedFiles'
-import { useShellReach } from './shellReach'
+import { chatFileToOpen, useShellReach } from './shellReach'
+import { useConversationTransport } from './conversationTransport'
 import { useWorkspaceStore } from '../../../store/workspaceStore'
 import { StoredAttachmentThumbnail } from './storedAttachments'
 import {
@@ -448,7 +449,7 @@ function UserMessageBody({ id, text }: { id: string; text: string }) {
   const context = useConversationLinkContext()
   return (
     <UserMessageFold
-      conversationKey={`${context?.workspaceId ?? ''}:${context?.agentId ?? ''}`}
+      conversationKey={context?.viewKey ?? ''}
       id={id}
       measureKey={text}
       findSegment={chatFindSegmentKey.user(id)}
@@ -820,7 +821,7 @@ const WorkTimelineGroup = memo(function WorkTimelineGroup({ tools }: { tools: Tr
       summary: summarizeToolGroup(settled.map(toolPresentationInput)),
     }
   }, [tools])
-  const key = `${context?.workspaceId ?? ''}:${context?.agentId ?? ''}`
+  const key = context?.viewKey ?? ''
   const [open, setOpen] = useConversationDisclosure(key, `group:${tools[0]?.id ?? ''}`, false)
   const step = (tool: TranscriptToolEntry) => <WorkTimelineStep key={tool.id} tool={tool} />
   const railId = useId()
@@ -954,13 +955,9 @@ export const SubagentLane = memo(function SubagentLane({ tool }: { tool: Transcr
   const context = useConversationLinkContext()
   // A live lane mounts open so its work is visible while it happens; a lane
   // replayed from history mounts collapsed and stays where the user leaves it.
-  const [open, setOpen] = useConversationDisclosure(
-    `${context?.workspaceId ?? ''}:${context?.agentId ?? ''}`,
-    `lane:${tool.id}`,
-    running,
-  )
+  const [open, setOpen] = useConversationDisclosure(context?.viewKey ?? '', `lane:${tool.id}`, running)
   const [showAllSteps, setShowAllSteps] = useConversationDisclosure(
-    `${context?.workspaceId ?? ''}:${context?.agentId ?? ''}`,
+    context?.viewKey ?? '',
     `lane-all:${tool.id}`,
     false,
   )
@@ -1111,18 +1108,26 @@ export function TurnErrorBlock({
   )
   const has = (action: AgentFailureAction) => presented.actions.includes(action)
   const onSignIn = has('sign_in') ? chrome.onSignIn : undefined
-  // A config file the CLI could not read opens where a file link in this chat
-  // opens, on the chat's own machine.
+  // A config file the CLI could not read opens on the chat's own machine: as
+  // it is for a chat of the window's own Studio, and an SSH machine's or a WSL
+  // distribution's by the spelling the file pane asks that machine by
+  // (`chatFileToOpen`). Never as a path of this disk for another machine's
+  // chat, which could open a same-named file here; a paired desktop's card
+  // names the path.
   const linkContext = useConversationLinkContext()
+  const reach = useShellReach()
+  const route = useConversationTransport().environment.route
   const filePath = entry.failure?.path
+  const fileHere = has('open_file') && filePath ? chatFileToOpen(filePath, reach, route) : null
   const onOpenFile =
-    has('open_file') && filePath && linkContext
+    fileHere && linkContext
       ? () =>
           openFileSurface({
             workspaceId: linkContext.workspaceId,
-            path: filePath,
-            name: filePath.split(/[\\/]/).pop() ?? filePath,
-            rootPath: linkContext.cwd,
+            path: fileHere,
+            name: fileHere.split(/[\\/]/).pop() ?? fileHere,
+            // The editor window's tree, on the same machine as the file.
+            rootPath: (linkContext.cwd && chatFileToOpen(linkContext.cwd, reach, route)) || undefined,
           })
       : undefined
   const detailsId = useId()

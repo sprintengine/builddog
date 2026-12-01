@@ -1,4 +1,5 @@
 import { useWorkspaceStore } from '../../../../store/workspaceStore'
+import { chatViewOfWorkspace } from '../../../../store/windowChatViews'
 import { showPaneTab } from '../popout/panePopOutHost'
 import { paneOpensHandedOff } from '../popout/panePopOutRedirect'
 
@@ -10,7 +11,7 @@ import { paneOpensHandedOff } from '../popout/panePopOutRedirect'
 export function openUrlInPane(workspaceId: string, rawUrl: string, options: { forceNewTab?: boolean } = {}): boolean {
   const url = rewriteUnroutableHost(rawUrl)
   const store = useWorkspaceStore.getState()
-  const pane = store.workspaces.find((w) => w.id === workspaceId)?.paneState
+  const pane = chatViewOfWorkspace(store, workspaceId)?.paneState
   const browserTabs = pane?.tabs.filter((tab) => tab.kind === 'browser') ?? []
   const target = options.forceNewTab
     ? undefined

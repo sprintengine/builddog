@@ -7,6 +7,8 @@ import {
   type WorkspaceSyncState,
 } from './workspace-sync'
 import type { Workspace, WorkspaceWindowState } from './workspace'
+import type { ChatView } from './chat-views'
+import { ownChatKey as k, TEST_OWN_ENVIRONMENT_ID } from './chat-views.test-helper'
 import { test } from 'vitest'
 
 test('workspace-sync', async () => {
@@ -25,25 +27,35 @@ test('workspace-sync', async () => {
       mode: 'standard',
       folderPath,
       templateId: 'standard-test',
-      layoutModel: { global: {}, borders: [], layout: { type: 'row', children: [] } },
       agents: {},
       worktreeState: { containerPath: null, entries: {}, updatedAt: null },
-      editorState: { openFiles: [], activeFilePath: null },
       createdAt: 1,
+    }
+  }
+
+  // This Studio's own chat `id`, as a window arranges it.
+  function view(id: string): ChatView {
+    return {
+      key: k(id),
+      chatId: id,
+      route: null,
+      environmentId: TEST_OWN_ENVIRONMENT_ID,
+      layoutModel: { global: {}, borders: [], layout: { type: 'row', children: [] } },
+      layoutEditedAt: 1,
     }
   }
 
   function windowState(
     id: string,
-    workspaceIds: string[],
-    activeWorkspaceId: string | null,
+    chatIds: string[],
+    activeChatId: string | null,
     kind: WorkspaceWindowState['kind'] = id === 'primary' ? 'primary' : 'detached',
   ): WorkspaceWindowState {
     return {
       id,
       kind,
-      workspaceIds,
-      activeWorkspaceId,
+      chats: chatIds.map(k),
+      activeChat: activeChatId === null ? null : k(activeChatId),
       bounds: null,
       isMaximized: false,
       displayId: null,
@@ -71,7 +83,8 @@ test('workspace-sync', async () => {
 
     return {
       workspaces: [workspace('ws-two', '/repo/a'), wsOne, workspace('ws-three', '/repo/b')],
-      activeWorkspaceId: 'ws-one',
+      chatViews: [view('ws-two'), view('ws-one'), view('ws-three')],
+      activeChat: k('ws-one'),
       workspaceWindows: [
         windowState('primary', ['ws-one', 'ws-two'], 'ws-one'),
         windowState('detached-a', ['ws-three'], 'ws-three'),
@@ -109,7 +122,7 @@ test('workspace-sync', async () => {
     type: 'workspace.moved_to_window',
     sequence: 11,
     payload: {
-      workspaceId: 'ws-one',
+      chat: k('ws-one'),
       fromWindowId: 'primary',
       toWindowId: 'detached-a',
       makeActive: true,
@@ -117,21 +130,13 @@ test('workspace-sync', async () => {
   })
   const moved = applyWorkspaceSyncEvent(state, moveEvent)
   assert.equal(moved.status, 'applied')
-  assert.deepEqual(moved.state.workspaceWindows.find((candidate) => candidate.id === 'primary')?.workspaceIds, [
-    'ws-two',
+  assert.deepEqual(moved.state.workspaceWindows.find((candidate) => candidate.id === 'primary')?.chats, [k('ws-two')])
+  assert.equal(moved.state.workspaceWindows.find((candidate) => candidate.id === 'primary')?.activeChat, k('ws-two'))
+  assert.deepEqual(moved.state.workspaceWindows.find((candidate) => candidate.id === 'detached-a')?.chats, [
+    k('ws-three'),
+    k('ws-one'),
   ])
-  assert.equal(
-    moved.state.workspaceWindows.find((candidate) => candidate.id === 'primary')?.activeWorkspaceId,
-    'ws-two',
-  )
-  assert.deepEqual(moved.state.workspaceWindows.find((candidate) => candidate.id === 'detached-a')?.workspaceIds, [
-    'ws-three',
-    'ws-one',
-  ])
-  assert.equal(
-    moved.state.workspaceWindows.find((candidate) => candidate.id === 'detached-a')?.activeWorkspaceId,
-    'ws-one',
-  )
+  assert.equal(moved.state.workspaceWindows.find((candidate) => candidate.id === 'detached-a')?.activeChat, k('ws-one'))
   assert.equal(moved.state.workspaceWindows.find((candidate) => candidate.id === 'detached-a')?.lastFocusedAt, 11)
   state = moved.state
 
@@ -148,7 +153,7 @@ test('workspace-sync', async () => {
     event<Extract<WorkspaceSyncEvent, { type: 'workspace_window.active_changed' }>>({
       type: 'workspace_window.active_changed',
       sequence: 13,
-      payload: { windowId: 'primary', workspaceId: 'ws-two' },
+      payload: { windowId: 'primary', chat: k('ws-two') },
     }),
   )
   assert.equal(gap.status, 'sequence_gap')
@@ -189,7 +194,7 @@ test('workspace-sync', async () => {
     event<Extract<WorkspaceSyncEvent, { type: 'workspace_window.closed' }>>({
       type: 'workspace_window.closed',
       sequence: 13,
-      payload: { windowId: 'detached-a', fallbackWindowId: 'primary', movedWorkspaceIds: ['ws-three', 'ws-one'] },
+      payload: { windowId: 'detached-a', fallbackWindowId: 'primary', movedChats: [k('ws-three'), k('ws-one')] },
     }),
   )
   assert.equal(close.status, 'applied')
@@ -197,8 +202,8 @@ test('workspace-sync', async () => {
     close.state.workspaceWindows.find((candidate) => candidate.id === 'detached-a'),
     undefined,
   )
-  assert.deepEqual(close.state.workspaceWindows[0]?.workspaceIds, ['ws-two', 'ws-three', 'ws-one'])
-  assert.equal(close.state.workspaceWindows[0]?.activeWorkspaceId, 'ws-one')
+  assert.deepEqual(close.state.workspaceWindows[0]?.chats, [k('ws-two'), k('ws-three'), k('ws-one')])
+  assert.equal(close.state.workspaceWindows[0]?.activeChat, k('ws-one'))
   state = close.state
 
   const created = workspace('ws-new', '/repo/a')
@@ -209,6 +214,7 @@ test('workspace-sync', async () => {
       sequence: 14,
       payload: {
         workspace: created,
+        view: view('ws-new'),
         windowId: 'primary',
         insert: { kind: 'folder_head', folderPath: '/repo/a' },
       },
@@ -220,8 +226,13 @@ test('workspace-sync', async () => {
     ['ws-new', 'ws-two', 'ws-one', 'ws-three'],
     'created workspaces insert at the head of their folder block',
   )
-  assert.deepEqual(createResult.state.workspaceWindows[0]?.workspaceIds, ['ws-new', 'ws-two', 'ws-three', 'ws-one'])
-  assert.equal(createResult.state.workspaceWindows[0]?.activeWorkspaceId, 'ws-new')
+  assert.deepEqual(createResult.state.workspaceWindows[0]?.chats, [
+    k('ws-new'),
+    k('ws-two'),
+    k('ws-three'),
+    k('ws-one'),
+  ])
+  assert.equal(createResult.state.workspaceWindows[0]?.activeChat, k('ws-new'))
   assert.equal(createResult.state.workspaceWindows[0]?.lastFocusedAt, 14)
 
   // A background creation (a scheduled run) joins the window without taking
@@ -233,6 +244,7 @@ test('workspace-sync', async () => {
       sequence: 15,
       payload: {
         workspace: workspace('ws-run', '/repo/a'),
+        view: view('ws-run'),
         windowId: 'primary',
         insert: { kind: 'folder_head', folderPath: '/repo/a' },
         activate: false,
@@ -240,9 +252,9 @@ test('workspace-sync', async () => {
     }),
   )
   assert.equal(backgroundResult.status, 'applied')
-  assert.ok(backgroundResult.state.workspaceWindows[0]?.workspaceIds.includes('ws-run'))
-  assert.equal(backgroundResult.state.workspaceWindows[0]?.activeWorkspaceId, 'ws-new')
-  assert.equal(backgroundResult.state.activeWorkspaceId, createResult.state.activeWorkspaceId)
+  assert.ok(backgroundResult.state.workspaceWindows[0]?.chats.includes(k('ws-run')))
+  assert.equal(backgroundResult.state.workspaceWindows[0]?.activeChat, k('ws-new'))
+  assert.equal(backgroundResult.state.activeChat, createResult.state.activeChat)
   assert.equal(backgroundResult.state.workspaceWindows[0]?.lastFocusedAt, 14)
   state = createResult.state
 
@@ -260,6 +272,7 @@ test('workspace-sync', async () => {
       sequence: 15,
       payload: {
         workspace: worktreeCreated,
+        view: view('ws-worktree'),
         windowId: 'primary',
         insert: { kind: 'folder_head', folderPath: '/repo/.sprintengine-worktrees/b/chat-a1b2' },
       },
@@ -277,12 +290,12 @@ test('workspace-sync', async () => {
     event<Extract<WorkspaceSyncEvent, { type: 'workspace_window.active_changed' }>>({
       type: 'workspace_window.active_changed',
       sequence: 15,
-      payload: { windowId: 'missing-window', workspaceId: 'ws-three' },
+      payload: { windowId: 'missing-window', chat: k('ws-three') },
     }),
   )
   assert.equal(activeScoped.status, 'applied')
-  assert.equal(activeScoped.state.activeWorkspaceId, 'ws-new')
-  assert.equal(activeScoped.state.workspaceWindows[0]?.activeWorkspaceId, 'ws-new')
+  assert.equal(activeScoped.state.activeChat, k('ws-new'))
+  assert.equal(activeScoped.state.workspaceWindows[0]?.activeChat, k('ws-new'))
 
   const assignSession = applyWorkspaceSyncEvent(
     activeScoped.state,
@@ -442,7 +455,8 @@ test('workspace-sync', async () => {
           },
         },
       ],
-      activeWorkspaceId: 'ws-one',
+      chatViews: [view('ws-one')],
+      activeChat: k('ws-one'),
       workspaceWindows: [windowState('primary', ['ws-one'], 'ws-one')],
       primaryWorkspaceWindowId: 'primary',
     },
@@ -453,13 +467,14 @@ test('workspace-sync', async () => {
     sequence: 18,
     state: {
       workspaces: [workspace('ws-snapshot', '/repo/c')],
-      activeWorkspaceId: 'ws-snapshot',
+      chatViews: [view('ws-snapshot')],
+      activeChat: k('ws-snapshot'),
       workspaceWindows: [windowState('primary', ['ws-snapshot'], 'ws-snapshot')],
       primaryWorkspaceWindowId: 'primary',
     },
   })
   assert.equal(refreshedSnapshotState.lastAppliedWorkspaceSyncSequence, 18)
-  assert.equal(refreshedSnapshotState.activeWorkspaceId, 'ws-snapshot')
+  assert.equal(refreshedSnapshotState.activeChat, k('ws-snapshot'))
 
   // Conversation runtime fields survive a workspace sync snapshot round-trip
   // (T5 AC #5) and terminal agents are left untouched.
@@ -493,7 +508,8 @@ test('workspace-sync', async () => {
           },
         },
       ],
-      activeWorkspaceId: 'ws-runtime',
+      chatViews: [view('ws-runtime')],
+      activeChat: k('ws-runtime'),
       workspaceWindows: [windowState('primary', ['ws-runtime'], 'ws-runtime')],
       primaryWorkspaceWindowId: 'primary',
     },

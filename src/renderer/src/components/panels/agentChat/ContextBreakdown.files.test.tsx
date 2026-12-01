@@ -37,7 +37,7 @@ function PairedMachine({ children }: { children: React.ReactNode }) {
 }
 
 const inChat = (node: React.ReactNode) => (
-  <ConversationLinkProvider workspaceId="workspace" workspaceRoot="/workspace/app" cwd="/workspace/app">
+  <ConversationLinkProvider viewKey="view" workspaceId="workspace" workspaceRoot="/workspace/app" cwd="/workspace/app">
     {node}
   </ConversationLinkProvider>
 )

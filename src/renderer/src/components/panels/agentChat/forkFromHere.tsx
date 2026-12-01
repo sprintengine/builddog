@@ -5,6 +5,8 @@
 // to be sent again, changed or not. Nothing about this chat changes, and both
 // chats work in the same files, which the toast that announces the fork says.
 
+import { formatChatAddress } from '../../../../../../packages/studio-protocol/src/environment'
+import { chatMemoryKey } from './chatMemoryKeys'
 import { useState } from 'react'
 import { newAgentIdSuffix } from '../../../../../shared/agent-ids'
 
@@ -14,11 +16,11 @@ import { GhostButton, Tooltip } from '../../ui'
 import { showToast } from '../../../store/toastStore'
 import { useWorkspaceStore } from '../../../store/workspaceStore'
 import { placeSpawnedAgentTab } from '../../workspace/manager/layoutTabActions'
-import { pairedConnectionOf } from '../../../studio/environmentStudio'
-import { SOLO_CHAT_TEMPLATE_ID } from '../../../../../shared/layouts/templates'
-import { meshConversationSessionId, type MeshConversationPaneSpec } from '../../../../../shared/tailnet-mesh'
-import { LAYOUT_TEMPLATES } from '../../../layouts/templates'
-import { addMeshConversationTabAfter } from '../../../utils/modelRegistry'
+import type { MeshConversationPaneSpec } from '../../../../../shared/tailnet-mesh'
+import { addAgentTabAfter, addMeshConversationTabAfter, revealAgentTabOnMount } from '../../../utils/modelRegistry'
+import { chatViewOfWorkspace } from '../../../store/windowChatViews'
+import { getCurrentWorkspaceWindowIdForSlice } from '../../../store/slices/workspacesSlice'
+import { pairedConnectionOf, pairedRoute } from '../../../studio/environmentStudio'
 import { composerDraftStore, type ComposerDraft } from './draftStore'
 import type { TranscriptEntry } from './conversationProjection'
 import { useConversationTransport, type ConversationTransport } from './conversationTransport'
@@ -51,21 +53,12 @@ export type ForkFromHereTarget =
 // The words stay in the fork's draft either way.
 const FORKED_ATTACHMENTS_TTL_MS = 60 * 60 * 1000
 const FORKED_ATTACHMENTS_HELD = 4
-const forkedAttachments = new Map<
-  string,
-  { workspaceId: string; agentId: string; attachments: ConversationImageAttachment[]; at: number }
->()
-const forkedAttachmentsKey = (workspaceId: string, agentId: string) => `${workspaceId}\u0000${agentId}`
+// By the fork's address and agent (`chatMemoryKey`), as its composer finds its draft.
+const forkedAttachments = new Map<string, { attachments: ConversationImageAttachment[]; at: number }>()
 
 function letGoOfStaleForks(now: number): void {
-  const workspaces = useWorkspaceStore.getState().workspaces
-  for (const [key, held] of forkedAttachments) {
-    // A pane onto a paired machine's chat has no record here: its fork's
-    // images wait for as long as the workspace holding the pane is open.
-    const workspace = workspaces.find((candidate) => candidate.id === held.workspaceId)
-    const agentGone = !workspace || (!workspace.agents[held.agentId] && !workspace.remoteOrigin)
-    if (agentGone || now - held.at > FORKED_ATTACHMENTS_TTL_MS) forkedAttachments.delete(key)
-  }
+  for (const [key, held] of forkedAttachments)
+    if (now - held.at > FORKED_ATTACHMENTS_TTL_MS) forkedAttachments.delete(key)
   // Oldest first: a Map keeps the order its entries went in.
   for (const key of forkedAttachments.keys()) {
     if (forkedAttachments.size <= FORKED_ATTACHMENTS_HELD) break
@@ -73,16 +66,16 @@ function letGoOfStaleForks(now: number): void {
   }
 }
 
-function holdForkedAttachments(workspaceId: string, agentId: string, attachments: ConversationImageAttachment[]) {
-  const key = forkedAttachmentsKey(workspaceId, agentId)
+function holdForkedAttachments(chat: string, agentId: string, attachments: ConversationImageAttachment[]) {
+  const key = chatMemoryKey(chat, agentId)
   forkedAttachments.delete(key)
-  forkedAttachments.set(key, { workspaceId, agentId, attachments, at: Date.now() })
+  forkedAttachments.set(key, { attachments, at: Date.now() })
   letGoOfStaleForks(Date.now())
 }
 
 /** The images a fork's composer was handed, once: taking them answers the hand-off. */
-export function takeForkedAttachments(workspaceId: string, agentId: string): ConversationImageAttachment[] {
-  const key = forkedAttachmentsKey(workspaceId, agentId)
+export function takeForkedAttachments(chat: string, agentId: string): ConversationImageAttachment[] {
+  const key = chatMemoryKey(chat, agentId)
   const held = forkedAttachments.get(key)
   forkedAttachments.delete(key)
   letGoOfStaleForks(Date.now())
@@ -200,9 +193,10 @@ function ForkFromHereButton({
  * working folder), named after it beside its workspace's other chats, and
  * answers where it is and what it called it: it opens by that address, in the
  * tab after this one's once its record has arrived, with a message forked
- * before in its composer. A paired desktop's fork opens as a pane onto that
- * machine (`openPairedFork`), as its chats do here. The address must be on
- * the chat's own machine: a fork is made beside the chat it came from.
+ * before in its composer. A chat whose record this window does not keep hands
+ * in how its forks open (`ForkOpener`): a paired desktop's opens as a pane onto
+ * that machine (`pairedForkOpener`), as its chats do here. The address must be
+ * on the chat's own machine: a fork is made beside the chat it came from.
  */
 export async function forkChat(input: {
   transport: Pick<ConversationTransport, 'fork' | 'environment'>
@@ -213,6 +207,8 @@ export async function forkChat(input: {
   /** The chat's name, for a fork its server does not name. */
   name?: string
   target: ForkFromHereTarget
+  /** How the fork opens, for a chat whose record this window does not keep; else by its record here. */
+  open?: ForkOpener
 }): Promise<void> {
   const { key, target } = input
   if (!input.transport.fork) throw new Error('This chat cannot be forked here.')
@@ -229,18 +225,8 @@ export async function forkChat(input: {
   const lost = 'Forked, but couldn’t find it. Reload the window.'
   if (!forked.name || (environment.id !== null && forked.address.environmentId !== environment.id))
     throw new Error(lost)
-  const connectionId = pairedConnectionOf(environment.route)
-  if (connectionId) {
-    await openPairedFork({
-      connectionId,
-      machineName: environment.label,
-      workspaceId: key.workspaceId,
-      remoteWorkspaceId: forked.address.chatId,
-      agentId: key.agentId,
-      newAgentId: forked.address.agentId,
-      name: forked.name,
-      target,
-    })
+  if (input.open) {
+    await input.open({ key, address: forked.address, name: forked.name, target })
     return
   }
   if (forked.address.chatId !== key.workspaceId) throw new Error(lost)
@@ -282,11 +268,12 @@ async function openFork(
 ): Promise<void> {
   const { chatId: workspaceId, agentId } = address
   await untilAgentRecord(workspaceId, agentId)
+  const chat = formatChatAddress(address)
   if (target.side === 'user') {
-    composerDraftStore().getState().put(workspaceId, agentId, target.draft)
-    if (target.attachments?.length) holdForkedAttachments(workspaceId, agentId, target.attachments)
+    composerDraftStore().getState().put(chat, agentId, target.draft)
+    if (target.attachments?.length) holdForkedAttachments(chat, agentId, target.attachments)
   } else if (target.draft?.text.trim())
-    composerDraftStore().getState().put(workspaceId, agentId, {
+    composerDraftStore().getState().put(chat, agentId, {
       text: target.draft.text,
       skillIds: [],
       mentions: [],
@@ -304,6 +291,30 @@ async function openFork(
  * composer; the files it attached by path stay behind, since those paths are
  * on that machine's disk.
  */
+/** How a fork a chat's server made opens here: its chat as the view names it, and where the fork is. */
+export type ForkOpener = (forked: {
+  key: ConversationKey
+  address: ConversationAddress
+  name: string
+  target: ForkFromHereTarget
+}) => Promise<void>
+
+/** How a paired desktop's chat's forks open here: as panes onto that machine (`openPairedFork`). */
+export function pairedForkOpener(machine: { connectionId: string; machineName: string | null }): ForkOpener {
+  return ({ key, address, name, target }) =>
+    openPairedFork({
+      connectionId: machine.connectionId,
+      machineName: machine.machineName,
+      workspaceId: key.workspaceId,
+      remoteWorkspaceId: address.chatId,
+      agentId: key.agentId,
+      newAgentId: address.agentId,
+      forkChat: formatChatAddress(address),
+      name,
+      target,
+    })
+}
+
 async function openPairedFork(input: {
   /** The pairing the machine is reached by, and what it is called. */
   connectionId: string
@@ -315,16 +326,15 @@ async function openPairedFork(input: {
   /** The chat's id over there, and the fork's. */
   agentId: string
   newAgentId: string
+  /** The fork's chat's address (`formatChatAddress`), which its composer's draft is filed under. */
+  forkChat: string
   /** What the machine called the fork. */
   name: string
   target: ForkFromHereTarget
 }): Promise<void> {
   const { target, newAgentId: agentId, name } = input
   const remote = { connectionId: input.connectionId, workspaceId: input.remoteWorkspaceId }
-  const origin = useWorkspaceStore
-    .getState()
-    .workspaces.find((candidate) => candidate.id === input.workspaceId)?.remoteOrigin
-  const machineName = input.machineName ?? origin?.machineName ?? 'the other machine'
+  const machineName = input.machineName ?? 'the other machine'
   const pane: MeshConversationPaneSpec = {
     connectionId: remote.connectionId,
     machineName,
@@ -332,17 +342,28 @@ async function openPairedFork(input: {
     remoteAgentId: agentId,
     title: name,
   }
-  let workspaceId = input.workspaceId
-  if (
-    !addMeshConversationTabAfter(workspaceId, pane, {
-      connectionId: remote.connectionId,
-      remoteWorkspaceId: remote.workspaceId,
-      remoteAgentId: input.agentId,
+  // The fork is a new agent of the same chat over there. In the chat's own
+  // view (opened by its address) it is that chat's agent tab, after the one
+  // it was forked from; in a pane following the chat from another chat's
+  // layout, a pane after that one. Else the chat is opened here by its address
+  // on the fork.
+  const view = chatViewOfWorkspace(useWorkspaceStore.getState(), input.workspaceId)
+  const ownChat =
+    view !== undefined && pairedConnectionOf(view.route) === remote.connectionId && view.chatId === remote.workspaceId
+  const placed = ownChat
+    ? addAgentTabAfter(input.workspaceId, agentId, name, input.agentId)
+    : addMeshConversationTabAfter(input.workspaceId, pane, {
+        connectionId: remote.connectionId,
+        remoteWorkspaceId: remote.workspaceId,
+        remoteAgentId: input.agentId,
+      })
+  if (!placed) {
+    const opened = await useWorkspaceStore.getState().openChatInWindow(getCurrentWorkspaceWindowIdForSlice(), {
+      chatId: remote.workspaceId,
+      route: pairedRoute(remote.connectionId),
+      environmentId: null,
     })
-  ) {
-    const template = LAYOUT_TEMPLATES.find((candidate) => candidate.id === SOLO_CHAT_TEMPLATE_ID)
-    // Made all the same, and listed with that machine's chats.
-    if (!template || !origin) {
+    if (!opened) {
       showToast({
         tone: 'neutral',
         title: copy.panels.agentChat.forkFromHere.forkedIntoOn(name, machineName),
@@ -350,22 +371,16 @@ async function openPairedFork(input: {
       })
       return
     }
-    workspaceId = useWorkspaceStore.getState().addWorkspace(template, {
-      name,
-      folderPath: null,
-      // The chat over there is in the same workspace as the one it was forked
-      // from, so it is known by the same project and checkout; only the
-      // session the band recognises it by is its own.
-      remoteOrigin: { ...origin, sessionId: meshConversationSessionId(remote.workspaceId, agentId) },
-      seedAgent: { tabName: name, meshConversation: pane },
-    })
+    revealAgentTabOnMount(opened, agentId, name, chatViewOfWorkspace(useWorkspaceStore.getState(), opened)?.key)
   }
   if (target.side === 'user') {
     const { files: _paths, ...draft } = target.draft
-    composerDraftStore().getState().put(workspaceId, agentId, draft)
-    if (target.attachments?.length) holdForkedAttachments(workspaceId, agentId, target.attachments)
+    composerDraftStore().getState().put(input.forkChat, agentId, draft)
+    if (target.attachments?.length) holdForkedAttachments(input.forkChat, agentId, target.attachments)
   } else if (target.draft?.text.trim())
-    composerDraftStore().getState().put(workspaceId, agentId, { text: target.draft.text, skillIds: [], mentions: [] })
+    composerDraftStore()
+      .getState()
+      .put(input.forkChat, agentId, { text: target.draft.text, skillIds: [], mentions: [] })
   showToast({
     tone: 'neutral',
     title: copy.panels.agentChat.forkFromHere.forkedIntoOnBothShare(name, machineName),

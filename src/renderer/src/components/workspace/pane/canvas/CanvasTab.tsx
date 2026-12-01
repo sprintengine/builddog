@@ -4,6 +4,7 @@ import type { CanvasPresence, CanvasRemoteAccess, CanvasRemoteLink } from '../..
 import { canvasBoardName } from '../../../../../../shared/canvas/paths'
 import { useResolvedColorScheme } from '../../../../hooks/useAppTheme'
 import { useWorkspaceStore } from '../../../../store/workspaceStore'
+import { chatViewOfWorkspace } from '../../../../store/windowChatViews'
 import { showToast } from '../../../../store/toastStore'
 import type { WorkspacePaneTab } from '../../../../../../shared/workspace'
 import { EmptyState, PrimaryButton } from '../../../ui'
@@ -14,7 +15,7 @@ import { CanvasExportDialog } from './CanvasExportDialog'
 import { canvasExportedToast, type CanvasBoardExporter, type CanvasExportFormats } from './canvasExport'
 import {
   canvasBoardClient,
-  canvasBoardSourceOf,
+  usePaneCanvasSource,
   continueBoardInNewChat,
   onCanvasScene,
   readCanvasBoardAccess,
@@ -65,7 +66,7 @@ export function CanvasTab({ workspaceId, tab, active }: CanvasTabProps) {
   // would re-render this tab on every store change. The separator is the one
   // character a board path may never contain, and a store never does.
   const openBoardPaths = useWorkspaceStore((s) => {
-    const tabs = s.workspaces.find((w) => w.id === workspaceId)?.paneState?.tabs ?? []
+    const tabs = chatViewOfWorkspace(s, workspaceId)?.paneState?.tabs ?? []
     return tabs
       .filter((candidate) => candidate.kind === 'canvas' && candidate.id !== tab.id && candidate.canvas)
       .flatMap((candidate) => [candidate.canvas!.store ?? '', candidate.canvas!.path])
@@ -76,26 +77,8 @@ export function CanvasTab({ workspaceId, tab, active }: CanvasTabProps) {
     return parts.flatMap((part, index) => (index % 2 === 1 ? [{ store: parts[index - 1] || null, path: part }] : []))
   }, [openBoardPaths])
   const workspaceRoot = useWorkspaceStore((s) => s.workspaces.find((w) => w.id === workspaceId)?.folderPath ?? null)
-  // Selected as its three strings: the source is rebuilt from them, so a store
-  // change elsewhere does not read as a new source and list the boards again.
-  const originKey = useWorkspaceStore((s) => {
-    const origin = s.workspaces.find((w) => w.id === workspaceId)?.remoteOrigin
-    return origin ? JSON.stringify([origin.connectionId, origin.machineName, origin.workspaceId, origin.sessionId]) : ''
-  })
-  const source = useMemo(() => {
-    if (!originKey) return canvasBoardSourceOf(null)
-    const [connectionId, machineName, remoteWorkspaceId, sessionId] = JSON.parse(originKey) as string[]
-    return canvasBoardSourceOf({
-      remoteOrigin: {
-        connectionId,
-        machineName,
-        workspaceId: remoteWorkspaceId,
-        workspaceName: '',
-        workspaceRoot: null,
-        ...(sessionId ? { sessionId } : {}),
-      },
-    })
-  }, [originKey])
+  // By the chat's address: a paired desktop's chat's boards are that desktop's.
+  const source = usePaneCanvasSource(workspaceId)
   const far = source.kind === 'paired'
   // The calls this tab and its editor make, to this machine's canvas or to the
   // one a paired chat runs on: one code path for both (canvasBoardSource.ts).

@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type JSX } from 'rea
 import { useResolvedColorScheme } from '../../../../hooks/useAppTheme'
 import { pathJoin } from '../../../../utils/paths'
 import { useWorkspaceStore } from '../../../../store/workspaceStore'
+import { selectActiveWorkspaceId } from '../../../../store/windowChatViews'
 import type {
   DesignSystemBundleIdentity,
   DesignSystemBundleReadFailure,
@@ -68,7 +69,7 @@ export default function DesignGlobalSurface(): JSX.Element {
   const back = useSurfaceBackNav()
   const scheme = useResolvedColorScheme()
   const workspaces = useWorkspaceStore((s) => s.workspaces)
-  const activeWorkspaceId = useWorkspaceStore((s) => s.activeWorkspaceId)
+  const activeWorkspaceId = useWorkspaceStore(selectActiveWorkspaceId)
   const storedScopePath = useWorkspaceStore((s) => s.appSettings.designProjectScopePath)
   const setDesignProjectScopePath = useWorkspaceStore((s) => s.setDesignProjectScopePath)
   // When this person last looked at each system, per machine. What "New" is

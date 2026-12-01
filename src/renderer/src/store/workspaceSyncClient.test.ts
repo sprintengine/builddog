@@ -11,28 +11,58 @@ import {
   type WorkspaceCreatedApply,
   type WorkspaceMovedApply,
   type WorkspacePlacementApply,
+  type ChatViewsForgottenApply,
+  type ChatViewsPlacedApply,
   type AgentTerminalLaunchStateApply,
   type AgentTerminalSessionApply,
   type WorkspaceSyncClientApi,
   type WorkspaceSyncClientDependencies,
   type WorkspaceSyncDiagnostic,
 } from './workspaceSyncClient'
-import type { WorkspaceSyncCommand, WorkspaceSyncEvent, WorkspaceSyncSnapshot } from '../../../shared/workspace-sync'
+import {
+  forgetChatViews,
+  applyChatViewPlacement,
+  type WorkspaceSyncCommand,
+  type WorkspaceSyncEvent,
+  type WorkspaceSyncSnapshot,
+} from '../../../shared/workspace-sync'
+import { waitingChatViewKey, type ChatView, type ChatViewKey } from '../../../shared/chat-views'
 import type { AgentState, Workspace, WorkspaceId, WorkspaceWindowState } from '../../../shared/workspace'
 import { test } from 'vitest'
+import {
+  TEST_OWN_ENVIRONMENT_ID,
+  ownChatKey,
+  ownChatView,
+  testChatViewAddressing,
+} from '../../../shared/chat-views.test-helper'
 
 test('workspaceSyncClient', async () => {
+  // Own chats' view keys (this Studio's address of each), and back: the fake
+  // stores hold windows by key as the window store does, and the assertions
+  // below read chat ids. A key that is not an own address reads as itself.
+  const K = ownChatKey
+  const OWN_PREFIX = `${TEST_OWN_ENVIRONMENT_ID}:`
+  const idOf = (key: ChatViewKey | null | undefined): string | null =>
+    key == null ? null : key.startsWith(OWN_PREFIX) ? key.slice(OWN_PREFIX.length) : key
+
   // A fake renderer store: it holds the per-window routing this renderer knows
-  // about plus the single global active workspace id, and applies events with the
-  // same window-scoped semantics as workspacesSlice's apply* actions.
-  function createFakeStore(windows: WorkspaceWindowState[], activeWorkspaceId: WorkspaceId | null) {
+  // about (views by key) plus the single global active chat, and applies
+  // events with the same window-scoped semantics as workspacesSlice's apply*
+  // actions; placement and forget go through the reducers the slice uses.
+  function createFakeStore(
+    windows: WorkspaceWindowState[],
+    activeWorkspaceId: WorkspaceId | null,
+    views: ChatView[] = seedSnapshot().state.chatViews,
+  ) {
     const state = {
       workspaces: seedSnapshot().state.workspaces.map((workspace) => ({
         ...workspace,
         agents: { ...workspace.agents },
       })),
-      workspaceWindows: windows.map((window) => ({ ...window, workspaceIds: [...window.workspaceIds] })),
-      activeWorkspaceId,
+      chatViews: views.map((view) => ({ ...view })),
+      workspaceWindows: windows.map((window) => ({ ...window, chats: [...window.chats] })),
+      activeChat: activeWorkspaceId === null ? null : K(activeWorkspaceId),
+      primaryWorkspaceWindowId: 'A',
     }
     const findWindow = (windowId: string) => state.workspaceWindows.find((window) => window.id === windowId)
     const ensureWindow = (windowId: string) => {
@@ -44,11 +74,17 @@ test('workspaceSyncClient', async () => {
     }
     return {
       state,
-      windowActive(windowId: string): WorkspaceId | null {
-        return findWindow(windowId)?.activeWorkspaceId ?? null
+      windowActive(windowId: string): string | null {
+        return idOf(findWindow(windowId)?.activeChat)
       },
-      windowWorkspaceIds(windowId: string): WorkspaceId[] | null {
-        return findWindow(windowId)?.workspaceIds ?? null
+      windowWorkspaceIds(windowId: string): string[] | null {
+        return findWindow(windowId)?.chats.map((key) => idOf(key)!) ?? null
+      },
+      windowChats(windowId: string): ChatViewKey[] | null {
+        return findWindow(windowId)?.chats ?? null
+      },
+      globalActive(): string | null {
+        return idOf(state.activeChat)
       },
       windowBounds(windowId: string): WorkspaceWindowState['bounds'] | undefined {
         return findWindow(windowId)?.bounds
@@ -59,16 +95,16 @@ test('workspaceSyncClient', async () => {
       agent(workspaceId: string, agentId: string) {
         return state.workspaces.find((workspace) => workspace.id === workspaceId)?.agents[agentId]
       },
-      apply({ windowId, workspaceId, createdAt, isCurrentWindow }: WorkspaceActiveChangedApply): void {
+      apply({ windowId, chat, createdAt, isCurrentWindow }: WorkspaceActiveChangedApply): void {
         const windowState = findWindow(windowId)
         if (!windowState) return
-        if (workspaceId !== null && !windowState.workspaceIds.includes(workspaceId)) return
-        windowState.activeWorkspaceId = workspaceId
+        if (chat !== null && !windowState.chats.includes(chat)) return
+        windowState.activeChat = chat
         if (Number.isFinite(createdAt)) windowState.lastFocusedAt = createdAt
-        if (isCurrentWindow && workspaceId) state.activeWorkspaceId = workspaceId
+        if (isCurrentWindow && chat) state.activeChat = chat
       },
       applyMoved({
-        workspaceId,
+        chat,
         fromWindowId,
         toWindowId,
         makeActive,
@@ -78,39 +114,39 @@ test('workspaceSyncClient', async () => {
         const target = ensureWindow(toWindowId)
         for (const windowState of state.workspaceWindows) {
           if (windowState.id === toWindowId) continue
-          windowState.workspaceIds = windowState.workspaceIds.filter((id) => id !== workspaceId)
-          if (windowState.activeWorkspaceId === workspaceId) {
-            windowState.activeWorkspaceId = windowState.workspaceIds[0] ?? null
+          windowState.chats = windowState.chats.filter((key) => key !== chat)
+          if (windowState.activeChat === chat) {
+            windowState.activeChat = windowState.chats[0] ?? null
           }
         }
-        if (!target.workspaceIds.includes(workspaceId)) target.workspaceIds.push(workspaceId)
+        if (!target.chats.includes(chat)) target.chats.push(chat)
         if (makeActive) {
-          target.activeWorkspaceId = workspaceId
+          target.activeChat = chat
           if (Number.isFinite(createdAt)) target.lastFocusedAt = createdAt
-          if (isCurrentWindowTarget) state.activeWorkspaceId = workspaceId
-        } else if (!target.activeWorkspaceId) {
-          target.activeWorkspaceId = target.workspaceIds[0] ?? null
+          if (isCurrentWindowTarget) state.activeChat = chat
+        } else if (!target.activeChat) {
+          target.activeChat = target.chats[0] ?? null
         }
         if (fromWindowId && fromWindowId !== toWindowId) {
           const source = findWindow(fromWindowId)
-          if (source && source.activeWorkspaceId === workspaceId) {
-            source.activeWorkspaceId = source.workspaceIds[0] ?? null
+          if (source && source.activeChat === chat) {
+            source.activeChat = source.chats[0] ?? null
           }
         }
       },
-      applyClosed({ windowId, fallbackWindowId, movedWorkspaceIds, createdAt }: WorkspaceClosedApply): void {
+      applyClosed({ windowId, fallbackWindowId, movedChats, createdAt }: WorkspaceClosedApply): void {
         const closing = findWindow(windowId)
-        const routed = movedWorkspaceIds.length > 0 ? movedWorkspaceIds : (closing?.workspaceIds ?? [])
+        const routed = movedChats.length > 0 ? movedChats : (closing?.chats ?? [])
         if (!closing && routed.length === 0) return
         const fallback = ensureWindow(fallbackWindowId)
-        for (const id of routed) {
-          if (!fallback.workspaceIds.includes(id)) fallback.workspaceIds.push(id)
+        for (const key of routed) {
+          if (!fallback.chats.includes(key)) fallback.chats.push(key)
         }
-        if (!fallback.activeWorkspaceId && fallback.workspaceIds.length > 0) {
-          fallback.activeWorkspaceId =
-            closing?.activeWorkspaceId && fallback.workspaceIds.includes(closing.activeWorkspaceId)
-              ? closing.activeWorkspaceId
-              : (fallback.workspaceIds[0] ?? null)
+        if (!fallback.activeChat && fallback.chats.length > 0) {
+          fallback.activeChat =
+            closing?.activeChat && fallback.chats.includes(closing.activeChat)
+              ? closing.activeChat
+              : (fallback.chats[0] ?? null)
         }
         if (Number.isFinite(createdAt)) fallback.lastFocusedAt = createdAt
         if (closing) {
@@ -124,18 +160,27 @@ test('workspaceSyncClient', async () => {
         windowState.displayId = typeof displayId === 'number' ? displayId : null
         if (Number.isFinite(createdAt)) windowState.lastFocusedAt = createdAt
       },
-      applyCreated({ workspace, windowId, createdAt, isCurrentWindowTarget }: WorkspaceCreatedApply): void {
+      applyCreated({ workspace, view, windowId, createdAt, isCurrentWindowTarget }: WorkspaceCreatedApply): void {
         if (!state.workspaces.some((candidate) => candidate.id === workspace.id)) {
           state.workspaces.push({ ...workspace, agents: { ...workspace.agents } })
         }
+        // A copy kept in no window has no view: its record is all it brings.
+        if (!view) return
+        if (!state.chatViews.some((candidate) => candidate.key === view.key)) state.chatViews.push({ ...view })
         for (const windowState of state.workspaceWindows) {
-          windowState.workspaceIds = windowState.workspaceIds.filter((id) => id !== workspace.id)
+          windowState.chats = windowState.chats.filter((key) => key !== view.key)
         }
         const target = ensureWindow(windowId)
-        target.workspaceIds = [workspace.id, ...target.workspaceIds]
-        target.activeWorkspaceId = workspace.id
+        target.chats = [view.key, ...target.chats]
+        target.activeChat = view.key
         if (Number.isFinite(createdAt)) target.lastFocusedAt = createdAt
-        if (isCurrentWindowTarget) state.activeWorkspaceId = workspace.id
+        if (isCurrentWindowTarget) state.activeChat = view.key
+      },
+      applyPlaced({ environmentId, becomes, views, createdAt }: ChatViewsPlacedApply): void {
+        applyChatViewPlacement(state, { environmentId, becomes, views }, createdAt)
+      },
+      applyForgotten({ route, createdAt }: ChatViewsForgottenApply): void {
+        forgetChatViews(state, route, createdAt)
       },
       applyTerminalSession({
         workspaceId,
@@ -208,6 +253,10 @@ test('workspaceSyncClient', async () => {
       applyWorkspaceCreated: store.applyCreated,
       applyAgentTerminalSession: store.applyTerminalSession,
       applyAgentTerminalLaunchState: store.applyTerminalLaunchState,
+      applyChatViewsPlaced: store.applyPlaced,
+      applyChatViewsForgotten: store.applyForgotten,
+      applyChatViewOpened: () => {},
+      applyChatViewClosed: () => {},
       // Registry-domain applies are not what these tests exercise —
       // they assert sequencing, replay, and no-echo — so they are inert here and
       // covered by the reconciliation suite instead.
@@ -252,17 +301,22 @@ test('workspaceSyncClient', async () => {
       applyWorkspaceCreated: noop,
       applyAgentTerminalSession: noop,
       applyAgentTerminalLaunchState: noop,
+      applyChatViewsPlaced: noop,
+      applyChatViewsForgotten: noop,
+      applyChatViewOpened: noop,
+      applyChatViewClosed: noop,
       ...inertRegistryApplies(),
       ...partial,
     }
   }
 
+  // A window holding own chats, by id: its view keys are their addresses.
   function windowState(id: string, workspaceIds: string[], activeWorkspaceId: string | null): WorkspaceWindowState {
     return {
       id,
       kind: id === 'primary' ? 'primary' : 'detached',
-      workspaceIds,
-      activeWorkspaceId,
+      chats: workspaceIds.map(K),
+      activeChat: activeWorkspaceId === null ? null : K(activeWorkspaceId),
       bounds: null,
       isMaximized: false,
       displayId: null,
@@ -285,13 +339,15 @@ test('workspaceSyncClient', async () => {
     // The bus reads and writes through the registry, so a seeded test bus is a
     // seeded registry — `initialSnapshot` went with the non-authoritative mirror.
     const registry = createWorkspaceRegistryService({
+      addressing: testChatViewAddressing(),
       store: createInMemoryWorkspaceRegistryStore({
         ...emptyWorkspaceRegistryFile(1),
         revision: 1,
         workspaces: snapshot.state.workspaces.map((entry) => toWorkspaceRegistryRecord(entry, 1)),
+        chatViews: snapshot.state.chatViews,
         workspaceWindows: snapshot.state.workspaceWindows,
         primaryWorkspaceWindowId: snapshot.state.primaryWorkspaceWindowId,
-        activeWorkspaceId: snapshot.state.activeWorkspaceId,
+        activeChat: snapshot.state.activeChat,
       }),
       now: () => 1_000,
     })
@@ -336,7 +392,8 @@ test('workspaceSyncClient', async () => {
       sequence: 0,
       state: {
         workspaces: [workspace('wsA1'), workspace('wsA2'), workspace('wsB1')],
-        activeWorkspaceId: 'wsA1',
+        chatViews: ['wsA1', 'wsA2', 'wsB1'].map((id) => ownChatView(id)),
+        activeChat: K('wsA1'),
         primaryWorkspaceWindowId: 'A',
         workspaceWindows: [windowState('A', ['wsA1', 'wsA2'], 'wsA1'), windowState('B', ['wsB1'], 'wsB1')],
       },
@@ -371,14 +428,14 @@ test('workspaceSyncClient', async () => {
     await flush()
 
     // User selects wsA2 in window A: local store applies first, then dispatch.
-    storeA.apply({ windowId: 'A', workspaceId: 'wsA2', createdAt: 1, isCurrentWindow: true })
-    await clientA.dispatchSetActiveWorkspace('A', 'wsA2')
+    storeA.apply({ windowId: 'A', chat: K('wsA2'), createdAt: 1, isCurrentWindow: true })
+    await clientA.dispatchSetActiveChat('A', K('wsA2'))
     await flush()
 
     assert.equal(storeA.windowActive('A'), 'wsA2', 'window A reflects its own selection')
     assert.equal(storeB.windowActive('B'), 'wsB1', "window B's active workspace is unchanged")
     assert.equal(storeB.windowActive('A'), 'wsA2', "window B mirrors window A's routing record")
-    assert.equal(storeB.state.activeWorkspaceId, 'wsB1', "window B does not adopt window A's global active")
+    assert.equal(storeB.globalActive(), 'wsB1', "window B does not adopt window A's global active")
 
     stopA()
     stopB()
@@ -418,7 +475,7 @@ test('workspaceSyncClient', async () => {
       sourceWindowId: 'A',
       sequence,
       createdAt: 10,
-      payload: { windowId: 'A', workspaceId },
+      payload: { windowId: 'A', chat: workspaceId },
     })
 
     emit(event(1, 'wsA1'))
@@ -429,7 +486,7 @@ test('workspaceSyncClient', async () => {
 
     assert.equal(applied.length, 2, 'only the first and the newer event apply')
     assert.deepEqual(
-      applied.map((a) => a.workspaceId),
+      applied.map((a) => a.chat),
       ['wsA1', 'wsA2'],
       'duplicate and stale sequences are dropped',
     )
@@ -449,7 +506,7 @@ test('workspaceSyncClient', async () => {
       sourceWindowId: 'A',
       sequence,
       createdAt: 10 + sequence,
-      payload: { windowId: 'A', workspaceId },
+      payload: { windowId: 'A', chat: workspaceId },
     })
     const api: WorkspaceSyncClientApi = {
       workspaceSyncDispatch: () => Promise.resolve({ ok: false, reason: 'unused', message: 'unused' }),
@@ -481,7 +538,7 @@ test('workspaceSyncClient', async () => {
 
     assert.deepEqual(replayRequests, [0], 'gap recovery requests replay from the last applied sequence')
     assert.deepEqual(
-      applied.map((apply) => apply.workspaceId),
+      applied.map((apply) => apply.chat),
       ['wsA1', 'wsA2', 'wsA1'],
       'missing replay events apply contiguously before the original future event',
     )
@@ -501,7 +558,7 @@ test('workspaceSyncClient', async () => {
       sourceWindowId: 'A',
       sequence,
       createdAt: 10 + sequence,
-      payload: { windowId: 'A', workspaceId },
+      payload: { windowId: 'A', chat: workspaceId },
     })
     const api: WorkspaceSyncClientApi = {
       workspaceSyncDispatch: () => Promise.resolve({ ok: false, reason: 'unused', message: 'unused' }),
@@ -533,7 +590,7 @@ test('workspaceSyncClient', async () => {
     await flush()
 
     assert.deepEqual(
-      applied.map((apply) => apply.workspaceId),
+      applied.map((apply) => apply.chat),
       ['wsA1'],
       'incomplete replay applies only contiguous recovered events and skips the future gap event',
     )
@@ -545,7 +602,7 @@ test('workspaceSyncClient', async () => {
     listenerRef.emit(event(3, 'wsA2'))
     await flush()
     assert.deepEqual(
-      applied.map((apply) => apply.workspaceId),
+      applied.map((apply) => apply.chat),
       ['wsA1'],
       'snapshot fallback advances the baseline so the skipped gap event is not later applied stale',
     )
@@ -565,7 +622,7 @@ test('workspaceSyncClient', async () => {
       sourceWindowId: 'A',
       sequence: 2,
       createdAt: 20,
-      payload: { windowId: 'A', workspaceId: 'wsA2' },
+      payload: { windowId: 'A', chat: 'wsA2' },
     }
     const api: WorkspaceSyncClientApi = {
       workspaceSyncDispatch: () => Promise.resolve({ ok: false, reason: 'unused', message: 'unused' }),
@@ -609,9 +666,9 @@ test('workspaceSyncClient', async () => {
   // AC4: dispatch rejection surfaces a single deduped diagnostic and never throws.
   async function rejectedDispatchLogsOnce(): Promise<void> {
     const diagnostics: WorkspaceSyncDiagnostic[] = []
+    let reason = 'workspace_not_in_window'
     const api: WorkspaceSyncClientApi = {
-      workspaceSyncDispatch: () =>
-        Promise.resolve({ ok: false, reason: 'workspace_not_in_window', message: 'not seeded yet' }),
+      workspaceSyncDispatch: () => Promise.resolve({ ok: false, reason, message: 'not seeded yet' }),
       workspaceSyncGetSnapshot: () => Promise.resolve({ sequence: 0, state: seedSnapshot().state }),
       workspaceSyncGetEventsAfter: () => Promise.resolve([]),
       onWorkspaceSyncEvent: () => () => {},
@@ -627,8 +684,13 @@ test('workspaceSyncClient', async () => {
       }),
     )
 
-    await client.dispatchSetActiveWorkspace('A', 'wsA1')
-    await client.dispatchSetActiveWorkspace('A', 'wsA1')
+    await client.dispatchSetActiveChat('A', K('wsA1'))
+    await client.dispatchSetActiveChat('A', K('wsA1'))
+    // A place or forget that found nothing to do is said by nobody.
+    reason = 'nothing_to_place'
+    await client.dispatchPlaceChatViews('tailnet:desk-b', 'env-desk-b-00000000000001')
+    reason = 'nothing_to_forget'
+    await client.dispatchForgetChatViews('tailnet:desk-b')
 
     assert.equal(diagnostics.length, 1, 'repeated identical rejections are deduped to one diagnostic')
     assert.equal(diagnostics[0].phase, 'dispatch')
@@ -650,7 +712,7 @@ test('workspaceSyncClient', async () => {
       }),
     )
     const stop = client.start()
-    await client.dispatchSetActiveWorkspace('A', 'wsA1')
+    await client.dispatchSetActiveChat('A', K('wsA1'))
     stop()
     assert.ok(
       diagnostics.some((diagnostic) => diagnostic.reason === 'api_unavailable'),
@@ -698,7 +760,7 @@ test('workspaceSyncClient', async () => {
       sourceWindowId: 'A',
       sequence: 4,
       createdAt: 1,
-      payload: { windowId: 'A', workspaceId: 'wsA1' },
+      payload: { windowId: 'A', chat: 'wsA1' },
     })
     assert.equal(applied.length, 0, 'events at or below the seeded snapshot sequence are ignored')
 
@@ -748,7 +810,7 @@ test('workspaceSyncClient', async () => {
     const { storeA, storeB, clientA, stop } = makeTwoWindowSetup()
     await flush()
 
-    await clientA.dispatchMoveWorkspaceToWindow('wsA2', 'A', 'B', true)
+    await clientA.dispatchMoveChatToWindow(K('wsA2'), 'A', 'B', true)
     await flush()
 
     assert.deepEqual(storeA.windowWorkspaceIds('A'), ['wsA1'], 'source window loses the moved workspace')
@@ -758,15 +820,11 @@ test('workspaceSyncClient', async () => {
     assert.equal(storeA.windowActive('B'), 'wsA2', 'the destination window focuses the moved workspace')
     assert.equal(storeB.windowActive('B'), 'wsA2')
     assert.equal(
-      storeB.state.activeWorkspaceId,
+      storeB.globalActive(),
       'wsA2',
       'the window that now owns the moved workspace adopts it as global active',
     )
-    assert.equal(
-      storeA.state.activeWorkspaceId,
-      'wsA1',
-      'a move into another window does not flip this renderer global active',
-    )
+    assert.equal(storeA.globalActive(), 'wsA1', 'a move into another window does not flip this renderer global active')
 
     stop()
     console.log('workspaceSyncClient.test.ts: move transfers one-window membership — ok')
@@ -778,7 +836,7 @@ test('workspaceSyncClient', async () => {
     const { storeA, storeB, clientA, stop } = makeTwoWindowSetup()
     await flush()
 
-    await clientA.dispatchMoveWorkspaceToWindow('wsA1', 'A', 'B', true)
+    await clientA.dispatchMoveChatToWindow(K('wsA1'), 'A', 'B', true)
     await flush()
 
     assert.deepEqual(storeA.windowWorkspaceIds('A'), ['wsA2'])
@@ -860,9 +918,9 @@ test('workspaceSyncClient', async () => {
       assert.equal(store.windowActive('A'), 'wsA-new', `store ${label} focuses wsA-new in window A`)
       assert.equal(store.windowActive('B'), 'wsB-new', `store ${label} focuses wsB-new in window B`)
     }
-    assert.equal(storeA.state.activeWorkspaceId, 'wsA-new', 'window A adopts its own creation as global active')
+    assert.equal(storeA.globalActive(), 'wsA-new', 'window A adopts its own creation as global active')
     assert.equal(
-      storeB.state.activeWorkspaceId,
+      storeB.globalActive(),
       'wsB-new',
       'window B adopts its own creation as global active, not the foreign one',
     )
@@ -962,7 +1020,7 @@ test('workspaceSyncClient', async () => {
       sourceWindowId: 'A',
       sequence: 1,
       createdAt: 11,
-      payload: { windowId: 'A', workspaceId: 'wsA2' },
+      payload: { windowId: 'A', chat: 'wsA2' },
     })
     await flush()
     assert.equal(applied.length, 1, 'the broadcast applied while the snapshot was in flight')
@@ -1015,6 +1073,105 @@ test('workspaceSyncClient', async () => {
     console.log('workspaceSyncClient.test.ts: a cleared agent field reaches the registry over JSON — ok')
   }
 
+  // A view waiting on a route with no id yet (an attached chat of a machine
+  // that had not said its id) takes its address in every window when a
+  // window places the route, keeping its place and its window's front; a
+  // second place changes nothing; and forgetting the machine takes its views
+  // out of every window.
+  async function aWaitingViewIsPlacedThenForgottenInEveryWindow(): Promise<void> {
+    const route = 'tailnet:desk-b'
+    const deskB = 'env-desk-b-00000000000001'
+    const waiting: ChatView = {
+      ...ownChatView('chat-b'),
+      key: waitingChatViewKey(route, 'chat-b'),
+      route,
+      environmentId: null,
+    }
+    const placedKey = `${deskB}:chat-b`
+    const seeded = seedSnapshot()
+    seeded.state.chatViews = [...seeded.state.chatViews, waiting]
+    seeded.state.workspaceWindows = [
+      {
+        ...windowState('A', ['wsA1', 'wsA2'], 'wsA1'),
+        chats: [K('wsA1'), waiting.key, K('wsA2')],
+        activeChat: waiting.key,
+      },
+      windowState('B', ['wsB1'], 'wsB1'),
+    ]
+    const bus = createBus(seeded)
+    const stores = ['A', 'B'].map((windowId) =>
+      createFakeStore(
+        seeded.state.workspaceWindows.map((each) => ({ ...each, chats: [...each.chats] })),
+        windowId === 'A' ? null : 'wsB1',
+        seeded.state.chatViews,
+      ),
+    )
+    const [storeA, storeB] = stores as [FakeStore, FakeStore]
+    const clientA = createWorkspaceSyncClient(storeDeps(storeA, 'A', bus.makeApi('A')))
+    const clientB = createWorkspaceSyncClient(storeDeps(storeB, 'B', bus.makeApi('B')))
+    const stopA = clientA.start()
+    const stopB = clientB.start()
+    await flush()
+
+    await clientA.dispatchPlaceChatViews(route, deskB)
+    await flush()
+    for (const [label, store] of [
+      ['A', storeA],
+      ['B', storeB],
+    ] as const) {
+      assert.deepEqual(
+        store.windowChats('A'),
+        [K('wsA1'), placedKey, K('wsA2')],
+        `store ${label}: the view takes its address in its place`,
+      )
+      assert.equal(store.windowChats('A')?.includes(waiting.key), false, `store ${label}: the waiting key is gone`)
+      assert.equal(store.windowActive('A'), placedKey, `store ${label}: the window keeps it in front`)
+      assert.deepEqual(
+        store.state.chatViews.filter((view) => view.chatId === 'chat-b').map((view) => [view.key, view.environmentId]),
+        [[placedKey, deskB]],
+        `store ${label}: one view, placed`,
+      )
+    }
+    assert.deepEqual(
+      bus.snapshot().state.workspaceWindows.find((each) => each.id === 'A')?.chats,
+      [K('wsA1'), placedKey, K('wsA2')],
+      "main's registry agrees",
+    )
+
+    const before = JSON.stringify(storeB.state)
+    await clientA.dispatchPlaceChatViews(route, deskB)
+    await flush()
+    assert.equal(JSON.stringify(storeB.state), before, 'a second place changes nothing')
+
+    await clientA.dispatchForgetChatViews(route)
+    await flush()
+    for (const [label, store] of [
+      ['A', storeA],
+      ['B', storeB],
+    ] as const) {
+      assert.deepEqual(
+        store.windowChats('A'),
+        [K('wsA1'), K('wsA2')],
+        `store ${label}: the forgotten view leaves its window`,
+      )
+      assert.equal(
+        store.state.chatViews.some((view) => view.route === route),
+        false,
+        `store ${label}: no view of the route is left`,
+      )
+      assert.notEqual(store.windowActive('A'), placedKey, `store ${label}: the window shows another chat`)
+    }
+    assert.equal(
+      bus.snapshot().state.chatViews.some((view) => view.route === route),
+      false,
+      "main's registry forgot them too",
+    )
+
+    stopA()
+    stopB()
+    console.log('workspaceSyncClient.test.ts: a waiting view is placed, then forgotten, in every window — ok')
+  }
+
   async function main(): Promise<void> {
     await twoWindowSelectionDoesNotFlipOther()
     await ignoresDuplicateAndStaleEvents()
@@ -1032,6 +1189,7 @@ test('workspaceSyncClient', async () => {
     await terminalMetadataEventsRespectWorkspaceOwnership()
     await aStaleSnapshotNeverClobbersANewerAppliedEvent()
     await aClearedAgentFieldReachesTheRegistry()
+    await aWaitingViewIsPlacedThenForgottenInEveryWindow()
     console.log('workspaceSyncClient.test.ts: ok')
   }
 

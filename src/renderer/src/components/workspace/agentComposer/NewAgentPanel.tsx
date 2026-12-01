@@ -57,7 +57,8 @@ import {
   sortFiles,
   type DroppedFiles,
 } from '../../../utils/imageFileTransfer'
-import { workspaceRunsHere } from '../../../utils/attachedFiles'
+import { chatRunsHere } from '../../../utils/attachedFiles'
+import { usePaneChat } from '../../panels/agentChat/paneChat'
 import { ComposerAttachmentStrip } from '../../panels/ComposerAttachmentStrip'
 import { ComposerDropOverlay } from '../../panels/agentChat/ComposerDropOverlay'
 import {
@@ -908,6 +909,11 @@ export default function NewAgentPanel({
             )
           : null
       if (twin && onSelectProject && twin.path !== workspaceRoot) onSelectProject(twin.path)
+      // A project that is another machine's (an SSH machine's `ssh://…`, the
+      // door opened from one of its chats) is not one of this computer's:
+      // with no clone of it here, This device starts a chat of no project, as
+      // a machine without the project does, never one in that machine's folder.
+      else if (!twin && farFolderOf(scopeFolder)) onStartWithoutProject?.()
       setRemoteTarget(null)
       return
     }
@@ -1007,6 +1013,28 @@ export default function NewAgentPanel({
   }
   const pickRemoteMachineRef = React.useRef(pickRemoteMachine)
   pickRemoteMachineRef.current = pickRemoteMachine
+  // A project carries the machine it is on. One of another machine's picked
+  // after the door opened (its row in the project list here) moves the chat to
+  // that machine, in that folder, as the door opened on one does above; the
+  // launch is then that machine's `conversation.create`. Keyed on the folder
+  // changing, so This device picked over it is not undone while the host
+  // rescopes the door.
+  const scopeFolderSeenRef = React.useRef(scopeFolder)
+  React.useEffect(() => {
+    if (scopeFolderSeenRef.current === scopeFolder) return
+    const far = farFolderOf(scopeFolder)
+    const entry = far
+      ? environments.find(
+          (candidate) => !environmentOnThisComputer(candidate) && environmentRouteOf(candidate) === far.route,
+        )
+      : undefined
+    // A machine not listed yet is waited for, as on opening.
+    if (far && !entry && environments.length === 0) return
+    scopeFolderSeenRef.current = scopeFolder
+    if (!far || !entry || !remoteSelectable || (chatOnly && !remoteSchedulable)) return
+    seededFolderRef.current = far
+    pickRemoteMachineRef.current({ route: far.route, name: entry.displayName }, undefined, false)
+  }, [scopeFolder, remoteSelectable, chatOnly, remoteSchedulable, environments])
   // The picked project's checkout facts (checkout-and-branch-on-remote-create),
   // read over `workspace.checkout` the moment a project is chosen — keyed on
   // the machine and the project, so a re-pick re-reads and a browse settling
@@ -1139,9 +1167,9 @@ export default function NewAgentPanel({
   // into a workspace that runs on one — reads no file off this disk by its
   // path, so there a file is typed as its path, as it always was, and main is
   // not told about it.
-  const tabWorkspaceRunsHere = useWorkspaceStore((s) =>
-    workspaceRunsHere(s.workspaces.find((w) => w.id === workspaceId)),
-  )
+  const tabChat = usePaneChat(workspaceId)
+  const tabHostId = useWorkspaceStore((s) => s.workspaces.find((w) => w.id === workspaceId)?.hostId ?? null)
+  const tabWorkspaceRunsHere = chatRunsHere(tabChat.environment, tabHostId)
   const filesAsCards =
     clientSupports('drag-paths') && !remoteTarget && hostId === LOCAL_HOST_ID && (hostChoosable || tabWorkspaceRunsHere)
   const [attachingCount, setAttachingCount] = React.useState(0)
@@ -2033,7 +2061,16 @@ export default function NewAgentPanel({
       if (!remoteTarget.picked || !onLaunchRemote || remoteLaunching) return
       const confirm = buildLaunchConfirm(selection)
       if (confirm.kind !== 'conversation') return
-      const folder = isRemoteTypedFolder(remoteTarget.picked) ? typedFolderSent : null
+      const picked = remoteTarget.picked
+      const folder = isRemoteTypedFolder(picked) ? typedFolderSent : null
+      // A project open there only through worktree chats is asked for by its
+      // folder: its seat is one of those chats, and a chat started from it
+      // would run in that chat's worktree, not in the project (its machine
+      // knows its projects' folders as its own).
+      const projectFolder =
+        folder === null && picked.workspaceId && !picked.seatInFolder && remoteTarget.takesFolder
+          ? picked.folderPath
+          : null
       if (folder !== null && folderProblem) {
         showToast({
           tone: 'warn',
@@ -2061,7 +2098,7 @@ export default function NewAgentPanel({
         route: remoteTarget.target.route,
         machineName: remoteTarget.target.name,
         ...(isRemoteNoProject(remoteTarget.picked) ? { noProject: true as const } : {}),
-        ...(folder !== null ? { folder } : {}),
+        ...(folder !== null ? { folder } : projectFolder !== null ? { folder: projectFolder } : {}),
         remoteWorkspaceId: remoteTarget.picked.workspaceId,
         remoteWorkspaceName: folder ?? remoteTarget.picked.name,
         remoteWorkspaceRoot: folder ?? (remoteTarget.picked.folderPath || null),
@@ -2070,7 +2107,8 @@ export default function NewAgentPanel({
         cliModel: confirm.model ?? null,
         permissionPreset: effectivePreset,
         ...(confirm.reasoning ? { effort: confirm.reasoning } : {}),
-        branch: folder !== null ? null : (remoteTarget.checkout?.branch ?? null),
+        // The seat's checkout is a worktree's, not the project's, when the project is named by its folder.
+        branch: folder !== null || projectFolder !== null ? null : (remoteTarget.checkout?.branch ?? null),
         // A worktree cut for it from the default branch on origin, by its name.
         ...(confirm.worktree ? { worktree: { kind: 'new' as const, name: confirm.worktree.name.trim() } } : {}),
         remoteRepository: remoteTarget.picked.repository,
@@ -2528,12 +2566,14 @@ export default function NewAgentPanel({
   // says nothing about it. A chat in a worktree of its own is on none of
   // these: every worktree is cut from the default branch on origin, freshly
   // fetched, wherever the checkout stands (owner ruling 2026-10-17), so there
-  // is no branch to pick it from and none to name.
+  // is no branch to pick it from and none to name. Nor is a remote project
+  // open there only through worktree chats: its checkout was read from one of
+  // them, and the branch is that worktree's, not the project's.
   const stripBranch =
     extensionMode || (worktreeOffered && composer.worktreeName !== null)
       ? null
       : remoteTarget
-        ? typingFolder
+        ? typingFolder || !remoteTarget.picked?.seatInFolder
           ? null
           : (remoteTarget.checkout?.branch ?? null)
         : branch

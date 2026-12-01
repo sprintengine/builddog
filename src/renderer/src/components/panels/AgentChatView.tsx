@@ -11,9 +11,8 @@
 // AgentChatView.test.ts so the streaming/approval/interrupt/failure states have
 // node-level coverage without rendering.
 
-import { pairedConnectionOf } from '../../studio/environmentStudio'
 import { parseMachinePath } from '../../../../shared/machine-paths'
-import { isWslHostId, workspaceHostIdOf, wslHostId } from '../../../../shared/execution-host'
+import { isWslHostId } from '../../../../shared/execution-host'
 import { withoutStudioNoticePrefix } from '../../../../shared/studio-notice'
 import { limitResetSendAt } from '../../../../shared/scheduled-messages'
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
@@ -63,7 +62,7 @@ import {
   sortFiles,
   type DroppedFiles,
 } from '../../utils/imageFileTransfer'
-import { attachedFileName, attachedFilesOf, workspaceRunsHere } from '../../utils/attachedFiles'
+import { attachedFileName, attachedFilesOf, chatRunsHere } from '../../utils/attachedFiles'
 import {
   attachmentCountLabel,
   attachmentPreviewUrl,
@@ -125,12 +124,24 @@ import { isClippedEvent, useConversationSession } from './agentChat/useConversat
 import { useListedSession } from './agentChat/useListedSession'
 import { useChatViewActive } from './agentChat/chatViewActivity'
 import { prefersReducedMotion } from './agentChat/reducedMotion'
-import { localConversationTransport, useConversationTransport } from './agentChat/conversationTransport'
+import {
+  ConversationTransportProvider,
+  localConversationTransport,
+  useConversationTransport,
+} from './agentChat/conversationTransport'
+import { useEnvironmentConversationTransport } from './agentChat/environmentChat'
+import { useListedChat, type ListedChatInput } from './agentChat/listedChat'
+import { chatHostIdOf, chatServerOpensPullRequests, type PaneChat } from './agentChat/paneChat'
+import { parseEnvironmentRoute } from '../../../../../packages/studio-protocol/src/environment'
+import { remoteProjectName } from '../workspace/sidebar/folderGroups'
+import { ChatViewErrorBoundary } from './agentChat/ChatViewErrorBoundary'
 import type { ChatCommandSource } from './agentChat/chatServices'
 import { chatSignInProviderId, openCliSignInTerminal, wslSignInRuntimes } from './agentChat/cliSignIn'
 import { useLocalChatBinding, type ChatBinding } from './agentChat/chatBinding'
 import { latestReplyTurnId } from './agentChat/turnFolds'
 import { useComposerDraft, type ComposerDraftMetadata } from './agentChat/useComposerDraft'
+import { useChatAddress } from './agentChat/chatMemory'
+import { chatMemoryKey } from './agentChat/chatMemoryKeys'
 import { useComposerRecall } from './agentChat/composerRecall'
 import { ComposerField, type ComposerFieldHandle, type ComposerKeyEvent } from './agentChat/ComposerField'
 import { ComposerContextChips, SkillContextChip, useComposerContextPicker } from './agentChat/composerContextPicker'
@@ -230,7 +241,7 @@ import {
   readImageAttachment,
 } from './agentChat/imageAttachments'
 import { ConversationPendingDock, coversComposer, type ApprovalModeSwitch } from './agentChat/pendingDock'
-import { SubagentStatusWords, useStudioSubagents } from './agentChat/chatSubagents'
+import { studioSubagentsOf, SubagentStatusWords, useStudioSubagents } from './agentChat/chatSubagents'
 import { SubagentRequests } from './agentChat/subagentRequests'
 import {
   SubagentBlockedBar,
@@ -441,8 +452,59 @@ function composerErrorMessage(error: ComposerActionError | null): string | null 
 // No mode of the CLI's own: what a chat whose runtime names none offers.
 const NO_MODES: readonly string[] = []
 
-export default function AgentChatView({ workspaceId, agentId }: Props) {
+/**
+ * The one chat pane, for every chat by where it lives (`PaneChat`): this
+ * computer's, an SSH machine's, a WSL distribution's and a paired desktop's.
+ * It runs on the transport of the chat's environment. Its agents are read off
+ * the record this window keeps of the chat, or, for a chat it keeps none of,
+ * off its environment's list (`useListedChat`).
+ */
+export default function AgentChatView({ workspaceId, agentId, chat }: Props & { chat: PaneChat }) {
+  if (chat.listed && chat.environment)
+    return (
+      <ListedChatView
+        workspaceId={workspaceId}
+        agentId={agentId}
+        chat={{ ...chat, environment: chat.environment, listed: chat.listed }}
+      />
+    )
+  return <RecordChatView workspaceId={workspaceId} agentId={agentId} environment={chat.environment} />
+}
+
+/**
+ * Whether a chat pane waits for its machine to list the chat, rather than
+ * saying it has no conversation: another machine's chat opened by its address
+ * before this desktop keeps a record of it (an SSH machine's or a WSL
+ * distribution's New chat a moment ago, until its copy arrives).
+ */
+export function waitsForItsList(input: { bound: boolean; machineName: string | null; kept: boolean }): boolean {
+  return !input.bound && input.machineName !== null && !input.kept
+}
+
+/** A chat whose record this window keeps, over its environment's transport (this window's own Studio's for null). */
+function RecordChatView({
+  workspaceId,
+  agentId,
+  environment,
+}: Props & { environment: PaneChat['environment'] }): React.JSX.Element {
+  const transport = useEnvironmentConversationTransport(environment)
+  const view = <RecordChat workspaceId={workspaceId} agentId={agentId} machineName={environment?.name ?? null} />
+  return transport ? <ConversationTransportProvider value={transport}>{view}</ConversationTransportProvider> : view
+}
+
+function RecordChat({ workspaceId, agentId, machineName }: Props & { machineName: string | null }) {
   const binding = useLocalChatBinding(workspaceId, agentId)
+  // Another machine's chat opened by its address before this desktop's copy
+  // of it is listed (a New chat there, a moment ago): waiting, not an error.
+  const kept = useWorkspaceStore((state) => state.workspaces.some((workspace) => workspace.id === workspaceId))
+  if (waitsForItsList({ bound: binding !== null, machineName, kept }))
+    return (
+      <ChatShell>
+        <p className="mx-3 my-2 text-meta text-[color:var(--text-muted)]" role="status">
+          {appCopy.panels.agentChatView.waitingForMachineToList(machineName)}
+        </p>
+      </ChatShell>
+    )
   if (!binding)
     return (
       <ChatShell>
@@ -463,8 +525,74 @@ export default function AgentChatView({ workspaceId, agentId }: Props) {
         key={`${workspaceId}:${agentId}`}
         workspaceId={workspaceId}
         agentId={agentId}
+        chatId={workspaceId}
         binding={binding}
       />
+    </SubagentChatHost>
+  )
+}
+
+/** A chat this window keeps no record of, over its environment's transport, and its sub-agents there. */
+function ListedChatView(input: ListedChatInput): React.JSX.Element {
+  const { workspaceId, agentId, chat, subagent } = input
+  const listed = useListedChat(input)
+  const { machineName, subagents } = listed
+  const chatKey = `${chat.environment.route}:${chat.chatId}:${agentId}`
+  const view = (
+    <ConversationTransportProvider value={listed.transport}>
+      <ChatViewErrorBoundary chatKey={chatKey}>
+        <ConversationChatBody
+          key={chatKey}
+          workspaceId={workspaceId}
+          agentId={agentId}
+          chatId={chat.chatId}
+          binding={listed.binding}
+        />
+      </ChatViewErrorBoundary>
+    </ConversationTransportProvider>
+  )
+  if (subagent) return view
+  return (
+    <SubagentChatHost
+      workspaceId={workspaceId}
+      rootAgentId={agentId}
+      rootName={listed.displayTitle}
+      chatName={(id) => subagents.find((row) => row.agentId === id)?.title}
+      renderChat={({ agentId: childId, parentAgentId, parentName, crumbs, onCrumb, onBack }) => {
+        const row = subagents.find((candidate) => candidate.agentId === childId)
+        if (!row)
+          return (
+            <SubagentGone words={appCopy.panels.agentChatView.noLongerListsThisSubagent(machineName)} onBack={onBack} />
+          )
+        const [shown] = studioSubagentsOf([row])
+        return (
+          <>
+            <SubagentViewHeader
+              crumbs={crumbs}
+              name={row.title}
+              facts={subagentFacts(cliForConversationProvider(row.providerId), row.modelId)}
+              status={shown ? <SubagentStatusWords subagent={shown} /> : undefined}
+              onCrumb={onCrumb}
+            />
+            <SubagentEndNotice
+              error={row.error ?? null}
+              name={row.title}
+              parentName={parentName}
+              onOpenParent={onBack}
+            />
+            <div className="min-h-0 flex-1">
+              <ListedChatView
+                workspaceId={workspaceId}
+                agentId={childId}
+                chat={{ ...chat, listed: { ...chat.listed, title: row.title } }}
+                subagent={{ row, parentAgentId, parentName, onGoToParent: onBack }}
+              />
+            </div>
+          </>
+        )
+      }}
+    >
+      {view}
     </SubagentChatHost>
   )
 }
@@ -512,6 +640,7 @@ function LocalSubagentChat({
           key={`${workspaceId}:${agentId}`}
           workspaceId={workspaceId}
           agentId={agentId}
+          chatId={workspaceId}
           binding={binding}
         />
       </div>
@@ -524,9 +653,24 @@ function LocalSubagentChat({
  * Studio protocol here, or a paired machine's conversation over the Mesh.
  * `binding` is the agent it is for — a record in the store, or the fields a
  * remote pane keeps — and the transport's capabilities decide which controls
- * it offers.
+ * it offers. What the window remembers of it (its draft, its pending send,
+ * how it was left) is filed under its address: `chatId` in the transport's
+ * environment, once that environment has said its id.
  */
-export function ConversationChatBody({ workspaceId, agentId, binding }: Props & { binding: ChatBinding }) {
+export function ConversationChatBody({
+  chatId,
+  ...props
+}: Props & { binding: ChatBinding; chatId: string }): React.JSX.Element {
+  const address = useChatAddress(useConversationTransport().environment, chatId)
+  return <ConversationChatBodyAt {...props} address={address} />
+}
+
+function ConversationChatBodyAt({
+  workspaceId,
+  agentId,
+  binding,
+  address,
+}: Props & { binding: ChatBinding; address: string | null }) {
   const transport = useConversationTransport()
   const agent = binding.agent
   const workspace = binding.workspace
@@ -542,13 +686,13 @@ export function ConversationChatBody({ workspaceId, agentId, binding }: Props & 
   // the settings does not render the chat again.
   const followUpBehavior = useWorkspaceStore((s) => s.appSettings.followUpBehavior)
   const hostSettings = useWorkspaceStore((s) => s.appSettings.hosts)
-  // A chat in a workspace on a WSL machine runs that machine's `claude`. One
-  // that records no machine runs where its folder defaults to, as the router
-  // and Studio's git read it (owner ruling 2026-10-03).
-  const workspaceHostId = workspace ? workspaceHostIdOf(workspace) : undefined
+  // A chat in a WSL distribution runs that distribution's `claude`. One on
+  // the window's own Studio runs where its folder defaults to, as the router
+  // and Studio's git read it (owner ruling 2026-10-03). Read off its address.
+  const chatHostId = chatHostIdOf(transport.environment.route, workspace?.folderPath)
   const cliRuntimes = useMemo(
-    () => conversationCliRuntimesFor(appCliRuntimes, workspaceHostId, hostSettings),
-    [appCliRuntimes, workspaceHostId, hostSettings],
+    () => conversationCliRuntimesFor(appCliRuntimes, chatHostId, hostSettings),
+    [appCliRuntimes, chatHostId, hostSettings],
   )
   const conversation = agent.conversation
   const label = agent.name ?? agentId
@@ -565,6 +709,11 @@ export function ConversationChatBody({ workspaceId, agentId, binding }: Props & 
   // machine by its name, the window's own Studio as Studio.
   const environment = transport.environment
   const serverName = environment.label ?? WINDOW_STUDIO_NAME
+  // Its folder and project on the environment that holds it, where that is
+  // not the window's own Studio (whose chats the sidebar's groups name): as
+  // that environment lists it, else its record's folder.
+  const chatFolder = binding.listed?.folder ?? workspace?.folderPath ?? null
+  const chatProject = environment.route ? remoteProjectName(chatFolder, environment.label ?? '') : null
 
   const [localReadiness, setReadiness] = useState<ChatReadiness>({ kind: 'loading' })
   // A transport that decides readiness itself (a remote link) replaces this
@@ -685,7 +834,7 @@ export function ConversationChatBody({ workspaceId, agentId, binding }: Props & 
     pendingSend,
     settlePendingSend,
     commandIdFor,
-  } = useComposerDraft(workspaceId, agentId, '')
+  } = useComposerDraft(address, agentId, '')
   const draftMetadata = useMemo<ComposerDraftMetadata>(
     () => ({
       mentions: storedDraftMetadata.mentions,
@@ -733,9 +882,9 @@ export function ConversationChatBody({ workspaceId, agentId, binding }: Props & 
   // A fork made at one of the person's messages hands that message's images
   // to this composer, beside the text the draft store already gave it.
   useEffect(() => {
-    const forked = takeForkedAttachments(workspaceId, agentId)
+    const forked = address ? takeForkedAttachments(address, agentId) : []
     if (forked.length) setAttachments((current) => [...forked, ...current].slice(0, MAX_ATTACHMENTS_PER_TURN))
-  }, [workspaceId, agentId])
+  }, [address, agentId])
   // A pasted/dropped/picked image is being read and resampled. Held so the
   // strip can say so instead of looking like nothing happened on a large file.
   const [attachingCount, setAttachingCount] = useState(0)
@@ -776,7 +925,8 @@ export function ConversationChatBody({ workspaceId, agentId, binding }: Props & 
   const [actionError, setActionError] = useState<ComposerActionError | null>(null)
   const skillReader = useComposerSkillReader(workspaceRoot)
   const listRef = useRef<LegendListRef | null>(null)
-  const conversationKey = `${workspaceId}:${agentId}`
+  // Unfiled ('') until the chat's environment says its id: remembered in this session only.
+  const conversationKey = address ? chatMemoryKey(address, agentId) : ''
   const scrollMemoryRef = useRef(recalledConversationScroll(conversationKey))
   const firstVisibleRowRef = useRef<string | undefined>(scrollMemoryRef.current?.rowId)
   const pendingUserScrollIdRef = useRef<string | null>(null)
@@ -2711,9 +2861,14 @@ export function ConversationChatBody({ workspaceId, agentId, binding }: Props & 
   const sendTurnRef = useRef(sendTurn)
   sendTurnRef.current = sendTurn
   const compactFromCard = useCallback(() => void sendTurnRef.current('/compact'), [])
+  // Settings ▸ Agents opens on the machine the chat runs on (a WSL
+  // distribution's list, not this PC's), which may not be the one it last showed.
   const openAgentSettingsForChat = useCallback(
-    () => useWorkspaceStore.getState().openSettingsOverlay({ initialTab: 'agents' }),
-    [],
+    () =>
+      useWorkspaceStore
+        .getState()
+        .openSettingsOverlay({ initialTab: 'agents', ...(chatHostId ? { agentsMachine: chatHostId } : {}) }),
+    [chatHostId],
   )
   // The composer's Retry repeats the send that failed. A failed send hands its
   // message back to the composer, so when the composer still holds it the retry
@@ -2738,17 +2893,11 @@ export function ConversationChatBody({ workspaceId, agentId, binding }: Props & 
   // A chat on an SSH machine signs in there, whichever CLI it runs (phase 8).
   // With the SSH machines preview off, such a chat has nowhere to sign in:
   // this computer's CLI is not the one the chat runs.
-  const machineId = useWorkspaceStore((state) => {
-    const environment = state.workspaces.find((workspace) => workspace.id === workspaceId)?.environment
-    return environment?.kind === 'ssh' ? environment.id : null
-  })
+  const chatRoute = environment.route ? parseEnvironmentRoute(environment.route) : null
+  const machineId = chatRoute?.kind === 'ssh' ? chatRoute.machine : null
   // A chat in a WSL distribution signs in there, in a terminal this PC's
   // Studio opens in the distribution: the distribution's own Studio has none.
-  const wslSignInHostId = useWorkspaceStore((state) => {
-    const environment = state.workspaces.find((workspace) => workspace.id === workspaceId)?.environment
-    if (environment?.kind === 'wsl') return wslHostId(environment.id)
-    return isWslHostId(workspaceHostId) ? workspaceHostId : null
-  })
+  const wslSignInHostId = isWslHostId(chatHostId) ? chatHostId : null
   const sshMachinesOn = window.api?.sshMachinesEnabled === true
   const signInProviderId = chatSignInProviderId({
     providerId: conversation?.providerId,
@@ -3196,9 +3345,6 @@ export function ConversationChatBody({ workspaceId, agentId, binding }: Props & 
   // A chat followed from a paired machine is exported from its transcript
   // there, read back to its first page as Replay reads it, with what that
   // machine lists about it; its pictures stay there and are named.
-  const remoteOrigin = useWorkspaceStore(
-    (s) => s.workspaces.find((candidate) => candidate.id === workspaceId)?.remoteOrigin ?? null,
-  )
   const remoteExportSourceRef = useRef<() => Promise<ChatExportSource>>(async () => {
     throw new Error('This chat could not be read.')
   })
@@ -3211,10 +3357,10 @@ export function ConversationChatBody({ workspaceId, agentId, binding }: Props & 
       // The pictures stay on that machine: named in the export, not drawn.
       attachments: {},
       title: label,
-      project: remoteOrigin?.workspaceName ?? null,
+      project: chatProject,
       providerId: conversation?.providerId || null,
       modelId: conversation?.modelId || null,
-      workspaceRoot: remoteOrigin?.workspaceRoot ?? '',
+      workspaceRoot: chatFolder ?? '',
     }
   }
   const exportable = chatExportSupported()
@@ -3402,23 +3548,24 @@ export function ConversationChatBody({ workspaceId, agentId, binding }: Props & 
   // Anywhere else a file is typed as its path.
   const filesEnabled =
     ready &&
-    ((shellReach.dragPaths && workspaceRunsHere(binding.workspace)) ||
+    ((shellReach.dragPaths && chatRunsHere(environment)) ||
       (clientSupports('drag-paths') && transport.capabilities.attachFiles))
 
-  // The inventory is the window's own Studio's, except for a paired desktop's
-  // chat, which that machine lists for the chat's project there.
-  const pairedConnection = pairedConnectionOf(environment.route)
-  const pairedWorkspaceId = pairedConnection ? (hostSession?.workspaceId ?? null) : null
+  // The inventory is the window's own Studio's, for the chat's folder on any
+  // machine it reaches by path, except for a chat with no folder here (one
+  // its environment lists), which that environment lists for the chat's
+  // project there.
+  const listedWorkspaceId = environment.route && !workspaceRoot ? (hostSession?.workspaceId ?? null) : null
   const pairedSkills = useMemo(
     () =>
-      pairedConnection && pairedWorkspaceId
+      environment.route && listedWorkspaceId
         ? {
-            route: environment.route!,
-            workspaceId: pairedWorkspaceId,
+            route: environment.route,
+            workspaceId: listedWorkspaceId,
             ...(environment.label ? { machineName: environment.label } : {}),
           }
         : null,
-    [pairedConnection, pairedWorkspaceId, environment.route, environment.label],
+    [listedWorkspaceId, environment.route, environment.label],
   )
   const skillInventory = useWorkspaceSkills(workspaceRoot, null, supportsSkills && !pairedSkills)
   // Held from render to render, as the "+" menu that takes them is memoized:
@@ -3747,7 +3894,14 @@ export function ConversationChatBody({ workspaceId, agentId, binding }: Props & 
     )
       await ensureSession()
     if (!conversation?.providerId) throw new Error('This chat cannot be forked here.')
-    await forkChat({ transport, key: chatKey, providerId: conversation.providerId, name: agent.name, target })
+    await forkChat({
+      transport,
+      key: chatKey,
+      providerId: conversation.providerId,
+      name: agent.name,
+      target,
+      ...(binding.openFork ? { open: binding.openFork } : {}),
+    })
   }
   const forkFromHere = useCallback((target: ForkFromHereTarget) => forkRef.current(target), [])
   const onFork =
@@ -3790,8 +3944,10 @@ export function ConversationChatBody({ workspaceId, agentId, binding }: Props & 
         : undefined
   // A failure that needs a CLI installed or updated opens this machine's
   // Settings ▸ Agents on the machine the chat runs on; another machine's
-  // chat says where in words instead.
-  const onOpenAgentSettings = machineId ? undefined : openAgentSettingsForChat
+  // chat (an SSH machine's, a paired desktop's) says where in words instead.
+  // A WSL distribution's CLIs are this PC's Settings ▸ Agents' to update.
+  const onOpenAgentSettings =
+    chatRoute?.kind === 'ssh' || chatRoute?.kind === 'tailnet' ? undefined : openAgentSettingsForChat
   const onCompact = operate ? compactFromCard : undefined
   const chrome: TimelineChrome =
     oldChrome &&
@@ -4285,16 +4441,15 @@ export function ConversationChatBody({ workspaceId, agentId, binding }: Props & 
   // "Create PR" is asked of the server the chat runs on, which does every
   // step in the chat's own checkout there (owner ruling 2026-10-18), where it
   // serves it and this client may drive the chat. A chat on WSL or an SSH
-  // machine routed through this desktop has no checkout its Studio reads
-  // (design-wsl-ssh-direct).
+  // machine opens none from here (design-wsl-ssh-direct), read off its address.
   const pullRequestHost = useMemo(
     () =>
-      transport.capabilities.hostPullRequests && operate && workspaceRunsHere(binding.workspace)
+      transport.capabilities.hostPullRequests && operate && chatServerOpensPullRequests(transport.environment.route)
         ? (transport.pullRequestHost?.(chatKey) ?? null)
         : null,
     // The capability is read off the transport each render; a host is made for the chat.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [transport, transport.capabilities.hostPullRequests, operate, binding.workspace, chatKey],
+    [transport, transport.capabilities.hostPullRequests, operate, chatKey],
   )
   // A turn ending moves the transcript's shape, and a token never does: read
   // when the shape moves, not on every streamed frame, which scanned back over
@@ -4381,6 +4536,7 @@ export function ConversationChatBody({ workspaceId, agentId, binding }: Props & 
     modelLabel: currentModelLabel,
     machine: stripFacts.machine,
     environmentLabel: environment.label,
+    project: chatProject,
     branch: stripFacts.branch,
     changes: stripFacts.changes,
     pullRequests: conversationPullRequests,
@@ -4394,6 +4550,7 @@ export function ConversationChatBody({ workspaceId, agentId, binding }: Props & 
     <ConversationLinkProvider
       workspaceId={workspaceId}
       agentId={agentId}
+      viewKey={conversationKey}
       cwd={workspaceRoot ?? ''}
       workspaceRoot={workspaceRoot ?? ''}
       providerId={agent.conversation.providerId}

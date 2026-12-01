@@ -10,14 +10,10 @@
 // Pure and shared: no fs, no electron.
 
 import {
-  formatChatAddress,
-  isChatAddress,
   isEnvironmentId,
-  type ChatAddress,
   type EnvironmentId,
   type EnvironmentRoute,
 } from '../../packages/studio-protocol/src/environment'
-import { chatLinkFor } from '../../packages/studio-protocol/src/chat-link'
 import { environmentOfRoute, type EnvironmentEntry } from './environments'
 import { distroOfHostId, executionHostLabel, LOCAL_HOST_ID, wslHostId, workspaceHostIdOf } from './execution-host'
 import type { ExecutionHostId, ExecutionHostSettings } from './execution-host'
@@ -95,29 +91,6 @@ export function environmentRouteOfWorkspace(workspace: WorkspaceMachineFacts, pl
 
 // ── Chat addresses ──────────────────────────────────────────────────────────
 
-/**
- * The address of the chat a sidebar row is, as things stand: the Studio that
- * holds its record. That is this desktop for a chat here, in WSL or on an SSH
- * machine (this desktop's core keeps those records and forwards their calls
- * under the same ids), and the paired desktop for a row born there, under that
- * machine's own id for it. Null while the paired desktop's environment id is
- * not known (it has not answered since a build that says it).
- */
-export function chatAddressOfWorkspace(
-  workspace: { id: string; remoteOrigin?: { connectionId: string; workspaceId: string } | null },
-  environments: { local: EnvironmentId; ofRoute(route: EnvironmentRoute): EnvironmentId | null },
-): ChatAddress | null {
-  const origin = workspace.remoteOrigin
-  const address = !origin?.connectionId
-    ? { environmentId: environments.local, chatId: workspace.id }
-    : {
-        environmentId: environments.ofRoute(environmentRouteOfMeshConnection(origin.connectionId)),
-        chatId: origin.workspaceId,
-      }
-  // An id an address cannot carry (a record from an older build) is no address.
-  return isChatAddress(address) ? address : null
-}
-
 /** What a client knows of environment ids: its own, and the one each route reaches. */
 export type EnvironmentIds = { local: EnvironmentId; ofRoute(route: EnvironmentRoute): EnvironmentId | null }
 
@@ -126,46 +99,6 @@ export function environmentIdsOf(environments: readonly EnvironmentEntry[]): Env
   const local = environmentOfRoute(environments, { kind: 'local' })?.environmentId ?? null
   if (!local) return null
   return { local, ofRoute: (route) => environmentOfRoute(environments, route)?.environmentId ?? null }
-}
-
-/**
- * The link to a sidebar row's chat (`chatLinkFor`), by its address
- * (`chatAddressOfWorkspace`): the same link opens it where it is, here, and on
- * any other device that follows it. Null while the list does not know the
- * environment that holds it, or for an id a link cannot carry.
- */
-export function chatLinkOfWorkspace(
-  workspace: { id: string; remoteOrigin?: { connectionId: string; workspaceId: string } | null },
-  environments: readonly EnvironmentEntry[],
-  agentId?: string | null,
-): string | null {
-  const ids = environmentIdsOf(environments)
-  const address = ids ? chatAddressOfWorkspace(workspace, ids) : null
-  return address ? chatLinkFor(address, agentId) : null
-}
-
-/** The link to a chat a paired machine lists, by its id there; null while that machine's id is not known. */
-export function chatLinkOfRemoteChat(
-  connectionId: string,
-  workspaceId: string,
-  environments: readonly EnvironmentEntry[],
-): string | null {
-  const environmentId = environmentOfRoute(environments, environmentRouteOfMeshConnection(connectionId))?.environmentId
-  return environmentId ? chatLinkFor({ environmentId, chatId: workspaceId }) : null
-}
-
-/**
- * The address key of a paired machine's chat, the environment-scoped successor
- * of `remoteChatKey` (`<pairing id>:<chat id>`): the same chat keys the same
- * whichever pairing reaches it. Null while that machine's id is not known.
- */
-export function chatAddressKeyOfRemoteChat(
-  connectionId: string,
-  workspaceId: string,
-  ofRoute: (route: EnvironmentRoute) => EnvironmentId | null,
-): string | null {
-  const address = { environmentId: ofRoute(environmentRouteOfMeshConnection(connectionId)), chatId: workspaceId }
-  return isChatAddress(address) ? formatChatAddress(address) : null
 }
 
 // ── Today's records as environment sources ──────────────────────────────────

@@ -13,19 +13,25 @@ import type { Workspace, WorkspaceId, WorkspaceWindowId } from '../../../../shar
 import type { ModuleCommandContext } from '../../commands/types'
 import type { CommandAvailabilityContext } from '../../commands/availability'
 import type { PaletteScope } from '../commandPaletteSearch'
+import type { RemoteSessionOpenSpec } from '../workspace/remoteBand/remoteSessionsModel'
 
 const fixtures = vi.hoisted(() => ({
   state: {
-    activeWorkspaceId: 'ws-1',
     focusedAgentByWorkspaceId: {} as Record<string, string>,
     pluginCatalogEntries: [],
     appSettings: { keybindings: {}, modules: {}, appearance: { usageLimits: false } },
     workspaces: [] as unknown[],
+    // The window's chats are views by key (`windowChatViews.ts`): this
+    // computer's are at their addresses, `env-local:<id>`.
+    chatViews: [] as unknown[],
+    activeChat: null as string | null,
+    workspaceWindows: [] as unknown[],
     setActiveWorkspaceForWindow: () => {},
     setActiveFile: () => {},
     openExtensionsSurface: () => {},
   },
   pullRequests: {} as Record<string, BranchPullRequest[]>,
+  environmentRows: [] as unknown[],
 }))
 vi.mock('../../store/workspaceStore', () => {
   const useWorkspaceStore = (select: (state: typeof fixtures.state) => unknown) => select(fixtures.state)
@@ -40,6 +46,10 @@ vi.mock('../../modules', async () => {
 vi.mock('../../hooks/useTerminalSessions', () => ({
   useTerminalSessions: () => [],
   isLiveTerminal: () => false,
+}))
+// Other environments' chats, as their environments list them.
+vi.mock('../workspace/remoteBand/useEnvironmentChatRows', () => ({
+  useEnvironmentChatRows: () => fixtures.environmentRows,
 }))
 vi.mock('../workspace/useConversationPullRequests', () => ({
   useConversationPullRequests: () => fixtures.pullRequests,
@@ -64,6 +74,27 @@ const workspaces = [
   },
   { id: 'ws-3', name: 'Forecast page', mode: 'standard', folderPath: '/Users/dev/app', agents: chatAgent },
 ] as unknown as Workspace[]
+
+// This computer's chats, as its own Studio lists them: the rows the palette
+// lists them from (`useEnvironmentChatRows`).
+const localRow = (workspace: Workspace, projectFolder: string | null = workspace.folderPath ?? null) => ({
+  key: `env-local:${workspace.id}`,
+  address: `env-local:${workspace.id}`,
+  route: 'local',
+  environmentId: 'env-local',
+  connectionId: null,
+  machineName: 'This computer',
+  title: workspace.name,
+  workspaceId: workspace.id,
+  workspaceRoot: workspace.folderPath,
+  projectFolder,
+  branch: workspace.worktree?.branch ?? null,
+  mode: workspace.mode,
+  repository: null,
+  agents: [{ remoteAgentId: 'agent', cli: 'claude', pullRequests: [], branch: null }],
+  layerId: null,
+})
+const localRows = () => [localRow(workspaces[0]!), localRow(workspaces[1]!, '/Users/dev/app'), localRow(workspaces[2]!)]
 
 const hit = (seq: number, snippet: string, from: ConversationSearchHit['from']): ConversationSearchHit => ({
   agentId: 'agent',
@@ -102,6 +133,25 @@ beforeEach(() => {
   vi.clearAllMocks()
   pending = []
   fixtures.state.workspaces = workspaces
+  // The window holds a view of each of this computer's chats, the first in front.
+  fixtures.state.chatViews = workspaces.map((workspace) => ({
+    key: `env-local:${workspace.id}`,
+    chatId: workspace.id,
+    route: null,
+    environmentId: 'env-local',
+    layoutModel: {},
+    layoutEditedAt: 1,
+  }))
+  fixtures.state.activeChat = 'env-local:ws-1'
+  fixtures.state.workspaceWindows = [
+    {
+      id: 'window-1',
+      kind: 'primary',
+      chats: workspaces.map((workspace) => `env-local:${workspace.id}`),
+      activeChat: 'env-local:ws-1',
+    },
+  ]
+  fixtures.environmentRows = localRows()
   fixtures.pullRequests = {
     'ws-2': [
       {
@@ -130,8 +180,16 @@ beforeEach(() => {
       conversationSearch,
     },
   })
-  // History is searched by the window's Studio, over the protocol.
-  installStudioLoopback(window as never)
+  // History is searched by the window's Studio, over the protocol
+  // (`conversation.searchChats`), in each chat it holds.
+  installStudioLoopback(window as never, {
+    searchableChats: () =>
+      workspaces.map((workspace) => ({
+        workspaceId: workspace.id,
+        workspaceRoot: workspace.folderPath!,
+        chatTitle: workspace.name,
+      })),
+  })
   host = document.createElement('div')
   document.body.append(host)
   root = createRoot(host)
@@ -142,15 +200,19 @@ afterEach(async () => {
   vi.useRealTimers()
 })
 
-async function render(initialScope: PaletteScope = 'conversations') {
+async function render(
+  initialScope: PaletteScope = 'conversations',
+  options: { workspaces?: Workspace[]; onOpenEnvironmentChat?: (spec: RemoteSessionOpenSpec) => string | null } = {},
+) {
   await act(async () =>
     root.render(
       <CommandPalette
         onClose={() => {}}
         onRunCommand={() => false}
         onOpenRemoteConnections={() => {}}
+        {...(options.onOpenEnvironmentChat ? { onOpenEnvironmentChat: options.onOpenEnvironmentChat } : {})}
         workspaceWindowId={'window-1' as WorkspaceWindowId}
-        workspaces={workspaces}
+        workspaces={options.workspaces ?? workspaces}
         activeWorkspaceId={'ws-1' as WorkspaceId}
         activeScopes={[]}
         commandAvailability={{} as CommandAvailabilityContext}
@@ -264,4 +326,83 @@ test('the scrim blurs over a conversation and keeps its plain tone over a termin
   await render()
   expect(scrim().classList.contains('scrim-glass')).toBe(false)
   chat.remove()
+})
+
+// Another environment's chat is a row of its own, by its address, from what
+// its environment lists; a record this window keeps of one (an SSH copy, a
+// paired chat attached here) is not a second row of it.
+test("another environment's chat is one row from its environment's list, and a record here of it is none", async () => {
+  fixtures.environmentRows = [
+    ...localRows(),
+    {
+      key: 'env-ssh:rw1',
+      route: 'ssh:build-box',
+      environmentId: 'env-ssh',
+      connectionId: null,
+      machineName: 'build-box',
+      title: 'Tide tables',
+      workspaceId: 'rw1',
+      workspaceRoot: '/home/dev/.sprintengine-worktrees/harbour/pool-02',
+      projectFolder: '/home/dev/harbour',
+      repository: null,
+      agents: [],
+      layerId: 'ws-copy',
+    },
+  ]
+  const copy = {
+    id: 'ws-copy',
+    name: 'Tide tables',
+    mode: 'standard',
+    folderPath: '/home/dev/harbour',
+    environment: { kind: 'ssh', id: 'build-box', label: 'build-box' },
+    agents: chatAgent,
+  } as unknown as Workspace
+  const opened: RemoteSessionOpenSpec[] = []
+  await render('conversations', {
+    workspaces: [...workspaces, copy],
+    onOpenEnvironmentChat: (spec) => {
+      opened.push(spec)
+      return 'ws-copy'
+    },
+  })
+  await type('tide')
+  const rows = options().filter((option) => option.textContent?.includes('Tide tables'))
+  expect(rows).toHaveLength(1)
+  expect(rows[0]!.id).toBe('palette-option-switch-env-ssh:rw1')
+  // Its project there, not its slot.
+  expect(rows[0]!.textContent).toContain('harbour')
+  expect(rows[0]!.textContent).not.toContain('pool-02')
+  await act(async () => rows[0]!.click())
+  expect(opened.map((spec) => [spec.route, spec.chatId, spec.environmentId])).toEqual([
+    ['ssh:build-box', 'rw1', 'env-ssh'],
+  ])
+})
+
+// This computer's chats are rows from what its own Studio lists, as the
+// sidebar's are: named as the list names them, and only the ones this window
+// holds. A record the list does not name is no row.
+test("this computer's chats are rows from its own Studio's list, the ones this window holds", async () => {
+  const selected: Array<[string, string]> = []
+  fixtures.state.setActiveWorkspaceForWindow = ((windowId: string, id: string) =>
+    void selected.push([windowId, id])) as never
+  fixtures.environmentRows = [
+    localRow({ ...workspaces[0]!, name: 'Renamed on the phone' }),
+    localRow({ ...workspaces[2]!, id: 'ws-9' as WorkspaceId, name: 'Forecast in another window' }),
+  ]
+  try {
+    await render('all')
+    await type('forecast')
+    await answer('forecast', {})
+    expect(row('Forecast page')).toBeUndefined()
+    expect(row('Forecast in another window')).toBeUndefined()
+    await type('renamed')
+    await answer('renamed', {})
+    const renamed = row('Renamed on the phone')!
+    expect(renamed.id).toBe('palette-option-switch-ws-1')
+    expect(options().some((option) => option.textContent?.includes('Pull requests to land'))).toBe(false)
+    await act(async () => renamed.click())
+    expect(selected).toEqual([['window-1', 'ws-1']])
+  } finally {
+    fixtures.state.setActiveWorkspaceForWindow = () => {}
+  }
 })

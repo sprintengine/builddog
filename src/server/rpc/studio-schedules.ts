@@ -9,7 +9,7 @@ import type {
   StudioSchedulesDomain,
   StudioSchedulesRefusal,
 } from '../schedules/schedules-domain'
-import type { StudioRequestContext } from './studio-rpc-types'
+import type { StudioPathPurpose, StudioRequestContext } from './studio-rpc-types'
 
 // The router's answers to `schedules.*`: each method's call on the Studio's
 // scheduled agents, once the router has held the grant to the method's scope.
@@ -40,8 +40,8 @@ export type StudioSchedulesHandlerOptions<A extends Asking = Asking> = {
     commandId: string,
     work: () => Promise<Answer<R, C>>,
   ): Promise<Answer<R, C | 'unavailable'>>
-  /** Whether the asker may name this folder: any, for an owner's own connection; otherwise one Studio knows. */
-  mayName(folder: string, asking: A): Promise<boolean>
+  /** Whether the asker may name this folder to read or write there: any, for an owner's own connection; otherwise one Studio knows for it. */
+  mayName(folder: string, asking: A, purpose: StudioPathPurpose): Promise<boolean>
 }
 
 const unserved = (method: StudioSchedulesMethod) =>
@@ -66,7 +66,7 @@ export function createStudioSchedulesHandlers<A extends Asking>(
         ? all.filter((agent) => agent.pausedAt === undefined)
         : all.filter((agent) => ids.includes(agent.id))
     for (const agent of starting)
-      if (!(await options.mayName(agent.folderPath, asking)))
+      if (!(await options.mayName(agent.folderPath, asking, 'write')))
         return {
           ok: false as const,
           error: {

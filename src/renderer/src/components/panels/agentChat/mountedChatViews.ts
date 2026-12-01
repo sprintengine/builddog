@@ -1,3 +1,4 @@
+import { selectActiveWorkspaceId } from '../../../store/windowChatViews'
 import { useWorkspaceStore } from '../../../store/workspaceStore'
 import { PANEL_COMMAND_EVENT } from '../../../utils/panelCommands'
 import { QUOTE_SELECTION_COMMAND } from './quoteSelection'
@@ -58,7 +59,7 @@ export const CHAT_EXPORT_COMMANDS: Readonly<Record<string, ChatExportAction>> = 
  * Returns the view that answered, or null.
  */
 export function respondToModelPickerToggle(): MountedChatView | null {
-  const activeWorkspaceId = useWorkspaceStore.getState().activeWorkspaceId
+  const activeWorkspaceId = selectActiveWorkspaceId(useWorkspaceStore.getState())
   const responder =
     mountedChatViews.find((view) => view.isFocused()) ??
     [...mountedChatViews].reverse().find((view) => view.workspaceId === activeWorkspaceId) ??
@@ -75,7 +76,7 @@ function onModelPickerPanelCommand(event: Event): void {
       mountedChatViews.find((view) => view.isFocused()) ??
       [...mountedChatViews]
         .reverse()
-        .find((view) => view.workspaceId === useWorkspaceStore.getState().activeWorkspaceId)
+        .find((view) => view.workspaceId === selectActiveWorkspaceId(useWorkspaceStore.getState()))
     responder?.cycleEffort?.()
   }
   if (detail?.id === RESUME_IN_TERMINAL_COMMAND) {
@@ -83,7 +84,7 @@ function onModelPickerPanelCommand(event: Event): void {
       mountedChatViews.find((view) => view.isFocused()) ??
       [...mountedChatViews]
         .reverse()
-        .find((view) => view.workspaceId === useWorkspaceStore.getState().activeWorkspaceId)
+        .find((view) => view.workspaceId === selectActiveWorkspaceId(useWorkspaceStore.getState()))
     responder?.resumeInTerminal?.()
   }
   if (detail?.id === 'chat.turn.previous' || detail?.id === 'chat.turn.next') {
@@ -91,7 +92,7 @@ function onModelPickerPanelCommand(event: Event): void {
       mountedChatViews.find((view) => view.isFocused()) ??
       [...mountedChatViews]
         .reverse()
-        .find((view) => view.workspaceId === useWorkspaceStore.getState().activeWorkspaceId)
+        .find((view) => view.workspaceId === selectActiveWorkspaceId(useWorkspaceStore.getState()))
     responder?.stepTurn?.(detail.id === 'chat.turn.previous' ? -1 : 1)
   }
   if (detail?.id === REPLAY_COMMAND) {
@@ -99,7 +100,7 @@ function onModelPickerPanelCommand(event: Event): void {
       mountedChatViews.find((view) => view.isFocused()) ??
       [...mountedChatViews]
         .reverse()
-        .find((view) => view.workspaceId === useWorkspaceStore.getState().activeWorkspaceId)
+        .find((view) => view.workspaceId === selectActiveWorkspaceId(useWorkspaceStore.getState()))
     responder?.startReplay?.()
   }
   const exportAction = detail?.id ? CHAT_EXPORT_COMMANDS[detail.id] : undefined
@@ -108,7 +109,7 @@ function onModelPickerPanelCommand(event: Event): void {
       mountedChatViews.find((view) => view.isFocused()) ??
       [...mountedChatViews]
         .reverse()
-        .find((view) => view.workspaceId === useWorkspaceStore.getState().activeWorkspaceId)
+        .find((view) => view.workspaceId === selectActiveWorkspaceId(useWorkspaceStore.getState()))
     responder?.exportChat?.(exportAction)
   }
   if (detail?.id === RESTART_SESSION_COMMAND) {
@@ -116,7 +117,7 @@ function onModelPickerPanelCommand(event: Event): void {
       mountedChatViews.find((view) => view.isFocused()) ??
       [...mountedChatViews]
         .reverse()
-        .find((view) => view.workspaceId === useWorkspaceStore.getState().activeWorkspaceId)
+        .find((view) => view.workspaceId === selectActiveWorkspaceId(useWorkspaceStore.getState()))
     responder?.restartSession?.()
   }
   if (detail?.id === SIDE_QUESTION_COMMAND) {
@@ -124,7 +125,7 @@ function onModelPickerPanelCommand(event: Event): void {
       mountedChatViews.find((view) => view.isFocused()) ??
       [...mountedChatViews]
         .reverse()
-        .find((view) => view.workspaceId === useWorkspaceStore.getState().activeWorkspaceId)
+        .find((view) => view.workspaceId === selectActiveWorkspaceId(useWorkspaceStore.getState()))
     responder?.openSideQuestion?.()
   }
   // From the keyboard the shell only takes ⌘F inside a chat
@@ -135,7 +136,7 @@ function onModelPickerPanelCommand(event: Event): void {
       mountedChatViews.find((view) => view.isFocused()) ??
       [...mountedChatViews]
         .reverse()
-        .find((view) => view.workspaceId === useWorkspaceStore.getState().activeWorkspaceId)
+        .find((view) => view.workspaceId === selectActiveWorkspaceId(useWorkspaceStore.getState()))
     responder?.openFind?.()
   }
   // The view whose transcript holds the selection answers, whichever has focus.

@@ -39,6 +39,7 @@ import type { CapabilityManifest } from '../shared/modules/manifest'
 import { emptyWorkspaceRegistryFile, toWorkspaceRegistryRecord } from '../shared/workspace-registry'
 import { createSecretCipherStandIn } from '../../tests/stubs/secret-cipher'
 import { extensionManifest, newExtensionSigner, writeExtensionFolder } from '../../tests/extension-folder'
+import { testChatViewAddressing } from '../shared/chat-views.test-helper'
 
 vi.mock('electron', () => import('../../tests/stubs/electron'))
 
@@ -143,13 +144,12 @@ function createChats() {
     mode: 'standard',
     folderPath: project,
     templateId: 'solo',
-    layoutModel: { global: {}, borders: [], layout: { type: 'row', children: [] } },
     agents: {},
     worktreeState: { containerPath: null, entries: {}, updatedAt: null },
-    editorState: { openFiles: [], activeFilePath: null },
     createdAt: 1,
   }
   const registry = createWorkspaceRegistryService({
+    addressing: testChatViewAddressing(),
     store: createInMemoryWorkspaceRegistryStore({
       ...emptyWorkspaceRegistryFile(1),
       revision: 1,

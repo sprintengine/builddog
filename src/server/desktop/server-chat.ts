@@ -5,7 +5,7 @@ import { createStudioChatBackend } from '../../main/studio-rpc/studio-chat-backe
 import type { StudioRpcService } from '../../main/studio-rpc/studio-rpc-service'
 import type { StudioCore } from '../core/studio-core'
 import type { StudioGateway } from '../core/studio-gateway'
-import { knownFolders } from '../files/known-folders'
+import { knownFolders, workspaceFolders } from '../files/known-folders'
 
 // The chat surface the Studio server serves every client, set up in one place
 // for each way the server runs: the desktop's, in a process of its own
@@ -46,6 +46,7 @@ export function provideServerChat(deps: ServerChatDeps): ServerChatHandles {
       conversation: conversationService,
       commandReceipt: (sessionId, commandId) => core.conversations.commandReceipt(sessionId, commandId),
       readableRoots: () => knownFolders(core.workspaceRegistry, dataDir()),
+      writableRoots: () => workspaceFolders(core.workspaceRegistry),
       commands: (input) => conversationCommands.list(input),
       onListChanged: (listener) => deps.gateway.onListChanged(listener),
       // Export chat: the chat as its record says, its transcript and its

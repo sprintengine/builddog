@@ -45,6 +45,13 @@ export type RemoteProject = {
    * Chosen by lowest id so a re-read does not move it.
    */
   workspaceId: string
+  /**
+   * Whether the seat stands in the project's own folder. False for a project
+   * open there only through worktree chats: the seat is one of those, and a
+   * chat started from it would run in its worktree, so New chat names the
+   * project by its folder instead.
+   */
+  seatInFolder: boolean
   /** The machine's open chats in this project, its app-made worktrees' included. */
   conversationCount: number
 }
@@ -59,6 +66,7 @@ export const REMOTE_NO_PROJECT: RemoteProject = {
   folderPath: '',
   repository: null,
   workspaceId: '',
+  seatInFolder: false,
   conversationCount: 0,
 }
 
@@ -77,6 +85,7 @@ export const REMOTE_TYPED_FOLDER: RemoteProject = {
   folderPath: '',
   repository: null,
   workspaceId: '',
+  seatInFolder: false,
   conversationCount: 0,
 }
 
@@ -98,12 +107,17 @@ function folderName(folderPath: string): string {
 
 /**
  * The project a chat over there files under, as a folder path: its own folder,
- * or the checkout an app-made worktree was cut from. Null for a chat with no
+ * or the checkout its worktree was cut from, as its machine recorded it (the
+ * row's `worktree.projectFolder`) or, from a machine that did not say, as an
+ * app-made worktree's container names it. That machine's own picker files its
+ * chats the same way (`workspaceProjectRootOf`). Null for a chat with no
  * folder and for one started without a project.
  */
-function projectFolderOf(folderPath: string | null | undefined): string | null {
+function projectFolderOf(workspace: MeshWorkspace | undefined): string | null {
+  const folderPath = workspace?.folderPath?.trim()
   if (!folderPath) return null
-  const project = workspaceProjectRootOf({ folderPath })
+  const repoRoot = workspace?.row?.worktree?.projectFolder?.trim()
+  const project = workspaceProjectRootOf({ folderPath, ...(repoRoot ? { worktree: { repoRoot } } : {}) })
   if (!project || isProjectlessChatsRoot(project)) return null
   return project
 }
@@ -126,11 +140,9 @@ function folderKey(folderPath: string): string {
  */
 export function remoteProjectsOf(workspaces: readonly MeshWorkspace[]): RemoteProject[] {
   const byFolder = new Map<string, RemoteProject>()
-  // Whether each project's seat stands in the project's own folder.
-  const seatInProject = new Map<string, boolean>()
   for (const workspace of workspaces) {
     const ownFolder = workspace.folderPath?.trim()
-    const folderPath = projectFolderOf(ownFolder)
+    const folderPath = projectFolderOf(workspace)
     if (!ownFolder || !folderPath) continue
     const key = folderKey(folderPath)
     const inProject = folderKey(ownFolder) === key
@@ -142,9 +154,9 @@ export function remoteProjectsOf(workspaces: readonly MeshWorkspace[]): RemotePr
         folderPath,
         repository: workspace.repository,
         workspaceId: workspace.id,
+        seatInFolder: inProject,
         conversationCount: 1,
       })
-      seatInProject.set(key, inProject)
       continue
     }
     existing.conversationCount += 1
@@ -153,12 +165,12 @@ export function remoteProjectsOf(workspaces: readonly MeshWorkspace[]): RemotePr
     // about the same workspace across reads. The repository is taken from
     // whichever chat could answer — a machine that read the remote for one
     // chat in a project read it for the project.
-    const seated = seatInProject.get(key) === true
+    const seated = existing.seatInFolder
     if ((inProject && !seated) || (inProject === seated && workspace.id < existing.workspaceId)) {
       existing.workspaceId = workspace.id
       // The project's own chat spells its path the way that machine does.
       if (inProject) existing.folderPath = ownFolder
-      seatInProject.set(key, inProject)
+      existing.seatInFolder = inProject
     }
     if (!existing.repository && workspace.repository) existing.repository = workspace.repository
   }
@@ -171,8 +183,7 @@ export function remoteProjectOfWorkspace(
   workspaces: readonly MeshWorkspace[],
   workspaceId: string,
 ): RemoteProject | null {
-  const workspace = workspaces.find((entry) => entry.id === workspaceId)
-  const folderPath = projectFolderOf(workspace?.folderPath?.trim())
+  const folderPath = projectFolderOf(workspaces.find((entry) => entry.id === workspaceId))
   if (!folderPath) return null
   const key = folderKey(folderPath)
   return projects.find((project) => project.key === key) ?? null
@@ -195,6 +206,7 @@ export function remoteProjectOfFolder(projects: readonly RemoteProject[], folder
       folderPath: folder,
       repository: null,
       workspaceId: '',
+      seatInFolder: false,
       conversationCount: 0,
     }
   )

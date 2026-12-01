@@ -1,3 +1,4 @@
+import { selectActiveWorkspace } from '../../store/windowChatViews'
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { VersionControlProviderId, VersionControlProviderProbe } from '../../../../shared/version-control'
 import { useWorkspaceStore } from '../../store/workspaceStore'
@@ -50,6 +51,8 @@ import { ModulesSettingsTab } from './ModulesSettingsTab'
 import { ProviderSettingsTab } from './ProviderSettingsTab'
 import { MachinesSettingsTab } from './MachinesSettingsTab'
 import { SettledChatsSettingsTab } from './SettledChatsSettingsTab'
+import { requestEnvironmentChatOpen } from '../workspace/remoteBand/environmentChatOpenRequest'
+import type { RemoteSessionOpenSpec } from '../workspace/remoteBand/remoteSessionsModel'
 import { WorktreesSettingsTab } from './WorktreesSettingsTab'
 import { ArtifactsSettingsTab } from './ArtifactsSettingsTab'
 import { AgentClisSection, AgentsMachineSwitcher, useAgentCliRuns } from './AgentClisSection'
@@ -670,9 +673,7 @@ export default function SettingsPanel({
   agentsMachineRequest,
   chrome = 'panel',
 }: Props) {
-  const activeWorkspace = useWorkspaceStore(
-    (s) => s.workspaces.find((workspace) => workspace.id === s.activeWorkspaceId) ?? null,
-  )
+  const activeWorkspace = useWorkspaceStore((s) => selectActiveWorkspace(s) ?? null)
   // The door chrome's back chevron. Closes by Settings' own route — the generic
   // one clears the active surface but not the request that opened this door, so
   // the next cog press would reopen on the tab you left rather than the one you
@@ -689,6 +690,15 @@ export default function SettingsPanel({
       onClose()
     },
     [setActiveWorkspace, onClose],
+  )
+  // Another environment's settled chat opens where it is, by the opener the
+  // sidebar's rows use (a window event: Settings has no path to it).
+  const openSettledEnvironmentChat = useCallback(
+    (spec: RemoteSessionOpenSpec) => {
+      requestEnvironmentChatOpen(spec)
+      onClose()
+    },
+    [onClose],
   )
   const cliRuntimes = useWorkspaceStore((s) => s.appSettings.cliRuntimes)
   const pluginCatalogEntries = useWorkspaceStore((s) => s.pluginCatalogEntries)
@@ -1602,7 +1612,9 @@ export default function SettingsPanel({
 
       {activeSettingsTab === 'shortcuts' ? <KeyboardShortcutsTab /> : null}
 
-      {activeSettingsTab === 'settled-chats' ? <SettledChatsSettingsTab onOpenChat={openSettledChat} /> : null}
+      {activeSettingsTab === 'settled-chats' ? (
+        <SettledChatsSettingsTab onOpenChat={openSettledChat} onOpenEnvironmentChat={openSettledEnvironmentChat} />
+      ) : null}
 
       {activeSettingsTab === 'worktrees' ? <WorktreesSettingsTab onOpenChat={openSettledChat} /> : null}
 

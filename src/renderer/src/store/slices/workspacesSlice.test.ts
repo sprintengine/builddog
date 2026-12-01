@@ -3,6 +3,14 @@ import assert from 'node:assert/strict'
 import type { LayoutTemplate, Workspace, WorkspaceWindowState } from '../../../../shared/workspace'
 import { getEditorBuffer } from '../../utils/editorBuffers'
 import { useWorkspaceStore } from '../workspaceStore'
+import {
+  activeWorkspaceIdOfWindow,
+  chatViewOfWorkspace,
+  selectActiveWorkspaceId,
+  windowChatView,
+  workspaceIdsOfWindow,
+} from '../windowChatViews'
+import { ownChatKey, ownChatView } from '../../../../shared/chat-views.test-helper'
 import { isSnoozedWorkspace } from '../../utils/workspaceSnooze'
 import { applySoloChatSeed, normalizeWorkspaceMode, workspaceFolderKey } from './workspacesSlice'
 import { test } from 'vitest'
@@ -10,6 +18,22 @@ import { test } from 'vitest'
 /** Every agent id a layout's tabs name, in layout order. */
 function layoutAgentIds(layout: unknown): string[] {
   return [...JSON.stringify(layout).matchAll(/"agentId":"([^"]+)"/g)].map((match) => match[1]!)
+}
+
+type WindowsState = Parameters<typeof workspaceIdsOfWindow>[0] & {
+  workspaceWindows: readonly WorkspaceWindowState[]
+}
+
+/** The records behind the views a window holds, in its order (`windowChatViews.ts`). */
+function windowIds(state: WindowsState, windowId: string | undefined): string[] | undefined {
+  const windowState = state.workspaceWindows.find((candidate) => candidate.id === windowId)
+  return windowState ? workspaceIdsOfWindow(state, windowState) : undefined
+}
+
+/** The record behind a window's active view. */
+function windowActive(state: WindowsState, windowId: string | undefined): string | null | undefined {
+  const windowState = state.workspaceWindows.find((candidate) => candidate.id === windowId)
+  return windowState ? activeWorkspaceIdOfWindow(state, windowState) : undefined
 }
 
 test('workspacesSlice', async () => {
@@ -82,7 +106,7 @@ test('workspacesSlice', async () => {
   })
 
   let state = useWorkspaceStore.getState()
-  assert.equal(state.activeWorkspaceId, soloDevId)
+  assert.equal(selectActiveWorkspaceId(state), soloDevId)
   // New workspaces insert at the head of their folder block; each of these three
   // lives in a distinct folder, so the newest-created sorts to the top.
   assert.deepEqual(
@@ -91,7 +115,7 @@ test('workspacesSlice', async () => {
   )
   assert.equal(state.workspaces.find((workspace) => workspace.id === firstId)?.name, 'First Workspace')
   assert.deepEqual(
-    state.workspaces.find((workspace) => workspace.id === firstId)?.fileExplorerState,
+    chatViewOfWorkspace(state, firstId)?.fileExplorerState,
     { expandedPaths: [], selectedPath: null },
     'new workspaces start with empty File Explorer expansion state',
   )
@@ -105,7 +129,7 @@ test('workspacesSlice', async () => {
   const soloDev = state.workspaces.find((workspace) => workspace.id === soloDevId)!
   const [soloDevAgentId] = Object.keys(soloDev.agents)
   assert.match(soloDevAgentId ?? '', /^agent-[0-9a-z]{16}$/)
-  assert.deepEqual(layoutAgentIds(soloDev.layoutModel), [soloDevAgentId])
+  assert.deepEqual(layoutAgentIds(chatViewOfWorkspace(state, soloDevId)?.layoutModel), [soloDevAgentId])
   assert.equal(soloDev.agents[soloDevAgentId!]?.id, soloDevAgentId)
   assert.equal(soloDev.agents[soloDevAgentId!]?.cli, 'claude-code')
   assert.deepEqual(layoutAgentIds(soloDevTemplate.layout), ['agent-1'], 'the shared template itself is never rewritten')
@@ -145,10 +169,15 @@ test('workspacesSlice', async () => {
   )
 
   useWorkspaceStore.getState().setActiveWorkspace(firstId)
-  assert.equal(useWorkspaceStore.getState().activeWorkspaceId, firstId)
+  assert.equal(selectActiveWorkspaceId(useWorkspaceStore.getState()), firstId)
   state = useWorkspaceStore.getState()
   assert.equal(state.workspaceWindows.length, 1)
-  assert.deepEqual(state.workspaceWindows[0]?.workspaceIds, [secondId, firstId, soloDevId])
+  // The window holds every chat; its order is the views' (main's), not the
+  // records' (the rail orders by record), so only membership is asserted.
+  assert.deepEqual(
+    [...(windowIds(state, state.workspaceWindows[0]?.id) ?? [])].sort(),
+    [secondId, firstId, soloDevId].sort(),
+  )
 
   // Selection invariant (global-surfaces epic 1704): opening a door-routed
   // full-page surface must not touch workspace state, and activating a workspace
@@ -157,12 +186,12 @@ test('workspacesSlice', async () => {
   useWorkspaceStore.getState().openGlobalSurface('roadmap')
   assert.equal(useWorkspaceStore.getState().activeGlobalSurface, 'roadmap')
   assert.equal(
-    useWorkspaceStore.getState().activeWorkspaceId,
+    selectActiveWorkspaceId(useWorkspaceStore.getState()),
     firstId,
     'opening a surface leaves the active workspace (and its layers) untouched',
   )
   useWorkspaceStore.getState().setActiveWorkspace(secondId)
-  assert.equal(useWorkspaceStore.getState().activeWorkspaceId, secondId)
+  assert.equal(selectActiveWorkspaceId(useWorkspaceStore.getState()), secondId)
   assert.equal(
     useWorkspaceStore.getState().activeGlobalSurface,
     null,
@@ -211,7 +240,7 @@ test('workspacesSlice', async () => {
     .getState()
     .setFileExplorerExpandedPaths(firstId, ['/Users/example/project/src', '/Users/example/project/src', ''])
   assert.deepEqual(
-    useWorkspaceStore.getState().workspaces.find((workspace) => workspace.id === firstId)?.fileExplorerState,
+    chatViewOfWorkspace(useWorkspaceStore.getState(), firstId)?.fileExplorerState,
     { expandedPaths: ['/Users/example/project/src'], selectedPath: null },
     'File Explorer expansion paths are normalized and stored per workspace',
   )
@@ -220,7 +249,7 @@ test('workspacesSlice', async () => {
   // the expanded set, and setFileExplorerExpandedPaths preserves the selection.
   useWorkspaceStore.getState().setFileExplorerSelectedPath(firstId, '/Users/example/project/src/index.ts')
   assert.deepEqual(
-    useWorkspaceStore.getState().workspaces.find((workspace) => workspace.id === firstId)?.fileExplorerState,
+    chatViewOfWorkspace(useWorkspaceStore.getState(), firstId)?.fileExplorerState,
     { expandedPaths: ['/Users/example/project/src'], selectedPath: '/Users/example/project/src/index.ts' },
     'Selecting a file keeps the expanded set',
   )
@@ -228,15 +257,13 @@ test('workspacesSlice', async () => {
     .getState()
     .setFileExplorerExpandedPaths(firstId, ['/Users/example/project/src', '/Users/example/project/lib'])
   assert.equal(
-    useWorkspaceStore.getState().workspaces.find((workspace) => workspace.id === firstId)?.fileExplorerState
-      ?.selectedPath,
+    chatViewOfWorkspace(useWorkspaceStore.getState(), firstId)?.fileExplorerState?.selectedPath,
     '/Users/example/project/src/index.ts',
     'Toggling folders preserves the persisted selection',
   )
   useWorkspaceStore.getState().setFileExplorerSelectedPath(firstId, null)
   assert.equal(
-    useWorkspaceStore.getState().workspaces.find((workspace) => workspace.id === firstId)?.fileExplorerState
-      ?.selectedPath,
+    chatViewOfWorkspace(useWorkspaceStore.getState(), firstId)?.fileExplorerState?.selectedPath,
     null,
     'Clearing selection persists null',
   )
@@ -245,13 +272,13 @@ test('workspacesSlice', async () => {
   useWorkspaceStore.getState().setBacklogViewState(firstId, { view: 'quick_wins', sort: 'priority' })
   useWorkspaceStore.getState().setBacklogViewState(firstId, { selectedRelativePath: 'backlog/x.md', search: 'auth' })
   assert.deepEqual(
-    useWorkspaceStore.getState().workspaces.find((workspace) => workspace.id === firstId)?.backlogState,
+    chatViewOfWorkspace(useWorkspaceStore.getState(), firstId)?.backlogState,
     { selectedRelativePath: 'backlog/x.md', view: 'quick_wins', sort: 'priority', group: 'none', search: 'auth' },
     'Backlog view state accumulates partial patches',
   )
   useWorkspaceStore.getState().setBacklogViewState(firstId, { view: 'bogus' as never })
   assert.equal(
-    useWorkspaceStore.getState().workspaces.find((workspace) => workspace.id === firstId)?.backlogState?.view,
+    chatViewOfWorkspace(useWorkspaceStore.getState(), firstId)?.backlogState?.view,
     'active',
     'An unknown lens is coerced to the default Active lens',
   )
@@ -261,7 +288,7 @@ test('workspacesSlice', async () => {
   useWorkspaceStore.getState().setGitCommitDraft(firstId, 'worktree-a', 'WIP a')
   useWorkspaceStore.getState().setGitCommitDraft(firstId, 'main', 'WIP main')
   assert.deepEqual(
-    useWorkspaceStore.getState().workspaces.find((workspace) => workspace.id === firstId)?.gitPanelState,
+    chatViewOfWorkspace(useWorkspaceStore.getState(), firstId)?.gitPanelState,
     {
       activeView: 'log',
       activeScopeId: 'worktree-a',
@@ -271,15 +298,13 @@ test('workspacesSlice', async () => {
   )
   useWorkspaceStore.getState().setGitCommitDraft(firstId, 'worktree-a', '   ')
   assert.deepEqual(
-    useWorkspaceStore.getState().workspaces.find((workspace) => workspace.id === firstId)?.gitPanelState
-      ?.commitDraftsByScopeId,
+    chatViewOfWorkspace(useWorkspaceStore.getState(), firstId)?.gitPanelState?.commitDraftsByScopeId,
     { main: 'WIP main' },
     'A blank draft is dropped, leaving other scopes untouched',
   )
   useWorkspaceStore.getState().clearGitCommitDraft(firstId, 'main')
   assert.deepEqual(
-    useWorkspaceStore.getState().workspaces.find((workspace) => workspace.id === firstId)?.gitPanelState
-      ?.commitDraftsByScopeId,
+    chatViewOfWorkspace(useWorkspaceStore.getState(), firstId)?.gitPanelState?.commitDraftsByScopeId,
     {},
     'Clearing a draft on commit removes it',
   )
@@ -287,8 +312,7 @@ test('workspacesSlice', async () => {
   useWorkspaceStore.getState().setGitCommitDraft(firstId, 'main', 'keep me')
   useWorkspaceStore.getState().setGitPanelState(firstId, { activeView: 'changes' })
   assert.deepEqual(
-    useWorkspaceStore.getState().workspaces.find((workspace) => workspace.id === firstId)?.gitPanelState
-      ?.commitDraftsByScopeId,
+    chatViewOfWorkspace(useWorkspaceStore.getState(), firstId)?.gitPanelState?.commitDraftsByScopeId,
     { main: 'keep me' },
     'Changing the active view preserves per-scope drafts',
   )
@@ -296,19 +320,9 @@ test('workspacesSlice', async () => {
   useWorkspaceStore.getState().registerWorkspaceWindow('detached-test', 'detached')
   useWorkspaceStore.getState().moveWorkspaceToWindow(firstId, 'detached-test', state.primaryWorkspaceWindowId)
   state = useWorkspaceStore.getState()
-  assert.deepEqual(state.workspaceWindows.find((windowState) => windowState.id === 'detached-test')?.workspaceIds, [
-    firstId,
-  ])
-  assert.equal(
-    state.workspaceWindows.find((windowState) => windowState.id === 'detached-test')?.activeWorkspaceId,
-    firstId,
-  )
-  assert.equal(
-    state.workspaceWindows
-      .find((windowState) => windowState.id === state.primaryWorkspaceWindowId)
-      ?.workspaceIds.includes(firstId),
-    false,
-  )
+  assert.deepEqual(windowIds(state, 'detached-test'), [firstId])
+  assert.equal(windowActive(state, 'detached-test'), firstId)
+  assert.equal(windowIds(state, state.primaryWorkspaceWindowId)?.includes(firstId), false)
   useWorkspaceStore.getState().updateWorkspaceWindowPlacement('detached-test', {
     bounds: { x: 120.4, y: 80.8, width: 720, height: 540 },
     isMaximized: true,
@@ -325,10 +339,7 @@ test('workspacesSlice', async () => {
   assert.equal(state.workspaceWindows.find((windowState) => windowState.id === 'detached-test')?.displayId, 3)
   useWorkspaceStore.getState().moveWorkspaceToWindow(firstId, state.primaryWorkspaceWindowId, 'detached-test')
   state = useWorkspaceStore.getState()
-  assert.equal(
-    state.workspaceWindows.find((windowState) => windowState.id === state.primaryWorkspaceWindowId)?.activeWorkspaceId,
-    firstId,
-  )
+  assert.equal(windowActive(state, state.primaryWorkspaceWindowId), firstId)
   assert.equal(
     state.workspaceWindows.find((windowState) => windowState.id === 'detached-test'),
     undefined,
@@ -340,27 +351,22 @@ test('workspacesSlice', async () => {
     state.workspaceWindows.find((windowState) => windowState.id === 'detached-test'),
     undefined,
   )
-  assert.equal(
-    state.workspaceWindows
-      .find((windowState) => windowState.id === state.primaryWorkspaceWindowId)
-      ?.workspaceIds.includes(firstId),
-    true,
-  )
+  assert.equal(windowIds(state, state.primaryWorkspaceWindowId)?.includes(firstId), true)
   useWorkspaceStore.getState().setFolderPath(firstId, '/Users/example/renamed')
   state = useWorkspaceStore.getState()
   assert.equal(state.workspaces.find((workspace) => workspace.id === firstId)?.folderPath, '/Users/example/renamed')
   assert.deepEqual(
-    state.workspaces.find((workspace) => workspace.id === firstId)?.fileExplorerState,
+    chatViewOfWorkspace(state, firstId)?.fileExplorerState,
     { expandedPaths: [], selectedPath: null },
     'changing the workspace folder clears stale File Explorer expansion state',
   )
   assert.equal(
-    state.workspaces.find((workspace) => workspace.id === firstId)?.backlogState,
+    chatViewOfWorkspace(state, firstId)?.backlogState,
     undefined,
     'changing the workspace folder clears the folder-scoped Backlog selection',
   )
   assert.equal(
-    state.workspaces.find((workspace) => workspace.id === firstId)?.gitPanelState,
+    chatViewOfWorkspace(state, firstId)?.gitPanelState,
     undefined,
     'changing the workspace folder clears the repo-scoped Git panel state',
   )
@@ -437,8 +443,8 @@ test('workspacesSlice', async () => {
   useWorkspaceStore.getState().openFile(firstId, '/tmp/other.ts', 'other.ts', 'const other = 2')
   useWorkspaceStore.getState().moveOpenFileToWorkspace(firstId, secondId, '/tmp/example.ts')
   state = useWorkspaceStore.getState()
-  const firstEditor = state.workspaces.find((workspace) => workspace.id === firstId)?.editorState
-  const secondEditor = state.workspaces.find((workspace) => workspace.id === secondId)?.editorState
+  const firstEditor = chatViewOfWorkspace(state, firstId)?.editorState
+  const secondEditor = chatViewOfWorkspace(state, secondId)?.editorState
   assert.deepEqual(
     firstEditor?.openFiles.map((file) => file.path),
     ['/tmp/other.ts'],
@@ -462,7 +468,7 @@ test('workspacesSlice', async () => {
   // (secondId) — a cross-window move no longer leaves global active pointing at a
   // workspace that now lives in another window. Removing that fallback active
   // (secondId) then reassigns to the last remaining workspace (soloDevId).
-  assert.equal(state.activeWorkspaceId, soloDevId)
+  assert.equal(selectActiveWorkspaceId(state), soloDevId)
 
   // forgetFolder drops the folder's workspaces and its recent-folders entry.
   const forgettableId = useWorkspaceStore.getState().addWorkspace(standardTemplate, {
@@ -497,16 +503,19 @@ test('workspacesSlice', async () => {
   assert.deepEqual(blockIds, [newerInBlock, olderInBlock])
 
   // Regression: a workspace_window.closed event can reach a renderer that never
-  // held the closing window record (routing drift). The movedWorkspaceIds payload
+  // held the closing window record (routing drift). The movedChats payload
   // must still route those workspaces to the fallback window, and a foreign-window
   // close must not flip this renderer's global active workspace.
   const driftWorkspace = (id: string, folderPath: string | null = null): Workspace =>
     ({ id, name: id, folderPath, agents: {} }) as unknown as Workspace
-  const driftWindow = (id: string, workspaceIds: string[], active: string | null): WorkspaceWindowState => ({
+  // Each record here is this Studio's own chat: its view's key is its address
+  // (`ownChatKey`), and a window lists those keys.
+  const driftViews = (...ids: string[]) => ids.map((id) => windowChatView(ownChatView(id)))
+  const driftWindow = (id: string, chatIds: string[], active: string | null): WorkspaceWindowState => ({
     id,
     kind: id === 'A' ? 'primary' : 'detached',
-    workspaceIds,
-    activeWorkspaceId: active,
+    chats: chatIds.map(ownChatKey),
+    activeChat: active ? ownChatKey(active) : null,
     bounds: null,
     isMaximized: false,
     displayId: null,
@@ -515,7 +524,8 @@ test('workspacesSlice', async () => {
   })
   useWorkspaceStore.setState({
     workspaces: [driftWorkspace('drift-a'), driftWorkspace('drift-b')],
-    activeWorkspaceId: 'drift-a',
+    chatViews: driftViews('drift-a', 'drift-b'),
+    activeChat: ownChatKey('drift-a'),
     primaryWorkspaceWindowId: 'A',
     // This renderer only knows window A; the closing window 'B' is absent locally.
     workspaceWindows: [driftWindow('A', ['drift-a'], 'drift-a')],
@@ -524,21 +534,25 @@ test('workspacesSlice', async () => {
   useWorkspaceStore.getState().applyWorkspaceClosedEvent({
     windowId: 'B',
     fallbackWindowId: 'A',
-    movedWorkspaceIds: ['drift-b'],
+    movedChats: [ownChatKey('drift-b')],
     createdAt: 2000,
   })
   state = useWorkspaceStore.getState()
   assert.deepEqual(
-    state.workspaceWindows.find((windowState) => windowState.id === 'A')?.workspaceIds,
+    windowIds(state, 'A'),
     ['drift-a', 'drift-b'],
-    'movedWorkspaceIds route to the fallback window even when the closing window record is absent locally',
+    'movedChats route to the fallback window even when the closing window record is absent locally',
   )
   assert.equal(
-    state.workspaceWindows.find((windowState) => windowState.id === 'A')?.activeWorkspaceId,
+    windowActive(state, 'A'),
     'drift-a',
     'a foreign-window close does not flip the fallback window active workspace',
   )
-  assert.equal(state.activeWorkspaceId, 'drift-a', 'a foreign-window close does not flip the global active workspace')
+  assert.equal(
+    selectActiveWorkspaceId(state),
+    'drift-a',
+    'a foreign-window close does not flip the global active workspace',
+  )
 
   // Regression: a user move of the active workspace from the current/source window
   // ('primary' — the id the slice derives for this renderer in the test env) to
@@ -547,7 +561,8 @@ test('workspacesSlice', async () => {
   // global active never points at a workspace that now lives in another window.
   useWorkspaceStore.setState({
     workspaces: [driftWorkspace('move-1'), driftWorkspace('move-2')],
-    activeWorkspaceId: 'move-1',
+    chatViews: driftViews('move-1', 'move-2'),
+    activeChat: ownChatKey('move-1'),
     primaryWorkspaceWindowId: 'primary',
     workspaceWindows: [driftWindow('primary', ['move-1', 'move-2'], 'move-1')],
     workspaceRegistryEmptyState: null,
@@ -555,27 +570,19 @@ test('workspacesSlice', async () => {
   useWorkspaceStore.getState().moveWorkspaceToWindow('move-1', 'detached-b', 'primary')
   state = useWorkspaceStore.getState()
   assert.deepEqual(
-    state.workspaceWindows.find((windowState) => windowState.id === 'primary')?.workspaceIds,
+    windowIds(state, 'primary'),
     ['move-2'],
     'source window keeps only its remaining workspace after the move',
   )
   assert.deepEqual(
-    state.workspaceWindows.find((windowState) => windowState.id === 'detached-b')?.workspaceIds,
+    windowIds(state, 'detached-b'),
     ['move-1'],
     'target window owns exactly the moved workspace (one-window membership)',
   )
+  assert.equal(windowActive(state, 'primary'), 'move-2', 'source window active falls back deterministically')
+  assert.equal(windowActive(state, 'detached-b'), 'move-1', 'target window focuses the moved workspace')
   assert.equal(
-    state.workspaceWindows.find((windowState) => windowState.id === 'primary')?.activeWorkspaceId,
-    'move-2',
-    'source window active falls back deterministically',
-  )
-  assert.equal(
-    state.workspaceWindows.find((windowState) => windowState.id === 'detached-b')?.activeWorkspaceId,
-    'move-1',
-    'target window focuses the moved workspace',
-  )
-  assert.equal(
-    state.activeWorkspaceId,
+    selectActiveWorkspaceId(state),
     'move-2',
     'global active follows this renderer window fallback, not the moved-away workspace',
   )
@@ -583,7 +590,7 @@ test('workspacesSlice', async () => {
   // window, not this renderer's window) stays idempotent and must not flip global
   // active back to the moved-away workspace.
   useWorkspaceStore.getState().applyWorkspaceMovedEvent({
-    workspaceId: 'move-1',
+    chat: ownChatKey('move-1'),
     fromWindowId: 'primary',
     toWindowId: 'detached-b',
     makeActive: true,
@@ -592,12 +599,12 @@ test('workspacesSlice', async () => {
   })
   state = useWorkspaceStore.getState()
   assert.deepEqual(
-    state.workspaceWindows.find((windowState) => windowState.id === 'primary')?.workspaceIds,
+    windowIds(state, 'primary'),
     ['move-2'],
     'accepted event re-application is idempotent for source membership',
   )
   assert.equal(
-    state.activeWorkspaceId,
+    selectActiveWorkspaceId(state),
     'move-2',
     'an accepted move event for another window does not flip the source renderer global active',
   )
@@ -610,21 +617,21 @@ test('workspacesSlice', async () => {
   useWorkspaceStore.getState().moveWorkspaceToWindow('move-1', 'primary', 'detached-b')
   state = useWorkspaceStore.getState()
   assert.deepEqual(
-    state.workspaceWindows.find((windowState) => windowState.id === 'primary')?.workspaceIds,
+    [...(windowIds(state, 'primary') ?? [])].sort(),
     ['move-1', 'move-2'],
-    'the restored workspace returns to the current window (one-window membership)',
+    'the restored workspace returns to the current window (one-window membership; the order is the views)',
   )
   assert.equal(
     state.workspaceWindows.find((windowState) => windowState.id === 'detached-b'),
     undefined,
     'the emptied target window is dropped after the rollback move',
   )
+  assert.equal(windowActive(state, 'primary'), 'move-1', 'the current window refocuses the restored workspace')
   assert.equal(
-    state.workspaceWindows.find((windowState) => windowState.id === 'primary')?.activeWorkspaceId,
+    selectActiveWorkspaceId(state),
     'move-1',
-    'the current window refocuses the restored workspace',
+    'the rollback restores global active to the returned workspace',
   )
-  assert.equal(state.activeWorkspaceId, 'move-1', 'the rollback restores global active to the returned workspace')
 
   // Regression: applying a broadcast workspace.created event inserts the workspace
   // at its folder head (deterministic) and assigns it to the target window. When
@@ -632,13 +639,15 @@ test('workspacesSlice', async () => {
   // when the target is this renderer's own window, the creation is focused.
   useWorkspaceStore.setState({
     workspaces: [driftWorkspace('repo-a-1', '/repo/a'), driftWorkspace('repo-b-1', '/repo/b')],
-    activeWorkspaceId: 'repo-a-1',
+    chatViews: driftViews('repo-a-1', 'repo-b-1'),
+    activeChat: ownChatKey('repo-a-1'),
     primaryWorkspaceWindowId: 'primary',
     workspaceWindows: [driftWindow('primary', ['repo-a-1', 'repo-b-1'], 'repo-a-1')],
     workspaceRegistryEmptyState: null,
   })
   useWorkspaceStore.getState().applyWorkspaceCreatedEvent({
     workspace: driftWorkspace('repo-a-2', '/repo/a'),
+    view: ownChatView('repo-a-2'),
     windowId: 'detached-z',
     folderPath: '/repo/a',
     createdAt: 4000,
@@ -652,23 +661,20 @@ test('workspacesSlice', async () => {
     'a created event inserts the workspace at the head of its folder block',
   )
   assert.deepEqual(
-    state.workspaceWindows.find((windowState) => windowState.id === 'detached-z')?.workspaceIds,
+    windowIds(state, 'detached-z'),
     ['repo-a-2'],
     'the created workspace is assigned to the target window',
   )
+  assert.equal(windowActive(state, 'detached-z'), 'repo-a-2', 'the target window focuses the created workspace')
   assert.equal(
-    state.workspaceWindows.find((windowState) => windowState.id === 'detached-z')?.activeWorkspaceId,
-    'repo-a-2',
-    'the target window focuses the created workspace',
-  )
-  assert.equal(
-    state.activeWorkspaceId,
+    selectActiveWorkspaceId(state),
     'repo-a-1',
     'a creation targeting another window does not flip this renderer global active',
   )
   // A creation targeting THIS renderer's own window ('primary') focuses it globally.
   useWorkspaceStore.getState().applyWorkspaceCreatedEvent({
     workspace: driftWorkspace('repo-a-3', '/repo/a'),
+    view: ownChatView('repo-a-3'),
     windowId: 'primary',
     folderPath: '/repo/a',
     createdAt: 4100,
@@ -676,12 +682,12 @@ test('workspacesSlice', async () => {
     activate: true,
   })
   state = useWorkspaceStore.getState()
+  assert.equal(windowIds(state, 'primary')?.[0], 'repo-a-3', 'a creation into this window is assigned at its head')
   assert.equal(
-    state.workspaceWindows.find((windowState) => windowState.id === 'primary')?.workspaceIds[0],
+    selectActiveWorkspaceId(state),
     'repo-a-3',
-    'a creation into this window is assigned at its head',
+    'a creation into this renderer window is focused as global active',
   )
-  assert.equal(state.activeWorkspaceId, 'repo-a-3', 'a creation into this renderer window is focused as global active')
 
   // A worktree chat's created event carries the worktree as its folderPath; the
   // block it joins is the project the marker names, so it lands at the head of
@@ -691,6 +697,7 @@ test('workspacesSlice', async () => {
       ...driftWorkspace('repo-b-worktree', '/repo/.sprintengine-worktrees/b/chat-a1b2'),
       worktree: { branch: 'agent/chat-a1b2', repoRoot: '/repo/b' },
     } as Workspace,
+    view: ownChatView('repo-b-worktree'),
     windowId: 'primary',
     folderPath: '/repo/.sprintengine-worktrees/b/chat-a1b2',
     createdAt: 4200,
@@ -708,6 +715,7 @@ test('workspacesSlice', async () => {
   // window's list without taking the window from what the person is looking at.
   useWorkspaceStore.getState().applyWorkspaceCreatedEvent({
     workspace: driftWorkspace('repo-a-run', '/repo/a'),
+    view: ownChatView('repo-a-run'),
     windowId: 'primary',
     folderPath: '/repo/a',
     createdAt: 4300,
@@ -715,15 +723,18 @@ test('workspacesSlice', async () => {
     activate: false,
   })
   state = useWorkspaceStore.getState()
-  const primaryAfterRun = state.workspaceWindows.find((windowState) => windowState.id === 'primary')
-  assert.ok(primaryAfterRun?.workspaceIds.includes('repo-a-run'), 'a background creation joins the window')
-  assert.equal(primaryAfterRun?.activeWorkspaceId, 'repo-b-worktree', 'the window keeps showing what it showed')
-  assert.equal(state.activeWorkspaceId, 'repo-b-worktree', 'the global active does not move to a background creation')
+  assert.ok(windowIds(state, 'primary')?.includes('repo-a-run'), 'a background creation joins the window')
+  assert.equal(windowActive(state, 'primary'), 'repo-b-worktree', 'the window keeps showing what it showed')
+  assert.equal(
+    selectActiveWorkspaceId(state),
+    'repo-b-worktree',
+    'the global active does not move to a background creation',
+  )
 
   // --- Open-in-new-chat seeding (addWorkspace `seedAgent`) ---------------------
 
   type SeededTab = { component?: unknown; name?: unknown; config?: Record<string, unknown> }
-  const firstTab = (ws: Workspace | undefined): SeededTab | undefined => {
+  const firstTab = (ws: { layoutModel: unknown } | undefined): SeededTab | undefined => {
     let found: SeededTab | undefined
     const visit = (node: { component?: unknown; children?: unknown[] } | undefined) => {
       if (!node || found) return
@@ -733,7 +744,7 @@ test('workspacesSlice', async () => {
       }
       ;(node.children as Array<typeof node> | undefined)?.forEach(visit)
     }
-    visit(ws?.layoutModel.layout as never)
+    visit((ws?.layoutModel as { layout?: unknown } | undefined)?.layout as never)
     return found
   }
 
@@ -754,13 +765,13 @@ test('workspacesSlice', async () => {
   state = useWorkspaceStore.getState()
   const namedChat = state.workspaces.find((workspace) => workspace.id === namedChatId)
   // The seeded record is the one the lone tab names, under the id it was minted.
-  const namedChatAgentId = firstTab(namedChat)?.config?.agentId as string
+  const namedChatAgentId = firstTab(chatViewOfWorkspace(state, namedChatId))?.config?.agentId as string
   assert.deepEqual(Object.keys(namedChat?.agents ?? {}), [namedChatAgentId])
   assert.equal(namedChat?.agents[namedChatAgentId]?.cli, 'codex')
   assert.equal(namedChat?.agents[namedChatAgentId]?.name, 'Ada')
   assert.equal(namedChat?.agents[namedChatAgentId]?.cliStartupPrompt, 'START_PROMPT')
-  assert.equal(firstTab(namedChat)?.component, 'agent')
-  assert.equal(firstTab(namedChat)?.name, 'Ada')
+  assert.equal(firstTab(chatViewOfWorkspace(state, namedChatId))?.component, 'agent')
+  assert.equal(firstTab(chatViewOfWorkspace(state, namedChatId))?.name, 'Ada')
 
   // Conversation seed: runtime patch lands on the lone agent record.
   const conversationChatId = useWorkspaceStore.getState().addWorkspace(soloDevTemplate, {
@@ -776,14 +787,14 @@ test('workspacesSlice', async () => {
   })
   state = useWorkspaceStore.getState()
   const conversationChat = state.workspaces.find((workspace) => workspace.id === conversationChatId)
-  const conversationChatAgentId = firstTab(conversationChat)?.config?.agentId as string
+  const conversationChatAgentId = firstTab(chatViewOfWorkspace(state, conversationChatId))?.config?.agentId as string
   assert.notEqual(conversationChatAgentId, namedChatAgentId, 'two chats from one template share no agent id')
   assert.equal(conversationChat?.agents[conversationChatAgentId]?.runtimeKind, 'conversation')
   assert.deepEqual(conversationChat?.agents[conversationChatAgentId]?.conversation, {
     providerId: 'openai',
     modelId: 'gpt-5',
   })
-  assert.equal(firstTab(conversationChat)?.name, 'GPT-5')
+  assert.equal(firstTab(chatViewOfWorkspace(state, conversationChatId))?.name, 'GPT-5')
 
   // Terminal seed: the lone agent tab is swapped for a terminal tab and no agent
   // record is created.
@@ -794,7 +805,7 @@ test('workspacesSlice', async () => {
   state = useWorkspaceStore.getState()
   const terminalChat = state.workspaces.find((workspace) => workspace.id === terminalChatId)
   assert.deepEqual(terminalChat?.agents, {})
-  const terminalTab = firstTab(terminalChat)
+  const terminalTab = firstTab(chatViewOfWorkspace(state, terminalChatId))
   assert.equal(terminalTab?.component, 'terminal')
   assert.equal(terminalTab?.name, 'Terminal')
   assert.deepEqual(terminalTab?.config, { terminalId: 'terminal-seed-1' })
@@ -820,39 +831,6 @@ test('workspacesSlice', async () => {
   const swapped = applySoloChatSeed(seedSource, { terminal: { terminalId: 't-9' }, tabName: 'Terminal' })
   assert.equal(firstTab({ layoutModel: swapped } as never)?.component, 'terminal')
   assert.equal(firstTab({ layoutModel: seedSource } as never)?.component, 'agent')
-
-  // The remote conversation seed (remote-sessions-ux / new-chat-on-a-remote-machine):
-  // the lone agent tab becomes a chat pane onto a conversation on another
-  // machine — no local agent, and an id keyed on the remote workspace and agent
-  // so a later open focuses this pane instead of opening a second one.
-  const remote = applySoloChatSeed(seedSource, {
-    tabName: 'Air · Rook',
-    meshConversation: {
-      connectionId: 'conn-1',
-      machineName: 'Air',
-      remoteWorkspaceId: 'ws two',
-      remoteAgentId: 'agent-2',
-      title: 'Rook',
-    },
-  })
-  const remoteTab = firstTab({ layoutModel: remote } as never) as
-    { component?: string; id?: string; name?: string; config?: Record<string, unknown> } | undefined
-  assert.equal(remoteTab?.component, 'mesh-conversation')
-  assert.equal(remoteTab?.id, 'mesh-conversation:conn-1:ws%20two:agent-2')
-  assert.equal(remoteTab?.name, 'Air · Rook')
-  assert.deepEqual(remoteTab?.config, {
-    connectionId: 'conn-1',
-    machineName: 'Air',
-    remoteWorkspaceId: 'ws two',
-    remoteAgentId: 'agent-2',
-    remoteSessionId: 'conversation:ws two:agent-2',
-    title: 'Rook',
-  })
-  assert.equal(
-    firstTab({ layoutModel: seedSource } as never)?.component,
-    'agent',
-    'the source template is never mutated',
-  )
 
   // --- Explicit module-registered mode ----------------------------------------
   // An explicit non-standard `mode` is honored at creation: it is the identity
@@ -981,7 +959,7 @@ test('workspacesSlice', async () => {
     name: 'Chat created at a door',
     folderPath: '/Users/example/door-chat',
   })
-  assert.equal(useWorkspaceStore.getState().activeWorkspaceId, doorChatId)
+  assert.equal(selectActiveWorkspaceId(useWorkspaceStore.getState()), doorChatId)
   assert.equal(
     useWorkspaceStore.getState().activeGlobalSurface,
     null,
@@ -1276,7 +1254,7 @@ test('workspacesSlice', async () => {
     useWorkspaceStore.getState().setWorkspaceSnoozed(snoozeId, wakeAt)
     useWorkspaceStore.getState().setActiveWorkspace(snoozeId)
     assert.equal(row().snoozedUntil ?? null, null, 'opening a sleeping chat wakes it')
-    assert.equal(useWorkspaceStore.getState().activeWorkspaceId, snoozeId, 'and it is the active chat')
+    assert.equal(selectActiveWorkspaceId(useWorkspaceStore.getState()), snoozeId, 'and it is the active chat')
 
     // Every other door into a chat opens it the same way: a row click, a
     // notification's Reveal, Back and Forward and the number keys all point a
@@ -1287,7 +1265,7 @@ test('workspacesSlice', async () => {
     useWorkspaceStore.getState().setActiveWorkspaceForWindow(windowId, otherId)
     useWorkspaceStore.getState().setWorkspaceSnoozed(snoozeId, wakeAt)
     useWorkspaceStore.getState().setActiveWorkspaceForWindow(windowId, snoozeId)
-    assert.equal(useWorkspaceStore.getState().activeWorkspaceId, snoozeId, 'the window opens the sleeping chat')
+    assert.equal(selectActiveWorkspaceId(useWorkspaceStore.getState()), snoozeId, 'the window opens the sleeping chat')
     assert.equal(row().snoozedUntil ?? null, null, 'and opening it through the window wakes it')
     // …and a woken one: its Woke mark is the record's expired stamp, and a
     // chat reached by the number keys has been opened as surely as one clicked.

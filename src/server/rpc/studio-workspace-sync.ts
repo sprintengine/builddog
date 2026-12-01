@@ -4,7 +4,7 @@ import type {
   StudioWorkspaceSyncMethod,
   StudioWorkspaceSyncMethodMap,
 } from '../../../packages/studio-protocol/src/public'
-import type { StudioRequestContext } from './studio-rpc-types'
+import type { StudioPathPurpose, StudioRequestContext } from './studio-rpc-types'
 import type { StudioWorkspaceSync } from '../workspaces/studio-workspace-sync'
 
 // The router's answers to the desktop's own windows' registry methods, once it
@@ -38,8 +38,8 @@ export type StudioWorkspaceSyncHandlerOptions<A extends Asking = Asking> = {
     commandId: string,
     work: () => Promise<Answer<R>>,
   ): Promise<Answer<R> | { ok: false; error: { code: 'unavailable'; message: string } }>
-  /** Whether the asker may name this folder: any, for an owner's own connection; otherwise one Studio knows. */
-  mayName(folder: string, asking: A): Promise<boolean>
+  /** Whether the asker may name this folder to read or write there: any, for an owner's own connection; otherwise one Studio knows for it. */
+  mayName(folder: string, asking: A, purpose: StudioPathPurpose): Promise<boolean>
 }
 
 const UNKNOWN_FOLDER = 'A browser on the tailnet starts a chat only in a folder BuildDog already has.'
@@ -71,13 +71,13 @@ export function createStudioWorkspaceSyncHandlers<A extends Asking>(
       sync ? ok({ events: sync.eventsAfter(sequence) }) : unserved('workspaceSync.eventsAfter'),
     'workspaceSync.dispatch': ({ commandId, windowId, command }, asking) =>
       write('workspaceSync.dispatch', asking, commandId, async () => {
+        // A workspace's folder is one its clients may change and start chats
+        // in: one Studio knows it may change, never Studio's own stores.
         const folder = createdFolder(command)
-        if (folder && asking.context.knownFoldersOnly && !(await options.mayName(folder, asking)))
+        if (folder && asking.context.knownFoldersOnly && !(await options.mayName(folder, asking, 'write')))
           return refused(UNKNOWN_FOLDER)
         return ok(await sync!.dispatch(command, windowId))
       }),
-    'workspaceSync.lifecycle': ({ commandId, request }, asking) =>
-      write('workspaceSync.lifecycle', asking, commandId, async () => ok(await sync!.lifecycle(request))),
     'workspaceSync.setSettledChatsSettings': ({ commandId, settings }, asking) =>
       write('workspaceSync.setSettledChatsSettings', asking, commandId, async () => {
         if (!asking.context.browser) sync!.setSettledChatsSettings(settings)

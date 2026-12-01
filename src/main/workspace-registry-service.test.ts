@@ -12,6 +12,7 @@ import { createWorkspaceSyncService } from './workspace-sync-service'
 import { parseWorkspaceRegistryFile } from '../shared/workspace-registry'
 import type { WorkspaceRegistryDiagnostic } from './workspace-registry-service'
 import type { AgentState } from '../shared/agent-state'
+import { ownChatKey, testChatViewAddressing } from '../shared/chat-views.test-helper'
 
 type Harness = ReturnType<typeof harness>
 
@@ -25,6 +26,7 @@ function harness() {
   })
   let ids = 0
   const registry = createWorkspaceRegistryService({
+    addressing: testChatViewAddressing(),
     store,
     now: () => (clock += 1),
     newWorkspaceId: () => `ws-${++ids}`,
@@ -68,12 +70,14 @@ test('a headless create is readable from the registry in the same tick', () => {
       true,
     )
     // Fully formed with zero windows: a window opening later can render it.
-    assert.ok(result.workspace.layoutModel, 'a headless create carries a real layout')
-    assert.notDeepEqual(result.workspace.layoutModel, {})
+    assert.ok(result.view.layoutModel, 'a headless create carries a real layout')
+    assert.notDeepEqual(result.view.layoutModel, {})
+    assert.equal('layoutModel' in result.workspace, false, 'the layout is the view’s, not the record’s')
+    assert.equal(result.view.key, ownChatKey(result.workspace.id), 'this Studio’s chat is kept at its address')
     assert.equal(result.workspace.folderPath, '/repo')
     assert.equal(result.workspace.mode, 'standard')
     assert.equal(result.windowId, 'primary', 'membership is main’s, not a window’s to claim later')
-    assert.equal(h.sync.getSnapshot().state.workspaceWindows[0]?.workspaceIds.includes(result.workspace.id), true)
+    assert.equal(h.sync.getSnapshot().state.workspaceWindows[0]?.chats.includes(result.view.key), true)
   } finally {
     h.cleanup()
   }
@@ -84,10 +88,8 @@ test('a headless create gives each template agent an id of its own, and its tab 
   try {
     // Two workspaces from one template: the template's `agent-1` … `agent-9`
     // are placeholders, so neither workspace's tabs name an id the other's do.
-    const first = create(h, { templateId: 'command-center' }).workspace
-    const second = create(h, { templateId: 'command-center' }).workspace
-    const firstIds = layoutAgentIds(first.layoutModel)
-    const secondIds = layoutAgentIds(second.layoutModel)
+    const firstIds = layoutAgentIds(create(h, { templateId: 'command-center' }).view.layoutModel)
+    const secondIds = layoutAgentIds(create(h, { templateId: 'command-center' }).view.layoutModel)
     assert.equal(firstIds.length, 9)
     assert.equal(new Set([...firstIds, ...secondIds]).size, 18)
     for (const id of [...firstIds, ...secondIds]) assert.match(id, /^agent-[0-9a-z]{16}$/)
@@ -95,8 +97,9 @@ test('a headless create gives each template agent an id of its own, and its tab 
     // A record handed in under the template's id moves with its agent to the
     // tab's new id; one under an id the caller assigned is that agent already.
     const agent = { id: 'agent-1', name: 'Ada' } as AgentState
-    const rekeyed = create(h, { templateId: 'solo', agents: { 'agent-1': agent } }).workspace
-    const [soloId] = layoutAgentIds(rekeyed.layoutModel)
+    const rekeyedResult = create(h, { templateId: 'solo', agents: { 'agent-1': agent } })
+    const rekeyed = rekeyedResult.workspace
+    const [soloId] = layoutAgentIds(rekeyedResult.view.layoutModel)
     assert.deepEqual(Object.keys(rekeyed.agents), [soloId])
     assert.equal(rekeyed.agents[soloId!]?.id, soloId)
     assert.equal(rekeyed.agents[soloId!]?.name, 'Ada')
@@ -104,9 +107,9 @@ test('a headless create gives each template agent an id of its own, and its tab 
       templateId: 'solo',
       templateAgentIds: { 'agent-1': 'agent-claude-code-minted' },
       agents: { 'agent-claude-code-minted': { ...agent, id: 'agent-claude-code-minted' } },
-    }).workspace
-    assert.deepEqual(layoutAgentIds(assigned.layoutModel), ['agent-claude-code-minted'])
-    assert.deepEqual(Object.keys(assigned.agents), ['agent-claude-code-minted'])
+    })
+    assert.deepEqual(layoutAgentIds(assigned.view.layoutModel), ['agent-claude-code-minted'])
+    assert.deepEqual(Object.keys(assigned.workspace.agents), ['agent-claude-code-minted'])
   } finally {
     h.cleanup()
   }
@@ -167,7 +170,7 @@ test('a restart reloads a complete registry — no placeholders, every layout re
 
     // Second boot against the same userData dir, with no window at any point.
     const reloadedStore = createWorkspaceRegistryStore({ database: testDatabaseAt(h.dir) })
-    const reloaded = createWorkspaceRegistryService({ store: reloadedStore })
+    const reloaded = createWorkspaceRegistryService({ addressing: testChatViewAddressing(), store: reloadedStore })
     const records = reloaded.getRecords()
     assert.equal(records.length, 1)
     const record = records[0]!
@@ -175,7 +178,9 @@ test('a restart reloads a complete registry — no placeholders, every layout re
     assert.equal(record.folderPath, '/repo')
     assert.equal(record.mode, 'weather-deck', 'a module-registered mode survives the restart')
     assert.notEqual(record.templateId, 'workspace-sync-routing-placeholder')
-    assert.notDeepEqual(record.layoutModel, { global: {}, borders: [], layout: { type: 'row', children: [] } })
+    const view = reloaded.getState().chatViews.find((candidate) => candidate.chatId === record.id)
+    assert.ok(view, 'its view comes back with it')
+    assert.notDeepEqual(view.layoutModel, { global: {}, borders: [], layout: { type: 'row', children: [] } })
     assert.equal(reloaded.needsHydration(), false, 'a loaded registry is authoritative; hydration is over')
   } finally {
     h.cleanup()
@@ -197,7 +202,11 @@ test('a failed write warns and leaves in-memory state usable', async () => {
     },
     logDiagnostic: (diagnostic) => diagnostics.push(diagnostic),
   })
-  const registry = createWorkspaceRegistryService({ store, newWorkspaceId: () => 'ws-1' })
+  const registry = createWorkspaceRegistryService({
+    addressing: testChatViewAddressing(),
+    store,
+    newWorkspaceId: () => 'ws-1',
+  })
   const sync = createWorkspaceSyncService({ registry })
   const outcome = sync.createWorkspace({ name: 'Still works' }, 'ui')
   assert.ok(outcome.ok)
@@ -215,9 +224,25 @@ test('hydration seeds once from a window and then no-ops', () => {
   const h = harness()
   try {
     assert.equal(h.registry.needsHydration(), true, 'a fresh install has nothing to mirror yet')
+    const made = create(h, { name: 'discarded' })
+    const legacyLayout = made.view.layoutModel
+    // The frozen legacy key: records with their layout, windows listing record ids.
     const payload = {
-      workspaces: [{ ...create(h, { name: 'discarded' }).workspace, id: 'legacy-1', name: 'From localStorage' }],
+      workspaces: [{ ...made.workspace, id: 'legacy-1', name: 'From localStorage', layoutModel: legacyLayout }],
       activeWorkspaceId: 'legacy-1',
+      workspaceWindows: [
+        {
+          id: 'primary',
+          kind: 'primary',
+          workspaceIds: ['legacy-1'],
+          activeWorkspaceId: 'legacy-1',
+          bounds: null,
+          isMaximized: false,
+          displayId: null,
+          createdAt: 1,
+          lastFocusedAt: 1,
+        },
+      ],
       rawLocalStorage: JSON.stringify({ state: { workspaces: [{ id: 'legacy-1' }] } }),
     }
     // The create above already wrote, so hydration must refuse to overwrite it.
@@ -229,6 +254,16 @@ test('hydration seeds once from a window and then no-ops', () => {
       assert.equal(first.reason, 'seeded')
       assert.equal(first.seededWorkspaceCount, 1)
       assert.equal(fresh.registry.getRecord('legacy-1')?.name, 'From localStorage')
+      // Its layout became its chat's view, which its window holds and shows.
+      const seededState = fresh.registry.getState()
+      assert.equal('layoutModel' in fresh.registry.getRecord('legacy-1')!, false)
+      assert.deepEqual(
+        seededState.chatViews.map((view) => [view.key, view.layoutModel]),
+        [[ownChatKey('legacy-1'), legacyLayout]],
+      )
+      assert.deepEqual(seededState.workspaceWindows[0]?.chats, [ownChatKey('legacy-1')])
+      assert.equal(seededState.workspaceWindows[0]?.activeChat, ownChatKey('legacy-1'))
+      assert.equal(seededState.activeChat, ownChatKey('legacy-1'))
       // A second window racing the first is a no-op, not a merge.
       const second = fresh.registry.hydrate({ ...payload, workspaces: [] })
       assert.equal(second.reason, 'already_present')
@@ -346,6 +381,72 @@ test('hydration validates a window routing block from an old profile', () => {
   }
 })
 
+test('hydration keeps one view of two records of one chat: the one in the window focused last, in that window only', async () => {
+  const h = harness()
+  try {
+    const record = (id: string, label: string) => ({
+      id,
+      name: id,
+      mode: 'standard',
+      folderPath: null,
+      templateId: 'solo',
+      agents: {},
+      worktreeState: { containerPath: null, entries: {}, updatedAt: null },
+      createdAt: 1,
+      remoteOrigin: { connectionId: 'desk-b', machineName: 'build-box', workspaceId: 'chat-9' },
+      layoutModel: { global: { label }, borders: [], layout: { type: 'row', children: [] } },
+    })
+    const local = { ...record('local-1', 'local'), remoteOrigin: undefined }
+    const window = (id: string, workspaceIds: string[], active: string, lastFocusedAt: number) => ({
+      id,
+      kind: id === 'primary' ? 'primary' : 'detached',
+      workspaceIds,
+      activeWorkspaceId: active,
+      bounds: null,
+      isMaximized: false,
+      displayId: null,
+      createdAt: 0,
+      lastFocusedAt,
+    })
+    const result = h.registry.hydrate({
+      workspaces: [record('dup-primary', 'primary'), local, record('dup-detached', 'detached')],
+      primaryWorkspaceWindowId: 'primary',
+      activeWorkspaceId: 'dup-primary',
+      workspaceWindows: [
+        window('primary', ['dup-primary', 'local-1'], 'dup-primary', 10),
+        window('w2', ['dup-detached'], 'dup-detached', 20),
+      ],
+      rawLocalStorage: JSON.stringify({ state: { workspaces: [{ id: 'dup-primary' }] } }),
+    })
+    assert.equal(result.reason, 'seeded')
+    const key = 'waiting:tailnet:desk-b|chat-9'
+    const state = h.registry.getState()
+    assert.deepEqual(
+      state.chatViews.map((view) => [view.key, (view.layoutModel.global as { label?: string }).label]),
+      [
+        [key, 'detached'],
+        [ownChatKey('local-1'), 'local'],
+      ],
+    )
+    assert.deepEqual(
+      state.workspaceWindows.map((each) => [each.id, each.chats, each.activeChat]),
+      [
+        ['primary', [ownChatKey('local-1')], ownChatKey('local-1')],
+        ['w2', [key], key],
+      ],
+    )
+    await h.store.flush()
+    const saved = h.readFile()!.file
+    assert.deepEqual(
+      saved.workspaceWindows.map((each) => each.chats),
+      [[ownChatKey('local-1')], [key]],
+      'what is written lists each view in one window',
+    )
+  } finally {
+    h.cleanup()
+  }
+})
+
 test('a corrupt registry file is refused rather than presented as an empty list', () => {
   const dir = mkdtempSync(join(tmpdir(), 'sprintengine-workspace-registry-corrupt-'))
   try {
@@ -360,6 +461,7 @@ test('a corrupt registry file is refused rather than presented as an empty list'
     connection.close()
     const diagnostics: WorkspaceRegistryDiagnostic[] = []
     const registry = createWorkspaceRegistryService({
+      addressing: testChatViewAddressing(),
       store: createWorkspaceRegistryStore({ database: testDatabaseAt(dir) }),
       logDiagnostic: (diagnostic) => diagnostics.push(diagnostic),
     })
@@ -385,13 +487,13 @@ test('a retired-mode row is dropped on load and cannot be proposed back', async 
     // left it the active one.
     const raw = savedRegistry(h.dir) as unknown as {
       workspaces: { id: string; mode: string }[]
-      activeWorkspaceId: string | null
-      workspaceWindows: { workspaceIds: string[]; activeWorkspaceId: string | null }[]
+      activeChat: string | null
+      workspaceWindows: { chats: string[]; activeChat: string | null }[]
     }
     raw.workspaces.find((record) => record.id === retired.workspace.id)!.mode = 'sprintengine'
-    raw.activeWorkspaceId = retired.workspace.id
-    raw.workspaceWindows[0]!.activeWorkspaceId = retired.workspace.id
-    assert.equal(raw.workspaceWindows[0]!.workspaceIds.includes(retired.workspace.id), true)
+    raw.activeChat = retired.view.key
+    raw.workspaceWindows[0]!.activeChat = retired.view.key
+    assert.equal(raw.workspaceWindows[0]!.chats.includes(retired.view.key), true)
     seedRegistry(h.dir, raw)
 
     const diagnostics: WorkspaceRegistryDiagnostic[] = []
@@ -400,6 +502,7 @@ test('a retired-mode row is dropped on load and cannot be proposed back', async 
       logDiagnostic: (diagnostic) => diagnostics.push(diagnostic),
     })
     const registry = createWorkspaceRegistryService({
+      addressing: testChatViewAddressing(),
       store,
       logDiagnostic: (diagnostic) => diagnostics.push(diagnostic),
     })
@@ -416,9 +519,14 @@ test('a retired-mode row is dropped on load and cannot be proposed back', async 
       snapshot.workspaces.map((record) => record.id),
       [kept.workspace.id],
     )
-    assert.equal(snapshot.workspaceWindows[0]!.workspaceIds.includes(retired.workspace.id), false)
-    assert.equal(snapshot.workspaceWindows[0]!.activeWorkspaceId, null)
-    assert.equal(snapshot.activeWorkspaceId, null)
+    assert.equal(snapshot.workspaceWindows[0]!.chats.includes(retired.view.key), false)
+    assert.equal(snapshot.workspaceWindows[0]!.activeChat, null)
+    assert.equal(snapshot.activeChat, null)
+    assert.equal(
+      snapshot.chatViews.some((view) => view.key === retired.view.key),
+      false,
+      'its view goes with it',
+    )
     assert.equal(diagnostics.length, 0, 'a retired row is filtered quietly, not reported as a malformed record')
 
     // A window that still holds the row cannot propose it back…

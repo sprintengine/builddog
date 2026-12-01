@@ -1,7 +1,7 @@
 import { primaryPullRequest, type BranchPullRequest } from '../../../../shared/git/pull-request'
-import type { Workspace } from '../../../../shared/workspace'
-import { workspaceProjectRoot } from '../../utils/workspaceWorktree'
-import { folderDisplayName, remoteGroupDisplayName } from '../workspace/sidebar/folderGroups'
+import { WINDOW_STUDIO_ROUTE } from '../../studio/environmentStudio'
+import { remoteProjectName } from '../workspace/sidebar/folderGroups'
+import type { RemoteConversation } from '../workspace/remoteBand/remoteSessionsModel'
 
 // What a chat row in the palette can be found by beyond its title and folder:
 // the pull requests the chat holds and the branch it works on. Someone coming
@@ -26,16 +26,6 @@ export function pullRequestSearchTerms(pullRequest: BranchPullRequest): string[]
   if (pullRequest.title) terms.push(pullRequest.title)
   if (pullRequest.headRefName) terms.push(pullRequest.headRefName)
   return terms
-}
-
-/**
- * The branch a chat is on that holds without a running process: the worktree
- * the app cut for it, or the checkout a remote create chose. A chat on the
- * project's own checkout has no branch of its own — the checkout's current
- * branch is a fact about the folder, not the chat — so it has none here.
- */
-export function chatBranch(workspace: Pick<Workspace, 'worktree' | 'remoteOrigin'>): string | null {
-  return workspace.worktree?.branch?.trim() || workspace.remoteOrigin?.checkout?.branch?.trim() || null
 }
 
 /** The extra match text for a chat row: its pull requests' terms and its branch. */
@@ -137,15 +127,38 @@ export function chatMatchReason(
   return null
 }
 
+/** What the palette draws and finds a chat by, read off its row where it is. */
+export type EnvironmentChatFacts = {
+  /**
+   * Its project, as its sidebar header names it: the project there, else its
+   * machine. Null for this computer's chat with no folder, which belongs to
+   * no project and says nothing by repeating so.
+   */
+  project: string | null
+  /** Its folder on that machine's disk. */
+  folderPath: string | null
+  /** The branch it works on: its worktree's, else its agents'. */
+  branch: string | null
+  pullRequests: BranchPullRequest[]
+}
+
 /**
- * The project a chat belongs to, named the way the sidebar's header names it:
- * the folder's own name, and for a worktree the project it was cut from — not
- * `pool-08`, which is a slot, not a place. A chat on another machine is named
- * by its folder there. Null for a chat with no folder, which belongs to no
- * project and says nothing by repeating so.
+ * A chat, as its environment lists it (`environmentChatsNow`), this
+ * computer's included: the same project its sidebar row is filed under (for
+ * a worktree the project it was cut from, not `pool-08`), its folder there,
+ * the branch it works on and the pull requests its agents hold.
  */
-export function chatProjectName(workspace: Workspace): string | null {
-  if (workspace.remoteOrigin || workspace.environment) return remoteGroupDisplayName(workspace)
-  const root = workspaceProjectRoot(workspace) ?? workspace.folderPath
-  return root?.trim() ? folderDisplayName(root) : null
+export function environmentChatFacts(
+  row: Pick<RemoteConversation, 'route' | 'machineName' | 'workspaceRoot' | 'projectFolder' | 'branch' | 'agents'>,
+): EnvironmentChatFacts {
+  const root = row.projectFolder ?? row.workspaceRoot
+  return {
+    project: row.route === WINDOW_STUDIO_ROUTE && !root?.trim() ? null : remoteProjectName(root, row.machineName),
+    folderPath: row.workspaceRoot,
+    branch: row.branch?.trim() || row.agents.map((agent) => agent.branch?.trim()).find(Boolean) || null,
+    pullRequests: mergeChatPullRequests(
+      undefined,
+      row.agents.map((agent) => agent.pullRequests),
+    ),
+  }
 }

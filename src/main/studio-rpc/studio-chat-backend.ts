@@ -41,9 +41,12 @@ export type StudioChatBackendDeps = {
   conversation: ConversationService
   /**
    * The folders a chat can be about, for the router's known-folder check:
-   * workspaces' folders, and the app's stores of sent pictures and plans.
+   * workspaces' folders and their projects, and the app's stores of sent
+   * pictures and plans.
    */
   readableRoots(): string[] | Promise<string[]>
+  /** The folders a client may change, or start an agent in: the workspaces' and their projects', never the stores. */
+  writableRoots(): string[] | Promise<string[]>
   /** What the runtime holds of a session's command id: a receipt, none, or no such session. */
   commandReceipt(sessionId: string, commandId: string): Promise<ConversationCommandReceiptState>
   /** The (CLI, folder) list main holds, probing when it is missing or old. */
@@ -232,7 +235,8 @@ export function createStudioChatBackend(deps: StudioChatBackendDeps): StudioChat
         return failed(error)
       }
     },
-    isKnownFolder: async (path) => (await confineToRoots(path, await deps.readableRoots())).ok,
+    isKnownFolder: async (path, purpose) =>
+      (await confineToRoots(path, purpose === 'write' ? await deps.writableRoots() : await deps.readableRoots())).ok,
     async listSessions(input) {
       try {
         return handlers.listSessions(input)

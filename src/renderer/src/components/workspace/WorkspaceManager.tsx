@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { createEnvironmentChat } from '../../studio/environmentDiscovery'
-import { pairedConnectionOf } from '../../studio/environmentStudio'
-import { openEnvironmentChatWhenListed } from './environmentChatOpening'
+import { WINDOW_STUDIO_ROUTE } from '../../studio/environmentStudio'
+import type { ChatLink } from '../../../../shared/deep-link'
 import { StudioServerBanner } from '../studioServer/StudioServerBanner'
 import { hostIdForFolder, isWslHostId, LOCAL_HOST_ID, type ExecutionHostId } from '../../../../shared/execution-host'
 import { isProjectlessChatsRoot, PROJECTLESS_CHATS_LABEL } from '../../../../shared/projectless-chats'
@@ -21,7 +21,18 @@ import { Modal } from '../ui/Modal'
 import { SuspenseFallback } from '../ui/SuspenseFallback'
 import { useNotificationStore } from '../../store/notificationStore'
 import { generatedWorkspaceTitleRequester } from '../../store/generatedWorkspaceTitle'
-import { useWorkspaceStore, workspaceRegistryReady } from '../../store/workspaceStore'
+import { holdWindowOpenWhile, useWorkspaceStore, workspaceRegistryReady } from '../../store/workspaceStore'
+import { chatViewToOpen } from '../../../../shared/workspace-sync'
+import {
+  activeWorkspaceIdOfWindow,
+  chatViewOfWorkspace,
+  layerIdOfChat,
+  layerIdOfChatView,
+  memoizedWorkspaceIdsOfWindow,
+  windowAddressing,
+  workspaceIdsOfWindow,
+  windowOfWorkspace,
+} from '../../store/windowChatViews'
 import type { SoloChatSeed } from '../../store/slices/workspacesSlice'
 import { normalizeAgentRuntime } from '../../store/slices/agentsSlice'
 import { DEFAULT_AGENT_SPAWN_PERMISSION_PRESET, normalizeSelectedCli } from '../../store/slices/settingsSlice'
@@ -75,9 +86,9 @@ import type {
   AppNotification,
   Workspace,
   WorkspaceId,
+  WorkspaceMode,
   WorkspaceWindowId,
   WorkspaceWorktree,
-  WorkspaceEnvironmentRef,
 } from '../../../../shared/workspace'
 import { useCliModelManifest } from '../../store/cliModelManifestStore'
 import { agentWorktreePaths, workspaceProjectRoot, worktreeIdFromPath } from '../../utils/workspaceWorktree'
@@ -116,6 +127,7 @@ import {
   getModel,
   removeAgentTab,
   removeNewAgentTab,
+  revealAgentTabOnMount,
   toggleEditorTab,
   visibleTerminalTabInLayout,
 } from '../../utils/modelRegistry'
@@ -144,6 +156,8 @@ import { isHiddenFromRail } from '../../utils/workspaceVisibility'
 import { revealAgentTerminalTab } from '../../utils/agentTabReveal'
 import { setWorkspaceChatOpener } from '../../modules/chat-opener'
 import { composerDraftStore } from '../panels/agentChat/draftStore'
+import { followChatMemoryRekey, layerChatAddress } from '../panels/agentChat/chatMemory'
+import { followChatViewPlacement } from '../../store/chatViewPlacement'
 import { answerDiffToChat } from '../panels/agentChat/composerHandoff'
 import { setBuildExtensionOpener } from '../extensions/buildExtensionHost'
 import { extensionBriefMarkdown } from '../../../../shared/extension-scaffold'
@@ -151,11 +165,19 @@ import { createWorkspaceChatOpener } from './manager/workspaceChatOpener'
 import { confirmNewChatWith, type NewChatExtension } from './manager/newChatConfirm'
 import { obtainNewChatWorktree, prepareNewChatWorktree, takeReadyNewChatWorktree } from '../../utils/newChatWorktree'
 import type { AgentState } from '../../../../shared/agent-state'
-import { openChatLink } from './manager/chatLinkOpener'
-import { remoteChatLinkTargets, remoteChatOnConnection } from './remoteBand/remoteChatLinks'
-import { environmentIdsOf, environmentRouteOfMeshConnection } from '../../../../shared/environment-keys'
+import { chatHereOfRows, openChatLink } from './manager/chatLinkOpener'
+import {
+  chatsAtAddress,
+  environmentChatsNow,
+  heldChatOpenSpec,
+  windowChatsRead,
+} from './remoteBand/environmentChatsNow'
+import { machineNameOfRoute } from '../panels/agentChat/paneChat'
+import { wakeOnOpening } from './remoteBand/environmentChatWake'
+import { openChatInNewWindow } from './manager/chatInNewWindow'
+import { useListedChatTitle, useWorkingLayerIds } from './remoteBand/listedChatAgents'
+import { environmentIdsOf } from '../../../../shared/environment-keys'
 import { currentEnvironments } from '../../hooks/useEnvironments'
-import { registerRemoteChatOpener } from './remoteBand/remoteChatSearch'
 import { setAppCommandRunner } from '../../commands/appCommandRunner'
 import { runCommandForWorker, runReplaceable } from '../../modules/extension-replacements'
 import {
@@ -176,14 +198,18 @@ import { SidebarRevealFrame, SidebarRevealZones, useFineHover, useSidebarHoverRe
 import { useStableCallback } from '../../hooks/useStableCallback'
 import { useNarrowViewport } from '../../hooks/useNarrowViewport'
 import {
-  remoteWorkspaceName,
+  remoteConversationTitle,
   type RemoteSessionOpenSpec,
   type RemoteWindowPlace,
 } from './remoteBand/remoteSessionsModel'
 import { useSurfaceView } from './surfaceView'
 import type { NewAgentPanelMode, RemoteNewChatLaunch } from './agentComposer/NewAgentPanel'
 import { useScheduledAgents } from '../../store/scheduledAgentsStore'
-import { remoteScheduledAgentNow, useRemoteScheduledAgent } from './sidebar/useRemoteScheduledAgents'
+import {
+  remoteScheduledAgentNow,
+  useRemoteScheduledAgent,
+  type ScheduledAgentRef,
+} from './sidebar/useRemoteScheduledAgents'
 import { formatRunTimes } from './agentComposer/schedule/scheduleEditor'
 import { scheduledAgentScheduleWords, type ScheduledAgentView } from '../../../../shared/scheduled-agents'
 import { scheduledAgentRuns } from '../../utils/scheduledAgentRuns'
@@ -245,6 +271,7 @@ import {
   getWorkspaceActivity,
   newChatInheritedScope,
   newChatInheritedRemoteProject,
+  activeLayerOf,
   newChatProjectOptionsOf,
   showsNoWorkspaceState,
   type WorkspaceActivity,
@@ -270,6 +297,7 @@ import {
   WORKSPACE_LAYOUT_IDLE_UNLOAD_MS,
   WORKSPACE_LAYOUT_RETAINED_INACTIVE_LIMIT,
   WORKSPACE_LAYOUT_WARM_HIDDEN_LIMIT,
+  layerRetentionInputs,
   workspaceLayers,
   type WorkspaceLayoutRetentionReason,
 } from './workspaceLayoutRetention'
@@ -297,6 +325,7 @@ import {
 // deferred chunk.
 import { paletteScopeForCommand, type PaletteScope } from '../commandPaletteSearch'
 import { subscribePaletteOpenRequest, type PaletteAgentTarget } from '../palette/paletteOpenRequest'
+import { subscribeEnvironmentChatOpenRequest } from './remoteBand/environmentChatOpenRequest'
 import { isGlobalShortcutSuppressedTarget, isTerminalKeyTarget } from '../../utils/keyboard'
 import { controlTabContextItemOf, controlTabContextOf, cycleFocusedControlTabScope } from '../../utils/controlTab'
 import { useExtensionsDrawerRows } from './extensionsDrawerRows'
@@ -440,7 +469,7 @@ const BOOT_COMPOSER_WAIT_MS = 10_000
 
 /** Reads, when called, whether a workspace's pane is open. */
 function paneOpenOf(workspaceId: string): () => boolean {
-  return () => Boolean(useWorkspaceStore.getState().workspaces.find((w) => w.id === workspaceId)?.paneState?.open)
+  return () => Boolean(chatViewOfWorkspace(useWorkspaceStore.getState(), workspaceId)?.paneState?.open)
 }
 
 // Display name for a New Chat project scope: the folder's last path segment.
@@ -490,15 +519,14 @@ export default function WorkspaceManager() {
   useFollowWindowEnvironments()
   const dialog = useConfirmDialog()
   // The row menu's Delete chat… on a settled chat, the same flow Settings ▸ Settled chats runs.
-  const { deleteChats: deleteSettledChats, deleteThere: deleteSettledChatThere } = useDeleteSettledChats()
+  const { deleteChats: deleteSettledChats } = useDeleteSettledChats()
   const sidebarDeleteSettledChat = useCallback(
-    (workspaceId: string) => void deleteSettledChats([workspaceId]),
+    (workspaceId: string) => {
+      const workspace = useWorkspaceStore.getState().workspaces.find((candidate) => candidate.id === workspaceId)
+      const title = workspace ? remoteConversationTitle(workspace) : 'this chat'
+      void deleteSettledChats([{ key: workspaceId, chatId: workspaceId, title, environment: null }])
+    },
     [deleteSettledChats],
-  )
-  // …and on a paired machine's settled chat, where that machine deletes its chats from here.
-  const sidebarDeleteSettledChatThere = useCallback(
-    (workspaceId: string) => void deleteSettledChatThere(workspaceId),
-    [deleteSettledChatThere],
   )
   const workspaceWindowId = useMemo(() => getWorkspaceWindowIdFromLocation(), [])
   // Dock-back from the external editor window: the window owning that workspace's
@@ -526,8 +554,8 @@ export default function WorkspaceManager() {
         // Windows that do not hold this workspace no-op, exactly as the docked
         // file does. An unregistered window list (the single-window default)
         // holds everything.
-        const held = state.workspaceWindows.find((entry) => entry.id === workspaceWindowId)?.workspaceIds
-        if (held && !held.includes(workspaceId)) return
+        const holder = state.workspaceWindows.find((entry) => entry.id === workspaceWindowId)
+        if (holder && !workspaceIdsOfWindow(state, holder).includes(workspaceId)) return
         const opened = openDiffTab(workspaceId, {
           // The window's changelist filter comes home with it (agent changelists).
           diff: { repoRoot, focusPath, focusKind, ...(changelistId ? { changelistId } : {}) },
@@ -592,6 +620,7 @@ export default function WorkspaceManager() {
   const updateWorkspaceWindowPlacement = useWorkspaceStore((s) => s.updateWorkspaceWindowPlacement)
   const closeWorkspaceWindow = useWorkspaceStore((s) => s.closeWorkspaceWindow)
   const moveWorkspaceToWindow = useWorkspaceStore((s) => s.moveWorkspaceToWindow)
+  const openWorkspaceInWindow = useWorkspaceStore((s) => s.openWorkspaceInWindow)
   const addWorkspace = useWorkspaceStore((s) => s.addWorkspace)
   const sidebarCollapsed = useWorkspaceStore((s) => s.sidebarCollapsed)
   const setSidebarCollapsed = useWorkspaceStore((s) => s.setSidebarCollapsed)
@@ -702,10 +731,41 @@ export default function WorkspaceManager() {
   const togglePaneMenu = useWorkspaceStore((s) => s.togglePaneMenu)
   const showPaneMenu = useWorkspaceStore((s) => s.showPaneMenu)
   const togglePaneKind = useWorkspaceStore((s) => s.togglePaneKind)
-  const visibleWorkspaceIdSet = useMemo(
-    () => new Set(currentWorkspaceWindow?.workspaceIds ?? workspaces.map((workspace) => workspace.id)),
-    [currentWorkspaceWindow, workspaces],
+  // The records behind the views this window holds, and behind its active
+  // view: read by key off the store (`windowChatViews.ts`), compared by value so
+  // a layout write elsewhere re-renders nothing here.
+  const windowWorkspaceIdsOf = useMemo(() => memoizedWorkspaceIdsOfWindow(), [])
+  const currentWindowWorkspaceIds = useWorkspaceStore(
+    useShallow((s) =>
+      windowWorkspaceIdsOf(
+        s,
+        s.workspaceWindows.find((candidate) => candidate.id === workspaceWindowId) ??
+          s.workspaceWindows.find((candidate) => candidate.id === primaryWorkspaceWindowId),
+      ),
+    ),
   )
+  const currentWindowActiveWorkspaceId = useWorkspaceStore((s) =>
+    activeWorkspaceIdOfWindow(
+      s,
+      s.workspaceWindows.find((candidate) => candidate.id === workspaceWindowId) ??
+        s.workspaceWindows.find((candidate) => candidate.id === primaryWorkspaceWindowId),
+    ),
+  )
+  const visibleWorkspaceIdSet = useMemo(
+    () => new Set(currentWindowWorkspaceIds ?? workspaces.map((workspace) => workspace.id)),
+    [currentWindowWorkspaceIds, workspaces],
+  )
+  // The layers whose view has a browser tab open: a live page is a held
+  // resource, so their layouts stay mounted (the retention effect below).
+  const browserTabWorkspaceIds = useWorkspaceStore(
+    useShallow((s) =>
+      s.chatViews.flatMap((view) =>
+        view.paneState?.tabs?.some((tab) => tab.kind === 'browser') ? (layerIdOfChatView(s, view) ?? []) : [],
+      ),
+    ),
+  )
+  // Another machine's chats this window holds that their machine lists as at work.
+  const workingLayerIds = useWorkingLayerIds()
   const visibleWorkspaces = useMemo(
     () => workspaces.filter((workspace) => visibleWorkspaceIdSet.has(workspace.id)),
     [visibleWorkspaceIdSet, workspaces],
@@ -722,16 +782,25 @@ export default function WorkspaceManager() {
     () => visibleWorkspaces.filter((workspace) => !isHiddenFromRail(workspace, moduleEnablement)),
     [visibleWorkspaces, moduleEnablement],
   )
+  // The layers of views no record here stands for: another machine's chats,
+  // opened by their address (`layerIdOfChatView`). Drawn as every chat is;
+  // they are not records, so the rail's own lists leave them out.
+  const viewOnlyLayerIds = useMemo(() => {
+    const records = new Set(visibleWorkspaces.map((workspace) => workspace.id))
+    return (currentWindowWorkspaceIds ?? []).filter((id) => !records.has(id))
+  }, [currentWindowWorkspaceIds, visibleWorkspaces])
+  // Every chat this window holds: its records' rail rows, and another machine's chats held by address.
+  const windowChatCount = railWorkspaces.length + viewOnlyLayerIds.length
   const windowActiveWorkspaceId =
-    currentWorkspaceWindow?.activeWorkspaceId && visibleWorkspaceIdSet.has(currentWorkspaceWindow.activeWorkspaceId)
+    currentWindowActiveWorkspaceId && visibleWorkspaceIdSet.has(currentWindowActiveWorkspaceId)
       ? // An explicitly-activated workspace is honored even when it is rail-hidden
         // (the T5 reveal path sets it) — so its terminals render with their whole
         // layout, header, and tabs.
         // Only the implicit fallback refuses to auto-activate a hidden workspace, so
         // a profile holding only hidden ones yields a null active id and the "no
         // workspaces" empty state instead of stranding the user on one.
-        currentWorkspaceWindow.activeWorkspaceId
-      : (railWorkspaces[0]?.id ?? null)
+        currentWindowActiveWorkspaceId
+      : (railWorkspaces[0]?.id ?? viewOnlyLayerIds[0] ?? null)
   const activeWorkspace = visibleWorkspaces.find((workspace) => workspace.id === windowActiveWorkspaceId) ?? null
   // An agent's editor.open / open_diff: this window opens it when the
   // workspace is the one it shows, and claims what waited for it otherwise.
@@ -745,7 +814,7 @@ export default function WorkspaceManager() {
   // `paneOwnsRightEdge` itself is derived below, once the New chat door's state
   // is known: the door hides the active workspace's pane.
   const activeWorkspacePaneOpen = useWorkspaceStore(
-    (s) => s.workspaces.find((w) => w.id === windowActiveWorkspaceId)?.paneState?.open ?? false,
+    (s) => chatViewOfWorkspace(s, windowActiveWorkspaceId)?.paneState?.open ?? false,
   )
   const paneMaximised = useWorkspaceStore((s) => s.workspacePaneMaximised)
   // (Was `activePaneOpen`, derived from `activeWorkspace`. Removed: the card's
@@ -880,7 +949,21 @@ export default function WorkspaceManager() {
   // is not what the chrome is describing any more. The New chat door counts —
   // and the tab strip's "+" does NOT, because that one lives inside a workspace
   // whose header is still true.
-  const workspaceActionsEnabled = activeWorkspace && !newChatPanelOpen
+  // The chat in front, record or not (another machine's chat held by address).
+  const activeLayer = useMemo(
+    () =>
+      activeLayerOf({
+        activeRecord: activeWorkspace,
+        activeLayerId: windowActiveWorkspaceId,
+        viewOnlyLayerIds,
+        newChatPanelOpen,
+      }),
+    [activeWorkspace, windowActiveWorkspaceId, viewOnlyLayerIds, newChatPanelOpen],
+  )
+  const workspaceActionsEnabled = activeLayer !== null
+  // The chat in front, by its address: New chat over a paired desktop's chat starts in its project there.
+  const activeChatRoute = useWorkspaceStore((s) => chatViewOfWorkspace(s, windowActiveWorkspaceId)?.route ?? null)
+  const activeChatId = useWorkspaceStore((s) => chatViewOfWorkspace(s, windowActiveWorkspaceId)?.chatId ?? null)
   const commandDispatcherRef = useRef(new RendererCommandDispatcher())
   // Per-window visit history backing mouse back/forward workspace navigation.
   // Transient shell state: a ref (not store state) because navigation must not
@@ -914,7 +997,7 @@ export default function WorkspaceManager() {
     // workspace-type registry) gets `panel:<moduleId>` — this is how module
     // commands gate on "my workspace is active" without a shell enum arm per
     // module.
-    const owningModule = getRendererHost().getWorkspaceTypeModule(activeWorkspace.mode)
+    const owningModule = getRendererHost().getWorkspaceTypeModule(activeLayer.mode)
     if (owningModule && selectModuleEnabled(moduleEnablement, owningModule)) {
       scopes.push(`panel:${owningModule}`)
     }
@@ -923,15 +1006,15 @@ export default function WorkspaceManager() {
     // registry-backed panel scope for the already-active workspace.
     // moduleEnablement: a live module toggle must drop its panel scope
     // without a reload.
-  }, [activeWorkspace?.mode, workspaceActionsEnabled, moduleRegistryGeneration, moduleEnablement])
+  }, [activeLayer, workspaceActionsEnabled, moduleRegistryGeneration, moduleEnablement])
   // The published context view module availability predicates evaluate
   // against — shared by the dispatcher and the palette so both agree.
   const moduleCommandContext = useMemo(
     (): ModuleCommandContext => ({
       activeWorkspaceId: workspaceActionsEnabled ? (windowActiveWorkspaceId ?? null) : null,
-      activeWorkspaceMode: workspaceActionsEnabled ? (activeWorkspace?.mode ?? null) : null,
+      activeWorkspaceMode: activeLayer?.mode ?? null,
     }),
-    [workspaceActionsEnabled, windowActiveWorkspaceId, activeWorkspace?.mode],
+    [workspaceActionsEnabled, windowActiveWorkspaceId, activeLayer?.mode],
   )
   // Runtime preconditions for registry commands, derived from the same active
   // scopes the dispatcher uses plus the panels' own availability predicates.
@@ -940,11 +1023,11 @@ export default function WorkspaceManager() {
   // `activeFile` is intentionally omitted: no command declares it yet, and
   // inventing a value here would be a fake precondition.
   const commandAvailability = useMemo((): CommandAvailabilityContext => {
-    const commandWorkspace = windowActiveWorkspaceId
-      ? (useWorkspaceStore.getState().workspaces.find((workspace) => workspace.id === windowActiveWorkspaceId) ?? null)
-      : null
+    const commandView = chatViewOfWorkspace(useWorkspaceStore.getState(), windowActiveWorkspaceId)
     const context: CommandAvailabilityContext = {}
     if (workspaceActionsEnabled) context.activeWorkspace = true
+    // What needs this computer's record of the chat (not another machine's chat held by address).
+    if (workspaceActionsEnabled && activeWorkspace) context.activeRecord = true
     // The performance diagnostics panel is an engineering tool, offered only in
     // dev or when SPRINTENGINE_DIAGNOSTICS=1 (matching the View-menu gate).
     if (window.api.isDevelopment || window.api.isDiagnosticsEnabled) context.diagnosticsEnabled = true
@@ -955,7 +1038,7 @@ export default function WorkspaceManager() {
     // The Git panel mounts only while its pane tab is the one showing (the
     // pane unmounts a hidden Git tab) and the git module is on — a disabled
     // module renders the unavailable surface, whose handlers cannot act.
-    const pane = commandWorkspace?.paneState
+    const pane = commandView?.paneState
     if (
       pane?.open &&
       selectModuleEnabled(moduleEnablement, 'git') &&
@@ -966,13 +1049,21 @@ export default function WorkspaceManager() {
     }
     if (
       terminalSessions.some(
-        (session) => session.kind === 'terminal' && session.workspaceId === commandWorkspace?.id && session.terminalId,
+        (session) =>
+          session.kind === 'terminal' && session.workspaceId === windowActiveWorkspaceId && session.terminalId,
       )
     ) {
       context.terminalActive = true
     }
     return context
-  }, [workspaceActionsEnabled, moduleEnablement, activeCommandScopes, windowActiveWorkspaceId, terminalSessions])
+  }, [
+    workspaceActionsEnabled,
+    activeWorkspace,
+    moduleEnablement,
+    activeCommandScopes,
+    windowActiveWorkspaceId,
+    terminalSessions,
+  ])
   // Resolution runs against EVERY workspace, not just this window's, so a session
   // hosted in another window resolves to its real workspace and is filtered out
   // below — only a session no workspace anywhere claims becomes detached. Detached
@@ -1011,7 +1102,7 @@ export default function WorkspaceManager() {
   // The layers drawn: the active one, the retained ones, and a chat starting
   // in the background; and which hidden ones stay warm (workspaceLayers).
   const { rendered: renderedWorkspaceIds, warm: warmHiddenWorkspaceIdSet } = workspaceLayers({
-    visibleWorkspaceIds: visibleWorkspaces.map((workspace) => workspace.id),
+    visibleWorkspaceIds: [...visibleWorkspaces.map((workspace) => workspace.id), ...viewOnlyLayerIds],
     activeWorkspaceId: windowActiveWorkspaceId,
     mountedWorkspaceIds,
     startingWorkspaceIds: startingInBackgroundIds,
@@ -1121,9 +1212,9 @@ export default function WorkspaceManager() {
 
   // The first-run import offer: read only on a fresh profile that has not
   // answered it, and shown after the CLI question by the same region rule.
-  const conversationImportScan = useConversationImportScan(!conversationImportOffered && railWorkspaces.length === 0)
+  const conversationImportScan = useConversationImportScan(!conversationImportOffered && windowChatCount === 0)
   const conversationImportOffer = {
-    workspaceCount: railWorkspaces.length,
+    workspaceCount: windowChatCount,
     conversationImportOffered,
     scan: conversationImportScan.status,
     importableCount: conversationImportScan.status === 'ready' ? importableCount(conversationImportScan.folders) : 0,
@@ -1512,8 +1603,6 @@ export default function WorkspaceManager() {
       // confirming, else the active workspace's when the folder is inherited
       // from it, else the distribution the folder lives in, else this machine.
       hostId?: ExecutionHostId | null
-      // The SSH machine it is on (phase 8): its folder is that machine's path.
-      environment?: WorkspaceEnvironmentRef | null
       // ⌘⏎ from New chat: created without coming to the front (newChatStay.ts).
       background?: boolean
     }): WorkspaceId | null => {
@@ -1527,12 +1616,11 @@ export default function WorkspaceManager() {
         return null
       }
       const targetFolderPath = opts.folderPath === undefined ? (activeWorkspace?.folderPath ?? null) : opts.folderPath
-      const hostId = opts.environment
-        ? null
-        : (opts.hostId ??
-          newChatHostRef.current ??
-          (opts.folderPath === undefined ? activeWorkspace?.hostId : null) ??
-          hostIdForFolder(targetFolderPath))
+      const hostId =
+        opts.hostId ??
+        newChatHostRef.current ??
+        (opts.folderPath === undefined ? activeWorkspace?.hostId : null) ??
+        hostIdForFolder(targetFolderPath)
       // The id is returned so a caller that must reach the agent it just seeded —
       // the Backlog handoff, which records the item ↔ agent link — can find it
       // without racing the mount. Every other caller ignores it.
@@ -1544,18 +1632,11 @@ export default function WorkspaceManager() {
         seedAgent: opts.seedAgent,
         ...(opts.worktree ? { worktree: opts.worktree } : {}),
         ...(hostId ? { hostId } : {}),
-        ...(opts.environment ? { environment: opts.environment } : {}),
         ...(opts.background ? { activate: false as const } : {}),
       })
       if (createdId && opts.background) {
         newChatStay.started(createdId)
         setStartingInBackgroundIds(newChatStay.starting())
-      }
-      // A remote machine's folder is not this computer's: nothing here to adopt.
-      if (opts.environment) {
-        closeSettingsOverlay()
-        setNotificationsOpen(false)
-        return createdId
       }
       // A real workspace root now exists — for a fresh profile this is the first
       // one — which is the earliest point an existing agent config can be
@@ -1888,7 +1969,13 @@ export default function WorkspaceManager() {
     if (new URL(window.location.href).searchParams.get('restoreDetached') !== '1') return
     void restoreDetachedWorkspaceWindowsOnStartup({
       primaryWorkspaceWindowId: primaryWorkspaceWindowId || PRIMARY_WORKSPACE_WINDOW_ID,
-      workspaceWindows: useWorkspaceStore.getState().workspaceWindows,
+      workspaceWindows: (() => {
+        const state = useWorkspaceStore.getState()
+        return state.workspaceWindows.map((windowState) => ({
+          ...windowState,
+          activeWorkspaceId: activeWorkspaceIdOfWindow(state, windowState),
+        }))
+      })(),
       createWorkspaceWindow: window.api.createWorkspaceWindow,
       closeWorkspaceWindow,
     })
@@ -1916,11 +2003,16 @@ export default function WorkspaceManager() {
     })
   }, [closeWorkspaceWindow, isPrimaryWorkspaceWindow, primaryWorkspaceWindowId, workspaceWindowId])
 
+  // Another machine's chat no record keeps is named as its machine lists it.
+  const listedActiveTitle = useListedChatTitle(
+    activeWorkspace ? null : activeChatRoute,
+    activeWorkspace ? null : activeChatId,
+  )
   useEffect(() => {
-    const windowName = activeWorkspace?.name?.trim()
+    const windowName = activeWorkspace?.name?.trim() || listedActiveTitle?.trim()
     const projectName = activeWorkspace?.folderPath ? folderName(activeWorkspace.folderPath) : null
     document.title = [windowName, projectName, 'BuildDog'].filter(Boolean).join(' - ')
-  }, [activeWorkspace?.folderPath, activeWorkspace?.name])
+  }, [activeWorkspace?.folderPath, activeWorkspace?.name, listedActiveTitle])
 
   useEffect(() => {
     if (!windowActiveWorkspaceId) return
@@ -2029,38 +2121,44 @@ export default function WorkspaceManager() {
     }
   }, [terminalSessions, windowShowsTerminals, windowActiveWorkspaceId, visibleWorkspaceIdSet])
 
+  // What retention weighs: every layer this window holds, records' and views
+  // no record stands for, and which are busy (`layerRetentionInputs`).
+  const retentionInputsNow = useCallback(() => {
+    const sessionLayerIds = new Set<string>()
+    for (const session of terminalSessions)
+      if (session.processAlive && typeof session.workspaceId === 'string') sessionLayerIds.add(session.workspaceId)
+    addWorkingChatWorkspaces(sessionLayerIds, conversationSessions)
+    return layerRetentionInputs({
+      recordIds: visibleWorkspaces.map((workspace) => workspace.id),
+      viewOnlyLayerIds,
+      // A live browser tab is a held resource, like a live pty: evicting the
+      // layer destroys the <webview> guest and everything the page held.
+      activeRecordIds: visibleWorkspaces
+        .filter((workspace) => getWorkspaceActivity(workspace, terminalSessions) !== 'idle')
+        .map((workspace) => workspace.id),
+      browserLayerIds: browserTabWorkspaceIds,
+      sessionLayerIds,
+      workingLayerIds,
+      // A chat starting in the background is held like a busy one.
+      startingIds: startingInBackgroundIds,
+    })
+  }, [
+    browserTabWorkspaceIds,
+    conversationSessions,
+    startingInBackgroundIds,
+    terminalSessions,
+    viewOnlyLayerIds,
+    visibleWorkspaces,
+    workingLayerIds,
+  ])
+
   useEffect(() => {
     const now = Date.now()
-    const visibleWorkspaceIds = visibleWorkspaces.map((workspace) => workspace.id)
+    const { visibleWorkspaceIds, busyWorkspaceIds } = retentionInputsNow()
     const visibleWorkspaceIdSet = new Set(visibleWorkspaceIds)
     if (windowActiveWorkspaceId && visibleWorkspaceIdSet.has(windowActiveWorkspaceId)) {
       workspaceLayoutLastFocusedAtRef.current[windowActiveWorkspaceId] = now
     }
-
-    const busyWorkspaceIds = new Set<string>()
-    for (const workspace of visibleWorkspaces) {
-      if (getWorkspaceActivity(workspace, terminalSessions) !== 'idle') {
-        busyWorkspaceIds.add(workspace.id)
-      }
-      // A live browser tab is a held resource, like a live pty. Evicting the
-      // layer destroys the <webview> guest, and with it everything the page was
-      // holding — a session the person signed into, a half-filled form, the tab
-      // an agent is driving mid-interaction. None of that survives a remount,
-      // and none of its loss is visible until someone comes back to it. An
-      // idle-looking workspace with a browser tab open is not idle.
-      if (workspace.paneState?.tabs?.some((tab) => tab.kind === 'browser')) {
-        busyWorkspaceIds.add(workspace.id)
-      }
-    }
-    for (const session of terminalSessions) {
-      if (session.processAlive && typeof session.workspaceId === 'string') {
-        busyWorkspaceIds.add(session.workspaceId)
-      }
-    }
-    addWorkingChatWorkspaces(busyWorkspaceIds, conversationSessions)
-    // A chat starting in the background is held like a busy one, and joins
-    // the mounted layers the first time round.
-    for (const workspaceId of startingInBackgroundIds) busyWorkspaceIds.add(workspaceId)
 
     const retention = computeRetainedWorkspaceLayoutIds({
       visibleWorkspaceIds,
@@ -2116,31 +2214,18 @@ export default function WorkspaceManager() {
         : next
     })
   }, [
-    conversationSessions,
     mountedWorkspaceIds,
+    retentionInputsNow,
     startingInBackgroundIds,
-    terminalSessions,
-    visibleWorkspaces,
     windowActiveWorkspaceId,
     workspaceLayoutRetentionTick,
   ])
 
   useEffect(() => {
     const now = Date.now()
-    const visibleWorkspaceIds = new Set(visibleWorkspaces.map((workspace) => workspace.id))
-    const busyWorkspaceIds = new Set<string>()
-    for (const workspace of visibleWorkspaces) {
-      if (getWorkspaceActivity(workspace, terminalSessions) !== 'idle') {
-        busyWorkspaceIds.add(workspace.id)
-      }
-    }
-    for (const session of terminalSessions) {
-      if (session.processAlive && typeof session.workspaceId === 'string') {
-        busyWorkspaceIds.add(session.workspaceId)
-      }
-    }
-    addWorkingChatWorkspaces(busyWorkspaceIds, conversationSessions)
-    for (const workspaceId of startingInBackgroundIds) busyWorkspaceIds.add(workspaceId)
+    const inputs = retentionInputsNow()
+    const visibleWorkspaceIds = new Set(inputs.visibleWorkspaceIds)
+    const busyWorkspaceIds = inputs.busyWorkspaceIds
 
     let nextDeadline = Number.POSITIVE_INFINITY
     for (const workspaceId of mountedWorkspaceIds) {
@@ -2158,15 +2243,7 @@ export default function WorkspaceManager() {
       Math.max(1_000, nextDeadline - now + 50),
     )
     return () => window.clearTimeout(timeout)
-  }, [
-    conversationSessions,
-    mountedWorkspaceIds,
-    startingInBackgroundIds,
-    terminalSessions,
-    visibleWorkspaces,
-    windowActiveWorkspaceId,
-    workspaceLayoutRetentionTick,
-  ])
+  }, [mountedWorkspaceIds, retentionInputsNow, windowActiveWorkspaceId, workspaceLayoutRetentionTick])
 
   // Auto-open New chat when there are no workspaces — unless the first-run CLI
   // question still owns that window. Precedence lives HERE, at the
@@ -2176,7 +2253,8 @@ export default function WorkspaceManager() {
   // effect depends on — a background re-probe hands back a fresh map object
   // every time, and depending on that would re-open a panel the user closed.
   const autoOpenNewChat = shouldAutoOpenNewChat({
-    workspaceCount: railWorkspaces.length,
+    // Another machine's chat this window holds by its address counts as a chat here.
+    workspaceCount: windowChatCount,
     cliAvailabilityStatus,
     cliAvailability,
     firstRunCliCardDismissed,
@@ -2195,7 +2273,7 @@ export default function WorkspaceManager() {
   // A window with no chats is about to open on New chat, once the CLI probe
   // answers; its chunk is fetched now, while that probe is still out, so the
   // panel mounts the moment it is asked for.
-  const opensOnNewChat = railWorkspaces.length === 0
+  const opensOnNewChat = windowChatCount === 0
   useEffect(() => {
     if (opensOnNewChat) newAgentPanelChunk.preload()
     // A window with a chat no longer opens on New chat, so the static box
@@ -2355,9 +2433,11 @@ export default function WorkspaceManager() {
       // Main registers a launched agent in the registry itself, so the record
       // often reaches this window on the sync bus before the session does and
       // there is nothing left to project. Its tab still has to appear here.
+      const launchState = useWorkspaceStore.getState()
       for (const adopted of unrevealedLaunchedAgents({
         sessions,
-        workspaces: useWorkspaceStore.getState().workspaces,
+        workspaces: launchState.workspaces,
+        layoutOf: (workspaceId) => chatViewOfWorkspace(launchState, workspaceId)?.layoutModel,
       })) {
         revealLaunched(adopted)
       }
@@ -2452,9 +2532,10 @@ export default function WorkspaceManager() {
 
   const moveWorkspaceToNewWindow = useCallback(
     async (workspaceId: string, placement?: { screenX: number; screenY: number }) => {
-      const targetWindowId = `workspace-${workspaceId}-${nanoid(6)}`
+      // A layer of a view no record stands for is its key, which a window id does not carry as it is.
+      const targetWindowId = `workspace-${workspaceId.replace(/[^A-Za-z0-9_-]/g, '-')}-${nanoid(6)}`
       registerWorkspaceWindow(targetWindowId, 'detached')
-      moveWorkspaceToWindow(workspaceId, targetWindowId, workspaceWindowId)
+      moveWorkspaceToWindow(workspaceId, targetWindowId, workspaceWindowId, { newWindow: true })
       let result: Awaited<ReturnType<typeof window.api.createWorkspaceWindow>>
       try {
         result = await window.api.createWorkspaceWindow({
@@ -2487,7 +2568,7 @@ export default function WorkspaceManager() {
     (workspaceId: string) => {
       const primaryWindowId = primaryWorkspaceWindowId || PRIMARY_WORKSPACE_WINDOW_ID
       moveWorkspaceToWindow(workspaceId, primaryWindowId, workspaceWindowId)
-      if (!isPrimaryWorkspaceWindow && visibleWorkspaces.length <= 1) {
+      if (!isPrimaryWorkspaceWindow && visibleWorkspaces.length + viewOnlyLayerIds.length <= 1) {
         void window.api.windowClose()
       }
     },
@@ -2496,6 +2577,7 @@ export default function WorkspaceManager() {
       moveWorkspaceToWindow,
       primaryWorkspaceWindowId,
       visibleWorkspaces.length,
+      viewOnlyLayerIds.length,
       workspaceWindowId,
     ],
   )
@@ -3027,7 +3109,6 @@ export default function WorkspaceManager() {
   // auto-open may do. The panel simply waits under whatever is open.
   const activeFolderPath = activeWorkspace?.folderPath ?? null
   const activeWorktreeRepoRoot = activeWorkspace?.worktree?.repoRoot ?? null
-  const activeRemoteOrigin = activeWorkspace?.remoteOrigin ?? null
   const presentNewChatPanel = useCallback(
     (
       folderPath?: string | null,
@@ -3050,9 +3131,11 @@ export default function WorkspaceManager() {
       })
       rescopeNewChatDraft(workspaceWindowId, resolved)
       // A chat on a paired machine hands on its project over there instead.
-      const remoteProject = newChatInheritedRemoteProject(folderPath, parked?.folderPath, {
-        remoteOrigin: activeRemoteOrigin,
-      })
+      const remoteProject = newChatInheritedRemoteProject(
+        folderPath,
+        parked?.folderPath,
+        activeChatId === null ? null : { route: activeChatRoute, chatId: activeChatId },
+      )
       setNewChatPanelState({
         folderPath: resolved,
         folderLabel: resolved ? newChatFolderLabel(resolved) : null,
@@ -3064,7 +3147,7 @@ export default function WorkspaceManager() {
         ...(parked?.schedule ? { mode: 'scheduled' as const } : {}),
       })
     },
-    [activeFolderPath, activeRemoteOrigin, activeWorktreeRepoRoot, workspaceWindowId],
+    [activeFolderPath, activeChatRoute, activeChatId, activeWorktreeRepoRoot, workspaceWindowId],
   )
   presentNewChatPanelRef.current = presentNewChatPanel
   // Bumped when this window's New chat changes draft (another begun, a kept
@@ -3157,6 +3240,11 @@ export default function WorkspaceManager() {
     [editingRemote],
   )
   const remoteEditingRead = useRemoteScheduledAgent(editingRemoteRef)
+  // The one the door is editing, whichever machine it runs on, drawn selected.
+  const openScheduledAgent = useMemo<ScheduledAgentRef | null>(
+    () => (editingScheduledAgentId ? { route: null, id: editingScheduledAgentId } : editingRemoteRef),
+    [editingScheduledAgentId, editingRemoteRef],
+  )
   const remoteEditingGone = editingRemoteRef !== null && remoteEditingRead.machine !== null && !remoteEditingRead.agent
   useEffect(() => {
     if (remoteEditingGone) setNewChatPanelState(null)
@@ -3196,9 +3284,9 @@ export default function WorkspaceManager() {
     !newChatPanelState.connector &&
     !newChatPanelState.forcedSelection &&
     !editingScheduledAgent &&
-    railWorkspaces.length === 0
+    windowChatCount === 0
   const bootComposerStands =
-    railWorkspaces.length === 0 &&
+    windowChatCount === 0 &&
     !activeGlobalSurfaceEntry &&
     (newChatPanelState
       ? newChatDoorTakesBootComposer
@@ -3394,9 +3482,11 @@ export default function WorkspaceManager() {
       // is the right place — it is where every install went — but it can no
       // longer be the workspace on screen, and a prompt that SENDS would then be
       // an agent working somewhere nobody is looking.
-      const activeNow =
-        useWorkspaceStore.getState().workspaceWindows.find((windowState) => windowState.id === workspaceWindowId)
-          ?.activeWorkspaceId ?? null
+      const stateNow = useWorkspaceStore.getState()
+      const activeNow = activeWorkspaceIdOfWindow(
+        stateNow,
+        stateNow.workspaceWindows.find((windowState) => windowState.id === workspaceWindowId),
+      )
       const switchedAway =
         windowActiveWorkspaceId !== null && activeNow !== null && activeNow !== windowActiveWorkspaceId
 
@@ -3560,6 +3650,14 @@ export default function WorkspaceManager() {
   // is mounted — until then `openChat` answers `unavailable`, and
   // `supports('chat.open')` says so. Everything is read at call time, so the
   // opener is made once.
+  // What an earlier build filed by window record (drafts, pending sends, view
+  // memory) moves to each chat's address once, as the records and the
+  // environments' ids are read.
+  useEffect(() => followChatMemoryRekey(), [])
+  // A view waiting on a machine that had not said its id is placed at its
+  // address once the environment list names it (`chatViewPlacement.ts`).
+  useEffect(() => followChatViewPlacement(), [])
+
   useEffect(() => {
     setWorkspaceChatOpener(
       createWorkspaceChatOpener({
@@ -3577,10 +3675,13 @@ export default function WorkspaceManager() {
         pickName: pickRandomAgentName,
         writeAgent: (workspaceId, agentId, patch) =>
           useWorkspaceStore.getState().updateAgent(workspaceId, agentId, patch),
-        putDraft: (workspaceId, agentId, draft) =>
-          composerDraftStore()
-            .getState()
-            .put(workspaceId, agentId, { ...draft, mentions: [] }),
+        putDraft: (workspaceId, agentId, draft) => {
+          const chat = layerChatAddress(workspaceId)
+          if (chat)
+            composerDraftStore()
+              .getState()
+              .put(chat, agentId, { ...draft, mentions: [] })
+        },
         ensureSkills: (workspaceRoot, skillIds) => {
           for (const id of skillIds) void ensureSkillForAgent({ workspaceRoot, skill: { id } })
         },
@@ -3912,6 +4013,12 @@ export default function WorkspaceManager() {
           void generatedWorkspaceTitleRequester().titleFromPrompt(workspaceId, prompt),
         recordProjectUse,
         closePanel: closeNewChatPanel,
+        refuseElsewhere: () =>
+          showToast({
+            tone: 'error',
+            title: appCopy.workspace.workspaceManager.chatNotStarted,
+            description: appCopy.workspace.workspaceManager.thatFolderIsOnAnSshMachine,
+          }),
       },
       {
         confirm,
@@ -3953,84 +4060,108 @@ export default function WorkspaceManager() {
     return true
   }
 
-  // A chat on a paired machine, opened from the sidebar's Remote band
-  // (remote-sessions-in-the-sidebar): the row that already is that chat is
-  // focused; any other becomes a solo workspace whose lone pane follows it —
-  // the same shape a chat started over there takes, minus the create.
-  // Provenance is stamped with the session id so the band recognises the row
-  // next time it reads the machine.
-  // `place` is the row menu's Move to New Window or Move to Main Window: the
-  // chat opens in that window, as a local chat is moved to it.
-  // Answers the workspace here whose pane follows the chat, or null when none
-  // could be made.
-  const openRemoteSession = useCallback(
-    (spec: RemoteSessionOpenSpec, place?: RemoteWindowPlace): string | null => {
-      if (spec.attachedWorkspaceId) {
-        if (place === 'new-window') void moveWorkspaceToNewWindow(spec.attachedWorkspaceId)
-        else if (place === 'main-window') moveWorkspaceToPrimaryWindow(spec.attachedWorkspaceId)
-        else {
-          setNewChatPanelState(null)
-          setActiveWorkspaceForWindow(workspaceWindowId, spec.attachedWorkspaceId)
-        }
-        return spec.attachedWorkspaceId
-      }
+  // A chat on another environment, opened from its row by its address
+  // (`chat_view.open`): the registry opens its view in this window, or in the
+  // window `place` names (the row menu's Move to New Window or Move to Main
+  // Window), whether or not a record here stands for it. Its tabs are its
+  // agents (`WorkspaceLayout`); the agent asked for is brought to the front
+  // once the view is there. Answers the layer the chat is in now or will be
+  // (`layerIdOfChatView`), and when the view has landed, whether it did.
+  const openEnvironmentChatAt = useCallback(
+    (
+      spec: RemoteSessionOpenSpec,
+      place?: RemoteWindowPlace,
+      options: { revealAgent?: boolean } = {},
+    ): { layerId: string; landed: Promise<boolean> } => {
+      wakeOnOpening(spec)
       if (!place) setNewChatPanelState(null)
-      if (!SOLO_CHAT_TEMPLATE) {
-        showToast({
-          tone: 'error',
-          title: appCopy.workspace.workspaceManager.couldnTOpenFrom(spec.title, spec.machineName),
-          description: appCopy.workspace.workspaceManager.theSoloLayoutTemplateIs2,
-        })
-        return null
+      const chat = { chatId: spec.chatId, route: spec.route, environmentId: spec.environmentId }
+      const state = useWorkspaceStore.getState()
+      const found = chatViewToOpen(state, chat, windowAddressing(state))
+      const layerId =
+        layerIdOfChatView(
+          state,
+          state.chatViews.find((view) => view.key === found.key),
+        ) ??
+        layerIdOfChatView({ ...state, chatViews: [...state.chatViews, found] }, found) ??
+        found.key
+      const held = state.chatViews.find((view) => view.key === found.key)
+      const holder = held
+        ? state.workspaceWindows.find((windowState) => windowState.chats.includes(held.key))
+        : undefined
+      // Already in this window: brought to the front here, as a click on any row is, with no round trip.
+      if (!place && holder?.id === workspaceWindowId) {
+        setActiveWorkspaceForWindow(workspaceWindowId, layerId)
+        // A chat laid out already keeps its tabs as left; only an agent asked for comes forward.
+        if (options.revealAgent && spec.agent && spec.agentAsked)
+          revealAgentTabOnMount(layerId, spec.agent.agentId, spec.agent.title, held?.key)
+        return { layerId, landed: Promise.resolve(true) }
       }
-      const workspaceId = addWorkspace(SOLO_CHAT_TEMPLATE, {
-        // The CHAT's name over there, not the agent's (owner, 2026-09-13). This
-        // used to read `${spec.title} · ${spec.workspaceName}` — an agent's name
-        // in front of every remote row, so a sidebar of chats read as a sidebar
-        // of strangers. The agent's name survives where it belongs: the tab, and
-        // its line's mark on the row.
-        name: remoteWorkspaceName(spec.title, spec.workspaceName),
-        folderPath: null,
-        remoteOrigin: {
-          connectionId: spec.connectionId,
-          machineName: spec.machineName,
-          workspaceId: spec.conversation.workspaceId,
-          workspaceName: spec.workspaceName ?? '',
-          workspaceRoot: spec.workspaceRoot,
-          sessionId: spec.sessionId,
-          repository: spec.repository,
-          // A chat has no checkout of its own, and the list does not say which
-          // branch its workspace is on; this device never moves it either way.
-          checkout: { mode: 'current', branch: null, worktreePath: null },
-        },
-        windowId: place === 'main-window' ? primaryWorkspaceWindowId || PRIMARY_WORKSPACE_WINDOW_ID : workspaceWindowId,
-        // Bound for a window of its own, it leaves this one showing what it shows.
-        ...(place === 'new-window' ? { activate: false as const } : {}),
-        // It opens in the chat view, following the conversation over there.
-        seedAgent: {
-          tabName: spec.title,
-          meshConversation: {
-            connectionId: spec.connectionId,
-            machineName: spec.machineName,
-            remoteWorkspaceId: spec.conversation.workspaceId,
-            remoteAgentId: spec.conversation.agentId,
-            title: spec.title,
-          },
-        },
-      })
-      if (place === 'new-window') void moveWorkspaceToNewWindow(workspaceId)
-      return workspaceId
+      // The agent asked for comes forward in the window the chat opens in, which
+      // may be another renderer's: it travels with the open (`revealAgent`).
+      const asked =
+        options.revealAgent && spec.agent && (spec.agentAsked || !held)
+          ? { agentId: spec.agent.agentId, name: spec.agent.title }
+          : undefined
+      const open = async (): Promise<boolean> => {
+        const windowId =
+          place === 'main-window' ? primaryWorkspaceWindowId || PRIMARY_WORKSPACE_WINDOW_ID : workspaceWindowId
+        const sourceActive = state.workspaceWindows.find(
+          (windowState) => windowState.id === workspaceWindowId,
+        )?.activeChat
+        const opening =
+          place === 'new-window'
+            ? openChatInNewWindow(chat, {
+                sourceWindowId: workspaceWindowId,
+                primaryWindowId: primaryWorkspaceWindowId || PRIMARY_WORKSPACE_WINDOW_ID,
+                windowKnown: (id) =>
+                  useWorkspaceStore.getState().workspaceWindows.some((windowState) => windowState.id === id),
+                holdSourceOpen: holdWindowOpenWhile,
+                newWindowId: `workspace-${nanoid(10)}`,
+                ...(asked ? { revealAgent: asked } : {}),
+                registerWindow: (id) => registerWorkspaceWindow(id, 'detached'),
+                openChatInWindow: (id, target, opened) =>
+                  useWorkspaceStore.getState().openChatInWindow(id, target, opened),
+                createWindow: (id) => window.api.createWorkspaceWindow({ windowId: id }),
+                restoreSourceActive: () => {
+                  const restored = layerIdOfChat(useWorkspaceStore.getState(), sourceActive)
+                  if (restored) setActiveWorkspaceForWindow(workspaceWindowId, restored)
+                },
+                reportFailure: (message) => {
+                  publishDiagnosticSync({
+                    level: 'error',
+                    source: 'workspace',
+                    title: appCopy.workspace.workspaceManager.moveToNewWindowFailed,
+                    message,
+                  })
+                  setNotificationsOpen(true)
+                },
+              })
+            : useWorkspaceStore.getState().openChatInWindow(windowId, chat, asked ? { revealAgent: asked } : {})
+        const landed = await opening
+        return landed !== null
+      }
+      return { layerId, landed: open() }
     },
     [
-      addWorkspace,
-      moveWorkspaceToNewWindow,
-      moveWorkspaceToPrimaryWindow,
       primaryWorkspaceWindowId,
+      registerWorkspaceWindow,
       setActiveWorkspaceForWindow,
       setNewChatPanelState,
       workspaceWindowId,
     ],
   )
+  const openRemoteSession = useCallback(
+    (spec: RemoteSessionOpenSpec, place?: RemoteWindowPlace): string | null => {
+      const { layerId, landed } = openEnvironmentChatAt(spec, place, { revealAgent: true })
+      void landed
+      return layerId
+    },
+    [openEnvironmentChatAt],
+  )
+  // Settings ▸ Settled chats' Open on another environment's chat: Settings
+  // has no path to this opener, so it asks by a window event.
+  useEffect(() => subscribeEnvironmentChatOpenRequest((spec) => void openRemoteSession(spec)), [openRemoteSession])
 
   // A chat agent started on another environment (remote-sessions-ux /
   // new-chat-on-a-remote-machine, design-environments PR 2), whatever kind of
@@ -4101,79 +4232,40 @@ export default function WorkspaceManager() {
             branch ? ` · ${branch}` : '',
           ),
         })
-      // A machine whose chats this desktop keeps a copy of (an SSH machine, a
-      // WSL distribution) lists the new one here by the id it answered: that
-      // record is the chat, opened in this window.
-      const connectionId = pairedConnectionOf(launch.route)
-      if (!connectionId) {
-        // The chat is that machine's; this desktop lists it once its copy of
-        // the machine's records holds it. Opened then, in this window.
-        const chatId = created.workspaceId
-        await openEnvironmentChatWhenListed({
-          chatId,
-          toastId: `environment-chat:${launch.route}:${chatId}`,
-          title: created.title,
+      // The chat is that machine's, at the address it answered: opened here by
+      // it, whatever kind of machine it is (`chat_view.open`), on the agent it
+      // started with.
+      closeNewChatPanel()
+      const { landed } = openEnvironmentChatAt(
+        {
+          route: launch.route,
           machineName: launch.machineName,
-          closePanel: closeNewChatPanel,
-          started,
-          openHere: () => {
-            const state = useWorkspaceStore.getState()
-            if (!state.workspaces.some((workspace) => workspace.id === chatId)) return false
-            const holder = state.workspaceWindows.find((entry) => entry.workspaceIds.includes(chatId))
-            if (holder && holder.id !== workspaceWindowId) moveWorkspaceToWindow(chatId, workspaceWindowId, holder.id)
-            setActiveWorkspaceForWindow(workspaceWindowId, chatId)
-            return true
+          chatId: created.workspaceId,
+          environmentId: null,
+          agent: {
+            agentId: created.agentId,
+            sessionId: remoteSessionId,
+            title: created.title,
+            cli: launch.cli ?? null,
           },
-        })
-        return
-      }
-      if (!SOLO_CHAT_TEMPLATE) {
+          agentAsked: true,
+          title: created.title,
+          workspaceName: created.title,
+          workspaceRoot: launch.remoteWorkspaceRoot,
+          repository: launch.remoteRepository,
+        },
+        undefined,
+        { revealAgent: true },
+      )
+      started()
+      if (!(await landed))
         showToast({
           tone: 'error',
           title: appCopy.workspace.workspaceManager.startedOnButNoPane(launch.machineName),
-          description: appCopy.workspace.workspaceManager.theSoloLayoutTemplateIs3(created.title),
+          description: appCopy.workspace.workspaceManager.findItInTheSidebar(created.title),
         })
-        closeNewChatPanel()
-        return
-      }
-      addWorkspace(SOLO_CHAT_TEMPLATE, {
-        // Named for the chat, not its project: the project is the header the
-        // row files under. The row then follows the title the machine gives
-        // the chat (`remoteConversationTitle`), as a local New chat's does.
-        name: created.title,
-        folderPath: null,
-        remoteOrigin: {
-          connectionId,
-          machineName: launch.machineName,
-          // The chat that was created, not the project's seat it was created
-          // from: settle, visit and bring-back ask about this id, and the
-          // seat is another chat — one that may be resting.
-          workspaceId: created.workspaceId,
-          workspaceName: created.title,
-          workspaceRoot: launch.remoteWorkspaceRoot,
-          // The id the Remote band lists this chat by, so its row is this one.
-          sessionId: remoteSessionId,
-          repository: launch.remoteRepository,
-          checkout: ranIn
-            ? { mode: 'worktree', branch: ranIn.branch, worktreePath: ranIn.path }
-            : { mode: 'current', branch: launch.branch, worktreePath: null },
-        },
-        windowId: workspaceWindowId,
-        seedAgent: {
-          tabName: created.title,
-          meshConversation: {
-            connectionId,
-            machineName: launch.machineName,
-            remoteWorkspaceId: created.workspaceId,
-            remoteAgentId: created.agentId,
-            title: created.title,
-          },
-        },
-      })
-      closeNewChatPanel()
-      started()
     },
-    [addWorkspace, closeNewChatPanel, moveWorkspaceToWindow, setActiveWorkspaceForWindow, workspaceWindowId],
+    [closeNewChatPanel, openEnvironmentChatAt],
   )
 
   // Optional workspaceId targets a single workspace's panel. The mode-scoped
@@ -4414,7 +4506,7 @@ export default function WorkspaceManager() {
         // binding keeps its FlexLayout meaning everywhere else. Read live, not
         // from the render closure: this callback is retained across renders and
         // a stale `paneState` would close (and kill) the wrong tab.
-        const pane = useWorkspaceStore.getState().workspaces.find((w) => w.id === windowActiveWorkspaceId)?.paneState
+        const pane = chatViewOfWorkspace(useWorkspaceStore.getState(), windowActiveWorkspaceId)?.paneState
         // With the menu up the tab in front is not on screen, and a close is not
         // for something nobody can see: it closes the panel.
         if (pane?.open && paneShowsMenu(pane) && isWorkspacePaneFocused()) {
@@ -5009,46 +5101,35 @@ export default function WorkspaceManager() {
       prev ? { ...prev, mode: 'scheduled', editingScheduledAgentId: null, editingRemoteScheduledAgent: null } : prev,
     )
   })
-  // A scheduled agent's row in the Scheduled section: the panel, editing it.
-  // Never through the parked chat draft, which is the person's next chat and
-  // not this.
-  const sidebarOpenScheduledAgent = useStableCallback((id: string) => {
-    const agent = scheduledAgents.find((candidate) => candidate.id === id)
-    if (!agent) return
+  // A scheduled agent's row in the Scheduled section, whichever machine it
+  // runs on: the panel, editing it there. Never through the parked chat
+  // draft, which is the person's next chat and not this. This computer's is
+  // read from this window's list, another machine's as the section last read
+  // it (until this computer's Studio is read like any other environment's).
+  const sidebarOpenScheduledAgent = useStableCallback(({ route, id }: ScheduledAgentRef) => {
+    const local = route === null ? scheduledAgents.find((candidate) => candidate.id === id) : undefined
+    const found = route === null ? null : remoteScheduledAgentNow(route, id)
+    if (!local && !found) return
     closeGlobalSurface()
     closeModalSurface()
     setNotificationsOpen(false)
     setSidebarSection('home')
     setNewChatPanelState({
-      folderPath: agent.folderPath,
-      folderLabel: newChatFolderLabel(agent.folderPath),
+      folderPath: local?.folderPath ?? null,
+      folderLabel: local ? newChatFolderLabel(local.folderPath) : null,
       connector: null,
       forcedSelection: null,
       mode: 'scheduled',
-      editingScheduledAgentId: id,
-    })
-  })
-  // Another machine's, from its row in the same section: the same panel,
-  // editing it on that machine (a paired desktop's on its project there).
-  const sidebarOpenRemoteScheduledAgent = useStableCallback((route: string, id: string) => {
-    const found = remoteScheduledAgentNow(route, id)
-    if (!found) return
-    closeGlobalSurface()
-    closeModalSurface()
-    setNotificationsOpen(false)
-    setSidebarSection('home')
-    setNewChatPanelState({
-      folderPath: null,
-      folderLabel: null,
-      connector: null,
-      forcedSelection: null,
-      mode: 'scheduled',
-      editingRemoteScheduledAgent: {
-        route,
-        connectionId: found.machine.connectionId,
-        machineName: found.machine.machineName,
-        agent: found.agent,
-      },
+      ...(local
+        ? { editingScheduledAgentId: id }
+        : {
+            editingRemoteScheduledAgent: {
+              route: route!,
+              connectionId: found!.machine.connectionId,
+              machineName: found!.machine.machineName,
+              agent: found!.agent,
+            },
+          }),
     })
   })
   // A kept draft from the sidebar's Drafts: made this window's, and New chat
@@ -5113,75 +5194,75 @@ export default function WorkspaceManager() {
     void workspaceRegistryReady.then(() => {
       if (disposed) return
       unsubscribe = window.api.onChatLinkOpen((link) => {
-        // The machines as this window last read them (the sidebar keeps the
-        // list), for which environment is this one and which machine a
-        // paired row is on. Before the first read lands, the link is matched
-        // by its chat id alone.
-        const ids = environmentIdsOf(currentEnvironments())
-        const state = useWorkspaceStore.getState()
-        openChatLink(link, {
-          localEnvironmentId: ids?.local ?? null,
-          getChat: (chatId) => {
-            const workspace = state.workspaces.find((candidate) => candidate.id === chatId)
-            return workspace && !isHiddenFromRail(workspace, state.appSettings.modules) ? workspace : null
-          },
-          holderOf: (chatId) => state.workspaceWindows.find((entry) => entry.workspaceIds.includes(chatId))?.id ?? null,
-          windowId: workspaceWindowId,
-          moveHere: (chatId, fromWindowId) => moveWorkspaceToWindow(chatId, workspaceWindowId, fromWindowId),
-          select: sidebarSelectWorkspace,
-          revealAgent: (workspaceId, agentId, name) => revealAgentTerminalTab({ workspaceId, agentId, name }),
-          // A paired machine's chat, by its address: the row here that
-          // follows it, or the chat its machine lists.
-          followerOf: (address) =>
-            state.workspaces.find(
-              (workspace) =>
-                workspace.remoteOrigin?.workspaceId === address.chatId &&
-                ids?.ofRoute(environmentRouteOfMeshConnection(workspace.remoteOrigin.connectionId)) ===
-                  address.environmentId,
-            )?.id ?? null,
-          remoteChats: (wanted) =>
-            remoteChatLinkTargets(wanted).map((target) => ({
-              environmentId: target.environmentId,
-              machineName: target.machineName,
-              open: () => void openRemoteSession(target.spec),
-            })),
-          several: (places) =>
-            showToast({
-              tone: 'warn',
-              title: appCopy.workspace.workspaceManager.thatLinkMatchesChatsOn,
-              description: appCopy.workspace.workspaceManager.openTheChatFromThe(places.join(', ')),
-            }),
-          notOnThisMachine: () =>
-            showToast({
-              tone: 'warn',
-              title: appCopy.workspace.workspaceManager.thatChatIsnTOn,
-              description: appCopy.workspace.workspaceManager.itWasClosedHereOr,
-            }),
+        // This computer's chats are looked for in what its own Studio lists,
+        // as every other environment's are: a link that launched the app waits
+        // for that list's first answer.
+        void windowChatsRead().then(() => {
+          if (!disposed) openLink(link)
         })
       })
     })
+    const openLink = (link: ChatLink) => {
+      // The machines as this window last read them (the sidebar keeps the
+      // list), for which environment is this one and which machine a
+      // paired row is on. Before the first read lands, the link is matched
+      // by its chat id alone.
+      const ids = environmentIdsOf(currentEnvironments())
+      const state = useWorkspaceStore.getState()
+      // Every environment's chats as their lists hold them now, this
+      // computer's included, and the ones each has settled: a link opens a
+      // settled chat as Settings ▸ Settled chats' Open does.
+      const rows = [...environmentChatsNow(state), ...environmentChatsNow(state, true)]
+      void openChatLink(link, {
+        localEnvironmentId: ids?.local ?? null,
+        getChat: (chatId) =>
+          chatHereOfRows(rows, chatId, {
+            hidden: (mode) => isHiddenFromRail({ mode: mode as WorkspaceMode }, state.appSettings.modules),
+            windowAgents: state.workspaces.find((candidate) => candidate.id === chatId)?.agents,
+          }),
+        holderOf: (chatId) => windowOfWorkspace(state, chatId)?.id ?? null,
+        windowId: workspaceWindowId,
+        moveHere: (chatId, fromWindowId) => moveWorkspaceToWindow(chatId, workspaceWindowId, fromWindowId),
+        select: sidebarSelectWorkspace,
+        heldHere: (chatId) => openWorkspaceInWindow(workspaceWindowId, chatId),
+        // A view a window here holds at the address opens even while its machine is away.
+        // A view a window here holds at the address opens by that address,
+        // as its row would (its snooze spent), even while its machine is away.
+        openHeld: (address, agentId) => {
+          const spec = heldChatOpenSpec(state.chatViews, rows, address, agentId, (route) => machineNameOfRoute(route))
+          return spec ? openEnvironmentChatAt(spec, undefined, { revealAgent: true }).landed : null
+        },
+        revealAgent: (workspaceId, agentId, name) => revealAgentTerminalTab({ workspaceId, agentId, name }),
+        // Another environment's chat, as its row in the environments' rows
+        // opens it (`environmentChatsNow.ts`).
+        remoteChats: (wanted) =>
+          chatsAtAddress(
+            rows.filter((row) => row.route !== WINDOW_STUDIO_ROUTE),
+            wanted,
+          ).map((target) => ({
+            environmentId: target.environmentId,
+            machineName: target.machineName,
+            open: () => openEnvironmentChatAt(target.spec, undefined, { revealAgent: true }).landed,
+          })),
+        several: (places) =>
+          showToast({
+            tone: 'warn',
+            title: appCopy.workspace.workspaceManager.thatLinkMatchesChatsOn,
+            description: appCopy.workspace.workspaceManager.openTheChatFromThe(places.join(', ')),
+          }),
+        notOnThisMachine: () =>
+          showToast({
+            tone: 'warn',
+            title: appCopy.workspace.workspaceManager.thatChatIsnTOn,
+            description: appCopy.workspace.workspaceManager.itWasClosedHereOr,
+          }),
+      })
+    }
     return () => {
       disposed = true
       unsubscribe?.()
     }
-  }, [workspaceWindowId, moveWorkspaceToWindow, sidebarSelectWorkspace, openRemoteSession])
-  // A match the palette found in a paired machine's chat opens it here as
-  // its sidebar row opens it, on the agent the match is in
-  // (`remoteChatSearch.ts`).
-  useEffect(
-    () =>
-      registerRemoteChatOpener((target) => {
-        const spec = remoteChatOnConnection(target.connectionId, target.workspaceId)
-        if (!spec) return null
-        if (spec.attachedWorkspaceId || spec.conversation.agentId === target.agentId) return openRemoteSession(spec)
-        return openRemoteSession({
-          ...spec,
-          conversation: { workspaceId: target.workspaceId, agentId: target.agentId },
-          sessionId: meshConversationSessionId(target.workspaceId, target.agentId),
-        })
-      }),
-    [openRemoteSession],
-  )
+  }, [workspaceWindowId, moveWorkspaceToWindow, openWorkspaceInWindow, sidebarSelectWorkspace, openEnvironmentChatAt])
   const sidebarMoveToNewWindow = useStableCallback(
     (id: WorkspaceId, placement: Parameters<typeof moveWorkspaceToNewWindow>[1]) =>
       void moveWorkspaceToNewWindow(id, placement),
@@ -5197,6 +5278,7 @@ export default function WorkspaceManager() {
     window.api.platform !== 'darwin' && clientSupports('app-menu') ? MENU_BAR_ITEMS : NO_MENUBAR_ITEMS
   const sidebarRevealFolder = useStableCallback(handleRevealFolder)
   const sidebarOpenRemoteSession = useStableCallback(openRemoteSession)
+  const openNewChatFromLayer = useStableCallback(() => openNewChatPanel())
   const isFullScreen = windowState.isFullScreen
   // Wider than its own measure only where the traffic lights would straddle its
   // edge: collapsed, on a windowed Mac, at a desktop width (appRailWidth). A
@@ -5388,9 +5470,7 @@ export default function WorkspaceManager() {
               onNewChat={sidebarNewChat}
               onNewScheduledAgent={sidebarNewScheduledAgent}
               onOpenScheduledAgent={sidebarOpenScheduledAgent}
-              openScheduledAgentId={newChatPanelState?.editingScheduledAgentId ?? null}
-              onOpenRemoteScheduledAgent={sidebarOpenRemoteScheduledAgent}
-              openRemoteScheduledAgent={editingRemoteRef}
+              openScheduledAgent={openScheduledAgent}
               onOpenDraft={sidebarOpenDraft}
               onDeleteDraft={sidebarDeleteDraft}
               openDraftId={
@@ -5406,7 +5486,6 @@ export default function WorkspaceManager() {
               onNewChatOnMachine={sidebarNewChatOnMachine}
               onRevealFolder={sidebarRevealFolder}
               onDeleteSettledChat={sidebarDeleteSettledChat}
-              onDeleteSettledChatThere={sidebarDeleteSettledChatThere}
               onSetSidebarCollapsed={setSidebarCollapsed}
               sidebarWidth={sidebarWidth}
               onSetSidebarWidth={setSidebarWidth}
@@ -5483,8 +5562,10 @@ export default function WorkspaceManager() {
                   >
                     <>
                       {showsNoWorkspaceState({
-                        railWorkspaceCount: railWorkspaces.length,
-                        hasActiveWorkspace: Boolean(activeWorkspace),
+                        railWorkspaceCount: windowChatCount,
+                        hasActiveWorkspace:
+                          Boolean(activeWorkspace) ||
+                          (windowActiveWorkspaceId !== null && viewOnlyLayerIds.includes(windowActiveWorkspaceId)),
                         newChatPanelOpen: newChatPanelState !== null,
                       }) && (
                         <div className="absolute inset-x-0 bottom-0 top-[36px]">
@@ -5524,6 +5605,8 @@ export default function WorkspaceManager() {
                               // offering it on a background layer would open a tab in a
                               // different workspace than the strip it was clicked on.
                               onNewAgentTab={active && canOpenNewAgentTab ? openNewAgentTab : undefined}
+                              // Another machine's chat with nothing listed to open on: New chat in its project there.
+                              onNewChat={active ? openNewChatFromLayer : undefined}
                               renderNewAgentPanel={active ? renderNewAgentPanel : undefined}
                             />
                           </div>
@@ -5816,7 +5899,7 @@ export default function WorkspaceManager() {
               }
               actionsSlot={
                 <BandActions
-                  activeWorkspace={activeWorkspace}
+                  activeWorkspace={activeLayer}
                   workspaceActionsEnabled={workspaceActionsEnabled}
                   viewMenuRef={viewMenuRef}
                   viewMenuOpen={viewMenuOpen}
@@ -5868,6 +5951,7 @@ export default function WorkspaceManager() {
             }}
             onRunCommand={runPersonCommand}
             onOpenRemoteConnections={() => openSettings(false, 'remote')}
+            onOpenEnvironmentChat={sidebarOpenRemoteSession}
             workspaceWindowId={workspaceWindowId}
             workspaces={visibleWorkspaces}
             activeWorkspaceId={windowActiveWorkspaceId}

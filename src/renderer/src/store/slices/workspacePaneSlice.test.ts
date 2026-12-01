@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 
-import type { Workspace, WorkspacePaneState } from '../../../../shared/workspace'
+import type { WorkspacePaneState } from '../../../../shared/workspace'
+import { paneCarrier } from './workspacePaneSlice.test-helper'
 import {
   adoptLegacyBacklogTab,
   createWorkspacePaneSlice,
@@ -25,10 +26,9 @@ test('workspacePaneSlice', async () => {
   const WS = 'ws-pane'
 
   function carrierWith(paneState?: WorkspacePaneState) {
-    const workspace = { id: WS, paneState } as unknown as Workspace
-    const carrier = { workspaces: [workspace] }
+    const carrier = paneCarrier(WS, paneState)
     const slice = createWorkspacePaneSlice((mutator) => mutator(carrier))
-    return { carrier, slice, pane: () => carrier.workspaces[0].paneState! }
+    return { carrier, slice, pane: () => carrier.chatViews[0].paneState! }
   }
 
   // --- the normalizer -------------------------------------------------------

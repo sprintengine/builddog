@@ -23,6 +23,7 @@ import type { EnvironmentTicketResult } from '../shared/environments'
 import { isMachinePath } from '../shared/machine-paths'
 import { workspaceProjectRootOf } from '../shared/worktree-paths'
 import type { WorkspaceEnvironmentRef } from '../shared/workspace'
+import { ownChatIdsHeld } from '../shared/workspace-sync'
 import { sessionSshPreview } from './environments/ssh/ssh-preview'
 import { cliTakesLaunchPlugins } from './agent-launch-render'
 import {
@@ -40,6 +41,7 @@ import { createDesktopShellTools } from './desktop-shell-tools'
 import { liveGatewayLaunchTokens, onGatewayLaunchTokenChange } from '../server/core/gateway-launch-tokens'
 import { createModuleRegistryMirror } from './modules/registry-mirror'
 import type { StudioPluginStatus } from '../../packages/studio-protocol/src/public'
+import { formatEnvironmentRoute, isEnvironmentId } from '../../packages/studio-protocol/src/environment'
 import {
   ensureSkillInstalled,
   setDefaultSkillManager,
@@ -1247,6 +1249,14 @@ export function createAppServices(
       void writeDiagnosticLog({ level: 'info', title: 'Environments', message, source: 'workspace' })
     },
   })
+  // The routes to one environment, for the server's agent tools, which take a
+  // chat's address: the registry stays here, read where it is kept.
+  server.rpc.handle(SHELL_METHODS.environmentRoutes, (params) => {
+    const environmentId = (params as { environmentId?: unknown } | null)?.environmentId
+    return isEnvironmentId(environmentId)
+      ? (environments.get(environmentId)?.routes ?? []).map((route) => formatEnvironmentRoute(route))
+      : []
+  })
   registerEnvironmentsIpc(ipcMain, {
     environments,
     broadcast: (channel) => broadcastToAllWindows(channel, null),
@@ -1304,11 +1314,9 @@ export function createAppServices(
   const desktopFocus = {
     current: () => ({
       focused: anyWindowFocused({ skipCanvasWorker: true }),
-      // A desktop shows every workspace it holds, each a tab away.
-      workspaceIds: workspaceSyncService
-        .getSnapshot()
-        .state.workspaces.map((workspace) => workspace.id)
-        .slice(0, 64),
+      // A desktop shows every chat of its own its windows hold, each a tab
+      // away: its own views' chat ids (`shared/chat-views.ts`).
+      workspaceIds: ownChatIdsHeld(workspaceSyncService.getSnapshot().state).slice(0, 64),
     }),
     onChange: (listener: () => void) => {
       app.on('browser-window-focus', listener)

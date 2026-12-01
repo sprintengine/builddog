@@ -1,3 +1,5 @@
+import type { IJsonModel } from 'flexlayout-react'
+import { windowViewsOf } from '../../utils/windowViews.test-helper'
 import { afterEach, expect, test, vi } from 'vitest'
 
 const prefetched = vi.hoisted(() => [] as unknown[])
@@ -29,6 +31,7 @@ const tab = (agentId: string, component = 'agent') => ({
   config: { agentId },
 })
 
+// The record, and its chat's view's layout (`windowChatViews.ts`).
 const workspace = {
   id: 'workspace',
   folderPath: '/Users/dev/project',
@@ -38,18 +41,18 @@ const workspace = {
     worktree: chat('worktree', { execution: { mode: 'worktree', cwd: '/Users/dev/project-wt' } }),
     terminal: { id: 'terminal', name: 'terminal', runtimeKind: 'terminal' },
   },
-  layoutModel: {
-    global: {},
-    layout: {
-      type: 'row',
-      children: [
-        { type: 'tabset', selected: 0, children: [tab('shown'), tab('behind')] },
-        { type: 'row', children: [{ type: 'tabset', selected: 1, children: [tab('x', 'editor'), tab('worktree')] }] },
-        { type: 'tabset', children: [tab('terminal')] },
-      ],
-    },
-  },
 } as unknown as Workspace
+const layoutModel = {
+  global: {},
+  layout: {
+    type: 'row',
+    children: [
+      { type: 'tabset', selected: 0, children: [tab('shown'), tab('behind')] },
+      { type: 'row', children: [{ type: 'tabset', selected: 1, children: [tab('x', 'editor'), tab('worktree')] }] },
+      { type: 'tabset', children: [tab('terminal')] },
+    ],
+  },
+} as unknown as IJsonModel
 
 afterEach(() => {
   vi.useRealTimers()
@@ -58,7 +61,7 @@ afterEach(() => {
 })
 
 test('a workspace’s shown chats are its tab sets’ selected chat tabs, each under the root it runs in', () => {
-  expect(shownConversationKeys(workspace)).toEqual([
+  expect(shownConversationKeys(workspace, layoutModel)).toEqual([
     { workspaceRoot: '/Users/dev/project', workspaceId: 'workspace', agentId: 'shown' },
     { workspaceRoot: '/Users/dev/project-wt', workspaceId: 'workspace', agentId: 'worktree' },
   ])
@@ -66,7 +69,7 @@ test('a workspace’s shown chats are its tab sets’ selected chat tabs, each u
 
 test('a pointer resting on a row reads its chats; one passing over it reads nothing', async () => {
   vi.useFakeTimers()
-  useWorkspaceStore.setState({ workspaces: [workspace] as never })
+  useWorkspaceStore.setState(windowViewsOf([{ ...workspace, layoutModel }]))
   intendToOpenWorkspace('workspace')
   vi.advanceTimersByTime(PREFETCH_DWELL_MS - 1)
   cancelOpenIntent('workspace')

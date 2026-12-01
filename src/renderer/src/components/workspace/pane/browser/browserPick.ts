@@ -4,6 +4,7 @@ import {
   type BrowserPickedElement,
 } from '../../../../../../shared/browser'
 import { useWorkspaceStore } from '../../../../store/workspaceStore'
+import { chatViewOfWorkspace } from '../../../../store/windowChatViews'
 import { focusedAgentTabInLayout } from '../../../../utils/modelRegistry'
 import { bracketedPaste } from '../../../../utils/terminalDrop'
 import { listTerminals, writeTerminal } from '../../../../studio/terminals'
@@ -133,8 +134,7 @@ export type SendToAgentResult = { ok: true } | { ok: false; reason: 'no_agent' |
  * submitted — a bracketed paste is text at the prompt, not a keypress.
  */
 export async function sendTextToFocusedAgent(workspaceId: string, text: string): Promise<SendToAgentResult> {
-  const workspace = useWorkspaceStore.getState().workspaces.find((w) => w.id === workspaceId)
-  const focused = focusedAgentTabInLayout(workspace?.layoutModel)
+  const focused = focusedAgentTabInLayout(chatViewOfWorkspace(useWorkspaceStore.getState(), workspaceId)?.layoutModel)
   if (!focused) return { ok: false, reason: 'no_agent' }
   let sessionId = focused.sessionId
   try {

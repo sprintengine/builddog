@@ -273,7 +273,15 @@ async function mountChat(events: ConversationEvent[]) {
   const host = dom.window.document.createElement('div')
   dom.window.document.body.appendChild(host)
   const root = createRoot(host)
-  await act(async () => root.render(createElement(AgentChatView, { workspaceId: 'workspace', agentId: 'agent' })))
+  await act(async () =>
+    root.render(
+      createElement(AgentChatView, {
+        workspaceId: 'workspace',
+        agentId: 'agent',
+        chat: { environment: null, chatId: 'workspace' },
+      }),
+    ),
+  )
   await settle()
   await act(async () => {
     frames.at(-1)?.({ type: 'snapshot', page: { events, hasMore: false, beforeCursor: null } })
@@ -501,9 +509,14 @@ test('the workspace record moving on what the chat does not read redraws none of
   try {
     const { useWorkspaceStore } = await import('../../../store/workspaceStore')
     chat.counter?.reset()
-    // The visit stamp, written every few seconds while the chat is on screen,
-    // and a layout write, as a tab click makes.
-    await chat.act(async () => useWorkspaceStore.getState().recordWorkspaceVisit('workspace', Date.now()))
+    // The visit stamp, landing on the record every few seconds while the chat
+    // is on screen (as the registry mirror brings it), and a layout write, as
+    // a tab click makes.
+    await chat.act(async () =>
+      useWorkspaceStore.setState((state) => ({
+        workspaces: state.workspaces.map((w) => (w.id === 'workspace' ? { ...w, lastVisitedAt: Date.now() } : w)),
+      })),
+    )
     await chat.act(async () =>
       useWorkspaceStore.setState((state) => ({
         workspaces: state.workspaces.map((workspace) => ({ ...workspace, layoutModel: { layout: {} } as never })),
