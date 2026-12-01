@@ -173,6 +173,7 @@ test('WorkspaceSidebar.machineScheduled', async () => {
   const noop = () => {}
   const opened: Array<{ route: string | null; id: string }> = []
   const newChatFolders: string[] = []
+  const newChatsOnMachine: Array<{ route: string; workspaceId: string }> = []
   const props = {
     workspaces,
     workspaceWindowId: 'win1',
@@ -189,6 +190,7 @@ test('WorkspaceSidebar.machineScheduled', async () => {
     onForgetFolder: noop,
     onNewChat: noop,
     onNewChatInFolder: (folder: string) => newChatFolders.push(folder),
+    onNewChatOnMachine: (target: { route: string; workspaceId: string }) => newChatsOnMachine.push(target),
     onRevealFolder: noop,
     // One opener for every machine's schedules, by the machine's route.
     onOpenScheduledAgent: (agent: { route: string | null; id: string }) => opened.push(agent),
@@ -396,11 +398,24 @@ test('WorkspaceSidebar.machineScheduled', async () => {
       'and its schedules are listed from that read',
     )
 
-    // The box's chat is its row by address.
+    // The box's chat is its row by address; New chat in project opens New
+    // chat on the box, in the project that chat stands in there.
     const chatRow = [...container.querySelectorAll<HTMLElement>('[data-remote-conversation]')].find((candidate) =>
       (candidate.textContent ?? '').includes('On the box'),
     )
     assert.ok(chatRow, 'the box’s chat is a row')
+    act(() => {
+      chatRow.dispatchEvent(new dom.window.MouseEvent('contextmenu', { bubbles: true, clientX: 10, clientY: 10 }))
+    })
+    const newChat = [...dom.window.document.querySelectorAll<HTMLElement>('[role="menu"] [role^="menuitem"]')].find(
+      (item) => (item.textContent ?? '').trim().startsWith('New chat in project'),
+    )
+    assert.ok(newChat, 'its menu offers New chat in project')
+    act(() => {
+      newChat.click()
+    })
+    assert.deepEqual(newChatsOnMachine, [{ route: 'ssh:m1', workspaceId: 'w-box' }])
+    assert.deepEqual(newChatFolders, [], 'never a folder of this computer')
   } finally {
     act(() => {
       root.unmount()

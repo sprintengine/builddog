@@ -850,9 +850,9 @@ export default function WorkspaceManager() {
       machineName: string
       agent: ScheduledAgentView
     } | null
-    // Opened on a paired machine's project ("New chat in project" on its chat
+    // Opened on another machine's project ("New chat in project" on its chat
     // or header): the panel starts on that machine and project.
-    remoteProject?: { connectionId: string; workspaceId: string } | null
+    remoteProject?: { route: string; workspaceId: string } | null
   } | null>(null)
   const scheduledAgents = useScheduledAgents()
   const newChatPanelOpen = newChatPanelState !== null
@@ -5174,7 +5174,7 @@ export default function WorkspaceManager() {
   const sidebarNewChatInFolder = useStableCallback((folderPath: string) => openNewChatPanel(folderPath))
   // A paired machine's project: the panel opens as for any project, then
   // picks that machine and project itself (`NewAgentPanel.remoteProject`).
-  const sidebarNewChatOnMachine = useStableCallback((remoteProject: { connectionId: string; workspaceId: string }) => {
+  const sidebarNewChatOnMachine = useStableCallback((remoteProject: { route: string; workspaceId: string }) => {
     openNewChatPanel(null)
     setNewChatPanelState((prev) => (prev ? { ...prev, remoteProject } : prev))
   })
@@ -5664,7 +5664,7 @@ export default function WorkspaceManager() {
                         open panel must remount; keyed on identity, so removing
                         the chip never does. */}
                             <NewAgentPanel
-                              key={`${newChatPanelState.connector?.id ?? 'plain'}:${newChatPanelState.forcedSelection?.kind ?? 'remembered'}:${newChatPanelState.mode ?? 'chat'}:${newChatPanelState.editingScheduledAgentId ?? ''}:${editingRemoteRef ? `${editingRemoteRef.route}/${editingRemoteRef.id}` : ''}:${newChatPanelState.remoteProject ? `${newChatPanelState.remoteProject.connectionId}/${newChatPanelState.remoteProject.workspaceId}` : ''}:${newChatDraftGeneration}`}
+                              key={`${newChatPanelState.connector?.id ?? 'plain'}:${newChatPanelState.forcedSelection?.kind ?? 'remembered'}:${newChatPanelState.mode ?? 'chat'}:${newChatPanelState.editingScheduledAgentId ?? ''}:${editingRemoteRef ? `${editingRemoteRef.route}/${editingRemoteRef.id}` : ''}:${newChatPanelState.remoteProject ? `${newChatPanelState.remoteProject.route}/${newChatPanelState.remoteProject.workspaceId}` : ''}:${newChatDraftGeneration}`}
                               remoteProject={newChatPanelState.remoteProject ?? null}
                               initialMcpServers={newChatPanelState.connector ? [newChatPanelState.connector] : null}
                               workspaceId={windowActiveWorkspaceId ?? ''}

@@ -583,7 +583,7 @@ test("New chat over a paired machine's chat opens on that chat's project there",
   const remote = { route: 'tailnet:conn-mac-mini', chatId: 'ws-chat-7' }
   // The chat's own id over there seats the pick.
   assert.deepEqual(newChatInheritedRemoteProject(undefined, null, remote), {
-    connectionId: 'conn-mac-mini',
+    route: 'tailnet:conn-mac-mini',
     workspaceId: 'ws-chat-7',
   })
   // A local chat, an SSH machine's, a folder handed in on purpose, or a draft parked on a local project hand on nothing.

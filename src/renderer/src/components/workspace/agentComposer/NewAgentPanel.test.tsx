@@ -1659,7 +1659,7 @@ test('NewAgentPanel', async () => {
           workspaces: [workspace('w1', 'alpha'), workspace('w2', 'beta')],
           gaps: [],
         })
-        const view = await remoteRender({ remoteProject: { connectionId: 'm2', workspaceId: 'w2' } })
+        const view = await remoteRender({ remoteProject: { route: 'tailnet:m2', workspaceId: 'w2' } })
         await settle()
         assert.ok(machineTrigger(view)?.textContent?.includes('Mini'), 'the machine is picked')
         assert.ok(buttonWithText(view.container, 'beta'), 'and the project, though there are two')

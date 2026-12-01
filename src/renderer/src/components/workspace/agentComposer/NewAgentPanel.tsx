@@ -6,7 +6,7 @@ import {
   environmentWorkspaceCheckout,
   type EnvironmentBrowse,
 } from '../../../studio/environmentDiscovery'
-import { environmentCommandId, pairedRoute, type EnvironmentTarget } from '../../../studio/environmentStudio'
+import { environmentCommandId, type EnvironmentTarget } from '../../../studio/environmentStudio'
 import { useEnvironments } from '../../../hooks/useEnvironments'
 import {
   environmentOnThisComputer,
@@ -325,7 +325,7 @@ export type NewAgentPanelProps = {
    * `workspaceId` stands in, as a person would pick them. Applied once, as the
    * remembered machine is; absent, the door opens as it always does.
    */
-  remoteProject?: { connectionId: string; workspaceId: string } | null
+  remoteProject?: { route: string; workspaceId: string } | null
   /**
    * Door-only: clone a repository for the project selector's Import-from-Git
    * source. The HOST runs the clone so a finish after the selector closed
@@ -764,9 +764,7 @@ export default function NewAgentPanel({
   const remoteCapable = Boolean(onLaunchRemote)
   // The remembered machine is applied once, when the list first arrives.
   const rememberedApplied = React.useRef(false)
-  const seededProjectRef = React.useRef(
-    remoteProject ? { route: pairedRoute(remoteProject.connectionId), workspaceId: remoteProject.workspaceId } : null,
-  )
+  const seededProjectRef = React.useRef(remoteProject)
   // A folder in hand that is another machine's (an SSH machine's project's
   // "New chat in project", `ssh://<id>/…`): New chat opens on that machine,
   // in that folder as it spells it.

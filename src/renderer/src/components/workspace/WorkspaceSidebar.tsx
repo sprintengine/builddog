@@ -92,7 +92,7 @@ import {
   type WorkspaceId,
 } from '../../../../shared/workspace'
 import type { MeshConversationChange } from '../../../../shared/tailnet-mesh'
-import { environmentRouteOf } from '../../../../shared/environments'
+import { environmentOnThisComputer, environmentRouteOf } from '../../../../shared/environments'
 import { usePendingEditorReveal } from '../../utils/agentEditorReveal'
 import { hasHighlightOverride, isStarred } from '../../utils/highlight'
 import { projectColorKey, projectHue, resolveProjectColor, type ProjectColor } from '../../utils/projectColor'
@@ -380,7 +380,7 @@ type WorkspaceSidebarProps = {
    * `workspaceId` there stands in. Absent, a paired machine's chats and
    * projects offer no New chat in project.
    */
-  onNewChatOnMachine?: (target: { connectionId: string; workspaceId: string }) => void
+  onNewChatOnMachine?: (target: { route: string; workspaceId: string }) => void
   onRevealFolder: (folderPath: string) => void
   /**
    * Delete a settled chat for good, after asking (`useDeleteSettledChats`).
@@ -1806,29 +1806,22 @@ function WorkspaceSidebar({
     if (unseenDoneIds.has(workspace.id) || unreadOnLeaveRef.current.has(workspace.id)) return false
     return latestFinishOf(workspace, conversationsByWorkspaceId.get(workspace.id) ?? NO_CONVERSATIONS) !== null
   }
-  // New chat in project on another environment's chat: a paired desktop's
-  // opens on that machine, where this device may start a chat there
-  // (`conversation.create` on `conversation:operate`), in the project the chat
-  // stands in. An SSH machine's or a WSL distribution's opens in its copy's
-  // folder here, as that copy's own row did, until windows arrange chats by
-  // address.
-  type RemoteNewChat = { machine: { connectionId: string; workspaceId: string } } | { folder: string }
+  // New chat in project on another machine's chat (a paired desktop's, an
+  // SSH machine's): New chat opens on that machine, where this window may
+  // start a chat (`conversation.create` on `conversation:operate`), in the
+  // project the chat stands in there. A WSL distribution is a machine of this
+  // computer's, which New chat picks with a folder, not a project there.
+  type RemoteNewChat = { machine: { route: string; workspaceId: string } }
   const remoteNewChatTargetOf = (conversation: RemoteConversation | undefined): RemoteNewChat | null => {
-    if (!conversation) return null
-    const connectionId = conversation.connectionId
-    if (connectionId) {
-      if (!onNewChatOnMachine) return null
-      const source = environmentSources.find((candidate) => candidate.route === conversation.route)
-      return source?.entry.access === 'operate'
-        ? { machine: { connectionId, workspaceId: conversation.workspaceId } }
-        : null
-    }
-    return null
+    if (!conversation || !onNewChatOnMachine) return null
+    const entry = environments.find((candidate) => environmentRouteOf(candidate) === conversation.route)
+    if (entry && environmentOnThisComputer(entry)) return null
+    const source = environmentSources.find((candidate) => candidate.route === conversation.route)
+    return source?.entry.access === 'operate'
+      ? { machine: { route: conversation.route, workspaceId: conversation.workspaceId } }
+      : null
   }
-  const startRemoteNewChat = (target: RemoteNewChat) => {
-    if ('machine' in target) onNewChatOnMachine?.(target.machine)
-    else onNewChatInFolder(target.folder)
-  }
+  const startRemoteNewChat = (target: RemoteNewChat) => onNewChatOnMachine?.(target.machine)
   // A header founded by another environment's chats: the first of them names the project there.
   const remoteNewChatOfGroup = (group: FolderGroup | undefined) =>
     group?.remote ? remoteNewChatTargetOf(group.remoteRows[0]) : null
