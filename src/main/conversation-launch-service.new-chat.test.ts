@@ -62,7 +62,7 @@ function harness(
       ...emptyWorkspaceRegistryFile(1),
       revision: 1,
       workspaces: [
-        toWorkspaceRegistryRecord(workspace('ws-app', '/Users/dev/app', { hostId: 'wsl:Ubuntu' }), 1),
+        toWorkspaceRegistryRecord(workspace('ws-app', '/Users/dev/app'), 1),
         toWorkspaceRegistryRecord(
           workspace('ws-wt', '/Users/dev/.sprintengine-worktrees/app/login-fix', {
             worktree: { branch: 'agent/login-fix', repoRoot: '/Users/dev/app' },
@@ -154,14 +154,14 @@ test('a new chat with a worktree is born in one cut from the project, on an agen
   const h = harness()
   const result = await h.service.launch({ workspaceId: 'ws-app', newChat: true, newWorktree: true, cli: 'codex' })
   assert.equal(result.ok, true, result.ok ? '' : result.message)
-  assert.deepEqual(h.repoRootAsks, [{ folderPath: '/Users/dev/app', hostId: 'wsl:Ubuntu' }])
+  assert.deepEqual(h.repoRootAsks, [{ folderPath: '/Users/dev/app', hostId: null }])
   assert.deepEqual(h.worktreeAsks, [
     {
       repoRoot: '/Users/dev/app',
       containerPath: '/Users/dev/.sprintengine-worktrees/app',
       destinationPath: '/Users/dev/.sprintengine-worktrees/app/chat-k7qz',
       branchName: 'agent/chat-k7qz',
-      hostId: 'wsl:Ubuntu',
+      hostId: null,
     },
   ])
 })
@@ -173,7 +173,7 @@ test("the worktree chat's workspace is the worktree, marked with the project it 
   const created = h.registry.getRecord(result.workspaceId)!
   assert.equal(created.folderPath, '/Users/dev/.sprintengine-worktrees/app/chat-k7qz')
   assert.deepEqual(created.worktree, { branch: 'agent/chat-k7qz', baseRef: 'origin/main', repoRoot: '/Users/dev/app' })
-  assert.equal(created.hostId, 'wsl:Ubuntu')
+  assert.equal(created.hostId ?? null, null)
 })
 
 test("the worktree chat's session starts in the worktree", async () => {
@@ -338,6 +338,23 @@ test('a chat joining a workspace, or a scheduled run, is not a use of the projec
   assert.deepEqual(h.uses, [])
 })
 
+test('a chat agent is never started for a chat whose terminals run in WSL: that is the distribution’s to make', async () => {
+  const h = harness()
+  const before = h.registry.getRecords().length
+  for (const newChatIn of [
+    { folderPath: '/Users/dev/app', hostId: 'wsl:Ubuntu' as const },
+    { folderPath: '\\\\wsl.localhost\\Ubuntu\\home\\dev\\app' },
+  ]) {
+    const result = await h.service.launch({ newChatIn, cli: 'codex' })
+    assert.equal(result.ok, false, newChatIn.folderPath)
+    if (result.ok) continue
+    assert.equal(result.code, 'unavailable')
+    assert.match(result.message, /WSL: Ubuntu/)
+  }
+  assert.equal(h.starts.length, 0, 'no session is started')
+  assert.equal(h.registry.getRecords().length, before, 'no chat is made')
+})
+
 function installView(state: 'running' | 'succeeded' | 'failed'): WorktreeDependencyInstallView {
   return {
     id: 'install-1',
@@ -452,7 +469,7 @@ test('a new chat in an existing worktree is born in it, marked with its project,
   })
   assert.ok(result.ok, result.ok ? '' : result.message)
   assert.equal(h.worktreeAsks.length, 0)
-  assert.deepEqual(h.listAsks, [{ repoRoot: '/Users/dev/app', hostId: 'wsl:Ubuntu' }])
+  assert.deepEqual(h.listAsks, [{ repoRoot: '/Users/dev/app', hostId: null }])
   const created = h.registry.getRecord(result.workspaceId)!
   assert.equal(created.folderPath, '/Users/dev/.sprintengine-worktrees/app/login-fix')
   assert.deepEqual(created.worktree, { branch: 'agent/login-fix', repoRoot: '/Users/dev/app' })

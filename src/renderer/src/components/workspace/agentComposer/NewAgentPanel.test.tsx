@@ -3871,6 +3871,38 @@ test('NewAgentPanel', async () => {
     const sendButton = (view: Harness): HTMLElement | undefined =>
       [...view.container.querySelectorAll<HTMLElement>('[data-new-chat-composer] button')].pop()
 
+    await check(
+      'a chat agent in a WSL distribution is not scheduled here, where every run would be refused',
+      async () => {
+        seedStore()
+        resetRememberedMachineForTests()
+        meshConnections = []
+        hostsAnswer = {
+          hosts: [
+            { id: 'local', kind: 'windows', label: 'This PC (Windows)', pathStyle: 'windows', state: 'ready' },
+            { id: 'wsl:Ubuntu', kind: 'wsl', label: 'WSL: Ubuntu', pathStyle: 'wsl', state: 'ready', enabled: true },
+          ],
+          wsl: { available: true },
+        }
+        try {
+          const door = await scheduleDoor({ folderPath: '\\\\wsl.localhost\\Ubuntu\\home\\dev\\repo' })
+          await settle()
+          const toggle = await scheduleRow(door.view)
+          await act(async () => {
+            toggle!.dispatchEvent(new dom.window.MouseEvent('click', { bubbles: true }))
+          })
+          const field = await door.type('Triage the new issues.')
+          await door.enter(field)
+          assert.equal(door.drafts.length, 0, 'no scheduled agent is made')
+          assert.equal(door.view.launches.length, 0, 'and nothing is started')
+          door.view.unmount()
+        } finally {
+          hostsAnswer = { hosts: [], wsl: null }
+          resetRememberedMachineForTests()
+        }
+      },
+    )
+
     await check('Schedule saves the launch on screen, to send once at the tag’s time, and starts nothing', async () => {
       seedStore()
       const door = await scheduleDoor()

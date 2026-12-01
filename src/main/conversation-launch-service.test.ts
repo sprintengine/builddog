@@ -255,7 +255,6 @@ function registryHarness(startSession?: ConversationLaunchServiceDeps['startSess
     titleLocked: true,
     mode: 'standard',
     folderPath: '/Users/dev/.worktrees/app/login-fix',
-    hostId: 'wsl:Ubuntu',
     worktree: { branch: 'agent/login-fix', repoRoot: '/Users/dev/app' },
     templateId: 'solo',
     agents: {},
@@ -323,7 +322,7 @@ test('a new chat is born in a workspace of its own, in the named workspace’s f
 
   const created = registry.getRecord(result.workspaceId)!
   assert.equal(created.folderPath, '/Users/dev/.worktrees/app/login-fix')
-  assert.equal(created.hostId, 'wsl:Ubuntu')
+  assert.equal(created.hostId ?? null, null)
   assert.deepEqual(created.worktree, { branch: 'agent/login-fix', repoRoot: '/Users/dev/app' })
   // Named as New chat names one beside the folder's others, and left open for
   // the first message to title.
@@ -392,7 +391,7 @@ test('a new chat whose session cannot start takes its whole workspace back out',
   )
 })
 
-test('a chat born in a folder gets a workspace of its own there, on its machine and worktree', async () => {
+test('a chat born in a folder gets a workspace of its own there, in its worktree', async () => {
   const starts: ConversationStartSessionInput[] = []
   const { service, registry, writes } = registryHarness(async (input) => {
     starts.push(input)
@@ -409,7 +408,6 @@ test('a chat born in a folder gets a workspace of its own there, on its machine 
   const result = await service.launch({
     newChatIn: {
       folderPath: '/Users/dev/.worktrees/app/nightly-20260930-2100',
-      hostId: 'wsl:Ubuntu',
       worktree: { branch: 'agent/nightly-20260930-2100', baseRef: 'HEAD', repoRoot: '/Users/dev/app' },
     },
     cli: 'claude-code',
@@ -423,7 +421,7 @@ test('a chat born in a folder gets a workspace of its own there, on its machine 
   const created = registry.getRecord(result.workspaceId)!
   assert.deepEqual(layoutAgentIds(layoutOf(registry, created.id)), [result.agentId])
   assert.equal(created.folderPath, '/Users/dev/.worktrees/app/nightly-20260930-2100')
-  assert.equal(created.hostId, 'wsl:Ubuntu')
+  assert.equal(created.hostId ?? null, null)
   assert.deepEqual(created.worktree, {
     branch: 'agent/nightly-20260930-2100',
     baseRef: 'HEAD',
@@ -434,10 +432,6 @@ test('a chat born in a folder gets a workspace of its own there, on its machine 
   assert.equal(created.name, deriveWorkspaceTitle('triage new issues'))
   assert.equal(created.titleLocked, undefined)
   assert.equal(starts[0]!.workspaceRoot, '/Users/dev/.worktrees/app/nightly-20260930-2100')
-  // Its CLI, whichever chat CLI it is, is that distribution's command, and
-  // runs where the chat's Studio runs: no host id goes with it.
-  assert.deepEqual(starts[0]!.cliRuntimes?.['claude-code'], { command: '' })
-  assert.deepEqual(starts[0]!.cliRuntimes?.codex, { command: '' })
 })
 
 test("a scheduled run's chat carries its schedule's id on its workspace, through a restart", async () => {
@@ -493,46 +487,28 @@ test('a chat launched in the background joins the list without becoming the acti
   assert.equal(primary?.activeChat, ownChatKey(front.workspaceId))
 })
 
-test("a WSL chat is handed that distribution's commands, whichever chat CLI it is, and no machine", async () => {
-  const settings = {
-    cliRuntimes: { 'claude-code': { command: 'claude-local' }, codex: { command: 'codex-local' } },
-    hosts: {
-      'wsl:Ubuntu': {
-        enabled: true,
-        cliCommands: { 'claude-code': '/home/dev/.local/bin/claude', codex: '/home/dev/.local/bin/codex' },
-        env: {},
-      },
-    },
-  }
-  const wsl = harness({
-    settings,
-    workspace: { id: 'ws-1', folderPath: '/home/dev/app', hostId: 'wsl:Ubuntu', agents: {} },
-  })
-  await wsl.service.launch({ workspaceId: 'ws-1', cli: 'codex' })
-  const runtimes = wsl.record.starts[0]!.cliRuntimes
-  // The distribution's Studio runs the chat and starts its CLI as its own.
-  assert.deepEqual(runtimes?.['claude-code'], { command: '/home/dev/.local/bin/claude' })
-  assert.deepEqual(runtimes?.codex, { command: '/home/dev/.local/bin/codex' })
-  // A CLI with no command set there is found on that machine's PATH, never this one's.
-  assert.deepEqual(runtimes?.grok, { command: '' })
-
-  const local = harness({ settings })
-  await local.service.launch({ workspaceId: 'ws-1', cli: 'claude-code' })
-  assert.deepEqual(local.record.starts[0]!.cliRuntimes, settings.cliRuntimes, 'a chat on this machine is unchanged')
-})
-
-test('a chat in a folder inside a distribution runs where its workspace runs: that distribution unless This PC was picked', async () => {
+test('a chat agent is never started in a chat whose terminals run in WSL: nothing is written or started', async () => {
   const settings = {
     cliRuntimes: { codex: { command: 'codex-local' } },
     hosts: { 'wsl:Ubuntu': { enabled: true, cliCommands: { codex: '/home/dev/.local/bin/codex' }, env: {} } },
   }
   const folderPath = '\\\\wsl.localhost\\Ubuntu\\home\\dev\\app'
-  // A workspace that records no machine runs in its folder's distribution, as
-  // the router and Studio's git have it (`workspaceHostIdOf`), so its chat's
-  // CLI is that distribution's too, not this PC's against the same folder.
-  const older = harness({ settings, workspace: { id: 'ws-1', folderPath, agents: {} } })
-  await older.service.launch({ workspaceId: 'ws-1', cli: 'codex' })
-  assert.deepEqual(older.record.starts[0]!.cliRuntimes?.codex, { command: '/home/dev/.local/bin/codex' })
+  // Its machine recorded, or its folder in a distribution with no machine
+  // recorded (`workspaceHostIdOf`): the distribution's own server makes a
+  // chat agent there.
+  const workspaces: ConversationLaunchWorkspace[] = [
+    { id: 'ws-1', folderPath: '/home/dev/app', hostId: 'wsl:Ubuntu', agents: {} },
+    { id: 'ws-1', folderPath, agents: {} },
+  ]
+  for (const workspace of workspaces) {
+    const wsl = harness({ settings, workspace })
+    const result = await wsl.service.launch({ workspaceId: 'ws-1', cli: 'codex' })
+    assert.equal(!result.ok && result.code, 'unavailable', workspace.folderPath ?? '')
+    assert.match(!result.ok ? result.message : '', /WSL: Ubuntu/)
+    assert.deepEqual(wsl.record.writes, [])
+    assert.deepEqual(wsl.record.starts, [])
+  }
+  // A folder inside a distribution picked to run on This PC runs here, with this PC's CLI.
   const onThisPc = harness({ settings, workspace: { id: 'ws-1', folderPath, hostId: 'local', agents: {} } })
   await onThisPc.service.launch({ workspaceId: 'ws-1', cli: 'codex' })
   assert.deepEqual(onThisPc.record.starts[0]!.cliRuntimes, settings.cliRuntimes, "This PC picked runs this PC's CLI")

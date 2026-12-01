@@ -5324,6 +5324,8 @@ export const en = {
         aChatThereStartsOnItsServer:
           'A chat agent there runs on that distribution’s own BuildDog server, which this window cannot reach. Start it from the main window, or pick a terminal agent.',
         removeTheAttachedSkillsOr: 'Remove the attached skills, or start it on This PC.',
+        aScheduleInWslRunsThere: (machineName: unknown) =>
+          `A chat agent in ${machineName} runs on that distribution’s own BuildDog server, which New chat does not schedule on yet. Schedule it on This PC, or start it now.`,
         folderOn: (label: unknown) => `Folder on ${label}`,
         folderOnSuchAs: (label: unknown, machineFolderExample: unknown) =>
           `Folder on ${label}, such as ${machineFolderExample}`,

@@ -1901,6 +1901,19 @@ export default function NewAgentPanel({
     }
     const confirm = buildLaunchConfirm(selection)
     if (confirm.kind !== 'conversation' || !confirm.cli) return
+    // A chat agent in a WSL distribution is that distribution's own chat, and
+    // a schedule saved here would be refused at every run: none is saved.
+    if (!editing && isWslHostId(hostId)) {
+      showToast({
+        tone: 'warn',
+        title: appCopy.workspace.agentComposer.newAgentPanel.notScheduled,
+        description: appCopy.workspace.agentComposer.newAgentPanel.aScheduleInWslRunsThere(
+          hereEnvironments.find((entry) => environmentRouteOf(entry) === hostId)?.displayName ??
+            executionHostLabel(hostId, 'win32'),
+        ),
+      })
+      return
+    }
     const draftRecord: ScheduledAgentDraft = {
       prompt: body,
       schedule: { cron, timezone: scheduleTimezone, ...(once !== null ? { once } : {}) },
