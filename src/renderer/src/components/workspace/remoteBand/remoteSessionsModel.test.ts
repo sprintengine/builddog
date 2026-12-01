@@ -466,8 +466,8 @@ test("this computer's list leaves out the records it keeps of other environments
 })
 
 // A WSL terminal chat that is this computer's since format 10 is listed by
-// this computer; the distribution's own row of it is left out until the
-// distribution lets go of its record.
+// this computer; the distribution keeps its own record of it, whose row is
+// always left out.
 test("a distribution's row of a chat that is this computer's now is left out", () => {
   const sources = [
     source(

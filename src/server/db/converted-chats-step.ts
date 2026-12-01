@@ -444,7 +444,7 @@ export function planConvertedChats(input: ConvertedChatsInput): ConvertedChatsPl
 
     if (isWsl && allTerminal) {
       // Its terminals run here through `wsl.exe`: it is this computer's chat,
-      // every resume field kept; the distribution lets go of its own record.
+      // every resume field kept; the distribution keeps its own record, left out of its list here.
       const { environment: _environment, ...kept } = raw
       if (environment) changed.push({ id, from: row.body, to: JSON.stringify(kept) })
       const address = addressOn(null, id)

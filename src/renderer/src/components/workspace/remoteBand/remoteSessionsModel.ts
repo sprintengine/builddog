@@ -700,7 +700,7 @@ export function environmentChatRows(input: {
   /**
    * Chats a machine still lists that are this computer's now (a WSL terminal
    * chat, since format 10), by route and id there: this computer's row is
-   * theirs, and the machine's is left out until it lets go of its record.
+   * theirs, and the machine's own row of it, which it keeps, is always left out.
    */
   keptHere?: Iterable<{ route: string; chatId: string }>
   /** A workspace kind whose workspaces are kept off the sidebar (`isHiddenFromRail`). */
