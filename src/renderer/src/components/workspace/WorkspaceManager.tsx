@@ -5215,7 +5215,7 @@ export default function WorkspaceManager() {
       // settled chat as Settings ▸ Settled chats' Open does.
       const rows = [...environmentChatsNow(state), ...environmentChatsNow(state, true)]
       // A link naming a record format 10 let go of goes to where its chat went.
-      const redirected = redirectedChatLink(link, state.convertedChats, {
+      const redirected = redirectedChatLink(link, state.convertedChats ?? [], {
         local: ids?.local ?? null,
         ofRoute: (route) => {
           const parsed = parseEnvironmentRoute(route)

@@ -86,7 +86,7 @@ function recordChatAddressOfWindow(): RecordChatAddress {
     state.workspaces,
     windowEnvironmentIds(),
     (recordId) => chatViewOfWorkspace(state, recordId)?.layoutModel,
-    state.convertedChats,
+    state.convertedChats ?? [],
   )
 }
 

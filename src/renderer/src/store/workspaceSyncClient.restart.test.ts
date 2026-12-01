@@ -63,6 +63,7 @@ function studio(dataDir: string, options: { writesHang?: boolean } = {}) {
       workspaceSync: createStudioWorkspaceSync({
         workspaceSyncService,
         workspaceRegistry: registry,
+        convertedChats: { list: () => [] },
         platform: { paths: { dataDir: () => dataDir } },
       } as never),
     })
