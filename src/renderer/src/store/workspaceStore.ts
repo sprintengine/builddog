@@ -9,7 +9,7 @@ import {
   viewOfRecord,
   type ChatViewKey,
 } from '../../../shared/chat-views'
-import { dropViewsOfRemovedRecords, normalizeWindowChats } from '../../../shared/workspace-sync'
+import { dropViewsOfRemovedRecords, normalizeWindowChats, type ConvertedChat } from '../../../shared/workspace-sync'
 import {
   chatViewOfWorkspace,
   layerIdOfChatView,
@@ -192,6 +192,8 @@ export interface WorkspaceStore
   activeChat: ChatViewKey | null
   /** This Studio's environment id, as its own views say it; null until a snapshot holds one. */
   ownEnvironmentId: string | null
+  /** Where each record format 10 let go of stood for (`workspacesSlice`). */
+  convertedChats: readonly ConvertedChat[]
   workspaceWindows: WorkspaceWindowState[]
   primaryWorkspaceWindowId: WorkspaceWindowId
   workspaceRegistryEmptyState: WorkspaceRegistryEmptyState | null
@@ -1578,6 +1580,8 @@ function adoptRegistrySnapshot(rawSnapshot: import('../../../shared/workspace-sy
       chatViews,
       activeChat: activeChat && chatViews.some((view) => view.key === activeChat) ? activeChat : null,
       ownEnvironmentId: ownEnvironmentIdOf(snapshot.state.chatViews) ?? current.ownEnvironmentId,
+      // Only `workspaceSync.snapshot` carries them; a refusal's snapshot does not.
+      convertedChats: snapshot.state.convertedChats ?? current.convertedChats,
       workspaceWindows: snapshot.state.workspaceWindows,
       primaryWorkspaceWindowId: snapshot.state.primaryWorkspaceWindowId,
       workspaceRegistryEmptyState: workspaces.length === 0 ? current.workspaceRegistryEmptyState : null,

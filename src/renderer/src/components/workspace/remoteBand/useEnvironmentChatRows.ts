@@ -74,6 +74,8 @@ export function useEnvironmentChatRows(
       .map((workspace) => workspace.id)
       .join('\u0000'),
   )
+  // A distribution's chats that are this computer's now (format 10).
+  const convertedChats = useWorkspaceStore((state) => state.convertedChats)
   const rows = useMemo(
     () =>
       environmentChatRows({
@@ -81,12 +83,13 @@ export function useEnvironmentChatRows(
         environments,
         layers: layersByAddress(layersText, environmentIdOfRoute(environments, sources)),
         elsewhereRecords: elsewhereText === '' ? [] : elsewhereText.split('\u0000'),
+        keptHere: convertedChats.filter((chat) => chat.here),
         hiddenMode: (mode) => mode !== null && isHiddenFromRail({ mode: mode as WorkspaceMode }, moduleOverrides),
         onTailnet: link !== 'down',
         reachedOverTailnet,
         settled,
       }),
-    [sources, environments, layersText, elsewhereText, moduleOverrides, link, settled],
+    [sources, environments, layersText, elsewhereText, convertedChats, moduleOverrides, link, settled],
   )
   return useMemo(() => withPendingChatChanges(rows, pending), [rows, pending])
 }

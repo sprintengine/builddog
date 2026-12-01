@@ -6,6 +6,7 @@ import {
 import { isMeshConversationPane } from '../../../../../shared/tailnet-mesh'
 import { chatTargetOfRecord } from '../../../../../shared/chat-views'
 import type { Workspace } from '../../../../../shared/workspace'
+import type { ConvertedChat } from '../../../../../shared/workspace-sync'
 import { pairedRoute } from '../../../studio/environmentStudio'
 
 // What this window remembers of a chat (its agents' drafts, pending sends and
@@ -28,6 +29,12 @@ export function chatMemoryKey(address: string, agentId: string): string {
  */
 export type RecordChatAddress = ((recordId: string, agentId: string) => string | null) & {
   holds(recordId: string): boolean
+  /**
+   * The address a chat filed by address is at now, when it moved: a WSL
+   * terminal chat that is this computer's since format 10, from its
+   * distribution's address. Null for one that did not move, or not yet known.
+   */
+  moved?(address: string): string | null
 }
 
 /**
@@ -53,6 +60,38 @@ export function recordKeyOf(key: string): { recordId: string; agentId: string } 
   return colon > 0 ? { recordId: key.slice(0, colon), agentId: key.slice(colon + 1) } : null
 }
 
+/** A key filed by address (`[<environmentId>:<chatId>, agentId]`), read as its parts; null for any other. */
+function addressKeyOf(key: string): { address: string; agentId: string } | null {
+  if (!key.startsWith('[')) return null
+  let parts: unknown
+  try {
+    parts = JSON.parse(key)
+  } catch {
+    return null
+  }
+  if (!Array.isArray(parts) || parts.length !== 2) return null
+  const [address, agentId] = parts as unknown[]
+  return typeof address === 'string' && typeof agentId === 'string' && parseChatAddress(address)
+    ? { address, agentId }
+    : null
+}
+
+/**
+ * Where something an earlier build filed belongs now: under its record's
+ * chat for a key filed by record, or under the address its chat moved to;
+ * null where it stays (or where that is not known yet).
+ */
+export function movedChatMemoryKey(key: string, addressOf: RecordChatAddress): string | null {
+  const old = recordKeyOf(key)
+  if (old) {
+    const address = addressOf(old.recordId, old.agentId)
+    return address ? chatMemoryKey(address, old.agentId) : null
+  }
+  const filed = addressKeyOf(key)
+  const moved = filed ? (addressOf.moved?.(filed.address) ?? null) : null
+  return filed && moved && moved !== filed.address ? chatMemoryKey(moved, filed.agentId) : null
+}
+
 /**
  * The entries with every record key the resolver knows moved to its address,
  * `pick` choosing between two that land on one key. The same object when
@@ -65,12 +104,10 @@ export function rekeyedEntries<T>(
 ): Record<string, T> {
   let next: Record<string, T> | null = null
   for (const [key, value] of Object.entries(entries)) {
-    const old = recordKeyOf(key)
-    const address = old ? addressOf(old.recordId, old.agentId) : null
-    if (!old || !address) continue
+    const target = movedChatMemoryKey(key, addressOf)
+    if (!target) continue
     next ??= { ...entries }
     delete next[key]
-    const target = chatMemoryKey(address, old.agentId)
     const there = next[target]
     next[target] = there === undefined ? value : pick(there, value)
   }
@@ -139,6 +176,11 @@ function pairedTabOf(
  * machine's or WSL distribution's copy under its own id there, or the paired
  * chat an attached record was made for.
  *
+ * A record format 10 let go of (`converted`) is the chat it stood for, where
+ * that chat went: another machine's under its id there (moved once that
+ * machine has said its id), or this computer's own, a WSL terminal chat,
+ * whose memory filed under its distribution's address moves here too.
+ *
  * Only the one-time move of those old keys reads it (`followChatMemoryRekey`):
  * nothing files a chat by its record any more.
  */
@@ -147,15 +189,30 @@ export function recordChatAddressOf(
   ids: WindowEnvironmentIds,
   // The layout of the record's chat's view (`windowChatViews.ts`), where its paired tabs are.
   layoutOf: (recordId: string) => unknown,
+  converted: readonly ConvertedChat[] = [],
 ): RecordChatAddress {
   const byId = new Map(workspaces.map((workspace) => [workspace.id, workspace]))
+  const convertedById = new Map(converted.map((chat) => [chat.oldId, chat]))
   const addressOf = (recordId: string, agentId: string): string | null => {
     const record = byId.get(recordId)
-    if (!record) return null
+    if (!record) {
+      const went = convertedById.get(recordId)
+      if (!went) return null
+      return went.here ? chatAddressIn(ids.local, went.oldId) : chatAddressOn(went.route, went.chatId, ids)
+    }
     const tab = pairedTabOf(layoutOf(recordId), agentId)
     if (tab) return chatAddressOn(pairedRoute(tab.connectionId), tab.remoteWorkspaceId, ids)
     const chat = chatTargetOfRecord(record)
     return chatAddressOn(chat.route, chat.chatId, ids)
   }
-  return Object.assign(addressOf, { holds: (recordId: string) => byId.has(recordId) })
+  const moved = (address: string): string | null => {
+    for (const chat of converted)
+      if (chat.here && chatAddressOn(chat.route, chat.chatId, ids) === address)
+        return chatAddressIn(ids.local, chat.oldId)
+    return null
+  }
+  return Object.assign(addressOf, {
+    holds: (recordId: string) => byId.has(recordId) || convertedById.has(recordId),
+    moved,
+  })
 }

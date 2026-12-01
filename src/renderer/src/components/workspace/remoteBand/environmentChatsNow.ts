@@ -1,6 +1,7 @@
 import { formatEnvironmentRoute } from '../../../../../../packages/studio-protocol/src/environment'
 import type { EnvironmentEntry } from '../../../../../shared/environments'
 import { copy as appCopy } from '../../../../../shared/copy'
+import type { ConvertedChat } from '../../../../../shared/workspace-sync'
 import type { Workspace } from '../../../../../shared/workspace'
 import type { ChatView } from '../../../../../shared/chat-views'
 import { currentEnvironments } from '../../../hooks/useEnvironments'
@@ -118,7 +119,12 @@ export function environmentIdOfRoute(
  * that shows it, if one does.
  */
 export function environmentChatsNow(
-  windows: { workspaces: readonly Workspace[]; chatViews: readonly ChatView[]; ownEnvironmentId?: string | null },
+  windows: {
+    workspaces: readonly Workspace[]
+    chatViews: readonly ChatView[]
+    ownEnvironmentId?: string | null
+    convertedChats?: readonly ConvertedChat[]
+  },
   /** The chats each has settled instead (`environmentChatRows`' `settled`). */
   settled = false,
 ): RemoteConversation[] {
@@ -126,7 +132,8 @@ export function environmentChatsNow(
   const environments = currentEnvironments()
   const layers = chatLayersByAddress(windows, environmentIdOfRoute(environments, sources))
   const elsewhereRecords = windows.workspaces.filter(isEnvironmentRecord).map((workspace) => workspace.id)
-  return environmentChatRows({ sources, environments, layers, elsewhereRecords, settled })
+  const keptHere = (windows.convertedChats ?? []).filter((chat) => chat.here)
+  return environmentChatRows({ sources, environments, layers, elsewhereRecords, keptHere, settled })
 }
 
 /**

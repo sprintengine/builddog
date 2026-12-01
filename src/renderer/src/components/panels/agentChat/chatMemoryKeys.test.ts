@@ -98,3 +98,48 @@ test('rekeying moves only what it can, and twice is once', () => {
   })
   expect(rekeyedEntries(once, addressOf, (a) => a)).toBe(once)
 })
+
+test('what was filed under a record format 10 let go of moves to where its chat went', () => {
+  const converted = [
+    { oldId: 'ssh-gone', route: 'ssh:m1', chatId: 'ssh-gone', address: null, here: false, release: null },
+    { oldId: 'paired-gone', route: 'tailnet:pair-1', chatId: 'chat-there', address: null, here: false, release: null },
+    // A machine that has never answered: moved once it does.
+    { oldId: 'late-gone', route: 'ssh:never-answered', chatId: 'late', address: null, here: false, release: null },
+    // A WSL terminal chat that is this computer's now, still a record here.
+    { oldId: 'wsl-kept', route: 'wsl:Ubuntu', chatId: 'wsl-kept', address: null, here: true, release: { chat: true } },
+  ] as const
+  const addressOf = recordChatAddressOf([{ id: 'wsl-kept' }], ids, () => undefined, converted)
+  expect(addressOf('ssh-gone', 'a1')).toBe('env-build-box:ssh-gone')
+  expect(addressOf('paired-gone', 'remote-a')).toBe('env-mac-mini:chat-there')
+  expect(addressOf('late-gone', 'a1')).toBeNull()
+  expect(addressOf.holds('late-gone')).toBe(true)
+  expect(addressOf('wsl-kept', 'a1')).toBe('env-here:wsl-kept')
+
+  const entries = {
+    [JSON.stringify(['ssh-gone', 'a1'])]: 1,
+    [JSON.stringify(['late-gone', 'a1'])]: 2,
+    // Filed under the distribution's address while it was the distribution's chat.
+    [chatMemoryKey('env-ubuntu:wsl-kept', 'a1')]: 3,
+    [chatMemoryKey('env-ubuntu:other', 'a1')]: 4,
+  }
+  const once = rekeyedEntries(entries, addressOf, (a) => a)
+  expect(once).toEqual({
+    [chatMemoryKey('env-build-box:ssh-gone', 'a1')]: 1,
+    [JSON.stringify(['late-gone', 'a1'])]: 2,
+    [chatMemoryKey('env-here:wsl-kept', 'a1')]: 3,
+    [chatMemoryKey('env-ubuntu:other', 'a1')]: 4,
+  })
+  expect(rekeyedEntries(once, addressOf, (a) => a)).toBe(once)
+
+  // Once that machine answers, what waited for it moves too.
+  const answered = windowEnvironmentIdsOf(
+    [entry('env-here', [{ kind: 'local' }]), entry('env-late', [{ kind: 'ssh', machine: 'never-answered' }])],
+    null,
+  )
+  const later = rekeyedEntries(
+    once,
+    recordChatAddressOf([], answered, () => undefined, converted),
+    (a) => a,
+  )
+  expect(later[chatMemoryKey('env-late:late', 'a1')]).toBe(2)
+})

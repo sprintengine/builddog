@@ -86,6 +86,7 @@ function recordChatAddressOfWindow(): RecordChatAddress {
     state.workspaces,
     windowEnvironmentIds(),
     (recordId) => chatViewOfWorkspace(state, recordId)?.layoutModel,
+    state.convertedChats,
   )
 }
 
@@ -149,11 +150,12 @@ export function followChatMemoryRekey(): () => void {
   }
   void workspaceRegistryReady.then(() => {
     if (stopped) return
-    let workspaces = useWorkspaceStore.getState().workspaces
+    let { workspaces, convertedChats } = useWorkspaceStore.getState()
     stops.push(
       useWorkspaceStore.subscribe((state) => {
-        if (state.workspaces === workspaces) return
+        if (state.workspaces === workspaces && state.convertedChats === convertedChats) return
         workspaces = state.workspaces
+        convertedChats = state.convertedChats
         run()
       }),
       watchEnvironments(run),
