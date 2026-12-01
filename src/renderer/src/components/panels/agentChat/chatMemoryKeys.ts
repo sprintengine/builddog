@@ -4,7 +4,7 @@ import {
   parseChatAddress,
 } from '../../../../../../packages/studio-protocol/src/environment'
 import { isMeshConversationPane } from '../../../../../shared/tailnet-mesh'
-import { chatTargetOfRecord } from '../../../../../shared/chat-views'
+import { chatTargetOfRecord, type ChatView } from '../../../../../shared/chat-views'
 import type { Workspace } from '../../../../../shared/workspace'
 import type { ConvertedChat } from '../../../../../shared/workspace-sync'
 import { pairedRoute } from '../../../studio/environmentStudio'
@@ -165,6 +165,22 @@ function pairedTabOf(
   walk(model?.layout)
   if (Array.isArray(model?.borders)) for (const border of model.borders) walk(border)
   return found
+}
+
+/**
+ * The layout of the view a record format 10 let go of left behind: the view
+ * made from it, or, for a second record of the same chat that format 9 merged
+ * into one view (made from the other), the view at the chat it stood for.
+ */
+export function formerRecordLayout(
+  views: ReadonlyArray<Pick<ChatView, 'fromRecord' | 'route' | 'chatId' | 'layoutModel'>>,
+  converted: readonly Pick<ConvertedChat, 'oldId' | 'route' | 'chatId' | 'here'>[],
+  recordId: string,
+): unknown {
+  const made = views.find((view) => view.fromRecord === recordId)
+  if (made) return made.layoutModel
+  const went = converted.find((chat) => chat.oldId === recordId && !chat.here)
+  return went ? views.find((view) => view.route === went.route && view.chatId === went.chatId)?.layoutModel : undefined
 }
 
 /**

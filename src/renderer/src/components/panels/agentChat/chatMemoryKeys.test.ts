@@ -157,3 +157,29 @@ test("an old draft of an agent following another paired chat in a converted reco
   expect(addressOf('attached-a', 'remote-b')).toBe('env-mac-mini:chat-b')
   expect(addressOf('attached-a', 'remote-a')).toBe('env-mac-mini:chat-a')
 })
+
+test("a second attached record of one paired chat, merged into the other's view, sends its pane agent's draft where that pane follows", async () => {
+  const { formerRecordLayout } = await import('./chatMemoryKeys')
+  const converted = [
+    { oldId: 'attached-a1', route: 'tailnet:pair-1', chatId: 'chat-a', address: null, here: false },
+    { oldId: 'attached-a2', route: 'tailnet:pair-1', chatId: 'chat-a', address: null, here: false },
+  ]
+  // Format 9 kept one view of chat A, made from the first record; it follows chat B in a pane.
+  const views = [
+    {
+      fromRecord: 'attached-a1',
+      route: 'tailnet:pair-1',
+      chatId: 'chat-a',
+      layoutModel: layoutWith({ type: 'tab', ...pairedTab('chat-b', 'remote-b') }),
+    },
+  ]
+  const addressOf = recordChatAddressOf(
+    [],
+    ids,
+    (recordId) => formerRecordLayout(views, converted, recordId),
+    converted,
+  )
+  expect(addressOf('attached-a1', 'remote-b')).toBe('env-mac-mini:chat-b')
+  expect(addressOf('attached-a2', 'remote-b')).toBe('env-mac-mini:chat-b')
+  expect(addressOf('attached-a2', 'remote-a')).toBe('env-mac-mini:chat-a')
+})
