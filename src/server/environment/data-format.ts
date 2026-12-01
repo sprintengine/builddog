@@ -11,6 +11,7 @@ import {
 } from '../db/copies'
 import { STUDIO_DATABASE_FILENAME, studioDatabaseFiles } from '../db/database'
 import { CHAT_VIEWS_STEP } from '../db/chat-views-step'
+import { CONVERTED_CHATS_STEP } from '../db/converted-chats-step'
 import {
   CHAT_HISTORY_STEP,
   CHAT_RECORDS_STEP,
@@ -69,13 +70,19 @@ import {
 // Format 9: a window holds chats by their address. Each chat's arrangement
 // (its layout, panes and modules) is a view at its address in `chat_views`,
 // windows list views, and a record keeps the rest (`db/chat-views-step.ts`).
+//
+// Format 10: chats live only on their machine. The records that stood here
+// for another machine's chat (an SSH machine's or WSL distribution's copy, a
+// paired desktop's attached record) are gone; `converted_chats` says where
+// each chat is now, and keeps the record a hand-over has yet to deliver. A
+// WSL chat run in terminals here is this computer's (`db/converted-chats-step.ts`).
 
 export const DATA_FORMAT_FILENAME = 'format.json'
 export const MIGRATION_BACKUP_DIRNAME = 'migration-backup'
 const MARKER = 'marker.json'
 
 /** The newest format this build reads and writes. */
-export const STUDIO_DATA_FORMAT = 9
+export const STUDIO_DATA_FORMAT = 10
 
 export type DataFormatStep = {
   /** The format the step brings the data to: one above the one before it. */
@@ -97,6 +104,7 @@ export const STUDIO_DATA_FORMAT_STEPS: readonly DataFormatStep[] = [
   WORKTREE_RECORDS_STEP,
   ADOPTIONS_STEP,
   CHAT_VIEWS_STEP,
+  CONVERTED_CHATS_STEP,
 ]
 
 /** Data written in a format this server does not read: it is updated, not the data rewritten. */

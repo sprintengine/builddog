@@ -462,9 +462,10 @@ const formatOf = (dir: string) =>
   (JSON.parse(readFileSync(join(dir, DATA_FORMAT_FILENAME), 'utf8')) as { format: number }).format
 
 test('format 9 runs once from format 8, keeps the copy before it, and a second start changes nothing', () => {
-  assert.equal(CHAT_VIEWS_STEP.to, STUDIO_DATA_FORMAT)
+  assert.ok(CHAT_VIEWS_STEP.to <= STUDIO_DATA_FORMAT)
   const dir = profileFolder()
-  assert.deepEqual(prepareDataFormat(dir, { version: '2.0.0' }), {
+  const format = CHAT_VIEWS_STEP.to
+  assert.deepEqual(prepareDataFormat(dir, { version: '2.0.0', format }), {
     format: CHAT_VIEWS_STEP.to,
     migrated: [CHAT_VIEWS_STEP.to],
     restored: false,
@@ -473,7 +474,7 @@ test('format 9 runs once from format 8, keeps the copy before it, and a second s
   assert.equal((after.views as unknown[]).length, 13)
   assert.ok(readFileSync(join(dir, databaseCopyName(CHAT_VIEWS_STEP.to))).length > 0)
 
-  assert.deepEqual(prepareDataFormat(dir, { version: '2.0.0' }).migrated, [])
+  assert.deepEqual(prepareDataFormat(dir, { version: '2.0.0', format }).migrated, [])
   assert.deepEqual(dump(dir), after)
 
   // The step itself, run again on converted data, writes nothing.
