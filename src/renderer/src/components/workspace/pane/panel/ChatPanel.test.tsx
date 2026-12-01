@@ -247,6 +247,43 @@ test('an SSH machine’s chat opens its Files, Changes and Branch there, and say
   expect(tabs[1]?.diff?.paired).toBeUndefined()
 })
 
+test('an SSH machine’s chat kept by its address alone opens its changes from that machine, over its route', () => {
+  seed({
+    folderPath: 'ssh://build-box/home/dev/demo-app',
+    environment: { kind: 'ssh', id: 'build-box', label: 'dev@build-box' },
+  } as never)
+  const take = publishRemoteChat(WS, {
+    agentId: AGENT,
+    key: { connectionId: 'ssh:build-box', workspaceId: 'far-workspace', agentId: AGENT },
+    route: 'ssh:build-box',
+    machineName: 'dev@build-box',
+    hostChanges: true,
+    transport: {} as ConversationTransport,
+    binding: {} as ChatBinding,
+    subagents: [],
+    subagentTransport: () => ({}) as ConversationTransport,
+  })
+  try {
+    render()
+    act(() =>
+      publishChatPanelFacts(
+        WS,
+        AGENT,
+        panelFacts({
+          environmentLabel: 'dev@build-box',
+          machine: { name: 'dev@build-box', identity: MACHINE },
+          changes: null,
+        }),
+      ),
+    )
+    act(() => row('Changes')!.click())
+    const tabs = chatViewOfWorkspace(useWorkspaceStore.getState(), WS)?.paneState?.tabs ?? []
+    expect(tabs.map((tab) => tab.diff?.paired?.route)).toEqual(['ssh:build-box'])
+  } finally {
+    act(() => take())
+  }
+})
+
 test('a WSL distribution’s chat opens its Files and a terminal, which runs in the distribution', () => {
   seed({
     folderPath: 'C:\\code\\demo-app',

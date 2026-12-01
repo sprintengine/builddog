@@ -142,13 +142,14 @@ export function ChatPanel({ underStrip = false, ...openNow }: ChatPanelProps) {
   // What opens beside the chat is read off its address (`paneReachOf`). An SSH
   // machine's or a WSL distribution's chat has its Files and Git asked of that
   // machine; a WSL chat's terminals are this computer's `wsl.exe`. A paired
-  // desktop's files and terminals are its own: its changes come from there,
-  // where it reads them for this window (`conversation-changes`); an older one
-  // keeps the row as its count.
+  // desktop's files and terminals are its own. Another machine's chat's
+  // changes come from that machine, where it reads them for this window
+  // (`conversation-changes`), over the chat's route; an older one keeps the
+  // row as its count.
   const reach = usePaneReach(workspaceId, agentId)
   const farMachine = reach.machine ? shortMachineName(reach.machine) : null
   const onFarMachine = farMachine ? `On ${farMachine}` : null
-  const pairedChanges = usePairedChanges(workspaceId, reach.files ? null : agentId)
+  const pairedChanges = usePairedChanges(workspaceId, agentId)
   const changesOpen = reach.files || (pairedChanges !== null && gitEnabled)
 
   const record = agentId ? workspace?.agents?.[agentId] : undefined
@@ -160,7 +161,7 @@ export function ChatPanel({ underStrip = false, ...openNow }: ChatPanelProps) {
   const activityRow = (kind: ChatActivityRow['kind']) => activity?.rows.find((row) => row.kind === kind)
   const openChanges = () => {
     if (activityRow('changes')) activity?.open('changes')
-    else if (gitEnabled && agentId && !reach.files && openPairedChanges(workspaceId, agentId)) return
+    else if (gitEnabled && agentId && openPairedChanges(workspaceId, agentId)) return
     else if (gitEnabled) openDiffTab(workspaceId)
     else openPaneTab(workspaceId, { kind: 'files' })
   }
