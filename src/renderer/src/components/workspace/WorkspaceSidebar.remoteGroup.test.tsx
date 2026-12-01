@@ -92,8 +92,8 @@ test('WorkspaceSidebar.remoteGroup', async () => {
   const airChats = [
     // The Air's clone of acme/sprintengine, the same repository as /projA
     // (one-project-across-machines): both file under projA's header.
-    { id: 'rw3', name: 'Zulu', folderPath: '/Users/air/sprintengine', repository: SPRINTENGINE },
-    { id: 'rw2', name: 'Foxtrot', folderPath: '/Users/air/sprintengine', repository: SPRINTENGINE },
+    { id: 'rw3', name: 'Zulu', folderPath: '/Users/dev/sprintengine', repository: SPRINTENGINE },
+    { id: 'rw2', name: 'Foxtrot', folderPath: '/Users/dev/sprintengine', repository: SPRINTENGINE },
     // Working on a worktree the create minted there, cut from /Users/me/relay.
     {
       id: 'rw1',
@@ -164,7 +164,7 @@ test('WorkspaceSidebar.remoteGroup', async () => {
           machineName: 'MacBook Air',
           workspaceId: 'rw3',
           workspaceName: 'sprintengine',
-          workspaceRoot: '/Users/air/sprintengine',
+          workspaceRoot: '/Users/dev/sprintengine',
           repository: SPRINTENGINE,
         },
         layoutModel: { layout: { type: 'row', children: [] } },
@@ -284,7 +284,7 @@ test('WorkspaceSidebar.remoteGroup', async () => {
 
     assert.ok(!detected.includes('/Users/me/relay'), 'the remote root is never looked up on the local disk')
     assert.ok(identityReads.includes('/projA'), 'the local folder is still asked which repository it is')
-    assert.ok(!identityReads.includes('/Users/air/sprintengine'), 'a remote root is never asked on this disk')
+    assert.ok(!identityReads.includes('/Users/dev/sprintengine'), 'a remote root is never asked on this disk')
 
     const noFolderRows = textOf('No folder')
     assert.equal(noFolderRows.length, 1, 'only the genuinely folderless local row is under No folder')

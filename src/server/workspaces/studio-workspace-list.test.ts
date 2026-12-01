@@ -144,3 +144,35 @@ test('asked for its own chats only, it leaves out what another environment holds
     WORKSPACES.splice(WORKSPACES.indexOf(copy), 1)
   }
 })
+
+test("asked for its own chats only, it leaves out a record that stands in for a paired desktop's chat", async () => {
+  // Attached from a paired desktop before chats opened by address: a local
+  // folder, but the chat is that desktop's, and a row here would draw it back
+  // on that desktop as one of this machine's.
+  const attached = workspace('ws-attached', {
+    folderPath: '/Users/dev/app',
+    agents: { 'agent-1': { id: 'agent-1', runtimeKind: 'conversation', cli: 'claude' } as never },
+    remoteOrigin: {
+      connectionId: 'conn-1',
+      machineName: 'desk-b',
+      workspaceId: 'ws-p',
+      workspaceName: 'Attached',
+      workspaceRoot: '/Users/dev/app',
+    },
+  })
+  WORKSPACES.push(attached)
+  try {
+    const own = await list(undefined, true)
+    assert.ok(!own.some((row) => row.id === 'ws-attached'), 'the stand-in is left out')
+    assert.ok(
+      own.some((row) => row.id === 'ws-app'),
+      'a chat of its own in the same folder is listed',
+    )
+    assert.ok(
+      (await list(undefined, false)).some((row) => row.id === 'ws-attached'),
+      'this desktop still sees it',
+    )
+  } finally {
+    WORKSPACES.splice(WORKSPACES.indexOf(attached), 1)
+  }
+})

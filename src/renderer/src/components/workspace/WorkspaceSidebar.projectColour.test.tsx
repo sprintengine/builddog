@@ -122,7 +122,7 @@ test('WorkspaceSidebar.projectColour', async () => {
             id: 'rw1',
             name: 'Foxtrot',
             mode: 'standard',
-            folderPath: '/Users/air/sprintengine',
+            folderPath: '/Users/dev/sprintengine',
             repository: SPRINTENGINE,
             createdAt: Date.now() - 60 * 60_000,
             recencyAt: Date.now() - 60 * 60_000,

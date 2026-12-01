@@ -2,7 +2,13 @@ import { copyFileSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync }
 import { dirname, isAbsolute, join, normalize, sep } from 'node:path'
 
 import { flushFileSync, flushFolderSync, writeFileAtomicSync } from '../platform/atomic-file'
-import { copyStudioDatabase, databaseCopyName, keepOnlyDatabaseCopy } from '../db/copies'
+import {
+  copyStudioDatabase,
+  databaseCopyName,
+  keepOnlyDatabaseCopy,
+  markUpgradeDatabaseCopy,
+  upgradeDatabaseCopy,
+} from '../db/copies'
 import { STUDIO_DATABASE_FILENAME, studioDatabaseFiles } from '../db/database'
 import { CHAT_VIEWS_STEP } from '../db/chat-views-step'
 import {
@@ -32,10 +38,12 @@ import {
 //
 // A step that changes the database (`database: true`) is undone from a copy
 // of it rather than from `files`: `VACUUM INTO` before the step, so the copy
-// holds the WAL's commits too. That copy is kept once the step has worked, as
-// the one copy of the database Studio keeps (`db/copies.ts`); the one before
-// it goes. A step that makes the database (format 2) has nothing to copy:
-// the files it imports from are left as they were, and are the way back.
+// holds the WAL's commits too. Once every step of an upgrade has worked, the
+// copy its first step took is the one copy of the database Studio keeps
+// (`db/copies.ts`), the way back to the build before; the later steps'
+// copies, and the one an earlier upgrade kept, go. A step that makes the
+// database (format 2) has nothing to copy: the files it imports from are left
+// as they were, and are the way back.
 //
 // Format 2: the data folder has a database (`studio.sqlite`), and a chat's
 // first message, the approval rules, the launch notices and the agents'
@@ -129,7 +137,13 @@ export type PreparedDataFormat = {
  */
 export function prepareDataFormat(
   dataDir: string,
-  options: { version: string; format?: number; steps?: readonly DataFormatStep[] },
+  options: {
+    version: string
+    format?: number
+    steps?: readonly DataFormatStep[]
+    /** Told what a start did with the database copies that is worth a line in the diagnostics. */
+    log?: (message: string) => void
+  },
 ): PreparedDataFormat {
   const known = options.format ?? STUDIO_DATA_FORMAT
   const steps = options.steps ?? STUDIO_DATA_FORMAT_STEPS
@@ -141,15 +155,29 @@ export function prepareDataFormat(
       `This data was written by BuildDog ${found?.writtenBy ?? 'a newer version'} (data format ${format}); this BuildDog server (${options.version}) reads format ${known} or older. Update this server.`,
     )
   const migrated: number[] = []
-  for (const step of steps) {
-    if (step.to <= format || step.to > known) continue
-    if (step.to !== format + 1)
-      throw new StudioDataMigrationError(`No step brings this data from format ${format} to ${step.to}.`)
-    runStep(dataDir, format, step, options.version)
-    format = step.to
-    migrated.push(step.to)
+  // The copy this upgrade keeps: one a start a crash cut short named, else
+  // the first this start takes.
+  let keep = upgradeDatabaseCopy(dataDir, options.log)
+  try {
+    for (const step of steps) {
+      if (step.to <= format || step.to > known) continue
+      if (step.to !== format + 1)
+        throw new StudioDataMigrationError(`No step brings this data from format ${format} to ${step.to}.`)
+      runStep(dataDir, format, step, options.version, (copy) => {
+        if (keep) return
+        markUpgradeDatabaseCopy(dataDir, copy)
+        keep = copy
+      })
+      format = step.to
+      migrated.push(step.to)
+    }
+  } catch (error) {
+    // A first step undone takes its copy with it, and the note naming it goes.
+    upgradeDatabaseCopy(dataDir, options.log)
+    throw error
   }
   if (!found || migrated.length > 0) writeFormat(dataDir, format, options.version)
+  if (keep) keepOnlyDatabaseCopy(dataDir, keep)
   return { format, migrated, restored }
 }
 
@@ -189,7 +217,13 @@ function inside(relative: string): string {
   return path
 }
 
-function runStep(dataDir: string, from: number, step: DataFormatStep, version: string): void {
+function runStep(
+  dataDir: string,
+  from: number,
+  step: DataFormatStep,
+  version: string,
+  copied: (copy: string) => void,
+): void {
   const backup = join(dataDir, MIGRATION_BACKUP_DIRNAME)
   rmSync(backup, { recursive: true, force: true })
   mkdirSync(backup, { recursive: true, mode: 0o700 })
@@ -221,6 +255,7 @@ function runStep(dataDir: string, from: number, step: DataFormatStep, version: s
     }
     database = { copy }
   }
+  if (database?.copy) copied(database.copy)
   // The marker last, so a backup without one is a copy that never started.
   const marker: Marker = { from, to: step.to, files, ...(database ? { database } : {}) }
   writeFileAtomicSync(join(backup, MARKER), `${JSON.stringify(marker)}\n`, { mode: 0o600 })
@@ -237,7 +272,6 @@ function runStep(dataDir: string, from: number, step: DataFormatStep, version: s
   // in what follows leaves copies the next start drops as never started.
   commit(backup)
   rmSync(backup, { recursive: true, force: true })
-  if (database?.copy) keepOnlyDatabaseCopy(dataDir, database.copy)
 }
 
 /** Remove the marker, durably: what was done since it was written now stands. */
@@ -315,7 +349,8 @@ function restore(dataDir: string, marker: Marker): void {
     flushFolderSync(dataDir)
   }
   commit(backup)
-  // The copy of a step that did not happen; the one before it, if any, stays the kept one.
+  // The copy of a step that did not happen. Any copy before it stays: an
+  // earlier step's of this upgrade, or the one the last upgrade kept.
   if (copy) rmSync(copy, { force: true })
   rmSync(backup, { recursive: true, force: true })
 }

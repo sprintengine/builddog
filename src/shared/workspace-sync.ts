@@ -164,7 +164,8 @@ export type WorkspaceSyncCommand =
       payload: { chat: ChatViewKey }
     }
   // A machine was forgotten on purpose (an SSH machine removed, a pairing
-  // undone, a distribution turned off): its views go. Never sent because a
+  // undone): its views go. A distribution turned off is not forgotten: its
+  // views wait, as an unreachable machine's do. Never sent because a
   // route dropped out of a list, which a failed listing would do.
   | {
       type: 'chat_view.forget'

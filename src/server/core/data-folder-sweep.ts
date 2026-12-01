@@ -5,6 +5,7 @@ import { join } from 'node:path'
 import type { PendingFirstMessages } from '../../main/conversation-first-messages'
 import { TERMINAL_SNAPSHOT_SIDECAR_DIR_NAME } from '../../main/terminal-snapshot-sidecar'
 import { HANDOVER_EXPORTS_DIRNAME } from '../environment/environment-chat-sources'
+import { keepPlannedHandoverExports } from '../environment/environment-migration'
 
 // What a server's data folder holds that nothing points at any more, removed
 // once per start in the background: picture folders of first messages no row
@@ -21,10 +22,18 @@ const STALE_EXPORTS_SUFFIX = '.stale'
 
 /**
  * Put the hand-over's exports from the last run aside, at once, before
- * anything this run can export: each send writes its chat's anew, so none of
- * them is read again.
+ * anything this run can export: a plan writes each chat's anew, and one a
+ * hand-over has planned is kept in that hand-over's own folder
+ * (environment-migration.ts `keepExport`), so none left here is read again.
+ * A hand-over a build before that planned still names its exports here: they
+ * move to its folder first (`keepPlannedHandoverExports`).
  */
-export function setHandoverExportsAside(dataDir: string, now: number = Date.now()): void {
+export function setHandoverExportsAside(
+  dataDir: string,
+  now: number = Date.now(),
+  log: (message: string) => void = () => undefined,
+): void {
+  keepPlannedHandoverExports(dataDir, log)
   try {
     renameSync(
       join(dataDir, HANDOVER_EXPORTS_DIRNAME),

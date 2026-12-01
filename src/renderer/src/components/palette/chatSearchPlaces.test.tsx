@@ -33,7 +33,7 @@ test("a followed environment's chats are searched through its Studio, and a matc
             id: 'rw1',
             name: 'Parser review',
             mode: 'standard',
-            folderPath: '/Users/air/app',
+            folderPath: '/Users/dev/app',
             createdAt: 1,
             recencyAt: 1,
           },

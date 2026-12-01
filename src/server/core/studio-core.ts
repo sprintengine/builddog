@@ -297,7 +297,10 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
   // built; refused, in words, when it is damaged or cannot be kept there.
   const database = openDataDirDatabase(dataDir, dataDirLock)
   // The last run's hand-over exports, put aside before this run can write any (data-folder-sweep.ts).
-  if (dataDirLock) setHandoverExportsAside(dataDir)
+  if (dataDirLock)
+    setHandoverExportsAside(dataDir, Date.now(), (message) => {
+      void writeDiagnosticLog({ level: 'info', source: 'workspace', title: 'Another machine', message })
+    })
   // Extensions' approvals are read by the folder's path wherever they are checked.
   const stopKeepingApprovals = keepExtensionApprovalsIn(dataDir, database)
 

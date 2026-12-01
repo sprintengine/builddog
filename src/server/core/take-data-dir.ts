@@ -176,7 +176,15 @@ function takeForDesktop(
 }
 
 function prepareFormat(deps: TakeDataDirDeps): (dataDir: string, version: string) => void {
-  return deps.prepareFormat ?? ((dataDir, version) => void prepareDataFormat(dataDir, { version }))
+  return (
+    deps.prepareFormat ??
+    ((dataDir, version) =>
+      void prepareDataFormat(dataDir, {
+        version,
+        log: (message) =>
+          void writeDiagnosticLog({ level: 'warning', source: 'workspace', title: 'Database copy', message }),
+      }))
+  )
 }
 
 function takeForServer(platform: StudioPlatform, deps: TakeDataDirDeps): TakenDataDir {

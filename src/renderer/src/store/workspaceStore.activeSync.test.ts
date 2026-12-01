@@ -358,7 +358,7 @@ test('workspaceStore.activeSync', async () => {
   assert.equal(selectActiveWorkspaceId(useWorkspaceStore.getState()), 'ssh-1')
   console.log('workspaceStore.activeSync.test.ts: a chat with no view opens through the registry — ok')
 
-  // ── CASE 8 (R2-2) ─────────────────────────────────────────────────────────
+  // ── CASE 8 (an open in another window) ────────────────────────────────────
   // Window B opens the same chat: the registry moves its view there. This
   // window (A) no longer holds it, so it shows its own window's active chat.
   const openedView = useWorkspaceStore.getState().chatViews.find((view) => view.key === 'waiting:ssh:box1|ssh-1')!
@@ -378,7 +378,7 @@ test('workspaceStore.activeSync', async () => {
   assert.equal(afterMove.activeChat, ownWindow.activeChat)
   console.log('workspaceStore.activeSync.test.ts: an open elsewhere leaves this window on a chat it holds — ok')
 
-  // ── CASE 9 (R2-5) ─────────────────────────────────────────────────────────
+  // ── CASE 9 (a refused open) ───────────────────────────────────────────────
   // An open the registry refuses (the chat went meanwhile) is not an open.
   useWorkspaceStore.setState((state) => ({
     workspaces: [

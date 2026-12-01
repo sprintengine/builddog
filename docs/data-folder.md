@@ -17,6 +17,9 @@ in `src/server/db/`.
 | 3            | the devices paired with this BuildDog and the machines it is paired with, browser sessions, embeds, linked local servers, apps' toolsets, file views, extension approvals            |
 | 4            | chat history: each chat's events and command receipts, the chat list's rows, search, the list of turns a stop may have left open, and tools' details and streamed output             |
 | 5            | the chat records (the workspace registry: a row per chat, and one for its windows, active chat and revision), the schedules with their runs, scheduled messages, usage-limit resumes |
+| 6            | the pull request record: a row per pull request, with who opened it, its state as last read, the watch an agent asked for and the news its chat was not told yet                     |
+| 7            | the worktree records: the branches BuildDog made for worktrees, and each worktree pool's record                                                                                      |
+| 8            | the hand-over's adoption ledger: what a machine kept from a desktop's hand-over, a row per record, under which digest                                                                |
 | 9            | how a window arranges each chat it holds (`chat_views`): its layout, pane tabs and module state, by the chat's address, out of the chat records                                      |
 
 A paired machine's token is kept sealed by the platform's cipher, as its file
@@ -51,10 +54,19 @@ pool of readers, so a slow disk delays writes without holding up the server.
   short carries on after the last one that finished. A database a newer BuildDog
   migrated is refused rather than written on.
 - **One copy.** Before a format step changes the database, BuildDog copies it to
-  `database-copies/studio-before-format-<n>.sqlite` (`VACUUM INTO`), and keeps
-  only that latest copy. A step that fails, or that a crash cuts short, is put
-  back from it before anything reads the data. The step that makes the database
-  (format 2) has nothing to copy: the files it reads are the way back.
+  `database-copies/studio-before-format-<n>.sqlite` (`VACUUM INTO`). A step that
+  fails, or that a crash cuts short, is put back from its copy before anything
+  reads the data. One start may run several steps (a folder at format 5 goes
+  to 9 in one start); once they have all worked, BuildDog keeps only the copy
+  from before the first of them, the oldest this upgrade took, and removes the
+  rest and any an earlier upgrade kept. That copy is taken before the first
+  step opens the database, so it is the database exactly as the build before
+  left it, and that build reads it. An upgrade a crash cuts short between
+  steps names its first copy in `database-copies/upgrade.json`, so the start
+  that finishes it keeps that one. A note a power cut left unreadable is never
+  read as no upgrade: the oldest copy in the folder is kept instead, and the
+  diagnostics log says so. The step that makes the database (format 2) has
+  nothing to copy: the files it reads are the way back.
 
 ## Chat history
 
@@ -127,6 +139,8 @@ each `worktree-pool/pool-<id>.json` are imported once; a file that does not
 read is skipped and counted (that pool's slots are adopted as held on next
 use), and every file stays as it was.
 
+## Chat views
+
 Since format 9 a window holds chats by their address (`<environmentId>:<chatId>`,
 `src/shared/chat-views.ts`), not by record: each chat a window shows has a row
 in `chat_views` with its layout, its pane tabs and its modules' state, and the
@@ -134,11 +148,13 @@ windows and the active chat name those rows. The records keep the chat itself
 (its name, folder, agents and session ids). A chat of a machine that has not
 said its id yet is held under a waiting key (`waiting:<route>|<chatId>`) and
 moves to its address when that machine is listed with an id. Forgetting a
-machine in Settings (an SSH machine forgotten, a paired desktop revoked, a WSL
-distribution turned off) takes its chats out of the windows; a machine that
-only drops out of the list keeps them. The first start of format 9 makes these
+machine in Settings (an SSH machine forgotten, a paired desktop revoked) takes
+its chats out of the windows; a machine that only drops out of the list keeps
+them, and so does a WSL distribution turned off, whose chats are there again
+when it is turned back on. The first start of format 9 makes these
 rows from the records and windows that format 5 kept, in one transaction,
-after the copy below; two records of one chat get one row.
+after the database is copied (see "How it is kept safe"); two records of one
+chat get one row.
 
 ## Hand-over
 
@@ -161,7 +177,14 @@ history in one project and the chat in another.
 Once per start, in the background, the server removes what nothing in its data
 folder points at any more: picture folders of first messages no row names,
 terminal snapshots a stop left half-written more than an hour ago, and the
-chat histories written out for a hand-over in an earlier run. It never looks
+chat histories written out for a hand-over in an earlier run. A history a
+planned hand-over still has to send is not among them: it moves into that
+hand-over's own folder (`environment-migration/pending/`) when it is planned,
+and stays there until the machine has taken it. A hand-over an earlier build
+planned still names its histories in the exports folder: each start moves
+them into that hand-over's folder before setting the rest aside. A planned
+chat whose history is missing here is not let go: it stays planned, and the
+diagnostics log says why. It never looks
 in the project stores in the home folder: those are shared with every other
 data folder on the machine.
 
@@ -204,20 +227,37 @@ What you did after the upgrade is in the database you moved aside. Put it back
 again, and nothing is lost. Started without it, the newer build imports the
 old files afresh.
 
-### Going back from format 9
+### Going back with the kept copy
 
-A build from before format 9 refuses a folder in format 9. The copy the first
-start of format 9 kept is the way back:
+A build that reads an older format refuses a folder in a newer one. The copy
+the last upgrade kept is the way back to the build that ran before it:
 
 1. Quit BuildDog (or stop the server).
-2. Move `studio.sqlite`, and any `studio.sqlite-wal` and `studio.sqlite-shm`
+2. Look in `database-copies/`: it holds one copy,
+   `studio-before-format-<n>.sqlite`. The `<n>` is the format the first step of
+   the last upgrade brought the folder to, so the build before reads format
+   `<n-1>`. A folder that went from format 5 to 9 in one start keeps
+   `studio-before-format-6.sqlite`. If there is more than one (an upgrade that
+   did not finish), use the lowest-numbered one, which `upgrade.json` names,
+   and set the format to one below it.
+3. Move `studio.sqlite`, and any `studio.sqlite-wal` and `studio.sqlite-shm`
    beside it, out of the data folder.
-3. Copy `database-copies/studio-before-format-9.sqlite` into the data folder as
-   `studio.sqlite`.
-4. Edit `format.json` to say `{"format":8,"writtenBy":"rollback"}`.
-5. Start the older build. It runs on the database as it was at the upgrade.
+4. Copy `database-copies/studio-before-format-<n>.sqlite` into the data folder
+   as `studio.sqlite`.
+5. Edit `format.json` to say `<n-1>`, for example
+   `{"format":5,"writtenBy":"rollback"}` for `studio-before-format-6.sqlite`.
+6. Start the older build. It runs on the database as it was at the upgrade.
 
 What you did after the upgrade is in the database you moved aside. Put it back
-(and `format.json` back to 9) before you start the newer build again, and
-nothing is lost. Started on the restored copy instead, the newer build converts
-it again.
+(and `format.json` back to the newer format) before you start the newer build
+again, and nothing is lost. Started on the restored copy instead, the newer
+build converts it again.
+
+A desktop also updates the BuildDog server on each SSH machine and WSL
+distribution it reaches, and that server upgrades its own data folder. Going
+back with the desktop means going back on each of those too: stop the
+machine's server, and restore its data folder the same way, from its own
+`database-copies/`. An older desktop attached to a newer machine's server
+lists none of that machine's chats, because the two no longer share a way to
+keep their windows in step (the newer one offers `workspace-sync-views`, the
+older asks for `workspace-sync`).

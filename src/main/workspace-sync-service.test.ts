@@ -1141,7 +1141,7 @@ test('a chat with no view opens by its address: the registry makes its view in t
   assert.deepEqual(window('w2').chats, [k('ws-two'), `${ssh}:c-1`])
   assert.equal(registry.getState().chatViews.filter((each) => each.chatId === 'c-1').length, 1)
 
-  // R2-6: a window closed before the open arrived is not brought back; only
+  // A window closed before the open arrived is not brought back; only
   // the new-window path, which says so, makes the window it opens in.
   const closed = service.dispatch({
     sourceWindowId: 'w2',
