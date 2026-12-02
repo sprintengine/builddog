@@ -472,11 +472,14 @@ export function createEnvironmentChatSource(
               ...listed.conversations.map((conversation) => conversation.workspaceId),
               ...held.workspaces.map((workspace) => workspace.id),
             ]),
-            askedAt,
           )
           .catch(() => undefined)
-      // A list asked after the machine was removed says it is back (re-paired, added again).
-      if (answered && listedId && isEnvironmentId(listedId)) rememberEnvironment(listedId, askedAt)
+      // A list asked after the machine was removed says it is back (re-paired,
+      // added again), whether or not the machine could say what it holds whole.
+      if (answered && listedId && isEnvironmentId(listedId)) {
+        rememberEnvironment(listedId, askedAt)
+        void snapshots?.admit(listedId, askedAt).catch(() => undefined)
+      }
       if (result?.reachable || answered) {
         readLive = true
         keep()

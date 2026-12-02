@@ -68,12 +68,14 @@ export type EnvironmentChatSnapshots = {
   save(snapshot: Omit<ChatSnapshot, 'savedAt'> & { since?: number }): Promise<void>
   /** Drop a removed environment's snapshots; a save for it is refused until a list asked after this answers. */
   forget(environmentId: string): Promise<void>
+  /** Drop the snapshots of an environment's chats it no longer lists. */
+  keepChats(environmentId: string, chatIds: ReadonlySet<string>): Promise<void>
   /**
-   * Drop the snapshots of an environment's chats it no longer lists, as the
-   * list asked at `askedAt` says; a removal before that is undone, since the
-   * environment answered since.
+   * A list of the environment's chats asked at `askedAt` answered: a removal
+   * before that is over, and saves read since are kept again. Any answered
+   * list says so, whether or not the machine could say what it holds whole.
    */
-  keepChats(environmentId: string, chatIds: ReadonlySet<string>, askedAt?: number): Promise<void>
+  admit(environmentId: string, askedAt: number): Promise<void>
 }
 
 /**
@@ -256,10 +258,7 @@ function outlivesRemoval(mark: unknown, since: number | undefined): boolean {
   if (mark === undefined || mark === null) return true
   const removal = mark as Partial<Removal>
   return (
-    typeof removal.at === 'number' &&
-    typeof removal.backAt === 'number' &&
-    since !== undefined &&
-    since > removal.at
+    typeof removal.at === 'number' && typeof removal.backAt === 'number' && since !== undefined && since > removal.at
   )
 }
 const removedKey = (environmentId: string, chatId: string) => `removed:${environmentId}:${chatId}`
@@ -477,7 +476,18 @@ export function indexedDbEnvironmentChatSnapshots(
         [forgottenKey(environmentId)],
       ).catch(() => undefined)
     },
-    keepChats: async (environmentId, chatIds, askedAt) => {
+    admit: async (environmentId, askedAt) => {
+      // The mark stays, with when: a save read before the removal is still refused.
+      await run('readwrite', (_store, marks) => {
+        const removal = marks.get(forgottenKey(environmentId))
+        removal.onsuccess = () => {
+          const mark = removal.result as Removal | undefined
+          if (mark && typeof mark.at === 'number' && mark.at < askedAt && mark.backAt === undefined)
+            marks.put({ ...mark, backAt: askedAt }, forgottenKey(environmentId))
+        }
+      }).catch(() => undefined)
+    },
+    keepChats: async (environmentId, chatIds) => {
       await dropKeys(
         (parts) =>
           parts.environmentId === environmentId && !chatIds.has(parts.chatId)
@@ -492,16 +502,6 @@ export function indexedDbEnvironmentChatSnapshots(
         // whether or not anything is kept of it yet: a first save still on
         // its way does not bring it in.
         (marks, at, then) => {
-          // Asked after its removal, the list says the machine is back. The
-          // mark stays, with when: a save read before the removal is still refused.
-          if (askedAt !== undefined) {
-            const removal = marks.get(forgottenKey(environmentId))
-            removal.onsuccess = () => {
-              const mark = removal.result as Removal | undefined
-              if (mark && typeof mark.at === 'number' && mark.at < askedAt && mark.backAt === undefined)
-                marks.put({ ...mark, backAt: askedAt }, forgottenKey(environmentId))
-            }
-          }
           const before = marks.get(listedKey(environmentId))
           before.onsuccess = () => {
             const named = (before.result as { ids?: unknown } | undefined)?.ids

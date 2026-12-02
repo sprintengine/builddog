@@ -236,7 +236,7 @@ test('a save after a removal is refused in every store, until a list asked after
   // The machine is added again: its own list, asked for after the removal, lets it back in.
   const { rememberEnvironment } = await import('./forgottenEnvironments')
   rememberEnvironment(BOX, Date.now() + 1)
-  await window.snapshots.keepChats(BOX, new Set(['c1']), Date.now() + 1)
+  await window.snapshots.admit(BOX, Date.now() + 1)
   await window.lists.save(BOX, {
     browse: null,
     conversations: [],
@@ -295,7 +295,7 @@ test('a save read before a removal is refused even once the machine is back', as
   await vi.waitFor(async () => assert.deepEqual(await heldOf(window, BOX), none))
   // Re-added: a list of its chats asked after the removal answers, and fresh data is kept.
   const back = Date.now() + 1
-  await window.snapshots.keepChats(BOX, new Set(['c1']), back)
+  await window.snapshots.admit(BOX, back)
   await window.lists.save(BOX, { browse: null, conversations: [], listedAt: back + 1, listAskedAt: back })
   await window.snapshots.save({
     environmentId: BOX,

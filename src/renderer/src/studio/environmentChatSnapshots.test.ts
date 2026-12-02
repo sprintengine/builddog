@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { IDBFactory } from 'fake-indexeddb'
 import { afterEach, test, vi } from 'vitest'
 
+import { StudioError } from '../../../../packages/client-runtime/src/public'
 import type { ConversationEvent, ConversationEventType } from '../../../shared/conversation-runtime'
 import type { WindowActivity } from '../utils/windowActivity'
 import { createEnvironmentChatSource, followEnvironmentChats, knowEnvironments } from './environmentChats'
@@ -252,11 +253,11 @@ test('forgetting a machine drops its chats, and a save for it is refused until a
   await snapshots.save({ ...chat('rw1'), events: turn('b') })
   assert.deepEqual(await keys(), [`${OTHER}:rw1/ada`])
   // A list asked before the removal answering late does not let it back in.
-  await snapshots.keepChats(ENV, new Set(['rw1']), clock.now - 1)
+  await snapshots.admit(ENV, clock.now - 1)
   await snapshots.save({ ...chat('rw1'), events: turn('c') })
   assert.deepEqual(await keys(), [`${OTHER}:rw1/ada`])
   // One asked after it does: the machine is back.
-  await snapshots.keepChats(ENV, new Set(['rw1']), clock.now + 1)
+  await snapshots.admit(ENV, clock.now + 1)
   await snapshots.save({ ...chat('rw1'), events: turn('d'), since: clock.now + 2 })
   assert.deepEqual(await keys(), [`${ENV}:rw1/ada`, `${OTHER}:rw1/ada`])
 })
@@ -323,6 +324,43 @@ test('a chat its machine no longer lists loses its snapshot when the live list a
   }
 })
 
+test('a machine back after a removal keeps snapshots again, though it cannot say what it holds whole', async () => {
+  const { snapshots, keys } = store()
+  await snapshots.forget(ENV)
+  const api = {}
+  fakePairedStudios(api, {
+    // Its projects could not be read: the browse has a gap, so no chat is dropped.
+    'workspaces.list': () => {
+      throw new StudioError('unavailable', 'The projects could not be read.')
+    },
+    'conversation.list': () => ({ conversations: [] }),
+    'session.list': () => ({ ok: true, sessions: [] }),
+  })
+  const still: WindowActivity = {
+    get: () => ({ visible: true, focused: true }),
+    subscribe: () => () => undefined,
+    dispose: () => undefined,
+  }
+  const source = createEnvironmentChatSource(pairedTarget({ id: 'c1', machineName: 'mac-mini' }), {
+    hold: (given) => holdEnvironmentStudio(given, { api: api as never }),
+    activity: still,
+    cache: null,
+    snapshots,
+  })
+  const since = Date.now()
+  source.subscribe(() => undefined)
+  try {
+    // Its list of chats answered, asked after the removal: a pane opened since is kept.
+    await vi.waitFor(async () => {
+      await snapshots.save({ ...chat('rw1'), events: turn('a'), since: since + 1 })
+      assert.deepEqual(await keys(), [`${ENV}:rw1/ada`])
+    })
+    assert.ok(source.snapshot().rows.browse?.gaps.some((gap) => gap.part === 'workspaces'))
+  } finally {
+    source.close()
+  }
+})
+
 test('only a conversation at rest is kept: never one whose turn is still running', () => {
   assert.equal(conversationSettled([]), true)
   assert.equal(conversationSettled(turn('a')), true)
@@ -361,7 +399,7 @@ test('a machine forgotten in one window is not brought back by a save from anoth
   await other.save({ ...chat('rw2'), events: turn('b') })
   assert.deepEqual(await keys(), [])
   // A list asked after the removal, in the other window, lets it back in.
-  await other.keepChats(ENV, new Set(['rw1']), clock.now + 1)
+  await other.admit(ENV, clock.now + 1)
   await other.save({ ...chat('rw1'), events: turn('c'), since: clock.now + 2 })
   assert.deepEqual(await keys(), [`${ENV}:rw1/ada`])
 })
