@@ -456,11 +456,22 @@ export function createEnvironmentChatSource(
         if (failure !== undefined) next.listFailure = failure
         return next
       })
-      // A chat it no longer lists keeps no last-known conversation here.
+      // A chat it no longer lists keeps no last-known conversation here. The
+      // list cannot say it left one out (a workspace whose chats could not be
+      // read is skipped there), so a chat is dropped only when its workspace
+      // is gone from what the machine holds too, as its newest whole browse says.
       const listedId = current?.welcome?.environment?.id
-      if (answered && listed?.ok && snapshots && listedId && isEnvironmentId(listedId))
+      const held = snapshot.rows.browse
+      const holdsAll = held?.reachable === true && !held.gaps.some((gap) => gap.part === 'workspaces')
+      if (answered && listed?.ok && held && holdsAll && snapshots && listedId && isEnvironmentId(listedId))
         void snapshots
-          .keepChats(listedId, new Set(listed.conversations.map((conversation) => conversation.workspaceId)))
+          .keepChats(
+            listedId,
+            new Set([
+              ...listed.conversations.map((conversation) => conversation.workspaceId),
+              ...held.workspaces.map((workspace) => workspace.id),
+            ]),
+          )
           .catch(() => undefined)
       if (result?.reachable || answered) {
         readLive = true

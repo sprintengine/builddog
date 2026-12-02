@@ -248,13 +248,15 @@ test('forgetting a machine drops its chats, and a save for it after that is refu
 
 test('a chat its machine no longer lists loses its snapshot when the live list arrives', async () => {
   const { snapshots, keys } = store()
-  for (const chatId of ['rw1', 'rw2']) await snapshots.save({ ...chat(chatId), events: turn('a') })
+  for (const chatId of ['rw1', 'rw2', 'rw3']) await snapshots.save({ ...chat(chatId), events: turn('a') })
   // Its sub-agent's own chat goes with it, by the chat's address.
   await snapshots.save({ ...chat('rw2', 'helper'), events: turn('a') })
   await snapshots.save({ ...chat('rw2', 'ada', OTHER), events: turn('a') })
   const api = {}
   fakePairedStudios(api, {
-    'workspaces.list': () => ({ workspaces: [] }),
+    // It still holds rw3's workspace: a list that left its chats out (they
+    // could not be read there) does not cost it its snapshot.
+    'workspaces.list': () => ({ workspaces: [{ id: 'rw3', name: 'rw3' }] }),
     'conversation.list': () => ({
       conversations: [
         {
@@ -286,7 +288,9 @@ test('a chat its machine no longer lists loses its snapshot when the live list a
   })
   source.subscribe(() => undefined)
   try {
-    await vi.waitFor(async () => assert.deepEqual((await keys()).sort(), [`${ENV}:rw1/ada`, `${OTHER}:rw2/ada`]))
+    await vi.waitFor(async () =>
+      assert.deepEqual((await keys()).sort(), [`${ENV}:rw1/ada`, `${ENV}:rw3/ada`, `${OTHER}:rw2/ada`]),
+    )
   } finally {
     source.close()
   }
