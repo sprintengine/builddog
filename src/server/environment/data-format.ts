@@ -336,6 +336,7 @@ const DESKTOP_STUDIO_ENTRIES = new Set([
   'artifacts-cloudflare-token.bin',
   'artifacts-settings.json',
   'artifacts.json',
+  'attached-files.json',
   'automation-server-info.json',
   'automation-settings.json',
   'automation.sock',
