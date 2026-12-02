@@ -173,7 +173,10 @@ What moves:
   holds every entry the code writes under `userData` to one of the two
   lists. The desktop's
   shell does this first thing, before any of its services reads `userData`;
-  the desktop's server only checks the format.
+  the desktop's server only checks the format. A folder the shell cannot set
+  aside (its run lock not taken, a rename refused) or that a newer build
+  wrote stops the app before anything is built over it: a box says why,
+  offers the log, and the app quits.
 
 Everything that was in the database starts empty: chats and their history,
 schedules, the worktree pool's settings, paired phones and machines (they pair again), the GitHub sign-in,

@@ -7,7 +7,7 @@ import { afterEach, test } from 'vitest'
 import type { DiagnosticLogInput } from '../shared/ipc/diagnostics'
 import { createNodeStudioPlatform } from '../server/platform/platform'
 import { acquireDataDirLock } from '../server/core/data-dir'
-import { prepareDataFolderAtStart, takeDataFolderSetAside } from './data-folder-set-aside'
+import { prepareDataFolderAtStart, refuseStartOverDataFolder, takeDataFolderSetAside } from './data-folder-set-aside'
 
 const parents: string[] = []
 afterEach(() => {
@@ -86,4 +86,29 @@ test('a folder whose run lock cannot be taken is never moved: a start that needs
     false,
   )
   assert.match(logged.at(-1)?.message ?? '', /older BuildDog.*run lock could not be taken: EACCES/su)
+})
+
+test('a folder that cannot be started on refuses the start: the person is told why, may open the log, and the app quits', async () => {
+  const dir = userData({ 'format.json': JSON.stringify({ format: 99, writtenBy: '9.0.0' }), 'studio.sqlite': 'rows' })
+  const refusal = prepareDataFolderAtStart(platformAt(dir), { log: () => undefined })
+  assert.match(refusal ?? '', /BuildDog 9\.0\.0/u)
+  assert.ok(existsSync(join(dir, 'studio.sqlite')), 'nothing moved')
+
+  const said: string[] = []
+  const events: string[] = []
+  await refuseStartOverDataFolder(refusal!, {
+    whenReady: async () => void events.push('ready'),
+    ask: async (box) => {
+      said.push(box.detail)
+      return 0
+    },
+    openLogs: async () => void events.push('logs'),
+    exit: (code) => void events.push(`exit ${code}`),
+  })
+  assert.deepEqual(said, [refusal])
+  assert.deepEqual(events, ['ready', 'logs', 'exit 1'])
+
+  // A folder this build reads starts as it should: no refusal.
+  const fresh = userData({})
+  assert.equal(prepareDataFolderAtStart(platformAt(fresh), { log: () => undefined }), null)
 })

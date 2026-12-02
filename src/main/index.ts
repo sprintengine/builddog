@@ -1,9 +1,9 @@
-import { app, BrowserWindow, ipcMain, Notification, protocol, safeStorage } from 'electron'
+import { app, BrowserWindow, dialog, ipcMain, Notification, protocol, safeStorage, shell } from 'electron'
 import { EXTENSION_FRAME_SCHEME_PRIVILEGES } from './extension-frames/extension-frame-shell'
 import { installStudioPlatform } from '../server/platform/platform'
 import { claimAppInstance, configureDevUserData } from './app-instance'
 import { createElectronPlatform } from './platform/electron-platform'
-import { prepareDataFolderAtStart } from './data-folder-set-aside'
+import { prepareDataFolderAtStart, refuseStartOverDataFolder } from './data-folder-set-aside'
 import { attachStartupTimeline } from './startup-timeline'
 import { avoidHyprlandColorManagerCrash } from './hyprland-color-manager'
 import { clearStaleGpuCaches } from './gpu-cache'
@@ -87,7 +87,20 @@ if (!claimAppInstance(app)) {
 } else {
   // Before anything the app builds reads `userData`: a folder an older build
   // wrote is set aside, and the app starts on an empty one (data-folder-set-aside.ts).
-  prepareDataFolderAtStart(platform)
+  // One that could not be, or that a newer build wrote, refuses the start.
+  const dataFolderRefusal = prepareDataFolderAtStart(platform)
+  if (dataFolderRefusal !== null)
+    void refuseStartOverDataFolder(dataFolderRefusal, {
+      whenReady: () => app.whenReady(),
+      ask: async (box) => (await dialog.showMessageBox({ type: 'error', ...box, defaultId: 1, cancelId: 1 })).response,
+      openLogs: () => shell.openPath(app.getPath('logs')),
+      exit: (code) => app.exit(code),
+    })
+  else startApp()
+}
+
+/** The app proper, on a data folder in this build's format. */
+function startApp(): void {
   // Chromium features are fixed once the app is ready.
   avoidHyprlandColorManagerCrash(app)
   // Chromium opens its GPU caches on the first event-loop turn, before `ready`.
