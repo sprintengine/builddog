@@ -7,7 +7,12 @@ import type {
   ConversationSessionFrame,
 } from '../../../../../shared/conversation-runtime'
 import { useWindowPageVisible, windowActivity } from '../../../utils/windowActivity'
-import { useConversationTransport, type ConversationTransport } from './conversationTransport'
+import { conversationSettled } from '../../../studio/environmentChatSnapshots'
+import {
+  useConversationTransport,
+  type ConversationTransport,
+  type LastKnownConversation,
+} from './conversationTransport'
 import { retryLabel } from './conversationTimeline'
 import { compactTokenRuns, SeqRanges } from './sessionEventLog'
 
@@ -29,6 +34,13 @@ type SessionState = {
   replayThroughSeq: number
   completionRevision: number
   announcement: string
+  /**
+   * Set while the transcript is the chat's last-known conversation, drawn
+   * because its machine is not connected (`ConversationTransport.lastKnown`):
+   * when it was saved. Read only: nothing is sent from it, and the live
+   * stream replaces it whole at its fence.
+   */
+  lastKnown: { savedAt: number } | null
 }
 type Session = {
   key: ConversationKey
@@ -56,6 +68,14 @@ type Session = {
   resume: () => void
   // The provider retry last said aloud: its turn and what went wrong.
   retrySaid: { turnId: unknown; reason: string } | null
+  // Where the chat's last-known conversation is kept, for a chat that has one.
+  lastKnown: LastKnownConversation | undefined
+  // A frame of the live stream has come: no last-known conversation is drawn over it.
+  live: boolean
+  // The next keep of the last-known conversation, its due time, and whether one is wanted.
+  keepTimer: ReturnType<typeof setTimeout> | null
+  keptAt: number
+  keepWanted: boolean
 }
 
 /**
@@ -86,7 +106,40 @@ const emptyState = (): SessionState => ({
   replayThroughSeq: 0,
   completionRevision: 0,
   announcement: '',
+  lastKnown: null,
 })
+
+// The chat's last-known conversation is kept a moment after the stream
+// settles, then at most once every ten seconds, the newest state each time,
+// and once more when the session closes. Only the live chat at rest is kept:
+// never a turn still running (whose open approval a copy would show as open),
+// and never a last-known conversation drawn back into the view.
+const KEEP_FIRST_MS = 500
+const KEEP_EVERY_MS = 10_000
+
+function keepLastKnown(session: Session): void {
+  if (!session.lastKnown || session.disposed) return
+  session.keepWanted = true
+  if (session.keepTimer !== null) return
+  session.keepTimer = setTimeout(
+    () => {
+      session.keepTimer = null
+      flushKeep(session)
+    },
+    Math.max(KEEP_FIRST_MS, session.keptAt + KEEP_EVERY_MS - Date.now()),
+  )
+}
+
+function flushKeep(session: Session): void {
+  if (session.keepTimer !== null) clearTimeout(session.keepTimer)
+  session.keepTimer = null
+  if (!session.keepWanted || !session.lastKnown) return
+  session.keepWanted = false
+  const { state } = session
+  if (state.lastKnown || !state.hydrated || !state.caughtUp || !conversationSettled(state.events)) return
+  session.keptAt = Date.now()
+  session.lastKnown.save(state.events)
+}
 
 // Session transport guarantees sequenced events, including migrated logs. Keep
 // existing objects for duplicates so incremental projection can reuse its tail.
@@ -327,6 +380,11 @@ function openSharedSession(transport: ConversationTransport, key: ConversationKe
     unsubscribe: () => {},
     resume: () => subscribe(true),
     retrySaid: null,
+    lastKnown: transport.lastKnown,
+    live: false,
+    keepTimer: null,
+    keptAt: 0,
+    keepWanted: false,
   }
   const shared: SharedSession = { session, snapshot: null, listeners: new Set(), readers: 1 }
   byKey.set(id, shared)
@@ -351,24 +409,31 @@ function openSharedSession(transport: ConversationTransport, key: ConversationKe
       switch (frame.type) {
         case 'snapshot':
           replaced = true
+          session.live = true
           session.seenSeq.clear()
+          // Replaces a last-known conversation drawn meanwhile too, at this join's fence.
           session.state = {
             ...session.state,
             ...frame.page,
             events: takePage(session, frame.page.events),
             completionRevision: frame.page.events.findLast((event) => event.type === 'turn_completed')?.seq ?? 0,
+            lastKnown: null,
           }
           session.logShared = false
           session.compactedTo = session.state.events.length
           break
         case 'event':
           if (frame.event.seq === undefined || session.seenSeq.has(frame.event.seq)) return
+          session.live = true
           appendLive(session, frame.event)
           if (session.cursor && frame.event.seq > session.cursor.seq) session.cursor.seq = frame.event.seq
           if (frame.event.type === 'turn_completed') session.state.completionRevision = frame.event.seq
           // A turn's tokens are settled once it ends: its runs become one event
           // each, which is how the log on disk keeps them.
-          if (frame.event.type === 'turn_completed' || frame.event.type === 'turn_failed') compactLive(session)
+          if (frame.event.type === 'turn_completed' || frame.event.type === 'turn_failed') {
+            compactLive(session)
+            if (!session.joining) keepLastKnown(session)
+          }
           // Tokens stay silent; announce message lifecycle once, independently
           // from the virtualized transcript's aria-live=off subtree.
           if (!session.joining) {
@@ -390,6 +455,7 @@ function openSharedSession(transport: ConversationTransport, key: ConversationKe
           session.cursor = { seq: frame.seq, generation: frame.generation }
           session.joining = false
           session.retries = 0
+          keepLastKnown(session)
           break
         case 'error':
           session.state.error = frame.message
@@ -414,10 +480,35 @@ function openSharedSession(transport: ConversationTransport, key: ConversationKe
     }
   }
   subscribe()
+  // A chat whose machine is not connected is drawn as it was last seen, until
+  // the live stream says anything: from then on that stream is the chat.
+  void session.lastKnown?.load().then(
+    (kept) => {
+      if (!kept || session.disposed || session.live) return
+      session.state = {
+        ...session.state,
+        events: kept.events,
+        // Its earlier turns are the machine's to page in, once it answers.
+        hasMore: false,
+        beforeCursor: null,
+        // As a kept chat opened again: drawn at once, as history.
+        hydrated: true,
+        caughtUp: false,
+        replayThroughSeq: kept.events.at(-1)?.seq ?? 0,
+        completionRevision: kept.events.findLast((event) => event.type === 'turn_completed')?.seq ?? 0,
+        lastKnown: { savedAt: kept.savedAt },
+      }
+      session.logShared = false
+      session.compactedTo = kept.events.length
+      publish(shared)
+    },
+    () => undefined,
+  )
   return shared
 }
 
 function disposeSession(session: Session): void {
+  flushKeep(session)
   session.disposed = true
   if (session.retryTimer) clearTimeout(session.retryTimer)
   session.retryTimer = null
@@ -444,6 +535,7 @@ function closeSharedSession(transport: ConversationTransport, shared: SharedSess
   const id = sessionKeyOf(session.key)
   if (sessions.open.get(id) === shared) sessions.open.delete(id)
   if (!retainable(session)) return disposeSession(session)
+  flushKeep(session)
   // Closed like any other: nothing streams to a chat nobody reads.
   session.unsubscribe()
   session.unsubscribe = () => {}

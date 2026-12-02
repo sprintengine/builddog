@@ -46,6 +46,7 @@ import type {
   ConversationSubscribeInput,
   ConversationToolDetailInput,
   ConversationToolDetailResult,
+  ConversationEvent,
   ConversationEventReadInput,
   ConversationEventReadResult,
   ConversationTurnDiffInput,
@@ -109,6 +110,14 @@ export type ChatEnvironment = {
   readonly route: string | null
 }
 
+/** A chat's last-known conversation, kept on this computer by its address (`ConversationTransport.lastKnown`). */
+export type LastKnownConversation = {
+  /** The kept conversation and when it was saved, or null: none kept, or its machine is live. */
+  load(): Promise<{ events: ConversationEvent[]; savedAt: number } | null>
+  /** Keep the conversation as the live stream holds it now. */
+  save(events: ConversationEvent[]): void
+}
+
 export type ConversationTransport = {
   /**
    * Where the chat's Create PR does its work: the server it runs on, in its
@@ -118,6 +127,14 @@ export type ConversationTransport = {
   capabilities: ConversationTransportCapabilities
   readonly environment: ChatEnvironment
   subscribe(input: ConversationSubscribeInput, cb: (frame: ConversationSessionFrame) => void): () => void
+  /**
+   * The conversation as this window last saw it, for a chat whose machine may
+   * be out of reach (`environmentChatSnapshots.ts`): drawn, read only, while
+   * that machine is not connected, until its live stream replaces it, and
+   * kept from that stream while the chat is at rest. Absent for a chat this
+   * computer's own Studio holds, which is always live.
+   */
+  lastKnown?: LastKnownConversation
   loadEarlier(input: ConversationLoadEarlierInput): Promise<ConversationPageResult>
   toolDetail(input: ConversationToolDetailInput): Promise<ConversationToolDetailResult>
   /** The whole of an event that crossed cut to fit (`wireClipped`), by the `seq` and `id` it came under. */

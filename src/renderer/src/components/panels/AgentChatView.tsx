@@ -256,6 +256,7 @@ import { heldMessageCarries, QueuedTurnRow, queuedTurnSendNow } from './agentCha
 import { followUpSendPresentation, primaryClickModifier, resolveComposerDispatch } from './agentChat/followUpDispatch'
 import { FollowUpSendButton } from './agentChat/FollowUpSendButton'
 import { ComposerTray, ComposerTrayRow } from './agentChat/composerTray'
+import { formatMessageTime } from './agentChat/liveElapsed'
 import { PROMPT_STASH_COMMAND, usePromptStash } from './agentChat/promptStashPicker'
 import { BackgroundTasksTrayRow } from './agentChat/backgroundTasksRow'
 import { GoalTrayRow } from './agentChat/goalTrayRow'
@@ -697,7 +698,7 @@ function ConversationChatBodyAt({
   const conversation = agent.conversation
   const label = agent.name ?? agentId
   const workspaceRoot = binding.workspaceRoot
-  const { operate } = transport.capabilities
+  const { operate: linkOperates } = transport.capabilities
   // What this window and its shell reach of the chat's disk.
   const shellReach = useShellReach()
   // The chat as its server's queue, schedule and resume calls name it.
@@ -719,7 +720,7 @@ function ConversationChatBodyAt({
   // A transport that decides readiness itself (a remote link) replaces this
   // machine's provider check, which says nothing about a provider over there.
   const hostReadiness = binding.readiness
-  const readiness = hostReadiness ?? localReadiness
+  const linkReadiness = hostReadiness ?? localReadiness
   // A New chat whose worktree is being made has no folder yet, but its
   // provider does not need one: it is checked meanwhile, so the chat is ready
   // to start the moment the folder lands rather than checking only then.
@@ -808,7 +809,20 @@ function ConversationChatBodyAt({
     replayThroughSeq,
     announcement,
     restoreClipped,
+    lastKnown,
   } = useConversationSession(binding.sessionRoot ?? workspaceRoot, workspaceId, agentId, { active: viewActive })
+  // The chat's last-known conversation, drawn while its machine is not
+  // connected, is read only: nothing is sent from it, so the chat is not ready
+  // until the live stream has replaced it, whatever the link says meanwhile.
+  const readiness = useMemo<ChatReadiness>(
+    () =>
+      lastKnown
+        ? { kind: 'error', message: appCopy.panels.agentChatView.readOnlyUntilConnected(serverName) }
+        : linkReadiness,
+    [lastKnown, linkReadiness, serverName],
+  )
+  // Nor is anything else done to the chat from it: a fork, an edit, a stop.
+  const operate = linkOperates && !lastKnown
   // Events too large for one frame crossed with their longest text cut; the
   // tray offers them whole, which is a read per event.
   const clippedCount = useMemo(() => events.filter(isClippedEvent).length, [events])
@@ -4148,14 +4162,17 @@ function ConversationChatBodyAt({
   })
 
   const orphanTurnError = projection.lastError && !hasFailedTurnEntry ? projection.lastError : null
-  const composerError = actionErrorMessage ?? persistenceError ?? historyError ?? orphanTurnError
+  // While the last-known conversation is drawn, the live stream not reaching
+  // the machine is what the banner already says.
+  const shownHistoryError = lastKnown ? null : historyError
+  const composerError = actionErrorMessage ?? persistenceError ?? shownHistoryError ?? orphanTurnError
   // Retry only where there is something to send again: the send that failed,
   // or a turn that failed without a transcript entry to carry its own Retry.
   const composerRetry = actionError
     ? failedSend
       ? retryFailedSend
       : null
-    : !persistenceError && !historyError && orphanTurnError
+    : !persistenceError && !shownHistoryError && orphanTurnError
       ? retry
       : null
   // An error set by this view's own action is cleared at its source; one that
@@ -4771,14 +4788,25 @@ function ConversationChatBodyAt({
               {/* A chat whose Studio is out of reach (the window's own, or
                 the machine the chat runs on) says so, in words, while the
                 transcript stays as it was. */}
-              <StudioConnectionNotice environment={environment} />
+              {lastKnown ? (
+                // Said once: the connection notice and the readiness line say
+                // a message would wait or go, which a read-only copy does not.
+                <ComposerTrayRow tone="warn">
+                  {appCopy.panels.agentChatView.showingLastKnownConversation(
+                    serverName,
+                    formatMessageTime(lastKnown.savedAt),
+                  )}
+                </ComposerTrayRow>
+              ) : (
+                <StudioConnectionNotice environment={environment} />
+              )}
               {/* The chat's worktree still installing its dependencies: the
                 first message a chat started from outside a window waits for it. */}
               <WorktreeInstallTrayRow folder={workspaceRoot} />
               {/* Loading is not a warning — it is the state the screen is in,
                 so it reads as the quiet line it is; anything else here is a
                 degraded session. */}
-              {!ready && timelineRows.length > 0 ? (
+              {!ready && !lastKnown && timelineRows.length > 0 ? (
                 readiness.kind === 'loading' ? (
                   <ComposerTrayRow glyph={<Spinner />}>{readinessLabel(readiness)}</ComposerTrayRow>
                 ) : (

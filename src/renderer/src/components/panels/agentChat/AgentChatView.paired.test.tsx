@@ -61,6 +61,14 @@ vi.mock('./imageAttachments', async (importOriginal) => ({
   }),
 }))
 
+// What this window keeps of other machines' chats: none, unless a test gives
+// it a database of its own.
+const keptChats = vi.hoisted(() => ({ current: null as unknown }))
+vi.mock('../../../studio/environmentChatSnapshots', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../../studio/environmentChatSnapshots')>()),
+  windowEnvironmentChatSnapshots: () => keptChats.current,
+}))
+
 /** How the pane names the chat: the pairing, and the chat's ids on that machine. */
 const key: MeshConversationKey = {
   connectionId: 'connection',
@@ -2889,6 +2897,96 @@ test('a sent message that comes back with its token is drawn as the chip', async
     expect(chat.host.textContent).toContain('Which pull request?')
     expect(chat.host.textContent).not.toContain('sprintengine-quote:')
   } finally {
+    await chat.unmount()
+  }
+})
+
+/** A database of this window's kept chats, of the test's own. */
+async function keepChats() {
+  const { IDBFactory } = await import('fake-indexeddb')
+  const { indexedDbEnvironmentChatSnapshots } = await import('../../../studio/environmentChatSnapshots')
+  const snapshots = indexedDbEnvironmentChatSnapshots(new IDBFactory())
+  keptChats.current = snapshots
+  return snapshots
+}
+
+/** Wait, in the pane's own time, until what it shows says so. */
+async function until(chat: Awaited<ReturnType<typeof mountRemote>>, done: () => boolean) {
+  for (let tries = 0; tries < 200 && !done(); tries++)
+    await chat.act(async () => new Promise((resolve) => setTimeout(resolve, 20)))
+  expect(done()).toBe(true)
+}
+
+test('a chat whose machine is not connected shows what it last said, read only, until the machine answers', async () => {
+  const snapshots = await keepChats()
+  const asked = event('user_message', { turnId: 'kept', text: 'Bump the timeout' })
+  const last = [
+    asked,
+    event('turn_started', { turnId: 'kept' }),
+    event('content_delta', { turnId: 'kept', text: 'Raised it to ten seconds.' }),
+    event('turn_completed', { turnId: 'kept' }),
+  ]
+  await snapshots.save({ environmentId: 'env-connection', chatId: key.workspaceId, agentId: key.agentId, events: last })
+  // The window's list of machines names it, as it does from the start.
+  const { knowEnvironments } = await import('../../../studio/environmentChats')
+  knowEnvironments([{ environmentId: 'env-connection', routes: ['tailnet:connection'] }], null, snapshots)
+  const chat = await mountRemote({
+    access: 'operate',
+    refused: new StudioError('unavailable', 'mac-mini is not answering.'),
+  })
+  try {
+    await until(chat, () => chat.host.textContent?.includes('Raised it to ten seconds.') === true)
+    expect(chat.host.textContent).toContain('mac-mini is not connected. Showing the conversation as of')
+    expect(chat.host.textContent).not.toContain('Connecting to mac-mini.')
+    // Read only: the composer takes nothing, and nothing goes.
+    expect(chat.composer().getAttribute('contenteditable')).toBe('false')
+    await chat.act(async () => chat.type('Try again'))
+    await chat.act(async () => chat.enter())
+    expect(chat.far['conversation.send']).not.toHaveBeenCalled()
+
+    // The machine answers: its live chat replaces what was kept, whole.
+    chat.studio.refuse = () => null
+    await until(chat, () => chat.followed.length > 0)
+    const live = [
+      ...last,
+      event('user_message', { turnId: 'since', text: 'And the retries?' }),
+      event('turn_started', { turnId: 'since' }),
+      event('content_delta', { turnId: 'since', text: 'Three, with backoff.' }),
+      event('turn_completed', { turnId: 'since' }),
+    ]
+    await chat.act(async () => {
+      chat.emit({ type: 'snapshot', page: { events: live, hasMore: false, beforeCursor: null }, generation: 'g' })
+      chat.emit({ type: 'synchronized', seq: live.at(-1)!.seq!, generation: 'g' })
+    })
+    expect(chat.host.textContent).not.toContain('Showing the conversation as of')
+    expect(chat.host.textContent).toContain('Raised it to ten seconds.')
+    expect(chat.host.textContent).toContain('Three, with backoff.')
+  } finally {
+    keptChats.current = null
+    await chat.unmount()
+  }
+})
+
+test('a chat over there is kept as last seen once it is at rest, never with its turn still running', async () => {
+  const snapshots = await keepChats()
+  const kept = () => snapshots.load({ environmentId: 'env-connection', chatId: key.workspaceId }, key.agentId)
+  const chat = await mountRemote({ access: 'operate' })
+  try {
+    // Its turn waits on an approval: nothing is kept that would show it open.
+    await chat.act(async () => new Promise((resolve) => setTimeout(resolve, 700)))
+    expect(await kept()).toBeNull()
+    await chat.act(async () => {
+      chat.emit({ type: 'event', event: event('approval_resolved', { turnId: 'a', requestId: 'approval-1' }) })
+      chat.emit({ type: 'event', event: event('content_delta', { turnId: 'a', text: 'It passes now.' }) })
+      chat.emit({ type: 'event', event: event('turn_completed', { turnId: 'a' }) })
+    })
+    await chat.act(async () => new Promise((resolve) => setTimeout(resolve, 700)))
+    const saved = await kept()
+    expect(saved?.events.at(-1)?.type).toBe('turn_completed')
+    expect(saved?.events.some((each) => each.payload?.text === 'It passes now.')).toBe(true)
+    expect(saved?.title).toBe('Fix the flaky upload test')
+  } finally {
+    keptChats.current = null
     await chat.unmount()
   }
 })
