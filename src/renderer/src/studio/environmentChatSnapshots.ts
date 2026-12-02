@@ -217,6 +217,8 @@ const MARK_STORE = 'marks'
 const BATCH_KEY = 'batch'
 const forgottenKey = (environmentId: string) => `forgotten:${environmentId}`
 const removedKey = (environmentId: string, chatId: string) => `removed:${environmentId}:${chatId}`
+/** The chats a machine's newest list named (`{ at, ids }`): one it names no more is marked removed, kept or not. */
+const listedKey = (environmentId: string) => `listed:${environmentId}`
 type Batch = { rows: number; bytes: number }
 const isBatch = (value: unknown): value is Batch =>
   value !== null &&
@@ -295,38 +297,43 @@ export function indexedDbEnvironmentChatSnapshots(
   // the mark that keeps it from coming back; a key of no snapshot goes too.
   // Then the marks are walked: `unmark` says which are listed again. Keys
   // only: at most a few hundred.
+  // `prepare` runs first in the same transaction, and may mark more before
+  // the walk (what it reads arrives on its own request, so it says when).
   const dropKeys = (
     drop: (parts: { environmentId: string; chatId: string }) => string | null,
     unmark: (mark: string) => boolean,
     alsoMark: readonly string[] = [],
+    prepare: (marks: IDBObjectStore, at: number, then: () => void) => void = (_marks, _at, then) => then(),
   ) =>
     run('readwrite', (store, marks) => {
       const at = now()
       for (const mark of alsoMark) marks.put({ at }, mark)
-      const request = store.openKeyCursor()
-      request.onsuccess = () => {
-        const cursor = request.result
-        if (!cursor) {
-          const walk = marks.openCursor()
-          walk.onsuccess = () => {
-            const mark = walk.result
-            if (!mark) return
-            const key = String(mark.primaryKey)
-            const value = mark.value as { at?: unknown } | null
-            const stale = typeof value?.at !== 'number' || value.at < at - SNAPSHOTS_MAX_AGE_MS
-            if (key !== BATCH_KEY && (unmark(key) || stale)) marks.delete(mark.primaryKey)
-            mark.continue()
-          }
-          return
+      const walkMarks = () => {
+        const walk = marks.openCursor()
+        walk.onsuccess = () => {
+          const mark = walk.result
+          if (!mark) return
+          const key = String(mark.primaryKey)
+          const value = mark.value as { at?: unknown } | null
+          const stale = typeof value?.at !== 'number' || value.at < at - SNAPSHOTS_MAX_AGE_MS
+          if (key !== BATCH_KEY && (unmark(key) || stale)) marks.delete(mark.primaryKey)
+          mark.continue()
         }
-        const key = cursor.primaryKey
-        const mark = typeof key === 'string' ? drop(keyParts(key)) : ''
-        if (mark !== null) {
-          store.delete(key)
-          if (mark) marks.put({ at }, mark)
-        }
-        cursor.continue()
       }
+      prepare(marks, at, () => {
+        const request = store.openKeyCursor()
+        request.onsuccess = () => {
+          const cursor = request.result
+          if (!cursor) return walkMarks()
+          const key = cursor.primaryKey
+          const mark = typeof key === 'string' ? drop(keyParts(key)) : ''
+          if (mark !== null) {
+            store.delete(key)
+            if (mark) marks.put({ at }, mark)
+          }
+          cursor.continue()
+        }
+      })
     })
 
   return {
@@ -422,10 +429,11 @@ export function indexedDbEnvironmentChatSnapshots(
       await dropKeys(
         (parts) => (environmentIds.has(parts.environmentId) ? null : forgottenKey(parts.environmentId)),
         (mark) => {
-          // Listed again: no longer forgotten. Forgotten: its chats' own marks are not needed.
-          if (mark.startsWith('forgotten:')) return environmentIds.has(mark.slice('forgotten:'.length))
-          const environmentId = mark.split(':')[1] ?? ''
-          return mark.startsWith('removed:') && !environmentIds.has(environmentId)
+          const [kind, environmentId = ''] = mark.split(':')
+          // Listed again: no longer forgotten. Forgotten: its chats' own marks
+          // and what its list named are not needed.
+          if (kind === 'forgotten') return environmentIds.has(environmentId)
+          return (kind === 'removed' || kind === 'listed') && !environmentIds.has(environmentId)
         },
         gone,
       ).catch(() => undefined)
@@ -439,6 +447,22 @@ export function indexedDbEnvironmentChatSnapshots(
         (mark) => {
           const [kind, markedEnvironment, chatId] = mark.split(':')
           return kind === 'removed' && markedEnvironment === environmentId && chatIds.has(chatId ?? '')
+        },
+        [],
+        // A chat its previous list named and this one does not is marked
+        // whether or not anything is kept of it yet: a first save still on
+        // its way does not bring it in.
+        (marks, at, then) => {
+          const before = marks.get(listedKey(environmentId))
+          before.onsuccess = () => {
+            const named = (before.result as { ids?: unknown } | undefined)?.ids
+            if (Array.isArray(named))
+              for (const chatId of named)
+                if (typeof chatId === 'string' && !chatIds.has(chatId))
+                  marks.put({ at }, removedKey(environmentId, chatId))
+            marks.put({ at, ids: [...chatIds] }, listedKey(environmentId))
+            then()
+          }
         },
       ).catch(() => undefined)
     },

@@ -362,3 +362,20 @@ test('a chat its machine stopped listing is not brought back by a later save, un
   await snapshots.save({ ...chat('rw1'), events: turn('c') })
   assert.deepEqual((await keys()).sort(), [`${ENV}:rw1/ada`, `${ENV}:rw3/ada`])
 })
+
+test('a chat its machine stopped listing before anything was kept of it is not brought in by its first save', async () => {
+  const { snapshots, keys } = store()
+  await snapshots.keepChats(ENV, new Set(['rw5']))
+  // Deleted there: the next list does not name it, and nothing is kept of it yet.
+  await snapshots.keepChats(ENV, new Set())
+  // Its first save, scheduled before the list came, lands now.
+  await snapshots.save({ ...chat('rw5'), events: turn('a') })
+  assert.deepEqual(await keys(), [])
+  // A chat no list has named yet (one made since) is still saved.
+  await snapshots.save({ ...chat('rw6'), events: turn('a') })
+  assert.deepEqual(await keys(), [`${ENV}:rw6/ada`])
+  // Listed again, it is kept again.
+  await snapshots.keepChats(ENV, new Set(['rw5', 'rw6']))
+  await snapshots.save({ ...chat('rw5'), events: turn('a') })
+  assert.deepEqual((await keys()).sort(), [`${ENV}:rw5/ada`, `${ENV}:rw6/ada`])
+})
