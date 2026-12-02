@@ -21,9 +21,6 @@ import type { ConversationKey } from '../shared/conversation-runtime'
  * be closed when its chat is next opened, as it was before there was one.
  */
 
-/** The file builds before the database kept the list in, under the data folder; read once, by the import. */
-export const CONVERSATION_OUTBOX_FILENAME_FOR_IMPORT = 'conversation-outbox.json'
-
 const chatId = (chat: ConversationKey) => JSON.stringify([chat.workspaceRoot, chat.workspaceId, chat.agentId])
 
 export class ConversationOutbox {
@@ -88,30 +85,4 @@ export class ConversationOutbox {
       if (!this.chats.has(chatId(chat))) this.chats.set(chatId(chat), chat)
     }
   }
-}
-
-/** The chats the file builds before the database wrote lists (the import); null for one that is not that. */
-export function readConversationOutboxFile(raw: string): ConversationKey[] | null {
-  let stored: unknown
-  try {
-    stored = JSON.parse(raw)
-  } catch {
-    return null
-  }
-  const chats = (stored as { chats?: unknown } | null)?.chats
-  if (!Array.isArray(chats)) return null
-  return chats.filter(isKey)
-}
-
-function isKey(value: unknown): value is ConversationKey {
-  if (!value || typeof value !== 'object') return false
-  const { workspaceRoot, workspaceId, agentId } = value as Record<string, unknown>
-  return (
-    typeof workspaceRoot === 'string' &&
-    !!workspaceRoot &&
-    typeof workspaceId === 'string' &&
-    !!workspaceId &&
-    typeof agentId === 'string' &&
-    !!agentId
-  )
 }

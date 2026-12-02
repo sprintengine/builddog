@@ -574,11 +574,6 @@ export type StudioAgentSettingsMethodMap = {
     params: Commanded<{ patch: AgentLaunchSettingsPatch }>
     result: AgentLaunchSettingsWriteAck
   }
-  /** A client's settings from before the Studio kept them, taken only while it holds no record (`changed: false` otherwise). */
-  'launchSettings.migrate': {
-    params: Commanded<{ settings: AgentLaunchSettings }>
-    result: AgentLaunchSettingsWriteAck
-  }
   /** The model-written titles setting, which the Studio titles its chats by. */
   'textGeneration.setSettings': {
     params: Commanded<{ settings: TextGenerationSettings }>
@@ -863,15 +858,6 @@ export const STUDIO_AGENT_SETTINGS_METHODS: StudioMethodTable<StudioAgentSetting
       record(value.patch)
         ? studioParams({ patch: value.patch as AgentLaunchSettingsPatch })
         : refuse('"patch" is an object of the members to change.'),
-    ),
-  },
-  'launchSettings.migrate': {
-    ...settings('settings:write', true),
-    owner: LAUNCH_SETTINGS_OWNER,
-    params: commanded((value) =>
-      record(value.settings)
-        ? studioParams({ settings: value.settings as AgentLaunchSettings })
-        : refuse('"settings" is the launch settings to adopt.'),
     ),
   },
   'textGeneration.setSettings': {

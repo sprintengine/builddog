@@ -642,7 +642,7 @@ export class SshEnvironments {
   /**
    * Main's own client of a machine's Studio (its owner connection), for the
    * desktop's callers that act on a chat there as a client of that machine:
-   * the gateway's tools, modules, the hand-over. Connected in the background
+   * the gateway's tools and modules. Connected in the background
    * when it must; refused in words when it cannot be, or when its server does
    * not serve `capability`.
    */

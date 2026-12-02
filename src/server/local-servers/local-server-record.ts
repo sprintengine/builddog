@@ -26,7 +26,7 @@
 
 import { randomBytes } from 'node:crypto'
 import { isIP } from 'node:net'
-import { isAbsolute, join } from 'node:path'
+import { isAbsolute } from 'node:path'
 
 import {
   STUDIO_LOCAL_SERVER_MAX_COMMAND,
@@ -35,10 +35,6 @@ import {
 import { isRecord } from '../../shared/records'
 import type { StudioDatabase } from '../db/database'
 import { createRecordTable } from '../db/record-table'
-
-const STORE_DIR = 'local-servers'
-const STORE_FILE = 'linked.json'
-const STORE_VERSION = 1
 
 /** The most servers one conversation keeps linked; its oldest link goes first. */
 export const MAX_SERVERS_PER_CONVERSATION = 20
@@ -113,11 +109,6 @@ export type LocalServerRecord = {
   /** Settle the load and every write in flight: the tests' synchronisation point, and the quit's. */
   flush(): Promise<void>
   dispose(): void
-}
-
-/** The file builds before the database kept the record in, under the data folder; read once, by the import. */
-export function localServerStorePath(dataDir: string): string {
-  return join(dataDir, STORE_DIR, STORE_FILE)
 }
 
 /** A URL a link may carry: http or https, with a host. */
@@ -363,13 +354,6 @@ function readLinkedServers(values: readonly unknown[]): LinkedLocalServer[] {
     servers.push(entry)
   }
   return servers
-}
-
-/** The links the file builds before the database wrote holds (the import); null when it is not one. */
-export function readLinkedServersFile(raw: string): LinkedLocalServer[] | null {
-  const parsed = parseBody(raw)
-  if (!isRecord(parsed) || parsed.version !== STORE_VERSION || !Array.isArray(parsed.servers)) return null
-  return readLinkedServers(parsed.servers)
 }
 
 function parseBody(body: string): unknown {

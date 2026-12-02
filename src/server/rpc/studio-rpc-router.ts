@@ -39,7 +39,6 @@ import type {
 import { signInCli, type SignIns } from '../machine/machine-sign-in'
 import type { DistributionTerminalHost } from '../wsl/distribution-terminal-host'
 import type { DistributionMachine } from '../wsl/distribution-machine'
-import type { EnvironmentAdoption } from '../environment/environment-adoption'
 import { createHash, randomBytes } from 'node:crypto'
 import { posix, win32 } from 'node:path'
 
@@ -276,8 +275,6 @@ export type StudioRpcRouterOptions = {
    * `unavailable`. Asked only by the desktop's own shell connection.
    */
   environmentAccess?: StudioEnvironmentAccess
-  /** Records the desktop that holds this Studio hands over (`environment.adopt`); without it, that method is answered `unavailable`. */
-  adoption?: EnvironmentAdoption
   /** What stopping this Studio would end (`environment.work`); without it, that method is answered `unavailable`. */
   work?: () => StudioEnvironmentWork
   /** What a WSL distribution does for the desktop's WSL terminals (`environment.launchFiles`, `.terminalProcesses`, `.pluginCopy`). */
@@ -2344,47 +2341,6 @@ export function createStudioRpcRouter(options: StudioRpcRouterOptions): StudioRp
       if (!options.environmentAccess) return unserved('environment.revokeWindow')
       options.environmentAccess.revokeWindow(windowKey)
       return { ok: true, result: { revoked: true } }
-    },
-    // Answered once per command id: a hand-over sent again is the same one.
-    'environment.adopt': ({ commandId, migrationId, records, files }, { grant, voice }) => {
-      const adoption = options.adoption
-      if (!adoption) return unserved('environment.adopt')
-      const id = keptId('environment.adopt', grant, commandId)
-      return once(
-        id,
-        async () => {
-          // The pictures and files the held messages carry, staged by this
-          // connection, by the digest each record names them by.
-          const staged = new Map<string, { bytes: Buffer; mediaType: string; name?: string }>()
-          if (files?.length) {
-            const spent = uploads.spend(
-              grant.clientId,
-              files.map((file) => file.uploadId),
-              id,
-              ['picture', 'attachment'],
-            )
-            // A file that did not arrive is the hand-over's to send again.
-            if (!spent.ok) return refuse('invalid_params', spent.message)
-            files.forEach((file, index) => {
-              const upload = spent.pictures[index]
-              staged.set(file.digest, {
-                bytes: upload.bytes,
-                mediaType: upload.mediaType,
-                ...(upload.name === undefined ? {} : { name: upload.name }),
-              })
-            })
-          }
-          try {
-            return { ok: true as const, result: await adoption.adopt({ migrationId, records, files: staged }) }
-          } finally {
-            // Kept or not, their bytes are the held messages' copies now, or
-            // sent again with the next attempt.
-            if (files?.length) uploads.settle(grant.clientId, id, true)
-          }
-        },
-        voice,
-        'environment.adopt',
-      )
     },
     // A CLI's login here: the provider (a chat's, a CLI's own id, or GitHub's)
     // names a flow this server knows, never a command line.

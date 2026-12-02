@@ -1129,6 +1129,12 @@ connect, and tells the person; a conflict is done with. A BuildDog before it say
 upload goes ahead in parts, as a chat's do, and its entry names them (`parts`, in order); a
 call stages at most `MAX_ADOPTED_FILES` files, and a hand-over carrying more goes in more calls.
 No capability was added.
+Removed (2026-12-02): `environment-adopt` and `environment.adopt`. No desktop hands its
+records to a machine any more, so no BuildDog takes them. A BuildDog from now on leaves the
+capability out of its welcome and answers the method `unknown_method` (no such method). An older
+desktop asks for the capability before it hands anything over, so it finds none and keeps what
+it planned; one that calls the method anyway is answered `unknown_method`, and its records stay
+on that desktop. Nothing is lost on the machine: it never had them.
 `provider-sign-in-flow` (2026-11-13) adds `providers.signInStart`, `.signInPaste`,
 `.signInWait` and `.signInCancel`, each under a `commandId`: a CLI's own login on
 that machine with no terminal (decision R34), named by provider, never by a
@@ -1244,9 +1250,8 @@ before it reads the snapshot, and a new chat's window starts nothing of the
 chat before its create is answered), `.lifecycle` (Settle, Un-settle, Snooze or
 Wake on the reading the window made it on), `.setSettledChatsSettings` and
 `.setModuleRunStates` (what only a desktop window knows; a browser's is
-answered and not applied), the one-time hydration (`workspaceRegistry.*`),
-the window's backup of its own settings (`workspaceBackup.*`) and the folders of
-chats without a project (`projectlessChats.*`). Each is an owner's, with the
+answered and not applied), the window's backup of its own settings (`workspaceBackup.*`) and the folders of
+chats without a project (`projectlessChats.*`). `workspaceRegistry.needsHydration` and `workspaceRegistry.hydrate`, a window's one-time offer of the registry its own storage kept, were removed on 2026-12-02: an older window that asks is answered `unknown_method` and offers nothing. `launchSettings.migrate`, a window's one-time offer of the launch settings its own storage kept, was removed the same day, for the same reason: an older window that offers is answered `unknown_method`. Each is an owner's, with the
 reason in the table; a browser on the tailnet makes a workspace only inside
 the folders it may change (a chat's folder or its project, never BuildDog's own
 stores). The registry's records cross as the desktop defines
@@ -1299,8 +1304,8 @@ version first), while its chats, and every phone and paired desktop, keep
 working on protocol 1. A desktop handing a workspace record over to a machine
 without `workspace-sync-views` adds the empty layout that machine's records
 require. `workspaceSync.snapshot`'s
-answer may carry `convertedChats`, where each record data format 10 let go of
-stood for; a window from before it ignores the member. A `workspace.created` queued
+answer carried `convertedChats`, where each record data format 10 let go of
+stood for, until 2026-12-02; a window reads it as absent. A `workspace.created` queued
 by a window before the change is still taken: its arrangement goes into the
 chat's view.
 `extension-editors` (2026-11-22) says the BuildDog opens files in its
@@ -1515,28 +1520,13 @@ A server's data directory says the format its files are in
 (`<data>/format.json`, `{ format, writtenBy }`; `src/server/environment/
 data-format.ts`). A server refuses to start on data in a newer format than it
 reads ("this data was written by BuildDog X; update this server"), so a server
-rolled back to an older tree never rewrites what a newer one wrote. A format
-changes only through a step in that file, which copies the files it touches
-aside first and is undone if it fails or is interrupted. Format 1 is the
-layout every build before the marker wrote. Format 2 adds the data folder's
-database (`studio.sqlite`) and moves a chat's first message, the approval
-rules, the launch notices and the agents' prompts into it. Format 3 moves the
-device and session records (paired devices and machines, browser sessions,
-embeds, linked local servers, apps' toolsets, file views, extension approvals).
-Format 4 moves chat history (each chat's events and receipts, the chat list's
-rows, search, the open-turn list and tools' details); a chat's old transcript
-is imported when the chat is first taken up, keeping its numbers and
-generation, so a client's cursor carries over. Format 5 moves the chat records
-(the workspace registry, a row per chat), the schedules and their runs, the
-scheduled messages and the usage-limit resumes. Format 6 moves the pull
-request record (a row per pull request, with its watch and the news its chat
-was not told yet). Format 7 moves the worktree records (the branches BuildDog
-made for worktrees, and each worktree pool's record). Format 8 moves the
-hand-over's adoption ledger (what a machine kept from a desktop, under which digest).
-Format 9 takes how a window arranges each chat (its layout, pane tabs and
-module state) out of the chat records into a row per chat it holds, by the
-chat's address (`chat_views`); the windows and the active chat name those rows.
-`docs/data-folder.md` says what is in it and how to go back to an older build.
+rolled back to an older tree never rewrites, or sets aside, what a newer one
+wrote. There are no steps from one format to the next (since format 11,
+2026-12-02): a folder in an older format is set aside whole, beside it under a
+dated name, and the server starts with an empty one. So an SSH machine or WSL
+distribution a newer desktop updates starts fresh there too, and pairs again;
+an older desktop that reaches a newer server's data is refused in words.
+`docs/data-folder.md` says what moves, what stays, and how to go back.
 
 **The `incompatible` frame, `update.status`, `update.start`, their params,
 results and codes never change shape**, since they are what two ends that

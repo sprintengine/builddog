@@ -1,4 +1,4 @@
-import { mkdtemp, mkdir, readFile, writeFile, rm, symlink, link } from 'node:fs/promises'
+import { mkdtemp, mkdir, readFile, writeFile, rm, symlink } from 'node:fs/promises'
 import { workspaceStorePath } from './workspace-store'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -6,6 +6,7 @@ import { expect, test } from 'vitest'
 import { ConversationIndex, conversationIndexTranscriptPath, firstMessageTitle } from './conversation-index'
 import type { ConversationEvent } from '../shared/conversation-runtime'
 import { testChatDatabase } from '../../tests/studio-database'
+import { seedChatLog } from '../../tests/chat-log-seed'
 import { chatLogKey, createChatLogs } from '../server/db/chat-logs'
 import type { StudioDatabase, StudioTransaction } from '../server/db/database'
 import type { SqlParams } from '../server/db/sqlite'
@@ -68,8 +69,9 @@ const lines = (events: ConversationEvent[]) => `${events.map((value) => JSON.str
 
 test('conversation cost includes old turns and deduplicates completion records', async () =>
   fixture(async (key, path) => {
-    await writeFile(
+    await seedChatLog(
       path,
+      key.workspaceRoot,
       lines([
         event(1, 'turn_completed', { turnId: 'first', costUsd: 0.25 }),
         event(2, 'turn_completed', { turnId: 'second', costUsd: 0.5 }),
@@ -83,8 +85,9 @@ test('conversation cost includes old turns and deduplicates completion records',
 
 test('user rename survives rebuild and always wins over a generated title', async () =>
   fixture(async (key, path) => {
-    await writeFile(
+    await seedChatLog(
       path,
+      key.workspaceRoot,
       lines([
         event(1, 'user_message', { text: 'Initial title' }),
         event(2, 'session_updated', { conversationTitle: 'My title', titleSource: 'user' }),
@@ -98,8 +101,9 @@ test('user rename survives rebuild and always wins over a generated title', asyn
 
 test('search joins split assistant deltas and returns a jumpable user-turn sequence', async () =>
   fixture(async (key, path) => {
-    await writeFile(
+    await seedChatLog(
       path,
+      key.workspaceRoot,
       lines([
         event(1, 'user_message', { turnId: 'turn', text: 'Question' }),
         event(2, 'content_delta', { turnId: 'turn', text: 'The alpha ' }),
@@ -115,8 +119,9 @@ test('search joins split assistant deltas and returns a jumpable user-turn seque
 
 test('a reply going on across listings is searched whole, from the deltas the fold reads: no turn reads the log again', async () =>
   fixture(async (key, path) => {
-    await writeFile(
+    await seedChatLog(
       path,
+      key.workspaceRoot,
       lines([
         event(1, 'user_message', { turnId: 'turn', text: 'Question' }),
         event(2, 'content_delta', { turnId: 'turn', text: 'The alpha ' }),
@@ -147,7 +152,7 @@ test('a reply going on across listings is searched whole, from the deltas the fo
 
 test('a log deleted while its row is folded gets no row back', async () =>
   fixture(async (key, path) => {
-    await writeFile(path, lines([event(1, 'user_message', { turnId: 'turn', text: 'Question' })]))
+    await seedChatLog(path, key.workspaceRoot, lines([event(1, 'user_message', { turnId: 'turn', text: 'Question' })]))
     const database = testChatDatabase()
     const logs = createChatLogs({ database })
     const index = new ConversationIndex(database, {
@@ -166,8 +171,9 @@ test('a log deleted while its row is folded gets no row back', async () =>
 
 test('search caps hits, emits bounded batches and honours cancellation', async () =>
   fixture(async (key, path) => {
-    await writeFile(
+    await seedChatLog(
       path,
+      key.workspaceRoot,
       lines(
         Array.from({ length: 500 }, (_, index) =>
           event(index + 1, 'user_message', { turnId: `turn-${index}`, text: 'match' }),
@@ -189,8 +195,9 @@ test('search caps hits, emits bounded batches and honours cancellation', async (
 
 test('a query too short for the index reads the chat a page at a time, and stops once it has its hits', async () =>
   fixture(async (key, path) => {
-    await writeFile(
+    await seedChatLog(
       path,
+      key.workspaceRoot,
       lines(
         Array.from({ length: 1000 }, (_, index) =>
           event(index + 1, 'user_message', { turnId: `turn-${index}`, text: 'Mañana' }),
@@ -218,14 +225,11 @@ test('a query too short for the index reads the chat a page at a time, and stops
     expect(bodies).toBeLessThanOrEqual(256)
   }))
 
-test('delete closes the log and removes only its rows; the files from before the database are left as they were', async () =>
+test('delete closes the log and removes only its rows', async () =>
   fixture(async (key, path) => {
-    await writeFile(path, lines([event(1, 'user_message', { text: 'One' })]))
+    await seedChatLog(path, key.workspaceRoot, lines([event(1, 'user_message', { text: 'One' })]))
     const other = conversationIndexTranscriptPath({ ...key, agentId: 'other' })
-    await writeFile(other, lines([event(1, 'user_message', { text: 'Other' }, 'other')]))
-    const tools = path.replace(/\.jsonl$/, '.tools')
-    await mkdir(tools)
-    await writeFile(join(tools, 'tool.json'), '{}')
+    await seedChatLog(other, key.workspaceRoot, lines([event(1, 'user_message', { text: 'Other' }, 'other')]))
     const closed: string[] = [],
       index = makeIndex({
         close: async (value) => {
@@ -237,15 +241,13 @@ test('delete closes the log and removes only its rows; the files from before the
     expect(closed).toEqual([path])
     expect(await index.list(key)).toMatchObject([{ agentId: 'other' }])
     expect(await index.search({ ...key, query: 'one' })).toEqual([])
-    // Imported once: the deleted log's old file is never taken up again.
-    expect(await readFile(path, 'utf8')).toContain('One')
-    expect(await readFile(other, 'utf8')).toContain('Other')
   }))
 
 test('cancellation during a streamed batch stops without leaking a stream error', async () =>
   fixture(async (key, path) => {
-    await writeFile(
+    await seedChatLog(
       path,
+      key.workspaceRoot,
       lines(
         Array.from({ length: 1000 }, (_, index) =>
           event(index + 1, 'user_message', { turnId: `turn-${index}`, text: `match ${'padding '.repeat(200)}` }),
@@ -286,8 +288,9 @@ test('coalesced delta sequence ranges survive index rebuild', async () =>
         ['second', 3000, 1, 3],
       ],
     }
-    await writeFile(
+    await seedChatLog(
       path,
+      key.workspaceRoot,
       lines([
         event(1, 'user_message', { turnId: 'turn', text: 'Question' }),
         merged,
@@ -297,55 +300,11 @@ test('coalesced delta sequence ranges survive index rebuild', async () =>
     expect((await makeIndex().list(key))[0]?.lastSeq).toBe(4)
   }))
 
-test('an unreadable transcript gets a row of its own instead of failing the whole list and search', async () =>
-  fixture(async (key, path) => {
-    await writeFile(path, lines([event(1, 'user_message', { turnId: 't', text: 'Readable chat' })]))
-    const folder = workspaceStorePath(key.workspaceRoot, 'conversations', key.workspaceId)
-    const other = join(folder, 'other.jsonl')
-    await writeFile(other, lines([event(1, 'user_message', { turnId: 't', text: 'Readable chat too' }, 'other')]))
-    // A hard link is refused by confined file access, like any other unsafe file.
-    const linked = join(tmpdir(), `conversation-index-link-${process.pid}-${Date.now()}`)
-    await link(other, linked)
-    try {
-      const threads = await makeIndex().list(key)
-      expect(threads.map((thread) => [thread.agentId, thread.title]).sort()).toEqual([
-        ['agent', 'Readable chat'],
-        ['other', 'Unreadable conversation'],
-      ])
-    } finally {
-      await rm(linked, { force: true })
-    }
-    await link(other, linked)
-    try {
-      expect(await makeIndex().search({ ...key, query: 'readable' })).toMatchObject([{ agentId: 'agent' }])
-    } finally {
-      await rm(linked, { force: true })
-    }
-  }))
-
-test('an unreadable transcript whose file name is not valid percent-encoding still gets its row', async () =>
-  fixture(async (key, path) => {
-    await writeFile(path, lines([event(1, 'user_message', { turnId: 't', text: 'Readable chat' })]))
-    const folder = workspaceStorePath(key.workspaceRoot, 'conversations', key.workspaceId)
-    const odd = join(folder, '50%.jsonl')
-    await writeFile(odd, lines([event(1, 'user_message', { turnId: 't', text: 'Hidden' }, '50%')]))
-    const linked = join(tmpdir(), `conversation-index-link-${process.pid}-${Date.now()}`)
-    await link(odd, linked)
-    try {
-      const threads = await makeIndex().list(key)
-      expect(threads.map((thread) => [thread.agentId, thread.title]).sort()).toEqual([
-        ['50%', 'Unreadable conversation'],
-        ['agent', 'Readable chat'],
-      ])
-    } finally {
-      await rm(linked, { force: true })
-    }
-  }))
-
 test('costs and turns are counted once across an append', async () =>
   fixture(async (key, path) => {
-    await writeFile(
+    await seedChatLog(
       path,
+      key.workspaceRoot,
       lines([
         event(1, 'user_message', { turnId: 'first', text: 'Question' }),
         event(2, 'turn_completed', { turnId: 'first', costUsd: 0.25 }),
@@ -363,8 +322,9 @@ test('costs and turns are counted once across an append', async () =>
 
 test('a row says when its agent last finished a turn, a steered end aside, and keeps it across an append', async () =>
   fixture(async (key, path) => {
-    await writeFile(
+    await seedChatLog(
       path,
+      key.workspaceRoot,
       lines([
         event(1, 'user_message', { turnId: 'one', text: 'Question' }),
         event(2, 'turn_completed', { turnId: 'one' }),
@@ -385,8 +345,9 @@ test('a row says when its agent last finished a turn, a steered end aside, and k
 
 test('a chat keeps the opening of its last reply, cleared when the person writes again', async () =>
   fixture(async (key, path) => {
-    await writeFile(
+    await seedChatLog(
       path,
+      key.workspaceRoot,
       lines([
         event(1, 'user_message', { turnId: 'one', text: 'Question' }),
         event(2, 'content_delta', { turnId: 'one', text: 'The answer ' }),
@@ -405,14 +366,15 @@ test('a chat keeps the opening of its last reply, cleared when the person writes
 
 test('a chat whose agent never finished a turn names no turn end', async () =>
   fixture(async (key, path) => {
-    await writeFile(path, lines([event(1, 'user_message', { turnId: 'one', text: 'Question' })]))
+    await seedChatLog(path, key.workspaceRoot, lines([event(1, 'user_message', { turnId: 'one', text: 'Question' })]))
     expect('lastTurnEndedAt' in (await makeIndex().list(key))[0]!).toBe(false)
   }))
 
 test('search says who wrote each match, and reads past tool output it never parses', async () =>
   fixture(async (key, path) => {
-    await writeFile(
+    await seedChatLog(
       path,
+      key.workspaceRoot,
       lines([
         event(1, 'user_message', { turnId: 'one', text: 'Is the wave model wired up?' }),
         event(2, 'tool_output', { turnId: 'one', text: 'wave '.repeat(50) }),

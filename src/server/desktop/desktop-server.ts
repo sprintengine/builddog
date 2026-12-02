@@ -627,7 +627,6 @@ export const startDesktopServer: ServerStart = async ({ envelope, rpc, log, requ
   const registryView = (): ServerMirrorRegistry => ({
     state: workspaceRegistry.getState(),
     snapshot: workspaceSyncService.getSnapshot(),
-    needsHydration: workspaceRegistry.needsHydration(),
   })
   const launchSettingsView = (): ServerMirrorLaunchSettings => ({
     settings: agentLaunchSettings.get(),

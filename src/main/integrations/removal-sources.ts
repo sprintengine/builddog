@@ -1,23 +1,19 @@
 // Where the removal looks, beyond the ledger: the workspaces the app knows,
 // and the homes of the WSL distributions it has written into. Read from the
 // profile's own records, because the command line starts none of the app's
-// services: the chat records in the data folder's database (format 5 on),
-// and the registry file builds before it wrote, which stays beside it.
+// services: the chat records in the data folder's database.
 
-import { existsSync, readFileSync } from 'node:fs'
+import { existsSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 
-import { parseWorkspaceRegistryFile } from '../../shared/workspace-registry'
 import { STUDIO_DATABASE_FILENAME } from '../../server/db/database'
 import { SyncConnection } from '../../server/db/sqlite'
 import type { ScanHome } from './integration-scan'
 import type { IntegrationLedgerEntry } from './ledger'
 
-const WORKSPACE_REGISTRY_FILE = 'workspace-registry.json'
-
 /** The folders of every workspace the profile knows; none from a source that cannot be read. */
 export function readRegistryRoots(userDataDir: string): string[] {
-  return [...new Set([...rootsInDatabase(userDataDir), ...rootsInFile(userDataDir)])]
+  return [...new Set(rootsInDatabase(userDataDir))]
 }
 
 function rootsInDatabase(userDataDir: string): string[] {
@@ -35,21 +31,10 @@ function rootsInDatabase(userDataDir: string): string[] {
       }
     })
   } catch {
-    // A database from before the chat records moved, or one that does not open.
+    // A database that does not open.
     return []
   } finally {
     connection?.close()
-  }
-}
-
-function rootsInFile(userDataDir: string): string[] {
-  try {
-    const raw: unknown = JSON.parse(readFileSync(join(userDataDir, WORKSPACE_REGISTRY_FILE), 'utf8'))
-    const parsed = parseWorkspaceRegistryFile(raw)
-    if (!parsed) return []
-    return parsed.file.workspaces.flatMap((workspace) => (workspace.folderPath ? [workspace.folderPath] : []))
-  } catch {
-    return []
   }
 }
 

@@ -270,7 +270,6 @@ export type ShellConnectResult = { connectionId: string; ticket: string }
 export type ServerMirrorRegistry = {
   state: WorkspaceSyncState
   snapshot: WorkspaceSyncSnapshot
-  needsHydration: boolean
 }
 
 export type ServerMirrorLaunchSettings = { settings: AgentLaunchSettings; record: AgentLaunchSettingsRecord | null }

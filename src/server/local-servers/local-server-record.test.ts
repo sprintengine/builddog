@@ -8,7 +8,6 @@ import { afterEach, test } from 'vitest'
 
 import {
   createLocalServerRecord,
-  readLinkedServersFile,
   MAX_SERVERS,
   MAX_SERVERS_PER_CONVERSATION,
   readLocalServerUrl,
@@ -170,14 +169,6 @@ test('a missing record is an empty one, and entries it cannot read are skipped',
     record.all().map((entry) => entry.id),
     ['k1'],
   )
-  // The file builds before the database kept, as the import reads it.
-  assert.deepEqual(
-    readLinkedServersFile(JSON.stringify({ version: 1, servers: [good, { ...good, id: 'k2', url: 'ftp://x/' }] }))?.map(
-      (entry) => entry.id,
-    ),
-    ['k1'],
-  )
-  assert.equal(readLinkedServersFile('{"version": 1, "servers": ['), null)
 })
 
 test('a link a run is following is never pushed out by the caps', async () => {

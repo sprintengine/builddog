@@ -171,17 +171,21 @@ Wire: `files.*` (`packages/studio-protocol/src/file-system.ts`).
 `src/renderer/src/components/panels/GitPanel.tsx`. Doc: `docs/design/agent-changes.md`.
 
 **The data folder's database** (`studio.sqlite` in each data folder): opening, the worker connections and the damaged-file and
-folder errors in `src/server/db/database.ts`, chat history (logs, receipts, the one-time import of old transcripts) in
+folder errors in `src/server/db/database.ts`, chat history (logs and receipts) in
 `src/server/db/chat-logs.ts`, the chat records (the workspace registry's rows) and the windows' views of chats (`chat_views`)
-in `src/main/workspace-registry-store.ts`, format 9's step in `src/server/db/chat-views-step.ts`, format 10's (the
-records of other machines' chats deleted, where each went in `converted_chats`) in
-`src/server/db/converted-chats-step.ts`, read at run time by `src/server/environment/converted-chats.ts`,
+in `src/main/workspace-registry-store.ts`,
 stores kept whole as one row (schedules, scheduled messages, usage-limit resumes) in `src/server/db/snapshot-storage.ts`,
-the layout in `src/server/db/migrations.ts`, the one copy in
-`src/server/db/copies.ts`, the format steps and their imports in `src/server/environment/data-format.ts` and
-`src/server/db/import-files.ts`. Doc: `docs/data-folder.md`. Tests: `src/server/db/database.test.ts`,
-`src/server/db/import-files.test.ts`, `src/server/db/chat-logs.test.ts`, `src/server/environment/data-format.test.ts`,
-`src/server/db/converted-chats-step.test.ts`, `src/server/environment/converted-chats.test.ts`.
+the layout in `src/server/db/migrations.ts`. Doc: `docs/data-folder.md`. Tests: `src/server/db/database.test.ts`,
+`src/server/db/chat-logs.test.ts`.
+
+**The data folder's format** (`format.json`): a folder an older build wrote is set aside whole, beside it under a dated
+name, and the start goes on with an empty one; a newer build's folder is refused. The rule in
+`src/server/environment/data-format.ts`, taken by a server in `src/server/core/take-data-dir.ts` and by the desktop's shell
+before any of its services reads `userData` in `src/server/core/desktop-data-folder.ts` and
+`src/main/data-folder-set-aside.ts`, said once in the first window by
+`src/renderer/src/components/studioServer/DataFolderSetAsideBanner.tsx`. Doc: `docs/data-folder.md`. Tests:
+`src/server/environment/data-format.test.ts`, `src/server/core/take-data-dir.test.ts`,
+`src/main/data-folder-set-aside.test.ts`.
 
 ## Panes beside the chat
 
@@ -195,7 +199,7 @@ machines' views forgotten in `src/renderer/src/store/chatViewPlacement.ts`. Open
 `openEnvironmentChatAt` in `src/renderer/src/components/workspace/WorkspaceManager.tsx`; a view's tabs from the agents its
 machine lists in `src/renderer/src/components/workspace/otherMachines/listedChatAgents.ts`, and the heal of a paired view's
 own panes into agent tabs (`layoutHealedOwnChatTabs`) in `src/renderer/src/utils/modelRegistry.ts`. Doc:
-`docs/data-folder.md`. Tests: `src/shared/chat-views.test.ts`, `src/server/db/chat-views-step.test.ts`,
+`docs/data-folder.md`. Tests: `src/shared/chat-views.test.ts`,
 `src/main/workspace-sync-service.test.ts`, `src/renderer/src/store/workspaceSyncClient.test.ts`,
 `src/renderer/src/components/workspace/WorkspaceLayout.pairedView.test.tsx`.
 

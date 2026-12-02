@@ -1,11 +1,13 @@
 import { testChatDatabase } from '../../tests/studio-database'
+import { seedChatLog } from '../../tests/chat-log-seed'
 import assert from 'node:assert/strict'
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { afterEach, test } from 'vitest'
 
 import { ConversationRuntime } from './conversation-runtime'
+import { ToolDetailStore } from './conversation-tool-details'
 import { workspaceStorePath } from './workspace-store'
 import type {
   ConversationMessage,
@@ -140,7 +142,7 @@ async function setup(options: Parameters<typeof forkingProvider>[1] & { transcri
   if (options.transcript) {
     const path = workspaceStorePath(workspaceRoot, 'conversations', 'workspace', 'agent.jsonl')
     await mkdir(dirname(path), { recursive: true })
-    await writeFile(path, options.transcript.map((line) => `${JSON.stringify(line)}\n`).join(''))
+    await seedChatLog(path, workspaceRoot, options.transcript.map((line) => `${JSON.stringify(line)}\n`).join(''))
   }
   const open = () => {
     const runtime = new ConversationRuntime({
@@ -439,8 +441,12 @@ test('a steered turn: the message that joined it forks before both, its own repl
 test('a fork’s steps open their details as the parent’s do', async () => {
   const t = await setup({ transcript: steeredTranscript() })
   const detail = workspaceStorePath(t.key.workspaceRoot, 'conversations', 'workspace', 'agent.tools', 'tool-1.json')
-  await mkdir(dirname(detail), { recursive: true })
-  await writeFile(detail, JSON.stringify({ input: {}, output: 'file text', status: 'ok', clipped: false }))
+  await new ToolDetailStore(testChatDatabase()).write(t.key.workspaceRoot, detail, {
+    input: {},
+    output: 'file text',
+    status: 'ok',
+    clipped: false,
+  } as never)
   assert.ok((await t.chat.runtime.forkAtTurn({ key: t.key, newAgentId: 'fork', side: 'assistant', turnId: 'z' })).ok)
   const copied = await t.chat.runtime.getToolDetail({ ...t.forkKey, toolUseId: 'tool-1' })
   assert.ok(copied.ok)

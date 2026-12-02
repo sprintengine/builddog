@@ -67,7 +67,6 @@ export type MirrorRegistry = {
   getState(): WorkspaceSyncState
   getRecords(): WorkspaceRegistryRecord[]
   getRecord(workspaceId: string): WorkspaceRegistryRecord | null
-  needsHydration(): boolean
   subscribe(listener: (state: WorkspaceSyncState) => void): () => void
 }
 
@@ -105,13 +104,9 @@ export function createServerStateMirror(deps: {
   rpc: Pick<ControlRpc, 'call' | 'on'>
   log?: (line: string) => void
 }): ServerStateMirror {
-  // Until the first snapshot nothing is known: `needsHydration` answers true,
-  // which every reader takes as "not yet" rather than "this agent is gone"
-  // (the prompt store must not drop a live agent's history on an empty mirror).
   let registryView: ServerMirrorRegistry = {
     state: EMPTY_STATE,
     snapshot: { sequence: 0, state: stripSequence(EMPTY_STATE) },
-    needsHydration: true,
   }
   let launch: ServerMirrorLaunchSettings = { settings: emptyAgentLaunchSettings(), record: null }
   const registryListeners = new Set<(state: WorkspaceSyncState) => void>()
@@ -193,7 +188,7 @@ export function createServerStateMirror(deps: {
     async load() {
       await sendHeld()
       const state = await deps.rpc.call<ServerMirrorState>(SERVER_METHODS.mirrorSnapshot)
-      applyRegistry({ state: state.state, snapshot: state.snapshot, needsHydration: state.needsHydration })
+      applyRegistry({ state: state.state, snapshot: state.snapshot })
       applyLaunch(state.launchSettings)
       applyMesh(state.meshConnections)
       applyReachability(state.meshReachability)
@@ -206,7 +201,6 @@ export function createServerStateMirror(deps: {
       getRecord: (workspaceId) =>
         (registryView.state.workspaces.find((workspace) => workspace.id === workspaceId) as
           WorkspaceRegistryRecord | undefined) ?? null,
-      needsHydration: () => registryView.needsHydration,
       subscribe(listener) {
         registryListeners.add(listener)
         return () => {

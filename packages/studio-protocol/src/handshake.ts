@@ -231,13 +231,6 @@ export const STUDIO_WINDOW_TICKETS_CAPABILITY = 'window-tickets' as const
 export const STUDIO_ENVIRONMENT_WORK_CAPABILITY = 'environment-work' as const
 
 /**
- * `environment.adopt` (`environment-access.ts`): records the desktop that
- * holds this Studio kept for its chats, kept here from then on, asked by that
- * desktop's shell alone.
- */
-export const STUDIO_ENVIRONMENT_ADOPT_CAPABILITY = 'environment-adopt' as const
-
-/**
  * `environment.launchTokens` (`environment-access.ts`): the launch tokens of
  * the desktop's WSL terminal agents, by digest, so this Studio's gateway
  * knows each agent that reaches it by the token its launch holds.
@@ -518,7 +511,6 @@ export const STUDIO_CAPABILITIES = [
   STUDIO_ENVIRONMENT_READINESS_CAPABILITY,
   STUDIO_WINDOW_TICKETS_CAPABILITY,
   STUDIO_ENVIRONMENT_WORK_CAPABILITY,
-  STUDIO_ENVIRONMENT_ADOPT_CAPABILITY,
   STUDIO_ENVIRONMENT_LAUNCH_TOKENS_CAPABILITY,
   STUDIO_ENVIRONMENT_TERMINAL_HOST_CAPABILITY,
   STUDIO_ENVIRONMENT_MACHINE_CAPABILITY,

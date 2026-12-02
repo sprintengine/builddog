@@ -10,9 +10,9 @@ import { test } from 'vitest'
 import type { IJsonModel } from 'flexlayout-react'
 import { applyWorkspaceSyncEvent } from '../../../shared/workspace-sync'
 import { ownChatKey, ownChatView } from '../../../shared/chat-views.test-helper'
-import { splitRecordArrangement, waitingChatViewKey } from '../../../shared/chat-views'
-import type { LegacyWorkspace } from './slices/persistenceSlice'
-import { chatViewOfWorkspace, selectActiveWorkspaceId, windowChatView } from './windowChatViews'
+import { splitRecordArrangement } from '../../../shared/chat-views'
+import { WORKSPACE_STORE_VERSION as CURRENT_STORE_VERSION, type LegacyWorkspace } from './slices/persistenceSlice'
+import { chatViewOfWorkspace, windowChatView } from './windowChatViews'
 
 test('workspaceStore.persistence', async () => {
   type RegistryRecord = {
@@ -60,19 +60,16 @@ test('workspaceStore.persistence', async () => {
     },
   } as unknown as Workspace
 
-  // Seed the v44 single-key envelope to verify the legacy split on cold-load.
-  // The custom storage adapter must read this, split out the settings portion
-  // to sprintengine-app-settings, leave sprintengine-workspaces as registry-only, and
-  // surface a hydrated store with both halves.
+  // The settings key this window wrote, and the registry key an older build
+  // left: the settings are read; the old registry never is (main's is the one).
   const stored: Record<string, string> = {
     'sprintengine.workspaceStorageLiveSync': '1',
+    'sprintengine-app-settings': JSON.stringify({
+      state: { appSettings: {}, sidebarCollapsed: true },
+      version: CURRENT_STORE_VERSION,
+    }),
     'sprintengine-workspaces': JSON.stringify({
-      state: {
-        appSettings: {},
-        sidebarCollapsed: true,
-        workspaces: [persistedWorkspace],
-        activeWorkspaceId: persistedWorkspace.id,
-      },
+      state: { workspaces: [persistedWorkspace], activeWorkspaceId: persistedWorkspace.id },
       version: 44,
     }),
   }
@@ -145,7 +142,6 @@ test('workspaceStore.persistence', async () => {
   // store would be created against a window that does not exist yet and would
   // hydrate from nothing.
   const {
-    WORKSPACE_STORE_VERSION,
     useWorkspaceStore,
     __workspaceStoreBackupRecoveryPromise,
     __workspaceStoreRunBackupRecoveryForTests,
@@ -156,40 +152,18 @@ test('workspaceStore.persistence', async () => {
   await __workspaceStoreBackupRecoveryPromise
 
   // ── CASE 1 ──────────────────────────────────────────────────────────────────
-  // Legacy v44 split + cold-load. The seeded envelope has appSettings AND
-  // workspaces in one key; the custom storage adapter must split them.
-  // localStorage 'sprintengine-app-settings' is now seeded; 'sprintengine-workspaces'
-  // still contains the legacy shape until the next setItem rewrites it.
-  assert.ok(stored['sprintengine-app-settings'], 'legacy split extracted settings to its own key')
-  const splitSettings = JSON.parse(stored['sprintengine-app-settings']) as SettingsRecord
-  assert.equal(splitSettings.state.sidebarCollapsed, true, 'legacy sidebarCollapsed migrated to app-settings key')
-
+  // A cold load reads this window's settings and none of the old registry key:
+  // no chat of an older build comes back into the window.
+  assert.equal(useWorkspaceStore.getState().sidebarCollapsed, true, 'the settings key is read')
   assert.equal(diagnosticLog.length, 1, 'exactly one hydration diagnostic per cold-load')
-  const coldLoadDiag = diagnosticLog[0].payload as {
-    storageSource: string
-    classification: string
-    hydratedWorkspaceCount: number
-  }
-  assert.equal(coldLoadDiag.storageSource, 'localStorage')
-  assert.equal(coldLoadDiag.classification, 'present')
-  assert.equal(coldLoadDiag.hydratedWorkspaceCount, 1)
-  // Until main's registry arrives, the window holds the legacy key's chat by a
-  // view of its own; this Studio's id is not known yet, so the view waits.
-  {
-    const held = useWorkspaceStore.getState()
-    assert.deepEqual(
-      held.chatViews.map((view) => view.key),
-      [waitingChatViewKey(null, persistedWorkspace.id)],
-      "the legacy key's chat is held by a view",
-    )
-    assert.equal(held.activeChat, waitingChatViewKey(null, persistedWorkspace.id), 'and it is the active chat')
-    assert.equal(selectActiveWorkspaceId(held), persistedWorkspace.id, 'whose record is the legacy one')
-    assert.ok(
-      held.workspaceWindows.some((windowState) => windowState.chats.includes(held.activeChat!)),
-      'in a window',
-    )
-    assert.equal('layoutModel' in held.workspaces[0]!, false, 'the record keeps no arrangement')
-  }
+  assert.equal(
+    (diagnosticLog[0].payload as { hydratedWorkspaceCount: number }).hydratedWorkspaceCount,
+    0,
+    'the old registry key is never read into the store',
+  )
+  assert.deepEqual(useWorkspaceStore.getState().chatViews, [])
+  // The chat as main's registry would bring it, for the cases below.
+  useWorkspaceStore.setState({ workspaces: [persistedWorkspace] })
 
   // The registry key is FROZEN: main owns the registry, so a workspace
   // mutation no longer rewrites sprintengine-workspaces. The key keeps its last
@@ -777,59 +751,6 @@ test('workspaceStore.persistence', async () => {
     'a legacy marker derives its project from the container path',
   )
 
-  // ── Retired Automations hosts in a CURRENT-version envelope ─────────────────
-  // Automations was replaced by scheduled agents (2026-09-30) and its hidden
-  // per-project host mode retired. The migrate ladder only runs on a version
-  // mismatch, but a dev-HMR module swap (or any writer holding un-migrated
-  // state) can stamp the current WORKSPACE_STORE_VERSION onto a registry that
-  // still carries host rows — the ladder then never looks at it again. merge()
-  // must therefore drop them on EVERY hydration, and a dangling active pointer
-  // falls back to a surviving workspace.
-  {
-    const hostWorkspace = (id: string, name: string, createdAt: number): Workspace =>
-      ({
-        ...persistedWorkspace,
-        id,
-        name,
-        mode: 'automations-host',
-        folderPath: '/Users/example/project',
-        createdAt,
-        agents: {},
-      }) as unknown as Workspace
-    // Stamp the CURRENT store version explicitly. The key is frozen at whatever
-    // shape it last held, so reading its version back would run the
-    // migrate ladder instead — and this case is specifically about the ladder
-    // never looking at the registry again.
-    stored['sprintengine-workspaces'] = JSON.stringify({
-      state: {
-        workspaces: [
-          { ...persistedWorkspace },
-          hostWorkspace('ws-host-early', 'Automations', 100),
-          hostWorkspace('ws-host-late', 'Nightly reviewer', 200),
-        ],
-        activeWorkspaceId: 'ws-host-late',
-        workspaceRegistryEmptyState: null,
-      },
-      version: WORKSPACE_STORE_VERSION,
-    })
-    await useWorkspaceStore.persist.rehydrate()
-    const rehydrated = useWorkspaceStore.getState()
-    assert.deepEqual(
-      rehydrated.workspaces.filter((ws) => ws.mode === 'automations-host'),
-      [],
-      'merge drops retired host rows even at the current store version',
-    )
-    assert.ok(
-      rehydrated.workspaces.some((ws) => ws.id === persistedWorkspace.id),
-      'the ordinary workspace beside them survives',
-    )
-    assert.notEqual(
-      selectActiveWorkspaceId(rehydrated),
-      'ws-host-late',
-      'the active pointer does not dangle at a dropped host',
-    )
-  }
-
   // ── A retired Design Wizard setting in a CURRENT-version envelope ───────────
   // The Design Wizard was deleted 2026-09-08 and its `guidedBriefConversationSessions`
   // opt-in went with it. A profile written by an older build still carries the
@@ -854,6 +775,7 @@ test('workspaceStore.persistence', async () => {
       },
       version: WORKSPACE_STORE_VERSION,
     })
+    const cliBefore = (useWorkspaceStore.getState().appSettings as Record<string, unknown>).lastSelectedCli
     await useWorkspaceStore.persist.rehydrate()
     const settings = useWorkspaceStore.getState().appSettings as Record<string, unknown>
     assert.equal(
@@ -866,11 +788,7 @@ test('workspaceStore.persistence', async () => {
       false,
       'merge drops its one-time reset stamp with it',
     )
-    assert.equal(
-      settings.lastSelectedCli,
-      persistedAppSettings.lastSelectedCli,
-      'no other persisted setting changes as a side effect',
-    )
+    assert.equal(settings.lastSelectedCli, cliBefore, 'no other setting changes as a side effect')
   }
 
   // ── A malformed cliModelCatalog in a CURRENT-version envelope ───────────────
@@ -905,6 +823,8 @@ test('workspaceStore.persistence', async () => {
     }
 
     seedCatalog({ codex: { models: [{ id: 'gpt-5.6' }], source: 'argv-probe' } })
+    // The launch fields are the server's: an envelope's copy of them is never read.
+    const runtimesBefore = useWorkspaceStore.getState().appSettings.cliRuntimes
     await useWorkspaceStore.persist.rehydrate()
     const afterMalformed = useWorkspaceStore.getState().appSettings
     assert.equal(
@@ -913,9 +833,9 @@ test('workspaceStore.persistence', async () => {
       'merge drops a malformed discovered catalog even at the current store version',
     )
     assert.deepEqual(
-      afterMalformed.cliRuntimes.codex.models,
-      ['o4-mini'],
-      'dropping the discovered catalog never touches the user model list',
+      afterMalformed.cliRuntimes,
+      runtimesBefore,
+      'dropping the discovered catalog never touches the CLI runtimes',
     )
 
     seedCatalog({
@@ -943,72 +863,17 @@ test('workspaceStore.persistence', async () => {
     )
   }
 
-  // ── per-module state bag in a CURRENT-version envelope ─────────────
-  // A dev-HMR module swap stamps the current version onto un-migrated state, so
-  // merge() has to hold the bag's shape on EVERY hydration rather than only on
-  // the upgrade rung. Existing persisted rows with no bag must load unchanged,
-  // and a module's bag entry must survive verbatim.
+  // ── per-module state bag ─────────────────────────────────────────
+  // A module's bag entry rides a created chat's view, as the registry split it
+  // off the record, and lands intact.
   {
-    const { WORKSPACE_STORE_VERSION } = await import('./slices/persistenceSlice')
-    const currentEnvelope = JSON.parse(stored['sprintengine-workspaces']) as RegistryRecord
-    stored['sprintengine-workspaces'] = JSON.stringify({
-      state: {
-        ...currentEnvelope.state,
-        workspaces: [
-          // The normal persisted shape: no bag at all.
-          { ...persistedWorkspace, id: 'ws-plain' },
-          // A module's durable entry, which must ride hydration untouched.
-          {
-            ...persistedWorkspace,
-            id: 'ws-bag-only',
-            moduleState: { 'weather-deck': { lastCity: 'Dublin' } },
-          },
-        ],
-        activeWorkspaceId: 'ws-plain',
-      },
-      version: WORKSPACE_STORE_VERSION,
-    })
-    await useWorkspaceStore.persist.rehydrate()
-    // The bag is the chat's view's (`windowChatViews.ts`): the legacy key's
-    // rows are held by views until main's registry arrives.
-    const hydrated = useWorkspaceStore.getState()
-    const viewOf = (id: string) => hydrated.chatViews.find((view) => view.chatId === id)
-    assert.ok(
-      hydrated.workspaces.some((ws) => ws.id === 'ws-plain'),
-      'the normal-shape row hydrates',
-    )
-    assert.ok(viewOf('ws-plain'), 'with a view')
-    assert.equal(viewOf('ws-plain')!.moduleState, undefined, 'merge never mints a bag for a row that had none')
-    assert.ok(viewOf('ws-bag-only'), 'the bag-carrying row hydrates')
-    assert.deepEqual(
-      viewOf('ws-bag-only')!.moduleState?.['weather-deck'],
-      { lastCity: 'Dublin' },
-      'a module bag entry hydrates verbatim',
-    )
     const layout = { global: {}, borders: [], layout: { type: 'row', children: [] } } as IJsonModel
-    const plain: LegacyWorkspace = { ...(persistedWorkspace as Workspace), id: 'ws-plain', layoutModel: layout }
     const bagOnly: LegacyWorkspace = {
       ...(persistedWorkspace as Workspace),
       id: 'ws-bag-only',
       layoutModel: layout,
       moduleState: { 'weather-deck': { lastCity: 'Dublin' } },
     }
-
-    // Partialize (the hydration offer): durable entries persist verbatim; a
-    // workspace with no bag persists with none, so the registry does not grow
-    // a `{}` per row.
-    const partialized = normalizeWorkspaceForPartialize(bagOnly)
-    assert.deepEqual(
-      partialized.moduleState,
-      { 'weather-deck': { lastCity: 'Dublin' } },
-      "partialize keeps a module's durable entry",
-    )
-    const plainPartialized = normalizeWorkspaceForPartialize(plain)
-    assert.equal(
-      plainPartialized.moduleState,
-      undefined,
-      'a workspace with no module state persists with no bag at all',
-    )
 
     // Workspace-sync round-trip: the bag rides the created event's view, as
     // the registry split it off the record, and lands intact.

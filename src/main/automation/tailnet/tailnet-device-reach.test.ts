@@ -254,10 +254,6 @@ const NOT_FOR_DEVICES: Readonly<Record<string, string>> = Object.fromEntries(
         ['environment.windowTicket', 'environment.revokeWindow'],
       ],
       [
-        'a hand-over into this Studio’s stores, the shell’s alone: the desktop that held the records asks, never a device',
-        ['environment.adopt'],
-      ],
-      [
         'what stopping the Studio would end, the shell’s alone: the desktop that holds it asks before stopping it',
         ['environment.work'],
       ],
@@ -371,7 +367,6 @@ const NOT_FOR_DEVICES: Readonly<Record<string, string>> = Object.fromEntries(
         [
           'launchSettings.get',
           'launchSettings.update',
-          'launchSettings.migrate',
           'launchSettings.changed',
           'textGeneration.setSettings',
           'usageLimitResumes.setAuto',
@@ -643,8 +638,6 @@ const NOT_FOR_DEVICES: Readonly<Record<string, string>> = Object.fromEntries(
           'workspaceSync.dispatch',
           'workspaceSync.setSettledChatsSettings',
           'workspaceSync.setModuleRunStates',
-          'workspaceRegistry.needsHydration',
-          'workspaceRegistry.hydrate',
           'workspaceBackup.read',
           'workspaceBackup.write',
           'projectlessChats.root',

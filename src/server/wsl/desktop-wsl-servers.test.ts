@@ -6,7 +6,7 @@ import { createDesktopWslServers } from './desktop-wsl-servers'
 
 // A distribution's Studio server holds its chats (design-wsl-ssh-direct PR
 // 3c), whichever process owns the core. Building the supervisor starts
-// nothing: a server starts when a chat, a window or the hand-over needs it.
+// nothing: a server starts when a chat or a window needs it.
 
 function servers(hosts: Partial<Record<ExecutionHostId, Partial<ExecutionHostSettings>>>) {
   return createDesktopWslServers({

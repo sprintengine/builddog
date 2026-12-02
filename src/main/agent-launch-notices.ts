@@ -952,7 +952,7 @@ function readSavedNotice(value: unknown): LaunchNotice | null {
 }
 
 /** What a file kept before a restart says, as this build would have written it; null for a file that is not that. */
-export function readSavedLaunchNotices(raw: string | null): SavedLaunchNotices | null {
+function readSavedLaunchNotices(raw: string | null): SavedLaunchNotices | null {
   if (!raw) return null
   let input: unknown
   try {
@@ -984,9 +984,6 @@ export function readSavedLaunchNotices(raw: string | null): SavedLaunchNotices |
   }
   return { version: SAVED_VERSION, parents, children }
 }
-
-/** The file builds before the database kept the links and queues in, under the data folder; read once, by the import. */
-export const LAUNCH_NOTICES_FILE = 'launch-notices.json'
 
 /** The links and queues, kept whole as the one row of the database's `launch_notices`. */
 export function launchNoticesDatabaseStorage(database: StudioDatabase): LaunchNoticesStorage {

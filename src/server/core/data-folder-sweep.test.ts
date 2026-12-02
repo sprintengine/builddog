@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, utimesSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readdirSync, utimesSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
@@ -7,7 +7,7 @@ import { test } from 'vitest'
 
 import { openTestDatabase } from '../../../tests/studio-database'
 import { createPendingFirstMessages } from '../../main/conversation-first-messages'
-import { setHandoverExportsAside, STALE_TEMP_MS, sweepDataFolder } from './data-folder-sweep'
+import { STALE_TEMP_MS, sweepDataFolder } from './data-folder-sweep'
 
 test('a start removes what nothing points at in its data folder, and only that', async () => {
   const dataDir = mkdtempSync(join(tmpdir(), 'se-sweep-'))
@@ -29,20 +29,12 @@ test('a start removes what nothing points at in its data folder, and only that',
   utimesSync(join(snapshots, 'old.json.tmp'), longAgo, longAgo)
   writeFileSync(join(snapshots, 'now.json.tmp'), '{')
   writeFileSync(join(snapshots, 'session.json'), '{}')
-  // The last run's hand-over exports, put aside as this run starts.
-  mkdirSync(join(dataDir, 'handover-exports', 'ws-1'), { recursive: true })
-  setHandoverExportsAside(dataDir)
-  assert.equal(existsSync(join(dataDir, 'handover-exports')), false, 'put aside at once')
 
   const logs: string[] = []
   await sweepDataFolder({ dataDir, firstMessages, log: (message) => logs.push(message) })
 
   assert.deepEqual(readdirSync(imagesRoot).sort(), [...kept, 'notes'].sort())
   assert.deepEqual(readdirSync(snapshots).sort(), ['now.json.tmp', 'session.json'])
-  assert.deepEqual(
-    readdirSync(dataDir).filter((name) => name.startsWith('handover-exports')),
-    [],
-  )
   assert.equal(logs.length, 1)
 
   // Nothing left to remove: a second start says nothing.

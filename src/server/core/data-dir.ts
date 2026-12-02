@@ -289,6 +289,33 @@ export function displacedServerRunning(
   return null
 }
 
+const WAIT_FOR_SERVER_MS = 15_000
+const POLL_MS = 250
+
+/**
+ * Wait on this thread, polling, for a displaced server to be gone; the
+ * server still running at the deadline, or null once there is none.
+ */
+export function waitForDisplacedServer(
+  dataDir: string,
+  deps: { isRunning?: (pid: number) => boolean; waitForServerMs?: number; pollMs?: number } = {},
+): DataDirHolder | null {
+  const deadline = Date.now() + (deps.waitForServerMs ?? WAIT_FOR_SERVER_MS)
+  const pause = new Int32Array(new SharedArrayBuffer(4))
+  for (;;) {
+    const still = displacedServerRunning(dataDir, { isRunning: deps.isRunning })
+    if (!still || Date.now() >= deadline) return still
+    Atomics.wait(pause, 0, 0, deps.pollMs ?? POLL_MS)
+  }
+}
+
+/** A displaced server that is still there, in words: what to do about it. */
+export function displacedServerStillRunning(dataDir: string, server: DataDirHolder): string {
+  return server.pid > 0
+    ? `A BuildDog server (pid ${server.pid}) still has the data directory ${dataDir} open after it was asked to stop. Stop it, then retry.`
+    : `${join(dataDir, DISPLACED_SERVER_FILE)} names a BuildDog server this app took the directory from, and does not read. Make sure no BuildDog server runs on ${dataDir}, delete that file, then retry.`
+}
+
 function readLock(path: string): LockBody | 'unreadable' | null {
   let text: string
   try {

@@ -15,11 +15,6 @@
  * person changes in one window is therefore in every other window, and in the
  * next headless launch, without either of them pushing a copy.
  *
- * `migrate` is the one-time handover from the era when windows authored these
- * settings in localStorage: it is accepted only while no record exists, so the
- * first window to offer its values after the upgrade seeds the record and
- * every later offer — a second window, the same window next boot — is refused.
- *
  * Writes are atomic (tmp + rename), serialized behind one another, and carry a
  * monotonic revision plus write provenance; an update that changes nothing is
  * an idempotent no-op (no bump, no write, no broadcast).
@@ -204,17 +199,6 @@ export function createAgentLaunchSettingsStore(deps: AgentLaunchSettingsStoreDep
         return { record: existing, changed: false, persisted: durable(existing) }
       }
       return commit(next, actor)
-    },
-
-    /**
-     * The one-time handover from a window's localStorage. Accepted only while
-     * main holds no record; once one exists every offer is refused and answered
-     * with main's record, which the window adopts.
-     */
-    migrate(raw: unknown): AgentLaunchSettingsWriteResult {
-      const existing = loadOnce()
-      if (existing) return { record: existing, changed: false, persisted: durable(existing) }
-      return commit(normalizeAgentLaunchSettings(raw), 'system')
     },
 
     /** Resolves when every write queued so far has settled. */

@@ -75,7 +75,7 @@ test('a chat provider’s usage limit is read off the store; one with no plan ne
 // An SSH machine's or a WSL distribution's Studio holds a record of every
 // chat it runs (design-environments): a watched chat's wake goes to the folder
 // that record names, whatever the runtime holds after a restart. A chat it
-// runs before the desktop's hand-over delivered its record waits for it.
+// runs before its record is there waits for it.
 function machineWiring(sessions: ConversationSessionSummary[]) {
   const records = new Map<string, { folderPath: string; agents: Record<string, unknown> }>([
     ['ws-ssh', { folderPath: '/home/dev/acme-app', agents: { 'agent-1': {} } }],

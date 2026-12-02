@@ -525,7 +525,6 @@ test('every method the server serves has its call in the SDK, under the same sco
     'environment.readiness': 'request',
     'environment.windowTicket': 'request',
     'environment.revokeWindow': 'request',
-    'environment.adopt': 'request',
     'environment.work': 'request',
     'environment.launchTokens': 'request',
     'environment.launchFiles': 'request',

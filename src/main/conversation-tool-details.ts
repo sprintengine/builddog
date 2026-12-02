@@ -2,7 +2,6 @@ import { basename, dirname } from 'node:path'
 
 import { chatLogKey } from '../server/db/chat-logs'
 import type { StudioDatabase } from '../server/db/database'
-import { readConversationStorage } from './conversation-persistence'
 import type {
   ConversationToolDetail,
   ConversationToolDetailResult,
@@ -11,17 +10,12 @@ import type {
 import { normalizeApiKeySource } from '../shared/conversation/apiKeySource'
 
 /** The most a tool's detail keeps (its streamed output too). */
-export const MAX_DETAIL_BYTES = 5 * 1024 * 1024
+const MAX_DETAIL_BYTES = 5 * 1024 * 1024
 const HEAD_BYTES = 1024 * 1024
 // What a clipped streamed output keeps from its end, beside the head.
 const TAIL_BYTES = MAX_DETAIL_BYTES - HEAD_BYTES - 1024
 /** Characters of output an event carries as its row preview. */
 export const TOOL_PREVIEW_CHARS = 4000
-
-/** Where builds before the database kept a tool's streamed output, beside its detail: read once, by the import. */
-function legacyOutputPath(detailPath: string): string {
-  return detailPath.replace(/\.json$/, '.output')
-}
 
 /**
  * A detail's name in the database, from the path builds before it kept the
@@ -62,14 +56,14 @@ export class ToolDetailStore {
   constructor(private readonly database?: StudioDatabase) {}
 
   /** A tool's detail, with the output that streamed in joined to it. */
-  async read(workspaceRoot: string, path: string): Promise<ConversationToolDetailResult> {
+  async read(_workspaceRoot: string, path: string): Promise<ConversationToolDetailResult> {
     const database = this.database
     if (!database) return { ok: false, code: 'not_found', message: 'Tool detail is unavailable.' }
     try {
       const key = detailKey(path)
-      let row = await database.get<{ body: string }>('SELECT body FROM tool_details WHERE detail_key = ?', [key.detail])
-      if (!row && (await this.importLegacy(workspaceRoot, path)))
-        row = await database.get<{ body: string }>('SELECT body FROM tool_details WHERE detail_key = ?', [key.detail])
+      const row = await database.get<{ body: string }>('SELECT body FROM tool_details WHERE detail_key = ?', [
+        key.detail,
+      ])
       if (!row) return { ok: false, code: 'not_found', message: 'Tool detail is unavailable.' }
       const detail = JSON.parse(row.body) as ConversationToolDetail
       if (detail.output === '') {
@@ -174,46 +168,6 @@ export class ToolDetailStore {
       size += bytes.length
     }
     return Buffer.concat(parts).subarray(0, limit)
-  }
-
-  /** Bring in a detail builds before the database kept as a file, once; whether there was one. */
-  private async importLegacy(workspaceRoot: string, path: string): Promise<boolean> {
-    const database = this.database!
-    const key = detailKey(path)
-    const source = `tool:${key.detail}`
-    if (await database.get('SELECT 1 FROM imports WHERE source = ?', [source])) return false
-    // A deleted chat's files stay where they were: they are not its details again.
-    if (!(await database.get('SELECT 1 FROM chat_logs WHERE log_key = ?', [key.log]))) return false
-    const read = (file: string, limit: number) =>
-      readConversationStorage(workspaceRoot, file, limit).catch((error: unknown) => {
-        if ((error as NodeJS.ErrnoException).code === 'ENOENT') return null
-        throw error
-      })
-    const detail = await read(path, MAX_DETAIL_BYTES)
-    const output = detail ? await read(legacyOutputPath(path), MAX_DETAIL_BYTES + 1024) : null
-    await database.batch([
-      ...(detail
-        ? [
-            {
-              sql: 'INSERT OR IGNORE INTO tool_details (detail_key, log_key, body) VALUES (?, ?, ?)',
-              params: [key.detail, key.log, detail.toString('utf8')],
-            },
-          ]
-        : []),
-      ...(output
-        ? [
-            {
-              sql: 'INSERT OR IGNORE INTO tool_outputs (detail_key, part, log_key, bytes) VALUES (?, 0, ?, ?)',
-              params: [key.detail, key.log, output],
-            },
-          ]
-        : []),
-      {
-        sql: 'INSERT OR IGNORE INTO imports (source, imported_at, records, skipped) VALUES (?, ?, ?, 0)',
-        params: [source, Date.now(), detail ? 1 : 0],
-      },
-    ])
-    return detail !== null
   }
 }
 

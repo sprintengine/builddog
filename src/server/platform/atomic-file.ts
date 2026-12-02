@@ -25,7 +25,7 @@ export type AtomicWriteOptions = {
   /**
    * Flush the new bytes to the disk before the rename, and the rename after
    * it, so a power cut leaves the old file or the new one, never an empty
-   * one: for a record whose loss loses work (a hand-over's journal).
+   * one: for a record whose loss loses work.
    */
   durable?: boolean
 }

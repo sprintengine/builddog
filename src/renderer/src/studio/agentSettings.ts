@@ -8,7 +8,6 @@ import {
 } from '../../../../packages/studio-protocol/src/public'
 import type {
   AgentCli,
-  AgentLaunchSettings,
   AgentLaunchSettingsPatch,
   AgentLaunchSettingsRecord,
   AgentLaunchSettingsSnapshot,
@@ -68,8 +67,6 @@ export type AgentSettingsApi = {
   launchSettingsGet(): Promise<AgentLaunchSettingsSnapshot>
   /** A partial write; the answer carries the record the Studio now holds. */
   launchSettingsUpdate(patch: AgentLaunchSettingsPatch): Promise<AgentLaunchSettingsWriteAck>
-  /** Offer this window's old local values once; `changed: false` is a refusal. */
-  launchSettingsMigrate(settings: AgentLaunchSettings): Promise<AgentLaunchSettingsWriteAck>
   /** Every change to the launch settings, as the new record. */
   onLaunchSettingsChanged(cb: (record: AgentLaunchSettingsRecord) => void): () => void
   /** A chat's title from its first prompt. Never rejects: a failure is `{ ok: false }`, and the caller keeps what it had. */
@@ -180,7 +177,6 @@ export const agentSettingsApi: AgentSettingsApi = {
     }),
   launchSettingsGet: () => settings('launchSettings.get', {}),
   launchSettingsUpdate: (patch) => settings('launchSettings.update', { commandId: randomId(), patch }),
-  launchSettingsMigrate: (offered) => settings('launchSettings.migrate', { commandId: randomId(), settings: offered }),
   onLaunchSettingsChanged: (cb) =>
     followWindowStudioPush({
       topic: 'launchSettings.changed',

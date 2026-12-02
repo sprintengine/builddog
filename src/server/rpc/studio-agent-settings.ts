@@ -66,8 +66,6 @@ export function createStudioAgentSettingsHandlers(
     'launchSettings.get': async () => (settings ? ok(await settings.launchSettings()) : unserved('launchSettings.get')),
     'launchSettings.update': async ({ patch }) =>
       settings ? ok(await settings.updateLaunchSettings(patch)) : unserved('launchSettings.update'),
-    'launchSettings.migrate': async ({ settings: offered }) =>
-      settings ? ok(await settings.migrateLaunchSettings(offered)) : unserved('launchSettings.migrate'),
     'textGeneration.setSettings': ({ settings: chosen }) => {
       if (!settings) return unserved('textGeneration.setSettings')
       settings.setTextGenerationSettings(chosen)

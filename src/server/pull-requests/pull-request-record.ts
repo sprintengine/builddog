@@ -79,8 +79,6 @@
 // (`importPullRequestRecords`) and leaves them as they were.
 
 import { randomUUID } from 'node:crypto'
-import { readdirSync, readFileSync } from 'node:fs'
-import { join } from 'node:path'
 
 import { classifyPullRequestUrl } from '../../shared/git/pr-url'
 import {
@@ -120,15 +118,6 @@ import {
   type PullRequestWake,
   type PullRequestWatchState,
 } from './pull-request-watch'
-
-const STORE_DIR = 'pull-requests'
-/** The file builds before the database kept the record in, under the data folder; read once, by the import. */
-export const PULL_REQUEST_RECORD_FILE = `${STORE_DIR}/opened.json`
-const STORE_VERSION = 2
-/** The version of the per-repository files `opened.json` replaced, read by the import when there is no `opened.json`. */
-const LEGACY_STORE_VERSION = 1
-/** Files beside those that are not pull request records: the conversations' checkouts of the rule before, and the chat folders older builds kept. */
-const LEGACY_NOT_RECORDS = new Set(['conversations.json', 'chat-folders.json'])
 
 /**
  * How long every read is skipped once `gh` turned out not to be installed. A
@@ -252,16 +241,6 @@ export type PullRequestUntoldSource = {
   forget(conversation: PullRequestConversationKey): void
 }
 
-/** One pull request as a hand-over carries it (`environment.adopt`'s `pull-request` body). */
-export type PullRequestHandOver = {
-  workspaceId: string
-  agentId: string
-  url: string
-  title?: string
-  watched: boolean
-  untold?: unknown[]
-}
-
 /** A watch's news, for the conversation whose agent asked for it. */
 export type PullRequestWatchNewsEvent = { conversation: PullRequestConversationKey; wake: PullRequestWake }
 
@@ -304,20 +283,6 @@ export type PullRequestRecord = {
    * Git only; never a lookup.
    */
   noteCheckout(key: PullRequestConversationKey, checkout: PullRequestCheckout): void
-  /**
-   * The pull requests the chats of these workspaces opened, as a hand-over
-   * carries them to the Studio that holds those chats now: who opened it,
-   * whether it is watched, and the news its watch has not told yet.
-   */
-  handingOver(workspaceIds: ReadonlySet<string>): PullRequestHandOver[]
-  /** Forget these pull requests here: their chats' Studio keeps and watches them now. */
-  letGo(urls: readonly string[]): void
-  /**
-   * News another Studio's watch of this pull request found and did not tell
-   * the conversation (a hand-over, `environment.adopt`), as that record
-   * stored it: told from here as this record's own untold news is.
-   */
-  keepUntold(conversation: PullRequestConversationKey, url: string, stored: unknown): void
   /** The conversation's own checkout, as last noted. */
   homeOf(key: PullRequestConversationKey): PullRequestCheckout | null
   /** Re-read one pull request's state by URL. Unsettled leaves the last reading standing. */
@@ -1160,61 +1125,6 @@ export function createPullRequestRecord(options: PullRequestRecordOptions): Pull
     watchedUrls() {
       return watch.watchedKeys()
     },
-    handingOver(workspaceIds) {
-      const rows: PullRequestHandOver[] = []
-      for (const entry of entries.values()) {
-        const owner = ownerOf(entry)
-        if (!owner || !workspaceIds.has(owner.workspaceId)) continue
-        const news = untold.of(entry.url)
-        rows.push({
-          workspaceId: owner.workspaceId,
-          agentId: owner.agentId,
-          url: entry.url,
-          ...(entry.title ? { title: entry.title } : {}),
-          watched: watches.has(entry.url),
-          ...(news.length > 0 ? { untold: news } : {}),
-        })
-      }
-      return rows
-    },
-    letGo(urls) {
-      let changed = false
-      for (const url of urls) {
-        const entry = entries.get(url)
-        if (!entry) continue
-        changed = true
-        unindex(entry)
-        entries.delete(url)
-        untold.drop(url)
-        watches.delete(url)
-        endedWatches.delete(url)
-        watch.disarm(url)
-        emitFor(entry)
-      }
-      if (changed) persist()
-    },
-    keepUntold(conversation, url, stored) {
-      if (!options.onWatchNews || disposed || !Array.isArray(stored)) return
-      // Its row came from another Studio's record (a hand-over): what that
-      // one's watch had found and not told is told from here, after any news
-      // this record already has for it.
-      untold.load(url, [...untold.of(url), ...stored])
-      const last = untold
-        .of(url)
-        .filter(
-          (news) =>
-            news.conversation.workspaceId === conversation.workspaceId &&
-            news.conversation.agentId === conversation.agentId,
-        )
-        .at(-1)
-      if (!last) return
-      persist()
-      try {
-        options.onWatchNews({ conversation: last.conversation, wake: last.wake })
-      } catch (error) {
-        warn('a pull request watch listener failed', error)
-      }
-    },
     untoldWakes: {
       async chats() {
         await whenLoaded()
@@ -1344,73 +1254,11 @@ function parseStoredRow(row: unknown): StoredRow | null {
 }
 
 /**
- * The rows of an `opened.json` builds before the database wrote, as the
- * import stores them (each as the file held it); null when this build cannot
- * read it. A row that is not a well-formed pull request is counted, not kept.
- */
-export function pullRequestRecordFileRows(text: string): { rows: RecordRow[]; skipped: number } | null {
-  const parsed = parseJson(text)
-  if (!isRecord(parsed) || parsed.version !== STORE_VERSION || !Array.isArray(parsed.pullRequests)) return null
-  const rows: RecordRow[] = []
-  const seen = new Set<string>()
-  let skipped = 0
-  for (const row of parsed.pullRequests) {
-    const stored = parseStoredRow(row)
-    if (!stored || seen.has(stored.entry.url)) {
-      skipped += 1
-      continue
-    }
-    seen.add(stored.entry.url)
-    rows.push({ id: stored.entry.url, body: JSON.stringify(row) })
-  }
-  return { rows, skipped }
-}
-
-/**
  * What `gh --repo` takes for a repository key: `owner/name` on github.com,
  * `host/owner/name` on a GitHub Enterprise Server.
  */
 function ghRepoOf(repoKey: string): string {
   return repoKey.startsWith('github.com/') ? repoKey.slice('github.com/'.length) : repoKey
-}
-
-/**
- * The files the branch-lookup rule wrote before `opened.json`, as the import
- * stores them: one per repository, `{ version: 1, repoKey, branches: {
- * <branch>: rows } }`. Only a row a conversation's capture filed
- * (`openedByWorkspaceId`) is kept; everything a branch lookup found is
- * dropped. A file that does not read is counted and left where it is.
- */
-export function legacyPullRequestRows(dataDir: string): { rows: RecordRow[]; skipped: number } {
-  const dir = join(dataDir, STORE_DIR)
-  let names: string[] = []
-  try {
-    names = readdirSync(dir)
-  } catch {
-    return { rows: [], skipped: 0 }
-  }
-  const kept = new Map<string, BranchPullRequest>()
-  let skipped = 0
-  for (const name of names.sort()) {
-    if (!name.endsWith('.json') || LEGACY_NOT_RECORDS.has(name) || `${STORE_DIR}/${name}` === PULL_REQUEST_RECORD_FILE)
-      continue
-    let parsed: unknown
-    try {
-      parsed = JSON.parse(readFileSync(join(dir, name), 'utf-8'))
-    } catch {
-      skipped += 1
-      continue
-    }
-    if (!isRecord(parsed) || parsed.version !== LEGACY_STORE_VERSION || !isRecord(parsed.branches)) continue
-    for (const [branch, rows] of Object.entries(parsed.branches)) {
-      if (!Array.isArray(rows)) continue
-      for (const row of rows) {
-        const entry = parseEntry(row, branch || null)
-        if (entry?.openedByWorkspaceId && !kept.has(entry.url)) kept.set(entry.url, entry)
-      }
-    }
-  }
-  return { rows: [...kept.values()].map((entry) => ({ id: entry.url, body: JSON.stringify(entry) })), skipped }
 }
 
 // The file survives restarts and a person can edit it, so it is read as

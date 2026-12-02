@@ -4,7 +4,7 @@ import { machineSpellingOf, type MachineSpelling } from './machine-spelling'
 
 // A client of another machine's Studio (an SSH machine's, a WSL
 // distribution's) as this computer's callers read it (the window, the core's
-// hand-over and gateway, main): the same client, with the machine's paths
+// gateway, main): the same client, with the machine's paths
 // respelled at its edge (`machine-path-edge.ts`). A chat there keeps its
 // folder as this computer spells it (`ssh://<id>/…`, `\\wsl.localhost\…`) in
 // this computer's records and keys; the machine is handed the plain path, and
@@ -28,9 +28,8 @@ export function machineStudioClient(client: StudioClient, spelling: MachineSpell
   const known = byRoute.get(spelling.route)
   if (known) return known
   const request = (async (method: string, params?: unknown) => {
-    // A hand-over's records are kept as they are, folders and all; a folder
-    // named to be opened there is refused when the machine cannot open it.
-    const refused = method === 'environment.adopt' ? null : machineFolderRefusal(spelling, params)
+    // A folder named to be opened there is refused when the machine cannot open it.
+    const refused = machineFolderRefusal(spelling, params)
     if (refused) throw new Error(refused)
     return machinePathsOut(
       spelling,

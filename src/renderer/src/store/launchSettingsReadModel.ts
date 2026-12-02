@@ -61,16 +61,6 @@ export function pickLaunchSettings(appSettings: AppSettings): LaunchSettingsFiel
   }
 }
 
-/** The raw launch fields a persisted `appSettings` blob still carries, or null when it carries none. */
-export function persistedLaunchSettingsFields(raw: unknown): Record<string, unknown> | null {
-  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null
-  const fields: Record<string, unknown> = {}
-  for (const key of LAUNCH_SETTINGS_KEYS) {
-    if (Object.prototype.hasOwnProperty.call(raw, key)) fields[key] = (raw as Record<string, unknown>)[key]
-  }
-  return Object.keys(fields).length > 0 ? fields : null
-}
-
 /** The shape main stores, from this window's `appSettings`. */
 export function launchSettingsFromAppSettings(appSettings: AppSettings): AgentLaunchSettings {
   return {

@@ -31,11 +31,6 @@ import { isEnvironmentId } from '../../../../packages/studio-protocol/src/enviro
 // Revocation lands on our very next request, so the stored token becomes inert
 // without us being told.
 
-/** The file builds before the database kept the connections in, under the data folder; read once, by the import. */
-export const TAILNET_MESH_FILENAME = 'tailnet-mesh-connections.json'
-/** The name that file had before the client side was called the mesh; the import reads it when the other is missing. */
-export const LEGACY_TAILNET_MESH_FILENAME = 'tailnet-fleet-connections.json'
-
 /** A stored connection, with the credential the public view omits. */
 export type StoredMeshConnection = MeshConnection & { deviceToken: string }
 
@@ -151,7 +146,7 @@ export function createTailnetMeshStore(options: {
     } catch (error) {
       // Diagnostics only. Losing a last-connected timestamp must not fail the
       // browse a person is waiting on.
-      options.log?.(`Could not write ${TAILNET_MESH_FILENAME} (${context}): ${message(error)}`)
+      options.log?.(`Could not write the paired machines (${context}): ${message(error)}`)
     }
   }
 
@@ -286,30 +281,6 @@ function readRows(
   return result
 }
 
-/**
- * The sealed connections a file builds before the database wrote holds, as
- * written (the import). One with a plaintext token (a file from before tokens
- * were sealed) is left out: it never reaches the database, and that machine
- * is paired again.
- */
-export function readTailnetMeshFile(raw: string): { sealed: Record<string, unknown>[]; plaintext: number } | null {
-  let parsed: unknown
-  try {
-    parsed = JSON.parse(raw)
-  } catch {
-    return null
-  }
-  if (!isRecord(parsed) || !Array.isArray(parsed.connections)) return null
-  const sealed: Record<string, unknown>[] = []
-  let plaintext = 0
-  for (const entry of parsed.connections) {
-    if (!isRecord(entry) || !hasConnectionFields(entry)) continue
-    if (typeof entry.sealedToken === 'string' && entry.sealedToken.length > 0) sealed.push(entry)
-    else if (typeof entry.deviceToken === 'string' && entry.deviceToken.length > 0) plaintext += 1
-  }
-  return { sealed, plaintext }
-}
-
 /** The token inside a sealed record, or null when this session cannot open it. */
 function openToken(sealed: string, cipher: SecretCipher | null, log?: (message: string) => void): string | null {
   try {
@@ -317,7 +288,7 @@ function openToken(sealed: string, cipher: SecretCipher | null, log?: (message: 
     const token = cipher.open(Buffer.from(sealed, 'base64'))
     return token.length > 0 ? token : null
   } catch (error) {
-    log?.(`Could not open a sealed token in ${TAILNET_MESH_FILENAME}; it is kept for a later launch: ${message(error)}`)
+    log?.(`Could not open a sealed token of a paired machine; it is kept for a later launch: ${message(error)}`)
     return null
   }
 }

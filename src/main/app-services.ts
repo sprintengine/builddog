@@ -149,7 +149,6 @@ import {
 import { entriesRunLauncher, removeIntegrations, SESSION_INTEGRATION_KINDS } from './integrations/remove-integrations'
 import { studioPlatform } from '../server/platform/platform'
 import { studioBridgeScriptPath } from '../server/platform/studio-paths'
-import { installWorkspaceStoreMigration } from './workspace-store-migration'
 import { desktopStudioUpdates, UPDATE_COMMAND_FILENAME, updateCommandFile } from './studio-rpc/desktop-updates'
 import { SERVER_EVENTS, SERVER_METHODS, SHELL_METHODS } from '../server/desktop/server-methods'
 import { createRemoteCore, createRemoteGitHubTokenStore, type ShellServerLink } from './server-supervisor/remote-core'
@@ -632,12 +631,6 @@ export function createAppServices(
       })
     : null
 
-  // This process reads and writes project stores too (the backlog, the
-  // browser's captures, module storage), so it moves an older build's
-  // in-project state the first time it meets a folder that still has some,
-  // even when the core, which also moves every registered project at start,
-  // runs in a server process of its own (main/workspace-store.ts).
-  installWorkspaceStoreMigration({ log: (message) => console.info(`[workspace-store] ${message}`) })
   // The shell's part of every terminal agent's launch (terminal-launch-
   // preparation.ts): built from the plugin copy, launcher, MCP and skill
   // services only the shell keeps. The server asks for it over the shell

@@ -1,4 +1,4 @@
-import { mkdirSync } from 'node:fs'
+import { existsSync, mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 
 import type { DiagnosticLogInput } from '../../shared/ipc/diagnostics'
@@ -6,17 +6,18 @@ import { writeDiagnosticLog } from '../../main/diagnostics-service'
 import type { StudioPlatform } from '../platform/platform'
 import {
   acquireDataDirLock,
-  DISPLACED_SERVER_FILE,
   displacedServerRunning,
+  displacedServerStillRunning,
   recordDisplacedServer,
   readDataDirSecrets,
   recordDataDirSecrets,
   type DataDirHolder,
   type DataDirLock,
   type StudioRole,
+  waitForDisplacedServer,
 } from './data-dir'
 import { errorMessage } from '../../shared/errors'
-import { prepareDataFormat } from '../environment/data-format'
+import { prepareDataFolder, serverKeeps, type PrepareDataFolderOptions } from '../environment/data-format'
 import { readKeptStudioEnvironmentId } from '../environment/environment-id'
 import { openStudioDatabase, type StudioDatabase } from '../db/database'
 
@@ -39,11 +40,12 @@ import { openStudioDatabase, type StudioDatabase } from '../db/database'
 // still writing records after they were moved into the database would lose
 // them.
 //
-// Then the data's format (`data-format.ts`), the same for both roles: data
-// newer than this build reads, or a format step that failed, refuses the
-// start in its own words, the lock given back. The stores live in the
-// database the format guards, so running on would start them without their
-// records, and what they wrote could stand in the way of a correct import.
+// Then the data's format (`data-format.ts`), before the record of the cipher
+// is written: data newer than this build reads refuses the start in its own
+// words, the lock given back. A folder an older build wrote is set aside
+// whole and the start goes on with an empty one: a server moves it itself; the
+// desktop's shell moves it before any of its services reads the folder
+// (`prepareDesktopDataFolder`), so the desktop's server only checks.
 
 export type TakenDataDir = {
   /** Null only in a desktop that could not take it, and runs without, as builds before the lock did. */
@@ -76,7 +78,7 @@ export type TakeDataDirDeps = {
   /** Keeps a displaced server's record until its exit is seen (`recordDisplacedServer`). */
   recordDisplaced?: typeof recordDisplacedServer
   /** Brings the data to this build's format, or throws in words (`data-format.ts`). */
-  prepareFormat?: (dataDir: string, version: string) => void
+  prepareFormat?: (dataDir: string, options: PrepareDataFolderOptions) => void
   log?: (diagnostic: DiagnosticLogInput) => void
   isRunning?: (pid: number) => boolean
   /** How long the desktop waits for a displaced server to exit, and how often it looks; it waits on this thread, before anything is served. */
@@ -84,12 +86,9 @@ export type TakeDataDirDeps = {
   pollMs?: number
 }
 
-const WAIT_FOR_SERVER_MS = 15_000
-const POLL_MS = 250
-
 export function takeDataDir(platform: StudioPlatform, role: StudioRole, deps: TakeDataDirDeps = {}): TakenDataDir {
   const log = deps.log ?? ((diagnostic) => void writeDiagnosticLog(diagnostic))
-  return role === 'desktop' ? takeForDesktop(platform, deps, log) : takeForServer(platform, deps)
+  return role === 'desktop' ? takeForDesktop(platform, deps, log) : takeForServer(platform, deps, log)
 }
 
 function takeForDesktop(
@@ -136,10 +135,24 @@ function takeForDesktop(
   }
   // This start's displaced server, or one an earlier start gave up waiting
   // for: nothing is read until it has gone.
-  const still = waitForDisplaced(dataDir, deps)
+  const still = waitForDisplacedServer(dataDir, deps)
   if (still) {
     lock?.release()
-    throw new StudioDataDirUnusableError(stillRunning(dataDir, still))
+    throw new StudioDataDirUnusableError(displacedServerStillRunning(dataDir, still))
+  }
+
+  try {
+    // Set aside by the shell before this process started: here it is only
+    // checked, since what the shell has read meanwhile is in the folder.
+    prepareFormat(deps, log)(dataDir, {
+      version: platform.identity.version(),
+      layout: { kind: 'desktop' },
+      setAside: false,
+    })
+  } catch (error) {
+    lock?.release()
+    // Its own words: "this data was written by Studio X; update this server".
+    throw new StudioDataDirUnusableError(errorMessage(error))
   }
 
   try {
@@ -161,7 +174,6 @@ function takeForDesktop(
   }
 
   try {
-    prepareFormat(deps)(dataDir, platform.identity.version())
     // This Studio's id as kept on disk (made on a fresh folder). Windows keep
     // this Studio's chats at their address, which is this id: a run under an
     // id that lasts one run would keep them under keys the next never reads,
@@ -169,25 +181,30 @@ function takeForDesktop(
     readKeptStudioEnvironmentId(dataDir)
   } catch (error) {
     lock?.release()
-    // Its own words: "this data was written by Studio X; update this server".
     throw new StudioDataDirUnusableError(errorMessage(error))
   }
   return { lock }
 }
 
-function prepareFormat(deps: TakeDataDirDeps): (dataDir: string, version: string) => void {
+function prepareFormat(
+  deps: TakeDataDirDeps,
+  log: (diagnostic: DiagnosticLogInput) => void,
+): (dataDir: string, options: PrepareDataFolderOptions) => void {
   return (
     deps.prepareFormat ??
-    ((dataDir, version) =>
-      void prepareDataFormat(dataDir, {
-        version,
-        log: (message) =>
-          void writeDiagnosticLog({ level: 'warning', source: 'workspace', title: 'Database copy', message }),
+    ((dataDir, options) =>
+      void prepareDataFolder(dataDir, {
+        ...options,
+        log: (message) => log({ level: 'warning', source: 'workspace', title: 'Data folder set aside', message }),
       }))
   )
 }
 
-function takeForServer(platform: StudioPlatform, deps: TakeDataDirDeps): TakenDataDir {
+function takeForServer(
+  platform: StudioPlatform,
+  deps: TakeDataDirDeps,
+  log: (diagnostic: DiagnosticLogInput) => void,
+): TakenDataDir {
   const dataDir = platform.paths.dataDir()
   const unusable = (error: unknown): never => {
     throw new StudioDataDirUnusableError(`The data directory ${dataDir} cannot be used: ${errorMessage(error)}`)
@@ -205,7 +222,22 @@ function takeForServer(platform: StudioPlatform, deps: TakeDataDirDeps): TakenDa
   const still = displacedServerRunning(dataDir, { isRunning: deps.isRunning })
   if (still) {
     lock.release()
-    throw new StudioDataDirBusyError(stillRunning(dataDir, still), still)
+    throw new StudioDataDirBusyError(displacedServerStillRunning(dataDir, still), still)
+  }
+  try {
+    // Before the record of the cipher is written: it goes with the rest of an
+    // older folder. A desktop's folder (Chromium's profile in it) moves only
+    // what is BuildDog's, as the desktop would.
+    prepareFormat(deps, log)(dataDir, {
+      version: platform.identity.version(),
+      layout: existsSync(join(dataDir, 'Local State'))
+        ? { kind: 'desktop' }
+        : { kind: 'server', keep: serverKeeps(dataDir, platform.paths.logsDir()) },
+    })
+  } catch (error) {
+    lock.release()
+    // Its own words: "this data was written by Studio X; update this server".
+    throw new StudioDataDirUnusableError(errorMessage(error))
   }
   try {
     const sealedBy = (deps.readSecrets ?? readDataDirSecrets)(dataDir)
@@ -221,11 +253,9 @@ function takeForServer(platform: StudioPlatform, deps: TakeDataDirDeps): TakenDa
     return unusable(error)
   }
   try {
-    prepareFormat(deps)(dataDir, platform.identity.version())
     readKeptStudioEnvironmentId(dataDir)
   } catch (error) {
     lock.release()
-    // Its own words: "this data was written by Studio X; update this server".
     throw new StudioDataDirUnusableError(errorMessage(error))
   }
   return { lock }
@@ -248,24 +278,4 @@ export function openDataDirDatabase(
     lock?.release()
     throw new StudioDataDirUnusableError(errorMessage(error))
   }
-}
-
-/**
- * Wait on this thread, polling, for a displaced server to be gone; the
- * server still running at the deadline, or null once there is none.
- */
-function waitForDisplaced(dataDir: string, deps: TakeDataDirDeps): DataDirHolder | null {
-  const deadline = Date.now() + (deps.waitForServerMs ?? WAIT_FOR_SERVER_MS)
-  const pause = new Int32Array(new SharedArrayBuffer(4))
-  for (;;) {
-    const still = displacedServerRunning(dataDir, { isRunning: deps.isRunning })
-    if (!still || Date.now() >= deadline) return still
-    Atomics.wait(pause, 0, 0, deps.pollMs ?? POLL_MS)
-  }
-}
-
-function stillRunning(dataDir: string, server: DataDirHolder): string {
-  return server.pid > 0
-    ? `A BuildDog server (pid ${server.pid}) still has the data directory ${dataDir} open after it was asked to stop. Stop it, then retry.`
-    : `${join(dataDir, DISPLACED_SERVER_FILE)} names a BuildDog server this app took the directory from, and does not read. Make sure no BuildDog server runs on ${dataDir}, delete that file, then retry.`
 }

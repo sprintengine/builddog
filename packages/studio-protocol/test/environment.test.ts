@@ -117,14 +117,3 @@ test('no route reaches a machine through a paired desktop: SSH and WSL machines 
   assert.equal(STUDIO_METHODS['environment.relayed' as keyof typeof STUDIO_METHODS], undefined)
   assert.equal(STUDIO_METHODS['environment.deviceTicket' as keyof typeof STUDIO_METHODS], undefined)
 })
-
-test('a hand-over call names no record only when it stages parts for the records that follow', () => {
-  const adopt = STUDIO_METHODS['environment.adopt'].params
-  const files = [{ uploadId: 'u1', digest: 'a'.repeat(64) }]
-  assert.equal(adopt({ commandId: 'c1', migrationId: 'm1', records: [], files }).ok, true)
-  assert.equal(adopt({ commandId: 'c1', migrationId: 'm1', records: [] }).ok, false)
-  assert.equal(adopt({ commandId: 'c1', migrationId: 'm1', records: [], files: [] }).ok, false)
-  const chat = { kind: 'chat', id: 'w:a', digest: 'b'.repeat(64), body: { workspaceId: 'w', agentId: 'a' } }
-  const rule = { kind: 'approval-rule', id: 'r', digest: 'c'.repeat(64), body: { id: 'r' } }
-  assert.equal(adopt({ commandId: 'c1', migrationId: 'm1', records: [chat, rule] }).ok, true)
-})

@@ -7,10 +7,10 @@ import type { SyncConnection } from './sqlite'
 // carries on after the last one that finished. They run at every open, before
 // any store is built; a failure stops the start, named.
 //
-// A migration that moves records out of files, or rewrites ones already here,
-// goes with a data-format step (`environment/data-format.ts`): the step takes
-// the copy of the database a failure is undone from, and its format is what
-// an older Studio reads to refuse the folder.
+// Each one makes or drops tables; none converts records. A folder an older
+// build wrote is set aside whole rather than converted
+// (`environment/data-format.ts`), so a database is always built here from
+// migration 1.
 //
 // Ids are never reused or renumbered once merged. A database that records a
 // migration this build does not know, or under another name, was changed by
@@ -28,9 +28,7 @@ export const STUDIO_MIGRATIONS: readonly Migration[] = [
     name: 'chat-side-records',
     up: (db) =>
       db.exec(`
-        -- What a format step or a first open brought in from the files
-        -- builds before the database wrote: one row per file, so an import
-        -- runs once, and says what it kept and what it skipped.
+        -- Dropped by migration 11.
         CREATE TABLE imports (
           source TEXT PRIMARY KEY,
           imported_at INTEGER NOT NULL,
@@ -235,7 +233,7 @@ export const STUDIO_MIGRATIONS: readonly Migration[] = [
   {
     id: 8,
     name: 'adoptions',
-    // What a hand-over kept here under which digest (environment-adoption.ts), a row per record.
+    // Dropped by migration 11.
     up: (db) =>
       db.exec(`
         CREATE TABLE adoptions (
@@ -251,15 +249,13 @@ export const STUDIO_MIGRATIONS: readonly Migration[] = [
     id: 9,
     name: 'chat-views',
     // Each chat a window holds, by its address: its arrangement (layout, panes,
-    // modules), a row each, keyed by the view's key (`db/chat-views-step.ts`).
+    // modules), a row each, keyed by the view's key (`shared/chat-views.ts`).
     up: (db) => db.exec(recordTableSql('chat_views')),
   },
   {
     id: 10,
     name: 'converted-chats',
-    // The records that stood here for another machine's chat, gone since
-    // format 10 (`db/converted-chats-step.ts`): where each chat is now, and
-    // the body a hand-over still waits to deliver (`environment/converted-chats.ts`).
+    // Dropped by migration 11.
     up: (db) =>
       db.exec(`
         CREATE TABLE converted_chats (
@@ -270,6 +266,18 @@ export const STUDIO_MIGRATIONS: readonly Migration[] = [
           here INTEGER NOT NULL,
           body TEXT
         );
+      `),
+  },
+  {
+    id: 11,
+    name: 'drop-upgrade-tables',
+    // What only carried an older build's data forward: the files imported,
+    // what a hand-over kept, and where each converted record went.
+    up: (db) =>
+      db.exec(`
+        DROP TABLE imports;
+        DROP TABLE adoptions;
+        DROP TABLE converted_chats;
       `),
   },
 ]

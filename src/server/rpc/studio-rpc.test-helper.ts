@@ -46,7 +46,6 @@ import type { StudioTerminals } from '../terminals/studio-terminals'
 import type { StudioFiles } from './studio-files'
 import type { StudioFileSystem } from '../files/studio-file-system'
 import type { SignIns } from '../machine/machine-sign-in'
-import type { EnvironmentAdoption } from '../environment/environment-adoption'
 import type { StudioExtensions } from '../extensions/extensions-domain'
 import type { StudioAccessDomain } from './studio-access'
 import type { StudioWebDevicesDomain } from './studio-web-devices'
@@ -424,7 +423,6 @@ export async function startTestServer(
     extensionEvents?: ExtensionEvents
     readiness?: () => Promise<StudioEnvironmentReadiness>
     environmentAccess?: StudioEnvironmentAccess
-    adoption?: EnvironmentAdoption
     work?: () => StudioEnvironmentWork
     launchTokens?: (change: { tokens: StudioLaunchTokenChange[]; replace?: boolean }) => number
     terminalHost?: Pick<DistributionTerminalHost, 'launchFiles' | 'processes' | 'pluginCopy'>
@@ -492,7 +490,6 @@ export async function startTestServer(
     ...(input.extensionEvents ? { extensionEvents: input.extensionEvents } : {}),
     ...(input.readiness ? { readiness: input.readiness } : {}),
     ...(input.environmentAccess ? { environmentAccess: input.environmentAccess } : {}),
-    ...(input.adoption ? { adoption: input.adoption } : {}),
     ...(input.work ? { work: input.work } : {}),
     ...(input.launchTokens ? { launchTokens: input.launchTokens } : {}),
     ...(input.terminalHost ? { terminalHost: input.terminalHost } : {}),

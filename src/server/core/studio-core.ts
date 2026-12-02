@@ -94,7 +94,6 @@ import { createStudioWorkspaceReads } from '../workspaces/studio-workspace-reads
 import { createStudioCliRuntimes } from './studio-cli-runtimes'
 import { createWorkspaceExtensionsReader } from './workspace-extensions-reader'
 import { createWorkspaceSyncService } from '../../main/workspace-sync-service'
-import { startWorkspaceStoreMigration } from '../../main/workspace-store-migration'
 import { invalidateCliAvailabilityOnHost, knownCliAvailability } from '../../main/cli-availability'
 import { createChatTitler } from '../../main/text-generation/chat-titler'
 import { generateChatTitle } from '../../main/text-generation/text-generation-service'
@@ -122,15 +121,7 @@ import { createLocalServerDomain } from '../local-servers/local-server-domain'
 import { createAgentProcessDomain } from '../processes/agent-process-domain'
 import { localConversationBackend, refuseOtherEnvironments, type ConversationBackend } from './conversation-backend'
 import type { EnvironmentClients } from '../../shared/environment-clients'
-import { createConvertedChatsStore, routesToHandOverAtStart } from '../environment/converted-chats'
 import { knownMachineRoutes } from '../environment/known-machines'
-import { createEnvironmentMigration } from '../environment/environment-migration'
-import { chatSourceFiles } from '../environment/environment-chat-sources'
-import {
-  handOverSchedulesWhenSaved,
-  scheduleWaitsForHandOver,
-  studioMigrationStores,
-} from '../environment/environment-migration-stores'
 import { combineEnvironmentClients, createWslEnvironmentClients } from '../wsl/wsl-environment-clients'
 import type { WslServers } from '../wsl/desktop-wsl-servers'
 import { followRelayedAgentState } from '../wsl/agent-state-relay'
@@ -141,7 +132,7 @@ import { WslSetupError } from '../../main/hosts/wsl-setup-error'
 import type { StudioRole } from './data-dir'
 import { openDataDirDatabase, takeDataDir } from './take-data-dir'
 import { chatKey } from '../db/chat-logs'
-import { setHandoverExportsAside, sweepDataFolder } from './data-folder-sweep'
+import { sweepDataFolder } from './data-folder-sweep'
 import { beginChatMoveStatements, endChatMove, settleInterruptedChatMoves, undoChatMoveStatements } from './chat-moves'
 import { createSnapshotStorage } from '../db/snapshot-storage'
 import { conversationStorageSegment } from '../../main/conversation-index'
@@ -150,7 +141,6 @@ import { keepExtensionApprovalsIn } from '../../main/modules/extension-approvals
 import { createStudioUsageLimitResumes, studioConversationUsageLimits } from './studio-usage-limit-resumes'
 import { studioPullRequestWakes } from './studio-pull-request-wakes'
 import { createStudioScheduledAgents } from './studio-scheduled-agents'
-import { keptImagesIn } from '../../main/scheduled-agents/prompt-images'
 import { createEnvironmentReadiness } from '../environment/environment-readiness'
 import { sharedGhRunner } from '../../main/github/gh'
 import { createStudioScheduledMessages, studioHeldMessages, studioScheduledSends } from './studio-scheduled-messages'
@@ -277,9 +267,6 @@ export type StudioCore = ReturnType<typeof createStudioCore>
  */
 const TAILNET_FILE_SEARCH_SENDER = -1
 
-/** How long after start the background pass begins importing chat history: past the first start's busiest moments. */
-const HISTORY_PASS_DELAY_MS = 5_000
-
 export function createStudioCore(platform: StudioPlatform, options: StudioCoreOptions) {
   // Installed first, so a free function deep in the graph (the credential
   // store, a resource lookup) reads this platform even when the caller has not
@@ -291,11 +278,6 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
   // Opened once the data is in this build's format, before any store is
   // built; refused, in words, when it is damaged or cannot be kept there.
   const database = openDataDirDatabase(dataDir, dataDirLock)
-  // The last run's hand-over exports, put aside before this run can write any (data-folder-sweep.ts).
-  if (dataDirLock)
-    setHandoverExportsAside(dataDir, Date.now(), (message) => {
-      void writeDiagnosticLog({ level: 'info', source: 'workspace', title: 'Another machine', message })
-    })
   // Extensions' approvals are read by the folder's path wherever they are checked.
   const stopKeepingApprovals = keepExtensionApprovalsIn(dataDir, database)
 
@@ -465,11 +447,6 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
       : null,
     options.environmentClients ?? null,
   )
-  // Where each record that stood here for another machine's chat went at
-  // format 10 (environment/converted-chats.ts): the hand-over reads the
-  // records it has yet to deliver from it, and a window where each chat is now.
-  const convertedChats = createConvertedChatsStore(database)
-
   // Git for a repository runs on the machine of the open workspace holding
   // it, which is where its agents run theirs: a `C:\` folder of a WSL
   // workspace in that distribution, and a folder inside a distribution on
@@ -592,46 +569,6 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
       .catch((error: unknown) => {
         console.warn('[studio-core] open turns could not be closed:', error instanceof Error ? error.message : error)
       })
-  // Every chat's history from before the database, imported in the
-  // background one chat at a time, so the first start opens at once and a
-  // chat opened meanwhile is imported as it is opened (owner decision
-  // 2026-11-25).
-  let historyPass: NodeJS.Timeout | null = null
-  let stopHistoryPass = false
-  if (dataDirLock)
-    historyPass = setTimeout(() => {
-      historyPass = null
-      void (async () => {
-        for (const record of workspaceRegistry.getRecords()) {
-          for (const [agentId, agent] of Object.entries(record.agents ?? {})) {
-            if (stopHistoryPass) return
-            if (!agent?.conversation) continue
-            const workspaceRoot = conversationWorkingRoot(agent, record.folderPath)
-            if (!workspaceRoot) continue
-            await conversationRuntime
-              .takeUpHistory({ workspaceRoot, workspaceId: record.id, agentId })
-              .catch((error: unknown) =>
-                console.warn(
-                  `[studio-core] the history of ${record.id}/${agentId} could not be imported:`,
-                  error instanceof Error ? error.message : error,
-                ),
-              )
-            await new Promise((resolve) => setImmediate(resolve))
-          }
-        }
-      })()
-    }, HISTORY_PASS_DELAY_MS)
-  historyPass?.unref()
-  // Each project's state lives in its store in the person's home, on the
-  // machine its chats run on (main/workspace-store.ts). An older build kept it
-  // in `<project>/.sprintengine/`: moved out the first time a folder reaches
-  // the store, and in the background, from the next turn of the loop, for
-  // every project the registry holds, so a chat's history is in place before
-  // anyone opens it.
-  startWorkspaceStoreMigration(
-    () => workspaceSyncService.getSnapshot().state.workspaces.map((workspace) => workspace.folderPath),
-    { log: (message) => console.info(`[workspace-store] ${message}`) },
-  )
   // What only the runtime's owner does with it: the idle threshold, hearing
   // when one of this process's chats lets go of its turn, and the flush and
   // shutdown at the end. Everything else goes through the backend.
@@ -1556,12 +1493,7 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
       void writeDiagnosticLog({ level: 'info', source: 'workspace', title: 'Scheduled messages', message })
     },
   })
-  // The hand-over's first plan (below) takes out what is another
-  // environment's before either scheduler sends anything: a schedule or a
-  // message handed over must not also go from here.
-  let firstPlanDone: () => void = () => undefined
-  const firstPlan = new Promise<void>((resolve) => (firstPlanDone = resolve))
-  void scheduledMessages.start({ after: firstPlan })
+  void scheduledMessages.start()
 
   // The first messages of chats a launch made that the last stop cut off,
   // sent now through each chat's ordinary send under the id they were meant
@@ -1673,11 +1605,6 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
   const scheduledAgents = createStudioScheduledAgents({
     platform,
     database,
-    // Nothing runs before the hand-over's first plan has finished, however
-    // the scheduler is started: here, or by the desktop's Scheduled agents
-    // switch (modules/scheduled-agents-switch.ts), which starts it with no
-    // say of its own.
-    after: firstPlan,
     conversations,
     // A schedule's run is the person's own, on the schedule they keep.
     // Its prompt is not typed now, so the extensions' prompt hooks check it.
@@ -1692,100 +1619,9 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
     gitHost: (hostId) => (hostId ? hosts.get(hostId) : null),
     // Run now goes past a sign-in this machine only believes is missing: the
     // CLI then says for itself whether it is signed in.
-    // One saved here for another machine's folder is that machine's: it never
-    // runs here, Run now included, while it waits to be handed over.
-    waitingFor: (agent, context) =>
-      (environmentClients ? scheduleWaitsForHandOver(agent) : null) ??
-      readiness.scheduleWaitingFor(agent, { signIn: !context?.asked }),
+    waitingFor: (agent, context) => readiness.scheduleWaitingFor(agent, { signIn: !context?.asked }),
   })
   if ((options.scheduledAgentsSwitch ?? 'core') === 'core') void scheduledAgents.start()
-
-  // What this desktop kept for another environment's chats (an SSH machine's,
-  // a WSL distribution's) goes to that environment's Studio
-  // (environment-migration.ts): planned at start and on each connect,
-  // delivered once it is reachable. This desktop keeps no copy of it after.
-  const environmentMigration = environmentClients
-    ? createEnvironmentMigration({
-        dataDir,
-        clients: environmentClients,
-        spellingOf: (route) => environmentClients.spellingOf(route),
-        stores: studioMigrationStores({
-          convertedChats,
-          scheduledAgents: scheduledAgents.service,
-          scheduledMessages,
-          usageLimitResumes,
-          pullRequests: pullRequests.record,
-          scheduledImages: (prompt) => keptImagesIn(prompt, dataDir),
-          chatSources: (chat) => chatSourceFiles({ dataDir, database, ...chat }),
-          approvalRules,
-        }),
-        log: (message) => {
-          void writeDiagnosticLog({ level: 'info', source: 'workspace', title: 'Another machine', message })
-        },
-        // What the machine did not take stays here, planned, and goes again
-        // on its next connect; the person hears of it, not only the log.
-        // The machine by the name the person gave it (`dev@build-box`), as
-        // its client says it, never its internal id.
-        onRefused: ({ route, name }, refused) => {
-          platform.notifier.notify({
-            key: `hand-over:${route}`,
-            title: `${refused.length === 1 ? 'One record' : `${refused.length} records`} did not move to ${name}`,
-            body: `${refused[0]!.reason} Diagnostics lists each one; what ${name} did not take is sent again each time it connects.`,
-          })
-        },
-      })
-    : null
-  const handOver = async (route: string) => {
-    if (!environmentMigration || !environmentClients) return
-    // A WSL distribution says how it spells a drive path only once its
-    // server is up, and its records are planned only then: reach it first
-    // (starting it, so a distribution with chats or schedules runs from the
-    // desktop's start, target 7). Until its records are planned none of
-    // them is taken for handed over.
-    if (!environmentClients.spellingOf(route) && !(await environmentClients.clientFor(route)).ok) return
-    await environmentMigration.plan()
-    await environmentMigration.deliver(route)
-  }
-  if (environmentMigration && environmentClients) {
-    environmentClients.onConnected((route) => void handOver(route).catch(() => undefined))
-    // A schedule saved here for a machine's folder (New scheduled agent in a
-    // project on an SSH machine) is that machine's at once: planned now, so it
-    // never waits in this desktop's store nor runs from it, and delivered now
-    // if the machine is connected, else on its next connect. Its own planning
-    // takes it out of the store, which changes the list again, without it.
-    void firstPlan.then(() => handOverSchedulesWhenSaved(scheduledAgents.service, handOver))
-    // At start: every machine this desktop has records waiting for, reached
-    // if it is connected already; the rest wait for their connect.
-    // The schedulers wait for a plan that finished (`firstPlan`), so nothing
-    // it takes out also runs here, a crash between its journal and its
-    // release included. One that failed (a journal there but unreadable)
-    // holds them, and says why; a later plan, on a machine's connect, lets
-    // them go once it finishes.
-    void environmentMigration.planned.then(() => {
-      firstPlanDone()
-      scheduledAgents.hold(null)
-    })
-    const planned = environmentMigration.plan().catch((error: unknown) => {
-      const reason = error instanceof Error ? error.message : String(error)
-      void writeDiagnosticLog({ level: 'error', source: 'workspace', title: 'Another machine', message: reason })
-      // Said where the schedules are listed, for as long as it lasts (a
-      // notice at start goes by before a window is there to show it), and
-      // by the system as well.
-      scheduledAgents.hold(reason)
-      platform.notifier.notify({
-        key: 'hand-over:unreadable',
-        title: 'Scheduled agents and messages are paused',
-        body: reason,
-      })
-      throw error
-    })
-    void planned
-      .then(() => {
-        for (const route of routesToHandOverAtStart(environmentMigration.waiting(), convertedChats))
-          void handOver(route).catch(() => undefined)
-      })
-      .catch(() => undefined)
-  } else firstPlanDone()
 
   // A chat is titled here, from its own events, rather than by a window: the
   // chats that most need a title are the ones a phone or a paired machine
@@ -1898,8 +1734,6 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
       }
     }
     // Last, once every store has written: its close checkpoints the WAL.
-    stopHistoryPass = true
-    if (historyPass) clearTimeout(historyPass)
     stopKeepingApprovals()
     await database.close().catch(() => undefined)
     dataDirLock?.release()
@@ -1918,30 +1752,17 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
     agentStarterOf,
     /** Other environments' Studios, as this desktop's callers reach a chat one holds; null where it reaches none. */
     environmentClients,
-    /** Where each record that stood here for another machine's chat went (format 10). */
-    convertedChats,
     /**
      * The SSH machines and WSL distributions this desktop knows: the ones
-     * saved or answered, the ones it has handed records to, and the ones a
-     * record format 10 let go of went to. Where their schedules are.
+     * saved or answered. Where their schedules are.
      */
-    machineRoutes: () =>
-      new Set([
-        ...knownMachineRoutes(dataDir),
-        ...(environmentMigration?.routes() ?? []),
-        ...convertedChats.list().flatMap((chat) => (chat.here ? [] : [chat.route])),
-      ]),
+    machineRoutes: () => new Set(knownMachineRoutes(dataDir)),
     platform,
     role: options.role,
     /** Null only in a desktop that could not take the directory and carried on, as builds before the lock did. */
     dataDirLock,
     /** The data folder's database (`server/db/`): the stores that moved out of files keep their records in it. */
     database,
-    /** The chats' history in it (`server/db/chat-logs.ts`), as the runtime writes it: what a hand-over brings goes through it. */
-    chatHistory: {
-      adopt: (path: string, root: string, incoming: string) =>
-        conversationRuntime.adoptTranscript(path, root, incoming),
-    },
     agentLaunchSettings,
     hosts,
     workspaceRegistry,

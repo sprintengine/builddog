@@ -1,6 +1,5 @@
 import type { AgentState } from '../../../../../shared/workspace'
 import type { ChatLink } from '../../../../../shared/deep-link'
-import type { ConvertedChat } from '../../../../../shared/workspace-sync'
 import { WINDOW_STUDIO_ROUTE } from '../../../studio/environmentStudio'
 import type { RemoteConversation } from '../otherMachines/remoteSessionsModel'
 
@@ -72,33 +71,6 @@ export type ChatLinkOpenerDeps = {
 }
 
 const THIS_COMPUTER = 'this computer'
-
-/**
- * A link that names a chat by a record format 10 let go of, sent to where its
- * chat went (`converted_chats`): one copied before chats had addresses, or by
- * this machine's id, naming the record that stood here for an SSH machine's,
- * WSL distribution's or paired desktop's chat, is that machine's chat under
- * its id there (by its id alone while that machine has not said its own); one
- * naming a WSL distribution's chat that is this computer's now opens here.
- * Any other link is as it was.
- */
-export function redirectedChatLink(
-  link: ChatLink,
-  converted: readonly ConvertedChat[],
-  ids: { local: string | null; ofRoute(route: string): string | null },
-): ChatLink {
-  const named = link.environmentId === null || link.environmentId === ids.local
-  for (const chat of converted) {
-    if (chat.here) {
-      if (link.chatId === chat.chatId && link.environmentId !== null && link.environmentId === ids.ofRoute(chat.route))
-        return { ...link, environmentId: ids.local, chatId: chat.oldId }
-      continue
-    }
-    if (named && link.chatId === chat.oldId)
-      return { ...link, environmentId: ids.ofRoute(chat.route), chatId: chat.chatId }
-  }
-  return link
-}
 
 /** True once the chat's view is in this window. */
 export async function openChatLink(link: ChatLink, deps: ChatLinkOpenerDeps): Promise<boolean> {

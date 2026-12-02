@@ -3,14 +3,13 @@ import { test } from 'vitest'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { savedRegistry, seedRegistry, testDatabaseAt } from '../../tests/studio-database'
+import { testDatabaseAt } from '../../tests/studio-database'
 import { createWorkspaceRegistryStore } from './workspace-registry-store'
 import { createWorkspaceRegistryService } from './workspace-registry-service'
 import { createWorkspaceSyncService } from './workspace-sync-service'
 import { testChatViewAddressing } from '../shared/chat-views.test-helper'
 
-// The visit clock's first load: everything from before the build that keeps
-// it counts as seen, once, and a chat made since never does by default.
+// A chat's visit clock starts at its birth, so no load marks it seen.
 
 function boot(dir: string, now: number) {
   const store = createWorkspaceRegistryStore({ database: testDatabaseAt(dir) })
@@ -36,49 +35,6 @@ function withDir(run: (dir: string) => Promise<void> | void) {
   }
 }
 
-/** Rewrite the registry on disk as a build before the visit clock wrote it, keeping `kept` ids' clocks. */
-function asWrittenBeforeVisits(dir: string, kept: Record<string, number> = {}) {
-  const file = savedRegistry(dir)!
-  for (const record of file.workspaces as Array<{ id: string; lastVisitedAt?: number }>) {
-    delete record.lastVisitedAt
-    if (record.id in kept) record.lastVisitedAt = kept[record.id]
-  }
-  seedRegistry(dir, file)
-}
-
-test(
-  'a registry from before the visit clock loads with every chat seen at the load, and keeps that',
-  withDir(async (dir) => {
-    const first = boot(dir, 1_000)
-    assert.ok(first.sync.createWorkspace({ name: 'Read yesterday' }, 'gateway').ok)
-    await first.registry.flush()
-    asWrittenBeforeVisits(dir)
-
-    const upgraded = boot(dir, 5_000)
-    assert.equal(upgraded.registry.getRecord('ws-1')?.lastVisitedAt, 5_000)
-    await upgraded.store.flush()
-
-    // Persisted: a later boot finds the seed rather than seeding again.
-    const later = boot(dir, 9_000)
-    assert.equal(later.registry.getRecord('ws-1')?.lastVisitedAt, 5_000)
-  }),
-)
-
-test(
-  'a chat that already has a visit clock keeps it',
-  withDir(async (dir) => {
-    const first = boot(dir, 1_000)
-    assert.ok(first.sync.createWorkspace({ name: 'One' }, 'gateway').ok)
-    assert.ok(first.sync.createWorkspace({ name: 'Two' }, 'gateway').ok)
-    await first.registry.flush()
-    asWrittenBeforeVisits(dir, { 'ws-2': 3_000 })
-
-    const upgraded = boot(dir, 5_000)
-    assert.equal(upgraded.registry.getRecord('ws-1')?.lastVisitedAt, 5_000)
-    assert.equal(upgraded.registry.getRecord('ws-2')?.lastVisitedAt, 3_000)
-  }),
-)
-
 test(
   'a chat made under this build is born with its creation as its visit, so no later load marks it seen',
   withDir(async (dir) => {
@@ -91,26 +47,6 @@ test(
 
     const later = boot(dir, 9_000)
     assert.equal(later.registry.getRecord('ws-1')?.lastVisitedAt, record?.createdAt)
-  }),
-)
-
-test(
-  'a window’s own registry, hydrated on the first boot, is seen as a loaded one is',
-  withDir((dir) => {
-    const donorDir = mkdtempSync(join(tmpdir(), 'sprintengine-visit-donor-'))
-    const created = boot(donorDir, 1_000).sync.createWorkspace({ name: 'From the window' }, 'gateway')
-    rmSync(donorDir, { recursive: true, force: true })
-    assert.ok(created.ok)
-    const { lastVisitedAt: _born, ...legacy } = created.result.workspace
-
-    const fresh = boot(dir, 7_000)
-    const seeded = fresh.registry.hydrate({
-      workspaces: [{ ...legacy, id: 'legacy-1' }],
-      activeWorkspaceId: 'legacy-1',
-      rawLocalStorage: JSON.stringify({ state: { workspaces: [{ id: 'legacy-1' }] } }),
-    })
-    assert.equal(seeded.reason, 'seeded')
-    assert.equal(fresh.registry.getRecord('legacy-1')?.lastVisitedAt, 7_000)
   }),
 )
 

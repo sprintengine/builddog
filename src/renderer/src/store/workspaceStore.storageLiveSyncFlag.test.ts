@@ -30,8 +30,6 @@ test('workspaceStore.storageLiveSyncFlag', async () => {
         state: { workspaces: [], activeWorkspaceId: null, primaryWorkspaceWindowId: 'primary', workspaceWindows: [] },
       }),
     workspaceSyncGetEventsAfter: () => Promise.resolve([]),
-    workspaceRegistryNeedsHydration: () => Promise.resolve(false),
-    workspaceRegistryHydrate: () => Promise.resolve({ changed: false, reason: 'already_present' as const }),
     onWorkspaceSyncEvent: (cb: (event: WorkspaceSyncEvent) => void) => {
       broadcastListeners.push(cb)
       return () => {

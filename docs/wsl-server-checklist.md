@@ -51,44 +51,36 @@ Commands marked **PowerShell** run in a Windows terminal. Commands marked
 6. In the app, add a workspace inside the distribution:
    `\\wsl.localhost\Ubuntu-24.04\home\<you>\repo` (any git repository).
 
-## A. The hand-over from the last release, and a first chat
+## A. An older build's data set aside, and a first chat
 
-Before installing the build under test, with the last release (whose WSL
-chats ran one process per chat through `wsl.exe`), make three WSL chats and
-leave them: one in `\\wsl.localhost\Ubuntu-24.04\home\<you>\repo`, one in a
-`C:\` workspace bound to WSL: Ubuntu-24.04, and one in a folder outside your
-home (`\\wsl.localhost\Ubuntu-24.04\srv\repo`). In each: attach a picture,
-let a tool return a picture (a screenshot), accept a plan, and answer an
-approval with "Always allow". Schedule a message for tomorrow in one, and
-watch a pull request in another if you can.
+Before installing the build under test, run the last release with a WSL chat
+or two in `\\wsl.localhost\Ubuntu-24.04\home\<you>\repo`, so the desktop's
+data folder and the distribution's are both in an older format.
 
 1. Install the build under test and start it.
-   **Expect:** **distro:** `ps -ef | grep server.cjs` shows one server
-   within a few seconds, with no chat opened: a distribution with chats is
-   started at the desktop's start. Windows' diagnostics log has no
-   "kept its own" line for these chats.
-   Repeat once with a fresh copy of the last release's data: quit the app
-   within a few seconds of its start, while the hand-over is running (the
-   distribution's server log shows `environment.adopt` calls), and start it
-   again. **Expect:** the same as above, and each chat listed once in step 2.
-2. Open each of the three chats.
-   **Expect:** the whole transcript, both pictures, the plan (open it), and
-   the folder as before. The sidebar places each where it was.
-3. Send a message in each.
-   **Expect:** a reply. **distro:** `ps -ef | grep -E 'claude|codex'`: the
-   agents run in the distribution, children of `server.cjs`, with the
-   BuildDog tools listed (ask the agent). **PowerShell:** no `claude`/`node`
-   process for them on Windows, and no `wsl.exe` per chat:
-   `Get-CimInstance Win32_Process -Filter "Name='wsl.exe'" | Select CommandLine`
-   shows none with `eval $(echo`.
-4. Repeat the approved action in each.
-   **Expect:** not asked again (the saved approval moved with the chat).
-   Settings › approvals on the desktop no longer lists it; it is the
-   distribution's now.
-5. **Expect:** the scheduled message is listed under the chat, and is sent
-   when due while the app runs.
-6. **distro:** `ls ~/.local/share/sprintengine-studio/data/environment-adoptions/parts/*/`.
-   **Expect:** empty or absent.
+   **Expect:** the first window says once that BuildDog started fresh, naming
+   the folder the older data went to. **PowerShell:** a
+   `%APPDATA%\<app>-set-aside-YYYY-MM-DD` folder beside the app's data folder
+   holds `studio.sqlite` and BuildDog's other files; Chromium's (`Local State`,
+   `Local Storage\`, `IndexedDB\`) and `run\` are still in the data folder.
+   Windows' diagnostics log has a "Data folder set aside" line.
+2. Open the distribution in the sidebar.
+   **Expect:** **distro:** `ls ~/.local/share/sprintengine-studio/` shows a
+   `data-set-aside-YYYY-MM-DD` folder beside `data/`; `data/` holds `run/`,
+   `tmp/` and a fresh `format.json` (`"format":11`). The server log has a "Data
+   folder set aside" line. No older chat is listed: everything starts empty.
+3. Quit and start the app again.
+   **Expect:** no notice this time, and no second set-aside folder on either
+   side.
+4. Start a new chat in the workspace and send a message.
+   **Expect:** a reply. **distro:** `ps -ef | grep server.cjs` shows one
+   server; `ps -ef | grep -E 'claude|codex'`: the agents run in the
+   distribution, children of `server.cjs`. **PowerShell:** no `wsl.exe` per
+   chat.
+5. Answer an approval with "Always allow", then repeat the action.
+   **Expect:** not asked again.
+6. Schedule a message for a minute ahead in the chat.
+   **Expect:** it is listed under the chat, and is sent when due.
 7. Settings › Machines › WSL: Ubuntu-24.04: expand it.
    **Expect:** no "Chats run in" control. A "BuildDog server" row reads
    "Running, reached over loopback."

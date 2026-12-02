@@ -69,7 +69,6 @@ which carries their keys.
 | ------------------------ | ------ | --------------------------------------------------------------------------------------------------- |
 | `launchSettings.get`     | call   | The record (null before any write) and the settings in force, which is what a window shows at boot. |
 | `launchSettings.update`  | call   | A partial patch. Answered with the record the BuildDog now holds.                                   |
-| `launchSettings.migrate` | call   | The one-time handover described below. Answered with the BuildDog's record either way.              |
 | `launchSettings.changed` | stream | The new record, after every write that changed it, whoever made it.                                 |
 
 A patch names only what it changes. A CLI's runtime is replaced whole and the
@@ -98,47 +97,22 @@ A record is read into `appSettings` through the same normalizers a hydration
 uses, so a never-chosen CLI or preset reads as the app default and the
 default runtimes are filled in, exactly as before.
 
-## The migration
+## Older copies in a window
 
-A profile from before this change has the five fields in its localStorage
-settings envelope, and may or may not have a record in main (the earlier
-mirror wrote one whenever a window pushed).
+A window's settings envelope written before main held these settings may
+still carry them. The window ignores them: it never shows them and never
+offers them to main, whose record (or, with none, its defaults) is the one
+read. A window's storage is not set aside with an older data folder, so this
+is what keeps an older build's launch settings, and the keys an MCP server's
+settings may hold, out of a fresh one. The next settings write leaves them
+out of the envelope.
 
-On hydration the window reads the five fields out of the envelope once, as a
-migration offer, and otherwise ignores them. At boot:
-
-1. If main answers `get` with a record, main's values win and nothing is
-   offered.
-2. If main has no record and the envelope had the fields, the window offers
-   them through `migrate`. Main accepts only while it holds no record, so the
-   first window to offer seeds the record and every later offer — a second
-   window booting at the same moment, the same window next time — is refused
-   and answered with main's record, which the window adopts.
-3. Once main has answered with a record that is on disk, by either path, the
-   window strips the five fields from its localStorage envelope and never
-   writes them again. Every answer (`get`, `update`, `migrate`) waits for its
-   write to settle and carries `persisted`; a record main could keep only in
-   memory because the write failed leaves the window's copy in place, so the
-   next boot offers it again. A later answer that is on disk releases it.
-
-Updates a window issues before its boot has finished wait for it, so a setter
-cannot create main's record ahead of the offer and get the offer refused.
-
-If main does not answer at all, the window shows its own old values and keeps
-them in the envelope, and the next boot offers them again. Nothing is lost on
-a boot where main is unreachable.
-
-An old file that held bare settings with no revision still reads; a migration
-replaces it, and an update is applied on top of it so its other fields carry
-forward.
+An old file that held bare settings with no revision still reads, and an
+update is applied on top of it so its other fields carry forward.
 
 A backup restore after a wiped localStorage brings back the fields this window
 owns (recent folders, sidebar state and the rest) but not the launch settings:
 those were never in localStorage's care and main's file still has them.
 
-The per-CLI permission presets came later and had their own localStorage key
-(`sprintengine.cli-permission-presets`), outside the envelope. After boot a
-window sends that map once as an ordinary `update`, only for the CLIs main
-holds nothing for, so a choice made in another window since the upgrade wins.
-The key is removed once main answers with a record on disk
-(`store/legacyCliPermissionPresets.ts`).
+The per-CLI permission presets an older window kept under their own
+localStorage key (`sprintengine.cli-permission-presets`) are not read either.

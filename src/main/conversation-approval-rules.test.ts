@@ -130,36 +130,3 @@ test('a revoked app’s tools lose every approval, in either spelling, saved or 
     await rm(dir, { recursive: true, force: true })
   }
 })
-
-test('a rule handed over from a desktop is kept as given, once, and one this build would narrow is refused', async () => {
-  const dir = await mkdtemp(join(tmpdir(), 'conversation-grants-adopt-'))
-  try {
-    const desktop = new ConversationApprovalRuleStore(openTestDatabase(join(dir, 'desktop')))
-    const machineDb = openTestDatabase(join(dir, 'machine'))
-    const rule = await desktop.remember(
-      '/home/dev/repo',
-      'session',
-      { action: 'Bash', input: { command: 'rg value src' } },
-      'always',
-    )
-    const machine = new ConversationApprovalRuleStore(machineDb)
-    expect(await machine.adopt(JSON.parse(JSON.stringify(rule)))).toEqual({ ok: true })
-    expect(await new ConversationApprovalRuleStore(machineDb).list('/home/dev/repo')).toEqual([rule])
-    expect(await machine.adopt(JSON.parse(JSON.stringify(rule)))).toMatchObject({ ok: false, exists: true })
-    // A program-wide grant from an older build is narrowed on load: not the rule that was sent.
-    const wide = {
-      id: 'wide',
-      workspaceRoot: '/home/dev/repo',
-      toolKind: 'command',
-      toolName: 'Bash',
-      matcher: { type: 'program', program: 'git' },
-      label: 'Bash: git',
-      createdAt: 1,
-    }
-    expect(await machine.adopt(wide)).toMatchObject({ ok: false })
-    expect(await machine.adopt({ id: 'nothing' })).toMatchObject({ ok: false })
-    expect(await new ConversationApprovalRuleStore().adopt(rule)).toMatchObject({ ok: false })
-  } finally {
-    await rm(dir, { recursive: true, force: true })
-  }
-})
