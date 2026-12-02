@@ -7,7 +7,7 @@ import { AttentionPulse, meshPanesOf, groupKeyOf, TerminalLineView, WorkingElaps
 import type { Workspace } from '../../../../shared/workspace'
 import type { TerminalLine } from './terminalLines'
 import type { BranchPullRequest } from '../../../../shared/git/pull-request'
-import { afterAll, beforeAll, test } from 'vitest'
+import { afterAll, beforeAll, test, vi } from 'vitest'
 
 // A row's terminal lines (sidebar-lists-every-terminal): one per live
 // terminal — mark · branch · ±lines · seat — in place of the head pile and
@@ -305,10 +305,17 @@ test('each scope claims exactly what its checkout supports, in FILES', () => {
 })
 
 test('the seat is the line’s own: working mark + how long, or how long idle', () => {
-  // The working clock is the window's own, ticking without the row: `now` is the idle seat's.
-  const working = view({ working: true, workingSince: Date.now() - 4_000 })
-  assert.match(working, /aria-label="Agent working"/)
-  assert.match(working, /sr-only">Working for 4s/)
+  // The working clock is the window's own, ticking without the row: `now` is
+  // the idle seat's. Frozen, so a slow run cannot read a fifth second.
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(NOW)
+  try {
+    const working = view({ working: true, workingSince: NOW - 4_000 })
+    assert.match(working, /aria-label="Agent working"/)
+    assert.match(working, /sr-only">Working for 4s/)
+  } finally {
+    vi.useRealTimers()
+  }
   const idle = view({ idleSince: NOW - 2 * 60 * 60_000 })
   assert.match(idle, /2h/, 'the idle time renders where the row put it')
   assert.match(idle, /sr-only">Idle 2h ago/)
@@ -335,7 +342,17 @@ test('the row’s revealed actions ride the first line’s seat, whose content s
 })
 
 test('the working counter counts seconds first, then relaxes to the coarse scale', () => {
-  const now = Date.now()
+  // The window's clock, frozen, so a slow run cannot read a fifth second.
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(NOW)
+  try {
+    workingCounter(NOW)
+  } finally {
+    vi.useRealTimers()
+  }
+})
+
+function workingCounter(now: number): void {
   const seconds = renderToStaticMarkup(<WorkingElapsed since={now - 4_000} />)
   assert.match(seconds, /4s/, 'a four-second turn reads in seconds, not as a blank')
   // Visible number + sr-only sentence, like the diff stat; no aria-label on a
@@ -345,7 +362,7 @@ test('the working counter counts seconds first, then relaxes to the coarse scale
   assert.match(seconds, /--working-ink/, 'the working ink binds it to the dots beside it')
   const minutes = renderToStaticMarkup(<WorkingElapsed since={now - 5 * 60_000} />)
   assert.match(minutes, /5m/, "past a minute it joins the sidebar's usual scale")
-})
+}
 
 test('the attention flash is one-shot: nothing on first paint, and never on the way out', () => {
   // The first render never pulses — a row that is ALREADY waiting when the
