@@ -106,7 +106,6 @@ test('the titles setting and a launch settings write are objects of their own sh
     refused(parseStudioMethodParams('textGeneration.setSettings', { commandId: 'c', settings: { enabled: 'yes' } })),
   )
   assert.ok(refused(parseStudioMethodParams('launchSettings.update', { commandId: 'c', patch: [] })))
-  assert.ok(refused(parseStudioMethodParams('launchSettings.migrate', { commandId: 'c' })))
 })
 
 test('an install’s output is followed per CLI and machine; the rest of the streams take nothing', () => {
@@ -139,7 +138,6 @@ test('installing keeps the machine, reading what can run is providers:read, and 
     'commitMessage.cancel',
     'commitMessage.draft',
     'launchSettings.get',
-    'launchSettings.migrate',
     'launchSettings.update',
     'textGeneration.chatTitle',
   ])

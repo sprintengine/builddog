@@ -122,7 +122,6 @@ const OWNER_ONLY: ReadonlyArray<StudioMethod | StudioTopic> = [
   'conversationImport.scan',
   'launchSettings.changed',
   'launchSettings.get',
-  'launchSettings.migrate',
   'launchSettings.update',
   'providers.signIn',
   'providers.signInCancel',

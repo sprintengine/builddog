@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict'
-import { mkdtemp, readFile, rm } from 'node:fs/promises'
+import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
 import { test, vi } from 'vitest'
 
 import type { DiagnosticLogInput } from '../../shared/electron-api'
-import { parseAgentLaunchSettingsRecord, type AgentLaunchSettingsRecord } from '../../shared/launch-settings'
+import type { AgentLaunchSettingsRecord } from '../../shared/launch-settings'
 import type {
   CommitMessageRequest,
   CommitMessageResult,
@@ -73,24 +73,6 @@ test('launch settings: a change the Studio makes itself is told the same way, un
     stop()
     store.update({ lastAgentSpawnPermissionPreset: 'auto' }, 'system')
     assert.equal(heard.length, 1)
-  })
-})
-
-test('launch settings: a migration is taken while there is no record, refused after, and answered once on disk', async () => {
-  await withLaunchSettings(async ({ domain, heard, dataDir }) => {
-    const offer = { lastSelectedCli: 'gemini', cliRuntimes: {}, mcp: { syncEnabled: false, servers: {} } }
-    const accepted = await domain.migrateLaunchSettings(offer)
-    assert.equal(accepted.changed, true)
-    assert.equal(accepted.persisted, true)
-    const onDisk = parseAgentLaunchSettingsRecord(
-      JSON.parse(await readFile(join(dataDir, 'agent-launch-settings.json'), 'utf8')),
-    )
-    assert.equal(onDisk?.revision, accepted.record.revision)
-    assert.equal(heard.length, 1, 'an accepted migration is told like any write')
-    const refused = await domain.migrateLaunchSettings({ ...offer, lastSelectedCli: 'codex' })
-    assert.equal(refused.changed, false)
-    assert.equal(refused.record.settings.lastSelectedCli, 'gemini')
-    assert.equal((await domain.launchSettings()).persisted, true)
   })
 })
 

@@ -367,7 +367,6 @@ const NOT_FOR_DEVICES: Readonly<Record<string, string>> = Object.fromEntries(
         [
           'launchSettings.get',
           'launchSettings.update',
-          'launchSettings.migrate',
           'launchSettings.changed',
           'textGeneration.setSettings',
           'usageLimitResumes.setAuto',

@@ -823,6 +823,8 @@ test('workspaceStore.persistence', async () => {
     }
 
     seedCatalog({ codex: { models: [{ id: 'gpt-5.6' }], source: 'argv-probe' } })
+    // The launch fields are the server's: an envelope's copy of them is never read.
+    const runtimesBefore = useWorkspaceStore.getState().appSettings.cliRuntimes
     await useWorkspaceStore.persist.rehydrate()
     const afterMalformed = useWorkspaceStore.getState().appSettings
     assert.equal(
@@ -831,9 +833,9 @@ test('workspaceStore.persistence', async () => {
       'merge drops a malformed discovered catalog even at the current store version',
     )
     assert.deepEqual(
-      afterMalformed.cliRuntimes.codex.models,
-      ['o4-mini'],
-      'dropping the discovered catalog never touches the user model list',
+      afterMalformed.cliRuntimes,
+      runtimesBefore,
+      'dropping the discovered catalog never touches the CLI runtimes',
     )
 
     seedCatalog({

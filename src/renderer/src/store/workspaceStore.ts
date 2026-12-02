@@ -136,14 +136,12 @@ import {
   migrateLegacyWorkspaceStorageKey,
   migratePersistedWorkspaceState,
 } from './slices/persistenceSlice'
-import type { AgentLaunchSettings } from '../../../shared/launch-settings'
 import { launchSettingsApiFromWindow, launchSettingsClient } from './launchSettingsClient'
 import { showToast } from './toastStore'
 import { onWindowVisibilityChange } from '../utils/windowActivity'
 import {
   launchSettingsFieldsEqual,
   launchSettingsFromAppSettings,
-  persistedLaunchSettingsFields,
   withLaunchSettings,
   withoutLaunchSettings,
 } from './launchSettingsReadModel'
@@ -594,65 +592,28 @@ type SettingsEnvelopeState = {
 
 let lastWrittenSettingsSerialized: string | null = null
 
-// The agent-launch fields are main's (launchSettingsReadModel.ts). A settings
-// envelope written before main owned them still carries them; hydration reads
-// them once, here, as the one-time migration offer, and ignores them otherwise.
-// Until main confirms it holds a record, every settings write carries the raw
-// values forward unchanged, so a boot on which main never answers loses
-// nothing; once it does, they are stripped and never written again.
-let legacyLaunchSettingsOffer: AgentLaunchSettings | null = null
-let pendingLegacyLaunchFields: Record<string, unknown> | null = null
+// The agent-launch fields are main's (launchSettingsReadModel.ts): never
+// written to this window's settings envelope, and ignored in one an older
+// build wrote.
 
-/** The envelope's `appSettings`: the launch fields removed, and the legacy copy carried while it is pending. */
+/** The envelope's `appSettings`, the launch fields removed. */
 function persistableAppSettings(appSettings: unknown): unknown {
   if (!appSettings || typeof appSettings !== 'object' || Array.isArray(appSettings)) return appSettings
-  const stripped = withoutLaunchSettings(appSettings as Record<string, unknown>)
-  return pendingLegacyLaunchFields ? { ...stripped, ...pendingLegacyLaunchFields } : stripped
+  return withoutLaunchSettings(appSettings as Record<string, unknown>)
 }
 
 /**
  * The hydrated `appSettings`: the persisted envelope normalized with its
  * launch fields ignored, and the launch fields taken from this window's own
- * read model. The one exception is an envelope written before main owned
- * them: its values are kept as the migration offer, and shown until main
- * answers, so a window never renders defaults the person did not choose.
+ * read model.
  */
 function mergePersistedAppSettings(
   persisted: Partial<AppSettings> | undefined,
   current: AppSettings,
   workspaces: Workspace[],
 ): AppSettings {
-  const legacyFields = persistedLaunchSettingsFields(persisted)
-  pendingLegacyLaunchFields = legacyFields
-  legacyLaunchSettingsOffer = legacyFields
-    ? launchSettingsFromAppSettings(normalizeAppSettings(persisted, workspaces))
-    : null
   const normalized = normalizeAppSettings(persisted ? withoutLaunchSettings(persisted) : undefined, workspaces)
-  return withLaunchSettings(normalized, legacyLaunchSettingsOffer ?? launchSettingsFromAppSettings(current), workspaces)
-}
-
-// Main holds a record now: drop the legacy launch fields from the stored
-// envelope in place, rather than waiting for the next settings change to
-// rewrite it.
-function stripLegacyLaunchSettingsFromStorage(): void {
-  if (!pendingLegacyLaunchFields) return
-  pendingLegacyLaunchFields = null
-  legacyLaunchSettingsOffer = null
-  if (typeof window === 'undefined') return
-  try {
-    const raw = window.localStorage.getItem(APP_SETTINGS_STORAGE_KEY)
-    if (!raw) return
-    const envelope = JSON.parse(raw) as { state?: { appSettings?: unknown }; version?: number } | null
-    const appSettings = envelope?.state?.appSettings
-    if (!envelope?.state || !persistedLaunchSettingsFields(appSettings)) return
-    envelope.state.appSettings = withoutLaunchSettings(appSettings as Record<string, unknown>)
-    window.localStorage.setItem(APP_SETTINGS_STORAGE_KEY, JSON.stringify(envelope))
-    lastWrittenSettingsSerialized = null
-  } catch (error) {
-    console.warn('[workspaceStore] could not strip the legacy launch settings', {
-      message: error instanceof Error ? error.message : 'unknown',
-    })
-  }
+  return withLaunchSettings(normalized, launchSettingsFromAppSettings(current), workspaces)
 }
 
 function preserveAgentTerminalMetadata(
@@ -1622,8 +1583,6 @@ function initLaunchSettingsClient(): void {
         if (launchSettingsFieldsEqual(appSettings, current.appSettings)) return current
         return { ...current, appSettings }
       }),
-    legacyOffer: () => legacyLaunchSettingsOffer,
-    onLegacySettled: stripLegacyLaunchSettingsFromStorage,
   })
 }
 initLaunchSettingsClient()

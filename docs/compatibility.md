@@ -1251,7 +1251,7 @@ chat before its create is answered), `.lifecycle` (Settle, Un-settle, Snooze or
 Wake on the reading the window made it on), `.setSettledChatsSettings` and
 `.setModuleRunStates` (what only a desktop window knows; a browser's is
 answered and not applied), the window's backup of its own settings (`workspaceBackup.*`) and the folders of
-chats without a project (`projectlessChats.*`). `workspaceRegistry.needsHydration` and `workspaceRegistry.hydrate`, a window's one-time offer of the registry its own storage kept, were removed on 2026-12-02: an older window that asks is answered `unknown_method` and offers nothing. Each is an owner's, with the
+chats without a project (`projectlessChats.*`). `workspaceRegistry.needsHydration` and `workspaceRegistry.hydrate`, a window's one-time offer of the registry its own storage kept, were removed on 2026-12-02: an older window that asks is answered `unknown_method` and offers nothing. `launchSettings.migrate`, a window's one-time offer of the launch settings its own storage kept, was removed the same day, for the same reason: an older window that offers is answered `unknown_method`. Each is an owner's, with the
 reason in the table; a browser on the tailnet makes a workspace only inside
 the folders it may change (a chat's folder or its project, never BuildDog's own
 stores). The registry's records cross as the desktop defines

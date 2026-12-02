@@ -45,7 +45,7 @@ const stored = installFakeWindow(fakeMain.api, {
 
 // Loaded AFTER the fake window: the store hydrates and boots the client as it
 // is imported.
-const { useWorkspaceStore, launchSettingsReady } = await import('./workspaceStore')
+const { useWorkspaceStore, launchSettingsReady, flushWorkspaceSettingsWrite } = await import('./workspaceStore')
 
 function persistedAppSettings(): Record<string, unknown> {
   const raw = stored.get(APP_SETTINGS_STORAGE_KEY)
@@ -71,6 +71,17 @@ function storeLaunchFields() {
   }
 }
 
+test('boot reads main, and the launch fields an older envelope carries are never offered or shown', async () => {
+  await launchSettingsReady
+  await settleIpc()
+  assert.equal(fakeMain.calls.get, 1, 'main is read once at boot')
+  assert.deepEqual(fakeMain.calls.update, [], 'nothing is sent to main')
+  const fields = storeLaunchFields()
+  assert.notEqual(fields.lastSelectedCli, 'codex', "the envelope's old CLI is not shown")
+  assert.deepEqual(fields.projectKnowledgeRoots, {}, 'nor its knowledge roots')
+  assert.equal(useWorkspaceStore.getState().sidebarCollapsed, true, 'the rest of the envelope is read')
+})
+
 function mainRecord(): AgentLaunchSettingsRecord {
   const record = fakeMain.record()
   assert.ok(record, 'main holds a record')
@@ -91,39 +102,6 @@ function server(id: string): McpServerConfig {
     riskLevel: 'low',
   } as McpServerConfig
 }
-
-test('boot reads main, offers the localStorage values once, and adopts main record', async () => {
-  await launchSettingsReady
-  await settleIpc()
-  assert.equal(fakeMain.calls.get, 1, 'main is read once at boot')
-  assert.equal(fakeMain.calls.migrate.length, 1, 'the old values are offered exactly once')
-  const offer = fakeMain.calls.migrate[0]
-  assert.ok(offer)
-  assert.deepEqual(Object.keys(offer).sort(), [...LAUNCH_SETTINGS_KEYS].sort(), 'the offer carries every launch input')
-  assert.equal(offer.lastSelectedCli, 'codex')
-  assert.equal(offer.lastAgentSpawnPermissionPreset, 'manual', 'a stored Manual is offered as itself')
-  assert.equal(offer.cliRuntimes.codex?.command, '/Users/dev/bin/codex')
-  assert.deepEqual(offer.cliRuntimes['claude-code']?.models, ['opus-custom'])
-  assert.equal(offer.mcp.syncEnabled, true)
-
-  const record = mainRecord()
-  assert.equal(record.revision, 1)
-  assert.equal(record.settings.lastSelectedCli, 'codex')
-  const fields = storeLaunchFields()
-  assert.equal(fields.lastSelectedCli, 'codex')
-  assert.equal(fields.lastAgentSpawnPermissionPreset, 'manual')
-  assert.equal(fields.cliRuntimes.codex?.command, '/Users/dev/bin/codex')
-  // The retired per-CLI WSL switch a legacy copy still carries does not ride
-  // into main: a WSL distribution is a machine with its own settings now.
-  assert.equal('useWsl' in (fields.cliRuntimes['claude-code'] ?? {}), false)
-  assert.deepEqual(fields.cliRuntimes['claude-code']?.models, ['opus-custom'])
-})
-
-test('once main holds a record the envelope is stripped of the launch fields and nothing else', () => {
-  assertEnvelopeCarriesNoLaunchFields('after migration')
-  assert.equal(persistedAppSettings().keepRunningInBackground, true, 'the settings this window owns stay')
-  assert.equal(useWorkspaceStore.getState().appSettings.keepRunningInBackground, true)
-})
 
 test('a change main broadcasts lands in the store, and a stale one does not', async () => {
   const pushed = fakeMain.externalUpdate({ lastSelectedCli: 'gemini' })
@@ -184,7 +162,6 @@ test('every launch setter round-trips through main, and main answer is what the 
   assert.deepEqual(settings.cliRuntimes.grok, { command: '', models: ['grok-5'] })
   assert.deepEqual(settings.hosts['wsl:Ubuntu']?.cliCommands, { codex: '/home/dev/bin/codex' })
   assert.equal(useWorkspaceStore.getState().appSettings.hosts?.['wsl:Ubuntu']?.enabled, true)
-  assert.deepEqual(settings.cliRuntimes['claude-code']?.models, ['opus-custom'], 'untouched CLIs keep their entry')
   assert.equal(settings.mcp.syncEnabled, true, 'removing a server turns sync back on, as it always did')
   assert.deepEqual(Object.keys(settings.mcp.servers), ['docs'])
   assert.equal(settings.mcp.servers.docs?.name, 'Docs (refreshed)')
@@ -203,8 +180,6 @@ test('every launch setter round-trips through main, and main answer is what the 
   assert.equal(fields.lastSelectedCli, 'claude-code')
   assert.equal(fields.lastAgentSpawnPermissionPreset, 'bypass')
   assert.deepEqual(fields.projectKnowledgeRoots, settings.projectKnowledgeRoots)
-
-  assertEnvelopeCarriesNoLaunchFields('after every launch setter')
 })
 
 test('a setter main never answers is replaced by main record once the call settles', async () => {
@@ -222,7 +197,8 @@ test('store writes that touch no launch setting send nothing to main', async () 
   useWorkspaceStore.getState().setKeepRunningInBackground(false)
   await settleIpc()
   assert.equal(fakeMain.calls.update.length, before)
-  assert.equal(fakeMain.calls.migrate.length, 1, 'the migration is never offered again')
+  // The next settings write leaves an older envelope's launch fields behind.
+  flushWorkspaceSettingsWrite()
   assertEnvelopeCarriesNoLaunchFields('after an unrelated settings write')
 })
 
@@ -248,32 +224,16 @@ test('client: nothing is adopted while an update is in flight, then the newest r
   await client.start({
     api: main.api,
     apply: (settings) => applied.push(settings.lastSelectedCli),
-    legacyOffer: () => ({
-      cliRuntimes: {},
-      hosts: {},
-      machineMarks: {},
-      mcp: { syncEnabled: false, servers: {} },
-      projectKnowledgeRoots: {},
-      lastSelectedCli: 'ignored',
-      lastAgentSpawnPermissionPreset: null,
-      cliPermissionPresets: {},
-      cliPermissionModes: {},
-      projectUsage: {},
-      worktreeBranchPrefix: null,
-      autoCompactChats: null,
-    }),
-    onLegacySettled: () => applied.push('settled'),
   })
   await settleIpc()
-  assert.equal(main.calls.migrate.length, 0, 'main already holds a record, so nothing is offered')
-  assert.deepEqual(applied, ['settled', 'codex'], 'the legacy copy is released and main record adopted')
+  assert.deepEqual(applied, ['codex'], 'main record adopted')
 
   client.update({ lastSelectedCli: 'gemini' })
   client.update({ lastSelectedCli: 'grok' })
   main.externalUpdate({ lastAgentSpawnPermissionPreset: 'bypass' })
-  assert.deepEqual(applied, ['settled', 'codex'], 'a broadcast waits for this window updates to settle')
+  assert.deepEqual(applied, ['codex'], 'a broadcast waits for this window updates to settle')
   await settleIpc()
-  assert.deepEqual(applied, ['settled', 'codex', 'grok'], 'one adoption, of the newest record')
+  assert.deepEqual(applied, ['codex', 'grok'], 'one adoption, of the newest record')
   client.stop()
 })
 
@@ -282,48 +242,7 @@ test('client: with no bridge, updates are local only and ready resolves at once'
   await client.start({
     api: null,
     apply: () => assert.fail('nothing to adopt'),
-    legacyOffer: () => null,
-    onLegacySettled: () => assert.fail('nothing to settle'),
   })
   client.update({ lastSelectedCli: 'codex' })
   await client.ready
-})
-
-test('client: a main that does not answer the boot read leaves the legacy values in place', async () => {
-  const applied: Array<string | null> = []
-  let settled = false
-  const client = createLaunchSettingsClient()
-  const legacy = {
-    cliRuntimes: {},
-    hosts: {},
-    machineMarks: {},
-    mcp: { syncEnabled: false, servers: {} },
-    projectKnowledgeRoots: {},
-    lastSelectedCli: 'codex',
-    lastAgentSpawnPermissionPreset: null,
-    cliPermissionPresets: {},
-    cliPermissionModes: {},
-    projectUsage: {},
-    worktreeBranchPrefix: null,
-    autoCompactChats: null,
-  }
-  const warn = console.warn
-  console.warn = () => undefined
-  try {
-    await client.start({
-      api: {
-        ...createFakeLaunchSettingsMain().api,
-        launchSettingsGet: () => Promise.reject(new Error('no main')),
-      },
-      apply: (settings) => applied.push(settings.lastSelectedCli),
-      legacyOffer: () => legacy,
-      onLegacySettled: () => {
-        settled = true
-      },
-    })
-  } finally {
-    console.warn = warn
-  }
-  assert.deepEqual(applied, ['codex'])
-  assert.equal(settled, false, 'the localStorage copy is kept for the next boot offer')
 })

@@ -47,7 +47,6 @@ import type { TextGenerationSettingsStore } from '../../main/text-generation/tex
 export type StudioAgentSettings = {
   launchSettings(): Promise<AgentLaunchSettingsSnapshot>
   updateLaunchSettings(patch: unknown): Promise<AgentLaunchSettingsWriteAck>
-  migrateLaunchSettings(settings: unknown): Promise<AgentLaunchSettingsWriteAck>
   onLaunchSettingsChanged(listener: (record: AgentLaunchSettingsRecord) => void): () => void
   discoverModels(input: CliModelDiscoveryInput): Promise<CliModelDiscoveryResult>
   onModelsChanged(listener: (result: CliModelDiscoveryResult) => void): () => void
@@ -63,7 +62,7 @@ export type StudioAgentSettings = {
 }
 
 export type StudioAgentSettingsDeps = {
-  launchSettings: Pick<AgentLaunchSettingsStore, 'getSnapshot' | 'update' | 'migrate' | 'subscribe'>
+  launchSettings: Pick<AgentLaunchSettingsStore, 'getSnapshot' | 'update' | 'subscribe'>
   textGenerationSettings: Pick<TextGenerationSettingsStore, 'set'>
   discover?: (input: CliModelDiscoveryInput) => Promise<CliModelDiscoveryResult>
   onModelsChanged?: (listener: (result: CliModelDiscoveryResult) => void) => () => void
@@ -88,7 +87,6 @@ export function createStudioAgentSettings(deps: StudioAgentSettingsDeps): Studio
   return {
     launchSettings: () => deps.launchSettings.getSnapshot(),
     updateLaunchSettings: (patch) => ack(deps.launchSettings.update(patch, 'ui')),
-    migrateLaunchSettings: (settings) => ack(deps.launchSettings.migrate(settings)),
     onLaunchSettingsChanged: (listener) => deps.launchSettings.subscribe(listener),
     discoverModels: (input) => (deps.discover ?? discoverAndBroadcastCliModels)(input),
     onModelsChanged: (listener) => (deps.onModelsChanged ?? onCliModelsChanged)(listener),

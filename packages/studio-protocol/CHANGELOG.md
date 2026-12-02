@@ -17,6 +17,11 @@
   window no longer offers the registry an older build kept in its own
   storage, so an empty registry stays empty. An older window that asks is
   answered `unknown_method` and offers nothing.
+- `launchSettings.migrate`: a window no longer offers the launch settings
+  its own storage kept from before the Studio held them, which could seed a
+  fresh data folder with an older one's settings and MCP servers' keys. An
+  older window that offers is answered `unknown_method` and shows the
+  Studio's settings.
 - `schedules.list` and `schedules.changed` no longer carry `held`: a desktop
   no longer hands its records to a machine, so nothing waits on a hand-over
   to read. An older client reads the field as absent.

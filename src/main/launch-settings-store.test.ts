@@ -79,9 +79,9 @@ async function withHarness(body: (harness: Harness) => Promise<void>): Promise<v
 
 // The acceptance case: main reads every launch input with zero windows, across
 // a restart.
-test('a migrated record is what main reads after a restart, with no window', async () => {
+test('a saved record is what main reads after a restart, with no window', async () => {
   await withHarness(async (harness) => {
-    await harness.create().migrate(settings()).persisted
+    await harness.create().update(settings(), 'system').persisted
 
     const afterRestart = harness.create()
     const read = afterRestart.get()
@@ -102,7 +102,7 @@ test('a migrated record is what main reads after a restart, with no window', asy
 test('update writes only the fields its patch names', async () => {
   await withHarness(async (harness) => {
     const store = harness.create()
-    await store.migrate(
+    await store.update(
       settings({
         cliRuntimes: {
           claude: { command: 'claude' },
@@ -111,6 +111,7 @@ test('update writes only the fields its patch names', async () => {
         mcp: { syncEnabled: false, servers: { keep: server('keep'), drop: server('drop') } },
         projectKnowledgeRoots: { '/repo': 'knowledge', '/other': 'notes' },
       }),
+      'system',
     ).persisted
 
     // One CLI's runtime: the other CLI is untouched. A window from before the
@@ -280,9 +281,8 @@ test('subscribers hear every change, as the new record, and nothing else', async
     const seen: AgentLaunchSettingsRecord[] = []
     const unsubscribe = store.subscribe((record) => seen.push(record))
 
-    await store.migrate(settings()).persisted
+    await store.update(settings(), 'system').persisted
     store.update({ lastSelectedCli: 'claude-code' }, 'ui') // no change
-    store.migrate(settings({ lastSelectedCli: 'stale' })) // refused
     const changed = store.update({ lastSelectedCli: 'codex' }, 'ui')
     await changed.persisted
 
@@ -326,38 +326,6 @@ test('a write leaves a parseable file and no temp file', async () => {
   })
 })
 
-// Migration seeds once and never overwrites main's own record — including
-// across a restart, where a window's stale value must not win.
-test('migration is accepted once, and refused whenever a record exists', async () => {
-  await withHarness(async (harness) => {
-    const store = harness.create()
-    const seeded = store.migrate(settings())
-    assert.equal(seeded.changed, true)
-    assert.equal(seeded.record.revision, 1)
-    assert.equal(seeded.record.lastWrite.actor, 'system', 'a migration is not a user write')
-    await seeded.persisted
-
-    const again = store.migrate(settings({ lastSelectedCli: 'stale' }))
-    assert.equal(again.changed, false)
-    assert.equal(again.record, seeded.record, 'a refusal answers with the record main holds')
-
-    const afterRestart = harness.create()
-    const offeredAgain = afterRestart.migrate(settings({ lastSelectedCli: 'stale' }))
-    assert.equal(offeredAgain.changed, false, 'migration is once per profile, not once per session')
-    assert.equal(afterRestart.get().lastSelectedCli, 'claude-code')
-  })
-})
-
-test('a record created by an update also refuses a later migration', async () => {
-  await withHarness(async (harness) => {
-    const store = harness.create()
-    await store.update({ lastSelectedCli: 'codex' }, 'ui').persisted
-    const offer = store.migrate(settings({ lastSelectedCli: 'claude-code' }))
-    assert.equal(offer.changed, false)
-    assert.equal(store.get().lastSelectedCli, 'codex')
-  })
-})
-
 // A fresh install (no file at all) reads sane defaults rather than throwing.
 test('a fresh install reads empty defaults and has no record', async () => {
   await withHarness(async (harness) => {
@@ -375,7 +343,7 @@ test('a fresh install reads empty defaults and has no record', async () => {
 // The original file held bare settings with no revision: it still reads (no
 // regression for a scheduler booting straight after the upgrade), a migration
 // replaces it, and an update applies on top of it.
-test('a legacy bare settings file reads, accepts a migration, and carries into an update', async () => {
+test('a legacy bare settings file reads, and carries into an update', async () => {
   await withHarness(async (harness) => {
     const legacy = {
       cliRuntimes: { legacy: { command: 'legacy-cli' } },
@@ -387,12 +355,6 @@ test('a legacy bare settings file reads, accepts a migration, and carries into a
     assert.equal(store.getRecord(), null, 'a bare settings file is readable but not authoritative')
     assert.equal(store.get().cliRuntimes.legacy?.command, 'legacy-cli')
     assert.equal((await store.getSnapshot()).settings.cliRuntimes.legacy?.command, 'legacy-cli')
-
-    const upgraded = store.migrate(settings())
-    assert.equal(upgraded.changed, true)
-    assert.equal(upgraded.record.revision, 1)
-    await upgraded.persisted
-    assert.equal(harness.create().get().lastSelectedCli, 'claude-code')
 
     await writeFile(harness.filePath, JSON.stringify(legacy), 'utf8')
     const updated = harness.create().update({ lastSelectedCli: 'codex' }, 'ui')
@@ -420,7 +382,6 @@ test('an unwritable store keeps its in-memory values and reports the failure', a
       false,
       'nor does a no-op on it',
     )
-    assert.equal(await store.migrate({}).persisted, false, 'nor a refused migration answered with it')
     assert.equal((await store.getSnapshot()).persisted, false, 'nor the boot read')
     assert.equal(harness.diagnostics.length, 1)
     assert.equal(harness.diagnostics[0]?.title, 'Agent launch settings not persisted')
@@ -431,10 +392,9 @@ test('every answer says whether its record is on disk', async () => {
   await withHarness(async (harness) => {
     const store = harness.create()
     assert.equal((await store.getSnapshot()).persisted, false, 'no record is nothing on disk')
-    assert.equal(await store.migrate(settings()).persisted, true)
+    assert.equal(await store.update(settings(), 'system').persisted, true)
     assert.equal(await store.update({ lastSelectedCli: 'codex' }, 'ui').persisted, true)
     assert.equal(await store.update({ lastSelectedCli: 'codex' }, 'ui').persisted, true, 'a no-op on a saved record')
-    assert.equal(await store.migrate(settings()).persisted, true, 'a refusal answered with a saved record')
     assert.equal((await harness.create().getSnapshot()).persisted, true, 'a record read back after a restart')
   })
 })
