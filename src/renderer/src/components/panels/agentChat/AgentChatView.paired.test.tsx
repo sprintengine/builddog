@@ -3142,3 +3142,51 @@ test('a live join that fails before its fence leaves what the chat last said dra
     await chat.unmount()
   }
 })
+
+test('a sub-agent opened from what the chat last said takes no message while the copy is drawn', async () => {
+  const { resetSubagentViews } = await import('./subagentViewStack')
+  const snapshots = await keepChats()
+  const last = [
+    event('user_message', { turnId: 'kept', text: 'Restyle it' }),
+    event('turn_started', { turnId: 'kept' }),
+    event('tool_started', {
+      turnId: 'kept',
+      toolUseId: 'toolu_agent',
+      name: 'Agent',
+      subagentLane: true,
+      subagentType: 'general',
+      input: { description: 'Restyle the boxes' },
+    }),
+    event('subagent_status', { toolUseId: 'toolu_agent', taskId: 'task-1', status: 'completed', endedAt: 2 }),
+    event('content_delta', { turnId: 'kept', text: 'Restyled.' }),
+    event('turn_completed', { turnId: 'kept' }),
+  ]
+  await snapshots.save({ environmentId: 'env-connection', chatId: key.workspaceId, agentId: key.agentId, events: last })
+  const { knowEnvironments } = await import('../../../studio/environmentChats')
+  knowEnvironments([{ environmentId: 'env-connection', routes: ['tailnet:connection'] }], null, snapshots)
+  const chat = await mountRemote({
+    access: 'operate',
+    refused: new StudioError('unavailable', 'Not answering.'),
+    messageSubagents: true,
+    capabilities: { ...thread.capabilities!, messageSubagent: true },
+  })
+  try {
+    await until(chat, () => chat.host.textContent?.includes('Restyled.') === true)
+    // The machine answers; its live chat has not reached its fence.
+    chat.studio.refuse = () => null
+    await until(chat, () => chat.followed.length > 0)
+    await chat.settleReads()
+    const card = Array.from(chat.host.querySelectorAll('button')).find((button) =>
+      button.getAttribute('aria-label')?.endsWith('Open it'),
+    )
+    expect(card).toBeDefined()
+    await chat.act(async () => card!.click())
+    expect(chat.host.querySelector('[data-subagent-header]')?.textContent).toContain('Restyle the boxes')
+    if (chat.host.querySelector('[data-lane-composer]')) await chat.sendInTopBox('Use the blue ones')
+    expect(chat.far['conversation.messageSubagent']).not.toHaveBeenCalled()
+  } finally {
+    await chat.act(async () => resetSubagentViews())
+    keptChats.current = null
+    await chat.unmount()
+  }
+})

@@ -9,6 +9,7 @@ import { projectConversation } from '../../../panels/agentChat/conversationProje
 import { useChatViewActive } from '../../../panels/agentChat/chatViewActivity'
 import { useConversationSession } from '../../../panels/agentChat/useConversationSession'
 import { ConversationTransportProvider } from '../../../panels/agentChat/conversationTransport'
+import { useReadOnlyWhileCopyShown } from '../../../panels/agentChat/chatSource'
 import { useRemoteChat } from '../../../panels/agentChat/remoteChatRegistry'
 import { StoredAttachmentThumbnail } from '../../../panels/agentChat/storedAttachments'
 import { useToolImage } from '../../../panels/agentChat/useLocalImage'
@@ -43,6 +44,8 @@ export function LibraryTab({ workspaceId, active }: { workspaceId: string; activ
   const agentId = remoteShown ? remote.agentId : focusedAgentId
   const binding = local ?? (remoteShown ? remote.binding : null)
   const root = binding ? (binding.sessionRoot ?? binding.workspaceRoot) : null
+  // Read only while that chat draws its last-known conversation, as its view is.
+  const remoteTransport = useReadOnlyWhileCopyShown(remoteShown ? remote.transport : null)
 
   if (!agentId || !binding || !root) {
     return (
@@ -65,8 +68,8 @@ export function LibraryTab({ workspaceId, active }: { workspaceId: string; activ
       active={active}
     />
   )
-  return remoteShown ? (
-    <ConversationTransportProvider value={remote.transport}>{library}</ConversationTransportProvider>
+  return remoteTransport ? (
+    <ConversationTransportProvider value={remoteTransport}>{library}</ConversationTransportProvider>
   ) : (
     library
   )

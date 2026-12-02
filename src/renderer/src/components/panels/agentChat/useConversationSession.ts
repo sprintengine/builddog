@@ -76,6 +76,9 @@ type Session = {
   // The last-known conversation drawn when a join began over it: what is
   // drawn again if the join fails before its fence, read only as before.
   drawn: SessionState | null
+  // The live transport this session reads, and whether it counts toward its copies drawn.
+  transport: ConversationTransport
+  copyShown: boolean
   // The next keep of the last-known conversation, its due time, and whether one is wanted.
   keepTimer: ReturnType<typeof setTimeout> | null
   keptAt: number
@@ -118,6 +121,32 @@ const emptyState = (): SessionState => ({
 // and once more when the session closes. Only the live chat at rest is kept:
 // never a turn still running (whose open approval a copy would show as open),
 // and never a last-known conversation drawn back into the view.
+// The transports whose sessions draw a last-known conversation now, and how
+// many: everything that reads a chat from outside its view (a sub-agent's
+// lane, its docks, the library beside it) asks this, and holds the chat read
+// only while one is drawn (`chatSource.ts`).
+const copiesShown = new Map<ConversationTransport, number>()
+const copyListeners = new Set<() => void>()
+function showCopy(session: Session, shown: boolean): void {
+  if (session.copyShown === shown) return
+  session.copyShown = shown
+  const count = (copiesShown.get(session.transport) ?? 0) + (shown ? 1 : -1)
+  if (count > 0) copiesShown.set(session.transport, count)
+  else copiesShown.delete(session.transport)
+  for (const listener of [...copyListeners]) listener()
+}
+
+/** Whether a chat read through this transport draws its last-known conversation now. */
+export function showsLastKnown(transport: ConversationTransport): boolean {
+  return copiesShown.has(liveConversationTransport(transport))
+}
+
+/** Hear a chat start or stop drawing its last-known conversation. Returns the unsubscriber. */
+export function watchLastKnownShown(listener: () => void): () => void {
+  copyListeners.add(listener)
+  return () => copyListeners.delete(listener)
+}
+
 const KEEP_FIRST_MS = 500
 const KEEP_EVERY_MS = 10_000
 
@@ -387,6 +416,8 @@ function openSharedSession(transport: ConversationTransport, key: ConversationKe
     lastKnown: transport.lastKnown,
     live: false,
     drawn: null,
+    transport,
+    copyShown: false,
     keepTimer: null,
     keptAt: 0,
     keepWanted: false,
@@ -465,6 +496,7 @@ function openSharedSession(transport: ConversationTransport, key: ConversationKe
           // The live conversation is whole: it replaces the last-known one here.
           session.drawn = null
           session.state.lastKnown = null
+          showCopy(session, false)
           keepLastKnown(session)
           break
         case 'error':
@@ -519,6 +551,7 @@ function openSharedSession(transport: ConversationTransport, key: ConversationKe
       }
       session.logShared = false
       session.compactedTo = kept.events.length
+      showCopy(session, true)
       publish(shared)
     },
     () => undefined,
@@ -528,6 +561,7 @@ function openSharedSession(transport: ConversationTransport, key: ConversationKe
 
 function disposeSession(session: Session): void {
   flushKeep(session)
+  showCopy(session, false)
   session.disposed = true
   if (session.retryTimer) clearTimeout(session.retryTimer)
   session.retryTimer = null
