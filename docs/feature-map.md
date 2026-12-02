@@ -168,7 +168,7 @@ Wire: `files.*` (`packages/studio-protocol/src/file-system.ts`).
 `src/renderer/src/components/panels/GitPanel.tsx`. Doc: `docs/design/agent-changes.md`.
 
 **The data folder's database** (`studio.sqlite` in each data folder): opening, the worker connections and the damaged-file and
-folder errors in `src/server/db/database.ts`, chat history (logs, receipts, the one-time import of old transcripts) in
+folder errors in `src/server/db/database.ts`, chat history (logs and receipts) in
 `src/server/db/chat-logs.ts`, the chat records (the workspace registry's rows) and the windows' views of chats (`chat_views`)
 in `src/main/workspace-registry-store.ts`,
 stores kept whole as one row (schedules, scheduled messages, usage-limit resumes) in `src/server/db/snapshot-storage.ts`,

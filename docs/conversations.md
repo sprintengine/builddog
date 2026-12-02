@@ -627,10 +627,9 @@ chat; a retry however many commands later is still recognised.
   never in the desktop's store. A change to a machine's schedules goes only
   while the machine is connected: with it away the change is refused, never
   held for its return, and each try of one draft is the same command there
-  (one command id), so a lost answer makes nothing twice. One another caller saves on the desktop for a
-  machine's folder never runs there: the scheduler reads it as waiting, and
-  Run now is refused (`scheduleWaitsForHandOver`), until it is handed over
-  (`environment-migration-stores.ts`, `handOverSchedulesWhenSaved`). The
+  (one command id), so a lost answer makes nothing twice. One saved on the
+  desktop for an SSH machine's folder never runs there: the scheduler reads
+  it as waiting and Run now is refused, in words. The
   desktop's Scheduled section lists the schedules of every machine in the
   environment list that is answering, whatever kind of machine it is, from
   that machine's own server on its route, kept current by its
@@ -641,10 +640,7 @@ chat; a retry however many commands later is still recognised.
   schedules the section lists, and say which machine they could not reach.
   Where a module kernel runs,
   the person's Scheduled agents switch turns the scheduler on and off
-  (`modules/scheduled-agents-switch.ts`). Whoever starts the scheduler, it
-  waits for the hand-over's first plan; while that cannot finish (its journal
-  unreadable) the Scheduled section says the schedules are paused and why
-  (`schedules.list`'s `held`). A watch an agent asks for is kept by
+  (`modules/scheduled-agents-switch.ts`). A watch an agent asks for is kept by
   the server its gateway belongs to; where that server holds no record of the
   chat (a WSL or SSH server, whose chat records the desktop keeps), the folder
   the chat works in is kept with the watch (`pull-requests/chat-folders.json`),
@@ -862,10 +858,7 @@ chat is refused in words. The agent's `conversation.create` takes
 with its `conversation.create`. A `plan` or `ask` chat goes with its `mode`,
 which that machine's launch holds on the chat as it does for its own creates;
 a machine whose BuildDog is too old to take a mode (no `new-chat-mode`) is
-refused `unsupported_mode`, never started writable. The `workspaceId` of a
-record this desktop kept for such a machine's chat until data format 10
-reaches that machine's chat the same way, through where it went
-(`converted_chats`).
+refused `unsupported_mode`, never started writable.
 
 - **`conversation.settle`** `{ chat | workspaceId, settled? }` (default `true`)
   writes the same patch as the row menu's Settle, or with `false` its

@@ -9,9 +9,7 @@
  * session object and the snapshot sidecar, which is swept after 30 days while
  * the agent it belongs to lives on in the workspace registry.
  *
- * One row per agent in the data folder's database (`agent_prompts`), its body
- * the record builds before the database kept as `agent-prompts/<key>.json`
- * (imported once, `server/db/import-files.ts`). A prompt rewrites only its own
+ * One row per agent in the data folder's database (`agent_prompts`). A prompt rewrites only its own
  * agent's row, and nothing is read in bulk on a hot path. The database is the
  * owner's alone (0600): this is a person's verbatim typing.
  *

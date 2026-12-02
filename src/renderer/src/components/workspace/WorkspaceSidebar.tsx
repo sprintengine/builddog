@@ -517,7 +517,6 @@ function WorkspaceSidebar({
   // Every scheduled agent paused at once, and until when (null: they are not).
   const scheduledAgentsPause = useScheduledAgentsPause()
   const scheduledPausedAll = scheduledAgentsEnabled ? scheduledAgentsPause : null
-  // None runs though none is paused: the hand-over's records could not be read.
   // Run now from a schedule's menu: the run is a chat of its own, started in
   // the background as every run is, and it runs whether or not the schedule is
   // paused — it was asked for.
