@@ -1140,7 +1140,9 @@ each is reached only from the desktop that holds it.
   an edit, a restart, a model change) is sent from it, until the live
   conversation has replaced the copy whole. At most 256 chats and 32 MB are
   kept across every machine, none older than 30 days. Forgetting or unpairing
-  a machine drops its chats' copies with its last-known list, and a chat that
+  a machine drops its chats' copies with its last-known list, and with them
+  what the window remembers of its chats: their drafts, pending sends and how
+  each conversation was left. A chat that
   is neither in the machine's chat list nor among its workspaces (a settled
   chat, a deleted one) loses its copy when the live list arrives; neither
   comes back from a late save in any window. This computer's own chats are
