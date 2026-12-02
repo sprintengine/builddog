@@ -72,7 +72,6 @@ import type { StudioChatStores } from '../../server/chat-stores/chat-stores-doma
 import type { StudioAgentSkills } from '../../server/core/studio-agent-skills'
 import type { StudioUpdates } from '../../server/update/studio-updates'
 import type { SignIns } from '../../server/machine/machine-sign-in'
-import type { EnvironmentAdoption } from '../../server/environment/environment-adoption'
 import type { StudioModules } from '../../server/rpc/studio-modules'
 import type { ExtensionEvents } from '../../server/extensions/events/extension-events'
 import type {
@@ -247,8 +246,6 @@ export type StudioRpcServiceOptions = {
   readiness?: () => Promise<StudioEnvironmentReadiness>
   /** A CLI's login on this machine with no terminal (`provider-sign-in-flow`): a server a desktop reaches over its front door. */
   signIns?: () => Promise<SignIns>
-  /** Records the desktop that holds this Studio hands over (`environment-adopt`): a server a desktop reaches over its front door. */
-  adoption?: EnvironmentAdoption
   /** What a WSL distribution does for the desktop's terminals (`environment-terminal-host`). */
   terminalHost?: Pick<DistributionTerminalHost, 'launchFiles' | 'processes' | 'pluginCopy'>
   /** What a WSL distribution does on its machine for the desktop (`environment-machine`). */
@@ -537,7 +534,6 @@ export function createStudioRpcService(options: StudioRpcServiceOptions): Studio
       ...(options.discovery ? { discovery: options.discovery } : {}),
       ...(options.readiness ? { readiness: options.readiness } : {}),
       ...(options.signIns ? { signIns: options.signIns } : {}),
-      ...(options.adoption ? { adoption: options.adoption } : {}),
       ...(options.work ? { work: options.work } : {}),
       ...(options.launchTokens ? { launchTokens: options.launchTokens } : {}),
       ...(options.terminalHost ? { terminalHost: options.terminalHost } : {}),

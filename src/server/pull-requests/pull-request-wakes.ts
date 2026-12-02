@@ -56,8 +56,8 @@ export type PullRequestWakesDeps = {
   onConversationEvent(listener: (event: ConversationEvent) => void): () => void
   /**
    * The chat as its record says: null once deleted; `settled` once the person
-   * put it away; `pending` while it runs here before its record has reached
-   * this Studio (a hand-over not delivered yet), so its news waits for it.
+   * put it away; `pending` while it runs here before its record is there,
+   * so its news waits for it.
    */
   chat(key: PullRequestConversationKey): { settled: boolean } | 'pending' | null
   /** Send a turn through the chat's normal send path, marked as Studio's. */

@@ -51,9 +51,6 @@ function blank(): Api {
     launchSettingsUpdate: async () => {
       throw new Error('No launch settings here.')
     },
-    launchSettingsMigrate: async () => {
-      throw new Error('No launch settings here.')
-    },
     onLaunchSettingsChanged: () => () => undefined,
     generateChatTitle: async () => ({
       ok: false,

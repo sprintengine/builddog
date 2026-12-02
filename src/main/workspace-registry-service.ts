@@ -21,20 +21,14 @@
 import { randomUUID } from 'crypto'
 import {
   addWorkspaceRegistryTombstone,
-  classifyPersistedWorkspaceState,
   emptyWorkspaceRegistryFieldStamps,
   emptyWorkspaceRegistryFile,
-  isDangerousEmptyClassification,
   isWorkspaceTombstoned,
   normalizeWorkspaceForRegistry,
-  parseWorkspaceRegistryFile,
-  parseWorkspaceRegistryRecord,
-  seedWorkspaceVisitClocks,
   shouldApplyFieldEdit,
   stampWorkspaceVisitClockAtBirth,
   toWorkspaceRegistryRecord,
   WORKSPACE_REGISTRY_SCHEMA_VERSION,
-  type PersistedStateClassification,
   type WorkspaceRegistryActor,
   type WorkspaceRegistryFieldStamps,
   type WorkspaceRegistryFile,
@@ -51,17 +45,12 @@ import {
   viewOfRecord,
   type ChatView,
   type ChatViewAddressing,
-  type ChatViewKey,
 } from '../shared/chat-views'
 import { resolveHeadlessLayoutTemplate } from '../shared/layouts/templates'
 import { isDefaultWorkspaceName } from '../shared/workspace-title'
 import { isRetiredWorkspaceMode } from '../shared/workspace-mode'
 import {
   applyWorkspaceSyncEvent,
-  duplicatePlaceOf,
-  keepsAddressOver,
-  normalizeWindowChats,
-  type DuplicatePlace,
   type WorkspaceSyncCommand,
   type WorkspaceSyncEvent,
   type WorkspaceSyncState,
@@ -73,7 +62,6 @@ import type {
   WorkspaceId,
   WorkspaceMode,
   WorkspaceWindowId,
-  WorkspaceWindowState,
   WorkspaceWorktree,
 } from '../shared/workspace'
 import { hostIdToRecord, type ExecutionHostId } from '../shared/execution-host'
@@ -155,32 +143,9 @@ export type WorkspaceCreateResult = {
   folderPath: string | null
 }
 
-export type WorkspaceRegistryHydrateResult = {
-  changed: boolean
-  reason: 'seeded' | 'already_present' | 'refused_dangerous_empty' | 'seeded_empty_intent'
-  classification: PersistedStateClassification
-  seededWorkspaceCount: number
-  droppedRecordIds: string[]
-}
-
 export type WorkspaceRegistryPrecheck = { ok: true } | { ok: false; reason: string; message: string }
 
 export type WorkspaceRegistryService = ReturnType<typeof createWorkspaceRegistryService>
-
-/**
- * The renderer's post-migrate-ladder localStorage payload, offered once on the
- * first boot after this landed. Main must never be handed a pre-ladder shape —
- * the ladder lives in the renderer and would not be re-run against main's file.
- */
-export type WorkspaceRegistryHydratePayload = {
-  workspaces?: unknown
-  activeWorkspaceId?: unknown
-  workspaceWindows?: unknown
-  primaryWorkspaceWindowId?: unknown
-  workspaceRegistryEmptyState?: unknown
-  /** The raw localStorage string, so main classifies with the same guard the renderer uses. */
-  rawLocalStorage?: string | null
-}
 
 export function createWorkspaceRegistryService(options: WorkspaceRegistryServiceOptions) {
   const now = options.now ?? Date.now
@@ -189,31 +154,18 @@ export function createWorkspaceRegistryService(options: WorkspaceRegistryService
 
   const loaded = options.store.read()
   let file: WorkspaceRegistryFile = loaded.status === 'loaded' ? loaded.file : emptyWorkspaceRegistryFile(now())
-  // True when nothing authoritative has ever been written: hydration may seed.
-  // A registry that loaded from disk is authoritative from then on and hydrate
-  // is a no-op, whatever a window offers.
-  let seeded = loaded.status === 'loaded' && file.revision > 0
+  // Whether the registry is every record there is: not while one that did not
+  // read stands in its place, until the next write replaces it whole.
+  let recordsKnown = loaded.status !== 'unreadable'
   if (loaded.status === 'unreadable') {
     options.logDiagnostic?.({
       level: 'warning',
       title: 'Workspace registry unreadable',
       message:
-        'The workspace registry could not be read. Workspaces are not lost: the app will re-seed from the ' +
-        'window registry on the next boot, and the legacy registry key is left untouched.',
+        'The workspace registry could not be read, so the chat list starts empty. The damaged rows are left ' +
+        'as they were until the next change writes the registry again.',
       details: loaded.details,
     })
-  }
-
-  // The first load under a build that keeps the visit clock counts every chat
-  // already here as seen (`seedWorkspaceVisitClocks`), and writes that down so
-  // it happens once. Seeded on copies: the store compares a write with the
-  // file it read, and records changed in place would read as unchanged.
-  if (loaded.status === 'loaded') {
-    const workspaces = file.workspaces.map((record) => ({ ...record }))
-    if (seedWorkspaceVisitClocks(workspaces, now()) > 0) {
-      file = { ...file, workspaces }
-      options.store.write(persistableFile(file))
-    }
   }
 
   let state: WorkspaceSyncState = fileToState(file)
@@ -298,16 +250,14 @@ export function createWorkspaceRegistryService(options: WorkspaceRegistryService
       workspaceWindows: state.workspaceWindows,
       primaryWorkspaceWindowId: state.primaryWorkspaceWindowId,
       activeChat: state.activeChat,
-      // An empty registry is only ever intentional when the last removal said
-      // so; anything else that empties it is a fault and must not be recorded
-      // as intent (see the hydrate guard).
+      // An empty registry says so: the last removal emptied it.
       registryEmptyState:
         state.workspaces.length === 0
           ? (file.registryEmptyState ?? { reason: 'user_removed_all', updatedAt: new Date(at).toISOString() })
           : null,
       tombstones,
     }
-    seeded = true
+    recordsKnown = true
     options.store.write(persistableFile(file))
     for (const listener of listeners) listener(state)
   }
@@ -538,244 +488,9 @@ export function createWorkspaceRegistryService(options: WorkspaceRegistryService
     return state.primaryWorkspaceWindowId
   }
 
-  // -------------------------------------------------------------------------
-  // Hydration from the renderer's localStorage (one time, first boot)
-  // -------------------------------------------------------------------------
-
-  /**
-   * Seed the registry from a window's post-migrate-ladder localStorage state.
-   * Precedent: `hydrateAutomationMode` and the launch-settings mirror's
-   * `hydrate` — seed only when no record exists, actor `system`, and a no-op
-   * once main has written anything, so a second window racing the first is a
-   * no-op rather than a merge.
-   *
-   * Refusal is loud and recoverable. An empty payload without an explicit
-   * intent record is a FAULT, not an intent: the app has already been bitten by
-   * an empty snapshot overwriting a real profile, which is why the renderer's
-   * wipe guard exists, and this is the same guard on main's side of the move.
-   * The legacy key is left untouched, so a refusal costs one boot and retries.
-   */
-  function hydrate(payload: WorkspaceRegistryHydratePayload): WorkspaceRegistryHydrateResult {
-    const classification = classifyPersistedWorkspaceState({
-      rawLocalStorage: payload.rawLocalStorage ?? null,
-    })
-    if (seeded) {
-      return {
-        changed: false,
-        reason: 'already_present',
-        classification,
-        seededWorkspaceCount: 0,
-        droppedRecordIds: [],
-      }
-    }
-
-    const rawWorkspaces = Array.isArray(payload.workspaces) ? payload.workspaces : []
-    const emptyIntent = isEmptyIntentRecord(payload.workspaceRegistryEmptyState)
-
-    if (rawWorkspaces.length === 0) {
-      if (emptyIntent) {
-        file = {
-          ...emptyWorkspaceRegistryFile(now()),
-          revision: 1,
-          registryEmptyState: { reason: 'user_removed_all', updatedAt: new Date(now()).toISOString() },
-        }
-        state = fileToState(file)
-        seeded = true
-        options.store.write(persistableFile(file))
-        for (const listener of listeners) listener(state)
-        return {
-          changed: true,
-          reason: 'seeded_empty_intent',
-          classification,
-          seededWorkspaceCount: 0,
-          droppedRecordIds: [],
-        }
-      }
-      options.logDiagnostic?.({
-        level: 'warning',
-        title: 'Workspace registry not seeded',
-        message:
-          'A window offered an empty workspace list with no record of the user removing everything, so the ' +
-          'registry was left unseeded rather than written empty. Your workspaces are still in the previous ' +
-          'store and seeding retries on the next launch.',
-        details: `classification=${classification} dangerous=${isDangerousEmptyClassification(classification)}`,
-      })
-      return {
-        changed: false,
-        reason: 'refused_dangerous_empty',
-        classification,
-        seededWorkspaceCount: 0,
-        droppedRecordIds: [],
-      }
-    }
-
-    const records: WorkspaceRegistryRecord[] = []
-    /** Each kept record's body as offered, arrangement and all. */
-    const arranged: Record<string, unknown>[] = []
-    const droppedRecordIds: string[] = []
-    for (const [index, candidate] of rawWorkspaces.entries()) {
-      // The renderer's ladder already filtered retired modes; this is the same
-      // filter on main's side, silent because such a row is not a fault.
-      if (isRecordValue(candidate) && isRetiredWorkspaceMode(candidate.mode)) continue
-      const parsed = parseWorkspaceRegistryRecord(candidate)
-      if ('reason' in parsed) {
-        const id = isRecordValue(candidate) && typeof candidate.id === 'string' ? candidate.id : `#${index}`
-        droppedRecordIds.push(id)
-        options.logDiagnostic?.({
-          level: 'warning',
-          title: 'Workspace dropped during registry migration',
-          message: `Workspace "${id}" could not be migrated and was skipped; the remaining workspaces migrated normally.`,
-          details: `failing_field=${parsed.reason}`,
-        })
-        continue
-      }
-      const createdAt = typeof parsed.record.createdAt === 'number' ? parsed.record.createdAt : now()
-      records.push(toWorkspaceRegistryRecord(parsed.record, 1, stampsForCreate(createdAt)))
-      arranged.push(candidate as Record<string, unknown>)
-    }
-    if (records.length === 0) {
-      options.logDiagnostic?.({
-        level: 'warning',
-        title: 'Workspace registry not seeded',
-        message:
-          'Every workspace in the offered registry failed validation, so nothing was seeded rather than ' +
-          'writing an empty registry. The previous store is untouched and seeding retries on the next launch.',
-        details: `classification=${classification} dropped=${droppedRecordIds.length}`,
-      })
-      return {
-        changed: false,
-        reason: 'refused_dangerous_empty',
-        classification,
-        seededWorkspaceCount: 0,
-        droppedRecordIds,
-      }
-    }
-
-    const at = now()
-    // The frozen legacy key holds records with their arrangement and windows
-    // listing record ids: each record's arrangement becomes its chat's view,
-    // and each window lists those views' keys, in its order. Two records of
-    // one chat make one view, in one window: the record design section 2.5's
-    // rule ranks first (`keepsAddressOver`, as placing views does) gives it
-    // its arrangement and its place, and the other's entry goes.
-    const legacyWindows = (Array.isArray(payload.workspaceWindows) ? payload.workspaceWindows : []).filter(
-      isRecordValue,
-    )
-    const primaryWorkspaceWindowId =
-      typeof payload.primaryWorkspaceWindowId === 'string' && payload.primaryWorkspaceWindowId
-        ? payload.primaryWorkspaceWindowId
-        : 'primary'
-    const byRecordId = {
-      primaryWorkspaceWindowId,
-      workspaceWindows: legacyWindows.map((windowState) => ({
-        id: typeof windowState.id === 'string' ? windowState.id : '',
-        chats: Array.isArray(windowState.workspaceIds)
-          ? windowState.workspaceIds.filter((id): id is string => typeof id === 'string')
-          : [],
-        activeChat: typeof windowState.activeWorkspaceId === 'string' ? windowState.activeWorkspaceId : null,
-        lastFocusedAt: typeof windowState.lastFocusedAt === 'number' ? windowState.lastFocusedAt : 0,
-      })) as unknown as WorkspaceWindowState[],
-    }
-    const views: ChatView[] = []
-    const keyOfRecord = new Map<string, ChatViewKey>()
-    const keptRecord = new Map<ChatViewKey, { id: string; place: DuplicatePlace }>()
-    for (const [index, record] of records.entries()) {
-      const { arrangement } = splitRecordArrangement(arranged[index]!)
-      if (!arrangement.layoutModel) continue
-      const view = viewOfRecord(
-        record,
-        { ...arrangement, layoutModel: arrangement.layoutModel },
-        record.createdAt || at,
-        options.addressing,
-      )
-      keyOfRecord.set(record.id, view.key)
-      const place = duplicatePlaceOf(byRecordId, record.id, index)
-      const there = keptRecord.get(view.key)
-      if (!there) {
-        keptRecord.set(view.key, { id: record.id, place })
-        views.push(view)
-      } else if (keepsAddressOver(place, there.place)) {
-        keptRecord.set(view.key, { id: record.id, place })
-        views[views.findIndex((candidate) => candidate.key === view.key)] = view
-      }
-    }
-    // A record's entry stands for its view only when it is the record kept for it.
-    const keyOf = (id: unknown) => {
-      if (typeof id !== 'string') return null
-      const key = keyOfRecord.get(id)
-      return key !== undefined && keptRecord.get(key)?.id === id ? key : null
-    }
-    const windows = legacyWindows.map(({ workspaceIds, activeWorkspaceId, ...rest }) => {
-      const chats = (Array.isArray(workspaceIds) ? workspaceIds : []).map(keyOf).filter((key) => key !== null)
-      // An active record whose view another window keeps: this window takes
-      // the kept view when it holds it, else its first chat.
-      const wanted = typeof activeWorkspaceId === 'string' ? keyOfRecord.get(activeWorkspaceId) : undefined
-      return { ...rest, chats, activeChat: wanted && chats.includes(wanted) ? wanted : (chats[0] ?? null) }
-    })
-    const seedFile = {
-      schemaVersion: WORKSPACE_REGISTRY_SCHEMA_VERSION,
-      revision: 1,
-      changedAt: at,
-      lastWrite: { actor: 'system', at: new Date(at).toISOString() },
-      workspaces: records,
-      chatViews: views,
-      workspaceWindows: windows,
-      primaryWorkspaceWindowId,
-      activeChat:
-        typeof payload.activeWorkspaceId === 'string' ? (keyOfRecord.get(payload.activeWorkspaceId) ?? null) : null,
-      registryEmptyState: null,
-      tombstones: [],
-    }
-    // Round-trip the seed through the same parser a loaded file goes through,
-    // so a window's routing block gets exactly the validation main's own file
-    // gets. Without it a malformed `workspaceWindows` entry from an old profile
-    // would be seeded verbatim and break routing on the very first boot.
-    const reread = parseWorkspaceRegistryFile(JSON.parse(JSON.stringify(seedFile)))
-    if (!reread)
-      return {
-        changed: false,
-        reason: 'refused_dangerous_empty',
-        classification,
-        seededWorkspaceCount: 0,
-        droppedRecordIds,
-      }
-    file = reread.file
-    // Written as every change leaves it: each view in one window, a view in
-    // none in the primary, an active chat a window holds.
-    const seededWindows = {
-      chatViews: file.chatViews,
-      workspaceWindows: file.workspaceWindows,
-      primaryWorkspaceWindowId: file.primaryWorkspaceWindowId,
-    }
-    const primaryWindow = normalizeWindowChats(seededWindows, at)
-    file = {
-      ...file,
-      workspaceWindows: seededWindows.workspaceWindows,
-      activeChat:
-        file.activeChat &&
-        seededWindows.workspaceWindows.some((windowState) => windowState.chats.includes(file.activeChat!))
-          ? file.activeChat
-          : primaryWindow.activeChat,
-    }
-    // A window's own registry is chats from before this build: seen, as a
-    // loaded file's are.
-    seedWorkspaceVisitClocks(file.workspaces, at)
-    state = fileToState(file)
-    seeded = true
-    options.store.write(persistableFile(file))
-    for (const listener of listeners) listener(state)
-    return {
-      changed: true,
-      reason: 'seeded',
-      classification,
-      seededWorkspaceCount: records.length,
-      droppedRecordIds,
-    }
-  }
-
-  /** True while the registry has never been written — the window offers to hydrate. */
-  function needsHydration(): boolean {
-    return !seeded
+  /** Whether the registry is every record there is: false while one that did not read stands in its place. */
+  function knowsEveryRecord(): boolean {
+    return recordsKnown
   }
 
   function subscribe(listener: (state: WorkspaceSyncState) => void): () => void {
@@ -803,8 +518,7 @@ export function createWorkspaceRegistryService(options: WorkspaceRegistryService
     precheckWorkspaceMode,
     prepareCreate,
     adoptRecord,
-    hydrate,
-    needsHydration,
+    knowsEveryRecord,
     subscribe,
     flush: () => options.store.flush(),
     /** Settles once every change accepted so far is on disk (`WorkspaceRegistryStore.whenWritten`). */
@@ -953,12 +667,4 @@ function defaultWorkspaceName(templateName: string, ordinal: number): string {
 function normalizeOptionalString(value: string | null | undefined): string | null {
   const trimmed = typeof value === 'string' ? value.trim() : ''
   return trimmed.length > 0 ? trimmed : null
-}
-
-function isRecordValue(value: unknown): value is Record<string, unknown> {
-  return Boolean(value) && typeof value === 'object' && !Array.isArray(value)
-}
-
-function isEmptyIntentRecord(value: unknown): boolean {
-  return isRecordValue(value) && value.reason === 'user_removed_all'
 }

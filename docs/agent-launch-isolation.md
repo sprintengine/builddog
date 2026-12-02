@@ -253,9 +253,7 @@ removed when the session ends.
 The app's own features keep their state out of the checkout: the backlog's
 config and link cache, browser captures and recordings, conversation records
 and module storage live in the project's store in the person's home,
-`~/.sprintengine/workspaces/<project>/` (`src/main/workspace-store.ts`), and
-an older build's `.sprintengine/` is moved there once
-(`src/main/workspace-store-migration.ts`). None of it is read by an agent
+`~/.sprintengine/workspaces/<project>/` (`src/main/workspace-store.ts`). None of it is read by an agent
 CLI's configuration loader, so none of it carries the app's behaviour into a
 plain-terminal session.
 

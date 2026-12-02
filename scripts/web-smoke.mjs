@@ -70,6 +70,9 @@ cpSync(webBundle, webRoot, { recursive: true })
 // that appears without one is a regression in what the boot reaches for.
 const KNOWN_BOOT_REFUSALS = new Set([
   'studio-server:status',
+  // Where the desktop's shell set an older data folder aside: a tab has no
+  // shell, and the window reads the refusal as nothing set aside.
+  'studio-server:data-folder-set-aside',
   'update:get-state',
   'git:get-repository-identity',
   'pullRequest:listForWorkspaces',

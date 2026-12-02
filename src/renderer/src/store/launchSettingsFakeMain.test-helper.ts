@@ -20,7 +20,7 @@ import { agentSettingsDouble } from '../studio/agentSettings.double'
 
 export type FakeLaunchSettingsMain = {
   api: LaunchSettingsApi
-  calls: { get: number; update: AgentLaunchSettingsPatch[]; migrate: AgentLaunchSettings[] }
+  calls: { get: number; update: AgentLaunchSettingsPatch[] }
   record: () => AgentLaunchSettingsRecord | null
   /** A write another window (or main itself) makes: committed and broadcast. */
   externalUpdate: (patch: AgentLaunchSettingsPatch) => AgentLaunchSettingsRecord
@@ -38,7 +38,7 @@ export function createFakeLaunchSettingsMain(initial: AgentLaunchSettings | null
   let writable = true
   let durableRevision = 0
   const listeners = new Set<(record: AgentLaunchSettingsRecord) => void>()
-  const calls: FakeLaunchSettingsMain['calls'] = { get: 0, update: [], migrate: [] }
+  const calls: FakeLaunchSettingsMain['calls'] = { get: 0, update: [] }
 
   function commit(settings: AgentLaunchSettings): AgentLaunchSettingsRecord {
     record = {
@@ -85,12 +85,6 @@ export function createFakeLaunchSettingsMain(initial: AgentLaunchSettings | null
         throw new Error('ipc lost')
       }
       return structuredClone(update(structuredClone(patch)))
-    },
-    launchSettingsMigrate: async (settings) => {
-      calls.migrate.push(structuredClone(settings))
-      if (record) return structuredClone({ ok: true as const, record, changed: false, persisted: persisted(record) })
-      const committed = commit(normalizeAgentLaunchSettings(settings))
-      return structuredClone({ ok: true as const, record: committed, changed: true, persisted: persisted(committed) })
     },
     onLaunchSettingsChanged: (cb) => {
       listeners.add(cb)

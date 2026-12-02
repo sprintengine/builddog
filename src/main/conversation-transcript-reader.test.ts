@@ -1,8 +1,9 @@
-import { appendFile, mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, realpath, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { testChatDatabase } from '../../tests/studio-database'
+import { seedChatLog } from '../../tests/chat-log-seed'
 import { createChatLogs } from '../server/db/chat-logs'
 import { ConversationTranscriptReader, type ConversationTranscriptLimits } from './conversation-transcript-reader'
 import type { ConversationEvent, ConversationPage } from '../shared/conversation-runtime'
@@ -65,8 +66,8 @@ function countParses() {
 
 const seqs = (events: ConversationEvent[]) => events.map((event) => event.seq)
 
-test('a transcript from before the database is imported once, then paged from the database alone', async () => {
-  await writeFile(path, turns(1, 30))
+test('a log is paged from the database, and a client carries on from its cursor', async () => {
+  await seedChatLog(path, root, turns(1, 30))
   const reader = readerOf()
   const snapshot = await reader.sync(root, path, { turnLimit: 10 })
   if (snapshot.kind !== 'snapshot') throw new Error('expected a snapshot')
@@ -76,58 +77,15 @@ test('a transcript from before the database is imported once, then paged from th
   const earlier = await reader.before(root, path, snapshot.page.beforeCursor!, 10)
   expect(seqs(earlier.events)).toEqual(Array.from({ length: 40 }, (_, index) => 41 + index))
 
-  // The file is never read again: what a build before the database appends to it is not this log.
-  await appendFile(path, turn(121))
-  const again = await reader.sync(root, path, { turnLimit: 10 })
-  expect(again).toEqual(snapshot)
-  // A client's cursor from before the upgrade carries over: same generation, its next events.
+  // A client's cursor carries on: same generation, its next events.
   const caught = await reader.sync(root, path, { afterSeq: 116, generation: snapshot.generation })
   expect(caught.kind).toBe('events')
   expect(caught.kind === 'events' && seqs(caught.events)).toEqual([117, 118, 119, 120])
 })
 
-test('a transcript from before sequence numbers is numbered by position, a merged run split into its deltas', async () => {
-  const unnumbered = (type: ConversationEvent['type'], payload: Record<string, unknown>, id: string) =>
-    JSON.stringify({ id, sessionId: 's', workspaceId: 'w', agentId: 'a', createdAt: 1, type, payload }) + '\n'
-  const run =
-    JSON.stringify({
-      id: 'd1',
-      sessionId: 's',
-      workspaceId: 'w',
-      agentId: 'a',
-      createdAt: 1,
-      type: 'content_delta',
-      payload: { turnId: 't', text: 'abcd' },
-      parts: [
-        ['d1', 1, 2],
-        ['d2', 2, 2],
-      ],
-    }) + '\n'
-  await writeFile(
-    path,
-    unnumbered('user_message', { turnId: 't', text: 'hi' }, 'u') +
-      run +
-      unnumbered('turn_completed', { turnId: 't' }, 'c'),
-  )
-  const events = await readerOf().tail(root, path)
-  expect(events.map((event) => [event.id, event.seq])).toEqual([
-    ['u', 1],
-    ['d1', 2],
-    ['d2', 3],
-    ['c', 4],
-  ])
-  expect(events.map((event) => event.payload?.text)).toEqual(['hi', 'ab', 'cd', undefined])
-})
-
-test('a torn last line and a damaged one are skipped by the import, and the rest is the log', async () => {
-  const torn = record(9, 'user_message', { turnId: 'turn-9', text: 'question 9' })
-  await writeFile(path, turn(1) + '{"broken\n' + turn(5) + torn.slice(0, 20))
-  expect(seqs(await readerOf().tail(root, path))).toEqual([1, 2, 3, 4, 5, 6, 7, 8])
-})
-
 test('what a reader is handed is its own: changing it does not change the next read', async () => {
   const reader = readerOf()
-  await writeFile(path, turns(1, 2))
+  await seedChatLog(path, root, turns(1, 2))
   const first = await reader.tail(root, path)
   first[0].type = 'turn_failed'
   const found = await reader.findLast(root, path, (event) => event.seq === 2)
@@ -148,7 +106,7 @@ test('paging back from where a wire cut each page seeks near the cursor, so ever
     for (let step = 0; step < 20; step++)
       lines.push(record(++seq, 'tool_output', { turnId: `t${turn}`, toolUseId: `u${seq}`, preview: 'o'.repeat(700) }))
   }
-  await writeFile(path, lines.join(''))
+  await seedChatLog(path, root, lines.join(''))
   const reader = readerOf({ pageBytes: 64 * 1024 })
   // As the wire sends each page: the newest 16 KiB of it, from a turn's start.
   const cut = (page: ConversationPage) => boundConversationPage(page, 16 * 1024).page
@@ -188,7 +146,11 @@ test('an event is read back whole by the sequence and id it was sent under, a me
         ['delta-4', 4, 5, 4],
       ],
     }) + '\n'
-  await writeFile(path, record(1, 'user_message', { turnId: 't', text: 'go' }) + run + record(5, 'turn_completed'))
+  await seedChatLog(
+    path,
+    root,
+    record(1, 'user_message', { turnId: 't', text: 'go' }) + run + record(5, 'turn_completed'),
+  )
   const reader = readerOf()
   const read = (seq: number, id: string) => reader.eventAt(root, path, seq, id)
   // As a snapshot gave it out: the whole run, numbered with its last delta.

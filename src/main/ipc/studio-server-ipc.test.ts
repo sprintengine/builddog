@@ -59,6 +59,7 @@ test('a server that cannot start is said stopped, with its reason, and every win
     supervisor: fake.supervisor as never,
     openLog: async () => true,
     publish: (status) => published.push(status),
+    takeDataFolderSetAside: () => null,
   })
   assert.equal(((await ipc.invoke('studio-server:status')) as StudioServerStatus).phase, 'starting')
   fake.move({
@@ -83,6 +84,26 @@ test('a server that cannot start is said stopped, with its reason, and every win
   assert.deepEqual(fake.calls, ['retry'])
 })
 
+test('where an older data folder was set aside is told to the first window that asks, once', async () => {
+  const ipc = fakeIpc()
+  let setAside: string | null = '/Users/dev/Library/Application Support/BuildDog-set-aside-2026-12-02'
+  registerStudioServerIpc(ipc.ipcMain, {
+    supervisor: fakeSupervisor({ kind: 'idle' }).supervisor as never,
+    openLog: async () => true,
+    publish: () => undefined,
+    takeDataFolderSetAside: () => {
+      const path = setAside
+      setAside = null
+      return path
+    },
+  })
+  assert.equal(
+    await ipc.invoke('studio-server:data-folder-set-aside'),
+    '/Users/dev/Library/Application Support/BuildDog-set-aside-2026-12-02',
+  )
+  assert.equal(await ipc.invoke('studio-server:data-folder-set-aside'), null)
+})
+
 test('only the one mode’s channels are served', () => {
   const ipc = fakeIpc()
   const channels: string[] = []
@@ -90,9 +111,11 @@ test('only the one mode’s channels are served', () => {
     supervisor: fakeSupervisor({ kind: 'idle' }).supervisor as never,
     openLog: async () => true,
     publish: () => undefined,
+    takeDataFolderSetAside: () => null,
   })
   void ipc
   assert.deepEqual(channels.sort(), [
+    'studio-server:data-folder-set-aside',
     'studio-server:info',
     'studio-server:open-log',
     'studio-server:restart',

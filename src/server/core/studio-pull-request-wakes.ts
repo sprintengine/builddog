@@ -13,10 +13,9 @@ import type { PullRequestDomainOptions } from '../pull-requests/pull-request-dom
 // A chat is its agent in its workspace's record, and its wake goes to the
 // folder the record names. Every Studio holds a record of every chat it runs:
 // an SSH machine's and a WSL distribution's too, since their chats live there
-// (design-environments). The one gap is a chat whose record the desktop has
-// not handed over yet: while it runs here, its news waits for the record,
-// which comes with the desktop's next connection. A workspace the registry
-// removed is gone, whatever the runtime still holds.
+// (design-environments). The one gap is a chat this server runs before its
+// record is there (the records still loading): its news waits for the record.
+// A workspace the registry removed is gone, whatever the runtime still holds.
 
 /** The client a wake is sent as, for the runtime's command receipts. */
 export const STUDIO_PULL_REQUEST_WATCH_CLIENT_ID = 'studio-pull-request-watch'

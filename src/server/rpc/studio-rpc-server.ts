@@ -54,7 +54,6 @@ import {
   STUDIO_ENVIRONMENT_LAUNCH_TOKENS_CAPABILITY,
   STUDIO_ENVIRONMENT_TERMINAL_HOST_CAPABILITY,
   STUDIO_ENVIRONMENT_MACHINE_CAPABILITY,
-  STUDIO_ENVIRONMENT_ADOPT_CAPABILITY,
   STUDIO_PROVIDER_SIGN_IN_FLOW_CAPABILITY,
   STUDIO_CHAT_STORES_CAPABILITY,
   STUDIO_BACKLOG_CAPABILITY,
@@ -88,7 +87,6 @@ import type { StudioWebTabDomain } from './studio-web-tab'
 import type { StudioTerminalAgents } from '../terminals/terminal-agents'
 import type { StudioTailnetDomain } from './studio-tailnet'
 import type { SignIns } from '../machine/machine-sign-in'
-import type { EnvironmentAdoption } from '../environment/environment-adoption'
 import { readDriveMountRoot } from '../wsl/drive-mount-root'
 import type { StudioGit } from '../git/studio-git-types'
 import type { StudioWorktrees } from '../worktrees/studio-worktrees-types'
@@ -252,8 +250,6 @@ export type StudioRpcServerOptions = {
   readiness?: () => Promise<StudioEnvironmentReadiness>
   /** A ticket for one connection of a window of the desktop that holds this Studio. Advertised as `window-tickets` only when given. */
   environmentAccess?: StudioEnvironmentAccess
-  /** Records the desktop that holds this Studio hands over. Advertised as `environment-adopt` only when given. */
-  adoption?: EnvironmentAdoption
   work?: () => StudioEnvironmentWork
   /** What a WSL distribution does for the desktop's terminals. Advertised as `environment-terminal-host` only when given. */
   terminalHost?: Pick<DistributionTerminalHost, 'launchFiles' | 'processes' | 'pluginCopy'>
@@ -349,7 +345,6 @@ export function createStudioRpcServer(options: StudioRpcServerOptions): StudioRp
           options.modules !== undefined) &&
         (capability !== STUDIO_ENVIRONMENT_READINESS_CAPABILITY || options.readiness !== undefined) &&
         (capability !== STUDIO_WINDOW_TICKETS_CAPABILITY || options.environmentAccess !== undefined) &&
-        (capability !== STUDIO_ENVIRONMENT_ADOPT_CAPABILITY || options.adoption !== undefined) &&
         (capability !== STUDIO_ENVIRONMENT_WORK_CAPABILITY || options.work !== undefined) &&
         (capability !== STUDIO_ENVIRONMENT_LAUNCH_TOKENS_CAPABILITY || options.launchTokens !== undefined) &&
         (capability !== STUDIO_ENVIRONMENT_TERMINAL_HOST_CAPABILITY || options.terminalHost !== undefined) &&
@@ -421,7 +416,6 @@ export function createStudioRpcServer(options: StudioRpcServerOptions): StudioRp
     ...(options.discovery ? { discovery: options.discovery } : {}),
     ...(options.readiness ? { readiness: options.readiness } : {}),
     ...(options.environmentAccess ? { environmentAccess: options.environmentAccess } : {}),
-    ...(options.adoption ? { adoption: options.adoption } : {}),
     ...(options.work ? { work: options.work } : {}),
     ...(options.launchTokens ? { launchTokens: options.launchTokens } : {}),
     ...(options.terminalHost ? { terminalHost: options.terminalHost } : {}),

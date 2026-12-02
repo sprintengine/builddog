@@ -1426,9 +1426,12 @@ desktop that holds its connection. (A device route through the desktop,
 built on 2026-11-13, was removed on 2026-11-14.) A settled chat of the machine is deleted by the
 machine's own BuildDog (`settledChats.*` on the window's client of it), and a
 schedule handed over takes the pictures its prompt names. _Superseded (data
-format 10): the desktop keeps no copy of the machine's chats. The hand-over
-reads what it has yet to deliver from `converted_chats`; the window lists the
-machine's chats from the machine and holds each by its address._
+format 10): the desktop keeps no copy of the machine's chats; the window lists
+the machine's chats from the machine and holds each by its address. History
+(2026-12-02): the hand-over, `environment.adopt` and `converted_chats` were
+removed when an older data folder came to be set aside rather than carried
+forward (`docs/data-folder.md`); a schedule for the machine's folder is made
+on the machine._
 
 The jump-host and password variants of 9.3 ran against containers' sshd
 (`ssh-variants.docker.test.ts`): a machine reachable only through a bastion

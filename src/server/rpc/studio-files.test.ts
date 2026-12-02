@@ -44,11 +44,6 @@ function fixture() {
           : root.kind === 'store'
             ? projectStore
             : boards,
-    // As the Studio RPC maps it: `.sprintengine/<rest>` under the folder is `<rest>` in the store.
-    moved: (root, path) =>
-      root.kind === 'workspace' && path.startsWith('.sprintengine/')
-        ? { root: { kind: 'store', workspaceId: root.workspaceId }, path: path.slice('.sprintengine/'.length) }
-        : null,
     watchDebounceMs: 100,
   })
   return { files, workspace, boards, outside, projectStore }
@@ -267,22 +262,12 @@ test('a workspace on an SSH machine has no folder here; its board store under th
   assert.equal(listed.ok ? null : listed.code, 'not_found')
 })
 
-test('the project’s store is a root of its own, and a path an older Studio named in the folder is read from it', async () => {
-  const { files, workspace, projectStore } = fixture()
+test('the project’s store is a root of its own', async () => {
+  const { files, projectStore } = fixture()
   mkdirSync(join(projectStore, 'browser'), { recursive: true })
   writeFileSync(join(projectStore, 'browser', 'shot.txt'), 'in the store')
   const fromStore = await files.read({ kind: 'store', workspaceId: 'ws-1' }, 'browser/shot.txt')
   assert.equal(fromStore.ok ? fromStore.text : fromStore.code, 'in the store')
-  // An old client still asks the folder for `.sprintengine/…`, which the move emptied.
-  const moved = await files.read(ws, '.sprintengine/browser/shot.txt')
-  assert.equal(moved.ok ? moved.text : moved.code, 'in the store')
-  const listed = await files.list(ws, '.sprintengine/browser')
-  assert.deepEqual(listed.ok ? listed.entries : listed.code, [{ name: 'shot.txt', kind: 'file' }])
-  // A file still in the folder (one git tracks, which the move leaves) is read from there.
-  mkdirSync(join(workspace, '.sprintengine', 'browser'), { recursive: true })
-  writeFileSync(join(workspace, '.sprintengine', 'browser', 'shot.txt'), 'in the folder')
-  const kept = await files.read(ws, '.sprintengine/browser/shot.txt')
-  assert.equal(kept.ok ? kept.text : kept.code, 'in the folder')
   // The store root is in the protocol's vocabulary.
   assert.ok(parseStudioMethodParams('files.read', { root: { kind: 'store', workspaceId: 'ws-1' }, path: 'a' }).ok)
 })

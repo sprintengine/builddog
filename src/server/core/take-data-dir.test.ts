@@ -1,7 +1,16 @@
 import assert from 'node:assert/strict'
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { basename, join } from 'node:path'
 import { afterEach, test } from 'vitest'
 
 import type { DiagnosticLogInput } from '../../shared/ipc/diagnostics'
@@ -108,7 +117,7 @@ test('the desktop displaces a running server and waits for it to exit before it 
   })
   assert.ok(taken.lock?.isHeld())
   assert.match(logged[0]!.message, /pid 4242/)
-  assert.equal(formatAt, 4, 'the data is migrated only once the server has gone')
+  assert.equal(formatAt, 4, 'the data is read only once the server has gone')
   taken.lock?.release()
 })
 
@@ -204,7 +213,12 @@ test('a server refuses a held directory, an unusable one, and sealing into a des
 
   const desktop = dataDir()
   writeFileSync(join(desktop, 'Local State'), '{}')
-  assert.throws(() => takeDataDir(platformAt(desktop), 'server'), /keychain sealed/)
+  writeFileSync(join(desktop, 'format.json'), JSON.stringify({ format: 4 }))
+  writeFileSync(join(desktop, STUDIO_DATABASE_FILENAME), 'rows')
+  assert.throws(() => takeDataDir(platformAt(desktop), 'server', { log: () => undefined }), /keychain sealed/)
+  // A desktop's folder an older build wrote is set aside as the desktop would: Chromium's profile stays.
+  assert.ok(existsSync(join(desktop, 'Local State')))
+  assert.equal(existsSync(join(desktop, STUDIO_DATABASE_FILENAME)), false)
   assert.equal(existsSync(join(desktop, 'run', 'studio.lock')), false, 'the lock is let go on refusal')
   // With its secrets off, it may share the directory, and records nothing.
   const shared = takeDataDir(platformAt(desktop, false), 'server')
@@ -238,6 +252,29 @@ test('data newer than this build reads is refused to a server and to the desktop
   })
 })
 
+test("a server sets an older folder aside before it writes its cipher's record, keeping its lock, and builds a fresh database", async () => {
+  const dir = dataDir()
+  writeFileSync(join(dir, 'format.json'), JSON.stringify({ format: 5, writtenBy: '1.0.0' }))
+  writeFileSync(join(dir, DATA_DIR_RECORD_FILE), JSON.stringify({ secrets: 'desktop-keychain' }))
+  writeFileSync(join(dir, STUDIO_DATABASE_FILENAME), 'an older database')
+  const logged: DiagnosticLogInput[] = []
+  const taken = takeDataDir(platformAt(dir), 'server', { log: (entry) => logged.push(entry) })
+  assert.ok(taken.lock?.isHeld(), 'the lock in run/ stays where it is, held')
+  assert.deepEqual(
+    logged.map((entry) => entry.title),
+    ['Data folder set aside'],
+  )
+  assert.ok(existsSync(join(`${dir}-set-aside-${new Date().toISOString().slice(0, 10)}`, STUDIO_DATABASE_FILENAME)))
+  // The record that said the desktop sealed it went with the rest: this server seals the fresh one.
+  assert.deepEqual(JSON.parse(readFileSync(join(dir, DATA_DIR_RECORD_FILE), 'utf8')).secrets, 'server-key')
+  const database = openDataDirDatabase(dir, taken.lock)
+  assert.deepEqual(await database.all('SELECT id FROM chats'), [])
+  await database.close()
+  taken.lock?.release()
+  for (const name of readdirSync(join(dir, '..')))
+    if (name.startsWith(`${basename(dir)}-set-aside-`)) directories.push(join(dir, '..', name))
+})
+
 test("a database that cannot be opened stops a server's start in its own words and lets the lock go", () => {
   const dir = dataDir()
   const taken = takeDataDir(platformAt(dir), 'server')
@@ -264,6 +301,7 @@ test('a fresh data folder is taken and its id made; one whose id file does not r
   // never a run under an id the next run would not have.
   for (const role of ['desktop', 'server'] as const) {
     const dir = dataDir()
+    writeFileSync(join(dir, 'format.json'), JSON.stringify({ format: STUDIO_DATA_FORMAT }))
     mkdirSync(join(dir, STUDIO_ENVIRONMENT_FILENAME))
     assert.throws(
       () => takeDataDir(platformAt(dir, role === 'desktop'), role, { log: () => undefined }),

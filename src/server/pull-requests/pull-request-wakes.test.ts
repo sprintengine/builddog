@@ -287,7 +287,7 @@ test('news for a chat that runs here before its record has come waits for the re
   assert.deepEqual(sent, [])
   assert.deepEqual(gone, [], 'its watches are not stopped')
   assert.equal(untold.chats().length, 1, 'its news is kept')
-  // The hand-over delivered the record: the records moving looks at it again.
+  // The record is there now: the records moving looks at it again.
   setChat({ settled: false })
   wakes.lookAt(CHAT)
   await settle()

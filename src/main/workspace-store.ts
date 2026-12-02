@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import { existsSync, lstatSync, mkdirSync, readFileSync, realpathSync, renameSync, writeFileSync } from 'node:fs'
+import { lstatSync, mkdirSync, readFileSync, realpathSync, renameSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
 
@@ -7,7 +7,6 @@ import { distroOfUncPath, toWslPath, wslToWindowsPath } from '../shared/host-pat
 import { isMachinePath } from '../shared/machine-paths'
 import { slugify } from '../shared/paths'
 import { projectlessChatsRootOf } from '../shared/projectless-chats'
-import { SIDECAR_DIR_NAME } from '../shared/workspace-sidecar'
 import { repoRootFromWorktreePath } from '../shared/worktree-paths'
 
 // Where Studio keeps what it knows about a project: the chats' transcripts and
@@ -16,8 +15,7 @@ import { repoRootFromWorktreePath } from '../shared/worktree-paths'
 // the person's home, `~/.sprintengine/workspaces/<slug>-<hash>/`, and none of
 // it in the project's folder (owner ruling 2026-10-16): a folder Studio wrote
 // into was one the person had to teach git to ignore, and a clone without that
-// rule showed the app's state as changes. Older builds kept it in
-// `<project>/.sprintengine/`; workspace-store-migration.ts moves it out once.
+// rule showed the app's state as changes.
 //
 // One store per PROJECT, not per checkout: a chat in a pool or agent worktree
 // keeps its history in the project's store, so removing the worktree no
@@ -231,57 +229,9 @@ function noteAlias(store: string, project: string, alias: string): void {
   renameSync(temp, file)
 }
 
-type Migrator = (projectRoot: string) => Promise<unknown>
-
-let migrator: Migrator | null = null
-const migrations = new Map<string, Promise<void>>()
-
-/**
- * Installs what moves an older build's in-project state into a store. Main
- * and the Studio server install it at startup; a test that does not is never
- * surprised by a move it did not ask for.
- */
-export function setWorkspaceStoreMigrator(next: Migrator | null): void {
-  migrator = next
-}
-
-/**
- * Runs the one-time move for a project, unless one is already running for
- * its store, which gathers every checkout's folder the same way. The promise
- * never rejects: a move that fails leaves its sources where they were, to be
- * tried again next run.
- */
-export function migrateWorkspaceStoreInBackground(root: string): Promise<void> {
-  const run = migrator
-  if (!run) return Promise.resolve()
-  let target: Resolved
-  try {
-    target = resolveStore(root)
-  } catch {
-    return Promise.resolve()
-  }
-  const running = migrations.get(target.store)
-  if (running) return running
-  // Entered before the move starts, so the move's own first look at the
-  // store (which notes its checkouts there) finds it running, not a store
-  // with an older build's folder still to move.
-  let release!: () => void
-  const settled = new Promise<void>((resolve) => (release = resolve))
-  migrations.set(target.store, settled)
-  void Promise.resolve()
-    .then(() => run(target.project))
-    .catch(() => undefined)
-    .finally(() => {
-      if (migrations.get(target.store) === settled) migrations.delete(target.store)
-      release()
-    })
-  return settled
-}
-
 /**
  * Makes a workspace's store and returns its root. The first time a folder is
- * seen this run, the store's manifest notes it, and if the folder (or its
- * project) still has an older build's `.sprintengine/`, the move starts.
+ * seen this run, the store's manifest notes it.
  */
 export function ensureWorkspaceStore(root: string): string {
   const target = resolveStore(root)
@@ -294,27 +244,12 @@ export function ensureWorkspaceStore(root: string): string {
     // The manifest is for a person reading the folder; the store works without it.
   }
   ensured.add(seen)
-  if (migrator && (existsSync(join(root, SIDECAR_DIR_NAME)) || existsSync(join(target.project, SIDECAR_DIR_NAME)))) {
-    void migrateWorkspaceStoreInBackground(root)
-  }
   return target.store
 }
 
-/** Settles once no move into this store is running. */
-export function workspaceStoreSettled(store: string): Promise<void> {
-  return migrations.get(store) ?? Promise.resolve()
-}
-
-/**
- * The store, made, with any move into it finished: what a reader or writer
- * awaits before it touches a file there, so the first read after an upgrade
- * sees the history the move brings in rather than an empty folder, and the
- * first write never races the move for the same transcript.
- */
+/** The store, made: what a reader or writer awaits before it touches a file there. */
 export async function workspaceStoreReady(root: string): Promise<string> {
-  const store = storeRootContaining(root) ?? ensureWorkspaceStore(root)
-  await workspaceStoreSettled(store)
-  return store
+  return storeRootContaining(root) ?? ensureWorkspaceStore(root)
 }
 
 /** Makes `<store>/<segments…>` and returns it. */
@@ -327,8 +262,7 @@ export async function ensureWorkspaceStoreDir(root: string, ...segments: string[
 /**
  * `ensureWorkspaceStoreDir` for a caller that has to answer before it
  * returns: Electron takes a download's save path only inside its
- * `will-download` handler. A new file never races the move, so it does not
- * wait for one.
+ * `will-download` handler.
  */
 export function ensureWorkspaceStoreDirSync(root: string, ...segments: string[]): string {
   const dir = join(ensureWorkspaceStore(root), ...segments)
@@ -339,8 +273,7 @@ export function ensureWorkspaceStoreDirSync(root: string, ...segments: string[])
 /**
  * The root a conversation file is confined to. A chat's own files — its
  * transcript, tool output, receipts, the thread index — are in its
- * workspace's store; a path there is confined to the store (made, with any
- * move into it finished, first). Any other path is confined to the root as
+ * workspace's store; a path there is confined to the store (made first). Any other path is confined to the root as
  * given, which is how a caller that keeps its files in the folder itself, and
  * every test written before the store, still reads them.
  */

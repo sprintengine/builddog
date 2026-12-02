@@ -302,9 +302,6 @@ export function accessGrowth(approved: ExtensionAccess, next: ExtensionAccess): 
 
 // ── The store ────────────────────────────────────────────────────────────────
 
-/** The file builds before the database kept the approvals in, under the data folder; read once, by the import. */
-export const EXTENSION_APPROVALS_FILENAME = 'extension-approvals.json'
-
 const isTier = (value: unknown): value is ExtensionTier =>
   value === 'content' || value === 'declarative' || value === 'ui' || value === 'worker'
 
@@ -340,23 +337,6 @@ function readRecord(value: unknown): ExtensionApprovalRecord | null {
       providers: [...providers].sort(),
     },
   }
-}
-
-/** The approvals the file builds before the database wrote holds, by install key (the import); null when it is not one. */
-export function readExtensionApprovalsFile(raw: string): Map<string, ExtensionApprovalRecord> | null {
-  let parsed: unknown
-  try {
-    parsed = JSON.parse(raw)
-  } catch {
-    return null
-  }
-  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return null
-  const approvals = new Map<string, ExtensionApprovalRecord>()
-  for (const [key, value] of Object.entries(parsed as Record<string, unknown>)) {
-    const record = readRecord(value)
-    if (key.length > 0 && record) approvals.set(key, record)
-  }
-  return approvals
 }
 
 // The approvals of the data folder a Studio server holds, kept in its

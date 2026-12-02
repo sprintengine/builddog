@@ -97,17 +97,16 @@ test('a WSL distribution is never handed a folder it cannot open: it is refused 
     /automount is off/u,
   )
   assert.deepEqual(sent, [])
-  // Its own share is its own; words naming a drive are only words; a hand-over's records are kept as they are.
+  // Its own share is its own; words naming a drive are only words.
   await unmounted.request('conversation.create', {
     workspaceId: 'w',
     agentId: 'a',
     workspaceRoot: '\\\\wsl$\\ubuntu\\home\\dev',
     message: 'C:\\code',
   } as never)
-  await unmounted.request('environment.adopt', { records: [{ body: { folderPath: 'C:\\code' } }] } as never)
   assert.deepEqual(
     asked.map((each) => each.method),
-    ['conversation.create', 'environment.adopt'],
+    ['conversation.create'],
   )
   assert.equal((asked[0]?.params as { workspaceRoot: string }).workspaceRoot, '/home/dev')
   // An SSH machine's spelling refuses nothing.

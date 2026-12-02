@@ -20,7 +20,9 @@ import { moduleConversationCeiling } from '../module-host/module-conversation-se
 import { clampToInvoker, invokerCeiling } from '../module-host/extension-invocation'
 import type { ScheduledAgentsScheduler } from './scheduler'
 import type { ScheduledPromptImages } from './prompt-images'
-import { readStoredScheduledAgent, type ScheduledAgentsStore } from './store'
+import type { ScheduledAgentsStore } from './store'
+import { parseMachinePath } from '../../shared/machine-paths'
+import { wslRouteOfMachine } from '../../shared/environment-clients'
 
 /** Lowers a validated draft's preset before it is stored; the identity when absent. */
 type CapPreset = (preset: CliPermissionPreset | null) => CliPermissionPreset | null
@@ -80,13 +82,6 @@ export type ScheduledAgentsService = {
   onRun(listener: (agent: ScheduledAgentView, run: ScheduledAgentRun) => void): () => void
   /** A run finished starting, however it went: the scheduler's report. */
   notifyRan(agent: ScheduledAgent, run: ScheduledAgentLastRun): void
-  /**
-   * Keep a scheduled agent another Studio kept, under its own id, as that
-   * Studio's file held it (`environment.adopt`): read as this store reads its
-   * own file. Refused when one with that id is already here, or when it does
-   * not read.
-   */
-  adopt(record: unknown): Promise<{ ok: true } | { ok: false; reason: 'exists' | 'invalid'; message: string }>
 }
 
 export type ScheduledAgentsServiceDeps = {
@@ -97,6 +92,26 @@ export type ScheduledAgentsServiceDeps = {
   promptImages?: ScheduledPromptImages
   /** Why this machine cannot run a schedule now (the scheduler's `waitingFor`); absent, every one can. */
   waitingFor?: (agent: ScheduledAgent) => string | null
+  /** The platform a `wsl:` machine is read on; this process's own unless a test says. */
+  platform?: string
+}
+
+/**
+ * Why a schedule saved here would never run here: its folder is an SSH
+ * machine's, or it is set to run in a WSL distribution, whose chat agents are
+ * that distribution's own. It is made on that machine's own BuildDog instead;
+ * null for one this computer runs.
+ */
+export function scheduleOfAnotherMachine(
+  draft: { folderPath: string; hostId?: string | null },
+  platform: string = process.platform,
+): string | null {
+  const machine = parseMachinePath(draft.folderPath)
+  if (machine) return `Its folder is on ${machine.id}: make the schedule there, on that machine's own BuildDog.`
+  const wsl = wslRouteOfMachine(draft, platform)
+  if (wsl)
+    return `It runs in ${wsl.slice('wsl:'.length)}: make the schedule there, on that distribution's own BuildDog.`
+  return null
 }
 
 export function createScheduledAgentsService(deps: ScheduledAgentsServiceDeps): ScheduledAgentsService {
@@ -157,6 +172,8 @@ export function createScheduledAgentsService(deps: ScheduledAgentsServiceDeps): 
     async create(input, options) {
       const validated = validateScheduledAgentDraft(input, now())
       if (!validated.ok) return validated
+      const elsewhere = scheduleOfAnotherMachine(validated.draft, deps.platform)
+      if (elsewhere) return { ok: false, message: elsewhere }
       const draft = await withKeptImages(capped(validated.draft, options?.capPreset))
       let created: ScheduledAgent
       try {
@@ -173,6 +190,8 @@ export function createScheduledAgentsService(deps: ScheduledAgentsServiceDeps): 
       if (!reachable(id, options?.ownerModuleId)) return notFound(id)
       const validated = validateScheduledAgentDraft(input, now())
       if (!validated.ok) return validated
+      const elsewhere = scheduleOfAnotherMachine(validated.draft, deps.platform)
+      if (elsewhere) return { ok: false, message: elsewhere }
       let updated: ScheduledAgent | null
       try {
         updated = await deps.store.update(id, await withKeptImages(capped(validated.draft, options?.capPreset)))
@@ -292,15 +311,6 @@ export function createScheduledAgentsService(deps: ScheduledAgentsServiceDeps): 
       return () => listeners.delete(listener)
     },
     notifyChanged: changed,
-    async adopt(record) {
-      await deps.store.load()
-      const read = readStoredScheduledAgent(record, now())
-      if (!read.ok) return { ok: false, reason: 'invalid', message: read.message }
-      if (!(await deps.store.restore(read.agent)))
-        return { ok: false, reason: 'exists', message: 'A scheduled agent with that id is already here.' }
-      changed()
-      return { ok: true }
-    },
     onRun(listener) {
       runListeners.add(listener)
       return () => runListeners.delete(listener)

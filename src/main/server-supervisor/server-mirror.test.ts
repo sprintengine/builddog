@@ -33,7 +33,6 @@ function snapshotWith(ids: string[], cli = 'claude-code'): ServerMirrorState {
   return {
     state,
     snapshot: { sequence: ids.length, state: snapshotState },
-    needsHydration: false,
     launchSettings: {
       settings: { ...emptyAgentLaunchSettings(), lastSelectedCli: cli },
       record: { schemaVersion: 1, revision: 1, settings: emptyAgentLaunchSettings() } as never,

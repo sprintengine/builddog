@@ -6,7 +6,7 @@ import { moveEditorBuffer } from '../../utils/editorBuffers'
 import { isPlaceholderAgentName } from '../../utils/agentNames'
 import { isSettledWorkspace, settleWorkspacePatch, wakeWorkspacePatch } from '../../utils/workspaceSettle'
 import { hasSnooze, snoozeWorkspacePatch, wakeSnoozedWorkspacePatch } from '../../utils/workspaceSnooze'
-import type { ConvertedChat, WorkspaceFieldsPatch } from '../../../../shared/workspace-sync'
+import type { WorkspaceFieldsPatch } from '../../../../shared/workspace-sync'
 import {
   dropViewsOfRemovedRecords,
   chatViewToOpen,
@@ -282,13 +282,6 @@ interface WorkspacesSliceState {
   activeChat: ChatViewKey | null
   /** This Studio's environment id, as its own views say it; null until a snapshot holds one. */
   ownEnvironmentId: string | null
-  /**
-   * Where each record that stood here for another machine's chat went at
-   * format 10, as the registry's snapshot says: what was filed under one (a
-   * draft, a link) moves to its chat, and a distribution's row of a chat that
-   * is this computer's now is left out.
-   */
-  convertedChats: readonly ConvertedChat[]
   workspaceWindows: WorkspaceWindowState[]
   primaryWorkspaceWindowId: WorkspaceWindowId
   // Explicit intent record set by removeWorkspace when the splice leaves
@@ -859,7 +852,6 @@ export function createWorkspacesSlice(
     chatViews: [],
     activeChat: null,
     ownEnvironmentId: null,
-    convertedChats: [],
     workspaceWindows: [
       {
         id: PRIMARY_WORKSPACE_WINDOW_ID,

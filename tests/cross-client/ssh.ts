@@ -9,7 +9,6 @@ import { SshEnvironment } from '../../src/main/environments/ssh/ssh-environment'
 import { ensureNodeBinary, serverTreeDigest } from '../../src/main/environments/ssh/ssh-install'
 import type { SessionProcess } from '../../src/main/environments/ssh/ssh-session'
 import { createLoopbackRoute } from '../../src/main/environments/environment-route'
-import { adoptedRecordDigest } from '../../src/server/environment/environment-adoption'
 import { connect, webSocketTransport, type StudioClient } from '../../packages/client-runtime/src/public'
 import { createStudioConversationParts } from '../../src/renderer/src/components/panels/agentChat/studioChat'
 import { machineStudioClient } from '../../src/shared/machine-studio-client'
@@ -311,7 +310,7 @@ export async function runSshLeg(input: {
     })
 
     // The machine keeps its chats' background work: a message scheduled from
-    // the window, and a pull request handed over watched, go on there with
+    // the window, and a pull request linked to the chat, go on there with
     // this desktop gone (its window closed, its SSH session ended), and are
     // there when it comes back.
     await matrix.run('ssh', 'schedule', async () => {
@@ -322,15 +321,12 @@ export async function runSshLeg(input: {
       await until(() => false, 1_500)
       ok(await parts.scheduleSend({ key, message: text, sendAt: Date.now() + 4_000 }), 'schedule a message')
       const url = 'https://github.com/example/repo/pull/7'
-      const body = { workspaceId: key.workspaceId, agentId: key.agentId, url, watched: true }
-      const handed = await machine()
+      await machine()
         .current()!
-        .owner.request('environment.adopt', {
-          commandId: 'gate-adopt',
-          migrationId: 'gate-migration',
-          records: [{ kind: 'pull-request', id: url, digest: adoptedRecordDigest(body), body }],
+        .owner.request('pullRequests.link', {
+          conversation: { workspaceId: key.workspaceId, agentId: key.agentId },
+          url,
         })
-      if (handed.conflicts.length) throw new Error(`ssh: the watch was not kept: ${handed.conflicts[0]!.reason}`)
       // The desktop goes: its window and its session to the machine.
       stopFollowing()
       ;(await (windowClient as Promise<StudioClient> | null))?.close()
@@ -365,7 +361,7 @@ export async function runSshLeg(input: {
         conversations: [{ workspaceId: key.workspaceId, agentId: key.agentId }],
       })
       const kept = listed.conversations.flatMap((entry) => entry.pullRequests).find((entry) => entry.url === url)
-      if (!kept?.watch) throw new Error('ssh: the watched pull request was not kept watched on build-box')
+      if (!kept) throw new Error('ssh: the linked pull request was not kept on build-box')
       follow()
       await feed.until((each) => each.find(isUserMessage(text)) !== undefined, `"${text}" followed again`, 30_000)
       await answer(text)

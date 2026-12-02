@@ -356,9 +356,8 @@ export async function clearIgnored(
       return true
     })
     if (!began) return notReady
-    // Never the sidecar an older build wrote: until the store's one-time move
-    // has taken it (workspace-store-migration.ts), it holds the history of
-    // chats that ran here, which a settled chat reopened reads again. This
+    // Never the sidecar an older build wrote: it holds the history of chats
+    // that ran here, and nothing is deleted of an older build's data. This
     // build writes nothing there. `-e` with a negation takes the folder out of
     // the ignored set for this run (a pathspec exclusion does not stop `clean`
     // removing an ignored folder).

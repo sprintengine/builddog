@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'vitest'
 
 import { openTestDatabase } from '../../tests/studio-database'
-import { ConversationOutbox, readConversationOutboxFile } from './conversation-outbox'
+import { ConversationOutbox } from './conversation-outbox'
 
 const chat = (agentId: string) => ({ workspaceRoot: '/Users/dev/project', workspaceId: 'workspace', agentId })
 
@@ -31,11 +31,4 @@ test('a list that cannot be written says so to the one listing, and the chat is 
   await database.close()
   const outbox = new ConversationOutbox(database)
   await assert.rejects(outbox.open(chat('a')))
-})
-
-test('the file builds before the database kept is read as they wrote it, and one that does not read lists nothing', () => {
-  assert.deepEqual(readConversationOutboxFile(JSON.stringify({ version: 1, chats: [chat('a'), { agentId: 'x' }] })), [
-    chat('a'),
-  ])
-  assert.equal(readConversationOutboxFile('{"chats":[{"workspaceRoot":'), null)
 })

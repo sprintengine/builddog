@@ -38,6 +38,8 @@ import {
   type WslServerStatus,
 } from './wsl-environment-manager'
 import { readTreeBuild } from './desktop-wsl-servers'
+import { DATA_FORMAT_FILENAME, STUDIO_DATA_FORMAT } from '../environment/data-format'
+import { seedStoreRecord } from '../../../tests/studio-database'
 import { lineTransport, readTicket } from './studio-door'
 import { relayShellToolsets } from './wsl-tool-relay'
 import { followRelayedAgentState } from './agent-state-relay'
@@ -757,8 +759,11 @@ test('a server with a schedule of its own to run is not stopped for being idle',
   // A schedule in the server's own store: the server runs it, whoever is connected.
   const dataDir = join(home, WSL_DATA_REL, 'data-0123456789ab')
   mkdirSync(dataDir, { recursive: true })
-  writeFileSync(
-    join(dataDir, 'scheduled-agents.json'),
+  // A folder in this build's format, so its start keeps it.
+  writeFileSync(join(dataDir, DATA_FORMAT_FILENAME), JSON.stringify({ format: STUDIO_DATA_FORMAT }))
+  seedStoreRecord(
+    dataDir,
+    'schedules',
     JSON.stringify({
       version: 1,
       agents: [

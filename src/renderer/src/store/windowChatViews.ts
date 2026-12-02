@@ -73,17 +73,13 @@ export function chatViewByKey<V extends ChatView>(
 }
 
 /**
- * The record behind a view: the one whose chat it is. This Studio's own chat's
- * record has the chat's id; another machine's chat may be stood for by a copy
- * or an attached record here (format 10 deleted them; the read stays until nothing names them),
- * and by more than one when two routes reach one machine (`viewIsOfRecord`, by
- * address). Of several, the record the view was made from, then the one with
- * the chat's id, then the first: so a rename, a settle or an agent's change
- * made through a shared view lands on one record, always the same.
+ * The record behind a view: the one whose chat it is, by the chat's id, or
+ * else the first `viewIsOfRecord` matches: so a rename, a settle or an
+ * agent's change made through a view lands on one record, always the same.
  */
 export function workspaceOfChatView(
   state: { workspaces: readonly Workspace[]; chatViews?: readonly ChatView[]; ownEnvironmentId?: string | null },
-  view: Pick<ChatView, 'route' | 'chatId' | 'environmentId' | 'fromRecord'> | undefined,
+  view: Pick<ChatView, 'route' | 'chatId' | 'environmentId'> | undefined,
 ): Workspace | undefined {
   if (!view) return undefined
   const addressing = windowAddressing({ chatViews: state.chatViews ?? [], ownEnvironmentId: state.ownEnvironmentId })
@@ -91,7 +87,6 @@ export function workspaceOfChatView(
   let first: Workspace | undefined
   for (const workspace of state.workspaces) {
     if (!viewIsOfRecord(view, workspace, addressing)) continue
-    if (view.fromRecord !== undefined && workspace.id === view.fromRecord) return workspace
     if (workspace.id === view.chatId) byChatId ??= workspace
     first ??= workspace
   }

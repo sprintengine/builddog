@@ -4600,6 +4600,12 @@ export const en = {
     },
   },
   studioServer: {
+    // src/renderer/src/components/studioServer/DataFolderSetAsideBanner.tsx
+    dataFolderSetAsideBanner: {
+      message: (path: unknown) =>
+        `BuildDog started fresh. The data an older version left was moved, not deleted, to ${path}.`,
+      dismiss: 'Dismiss',
+    },
     // src/renderer/src/components/studioServer/StudioServerBanner.tsx
     studioServerBanner: {
       openLog: 'Open log',
@@ -6620,7 +6626,6 @@ export const en = {
         resumeScheduledAgents: 'Resume scheduled agents',
         pauseAllScheduledAgents: 'Pause all scheduled agents',
         resume: 'Resume',
-        scheduledAgentsAndMessagesAre: 'Scheduled agents and messages are paused.',
       },
       // src/renderer/src/components/workspace/sidebar/TerminalLineView.tsx
       terminalLineView: {

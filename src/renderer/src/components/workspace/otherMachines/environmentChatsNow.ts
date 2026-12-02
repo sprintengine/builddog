@@ -1,7 +1,6 @@
 import { formatEnvironmentRoute } from '../../../../../../packages/studio-protocol/src/environment'
 import type { EnvironmentEntry } from '../../../../../shared/environments'
 import { copy as appCopy } from '../../../../../shared/copy'
-import type { ConvertedChat } from '../../../../../shared/workspace-sync'
 import type { Workspace } from '../../../../../shared/workspace'
 import type { ChatView } from '../../../../../shared/chat-views'
 import { currentEnvironments } from '../../../hooks/useEnvironments'
@@ -122,7 +121,6 @@ export function environmentChatsNow(
     workspaces: readonly Workspace[]
     chatViews: readonly ChatView[]
     ownEnvironmentId?: string | null
-    convertedChats?: readonly ConvertedChat[]
   },
   /** The chats each has settled instead (`environmentChatRows`' `settled`). */
   settled = false,
@@ -130,8 +128,7 @@ export function environmentChatsNow(
   const sources = environmentChatSourceViews()
   const environments = currentEnvironments()
   const layers = chatLayersByAddress(windows, environmentIdOfRoute(environments, sources))
-  const keptHere = (windows.convertedChats ?? []).filter((chat) => chat.here)
-  return environmentChatRows({ sources, environments, layers, keptHere, settled })
+  return environmentChatRows({ sources, environments, layers, settled })
 }
 
 /**

@@ -3,13 +3,8 @@ import { create, type Mutate, type StoreApi, type UseBoundStore } from 'zustand'
 import { persist, type PersistStorage, type StorageValue } from 'zustand/middleware'
 import { immer } from 'zustand/middleware/immer'
 import type { IJsonModel } from 'flexlayout-react'
-import {
-  EMPTY_CHAT_VIEW_LAYOUT,
-  splitRecordArrangement,
-  viewOfRecord,
-  type ChatViewKey,
-} from '../../../shared/chat-views'
-import { dropViewsOfRemovedRecords, normalizeWindowChats, type ConvertedChat } from '../../../shared/workspace-sync'
+import type { ChatViewKey } from '../../../shared/chat-views'
+import { dropViewsOfRemovedRecords, normalizeWindowChats } from '../../../shared/workspace-sync'
 import {
   chatViewOfWorkspace,
   layerIdOfChatView,
@@ -105,11 +100,7 @@ import { createCliAvailabilitySlice, type CliAvailabilitySlice } from './slices/
 import { createPluginsSlice, type PluginsSlice } from './slices/pluginsSlice'
 import { createHostedCardFeedSlice, type HostedCardFeedSlice } from './slices/hostedCardFeedSlice'
 import { createCliVersionAdvisorySlice, type CliVersionAdvisorySlice } from './slices/cliVersionAdvisorySlice'
-import {
-  dropRetiredModeWorkspaces,
-  nameGenericWorkspaceAgents,
-  normalizeWorkspaceForPartialize,
-} from './slices/normalizers'
+import { nameGenericWorkspaceAgents } from './slices/normalizers'
 import { keepLaterWorkspaceClocks } from '../utils/workspaceRecency'
 import { isSettledWorkspace } from '../utils/workspaceSettle'
 import { isSnoozeUnexpired } from '../utils/workspaceSnooze'
@@ -139,25 +130,18 @@ import {
   type HydrationDiagnostic,
   type HydrationStorageSource,
   type PersistedStateClassification,
-  type LegacyWorkspace,
-  type LegacyWorkspaceWindowState,
   type WorkspaceMigrationState,
   classifyPersistedWorkspaceState,
   isDangerousEmptyClassification,
   migrateLegacyWorkspaceStorageKey,
   migratePersistedWorkspaceState,
-  normalizeWorkspaceWindows,
 } from './slices/persistenceSlice'
-import { isLegacyV44WorkspaceEnvelope, splitLegacyV44Envelope } from './repositories/workspaceRegistry'
-import type { AgentLaunchSettings } from '../../../shared/launch-settings'
 import { launchSettingsApiFromWindow, launchSettingsClient } from './launchSettingsClient'
 import { showToast } from './toastStore'
-import { migrateLegacyCliPermissionPresets } from './legacyCliPermissionPresets'
 import { onWindowVisibilityChange } from '../utils/windowActivity'
 import {
   launchSettingsFieldsEqual,
   launchSettingsFromAppSettings,
-  persistedLaunchSettingsFields,
   withLaunchSettings,
   withoutLaunchSettings,
 } from './launchSettingsReadModel'
@@ -171,7 +155,6 @@ import { windowModuleSwitches, type ModuleSwitchStore } from '../studio/moduleSw
 import { windowHasStudio } from '../studio/extensions'
 import { configureTerminals, listTerminals } from '../studio/terminals'
 import { watchWindowStudio, windowStudioState } from '../studio/windowStudioClient'
-import { agentSettingsApi } from '../studio/agentSettings'
 import { workspaceSyncApi, workspaceSyncReachable } from '../studio/workspaceSync'
 import { copy as appCopy } from '../../../shared/copy'
 import { forgetMachineChatMemory } from '../components/panels/agentChat/machineChatMemory'
@@ -193,8 +176,6 @@ export interface WorkspaceStore
   activeChat: ChatViewKey | null
   /** This Studio's environment id, as its own views say it; null until a snapshot holds one. */
   ownEnvironmentId: string | null
-  /** Where each record format 10 let go of stood for (`workspacesSlice`). */
-  convertedChats: readonly ConvertedChat[]
   workspaceWindows: WorkspaceWindowState[]
   primaryWorkspaceWindowId: WorkspaceWindowId
   workspaceRegistryEmptyState: WorkspaceRegistryEmptyState | null
@@ -612,65 +593,28 @@ type SettingsEnvelopeState = {
 
 let lastWrittenSettingsSerialized: string | null = null
 
-// The agent-launch fields are main's (launchSettingsReadModel.ts). A settings
-// envelope written before main owned them still carries them; hydration reads
-// them once, here, as the one-time migration offer, and ignores them otherwise.
-// Until main confirms it holds a record, every settings write carries the raw
-// values forward unchanged, so a boot on which main never answers loses
-// nothing; once it does, they are stripped and never written again.
-let legacyLaunchSettingsOffer: AgentLaunchSettings | null = null
-let pendingLegacyLaunchFields: Record<string, unknown> | null = null
+// The agent-launch fields are main's (launchSettingsReadModel.ts): never
+// written to this window's settings envelope, and ignored in one an older
+// build wrote.
 
-/** The envelope's `appSettings`: the launch fields removed, and the legacy copy carried while it is pending. */
+/** The envelope's `appSettings`, the launch fields removed. */
 function persistableAppSettings(appSettings: unknown): unknown {
   if (!appSettings || typeof appSettings !== 'object' || Array.isArray(appSettings)) return appSettings
-  const stripped = withoutLaunchSettings(appSettings as Record<string, unknown>)
-  return pendingLegacyLaunchFields ? { ...stripped, ...pendingLegacyLaunchFields } : stripped
+  return withoutLaunchSettings(appSettings as Record<string, unknown>)
 }
 
 /**
  * The hydrated `appSettings`: the persisted envelope normalized with its
  * launch fields ignored, and the launch fields taken from this window's own
- * read model. The one exception is an envelope written before main owned
- * them: its values are kept as the migration offer, and shown until main
- * answers, so a window never renders defaults the person did not choose.
+ * read model.
  */
 function mergePersistedAppSettings(
   persisted: Partial<AppSettings> | undefined,
   current: AppSettings,
   workspaces: Workspace[],
 ): AppSettings {
-  const legacyFields = persistedLaunchSettingsFields(persisted)
-  pendingLegacyLaunchFields = legacyFields
-  legacyLaunchSettingsOffer = legacyFields
-    ? launchSettingsFromAppSettings(normalizeAppSettings(persisted, workspaces))
-    : null
   const normalized = normalizeAppSettings(persisted ? withoutLaunchSettings(persisted) : undefined, workspaces)
-  return withLaunchSettings(normalized, legacyLaunchSettingsOffer ?? launchSettingsFromAppSettings(current), workspaces)
-}
-
-// Main holds a record now: drop the legacy launch fields from the stored
-// envelope in place, rather than waiting for the next settings change to
-// rewrite it.
-function stripLegacyLaunchSettingsFromStorage(): void {
-  if (!pendingLegacyLaunchFields) return
-  pendingLegacyLaunchFields = null
-  legacyLaunchSettingsOffer = null
-  if (typeof window === 'undefined') return
-  try {
-    const raw = window.localStorage.getItem(APP_SETTINGS_STORAGE_KEY)
-    if (!raw) return
-    const envelope = JSON.parse(raw) as { state?: { appSettings?: unknown }; version?: number } | null
-    const appSettings = envelope?.state?.appSettings
-    if (!envelope?.state || !persistedLaunchSettingsFields(appSettings)) return
-    envelope.state.appSettings = withoutLaunchSettings(appSettings as Record<string, unknown>)
-    window.localStorage.setItem(APP_SETTINGS_STORAGE_KEY, JSON.stringify(envelope))
-    lastWrittenSettingsSerialized = null
-  } catch (error) {
-    console.warn('[workspaceStore] could not strip the legacy launch settings', {
-      message: error instanceof Error ? error.message : 'unknown',
-    })
-  }
+  return withLaunchSettings(normalized, launchSettingsFromAppSettings(current), workspaces)
 }
 
 function preserveAgentTerminalMetadata(
@@ -713,91 +657,6 @@ function preserveAgentTerminalMetadata(
     changed = true
   }
   return changed ? { ...incomingWorkspace, agents: nextAgents } : incomingWorkspace
-}
-
-// The frozen legacy key's registry, in its own shape: records by id with their
-// layouts, windows listing record ids. It is what this window offers main on
-// the one-time hydration handshake (main makes the views, `hydrate`).
-type LegacyRegistryFields = {
-  workspaces: LegacyWorkspace[]
-  activeWorkspaceId: WorkspaceId | null
-  workspaceWindows: LegacyWorkspaceWindowState[]
-  primaryWorkspaceWindowId: WorkspaceWindowId
-  workspaceRegistryEmptyState: WorkspaceRegistryEmptyState | null
-}
-
-// What the frozen key held at this window's start (set by the persist merge);
-// null when it held nothing.
-let legacyRegistryOffer: LegacyRegistryFields | null = null
-
-// The offer as main is handed it: workspace file content and in-memory agent
-// buffers stripped, and window membership re-derived. Main is never handed the
-// raw store shape.
-function partializeRegistryFields(state: LegacyRegistryFields): LegacyRegistryFields {
-  return {
-    workspaces: state.workspaces.map(normalizeWorkspaceForPartialize),
-    activeWorkspaceId: state.activeWorkspaceId,
-    workspaceWindows: normalizeWorkspaceWindows(
-      state.workspaces,
-      state.workspaceWindows,
-      state.primaryWorkspaceWindowId,
-      state.activeWorkspaceId,
-    ).windows,
-    primaryWorkspaceWindowId: state.primaryWorkspaceWindowId,
-    workspaceRegistryEmptyState: state.workspaceRegistryEmptyState,
-  }
-}
-
-/**
- * The legacy key's registry as this window holds it until main's registry
- * (always the authority) arrives: records without their arrangement, and a
- * view for each record's chat. This Studio's id is not known yet, so its own
- * chats' views wait (`waiting:` keys); main's snapshot replaces them all.
- */
-function legacyRegistryInWindow(legacy: LegacyRegistryFields): {
-  workspaces: Workspace[]
-  chatViews: WindowChatView[]
-  activeChat: ChatViewKey | null
-  workspaceWindows: WorkspaceWindowState[]
-} {
-  const addressing = windowAddressing({ chatViews: [], ownEnvironmentId: null })
-  const keyOfRecord = new Map<WorkspaceId, ChatViewKey>()
-  const chatViews: WindowChatView[] = []
-  const workspaces: Workspace[] = []
-  for (const legacyWorkspace of legacy.workspaces) {
-    const { record, arrangement } = splitRecordArrangement(legacyWorkspace)
-    workspaces.push(record as Workspace)
-    const view = viewOfRecord(
-      legacyWorkspace,
-      { ...arrangement, layoutModel: arrangement.layoutModel ?? EMPTY_CHAT_VIEW_LAYOUT },
-      0,
-      addressing,
-    )
-    keyOfRecord.set(legacyWorkspace.id, view.key)
-    if (chatViews.some((candidate) => candidate.key === view.key)) continue
-    chatViews.push(windowChatView(view, legacyWorkspace))
-  }
-  const keysOf = (ids: readonly WorkspaceId[]): ChatViewKey[] => [
-    ...new Set(ids.flatMap((id) => keyOfRecord.get(id) ?? [])),
-  ]
-  const held = {
-    chatViews,
-    primaryWorkspaceWindowId: legacy.primaryWorkspaceWindowId,
-    workspaceWindows: legacy.workspaceWindows.map(
-      ({ workspaceIds, activeWorkspaceId, ...windowState }): WorkspaceWindowState => ({
-        ...windowState,
-        chats: keysOf(workspaceIds),
-        activeChat: (activeWorkspaceId && keyOfRecord.get(activeWorkspaceId)) || null,
-      }),
-    ),
-  }
-  normalizeWindowChats(held, Date.now())
-  return {
-    workspaces,
-    chatViews,
-    activeChat: (legacy.activeWorkspaceId && keyOfRecord.get(legacy.activeWorkspaceId)) || null,
-    workspaceWindows: held.workspaceWindows,
-  }
 }
 
 /**
@@ -1013,40 +872,9 @@ const workspaceStateStorage: PersistStorage<PersistedWorkspaceSlice> = {
       return null
     }
 
-    // Cold-load: try registry key first. If it's a legacy v44 envelope (single
-    // key holding both registry + settings), split it on the fly and write the
-    // settings half to APP_SETTINGS_STORAGE_KEY so subsequent writes use the
-    // new shape. The persist middleware's migrate ladder still upgrades the
-    // workspace fields through version 45.
+    // The registry is main's: the window's old registry key is never read
+    // into the store, only counted for the hydration diagnostic.
     const registry = readWorkspaceRegistryKey()
-    let registryState = registry.envelope?.state ?? null
-    let registryVersion = registry.envelope?.version ?? 0
-    let legacyExtractedSettings: SettingsEnvelopeState | null = null
-
-    if (registry.raw && isLegacyV44WorkspaceEnvelope(registry.raw)) {
-      const split = splitLegacyV44Envelope(registry.raw)
-      if (split) {
-        registryState = {
-          workspaces: split.registry.state.workspaces,
-          activeWorkspaceId: split.registry.state.activeWorkspaceId,
-          workspaceWindows: undefined,
-          primaryWorkspaceWindowId: undefined,
-          workspaceRegistryEmptyState: null,
-        }
-        registryVersion = split.registry.version
-        if (split.extractedSettings) {
-          legacyExtractedSettings = split.extractedSettings as SettingsEnvelopeState
-          try {
-            window.localStorage.setItem(
-              APP_SETTINGS_STORAGE_KEY,
-              JSON.stringify({ state: split.extractedSettings, version: registryVersion }),
-            )
-          } catch {
-            // Best-effort; settings fields are still merged below in memory.
-          }
-        }
-      }
-    }
 
     const classification = classifyPersistedWorkspaceState({ rawLocalStorage: registry.raw })
     hydrationContext.classification = classification
@@ -1061,19 +889,15 @@ const workspaceStateStorage: PersistStorage<PersistedWorkspaceSlice> = {
       hydrationContext.storageSource = 'fresh'
     }
 
-    // Merge registry + settings into the single envelope zustand expects.
     const settings = readSettingsKey()
-    const settingsState = legacyExtractedSettings ?? settings.envelope?.state ?? null
-    const mergedState: Record<string, unknown> = {
-      ...registryState,
-      ...settingsState,
-    }
-    // If everything is absent we treat this as a true cold-start. Zustand will
-    // create the store from defaults; partialize will not write until a real
+    const settingsState = settings.envelope?.state ?? null
+    const mergedState: Record<string, unknown> = { ...settingsState }
+    // If it is absent we treat this as a true cold-start. Zustand will create
+    // the store from defaults; partialize will not write until a real
     // mutation happens.
-    if (!registryState && !settingsState) return null
+    if (!settingsState) return null
 
-    const version = Math.max(registryVersion, settings.envelope?.version ?? 0)
+    const version = settings.envelope?.version ?? 0
     // Seed the settings dedup baseline so the first post-hydrate setItem can
     // decide whether to re-serialize that key. The registry key has no baseline
     // any more: it is frozen and never written again.
@@ -1282,61 +1106,19 @@ export const useWorkspaceStore: WorkspaceStoreHook = create<WorkspaceStore>()(
               }
             >
           | undefined
-        // Version-gated migrations cannot be the only enforcement of these
-        // workspace-row invariants: a dev-HMR module swap (or any write path that
-        // stamps WORKSPACE_STORE_VERSION onto un-migrated state) leaves the
-        // un-migrated rows — a workspace in a mode whose feature was retired —
-        // in a "current-version" envelope the migrate ladder will never look at
-        // again. merge() runs on every hydration regardless of version, so the
-        // invariants self-heal here.
-        const legacyWorkspaces = nameGenericWorkspaceAgents(
-          dropRetiredModeWorkspaces(state?.workspaces ?? []),
-          // Files/Git rail tabs → pane tabs (browser-pane epic, store v73): the
-          // enforcement half, for the same reason as the heals above.
-        ).map(healRetiredRailLayout)
-        const normalizedWindows = normalizeWorkspaceWindows(
-          legacyWorkspaces,
-          state?.workspaceWindows ?? [],
-          state?.primaryWorkspaceWindowId ?? current.primaryWorkspaceWindowId,
-          state?.activeWorkspaceId ?? null,
-        )
-
-        // The persisted active pointer can reference a host the dedupe just
-        // dropped; fall back to a surviving workspace instead of dangling.
-        const persistedActiveWorkspaceId =
-          state?.activeWorkspaceId && legacyWorkspaces.some((workspace) => workspace.id === state.activeWorkspaceId)
-            ? state.activeWorkspaceId
-            : null
-        // The frozen key is read in its own shape: kept as is for the one-time
-        // hydration offer, and held in this window by view until main's
-        // registry (always the authority) arrives.
-        legacyRegistryOffer = {
-          workspaces: legacyWorkspaces,
-          activeWorkspaceId:
-            persistedActiveWorkspaceId ?? (state?.activeWorkspaceId ? (legacyWorkspaces[0]?.id ?? null) : null),
-          workspaceWindows: normalizedWindows.windows,
-          primaryWorkspaceWindowId: normalizedWindows.primaryWorkspaceWindowId,
-          workspaceRegistryEmptyState:
-            state?.workspaceRegistryEmptyState !== undefined
-              ? state.workspaceRegistryEmptyState
-              : current.workspaceRegistryEmptyState,
-        }
-        const held = legacyRegistryInWindow(legacyRegistryOffer)
-        const workspaces = held.workspaces
+        // Only the settings are this window's: the registry comes from main.
         const {
-          workspaces: _legacyWorkspaces,
-          activeWorkspaceId: _legacyActive,
-          workspaceWindows: _legacyWindows,
+          workspaces: _workspaces,
+          activeWorkspaceId: _active,
+          workspaceWindows: _windows,
+          primaryWorkspaceWindowId: _primary,
+          workspaceRegistryEmptyState: _empty,
           ...persistedRest
         } = state ?? {}
+        const workspaces = current.workspaces
         return {
           ...current,
           ...persistedRest,
-          workspaces,
-          chatViews: held.chatViews,
-          activeChat: held.activeChat,
-          workspaceWindows: held.workspaceWindows,
-          primaryWorkspaceWindowId: normalizedWindows.primaryWorkspaceWindowId,
           sidebarCollapsed:
             typeof state?.sidebarCollapsed === 'boolean' ? state.sidebarCollapsed : current.sidebarCollapsed,
           // A value this build does not know (an older or newer name for a
@@ -1349,10 +1131,6 @@ export const useWorkspaceStore: WorkspaceStoreHook = create<WorkspaceStore>()(
             typeof state?.workspacePaneWidth === 'number'
               ? clampWorkspaceAsideWidth(state.workspacePaneWidth)
               : current.workspacePaneWidth,
-          workspaceRegistryEmptyState:
-            state?.workspaceRegistryEmptyState !== undefined
-              ? state.workspaceRegistryEmptyState
-              : current.workspaceRegistryEmptyState,
           appSettings: mergePersistedAppSettings(state?.appSettings, current.appSettings, workspaces),
         }
       },
@@ -1436,47 +1214,6 @@ function syncTerminalPolicyToStudio(): void {
   })
 }
 syncTerminalPolicyToStudio()
-
-// One-time hydration handshake. On the first boot after the registry
-// inverted, main has no registry file and this window is the only place the
-// user's workspaces exist. It offers its POST-migrate-ladder state — the value
-// after zustand's `migrate` chain has run up to WORKSPACE_STORE_VERSION —
-// because the ladder lives here and would never be re-run against main's file.
-//
-// Main decides: it seeds only when it has written nothing, so a second window
-// racing this one is a no-op rather than a merge, and it REFUSES an empty offer
-// that carries no explicit "the user removed everything" record. The legacy key
-// is left untouched either way, so a refusal costs one boot and retries.
-async function offerRegistryHydration(): Promise<void> {
-  if (!workspaceSyncReachable('workspaceRegistryNeedsHydration')) return
-  const api = workspaceSyncApi
-  let needsHydration = false
-  try {
-    needsHydration = await api.workspaceRegistryNeedsHydration()
-  } catch {
-    return
-  }
-  if (!needsHydration) return
-  const state = useWorkspaceStore.getState()
-  const registry = readWorkspaceRegistryKey()
-  const offer: LegacyRegistryFields = legacyRegistryOffer ?? {
-    workspaces: [],
-    activeWorkspaceId: null,
-    workspaceWindows: [],
-    primaryWorkspaceWindowId: state.primaryWorkspaceWindowId,
-    workspaceRegistryEmptyState: state.workspaceRegistryEmptyState,
-  }
-  try {
-    await api.workspaceRegistryHydrate({
-      ...partializeRegistryFields(offer),
-      rawLocalStorage: registry.raw,
-    })
-  } catch (error) {
-    console.warn('[workspaceStore] workspace registry hydration offer failed', {
-      message: error instanceof Error ? error.message : 'unknown',
-    })
-  }
-}
 
 function withoutRetiredModeWorkspaces(
   snapshot: import('../../../shared/workspace-sync').WorkspaceSyncSnapshot,
@@ -1579,8 +1316,6 @@ function adoptRegistrySnapshot(rawSnapshot: import('../../../shared/workspace-sy
       chatViews,
       activeChat: activeChat && chatViews.some((view) => view.key === activeChat) ? activeChat : null,
       ownEnvironmentId: ownEnvironmentIdOf(snapshot.state.chatViews) ?? current.ownEnvironmentId,
-      // Only `workspaceSync.snapshot` carries them; a refusal's snapshot does not.
-      convertedChats: snapshot.state.convertedChats ?? current.convertedChats,
       workspaceWindows: snapshot.state.workspaceWindows,
       primaryWorkspaceWindowId: snapshot.state.primaryWorkspaceWindowId,
       workspaceRegistryEmptyState: workspaces.length === 0 ? current.workspaceRegistryEmptyState : null,
@@ -1833,13 +1568,8 @@ function initWorkspaceSyncClient(): void {
       })
     },
   })
-  // Subscribe immediately so no broadcast is missed, and offer hydration
-  // alongside it. The two race by design: the snapshot seed cannot blank this
-  // window because `adoptRegistrySnapshot` refuses an empty registry over a
-  // non-empty one, and once main is seeded its next broadcast (or the next
-  // gap resync) carries the authoritative list.
+  // Subscribe immediately so no broadcast is missed.
   workspaceSyncClient.start()
-  void offerRegistryHydration()
 }
 initWorkspaceSyncClient()
 
@@ -1857,32 +1587,9 @@ function initLaunchSettingsClient(): void {
         if (launchSettingsFieldsEqual(appSettings, current.appSettings)) return current
         return { ...current, appSettings }
       }),
-    legacyOffer: () => legacyLaunchSettingsOffer,
-    onLegacySettled: stripLegacyLaunchSettingsFromStorage,
   })
 }
 initLaunchSettingsClient()
-
-// The per-CLI permission presets this profile kept in localStorage before main
-// owned them: offered once, after main's record is in, for the CLIs main holds
-// nothing for (legacyCliPermissionPresets.ts).
-function migrateCliPermissionPresetsToMain(): void {
-  if (!launchSettingsApiFromWindow()) return
-  let storage: Storage | null = null
-  try {
-    storage = window.localStorage
-  } catch {
-    // A restricted context has no localStorage, and so nothing to hand over.
-  }
-  void launchSettingsClient.ready.then(() =>
-    migrateLegacyCliPermissionPresets({
-      storage,
-      held: async () => (await agentSettingsApi.launchSettingsGet()).settings.cliPermissionPresets ?? {},
-      update: (patch) => launchSettingsClient.update(patch),
-    }),
-  )
-}
-migrateCliPermissionPresetsToMain()
 
 /**
  * Resolves once main's launch settings are in this window's store (or main

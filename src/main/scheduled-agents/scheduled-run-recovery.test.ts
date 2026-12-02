@@ -222,7 +222,7 @@ const recordsOnDisk = (file: string): ScheduledRunRecord[] => Object.values(runs
 const agentOnDisk = (file: string, id: string): boolean =>
   (JSON.parse(savedSchedules(file)) as { agents?: { id: string }[] }).agents?.some((agent) => agent.id === id) ?? false
 
-/** The file's run records, as the next process (or a hand-over) reads them. */
+/** The file's run records, as the next process reads them. */
 function runsOnDisk(file: string): Record<string, ScheduledRunRecord> {
   return (JSON.parse(savedSchedules(file)) as { runs?: Record<string, ScheduledRunRecord> }).runs ?? {}
 }

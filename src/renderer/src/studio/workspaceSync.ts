@@ -10,7 +10,6 @@ import { StudioError } from '../../../../packages/client-runtime/src/public'
 import type { LifecycleState } from '../../../shared/lifecycle-state'
 import type { WorkspaceBackupPayload, WorkspaceBackupReadResult } from '../../../shared/ipc/workspace-backup'
 import type { WorkspaceBackupWriteResult } from '../../../shared/ipc/app'
-import type { WorkspaceRegistryHydrateResult } from '../../../shared/ipc/terminal'
 import type { SettledChatsSettings } from '../../../shared/workspace-settlement'
 import type {
   WorkspaceMarkUnreadResult,
@@ -46,8 +45,6 @@ export type WorkspaceSyncApi = {
   workspaceMarkUnread(workspaceId: string): Promise<WorkspaceMarkUnreadResult>
   setSettledChatsSettings(settings: SettledChatsSettings): Promise<void>
   setModuleRunStates(states: Record<string, LifecycleState | null>): Promise<void>
-  workspaceRegistryNeedsHydration(): Promise<boolean>
-  workspaceRegistryHydrate(payload: unknown): Promise<WorkspaceRegistryHydrateResult>
   workspaceBackupWrite(payload: WorkspaceBackupPayload): Promise<WorkspaceBackupWriteResult>
   workspaceBackupRead(): Promise<WorkspaceBackupReadResult>
   projectlessChatsRoot(): Promise<string>
@@ -133,11 +130,6 @@ export const workspaceSyncApi: WorkspaceSyncApi = {
   setModuleRunStates: async (states) => {
     await act('workspaceSync.setModuleRunStates', { states })
   },
-  workspaceRegistryNeedsHydration: async () => (await call('workspaceRegistry.needsHydration', {})).needsHydration,
-  workspaceRegistryHydrate: async (payload) =>
-    (await act('workspaceRegistry.hydrate', {
-      payload: (payload ?? {}) as Record<string, unknown>,
-    })) as WorkspaceRegistryHydrateResult,
   workspaceBackupWrite: (payload) => act('workspaceBackup.write', { payload }),
   workspaceBackupRead: () => call('workspaceBackup.read', {}),
   projectlessChatsRoot: async () => (await call('projectlessChats.root', {})).path,

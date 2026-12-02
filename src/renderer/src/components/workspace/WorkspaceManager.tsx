@@ -2,8 +2,8 @@ import React, { useCallback, useEffect, useMemo, useRef, useState, useSyncExtern
 import { createEnvironmentChat } from '../../studio/environmentDiscovery'
 import { WINDOW_STUDIO_ROUTE } from '../../studio/environmentStudio'
 import type { ChatLink } from '../../../../shared/deep-link'
-import { parseEnvironmentRoute } from '../../../../../packages/studio-protocol/src/environment'
 import { StudioServerBanner } from '../studioServer/StudioServerBanner'
+import { DataFolderSetAsideBanner } from '../studioServer/DataFolderSetAsideBanner'
 import { hostIdForFolder, isWslHostId, LOCAL_HOST_ID, type ExecutionHostId } from '../../../../shared/execution-host'
 import { isProjectlessChatsRoot, PROJECTLESS_CHATS_LABEL } from '../../../../shared/projectless-chats'
 import { nanoid } from 'nanoid'
@@ -157,7 +157,7 @@ import { isHiddenFromRail } from '../../utils/workspaceVisibility'
 import { revealAgentTerminalTab } from '../../utils/agentTabReveal'
 import { setWorkspaceChatOpener } from '../../modules/chat-opener'
 import { composerDraftStore } from '../panels/agentChat/draftStore'
-import { followChatMemoryRekey, layerChatAddress } from '../panels/agentChat/chatMemory'
+import { layerChatAddress } from '../panels/agentChat/chatMemory'
 import { followChatViewPlacement } from '../../store/chatViewPlacement'
 import { answerDiffToChat } from '../panels/agentChat/composerHandoff'
 import { setBuildExtensionOpener } from '../extensions/buildExtensionHost'
@@ -167,7 +167,7 @@ import { confirmNewChatWith, type NewChatExtension } from './manager/newChatConf
 import { obtainNewChatWorktree, prepareNewChatWorktree, takeReadyNewChatWorktree } from '../../utils/newChatWorktree'
 import type { AgentState } from '../../../../shared/agent-state'
 import { chatAgentsOfferedIn } from './manager/chatAgentsOffered'
-import { chatHereOfRows, openChatLink, redirectedChatLink } from './manager/chatLinkOpener'
+import { chatHereOfRows, openChatLink } from './manager/chatLinkOpener'
 import {
   chatsAtAddress,
   environmentChatsNow,
@@ -3661,7 +3661,6 @@ export default function WorkspaceManager() {
   // What an earlier build filed by window record (drafts, pending sends, view
   // memory) moves to each chat's address once, as the records and the
   // environments' ids are read.
-  useEffect(() => followChatMemoryRekey(), [])
   // A view waiting on a machine that had not said its id is placed at its
   // address once the environment list names it (`chatViewPlacement.ts`).
   useEffect(() => followChatViewPlacement(), [])
@@ -5221,15 +5220,7 @@ export default function WorkspaceManager() {
       // computer's included, and the ones each has settled: a link opens a
       // settled chat as Settings ▸ Settled chats' Open does.
       const rows = [...environmentChatsNow(state), ...environmentChatsNow(state, true)]
-      // A link naming a record format 10 let go of goes to where its chat went.
-      const redirected = redirectedChatLink(link, state.convertedChats ?? [], {
-        local: ids?.local ?? null,
-        ofRoute: (route) => {
-          const parsed = parseEnvironmentRoute(route)
-          return parsed ? (ids?.ofRoute(parsed) ?? null) : null
-        },
-      })
-      void openChatLink(redirected, {
+      void openChatLink(link, {
         localEnvironmentId: ids?.local ?? null,
         getChat: (chatId) =>
           chatHereOfRows(rows, chatId, {
@@ -5875,6 +5866,7 @@ export default function WorkspaceManager() {
                     runs under the Windows caption buttons, and at the card's top
                     the band floats over it. */}
                 <StudioServerBanner />
+                <DataFolderSetAsideBanner />
               </div>
             </div>
             <WorkspaceBand

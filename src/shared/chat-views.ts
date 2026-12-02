@@ -14,8 +14,6 @@ import type { Workspace, WorkspaceModuleStateBag, WorkspacePaneState } from './w
 // A chat on a machine this desktop has not heard from since environment ids
 // existed has no address yet: its view WAITS, keyed `waiting:<route>|<chatId>`,
 // and is placed at its address when the route first answers (`placeViews`).
-// Format 9 (`server/db/chat-views-step.ts`) made the first views; what is here
-// is what the running app does, and is kept apart from that frozen step.
 
 /** A view's key: its chat's address, or a waiting key. */
 export type ChatViewKey = string
@@ -36,11 +34,9 @@ export type ChatView = ChatViewArrangement & {
   environmentId: string | null
   /** The `editedAt` of the layout write that last won (per-field last write wins). */
   layoutEditedAt: number
-  /** The record format 9 made this view from. */
-  fromRecord?: string
 }
 
-/** The fields a record body may still carry that are a view's (an old queued create, a hydrate). */
+/** The fields a record body a window composes may carry that are a view's. */
 export const RECORD_ARRANGEMENT_FIELDS = [
   'layoutModel',
   'paneState',
@@ -74,9 +70,8 @@ export function chatViewKeyOf(view: Pick<ChatView, 'chatId' | 'route' | 'environ
 }
 
 /**
- * The chat a record here stands for: this Studio's own chat, by its id. Since
- * format 10 no record stands for another machine's chat
- * (`server/db/converted-chats-step.ts`); a view of one is kept by its
+ * The chat a record here stands for: this Studio's own chat, by its id. No
+ * record stands for another machine's chat; a view of one is kept by its
  * address alone.
  */
 export function chatTargetOfRecord(record: Pick<Workspace, 'id'>): {
@@ -192,7 +187,6 @@ export function parseChatView(raw: unknown, key?: string): ChatView | null {
       typeof raw.layoutEditedAt === 'number' && Number.isFinite(raw.layoutEditedAt) ? raw.layoutEditedAt : 0,
     ...(isObject(raw.paneState) ? { paneState: raw.paneState as unknown as WorkspacePaneState } : {}),
     ...(isObject(raw.moduleState) ? { moduleState: raw.moduleState } : {}),
-    ...(typeof raw.fromRecord === 'string' ? { fromRecord: raw.fromRecord } : {}),
   }
 }
 

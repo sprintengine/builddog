@@ -1,9 +1,10 @@
 import { testChatDatabase } from '../../tests/studio-database'
+import { seedChatLog } from '../../tests/chat-log-seed'
 import { chatLogKey } from '../server/db/chat-logs'
 import assert from 'node:assert/strict'
 import { workspaceStorePath } from './workspace-store'
 import { once } from 'node:events'
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, rm } from 'node:fs/promises'
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -1246,10 +1247,10 @@ test('conversation-runtime', async () => {
           payload: { providerSessionId: 'cursor-from-disk' },
         },
       ]
-      await writeFile(
+      await seedChatLog(
         join(dir, 'agent.jsonl'),
+        workspaceRoot,
         priorEvents.map((event) => JSON.stringify(event)).join('\n') + '\n',
-        'utf-8',
       )
 
       const runtime = new TrackedConversationRuntime({
@@ -1307,10 +1308,10 @@ test('conversation-runtime', async () => {
         cursor('old_1', 'conv_first', 'stateful-provider', 'own-cursor', 1),
         cursor('old_2', 'conv_second', 'other-provider', 'other-provider-thread', 2),
       ]
-      await writeFile(
+      await seedChatLog(
         join(dir, 'agent.jsonl'),
+        workspaceRoot,
         priorEvents.map((event) => JSON.stringify(event)).join('\n') + '\n',
-        'utf-8',
       )
 
       const runtime = new TrackedConversationRuntime({
@@ -1346,7 +1347,11 @@ test('conversation-runtime', async () => {
         { id: 'e4', ...base, type: 'user_message', createdAt: 4, payload: { turnId: 't2', text: 'killed mid-turn' } },
         { id: 'e5', ...base, type: 'turn_started', createdAt: 5, payload: { turnId: 't2' } },
       ]
-      await writeFile(join(dir, 'agent.jsonl'), lines.map((line) => JSON.stringify(line)).join('\n') + '\n', 'utf-8')
+      await seedChatLog(
+        join(dir, 'agent.jsonl'),
+        workspaceRoot,
+        lines.map((line) => JSON.stringify(line)).join('\n') + '\n',
+      )
 
       const runtime = new TrackedConversationRuntime({
         getProviderById: () => undefined,

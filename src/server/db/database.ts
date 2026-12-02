@@ -29,12 +29,6 @@ import {
 
 export const STUDIO_DATABASE_FILENAME = 'studio.sqlite'
 
-/** The database's own file and the two SQLite keeps beside it in WAL mode. */
-export function studioDatabaseFiles(dataDir: string): string[] {
-  const path = join(dataDir, STUDIO_DATABASE_FILENAME)
-  return [path, `${path}-wal`, `${path}-shm`]
-}
-
 export type SqlStatement = { sql: string; params?: SqlParams }
 
 /** What a transaction's work may do, on the writer, inside it. */

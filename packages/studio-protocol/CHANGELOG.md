@@ -2,6 +2,30 @@
 
 ## Unreleased
 
+### Removed (no hand-over)
+
+- `environment.adopt` and its capability `environment-adopt`, with
+  `STUDIO_ADOPTED_RECORD_KINDS`, `StudioAdoptedRecord`, `StudioAdoptedFile`,
+  `StudioAdoptResult`, `MAX_ADOPTED_RECORDS`, `MAX_ADOPTED_FILES` and
+  `MAX_ADOPTED_PART_BYTES`. No desktop hands its records over any more. A
+  Studio leaves the capability out of its welcome and answers the method
+  `unknown_method`; an older desktop that calls it keeps its records.
+- `workspaceSync.snapshot`'s state no longer carries `convertedChats`, where
+  each record format 10 let go of had gone: a folder from before format 11 is
+  set aside, so no such record is left. An older window reads it as absent.
+- `workspaceRegistry.needsHydration` and `workspaceRegistry.hydrate`: a
+  window no longer offers the registry an older build kept in its own
+  storage, so an empty registry stays empty. An older window that asks is
+  answered `unknown_method` and offers nothing.
+- `launchSettings.migrate`: a window no longer offers the launch settings
+  its own storage kept from before the Studio held them, which could seed a
+  fresh data folder with an older one's settings and MCP servers' keys. An
+  older window that offers is answered `unknown_method` and shows the
+  Studio's settings.
+- `schedules.list` and `schedules.changed` no longer carry `held`: a desktop
+  no longer hands its records to a machine, so nothing waits on a hand-over
+  to read. An older client reads the field as absent.
+
 ### Changed (no chat record names another machine)
 
 - `settledChats.planDelete`'s plans no longer carry `remoteMachine`: since

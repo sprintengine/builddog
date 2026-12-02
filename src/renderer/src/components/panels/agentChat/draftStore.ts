@@ -14,7 +14,7 @@ import {
   type ConversationMentionRef as ComposerMentionRef,
 } from '../../../../../shared/conversation/mentions'
 import { clipKeepingQuotes } from '../../../../../shared/chat-quotes'
-import { chatMemoryKey, holdsRecordKeys, rekeyedEntries, type RecordChatAddress } from './chatMemoryKeys'
+import { chatMemoryKey } from './chatMemoryKeys'
 import type { ConversationImageAttachment } from '../../../../../shared/conversation-runtime'
 // `files` are the files attached by path (the composer's file cards), local to
 // this device like the rest of the draft; the agent receives them as paths
@@ -259,13 +259,6 @@ type DraftState = {
   // `files` may be left out by a caller that seeds a draft with words alone (a fork, an opener).
   put(chat: string, agentId: string, draft: Omit<ComposerDraft, 'updatedAt' | 'files'> & { files?: string[] }): void
   remove(chat: string, agentId: string): void
-  /**
-   * Move every draft and pending send still filed under a window record
-   * (version 1) to its chat's address, where `addressOf` knows it; the rest
-   * wait for a later call. Running it again changes nothing. Whether any is
-   * still filed by a record the window keeps.
-   */
-  rekey(addressOf: RecordChatAddress): boolean
 }
 
 // Every `chat` below is the chat's address (`formatChatAddress`).
@@ -330,22 +323,11 @@ export function createComposerDraftStore(storage: StateStorage, now = Date.now) 
             delete drafts[keyOf(chat, agentId)]
             return { drafts }
           }),
-        rekey: (addressOf) => {
-          const { drafts, sends } = get()
-          // Two drafts for one address (one typed after the upgrade): the newer stays.
-          const nextDrafts = rekeyedEntries(drafts, addressOf, (a, b) => (a.updatedAt >= b.updatedAt ? a : b))
-          const nextSends = rekeyedEntries(sends, addressOf, (a, b) => (a.at >= b.at ? a : b))
-          if (nextDrafts !== drafts || nextSends !== sends) set({ drafts: nextDrafts, sends: nextSends })
-          return (
-            holdsRecordKeys(Object.keys(nextDrafts), addressOf) || holdsRecordKeys(Object.keys(nextSends), addressOf)
-          )
-        },
       }),
       {
         name: 'sprintengine-conversation-drafts',
         // 2: filed by the chat's address. A version 1 blob reads as it is: its
-        // record keys are moved by `rekey`, which needs the window's records
-        // and the environments' ids, neither of which is here at load.
+        // keys name no address, so nothing reads them and they age out.
         version: 2,
         migrate: (persisted) => persisted as DraftState,
         storage: createJSONStorage(() => persisted.storage),

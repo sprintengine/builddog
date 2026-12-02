@@ -172,17 +172,6 @@ test('a record needs no layout: a view keeps it, and a view without one does not
   )
 })
 
-test('a registry whose windows still list records is not half-read', () => {
-  const file = emptyWorkspaceRegistryFile(0) as unknown as Record<string, unknown>
-  const unconverted = {
-    ...file,
-    workspaceWindows: [
-      { ...(file.workspaceWindows as object[])[0], workspaceIds: ['ws-1'], activeWorkspaceId: 'ws-1' },
-    ],
-  }
-  assert.equal(parseWorkspaceRegistryFile(unconverted), null)
-})
-
 test('per-record validation names the field that failed', () => {
   for (const [field, override] of [
     ['id', { id: '' }],

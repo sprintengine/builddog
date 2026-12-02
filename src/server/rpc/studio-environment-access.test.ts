@@ -524,55 +524,16 @@ test("git, the home, CLI detection and runs on a WSL distribution are the shell'
   assert.equal((plainShell.welcome.capabilities as string[]).includes('environment-machine'), false)
 })
 
-test('a hand-over is the shell’s alone, answered once per command id', async () => {
-  const handed: unknown[] = []
-  const started = await startTestServer({
-    adoption: {
-      adopt: async (input) => {
-        handed.push(input)
-        return { held: input.records.map((entry) => ({ kind: entry.kind, id: entry.id })), conflicts: [] }
-      },
-    },
-  })
+test('no Studio takes a hand-over any more: an older desktop asking is told there is no such method', async () => {
+  const started = await startTestServer({})
   cleanups.push(() => started.dispose())
   const shell = await shellOf(started.server)
-  assert.ok((shell.welcome.capabilities as string[]).includes('environment-adopt'))
+  assert.equal((shell.welcome.capabilities as string[]).includes('environment-adopt'), false)
   const records = [{ kind: 'workspace', id: 'ws-1', digest: 'a'.repeat(64), body: { id: 'ws-1' } }]
-  const first = await shell.request('environment.adopt', { commandId: 'h-1', migrationId: 'm-1', records })
-  assert.deepEqual(first.result, { held: [{ kind: 'workspace', id: 'ws-1' }], conflicts: [] })
-  await shell.request('environment.adopt', { commandId: 'h-1', migrationId: 'm-1', records })
-  assert.equal(handed.length, 1, 'the same command is answered from its receipt')
   assert.equal(
-    errorCode(
-      await shell.request('environment.adopt', {
-        commandId: 'h-2',
-        migrationId: 'm-1',
-        records: [{ kind: 'terminal', id: 't', digest: 'a'.repeat(64), body: {} }],
-      }),
-    ),
-    'invalid_params',
+    errorCode(await shell.request('environment.adopt', { commandId: 'h-1', migrationId: 'm-1', records })),
+    'unknown_method',
   )
-  const owner = await lineClient(started.path, OWNER_TOKEN)
-  assert.equal(
-    errorCode(await owner.request('environment.adopt', { commandId: 'h-3', migrationId: 'm-1', records })),
-    'owner_required',
-  )
-  assert.equal(handed.length, 1)
-  // At most 500 records a call: a longer hand-over is sent in parts.
-  const many = (count: number) =>
-    Array.from({ length: count }, (_, index) => ({
-      kind: 'workspace',
-      id: `ws-${index}`,
-      digest: 'a'.repeat(64),
-      body: { id: `ws-${index}` },
-    }))
-  assert.equal(
-    errorCode(await shell.request('environment.adopt', { commandId: 'h-4', migrationId: 'm-1', records: many(501) })),
-    'invalid_params',
-  )
-  assert.equal(handed.length, 1, 'refused before it is handed over')
-  const full = await shell.request('environment.adopt', { commandId: 'h-5', migrationId: 'm-1', records: many(500) })
-  assert.equal((full.result as { held: unknown[] }).held.length, 500)
 })
 
 test('a paired device is told of no machine this desktop holds: an SSH or WSL machine is reached only from here', async () => {

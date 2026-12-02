@@ -97,7 +97,6 @@ function stubs() {
       asked.push(['launch.update', patch])
       return { ok: true, record, changed: true, persisted: true }
     },
-    migrateLaunchSettings: async () => ({ ok: true, record, changed: false, persisted: true }),
     onLaunchSettingsChanged: listen(launch),
     discoverModels: async (input) => {
       asked.push(['discover', input])
@@ -174,7 +173,6 @@ const CALLS: Record<StudioAgentSettingsMethod, Record<string, unknown>> = {
   'cliModels.discover': { clis: ['codex'] },
   'launchSettings.get': {},
   'launchSettings.update': { commandId: 'c-launch', patch: { lastSelectedCli: 'codex' } },
-  'launchSettings.migrate': { commandId: 'c-migrate', settings: { lastSelectedCli: 'codex' } },
   'textGeneration.setSettings': {
     commandId: 'c-text',
     settings: { enabled: true, engine: null, writingStyle: { mode: 'repository', instructions: '' } },

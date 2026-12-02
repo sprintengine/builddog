@@ -55,8 +55,6 @@ import type { UsageRateLimitAnswer } from './store'
 // a chat whose turn failed records that it failed, but not which window ran
 // out or when it resets, which is what the resume waits for.
 
-/** The file builds before the database kept the resumes in, under the data folder; read once, by the import. */
-export const USAGE_LIMIT_RESUMES_FILE = 'usage-limit-resumes.json'
 const FORMAT_VERSION = 1
 
 /**
@@ -151,14 +149,6 @@ export type UsageLimitResumer = {
   prune(): void
   state(): UsageLimitResumeState
   update(update: UsageLimitResumeUpdate): UsageLimitResumeState
-  /**
-   * Keep a resume another Studio kept for a chat this one holds now (a
-   * hand-over, `environment.adopt`): its notice as that one stored it, with
-   * when it goes. Kept only for a chat here, and written to the file only
-   * once the file has been read, so it is never lost to the read or written
-   * over it. A later hit here for the same chat wins.
-   */
-  adopt(stored: unknown): Promise<{ ok: true } | { ok: false; reason: string }>
   onChanged(listener: (state: UsageLimitResumeState) => void): () => void
   /** Stop the timer and the listeners, and let the last write land. */
   /** Settles once every change made so far is written to the file. */
@@ -194,8 +184,6 @@ export function createUsageLimitResumer(deps: UsageLimitResumerDeps): UsageLimit
   // hit heard during the read, and writing it would replace the file's
   // setting, schedules and remembered hits with an empty start's.
   let loaded = false
-  let markLoaded: () => void = () => undefined
-  const whenLoaded = new Promise<void>((resolve) => (markLoaded = resolve))
   // No resume goes out before this: the start's grace, then the stagger.
   let quietUntil = 0
   let writing: Promise<void> = Promise.resolve()
@@ -505,31 +493,13 @@ export function createUsageLimitResumer(deps: UsageLimitResumerDeps): UsageLimit
     }
     for (const entry of saved.pending) if (!pending.has(chatKey(entry))) pending.set(chatKey(entry), entry)
     if (dropStale(at) || heard) persist()
-    markLoaded()
     const next = state()
     for (const listener of [...listeners]) listener(next)
     arm()
   }
 
-  async function adopt(stored: unknown): Promise<{ ok: true } | { ok: false; reason: string }> {
-    const [entry] = readPending(stored)
-    if (!entry) return { ok: false, reason: 'A resume names its chat, its provider and when its limit stopped it.' }
-    if (deps.chat(entry) === null) return { ok: false, reason: 'Its chat is not on this machine.' }
-    // Before the file is read, nothing is written: what the read brings back
-    // would otherwise be kept and this lost, or this written over the file.
-    await whenLoaded
-    const known = pending.get(chatKey(entry))
-    if (known && known.hitAt >= entry.hitAt) return { ok: true }
-    if (wasResumed(entry, entry.hitAt)) return { ok: true }
-    const { dueSince: _dueSince, ...kept } = entry
-    pending.set(chatKey(entry), kept)
-    changed()
-    return { ok: true }
-  }
-
   return {
     start,
-    adopt,
     wake() {
       if (!running) return
       if (timer !== null) clearTimer(timer)
@@ -564,16 +534,6 @@ export function createUsageLimitResumer(deps: UsageLimitResumerDeps): UsageLimit
 // ── The file ──────────────────────────────────────────────────────────────
 
 type Saved = { autoResume: boolean; pending: PendingResume[]; resumed: ResumedHit[] }
-
-/** Whether `text` (the file builds before the database kept) reads as saved resumes: what the import brings in. */
-export function usageLimitResumesFileReads(text: string): boolean {
-  try {
-    const parsed: unknown = JSON.parse(text)
-    return isRecord(parsed) && parsed.version === FORMAT_VERSION
-  } catch {
-    return false
-  }
-}
 
 function readSaved(text: string | null): Saved {
   const empty: Saved = { autoResume: false, pending: [], resumed: [] }
