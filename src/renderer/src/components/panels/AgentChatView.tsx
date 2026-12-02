@@ -826,11 +826,8 @@ function ConversationChatBodyAt({
   // everything in it hold a transport that offers no change and refuses one.
   const readOnly = lastKnown !== null
   const transport = useMemo(
-    () =>
-      readOnly
-        ? readOnlyConversationTransport(liveTransport, appCopy.panels.agentChatView.readOnlyUntilConnected(serverName))
-        : liveTransport,
-    [readOnly, liveTransport, serverName],
+    () => (readOnly ? readOnlyConversationTransport(liveTransport) : liveTransport),
+    [readOnly, liveTransport],
   )
   const { operate } = transport.capabilities
   // Events too large for one frame crossed with their longest text cut; the

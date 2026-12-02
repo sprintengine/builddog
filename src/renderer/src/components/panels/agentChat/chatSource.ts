@@ -1,6 +1,5 @@
 import { useMemo, useSyncExternalStore } from 'react'
 
-import { copy as appCopy } from '../../../../../shared/copy'
 import { useLocalChatBinding, type ChatBinding } from './chatBinding'
 import { readOnlyConversationTransport, type ConversationTransport } from './conversationTransport'
 import { useRemoteChat, type RemoteChatEntry } from './remoteChatRegistry'
@@ -49,14 +48,5 @@ export function useReadOnlyWhileCopyShown(
     () => (transport !== null && showsLastKnown(transport)) || (owner !== null && showsLastKnown(owner)),
     () => false,
   )
-  return useMemo(
-    () =>
-      transport && shown
-        ? readOnlyConversationTransport(
-            transport,
-            appCopy.panels.agentChatView.readOnlyUntilConnected(transport.environment.label ?? ''),
-          )
-        : transport,
-    [transport, shown],
-  )
+  return useMemo(() => (transport && shown ? readOnlyConversationTransport(transport) : transport), [transport, shown])
 }

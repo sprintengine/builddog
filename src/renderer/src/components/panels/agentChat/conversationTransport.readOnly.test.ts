@@ -77,7 +77,7 @@ function liveTransport() {
 
 test('every call that would change the chat is refused in words, and none reaches it', async () => {
   const { transport, calls } = liveTransport()
-  const readOnly = readOnlyConversationTransport(transport, 'Read only until build-box is connected.')
+  const readOnly = readOnlyConversationTransport(transport)
   for (const name of WRITES) {
     const call = (readOnly as unknown as Record<string, (input?: unknown) => Promise<unknown>>)[name]!
     await expect(call({}), name).resolves.toMatchObject({
@@ -91,7 +91,7 @@ test('every call that would change the chat is refused in words, and none reache
 
 test('reads go through, and only capabilities that read stay on', async () => {
   const { transport, calls } = liveTransport()
-  const readOnly = readOnlyConversationTransport(transport, 'Read only.')
+  const readOnly = readOnlyConversationTransport(transport)
   for (const name of READS) {
     await (readOnly as unknown as Record<string, (input?: unknown) => Promise<unknown>>)[name]!({})
     expect(calls[name], name).toHaveBeenCalledOnce()
@@ -108,7 +108,7 @@ test('reads go through, and only capabilities that read stay on', async () => {
 
 test('the services that change something on the chat’s server are refused too', async () => {
   const { transport, services } = liveTransport()
-  const readOnly = readOnlyConversationTransport(transport, 'Read only.')
+  const readOnly = readOnlyConversationTransport(transport)
   await readOnly.services.sessions.stop({ sessionId: 's' })
   await readOnly.services.approvalRules.revoke('rule')
   await readOnly.services.providers.signIn({} as never)
@@ -124,7 +124,7 @@ test('a service call not named as a read is refused, a service added later among
   const added = { list: vi.fn(), purge: vi.fn() }
   const later = vi.fn()
   Object.assign(transport.services, { trash: added, wipe: later })
-  const readOnly = readOnlyConversationTransport(transport, 'Read only.')
+  const readOnly = readOnlyConversationTransport(transport)
   const services = readOnly.services as unknown as Record<string, unknown>
   await (services.trash as typeof added).purge()
   await (services.trash as typeof added).list()
@@ -136,8 +136,21 @@ test('a service call not named as a read is refused, a service added later among
 
 test('one read-only transport per live one, and the session it reads is the live one’s', () => {
   const { transport } = liveTransport()
-  const readOnly = readOnlyConversationTransport(transport, 'Read only.')
-  expect(readOnlyConversationTransport(transport, 'Read only.')).toBe(readOnly)
+  const readOnly = readOnlyConversationTransport(transport)
+  expect(readOnlyConversationTransport(transport)).toBe(readOnly)
   expect(liveConversationTransport(readOnly)).toBe(transport)
   expect(liveConversationTransport(transport)).toBe(transport)
+})
+
+test('a refusal names the machine as it is called when it refuses', async () => {
+  const { transport } = liveTransport()
+  const readOnly = readOnlyConversationTransport(transport)
+  await expect(readOnly.send({} as never)).resolves.toMatchObject({
+    message: 'Read only until build-box is connected.',
+  })
+  // Renamed in Settings meanwhile: the same read-only transport says the new name.
+  ;(transport as { environment: { label: string } }).environment.label = 'render-box'
+  await expect(readOnlyConversationTransport(transport).send({} as never)).resolves.toMatchObject({
+    message: 'Read only until render-box is connected.',
+  })
 })

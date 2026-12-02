@@ -6,6 +6,7 @@ import { followWindowStudioPush } from '../../../studio/windowStudioPush'
 import type { EnvironmentId, StudioWelcomeFrame } from '../../../../../../packages/studio-protocol/src/public'
 
 import type { ChatServices } from './chatServices'
+import { copy as appCopy } from '../../../../../shared/copy'
 import type { StudioTransportParts } from './studioChat'
 import { windowChatServices, windowStudioImplementation as studioImplementation } from './windowChat'
 import { studioPullRequestHost, type PullRequestHost } from './pullRequestHost'
@@ -582,15 +583,20 @@ const liveOf = new WeakMap<ConversationTransport, ConversationTransport>()
 /**
  * A chat's transport as a read-only view holds it (a last-known conversation
  * drawn while its machine is not connected): every capability that would
- * change the chat is off, and every call that would is refused in `message`'s
- * words without reaching the server, whichever control asks (a button, the
- * palette, a shortcut, a slash command). Reads go through. One per transport,
- * so a view keeps it across renders.
+ * change the chat is off, and every call that would is refused in words,
+ * naming the machine as it is called when it refuses, without reaching the
+ * server, whichever control asks (a button, the palette, a shortcut, a slash
+ * command). Reads go through. One per transport, so a view keeps it across
+ * renders.
  */
-export function readOnlyConversationTransport(live: ConversationTransport, message: string): ConversationTransport {
+export function readOnlyConversationTransport(live: ConversationTransport): ConversationTransport {
   const held = readOnlyOf.get(live)
   if (held) return held
-  const refused = async () => ({ ok: false as const, message, reason: 'failed' as const })
+  const refused = async () => ({
+    ok: false as const,
+    message: appCopy.panels.agentChatView.readOnlyUntilConnected(live.environment.label ?? ''),
+    reason: 'failed' as const,
+  })
   let said: { from: ConversationTransportCapabilities; to: ConversationTransportCapabilities } | null = null
   const services = Object.fromEntries(
     Object.entries(live.services).map(([name, service]) => {
