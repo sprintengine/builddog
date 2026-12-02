@@ -23,6 +23,11 @@ in `src/server/db/`.
 | 9            | how a window arranges each chat it holds (`chat_views`): its layout, pane tabs and module state, by the chat's address, out of the chat records                                      |
 | 10           | where each chat a record of this desktop stood for went (`converted_chats`), once those records are deleted: no copy of another machine's chat is kept                               |
 
+The data folder keeps no copy of another machine's chat. A window keeps its
+own: each such chat's last ten turns as it last saw them, in its own storage
+(IndexedDB, outside the data folder), drawn read only while that machine is
+not connected (`docs/conversations.md`, "Following from another desktop").
+
 A paired machine's token is kept sealed by the platform's cipher, as its file
 kept it; an old file that still held one in plaintext is not imported, and
 that machine is paired again. A device revoked before the upgrade is not in
