@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict'
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { afterEach, beforeEach, test, vi } from 'vitest'
 
 import type { ConversationEvent, ConversationEventType } from '../shared/conversation-runtime'
 import { testChatDatabase } from '../../tests/studio-database'
+import { seedChatLog } from '../../tests/chat-log-seed'
 import { createChatLogs, type ChatReceiptRow, type ChatRow } from '../server/db/chat-logs'
 import { ConversationEventLog, DEFAULT_DELTA_FLUSH_MS, expandCoalescedDeltas } from './conversation-event-log'
 import { ConversationTranscriptReader } from './conversation-transcript-reader'
@@ -379,7 +380,7 @@ test('findLast with a byte budget stops looking past it', async () => {
     }))
     const recent = { ...event('tool_started', { toolUseId: 'recent' }), seq: 42 }
     const lines = [old, ...filler, recent].map((item) => JSON.stringify(item)).join('\n')
-    await writeFile(filePath, `${lines}\n`, { mode: 0o600 })
+    await seedChatLog(filePath, root, `${lines}\n`)
     const reader = new ConversationTranscriptReader(createChatLogs({ database: testChatDatabase() }))
     const find = (id: string, maxBytes?: number) =>
       reader.findLast(root, filePath, (item) => item.payload?.toolUseId === id, maxBytes)
@@ -403,9 +404,7 @@ test('a reconnect behind by more bytes than a snapshot costs is sent a snapshot,
     // Two events after seq 4, but the first of them a tool's whole output.
     const big = { ...event('tool_output', { toolUseId: 'dump', output: 'x'.repeat(64 * 1024) }), seq: 5 }
     const last = { ...event('user_message', { text: 'after' }), seq: 6 }
-    await writeFile(filePath, `${[...small, big, last].map((item) => JSON.stringify(item)).join('\n')}\n`, {
-      mode: 0o600,
-    })
+    await seedChatLog(filePath, root, `${[...small, big, last].map((item) => JSON.stringify(item)).join('\n')}\n`)
     const reader = new ConversationTranscriptReader(createChatLogs({ database: testChatDatabase() }), {
       catchUpEvents: 2000,
       catchUpBytes: 16 * 1024,

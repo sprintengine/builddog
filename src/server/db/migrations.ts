@@ -28,9 +28,7 @@ export const STUDIO_MIGRATIONS: readonly Migration[] = [
     name: 'chat-side-records',
     up: (db) =>
       db.exec(`
-        -- What a format step or a first open brought in from the files
-        -- builds before the database wrote: one row per file, so an import
-        -- runs once, and says what it kept and what it skipped.
+        -- Dropped by migration 11.
         CREATE TABLE imports (
           source TEXT PRIMARY KEY,
           imported_at INTEGER NOT NULL,
@@ -235,7 +233,7 @@ export const STUDIO_MIGRATIONS: readonly Migration[] = [
   {
     id: 8,
     name: 'adoptions',
-    // What a hand-over kept here under which digest (environment-adoption.ts), a row per record.
+    // Dropped by migration 11.
     up: (db) =>
       db.exec(`
         CREATE TABLE adoptions (
@@ -257,9 +255,7 @@ export const STUDIO_MIGRATIONS: readonly Migration[] = [
   {
     id: 10,
     name: 'converted-chats',
-    // The records that stood here for another machine's chat, gone since
-    // format 10 (`db/converted-chats-step.ts`): where each chat is now, and
-    // the body a hand-over still waits to deliver (`environment/converted-chats.ts`).
+    // Dropped by migration 11.
     up: (db) =>
       db.exec(`
         CREATE TABLE converted_chats (
@@ -270,6 +266,18 @@ export const STUDIO_MIGRATIONS: readonly Migration[] = [
           here INTEGER NOT NULL,
           body TEXT
         );
+      `),
+  },
+  {
+    id: 11,
+    name: 'drop-upgrade-tables',
+    // What only carried an older build's data forward: the files imported,
+    // what a hand-over kept, and where each converted record went.
+    up: (db) =>
+      db.exec(`
+        DROP TABLE imports;
+        DROP TABLE adoptions;
+        DROP TABLE converted_chats;
       `),
   },
 ]

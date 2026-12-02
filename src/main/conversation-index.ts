@@ -1,9 +1,8 @@
-import { lstat, readdir } from 'node:fs/promises'
 import { join } from 'node:path'
 
 import type { StudioDatabase } from '../server/db/database'
 import { chatKey, type ChatLogs } from '../server/db/chat-logs'
-import { workspaceStorePath, workspaceStoreReady } from './workspace-store'
+import { workspaceStorePath } from './workspace-store'
 import { CONVERSATION_MAX_REPLY_PREVIEW } from '../../packages/conversation-protocol/src/public'
 import {
   isStudioCompactionReason,
@@ -63,11 +62,9 @@ const SHORT_QUERY_PAGE = 256
 
 export class ConversationIndex {
   private queues = new Map<string, Promise<unknown>>()
-  // The chats whose folders were looked through for transcripts not yet imported, this run.
-  private readonly scanned = new Set<string>()
   constructor(
     private readonly database: StudioDatabase,
-    private readonly history: Pick<ChatLogs, 'ensure' | 'oldest' | 'remove'>,
+    private readonly history: Pick<ChatLogs, 'oldest' | 'remove'>,
     private readonly hooks: { flush?: (path: string) => Promise<void>; close?: (path: string) => Promise<void> } = {},
   ) {}
   private async serialized<T>(key: ConversationWorkspaceKey, work: () => Promise<T>): Promise<T> {
@@ -84,16 +81,13 @@ export class ConversationIndex {
   async list(key: ConversationWorkspaceKey): Promise<ConversationThread[]> {
     requireWorkspace(key)
     return this.serialized(key, async () => {
-      const { logs, unreadable } = await this.logsOf(key)
+      const logs = await this.logsOf(key)
       for (const log of logs) await this.catchUp(key, log)
       const rows = await this.database.all<{ thread: string | null }>(
         'SELECT thread FROM chat_threads WHERE chat_key = ?',
         [chatOf(key)],
       )
-      return sorted([
-        ...rows.flatMap((row) => (row.thread ? [JSON.parse(row.thread) as ConversationThread] : [])),
-        ...unreadable,
-      ])
+      return sorted(rows.flatMap((row) => (row.thread ? [JSON.parse(row.thread) as ConversationThread] : [])))
     })
   }
   /** Refresh one completed turn without folding any other agent's log. */
@@ -103,7 +97,6 @@ export class ConversationIndex {
     return this.serialized(key, async () => {
       const path = conversationIndexTranscriptPath(key)
       await this.hooks.flush?.(path)
-      await this.history.ensure(path, key.workspaceRoot)
       const log = `${chatOf(key)}/${segment(key.agentId)}`
       await this.catchUp(key, log)
       const row = await this.database.get<{ thread: string | null }>(
@@ -123,7 +116,7 @@ export class ConversationIndex {
     if (!query) return []
     // What came since the last listing is indexed first.
     await this.serialized(input, async () => {
-      for (const log of (await this.logsOf(input)).logs) await this.catchUp(input, log)
+      for (const log of await this.logsOf(input)) await this.catchUp(input, log)
     })
     options.signal?.throwIfAborted()
     const chat = chatOf(input)
@@ -196,59 +189,9 @@ export class ConversationIndex {
       await this.history.remove(path, key.workspaceRoot)
     })
   }
-  /**
-   * The logs of a chat's agents. A chat's folder is looked through once a
-   * run for transcripts builds before the database left there, and each is
-   * imported before it is listed.
-   */
-  private async logsOf(key: ConversationWorkspaceKey): Promise<{ logs: string[]; unreadable: ConversationThread[] }> {
+  /** The logs of a chat's agents. */
+  private async logsOf(key: ConversationWorkspaceKey): Promise<string[]> {
     const chat = chatOf(key)
-    // A transcript that cannot be imported (a link out of the store) still
-    // gets a row, named from its file and dated from its last write, so one
-    // damaged chat does not hide every other agent of the chat.
-    const unreadable: ConversationThread[] = []
-    if (!this.scanned.has(chat)) {
-      // Waits out the store's one-time move, so a listing right after an upgrade sees what it brings.
-      await workspaceStoreReady(key.workspaceRoot)
-      let names: string[] = []
-      try {
-        names = (await readdir(directory(key))).filter((name) => name.endsWith('.jsonl'))
-      } catch (error) {
-        if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error
-      }
-      let failed = false
-      for (const name of names) {
-        const path = join(directory(key), name)
-        await this.hooks.flush?.(path)
-        try {
-          await this.history.ensure(path, key.workspaceRoot)
-        } catch (error) {
-          failed = true
-          console.warn(
-            `[conversation-index] ${name} could not be taken up:`,
-            error instanceof Error ? error.message : error,
-          )
-          const at = await lstat(path).then(
-            (info) => info.mtimeMs,
-            () => 0,
-          )
-          unreadable.push({
-            agentId: decodeAgent(`${chat}/${name.slice(0, -'.jsonl'.length)}`),
-            title: 'Unreadable conversation',
-            titleSource: 'first-message',
-            createdAt: at,
-            updatedAt: at,
-            turnCount: 0,
-            model: '',
-            providerId: '',
-            lastSeq: 0,
-            firstUserText: '',
-          })
-        }
-      }
-      // Looked at again next time while one could not be taken up.
-      if (!failed) this.scanned.add(chat)
-    }
     // Every key of this chat: `<chat>/` up to, not including, `<chat>0` ('0' follows '/').
     const rows = await this.database.all<{ log_key: string }>(
       'SELECT log_key FROM chat_logs WHERE log_key >= ? AND log_key < ? ORDER BY log_key',
@@ -256,7 +199,7 @@ export class ConversationIndex {
     )
     for (const row of rows)
       await this.hooks.flush?.(join(directory(key), `${row.log_key.slice(chat.length + 1)}.jsonl`))
-    return { logs: rows.map((row) => row.log_key), unreadable }
+    return rows.map((row) => row.log_key)
   }
   /** Fold what one log gained since its row was folded, and index it for search, in one transaction. */
   private async catchUp(key: ConversationWorkspaceKey, log: string): Promise<void> {

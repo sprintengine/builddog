@@ -312,7 +312,7 @@ export type TailnetDeviceStore = {
 }
 
 /** A device as it is kept: its token's hash and the node it is bound to, beside what anyone may see. */
-export type StoredDevice = TailnetDevice & { tokenHash: string; node: TailnetNodeBinding | null }
+type StoredDevice = TailnetDevice & { tokenHash: string; node: TailnetNodeBinding | null }
 
 export function createTailnetDeviceStore(options: {
   /** The data folder's database: the devices are kept in its `devices` table. */

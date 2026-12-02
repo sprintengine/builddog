@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { mkdtemp, mkdir, rm, writeFile, stat } from 'node:fs/promises'
+import { mkdtemp, mkdir, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join, dirname } from 'node:path'
 import { randomUUID } from 'node:crypto'
@@ -15,6 +15,7 @@ import type {
 } from '../shared/conversation-runtime'
 import { workspaceStorePath } from './workspace-store'
 import { openTestDatabase, testChatDatabase, testDatabaseAt } from '../../tests/studio-database'
+import { seedChatLog } from '../../tests/chat-log-seed'
 import { chatLogKey, createChatLogs } from '../server/db/chat-logs'
 import { ConversationApprovalRuleStore } from './conversation-approval-rules'
 import { ConversationOutbox } from './conversation-outbox'
@@ -647,11 +648,10 @@ test('cursors without a generation, or ahead of the log, receive reset snapshots
   }
 })
 
-test('legacy 5000-event logs get stable sequences and turn-aligned pages reaching the first event', async () => {
+test('a 5000-event log gets stable sequences and turn-aligned pages reaching the first event', async () => {
   const f = await fixture()
   try {
     await f.runtime.stopSession({ sessionId: f.sessionId })
-    // A chat from before sequence numbers, imported the first time it is opened.
     const key = { ...f.key, agentId: 'legacy' }
     const path = workspaceStorePath(f.key.workspaceRoot, 'conversations', 'workspace', 'legacy.jsonl')
     const events = Array.from({ length: 5000 }, (_, index) => ({
@@ -666,7 +666,7 @@ test('legacy 5000-event logs get stable sequences and turn-aligned pages reachin
       payload: { turnId: `turn_${Math.floor(index / 5)}`, tool: 'Bash' },
     }))
     await mkdir(dirname(path), { recursive: true })
-    await writeFile(path, events.map((e) => JSON.stringify(e)).join('\n') + '\n')
+    await seedChatLog(path, f.key.workspaceRoot, events.map((e) => JSON.stringify(e)).join('\n') + '\n')
     const api = new ConversationSessionApi(f.runtime)
     const frames: ConversationSessionFrame[] = []
     const subscription = api.subscribe({ key }, (frame) => frames.push(frame))
@@ -778,8 +778,9 @@ test('cold subscriptions persist crash recovery exactly once before snapshots an
   try {
     await mkdir(dirname(path), { recursive: true })
     const input = { ...key, sessionId: 'crashed', providerId: 'mock-provider', modelId: 'mock-model' }
-    await writeFile(
+    await seedChatLog(
       path,
+      root,
       [
         event(input, 'user_message', { text: 'Interrupted question', turnId: 'lost' }),
         event(input, 'turn_started', { turnId: 'lost' }),
@@ -1248,7 +1249,7 @@ test('a reconnect further behind than the catch-up budget gets a snapshot', asyn
   }
 })
 
-test('a transcript past the whole-file limit still subscribes, catches up, pages and resumes', async () => {
+test('a log past the whole-read limit still subscribes, catches up, pages and resumes', async () => {
   const workspaceRoot = await mkdtemp(join(tmpdir(), 'conversation-large-'))
   const key = { workspaceRoot, workspaceId: 'workspace', agentId: 'agent' }
   const path = workspaceStorePath(workspaceRoot, 'conversations', 'workspace', 'agent.jsonl')
@@ -1285,13 +1286,14 @@ test('a transcript past the whole-file limit still subscribes, catches up, pages
     )
   }
   await mkdir(dirname(path), { recursive: true })
-  await writeFile(path, lines.join('\n') + '\n')
-  const size = (await stat(path)).size
+  const text = lines.join('\n') + '\n'
+  await seedChatLog(path, workspaceRoot, text)
+  const size = Buffer.byteLength(text)
   const runtime = new ConversationRuntime({
     database: testChatDatabase(),
     adapters: [createMockConversationProvider()],
     getProviderById: () => undefined,
-    // Well under the file: before, any read past this failed outright.
+    // Well under the log: before, any read past this failed outright.
     transcriptLimits: { fullReadBytes: Math.floor(size / 4), pageBytes: Math.floor(size / 8) },
   })
   try {
@@ -1812,7 +1814,7 @@ test('a chat’s prompt cache survives a restart: resumed from the transcript, i
     { ...event(envelope, 'turn_completed', { turnId: 't0' }), id: 'c0', seq: 4, createdAt: at + 5_000 },
   ]
   await mkdir(dirname(path), { recursive: true })
-  await writeFile(path, lines.map((line) => JSON.stringify(line)).join('\n') + '\n')
+  await seedChatLog(path, workspaceRoot, lines.map((line) => JSON.stringify(line)).join('\n') + '\n')
   const runtime = new ConversationRuntime({
     database: testChatDatabase(),
     adapters: [createMockConversationProvider()],

@@ -23,7 +23,7 @@ const MAX_GRANTS_PER_TOOLSET = 512
 
 export type ConversationRef = { workspaceId: string; agentId: string }
 
-export type ClientToolsetBinding = {
+type ClientToolsetBinding = {
   toolset: string
   clientId: string
   /** The title the toolset was last offered under, for Settings and the origin labels. */

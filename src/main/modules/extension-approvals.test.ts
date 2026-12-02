@@ -1,6 +1,6 @@
-import { keepTestApprovalsIn } from '../../../tests/studio-database'
+import { keepTestApprovalsIn, seedRecordRows } from '../../../tests/studio-database'
 import assert from 'node:assert/strict'
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
@@ -401,12 +401,11 @@ test('an event whose permission is new, or a terminal permission, is growth; an 
   )
 })
 
-test('an approval stored without the hooks it covers approves nothing', async () => {
+test('an approval stored without the hooks it covers approves nothing', () => {
   const dir = mkdtempSync(join(tmpdir(), 'approvals-hooks-'))
+  seedRecordRows(dir, 'extension_approvals', [
+    { id: 'local.old', body: { fingerprint: 'sha256-abc', access: { ...WORKER, hooks: undefined } } },
+  ])
   keepTestApprovalsIn(dir)
-  writeFileSync(
-    join(dir, 'extension-approvals.json'),
-    JSON.stringify({ 'local.old': { fingerprint: 'sha256-abc', access: { ...WORKER, hooks: undefined } } }),
-  )
   assert.equal(readExtensionApprovalsSync(dir).has('local.old'), false)
 })

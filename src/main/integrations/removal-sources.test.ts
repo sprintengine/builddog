@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, test } from 'vitest'
@@ -18,7 +18,7 @@ function profile(): string {
   return dir
 }
 
-test('the folders come from the chat records in the database, and the registry file builds before it left', () => {
+test('the folders come from the chat records in the database', () => {
   const dir = profile()
   seedRegistry(dir, {
     version: 1,
@@ -28,7 +28,6 @@ test('the folders come from the chat records in the database, and the registry f
       { id: 'ws-3', folderPath: null },
     ],
   })
-  writeFileSync(join(dir, 'workspace-registry.json'), '{ torn')
   assert.deepEqual(readRegistryRoots(dir), ['/Users/dev/app', '/Users/dev/site'])
 })
 

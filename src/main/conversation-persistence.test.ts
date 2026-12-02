@@ -8,13 +8,8 @@ import {
   writeConversationStorage,
   openConversationAppendFile,
   removeConversationStorage,
-  MAX_CONVERSATION_TRANSCRIPT_BYTES,
 } from './conversation-persistence'
-import { ToolDetailStore } from './conversation-tool-details'
-import { createChatLogs } from '../server/db/chat-logs'
 import { ConversationRuntime } from './conversation-runtime'
-import { ConversationIndex } from './conversation-index'
-import { workspaceStorePath } from './workspace-store'
 
 vi.mock('node:fs/promises', async (original) => {
   const actual = await original<typeof import('node:fs/promises')>()
@@ -145,62 +140,6 @@ test('exclusive creation refuses an existing file and append refuses external li
     await symlink(secret, join(f.root, 'linked.jsonl'))
     await expect(openConversationAppendFile(f.root, join(f.root, 'linked.jsonl'))).rejects.toThrow()
     expect(await readFile(secret, 'utf8')).toBe('outside')
-  } finally {
-    await f.cleanup()
-  }
-})
-
-test('oversized detail files fail before allocating their contents and oversized transcripts still open', async () => {
-  const f = await fixture()
-  try {
-    const folder = workspaceStorePath(f.root, 'conversations', 'workspace')
-    await mkdir(join(folder, 'other.tools'), { recursive: true })
-    for (const [path, size] of [
-      [join(folder, 'other.tools/large.json'), 6 * 1024 * 1024],
-      [join(folder, 'agent.jsonl'), MAX_CONVERSATION_TRANSCRIPT_BYTES + 1],
-    ] as const) {
-      const file = await open(path, 'wx')
-      await file.truncate(size)
-      await file.close()
-    }
-    const database = testChatDatabase()
-    // A detail file is taken up only for a log the database has.
-    await createChatLogs({ database }).append(
-      join(folder, 'other.jsonl'),
-      f.root,
-      [
-        {
-          seq: 1,
-          firstSeq: 1,
-          type: 'user_message',
-          turnId: null,
-          body: JSON.stringify({ type: 'user_message', agentId: 'other', createdAt: 1, payload: {} }),
-        },
-      ],
-      [],
-    )
-    expect(await new ToolDetailStore(database).read(f.root, join(folder, 'other.tools/large.json'))).toMatchObject({
-      ok: false,
-      code: 'unavailable',
-    })
-    const runtime = new ConversationRuntime({
-      database: testChatDatabase(),
-      adapters: [],
-    })
-    // A transcript past the old whole-file limit still opens: its end is read,
-    // and a file with no complete line has no events yet.
-    expect(
-      await runtime.readTranscript({ workspaceRoot: f.root, workspaceId: 'workspace', agentId: 'agent' }),
-    ).toMatchObject({ ok: true, events: [] })
-    expect(
-      (
-        await new ConversationIndex(database, createChatLogs({ database })).list({
-          workspaceRoot: f.root,
-          workspaceId: 'workspace',
-        })
-      ).map((thread) => thread.agentId),
-    ).toEqual(['other'])
-    await runtime.shutdown()
   } finally {
     await f.cleanup()
   }

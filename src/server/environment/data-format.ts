@@ -55,7 +55,7 @@ export class StudioDataFolderNotSetAsideError extends Error {
  *   Chromium's profile (`Local State`, `SingletonLock`, its storage), open
  *   while the app runs. Only BuildDog's own entries move (`isDesktopStudioEntry`).
  */
-export type DataFolderLayout = { kind: 'server'; keep: readonly string[] } | { kind: 'desktop' }
+type DataFolderLayout = { kind: 'server'; keep: readonly string[] } | { kind: 'desktop' }
 
 export type PreparedDataFolder = {
   format: number
