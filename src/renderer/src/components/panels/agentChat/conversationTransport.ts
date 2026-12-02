@@ -559,11 +559,21 @@ const READ_ONLY_CAPABILITIES: ReadonlySet<keyof ConversationTransportCapabilitie
   'hostChanges',
   'transcriptExport',
 ])
-/** The services' calls that change something on the chat's server, refused while read only. */
-const SERVICE_WRITES: Partial<Record<keyof ChatServices, readonly string[]>> = {
-  providers: ['signIn', 'setSecret', 'clearSecret'],
-  sessions: ['stop', 'suspend', 'terminalHandoff'],
-  approvalRules: ['revoke'],
+/**
+ * What a read-only view may still ask of the chat's services: reads, by name,
+ * as its own calls are. A service read whole (`true`) is one call that only
+ * reads; any other call, or a service added later and not named here, is
+ * refused.
+ */
+const SERVICE_READS: Record<string, true | ReadonlySet<string>> = {
+  followPush: true,
+  planDocument: true,
+  providers: new Set(['list', 'models', 'secretStatus']),
+  files: new Set(['search', 'cancelSearch', 'stat', 'readImage', 'repoRoot']),
+  commands: new Set(['list', 'onChanged']),
+  sessions: new Set(['list', 'onLifecycleEvent']),
+  history: new Set(['threads', 'search', 'cancelSearch']),
+  approvalRules: new Set(['list']),
 }
 
 const readOnlyOf = new WeakMap<ConversationTransport, ConversationTransport>()
@@ -584,9 +594,19 @@ export function readOnlyConversationTransport(live: ConversationTransport, messa
   let said: { from: ConversationTransportCapabilities; to: ConversationTransportCapabilities } | null = null
   const services = Object.fromEntries(
     Object.entries(live.services).map(([name, service]) => {
-      const writes = SERVICE_WRITES[name as keyof ChatServices]
-      if (!writes || !service || typeof service !== 'object') return [name, service]
-      return [name, { ...service, ...Object.fromEntries(writes.map((call) => [call, refused])) }]
+      const reads = SERVICE_READS[name]
+      if (reads === true) return [name, service]
+      if (typeof service === 'function') return [name, refused]
+      if (!service || typeof service !== 'object') return [name, service]
+      return [
+        name,
+        Object.fromEntries(
+          Object.entries(service).map(([call, value]) => [
+            call,
+            typeof value === 'function' && !reads?.has(call) ? refused : value,
+          ]),
+        ),
+      ]
     }),
   ) as ChatServices
   const guarded = new Proxy(live, {

@@ -119,6 +119,21 @@ test('the services that change something on the chat’s server are refused too'
   expect(services.sessions.list).toHaveBeenCalledOnce()
 })
 
+test('a service call not named as a read is refused, a service added later among them', async () => {
+  const { transport } = liveTransport()
+  const added = { list: vi.fn(), purge: vi.fn() }
+  const later = vi.fn()
+  Object.assign(transport.services, { trash: added, wipe: later })
+  const readOnly = readOnlyConversationTransport(transport, 'Read only.')
+  const services = readOnly.services as unknown as Record<string, unknown>
+  await (services.trash as typeof added).purge()
+  await (services.trash as typeof added).list()
+  await (services.wipe as typeof later)()
+  expect(added.purge).not.toHaveBeenCalled()
+  expect(added.list).not.toHaveBeenCalled()
+  expect(later).not.toHaveBeenCalled()
+})
+
 test('one read-only transport per live one, and the session it reads is the live one’s', () => {
   const { transport } = liveTransport()
   const readOnly = readOnlyConversationTransport(transport, 'Read only.')
