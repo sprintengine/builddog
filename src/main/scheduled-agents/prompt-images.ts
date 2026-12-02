@@ -129,35 +129,6 @@ export function respellPromptPath(prompt: string, from: string, to: string): str
   return prompt.split(quotePromptPath(from)).join(quotePromptPath(to)).split(from).join(quotePromptPath(to))
 }
 
-const IMAGE_TYPES: Readonly<Record<string, string>> = {
-  png: 'image/png',
-  jpg: 'image/jpeg',
-  jpeg: 'image/jpeg',
-  gif: 'image/gif',
-  webp: 'image/webp',
-}
-
-/** The kept images (`<data dir>/scheduled-images/<hash>/<name>`) a prompt names, each a file. */
-export async function keptImagesIn(
-  prompt: string,
-  dataDir: string,
-): Promise<Array<{ path: string; name: string; mediaType: string }>> {
-  const root = join(dataDir, SCHEDULED_IMAGES_DIRNAME)
-  if (!prompt.includes(`${root}${sep}`)) return []
-  const named: Array<{ path: string; name: string; mediaType: string }> = []
-  for (const folder of await readdir(root).catch(() => [] as string[])) {
-    if (!prompt.includes(`${root}${sep}${folder}${sep}`)) continue
-    for (const name of await readdir(join(root, folder)).catch(() => [] as string[])) {
-      const path = join(root, folder, name)
-      if (!prompt.includes(path)) continue
-      if (!(await lstat(path).catch(() => null))?.isFile()) continue
-      const extension = name.slice(name.lastIndexOf('.') + 1).toLowerCase()
-      named.push({ path, name, mediaType: IMAGE_TYPES[extension] ?? 'application/octet-stream' })
-    }
-  }
-  return named
-}
-
 /** Keep an image a handed-over schedule's prompt names, as `keep` keeps a pasted one; answers where. */
 export async function keepScheduledImage(dataDir: string, bytes: Buffer, name: string): Promise<string> {
   const safe = name.replace(/[\\/]/gu, '_').replace(/^\.+/u, '_').slice(0, 200) || 'picture'

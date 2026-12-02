@@ -6618,7 +6618,6 @@ export const en = {
         resumeScheduledAgents: 'Resume scheduled agents',
         pauseAllScheduledAgents: 'Pause all scheduled agents',
         resume: 'Resume',
-        scheduledAgentsAndMessagesAre: 'Scheduled agents and messages are paused.',
       },
       // src/renderer/src/components/workspace/sidebar/TerminalLineView.tsx
       terminalLineView: {

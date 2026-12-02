@@ -174,7 +174,7 @@ in `src/main/workspace-registry-store.ts`, where each record of another machine'
 `src/server/environment/converted-chats.ts`,
 stores kept whole as one row (schedules, scheduled messages, usage-limit resumes) in `src/server/db/snapshot-storage.ts`,
 the layout in `src/server/db/migrations.ts`. Doc: `docs/data-folder.md`. Tests: `src/server/db/database.test.ts`,
-`src/server/db/chat-logs.test.ts`, `src/server/environment/converted-chats.test.ts`.
+`src/server/db/chat-logs.test.ts`.
 
 **The data folder's format** (`format.json`): a folder an older build wrote is set aside whole, beside it under a dated
 name, and the start goes on with an empty one; a newer build's folder is refused. The rule in

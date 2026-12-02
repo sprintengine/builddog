@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### Removed (no hand-over)
+
+- `schedules.list` and `schedules.changed` no longer carry `held`: a desktop
+  no longer hands its records to a machine, so nothing waits on a hand-over
+  to read. An older client reads the field as absent.
+
 ### Changed (no chat record names another machine)
 
 - `settledChats.planDelete`'s plans no longer carry `remoteMachine`: since

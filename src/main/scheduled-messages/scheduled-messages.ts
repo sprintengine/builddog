@@ -193,14 +193,8 @@ export type ScheduledMessagesDeps = {
 export type ScheduledMessageHoldResult = { ok: true; id: string; repeat?: true } | { ok: false; reason: string }
 
 export type ScheduledMessages = {
-  /**
-   * Read the file, follow the chats, and arm for what is due. `after`, where given, holds every send
-   * the clock or a turn's end would start until it resolves (for good, when it rejects): what this
-   * machine hands to another environment is taken out first (the hand-over's
-   * plan), so none of it goes from here as well. The person's Send now waits
-   * for it too.
-   */
-  start(options?: { after?: Promise<unknown> }): Promise<void>
+  /** Read the file, follow the chats, and arm for what is due. */
+  start(): Promise<void>
   /** Settles once the start has read the file: `state()` holds what it kept. */
   loaded(): Promise<void>
   /**
@@ -270,8 +264,6 @@ export function createScheduledMessages(deps: ScheduledMessagesDeps): ScheduledM
   const unsubscribers: Array<() => void> = []
   let timer: unknown = null
   let running = false
-  // What the start waits on before anything goes out (`start`'s `after`).
-  let holding: Promise<unknown> | null = null
   let markLoaded: () => void = () => undefined
   const loadedOnce = new Promise<void>((resolve) => (markLoaded = resolve))
   // Nothing goes out before this: the start's grace, then the stagger.
@@ -381,7 +373,7 @@ export function createScheduledMessages(deps: ScheduledMessagesDeps): ScheduledM
 
   function tick(): void {
     timer = null
-    if (!running || holding) return
+    if (!running) return
     const at = now()
     const dropped = dropStale()
     if (at >= quietUntil) {
@@ -543,7 +535,7 @@ export function createScheduledMessages(deps: ScheduledMessagesDeps): ScheduledM
     entry.untilLimitReset = undefined
     const at = now()
     entry.sendAt = Math.min(entry.sendAt, at)
-    if (running && !holding) fire(entry, at)
+    if (running) fire(entry, at)
     else changed()
     return state()
   }
@@ -655,23 +647,9 @@ export function createScheduledMessages(deps: ScheduledMessagesDeps): ScheduledM
 
   // ── Life ─────────────────────────────────────────────────────────────────
 
-  async function start(options: { after?: Promise<unknown> } = {}): Promise<void> {
+  async function start(): Promise<void> {
     if (running) return
     running = true
-    if (options.after) {
-      // One that fails holds every send: what it would have taken out may
-      // still be listed here.
-      const after = options.after.then(
-        () => true,
-        () => false,
-      )
-      holding = after
-      void after.then((released) => {
-        if (!released || holding !== after) return
-        holding = null
-        arm()
-      })
-    }
     quietUntil = now() + STARTUP_GRACE_MS
     unsubscribers.push(deps.onConversationEvent(onConversationEvent))
     const saved = readSaved(

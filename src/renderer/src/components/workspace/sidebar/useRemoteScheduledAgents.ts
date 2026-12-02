@@ -17,8 +17,7 @@ import { environmentConversationTransport } from '../../panels/agentChat/environ
 // Each other machine's scheduled agents, for the sidebar's Scheduled section
 // (design-environments PR 4): every environment in the environment list that
 // is answering, whatever kind of machine it is. A schedule there runs on that
-// machine, by that machine's scheduler (a schedule made here for a machine's
-// folder is handed over to it, environment-migration.ts), so it is listed and
+// machine, by that machine's scheduler, so it is listed and
 // controlled from here on that machine's Studio (`schedules.*`), asked by this
 // window itself over its route, as this computer's own are on the window's
 // own Studio: listed once it answers, kept current by its `schedules.changed`

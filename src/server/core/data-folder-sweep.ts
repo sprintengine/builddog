@@ -1,48 +1,17 @@
 import { readdir, rm, stat } from 'node:fs/promises'
-import { renameSync } from 'node:fs'
 import { join } from 'node:path'
 
 import type { PendingFirstMessages } from '../../main/conversation-first-messages'
 import { TERMINAL_SNAPSHOT_SIDECAR_DIR_NAME } from '../../main/terminal-snapshot-sidecar'
-import { HANDOVER_EXPORTS_DIRNAME } from '../environment/environment-chat-sources'
-import { keepPlannedHandoverExports } from '../environment/environment-migration'
 
 // What a server's data folder holds that nothing points at any more, removed
 // once per start in the background: picture folders of first messages no row
-// names, terminal snapshots a stop left half-written, and the chat histories
-// written out for a hand-over before this start. Only inside this data folder:
+// names, and terminal snapshots a stop left half-written. Only inside this data folder:
 // the project stores in the home folder are shared with every other data
 // folder on the machine, and a chat this one does not know may be another's.
 
 /** A temp file younger than this may be a write in flight: left alone. */
 export const STALE_TEMP_MS = 60 * 60_000
-
-/** Where the hand-over's exports from before this start are put aside, to be removed. */
-const STALE_EXPORTS_SUFFIX = '.stale'
-
-/**
- * Put the hand-over's exports from the last run aside, at once, before
- * anything this run can export: a plan writes each chat's anew, and one a
- * hand-over has planned is kept in that hand-over's own folder
- * (environment-migration.ts `keepExport`), so none left here is read again.
- * A hand-over a build before that planned still names its exports here: they
- * move to its folder first (`keepPlannedHandoverExports`).
- */
-export function setHandoverExportsAside(
-  dataDir: string,
-  now: number = Date.now(),
-  log: (message: string) => void = () => undefined,
-): void {
-  keepPlannedHandoverExports(dataDir, log)
-  try {
-    renameSync(
-      join(dataDir, HANDOVER_EXPORTS_DIRNAME),
-      join(dataDir, `${HANDOVER_EXPORTS_DIRNAME}-${now}${STALE_EXPORTS_SUFFIX}`),
-    )
-  } catch {
-    // None there, or not ours to move: the next start tries again.
-  }
-}
 
 export async function sweepDataFolder(deps: {
   dataDir: string
@@ -72,16 +41,6 @@ export async function sweepDataFolder(deps: {
     )
   }
   if (temps > 0) removed.push(`${temps} half-written terminal snapshot(s)`)
-
-  let exports = 0
-  for (const name of await readdir(deps.dataDir).catch(() => [] as string[])) {
-    if (!name.startsWith(`${HANDOVER_EXPORTS_DIRNAME}-`) || !name.endsWith(STALE_EXPORTS_SUFFIX)) continue
-    await rm(join(deps.dataDir, name), { recursive: true, force: true }).then(
-      () => (exports += 1),
-      () => undefined,
-    )
-  }
-  if (exports > 0) removed.push(`the hand-over's exports from before this start`)
 
   if (removed.length > 0) deps.log(`Removed what nothing points at any more: ${removed.join(', ')}.`)
 }

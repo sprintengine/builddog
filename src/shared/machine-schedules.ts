@@ -6,10 +6,9 @@ import type { EnvironmentClients } from './environment-clients'
 // The schedules of the machines this desktop owns (an SSH machine's, a WSL
 // distribution's), as the agents' `schedule.*` tools reach them: each read
 // and changed on that machine's own Studio (`schedules.*`), over the
-// desktop's client of it. A schedule an agent makes for a machine's folder is
-// handed to that machine (environment-migration.ts) and runs there, so the
-// tools that list, run, pause, resume and delete schedules look there too,
-// under the same id.
+// desktop's client of it. A schedule on a machine runs there, so the tools
+// that list, run, pause, resume and delete schedules look there too, under
+// the same id.
 
 /** One of a machine's schedules, with the machine it is on. */
 export type MachineSchedule = { route: string; machine: string; schedule: StudioSchedule }
