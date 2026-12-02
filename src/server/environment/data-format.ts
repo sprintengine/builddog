@@ -233,11 +233,12 @@ export function serverKeeps(dataDir: string, logsDir: string): string[] {
   return keep
 }
 
-// BuildDog's own entries in the desktop's `userData`, named one by one: its
-// folders (Chromium's profile has folders too) and a file with no extension.
-// Its other files there are all named in lowercase with one of the extensions
-// below, which no entry of Chromium's profile is.
-const DESKTOP_STUDIO_NAMED = new Set([
+// BuildDog's own entries in the desktop's `userData`, named one by one, so an
+// entry of Chromium's profile (`Local State`, `chrome_debug.log`, its storage)
+// is never among them. `data-folder-entries.test.ts` holds every entry the
+// code writes there to this list or to `DESKTOP_LEFT_IN_PLACE`.
+const DESKTOP_STUDIO_ENTRIES = new Set([
+  // Folders.
   'agent-prompts',
   'artifacts',
   'canvas',
@@ -245,17 +246,16 @@ const DESKTOP_STUDIO_NAMED = new Set([
   'conversation-attachments',
   'conversation-first-messages',
   'conversation-images',
+  'conversation-plans',
   'database-copies',
   'environment-migration',
   'extension-agent-contributions',
   'git-changelists',
   'handover-exports',
   'held-message-pictures',
-  'host-context',
   'local-servers',
   'marketplace-plugin-staging',
   'migration-backup',
-  'module-asset-origin-secret',
   'module-data',
   'module-secrets',
   'module-storage',
@@ -272,18 +272,135 @@ const DESKTOP_STUDIO_NAMED = new Set([
   'usage',
   'web-uploads',
   'worktree-pool',
+  // The database.
+  'studio.sqlite',
+  'studio.sqlite-wal',
+  'studio.sqlite-shm',
+  // Files.
+  'agent-browser-tools.json',
+  'agent-launch-settings.json',
+  'agent-notifications.json',
+  'agent-state.sock',
+  'artifacts-cloudflare-token.bin',
+  'artifacts-settings.json',
+  'artifacts.json',
+  'automation-server-info.json',
+  'automation-settings.json',
+  'automation.sock',
+  'background-mode.json',
+  'browser-tab-auto-close.json',
+  'card-feed-cache.json',
+  'cards-feed.json',
+  'checkpoint-index.json',
+  'clerk-refresh-token.bin',
+  'cli-model-manifest.json',
+  'cli-update-notices.json',
+  'client-toolsets.json',
+  'closed-workspaces.json',
+  'conversation-approval-rules.json',
+  'conversation-commands-cache.json',
+  'conversation-first-messages.json',
+  'conversation-outbox.json',
+  'desktop-identity.json',
+  'embeds.json',
+  'environment-adoptions.json',
+  'environment-migration.json',
+  'environments.json',
+  'extension-approvals.json',
+  'extension-catalogue-cache.json',
+  'extension-catalogue-release-lock.json',
+  'extension-dev-folders.json',
+  'extension-kill-list.json',
+  'extension-owners.json',
+  'file-views.json',
+  'format.json',
+  'github-token.bin',
+  'integration-removal.log',
+  'keep-awake.json',
+  'launch-notices.json',
+  'marketplace-plugin-installs.json',
+  'marketplace-registry-cache.json',
+  'mcp-http.json',
+  'mobile-bridge.json',
+  'model-discovery-cache.json',
+  'model-feed-cache.json',
+  'module-app-state.json',
+  'module-asset-origin-secret',
+  'module-enablement.json',
+  'multiauth-account-cache.json',
+  'multiauth-account-photo.json',
+  'multiauth-entitlements-cache.json',
+  'multiauth-refresh-token.bin',
+  'plugin-installs.json',
+  'quit-confirmation.json',
+  'scheduled-agents.json',
+  'scheduled-messages.json',
+  'settled-chats.json',
+  'skill-sources-legacy-adoption.json',
+  'skill-sources.json',
+  'sources-feed-cache.json',
+  'sprintengine-launch-settings.json',
+  'sprintengine-studio-mcp-audit.jsonl',
+  'sprintengine-studio-mcp-info.json',
+  'ssh-environments.json',
+  'ssh-machines-preview.json',
+  'studio-area-skills.json',
+  'studio-data-dir.json',
+  'studio-environment.json',
+  'studio-local-apps.json',
+  'studio-plugin.json',
+  'tailnet-fleet-connections.json',
+  'tailnet-https-serve.json',
+  'tailnet-mesh-connections.json',
+  'tailnet-oauth.json',
+  'tailnet-remote-devices.json',
+  'tailnet-remote-settings.json',
+  'telemetry-consent.json',
+  'telemetry-install-id.json',
+  'text-generation.json',
+  'trusted-modules.json',
+  'usage-limit-resumes.json',
+  'usage-limits-cache.json',
+  'web-sessions.json',
+  'web-tailscale.json',
+  'web.json',
+  'window-material.json',
+  'workspace-backup.json',
+  'workspace-registry.json',
+  'worktree-branches.json',
 ])
 
-const DESKTOP_STUDIO_FILE = /^[a-z0-9][a-z0-9._-]*\.(?:json|jsonl|bin|log|sock|sqlite|sqlite-wal|sqlite-shm)$/u
-
-// Kept in place on the desktop: what BuildDog installed into this computer's
-// agent CLIs, and the files those installs point at. They describe the
-// computer, not the data: set aside, the fresh app could not take out what an
-// older one put in.
-const DESKTOP_KEPT = new Set(['integration-ledger.json'])
+/**
+ * What BuildDog writes in the desktop's `userData` and leaves in place: what
+ * a start stands on (`run/`, the logs), caches it rebuilds, what it installed
+ * into this computer's agent CLIs and the files those installs point at (set
+ * aside, the fresh app could not take out what an older one put in), and the
+ * installed app's own update state. Chromium's entries are not BuildDog's at
+ * all, and stay too.
+ */
+export const DESKTOP_LEFT_IN_PLACE = new Set([
+  'run',
+  'logs',
+  'tmp',
+  SET_ASIDE_NOTE_FILENAME,
+  'gpu-cache-electron-version',
+  'main-compile-cache',
+  'ssh-runtime',
+  'wsl-runtime',
+  'agent-integration',
+  'host-context',
+  'integration-ledger.json',
+  'launch-prompts',
+  'shell-integration',
+  'terminal-startup',
+  'tool-bin',
+  'update-channel.json',
+  'update-command.json',
+  'update-failed.json',
+  'update-install.json',
+])
 
 /** Whether an entry of the desktop's `userData` is BuildDog's to move: never one of Chromium's. */
 export function isDesktopStudioEntry(name: string): boolean {
-  if (DESKTOP_KEPT.has(name)) return false
-  return DESKTOP_STUDIO_NAMED.has(name) || DESKTOP_STUDIO_FILE.test(name)
+  return DESKTOP_STUDIO_ENTRIES.has(name)
 }
