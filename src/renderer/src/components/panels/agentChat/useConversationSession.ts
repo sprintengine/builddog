@@ -9,6 +9,7 @@ import type {
 import { useWindowPageVisible, windowActivity } from '../../../utils/windowActivity'
 import { conversationSettled } from '../../../studio/environmentChatSnapshots'
 import {
+  liveConversationTransport,
   useConversationTransport,
   type ConversationTransport,
   type LastKnownConversation,
@@ -688,7 +689,8 @@ export function useConversationSession(
   // Renders what the reader was held back from, if anything was.
   const catchUpRef = useRef<() => void>(() => undefined)
   // Local IPC or a paired machine's conversation: the frames are the same.
-  const conversationTransport = useConversationTransport()
+  // A read-only view's transport stands for the live one: one session either way.
+  const conversationTransport = liveConversationTransport(useConversationTransport())
   useEffect(() => {
     setState(emptyState())
     if (!workspaceRoot) return

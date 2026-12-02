@@ -537,6 +537,91 @@ const readWelcome = () => {
   return api ? windowStudioWelcome(api) : null
 }
 
+// ── Read only ───────────────────────────────────────────────────────────────
+
+/** What a read-only view may still ask of its chat's transport: reads, never a change. */
+const READ_ONLY_CALLS: ReadonlySet<PropertyKey> = new Set<keyof ConversationTransport>([
+  'subscribe',
+  'loadEarlier',
+  'toolDetail',
+  'readEvent',
+  'turnDiff',
+  'attachment',
+  'toolImage',
+  'readContextBreakdown',
+  'readFileView',
+  'searchMentions',
+  'listCommands',
+])
+/** What it may still offer: reading, never changing. Every other capability is off. */
+const READ_ONLY_CAPABILITIES: ReadonlySet<keyof ConversationTransportCapabilities> = new Set([
+  'keepsSideQuestions',
+  'hostChanges',
+  'transcriptExport',
+])
+/** The services' calls that change something on the chat's server, refused while read only. */
+const SERVICE_WRITES: Partial<Record<keyof ChatServices, readonly string[]>> = {
+  providers: ['signIn', 'setSecret', 'clearSecret'],
+  sessions: ['stop', 'suspend', 'terminalHandoff'],
+  approvalRules: ['revoke'],
+}
+
+const readOnlyOf = new WeakMap<ConversationTransport, ConversationTransport>()
+const liveOf = new WeakMap<ConversationTransport, ConversationTransport>()
+
+/**
+ * A chat's transport as a read-only view holds it (a last-known conversation
+ * drawn while its machine is not connected): every capability that would
+ * change the chat is off, and every call that would is refused in `message`'s
+ * words without reaching the server, whichever control asks (a button, the
+ * palette, a shortcut, a slash command). Reads go through. One per transport,
+ * so a view keeps it across renders.
+ */
+export function readOnlyConversationTransport(live: ConversationTransport, message: string): ConversationTransport {
+  const held = readOnlyOf.get(live)
+  if (held) return held
+  const refused = async () => ({ ok: false as const, message, reason: 'failed' as const })
+  let said: { from: ConversationTransportCapabilities; to: ConversationTransportCapabilities } | null = null
+  const services = Object.fromEntries(
+    Object.entries(live.services).map(([name, service]) => {
+      const writes = SERVICE_WRITES[name as keyof ChatServices]
+      if (!writes || !service || typeof service !== 'object') return [name, service]
+      return [name, { ...service, ...Object.fromEntries(writes.map((call) => [call, refused])) }]
+    }),
+  ) as ChatServices
+  const guarded = new Proxy(live, {
+    get(target, property, receiver) {
+      if (property === 'capabilities') {
+        const from = target.capabilities
+        if (said?.from !== from) {
+          const to = Object.fromEntries(
+            Object.entries(from).map(([name, value]) => [
+              name,
+              READ_ONLY_CAPABILITIES.has(name as keyof ConversationTransportCapabilities) ? value : false,
+            ]),
+          ) as ConversationTransportCapabilities
+          said = { from, to }
+        }
+        return said.to
+      }
+      if (property === 'services') return services
+      const value: unknown = Reflect.get(target, property, receiver)
+      if (typeof value !== 'function' || READ_ONLY_CALLS.has(property)) return value
+      // Create PR's host is never offered; a call that changes the chat is refused.
+      if (property === 'pullRequestHost') return undefined
+      return refused
+    },
+  })
+  readOnlyOf.set(live, guarded)
+  liveOf.set(guarded, live)
+  return guarded
+}
+
+/** The transport a read-only one stands for, or the transport itself: what a chat's session is shared by. */
+export function liveConversationTransport(transport: ConversationTransport): ConversationTransport {
+  return liveOf.get(transport) ?? transport
+}
+
 /**
  * The chat's transport, and a render whenever the window's Studio welcomes it
  * again: what a chat here may do is read off that welcome.

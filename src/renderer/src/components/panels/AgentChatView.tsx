@@ -126,6 +126,7 @@ import { useChatViewActive } from './agentChat/chatViewActivity'
 import { prefersReducedMotion } from './agentChat/reducedMotion'
 import {
   ConversationTransportProvider,
+  readOnlyConversationTransport,
   localConversationTransport,
   useConversationTransport,
 } from './agentChat/conversationTransport'
@@ -672,7 +673,7 @@ function ConversationChatBodyAt({
   binding,
   address,
 }: Props & { binding: ChatBinding; address: string | null }) {
-  const transport = useConversationTransport()
+  const liveTransport = useConversationTransport()
   const agent = binding.agent
   const workspace = binding.workspace
   const updateBinding = binding.update
@@ -690,7 +691,7 @@ function ConversationChatBodyAt({
   // A chat in a WSL distribution runs that distribution's `claude`. One on
   // the window's own Studio runs where its folder defaults to, as the router
   // and Studio's git read it (owner ruling 2026-10-03). Read off its address.
-  const chatHostId = chatHostIdOf(transport.environment.route, workspace?.folderPath)
+  const chatHostId = chatHostIdOf(liveTransport.environment.route, workspace?.folderPath)
   const cliRuntimes = useMemo(
     () => conversationCliRuntimesFor(appCliRuntimes, chatHostId, hostSettings),
     [appCliRuntimes, chatHostId, hostSettings],
@@ -698,7 +699,6 @@ function ConversationChatBodyAt({
   const conversation = agent.conversation
   const label = agent.name ?? agentId
   const workspaceRoot = binding.workspaceRoot
-  const { operate: linkOperates } = transport.capabilities
   // What this window and its shell reach of the chat's disk.
   const shellReach = useShellReach()
   // The chat as its server's queue, schedule and resume calls name it.
@@ -708,7 +708,7 @@ function ConversationChatBodyAt({
   )
   // Who holds what the chat's server keeps for it, in words: a paired
   // machine by its name, the window's own Studio as Studio.
-  const environment = transport.environment
+  const environment = liveTransport.environment
   const serverName = environment.label ?? WINDOW_STUDIO_NAME
   // Its folder and project on the environment that holds it, where that is
   // not the window's own Studio (whose chats the sidebar's groups name): as
@@ -759,8 +759,8 @@ function ConversationChatBodyAt({
     if (heldRootRef.current === workspaceRoot) return
     const moved = heldRootRef.current !== null && workspaceRoot !== null
     heldRootRef.current = workspaceRoot
-    if (moved && transport.capabilities.startSession && hostSession === undefined) setSession(null)
-  }, [workspaceRoot, transport, hostSession])
+    if (moved && liveTransport.capabilities.startSession && hostSession === undefined) setSession(null)
+  }, [workspaceRoot, liveTransport, hostSession])
   // A view mounted on a chat whose session is already live (a reload, a tab
   // reopened, a second window) adopts the one its Studio lists, so Stop and
   // the request cards answer before anything is sent (`useListedSession`).
@@ -769,7 +769,7 @@ function ConversationChatBodyAt({
   const listedSession = useListedSession(
     workspaceId,
     agentId,
-    hostSession === undefined && Boolean(transport.capabilities.startSession),
+    hostSession === undefined && Boolean(liveTransport.capabilities.startSession),
   )
   const listedSessionRef = useRef(listedSession)
   listedSessionRef.current = listedSession
@@ -786,7 +786,7 @@ function ConversationChatBodyAt({
   const permissionMode = resolvePermissionMode(session, agent)
   const mcpServerActions = capabilities?.mcpServerActions
   const supportsSkills =
-    transport.capabilities.skills && capabilities?.skills !== undefined && capabilities.skills !== 'none'
+    liveTransport.capabilities.skills && capabilities?.skills !== undefined && capabilities.skills !== 'none'
   // The chat has no plan toggle: a turn goes out in the mode the agent is on,
   // which is the default unless a read-only ask was set for it.
   const conversationMode: 'default' | 'ask' = agent?.conversationMode === 'ask' ? 'ask' : 'default'
@@ -821,8 +821,18 @@ function ConversationChatBodyAt({
         : linkReadiness,
     [lastKnown, linkReadiness, serverName],
   )
-  // Nor is anything else done to the chat from it: a fork, an edit, a stop.
-  const operate = linkOperates && !lastKnown
+  // Nor is anything else done to the chat from it, whatever asks (a button,
+  // the palette, a shortcut, a slash command): from here on the view and
+  // everything in it hold a transport that offers no change and refuses one.
+  const readOnly = lastKnown !== null
+  const transport = useMemo(
+    () =>
+      readOnly
+        ? readOnlyConversationTransport(liveTransport, appCopy.panels.agentChatView.readOnlyUntilConnected(serverName))
+        : liveTransport,
+    [readOnly, liveTransport, serverName],
+  )
+  const { operate } = transport.capabilities
   // Events too large for one frame crossed with their longest text cut; the
   // tray offers them whole, which is a read per event.
   const clippedCount = useMemo(() => events.filter(isClippedEvent).length, [events])
@@ -4564,882 +4574,894 @@ function ConversationChatBodyAt({
     permissionLabel: chatCli ? agentPermissionChipLabel(permissionOptions, permissionPreset, permissionMode) : null,
   })
   return (
-    <ConversationLinkProvider
-      workspaceId={workspaceId}
-      agentId={agentId}
-      viewKey={conversationKey}
-      cwd={workspaceRoot ?? ''}
-      workspaceRoot={workspaceRoot ?? ''}
-      providerId={agent.conversation.providerId}
-    >
-      <SubagentTypesProvider value={projection.agentTypes}>
-        <ChatShell shellRef={shellRef} dropHandlers={fileDropHandlers} keyHandlers={redirectHandlers}>
-          {/* No title row above the transcript: the tab names the agent, as it
+    // Everything in the view reads the chat through the transport it holds:
+    // read only while a last-known conversation is drawn.
+    <ConversationTransportProvider value={transport}>
+      <ConversationLinkProvider
+        workspaceId={workspaceId}
+        agentId={agentId}
+        viewKey={conversationKey}
+        cwd={workspaceRoot ?? ''}
+        workspaceRoot={workspaceRoot ?? ''}
+        providerId={agent.conversation.providerId}
+      >
+        <SubagentTypesProvider value={projection.agentTypes}>
+          <ChatShell shellRef={shellRef} dropHandlers={fileDropHandlers} keyHandlers={redirectHandlers}>
+            {/* No title row above the transcript: the tab names the agent, as it
             does a terminal agent, and a thread title here repeated the first
             message over its own bubble. */}
 
-          {/* Over the transcript's top-right, outside its log: the bar is
+            {/* Over the transcript's top-right, outside its log: the bar is
             chrome, and a change to its count is not a message. Not under a
             replay, which draws over the live chat it would be searching. */}
-          {chatFind.open && replay === null ? (
-            <FindBar
-              label={appCopy.panels.agentChatView.findInChat}
-              query={chatFind.query}
-              onQueryChange={chatFind.setQuery}
-              status={chatFind.status}
-              hasMatches={chatFind.hasMatches}
-              onNext={chatFind.findNext}
-              onPrevious={chatFind.findPrevious}
-              onClose={chatFind.close}
-              inputRef={chatFind.inputRef}
-            />
-          ) : null}
-          {/* A side question the chat kept opens here from its marker even
-              where the chat cannot be asked one now. */}
-          {sideQuestionApi || sideQuestionDrawerShown ? (
-            <SideQuestionDrawer
-              state={sideQuestion}
-              chatName={agent?.name || 'this chat'}
-              canAsk={sideQuestionApi !== null}
-              kept={transport.capabilities.keepsSideQuestions}
-              continueInChat={sideQuestionApi ? continueSideQuestion : undefined}
-            />
-          ) : null}
-          <div
-            ref={transcriptRef}
-            // Under a replay the live chat keeps running, out of reach.
-            inert={replay !== null}
-            role="log"
-            // Focusable, out of the tab order: a click in the transcript puts
-            // focus here rather than on the page, so what is typed next reaches
-            // the chat (and the composer, typeToComposer) and the arrow keys
-            // scroll it.
-            tabIndex={-1}
-            aria-label={appCopy.panels.agentChatView.conversation(label)}
-            aria-live="off"
-            aria-busy={!hydrated || loadingEarlier}
-            onClickCapture={preserveDisclosurePosition}
-            // A selection of the conversation copies as the markdown it was
-            // rendered from; anything else is the browser's to copy.
-            onCopy={(event) => copySelectionAsMarkdown(event.nativeEvent, event.currentTarget)}
-            className="relative min-h-0 flex-1"
-          >
-            {timelineRows.length === 0 ? (
-              startupWaiting ? (
-                <PendingFirstMessage
-                  text={startupPrompt ?? ''}
-                  files={[...(startupImages ?? []), ...(startupFiles ?? [])]}
-                  since={startupSince}
-                  workspaceId={workspaceId}
-                  preparingWorktree={readiness.kind === 'preparing-worktree'}
-                  agentName={assistantName}
-                />
-              ) : !ready ? (
-                <ReadinessState
-                  readiness={readiness}
-                  canSwitchModel={!modelLocked}
-                  onSwitchModel={() => setModelMenuOpen(true)}
-                  {...(binding.worktreeActions ? { worktreeActions: binding.worktreeActions } : {})}
-                />
-              ) : (
-                // A new chat starts from the New chat panel, which sends its
-                // first message; a chat with none yet only says so.
-                <div className="flex h-full items-center justify-center">
-                  <p className="max-w-[280px] text-center text-meta leading-5 text-[color:var(--text-muted)]">
-                    {appCopy.panels.agentChatView.noMessagesYet}
-                  </p>
-                </div>
-              )
-            ) : (
-              <LegendList
-                ref={listRef}
-                data={timelineRows}
-                dataKey={conversationKey}
-                // A row on screen renders again only when its item or this
-                // changes, so everything a row reads besides its item rides
-                // here rather than only in the closure below.
-                extraData={rowContext}
-                renderItem={({ item }) => (
-                  <>
-                    {item.id === unreadRowId ? <UnreadDivider /> : null}
-                    <ConversationRowFrame
-                      key={item.id}
-                      id={item.id}
-                      live={
-                        hydrated &&
-                        (item.kind === 'user'
-                          ? item.entry.seq === undefined || item.entry.seq > replayThroughSeq
-                          : item.kind === 'assistant' && (item.entry.checkpointTurnSeq ?? 0) > replayThroughSeq)
-                      }
-                      seen={animatedRowIds.current}
-                      flash={flashRowId === item.id}
-                      onFlashEnd={clearFlash}
-                    >
-                      <SubagentStopProvider value={stopSubagent}>
-                        <PluginOfferChatProvider value={pluginOfferChat}>
-                          <ChatQuoteActionsProvider value={quoteActions}>
-                            <TimelineRow key={item.id} row={item} chrome={chrome} />
-                          </ChatQuoteActionsProvider>
-                        </PluginOfferChatProvider>
-                      </SubagentStopProvider>
-                    </ConversationRowFrame>
-                  </>
-                )}
-                keyExtractor={(row) => row.id}
-                getItemType={(row) => row.kind}
-                recycleItems
-                estimatedItemSize={120}
-                // A tab stop so the transcript scrolls from the keyboard, ringed
-                // the way every focusable scroll container in the kit is: inset
-                // (an outward ring is clipped at the pane's edge) and on keyboard
-                // focus only — a click into the transcript to select text is not
-                // a focus change worth drawing, and the UA outline it used to get
-                // was neither the kit's colour nor its shape.
-                // The gutter, not a narrower list, draws the chat width setting's
-                // column: the scroller stays pane-wide so its scrollbar does too.
-                // No padding or margin of its own above or below the rows: the
-                // list cannot see one, and its end would stop short of it. The
-                // gap at either end is the list's header and footer
-                // (transcriptEnds.tsx). Positioned so the quote badges drawn
-                // inside it scroll with the words they number
-                // (quoteHighlights.tsx).
-                className={`chat-column-gutter relative h-full overflow-y-auto ${TRANSCRIPT_SCROLL_PADDING_CLASS} focus:outline-none ${FOCUS_RING_INSET_CLASS}`}
-                tabIndex={0}
-                ListHeaderComponent={
-                  <TranscriptHead>
-                    {hasMore ? (
-                      <div className="flex justify-center pb-3">
-                        <OutlineButton
-                          size="xs"
-                          busy={loadingEarlier}
-                          disabled={loadingEarlier}
-                          onClick={() => {
-                            void loadEarlier().catch(() => undefined)
-                          }}
-                        >
-                          {loadingEarlier ? 'Loading earlier…' : 'Load earlier'}
-                        </OutlineButton>
-                      </div>
-                    ) : null}
-                  </TranscriptHead>
-                }
-                ListFooterComponent={TRANSCRIPT_FOOT}
-                aria-live="off"
-                onScroll={handleLogScroll}
-                onFirstVisibleItemChanged={({ key }) => {
-                  firstVisibleRowRef.current = key
-                }}
-                initialScrollAtEnd={landsAtDivider ? false : (scrollMemoryRef.current?.atEnd ?? true)}
-                initialScrollIndex={
-                  landsAtDivider ? unreadRowIndex : rememberedRowIndex >= 0 ? rememberedRowIndex : undefined
-                }
-                maintainVisibleContentPosition={{ data: true, size: true }}
-                maintainScrollAtEnd={
-                  atBottom && !followPaused && !landsAtDivider
-                    ? { animated: !projection.activeTurn && !prefersReducedMotion(), on: END_FOLLOW_TRIGGERS }
-                    : false
-                }
-                anchoredEndSpace={
-                  anchorUserIndex >= 0 ? { anchorIndex: anchorUserIndex, anchorOffset: anchorUserOffset } : undefined
-                }
+            {chatFind.open && replay === null ? (
+              <FindBar
+                label={appCopy.panels.agentChatView.findInChat}
+                query={chatFind.query}
+                onQueryChange={chatFind.setQuery}
+                status={chatFind.status}
+                hasMatches={chatFind.hasMatches}
+                onNext={chatFind.findNext}
+                onPrevious={chatFind.findPrevious}
+                onClose={chatFind.close}
+                inputRef={chatFind.inputRef}
               />
-            )}
-            {minimap}
-            <QuoteSelectionToolbar
-              rootRef={transcriptRef}
-              // A chat nobody can see has no selection to offer a quote for.
-              enabled={!composerInputDisabled && viewActive}
-              shortcut={quoteShortcutLabel}
-              onQuote={quoteIntoComposer}
-              onCite={citeIntoComposer}
-            />
-            {chatQuotes.highlights}
-            {chatQuotes.editor}
-          </div>
-
-          <div role="status" aria-live="polite" aria-atomic="true" className="sr-only">
-            {announcement}
-          </div>
-          <div inert={replay !== null} className="chat-column-gutter relative pb-4 pt-1">
-            {!atBottom && timelineRows.length > 0 ? (
-              // Solid at rest, not the outline's transparent ground: it floats
-              // over the transcript, and a see-through pill let the text run
-              // through its label (see FloatingButton in ui/Buttons).
-              <FloatingButton
-                size="xs"
-                onClick={jumpToLatest}
-                className="absolute -top-10 left-1/2 z-[var(--z-float)] -translate-x-1/2 whitespace-nowrap"
-              >
-                <ChevronDownIcon className="icon-xs shrink-0" />
-                {newReplies > 0 ? `${newReplies} new ${newReplies === 1 ? 'reply' : 'replies'}` : 'Jump to latest'}
-              </FloatingButton>
             ) : null}
-            {/*
-             * The composer tray: everything the chat has to say about the next
-             * message, one row each, most urgent against the composer — the
-             * state of the session, then the agent's checklist, the cache and
-             * the context window, what is queued, what the agent is waiting on,
-             * and last what failed. While the agent is blocked on a request, the
-             * checklist, the cache and the context window step aside for it;
-             * what the session can and cannot do, and what the person just
-             * changed, stay beside it.
-             */}
-            <ComposerTray>
-              {/* A chat whose Studio is out of reach (the window's own, or
+            {/* A side question the chat kept opens here from its marker even
+              where the chat cannot be asked one now. */}
+            {sideQuestionApi || sideQuestionDrawerShown ? (
+              <SideQuestionDrawer
+                state={sideQuestion}
+                chatName={agent?.name || 'this chat'}
+                canAsk={sideQuestionApi !== null}
+                kept={transport.capabilities.keepsSideQuestions}
+                continueInChat={sideQuestionApi ? continueSideQuestion : undefined}
+              />
+            ) : null}
+            <div
+              ref={transcriptRef}
+              // Under a replay the live chat keeps running, out of reach.
+              inert={replay !== null}
+              role="log"
+              // Focusable, out of the tab order: a click in the transcript puts
+              // focus here rather than on the page, so what is typed next reaches
+              // the chat (and the composer, typeToComposer) and the arrow keys
+              // scroll it.
+              tabIndex={-1}
+              aria-label={appCopy.panels.agentChatView.conversation(label)}
+              aria-live="off"
+              aria-busy={!hydrated || loadingEarlier}
+              onClickCapture={preserveDisclosurePosition}
+              // A selection of the conversation copies as the markdown it was
+              // rendered from; anything else is the browser's to copy.
+              onCopy={(event) => copySelectionAsMarkdown(event.nativeEvent, event.currentTarget)}
+              className="relative min-h-0 flex-1"
+            >
+              {timelineRows.length === 0 ? (
+                startupWaiting ? (
+                  <PendingFirstMessage
+                    text={startupPrompt ?? ''}
+                    files={[...(startupImages ?? []), ...(startupFiles ?? [])]}
+                    since={startupSince}
+                    workspaceId={workspaceId}
+                    preparingWorktree={readiness.kind === 'preparing-worktree'}
+                    agentName={assistantName}
+                  />
+                ) : !ready ? (
+                  <ReadinessState
+                    readiness={readiness}
+                    canSwitchModel={!modelLocked}
+                    onSwitchModel={() => setModelMenuOpen(true)}
+                    {...(binding.worktreeActions ? { worktreeActions: binding.worktreeActions } : {})}
+                  />
+                ) : (
+                  // A new chat starts from the New chat panel, which sends its
+                  // first message; a chat with none yet only says so.
+                  <div className="flex h-full items-center justify-center">
+                    <p className="max-w-[280px] text-center text-meta leading-5 text-[color:var(--text-muted)]">
+                      {appCopy.panels.agentChatView.noMessagesYet}
+                    </p>
+                  </div>
+                )
+              ) : (
+                <LegendList
+                  ref={listRef}
+                  data={timelineRows}
+                  dataKey={conversationKey}
+                  // A row on screen renders again only when its item or this
+                  // changes, so everything a row reads besides its item rides
+                  // here rather than only in the closure below.
+                  extraData={rowContext}
+                  renderItem={({ item }) => (
+                    <>
+                      {item.id === unreadRowId ? <UnreadDivider /> : null}
+                      <ConversationRowFrame
+                        key={item.id}
+                        id={item.id}
+                        live={
+                          hydrated &&
+                          (item.kind === 'user'
+                            ? item.entry.seq === undefined || item.entry.seq > replayThroughSeq
+                            : item.kind === 'assistant' && (item.entry.checkpointTurnSeq ?? 0) > replayThroughSeq)
+                        }
+                        seen={animatedRowIds.current}
+                        flash={flashRowId === item.id}
+                        onFlashEnd={clearFlash}
+                      >
+                        <SubagentStopProvider value={stopSubagent}>
+                          <PluginOfferChatProvider value={pluginOfferChat}>
+                            <ChatQuoteActionsProvider value={quoteActions}>
+                              <TimelineRow key={item.id} row={item} chrome={chrome} />
+                            </ChatQuoteActionsProvider>
+                          </PluginOfferChatProvider>
+                        </SubagentStopProvider>
+                      </ConversationRowFrame>
+                    </>
+                  )}
+                  keyExtractor={(row) => row.id}
+                  getItemType={(row) => row.kind}
+                  recycleItems
+                  estimatedItemSize={120}
+                  // A tab stop so the transcript scrolls from the keyboard, ringed
+                  // the way every focusable scroll container in the kit is: inset
+                  // (an outward ring is clipped at the pane's edge) and on keyboard
+                  // focus only — a click into the transcript to select text is not
+                  // a focus change worth drawing, and the UA outline it used to get
+                  // was neither the kit's colour nor its shape.
+                  // The gutter, not a narrower list, draws the chat width setting's
+                  // column: the scroller stays pane-wide so its scrollbar does too.
+                  // No padding or margin of its own above or below the rows: the
+                  // list cannot see one, and its end would stop short of it. The
+                  // gap at either end is the list's header and footer
+                  // (transcriptEnds.tsx). Positioned so the quote badges drawn
+                  // inside it scroll with the words they number
+                  // (quoteHighlights.tsx).
+                  className={`chat-column-gutter relative h-full overflow-y-auto ${TRANSCRIPT_SCROLL_PADDING_CLASS} focus:outline-none ${FOCUS_RING_INSET_CLASS}`}
+                  tabIndex={0}
+                  ListHeaderComponent={
+                    <TranscriptHead>
+                      {hasMore ? (
+                        <div className="flex justify-center pb-3">
+                          <OutlineButton
+                            size="xs"
+                            busy={loadingEarlier}
+                            disabled={loadingEarlier}
+                            onClick={() => {
+                              void loadEarlier().catch(() => undefined)
+                            }}
+                          >
+                            {loadingEarlier ? 'Loading earlier…' : 'Load earlier'}
+                          </OutlineButton>
+                        </div>
+                      ) : null}
+                    </TranscriptHead>
+                  }
+                  ListFooterComponent={TRANSCRIPT_FOOT}
+                  aria-live="off"
+                  onScroll={handleLogScroll}
+                  onFirstVisibleItemChanged={({ key }) => {
+                    firstVisibleRowRef.current = key
+                  }}
+                  initialScrollAtEnd={landsAtDivider ? false : (scrollMemoryRef.current?.atEnd ?? true)}
+                  initialScrollIndex={
+                    landsAtDivider ? unreadRowIndex : rememberedRowIndex >= 0 ? rememberedRowIndex : undefined
+                  }
+                  maintainVisibleContentPosition={{ data: true, size: true }}
+                  maintainScrollAtEnd={
+                    atBottom && !followPaused && !landsAtDivider
+                      ? { animated: !projection.activeTurn && !prefersReducedMotion(), on: END_FOLLOW_TRIGGERS }
+                      : false
+                  }
+                  anchoredEndSpace={
+                    anchorUserIndex >= 0 ? { anchorIndex: anchorUserIndex, anchorOffset: anchorUserOffset } : undefined
+                  }
+                />
+              )}
+              {minimap}
+              <QuoteSelectionToolbar
+                rootRef={transcriptRef}
+                // A chat nobody can see has no selection to offer a quote for.
+                enabled={!composerInputDisabled && viewActive}
+                shortcut={quoteShortcutLabel}
+                onQuote={quoteIntoComposer}
+                onCite={citeIntoComposer}
+              />
+              {chatQuotes.highlights}
+              {chatQuotes.editor}
+            </div>
+
+            <div role="status" aria-live="polite" aria-atomic="true" className="sr-only">
+              {announcement}
+            </div>
+            <div inert={replay !== null} className="chat-column-gutter relative pb-4 pt-1">
+              {!atBottom && timelineRows.length > 0 ? (
+                // Solid at rest, not the outline's transparent ground: it floats
+                // over the transcript, and a see-through pill let the text run
+                // through its label (see FloatingButton in ui/Buttons).
+                <FloatingButton
+                  size="xs"
+                  onClick={jumpToLatest}
+                  className="absolute -top-10 left-1/2 z-[var(--z-float)] -translate-x-1/2 whitespace-nowrap"
+                >
+                  <ChevronDownIcon className="icon-xs shrink-0" />
+                  {newReplies > 0 ? `${newReplies} new ${newReplies === 1 ? 'reply' : 'replies'}` : 'Jump to latest'}
+                </FloatingButton>
+              ) : null}
+              {/*
+               * The composer tray: everything the chat has to say about the next
+               * message, one row each, most urgent against the composer — the
+               * state of the session, then the agent's checklist, the cache and
+               * the context window, what is queued, what the agent is waiting on,
+               * and last what failed. While the agent is blocked on a request, the
+               * checklist, the cache and the context window step aside for it;
+               * what the session can and cannot do, and what the person just
+               * changed, stay beside it.
+               */}
+              <ComposerTray>
+                {/* A chat whose Studio is out of reach (the window's own, or
                 the machine the chat runs on) says so, in words, while the
                 transcript stays as it was. */}
-              {lastKnown ? (
-                // Said once: the connection notice and the readiness line say
-                // a message would wait or go, which a read-only copy does not.
-                <ComposerTrayRow tone="warn">
-                  {appCopy.panels.agentChatView.showingLastKnownConversation(
-                    serverName,
-                    formatMessageTime(lastKnown.savedAt),
-                  )}
-                </ComposerTrayRow>
-              ) : (
-                <StudioConnectionNotice environment={environment} />
-              )}
-              {/* The chat's worktree still installing its dependencies: the
+                {lastKnown ? (
+                  // Said once: the connection notice and the readiness line say
+                  // a message would wait or go, which a read-only copy does not.
+                  <ComposerTrayRow tone="warn">
+                    {appCopy.panels.agentChatView.showingLastKnownConversation(
+                      serverName,
+                      formatMessageTime(lastKnown.savedAt),
+                    )}
+                  </ComposerTrayRow>
+                ) : (
+                  <StudioConnectionNotice environment={environment} />
+                )}
+                {/* The chat's worktree still installing its dependencies: the
                 first message a chat started from outside a window waits for it. */}
-              <WorktreeInstallTrayRow folder={workspaceRoot} />
-              {/* Loading is not a warning — it is the state the screen is in,
+                <WorktreeInstallTrayRow folder={workspaceRoot} />
+                {/* Loading is not a warning — it is the state the screen is in,
                 so it reads as the quiet line it is; anything else here is a
                 degraded session. */}
-              {!ready && !lastKnown && timelineRows.length > 0 ? (
-                readiness.kind === 'loading' ? (
-                  <ComposerTrayRow glyph={<Spinner />}>{readinessLabel(readiness)}</ComposerTrayRow>
-                ) : (
-                  <ComposerTrayRow tone="warn">{readinessLabel(readiness)}</ComposerTrayRow>
-                )
-              ) : null}
-              {/* Warn only about the CURRENT session: after a restart the
+                {!ready && !lastKnown && timelineRows.length > 0 ? (
+                  readiness.kind === 'loading' ? (
+                    <ComposerTrayRow glyph={<Spinner />}>{readinessLabel(readiness)}</ComposerTrayRow>
+                  ) : (
+                    <ComposerTrayRow tone="warn">{readinessLabel(readiness)}</ComposerTrayRow>
+                  )
+                ) : null}
+                {/* Warn only about the CURRENT session: after a restart the
                 replayed transcript may carry a previous session's source, but
                 no session is live until the next send (which resets the source
                 via session_started). Only a source that bills API usage warns:
                 a subscription login reports `none`. */}
-              {sessionId !== null && billingNotice !== null && !dismissedNotices.has(billingNotice) ? (
-                <ComposerTrayRow tone="warn" onDismiss={() => dismissNotice(billingNotice)}>
-                  {billingNotice}
-                </ComposerTrayRow>
-              ) : null}
-              {sessionId !== null &&
-              projection.sessionNotice !== null &&
-              !dismissedNotices.has(projection.sessionNotice) ? (
-                <ComposerTrayRow tone="warn" onDismiss={() => dismissNotice(projection.sessionNotice!)}>
-                  {projection.sessionNotice}
-                </ComposerTrayRow>
-              ) : null}
-              {/*
-               * A permission change the provider recorded but cannot apply to
-               * the turn already streaming (1808). Information, not a failure:
-               * the pill already shows the new preset, and this says when it
-               * starts applying.
-               */}
-              {permissionNotice ? (
-                <ComposerTrayRow tone="neutral" onDismiss={() => setPermissionNotice(null)}>
-                  <span className="text-[color:var(--text-muted)]">{permissionNotice}</span>
-                </ComposerTrayRow>
-              ) : null}
-              {/* The shells and monitors the agent left running when its turn
+                {sessionId !== null && billingNotice !== null && !dismissedNotices.has(billingNotice) ? (
+                  <ComposerTrayRow tone="warn" onDismiss={() => dismissNotice(billingNotice)}>
+                    {billingNotice}
+                  </ComposerTrayRow>
+                ) : null}
+                {sessionId !== null &&
+                projection.sessionNotice !== null &&
+                !dismissedNotices.has(projection.sessionNotice) ? (
+                  <ComposerTrayRow tone="warn" onDismiss={() => dismissNotice(projection.sessionNotice!)}>
+                    {projection.sessionNotice}
+                  </ComposerTrayRow>
+                ) : null}
+                {/*
+                 * A permission change the provider recorded but cannot apply to
+                 * the turn already streaming (1808). Information, not a failure:
+                 * the pill already shows the new preset, and this says when it
+                 * starts applying.
+                 */}
+                {permissionNotice ? (
+                  <ComposerTrayRow tone="neutral" onDismiss={() => setPermissionNotice(null)}>
+                    <span className="text-[color:var(--text-muted)]">{permissionNotice}</span>
+                  </ComposerTrayRow>
+                ) : null}
+                {/* The shells and monitors the agent left running when its turn
                 ended: a monitor it will wake for, a dev server it is done
                 with. Only between turns, and only for a live session: a
                 transcript read back after a restart names a process that is
                 gone. */}
-              {sessionId !== null && !projection.activeTurn ? (
-                <BackgroundTasksTrayRow
-                  tasks={projection.backgroundTasks}
-                  onStop={operate ? () => void interrupt() : undefined}
-                  stopping={pending === 'stopping'}
-                />
-              ) : null}
-              {/* The goal the agent keeps working toward by itself, turn after
+                {sessionId !== null && !projection.activeTurn ? (
+                  <BackgroundTasksTrayRow
+                    tasks={projection.backgroundTasks}
+                    onStop={operate ? () => void interrupt() : undefined}
+                    stopping={pending === 'stopping'}
+                  />
+                ) : null}
+                {/* The goal the agent keeps working toward by itself, turn after
                 turn, and where it stands: during its turns as between them.
                 Only for a live session, which says its goal again once it has
                 read the thread's. */}
-              {sessionId !== null ? <GoalTrayRow goal={projection.goal} /> : null}
-              {requestPending ? null : (
-                <>
-                  <ConversationTodoStrip entries={shapeEntries} activeTurn={projection.activeTurn} />
-                  {/* The prompt cache about to go cold, or gone: what the next
+                {sessionId !== null ? <GoalTrayRow goal={projection.goal} /> : null}
+                {requestPending ? null : (
+                  <>
+                    <ConversationTodoStrip entries={shapeEntries} activeTurn={projection.activeTurn} />
+                    {/* The prompt cache about to go cold, or gone: what the next
                     message puts at stake, and `/compact` — which Claude Code runs
                     as its own command — to shrink it. Only a Claude chat reports
                     a cache, and only a view that can send may offer to compact
                     it. */}
-                  {operate && chatCli === 'claude-code' ? (
-                    <PromptCacheComposerNotice
-                      reading={projection.promptCache}
-                      busy={composerBusy}
-                      autoCompact={compactsByItself}
-                      onCompact={() => void sendTurn('/compact')}
-                      onHandoff={handoffEnabled ? () => void handoff() : undefined}
-                    />
-                  ) : null}
-                  {contextReading ? (
-                    <ContextWindowNotice
-                      used={contextReading.used}
-                      total={contextReading.total}
-                      onCompact={
-                        operate && (chatCli === 'claude-code' || chatCli === 'codex')
-                          ? () => void sendTurn('/compact')
-                          : undefined
-                      }
-                      compactDisabled={composerDisabled}
-                    />
-                  ) : null}
-                </>
-              )}
+                    {operate && chatCli === 'claude-code' ? (
+                      <PromptCacheComposerNotice
+                        reading={projection.promptCache}
+                        busy={composerBusy}
+                        autoCompact={compactsByItself}
+                        onCompact={() => void sendTurn('/compact')}
+                        onHandoff={handoffEnabled ? () => void handoff() : undefined}
+                      />
+                    ) : null}
+                    {contextReading ? (
+                      <ContextWindowNotice
+                        used={contextReading.used}
+                        total={contextReading.total}
+                        onCompact={
+                          operate && (chatCli === 'claude-code' || chatCli === 'codex')
+                            ? () => void sendTurn('/compact')
+                            : undefined
+                        }
+                        compactDisabled={composerDisabled}
+                      />
+                    ) : null}
+                  </>
+                )}
 
-              {/*
-               * Queued message: the user typed ahead and committed while the turn
-               * was busy. It auto-sends the moment the session unlocks; Send now
-               * hands it to the running turn (or stops the turn, where the
-               * provider cannot take it mid-turn), and Edit takes it back into
-               * the composer. Kept truthful so a queued turn is never a silent,
-               * invisible pending action.
-               */}
-              {queuedTurn ? (
-                <QueuedTurnRow
-                  // The files it carries are named after the words, as the line
-                  // has no room for their cards.
-                  text={[queuedTurn.text, ...queuedTurn.metadata.files.map(attachedFileName)].filter(Boolean).join(' ')}
-                  attachments={queuedTurn.attachments}
-                  sendNow={operate ? queuedSendNow : { ...queuedSendNow, disabled: true }}
-                  shortcutLabel={sendNowShortcutLabel}
-                  onSendNow={() => sendQueuedNow(queuedTurn)}
-                  onEdit={() => {
-                    setDraft((current) => [queuedTurn.text, current].filter(Boolean).join('\n'))
-                    setDraftMetadata({
-                      skillIds: [...new Set([...queuedTurn.metadata.skillIds, ...draftMetadata.skillIds])],
-                      mentions: [...queuedTurn.metadata.mentions, ...draftMetadata.mentions],
-                      files: [...new Set([...queuedTurn.metadata.files, ...draftMetadata.files])],
-                    })
-                    setAttachments((current) =>
-                      [...queuedTurn.attachments, ...current].slice(0, MAX_ATTACHMENTS_PER_TURN),
-                    )
-                    setQueuedTurn(null)
-                    composerRef.current?.focus()
-                  }}
-                />
-              ) : null}
+                {/*
+                 * Queued message: the user typed ahead and committed while the turn
+                 * was busy. It auto-sends the moment the session unlocks; Send now
+                 * hands it to the running turn (or stops the turn, where the
+                 * provider cannot take it mid-turn), and Edit takes it back into
+                 * the composer. Kept truthful so a queued turn is never a silent,
+                 * invisible pending action.
+                 */}
+                {queuedTurn ? (
+                  <QueuedTurnRow
+                    // The files it carries are named after the words, as the line
+                    // has no room for their cards.
+                    text={[queuedTurn.text, ...queuedTurn.metadata.files.map(attachedFileName)]
+                      .filter(Boolean)
+                      .join(' ')}
+                    attachments={queuedTurn.attachments}
+                    sendNow={operate ? queuedSendNow : { ...queuedSendNow, disabled: true }}
+                    shortcutLabel={sendNowShortcutLabel}
+                    onSendNow={() => sendQueuedNow(queuedTurn)}
+                    onEdit={() => {
+                      setDraft((current) => [queuedTurn.text, current].filter(Boolean).join('\n'))
+                      setDraftMetadata({
+                        skillIds: [...new Set([...queuedTurn.metadata.skillIds, ...draftMetadata.skillIds])],
+                        mentions: [...queuedTurn.metadata.mentions, ...draftMetadata.mentions],
+                        files: [...new Set([...queuedTurn.metadata.files, ...draftMetadata.files])],
+                      })
+                      setAttachments((current) =>
+                        [...queuedTurn.attachments, ...current].slice(0, MAX_ATTACHMENTS_PER_TURN),
+                      )
+                      setQueuedTurn(null)
+                      composerRef.current?.focus()
+                    }}
+                  />
+                ) : null}
 
-              {/*
-               * A chat on another machine that holds its own queue: what is on
-               * its way there, then what that machine says it holds. It sends
-               * them when the turn ends, whether or not this machine is awake
-               * then. Stop and send stops the turn, which is what lets them go;
-               * Edit takes one back from there into this composer.
-               */}
-              {hostQueue && handingOff.length > 0 ? (
-                <QueuedTurnRow
-                  text={handingOff
-                    .map((turn) => turn.text)
-                    .filter(Boolean)
-                    .join('\n')}
-                  attachments={handingOff.flatMap((turn) => turn.attachments)}
-                  carries={heldMessageCarries({
-                    files: handingOff.flatMap((turn) => turn.metadata.files),
-                    skills: handingOff.flatMap((turn) => turn.metadata.skillIds),
-                    mentions: handingOff.flatMap((turn) => turn.metadata.mentions),
-                  })}
-                  sendNow={null}
-                  shortcutLabel={sendNowShortcutLabel}
-                  onSendNow={() => undefined}
-                  status="Queuing"
-                  statusHint={appCopy.panels.agentChatView.onItsWayToSends(hostQueue.machineName)}
-                />
-              ) : null}
-              {hostQueue?.messages.map((message) => (
-                <QueuedTurnRow
-                  key={message.id}
-                  text={message.text}
-                  attachments={[]}
-                  carries={heldMessageCarries(message)}
-                  {...(message.images?.length || message.files?.length
-                    ? {
-                        editHint: appCopy.panels.agentChatView.takeItBackIntoThe,
-                      }
-                    : {})}
-                  sendNow={
-                    message.failure !== undefined
-                      ? null
-                      : operate
-                        ? queuedSendNow
-                        : { ...queuedSendNow, disabled: true }
-                  }
-                  shortcutLabel={sendNowShortcutLabel}
-                  onSendNow={() => sendHostQueuedNow(message)}
-                  {...(operate && transport.cancelQueued ? { onEdit: () => void takeBackHostQueued(message) } : {})}
-                  failed={message.failure !== undefined}
-                  status={message.failure !== undefined ? `Couldn't send: ${message.failure}` : 'Queued'}
-                  statusHint={
-                    message.failure !== undefined
-                      ? appCopy.panels.agentChatView.couldnTSendIt(hostQueue.machineName)
-                      : appCopy.panels.agentChatView.sendsItAfterThisTurn(hostQueue.machineName)
-                  }
-                />
-              ))}
+                {/*
+                 * A chat on another machine that holds its own queue: what is on
+                 * its way there, then what that machine says it holds. It sends
+                 * them when the turn ends, whether or not this machine is awake
+                 * then. Stop and send stops the turn, which is what lets them go;
+                 * Edit takes one back from there into this composer.
+                 */}
+                {hostQueue && handingOff.length > 0 ? (
+                  <QueuedTurnRow
+                    text={handingOff
+                      .map((turn) => turn.text)
+                      .filter(Boolean)
+                      .join('\n')}
+                    attachments={handingOff.flatMap((turn) => turn.attachments)}
+                    carries={heldMessageCarries({
+                      files: handingOff.flatMap((turn) => turn.metadata.files),
+                      skills: handingOff.flatMap((turn) => turn.metadata.skillIds),
+                      mentions: handingOff.flatMap((turn) => turn.metadata.mentions),
+                    })}
+                    sendNow={null}
+                    shortcutLabel={sendNowShortcutLabel}
+                    onSendNow={() => undefined}
+                    status="Queuing"
+                    statusHint={appCopy.panels.agentChatView.onItsWayToSends(hostQueue.machineName)}
+                  />
+                ) : null}
+                {hostQueue?.messages.map((message) => (
+                  <QueuedTurnRow
+                    key={message.id}
+                    text={message.text}
+                    attachments={[]}
+                    carries={heldMessageCarries(message)}
+                    {...(message.images?.length || message.files?.length
+                      ? {
+                          editHint: appCopy.panels.agentChatView.takeItBackIntoThe,
+                        }
+                      : {})}
+                    sendNow={
+                      message.failure !== undefined
+                        ? null
+                        : operate
+                          ? queuedSendNow
+                          : { ...queuedSendNow, disabled: true }
+                    }
+                    shortcutLabel={sendNowShortcutLabel}
+                    onSendNow={() => sendHostQueuedNow(message)}
+                    {...(operate && transport.cancelQueued ? { onEdit: () => void takeBackHostQueued(message) } : {})}
+                    failed={message.failure !== undefined}
+                    status={message.failure !== undefined ? `Couldn't send: ${message.failure}` : 'Queued'}
+                    statusHint={
+                      message.failure !== undefined
+                        ? appCopy.panels.agentChatView.couldnTSendIt(hostQueue.machineName)
+                        : appCopy.panels.agentChatView.sendsItAfterThisTurn(hostQueue.machineName)
+                    }
+                  />
+                ))}
 
-              <ConversationPendingDock
-                placement="tray"
-                pendingApprovals={pendingApprovalEntries}
-                workspaceRoot={workspaceRoot ?? undefined}
-                onApprove={resolveApproval}
-                modeSwitches={approvalModeSwitches}
-                onApproveAndSwitch={approveAndSwitch}
-                // Read-only: the pending requests are shown, not answerable.
-                busy={respondingRequestId !== null || !operate}
-              />
-
-              {/* A turn a usage limit stopped: when the limit resets, and
-                the resume the chat's server can send it then. */}
-              {hostUsageLimits ? (
-                <HostUsageLimitNoticeRow
-                  notice={hostUsageLimits.notice}
-                  autoResume={hostUsageLimits.autoResume}
-                  {...(operate && transport.usageLimitResume ? { onAct: actOnHostUsageLimit } : {})}
-                />
-              ) : null}
-
-              {/* The messages scheduled into this chat from the "+": when each
-                goes out, with Send now, Edit and Delete. Edit takes one back
-                into the composer still set for its time, so pressing
-                Schedule again puts it back. */}
-              {scheduleOffered && hostSchedule ? (
-                <HostScheduledMessageRows
-                  messages={hostSchedule.messages}
-                  machineName={hostSchedule.machineName}
-                  onSendNow={sendHostScheduledNow}
-                  onEdit={editScheduledMessage}
-                  onDelete={deleteHostScheduled}
-                />
-              ) : null}
-
-              {/*
-               * A turn failure renders as a structured error block in the
-               * transcript (with its own Retry), so here we only restate text for
-               * action errors that never reach the transcript (start/send/IPC) —
-               * plus the orphan case: a turn_failed that attached to no turn (no
-               * turnId while nothing was streaming) sets lastError without a
-               * failed transcript entry, and must still surface somewhere in the
-               * chat.
-               */}
-              {clippedCount > 0 ? (
-                <ComposerTrayRow
-                  tone="neutral"
-                  actions={
-                    <OutlineButton
-                      size="xs"
-                      busy={restoringClipped}
-                      disabled={restoringClipped}
-                      onClick={showClippedWhole}
-                    >
-                      {restoringClipped ? 'Reading…' : 'Show in full'}
-                    </OutlineButton>
-                  }
-                >
-                  {appCopy.panels.agentChatView.partOfThisChatWas}
-                </ComposerTrayRow>
-              ) : null}
-              {composerError && composerError !== dismissedError ? (
-                <ComposerTrayRow
-                  tone="error"
-                  onDismiss={dismissComposerError}
-                  actions={
-                    composerRetry ? (
-                      <OutlineButton size="xs" onClick={composerRetry} disabled={composerDisabled}>
-                        {appCopy.panels.agentChatView.retry}
-                      </OutlineButton>
-                    ) : null
-                  }
-                >
-                  {composerError}
-                </ComposerTrayRow>
-              ) : null}
-              {/* The stash ⌘S opened, against the box it restores into. */}
-              {stashPicker.picker}
-            </ComposerTray>
-
-            {/*
-             * Composer: the New chat composer's box (owner ruling 2026-10-04) —
-             * the field, then one row under it: the "+" (attach, skills), a tag
-             * for each skill attached, the engine chip (model, effort and
-             * permissions) and send. The model is picked before the first
-             * message, then locked. While an approval card is pending the
-             * disabled placeholder says why the composer is waiting. Under the
-             * box, the strip says where the agent works and how full its
-             * context is.
-             *
-             * A question from the agent is answered in the box's place: the
-             * card wears the composer's surface, and the composer is hidden
-             * rather than unmounted, so its draft is still there when the
-             * answer is in.
-             */}
-            {binding.subagent ? null : <SubagentRequests workspaceId={workspaceId} agentId={agentId} />}
-            {binding.subagent?.blocked ? (
-              <SubagentBlockedBar
-                why={binding.subagent.blocked}
-                parentName={binding.subagent.parentName}
-                onGoToParent={binding.subagent.onGoToParent}
-              />
-            ) : null}
-            {questionCoversComposer ? (
-              <div
-                className={`relative overflow-hidden ${COMPOSER_SURFACE_CLASS} border-[color:var(--border-default)]`}
-              >
                 <ConversationPendingDock
-                  placement="composer"
+                  placement="tray"
                   pendingApprovals={pendingApprovalEntries}
                   workspaceRoot={workspaceRoot ?? undefined}
                   onApprove={resolveApproval}
+                  modeSwitches={approvalModeSwitches}
+                  onApproveAndSwitch={approveAndSwitch}
+                  // Read-only: the pending requests are shown, not answerable.
                   busy={respondingRequestId !== null || !operate}
-                  // Said only when something is waiting, so nobody retypes a
-                  // message they believe the card replaced.
-                  footnote={draftHeld ? 'Your draft is kept for after you answer' : null}
                 />
-              </div>
-            ) : null}
-            <div
-              // The floating browser player parks clear of this box
-              // (FloatingPlayer.clearOfComposer).
-              data-chat-composer=""
-              className={`relative transition-colors ${COMPOSER_SURFACE_CLASS} ${FOCUS_RING_WITHIN_EDITOR_CLASS} ${
-                dropActive ? 'border-[color:var(--accent-primary)]' : 'border-[color:var(--border-default)]'
-              } ${questionCoversComposer || binding.subagent?.blocked ? 'hidden' : ''}`}
-            >
-              {dropActive ? <ComposerDropOverlay ground="surface" /> : null}
-              {contextPicker.picker}
-              <ComposerAttachmentStrip
-                attachments={attachments}
-                reading={attachingCount}
-                onRemove={removeAttachment}
-                files={draftMetadata.files}
-                onRemoveFile={removeDraftFile}
-                className="px-5 pt-4"
-              />
-              {/* The files and folders @-mentioned into the draft. The skills
+
+                {/* A turn a usage limit stopped: when the limit resets, and
+                the resume the chat's server can send it then. */}
+                {hostUsageLimits ? (
+                  <HostUsageLimitNoticeRow
+                    notice={hostUsageLimits.notice}
+                    autoResume={hostUsageLimits.autoResume}
+                    {...(operate && transport.usageLimitResume ? { onAct: actOnHostUsageLimit } : {})}
+                  />
+                ) : null}
+
+                {/* The messages scheduled into this chat from the "+": when each
+                goes out, with Send now, Edit and Delete. Edit takes one back
+                into the composer still set for its time, so pressing
+                Schedule again puts it back. */}
+                {scheduleOffered && hostSchedule ? (
+                  <HostScheduledMessageRows
+                    messages={hostSchedule.messages}
+                    machineName={hostSchedule.machineName}
+                    onSendNow={sendHostScheduledNow}
+                    onEdit={editScheduledMessage}
+                    onDelete={deleteHostScheduled}
+                  />
+                ) : null}
+
+                {/*
+                 * A turn failure renders as a structured error block in the
+                 * transcript (with its own Retry), so here we only restate text for
+                 * action errors that never reach the transcript (start/send/IPC) —
+                 * plus the orphan case: a turn_failed that attached to no turn (no
+                 * turnId while nothing was streaming) sets lastError without a
+                 * failed transcript entry, and must still surface somewhere in the
+                 * chat.
+                 */}
+                {/* Read whole from the machine: not while its last-known copy is drawn. */}
+                {clippedCount > 0 && !lastKnown ? (
+                  <ComposerTrayRow
+                    tone="neutral"
+                    actions={
+                      <OutlineButton
+                        size="xs"
+                        busy={restoringClipped}
+                        disabled={restoringClipped}
+                        onClick={showClippedWhole}
+                      >
+                        {restoringClipped ? 'Reading…' : 'Show in full'}
+                      </OutlineButton>
+                    }
+                  >
+                    {appCopy.panels.agentChatView.partOfThisChatWas}
+                  </ComposerTrayRow>
+                ) : null}
+                {composerError && composerError !== dismissedError ? (
+                  <ComposerTrayRow
+                    tone="error"
+                    onDismiss={dismissComposerError}
+                    actions={
+                      composerRetry ? (
+                        <OutlineButton size="xs" onClick={composerRetry} disabled={composerDisabled}>
+                          {appCopy.panels.agentChatView.retry}
+                        </OutlineButton>
+                      ) : null
+                    }
+                  >
+                    {composerError}
+                  </ComposerTrayRow>
+                ) : null}
+                {/* The stash ⌘S opened, against the box it restores into. */}
+                {stashPicker.picker}
+              </ComposerTray>
+
+              {/*
+               * Composer: the New chat composer's box (owner ruling 2026-10-04) —
+               * the field, then one row under it: the "+" (attach, skills), a tag
+               * for each skill attached, the engine chip (model, effort and
+               * permissions) and send. The model is picked before the first
+               * message, then locked. While an approval card is pending the
+               * disabled placeholder says why the composer is waiting. Under the
+               * box, the strip says where the agent works and how full its
+               * context is.
+               *
+               * A question from the agent is answered in the box's place: the
+               * card wears the composer's surface, and the composer is hidden
+               * rather than unmounted, so its draft is still there when the
+               * answer is in.
+               */}
+              {binding.subagent ? null : <SubagentRequests workspaceId={workspaceId} agentId={agentId} />}
+              {binding.subagent?.blocked ? (
+                <SubagentBlockedBar
+                  why={binding.subagent.blocked}
+                  parentName={binding.subagent.parentName}
+                  onGoToParent={binding.subagent.onGoToParent}
+                />
+              ) : null}
+              {questionCoversComposer ? (
+                <div
+                  className={`relative overflow-hidden ${COMPOSER_SURFACE_CLASS} border-[color:var(--border-default)]`}
+                >
+                  <ConversationPendingDock
+                    placement="composer"
+                    pendingApprovals={pendingApprovalEntries}
+                    workspaceRoot={workspaceRoot ?? undefined}
+                    onApprove={resolveApproval}
+                    busy={respondingRequestId !== null || !operate}
+                    // Said only when something is waiting, so nobody retypes a
+                    // message they believe the card replaced.
+                    footnote={draftHeld ? 'Your draft is kept for after you answer' : null}
+                  />
+                </div>
+              ) : null}
+              <div
+                // The floating browser player parks clear of this box
+                // (FloatingPlayer.clearOfComposer).
+                data-chat-composer=""
+                className={`relative transition-colors ${COMPOSER_SURFACE_CLASS} ${FOCUS_RING_WITHIN_EDITOR_CLASS} ${
+                  dropActive ? 'border-[color:var(--accent-primary)]' : 'border-[color:var(--border-default)]'
+                } ${questionCoversComposer || binding.subagent?.blocked ? 'hidden' : ''}`}
+              >
+                {dropActive ? <ComposerDropOverlay ground="surface" /> : null}
+                {contextPicker.picker}
+                <ComposerAttachmentStrip
+                  attachments={attachments}
+                  reading={attachingCount}
+                  onRemove={removeAttachment}
+                  files={draftMetadata.files}
+                  onRemoveFile={removeDraftFile}
+                  className="px-5 pt-4"
+                />
+                {/* The files and folders @-mentioned into the draft. The skills
                   attached sit on the row under the field, as tags beside the
                   "+" that attached them. */}
-              <ComposerContextChips
-                mentions={draftMetadata.mentions}
-                onRemoveMention={(mention) =>
-                  setDraftMetadata((current) => ({
-                    ...current,
-                    mentions: current.mentions.filter((entry) => entry !== mention),
-                  }))
-                }
-              />
-              <div className="px-5 pb-1 pt-4">
-                <ComposerField
-                  ref={composerRef}
-                  contentAttributes={{
-                    'aria-label': appCopy.panels.agentChatView.message(label),
-                    ...contextPicker.comboboxProps,
-                    ...stashPicker.comboboxProps,
-                  }}
-                  value={draft}
-                  renderQuoteChip={chatQuotes.renderQuoteChip}
-                  historyScope={`${workspaceId}\0${agentId}`}
-                  onBlur={flushDraft}
-                  leavesDrop={dataTransferHasDroppableFiles}
-                  onPaste={(event, field) => {
-                    // A pasted screenshot only exists as a clipboard item, and a
-                    // file copied in Finder or Explorer pastes as the file: both
-                    // attach as a drop of them would, where files attach by path.
-                    // A text paste reports no file and falls through to the
-                    // default — unless the text is only paths to images outside
-                    // the workspace, which attach instead. A paste of nothing
-                    // this chat attaches is left to the default too, as it
-                    // always was; once one is taken, everything that came with
-                    // it is taken as a drop of it would be — a path typed, a
-                    // file with no path uploaded or said — and none dropped.
-                    const pasted =
-                      imagesEnabled || filesEnabled
-                        ? sortFiles(filesFromDataTransfer(event.clipboardData), fileSorting)
-                        : null
-                    if (pasted && (pasted.images.length > 0 || pasted.files.length > 0)) {
-                      event.preventDefault()
-                      takeFiles(pasted)
-                      return
-                    }
-                    if (!imagesEnabled) return
-                    const text = event.clipboardData?.getData('text/plain') ?? ''
-                    const paths = pastedImagePaths(
-                      text,
-                      shellReach.openDocument && workspaceRoot ? [workspaceRoot] : [],
-                    )
-                    if (!paths) return
-                    event.preventDefault()
-                    void attachPastedPaths(paths, text, field.selectionStart, field.selectionEnd)
-                  }}
-                  onChange={(value, caret) => {
-                    detachRecall()
-                    setDraft(value)
-                    setComposerCaret(caret)
-                  }}
-                  onSelectionChange={setComposerCaret}
-                  onContextMenu={(event, field) => void openComposerMenu(event, field)}
-                  onKeyDown={(event) => {
-                    if (event.nativeEvent.isComposing) return
-                    if (contextPicker.handleKeyDown(event)) return
-                    if (stashPicker.handleKeyDown(event)) return
-                    if (
-                      event.key === 'Backspace' &&
-                      event.currentTarget.selectionStart === 0 &&
-                      event.currentTarget.selectionEnd === 0
-                    ) {
-                      if (draftMetadata.mentions.length) {
-                        event.preventDefault()
-                        setDraftMetadata((current) => ({ ...current, mentions: current.mentions.slice(0, -1) }))
-                        return
-                      }
-                      if (draftMetadata.files.length) {
-                        event.preventDefault()
-                        setDraftMetadata((current) => ({ ...current, files: current.files.slice(0, -1) }))
-                        return
-                      }
-                      if (supportsSkills && attachedSkills.length) {
-                        event.preventDefault()
-                        setAttachedSkills(attachedSkills.slice(0, -1))
-                        return
-                      }
-                      if (attachments.length) {
-                        event.preventDefault()
-                        setAttachments((current) => current.slice(0, -1))
-                        return
-                      }
-                    }
-                    if (handleRecallKeyDown(event)) return
-                    if (event.key === 'Escape' && stopsTurnOnEscape(event)) {
-                      event.preventDefault()
-                      void interrupt()
-                      return
-                    }
-                    // ⌘⌥⏎ (`chat.sendAndNew`, rebindable): send, then New chat,
-                    // only once the message has gone or been queued.
-                    if (keydownMatchesKeybindings(event, sendAndNewKeys, keyPlatform)) {
-                      event.preventDefault()
-                      if (submitComposer()) runAppCommand('chat.new')
-                      return
-                    }
-                    if (event.key === 'Enter' && (event.metaKey || event.ctrlKey) && !event.shiftKey && !event.altKey) {
-                      event.preventDefault()
-                      commitComposerNow()
-                      return
-                    }
-                    if (event.key === 'Enter' && !event.shiftKey) {
-                      event.preventDefault()
-                      submitComposer()
-                    }
-                  }}
-                  placeholder={composerPlaceholder}
-                  disabled={composerInputDisabled}
-                  className={COMPOSER_CLASS}
+                <ComposerContextChips
+                  mentions={draftMetadata.mentions}
+                  onRemoveMention={(mention) =>
+                    setDraftMetadata((current) => ({
+                      ...current,
+                      mentions: current.mentions.filter((entry) => entry !== mention),
+                    }))
+                  }
                 />
-              </div>
-              {/* What the picked command takes after it, until the person types
+                <div className="px-5 pb-1 pt-4">
+                  <ComposerField
+                    ref={composerRef}
+                    contentAttributes={{
+                      'aria-label': appCopy.panels.agentChatView.message(label),
+                      ...contextPicker.comboboxProps,
+                      ...stashPicker.comboboxProps,
+                    }}
+                    value={draft}
+                    renderQuoteChip={chatQuotes.renderQuoteChip}
+                    historyScope={`${workspaceId}\0${agentId}`}
+                    onBlur={flushDraft}
+                    leavesDrop={dataTransferHasDroppableFiles}
+                    onPaste={(event, field) => {
+                      // A pasted screenshot only exists as a clipboard item, and a
+                      // file copied in Finder or Explorer pastes as the file: both
+                      // attach as a drop of them would, where files attach by path.
+                      // A text paste reports no file and falls through to the
+                      // default — unless the text is only paths to images outside
+                      // the workspace, which attach instead. A paste of nothing
+                      // this chat attaches is left to the default too, as it
+                      // always was; once one is taken, everything that came with
+                      // it is taken as a drop of it would be — a path typed, a
+                      // file with no path uploaded or said — and none dropped.
+                      const pasted =
+                        imagesEnabled || filesEnabled
+                          ? sortFiles(filesFromDataTransfer(event.clipboardData), fileSorting)
+                          : null
+                      if (pasted && (pasted.images.length > 0 || pasted.files.length > 0)) {
+                        event.preventDefault()
+                        takeFiles(pasted)
+                        return
+                      }
+                      if (!imagesEnabled) return
+                      const text = event.clipboardData?.getData('text/plain') ?? ''
+                      const paths = pastedImagePaths(
+                        text,
+                        shellReach.openDocument && workspaceRoot ? [workspaceRoot] : [],
+                      )
+                      if (!paths) return
+                      event.preventDefault()
+                      void attachPastedPaths(paths, text, field.selectionStart, field.selectionEnd)
+                    }}
+                    onChange={(value, caret) => {
+                      detachRecall()
+                      setDraft(value)
+                      setComposerCaret(caret)
+                    }}
+                    onSelectionChange={setComposerCaret}
+                    onContextMenu={(event, field) => void openComposerMenu(event, field)}
+                    onKeyDown={(event) => {
+                      if (event.nativeEvent.isComposing) return
+                      if (contextPicker.handleKeyDown(event)) return
+                      if (stashPicker.handleKeyDown(event)) return
+                      if (
+                        event.key === 'Backspace' &&
+                        event.currentTarget.selectionStart === 0 &&
+                        event.currentTarget.selectionEnd === 0
+                      ) {
+                        if (draftMetadata.mentions.length) {
+                          event.preventDefault()
+                          setDraftMetadata((current) => ({ ...current, mentions: current.mentions.slice(0, -1) }))
+                          return
+                        }
+                        if (draftMetadata.files.length) {
+                          event.preventDefault()
+                          setDraftMetadata((current) => ({ ...current, files: current.files.slice(0, -1) }))
+                          return
+                        }
+                        if (supportsSkills && attachedSkills.length) {
+                          event.preventDefault()
+                          setAttachedSkills(attachedSkills.slice(0, -1))
+                          return
+                        }
+                        if (attachments.length) {
+                          event.preventDefault()
+                          setAttachments((current) => current.slice(0, -1))
+                          return
+                        }
+                      }
+                      if (handleRecallKeyDown(event)) return
+                      if (event.key === 'Escape' && stopsTurnOnEscape(event)) {
+                        event.preventDefault()
+                        void interrupt()
+                        return
+                      }
+                      // ⌘⌥⏎ (`chat.sendAndNew`, rebindable): send, then New chat,
+                      // only once the message has gone or been queued.
+                      if (keydownMatchesKeybindings(event, sendAndNewKeys, keyPlatform)) {
+                        event.preventDefault()
+                        if (submitComposer()) runAppCommand('chat.new')
+                        return
+                      }
+                      if (
+                        event.key === 'Enter' &&
+                        (event.metaKey || event.ctrlKey) &&
+                        !event.shiftKey &&
+                        !event.altKey
+                      ) {
+                        event.preventDefault()
+                        commitComposerNow()
+                        return
+                      }
+                      if (event.key === 'Enter' && !event.shiftKey) {
+                        event.preventDefault()
+                        submitComposer()
+                      }
+                    }}
+                    placeholder={composerPlaceholder}
+                    disabled={composerInputDisabled}
+                    className={COMPOSER_CLASS}
+                  />
+                </div>
+                {/* What the picked command takes after it, until the person types
                 past the pick. Under the field rather than as ghost text in it,
                 where it would sit among the words being typed and read as part
                 of the draft. */}
-              {commandHint && commandHint.draft === draft ? (
-                <p className="truncate px-5 pb-1 font-mono text-meta text-[color:var(--text-subtle)]">
-                  /{commandHint.command} {commandHint.hint}
-                </p>
-              ) : null}
-              {/* The controls, on the box's own ground with no rule above
+                {commandHint && commandHint.draft === draft ? (
+                  <p className="truncate px-5 pb-1 font-mono text-meta text-[color:var(--text-subtle)]">
+                    /{commandHint.command} {commandHint.hint}
+                  </p>
+                ) : null}
+                {/* The controls, on the box's own ground with no rule above
                   them: the "+", a tag for each skill attached, the engine and
                   the send — the New chat composer's row, so the two boxes are
                   one object. It is short enough not to fold; a pane too narrow
                   even for it wraps it rather than hiding a control. */}
-              <div className="flex flex-wrap items-center gap-1.5 px-2.5 pb-2.5 pt-1.5">
-                {/* Outside the menu: the picker it serves opens from a row of
+                <div className="flex flex-wrap items-center gap-1.5 px-2.5 pb-2.5 pt-1.5">
+                  {/* Outside the menu: the picker it serves opens from a row of
                     the "+" menu, and the file arrives after that menu has gone.
                     Any file where files attach by path, images alone where
                     only images do. */}
-                {imagesEnabled || filesEnabled ? (
-                  <HiddenFileInput
-                    ref={fileInputRef}
-                    accept={filesEnabled ? undefined : ATTACHABLE_IMAGE_TYPES.join(',')}
-                    onFiles={onPickedFiles}
-                  />
-                ) : null}
-                {imagesEnabled || filesEnabled || supportsSkills || scheduleOption || sideQuestionOffered ? (
-                  <ComposerPlusMenu
-                    placement="top-start"
-                    onAttach={imagesEnabled || filesEnabled ? openFilePicker : undefined}
-                    schedule={scheduleOption}
-                    skills={plusMenuSkills}
-                    sideQuestion={sideQuestionOffered ? sideQuestionMenuRow : undefined}
-                  />
-                ) : null}
-                {/* The tags: when the message is to go, then each skill attached to the next turn. */}
-                {sendAt !== null ? (
-                  <SendTimeTag
-                    at={sendAt}
-                    onChange={pickSendAt}
-                    onRemove={() => setSendAt(null)}
-                    limitReset={sendAtLimitReset}
-                  />
-                ) : null}
-                {supportsSkills
-                  ? attachedSkills.map((skill) => (
-                      <SkillContextChip
-                        key={skill.id}
-                        skill={skill}
-                        onRemove={() => setAttachedSkills(attachedSkills.filter((entry) => entry.id !== skill.id))}
-                        onOpen={() => skillReader.openSkill(skill)}
-                      />
-                    ))
-                  : null}
-
-                <span className="flex-1" />
-
-                {/* What the next turn spends from, just before the model that
-                    spends it: this chat's window, then the account's limit. */}
-                {contextReading ? (
-                  <ContextComposerButton context={contextReading} source={contextBreakdownSource} />
-                ) : null}
-                {stripUsageLimits && hostUsageLimits ? (
-                  // The popover lists what the chat's server says, as the
-                  // ring does, wherever that server is; a paired machine's
-                  // readings are labelled with its name.
-                  <UsageLimitsComposerButton
-                    snapshot={stripUsageLimits}
-                    state={hostUsageLimits.state}
-                    {...(environment.label ? { machineName: environment.label } : {})}
-                  />
-                ) : null}
-                {chatCli ? (
-                  <EnginePickerChip
-                    cli={chatCli}
-                    options={chatPickerOptions}
-                    model={chatModel}
-                    reasoning={reasoningEffort}
-                    open={modelMenuOpen}
-                    onOpenChange={setModelMenuOpen}
-                    placement="top-start"
-                    shortcutLabel={modelPickerShortcutLabel}
-                    warn={composerPermissionWarn}
-                    onSelectCli={() => selectModel(conversation.providerId, CONVERSATION_DEFAULT_MODEL_ID)}
-                    onSelectModel={(_cli, next) =>
-                      selectModel(conversation.providerId, next ?? CONVERSATION_DEFAULT_MODEL_ID)
-                    }
-                    onSelectReasoning={(_cli, next) => changeReasoningEffort(next ?? undefined)}
-                    {...(modelLocked && modelSwitch
-                      ? { groupNote: { cli: chatCli, note: '· model is set once the chat starts' } }
-                      : {})}
-                    // Permissions on the picker's trailing row beside effort, as
-                    // a launch picks them: one place for how the agent runs.
-                    // Where this chat cannot change them, the row has none.
-                    permissions={composerPermissions ?? (() => null)}
-                  />
-                ) : (
-                  // A provider that is not a CLI (an API-key provider) has no
-                  // picker of this kind; its model is shown, not chosen.
-                  <TruncatedText
-                    as="span"
-                    text={currentModelLabel}
-                    className="max-w-[180px] px-1.5 text-meta text-[color:var(--text-muted)]"
-                  />
-                )}
-                {/* With a time picked the send schedules, whatever the turn is
-                    doing: Stop is not what a press means then. */}
-                {sendAt !== null ? (
-                  <SendButton
-                    size="sm"
-                    onClick={submitComposer}
-                    disabled={!draft.trim()}
-                    aria-keyshortcuts="Enter"
-                    data-composer-schedule-send="true"
-                    className="shrink-0 gap-1.5 pl-3 pr-2.5"
-                  >
-                    {appCopy.panels.agentChatView.schedule}
-                    <ScheduleGlyph className="icon-sm" />
-                  </SendButton>
-                ) : projection.activeTurn && !operate ? null : (
-                  <>
-                    {projection.activeTurn ? (
-                      <ComposerActionButton
-                        tone="neutral"
-                        ariaLabel={
-                          pending === 'stopping'
-                            ? appCopy.panels.agentChatView.stopping
-                            : appCopy.panels.agentChatView.stopResponding
-                        }
-                        onClick={() => void interrupt()}
-                        disabled={stopDisabledForPending(pending)}
-                      >
-                        <StopGlyph className="icon-sm shrink-0" />
-                      </ComposerActionButton>
-                    ) : null}
-                    {/* While the agent works, the send says whether it queues
-                        or steers. With nothing typed, Stop stands alone. */}
-                    {composerBusy || startupHolding ? (
-                      projection.activeTurn && sendAction.disabled ? null : (
-                        <FollowUpSendButton
-                          presentation={followUpPresentation}
-                          platform={window.api?.platform}
-                          disabled={sendAction.disabled}
-                          onSend={(alternate) => (alternate ? commitComposerNow() : void submitComposer())}
+                  {imagesEnabled || filesEnabled ? (
+                    <HiddenFileInput
+                      ref={fileInputRef}
+                      accept={filesEnabled ? undefined : ATTACHABLE_IMAGE_TYPES.join(',')}
+                      onFiles={onPickedFiles}
+                    />
+                  ) : null}
+                  {imagesEnabled || filesEnabled || supportsSkills || scheduleOption || sideQuestionOffered ? (
+                    <ComposerPlusMenu
+                      placement="top-start"
+                      onAttach={imagesEnabled || filesEnabled ? openFilePicker : undefined}
+                      schedule={scheduleOption}
+                      skills={plusMenuSkills}
+                      sideQuestion={sideQuestionOffered ? sideQuestionMenuRow : undefined}
+                    />
+                  ) : null}
+                  {/* The tags: when the message is to go, then each skill attached to the next turn. */}
+                  {sendAt !== null ? (
+                    <SendTimeTag
+                      at={sendAt}
+                      onChange={pickSendAt}
+                      onRemove={() => setSendAt(null)}
+                      limitReset={sendAtLimitReset}
+                    />
+                  ) : null}
+                  {supportsSkills
+                    ? attachedSkills.map((skill) => (
+                        <SkillContextChip
+                          key={skill.id}
+                          skill={skill}
+                          onRemove={() => setAttachedSkills(attachedSkills.filter((entry) => entry.id !== skill.id))}
+                          onOpen={() => skillReader.openSkill(skill)}
                         />
-                      )
-                    ) : (
-                      <ComposerActionButton
-                        tone="accent"
-                        ariaLabel={sendAction.label}
-                        onClick={submitComposer}
-                        disabled={sendAction.disabled}
-                      >
-                        <SendGlyph className="icon-sm shrink-0" />
-                      </ComposerActionButton>
-                    )}
-                  </>
-                )}
+                      ))
+                    : null}
+
+                  <span className="flex-1" />
+
+                  {/* What the next turn spends from, just before the model that
+                    spends it: this chat's window, then the account's limit. */}
+                  {contextReading ? (
+                    <ContextComposerButton context={contextReading} source={contextBreakdownSource} />
+                  ) : null}
+                  {stripUsageLimits && hostUsageLimits ? (
+                    // The popover lists what the chat's server says, as the
+                    // ring does, wherever that server is; a paired machine's
+                    // readings are labelled with its name.
+                    <UsageLimitsComposerButton
+                      snapshot={stripUsageLimits}
+                      state={hostUsageLimits.state}
+                      {...(environment.label ? { machineName: environment.label } : {})}
+                    />
+                  ) : null}
+                  {chatCli ? (
+                    <EnginePickerChip
+                      cli={chatCli}
+                      options={chatPickerOptions}
+                      model={chatModel}
+                      reasoning={reasoningEffort}
+                      open={modelMenuOpen}
+                      onOpenChange={setModelMenuOpen}
+                      placement="top-start"
+                      shortcutLabel={modelPickerShortcutLabel}
+                      warn={composerPermissionWarn}
+                      onSelectCli={() => selectModel(conversation.providerId, CONVERSATION_DEFAULT_MODEL_ID)}
+                      onSelectModel={(_cli, next) =>
+                        selectModel(conversation.providerId, next ?? CONVERSATION_DEFAULT_MODEL_ID)
+                      }
+                      onSelectReasoning={(_cli, next) => changeReasoningEffort(next ?? undefined)}
+                      {...(modelLocked && modelSwitch
+                        ? { groupNote: { cli: chatCli, note: '· model is set once the chat starts' } }
+                        : {})}
+                      // Permissions on the picker's trailing row beside effort, as
+                      // a launch picks them: one place for how the agent runs.
+                      // Where this chat cannot change them, the row has none.
+                      permissions={composerPermissions ?? (() => null)}
+                    />
+                  ) : (
+                    // A provider that is not a CLI (an API-key provider) has no
+                    // picker of this kind; its model is shown, not chosen.
+                    <TruncatedText
+                      as="span"
+                      text={currentModelLabel}
+                      className="max-w-[180px] px-1.5 text-meta text-[color:var(--text-muted)]"
+                    />
+                  )}
+                  {/* With a time picked the send schedules, whatever the turn is
+                    doing: Stop is not what a press means then. */}
+                  {sendAt !== null ? (
+                    <SendButton
+                      size="sm"
+                      onClick={submitComposer}
+                      disabled={!draft.trim()}
+                      aria-keyshortcuts="Enter"
+                      data-composer-schedule-send="true"
+                      className="shrink-0 gap-1.5 pl-3 pr-2.5"
+                    >
+                      {appCopy.panels.agentChatView.schedule}
+                      <ScheduleGlyph className="icon-sm" />
+                    </SendButton>
+                  ) : projection.activeTurn && !operate ? null : (
+                    <>
+                      {projection.activeTurn ? (
+                        <ComposerActionButton
+                          tone="neutral"
+                          ariaLabel={
+                            pending === 'stopping'
+                              ? appCopy.panels.agentChatView.stopping
+                              : appCopy.panels.agentChatView.stopResponding
+                          }
+                          onClick={() => void interrupt()}
+                          disabled={stopDisabledForPending(pending)}
+                        >
+                          <StopGlyph className="icon-sm shrink-0" />
+                        </ComposerActionButton>
+                      ) : null}
+                      {/* While the agent works, the send says whether it queues
+                        or steers. With nothing typed, Stop stands alone. */}
+                      {composerBusy || startupHolding ? (
+                        projection.activeTurn && sendAction.disabled ? null : (
+                          <FollowUpSendButton
+                            presentation={followUpPresentation}
+                            platform={window.api?.platform}
+                            disabled={sendAction.disabled}
+                            onSend={(alternate) => (alternate ? commitComposerNow() : void submitComposer())}
+                          />
+                        )
+                      ) : (
+                        <ComposerActionButton
+                          tone="accent"
+                          ariaLabel={sendAction.label}
+                          onClick={submitComposer}
+                          disabled={sendAction.disabled}
+                        >
+                          <SendGlyph className="icon-sm shrink-0" />
+                        </ComposerActionButton>
+                      )}
+                    </>
+                  )}
+                </div>
+                {/*
+                 * Right-click menu (1793): Send plus the standard editing actions, so
+                 * committing a turn is not limited to Enter and the button. Rendered
+                 * only while open — it positions itself at the click point.
+                 */}
+                {composerMenu ? (
+                  <ComposerContextMenu
+                    menu={composerMenu}
+                    send={sendAction}
+                    editable={!composerInputDisabled}
+                    onSend={submitComposer}
+                    onCut={() => {
+                      const selected = draft.slice(composerMenu.selectionStart, composerMenu.selectionEnd)
+                      void writeClipboardText(selected).then((written) => {
+                        if (written) replaceComposerSelection(composerMenu, '')
+                        else setActionError('Could not cut to the clipboard.')
+                      })
+                    }}
+                    onCopy={() => {
+                      const selected = draft.slice(composerMenu.selectionStart, composerMenu.selectionEnd)
+                      void writeClipboardText(selected).then((written) => {
+                        if (!written) setActionError('Could not copy to the clipboard.')
+                      })
+                    }}
+                    onPaste={() => replaceComposerSelection(composerMenu, composerMenu.clipboardText)}
+                    onClose={() => setComposerMenu(null)}
+                  />
+                ) : null}
               </div>
-              {/*
-               * Right-click menu (1793): Send plus the standard editing actions, so
-               * committing a turn is not limited to Enter and the button. Rendered
-               * only while open — it positions itself at the click point.
-               */}
-              {composerMenu ? (
-                <ComposerContextMenu
-                  menu={composerMenu}
-                  send={sendAction}
-                  editable={!composerInputDisabled}
-                  onSend={submitComposer}
-                  onCut={() => {
-                    const selected = draft.slice(composerMenu.selectionStart, composerMenu.selectionEnd)
-                    void writeClipboardText(selected).then((written) => {
-                      if (written) replaceComposerSelection(composerMenu, '')
-                      else setActionError('Could not cut to the clipboard.')
-                    })
-                  }}
-                  onCopy={() => {
-                    const selected = draft.slice(composerMenu.selectionStart, composerMenu.selectionEnd)
-                    void writeClipboardText(selected).then((written) => {
-                      if (!written) setActionError('Could not copy to the clipboard.')
-                    })
-                  }}
-                  onPaste={() => replaceComposerSelection(composerMenu, composerMenu.clipboardText)}
-                  onClose={() => setComposerMenu(null)}
-                />
-              ) : null}
             </div>
-          </div>
-          <CreatePullRequestDialogHost flow={createPullRequestFlow} forge={createPullRequestForge} />
-          {replay ? (
-            <ConversationReplayView
-              source={replay}
-              title={label}
-              assistantName={assistantName}
-              cli={chatCli}
-              onLeave={leaveReplay}
-            />
-          ) : null}
-        </ChatShell>
-      </SubagentTypesProvider>
-      {skillReader.reader}
-    </ConversationLinkProvider>
+            <CreatePullRequestDialogHost flow={createPullRequestFlow} forge={createPullRequestForge} />
+            {replay ? (
+              <ConversationReplayView
+                source={replay}
+                title={label}
+                assistantName={assistantName}
+                cli={chatCli}
+                onLeave={leaveReplay}
+              />
+            ) : null}
+          </ChatShell>
+        </SubagentTypesProvider>
+        {skillReader.reader}
+      </ConversationLinkProvider>
+    </ConversationTransportProvider>
   )
 }
 

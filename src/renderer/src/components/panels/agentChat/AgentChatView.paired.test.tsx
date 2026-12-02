@@ -3025,3 +3025,69 @@ test('a chat restored before the window knows its machine shows what it last sai
     await chat.unmount()
   }
 })
+
+test('while what a chat last said is drawn and the link is back, nothing the view offers reaches the machine', async () => {
+  const snapshots = await keepChats()
+  const last = [
+    event('user_message', { turnId: 'kept', text: 'Bump the timeout' }),
+    event('turn_started', { turnId: 'kept' }),
+    event('content_delta', { turnId: 'kept', text: 'Raised it to ten seconds.' }),
+    event('turn_completed', { turnId: 'kept' }),
+  ]
+  await snapshots.save({ environmentId: 'env-connection', chatId: key.workspaceId, agentId: key.agentId, events: last })
+  const { knowEnvironments } = await import('../../../studio/environmentChats')
+  knowEnvironments([{ environmentId: 'env-connection', routes: ['tailnet:connection'] }], null, snapshots)
+  const chat = await mountRemote({
+    access: 'operate',
+    refused: new StudioError('unavailable', 'mac-mini is not answering.'),
+    restartSession: true,
+    models: remoteModels,
+    modelSwitch: true,
+    reasoningEffort: true,
+    mcpServerActions: true,
+    capabilities: {
+      ...thread.capabilities!,
+      reasoningEfforts: ['low', 'high'],
+      mcpServerActions: ['reconnect', 'enable', 'disable'],
+    },
+    extensions: { skills: [], servers: [failedServer] },
+  })
+  try {
+    await until(chat, () => chat.host.textContent?.includes('Raised it to ten seconds.') === true)
+    // The machine answers, and this window follows the chat there again; the
+    // live conversation has not reached its fence yet.
+    chat.studio.refuse = () => null
+    await until(chat, () => chat.followed.length > 0)
+    await chat.settleReads()
+    expect(chat.host.textContent).toContain('Showing the conversation as of')
+
+    await restartSession(chat)
+    const chip = engineChip(chat.host)
+    if (chip) {
+      await chat.act(async () => chip.click())
+      const sonnet = Array.from(chat.document.querySelectorAll<HTMLElement>('[data-model-row="true"]')).find((row) =>
+        row.textContent?.includes('Sonnet'),
+      )
+      if (sonnet) await chat.act(async () => sonnet.click())
+    }
+    await chat.act(async () => chat.type('/effort high'))
+    await chat.act(async () => chat.enter())
+    if (await openExtensions(chat, true)) {
+      const reconnect = Array.from(chat.document.querySelectorAll('button')).find(
+        (item) => item.textContent?.trim() === 'Reconnect',
+      )
+      if (reconnect) await chat.act(async () => reconnect.click())
+    }
+    for (const method of [
+      'conversation.restartSession',
+      'conversation.setModel',
+      'conversation.setReasoningEffort',
+      'conversation.mcpServerAction',
+      'conversation.send',
+    ] as const)
+      expect(chat.far[method], method).not.toHaveBeenCalled()
+  } finally {
+    keptChats.current = null
+    await chat.unmount()
+  }
+})
