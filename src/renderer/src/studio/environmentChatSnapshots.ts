@@ -1,15 +1,10 @@
 import { formatChatAddress, isChatAddress } from '../../../../packages/studio-protocol/src/environment'
 import type { ConversationEvent } from '../../../shared/conversation-runtime'
-import {
-  CHAT_SNAPSHOT_SAVED_INDEX,
-  CHAT_SNAPSHOT_STORE,
-  ENVIRONMENT_CHATS_DB,
-  openEnvironmentChatsDatabase,
-} from './environmentChatsCache'
 
 // Each chat on another machine as this window last saw it: its newest turns
-// in the timeline's own events, kept in the window's IndexedDB beside the
-// machine's last-known list (`environmentChatsCache.ts`), by the chat's
+// in the timeline's own events, kept in the window's IndexedDB, in a database
+// of its own beside the machine's last-known list (`environmentChatsCache.ts`,
+// which this leaves as it is, so a build without this still reads it), by the chat's
 // address and agent. A chat opened while its machine is not connected, or is
 // still connecting, is drawn from here, read only, until the machine answers
 // and its live stream replaces it (`useConversationSession.ts`). This
@@ -189,8 +184,16 @@ type StoredEntry = {
   payload: string
 }
 
-/** The count of saves since the caps were last walked, kept under a key no address can take. */
-const BATCH_KEY = '\u0000batch'
+/** The database the snapshots live in, beside the last-known lists' own. */
+export const CHAT_SNAPSHOTS_DB = 'sprintengine-chat-snapshots'
+/** The snapshots, by chat address and agent. */
+export const CHAT_SNAPSHOT_STORE = 'chats'
+/** The snapshots by when each was saved and what it weighs: what the caps walk. */
+const SAVED_INDEX = 'saved'
+/** What the store keeps about itself: the batch count. */
+const MARK_STORE = 'marks'
+/** The count of saves since the caps were last walked. */
+const BATCH_KEY = 'batch'
 type Batch = { rows: number; bytes: number }
 const isBatch = (value: unknown): value is Batch =>
   value !== null &&
@@ -212,32 +215,61 @@ function keyParts(key: string): { environmentId: string; chatId: string } {
   return { environmentId: key.slice(0, colon), chatId: key.slice(colon + 1, slash < 0 ? undefined : slash) }
 }
 
-/** The window's snapshots: one IndexedDB object store beside the last-known lists. */
+/** The snapshots' database, opened once and again after it closes; an open another window blocks is refused. */
+function openChatSnapshotsDatabase(factory: IDBFactory, name: string): () => Promise<IDBDatabase> {
+  let opened: Promise<IDBDatabase> | null = null
+  return () =>
+    (opened ??= new Promise<IDBDatabase>((resolve, reject) => {
+      const request = factory.open(name, 1)
+      request.onupgradeneeded = () => {
+        const db = request.result
+        if (!db.objectStoreNames.contains(CHAT_SNAPSHOT_STORE))
+          db.createObjectStore(CHAT_SNAPSHOT_STORE).createIndex(SAVED_INDEX, ['savedAt', 'bytes'])
+        if (!db.objectStoreNames.contains(MARK_STORE)) db.createObjectStore(MARK_STORE)
+      }
+      request.onsuccess = () => {
+        const db = request.result
+        // A window of a newer build upgrading the database waits on this one.
+        db.onversionchange = () => {
+          db.close()
+          opened = null
+        }
+        resolve(db)
+      }
+      request.onerror = () => reject(request.error ?? new Error('The chat snapshot store did not open.'))
+      request.onblocked = () => reject(new Error('The chat snapshot store is held open by another window.'))
+    }).catch((error: unknown) => {
+      opened = null
+      throw error
+    }))
+}
+
+/** The window's snapshots: an IndexedDB database of their own, beside the last-known lists'. */
 export function indexedDbEnvironmentChatSnapshots(
   factory: IDBFactory,
   options: { name?: string; now?: () => number } = {},
 ): EnvironmentChatSnapshots {
-  const database = openEnvironmentChatsDatabase(factory, options.name ?? ENVIRONMENT_CHATS_DB)
+  const database = openChatSnapshotsDatabase(factory, options.name ?? CHAT_SNAPSHOTS_DB)
   const now = options.now ?? Date.now
   // The environments last kept: a save for any other (a pane closing after
   // its machine was forgotten) would bring back what was just dropped.
   let kept: ReadonlySet<string> | null = null
   const run = <T>(
     mode: IDBTransactionMode,
-    work: (store: IDBObjectStore) => IDBRequest<T> | void,
+    work: (store: IDBObjectStore, marks: IDBObjectStore) => IDBRequest<T> | void,
   ): Promise<T | undefined> =>
     database().then(
       (db) =>
         new Promise<T | undefined>((resolve, reject) => {
-          const transaction = db.transaction(CHAT_SNAPSHOT_STORE, mode)
-          const request = work(transaction.objectStore(CHAT_SNAPSHOT_STORE))
+          const transaction = db.transaction([CHAT_SNAPSHOT_STORE, MARK_STORE], mode)
+          const request = work(transaction.objectStore(CHAT_SNAPSHOT_STORE), transaction.objectStore(MARK_STORE))
           transaction.oncomplete = () => resolve(request ? request.result : undefined)
           transaction.onabort = () =>
             reject(transaction.error ?? new Error('The chat snapshot store refused the change.'))
         }),
     )
   // Every key its test says to drop, deleted in one transaction; a key of no
-  // snapshot (the batch count aside) goes too. Keys only: at most a few hundred.
+  // snapshot goes too. Keys only: at most a few hundred.
   const dropKeys = (drop: (parts: { environmentId: string; chatId: string }) => boolean) =>
     run('readwrite', (store) => {
       const request = store.openKeyCursor()
@@ -245,7 +277,7 @@ export function indexedDbEnvironmentChatSnapshots(
         const cursor = request.result
         if (!cursor) return
         const key = cursor.primaryKey
-        if (typeof key !== 'string' || (key !== BATCH_KEY && drop(keyParts(key)))) store.delete(key)
+        if (typeof key !== 'string' || drop(keyParts(key))) store.delete(key)
         cursor.continue()
       }
     })
@@ -280,7 +312,7 @@ export function indexedDbEnvironmentChatSnapshots(
         ...(title ? { title } : {}),
         events,
       })
-      await run('readwrite', (store) => {
+      await run('readwrite', (store, marks) => {
         // One too large to keep must not leave its older copy to be drawn.
         if (!encoded) {
           store.delete(key)
@@ -295,19 +327,19 @@ export function indexedDbEnvironmentChatSnapshots(
           payload: encoded.payload,
         }
         store.put(entry, key)
-        const batchRequest = store.get(BATCH_KEY)
+        const batchRequest = marks.get(BATCH_KEY)
         batchRequest.onsuccess = () => {
           const batch: unknown = batchRequest.result
           const rows = (isBatch(batch) ? batch.rows : 0) + 1
           const written = (isBatch(batch) ? batch.bytes : 0) + encoded.bytes
           if (isBatch(batch) && rows < PRUNE_BATCH_ROWS && written < PRUNE_BATCH_BYTES) {
-            store.put({ rows, bytes: written }, BATCH_KEY)
+            marks.put({ rows, bytes: written }, BATCH_KEY)
             return
           }
-          store.put({ rows: 0, bytes: 0 }, BATCH_KEY)
+          marks.put({ rows: 0, bytes: 0 }, BATCH_KEY)
           // Newest first: past the caps (less a batch, so they hold until the
           // next walk) or past the age, an entry goes.
-          const walk = store.index(CHAT_SNAPSHOT_SAVED_INDEX).openKeyCursor(null, 'prev')
+          const walk = store.index(SAVED_INDEX).openKeyCursor(null, 'prev')
           let count = 0
           let total = 0
           walk.onsuccess = () => {

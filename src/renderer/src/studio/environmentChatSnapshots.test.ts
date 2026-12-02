@@ -7,7 +7,9 @@ import type { ConversationEvent, ConversationEventType } from '../../../shared/c
 import type { WindowActivity } from '../utils/windowActivity'
 import { createEnvironmentChatSource, followEnvironmentChats, knowEnvironments } from './environmentChats'
 import {
+  CHAT_SNAPSHOT_STORE,
   CHAT_SNAPSHOT_VERSION,
+  CHAT_SNAPSHOTS_DB,
   conversationSettled,
   encodeChatSnapshot,
   indexedDbEnvironmentChatSnapshots,
@@ -17,7 +19,7 @@ import {
   SNAPSHOTS_MAX_BYTES,
   SNAPSHOTS_MAX_ROWS,
 } from './environmentChatSnapshots'
-import { CHAT_SNAPSHOT_STORE, openEnvironmentChatsDatabase } from './environmentChatsCache'
+import { indexedDbEnvironmentChatsCache } from './environmentChatsCache'
 import { fakePairedStudios } from './environmentStudio.double'
 import { holdEnvironmentStudio, pairedTarget } from './environmentStudio'
 
@@ -60,7 +62,15 @@ function store(start = 1_000_000) {
   const factory = new IDBFactory()
   const clock = { now: start }
   const snapshots = indexedDbEnvironmentChatSnapshots(factory, { now: () => clock.now })
-  const database = openEnvironmentChatsDatabase(factory)
+  const database = () =>
+    new Promise<IDBDatabase>((resolve, reject) => {
+      // Opened after the store's own open has made it.
+      void snapshots.load({ environmentId: ENV, chatId: 'none' }, 'ada').then(() => {
+        const request = factory.open(CHAT_SNAPSHOTS_DB)
+        request.onsuccess = () => resolve(request.result)
+        request.onerror = () => reject(request.error)
+      })
+    })
   const raw = async <T>(mode: IDBTransactionMode, work: (store: IDBObjectStore) => IDBRequest<T> | void) => {
     const db = await database()
     return new Promise<T | undefined>((resolve, reject) => {
@@ -70,12 +80,9 @@ function store(start = 1_000_000) {
       transaction.onabort = () => reject(transaction.error)
     })
   }
-  /** The snapshots' keys as stored, the batch count left out. */
-  const keys = async () =>
-    ((await raw<IDBValidKey[]>('readonly', (each) => each.getAllKeys())) ?? []).filter(
-      (key) => typeof key === 'string' && !key.startsWith('\u0000'),
-    ) as string[]
-  return { snapshots, clock, raw, keys }
+  /** The snapshots' keys as stored. */
+  const keys = async () => ((await raw<IDBValidKey[]>('readonly', (each) => each.getAllKeys())) ?? []) as string[]
+  return { factory, snapshots, clock, raw, keys }
 }
 
 const chat = (chatId: string, agentId = 'ada', environmentId = ENV) => ({ environmentId, chatId, agentId })
@@ -268,4 +275,22 @@ test('only a conversation at rest is kept: never one whose turn is still running
   assert.equal(conversationSettled([...running, event('approval_requested', { turnId: 'b' })]), false)
   assert.equal(conversationSettled([...running, event('turn_failed', { turnId: 'b' })]), true)
   assert.equal(conversationSettled([...turn('a'), event('usage_updated')]), true)
+})
+
+test('the last-known lists keep their own database as it was, so a build without snapshots still reads them', async () => {
+  const { factory, snapshots } = store()
+  const lists = indexedDbEnvironmentChatsCache(factory)
+  await lists.save(ENV, { browse: null, listedAt: 5 })
+  await snapshots.save({ ...chat('rw1'), events: turn('a') })
+  // What a build without snapshots opens: the lists' database at its first version.
+  const version = await new Promise<number>((resolve, reject) => {
+    const request = factory.open('sprintengine-environment-chats', 1)
+    request.onsuccess = () => {
+      resolve(request.result.version)
+      request.result.close()
+    }
+    request.onerror = () => reject(request.error)
+  })
+  assert.equal(version, 1)
+  assert.deepEqual(await indexedDbEnvironmentChatsCache(factory).load(ENV), { browse: null, listedAt: 5 })
 })

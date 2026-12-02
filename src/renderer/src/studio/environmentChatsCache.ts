@@ -77,52 +77,26 @@ export function memoryEnvironmentChatsCache(lists: Map<string, unknown> = new Ma
   }
 }
 
-export const ENVIRONMENT_CHATS_DB = 'sprintengine-environment-chats'
+const CACHE_DB = 'sprintengine-environment-chats'
 const CACHE_STORE = 'lists'
-/** Each chat's last-known conversation (`environmentChatSnapshots.ts`), beside the lists. */
-export const CHAT_SNAPSHOT_STORE = 'chats'
-/** The snapshots by when each was saved and what it weighs, newest last: what the caps walk. */
-export const CHAT_SNAPSHOT_SAVED_INDEX = 'saved'
 
-/**
- * One database holds what the window keeps of other machines: each
- * environment's last-known list, and each of their chats' last-known
- * conversation. Each store is made once; nothing in one is rewritten when
- * another is added.
- */
-export function openEnvironmentChatsDatabase(factory: IDBFactory, name: string = ENVIRONMENT_CHATS_DB) {
+/** The window's cache: one IndexedDB object store of each environment's list, by its id. */
+export function indexedDbEnvironmentChatsCache(factory: IDBFactory, name: string = CACHE_DB): EnvironmentChatsCache {
   let opened: Promise<IDBDatabase> | null = null
-  return (): Promise<IDBDatabase> =>
+  const database = () =>
     (opened ??= new Promise<IDBDatabase>((resolve, reject) => {
-      const request = factory.open(name, 2)
+      const request = factory.open(name, 1)
       request.onupgradeneeded = () => {
-        const db = request.result
-        if (!db.objectStoreNames.contains(CACHE_STORE)) db.createObjectStore(CACHE_STORE)
-        if (!db.objectStoreNames.contains(CHAT_SNAPSHOT_STORE))
-          db.createObjectStore(CHAT_SNAPSHOT_STORE).createIndex(CHAT_SNAPSHOT_SAVED_INDEX, ['savedAt', 'bytes'])
+        if (!request.result.objectStoreNames.contains(CACHE_STORE)) request.result.createObjectStore(CACHE_STORE)
       }
-      request.onsuccess = () => {
-        const db = request.result
-        // A window of a newer build upgrading the database waits on this one.
-        db.onversionchange = () => {
-          db.close()
-          opened = null
-        }
-        resolve(db)
-      }
+      request.onsuccess = () => resolve(request.result)
       request.onerror = () => reject(request.error ?? new Error('The chat list store did not open.'))
+      // Another window holds an older version open: this open is refused, and the next one tries again.
+      request.onblocked = () => reject(new Error('The chat list store is held open by another window.'))
     }).catch((error: unknown) => {
       opened = null
       throw error
     }))
-}
-
-/** The window's cache: one IndexedDB object store of each environment's list, by its id. */
-export function indexedDbEnvironmentChatsCache(
-  factory: IDBFactory,
-  name: string = ENVIRONMENT_CHATS_DB,
-): EnvironmentChatsCache {
-  const database = openEnvironmentChatsDatabase(factory, name)
   const run = <T>(mode: IDBTransactionMode, work: (store: IDBObjectStore) => IDBRequest<T> | void) =>
     database().then(
       (db) =>
