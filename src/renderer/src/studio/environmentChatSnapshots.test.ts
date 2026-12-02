@@ -6,7 +6,12 @@ import { afterEach, test, vi } from 'vitest'
 import { StudioError } from '../../../../packages/client-runtime/src/public'
 import type { ConversationEvent, ConversationEventType } from '../../../shared/conversation-runtime'
 import type { WindowActivity } from '../utils/windowActivity'
-import { createEnvironmentChatSource, followEnvironmentChats, knowEnvironments } from './environmentChats'
+import {
+  createEnvironmentChatSource,
+  followEnvironmentChats,
+  knowEnvironments,
+  resetEnvironmentDirectoryForTests,
+} from './environmentChats'
 import {
   CHAT_SNAPSHOT_STORE,
   CHAT_SNAPSHOT_VERSION,
@@ -90,6 +95,7 @@ const chat = (chatId: string, agentId = 'ada', environmentId = ENV) => ({ enviro
 
 afterEach(() => {
   followEnvironmentChats([])
+  resetEnvironmentDirectoryForTests()
 })
 
 test('a chat saved is read back whole: its events, when it was saved, and what it was called', async () => {
@@ -356,6 +362,41 @@ test('a machine back after a removal keeps snapshots again, though it cannot say
       assert.deepEqual(await keys(), [`${ENV}:rw1/ada`])
     })
     assert.ok(source.snapshot().rows.browse?.gaps.some((gap) => gap.part === 'workspaces'))
+  } finally {
+    source.close()
+  }
+})
+
+test('a machine answering over a route the window no longer lists does not let itself back in', async () => {
+  const { snapshots, keys } = store()
+  await snapshots.forget(ENV)
+  const api = {}
+  fakePairedStudios(api, {
+    'workspaces.list': () => ({ workspaces: [] }),
+    'conversation.list': () => ({ conversations: [] }),
+    'session.list': () => ({ ok: true, sessions: [] }),
+  })
+  const still: WindowActivity = {
+    get: () => ({ visible: true, focused: true }),
+    subscribe: () => () => undefined,
+    dispose: () => undefined,
+  }
+  const target = pairedTarget({ id: 'c1', machineName: 'mac-mini' })
+  // Unpaired: the window's list has been read again without its route.
+  knowEnvironments([{ environmentId: OTHER, routes: ['ssh:build-box'] }])
+  const source = createEnvironmentChatSource(target, {
+    hold: (given) => holdEnvironmentStudio(given, { api: api as never }),
+    activity: still,
+    cache: null,
+    snapshots,
+  })
+  const since = Date.now()
+  source.subscribe(() => undefined)
+  try {
+    // A socket still open answers its chat list once more.
+    await vi.waitFor(() => assert.ok(source.snapshot().rows.listedAt))
+    await snapshots.save({ ...chat('rw1'), events: turn('a'), since: since + 1 })
+    assert.deepEqual(await keys(), [], 'still refused')
   } finally {
     source.close()
   }

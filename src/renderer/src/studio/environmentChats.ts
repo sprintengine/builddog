@@ -475,8 +475,12 @@ export function createEnvironmentChatSource(
           )
           .catch(() => undefined)
       // A list asked after the machine was removed says it is back (re-paired,
-      // added again), whether or not the machine could say what it holds whole.
-      if (answered && listedId && isEnvironmentId(listedId)) {
+      // added again), whether or not the machine could say what it holds whole;
+      // but only over a route the window's list still names (none read yet: a
+      // web tab's), so a desktop just unpaired answering once more on a
+      // socket still open does not let itself back in.
+      const listedHere = directory.size === 0 || directory.has(target.route)
+      if (answered && listedId && isEnvironmentId(listedId) && listedHere) {
         rememberEnvironment(listedId, askedAt)
         void snapshots?.admit(listedId, askedAt).catch(() => undefined)
       }
@@ -786,6 +790,11 @@ const tellFollowed = (): void => {
 
 /** Each route's environment id, as the window's environment list last said it. */
 let directory: ReadonlyMap<string, string> = new Map()
+
+/** Forget the routes the window's list named, as a window that has read none. */
+export function resetEnvironmentDirectoryForTests(): void {
+  directory = new Map()
+}
 
 /** A source followed from now draws its environment's last-known rows, when the list knows its id. */
 function track(target: EnvironmentTarget, source: EnvironmentChatSource, resting: boolean): Followed {
