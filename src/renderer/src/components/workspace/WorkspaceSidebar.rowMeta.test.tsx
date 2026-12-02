@@ -357,43 +357,42 @@ test('the attention flash is one-shot: nothing on first paint, and never on the 
 })
 
 test('meshPanesOf finds the mounted remote panes, CLI mark when the tab carries one', () => {
-  const workspace = {
-    layoutModel: {
-      layout: {
-        type: 'tabset',
-        children: [
-          {
-            type: 'tab',
-            id: 'mesh-conversation:c1:rw1:a1',
-            component: 'mesh-conversation',
-            config: {
-              connectionId: 'c1',
-              machineName: 'Air',
-              remoteWorkspaceId: 'rw1',
-              remoteAgentId: 'a1',
-              remoteSessionId: 'conversation:rw1:a1',
-              title: 'First chat',
-              cli: 'codex',
-            },
+  // A chat's layout, as its view holds it.
+  const layoutModel = {
+    layout: {
+      type: 'tabset',
+      children: [
+        {
+          type: 'tab',
+          id: 'mesh-conversation:c1:rw1:a1',
+          component: 'mesh-conversation',
+          config: {
+            connectionId: 'c1',
+            machineName: 'Air',
+            remoteWorkspaceId: 'rw1',
+            remoteAgentId: 'a1',
+            remoteSessionId: 'conversation:rw1:a1',
+            title: 'First chat',
+            cli: 'codex',
           },
-          {
-            type: 'tab',
-            id: 'mesh-conversation:c1:rw1:a2',
-            component: 'mesh-conversation',
-            config: {
-              connectionId: 'c1',
-              machineName: 'Air',
-              remoteWorkspaceId: 'rw1',
-              remoteAgentId: 'a2',
-              remoteSessionId: 'conversation:rw1:a2',
-              title: 'Second chat',
-            },
+        },
+        {
+          type: 'tab',
+          id: 'mesh-conversation:c1:rw1:a2',
+          component: 'mesh-conversation',
+          config: {
+            connectionId: 'c1',
+            machineName: 'Air',
+            remoteWorkspaceId: 'rw1',
+            remoteAgentId: 'a2',
+            remoteSessionId: 'conversation:rw1:a2',
+            title: 'Second chat',
           },
-        ],
-      },
+        },
+      ],
     },
-  } as unknown as Workspace
-  const panes = meshPanesOf(workspace.layoutModel)
+  }
+  const panes = meshPanesOf(layoutModel)
   assert.deepEqual(panes, [
     { tabId: 'mesh-conversation:c1:rw1:a1', machineName: 'Air', cli: 'codex' },
     { tabId: 'mesh-conversation:c1:rw1:a2', machineName: 'Air' },
@@ -416,9 +415,9 @@ test('a persisted mesh-terminal tab is stale: no pane, and no grouping of its ow
         ],
       },
     },
-  } as unknown as Workspace
+  }
   assert.deepEqual(meshPanesOf(stale.layoutModel), [])
-  assert.equal(groupKeyOf(stale), '__no_folder__')
+  assert.equal(groupKeyOf(stale as unknown as Workspace), '__no_folder__')
 })
 
 test('a worktree row groups under the project it was cut from, not under its own slug', () => {
