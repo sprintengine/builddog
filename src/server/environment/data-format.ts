@@ -1,113 +1,35 @@
-import { copyFileSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync } from 'node:fs'
-import { dirname, isAbsolute, join, normalize, sep } from 'node:path'
+import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync } from 'node:fs'
+import { basename, dirname, join, relative, sep } from 'node:path'
 
-import { flushFileSync, flushFolderSync, writeFileAtomicSync } from '../platform/atomic-file'
-import {
-  copyStudioDatabase,
-  databaseCopyName,
-  keepOnlyDatabaseCopy,
-  markUpgradeDatabaseCopy,
-  upgradeDatabaseCopy,
-} from '../db/copies'
-import { STUDIO_DATABASE_FILENAME, studioDatabaseFiles } from '../db/database'
-import { CHAT_VIEWS_STEP } from '../db/chat-views-step'
-import { CONVERTED_CHATS_STEP } from '../db/converted-chats-step'
-import {
-  CHAT_HISTORY_STEP,
-  CHAT_RECORDS_STEP,
-  CHAT_SIDE_RECORDS_STEP,
-  DEVICE_AND_SESSION_RECORDS_STEP,
-  PULL_REQUEST_RECORD_STEP,
-  WORKTREE_RECORDS_STEP,
-  ADOPTIONS_STEP,
-} from '../db/import-files'
+import { flushFolderSync, writeFileAtomicSync } from '../platform/atomic-file'
 
-// The format a data directory's files are written in, and the one way it
-// changes (design-server-update, 8).
+// The format a data folder is written in, and what a start does with a folder
+// in another one.
 //
-// `<data>/format.json` says `{ format, writtenBy }`. A server never starts on
-// data in a newer format than it reads: a tree rolled back after a failed
-// update (an SSH machine's previous server) must not rewrite what a newer one
-// wrote. Format 1 is the layout every build before the marker wrote, so a
-// directory without one is format 1.
+// `<data>/format.json` says `{ format, writtenBy }`. There are no steps from
+// one format to the next: a folder an older build wrote is set aside whole,
+// under a dated name beside it, and BuildDog starts on an empty one. Nothing is
+// deleted; the old folder is there to look in or to go back to.
 //
-// A format changes only through a step run here: the files the step touches
-// are copied to `<data>/migration-backup/` and a marker written durably
-// before it runs. A step that throws is undone from the copies and the server
-// refuses to start; a start that finds the marker (a crash mid-step) restores
-// the copies before anything reads the data.
+// A server never starts on a folder in a newer format than it reads: a tree
+// rolled back after a failed update (an SSH machine's previous server) must
+// neither write on what a newer build wrote nor set it aside.
 //
-// A step that changes the database (`database: true`) is undone from a copy
-// of it rather than from `files`: `VACUUM INTO` before the step, so the copy
-// holds the WAL's commits too. Once every step of an upgrade has worked, the
-// copy its first step took is the one copy of the database Studio keeps
-// (`db/copies.ts`), the way back to the build before; the later steps'
-// copies, and the one an earlier upgrade kept, go. A step that makes the
-// database (format 2) has nothing to copy: the files it imports from are left
-// as they were, and are the way back.
-//
-// Format 2: the data folder has a database (`studio.sqlite`), and a chat's
-// first message, the approval rules, the launch notices and the agents'
-// prompts are kept in it rather than in their files.
-//
-// Format 3: paired devices and machines, browser sessions, embeds, linked
-// local servers, apps' toolsets, file views and extension approvals too.
-//
-// Format 4: chat history (events, receipts, the chat list's rows, search,
-// the open-turn list, tool details). Each chat's transcript is imported when
-// it is first taken up, or by the background pass.
-//
-// Format 5: the chat records (the workspace registry), the schedules and
-// their runs, scheduled messages and usage-limit resumes.
-//
-// Format 6: the pull request record, a row per pull request.
-//
-// Format 7: the worktree records: the branches Studio made for worktrees, and
-// each worktree pool's record.
-//
-// Format 8: the hand-over's adoption ledger, a row per record kept.
-//
-// Format 9: a window holds chats by their address. Each chat's arrangement
-// (its layout, panes and modules) is a view at its address in `chat_views`,
-// windows list views, and a record keeps the rest (`db/chat-views-step.ts`).
-//
-// Format 10: chats live only on their machine. The records that stood here
-// for another machine's chat (an SSH machine's or WSL distribution's copy, a
-// paired desktop's attached record) are gone; `converted_chats` says where
-// each chat is now, and keeps the record a hand-over has yet to deliver. A
-// WSL chat run in terminals here is this computer's (`db/converted-chats-step.ts`).
+// The move is renames on one file system, made while the run lock is held and
+// before anything reads the folder. A start a crash cut short finishes it: a
+// note in the folder (`set-aside.json`) names where its entries go, written
+// before the first of them moves and removed once the fresh `format.json` is
+// written, so a start never runs on part of an old folder and part of a new
+// one.
 
 export const DATA_FORMAT_FILENAME = 'format.json'
-export const MIGRATION_BACKUP_DIRNAME = 'migration-backup'
-const MARKER = 'marker.json'
+/** The note a move in progress leaves, naming the folder it moves the entries to. */
+export const SET_ASIDE_NOTE_FILENAME = 'set-aside.json'
 
-/** The newest format this build reads and writes. */
-export const STUDIO_DATA_FORMAT = 10
+/** The format this build reads and writes. */
+export const STUDIO_DATA_FORMAT = 11
 
-export type DataFormatStep = {
-  /** The format the step brings the data to: one above the one before it. */
-  to: number
-  /** The files it changes, relative to the data directory; each is copied aside first. */
-  files: readonly string[]
-  /** It changes the database: a copy is taken first, put back if the step fails, and kept once it works. */
-  database?: true
-  run(dataDir: string): void
-}
-
-/** The steps this build knows, oldest first. */
-export const STUDIO_DATA_FORMAT_STEPS: readonly DataFormatStep[] = [
-  CHAT_SIDE_RECORDS_STEP,
-  DEVICE_AND_SESSION_RECORDS_STEP,
-  CHAT_HISTORY_STEP,
-  CHAT_RECORDS_STEP,
-  PULL_REQUEST_RECORD_STEP,
-  WORKTREE_RECORDS_STEP,
-  ADOPTIONS_STEP,
-  CHAT_VIEWS_STEP,
-  CONVERTED_CHATS_STEP,
-]
-
-/** Data written in a format this server does not read: it is updated, not the data rewritten. */
+/** Data written in a format this server does not read: it is updated, not the data rewritten or set aside. */
 export class StudioDataTooNewError extends Error {
   constructor(message: string) {
     super(message)
@@ -115,254 +37,235 @@ export class StudioDataTooNewError extends Error {
   }
 }
 
-/** A format step failed (and was undone), or an interrupted one could not be undone. */
-export class StudioDataMigrationError extends Error {
+/** A folder an older build wrote that this start may not set aside itself (the desktop's server, after its shell could not). */
+export class StudioDataFolderNotSetAsideError extends Error {
   constructor(message: string) {
     super(message)
-    this.name = 'StudioDataMigrationError'
+    this.name = 'StudioDataFolderNotSetAsideError'
   }
-}
-
-type Marker = {
-  from: number
-  to: number
-  files: Array<{ path: string; existed: boolean }>
-  /** A step that changes the database: the copy it is undone from, or null when there was no database before it. */
-  database?: { copy: string | null }
-}
-
-export type PreparedDataFormat = {
-  format: number
-  /** The steps run this start, by the format each brought the data to. */
-  migrated: number[]
-  /** Whether an interrupted step was undone first. */
-  restored: boolean
 }
 
 /**
- * Bring the data directory to this build's format, or refuse: called once,
- * holding the data directory's lock, before any store reads it.
+ * Which entries of a data folder are BuildDog's to move.
+ *
+ * - `server`: the folder is the server's alone. Everything moves except what
+ *   the start stands on: `run/` (the run lock, sockets, the key file),
+ *   `tmp/`, and the logs folder when it sits inside.
+ * - `desktop`: the folder is Electron's `userData`, which also holds
+ *   Chromium's profile (`Local State`, `SingletonLock`, its storage), open
+ *   while the app runs. Only BuildDog's own entries move (`isDesktopStudioEntry`).
  */
-export function prepareDataFormat(
-  dataDir: string,
-  options: {
-    version: string
-    format?: number
-    steps?: readonly DataFormatStep[]
-    /** Told what a start did with the database copies that is worth a line in the diagnostics. */
-    log?: (message: string) => void
-  },
-): PreparedDataFormat {
-  const known = options.format ?? STUDIO_DATA_FORMAT
-  const steps = options.steps ?? STUDIO_DATA_FORMAT_STEPS
-  const restored = restoreInterrupted(dataDir)
-  const found = readFormat(dataDir)
-  let format = found?.format ?? 1
-  if (format > known)
-    throw new StudioDataTooNewError(
-      `This data was written by BuildDog ${found?.writtenBy ?? 'a newer version'} (data format ${format}); this BuildDog server (${options.version}) reads format ${known} or older. Update this server.`,
-    )
-  const migrated: number[] = []
-  // The copy this upgrade keeps: one a start a crash cut short named, else
-  // the first this start takes.
-  let keep = upgradeDatabaseCopy(dataDir, options.log)
-  try {
-    for (const step of steps) {
-      if (step.to <= format || step.to > known) continue
-      if (step.to !== format + 1)
-        throw new StudioDataMigrationError(`No step brings this data from format ${format} to ${step.to}.`)
-      runStep(dataDir, format, step, options.version, (copy) => {
-        if (keep) return
-        markUpgradeDatabaseCopy(dataDir, copy)
-        keep = copy
-      })
-      format = step.to
-      migrated.push(step.to)
-    }
-  } catch (error) {
-    // A first step undone takes its copy with it, and the note naming it goes.
-    upgradeDatabaseCopy(dataDir, options.log)
-    throw error
-  }
-  if (!found || migrated.length > 0) writeFormat(dataDir, format, options.version)
-  if (keep) keepOnlyDatabaseCopy(dataDir, keep)
-  return { format, migrated, restored }
+export type DataFolderLayout = { kind: 'server'; keep: readonly string[] } | { kind: 'desktop' }
+
+export type PreparedDataFolder = {
+  format: number
+  /** The folder an older build's data was moved to this start, or null. */
+  setAsideTo: string | null
 }
 
-function readFormat(dataDir: string): { format: number; writtenBy: string | null } | null {
-  const path = join(dataDir, DATA_FORMAT_FILENAME)
+export type PrepareDataFolderOptions = {
+  version: string
+  layout: DataFolderLayout
+  /** False where the start may not move anything itself: an older folder then refuses the start, in words. */
+  setAside?: boolean
+  /** The day the set-aside folder is named for. */
+  now?: () => Date
+  log?: (message: string) => void
+}
+
+/**
+ * Bring the data folder to this build's format, or refuse: called once,
+ * holding the run lock, before anything reads it.
+ */
+export function prepareDataFolder(dataDir: string, options: PrepareDataFolderOptions): PreparedDataFolder {
+  const interrupted = readSetAsideNote(dataDir)
+  if (interrupted === null) {
+    const found = readFormat(dataDir)
+    if (found.kind === 'format' && found.format > STUDIO_DATA_FORMAT)
+      throw new StudioDataTooNewError(
+        `This data was written by BuildDog ${found.writtenBy ?? 'a newer version'} (data format ${found.format}); this BuildDog server (${options.version}) reads format ${STUDIO_DATA_FORMAT} or older. Update this server.`,
+      )
+    if (found.kind === 'format' && found.format === STUDIO_DATA_FORMAT)
+      return { format: STUDIO_DATA_FORMAT, setAsideTo: null }
+    if (found.kind === 'missing' && entriesToMove(dataDir, options.layout).length === 0) {
+      writeFormat(dataDir, options.version)
+      return { format: STUDIO_DATA_FORMAT, setAsideTo: null }
+    }
+  }
+  if (options.setAside === false)
+    throw new StudioDataFolderNotSetAsideError(
+      `${dataDir} holds data an older BuildDog wrote, which is set aside when the app starts, and it was not. The diagnostics log says why. Quit BuildDog and start it again.`,
+    )
+  const target = interrupted ?? setAsideFolderFor(dataDir, (options.now ?? (() => new Date()))())
+  // The note first, durably: from here a crash is finished by the next start.
+  writeFileAtomicSync(join(dataDir, SET_ASIDE_NOTE_FILENAME), `${JSON.stringify({ to: target })}\n`, {
+    mode: 0o600,
+    durable: true,
+  })
+  mkdirSync(target, { recursive: true, mode: 0o700 })
+  for (const name of entriesToMove(dataDir, options.layout)) renameSync(join(dataDir, name), freeName(target, name))
+  flushFolderSync(target)
+  flushFolderSync(dataDir)
+  writeFormat(dataDir, options.version)
+  // The commit point: once the note is gone the fresh folder stands.
+  rmSync(join(dataDir, SET_ASIDE_NOTE_FILENAME), { force: true })
+  flushFolderSync(dataDir)
+  options.log?.(
+    `This data folder was written by an older BuildDog. It was moved to ${target}, and BuildDog started with an empty one. Nothing was deleted.`,
+  )
+  return { format: STUDIO_DATA_FORMAT, setAsideTo: target }
+}
+
+type FoundFormat =
+  { kind: 'missing' } | { kind: 'unreadable' } | { kind: 'format'; format: number; writtenBy: string | null }
+
+function readFormat(dataDir: string): FoundFormat {
   let text: string
   try {
-    text = readFileSync(path, 'utf8')
+    text = readFileSync(join(dataDir, DATA_FORMAT_FILENAME), 'utf8')
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return null
-    throw new StudioDataMigrationError(`${path} could not be read: ${messageOf(error)}`)
+    return (error as NodeJS.ErrnoException).code === 'ENOENT' ? { kind: 'missing' } : { kind: 'unreadable' }
   }
   try {
     const parsed = JSON.parse(text) as { format?: unknown; writtenBy?: unknown }
     if (typeof parsed.format === 'number' && Number.isSafeInteger(parsed.format) && parsed.format >= 1)
-      return { format: parsed.format, writtenBy: typeof parsed.writtenBy === 'string' ? parsed.writtenBy : null }
+      return {
+        kind: 'format',
+        format: parsed.format,
+        writtenBy: typeof parsed.writtenBy === 'string' ? parsed.writtenBy : null,
+      }
   } catch {
     // Said below.
   }
-  // Read as format 1 it could let an older server rewrite newer data; refused, in words.
-  throw new StudioDataMigrationError(
-    `${path} does not say which format this data is in. Move it aside to start; BuildDog then reads the data as format 1.`,
+  // Set aside like an older folder: moving it loses nothing, and a newer
+  // build's own marker always reads.
+  return { kind: 'unreadable' }
+}
+
+function writeFormat(dataDir: string, version: string): void {
+  writeFileAtomicSync(
+    join(dataDir, DATA_FORMAT_FILENAME),
+    `${JSON.stringify({ format: STUDIO_DATA_FORMAT, writtenBy: version })}\n`,
+    { mode: 0o600, durable: true },
   )
 }
 
-function writeFormat(dataDir: string, format: number, version: string): void {
-  writeFileAtomicSync(join(dataDir, DATA_FORMAT_FILENAME), `${JSON.stringify({ format, writtenBy: version })}\n`, {
-    mode: 0o600,
-  })
-}
-
-/** A step's file, kept inside the data directory. */
-function inside(relative: string): string {
-  const path = normalize(relative)
-  if (isAbsolute(path) || path === '..' || path.startsWith(`..${sep}`))
-    throw new StudioDataMigrationError(`A format step names a file outside the data directory: ${relative}`)
-  return path
-}
-
-function runStep(
-  dataDir: string,
-  from: number,
-  step: DataFormatStep,
-  version: string,
-  copied: (copy: string) => void,
-): void {
-  const backup = join(dataDir, MIGRATION_BACKUP_DIRNAME)
-  rmSync(backup, { recursive: true, force: true })
-  mkdirSync(backup, { recursive: true, mode: 0o700 })
-  // The format marker is among them, so an undone step leaves it as it was.
-  const named = [DATA_FORMAT_FILENAME, ...step.files.filter((file) => normalize(file) !== DATA_FORMAT_FILENAME)]
-  const files = named.map((file) => {
-    const path = inside(file)
-    const existed = existsSync(join(dataDir, path))
-    if (existed) {
-      mkdirSync(dirname(join(backup, 'files', path)), { recursive: true, mode: 0o700 })
-      copyFileSync(join(dataDir, path), join(backup, 'files', path))
-      flushFileSync(join(backup, 'files', path))
-    }
-    return { path, existed }
-  })
-  let database: Marker['database']
-  if (step.database) {
-    const copy = existsSync(join(dataDir, STUDIO_DATABASE_FILENAME)) ? databaseCopyName(step.to) : null
-    if (copy) {
-      try {
-        copyStudioDatabase(dataDir, copy)
-      } catch (error) {
-        // Nothing has changed yet; the copies of a step that never started go.
-        rmSync(backup, { recursive: true, force: true })
-        throw new StudioDataMigrationError(
-          `BuildDog could not copy its database before moving this data from format ${from} to ${step.to}, so nothing was changed: ${messageOf(error)}`,
-        )
-      }
-    }
-    database = { copy }
-  }
-  if (database?.copy) copied(database.copy)
-  // The marker last, so a backup without one is a copy that never started.
-  const marker: Marker = { from, to: step.to, files, ...(database ? { database } : {}) }
-  writeFileAtomicSync(join(backup, MARKER), `${JSON.stringify(marker)}\n`, { mode: 0o600 })
+/** The folder a move a crash cut short was taking the entries to, or null when there is none. */
+function readSetAsideNote(dataDir: string): string | null {
+  let text: string
   try {
-    step.run(dataDir)
-    writeFormat(dataDir, step.to, version)
-  } catch (error) {
-    restore(dataDir, marker)
-    throw new StudioDataMigrationError(
-      `Moving this data from format ${from} to ${step.to} failed, so it was put back as it was: ${messageOf(error)}`,
-    )
-  }
-  // The commit point: once the marker is gone the step stands, and a crash
-  // in what follows leaves copies the next start drops as never started.
-  commit(backup)
-  rmSync(backup, { recursive: true, force: true })
-}
-
-/** Remove the marker, durably: what was done since it was written now stands. */
-function commit(backup: string): void {
-  rmSync(join(backup, MARKER), { force: true })
-  flushFolderSync(backup)
-}
-
-/** Undo a step a crash interrupted, from its copies. True when there was one. */
-function restoreInterrupted(dataDir: string): boolean {
-  const backup = join(dataDir, MIGRATION_BACKUP_DIRNAME)
-  if (!existsSync(backup)) return false
-  let text: string | null = null
-  try {
-    text = readFileSync(join(backup, MARKER), 'utf8')
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code !== 'ENOENT')
-      throw new StudioDataMigrationError(`${join(backup, MARKER)} could not be read: ${messageOf(error)}`)
-  }
-  if (text === null) {
-    // Copies of a step that never started: the data is as it was.
-    rmSync(backup, { recursive: true, force: true })
-    return false
-  }
-  let marker: Marker
-  try {
-    marker = JSON.parse(text) as Marker
-    if (!Array.isArray(marker.files)) throw new Error('no files')
+    text = readFileSync(join(dataDir, SET_ASIDE_NOTE_FILENAME), 'utf8')
   } catch {
-    throw new StudioDataMigrationError(
-      `An interrupted format change left ${backup}, whose marker does not read. BuildDog will not start on this data until it is put back by hand.`,
-    )
+    return null
   }
-  restore(dataDir, marker)
-  return true
+  try {
+    const to = (JSON.parse(text) as { to?: unknown }).to
+    // Only ever a folder beside this one, as this code names it.
+    if (
+      typeof to === 'string' &&
+      dirname(to) === dirname(dataDir) &&
+      basename(to).startsWith(`${basename(dataDir)}-set-aside-`)
+    )
+      return to
+  } catch {
+    // A note torn before it was whole: nothing had moved yet.
+  }
+  return null
+}
+
+/** `<data>-set-aside-YYYY-MM-DD` beside the folder, numbered when that day's is taken. */
+function setAsideFolderFor(dataDir: string, now: Date): string {
+  const day = now.toISOString().slice(0, 10)
+  const base = `${dataDir}-set-aside-${day}`
+  for (let n = 1; ; n++) {
+    const candidate = n === 1 ? base : `${base}-${n}`
+    if (!existsSync(candidate)) return candidate
+  }
+}
+
+/** A name in the set-aside folder: the entry's own, unless a start that was cut short already put one there. */
+function freeName(target: string, name: string): string {
+  if (!existsSync(join(target, name))) return join(target, name)
+  for (let n = 2; ; n++) if (!existsSync(join(target, `${name}.${n}`))) return join(target, `${name}.${n}`)
+}
+
+function entriesToMove(dataDir: string, layout: DataFolderLayout): string[] {
+  let names: string[]
+  try {
+    names = readdirSync(dataDir)
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return []
+    throw error
+  }
+  return names.filter((name) => {
+    if (name === SET_ASIDE_NOTE_FILENAME) return false
+    if (layout.kind === 'server') return !layout.keep.includes(name)
+    return isDesktopStudioEntry(name)
+  })
 }
 
 /**
- * Put the data back as the marker says it was. Safe to run again after a
- * crash anywhere in it: nothing is deleted before every source it restores
- * from is known to be there; the database is replaced by a rename, not
- * removed first; and the copies are let go of only after the marker is gone.
+ * The entries a server keeps in place: `run/`, `tmp/`, and the top entry of
+ * the logs folder when it sits inside the data folder.
  */
-function restore(dataDir: string, marker: Marker): void {
-  const backup = join(dataDir, MIGRATION_BACKUP_DIRNAME)
-  const copy = marker.database?.copy ? join(dataDir, inside(marker.database.copy)) : null
-  const missing = [
-    ...marker.files.filter((file) => file.existed).map((file) => join(backup, 'files', inside(file.path))),
-    ...(copy ? [copy] : []),
-  ].filter((path) => !existsSync(path))
-  if (missing.length > 0)
-    throw new StudioDataMigrationError(
-      `An interrupted format change cannot be undone: ${missing.join(', ')} is missing. Nothing was changed; BuildDog will not start on this data until it is put back by hand.`,
-    )
-  for (const file of marker.files) {
-    const path = inside(file.path)
-    if (file.existed) {
-      mkdirSync(dirname(join(dataDir, path)), { recursive: true })
-      copyFileSync(join(backup, 'files', path), join(dataDir, path))
-      flushFileSync(join(dataDir, path))
-    } else rmSync(join(dataDir, path), { recursive: true, force: true })
-  }
-  if (marker.database) {
-    // The database as it was before the step: its copy, which holds the WAL's
-    // commits, put in place by a rename once it is whole on disk; or none.
-    const [live, wal, shm] = studioDatabaseFiles(dataDir)
-    if (copy) {
-      const restoring = `${live}.restoring`
-      copyFileSync(copy, restoring)
-      flushFileSync(restoring)
-      rmSync(wal, { force: true })
-      rmSync(shm, { force: true })
-      renameSync(restoring, live)
-    } else for (const path of [live, wal, shm]) rmSync(path, { force: true })
-    flushFolderSync(dataDir)
-  }
-  commit(backup)
-  // The copy of a step that did not happen. Any copy before it stays: an
-  // earlier step's of this upgrade, or the one the last upgrade kept.
-  if (copy) rmSync(copy, { force: true })
-  rmSync(backup, { recursive: true, force: true })
+export function serverKeeps(dataDir: string, logsDir: string): string[] {
+  const keep = ['run', 'tmp']
+  const inside = relative(dataDir, logsDir)
+  if (inside && !inside.startsWith('..') && !inside.startsWith(sep)) keep.push(inside.split(sep)[0]!)
+  return keep
 }
 
-function messageOf(error: unknown): string {
-  return error instanceof Error ? error.message : String(error)
+// BuildDog's own entries in the desktop's `userData`, named one by one: its
+// folders (Chromium's profile has folders too) and a file with no extension.
+// Its other files there are all named in lowercase with one of the extensions
+// below, which no entry of Chromium's profile is.
+const DESKTOP_STUDIO_NAMED = new Set([
+  'agent-prompts',
+  'artifacts',
+  'canvas',
+  'cloudflare',
+  'conversation-attachments',
+  'conversation-first-messages',
+  'conversation-images',
+  'database-copies',
+  'environment-migration',
+  'extension-agent-contributions',
+  'git-changelists',
+  'handover-exports',
+  'held-message-pictures',
+  'host-context',
+  'local-servers',
+  'marketplace-plugin-staging',
+  'migration-backup',
+  'module-asset-origin-secret',
+  'module-data',
+  'module-secrets',
+  'module-storage',
+  'panel-atoms',
+  'provider-secrets',
+  'pull-requests',
+  'repositories',
+  'scheduled-images',
+  'skill-repos',
+  'tailnet-remote-conversations',
+  'tailnet-uploads',
+  'terminal-snapshots',
+  'tours',
+  'usage',
+  'web-uploads',
+  'worktree-pool',
+])
+
+const DESKTOP_STUDIO_FILE = /^[a-z0-9][a-z0-9._-]*\.(?:json|jsonl|bin|log|sock|sqlite|sqlite-wal|sqlite-shm)$/u
+
+// Kept in place on the desktop: what BuildDog installed into this computer's
+// agent CLIs, and the files those installs point at. They describe the
+// computer, not the data: set aside, the fresh app could not take out what an
+// older one put in.
+const DESKTOP_KEPT = new Set(['integration-ledger.json'])
+
+/** Whether an entry of the desktop's `userData` is BuildDog's to move: never one of Chromium's. */
+export function isDesktopStudioEntry(name: string): boolean {
+  if (DESKTOP_KEPT.has(name)) return false
+  return DESKTOP_STUDIO_NAMED.has(name) || DESKTOP_STUDIO_FILE.test(name)
 }

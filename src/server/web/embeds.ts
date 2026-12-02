@@ -28,8 +28,6 @@ import { normalizeOrigin } from './web-origins'
 // load into `frame-ancestors`. An embed with none cannot be framed at all.
 // Only the token's hash reaches disk (0600).
 
-/** The file builds before the database kept the embeds in, under the data folder; read once, by the import. */
-export const EMBEDS_FILENAME = 'embeds.json'
 export const EMBED_DEFAULT_TTL_MS = 24 * 60 * 60 * 1000
 export const EMBED_MAX_TTL_MS = 30 * 24 * 60 * 60 * 1000
 const MAX_EMBEDS = 256
@@ -49,7 +47,7 @@ export type Embed = {
 }
 
 /** An embed as it is kept: its token's hash beside what anyone may see. */
-export type StoredEmbed = Embed & { tokenHash: string }
+type StoredEmbed = Embed & { tokenHash: string }
 
 export type EmbedCreateInput = {
   conversation: { workspaceId?: unknown; agentId?: unknown }
@@ -72,7 +70,7 @@ export type EmbedStore = {
 
 const ID = /^[\w-]{1,200}$/u
 
-/** The embeds these entries hold (rows' bodies, or a file's list); one an older build could not serve as written is dropped. */
+/** The embeds these rows hold; one that could not be served as written is dropped. */
 function readEmbeds(entries: readonly unknown[]): StoredEmbed[] {
   return entries.filter((entry): entry is StoredEmbed => {
     const value = entry as Partial<StoredEmbed> | null
@@ -88,12 +86,6 @@ function readEmbeds(entries: readonly unknown[]): StoredEmbed[] {
       value.origins.every((origin) => typeof origin === 'string' && normalizeOrigin(origin) === origin)
     )
   })
-}
-
-/** The embeds the file builds before the database wrote holds (the import); null for one that is not that. */
-export function readEmbedsFile(raw: string): StoredEmbed[] | null {
-  const parsed = parseBody(raw) as { embeds?: unknown } | null
-  return parsed && Array.isArray(parsed.embeds) ? readEmbeds(parsed.embeds) : null
 }
 
 function parseBody(body: string): unknown {

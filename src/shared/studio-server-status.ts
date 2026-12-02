@@ -10,6 +10,7 @@ export const STUDIO_SERVER_CHANNELS = {
   restart: 'studio-server:restart',
   openLog: 'studio-server:open-log',
   info: 'studio-server:info',
+  dataFolderSetAside: 'studio-server:data-folder-set-aside',
 } as const
 
 /** Where the server is in its life, in the words the window uses. */

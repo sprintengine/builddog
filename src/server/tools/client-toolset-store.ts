@@ -18,9 +18,6 @@ import { STUDIO_TOOLSET_NAME_PATTERN } from '../../../packages/studio-protocol/s
 // A row per toolset in the data folder's database (`client_toolsets`), read
 // once at start.
 
-/** The file builds before the database kept the bindings in, under the data folder; read once, by the import. */
-export const CLIENT_TOOLSETS_FILENAME = 'client-toolsets.json'
-
 const MAX_BINDINGS = 512
 const MAX_GRANTS_PER_TOOLSET = 512
 
@@ -72,20 +69,6 @@ function readBinding(entry: unknown): ClientToolsetBinding | null {
     title: typeof value.title === 'string' ? value.title.slice(0, 60) : value.toolset,
     boundAt: typeof value.boundAt === 'string' ? value.boundAt : new Date(0).toISOString(),
     conversations,
-  }
-}
-
-/** The bindings the file builds before the database wrote holds (the import); null for one that is not that. */
-export function readClientToolsetsFile(raw: string): ClientToolsetBinding[] | null {
-  try {
-    const parsed = JSON.parse(raw) as { bindings?: unknown }
-    if (!Array.isArray(parsed.bindings)) return null
-    return parsed.bindings.flatMap((entry) => {
-      const binding = readBinding(entry)
-      return binding ? [binding] : []
-    })
-  } catch {
-    return null
   }
 }
 

@@ -7,12 +7,7 @@ import { promisify } from 'node:util'
 import { afterAll, beforeAll, test } from 'vitest'
 
 import { testDatabaseAt } from '../../tests/studio-database'
-import {
-  createWorktreeBranchLedger,
-  installWorktreeBranchLedger,
-  readWorktreeBranchesFile,
-  worktreeBranchLedger,
-} from './worktree-branch-ledger'
+import { createWorktreeBranchLedger, installWorktreeBranchLedger, worktreeBranchLedger } from './worktree-branch-ledger'
 
 const execFileAsync = promisify(execFile)
 const env = {
@@ -87,30 +82,6 @@ test('every worktree of a repository, and any folder in it, names the same recor
 
 test('a missing record reads as empty', async () => {
   assert.equal((await ledgerIn(await dataDir()).branches(repo)).size, 0)
-})
-
-test('a ledger file this build cannot read is not imported', () => {
-  for (const content of ['{ not json', '[]', '{"version":99,"repos":{}}'])
-    assert.equal(readWorktreeBranchesFile(content), null, content)
-  assert.deepEqual(readWorktreeBranchesFile('{"version":1,"repos":{"x":{"branches":"no"}}}'), [])
-})
-
-test('the ledger file is read oldest repository first, each with its branches in order', () => {
-  assert.deepEqual(
-    readWorktreeBranchesFile(
-      JSON.stringify({
-        version: 1,
-        repos: {
-          '/new/.git': { updatedAt: 20, branches: ['b', 'a', 'b'] },
-          '/old/.git': { updatedAt: 10, branches: ['c', ''] },
-        },
-      }),
-    ),
-    [
-      { repo: '/old/.git', branches: ['c'] },
-      { repo: '/new/.git', branches: ['b', 'a'] },
-    ],
-  )
 })
 
 test('a forgotten branch is struck off, and a repository with none left is dropped', async () => {

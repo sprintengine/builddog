@@ -38,9 +38,6 @@ import type { StudioDatabase } from '../server/db/database'
 import { appendLivePeekPrompt } from './conversation-peek/service'
 import { parseSessionPrompts } from './terminal-session'
 
-/** The folder builds before the database kept them in, one file per agent; read once, by the import. */
-export const AGENT_PROMPTS_DIR_NAME = 'agent-prompts'
-
 /** Agents whose prompts are kept. Past this the least recently written go. */
 export const MAX_AGENT_PROMPT_FILES = 256
 
@@ -85,8 +82,8 @@ export type AgentPromptStore = {
   flush(): Promise<void>
 }
 
-/** One agent's record, as a row's body keeps it (and as each file kept it before the database). */
-export type AgentPromptFile = {
+/** One agent's record, as a row's body keeps it. */
+type AgentPromptFile = {
   version: 1
   workspaceId: string
   agentId: string
@@ -355,8 +352,8 @@ function capPrompt(text: string): string {
   return parseSessionPrompts([{ text, at: 0 }])?.[0]?.text ?? ''
 }
 
-/** A record as a row (or a file before the database) holds it, held to what this store writes; null for anything else. */
-export function parseAgentPromptFile(raw: unknown): AgentPromptFile | null {
+/** A record as a row holds it, held to what this store writes; null for anything else. */
+function parseAgentPromptFile(raw: unknown): AgentPromptFile | null {
   if (!raw || typeof raw !== 'object') return null
   const file = raw as Partial<AgentPromptFile>
   if (file.version !== 1) return null

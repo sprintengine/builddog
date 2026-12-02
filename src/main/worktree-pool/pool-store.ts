@@ -379,9 +379,7 @@ function normalizeDependencyInstall(value: unknown): Record<string, WorktreeDepe
   return out
 }
 
-/** Builds before the database kept each pool's record in `<data>/worktree-pool/pool-<id>.json`; read once, by the import. */
-export const POOL_RECORD_FILE_PATTERN = /^pool-([0-9a-f]{16})\.json$/u
-export const POOL_DIR_NAME = 'worktree-pool'
+const POOL_DIR_NAME = 'worktree-pool'
 
 export function createPoolStore(options: { dataDir: string; database: StudioDatabase }): PoolStore {
   const dir = join(options.dataDir, POOL_DIR_NAME)

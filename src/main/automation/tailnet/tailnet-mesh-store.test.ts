@@ -7,7 +7,7 @@ import { test } from 'vitest'
 import { testDatabaseAt } from '../../../../tests/studio-database'
 import { createSecretCipherStandIn as cipher } from '../../../../tests/stubs/secret-cipher'
 import { STUDIO_DATABASE_FILENAME } from '../../../server/db/database'
-import { createTailnetMeshStore, readTailnetMeshFile, type TailnetMeshStore } from './tailnet-mesh-store'
+import { createTailnetMeshStore, type TailnetMeshStore } from './tailnet-mesh-store'
 import { meshListChanged } from '../../../shared/tailnet-mesh'
 
 const stored = {
@@ -120,17 +120,6 @@ test('a sealed record this launch cannot open is kept for a later one', async ()
   const later = createTailnetMeshStore({ database: testDatabaseAt(dir), cipher: cipher(available) })
   assert.equal(later.find(kept.id)?.deviceToken, 'mctn_fresh-secret', 'the sealed pairing survived that launch')
   assert.equal(later.list().length, 1)
-})
-
-test('a file from before the database: sealed pairings are imported, a plaintext token never is', () => {
-  const sealed = { ...stored, deviceToken: undefined, id: 'tnc_2', sealedToken: 'c2VhbGVk' }
-  const read = readTailnetMeshFile(JSON.stringify({ version: 2, connections: [stored, sealed, { id: 'half' }] }))
-  assert.deepEqual(
-    read?.sealed.map((entry) => entry.id),
-    ['tnc_2'],
-  )
-  assert.equal(read?.plaintext, 1)
-  assert.equal(readTailnetMeshFile('{"version":1,"connections":['), null)
 })
 
 test('the environment id a machine says is kept across a restart and a rename, and never erased by silence', async () => {

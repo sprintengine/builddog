@@ -38,8 +38,6 @@
     "tests/cross-client/main.ts",
     "tests/cross-client/host.ts",
     "tests/cross-client/expo-file-system-node.ts",
-    // The Docker upgrade test's format-5 seed, bundled and run by hand (tests/docker/upgrade/README.md).
-    "tests/docker/upgrade/owner-profile.ts",
     // The protocol packages' published entries; app code imports their files directly.
     "packages/conversation-protocol/src/public.ts",
     "packages/studio-protocol/src/public.ts",

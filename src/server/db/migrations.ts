@@ -7,10 +7,10 @@ import type { SyncConnection } from './sqlite'
 // carries on after the last one that finished. They run at every open, before
 // any store is built; a failure stops the start, named.
 //
-// A migration that moves records out of files, or rewrites ones already here,
-// goes with a data-format step (`environment/data-format.ts`): the step takes
-// the copy of the database a failure is undone from, and its format is what
-// an older Studio reads to refuse the folder.
+// Each one makes or drops tables; none converts records. A folder an older
+// build wrote is set aside whole rather than converted
+// (`environment/data-format.ts`), so a database is always built here from
+// migration 1.
 //
 // Ids are never reused or renumbered once merged. A database that records a
 // migration this build does not know, or under another name, was changed by
@@ -251,7 +251,7 @@ export const STUDIO_MIGRATIONS: readonly Migration[] = [
     id: 9,
     name: 'chat-views',
     // Each chat a window holds, by its address: its arrangement (layout, panes,
-    // modules), a row each, keyed by the view's key (`db/chat-views-step.ts`).
+    // modules), a row each, keyed by the view's key (`shared/chat-views.ts`).
     up: (db) => db.exec(recordTableSql('chat_views')),
   },
   {

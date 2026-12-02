@@ -17,13 +17,11 @@ import { registerCoreIpc } from './register-core-ipc'
 import { markStartup } from './startup-timeline'
 import { readStudioEnv } from '../shared/studio-env'
 import { allowsMultipleInstances } from './app-instance'
-import { writeDiagnosticLog } from './diagnostics-service'
-import { removeRetiredEntitlementCache } from './retired-entitlement-cache'
-import { removeRetiredRelayState } from './retired-relay-state'
 import { SERVER_EVENTS, SERVER_METHODS } from '../server/desktop/server-methods'
 import type { AgentPhaseEvent } from '../shared/agent-runtime'
 import { readSshPreview, registerSshPreviewIpc, setSessionSshPreview } from './environments/ssh/ssh-preview'
 import { registerStudioServerIpc } from './ipc/studio-server-ipc'
+import { takeDataFolderSetAside } from './data-folder-set-aside'
 import { broadcastToAllWindows } from './window-broadcast'
 import { STUDIO_SERVER_CHANNELS } from '../shared/studio-server-status'
 import { createDesktopServerHost } from './server-supervisor/desktop-server-host'
@@ -79,33 +77,6 @@ registerCoreIpc(ipcMain, services, DIAGNOSTICS_ENABLED, {
 })
 
 void app.whenReady().then(() => {
-  // The hosted relay's leftover pairings and push tokens (retired-relay-state.ts).
-  // Best effort and off the startup path; tailnet pairings are never touched.
-  void removeRetiredRelayState(app.getPath('userData')).then((result) => {
-    if (result.outcome === 'absent') return
-    void writeDiagnosticLog(
-      result.outcome === 'removed'
-        ? {
-            level: 'info',
-            source: 'auth',
-            title: 'Removed the hosted relay pairings',
-            message: `The phone now pairs over Tailscale only. Deleted the relay's stored state: ${result.relayPairings} relay pairing(s) and ${result.pushRegistrations} push registration(s). Tailnet pairings were not touched.`,
-          }
-        : {
-            level: 'warning',
-            source: 'auth',
-            title: 'Could not remove the hosted relay pairings',
-            message: `The retired relay's state file is still in userData: ${result.message}`,
-          },
-    ).catch(() => {})
-  })
-  // The cached entitlement snapshot from when there was a paywall
-  // (retired-entitlement-cache.ts). Best effort; the sign-in is never touched.
-  void removeRetiredEntitlementCache(app.getPath('userData')).then((result) => {
-    if (result.outcome === 'failed') {
-      console.warn('[auth] retired-entitlement-cache-remove-failed', { message: result.message })
-    }
-  })
   // Extension frames: the documents this app's windows stage (extension-frames/).
   handleExtensionFrameScheme(protocol, stagedExtensionFrames)
 })
@@ -140,6 +111,7 @@ registerStudioServerIpc(ipcMain, {
   supervisor: serverHost.supervisor,
   openLog: async () => (await shell.openPath(serverHost.log.currentPath() ?? app.getPath('logs'))) === '',
   publish: (status) => broadcastToAllWindows(STUDIO_SERVER_CHANNELS.changed, status),
+  takeDataFolderSetAside,
 })
 
 // What the server asks of the shell: the keychain, notices, terminal

@@ -24,9 +24,6 @@ import { writeFileAtomic } from '../server/platform/atomic-file'
 //
 // A scheduled run keeps its own record (`ScheduledRunRecord`).
 
-/** The file builds before the database kept them in, under the data folder; read once, by the import. */
-export const FIRST_MESSAGES_FILENAME = 'conversation-first-messages.json'
-
 /** The folder under the data folder their pictures are kept in, one folder per message. */
 export const FIRST_MESSAGE_IMAGES_DIRNAME = 'conversation-first-messages'
 
@@ -85,26 +82,6 @@ export type PendingFirstMessages = {
    * message go and removing them. Resolves to how many went.
    */
   sweep(): Promise<number>
-}
-
-/**
- * What the file builds before the database kept them in says, as they wrote
- * it; null for a file that is not that.
- */
-export function readFirstMessagesFile(raw: string): Record<string, PendingFirstMessage> | null {
-  try {
-    const parsed = JSON.parse(raw) as { messages?: unknown } | null
-    if (!parsed || typeof parsed.messages !== 'object' || !parsed.messages || Array.isArray(parsed.messages))
-      return null
-    const messages: Record<string, PendingFirstMessage> = {}
-    for (const [commandId, message] of Object.entries(parsed.messages as Record<string, unknown>)) {
-      const read = readPendingFirstMessage(message)
-      if (read) messages[commandId] = read
-    }
-    return messages
-  } catch {
-    return null
-  }
 }
 
 /** One kept message, held to the fields it is sent with; null for one that is not that. */

@@ -69,9 +69,6 @@ export type ScheduledRunRecord = {
   chat?: { workspaceId: string; agentId: string }
 }
 
-/** The file builds before the database kept the schedules in, under the data folder; read once, by the import. */
-export const SCHEDULED_AGENTS_FILE = 'scheduled-agents.json'
-
 export type ScheduledAgentsStoreOptions = {
   /** Where the schedules and their runs are kept: one record in the data folder's database (`createSnapshotStorage`). */
   storage: SnapshotStorage
@@ -355,15 +352,6 @@ export function readStoredScheduledAgent(
       lastFailureSeenAt: typeof entry.lastFailureSeenAt === 'number' ? entry.lastFailureSeenAt : null,
       ...(isInstant(entry.pausedAt) ? { pausedAt: entry.pausedAt } : {}),
     },
-  }
-}
-
-/** Whether `text` (the file builds before the database kept) reads as this store's: what the import brings in. */
-export function scheduledAgentsFileReads(text: string): boolean {
-  try {
-    return parseStoreFile(JSON.parse(text), Date.now()) !== null
-  } catch {
-    return false
   }
 }
 

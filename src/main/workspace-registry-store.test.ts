@@ -11,7 +11,7 @@ import {
   type StudioDatabase,
 } from '../server/db/database'
 import { savedRegistry, seedRegistry, testDatabaseAt } from '../../tests/studio-database'
-import { createWorkspaceRegistryStore, WORKSPACE_REGISTRY_FILE_NAME } from './workspace-registry-store'
+import { createWorkspaceRegistryStore } from './workspace-registry-store'
 import {
   emptyWorkspaceRegistryFile,
   toWorkspaceRegistryRecord,
@@ -248,23 +248,9 @@ test('a snooze survives a quit a moment after it: a new process reads it', async
   }
 })
 
-test('none is missing; a registry file the import could not read is unreadable, not an empty list', () => {
+test('a fresh database has no registry: missing, not unreadable', () => {
   const fresh = tempDir()
   assert.deepEqual(createWorkspaceRegistryStore({ database: testDatabaseAt(fresh) }).read(), { status: 'missing' })
-
-  const damaged = tempDir()
-  const connection = prepareStudioDatabase(join(damaged, STUDIO_DATABASE_FILENAME))
-  connection.run('INSERT INTO imports (source, imported_at, records, skipped) VALUES (?, 1, 0, 1)', [
-    WORKSPACE_REGISTRY_FILE_NAME,
-  ])
-  connection.close()
-  const titles: string[] = []
-  const outcome = createWorkspaceRegistryStore({
-    database: testDatabaseAt(damaged),
-    logDiagnostic: (diagnostic) => titles.push(diagnostic.title),
-  }).read()
-  assert.equal(outcome.status, 'unreadable')
-  assert.deepEqual(titles, ['Workspace registry parse failed'])
 })
 
 test('a record row that does not read is dropped by name; the rest load', () => {

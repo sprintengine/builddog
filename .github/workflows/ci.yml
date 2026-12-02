@@ -79,7 +79,7 @@ jobs:
       # Windows allows only through a handle that may write to it.
       - name: Test mobile control command, CLI spawn and flushing to the disk
         if: runner.os == 'Windows'
-        run: npx vitest run src/main/mobile/control/command.test.ts src/main/providers/cli-child-process.windows.test.ts src/server/platform/atomic-file.test.ts src/server/db/copies.test.ts
+        run: npx vitest run src/main/mobile/control/command.test.ts src/main/providers/cli-child-process.windows.test.ts src/server/platform/atomic-file.test.ts
 
       # macOS is where the app is developed and most of it is used, and the whole
       # suite has been measured green there: the terminal, PTY and path handling

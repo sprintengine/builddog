@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { mkdir, mkdtemp, readdir, writeFile } from 'node:fs/promises'
+import { mkdtemp } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
@@ -7,8 +7,7 @@ import { test } from 'vitest'
 
 import { savedRecordRows, seedRecordRows, testDatabaseAt } from '../../../tests/studio-database'
 import type { PullRequestStateRead } from '../../main/github/branch-pull-request'
-import { prepareStudioDatabase, STUDIO_DATABASE_FILENAME, type StudioDatabase } from '../db/database'
-import { importPullRequestRecords } from '../db/import-files'
+import type { StudioDatabase } from '../db/database'
 import {
   createPullRequestRecord,
   GH_MISSING_HOLD_MS,
@@ -348,71 +347,6 @@ test('a change writes only its own row', async () => {
   await again.record.flush()
   assert.deepEqual(statements, [PR_13])
   again.record.dispose()
-})
-
-test('the branch-lookup files are imported: what a conversation opened stays, what a lookup found goes', async () => {
-  const dir = await freshUserDataDir()
-  const store = join(dir, 'pull-requests')
-  await mkdir(store, { recursive: true })
-  const row = (number: number, extra: Record<string, unknown> = {}) => ({
-    url: `https://github.com/acme/app/pull/${number}`,
-    repoKey: 'github.com/acme/app',
-    repoName: 'app',
-    number,
-    title: `#${number}`,
-    state: 'merged',
-    isDraft: false,
-    openedAt: NOW - number,
-    stateAt: NOW - number,
-    ...extra,
-  })
-  await writeFile(
-    join(store, 'app-0123456789abcdef.json'),
-    JSON.stringify({
-      version: 1,
-      repoKey: 'github.com/acme/app',
-      branches: {
-        // Found on a branch someone's conversation happened to be on.
-        'someone-else': [row(1)],
-        // Opened by a chat, captured before the agent was known.
-        'feature/marks': [row(2, { openedByWorkspaceId: 'ws-1', openedBySessionId: 'term-1' })],
-        // Captured under a terminal session alone: no conversation can be named.
-        '': [row(3, { openedBySessionId: 'term-2', state: 'open' })],
-      },
-    }),
-  )
-  await writeFile(join(store, 'conversations.json'), JSON.stringify({ version: 1, conversations: [] }))
-  const connection = prepareStudioDatabase(join(dir, STUDIO_DATABASE_FILENAME))
-  try {
-    importPullRequestRecords(connection, dir)
-  } finally {
-    connection.close()
-  }
-
-  const { record, reads } = recordOver(dir, {})
-  await record.whenLoaded()
-  await record.flush()
-  assert.deepEqual(
-    record.forWorkspace('ws-1').map((entry) => entry.number),
-    [2],
-  )
-  const [kept] = record.forConversation(CHAT)
-  assert.equal(kept.number, 2, 'every conversation in the workspace wears an unclaimed capture')
-  assert.equal(kept.headRefName, 'feature/marks', 'its branch comes from the bucket it sat in')
-  assert.equal(record.forConversation(OTHER_AGENT).length, 1)
-  assert.deepEqual(reads, [], 'a merged one is not read again')
-  assert.deepEqual(
-    (await readdir(store)).sort(),
-    ['app-0123456789abcdef.json', 'conversations.json'],
-    'the old files stay as they were',
-  )
-
-  // The agent that opened it says so, and it is that conversation's alone.
-  const claimed = await record.noteOpened(CHAT, { url: kept.url })
-  assert.equal(claimed.ok && claimed.recorded, false)
-  assert.equal(record.forConversation(OTHER_AGENT).length, 0)
-  assert.equal(record.forConversation(CHAT)[0].openedByAgentId, 'agent-1')
-  record.dispose()
 })
 
 test('a record that could not be read is not written over', async () => {

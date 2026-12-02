@@ -42,9 +42,6 @@ import { isRecord } from '../../../shared/records'
 // window it would widen is how long a forgotten offer stays redeemable, which is
 // a decision about the product and not about this file.
 
-/** The file builds before the database kept paired devices in, under the data folder; read once, by the import. */
-export const TAILNET_DEVICES_FILENAME = 'tailnet-remote-devices.json'
-
 /**
  * Long enough that a code minted once stays usable across a working month, so
  * pairing a new machine is never a race against a countdown.
@@ -956,13 +953,6 @@ function readDeviceRows(rows: readonly RecordRow[], log?: (message: string) => v
     else log?.(`A paired device's record (${row.id}) does not read, so that device is not trusted.`)
   }
   return devices
-}
-
-/** The devices a file builds before the database wrote holds, as its store read them (the import). */
-export function readTailnetDevicesFile(raw: string): StoredDevice[] | null {
-  const parsed = parseRow(raw)
-  if (!isRecord(parsed) || !Array.isArray(parsed.devices)) return null
-  return parsed.devices.flatMap((entry) => (isStoredDevice(entry) ? [normalizeStored(entry)] : []))
 }
 
 function parseRow(body: string): unknown {

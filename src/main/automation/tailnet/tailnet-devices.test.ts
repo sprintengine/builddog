@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { test } from 'vitest'
 
 import { testDatabaseAt } from '../../../../tests/studio-database'
-import { createTailnetDeviceStore, readTailnetDevicesFile } from './tailnet-devices'
+import { createTailnetDeviceStore } from './tailnet-devices'
 
 // The devices paired with this Studio are kept in the data folder's database,
 // a row each. In memory the store is the authority: a revoke holds at once,
@@ -49,20 +49,4 @@ test('a row that does not read is not trusted, and the others still are', async 
     [kept.device.id],
   )
   assert.ok(logged.some((line) => /tnd_broken/u.test(line)))
-})
-
-test('a file from before the database is read as its store read it: a malformed entry is no grant', () => {
-  const device = {
-    id: 'tnd_1',
-    name: 'android-phone',
-    scopes: ['workspace:read'],
-    createdAt: '2026-09-01T00:00:00.000Z',
-    tokenHash: 'hash',
-  }
-  const read = readTailnetDevicesFile(JSON.stringify({ version: 1, devices: [device, { id: 'tnd_2', name: 'x' }] }))
-  assert.deepEqual(
-    read?.map((entry) => [entry.id, entry.origin.kind, entry.node]),
-    [['tnd_1', 'unknown', null]],
-  )
-  assert.equal(readTailnetDevicesFile('{"version":1,"devices":['), null)
 })

@@ -21,9 +21,6 @@ import { rowChangeStatements } from '../server/db/record-table'
 import { chatViewBody } from '../shared/chat-views'
 import { parseWorkspaceRegistryFile, type WorkspaceRegistryFile } from '../shared/workspace-registry'
 
-/** The file builds before the database kept the registry in, under the data folder; read once, by the import. */
-export const WORKSPACE_REGISTRY_FILE_NAME = 'workspace-registry.json'
-
 type WorkspaceRegistryStoreDiagnostic = {
   level: 'warning'
   title: string
@@ -98,21 +95,7 @@ export function createWorkspaceRegistryStore(deps: WorkspaceRegistryStoreDeps): 
       })
       return { status: 'unreadable', details }
     }
-    if (head.length === 0) {
-      // None, because the file the import found did not read: that is damage,
-      // not a fresh folder, and the file is still there as it was.
-      const skipped = importSkipped()
-      if (skipped) {
-        deps.logDiagnostic?.({
-          level: 'warning',
-          title: 'Workspace registry parse failed',
-          message: `${WORKSPACE_REGISTRY_FILE_NAME} did not read when it was imported, and is kept as it was; falling back to the recovery order.`,
-          details: 'import_skipped',
-        })
-        return { status: 'unreadable', details: 'import_skipped' }
-      }
-      return { status: 'missing' }
-    }
+    if (head.length === 0) return { status: 'missing' }
     let parsed: ReturnType<typeof parseWorkspaceRegistryFile>
     try {
       const workspaces = rows.flatMap((row) => {
@@ -171,18 +154,6 @@ export function createWorkspaceRegistryStore(deps: WorkspaceRegistryStoreDeps): 
     writtenViews = new Map(viewRows.map((row) => [row.id, { position: row.position, body: row.body }]))
     rowsKnown = true
     return { status: 'loaded', file: parsed.file, droppedRecords: parsed.droppedRecords }
-  }
-
-  function importSkipped(): boolean {
-    try {
-      const [imported] = db.readNow<{ records: number; skipped: number }>(
-        'SELECT records, skipped FROM imports WHERE source = ?',
-        [WORKSPACE_REGISTRY_FILE_NAME],
-      )
-      return imported !== undefined && imported.skipped > 0 && imported.records === 0
-    } catch {
-      return false
-    }
   }
 
   async function persist(file: WorkspaceRegistryFile): Promise<void> {

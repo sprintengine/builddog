@@ -4,6 +4,7 @@ import { WINDOW_STUDIO_ROUTE } from '../../studio/environmentStudio'
 import type { ChatLink } from '../../../../shared/deep-link'
 import { parseEnvironmentRoute } from '../../../../../packages/studio-protocol/src/environment'
 import { StudioServerBanner } from '../studioServer/StudioServerBanner'
+import { DataFolderSetAsideBanner } from '../studioServer/DataFolderSetAsideBanner'
 import { hostIdForFolder, isWslHostId, LOCAL_HOST_ID, type ExecutionHostId } from '../../../../shared/execution-host'
 import { isProjectlessChatsRoot, PROJECTLESS_CHATS_LABEL } from '../../../../shared/projectless-chats'
 import { nanoid } from 'nanoid'
@@ -5875,6 +5876,7 @@ export default function WorkspaceManager() {
                     runs under the Windows caption buttons, and at the card's top
                     the band floats over it. */}
                 <StudioServerBanner />
+                <DataFolderSetAsideBanner />
               </div>
             </div>
             <WorkspaceBand

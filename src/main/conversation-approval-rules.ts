@@ -15,9 +15,6 @@ import {
   type ConversationApprovalRule,
 } from '../shared/conversation/approvalRules'
 
-/** The file builds before the database kept the rules in, under the data folder; read once, by the import. */
-export const APPROVAL_RULES_FILENAME = 'conversation-approval-rules.json'
-
 /**
  * Grants live in the data folder's database (`approval_rules`, in the order
  * they were made), never in a repository-controlled sidecar. A rule a chat

@@ -16,7 +16,7 @@ export class StudioDatabaseError extends Error {
 export class StudioDatabaseDamagedError extends StudioDatabaseError {
   constructor(path: string, cause: unknown) {
     super(
-      `BuildDog's database at ${path} is damaged or is not a SQLite database, so BuildDog cannot start. To recover, quit BuildDog and move that file, with any -wal and -shm files beside it, out of the folder; or put back a copy (the latest one BuildDog kept is in ${dirname(path)}/database-copies). BuildDog makes a new database at the next start.`,
+      `BuildDog's database at ${path} is damaged or is not a SQLite database, so BuildDog cannot start. To recover, quit BuildDog and move that file, with any -wal and -shm files beside it, out of the folder. BuildDog makes a new, empty database at the next start.`,
       { cause },
     )
     this.name = 'StudioDatabaseDamagedError'

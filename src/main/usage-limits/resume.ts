@@ -55,8 +55,6 @@ import type { UsageRateLimitAnswer } from './store'
 // a chat whose turn failed records that it failed, but not which window ran
 // out or when it resets, which is what the resume waits for.
 
-/** The file builds before the database kept the resumes in, under the data folder; read once, by the import. */
-export const USAGE_LIMIT_RESUMES_FILE = 'usage-limit-resumes.json'
 const FORMAT_VERSION = 1
 
 /**
@@ -564,16 +562,6 @@ export function createUsageLimitResumer(deps: UsageLimitResumerDeps): UsageLimit
 // ── The file ──────────────────────────────────────────────────────────────
 
 type Saved = { autoResume: boolean; pending: PendingResume[]; resumed: ResumedHit[] }
-
-/** Whether `text` (the file builds before the database kept) reads as saved resumes: what the import brings in. */
-export function usageLimitResumesFileReads(text: string): boolean {
-  try {
-    const parsed: unknown = JSON.parse(text)
-    return isRecord(parsed) && parsed.version === FORMAT_VERSION
-  } catch {
-    return false
-  }
-}
 
 function readSaved(text: string | null): Saved {
   const empty: Saved = { autoResume: false, pending: [], resumed: [] }

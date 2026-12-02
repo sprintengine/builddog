@@ -1,30 +1,31 @@
 import assert from 'node:assert/strict'
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, test } from 'vitest'
 
 import {
   DATA_FORMAT_FILENAME,
-  MIGRATION_BACKUP_DIRNAME,
-  prepareDataFormat,
-  STUDIO_DATA_FORMAT_STEPS,
-  StudioDataMigrationError,
+  isDesktopStudioEntry,
+  prepareDataFolder,
+  serverKeeps,
+  SET_ASIDE_NOTE_FILENAME,
+  STUDIO_DATA_FORMAT,
+  StudioDataFolderNotSetAsideError,
   StudioDataTooNewError,
-  type DataFormatStep,
 } from './data-format'
-import { DATABASE_COPIES_DIRNAME } from '../db/copies'
-import { prepareStudioDatabase, STUDIO_DATABASE_FILENAME } from '../db/database'
-import { STUDIO_MIGRATIONS, type Migration } from '../db/migrations'
 
-const dirs: string[] = []
+const parents: string[] = []
 afterEach(() => {
-  for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true })
+  for (const dir of parents.splice(0)) rmSync(dir, { recursive: true, force: true })
 })
 
+/** A data folder `data` in a parent of its own, so what is set aside beside it is cleaned up with it. */
 function dataDir(files: Record<string, string> = {}): string {
-  const dir = mkdtempSync(join(tmpdir(), 'se-format-'))
-  dirs.push(dir)
+  const parent = mkdtempSync(join(tmpdir(), 'se-format-'))
+  parents.push(parent)
+  const dir = join(parent, 'data')
+  mkdirSync(dir)
   for (const [name, body] of Object.entries(files)) {
     mkdirSync(join(dir, name, '..'), { recursive: true })
     writeFileSync(join(dir, name), body)
@@ -32,443 +33,164 @@ function dataDir(files: Record<string, string> = {}): string {
   return dir
 }
 
-/** A build that reads format 1 and knows no step: the data-format rules on their own. */
-const FORMAT_1 = { version: '1.0.0', format: 1, steps: [] }
-
+const SERVER = { kind: 'server', keep: ['run', 'tmp', 'logs'] } as const
+const DAY = () => new Date('2026-12-02T10:00:00Z')
 const format = (dir: string) => JSON.parse(readFileSync(join(dir, DATA_FORMAT_FILENAME), 'utf8')) as unknown
-const text = (dir: string, name: string) => readFileSync(join(dir, name), 'utf8')
+const listed = (dir: string) => readdirSync(dir).sort()
 
-/** Format 2 renames a store's field; format 3 adds a file. */
-const steps = (fail: number | null = null): DataFormatStep[] => [
-  {
-    to: 2,
-    files: ['stores/chats.json'],
-    run: (dir) => {
-      writeFileSync(join(dir, 'stores/chats.json'), '{"v":2}')
-      if (fail === 2) throw new Error('disk full')
-    },
-  },
-  {
-    to: 3,
-    files: ['stores/new.json'],
-    run: (dir) => {
-      writeFileSync(join(dir, 'stores/new.json'), '{}')
-      if (fail === 3) throw new Error('disk full')
-    },
-  },
-]
-
-test("a directory with no marker is today's format, and is marked so", () => {
-  const dir = dataDir({ 'stores/chats.json': '{"v":1}' })
-  assert.deepEqual(prepareDataFormat(dir, FORMAT_1), { format: 1, migrated: [], restored: false })
-  assert.deepEqual(format(dir), { format: 1, writtenBy: '1.0.0' })
-  // Marked once: a later start by another version leaves the marker as it is.
-  prepareDataFormat(dir, { ...FORMAT_1, version: '1.0.1' })
-  assert.deepEqual(format(dir), { format: 1, writtenBy: '1.0.0' })
-})
-
-test('data newer than this server reads is refused, naming who wrote it', () => {
-  const dir = dataDir({ [DATA_FORMAT_FILENAME]: JSON.stringify({ format: 2, writtenBy: '2.0.0' }) })
-  assert.throws(
-    () => prepareDataFormat(dir, FORMAT_1),
-    (error: unknown) =>
-      error instanceof StudioDataTooNewError &&
-      /written by BuildDog 2\.0\.0 .*this BuildDog server \(1\.0\.0\) .*Update this server\./u.test(error.message),
-  )
-  assert.deepEqual(format(dir), { format: 2, writtenBy: '2.0.0' }, 'never rewritten')
-})
-
-test('a marker that does not read is refused rather than read as format 1', () => {
-  const dir = dataDir({ [DATA_FORMAT_FILENAME]: 'not json' })
-  assert.throws(() => prepareDataFormat(dir, FORMAT_1), StudioDataMigrationError)
-})
-
-test('steps run in order, each marking the format it reached, and leave no backup', () => {
-  const dir = dataDir({ 'stores/chats.json': '{"v":1}' })
-  assert.deepEqual(prepareDataFormat(dir, { version: '3.0.0', format: 3, steps: steps() }), {
-    format: 3,
-    migrated: [2, 3],
-    restored: false,
-  })
-  assert.deepEqual(format(dir), { format: 3, writtenBy: '3.0.0' })
-  assert.equal(text(dir, 'stores/chats.json'), '{"v":2}')
-  assert.ok(!existsSync(join(dir, MIGRATION_BACKUP_DIRNAME)))
-})
-
-test('a step that throws is undone from its copies, and the server refuses to start', () => {
-  const dir = dataDir({ 'stores/chats.json': '{"v":2}', [DATA_FORMAT_FILENAME]: '{"format":2,"writtenBy":"2.0.0"}' })
-  assert.throws(
-    () => prepareDataFormat(dir, { version: '3.0.0', format: 3, steps: steps(3) }),
-    (error: unknown) => error instanceof StudioDataMigrationError && /from format 2 to 3 failed/u.test(error.message),
-  )
-  // The file the step made is gone; the marker is the one it found.
-  assert.ok(!existsSync(join(dir, 'stores/new.json')))
-  assert.equal(text(dir, DATA_FORMAT_FILENAME), '{"format":2,"writtenBy":"2.0.0"}')
-  assert.ok(!existsSync(join(dir, MIGRATION_BACKUP_DIRNAME)))
-})
-
-test('a start that finds an interrupted step restores its copies before anything reads the data', () => {
-  const dir = dataDir({ 'stores/chats.json': '{"v":1}' })
-  // A step cut by a crash: copies and marker written, the store half changed.
-  const backup = join(dir, MIGRATION_BACKUP_DIRNAME)
-  mkdirSync(join(backup, 'files', 'stores'), { recursive: true })
-  writeFileSync(join(backup, 'files', 'stores/chats.json'), '{"v":1}')
-  writeFileSync(
-    join(backup, 'marker.json'),
-    JSON.stringify({
-      from: 1,
-      to: 2,
-      files: [
-        { path: DATA_FORMAT_FILENAME, existed: false },
-        { path: 'stores/chats.json', existed: true },
-      ],
-    }),
-  )
-  writeFileSync(join(dir, 'stores/chats.json'), '{"v":2, half')
-  writeFileSync(join(dir, DATA_FORMAT_FILENAME), '{"format":2,"writtenBy":"2.0.0"}')
-  const prepared = prepareDataFormat(dir, FORMAT_1)
-  assert.deepEqual(prepared, { format: 1, migrated: [], restored: true })
-  assert.equal(text(dir, 'stores/chats.json'), '{"v":1}')
-  assert.deepEqual(format(dir), { format: 1, writtenBy: '1.0.0' })
-  assert.ok(!existsSync(backup))
-})
-
-test('copies with no marker belong to a step that never started, and are dropped', () => {
-  const dir = dataDir({ 'stores/chats.json': '{"v":1}', 'migration-backup/files/stores/chats.json': 'stale' })
-  assert.equal(prepareDataFormat(dir, FORMAT_1).restored, false)
-  assert.equal(text(dir, 'stores/chats.json'), '{"v":1}')
-  assert.ok(!existsSync(join(dir, MIGRATION_BACKUP_DIRNAME)))
-})
-
-test('a step naming a file outside the data directory is refused before it runs', () => {
+test('a fresh folder is given this format; one in this format is left as it is', () => {
   const dir = dataDir()
-  let ran = false
-  assert.throws(
-    () =>
-      prepareDataFormat(dir, {
-        version: '2.0.0',
-        format: 2,
-        steps: [{ to: 2, files: ['../elsewhere'], run: () => (ran = true) }],
-      }),
-    StudioDataMigrationError,
-  )
-  assert.equal(ran, false)
+  assert.deepEqual(prepareDataFolder(dir, { version: '2.0.0', layout: SERVER }), {
+    format: STUDIO_DATA_FORMAT,
+    setAsideTo: null,
+  })
+  assert.deepEqual(format(dir), { format: STUDIO_DATA_FORMAT, writtenBy: '2.0.0' })
+  writeFileSync(join(dir, 'studio.sqlite'), 'rows')
+  assert.equal(prepareDataFolder(dir, { version: '2.0.1', layout: SERVER }).setAsideTo, null)
+  assert.deepEqual(listed(dir), [DATA_FORMAT_FILENAME, 'studio.sqlite'])
 })
 
-// Steps that change the database: a table of notes, changed by format 3 and 4.
-const NOTES: Migration[] = [{ id: 1, name: 'notes', up: (c) => c.exec('CREATE TABLE notes (body TEXT NOT NULL)') }]
-const databaseIn = (dir: string) => join(dir, STUDIO_DATABASE_FILENAME)
-const notes = (path: string): string[] => {
-  const connection = prepareStudioDatabase(path, NOTES)
-  try {
-    return connection.all<{ body: string }>('SELECT body FROM notes ORDER BY rowid').map((row) => row.body)
-  } finally {
-    connection.close()
+test('a format-5 folder and a format-10 folder are each set aside whole, beside it, and an empty one takes their place', () => {
+  for (const old of [5, 10]) {
+    const dir = dataDir({
+      [DATA_FORMAT_FILENAME]: JSON.stringify({ format: old, writtenBy: '1.0.0' }),
+      'studio.sqlite': 'old rows',
+      'workspace-registry.json': '{}',
+      'pull-requests/opened.json': '{}',
+      'run/studio.lock': 'held',
+      'tmp/upload': 'x',
+      'logs/server.log': 'line',
+    })
+    const logged: string[] = []
+    const prepared = prepareDataFolder(dir, { version: '2.0.0', layout: SERVER, now: DAY, log: (m) => logged.push(m) })
+    assert.equal(prepared.setAsideTo, `${dir}-set-aside-2026-12-02`, `format ${old}`)
+    assert.deepEqual(listed(dir), [DATA_FORMAT_FILENAME, 'logs', 'run', 'tmp'])
+    assert.deepEqual(format(dir), { format: STUDIO_DATA_FORMAT, writtenBy: '2.0.0' })
+    assert.equal(readFileSync(join(dir, 'run/studio.lock'), 'utf8'), 'held', 'the lock is not touched')
+    assert.deepEqual(listed(prepared.setAsideTo!), [
+      DATA_FORMAT_FILENAME,
+      'pull-requests',
+      'studio.sqlite',
+      'workspace-registry.json',
+    ])
+    assert.equal(readFileSync(join(prepared.setAsideTo!, 'studio.sqlite'), 'utf8'), 'old rows', 'nothing is rewritten')
+    assert.match(logged.join('\n'), /moved to .*-set-aside-2026-12-02.*Nothing was deleted/su)
+    // Once is all: the next start finds this build's format.
+    assert.equal(prepareDataFolder(dir, { version: '2.0.0', layout: SERVER, now: DAY }).setAsideTo, null)
   }
-}
-const addNote = (dir: string, body: string) => {
-  const connection = prepareStudioDatabase(databaseIn(dir), NOTES)
-  try {
-    connection.run('INSERT INTO notes (body) VALUES (?)', [body])
-  } finally {
-    connection.close()
-  }
-}
-const noteStep = (to: number, body: string, after?: (dir: string) => void): DataFormatStep => ({
-  to,
-  files: [],
-  database: true,
-  run: (dir) => {
-    addNote(dir, body)
-    after?.(dir)
-  },
-})
-const copies = (dir: string) => readdirSync(join(dir, DATABASE_COPIES_DIRNAME)).sort()
-
-test("a step that changes the database copies it first, and keeps only the copy its upgrade's first step took", () => {
-  const dir = dataDir({ [DATA_FORMAT_FILENAME]: '{"format":2,"writtenBy":"2.0.0"}' })
-  addNote(dir, 'from format 2')
-  prepareDataFormat(dir, { version: '3.0.0', format: 3, steps: [noteStep(3, 'by step 3')] })
-  assert.deepEqual(copies(dir), ['studio-before-format-3.sqlite'])
-  assert.deepEqual(notes(join(dir, DATABASE_COPIES_DIRNAME, 'studio-before-format-3.sqlite')), ['from format 2'])
-  assert.deepEqual(notes(databaseIn(dir)), ['from format 2', 'by step 3'])
-
-  // The next upgrade's copy replaces it: after the first step the files are
-  // no longer the way back, so this copy is, and one is enough.
-  prepareDataFormat(dir, { version: '4.0.0', format: 4, steps: [noteStep(3, 'by step 3'), noteStep(4, 'by step 4')] })
-  assert.deepEqual(copies(dir), ['studio-before-format-4.sqlite'])
-  assert.deepEqual(notes(join(dir, DATABASE_COPIES_DIRNAME, 'studio-before-format-4.sqlite')), [
-    'from format 2',
-    'by step 3',
-  ])
-  assert.ok(!existsSync(join(dir, MIGRATION_BACKUP_DIRNAME)))
 })
 
-test('an upgrade of several steps in one start keeps the copy from before its first, which the build before reads', () => {
-  const dir = dataDir({ [DATA_FORMAT_FILENAME]: '{"format":2,"writtenBy":"2.0.0"}' })
-  addNote(dir, 'from format 2')
-  const result = prepareDataFormat(dir, {
-    version: '5.0.0',
-    format: 5,
-    steps: [noteStep(3, 'by step 3'), noteStep(4, 'by step 4'), noteStep(5, 'by step 5')],
-  })
-  assert.deepEqual(result.migrated, [3, 4, 5])
-  assert.deepEqual(copies(dir), ['studio-before-format-3.sqlite'])
-  assert.deepEqual(notes(join(dir, DATABASE_COPIES_DIRNAME, 'studio-before-format-3.sqlite')), ['from format 2'])
+test('a folder with no format but files of an older build is set aside, and so is one whose format does not read', () => {
+  const unmarked = dataDir({ 'studio.sqlite': 'rows' })
+  assert.ok(prepareDataFolder(unmarked, { version: '2.0.0', layout: SERVER, now: DAY }).setAsideTo)
+  assert.deepEqual(listed(unmarked), [DATA_FORMAT_FILENAME])
+
+  const torn = dataDir({ [DATA_FORMAT_FILENAME]: '{"form' })
+  assert.ok(prepareDataFolder(torn, { version: '2.0.0', layout: SERVER, now: DAY }).setAsideTo)
+  assert.deepEqual(format(torn), { format: STUDIO_DATA_FORMAT, writtenBy: '2.0.0' })
 })
 
-test('an upgrade a crash cut short between its steps keeps its first copy once a later start finishes it', () => {
-  const dir = dataDir({ [DATA_FORMAT_FILENAME]: '{"format":2,"writtenBy":"2.0.0"}' })
-  addNote(dir, 'from format 2')
-  // The copy an earlier upgrade kept: no longer the way back once this one has run.
-  mkdirSync(join(dir, DATABASE_COPIES_DIRNAME), { recursive: true })
-  writeFileSync(join(dir, DATABASE_COPIES_DIRNAME, 'studio-before-format-2.sqlite'), 'older')
-  const crashed = join(dataDir(), 'crashed')
-  const all = (snapshot?: (dir: string) => void) => [
-    noteStep(3, 'by step 3'),
-    noteStep(4, 'by step 4', snapshot),
-    noteStep(5, 'by step 5'),
-  ]
-  // Step 3 stood and step 4 was under way when the machine stopped.
-  prepareDataFormat(dir, { version: '5.0.0', format: 5, steps: all((at) => cpSync(at, crashed, { recursive: true })) })
-  assert.ok(existsSync(join(crashed, DATABASE_COPIES_DIRNAME, 'studio-before-format-3.sqlite')))
-
-  const result = prepareDataFormat(crashed, { version: '5.0.0', format: 5, steps: all() })
-  assert.equal(result.restored, true)
-  assert.deepEqual(result.migrated, [4, 5])
-  assert.deepEqual(copies(crashed), ['studio-before-format-3.sqlite'])
-  assert.deepEqual(notes(join(crashed, DATABASE_COPIES_DIRNAME, 'studio-before-format-3.sqlite')), ['from format 2'])
-  assert.deepEqual(notes(databaseIn(crashed)), ['from format 2', 'by step 3', 'by step 4', 'by step 5'])
-})
-
-// The builds before format 6 read format 5 with schema migrations 1 to 4 and
-// refuse a database with a migration they do not know.
-const MIGRATIONS_AT_FORMAT_5 = STUDIO_MIGRATIONS.filter((migration) => migration.id <= 4)
-const migrationIds = (path: string, known: readonly Migration[] = MIGRATIONS_AT_FORMAT_5): number[] => {
-  const scratch = join(dataDir(), 'probe.sqlite')
-  cpSync(path, scratch)
-  const connection = prepareStudioDatabase(scratch, known)
-  try {
-    return connection.all<{ id: number }>('SELECT id FROM schema_migrations ORDER BY id').map((row) => row.id)
-  } finally {
-    connection.close()
-  }
-}
-
-test("a format 5 folder brought to this build's format in one start keeps a copy the build before reads", () => {
-  const dir = dataDir({ [DATA_FORMAT_FILENAME]: '{"format":5,"writtenBy":"5.0.0"}' })
-  prepareStudioDatabase(databaseIn(dir), MIGRATIONS_AT_FORMAT_5).close()
-  const result = prepareDataFormat(dir, { version: '9.0.0', steps: STUDIO_DATA_FORMAT_STEPS })
-  assert.deepEqual(result.migrated, [6, 7, 8, 9, 10])
-  assert.deepEqual(copies(dir), ['studio-before-format-6.sqlite'])
-  // Opened as that build opens it: no migration it does not know, nothing run.
-  assert.deepEqual(migrationIds(join(dir, DATABASE_COPIES_DIRNAME, 'studio-before-format-6.sqlite')), [1, 2, 3, 4])
-})
-
-test('a note naming the first copy that a power cut left unreadable keeps the oldest copy, never a later one', () => {
-  const dir = dataDir({ [DATA_FORMAT_FILENAME]: '{"format":5,"writtenBy":"5.0.0"}' })
-  prepareStudioDatabase(databaseIn(dir), MIGRATIONS_AT_FORMAT_5).close()
-  const crashed = join(dataDir(), 'crashed')
-  // Format 6 stood and the step to 7 was under way when the power went.
-  const steps = STUDIO_DATA_FORMAT_STEPS.map((step) =>
-    step.to === 7
-      ? {
-          ...step,
-          run: (at: string) => {
-            cpSync(at, crashed, { recursive: true })
-            step.run(at)
-          },
-        }
-      : step,
-  )
-  prepareDataFormat(dir, { version: '9.0.0', steps })
-  writeFileSync(join(crashed, DATABASE_COPIES_DIRNAME, 'upgrade.json'), '{"keep":"studio-befo')
-
-  const logged: string[] = []
-  const result = prepareDataFormat(crashed, {
-    version: '9.0.0',
-    steps: STUDIO_DATA_FORMAT_STEPS,
-    log: (message) => logged.push(message),
-  })
-  assert.equal(result.restored, true)
-  assert.deepEqual(result.migrated, [7, 8, 9, 10])
-  assert.deepEqual(copies(crashed), ['studio-before-format-6.sqlite'])
-  assert.deepEqual(migrationIds(join(crashed, DATABASE_COPIES_DIRNAME, 'studio-before-format-6.sqlite')), [1, 2, 3, 4])
-  assert.equal(logged.length, 1)
-  assert.match(logged[0]!, /did not read, so the oldest database copy, studio-before-format-6\.sqlite, is kept/u)
-})
-
-test('a format 8 folder brought to format 9 keeps the copy from before format 9', () => {
-  const dir = dataDir({ [DATA_FORMAT_FILENAME]: '{"format":5,"writtenBy":"5.0.0"}' })
-  prepareStudioDatabase(databaseIn(dir), MIGRATIONS_AT_FORMAT_5).close()
-  prepareDataFormat(dir, { version: '8.0.0', format: 8, steps: STUDIO_DATA_FORMAT_STEPS })
-  assert.deepEqual(copies(dir), ['studio-before-format-6.sqlite'])
-  prepareDataFormat(dir, { version: '9.0.0', format: 9, steps: STUDIO_DATA_FORMAT_STEPS })
-  assert.deepEqual(copies(dir), ['studio-before-format-9.sqlite'])
-})
-
-test('a format 9 folder brought to format 10 keeps the copy from before format 10, which format 9 reads', () => {
-  // A folder as the format 9 build left it: its schema has migrations 1 to 9.
-  const atFormat9 = STUDIO_MIGRATIONS.filter((migration) => migration.id <= 9)
-  const dir = dataDir({ [DATA_FORMAT_FILENAME]: '{"format":9,"writtenBy":"9.0.0"}' })
-  prepareStudioDatabase(databaseIn(dir), atFormat9).close()
-  const result = prepareDataFormat(dir, { version: '10.0.0', steps: STUDIO_DATA_FORMAT_STEPS })
-  assert.deepEqual(result.migrated, [10])
-  assert.deepEqual(copies(dir), ['studio-before-format-10.sqlite'])
-  // Opened as the format 9 build opens it: no migration it does not know.
-  assert.deepEqual(
-    migrationIds(join(dir, DATABASE_COPIES_DIRNAME, 'studio-before-format-10.sqlite'), atFormat9),
-    [1, 2, 3, 4, 5, 6, 7, 8, 9],
-  )
-})
-
-test('a database step that fails puts the database back from its copy, and the copy before stays the kept one', () => {
-  const dir = dataDir({ [DATA_FORMAT_FILENAME]: '{"format":2,"writtenBy":"2.0.0"}' })
-  addNote(dir, 'from format 2')
-  prepareDataFormat(dir, { version: '3.0.0', format: 3, steps: [noteStep(3, 'by step 3')] })
-  assert.throws(
-    () =>
-      prepareDataFormat(dir, {
-        version: '4.0.0',
-        format: 4,
-        steps: [
-          noteStep(3, 'by step 3'),
-          noteStep(4, 'by step 4', () => {
-            throw new Error('disk full')
-          }),
-        ],
-      }),
-    /from format 3 to 4 failed, so it was put back as it was: disk full/u,
-  )
-  assert.deepEqual(notes(databaseIn(dir)), ['from format 2', 'by step 3'])
-  assert.ok(!existsSync(`${databaseIn(dir)}-wal`))
-  assert.deepEqual(copies(dir), ['studio-before-format-3.sqlite'])
-  assert.deepEqual(format(dir), { format: 3, writtenBy: '3.0.0' })
-})
-
-test('a database step a crash cut short is undone from its copy at the next start', () => {
-  const dir = dataDir({ [DATA_FORMAT_FILENAME]: '{"format":2,"writtenBy":"2.0.0"}' })
-  addNote(dir, 'from format 2')
-  const crashed = join(dataDir(), 'crashed')
-  // The folder as a crash would leave it: copy and marker written, the step's
-  // change in the database, the format not yet moved.
-  prepareDataFormat(dir, {
-    version: '3.0.0',
-    format: 3,
-    steps: [noteStep(3, 'by step 3', (at) => cpSync(at, crashed, { recursive: true }))],
-  })
-  assert.deepEqual(notes(databaseIn(crashed)), ['from format 2', 'by step 3'])
-  assert.deepEqual(prepareDataFormat(crashed, { version: '2.0.0', format: 2, steps: [] }), {
-    format: 2,
-    migrated: [],
-    restored: true,
-  })
-  assert.deepEqual(notes(databaseIn(crashed)), ['from format 2'])
-  assert.ok(!existsSync(join(crashed, MIGRATION_BACKUP_DIRNAME)))
-})
-
-test('the step that makes the database has nothing to copy, and a failure leaves no database behind', () => {
-  const dir = dataDir()
-  assert.throws(
-    () =>
-      prepareDataFormat(dir, {
-        version: '2.0.0',
-        format: 2,
-        steps: [
-          noteStep(2, 'first', () => {
-            throw new Error('no')
-          }),
-        ],
-      }),
-    StudioDataMigrationError,
-  )
-  assert.ok(!existsSync(databaseIn(dir)))
-  assert.ok(!existsSync(join(dir, DATABASE_COPIES_DIRNAME)))
-  prepareDataFormat(dir, { version: '2.0.0', format: 2, steps: [noteStep(2, 'first')] })
-  assert.deepEqual(notes(databaseIn(dir)), ['first'])
-  assert.ok(!existsSync(join(dir, DATABASE_COPIES_DIRNAME)))
-})
-
-test('a database that cannot be copied stops the step before it changes anything', () => {
+test("a newer build's folder is refused, and nothing in it moves", () => {
   const dir = dataDir({
-    [DATA_FORMAT_FILENAME]: '{"format":2,"writtenBy":"2.0.0"}',
-    [STUDIO_DATABASE_FILENAME]: 'not a database, '.repeat(400),
+    [DATA_FORMAT_FILENAME]: JSON.stringify({ format: STUDIO_DATA_FORMAT + 1, writtenBy: '9.0.0' }),
+    'studio.sqlite': 'newer rows',
   })
-  let ran = false
   assert.throws(
-    () =>
-      prepareDataFormat(dir, {
-        version: '3.0.0',
-        format: 3,
-        steps: [{ to: 3, files: [], database: true, run: () => (ran = true) }],
-      }),
-    /could not copy its database .* nothing was changed/u,
+    () => prepareDataFolder(dir, { version: '2.0.0', layout: SERVER }),
+    (error: unknown) =>
+      error instanceof StudioDataTooNewError && /BuildDog 9\.0\.0.*Update this server/u.test(error.message),
   )
-  assert.equal(ran, false)
-  assert.deepEqual(format(dir), { format: 2, writtenBy: '2.0.0' })
-  assert.ok(!existsSync(join(dir, MIGRATION_BACKUP_DIRNAME)))
+  assert.deepEqual(listed(dir), [DATA_FORMAT_FILENAME, 'studio.sqlite'])
+  assert.equal(existsSync(`${dir}-set-aside-2026-12-02`), false)
 })
 
-/** A folder as a crash in the middle of a database step leaves it: copy and marker written, the step's change made. */
-function crashedInStep(): string {
-  const dir = dataDir({ [DATA_FORMAT_FILENAME]: '{"format":2,"writtenBy":"2.0.0"}' })
-  addNote(dir, 'from format 2')
-  const crashed = join(dataDir(), 'crashed')
-  prepareDataFormat(dir, {
-    version: '3.0.0',
-    format: 3,
-    steps: [noteStep(3, 'by step 3', (at) => cpSync(at, crashed, { recursive: true }))],
-  })
-  return crashed
-}
-
-test('a restore a crash cut short runs again from the same copies, and only then lets them go', () => {
-  const crashed = crashedInStep()
-  const copy = join(crashed, DATABASE_COPIES_DIRNAME, 'studio-before-format-3.sqlite')
-  // The restore got as far as putting the database back, and stopped before its commit.
-  cpSync(copy, databaseIn(crashed))
-  rmSync(`${databaseIn(crashed)}-wal`, { force: true })
-  assert.ok(existsSync(join(crashed, MIGRATION_BACKUP_DIRNAME, 'marker.json')))
-  assert.ok(existsSync(copy), 'the copy is kept while the marker says the restore is not done')
-
-  assert.equal(prepareDataFormat(crashed, { version: '2.0.0', format: 2, steps: [] }).restored, true)
-  assert.deepEqual(notes(databaseIn(crashed)), ['from format 2'])
-  assert.ok(!existsSync(join(crashed, MIGRATION_BACKUP_DIRNAME)))
-  assert.ok(!existsSync(copy), 'the copy of a step that did not happen goes once the restore stands')
-  // Again: nothing left to undo, and the data stays as it is.
-  assert.equal(prepareDataFormat(crashed, { version: '2.0.0', format: 2, steps: [] }).restored, false)
-  assert.deepEqual(notes(databaseIn(crashed)), ['from format 2'])
+test("on the desktop only BuildDog's own entries move; Chromium's profile stays where it is", () => {
+  const chromium = [
+    'Local State',
+    'Preferences',
+    'Cookies',
+    'Local Storage/leveldb/000003.log',
+    'IndexedDB/x',
+    'GPUCache/data_0',
+    'blob_storage/x',
+    'databases/Databases.db',
+    'DevToolsActivePort',
+    'SingletonLock',
+  ]
+  const studio = [
+    'studio.sqlite',
+    'studio.sqlite-wal',
+    'studio-environment.json',
+    'github-token.bin',
+    'automation.sock',
+    'conversation-images/a.png',
+    'worktree-pool/settings.json',
+    'held-message-pictures/x.png',
+  ]
+  const kept = ['run/studio.lock', 'integration-ledger.json', 'tool-bin/studio', 'main-compile-cache/x']
+  const dir = dataDir(Object.fromEntries([...chromium, ...studio, ...kept].map((name) => [name, 'x'])))
+  writeFileSync(join(dir, DATA_FORMAT_FILENAME), JSON.stringify({ format: 10, writtenBy: '1.0.0' }))
+  const prepared = prepareDataFolder(dir, { version: '2.0.0', layout: { kind: 'desktop' }, now: DAY })
+  const top = (names: string[]) => [...new Set(names.map((name) => name.split('/')[0]!))].sort()
+  assert.deepEqual(listed(dir), top([...chromium, ...kept, DATA_FORMAT_FILENAME]))
+  assert.deepEqual(listed(prepared.setAsideTo!), top([...studio, DATA_FORMAT_FILENAME]))
+  for (const name of top(chromium)) assert.equal(isDesktopStudioEntry(name), false, name)
 })
 
-test('a restore whose copy is missing refuses and deletes nothing', () => {
-  const crashed = crashedInStep()
-  rmSync(join(crashed, DATABASE_COPIES_DIRNAME, 'studio-before-format-3.sqlite'))
+test("the desktop's server does not move a folder its shell left: it refuses, in words", () => {
+  const dir = dataDir({ [DATA_FORMAT_FILENAME]: JSON.stringify({ format: 9 }), 'studio.sqlite': 'rows' })
   assert.throws(
-    () => prepareDataFormat(crashed, { version: '2.0.0', format: 2, steps: [] }),
-    /cannot be undone: .*studio-before-format-3\.sqlite is missing\. Nothing was changed/u,
+    () => prepareDataFolder(dir, { version: '2.0.0', layout: { kind: 'desktop' }, setAside: false }),
+    (error: unknown) => error instanceof StudioDataFolderNotSetAsideError && /start it again/u.test(error.message),
   )
-  assert.deepEqual(notes(databaseIn(crashed)), ['from format 2', 'by step 3'], 'the live database is left alone')
-  assert.ok(existsSync(join(crashed, MIGRATION_BACKUP_DIRNAME, 'marker.json')))
+  assert.deepEqual(listed(dir), [DATA_FORMAT_FILENAME, 'studio.sqlite'])
+  // A fresh folder it may still mark.
+  const fresh = dataDir()
+  assert.equal(
+    prepareDataFolder(fresh, { version: '2.0.0', layout: { kind: 'desktop' }, setAside: false }).setAsideTo,
+    null,
+  )
+  assert.deepEqual(format(fresh), { format: STUDIO_DATA_FORMAT, writtenBy: '2.0.0' })
 })
 
-test('a step that crashed after its commit point stands, and its leftover copies are dropped', () => {
-  const dir = dataDir({ [DATA_FORMAT_FILENAME]: '{"format":2,"writtenBy":"2.0.0"}' })
-  addNote(dir, 'from format 2')
-  const crashed = join(dataDir(), 'crashed')
-  // Taken as the step ends: what a crash just after the marker went would leave.
-  prepareDataFormat(dir, {
-    version: '3.0.0',
-    format: 3,
-    steps: [
-      noteStep(3, 'by step 3', (at) => {
-        writeFileSync(join(at, DATA_FORMAT_FILENAME), '{"format":3,"writtenBy":"3.0.0"}')
-        cpSync(at, crashed, { recursive: true })
-        rmSync(join(crashed, MIGRATION_BACKUP_DIRNAME, 'marker.json'))
-      }),
-    ],
+test('a move a crash cut short is finished by the next start, into the same folder: never part old and part new', () => {
+  const dir = dataDir({
+    [DATA_FORMAT_FILENAME]: JSON.stringify({ format: 10 }),
+    'studio.sqlite': 'rows',
+    'run/studio.lock': 'held',
   })
-  assert.equal(prepareDataFormat(crashed, { version: '3.0.0', format: 3, steps: [] }).restored, false)
-  assert.deepEqual(notes(databaseIn(crashed)), ['from format 2', 'by step 3'])
-  assert.deepEqual(format(crashed), { format: 3, writtenBy: '3.0.0' })
-  assert.ok(!existsSync(join(crashed, MIGRATION_BACKUP_DIRNAME)))
+  // The crash: the note was written and one entry had moved.
+  const target = `${dir}-set-aside-2026-11-30`
+  mkdirSync(target)
+  writeFileSync(join(target, 'workspace-registry.json'), '{}')
+  writeFileSync(join(dir, SET_ASIDE_NOTE_FILENAME), JSON.stringify({ to: target }))
+  // A later day, and the old format still there: the note decides, not either of them.
+  const prepared = prepareDataFolder(dir, { version: '2.0.0', layout: SERVER, now: DAY })
+  assert.equal(prepared.setAsideTo, target)
+  assert.deepEqual(listed(target), [DATA_FORMAT_FILENAME, 'studio.sqlite', 'workspace-registry.json'])
+  assert.deepEqual(listed(dir), [DATA_FORMAT_FILENAME, 'run'])
+  assert.deepEqual(format(dir), { format: STUDIO_DATA_FORMAT, writtenBy: '2.0.0' })
+  assert.equal(existsSync(`${dir}-set-aside-2026-12-02`), false)
+
+  // One cut short after the fresh format was written, before the note went:
+  // finished again, and nothing of the old folder is left behind.
+  writeFileSync(join(dir, SET_ASIDE_NOTE_FILENAME), JSON.stringify({ to: target }))
+  prepareDataFolder(dir, { version: '2.0.0', layout: SERVER, now: DAY })
+  assert.deepEqual(listed(dir), [DATA_FORMAT_FILENAME, 'run'])
+})
+
+test('a second folder set aside the same day gets a name of its own', () => {
+  const dir = dataDir({ [DATA_FORMAT_FILENAME]: JSON.stringify({ format: 4 }), 'a.json': '1' })
+  const first = prepareDataFolder(dir, { version: '2.0.0', layout: SERVER, now: DAY }).setAsideTo
+  writeFileSync(join(dir, DATA_FORMAT_FILENAME), JSON.stringify({ format: 3 }))
+  writeFileSync(join(dir, 'b.json'), '2')
+  const second = prepareDataFolder(dir, { version: '2.0.0', layout: SERVER, now: DAY }).setAsideTo
+  assert.equal(second, `${first}-2`)
+  assert.deepEqual(listed(second!), ['b.json', DATA_FORMAT_FILENAME])
+})
+
+test('a server keeps run, tmp and a logs folder inside its data folder, and nothing outside it', () => {
+  assert.deepEqual(serverKeeps('/srv/data', '/srv/data/logs'), ['run', 'tmp', 'logs'])
+  assert.deepEqual(serverKeeps('/srv/data', '/srv/data/var/log'), ['run', 'tmp', 'var'])
+  assert.deepEqual(serverKeeps('/srv/data', '/var/log/builddog'), ['run', 'tmp'])
 })

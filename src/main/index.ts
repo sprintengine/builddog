@@ -3,6 +3,7 @@ import { EXTENSION_FRAME_SCHEME_PRIVILEGES } from './extension-frames/extension-
 import { installStudioPlatform } from '../server/platform/platform'
 import { claimAppInstance, configureDevUserData } from './app-instance'
 import { createElectronPlatform } from './platform/electron-platform'
+import { prepareDataFolderAtStart } from './data-folder-set-aside'
 import { attachStartupTimeline } from './startup-timeline'
 import { avoidHyprlandColorManagerCrash } from './hyprland-color-manager'
 import { clearStaleGpuCaches } from './gpu-cache'
@@ -65,7 +66,8 @@ configureDevUserData(app)
 // either branch below can build anything: the headless integration removal
 // reaches the plugin registry and the MCP config store too. Every member reads
 // Electron when it is used, so nothing here touches `app` before it may be.
-installStudioPlatform(createElectronPlatform({ app, safeStorage, BrowserWindow, Notification }))
+const platform = createElectronPlatform({ app, safeStorage, BrowserWindow, Notification })
+installStudioPlatform(platform)
 
 // `--remove-integrations` (the Windows uninstaller, or a person scripting an
 // uninstall): the removal Settings runs, with no window and none of the app's
@@ -83,6 +85,9 @@ if (!claimAppInstance(app)) {
     .then(({ runHeadlessRemoval }) => runHeadlessRemoval(app))
     .catch(() => app.exit(3))
 } else {
+  // Before anything the app builds reads `userData`: a folder an older build
+  // wrote is set aside, and the app starts on an empty one (data-folder-set-aside.ts).
+  prepareDataFolderAtStart(platform)
   // Chromium features are fixed once the app is ready.
   avoidHyprlandColorManagerCrash(app)
   // Chromium opens its GPU caches on the first event-loop turn, before `ready`.

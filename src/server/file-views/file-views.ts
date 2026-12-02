@@ -47,8 +47,6 @@ export const FILE_VIEW_MAX_NOTE_CHARS = 200
 
 const MAX_PATHS_PER_CHAT = 64
 const MAX_CHATS = 500
-/** The file builds before the database kept the ledger in, under the data folder; read once, by the import. */
-export const FILE_VIEWS_FILENAME = 'file-views.json'
 const LEDGER_VERSION = 1
 /** How much of a file is looked at to tell text from bytes. */
 const TEXT_SNIFF_BYTES = 8_192
@@ -119,25 +117,6 @@ function readLedgerChat(entry: unknown): { at: number; paths: string[] } | null 
     at: typeof at === 'number' ? at : 0,
     paths: paths.filter((path): path is string => typeof path === 'string'),
   }
-}
-
-/** The chats the file builds before the database wrote holds, by chat id (the import); null when it is not one. */
-export function readFileViewsFile(raw: string): Array<{ id: string; at: number; paths: string[] }> | null {
-  let parsed: Partial<Ledger> | null
-  try {
-    parsed = JSON.parse(raw) as Partial<Ledger>
-  } catch {
-    return null
-  }
-  if (parsed?.version !== LEDGER_VERSION || !parsed.chats || typeof parsed.chats !== 'object') return null
-  return Object.entries(parsed.chats).flatMap(([key, entry]) => {
-    // The file named a chat by its two ids with a NUL between them.
-    const [workspaceId, agentId, ...rest] = key.split('\u0000')
-    const chat = readLedgerChat(entry)
-    return chat && workspaceId && agentId && rest.length === 0
-      ? [{ id: chatId({ workspaceId, agentId }), ...chat }]
-      : []
-  })
 }
 
 export type FileViews = ReturnType<typeof createFileViews>

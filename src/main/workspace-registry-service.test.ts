@@ -1,12 +1,10 @@
 import assert from 'node:assert/strict'
 import { test } from 'vitest'
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { savedRegistry, seedRegistry, testDatabaseAt } from '../../tests/studio-database'
-import { importChatRecords } from '../server/db/import-files'
-import { prepareStudioDatabase, STUDIO_DATABASE_FILENAME } from '../server/db/database'
-import { createWorkspaceRegistryStore, WORKSPACE_REGISTRY_FILE_NAME } from './workspace-registry-store'
+import { createWorkspaceRegistryStore } from './workspace-registry-store'
 import { createWorkspaceRegistryService } from './workspace-registry-service'
 import { createWorkspaceSyncService } from './workspace-sync-service'
 import { parseWorkspaceRegistryFile } from '../shared/workspace-registry'
@@ -378,35 +376,6 @@ test('hydration validates a window routing block from an old profile', () => {
     }
   } finally {
     h.cleanup()
-  }
-})
-
-test('a corrupt registry file is refused rather than presented as an empty list', () => {
-  const dir = mkdtempSync(join(tmpdir(), 'sprintengine-workspace-registry-corrupt-'))
-  try {
-    writeFileSync(join(dir, WORKSPACE_REGISTRY_FILE_NAME), '{ truncated', 'utf8')
-    // The upgrade's import finds it, cannot read it, and leaves it as it was.
-    const connection = prepareStudioDatabase(join(dir, STUDIO_DATABASE_FILENAME))
-    assert.deepEqual(importChatRecords(connection, dir)[0], {
-      source: WORKSPACE_REGISTRY_FILE_NAME,
-      records: 0,
-      skipped: 1,
-    })
-    connection.close()
-    const diagnostics: WorkspaceRegistryDiagnostic[] = []
-    const registry = createWorkspaceRegistryService({
-      addressing: testChatViewAddressing(),
-      store: createWorkspaceRegistryStore({ database: testDatabaseAt(dir) }),
-      logDiagnostic: (diagnostic) => diagnostics.push(diagnostic),
-    })
-    assert.equal(registry.getRecords().length, 0)
-    assert.equal(registry.needsHydration(), true, 'the next boot re-seeds from the untouched legacy key')
-    assert.equal(
-      diagnostics.some((diagnostic) => diagnostic.title === 'Workspace registry unreadable'),
-      true,
-    )
-  } finally {
-    rmSync(dir, { recursive: true, force: true })
   }
 })
 

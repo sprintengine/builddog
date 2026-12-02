@@ -1,7 +1,6 @@
 import { realpath } from 'node:fs/promises'
 import { isAbsolute, resolve } from 'node:path'
 
-import { isRecord } from '../shared/records'
 import type { StudioDatabase } from '../server/db/database'
 import type { GitCommandResult } from './git'
 import { runGitCommand } from './git-run'
@@ -32,9 +31,6 @@ import { runGitCommand } from './git-run'
  * but `agent/` branches.
  */
 
-/** The file builds before the database kept the ledger in, under the data folder; read once, by the import. */
-export const WORKTREE_BRANCHES_FILE = 'worktree-branches.json'
-const VERSION = 1
 const MAX_BRANCHES_PER_REPO = 2_000
 const MAX_REPOS = 200
 
@@ -53,33 +49,6 @@ export type WorktreeBranchLedger = {
   branches(repoPath: string): Promise<ReadonlySet<string>>
   /** Strike names off: Studio deleted those branches, or they are gone. */
   forget(repoPath: string, branches: Iterable<string>): Promise<void>
-}
-
-/**
- * The ledger file builds before the database wrote, as the import brings it
- * in: each repository's branches, oldest first, the repositories in the order
- * they were last recorded in. Null when this build cannot read it.
- */
-export function readWorktreeBranchesFile(text: string): Array<{ repo: string; branches: string[] }> | null {
-  let raw: unknown
-  try {
-    raw = JSON.parse(text)
-  } catch {
-    return null
-  }
-  if (!isRecord(raw) || raw.version !== VERSION || !isRecord(raw.repos)) return null
-  const repos: Array<{ repo: string; branches: string[]; updatedAt: number }> = []
-  for (const [repo, entry] of Object.entries(raw.repos)) {
-    if (!repo || !isRecord(entry) || !Array.isArray(entry.branches)) continue
-    const branches = entry.branches.filter((branch): branch is string => typeof branch === 'string' && branch !== '')
-    if (branches.length === 0) continue
-    const updatedAt = typeof entry.updatedAt === 'number' && Number.isFinite(entry.updatedAt) ? entry.updatedAt : 0
-    repos.push({ repo, branches: [...new Set(branches)].slice(-MAX_BRANCHES_PER_REPO), updatedAt })
-  }
-  return repos
-    .sort((a, b) => a.updatedAt - b.updatedAt)
-    .slice(-MAX_REPOS)
-    .map(({ repo, branches }) => ({ repo, branches }))
 }
 
 /** The statements that keep one repository's newest names, and the newest repositories. */

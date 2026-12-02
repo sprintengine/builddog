@@ -4592,6 +4592,12 @@ export const en = {
     },
   },
   studioServer: {
+    // src/renderer/src/components/studioServer/DataFolderSetAsideBanner.tsx
+    dataFolderSetAsideBanner: {
+      message: (path: unknown) =>
+        `BuildDog started fresh. The data an older version left was moved, not deleted, to ${path}.`,
+      dismiss: 'Dismiss',
+    },
     // src/renderer/src/components/studioServer/StudioServerBanner.tsx
     studioServerBanner: {
       openLog: 'Open log',

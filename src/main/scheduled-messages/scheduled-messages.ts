@@ -87,8 +87,6 @@ import {
 // answer offers it again under its id, before or after a restart here. A
 // message a paired machine scheduled keeps its command the same way.
 
-/** The file builds before the database kept the messages in, under the data folder; read once, by the import. */
-export const SCHEDULED_MESSAGES_FILE = 'scheduled-messages.json'
 const FORMAT_VERSION = 1
 
 /** Between two messages going out, so several due together go one after another. */
@@ -751,16 +749,6 @@ export function createScheduledMessages(deps: ScheduledMessagesDeps): ScheduledM
 }
 
 // ── The file ──────────────────────────────────────────────────────────────
-
-/** Whether `text` (the file builds before the database kept) reads as saved messages: what the import brings in. */
-export function scheduledMessagesFileReads(text: string): boolean {
-  try {
-    const parsed: unknown = JSON.parse(text)
-    return isRecord(parsed) && parsed.version === FORMAT_VERSION && Array.isArray(parsed.messages)
-  } catch {
-    return false
-  }
-}
 
 function readSaved(text: string | null): { messages: Pending[]; heldSources: Map<string, string> } {
   const none = { messages: [], heldSources: new Map<string, string>() }
