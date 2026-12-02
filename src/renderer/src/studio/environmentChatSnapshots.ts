@@ -1,3 +1,4 @@
+import { parseConversationWireEvent } from '../../../../packages/conversation-protocol/src/public'
 import { formatChatAddress, isChatAddress } from '../../../../packages/studio-protocol/src/environment'
 import type { ConversationEvent } from '../../../shared/conversation-runtime'
 
@@ -128,7 +129,15 @@ export function encodeChatSnapshot(
   return { payload: `${head.slice(0, -3)}[${kept.join(',')}]}`, bytes: total - (kept.length ? 1 : 0) }
 }
 
-/** A stored entry as this build reads it, or null for one of another version, other ids, or torn. */
+/** How far ahead of this computer's clock a saved time may be, for a clock set back since. */
+const SAVED_AT_SKEW_MS = 5 * 60_000
+
+/**
+ * A stored entry as this build reads it, or null for one of another version,
+ * other ids, too old, too large or torn. What the wrapper says is not taken
+ * on its word: the payload is weighed itself, its own time is checked, and
+ * every event is read as the protocol reads one off the wire.
+ */
 function decodeChatSnapshot(
   value: unknown,
   address: { environmentId: string; chatId: string },
@@ -137,9 +146,11 @@ function decodeChatSnapshot(
 ): ChatSnapshot | null {
   const stored = value as Partial<StoredEntry> | null | undefined
   if (!stored || typeof stored !== 'object' || typeof stored.payload !== 'string') return null
-  if (typeof stored.bytes !== 'number' || stored.bytes > SNAPSHOT_MAX_BYTES) return null
-  if (typeof stored.savedAt !== 'number' || stored.savedAt < now - SNAPSHOTS_MAX_AGE_MS) return null
-  let parsed: Partial<ChatSnapshot> & { version?: unknown }
+  const savedWhen = (at: unknown): at is number =>
+    typeof at === 'number' && Number.isFinite(at) && at >= now - SNAPSHOTS_MAX_AGE_MS && at <= now + SAVED_AT_SKEW_MS
+  if (!savedWhen(stored.savedAt)) return null
+  if (stored.payload.length > SNAPSHOT_MAX_BYTES || utf8Length(stored.payload) > SNAPSHOT_MAX_BYTES) return null
+  let parsed: Partial<Omit<ChatSnapshot, 'events'>> & { version?: unknown; events?: unknown }
   try {
     parsed = JSON.parse(stored.payload) as typeof parsed
   } catch {
@@ -152,25 +163,25 @@ function decodeChatSnapshot(
     parsed.environmentId !== address.environmentId ||
     parsed.chatId !== address.chatId ||
     parsed.agentId !== agentId ||
-    typeof parsed.savedAt !== 'number' ||
-    !Array.isArray(parsed.events) ||
-    !parsed.events.every(
-      (event: unknown) =>
-        event !== null &&
-        typeof event === 'object' &&
-        typeof (event as ConversationEvent).id === 'string' &&
-        typeof (event as ConversationEvent).type === 'string' &&
-        typeof (event as ConversationEvent).seq === 'number',
-    )
+    parsed.savedAt !== stored.savedAt ||
+    (parsed.title !== undefined && typeof parsed.title !== 'string') ||
+    !Array.isArray(parsed.events)
   )
     return null
+  const events: ConversationEvent[] = []
+  for (const each of parsed.events) {
+    const event = parseConversationWireEvent(each)
+    // Every event the view draws came with its place in the log.
+    if (!event || event.seq === undefined) return null
+    events.push(event as ConversationEvent)
+  }
   return {
     environmentId: parsed.environmentId,
     chatId: parsed.chatId,
     agentId: parsed.agentId,
-    savedAt: parsed.savedAt,
-    ...(typeof parsed.title === 'string' ? { title: parsed.title } : {}),
-    events: parsed.events,
+    savedAt: stored.savedAt,
+    ...(parsed.title ? { title: parsed.title } : {}),
+    events,
   }
 }
 
@@ -321,12 +332,9 @@ export function indexedDbEnvironmentChatSnapshots(
       if (!isChatAddress(address)) return null
       const key = snapshotKey(address, agentId)
       try {
-        const snapshot = decodeChatSnapshot(
-          await run<unknown>('readonly', (store) => store.get(key)),
-          address,
-          agentId,
-          now(),
-        )
+        const stored = await run<unknown>('readonly', (store) => store.get(key))
+        if (stored === undefined) return null
+        const snapshot = decodeChatSnapshot(stored, address, agentId, now())
         if (!snapshot) await run('readwrite', (store) => store.delete(key))
         return snapshot
       } catch {

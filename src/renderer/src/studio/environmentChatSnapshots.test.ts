@@ -190,10 +190,28 @@ test('a torn, foreign or oversized entry is read as none and dropped, never thro
     torn: entry('torn', { payload: '{"version":1,"events":[{"id"' }),
     version: entry('version', { payload: payload({ chatId: 'version', version: CHAT_SNAPSHOT_VERSION + 1 }) }),
     elsewhere: entry('elsewhere', { payload: payload({ chatId: 'elsewhere', environmentId: OTHER }) }),
-    oversized: entry('oversized', { bytes: SNAPSHOT_MAX_BYTES + 1 }),
+    // Weighed itself, whatever the wrapper says it weighs.
+    oversized: entry('oversized', {
+      bytes: 100,
+      payload: payload({ chatId: 'oversized', events: turn('a', 'x'.repeat(SNAPSHOT_MAX_BYTES)) }),
+    }),
     unsequenced: entry('unsequenced', {
       payload: payload({ chatId: 'unsequenced', events: [{ id: 'e', type: 'x' }] }),
     }),
+    // An event of an older shape: no session, its sequence as text.
+    oldShape: entry('oldShape', {
+      payload: payload({
+        chatId: 'oldShape',
+        events: [{ id: 'e1', seq: '1', workspaceId: 'rw1', agentId: 'ada', type: 'user_message', createdAt: 1 }],
+      }),
+    }),
+    // A payload saved long ago, in a wrapper that says it is new.
+    expired: entry('expired', {
+      payload: payload({ chatId: 'expired', savedAt: clock.now - SNAPSHOTS_MAX_AGE_MS - 1 }),
+    }),
+    // A time no clock or formatter can take.
+    farFuture: entry('farFuture', { savedAt: 1e100, payload: payload({ chatId: 'farFuture', savedAt: 1e100 }) }),
+    notANumber: entry('notANumber', { savedAt: Number.NaN }),
     notAnEntry: 'a string',
   }
   await raw('readwrite', (each) => {
