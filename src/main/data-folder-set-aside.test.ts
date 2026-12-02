@@ -69,3 +69,21 @@ test('a BuildDog server still on the folder is waited for, and the folder left a
   assert.equal(takeDataFolderSetAside(), null)
   assert.ok(existsSync(join(dir, 'studio.sqlite')), 'nothing moved under a running server')
 })
+
+test('a folder whose run lock cannot be taken is never moved: a start that needs a move refuses in words', () => {
+  const dir = userData({ 'format.json': JSON.stringify({ format: 10 }), 'studio.sqlite': 'live rows' })
+  const logged: DiagnosticLogInput[] = []
+  prepareDataFolderAtStart(platformAt(dir), {
+    acquire: () => {
+      throw Object.assign(new Error('EACCES: permission denied'), { code: 'EACCES' })
+    },
+    log: (entry) => logged.push(entry),
+  })
+  assert.equal(takeDataFolderSetAside(), null)
+  assert.ok(existsSync(join(dir, 'studio.sqlite')), 'the database stays where it is')
+  assert.equal(
+    readdirSync(join(dir, '..')).some((name) => name.includes('set-aside')),
+    false,
+  )
+  assert.match(logged.at(-1)?.message ?? '', /older BuildDog.*run lock could not be taken: EACCES/su)
+})

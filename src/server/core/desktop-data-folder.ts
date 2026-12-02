@@ -35,9 +35,10 @@ export type DesktopDataFolderDeps = {
 /**
  * Take the run lock as the desktop does (a BuildDog server on the folder is
  * displaced and waited for), set aside a folder an older build wrote, and
- * give the lock back for the desktop's server to take. A failure is returned
- * in words, never thrown: the desktop's server then refuses the start, and
- * every window shows why.
+ * give the lock back for the desktop's server to take. Nothing moves without
+ * the lock: a folder that could not be locked is only checked, and one that
+ * needs setting aside then refuses in words. A failure is returned in words,
+ * never thrown.
  */
 export function prepareDesktopDataFolder(
   platform: StudioPlatform,
@@ -46,6 +47,7 @@ export function prepareDesktopDataFolder(
   const dataDir = platform.paths.dataDir()
   const log = deps.log ?? ((diagnostic) => void writeDiagnosticLog(diagnostic))
   let lock: DataDirLock | null = null
+  let lockProblem: string | null = null
   try {
     mkdirSync(dataDir, { recursive: true })
     const taken = (deps.acquire ?? acquireDataDirLock)(dataDir, 'desktop', { takeOver: () => true })
@@ -53,10 +55,9 @@ export function prepareDesktopDataFolder(
       lock = taken.lock
       const server = taken.displaced?.role === 'server' && taken.displaced.pid > 0 ? taken.displaced : null
       if (server) (deps.recordDisplaced ?? recordDisplacedServer)(dataDir, server)
-    }
-  } catch {
-    // Run without it, as the desktop's server does: this app's single-instance
-    // lock already keeps a second desktop off the folder.
+    } else lockProblem = taken.message
+  } catch (error) {
+    lockProblem = errorMessage(error)
   }
   try {
     const still = waitForDisplacedServer(dataDir, deps)
@@ -64,12 +65,16 @@ export function prepareDesktopDataFolder(
     const prepared = prepareDataFolder(dataDir, {
       version: platform.identity.version(),
       layout: { kind: 'desktop' },
+      // Without the lock another process may have the folder open: nothing moves.
+      ...(lock ? {} : { setAside: false }),
       ...(deps.now ? { now: deps.now } : {}),
       log: (message) => log({ level: 'warning', source: 'workspace', title: 'Data folder set aside', message }),
     })
     return { ok: true, prepared }
   } catch (error) {
-    const message = errorMessage(error)
+    const message = lockProblem
+      ? `${errorMessage(error)} Its run lock could not be taken: ${lockProblem}`
+      : errorMessage(error)
     log({ level: 'error', source: 'workspace', title: 'Data folder not prepared', message })
     return { ok: false, message }
   } finally {
