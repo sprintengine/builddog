@@ -2990,3 +2990,38 @@ test('a chat over there is kept as last seen once it is at rest, never with its 
     await chat.unmount()
   }
 })
+
+test('a chat restored before the window knows its machine shows what it last said once the list names it', async () => {
+  const { knowEnvironments } = await import('../../../studio/environmentChats')
+  // The window's list of machines has not named this one yet.
+  knowEnvironments([{ environmentId: 'env-elsewhere', routes: ['ssh:build-box'] }], null, null)
+  const snapshots = await keepChats()
+  const last = [
+    event('user_message', { turnId: 'kept', text: 'Bump the timeout' }),
+    event('turn_started', { turnId: 'kept' }),
+    event('content_delta', { turnId: 'kept', text: 'Raised it to ten seconds.' }),
+    event('turn_completed', { turnId: 'kept' }),
+  ]
+  await snapshots.save({ environmentId: 'env-connection', chatId: key.workspaceId, agentId: key.agentId, events: last })
+  const chat = await mountRemote({
+    access: 'operate',
+    refused: new StudioError('unavailable', 'mac-mini is not answering.'),
+  })
+  try {
+    await chat.settleReads()
+    expect(chat.host.textContent).not.toContain('Raised it to ten seconds.')
+    knowEnvironments(
+      [
+        { environmentId: 'env-elsewhere', routes: ['ssh:build-box'] },
+        { environmentId: 'env-connection', routes: ['tailnet:connection'] },
+      ],
+      null,
+      snapshots,
+    )
+    await until(chat, () => chat.host.textContent?.includes('Raised it to ten seconds.') === true)
+    expect(chat.host.textContent).toContain('mac-mini is not connected. Showing the conversation as of')
+  } finally {
+    keptChats.current = null
+    await chat.unmount()
+  }
+})

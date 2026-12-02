@@ -170,9 +170,10 @@ export function createPairedChatTransport(input: {
   const lastKnown: LastKnownConversation | undefined = snapshots
     ? {
         load: async () => {
-          if (welcome() && !source.snapshot().stale) return null
-          const environmentId = source.environmentId()
-          if (!environmentId) return null
+          // A pane restored as the window starts can open before the window's
+          // list of machines says this one's id: it waits for it.
+          const environmentId = source.environmentId() ?? (await source.whenEnvironmentId())
+          if (!environmentId || (welcome() && !source.snapshot().stale)) return null
           const kept = await snapshots.load({ environmentId, chatId: ref.workspaceId }, ref.agentId)
           return kept ? { events: kept.events, savedAt: kept.savedAt } : null
         },

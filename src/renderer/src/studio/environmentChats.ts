@@ -155,6 +155,12 @@ export type EnvironmentChatSource = {
    * environment list said it (`loadCached`); null before either.
    */
   environmentId(): string | null
+  /**
+   * The environment's id once it is known (`environmentId`): at once if it
+   * is, else when its welcome or the window's environment list says it; null
+   * if the source closes first.
+   */
+  whenEnvironmentId(): Promise<string | null>
   /** Stop following the environment and let its connection go. */
   close(): void
 }
@@ -239,7 +245,10 @@ export function createEnvironmentChatSource(
     stopState = taken.onState((next) => {
       const wasOpen = state === 'open'
       state = next
-      if (next === 'open' && !wasOpen) for (const listener of [...openListeners]) listener()
+      if (next === 'open' && !wasOpen) {
+        tellId()
+        for (const listener of [...openListeners]) listener()
+      }
       if (next !== 'open') markStale()
     })
     taken.client.then(
@@ -252,6 +261,7 @@ export function createEnvironmentChatSource(
         }
         if (client.state === 'open') {
           state = 'open'
+          tellId()
           for (const listener of [...openListeners]) listener()
         }
         const letGo = () => {
@@ -504,10 +514,26 @@ export function createEnvironmentChatSource(
   const keep = (): void => {
     if (cache && saveTimer === null && !closed) saveTimer = setTimeout(save, CACHE_SAVE_MS)
   }
+  // Who waits for the environment's id (`whenEnvironmentId`).
+  let idWaiters: ((id: string | null) => void)[] = []
+  const knownId = (): string | null => current?.welcome?.environment?.id ?? cachedId
+  function tellId(): void {
+    const id = closed ? null : knownId()
+    if (!closed && id === null) return
+    const waiting = idWaiters
+    idWaiters = []
+    for (const resolve of waiting) resolve(id)
+  }
+  const whenEnvironmentId = (): Promise<string | null> => {
+    const id = knownId()
+    if (id !== null || closed) return Promise.resolve(closed ? null : id)
+    return new Promise((resolve) => idWaiters.push(resolve))
+  }
   const loadCached = (environmentId: string): void => {
     if (cachedId !== null || closed || !isEnvironmentId(environmentId)) return
     // Its id is known from here, kept or not: its chats' last-known conversations are kept by it.
     cachedId = environmentId
+    tellId()
     if (!cache) return
     void cache.load(environmentId).then(
       (kept) => {
@@ -618,13 +644,15 @@ export function createEnvironmentChatSource(
     },
     reread,
     loadCached,
-    environmentId: () => current?.welcome?.environment?.id ?? cachedId,
+    environmentId: knownId,
+    whenEnvironmentId,
     client,
     welcome: () => current?.welcome ?? null,
     watchOpen,
     close() {
       if (closed) return
       closed = true
+      tellId()
       if (timer !== null) clearTimeout(timer)
       timer = null
       if (changeTimer !== null) clearTimeout(changeTimer)
