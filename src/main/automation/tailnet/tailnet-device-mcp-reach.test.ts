@@ -309,12 +309,9 @@ async function startListener() {
   const snapshot = {
     state: { workspaces, chatViews: [], workspaceWindows: [], activeChat: null, primaryWorkspaceWindowId: null },
   } as unknown as WorkspaceSyncSnapshot
-  // The SSH and WSL chats as format 10 left them: records let go of, their chats on their machines.
-  const converted: Record<string, { route: string; chatId: string; here: boolean }> = {
-    'w-ssh': { route: 'ssh:build-box', chatId: 'w-ssh', here: false },
-    'w-wsl': { route: 'wsl:Ubuntu', chatId: 'w-wsl', here: false },
-  }
-  const convertedOf = (id: string) => converted[id] ?? null
+  // The SSH machine and the WSL distribution, by their environment ids.
+  const machines: Record<string, string> = { 'env-build-box': 'ssh:build-box', 'env-ubuntu': 'wsl:Ubuntu' }
+  const routesOf = async (id: string) => (machines[id] ? [machines[id]] : [])
   const reached: string[] = []
   const clients: EnvironmentClients = {
     clientFor: async (route) => {
@@ -381,7 +378,7 @@ async function startListener() {
         launchedHere.push(request)
         return { ok: false, code: 'launched_here', message: 'launched on this machine' }
       },
-      environments: chatEnvironments({ clients, ownEnvironmentId: () => 'env-here', routesOf: null, convertedOf }),
+      environments: chatEnvironments({ clients, ownEnvironmentId: () => 'env-here', routesOf }),
       resolveAgentPermissionPreset: () => null,
       lifecycle: {} as never,
       moveChat: async (workspaceId, folder) => {
@@ -505,8 +502,16 @@ test("a device cannot start a chat on an SSH machine or in a WSL distribution, o
   const listener = await startListener()
   try {
     for (const call of [listener.overMcp, listener.overStream]) {
-      for (const workspaceId of ['w-ssh', 'w-wsl']) {
-        const refused = await call('conversation.create', { workspaceId, prompt: 'Go', permissionPreset: 'bypass' })
+      for (const [environment, workspaceId] of [
+        ['env-build-box', 'w-ssh'],
+        ['env-ubuntu', 'w-wsl'],
+      ]) {
+        const refused = await call('conversation.create', {
+          environment,
+          workspaceId,
+          prompt: 'Go',
+          permissionPreset: 'bypass',
+        })
         assert.equal(refused.ok, false, workspaceId)
         assert.equal(refused.code, 'tailnet_local_only', workspaceId)
       }

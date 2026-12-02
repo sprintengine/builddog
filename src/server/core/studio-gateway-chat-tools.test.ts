@@ -1,5 +1,4 @@
 import assert from 'node:assert/strict'
-import { mkdirSync } from 'node:fs'
 import { mkdir, mkdtemp, realpath, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -10,7 +9,6 @@ import type { McpConnectionContext, McpToolResult } from '../../shared/modules/m
 import type { EnvironmentClients } from '../../shared/environment-clients'
 import { createNodeStudioPlatform, resetStudioPlatform } from '../platform/platform'
 import { readStudioEnvironmentId } from '../environment/environment-id'
-import { prepareStudioDatabase, STUDIO_DATABASE_FILENAME } from '../db/database'
 import { createStudioCore } from './studio-core'
 import { createStudioGateway } from './studio-gateway'
 
@@ -170,8 +168,6 @@ const body = (result: McpToolResult) => result.structuredContent as Record<strin
 
 test("a tool given a link to an SSH machine's chat drives it there; a paired desktop's is refused in words", async () => {
   const dataDir = join(scratch, 'data')
-  // A paired desktop's chat a record attached here stood for until format 10.
-  seedConvertedChats(dataDir, [{ oldId: 'ws-attached', route: 'tailnet:conn-1', chatId: 'ws-p' }])
   const machine = sshMachine()
   const core = createStudioCore(createNodeStudioPlatform({ dataDir, packaged: false, version: '0.0.0-test' }), {
     role: 'server',
@@ -216,12 +212,6 @@ test("a tool given a link to an SSH machine's chat drives it there; a paired des
     const missing = await call('conversation.read', { chat: 'env-ssh:ws-nope' })
     assert.equal(body(missing).error.code, 'unknown_workspace')
     assert.match(body(missing).error.message, /build-box/u)
-
-    // The id of a record attached here for a paired desktop's chat names that
-    // chat, which an agent here cannot reach: refused in words.
-    const byRecord = await call('conversation.read', { workspaceId: 'ws-attached' })
-    assert.equal(body(byRecord).error.code, 'unavailable')
-    assert.match(body(byRecord).error.message, /paired desktop/u)
 
     // This Studio's own address is this core: no route is asked for.
     const asked = routesAsked.length
@@ -336,27 +326,9 @@ test("an agent capped below a machine's chat may not message it when the machine
   }
 })
 
-/** Where format 10 recorded the chats a record of this desktop stood for, before the core reads its data folder. */
-function seedConvertedChats(dataDir: string, rows: Array<{ oldId: string; route: string; chatId: string }>): void {
-  mkdirSync(dataDir, { recursive: true })
-  const connection = prepareStudioDatabase(join(dataDir, STUDIO_DATABASE_FILENAME))
-  try {
-    for (const row of rows)
-      connection.run('INSERT INTO converted_chats (old_id, route, chat_id, address, here) VALUES (?, ?, ?, NULL, 0)', [
-        row.oldId,
-        row.route,
-        row.chatId,
-      ])
-  } finally {
-    connection.close()
-  }
-}
-
 /** A core and gateway whose environment registry knows the SSH machine and a paired desktop. */
 function machineGateway() {
   const dataDir = join(scratch, 'data-tidy')
-  // The record that stood here for the SSH machine's chat until format 10.
-  seedConvertedChats(dataDir, [{ oldId: 'ws-deploy', route: SSH_ROUTE, chatId: 'ws-deploy' }])
   const machine = sshMachine()
   const core = createStudioCore(createNodeStudioPlatform({ dataDir, packaged: false, version: '0.0.0-test' }), {
     role: 'server',
@@ -450,8 +422,8 @@ test("each lifecycle tool given an SSH machine's chat by address changes the mac
   assert.equal(body(both).error.code, 'invalid_arguments')
 })
 
-test('conversation.create starts a chat on an SSH machine by its environment, and by the id of a record format 10 let go of', async () => {
-  const { core, machine, call } = tidy()
+test('conversation.create starts a chat on an SSH machine by its environment', async () => {
+  const { machine, call } = tidy()
   const started = await call('conversation.create', {
     environment: 'env-ssh',
     workspaceId: 'ws-deploy',
@@ -504,18 +476,6 @@ test('conversation.create starts a chat on an SSH machine by its environment, an
   } finally {
     machine.studio.takesMode = true
   }
-
-  // The id of the record that stood here for the machine's chat until format 10
-  // still starts the chat on its machine.
-  const byCopy = await call('conversation.create', { workspaceId: 'ws-deploy', prompt: 'Again', notifyParent: false })
-  assert.equal(byCopy.isError, undefined, JSON.stringify(body(byCopy)))
-  assert.equal(machine.asked.at(-1)?.method, 'conversation.create')
-  assert.equal(machine.asked.at(-1)?.params.prompt, 'Again')
-  // And a lifecycle tool given that id changes the machine's record; nothing here keeps one.
-  const starred = await call('conversation.highlight', { workspaceId: 'ws-deploy', starred: true })
-  assert.equal(starred.isError, undefined, JSON.stringify(body(starred)))
-  assert.equal(machine.asked.at(-1)?.method, 'conversation.highlight')
-  assert.equal(core.workspaceRegistry.getRecord('ws-deploy')?.highlight, undefined)
 
   const unknown = await call('conversation.create', { environment: 'env-gone', workspaceId: 'ws-deploy' })
   assert.equal(body(unknown).error.code, 'unknown_environment')

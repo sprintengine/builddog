@@ -52,7 +52,6 @@ function registry(options: { inDatabase?: boolean } = {}) {
     workspaceRegistry,
     settledChatsSettings: { set: (settings: unknown) => void told.settled.push(settings) },
     settlement: { setModuleRunStates: (states: unknown) => void told.runStates.push(states) },
-    convertedChats: { list: () => [] },
     platform: { paths: { dataDir: () => dataDir } },
   } as never)
   // The registry as a kill -9 would leave it: what was committed, nothing flushed.

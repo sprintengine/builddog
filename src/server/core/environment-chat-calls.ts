@@ -15,7 +15,6 @@ import {
 import type { ConversationCommand } from '../../../packages/conversation-protocol/src/public'
 import type { ConversationEvent, ConversationKey } from '../../shared/conversation-runtime'
 import type { EnvironmentClients } from '../../shared/environment-clients'
-import type { ConvertedChat } from '../../shared/workspace-sync'
 import type { ConversationGatewayCommandResult } from './conversation-host'
 import type { ConversationLaunchResult } from '../../main/conversation-launch-service'
 import type { McpConnectionContext } from '../../shared/modules/mcp-tools'
@@ -118,9 +117,7 @@ const DEVICE_RELAY =
  * A chat is named by its address: this Studio's own id is this core; another
  * environment's id is routed by the shell's environment registry (`routesOf`).
  * Only an SSH machine's or a WSL distribution's Studio has a client here; a
- * paired desktop's chat is refused in words. An id that named a record this
- * desktop kept for another machine's chat until format 10 (`converted_chats`)
- * is that machine's chat, under its id there.
+ * paired desktop's chat is refused in words.
  *
  * Only for this machine's own callers: a call goes out on this desktop's owner
  * connection to that machine, so a paired device asking for it would be
@@ -134,25 +131,15 @@ export function chatEnvironments(deps: {
   ownEnvironmentId: () => string
   /** The routes this computer reaches an environment by, best first; none for one it does not know. */
   routesOf: ((environmentId: string) => Promise<readonly string[]>) | null
-  /** Where a record that stood here for another machine's chat went (format 10), by its id here. */
-  convertedOf: (workspaceId: string) => Pick<ConvertedChat, 'route' | 'chatId' | 'here'> | null
 }): ConversationEnvironments {
   const place = async (
     where: { environmentId: string | null; chatId: string | null },
     caller?: McpConnectionContext,
   ): Promise<ChatPlace> => {
-    const { environmentId } = where
-    let { chatId } = where
+    const { environmentId, chatId } = where
     let route: string | null
     if (environmentId === null || environmentId === deps.ownEnvironmentId()) {
       route = null
-      const converted = chatId ? deps.convertedOf(chatId) : null
-      if (converted && !converted.here) {
-        const kind = parseEnvironmentRoute(converted.route)?.kind
-        if (kind !== 'ssh' && kind !== 'wsl') return { ok: false, code: 'unavailable', message: PAIRED_DESKTOP }
-        route = converted.route
-        chatId = converted.chatId
-      }
     } else {
       const routes = (await deps.routesOf?.(environmentId).catch(() => [])) ?? []
       if (routes.length === 0)

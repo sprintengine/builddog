@@ -37,7 +37,7 @@ export type StudioWorkspaceSync = {
 
 type Core = Pick<
   StudioCore,
-  'workspaceSyncService' | 'workspaceRegistry' | 'settledChatsSettings' | 'settlement' | 'platform' | 'convertedChats'
+  'workspaceSyncService' | 'workspaceRegistry' | 'settledChatsSettings' | 'settlement' | 'platform'
 >
 
 export function createStudioWorkspaceSync(core: Core): StudioWorkspaceSync {
@@ -48,16 +48,7 @@ export function createStudioWorkspaceSync(core: Core): StudioWorkspaceSync {
   let unsubscribe: (() => void) | null = null
   const asEvent = (event: unknown) => event as StudioWorkspaceSyncEvent
   return {
-    // With where each record format 10 let go of stood for: a window moves
-    // what it filed under one, and leaves out a distribution's row of a chat
-    // that is this computer's now.
-    snapshot: () => {
-      const snapshot = sync.getSnapshot()
-      const convertedChats = core.convertedChats.list()
-      return (convertedChats.length
-        ? { ...snapshot, state: { ...snapshot.state, convertedChats } }
-        : snapshot) as unknown as StudioWorkspaceSyncSnapshot
-    },
+    snapshot: () => sync.getSnapshot() as unknown as StudioWorkspaceSyncSnapshot,
     eventsAfter: (sequence) => sync.getEventsAfter(sequence).map(asEvent),
     async dispatch(command, windowId) {
       const result = sync.dispatch({ command, sourceWindowId: windowId })

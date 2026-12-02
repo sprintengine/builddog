@@ -682,12 +682,6 @@ export function environmentChatRows(input: {
   environments: readonly EnvironmentEntry[]
   /** The layers this desktop's windows show other environments' chats in, by chat key (`chatLayersByAddress`). */
   layers: ReadonlyMap<string, string>
-  /**
-   * Chats a machine still lists that are this computer's now (a WSL terminal
-   * chat, since format 10), by route and id there: this computer's row is
-   * theirs, and the machine's own row of it, which it keeps, is always left out.
-   */
-  keptHere?: Iterable<{ route: string; chatId: string }>
   /** A workspace kind whose workspaces are kept off the sidebar (`isHiddenFromRail`). */
   hiddenMode?: (mode: string | null) => boolean
   onTailnet?: boolean
@@ -699,16 +693,7 @@ export function environmentChatRows(input: {
    */
   settled?: boolean
 }): RemoteConversation[] {
-  const {
-    environments,
-    layers,
-    keptHere = [],
-    hiddenMode,
-    onTailnet = true,
-    reachedOverTailnet,
-    settled = false,
-  } = input
-  const kept = [...keptHere]
+  const { environments, layers, hiddenMode, onTailnet = true, reachedOverTailnet, settled = false } = input
   const reachable = input.sources.filter((followed) => onTailnet || !reachedOverTailnet?.(followed.route))
   const resolved = reachable.map((followed) => {
     const route = parseEnvironmentRoute(followed.route)
@@ -745,10 +730,7 @@ export function environmentChatRows(input: {
     }
     // A layer a window shows another environment's chat in is that chat's
     // address row, never one of this computer's.
-    const elsewhere =
-      source.route === WINDOW_STUDIO_ROUTE
-        ? new Set(layers.values())
-        : new Set(kept.filter((chat) => chat.route === source.route).map((chat) => chat.chatId))
+    const elsewhere = source.route === WINDOW_STUDIO_ROUTE ? new Set(layers.values()) : null
     // A chat its environment has settled has no row, as it has none in that
     // machine's own sidebar.
     const resting = new Set(

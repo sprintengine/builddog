@@ -408,33 +408,3 @@ test("this computer's list leaves out the records it keeps of other environments
     ['w1'],
   )
 })
-
-// A WSL terminal chat that is this computer's since format 10 is listed by
-// this computer; the distribution keeps its own record of it, whose row is
-// always left out.
-test("a distribution's row of a chat that is this computer's now is left out", () => {
-  const sources = [
-    source(
-      'wsl:Ubuntu',
-      'Ubuntu',
-      {
-        browse: browse([
-          held('wsl-term', 'Terminals', { row: { recencyAt: 2 } }),
-          held('wsl-chat', 'Chat', { row: { recencyAt: 1 } }),
-        ]),
-        conversations: [chat('wsl-term'), chat('wsl-chat')],
-      },
-      { environmentId: 'env-ubuntu-0000000000000001' },
-    ),
-    source('ssh:build-box', 'build-box', {
-      browse: browse([held('wsl-term', 'Same id', { row: { recencyAt: 3 } })]),
-      conversations: [chat('wsl-term', { updatedAt: 3 })],
-    }),
-  ]
-  const keptHere = [{ route: 'wsl:Ubuntu', chatId: 'wsl-term' }]
-  assert.deepEqual(
-    rows(sources, { keptHere }).map((row) => `${row.route} ${row.workspaceId}`),
-    ['ssh:build-box wsl-term', 'wsl:Ubuntu wsl-chat'],
-    'only that machine’s row of it',
-  )
-})

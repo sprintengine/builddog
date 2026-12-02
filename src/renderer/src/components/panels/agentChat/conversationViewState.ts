@@ -1,5 +1,4 @@
 import { useCallback, useSyncExternalStore } from 'react'
-import { holdsRecordKeys, movedChatMemoryKey, type RecordChatAddress } from './chatMemoryKeys'
 import {
   createConversationViewWriter,
   MAX_DISCLOSURES_PER_CONVERSATION,
@@ -125,27 +124,4 @@ export function rememberConversationScroll(conversationKey: string, memory: Conv
 export function recalledConversationScroll(conversationKey: string): ConversationScrollMemory | undefined {
   if (!state().has(conversationKey)) return undefined
   return touch(conversationKey).scroll
-}
-
-/**
- * Move every view an earlier build filed by window record to its chat's
- * address, where `addressOf` knows it; one already remembered there (left
- * since the upgrade) wins. Running it again changes nothing. Whether any is
- * still filed by a record the window keeps.
- */
-export function rekeyConversationViews(addressOf: RecordChatAddress): boolean {
-  const all = state()
-  const moved: string[] = []
-  for (const [key, view] of [...all]) {
-    const target = movedChatMemoryKey(key, addressOf)
-    if (!target) continue
-    all.delete(key)
-    if (!all.has(target)) all.set(target, view)
-    moved.push(target)
-  }
-  if (moved.length) {
-    writer?.schedule()
-    for (const key of moved) for (const notify of disclosureListeners.get(key) ?? []) notify()
-  }
-  return holdsRecordKeys(all.keys(), addressOf)
 }

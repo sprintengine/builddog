@@ -122,7 +122,6 @@ import { createLocalServerDomain } from '../local-servers/local-server-domain'
 import { createAgentProcessDomain } from '../processes/agent-process-domain'
 import { localConversationBackend, refuseOtherEnvironments, type ConversationBackend } from './conversation-backend'
 import type { EnvironmentClients } from '../../shared/environment-clients'
-import { createConvertedChatsStore } from '../environment/converted-chats'
 import { knownMachineRoutes } from '../environment/known-machines'
 import { combineEnvironmentClients, createWslEnvironmentClients } from '../wsl/wsl-environment-clients'
 import type { WslServers } from '../wsl/desktop-wsl-servers'
@@ -452,11 +451,6 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
       : null,
     options.environmentClients ?? null,
   )
-  // Where each record that stood here for another machine's chat went at
-  // format 10 (environment/converted-chats.ts): the hand-over reads the
-  // records it has yet to deliver from it, and a window where each chat is now.
-  const convertedChats = createConvertedChatsStore(database)
-
   // Git for a repository runs on the machine of the open workspace holding
   // it, which is where its agents run theirs: a `C:\` folder of a WSL
   // workspace in that distribution, and a folder inside a distribution on
@@ -1804,18 +1798,11 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
     agentStarterOf,
     /** Other environments' Studios, as this desktop's callers reach a chat one holds; null where it reaches none. */
     environmentClients,
-    /** Where each record that stood here for another machine's chat went (format 10). */
-    convertedChats,
     /**
      * The SSH machines and WSL distributions this desktop knows: the ones
-     * saved or answered, and the ones a record format 10 let go of went to.
-     * Where their schedules are.
+     * saved or answered. Where their schedules are.
      */
-    machineRoutes: () =>
-      new Set([
-        ...knownMachineRoutes(dataDir),
-        ...convertedChats.list().flatMap((chat) => (chat.here ? [] : [chat.route])),
-      ]),
+    machineRoutes: () => new Set(knownMachineRoutes(dataDir)),
     platform,
     role: options.role,
     /** Null only in a desktop that could not take the directory and carried on, as builds before the lock did. */

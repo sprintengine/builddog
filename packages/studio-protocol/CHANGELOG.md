@@ -10,6 +10,9 @@
   `MAX_ADOPTED_PART_BYTES`. No desktop hands its records over any more. A
   Studio leaves the capability out of its welcome and answers the method
   `unknown_method`; an older desktop that calls it keeps its records.
+- `workspaceSync.snapshot`'s state no longer carries `convertedChats`, where
+  each record format 10 let go of had gone: a folder from before format 11 is
+  set aside, so no such record is left. An older window reads it as absent.
 - `schedules.list` and `schedules.changed` no longer carry `held`: a desktop
   no longer hands its records to a machine, so nothing waits on a hand-over
   to read. An older client reads the field as absent.
