@@ -139,11 +139,13 @@ a folder from one format to the next. At start:
 - **A newer format:** a server refuses to start, saying which build wrote the
   data, and nothing in the folder moves. Update that server. An older SSH or
   WSL server never writes on, or sets aside, what a newer one wrote.
-- **An older format, or a format that does not read:** the folder is set aside
+- **An older format, or a format file whose content does not parse:** the folder is set aside
   whole, moved to a folder beside it named for the day,
   `<data>-set-aside-YYYY-MM-DD` (`-2`, `-3` when that day's is taken), and
   BuildDog starts with an empty one. Nothing is deleted. The diagnostics log
   says where it went, and on the desktop the first window says so once.
+- **A format file that cannot be read** (no permission, a disk error): the
+  start is refused, naming the file, and nothing moves.
 - **No format:** a fresh folder, or one a person or a harness put settings in
   before its first start; its format is written and its files kept. Every
   build since the database writes a format, so it is never an older build's

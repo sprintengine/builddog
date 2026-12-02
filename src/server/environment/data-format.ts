@@ -37,6 +37,14 @@ export class StudioDataTooNewError extends Error {
   }
 }
 
+/** The format file is there but could not be read: nothing moves, and the start is refused. */
+export class StudioDataFolderUnreadableError extends Error {
+  constructor(message: string) {
+    super(message)
+    this.name = 'StudioDataFolderUnreadableError'
+  }
+}
+
 /** A folder an older build wrote that this start may not set aside itself (the desktop's server, after its shell could not). */
 export class StudioDataFolderNotSetAsideError extends Error {
   constructor(message: string) {
@@ -134,7 +142,12 @@ function readFormat(dataDir: string): FoundFormat {
   try {
     text = readFileSync(join(dataDir, DATA_FORMAT_FILENAME), 'utf8')
   } catch (error) {
-    return (error as NodeJS.ErrnoException).code === 'ENOENT' ? { kind: 'missing' } : { kind: 'unreadable' }
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return { kind: 'missing' }
+    // Not read now (no permission, a disk error, a folder in its place): the
+    // data may be fine, so nothing moves and the start is refused, naming it.
+    throw new StudioDataFolderUnreadableError(
+      `${join(dataDir, DATA_FORMAT_FILENAME)} could not be read (${messageOf(error)}), so BuildDog cannot tell which build wrote this data. Make it readable, then start again.`,
+    )
   }
   try {
     const parsed = JSON.parse(text) as { format?: unknown; writtenBy?: unknown }
@@ -403,4 +416,8 @@ export const DESKTOP_LEFT_IN_PLACE = new Set([
 /** Whether an entry of the desktop's `userData` is BuildDog's to move: never one of Chromium's. */
 export function isDesktopStudioEntry(name: string): boolean {
   return DESKTOP_STUDIO_ENTRIES.has(name)
+}
+
+function messageOf(error: unknown): string {
+  return error instanceof Error ? error.message : String(error)
 }

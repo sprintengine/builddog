@@ -12,6 +12,7 @@ import {
   SET_ASIDE_NOTE_FILENAME,
   STUDIO_DATA_FORMAT,
   StudioDataFolderNotSetAsideError,
+  StudioDataFolderUnreadableError,
   StudioDataTooNewError,
 } from './data-format'
 
@@ -221,4 +222,17 @@ test("a newer build's move a crash cut short is left to it: by its fresh format,
     (error: unknown) => error instanceof StudioDataTooNewError && /BuildDog 9\.0\.0/u.test(error.message),
   )
   assert.deepEqual(listed(unmarked), [SET_ASIDE_NOTE_FILENAME, 'studio.sqlite'])
+})
+
+test('a format file that is there but cannot be read refuses the start, naming it, and nothing moves', () => {
+  const dir = dataDir({ 'studio.sqlite': 'rows' })
+  // A folder where the file should be: read as EISDIR, as a permission or disk error would be.
+  mkdirSync(join(dir, DATA_FORMAT_FILENAME))
+  assert.throws(
+    () => prepareDataFolder(dir, { version: '2.0.0', layout: SERVER, now: DAY }),
+    (error: unknown) =>
+      error instanceof StudioDataFolderUnreadableError && error.message.includes(join(dir, DATA_FORMAT_FILENAME)),
+  )
+  assert.deepEqual(listed(dir), [DATA_FORMAT_FILENAME, 'studio.sqlite'])
+  assert.equal(existsSync(`${dir}-set-aside-2026-12-02`), false)
 })
