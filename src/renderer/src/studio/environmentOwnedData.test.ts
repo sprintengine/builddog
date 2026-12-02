@@ -124,7 +124,13 @@ async function keepAll(window: Window, environmentId: string): Promise<void> {
   window.drafts.getState().putSend(address, 'agent', send(environmentId))
   window.views.rememberConversationScroll(chatMemoryKey(address, 'agent'), { offset: 20, atEnd: false })
   window.forks.holdForkedAttachments(address, 'agent', [picture])
-  await window.snapshots.save({ environmentId, chatId: 'c1', agentId: 'agent', events: said(environmentId) })
+  await window.snapshots.save({
+    environmentId,
+    chatId: 'c1',
+    agentId: 'agent',
+    events: said(environmentId),
+    since: Date.now() + 1,
+  })
   await window.lists.save(environmentId, { browse: null, conversations: [], listedAt: 1, listAskedAt: 1 })
 }
 
@@ -280,4 +286,34 @@ test("a removed machine's chats are not read back from what an older write left"
   markEnvironmentsForgotten([BOX], Date.now())
   const fresh = await openWindow(shared)
   assert.equal(fresh.drafts.getState().read(chat(BOX), 'agent').text, '')
+})
+
+test('a save read before a removal is refused even once the machine is back', async () => {
+  const window = await openWindow(shared)
+  const before = Date.now() - 1_000
+  window.forgetMachineChatViews(boxRoute)
+  await vi.waitFor(async () => assert.deepEqual(await heldOf(window, BOX), none))
+  // Re-added: a list of its chats asked after the removal answers, and fresh data is kept.
+  const back = Date.now() + 1
+  await window.snapshots.keepChats(BOX, new Set(['c1']), back)
+  await window.lists.save(BOX, { browse: null, conversations: [], listedAt: back + 1, listAskedAt: back })
+  await window.snapshots.save({
+    environmentId: BOX,
+    chatId: 'c1',
+    agentId: 'agent',
+    events: said('fresh'),
+    since: back,
+  })
+  // A save from before the removal lands late, in this window or another.
+  await window.lists.save(BOX, { browse: null, conversations: [], listedAt: before + 5, listAskedAt: before })
+  await window.snapshots.save({
+    environmentId: BOX,
+    chatId: 'c1',
+    agentId: 'agent',
+    events: said('stale'),
+    since: before,
+  })
+  assert.equal((await window.lists.load(BOX))?.listAskedAt, back, 'the fresh list stays')
+  const kept = await window.snapshots.load({ environmentId: BOX, chatId: 'c1' }, 'agent')
+  assert.equal(kept?.events[0]?.payload?.text, 'fresh', 'and so does the fresh snapshot')
 })

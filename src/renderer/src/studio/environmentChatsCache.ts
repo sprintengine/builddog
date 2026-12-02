@@ -9,8 +9,9 @@ import type { EnvironmentRows } from './environmentChats'
 // The stored shape is versioned: a list of another version is dropped, never
 // read, so a change to what a row holds needs no migration of it. Removing a
 // machine (forgetting it, unpairing it) drops its list, and a save for it is
-// refused, from any window, until a list of its chats asked for after the
-// removal answers. A machine only missing from the environment list for a
+// refused, from any window, unless its list was asked for after the removal:
+// the mark stays, so a save from before it is refused even once the machine
+// is back. A machine only missing from the environment list for a
 // while keeps its list.
 
 /** Bump when what is stored changes shape: lists of any other version are dropped. */
@@ -29,7 +30,7 @@ type Stored = { version: number; environmentId: string; savedAt: number; rows: C
 export type EnvironmentChatsCache = {
   load(environmentId: string): Promise<CachedEnvironmentRows | null>
   save(environmentId: string, rows: CachedEnvironmentRows): Promise<void>
-  /** Drop a removed environment's list; a save for it is refused until a list asked after this answers. */
+  /** Drop a removed environment's list; a save of a list asked before this is refused from now on. */
   forget(environmentId: string): Promise<void>
 }
 
@@ -86,7 +87,6 @@ export function memoryEnvironmentChatsCache(lists: Map<string, unknown> = new Ma
     save: async (environmentId, rows) => {
       const mark = lists.get(forgottenKey(environmentId))
       if (mark !== undefined && !outlivesRemoval(rows, mark)) return
-      lists.delete(forgottenKey(environmentId))
       lists.set(environmentId, structuredClone(stamp(environmentId, rows)))
     },
     forget: async (environmentId) => {
@@ -140,7 +140,6 @@ export function indexedDbEnvironmentChatsCache(factory: IDBFactory, name: string
         const mark = store.get(forgottenKey(environmentId))
         mark.onsuccess = () => {
           if (mark.result !== undefined && !outlivesRemoval(rows, mark.result)) return
-          store.delete(forgottenKey(environmentId))
           store.put(stamp(environmentId, rows), environmentId)
         }
       })),

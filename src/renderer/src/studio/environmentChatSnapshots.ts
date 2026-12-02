@@ -60,8 +60,12 @@ export type ChatSnapshot = {
 export type EnvironmentChatSnapshots = {
   /** The chat's snapshot, or null for none (or one that could not be read, which is dropped). */
   load(address: { environmentId: string; chatId: string }, agentId: string): Promise<ChatSnapshot | null>
-  /** Keep the chat as it is now, bounded; one too large to keep drops its older copy. */
-  save(snapshot: Omit<ChatSnapshot, 'savedAt'>): Promise<void>
+  /**
+   * Keep the chat as it is now, bounded; one too large to keep drops its older
+   * copy. `since` is when the conversation it comes from was first read: one
+   * read before its machine was removed is refused, even once it is back.
+   */
+  save(snapshot: Omit<ChatSnapshot, 'savedAt'> & { since?: number }): Promise<void>
   /** Drop a removed environment's snapshots; a save for it is refused until a list asked after this answers. */
   forget(environmentId: string): Promise<void>
   /**
@@ -242,6 +246,22 @@ const MARK_STORE = 'marks'
 /** The count of saves since the caps were last walked. */
 const BATCH_KEY = 'batch'
 const forgottenKey = (environmentId: string) => `forgotten:${environmentId}`
+/** A machine's removal: when, and when a list asked after it said the machine was back. */
+type Removal = { at: number; backAt?: number }
+/**
+ * Whether a save may land over a removal: none, or the machine is back and
+ * the save's conversation was first read after the removal.
+ */
+function outlivesRemoval(mark: unknown, since: number | undefined): boolean {
+  if (mark === undefined || mark === null) return true
+  const removal = mark as Partial<Removal>
+  return (
+    typeof removal.at === 'number' &&
+    typeof removal.backAt === 'number' &&
+    since !== undefined &&
+    since > removal.at
+  )
+}
 const removedKey = (environmentId: string, chatId: string) => `removed:${environmentId}:${chatId}`
 /** The chats a machine's newest list named (`{ at, ids }`): one it names no more is marked removed, kept or not. */
 const listedKey = (environmentId: string) => `listed:${environmentId}`
@@ -373,7 +393,7 @@ export function indexedDbEnvironmentChatSnapshots(
         return null
       }
     },
-    save: async ({ environmentId, chatId, agentId, title, events }) => {
+    save: async ({ environmentId, chatId, agentId, title, events, since }) => {
       const address = { environmentId, chatId }
       if (!isChatAddress(address)) return
       const savedAt = now()
@@ -389,9 +409,9 @@ export function indexedDbEnvironmentChatSnapshots(
       await run('readwrite', (store, marks) => {
         // A machine forgotten, or a chat its machine stopped listing, is not
         // brought back by a save, from this window or another.
-        const forgotten = marks.count(forgottenKey(environmentId))
+        const forgotten = marks.get(forgottenKey(environmentId))
         forgotten.onsuccess = () => {
-          if (forgotten.result > 0) return
+          if (!outlivesRemoval(forgotten.result, since)) return
           const removed = marks.count(removedKey(environmentId, chatId))
           removed.onsuccess = () => {
             if (removed.result === 0) write(store, marks)
@@ -472,12 +492,14 @@ export function indexedDbEnvironmentChatSnapshots(
         // whether or not anything is kept of it yet: a first save still on
         // its way does not bring it in.
         (marks, at, then) => {
-          // Asked after its removal, the list says the machine is back.
+          // Asked after its removal, the list says the machine is back. The
+          // mark stays, with when: a save read before the removal is still refused.
           if (askedAt !== undefined) {
             const removal = marks.get(forgottenKey(environmentId))
             removal.onsuccess = () => {
-              const when = (removal.result as { at?: unknown } | undefined)?.at
-              if (typeof when === 'number' && when < askedAt) marks.delete(forgottenKey(environmentId))
+              const mark = removal.result as Removal | undefined
+              if (mark && typeof mark.at === 'number' && mark.at < askedAt && mark.backAt === undefined)
+                marks.put({ ...mark, backAt: askedAt }, forgottenKey(environmentId))
             }
           }
           const before = marks.get(listedKey(environmentId))

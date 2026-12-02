@@ -257,7 +257,7 @@ test('forgetting a machine drops its chats, and a save for it is refused until a
   assert.deepEqual(await keys(), [`${OTHER}:rw1/ada`])
   // One asked after it does: the machine is back.
   await snapshots.keepChats(ENV, new Set(['rw1']), clock.now + 1)
-  await snapshots.save({ ...chat('rw1'), events: turn('d') })
+  await snapshots.save({ ...chat('rw1'), events: turn('d'), since: clock.now + 2 })
   assert.deepEqual(await keys(), [`${ENV}:rw1/ada`, `${OTHER}:rw1/ada`])
 })
 
@@ -352,8 +352,8 @@ test('the last-known lists keep their own database as it was, so a build without
 })
 
 test('a machine forgotten in one window is not brought back by a save from another', async () => {
-  const { factory, snapshots, keys } = store()
-  const other = indexedDbEnvironmentChatSnapshots(factory)
+  const { factory, snapshots, keys, clock } = store()
+  const other = indexedDbEnvironmentChatSnapshots(factory, { now: () => clock.now })
   await snapshots.save({ ...chat('rw1'), events: turn('a') })
   await snapshots.forget(ENV)
   // A pane of its chat closes in the other window.
@@ -361,8 +361,8 @@ test('a machine forgotten in one window is not brought back by a save from anoth
   await other.save({ ...chat('rw2'), events: turn('b') })
   assert.deepEqual(await keys(), [])
   // A list asked after the removal, in the other window, lets it back in.
-  await other.keepChats(ENV, new Set(['rw1']), Number.MAX_SAFE_INTEGER)
-  await other.save({ ...chat('rw1'), events: turn('c') })
+  await other.keepChats(ENV, new Set(['rw1']), clock.now + 1)
+  await other.save({ ...chat('rw1'), events: turn('c'), since: clock.now + 2 })
   assert.deepEqual(await keys(), [`${ENV}:rw1/ada`])
 })
 
