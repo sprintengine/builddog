@@ -14,7 +14,7 @@ import {
   type ConversationMentionRef as ComposerMentionRef,
 } from '../../../../../shared/conversation/mentions'
 import { clipKeepingQuotes } from '../../../../../shared/chat-quotes'
-import { isForgottenChat } from '../../../studio/forgottenEnvironments'
+import { forgottenEnvironments, isForgottenChat, isForgottenChatKey } from '../../../studio/forgottenEnvironments'
 import { chatMemoryKey } from './chatMemoryKeys'
 import type { ConversationImageAttachment } from '../../../../../shared/conversation-runtime'
 // `files` are the files attached by path (the composer's file cards), local to
@@ -150,6 +150,22 @@ const draftChars = (draft: ComposerDraft) =>
  * again and repeat the search. `failed` reports whether the last write landed,
  * for the composer's warning; `flush` writes now.
  */
+/** A persisted envelope without the drafts and pending sends of a removed machine's chats. */
+function withoutForgottenChats(blob: string): string {
+  const forgotten = forgottenEnvironments()
+  if (Object.keys(forgotten).length === 0) return blob
+  try {
+    const envelope = JSON.parse(blob) as { state?: { drafts?: object; sends?: object } }
+    const state = envelope.state
+    if (!state) return blob
+    const kept = (records: object | undefined) =>
+      records && Object.fromEntries(Object.entries(records).filter(([key]) => !isForgottenChatKey(key, forgotten)))
+    return JSON.stringify({ ...envelope, state: { ...state, drafts: kept(state.drafts), sends: kept(state.sends) } })
+  } catch {
+    return blob
+  }
+}
+
 function draftStorage(storage: StateStorage, evicted: (keys: string[]) => void) {
   let pending: { name: string; value: string } | null = null
   let timer: ReturnType<typeof setTimeout> | null = null
@@ -168,7 +184,10 @@ function draftStorage(storage: StateStorage, evicted: (keys: string[]) => void) 
       return false
     }
   }
-  const write = (name: string, value: string) => {
+  const write = (name: string, queued: string) => {
+    // Serialised when the write was queued: a machine removed since, in any
+    // window, is left out here, at the last moment before the bytes land.
+    const value = withoutForgottenChats(queued)
     if (attempt(name, value)) return report(false)
     const fitted = writeNewestThatFit(value, (blob) => attempt(name, blob))
     if (!fitted) return report(true)
@@ -337,10 +356,13 @@ export function createComposerDraftStore(storage: StateStorage, now = Date.now) 
         storage: createJSONStorage(() => persisted.storage),
         partialize: (state) => ({ drafts: state.drafts, sends: state.sends }),
         merge: (persisted, current) => {
+          const forgotten = forgottenEnvironments()
           const raw = persisted && typeof persisted === 'object' && 'drafts' in persisted ? persisted.drafts : null
           const drafts: Record<string, ComposerDraft> = Object.create(null)
           if (raw && typeof raw === 'object')
             for (const [key, candidate] of Object.entries(raw)) {
+              // A removed machine's chat is not read back, whatever wrote it.
+              if (isForgottenChatKey(key, forgotten)) continue
               const value = normalizeDraft(candidate)
               if (value) drafts[key] = value
             }
@@ -348,6 +370,7 @@ export function createComposerDraftStore(storage: StateStorage, now = Date.now) 
           const sends: Record<string, PendingComposerSend> = Object.create(null)
           if (rawSends && typeof rawSends === 'object')
             for (const [key, candidate] of Object.entries(rawSends)) {
+              if (isForgottenChatKey(key, forgotten)) continue
               const value = normalizePendingSend(candidate)
               if (value) sends[key] = value
             }

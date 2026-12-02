@@ -240,3 +240,44 @@ test('a save after a removal is refused in every store, until a list asked after
   await keepAll(window, BOX)
   assert.deepEqual(await heldOf(window, BOX), all)
 })
+
+test("a write another window queued before a removal does not bring the machine's chats back", async () => {
+  const other = await openWindow(shared)
+  // The other window has a draft, a pending send and a view waiting to be written.
+  other.drafts.getState().put(chat(BOX), 'agent', words('typed just before'))
+  other.drafts.getState().putSend(chat(BOX), 'agent', send('late'))
+  other.drafts.getState().put(chat(DESK), 'agent', words('kept'))
+  other.views.rememberConversationScroll(chatMemoryKey(chat(BOX), 'agent'), { offset: 9, atEnd: false })
+  const window = await openWindow(shared)
+  window.forgetMachineChatViews(boxRoute)
+  // The other window writes what it queued before it has heard of the removal.
+  other.drafts.flushDrafts()
+  other.page.dispatchEvent(new Event('pagehide'))
+  const raw = [...['sprintengine-conversation-drafts', 'sprintengine-conversation-view']].map(
+    (key) => shared.storage.getItem(key) ?? '',
+  )
+  assert.ok(raw[0]!.includes('kept'), "another machine's draft is written")
+  for (const blob of raw) assert.ok(!blob.includes(BOX), 'nothing of the removed machine is written')
+
+  const fresh = await openWindow(shared)
+  assert.deepEqual(
+    {
+      draft: fresh.drafts.getState().read(chat(BOX), 'agent').text,
+      send: fresh.drafts.getState().readSend(chat(BOX), 'agent'),
+      view: fresh.views.recalledConversationScroll(chatMemoryKey(chat(BOX), 'agent')),
+    },
+    { draft: '', send: null, view: undefined },
+  )
+  assert.equal(fresh.drafts.getState().read(chat(DESK), 'agent').text, 'kept')
+})
+
+test("a removed machine's chats are not read back from what an older write left", async () => {
+  const window = await openWindow(shared)
+  window.drafts.getState().put(chat(BOX), 'agent', words('written before'))
+  window.drafts.flushDrafts()
+  // Recorded with nothing cleared: as a window that crashed between the two would leave it.
+  const { markEnvironmentsForgotten } = await import('./forgottenEnvironments')
+  markEnvironmentsForgotten([BOX], Date.now())
+  const fresh = await openWindow(shared)
+  assert.equal(fresh.drafts.getState().read(chat(BOX), 'agent').text, '')
+})

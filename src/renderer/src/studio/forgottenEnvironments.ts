@@ -61,6 +61,21 @@ export function rememberEnvironment(environmentId: string, askedAt: number): voi
   write(forgotten)
 }
 
+/**
+ * Whether a key a chat's memory is filed under (`chatMemoryKey`: its address,
+ * then its agent) is a removed machine's chat's.
+ */
+export function isForgottenChatKey(key: string, forgotten: Record<string, number> = forgottenEnvironments()): boolean {
+  let parsed: unknown
+  try {
+    parsed = JSON.parse(key)
+  } catch {
+    return false
+  }
+  const environmentId = Array.isArray(parsed) ? parseChatAddress(parsed[0])?.environmentId : undefined
+  return environmentId !== undefined && forgotten[environmentId] !== undefined
+}
+
 /** Whether a chat, by its address, is one of a removed machine's; nothing is written for one. */
 export function isForgottenChat(address: string): boolean {
   const environmentId = parseChatAddress(address)?.environmentId

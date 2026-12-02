@@ -1,6 +1,5 @@
 import { useCallback, useSyncExternalStore } from 'react'
-import { forgottenEnvironments } from '../../../studio/forgottenEnvironments'
-import { chatMemoryEnvironmentOf } from './chatMemoryKeys'
+import { isForgottenChatKey } from '../../../studio/forgottenEnvironments'
 import {
   createConversationViewWriter,
   MAX_DISCLOSURES_PER_CONVERSATION,
@@ -34,11 +33,13 @@ function browserStorage(): Storage | undefined {
 function state(): Map<string, RememberedConversationView> {
   if (views) return views
   const storage = browserStorage()
-  views = new Map(readConversationViews(storage))
+  // A removed machine's chat is not read back, whatever wrote it.
+  views = new Map(readConversationViews(storage).filter(([key]) => !isForgottenChatKey(key)))
   if (storage) {
     writer = createConversationViewWriter(
       storage,
-      () => [...views!],
+      // Read at the write, so a machine removed since, in any window, is left out.
+      () => [...views!].filter(([key]) => !isForgottenChatKey(key)),
       (keys) => {
         for (const key of keys) forget(key)
       },
@@ -103,14 +104,8 @@ export function useConversationDisclosure(
 }
 
 /** Sets several disclosures at once — an "expand all" over rows that each own one. */
-/** Whether a key is a removed machine's chat's, which keeps nothing new (`forgottenEnvironments.ts`). */
-function isForgottenKey(conversationKey: string): boolean {
-  const environmentId = chatMemoryEnvironmentOf(conversationKey)
-  return environmentId !== null && forgottenEnvironments()[environmentId] !== undefined
-}
-
 export function setConversationDisclosures(conversationKey: string, ids: readonly string[], next: boolean): void {
-  if (isForgottenKey(conversationKey)) return
+  if (isForgottenChatKey(conversationKey)) return
   const { disclosures } = touch(conversationKey)
   for (const id of ids) {
     // Re-inserted, so the map's order is the order things were last toggled
@@ -127,7 +122,7 @@ export function setConversationDisclosures(conversationKey: string, ids: readonl
 }
 
 export function rememberConversationScroll(conversationKey: string, memory: ConversationScrollMemory): void {
-  if (isForgottenKey(conversationKey)) return
+  if (isForgottenChatKey(conversationKey)) return
   const view = touch(conversationKey)
   const previous = view.scroll
   // Whole pixels: a sub-pixel drift is not a new position worth a write.
