@@ -17,7 +17,6 @@ import {
 } from '../../main/studio-rpc/studio-rpc-service'
 import { canvasBoardStoreDir } from '../../main/canvas/canvas-board-store'
 import { workspaceStoreRoot } from '../../main/workspace-store'
-import { storePathOfLegacy } from '../../main/workspace-store-migration'
 import { createStudioFiles } from '../rpc/studio-files'
 import { createStudioFileSystem, type StudioFileSystemShell } from '../files/studio-file-system'
 import { knownFolders, workspaceFolders } from '../files/known-folders'
@@ -30,7 +29,6 @@ import { backgroundWorkOf } from './background-work'
 import { applyGatewayLaunchTokenChanges } from './gateway-launch-tokens'
 import { chatsAreWorking } from './chats-working'
 import { isMachinePath } from '../../shared/machine-paths'
-import { SIDECAR_DIR_NAME } from '../../shared/workspace-sidecar'
 import type { StudioUpdates } from '../update/studio-updates'
 import type { SignIns } from '../machine/machine-sign-in'
 import type { StudioCore } from './studio-core'
@@ -196,14 +194,6 @@ export function createStudioRpc(
           }
         }
         return canvasBoardStoreDir(core.platform.paths.dataDir(), folder)
-      },
-      // A client that learned `.sprintengine/browser/…` from an older Studio
-      // still reads the file, from the store the move put it in.
-      moved: (root, path) => {
-        if (root.kind !== 'workspace') return null
-        const [first, ...rest] = path.split('/')
-        const inStore = first === SIDECAR_DIR_NAME ? storePathOfLegacy(rest) : null
-        return inStore ? { root: { kind: 'store', workspaceId: root.workspaceId }, path: inStore.join('/') } : null
       },
     }),
     // The files on this machine by path, for every client: a non-owner's

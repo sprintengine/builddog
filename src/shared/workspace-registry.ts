@@ -290,13 +290,6 @@ export function parseWorkspaceRegistryFile(raw: unknown): WorkspaceRegistryParse
   const revision = raw.revision
   if (typeof revision !== 'number' || !Number.isInteger(revision) || revision < 0) return null
   if (!Array.isArray(raw.workspaces)) return null
-  // A registry whose windows list records, not views, is one format 9 has not
-  // converted: never half-read it as this one (`server/db/chat-views-step.ts`).
-  if (
-    Array.isArray(raw.workspaceWindows) &&
-    raw.workspaceWindows.some((entry) => isRecord(entry) && 'workspaceIds' in entry)
-  )
-    return null
 
   const droppedRecords: { id: string; reason: string }[] = []
   const retiredRecordIds: string[] = []

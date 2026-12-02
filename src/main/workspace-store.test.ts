@@ -7,12 +7,9 @@ import { afterEach, beforeEach, test } from 'vitest'
 import {
   conversationConfinementRoot,
   ensureWorkspaceStore,
-  migrateWorkspaceStoreInBackground,
   projectRootOf,
-  setWorkspaceStoreMigrator,
   storeRootContaining,
   workspaceStoreProject,
-  workspaceStoreReady,
   workspaceStoreRoot,
   workspaceStoresRoot,
 } from './workspace-store'
@@ -32,7 +29,6 @@ beforeEach(() => {
 })
 
 afterEach(() => {
-  setWorkspaceStoreMigrator(null)
   for (const dir of made.splice(0)) rmSync(dir, { recursive: true, force: true })
 })
 
@@ -137,37 +133,4 @@ test('a conversation file in the store is confined to the store; any other to th
   // Another project's store is not this one's to reach.
   const other = workspaceStoreRoot(folder())
   assert.equal(await conversationConfinementRoot(project, join(other, 'conversations', 'x.jsonl')), project)
-})
-
-test('a folder an older build wrote into starts the move, and a reader waits for it to finish', async () => {
-  const project = folder()
-  mkdirSync(join(project, '.sprintengine', 'conversations'), { recursive: true })
-  const started: string[] = []
-  let finish!: () => void
-  setWorkspaceStoreMigrator((root) => {
-    started.push(root)
-    return new Promise<void>((resolve) => (finish = resolve))
-  })
-  const ready = workspaceStoreReady(project)
-  let settled = false
-  void ready.then(() => (settled = true))
-  await new Promise((resolve) => setImmediate(resolve))
-  assert.deepEqual(started, [project])
-  assert.equal(settled, false, 'the reader waits while the move runs')
-  // A second ask while it runs joins it rather than starting another.
-  void migrateWorkspaceStoreInBackground(project)
-  await new Promise((resolve) => setImmediate(resolve))
-  assert.equal(started.length, 1)
-  finish()
-  assert.equal(await ready, workspaceStoreRoot(project))
-})
-
-test('a folder with nothing of an older build in it starts no move', async () => {
-  const project = folder()
-  const started: string[] = []
-  setWorkspaceStoreMigrator(async (root) => {
-    started.push(root)
-  })
-  await workspaceStoreReady(project)
-  assert.deepEqual(started, [])
 })

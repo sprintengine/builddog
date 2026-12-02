@@ -139,7 +139,6 @@ import {
 import type { AgentLaunchSettings } from '../../../shared/launch-settings'
 import { launchSettingsApiFromWindow, launchSettingsClient } from './launchSettingsClient'
 import { showToast } from './toastStore'
-import { migrateLegacyCliPermissionPresets } from './legacyCliPermissionPresets'
 import { onWindowVisibilityChange } from '../utils/windowActivity'
 import {
   launchSettingsFieldsEqual,
@@ -158,7 +157,6 @@ import { windowModuleSwitches, type ModuleSwitchStore } from '../studio/moduleSw
 import { windowHasStudio } from '../studio/extensions'
 import { configureTerminals, listTerminals } from '../studio/terminals'
 import { watchWindowStudio, windowStudioState } from '../studio/windowStudioClient'
-import { agentSettingsApi } from '../studio/agentSettings'
 import { workspaceSyncApi, workspaceSyncReachable } from '../studio/workspaceSync'
 import { copy as appCopy } from '../../../shared/copy'
 
@@ -1629,27 +1627,6 @@ function initLaunchSettingsClient(): void {
   })
 }
 initLaunchSettingsClient()
-
-// The per-CLI permission presets this profile kept in localStorage before main
-// owned them: offered once, after main's record is in, for the CLIs main holds
-// nothing for (legacyCliPermissionPresets.ts).
-function migrateCliPermissionPresetsToMain(): void {
-  if (!launchSettingsApiFromWindow()) return
-  let storage: Storage | null = null
-  try {
-    storage = window.localStorage
-  } catch {
-    // A restricted context has no localStorage, and so nothing to hand over.
-  }
-  void launchSettingsClient.ready.then(() =>
-    migrateLegacyCliPermissionPresets({
-      storage,
-      held: async () => (await agentSettingsApi.launchSettingsGet()).settings.cliPermissionPresets ?? {},
-      update: (patch) => launchSettingsClient.update(patch),
-    }),
-  )
-}
-migrateCliPermissionPresetsToMain()
 
 /**
  * Resolves once main's launch settings are in this window's store (or main

@@ -94,7 +94,6 @@ import { createStudioWorkspaceReads } from '../workspaces/studio-workspace-reads
 import { createStudioCliRuntimes } from './studio-cli-runtimes'
 import { createWorkspaceExtensionsReader } from './workspace-extensions-reader'
 import { createWorkspaceSyncService } from '../../main/workspace-sync-service'
-import { startWorkspaceStoreMigration } from '../../main/workspace-store-migration'
 import { invalidateCliAvailabilityOnHost, knownCliAvailability } from '../../main/cli-availability'
 import { createChatTitler } from '../../main/text-generation/chat-titler'
 import { generateChatTitle } from '../../main/text-generation/text-generation-service'
@@ -570,16 +569,6 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
       .catch((error: unknown) => {
         console.warn('[studio-core] open turns could not be closed:', error instanceof Error ? error.message : error)
       })
-  // Each project's state lives in its store in the person's home, on the
-  // machine its chats run on (main/workspace-store.ts). An older build kept it
-  // in `<project>/.sprintengine/`: moved out the first time a folder reaches
-  // the store, and in the background, from the next turn of the loop, for
-  // every project the registry holds, so a chat's history is in place before
-  // anyone opens it.
-  startWorkspaceStoreMigration(
-    () => workspaceSyncService.getSnapshot().state.workspaces.map((workspace) => workspace.folderPath),
-    { log: (message) => console.info(`[workspace-store] ${message}`) },
-  )
   // What only the runtime's owner does with it: the idle threshold, hearing
   // when one of this process's chats lets go of its turn, and the flush and
   // shutdown at the end. Everything else goes through the backend.
