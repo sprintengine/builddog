@@ -5,7 +5,7 @@ import type { SshEnvironmentSummary } from '../../../../shared/ssh-environments'
 import { GhostButton, InlineNotice, Input, OutlineButton, Select, useConfirmDialog, WorkingMark } from '../ui'
 import { SettingsRow } from './SettingsAtoms'
 import { copy } from '../../../../shared/copy'
-import { forgetMachineChatViews } from '../../store/chatViewPlacement'
+import { beginMachineRemoval } from '../../store/chatViewPlacement'
 
 // Containers in Settings › Machines and New chat (docs/design/container-chats.md).
 // A container is a machine: its row is the machine list's, as an SSH
@@ -369,7 +369,8 @@ export async function deleteContainer(
   })
   if (!yes) return { deleted: false, message: null }
   // A container deleted is a machine removed: its chats' views and what this computer keeps of them go too.
-  const forgetViews = () => forgetMachineChatViews({ kind: 'ssh', machine: machine.id })
+  const removal = beginMachineRemoval({ kind: 'ssh', machine: machine.id })
+  const forgetViews = () => removal.removed()
   const forgotten = await api.sshEnvironmentForget(machine.id)
   if (forgotten.ok) {
     forgetViews()

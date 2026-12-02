@@ -11,7 +11,7 @@ import { FORGOTTEN_ENVIRONMENTS_KEY, forgottenEnvironments, markEnvironmentsForg
 
 // What this computer keeps of a machine's chats, and lets go of only when the
 // person removes the machine: an SSH machine forgotten, a container deleted,
-// a desktop unpaired (`forgetMachineChatViews`), and the views' forget as it
+// a desktop unpaired (`beginMachineRemoval`), and the views' forget as it
 // reaches each window. A machine missing from the environment list (a start
 // before every machine has answered, a distribution turned off, a store that
 // could not be read) keeps everything.

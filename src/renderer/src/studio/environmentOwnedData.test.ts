@@ -68,7 +68,9 @@ async function openWindow(shared: Shared) {
   owned.followForgottenEnvironments()
   return {
     page,
-    forgetMachineChatViews: placement.forgetMachineChatViews,
+    beginMachineRemoval: placement.beginMachineRemoval,
+    /** A removal begun, asked for and gone through, with nothing changing in between. */
+    forgetMachineChatViews: (route: EnvironmentRoute) => placement.beginMachineRemoval(route).removed(),
     knowEnvironments: chats.knowEnvironments,
     drafts: drafts.composerDraftStore(),
     views,
@@ -316,4 +318,17 @@ test('a save read before a removal is refused even once the machine is back', as
   assert.equal((await window.lists.load(BOX))?.listAskedAt, back, 'the fresh list stays')
   const kept = await window.snapshots.load({ environmentId: BOX, chatId: 'c1' }, 'agent')
   assert.equal(kept?.events[0]?.payload?.text, 'fresh', 'and so does the fresh snapshot')
+})
+
+test('forgetting a machine with no view open clears its data, though the list drops it before the forget answers', async () => {
+  const window = await openWindow(shared)
+  await keepAll(window, BOX)
+  await keepAll(window, DESK)
+  state.chatViews = []
+  const removal = window.beginMachineRemoval(boxRoute)
+  // The main process forgets it, and the window's list is read again before the answer lands.
+  state.environments = state.environments.filter((each) => each.environmentId !== BOX)
+  removal.removed()
+  await vi.waitFor(async () => assert.deepEqual(await heldOf(window, BOX), none))
+  assert.deepEqual(await heldOf(window, DESK), all)
 })

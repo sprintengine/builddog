@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useId, useState } from 'react'
 
-import { forgetMachineChatViews } from '../../store/chatViewPlacement'
+import { beginMachineRemoval } from '../../store/chatViewPlacement'
 import type {
   SshEnvironmentSettings,
   SshEnvironmentSummary,
@@ -254,7 +254,8 @@ export function SshMachineDetail({
             }).then(async (yes) => {
               if (!yes) return
               // A machine forgotten takes its chats' views from the windows.
-              const forgetViews = () => forgetMachineChatViews({ kind: 'ssh', machine: machine.id })
+              const removal = beginMachineRemoval({ kind: 'ssh', machine: machine.id })
+              const forgetViews = () => removal.removed()
               const forgotten = await api.sshEnvironmentForget(machine.id)
               if (forgotten.ok || !forgotten.containers?.length) {
                 if (forgotten.ok) forgetViews()

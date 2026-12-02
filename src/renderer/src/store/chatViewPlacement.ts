@@ -74,17 +74,24 @@ export function followChatViewPlacement(): () => void {
 }
 
 /**
- * A machine the person put away (Settings: an SSH machine forgotten, a
- * container deleted, a paired desktop revoked): everything this computer keeps
- * of its chats goes (`environmentOwnedData.ts`), and every view of them goes
- * from the windows (`chat_view.forget`). Only these gestures forget; a route
- * that drops off the environment list keeps its views and their memory, and
- * so does a WSL distribution turned off.
+ * A machine the person puts away (Settings: an SSH machine forgotten, a
+ * container deleted, a paired desktop revoked). Begun before the removal is
+ * asked for: the environments its chats are in are named now, while the
+ * window's list still holds it, since the list may have dropped it by the time
+ * the removal answers. `removed()`, once the removal went, lets go of
+ * everything this computer keeps of those chats (`environmentOwnedData.ts`)
+ * and of every view of them in the windows (`chat_view.forget`). Only these
+ * gestures forget; a route that drops off the environment list keeps its views
+ * and their memory, and so does a WSL distribution turned off.
  */
-export function forgetMachineChatViews(route: EnvironmentRoute): void {
+export function beginMachineRemoval(route: EnvironmentRoute): { removed(): void } {
   const formatted = formatEnvironmentRoute(route)
-  forgetEnvironmentOwnedData(
-    environmentsRemovedWith(formatted, useWorkspaceStore.getState().chatViews, currentEnvironments()),
-  )
-  void workspaceSyncClient.dispatchForgetChatViews(formatted).catch(() => undefined)
+  const named = () => environmentsRemovedWith(formatted, useWorkspaceStore.getState().chatViews, currentEnvironments())
+  const before = named()
+  return {
+    removed: () => {
+      forgetEnvironmentOwnedData(new Set([...before, ...named()]))
+      void workspaceSyncClient.dispatchForgetChatViews(formatted).catch(() => undefined)
+    },
+  }
 }
