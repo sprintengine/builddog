@@ -102,7 +102,7 @@ export type ConversationPeekAgent = {
   /**
    * The pull requests this conversation has opened, newest first — main's own
    * union of the ones on its branch and the ones it opened itself in any
-   * repository (epic `pull-request-marks`, decision 10). Empty draws nothing.
+   * repository. Empty draws nothing.
    *
    * An OUTCOME of the conversation rather than a place: the branch line says
    * where the work is being done, this says where it went, and only this card

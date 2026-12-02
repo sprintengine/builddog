@@ -15,7 +15,7 @@
 //       status glyph + title + state line per row, ↑/↓ + j/k keyboard navigation,
 //       the "New …" affordance at the top, an optional leading project lens, and
 //       an optional search + filter row (the Backlog toolbar idiom). The rail's
-//       CONTENT is the surface's; since item 1993 its COLUMN is the app
+//       CONTENT is the surface's; since the context-rail swap its COLUMN is the app
 //       sidebar's, which the surface's rail replaces while the door is open.
 //   • SurfaceRailHeader — that rail's pinned head on its own, for the door whose
 //       rows are too rich to be SurfaceRailRows (Backlog) but whose head is the

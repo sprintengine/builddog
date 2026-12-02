@@ -1,7 +1,7 @@
 // Part of the IPC contract: Git status, history, worktrees and the GitHub surfaces.
 // ../electron-api.ts re-exports everything here.
 
-// Per-hunk staging (git-commit-window T7). The shapes live beside the parser
+// Per-hunk staging. The shapes live beside the parser
 // that produces them; they are re-exported here because they are part of this
 // IPC contract like everything else in this file.
 export type {
@@ -59,7 +59,7 @@ export type {
   GitConflictFileContent,
 } from '../../../packages/studio-protocol/src/public'
 
-// Changelists (git-commit-window T6): the app's own named sets of paths, one
+// Changelists: the app's own named sets of paths, one
 // file per repository under the user-data dir. Re-exported here because they
 // cross this boundary, like the hunk shapes above.
 export type { Changelist } from '../git/changelists'

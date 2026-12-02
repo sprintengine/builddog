@@ -463,8 +463,8 @@ export function registerAppLifecycle({
         await updateService.checkForUpdates(false)
       },
       // Three riders on one hour. The plugin-source update check rides the feed
-      // leg for the cadence it wants and one fewer timer
-      // (backlog/2026-09-05-plugin-sources.md), and the card feed rides it for
+      // leg for the cadence it wants and one fewer timer,
+      // and the card feed rides it for
       // the same reason — this is the ONLY thing in the app that ever fetches
       // the card feed, and without it a shipped machine serves the bundled seed
       // until the next release, which is the whole point of hosting the file.

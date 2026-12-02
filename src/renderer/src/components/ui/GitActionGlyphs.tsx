@@ -286,7 +286,7 @@ export function WriteCommitMessageGlyph({ className = 'icon-sm' }: GlyphProps): 
   )
 }
 
-// --- Changelists and patches (git-commit-window T6) ---------------------------
+// --- Changelists and patches ---------------------------
 // Four more concepts, and each is here for the same reason the eleven above
 // are: the nearest lookalike in the product answers a different question.
 //

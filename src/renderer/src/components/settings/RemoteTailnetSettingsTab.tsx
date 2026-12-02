@@ -94,7 +94,7 @@ export function RemoteTailnetSettingsTab() {
     })
   }, [refresh])
 
-  // Live updates (remote-sessions-ux): every pushed payload carries fresh
+  // Live updates: every pushed payload carries fresh
   // status, so a pair request arriving — or being answered from any other
   // surface — lands here without a refetch.
   useEffect(() => {

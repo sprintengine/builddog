@@ -206,7 +206,7 @@ export type TailnetMeshServiceOptions = {
    */
   resolvePeerIdentity?: (address: string) => Promise<TailnetPeerIdentity | null>
   /**
-   * Whole-app mesh lifecycle for the live-state push (remote-sessions-ux):
+   * Whole-app mesh lifecycle for the live-state push:
    * a machine paired or forgotten, answering or not, a request's wait moving
    * on. These are the facts chrome in every window may show. Payloads never
    * carry a credential — connections cross this boundary as the store's

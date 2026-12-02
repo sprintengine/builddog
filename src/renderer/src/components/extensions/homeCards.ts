@@ -10,7 +10,7 @@
 // invention.
 //
 //   A card whose artwork this build does not have is not rendered (owner
-//   ruling, 2026-09-06). That is `renderableCards` from item 2467, composed in
+//   ruling, 2026-09-06). That is `renderableCards`, composed in
 //   here rather than restated, so the page cannot forget to ask. An old build
 //   meeting a card from a newer feed simply does not show it, and does not say
 //   so — the page never reports on its own network (epic ruling R6).
@@ -65,7 +65,7 @@ export function cardStampLabel(kind: HostedCardKind): string {
  * different offers wore one label.
  *
  * The button matters more here than on an ordinary surface, because the card is
- * an advert (R2): a claim in one line, no step list, and deliberately no summary
+ * an advert: a claim in one line, no step list, and deliberately no summary
  * of the actions. So the button is the ENTIRE disclosure. "Go" on a card about to
  * clone a repository, install a plugin and start an agent says nothing; "Install"
  * says most of it in one word without becoming the recipe R2 forbids.

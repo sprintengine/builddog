@@ -251,8 +251,7 @@ export const COMMAND_REGISTRY = [
     scopes: ['global'],
     handlerPath: { kind: 'workspace-manager', handler: 'openNewChatPanel(undefined, null, { kind: "general" })' },
   }),
-  // The chat composer's model picker (remote-sessions-ux / selector-menus-
-  // premium). Works from inside the
+  // The chat composer's model picker. Works from inside the
   // composer's textarea — that is where a person is when they want to change
   // model — so it is allowed in editable targets. The chat view listens for
   // the panel event of the same id, which both the shell's runCommand (the
@@ -725,7 +724,7 @@ export const COMMAND_REGISTRY = [
     handlerPath: { kind: 'panel-event', eventId: 'git.commit' },
   }),
   // The Commit window's row actions, reachable from the keyboard with the menu
-  // closed (git-commit-window T6). They act on the changes list's SELECTION, so
+  // closed. They act on the changes list's SELECTION, so
   // they are gated on the Git panel exactly as the three above are, and the
   // panel itself refuses them while one of its dialogs is open.
   //

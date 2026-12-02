@@ -1,8 +1,7 @@
 // What `Go` does. One press on a card on the Extensions home runs the card's
-// ordered actions and the person lands in a chat that is already working
-// (backlog/2026-09-06-go-runs-a-cards-actions.md, item 2469).
+// ordered actions and the person lands in a chat that is already working.
 //
-// **Go goes** (owner ruling R4, 2026-09-06). There is no consent screen here,
+// **Go goes**. There is no consent screen here,
 // no plan, no progress modal and no "are you sure": the card said what it was,
 // the person pressed the button that said Go, and `open.chat` carries `send`
 // because an unstated send would leave the reader guessing. So this module is
@@ -83,8 +82,8 @@
 // last action or the card is refused outright: a chat attached to a server that
 // failed to install is worse than no chat.
 //
-// **The chosen model row passes straight through** (owner ruling R4b,
-// 2026-09-06, item 2473). Since Go opens the model picker and choosing a row is
+// **The chosen model row passes straight through**.
+// Since Go opens the model picker and choosing a row is
 // what starts the run, the request carries that row's model, reasoning effort
 // and permission preset. This file reads none of them — they mean something to
 // a launcher and nothing to an installer — and hands all three back on the chat
@@ -298,8 +297,7 @@ export async function runCard(input: CardRunInput, deps: CardRunDeps): Promise<C
     // somebody's behalf from a hosted feed is exactly the thing that gate is
     // there to stop. So Go says which CLI is missing and where to get it.
     //
-    // And where it names is **Settings → Agents** (decided 2026-09-06,
-    // backlog/2026-09-06-the-seams-that-lead-nowhere.md §3). The
+    // And where it names is **Settings → Agents** (decided 2026-09-06). The
     // single-destination rule is that every "there is no agent CLI here" state
     // ends in one place, and `cliInstallRoute.tsx` is that place — the empty
     // launcher, the agent pickers, and the CLI install row in the card's own Go
@@ -463,7 +461,7 @@ export async function runCard(input: CardRunInput, deps: CardRunDeps): Promise<C
       // were installed into; null when the card required none and the row the
       // person picked in the picker stands.
       cli: requiredCli,
-      // The rest of that row, handed straight back (item 2473). This file does
+      // The rest of that row, handed straight back. This file does
       // not read them and must not: a model id, an effort level and a
       // permission preset mean something to a launcher and nothing to an
       // installer, and the executor's whole job is the installs. They travel

@@ -4,7 +4,7 @@ import { create } from 'zustand'
 import type { Tone } from '../components/ui/tokens'
 
 // The transient-report store behind the app's ONE toast region
-// (design-system/components/toast — MC: remote-sessions-ux / toast-host-region).
+// (design-system/components/toast).
 //
 // Deliberately not persisted and deliberately tiny: a toast is the answer to
 // "did it work?" in one line, and whatever it announces must also be readable

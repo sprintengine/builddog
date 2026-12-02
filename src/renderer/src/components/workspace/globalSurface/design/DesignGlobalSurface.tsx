@@ -36,7 +36,7 @@ import { agentSkillsApi } from '../../../../studio/agentSkills'
 import { filesApi } from '../../../../studio/files'
 import { copy as appCopy } from '../../../../../../shared/copy'
 
-// The Design door (epic `design-door`, item 2002): design is a first-class
+// The Design door: design is a first-class
 // surface beside Extensions, Backlog and Automations. The
 // product model is bring, render, point at — a user builds a design system
 // wherever they like, keeps it in a Git repo, and points this door at the folder
@@ -130,7 +130,7 @@ export default function DesignGlobalSurface(): JSX.Element {
     [workspaces],
   )
 
-  // The persisted registry (item 2004): every folder the user has pointed at,
+  // The persisted registry: every folder the user has pointed at,
   // with the source state the main process probed for it. Ids are stable across
   // sessions, so a selection survives a reload.
   const [registered, setRegistered] = useState<DesignSystemLibraryEntry[]>([])
@@ -393,8 +393,9 @@ export default function DesignGlobalSurface(): JSX.Element {
     setCanvasPages({})
   }, [])
 
-  // Point at a folder: the one create path that works today. Item 2005 builds
-  // the full screen behind this affordance; item 2004 makes the result persist.
+  // Point at a folder: the one create path that works today. The create screen
+  // is the full screen behind this affordance, and the registry makes the result
+  // persist.
   const pointAtFolder = useCallback(async () => {
     setPointError(null)
     const picked = await window.api.openDir()

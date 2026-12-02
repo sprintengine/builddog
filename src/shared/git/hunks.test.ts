@@ -12,7 +12,7 @@ import {
 import { test } from 'vitest'
 
 test('hunks', async () => {
-  // Reading `git diff -U0` (git-commit-window T7). The fixtures are real git
+  // Reading `git diff -U0`. The fixtures are real git
   // output, copied byte for byte from a scratch repository — including the two
   // shapes that are easiest to invent wrongly from memory: a deletion's
   // `+N,0` range, whose N is the line BEFORE the gap, and the `\ No newline at

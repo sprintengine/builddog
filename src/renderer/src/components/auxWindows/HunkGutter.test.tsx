@@ -6,7 +6,7 @@ import type { GlyphMarginWidget } from './HunkGutter'
 import { test } from 'vitest'
 
 test('HunkGutter', async () => {
-  // The gutter's Monaco wiring (git-commit-window T7), driven against a fake
+  // The gutter's Monaco wiring, driven against a fake
   // glyph-margin host so the assertions are about THIS file rather than about
   // Monaco. Four things it is easy to get wrong, and each of them is a bug a
   // person would meet:

@@ -21,8 +21,8 @@ export type FolderGroup = {
   fullPath: string | null
   missing: boolean
   workspaces: Workspace[]
-  // A header for chats born on a paired machine (remote-sessions-ux /
-  // new-chat-on-a-remote-machine): the machine plus the remote workspace's
+  // A header for chats born on a paired machine:
+  // the machine plus the remote workspace's
   // root. Epic decision 6 puts project identity on the folder header, and a
   // remote row's project is on another machine — so the header names the
   // folder there, rather than filing the row under "No folder". Null for every
@@ -33,7 +33,7 @@ export type FolderGroup = {
     workspaceRoot: string | null
     /**
      * Which repository the machine said the folder is. It is what this group's
-     * hue is keyed on — a project is a repository (decision 3), so the same
+     * hue is keyed on — a project is a repository, so the same
      * repository wears one colour wherever it runs. Null when the machine could
      * not say, and then the group has no key and no hue: a path on another
      * disk must never key a colour, or one project ends up in two.

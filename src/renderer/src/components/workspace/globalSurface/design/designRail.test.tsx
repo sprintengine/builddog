@@ -17,7 +17,7 @@ import {
 import { test } from 'vitest'
 
 test('designRail', async () => {
-  // The Design door's rail (item 2002). Two halves: the pure grouping/search model,
+  // The Design door's rail. Two halves: the pure grouping/search model,
   // and the markup contracts the shared door anatomy fixes — the house New
   // affordance, one divider, sentence-case headings that DROP to a single group,
   // and an identity chip that is a rounded square rather than the status circle.

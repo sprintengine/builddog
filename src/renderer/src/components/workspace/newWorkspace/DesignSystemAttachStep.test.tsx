@@ -61,14 +61,14 @@ test('DesignSystemAttachStep', async () => {
   assert.equal(countTrustCopy(initialHtml), 1, 'browse row carries the trust-transfer copy once')
   assert.equal(countTrustCopy(folderHtml), 1, 'folder-selected state carries the trust-transfer copy once')
 
-  // Stale-selection clearing (T15): a selection made before the conflict
+  // Stale-selection clearing: a selection made before the conflict
   // pre-check trips would ride into a folder attach refuses, with the picker
   // withheld and no way to unselect. The decision lives in
   // clearStaleAttachSelection, wired from the pre-check effect.
   {
     const calls: Array<unknown> = []
     const onSelect = (source: unknown) => calls.push(source)
-    // A library selection is a REGISTRATION ID now (item 2004): the library is a
+    // A library selection is a REGISTRATION ID now: the library is a
     // registry of paths, and two cloned repos can hold the same name@version.
     const selection: DesignSystemAttachSource = { kind: 'library', id: 'f6a9ae4a' }
 

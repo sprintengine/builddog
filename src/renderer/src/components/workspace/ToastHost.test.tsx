@@ -11,8 +11,7 @@ import { useToastStore } from '../../store/toastStore'
 import { test } from 'vitest'
 
 test('ToastHost', async () => {
-  // The toast host's event bridges (remote-sessions-ux / toast-host-region +
-  // incoming-pair-request-prompt), mounted for real: the pair-request toast is
+  // The toast host's event bridges, mounted for real: the pair-request toast is
   // ANSWERED where it arrives (owner ruling 2026-09-05) — a code field and two
   // answers, never the code itself, no pointer to another surface — and is
   // RETRACTED when the request resolves from anywhere, while one the person

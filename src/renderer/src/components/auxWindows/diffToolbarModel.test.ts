@@ -19,8 +19,8 @@ import type { BranchDiffItem } from './branchSteps'
 import { test } from 'vitest'
 
 test('diffToolbarModel', async () => {
-  // The diff window's toolbar, header strip and include box (git-commit-window
-  // T4). Every rule here is one an adversarial reading of the item asked about:
+  // The diff window's toolbar, header strip and include box.
+  // Every rule here is one an adversarial reading of the item asked about:
   // a toggle that remounts Monaco, a counter that claims a number it does not
   // have, a strip that names HEAD beside a file HEAD has never seen, and a box
   // whose second click undoes the first.

@@ -23,7 +23,7 @@ import {
 import { PreviewFrame } from './PreviewFrame'
 import { copy } from '../../../../../../shared/copy'
 
-// The Design door's canvas (item 2003) — the heart of the epic. Owner
+// The Design door's canvas — the heart of the epic. Owner
 // (2026-07-29): "I want to see my design system. I want to see what everything
 // looks like. I want to see what a list row looks like."
 //
@@ -172,8 +172,8 @@ export function DesignCanvas({
 /**
  * The tabs this bundle has something to put in, in the fixed order.
  *
- * Sections come from the manifest, not from us (the rule this canvas has carried
- * since item 2003): a tab for a group the manifest declares empty would be the
+ * Sections come from the manifest, not from us (the rule this canvas has always
+ * carried): a tab for a group the manifest declares empty would be the
  * door claiming a system has patterns when it has none. The three token tabs ask
  * the same question of the token document — a bundle with no space scale gets no
  * Spacing tab rather than an empty one.

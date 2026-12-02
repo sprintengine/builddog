@@ -1,6 +1,6 @@
 // The provenance mapping: a source's declared server becomes a settings entry
 // that says which source it came from, so Sync can refresh it and can leave
-// everything else alone (backlog/2026-09-06-mcp-installs-carry-source-provenance.md).
+// everything else alone.
 
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'

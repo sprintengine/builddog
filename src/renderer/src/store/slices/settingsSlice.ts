@@ -207,8 +207,7 @@ export function normalizeMcpServer(value: unknown): McpServerConfig | null {
   // Provenance survives the round trip through the store, or Sync loses track
   // of every server a source installed the moment the app restarts. A 'source'
   // server without a usable reference is a hand-maintained one — 'custom' —
-  // which is also what keeps a sync off entries it never wrote
-  // (backlog/2026-09-06-mcp-installs-carry-source-provenance.md).
+  // which is also what keeps a sync off entries it never wrote.
   const sourceRef = normalizeMcpSourceRef(candidate.sourceRef)
   const source =
     candidate.source === 'source' && sourceRef
@@ -860,13 +859,13 @@ export function normalizeAppSettings(settings: Partial<AppSettings> | undefined,
 // only thing that moves this value — docking one file back, or dragging one
 // tab out, moves that file and leaves the preference alone.
 export const DEFAULT_OPEN_FILES_IN_EXTERNAL_WINDOW = true
-// Where a Git diff opens (git-commit-window T3). A separate OS window is
+// Where a Git diff opens. A separate OS window is
 // the default; the
 // pane's Diff tab is the in-app home the person can flip back to. Sticky, like
 // the file preference above: the band's two buttons are what write it.
 export const DEFAULT_DIFF_OPENS_IN_WINDOW = true
 /**
- * How a diff is drawn (git-commit-window T4): two panes or one. The
+ * How a diff is drawn: two panes or one. The
  * default is side by side; the diff window's icon-only toggle is
  * the only thing that writes it, and it is app-wide rather than per window
  * because it is how this person reads a diff, not a property of one file.
@@ -1041,8 +1040,7 @@ export interface SettingsSliceActions {
    * `upsertMcpServer` in exactly one way: it leaves `syncEnabled` as it is.
    * Adding a server is a person saying "wire this up"; refreshing one they
    * already have is not, and turning their MCP config sync back on because
-   * they pressed Sync on a source would undo a setting they chose
-   * (backlog/2026-09-06-mcp-installs-carry-source-provenance.md).
+   * they pressed Sync on a source would undo a setting they chose.
    */
   refreshMcpServersFromSource: (servers: McpServerConfig[]) => void
   removeMcpServer: (serverId: string) => void
@@ -1318,7 +1316,7 @@ export function createSettingsSlice(set: SettingsSliceSet): SettingsSlice {
 
     openSettingsOverlay: (opts) => {
       // The MCPs / Skill packs / Extensions settings tabs folded into the
-      // connectors surface (T3), which is the Extensions door now.
+      // connectors surface, which is the Extensions door now.
       // Deep-links that once opened one of those tabs land on the door, so no
       // caller has to know either move happened; the old skill-packs tab lands
       // on Skills, which is what it was asking for. The latch

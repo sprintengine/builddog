@@ -79,8 +79,8 @@ test('conversationSeam', async () => {
   /**
    * A stateful adapter that hands back its continuation sink, so the suite can
    * open a continuation turn the way a background subagent completing does — the
-   * shape item 1798 is about. `setPermissionPreset` accepts but reports that a
-   * turn already streaming keeps the old preset, which is the 1808 notice path.
+   * shape this suite is about. `setPermissionPreset` accepts but reports that a
+   * turn already streaming keeps the old preset, which is the notice path.
    */
   function createSinkAdapter(capture: {
     base: MockAdapterSessionInput | null

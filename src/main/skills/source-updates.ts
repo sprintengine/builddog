@@ -1,5 +1,4 @@
-// Update detection for repository sources (backlog/2026-09-05-plugin-sources.md,
-// "Update notifications").
+// Update detection for repository sources: the update notifications.
 //
 // One request per source per check: `GET /repos/{owner}/{repo}/commits/{ref}`
 // resolves the head, and a head that differs from the commit the source was

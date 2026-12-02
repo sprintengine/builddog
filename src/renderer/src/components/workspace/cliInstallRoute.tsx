@@ -11,8 +11,7 @@ import { copy } from '../../../../shared/copy'
 // the first-run card all end up in the same place, so a user who lands on any
 // of them installs from the same list.
 //
-// The Extensions door grew a CLI view for a while (decided 2026-09-06,
-// backlog/2026-09-06-the-seams-that-lead-nowhere.md §3), and the card path was
+// The Extensions door grew a CLI view for a while (decided 2026-09-06), and the card path was
 // moved onto this destination rather than onto that view: two doors from one
 // surface is exactly what the single-destination rule was written to stop.
 // The view itself is gone since 2026-09-25 (owner ruling) — Settings ▸ Agents is

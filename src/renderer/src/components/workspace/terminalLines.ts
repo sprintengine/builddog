@@ -46,7 +46,7 @@ export const MAX_TERMINAL_LINES = 4
  *   fast-forward moves the merge base and the span empties by itself; a SQUASH
  *   merge does not, and a branch whose work has landed must not keep reading
  *   +2000. Merged is only ever GitHub's word through the pull request record
- *   (epic `pull-request-marks`, decision 8c) — never inferred from ancestry.
+ *  — never inferred from ancestry.
  *
  * There is deliberately no per-agent scope here any more. The 2026-09-09
  * ruling "no git for a session that has a ledger" is REVERSED: the hook
@@ -310,13 +310,12 @@ export type TerminalLine = {
   activeSubagents: number
   /**
    * The pull requests this conversation has, newest first — the union main
-   * already resolves (`TerminalSessionSnapshot.pullRequests`, epic
-   * `pull-request-marks` decision 10): the ones on its observed repo and branch
+   * already resolves (`TerminalSessionSnapshot.pullRequests`): the ones on its observed repo and branch
    * plus the ones it opened itself in any repository.
    *
    * Empty is the normal answer and the only one that means "draw nothing": a
    * lookup that could not be made, a plain shell, a branch GitHub says has no
-   * pull request. There is no "unknown" mark (decision 3), so the list being
+   * pull request. There is no "unknown" mark, so the list being
    * empty and the list being unknowable are one case here on purpose.
    */
   pullRequests: BranchPullRequest[]

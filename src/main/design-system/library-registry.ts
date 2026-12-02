@@ -202,7 +202,7 @@ function toEntry(registration: DesignSystemRegistration, probed: ProbeResult): D
  * Adopt release-era copies as registered paths, once.
  *
  * A user's machine may hold `<root>/<name>/<version>/` copies written before the
- * release pipeline was deleted (item 2001). Leaving them unregistered would make
+ * release pipeline was deleted. Leaving them unregistered would make
  * their systems silently vanish from the app; deleting them is never an option.
  * So they are registered IN PLACE, pointing at themselves, and the adoption is
  * recorded so a deliberate Forget sticks.

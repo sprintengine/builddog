@@ -17,7 +17,7 @@
 // Nightly chip beside it moved to the foot of the app rail as the icon's "se"
 // (brand/RailBrandMark), so the row is only the window's own controls.
 //
-// This row is chrome, not rail content (item 1991): WorkspaceSidebar mounts it
+// This row is chrome, not rail content: WorkspaceSidebar mounts it
 // above both the workspaces rail and a door's context rail, and outside the
 // tree's scroll container — so a drill-in that swaps the rail underneath leaves
 // the row untouched, and the row never scrolls away. Collapsed, the whole

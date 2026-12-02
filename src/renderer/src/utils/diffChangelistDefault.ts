@@ -1,4 +1,4 @@
-// Which changelist a Diff opens on when nobody said (agent changelists, Wave 4).
+// Which changelist a Diff opens on when nobody said.
 //
 // The rule is one sentence: the workspace's last-active agent, if that agent
 // still has a changelist in this repository. Everything else about it is the

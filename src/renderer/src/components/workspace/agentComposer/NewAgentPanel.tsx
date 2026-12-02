@@ -312,7 +312,7 @@ export type NewAgentPanelProps = {
    */
   showCloseButton?: boolean
   /**
-   * Door-only (remote-sessions-ux / new-chat-on-a-remote-machine): start a
+   * Door-only: start a
    * chat agent on a paired machine instead of this one. Present = the panel
    * offers the machine dropdown (This device first, paired machines after —
    * one dropdown, no separate Local/Remote switch; owner ruling 2026-09-03) and
@@ -661,7 +661,7 @@ export default function NewAgentPanel({
         : null,
     // The engine a parked draft was made on, when whoever made it stored none —
     // a card's `Go` picker, which must not move this door's remembered engine
-    // on its way past (item 2473). The panel opens standing on that row and
+    // on its way past. The panel opens standing on that row and
     // launches it; the first row picked here retires it.
     initialEngine: editing
       ? { cli: editing.cli, model: editing.cliModel, reasoning: null }

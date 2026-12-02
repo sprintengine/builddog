@@ -51,8 +51,8 @@ export function resolveEdgeHunkIndex(edge: 'first' | 'last', hunkCount: number):
 }
 
 /**
- * A WHOLE-FILE move — the toolbar's `‹ 2/27 files ›` stepper and ⌘↑ / ⌘↓
- * (git-commit-window T4), as opposed to the hunk stepping above.
+ * A WHOLE-FILE move — the toolbar's `‹ 2/27 files ›` stepper and ⌘↑ / ⌘↓,
+ * as opposed to the hunk stepping above.
  *
  * Three things it deliberately does not do:
  *

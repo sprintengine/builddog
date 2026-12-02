@@ -333,8 +333,8 @@ test('workspacePaneSlice', async () => {
     assert.equal(pane().tabs[0].faviconUrl, undefined, 'a non-data favicon is refused')
   })
 
-  // The Diff tab carries the repository the row came from (git-commit-window
-  // T3). A Git panel showing a worktree scope is not showing the workspace's own
+  // The Diff tab carries the repository the row came from.
+  // A Git panel showing a worktree scope is not showing the workspace's own
   // checkout, and the pane used to re-derive a root from the workspace — so the
   // tab opened on a different repository than the row that asked for it.
   run('a Diff tab remembers the repository it was opened for', () => {

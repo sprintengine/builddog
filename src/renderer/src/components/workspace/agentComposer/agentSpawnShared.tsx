@@ -236,8 +236,7 @@ export function menuRadioRowKeyDown(
 // The permission choice as the menu spec's STACKED items — glyph on the first
 // line, `body` name, one-line `meta` summary — shared by the chat composer's
 // pill and the launch panel's pill so one choice never renders two ways
-// (remote-sessions-ux / selector-menus-premium; the chip row above stays the
-// compact in-line form for footers). Selection is `bg.selected` + a check,
+// (the chip row above stays the compact in-line form for footers). Selection is `bg.selected` + a check,
 // distinct from hover; Bypass keeps warn INK, never a fill.
 //
 // Roving tabIndex: the checked row is the tab stop, arrows move (the contract

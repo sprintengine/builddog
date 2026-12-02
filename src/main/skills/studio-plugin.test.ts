@@ -96,15 +96,14 @@ test('studio-plugin', async () => {
     }
     assert.equal(marketplace.name, STUDIO_PLUGIN_ID)
     // That it LISTS us, at the directory we install from — not that it lists only
-    // us. This marketplace is where every MCP server we ship becomes a plugin
-    // (backlog/epics/plugins-from-the-official-marketplace.md), so an assertion
+    // us. This marketplace is where every MCP server we ship becomes a plugin,
+    // so an assertion
     // on the whole list would fail the moment the second one arrives.
     const listed = marketplace.plugins.find((entry) => entry.name === STUDIO_PLUGIN_ID)
     assert.notEqual(listed, undefined, 'the marketplace must list the plugin this installer installs')
     assert.equal(listed?.source, `./${STUDIO_PLUGIN_ID}`, 'and point at the directory it is installed from')
     // FIRST, not merely present: the catalogues draw the marketplace in listing
-    // order, and our own plugin is the row the ruling puts at the top
-    // (backlog/2026-09-06-studio-releases-is-a-claude-marketplace.md).
+    // order, and our own plugin is the row the ruling puts at the top.
     assert.equal(marketplace.plugins[0]?.name, STUDIO_PLUGIN_ID, 'ours leads the listing')
     // Every in-tree entry has to be a directory that is actually here. The
     // bundled tree is the seed the catalogues list offline, and a listing whose

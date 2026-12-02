@@ -7,8 +7,7 @@ import type { DiffFileItem } from './diffFileList'
 import { test } from 'vitest'
 
 test('DiffViewerRemount', async () => {
-  // "Toggling the view does not remount Monaco" (git-commit-window T4,
-  // acceptance 2), asserted where React actually decides it.
+  // "Toggling the view does not remount Monaco", asserted where React actually decides it.
   //
   // React remounts a child when the ELEMENT's `type` or `key` changes, and for
   // nothing else — new props on the same type are an update. `DiffBody` holds no

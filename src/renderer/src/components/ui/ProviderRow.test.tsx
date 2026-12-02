@@ -6,7 +6,7 @@ import { JSDOM } from 'jsdom'
 import { test } from 'vitest'
 
 test('ProviderRow', async () => {
-  // ProviderRow (item 1994) is an anatomy contract, so this suite drives the real
+  // ProviderRow is an anatomy contract, so this suite drives the real
   // component in a real DOM: the two axes staying independent, the disclosure
   // keeping its position, and the state never resting on colour are all behaviour
   // a markup snapshot cannot check. The source-contract assertions at the end

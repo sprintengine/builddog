@@ -17,7 +17,7 @@ import { retryEnvironment } from '../../../hooks/useEnvironments'
 import { tailnetApi } from '../../../studio/tailnet'
 import { copy } from '../../../../../shared/copy'
 
-// The Remote glyph's surface (remote-sessions-ux / remote-glyph-topbar):
+// The Remote glyph's surface:
 // ONE list of the other machines — the devices holding a socket here and the
 // machines this Studio drives, each a name, a state, and the one action it
 // earns. `popupRole="dialog"`, like the notifications popover — the rows

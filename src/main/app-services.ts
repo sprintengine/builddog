@@ -1366,8 +1366,7 @@ export function createAppServices(
   // a workspace becomes real to main: the roots the registry already holds when
   // this process starts, and every accepted registry event after that. Not at
   // agent spawn like the hook and the MCP config — an agent that reaches its
-  // first prompt without the skills has already lost the session they were for
-  // (backlog/2026-09-06-sprintengine-studio-ships-as-a-plugin.md).
+  // first prompt without the skills has already lost the session they were for.
   workspaceSyncService.subscribeEvents(() => {
     void studioPluginService.ensureInstalledForRoots(
       uniqueResolvedRoots(listKnownWorkspaceRoots(workspaceSyncService.getSnapshot())),

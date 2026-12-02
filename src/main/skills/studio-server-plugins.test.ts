@@ -1,5 +1,4 @@
-// The MCP servers we ship as plugins, held to the three rules the item states
-// (backlog/2026-09-06-shipped-mcp-servers-are-plugins.md).
+// The MCP servers we ship as plugins, held to the three rules the item states.
 //
 //   1. Nothing we list lacks a skill. "A bad manual is worse than none" is the
 //      reason a server waits for its skill rather than shipping without one,

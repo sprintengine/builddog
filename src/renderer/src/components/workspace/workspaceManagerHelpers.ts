@@ -24,7 +24,7 @@ type SessionStatus = 'needs-input' | 'working' | 'idle' | 'failed'
 // Honest per-session status for the session manager, from the session's
 // lifecycle/hook phase (`session.agentState` — every agent carries one from
 // birth; output-timing status inference was deleted, decision of record
-// 2026-08-31). See backlog/2026-06-10-truthful-agent-activity.md.
+// 2026-08-31).
 export type SessionStatusInfo = {
   status: SessionStatus
   // Provenance of the signal: 'hook' when an authoritative lifecycle-hook frame

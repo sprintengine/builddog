@@ -1,4 +1,4 @@
-// Per-hunk staging — git-commit-window T7, "include a hunk".
+// Per-hunk staging: "include a hunk".
 //
 // The one rule this module exists to enforce: **the patch is produced here**.
 // The renderer names a hunk (a position hint and a fingerprint of its body);

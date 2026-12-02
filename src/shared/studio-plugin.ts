@@ -7,8 +7,7 @@
 // The row has no Install and no Remove. This plugin is not something a person
 // chose and can therefore un-choose: the app writes it into every workspace it
 // opens and writes it back when someone deletes it, so an Install button would
-// do nothing and a Remove button would lie
-// (backlog/2026-09-06-sprintengine-studio-ships-as-a-plugin.md).
+// do nothing and a Remove button would lie.
 
 import type { StudioPluginStatus } from './electron-api'
 

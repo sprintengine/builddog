@@ -16,7 +16,7 @@ import {
 import { agentSkillsApi } from '../../studio/agentSkills'
 import { copy } from '../../../../shared/copy'
 
-// The Settings design-system section (item 1950): the after-creation half of
+// The Settings design-system section: the after-creation half of
 // what newWorkspace/DesignSystemAttachStep starts. State derives from disk —
 // design-system/ existing IS the configuration the launch prompt reads — so
 // this surface stores nothing and re-reads after every mutation. Attach and

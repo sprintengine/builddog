@@ -7,9 +7,8 @@
 // which is why nothing here computes a diff and nothing above it renders one.
 //
 // The re-copy is deliberately blind *within* a source: a skill edited in place
-// is overwritten. That trade is recorded in
-// backlog/2026-07-28-skill-source-sync.md, with the cheap fix (compare each
-// file's blob SHA before writing) named there for the day it bites. It does not
+// is overwritten. That trade is deliberate; the cheap fix (compare each
+// file's blob SHA before writing) is there for the day it bites. It does not
 // extend across sources — what a sync may overwrite is what that same source
 // installed, proven by the provenance marker install writes.
 //
@@ -138,8 +137,7 @@ export async function refreshInstalledSkills(options: {
 // ── MCP servers ─────────────────────────────────────────────────────────────
 
 /**
- * What a sync means for the MCP servers a source installed
- * (backlog/2026-09-05-plugin-sources.md, "Sync and updates").
+ * What a sync means for the MCP servers a source installed.
  *
  * `updated` is every entry the caller should write back — MCP settings live in
  * the renderer's store, so this rule is pure and the surface applies it, the
@@ -202,8 +200,7 @@ export function refreshSourceMcpServers(input: {
     // A server whose command runs out of the plugin's own directory is
     // re-resolved against the directory the install recorded on the entry.
     // Without this, a sync would write `${CLAUDE_PLUGIN_ROOT}` back over a
-    // working absolute path and break the server it was refreshing
-    // (backlog/2026-09-06-a-plugins-own-files-must-land-before-its-server-can-start.md).
+    // working absolute path and break the server it was refreshing.
     // The root is the entry's, not looked up: MCP settings are app-level and a
     // sync runs with no workspace open.
     const pluginRoot = server.sourceRef?.pluginRoot ?? ''

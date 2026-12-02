@@ -89,8 +89,8 @@ test('NewAgentPanel', async () => {
   const previewCalls: Array<Record<string, unknown>> = []
   const PREVIEW_DISPLAY = 'claude --model claude-opus-5'
 
-  // The mesh the remote-machine tests drive (remote-sessions-ux /
-  // new-chat-on-a-remote-machine). Reassigned per check.
+  // The mesh the remote-machine tests drive.
+  // Reassigned per check.
   let meshConnections: Array<Record<string, unknown>> = []
   let machineBrowse: (connectionId: string) => Record<string, unknown> = () => ({
     connectionId: 'c',
@@ -1358,8 +1358,7 @@ test('NewAgentPanel', async () => {
     // 5d. The door's connector list is the union of what is installed and what
     //     the catalogue offers — so a server that arrived by installing a PLUGIN
     //     is listed here on its own — which is now the only way a server gets
-    //     here at all, since the bundled catalogue was retired
-    //     (2026-09-08; backlog/2026-09-06-shipped-mcp-servers-are-plugins.md).
+    //     here at all, since the bundled catalogue was retired.
     //     Checked against the row builder rather than through the render above,
     //     because the claim is about which rows exist, not about pressing one.
     await check('a server installed from a plugin is a row of its own', async () => {
@@ -1493,7 +1492,7 @@ test('NewAgentPanel', async () => {
       fixed.unmount()
     })
 
-    // ── Remote machines (remote-sessions-ux / new-chat-on-a-remote-machine) ──
+    // ── Remote machines ──
 
     const machine = (id: string, machineName: string): Record<string, unknown> => ({
       id,
@@ -3281,7 +3280,7 @@ test('NewAgentPanel', async () => {
         )
         assert.equal(glyphIsUnfiled(trigger), false, 'and a solid folder, because this IS a project')
         // The hue is hashed from the REPOSITORY key, not the folder: two clones of
-        // one repo are one project and one hue (decision 3). Derived, so nothing
+        // one repo are one project and one hue. Derived, so nothing
         // is written — the map holds only what a person chose.
         assert.equal(
           mark,
@@ -3725,8 +3724,8 @@ test('NewAgentPanel', async () => {
     )
 
     // A draft can also carry the ENGINE its pick was made on, for the one caller
-    // that picks a row and deliberately stores nothing: a card's `Go` picker
-    // (item 2473, ruling R4b). Choosing how to run one card must not move the
+    // that picks a row and deliberately stores nothing: a card's `Go` picker.
+    // Choosing how to run one card must not move the
     // engine of the next New chat, so the row travels in the draft instead — and
     // the door has to open standing on it and launch it, or the pick is lost
     // between the press and the composer.

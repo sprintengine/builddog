@@ -1,5 +1,5 @@
-// THE `gh` runner for the whole main process (epic `pull-request-marks`,
-// decision 11). Every GitHub read and write this app makes goes through the
+// THE `gh` runner for the whole main process.
+// Every GitHub read and write this app makes goes through the
 // GitHub CLI — never REST — so that gh's own credential store is the single
 // auth source and GitHub Enterprise Server hosts come free.
 //

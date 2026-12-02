@@ -151,7 +151,7 @@ test('truncation is an ordered give-way: the branch yields, never mark / diff / 
   assert.match(markup, /overflow-hidden/, 'the line clips rather than spilling past the gutter')
 })
 
-// The pull request mark on the line (epic pull-request-marks, decisions 3–6).
+// The pull request mark on the line.
 // The tooltip itself is portalled on hover and so is not in this markup — its
 // words are held in `PullRequestMark.test.tsx`; what is held here is the
 // placement, the spoken name, the tone, and the case where nothing is drawn.
