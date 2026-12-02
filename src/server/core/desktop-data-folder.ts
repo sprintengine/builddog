@@ -39,7 +39,10 @@ export type DesktopDataFolderDeps = {
  * in words, never thrown: the desktop's server then refuses the start, and
  * every window shows why.
  */
-export function prepareDesktopDataFolder(platform: StudioPlatform, deps: DesktopDataFolderDeps = {}): DesktopDataFolder {
+export function prepareDesktopDataFolder(
+  platform: StudioPlatform,
+  deps: DesktopDataFolderDeps = {},
+): DesktopDataFolder {
   const dataDir = platform.paths.dataDir()
   const log = deps.log ?? ((diagnostic) => void writeDiagnosticLog(diagnostic))
   let lock: DataDirLock | null = null
