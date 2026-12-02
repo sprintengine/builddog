@@ -280,3 +280,32 @@ test('a folder that cannot be set aside by renames refuses in words, naming it, 
   }
   assert.deepEqual(listed(locked), [DATA_FORMAT_FILENAME, 'studio.sqlite'])
 })
+
+test('a set-aside note that cannot be read, or does not read, with no format beside it refuses: nothing is written over a half-moved folder', () => {
+  // A note there that cannot be read (a folder in its place reads as EISDIR, as EIO or EACCES would fail).
+  const unreadable = dataDir({ 'studio.sqlite': 'rows' })
+  mkdirSync(join(unreadable, SET_ASIDE_NOTE_FILENAME))
+  assert.throws(
+    () => prepareDataFolder(unreadable, { version: '2.0.0', layout: SERVER, now: DAY }),
+    (error: unknown) =>
+      error instanceof StudioDataFolderUnreadableError && error.message.includes(SET_ASIDE_NOTE_FILENAME),
+  )
+  assert.equal(existsSync(join(unreadable, DATA_FORMAT_FILENAME)), false, 'no format was written')
+  assert.deepEqual(listed(unreadable), [SET_ASIDE_NOTE_FILENAME, 'studio.sqlite'])
+
+  // A note whose content does not say where its move was going, and the format already moved.
+  const torn = dataDir({ [SET_ASIDE_NOTE_FILENAME]: '{"to":', 'studio.sqlite': 'rows' })
+  assert.throws(
+    () => prepareDataFolder(torn, { version: '2.0.0', layout: SERVER, now: DAY }),
+    StudioDataFolderUnreadableError,
+  )
+  assert.equal(existsSync(join(torn, DATA_FORMAT_FILENAME)), false)
+
+  // With the format still there, a torn note was written before anything moved: the move starts afresh.
+  const early = dataDir({
+    [DATA_FORMAT_FILENAME]: JSON.stringify({ format: 9 }),
+    [SET_ASIDE_NOTE_FILENAME]: '{"to":',
+    'studio.sqlite': 'rows',
+  })
+  assert.ok(prepareDataFolder(early, { version: '2.0.0', layout: SERVER, now: DAY }).setAsideTo)
+})

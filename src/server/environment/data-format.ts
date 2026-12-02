@@ -96,7 +96,7 @@ export function prepareDataFolder(dataDir: string, options: PrepareDataFolderOpt
   // checked before any note is read, and the note says whose move it is.
   const found = readFormat(dataDir)
   if (found.kind === 'format' && found.format > STUDIO_DATA_FORMAT) throw tooNew(found.format, found.writtenBy)
-  const note = readSetAsideNote(dataDir)
+  const note = readSetAsideNote(dataDir, found.kind !== 'missing')
   if (note && note.format > STUDIO_DATA_FORMAT) throw tooNew(note.format, note.writtenBy)
   const interrupted = note?.to ?? null
   if (interrupted === null) {
@@ -199,12 +199,26 @@ function writeFormat(dataDir: string, version: string): void {
  * The move a crash cut short: the folder it was taking the entries to, and
  * the format of the build making it; null when there is none.
  */
-function readSetAsideNote(dataDir: string): { to: string; format: number; writtenBy: string | null } | null {
+function readSetAsideNote(
+  dataDir: string,
+  formatThere: boolean,
+): { to: string; format: number; writtenBy: string | null } | null {
+  const path = join(dataDir, SET_ASIDE_NOTE_FILENAME)
+  // A note that is there but does not say where its move was going: with no
+  // format beside it, a move may have taken it, and the folder may be half
+  // moved. Nothing is written over that.
+  const unusable = (why: string) =>
+    new StudioDataFolderUnreadableError(
+      `${path} ${why}, and ${join(dataDir, DATA_FORMAT_FILENAME)} is not there: a move of this folder may have been cut short. Finish it by hand (or put the folder back as it was), remove that note, then start again.`,
+    )
   let text: string
   try {
-    text = readFileSync(join(dataDir, SET_ASIDE_NOTE_FILENAME), 'utf8')
-  } catch {
-    return null
+    text = readFileSync(path, 'utf8')
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return null
+    throw new StudioDataFolderUnreadableError(
+      `${path} could not be read (${messageOf(error)}), so BuildDog cannot tell whether a move of this folder was cut short. Make it readable, then start again.`,
+    )
   }
   try {
     const note = JSON.parse(text) as { to?: unknown; format?: unknown; writtenBy?: unknown }
@@ -221,9 +235,12 @@ function readSetAsideNote(dataDir: string): { to: string; format: number; writte
         writtenBy: typeof note.writtenBy === 'string' ? note.writtenBy : null,
       }
   } catch {
-    // A note torn before it was whole: nothing had moved yet.
+    // Said below.
   }
-  return null
+  // A note torn before it was whole was written before anything moved, so
+  // the format is still there; without it, nothing is assumed.
+  if (formatThere) return null
+  throw unusable('does not say where its move was going')
 }
 
 /** `<data>-set-aside-YYYY-MM-DD` beside the folder, numbered when that day's is taken. */
