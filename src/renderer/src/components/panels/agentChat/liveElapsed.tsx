@@ -77,11 +77,15 @@ function calendarDaysBetween(earlier: number, later: number): number {
 // clock alone today, "Yesterday" and then the weekday within the week, and the
 // date past that (with the year once it is not this one). A time ahead of
 // `now` (another machine's clock) reads as its own date unless it is today.
-export function formatMessageTime(timestamp: number, now: number = Date.now()): string {
+export function formatMessageTime(
+  timestamp: number,
+  now: number = Date.now(),
+  options: { midSentence?: boolean } = {},
+): string {
   const clock = formatClockTime(timestamp)
   const days = calendarDaysBetween(timestamp, now)
   if (days === 0) return clock
-  if (days === 1) return `Yesterday ${clock}`
+  if (days === 1) return `${options.midSentence ? 'yesterday' : 'Yesterday'} ${clock}`
   if (days > 1 && days < 7) return `${WEEKDAY.format(timestamp)} ${clock}`
   const sameYear = new Date(timestamp).getFullYear() === new Date(now).getFullYear()
   return `${(sameYear ? DAY_THIS_YEAR : DAY_OTHER_YEAR).format(timestamp)}, ${clock}`

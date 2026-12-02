@@ -257,7 +257,7 @@ import { heldMessageCarries, QueuedTurnRow, queuedTurnSendNow } from './agentCha
 import { followUpSendPresentation, primaryClickModifier, resolveComposerDispatch } from './agentChat/followUpDispatch'
 import { FollowUpSendButton } from './agentChat/FollowUpSendButton'
 import { ComposerTray, ComposerTrayRow } from './agentChat/composerTray'
-import { formatMessageTime } from './agentChat/liveElapsed'
+import { LastKnownBanner } from './agentChat/lastKnownBanner'
 import { PROMPT_STASH_COMMAND, usePromptStash } from './agentChat/promptStashPicker'
 import { BackgroundTasksTrayRow } from './agentChat/backgroundTasksRow'
 import { GoalTrayRow } from './agentChat/goalTrayRow'
@@ -4804,12 +4804,7 @@ function ConversationChatBodyAt({
                 {lastKnown ? (
                   // Said once: the connection notice and the readiness line say
                   // a message would wait or go, which a read-only copy does not.
-                  <ComposerTrayRow tone="warn">
-                    {appCopy.panels.agentChatView.showingLastKnownConversation(
-                      serverName,
-                      formatMessageTime(lastKnown.savedAt),
-                    )}
-                  </ComposerTrayRow>
+                  <LastKnownBanner environment={environment} savedAt={lastKnown.savedAt} />
                 ) : (
                   <StudioConnectionNotice environment={environment} />
                 )}
