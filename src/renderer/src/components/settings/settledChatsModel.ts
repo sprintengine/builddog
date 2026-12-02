@@ -4,7 +4,7 @@ import {
   openSpecOfConversation,
   type RemoteConversation,
   type RemoteSessionOpenSpec,
-} from '../workspace/remoteBand/remoteSessionsModel'
+} from '../workspace/otherMachines/remoteSessionsModel'
 
 // Settings ▸ Settled chats reads the same rest the sidebar does (`settledAt`),
 // where each chat is: every environment's settled chats as its Studio lists

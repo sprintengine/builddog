@@ -4,6 +4,7 @@
 // every function takes its data via arguments.
 
 import { cliForConversationProvider } from '../../../../shared/conversation-harness'
+import { executionHostLabel, isWslHostId, type ExecutionHostId } from '../../../../shared/execution-host'
 import { isProjectlessChatsRoot, projectlessScopeOf } from '../../../../shared/projectless-chats'
 import { workspaceProjectRootOf } from '../../../../shared/worktree-paths'
 import { isStarred } from '../../utils/highlight'
@@ -547,9 +548,8 @@ export function newChatInheritedScope(
 
 /**
  * The paired machine's project a plain New chat opens on, when the open chat
- * runs on one. That chat's row here has no folder — its project is a folder on
- * the other machine, kept in `remoteOrigin` — so `newChatInheritedScope` finds
- * nothing, and the door used to open on the machine with its project unpicked.
+ * runs on one. That chat has no record here — its project is a folder on the
+ * other machine — so `newChatInheritedScope` finds nothing, and the door used to open on the machine with its project unpicked.
  * The open chat's own id seats the pick: the panel resolves it to the project
  * that chat stands in. A folder handed in on purpose, or a parked draft scoped
  * to a project here, is a local choice and wins.
@@ -559,9 +559,25 @@ export function newChatInheritedRemoteProject(
   parkedFolder: string | null | undefined,
   /** The address of the chat in front: its route (null for this computer's) and its id there. */
   active: { route: string | null; chatId: string } | null | undefined,
-): { connectionId: string; workspaceId: string } | null {
+): { route: string; workspaceId: string } | null {
   if (explicit !== undefined || parkedFolder) return null
-  const connectionId = pairedConnectionOf(active?.route ?? null)
-  if (!connectionId || !active) return null
-  return { connectionId, workspaceId: active.chatId }
+  const connectionId = pairedConnectionOf(active?.route ?? null) // chat-locality-allow: New chat there seats by its pairing
+  if (!connectionId || !active?.route) return null
+  return { route: active.route, workspaceId: active.chatId }
+}
+
+/**
+ * Why New chat makes no chat of this computer with this seed on this host,
+ * or null when it does. A chat agent in a WSL distribution is that
+ * distribution's own chat (New chat starts it there); a chat of this computer
+ * whose terminals run in one takes terminal agents only, and the runtime would
+ * refuse a chat agent in it. A terminal agent there is this computer's, run
+ * through `wsl.exe`.
+ */
+export function soloChatRefusal(
+  hostId: ExecutionHostId | null | undefined,
+  seedAgent: { agentPatch?: { runtimeKind?: string } } | null | undefined,
+): string | null {
+  if (!isWslHostId(hostId) || seedAgent?.agentPatch?.runtimeKind !== 'conversation') return null
+  return copy.workspace.workspaceManager.aChatAgentInWslStartsThere(executionHostLabel(hostId, 'win32'))
 }

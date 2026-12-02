@@ -6,7 +6,7 @@ import {
   environmentWorkspaceCheckout,
   type EnvironmentBrowse,
 } from '../../../studio/environmentDiscovery'
-import { environmentCommandId, pairedRoute, type EnvironmentTarget } from '../../../studio/environmentStudio'
+import { environmentCommandId, type EnvironmentTarget } from '../../../studio/environmentStudio'
 import { useEnvironments } from '../../../hooks/useEnvironments'
 import {
   environmentOnThisComputer,
@@ -29,6 +29,7 @@ import { folderIdentityKey, useFolderRepositoryIdentities } from '../useFolderRe
 import { ExtensionsGlyph, GitBranchGlyph, SparkGlyph } from '../../AppIcons'
 import {
   distroOfHostId,
+  executionHostLabel,
   hostIdToRecord,
   isWslHostId,
   LOCAL_HOST_ID,
@@ -324,7 +325,7 @@ export type NewAgentPanelProps = {
    * `workspaceId` stands in, as a person would pick them. Applied once, as the
    * remembered machine is; absent, the door opens as it always does.
    */
-  remoteProject?: { connectionId: string; workspaceId: string } | null
+  remoteProject?: { route: string; workspaceId: string } | null
   /**
    * Door-only: clone a repository for the project selector's Import-from-Git
    * source. The HOST runs the clone so a finish after the selector closed
@@ -763,9 +764,7 @@ export default function NewAgentPanel({
   const remoteCapable = Boolean(onLaunchRemote)
   // The remembered machine is applied once, when the list first arrives.
   const rememberedApplied = React.useRef(false)
-  const seededProjectRef = React.useRef(
-    remoteProject ? { route: pairedRoute(remoteProject.connectionId), workspaceId: remoteProject.workspaceId } : null,
-  )
+  const seededProjectRef = React.useRef(remoteProject)
   // A folder in hand that is another machine's (an SSH machine's project's
   // "New chat in project", `ssh://<id>/…`): New chat opens on that machine,
   // in that folder as it spells it.
@@ -1168,7 +1167,7 @@ export default function NewAgentPanel({
   // path, so there a file is typed as its path, as it always was, and main is
   // not told about it.
   const tabChat = usePaneChat(workspaceId)
-  const tabHostId = useWorkspaceStore((s) => s.workspaces.find((w) => w.id === workspaceId)?.hostId ?? null)
+  const tabHostId = useWorkspaceStore((s) => s.workspaces.find((w) => w.id === workspaceId)?.hostId ?? null) // chat-locality-allow: a file dropped on a chat whose terminals run in WSL is typed as its path
   const tabWorkspaceRunsHere = chatRunsHere(tabChat.environment, tabHostId)
   const filesAsCards =
     clientSupports('drag-paths') && !remoteTarget && hostId === LOCAL_HOST_ID && (hostChoosable || tabWorkspaceRunsHere)
@@ -1477,8 +1476,17 @@ export default function NewAgentPanel({
   // types, so Enter finds it ready: Worktree on with no name typed (a name is
   // its own branch, made on Enter), for a chat that starts now. Another
   // machine cuts its own when the chat starts there, so it reserves none.
+  // A chat agent in a WSL distribution is started by that distribution, which
+  // cuts its own worktree: none is held here for it.
+  const startsInDistribution = isWslHostId(hostId) && selection.kind === 'conversation'
   useNewChatWorktreeReservation({
-    enabled: worktreeOffered && !remoteTarget && composer.worktreeName === '' && !scheduled && !editing,
+    enabled:
+      worktreeOffered &&
+      !remoteTarget &&
+      !startsInDistribution &&
+      composer.worktreeName === '' &&
+      !scheduled &&
+      !editing,
     folderPath: worktreeSource,
     hostId: hostChoosable ? hostId : null,
   })
@@ -1902,6 +1910,19 @@ export default function NewAgentPanel({
     }
     const confirm = buildLaunchConfirm(selection)
     if (confirm.kind !== 'conversation' || !confirm.cli) return
+    // A chat agent in a WSL distribution is that distribution's own chat, and
+    // a schedule saved here would be refused at every run: none is saved.
+    if (!editing && isWslHostId(hostId)) {
+      showToast({
+        tone: 'warn',
+        title: appCopy.workspace.agentComposer.newAgentPanel.notScheduled,
+        description: appCopy.workspace.agentComposer.newAgentPanel.aScheduleInWslRunsThere(
+          hereEnvironments.find((entry) => environmentRouteOf(entry) === hostId)?.displayName ??
+            executionHostLabel(hostId, 'win32'),
+        ),
+      })
+      return
+    }
     const draftRecord: ScheduledAgentDraft = {
       prompt: body,
       schedule: { cron, timezone: scheduleTimezone, ...(once !== null ? { once } : {}) },
@@ -2122,6 +2143,59 @@ export default function NewAgentPanel({
       return
     }
     const confirm = buildLaunchConfirm(selection)
+    // A chat agent in a WSL distribution is that distribution's own chat: its
+    // BuildDog server starts it, in the folder picked, and this window opens it
+    // by its address, as it does another machine's. Only a terminal agent runs
+    // from this computer, through `wsl.exe`. Never a chat of this computer's
+    // whose chat agent the runtime would refuse.
+    if (hostChoosable && isWslHostId(hostId) && confirm.kind === 'conversation' && !extensionMode) {
+      const machineName =
+        hereEnvironments.find((entry) => environmentRouteOf(entry) === hostId)?.displayName ??
+        executionHostLabel(hostId, 'win32')
+      const refuse = (description: string) =>
+        showToast({
+          tone: 'warn',
+          title: appCopy.workspace.agentComposer.newAgentPanel.chatNotStartedIn(machineName),
+          description,
+        })
+      if (!onLaunchRemote) {
+        refuse(appCopy.workspace.agentComposer.newAgentPanel.aChatThereStartsOnItsServer)
+        return
+      }
+      if (files.length > 0) {
+        refuse(appCopy.workspace.agentComposer.newAgentPanel.removeTheAttachedFilesOr)
+        return
+      }
+      // This computer's skills are picked from this computer's list; the
+      // distribution installs its own, by its own ids.
+      if (confirm.skills?.length) {
+        refuse(appCopy.workspace.agentComposer.newAgentPanel.removeTheAttachedSkillsOr)
+        return
+      }
+      if (remoteLaunching) return
+      const folder = workspaceRoot && !projectless ? workspaceRoot : null
+      setRemoteLaunching(true)
+      onLaunchRemote({
+        route: hostId,
+        machineName,
+        ...(folder !== null ? { folder } : { noProject: true as const }),
+        remoteWorkspaceId: '',
+        remoteWorkspaceName: folder !== null ? basename(folder) : machineName,
+        remoteWorkspaceRoot: folder,
+        prompt: text.trim(),
+        cli: confirm.cli,
+        cliModel: confirm.model ?? null,
+        permissionPreset: effectivePreset,
+        ...(confirm.reasoning ? { effort: confirm.reasoning } : {}),
+        branch: null,
+        ...(confirm.worktree ? { worktree: { kind: 'new' as const, name: confirm.worktree.name.trim() } } : {}),
+        remoteRepository: null,
+        ...(images.length > 0 ? { images: images.map(remoteImage) } : {}),
+      })
+        .finally(() => setRemoteLaunching(false))
+        .catch(() => {})
+      return
+    }
     // A chat sends the attached images as images with its first message. A
     // terminal agent is typed them as paths after the text, quoted only when
     // the path needs it — the terminal drop idiom.

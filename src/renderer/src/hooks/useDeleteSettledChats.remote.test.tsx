@@ -5,7 +5,7 @@ import { createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 
 import { ConfirmDialogProvider } from '../components/ui/ConfirmDialog'
-import type { RemoteSessionOpenSpec } from '../components/workspace/remoteBand/remoteSessionsModel'
+import type { RemoteSessionOpenSpec } from '../components/workspace/otherMachines/remoteSessionsModel'
 import { useToastStore } from '../store/toastStore'
 import { useWorkspaceStore } from '../store/workspaceStore'
 import { workspaceSyncClient } from '../store/workspaceSyncClient'
@@ -66,7 +66,7 @@ function api(plans: Record<string, Record<string, unknown>>) {
   const windowApi = {
     planSettledChatDeletion: async (ids: string[]) => {
       calls.push(['plan here', ids])
-      return ids.map((workspaceId) => ({ workspaceId, remoteMachine: null, worktrees: [] }))
+      return ids.map((workspaceId) => ({ workspaceId, worktrees: [] }))
     },
     deleteSettledChats: async (ids: string[]) => {
       calls.push(['delete here', ids])

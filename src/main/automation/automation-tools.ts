@@ -17,6 +17,7 @@ import {
 import { confineToRoots } from '../studio-rpc/studio-file-confinement'
 import type { Workspace } from '../../shared/workspace'
 import { isThisMachinesChat } from '../../server/workspaces/studio-workspace-list'
+import { workspaceFolders } from '../../server/files/known-folders'
 import {
   agentTerminalSession as agentTerminalSessionOf,
   workspaceAgentView,
@@ -374,21 +375,20 @@ export function createAutomationTools(backends: AutomationBackends): McpToolRegi
 
   // A paired device reaches this machine's own workspaces and folders, as the
   // Studio protocol holds it to them (studio-rpc-router.ts, `mayName`). Never
-  // this desktop's copies of the chats an SSH machine or a WSL distribution
-  // holds: what a call names there goes out on this desktop's own connection
-  // to that machine, which a device has no way onto. And never a folder no
-  // workspace here is in: a device names a project this machine already has.
+  // a record still in an SSH machine's folder: that chat is that machine's,
+  // which a device has no way onto from here. And never a folder no chat here
+  // is in or files under: a device names a project this machine already has.
   function isPairedDevice(context: McpConnectionContext | undefined): boolean {
     return context?.metadata?.kind === 'remote-tailnet'
   }
 
-  /** Whether a paired device may name this folder: inside one of this machine's own workspaces' folders, links resolved. */
+  /**
+   * Whether a paired device may name this folder: inside a chat's folder or
+   * the project it files under, as a client held to the folders BuildDog
+   * knows may change files there (`workspaceFolders`), links resolved.
+   */
   async function deviceMayName(folder: string): Promise<boolean> {
-    const roots = backends
-      .getWorkspaceSyncSnapshot()
-      .state.workspaces.flatMap((workspace) =>
-        isThisMachinesChat(workspace) && workspace.folderPath ? [workspace.folderPath] : [],
-      )
+    const roots = workspaceFolders({ getRecords: () => backends.getWorkspaceSyncSnapshot().state.workspaces })
     return (await confineToRoots(folder, roots)).ok
   }
 

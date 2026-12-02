@@ -594,13 +594,13 @@ export function windowHoldingChat(
 }
 
 /**
- * The views of the chat a record here stands for (one, but while a second
- * record's view waits on a route the first's has answered). With
- * `addressing`, by address (`viewIsOfRecord`).
+ * The views of the chat a record here stands for (one, but while an old
+ * waiting view of it is still kept). With `addressing`, by address
+ * (`viewIsOfRecord`).
  */
 export function chatViewsOfRecord(
   state: Pick<WorkspaceSyncState, 'chatViews'>,
-  record: Pick<Workspace, 'id' | 'environment' | 'remoteOrigin'>,
+  record: Pick<Workspace, 'id'>,
   addressing?: ChatViewAddressing,
 ): ChatView[] {
   return state.chatViews.filter((view) => viewIsOfRecord(view, record, addressing))
@@ -639,7 +639,7 @@ export function ownChatIdsHeld(state: Pick<WorkspaceSyncState, 'chatViews' | 'wo
 /** The window holding the view of the chat a record here stands for, if any. */
 export function windowOfRecord(
   state: Pick<WorkspaceSyncState, 'chatViews' | 'workspaceWindows'>,
-  record: Pick<Workspace, 'id' | 'environment' | 'remoteOrigin'>,
+  record: Pick<Workspace, 'id'>,
   addressing?: ChatViewAddressing,
 ): WorkspaceWindowState | undefined {
   for (const view of chatViewsOfRecord(state, record, addressing)) {
@@ -1006,13 +1006,12 @@ function removeWorkspaceFromState(
 
 /**
  * The views that go with removed records: each of their chats' views that no
- * record still here names (by address with `addressing`, so a copy and an
- * attached record of one machine's chat keep its view while either stays).
- * Call after taking the records out of `state.workspaces`.
+ * record still here names (by address with `addressing`). Call after taking
+ * the records out of `state.workspaces`.
  */
 export function chatViewsDroppedWith(
   state: Pick<WorkspaceSyncState, 'workspaces' | 'chatViews'>,
-  removed: readonly Pick<Workspace, 'id' | 'environment' | 'remoteOrigin'>[],
+  removed: readonly Pick<Workspace, 'id'>[],
   addressing?: ChatViewAddressing,
 ): ChatViewKey[] {
   const gone = new Set<ChatViewKey>()
@@ -1027,7 +1026,7 @@ export function chatViewsDroppedWith(
 /** `chatViewsDroppedWith`, applied: those views go from `state.chatViews`. */
 export function dropViewsOfRemovedRecords(
   state: Pick<WorkspaceSyncState, 'workspaces' | 'chatViews'>,
-  removed: readonly Pick<Workspace, 'id' | 'environment' | 'remoteOrigin'>[],
+  removed: readonly Pick<Workspace, 'id'>[],
   addressing?: ChatViewAddressing,
 ): void {
   const gone = new Set(chatViewsDroppedWith(state, removed, addressing))

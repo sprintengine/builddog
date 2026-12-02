@@ -66,11 +66,10 @@ export type AutoCompactSwitch = { on: boolean; claude: boolean; byDefault?: bool
 /**
  * A chat row's Auto compact switch: on by its own choice, or by the app-wide
  * default where it left that unset; and whether its chat is Claude's, the one
- * it works on yet. Null for a row with no chat in it, or a paired machine's,
- * whose switch is that machine's (`RemoteConversation.autoCompact`).
+ * it works on yet. Null for a row with no chat in it. (Another machine's
+ * switch is that machine's: `RemoteConversation.autoCompact`.)
  */
 export function autoCompactSwitchOf(workspace: Workspace, enabledByDefault: boolean): AutoCompactSwitch | null {
-  if (workspace.remoteOrigin) return null
   const chats = Object.values(workspace.agents ?? {}).filter(
     (agent) => agent.runtimeKind === 'conversation' && agent.conversation && !isSubagentRecord(agent),
   )
@@ -85,10 +84,9 @@ export function autoCompactSwitchOf(workspace: Workspace, enabledByDefault: bool
 
 /**
  * Whether a row's name can be written again by a model: a chat here, with a
- * conversation in it to title from. A paired machine's chat is named there.
+ * conversation in it to title from. Another machine's chat is named there.
  */
 export function canRegenerateTitleOf(workspace: Workspace): boolean {
-  if (workspace.remoteOrigin) return false
   return Object.values(workspace.agents ?? {}).some(
     (agent) => agent.runtimeKind === 'conversation' && agent.conversation && !isSubagentRecord(agent),
   )

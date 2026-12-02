@@ -321,11 +321,7 @@ export function createStudioRpc(
           chats: () =>
             core.workspaceRegistry
               .getRecords()
-              // A copy of another environment's chat is searched there, not here.
-              .filter(
-                (record) =>
-                  record.folderPath && !record.remoteOrigin && !record.environment && !isSettledWorkspace(record),
-              )
+              .filter((record) => record.folderPath && !isSettledWorkspace(record))
               .sort((a, b) => workspaceLastUserMessageAt(b) - workspaceLastUserMessageAt(a))
               .map((record) => ({ workspaceId: record.id, workspaceRoot: record.folderPath!, chatTitle: record.name })),
           search: (input) => core.conversations.searchThreads(input),

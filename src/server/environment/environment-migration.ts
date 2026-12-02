@@ -460,7 +460,11 @@ export function createEnvironmentMigration(deps: {
     return { sha256: whole.digest('hex'), bytes, parts }
   }
 
-  /** The record as the machine keeps it: its paths in the machine's spelling, nothing that says where it lives. */
+  /**
+   * The record as the machine keeps it: its paths in the machine's spelling,
+   * nothing that says where it lives (a body kept from before format 10 may
+   * still carry the fields that once did).
+   */
   function forMachine(record: MigratingRecord): Record<string, unknown> {
     const body =
       record.kind === 'workspace'

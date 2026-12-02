@@ -48,10 +48,9 @@ import { createCliRuntimeTools } from './cli-runtime-tools'
 import type { StudioCore } from './studio-core'
 import { studioBridgeScriptPath } from '../platform/studio-paths'
 import type { ConversationPermissionPreset, ConversationSessionSummary } from '../../shared/conversation-runtime'
-import { environmentRouteOfRecord } from '../../shared/environment-clients'
 import type { StudioWorkspace } from '../../../packages/studio-protocol/src/workspaces'
 import { readStudioEnvironmentId } from '../environment/environment-id'
-import { isMachinePath } from '../../shared/machine-paths'
+import { workspaceFolders } from '../files/known-folders'
 import { confineToRoots } from '../../main/studio-rpc/studio-file-confinement'
 import { chatEnvironments, environmentCommand, environmentPage } from './environment-chat-calls'
 import type { ConversationEnvironments } from '../../main/automation/conversation-tools'
@@ -162,7 +161,7 @@ export function createStudioGateway(core: StudioCore, options: StudioGatewayOpti
       // A chat's agent compacting its own chat once its turn ends.
       compactOwnChat: core.selfCompact.request,
       // A paired device moves a chat only into this machine's own projects.
-      deviceMayName: async (folder) => (await confineToRoots(folder, ownWorkspaceFolders(core))).ok,
+      deviceMayName: async (folder) => (await confineToRoots(folder, workspaceFolders(core.workspaceRegistry))).ok,
       ...(options.linkLaunchedAgent ? { linkLaunchedAgent: options.linkLaunchedAgent } : {}),
     }),
     // One chat's agent sending to, reading, waiting on and stopping another
@@ -221,11 +220,7 @@ export function createStudioGateway(core: StudioCore, options: StudioGatewayOpti
         ...chats,
         // A sub-agent runs here, beside the chat that started it.
         session: localSessionOf(core),
-        agentsOf: (workspaceId) => {
-          const record = core.workspaceRegistry.getRecord(workspaceId)
-          // A sub-agent runs beside a chat this core holds; never a copy's.
-          return record && !record.remoteOrigin && !record.environment ? record.agents : null
-        },
+        agentsOf: (workspaceId) => core.workspaceRegistry.getRecord(workspaceId)?.agents ?? null,
       },
     }),
     // A paired desktop's Create PR on one of this machine's chats: the
@@ -266,7 +261,7 @@ export function createStudioGateway(core: StudioCore, options: StudioGatewayOpti
           input,
           (request) => workspaceSyncService.createWorkspace(request, actor),
         ),
-      deviceMayName: async (folder) => (await confineToRoots(folder, ownWorkspaceFolders(core))).ok,
+      deviceMayName: async (folder) => (await confineToRoots(folder, workspaceFolders(core.workspaceRegistry))).ok,
       studioDataDirs: () => [platform.paths.dataDir()],
       workspaceCheckout: (workspaceId, readOptions) => core.workspaceReads.checkout(workspaceId, readOptions),
       workspaceExtensions: (workspaceId, cli, readOptions) =>
@@ -676,17 +671,6 @@ function subagentTaskSender(core: StudioCore) {
     const sent = await host.command(key, SUBAGENT_TASK_CLIENT_ID, randomUUID(), { kind: 'send', message })
     return sent.ok ? { ok: true } : { ok: false, message: sent.message ?? 'The sub-agent did not take the task.' }
   }
-}
-
-/** The folders of the workspaces this core holds itself: never a copy of another environment's chat. */
-function ownWorkspaceFolders(core: StudioCore): string[] {
-  return core.workspaceRegistry
-    .getRecords()
-    .flatMap((record) =>
-      record.folderPath && !environmentRouteOfRecord(record) && !isMachinePath(record.folderPath)
-        ? [record.folderPath]
-        : [],
-    )
 }
 
 /** This core's own sessions of a chat, newest first: what a sub-agent here is read by. */

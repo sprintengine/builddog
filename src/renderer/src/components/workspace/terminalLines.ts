@@ -8,7 +8,7 @@ import { sessionRecencyOf } from '../../hooks/useTerminalSessions'
 import type { Workspace } from '../../../../shared/workspace'
 import { resolveWorkspaceWorktree } from '../../utils/workspaceWorktree'
 import { agentCheckoutOf, agentCheckoutProbePath } from './agentCheckout'
-import type { RemoteSessionRow } from './remoteBand/remoteSessionsModel'
+import type { RemoteSessionRow } from './otherMachines/remoteSessionsModel'
 import { chatLineText } from './sidebar/conversationLines'
 import { checkoutPathFor } from './useSidebarGitSummaries'
 import type { PromptCacheReading } from '../../../../shared/prompt-cache'
@@ -335,7 +335,7 @@ export type TerminalLine = {
   promptCache?: PromptCacheReading | null
 }
 
-export type TerminalLinesWorkspace = Pick<Workspace, 'folderPath' | 'worktree' | 'agents' | 'remoteOrigin'>
+export type TerminalLinesWorkspace = Pick<Workspace, 'folderPath' | 'worktree' | 'agents'>
 
 function launchIntentOf(workspace: TerminalLinesWorkspace, session: TerminalSessionSnapshot) {
   const worktree = resolveWorkspaceWorktree(workspace)
@@ -455,17 +455,14 @@ function lineOfSession(
  * No name either — the machine's name is the glyph's tooltip and accessible
  * name, never row text (owner ruling 2026-09-05), and the pane has no other.
  */
-function lineOfMeshPane(
-  workspace: TerminalLinesWorkspace,
-  pane: { tabId: string; machineName: string; cli?: string },
-): TerminalLine {
+function lineOfMeshPane(pane: { tabId: string; machineName: string; cli?: string }): TerminalLine {
   return {
     key: pane.tabId,
     kind: 'remote',
     cli: pane.cli ?? null,
     name: null,
     machineName: pane.machineName,
-    branch: workspace.remoteOrigin?.checkout?.branch ?? null,
+    branch: null,
     worktree: false,
     cwd: null,
     removed: false,
@@ -578,7 +575,7 @@ export function terminalLinesOf(input: {
       return { line, at: activityAt(line, session) }
     }),
     ...input.meshPanes.map((pane) => {
-      const line = lineOfMeshPane(input.workspace, pane)
+      const line = lineOfMeshPane(pane)
       return { line, at: activityAt(line) }
     }),
   ]

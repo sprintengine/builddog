@@ -10,7 +10,6 @@ type FakeWorkspace = {
   settledAt?: number | null
   hostId?: string
   environment?: unknown
-  remoteOrigin?: unknown
 }
 
 const reclaimed: Array<[string, number | null]> = []
@@ -289,7 +288,6 @@ test('a chat on an SSH machine whose worktree the sweep gave back is brought bac
       id: 'ssh',
       folderPath: slot,
       worktree: { branch: 'agent/ssh', repoRoot: 'ssh://build-box/home/dev/app', reclaimedAt: 5 },
-      environment: { kind: 'ssh', id: 'build-box', label: 'build-box' },
     },
   ]
   const restores = stubApi(new Set(), () => ({ ok: true }))
@@ -299,18 +297,4 @@ test('a chat on an SSH machine whose worktree the sweep gave back is brought bac
     [['ssh://build-box/home/dev/app', slot, 'agent/ssh', undefined]],
   )
   assert.deepEqual(reclaimed, [['ssh', null]])
-})
-
-test('a paired machine’s chat is left to that machine', async () => {
-  state.workspaces = [
-    {
-      id: 'paired',
-      folderPath: `${CONTAINER}/paired`,
-      worktree: { branch: 'agent/paired', reclaimedAt: 5 },
-      remoteOrigin: { connectionId: 'c1' },
-    },
-  ]
-  const restores = stubApi(new Set(), () => ({ ok: true }))
-  assert.equal(await ensureChatWorktree('paired'), true)
-  assert.equal(restores.length, 0)
 })

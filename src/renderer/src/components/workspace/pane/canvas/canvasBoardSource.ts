@@ -66,7 +66,7 @@ export type CanvasBoardList = { boards: CanvasPickerBoard[]; note: string | null
  * other chat's are this window's canvas service's.
  */
 export function canvasBoardSourceOf(chat: Pick<PaneChat, 'environment' | 'chatId'> | null): CanvasBoardSource {
-  const connectionId = pairedConnectionOf(chat?.environment?.route ?? null)
+  const connectionId = pairedConnectionOf(chat?.environment?.route ?? null) // chat-locality-allow: paired boards go over the pairing
   if (!chat?.environment || !connectionId) return { kind: 'here' }
   return { kind: 'paired', connectionId, machineName: chat.environment.name, remoteWorkspaceId: chat.chatId }
 }

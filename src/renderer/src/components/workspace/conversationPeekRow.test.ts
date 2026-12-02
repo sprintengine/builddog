@@ -190,26 +190,6 @@ test('conversationPeekRow', async () => {
     assert.equal(ids(chat([], { b, a }))[0], 'aaa')
   })
 
-  run('a chat that lives on a paired machine is not offered a card it cannot answer', () => {
-    const identities = rowConversationPeekIdentities({
-      workspace: {
-        name: 'Retry budget',
-        remoteOrigin: { machineName: 'studio-mini' } as never,
-        agents: { a1: agent() },
-      },
-      sessions: [],
-      status: peekStatusOf('idle', ''),
-      now: NOW,
-      platform: 'darwin',
-    })
-    assert.deepEqual(
-      identities,
-      [],
-      'this main has no session and no sidecar under a remote id — it would call a Claude chat a ' +
-        'runtime that cannot report',
-    )
-  })
-
   // --- The corner's three kinds ---------------------------------------------
   run('the row status is terse, because a row is read in a list of forty', () => {
     assert.deepEqual(peekStatusOf('working', ''), { kind: 'working', label: 'Working' })
@@ -358,15 +338,7 @@ test('conversationPeekRow', async () => {
     assert.equal(peekPlaceOf({}, null, 'linux').branch, null)
   })
 
-  run('the machine is the paired machine, the SSH machine, a WSL distro — or unmarked', () => {
-    assert.deepEqual(peekMachineOf({ remoteOrigin: { machineName: 'studio-mini' } as never }, 'darwin'), {
-      label: 'studio-mini',
-      kind: 'remote',
-    })
-    assert.deepEqual(peekMachineOf({ environment: { kind: 'ssh', id: 'x', label: 'build-box' } }, 'darwin'), {
-      label: 'build-box',
-      kind: 'remote',
-    })
+  run('the machine is the WSL distro its terminals run in — or unmarked', () => {
     assert.deepEqual(peekMachineOf({ hostId: 'wsl:Ubuntu' }, 'win32'), { label: 'WSL: Ubuntu', kind: 'wsl' })
     assert.equal(peekMachineOf({}, 'win32'), null, 'this computer is the unmarked default')
     assert.equal(peekMachineOf({ hostId: 'local' }, 'darwin'), null)

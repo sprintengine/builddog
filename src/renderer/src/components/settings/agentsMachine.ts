@@ -34,7 +34,8 @@ export function agentsMachines(listing: HostsListResult | null, fallbackLabel: s
   const local = hosts.find((host) => host.id === LOCAL_HOST_ID)
   const machines: AgentsMachine[] = [{ id: LOCAL_HOST_ID, label: local?.label ?? fallbackLabel }]
   for (const host of hosts) {
-    if (host.kind === 'wsl' && isWslHostId(host.id) && host.enabled === true) {
+    const distribution = host.kind === 'wsl' // chat-locality-allow: a machine listing, not a route
+    if (distribution && isWslHostId(host.id) && host.enabled === true) {
       machines.push({ id: host.id, label: host.label })
     }
   }

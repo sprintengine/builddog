@@ -107,11 +107,9 @@ test("the state is read in the chat's own checkout, and names no path on this ma
   assert.equal(JSON.stringify(result).includes('/Users/dev'), false)
 })
 
-test('a chat this machine does not hold, or whose checkout is on another machine, is refused', async () => {
+test('a chat this machine does not hold is refused', async () => {
   const { tool, calls } = harness({
-    checkoutOf: chatCheckoutFromRegistry((id) =>
-      id === 'ws-ssh' ? record({ environment: { kind: 'ssh' } } as never) : id === 'ws-1' ? record() : null,
-    ),
+    checkoutOf: chatCheckoutFromRegistry((id) => (id === 'ws-1' ? record() : null)),
   })
   assert.equal(
     errorCode(await tool('state').handler({ workspaceId: 'ws-9', agentId: 'agent-1' }, DEVICE)),
@@ -120,12 +118,6 @@ test('a chat this machine does not hold, or whose checkout is on another machine
   assert.equal(
     errorCode(await tool('push').handler({ workspaceId: 'ws-1', agentId: 'agent-9' }, DEVICE)),
     'unknown_conversation',
-  )
-  assert.equal(
-    errorCode(
-      await tool('create').handler({ workspaceId: 'ws-ssh', agentId: 'agent-1', title: 't', body: '' }, DEVICE),
-    ),
-    'checkout_elsewhere',
   )
   // A folder is never taken from the caller.
   assert.equal(

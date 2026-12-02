@@ -18,7 +18,6 @@ import {
   chatManageOf,
   chatLayersByAddress,
   environmentChatRows,
-  isEnvironmentRecord,
   openSpecOfConversation,
   type EnvironmentChatSourceView,
   type RemoteBrowseEntry,
@@ -78,7 +77,7 @@ export function environmentChatSourceViews(): EnvironmentChatSourceView[] {
     const live = !environmentResting(source.route)
     let view = made.get(snapshot)
     if (!view || view.live !== live) {
-      const connectionId = pairedConnectionOf(source.route)
+      const connectionId = pairedConnectionOf(source.route) // chat-locality-allow: a paired row's calls go over its pairing
       view = {
         route: source.route,
         machineName: targets[index]?.name ?? source.route,
@@ -131,9 +130,8 @@ export function environmentChatsNow(
   const sources = environmentChatSourceViews()
   const environments = currentEnvironments()
   const layers = chatLayersByAddress(windows, environmentIdOfRoute(environments, sources))
-  const elsewhereRecords = windows.workspaces.filter(isEnvironmentRecord).map((workspace) => workspace.id)
   const keptHere = (windows.convertedChats ?? []).filter((chat) => chat.here)
-  return environmentChatRows({ sources, environments, layers, elsewhereRecords, keptHere, settled })
+  return environmentChatRows({ sources, environments, layers, keptHere, settled })
 }
 
 /**
@@ -222,7 +220,7 @@ export function heldChatOpenSpec(
     environmentId: held.environmentId,
     // Its machine has never listed it here: its tab is named as a chat with no list names one.
     agent: agentId
-      ? { agentId, sessionId: '', title: appCopy.workspace.remoteBand.remoteSessionsModel.conversation, cli: null }
+      ? { agentId, sessionId: '', title: appCopy.workspace.otherMachines.remoteSessionsModel.conversation, cli: null }
       : null,
     ...(agentId ? { agentAsked: true } : {}),
     title: held.chatId,

@@ -9,6 +9,7 @@ import {
   getSessionItems,
   groupSessionItems,
   newChatInheritedRemoteProject,
+  soloChatRefusal,
   activeLayerOf,
   newChatInheritedScope,
   newChatProjectOptionsOf,
@@ -583,7 +584,7 @@ test("New chat over a paired machine's chat opens on that chat's project there",
   const remote = { route: 'tailnet:conn-mac-mini', chatId: 'ws-chat-7' }
   // The chat's own id over there seats the pick.
   assert.deepEqual(newChatInheritedRemoteProject(undefined, null, remote), {
-    connectionId: 'conn-mac-mini',
+    route: 'tailnet:conn-mac-mini',
     workspaceId: 'ws-chat-7',
   })
   // A local chat, an SSH machine's, a folder handed in on purpose, or a draft parked on a local project hand on nothing.
@@ -682,4 +683,14 @@ test("another machine's chat in front with no record here enables the window's c
   // A record's chat is the record.
   const record = { id: 'ws-1', mode: 'standard' as const }
   assert.equal(activeLayerOf({ ...front, activeRecord: record, activeLayerId: 'ws-1' }), record)
+})
+
+test('New chat makes no chat of this computer seeded with a chat agent whose terminals run in WSL; a terminal agent there is made', () => {
+  const chatAgent = { agentPatch: { runtimeKind: 'conversation' } }
+  const terminalAgent = { agentPatch: { runtimeKind: 'terminal' } }
+  assert.match(soloChatRefusal('wsl:Ubuntu', chatAgent) ?? '', /WSL: Ubuntu/)
+  assert.equal(soloChatRefusal('wsl:Ubuntu', terminalAgent), null)
+  assert.equal(soloChatRefusal('wsl:Ubuntu', undefined), null, 'a plain New chat, whose agent is picked after')
+  assert.equal(soloChatRefusal('local', chatAgent), null)
+  assert.equal(soloChatRefusal(null, chatAgent), null)
 })

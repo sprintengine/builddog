@@ -12,18 +12,13 @@ test("a chat of this computer is its own Studio's, by its id", () => {
 })
 
 test("an SSH machine's chat and a WSL distribution's are those environments', read off their lists, over their transport", () => {
-  const ssh = paneChatOfView(
-    { route: 'ssh:build-box', chatId: 'chat-2' },
-    { environment: { kind: 'ssh', id: 'build-box', label: 'build-box' } },
-  )
-  expect(ssh).toEqual({ environment: { route: 'ssh:build-box', name: 'build-box' }, chatId: 'chat-2', listed: {} })
+  // Named by the environment list; a route no list names yet is named by itself.
+  const ssh = paneChatOfView({ route: 'ssh:build-box', chatId: 'chat-2' })
+  expect(ssh).toEqual({ environment: { route: 'ssh:build-box', name: 'ssh:build-box' }, chatId: 'chat-2', listed: {} })
   expect(environmentConversationTransport(ssh.environment!).environment.route).toBe('ssh:build-box')
 
-  const wsl = paneChatOfView(
-    { route: 'wsl:Ubuntu', chatId: 'chat-3' },
-    { environment: { kind: 'wsl', id: 'Ubuntu', label: 'WSL: Ubuntu' } },
-  )
-  expect(wsl).toEqual({ environment: { route: 'wsl:Ubuntu', name: 'WSL: Ubuntu' }, chatId: 'chat-3', listed: {} })
+  const wsl = paneChatOfView({ route: 'wsl:Ubuntu', chatId: 'chat-3' })
+  expect(wsl).toEqual({ environment: { route: 'wsl:Ubuntu', name: 'wsl:Ubuntu' }, chatId: 'chat-3', listed: {} })
   expect(environmentConversationTransport(wsl.environment!).environment.route).toBe('wsl:Ubuntu')
 })
 

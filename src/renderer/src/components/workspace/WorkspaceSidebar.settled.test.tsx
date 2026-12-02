@@ -366,29 +366,6 @@ test('WorkspaceSidebar.settled', async () => {
       assert.deepEqual(deletes, ['w2'], 'choosing it asks to delete that chat')
       assert.equal(dom.window.document.querySelector('[role="menu"]'), null, 'and closes the menu')
 
-      // A record here of a chat on a paired machine is not a row of its own,
-      // so it wears no tick here: the chat's own row, drawn from its machine's
-      // list, settles it there (WorkspaceSidebar.remoteRow.test.tsx).
-      await render({
-        ...props,
-        workspaces: [
-          workspace('w1', 'Alpha'),
-          workspace('w4', 'Delta', {
-            folderPath: null,
-            remoteOrigin: {
-              connectionId: 'c1',
-              machineName: 'MacBook Air',
-              workspaceId: 'rw1',
-              workspaceName: 'relay',
-              workspaceRoot: '/Users/me/relay',
-            },
-          }),
-        ],
-        activityByWorkspaceId: { w1: 'idle', w4: 'idle' },
-      } as unknown as SidebarProps)
-      assert.equal(actionLabel('Settle Delta'), null, 'the record is not a row')
-      assert.ok(actionLabel('Settle Alpha'), 'and the chat here still is')
-
       // A chat-agent row has no pty, and settling it still ends its agent's
       // process: the live chat is suspended, the stopped one left alone, and
       // no terminal is killed on its account.

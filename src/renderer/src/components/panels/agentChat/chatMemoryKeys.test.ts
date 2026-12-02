@@ -6,7 +6,7 @@ import { chatMemoryKey, recordChatAddressOf, recordKeyOf, rekeyedEntries } from 
 import { windowEnvironmentIdsOf } from './chatMemory'
 import type { EnvironmentEntry } from '../../../../../shared/environments'
 
-type Record = Pick<Workspace, 'id' | 'environment' | 'remoteOrigin'> & { layoutModel?: unknown }
+type Record = Pick<Workspace, 'id'> & { layoutModel?: unknown }
 
 const entry = (environmentId: string | null, routes: EnvironmentEntry['routes']): EnvironmentEntry =>
   ({ environmentId, routes, displayName: 'm', machine: { kind: 'local' } }) as unknown as EnvironmentEntry
@@ -28,23 +28,6 @@ const pairedTab = (remoteWorkspaceId: string, remoteAgentId: string) =>
 
 const records: Record[] = [
   { id: 'local1', layoutModel: layoutWith({ type: 'tab', component: 'agent', config: { agentId: 'a1' } }) },
-  { id: 'copy1', environment: { kind: 'ssh', id: 'm1', label: 'dev@build-box' } },
-  { id: 'wsl1', environment: { kind: 'wsl', id: 'Ubuntu', label: 'Ubuntu' } },
-  { id: 'gone1', environment: { kind: 'ssh', id: 'never-answered', label: 'old' } },
-  {
-    id: 'attached1',
-    remoteOrigin: {
-      connectionId: 'pair-1',
-      machineName: 'mac-mini',
-      workspaceId: 'chat-there',
-    } as Workspace['remoteOrigin'],
-    layoutModel: {
-      layout: {
-        type: 'row',
-        children: [{ type: 'tabset', children: [{ type: 'tab', ...pairedTab('chat-there', 'remote-a') }] }],
-      },
-    },
-  },
   // A paired chat's tab in a record of this computer's: that machine's chat, by the tab.
   { id: 'local2', layoutModel: { layout: { type: 'tab', ...pairedTab('chat-far', 'remote-b') } } },
 ] as Record[]
@@ -52,20 +35,14 @@ const records: Record[] = [
 const layoutOf = (recordId: string) =>
   (records.find((record) => record.id === recordId) as { layoutModel?: unknown } | undefined)?.layoutModel
 
-test('each kind of record names the chat at its own address', () => {
+test("a record names its chat at this computer's address, and a paired tab in it that machine's chat", () => {
   const addressOf = recordChatAddressOf(records, ids, layoutOf)
   expect(addressOf('local1', 'a1')).toBe('env-here:local1')
-  // An SSH machine's or WSL distribution's copy is that machine's chat, under the same id.
-  expect(addressOf('copy1', 'a2')).toBe('env-build-box:copy1')
-  expect(addressOf('wsl1', 'a3')).toBe('env-ubuntu:wsl1')
-  // An attached record is the paired chat, under the agent id its tab names.
-  expect(addressOf('attached1', 'remote-a')).toBe('env-mac-mini:chat-there')
+  // A paired chat's tab is that chat, under the agent id its tab names.
   expect(addressOf('local2', 'remote-b')).toBe('env-mac-mini:chat-far')
   // Its own agents stay this computer's.
   expect(addressOf('local2', 'a9')).toBe('env-here:local2')
-  // Not known yet, or not kept at all.
-  expect(addressOf('gone1', 'a4')).toBeNull()
-  expect(addressOf.holds('gone1')).toBe(true)
+  // Not kept at all.
   expect(addressOf('nothing', 'a')).toBeNull()
   expect(addressOf.holds('nothing')).toBe(false)
 })
@@ -73,7 +50,6 @@ test('each kind of record names the chat at its own address', () => {
 test('the window says its own id by its welcome before its list does', () => {
   const welcomed = windowEnvironmentIdsOf([], 'env-welcomed')
   expect(recordChatAddressOf(records, welcomed, layoutOf)('local1', 'a1')).toBe('env-welcomed:local1')
-  expect(recordChatAddressOf(records, welcomed, layoutOf)('copy1', 'a1')).toBeNull()
 })
 
 test('a key filed by record reads apart from one filed by address', () => {
@@ -87,13 +63,11 @@ test('rekeying moves only what it can, and twice is once', () => {
   const addressOf = recordChatAddressOf(records, ids, layoutOf)
   const entries = {
     [JSON.stringify(['local1', 'a1'])]: 1,
-    [JSON.stringify(['gone1', 'a4'])]: 2,
     [chatMemoryKey('env-here:x', 'a')]: 3,
   }
   const once = rekeyedEntries(entries, addressOf, (a) => a)
   expect(once).toEqual({
     [chatMemoryKey('env-here:local1', 'a1')]: 1,
-    [JSON.stringify(['gone1', 'a4'])]: 2,
     [chatMemoryKey('env-here:x', 'a')]: 3,
   })
   expect(rekeyedEntries(once, addressOf, (a) => a)).toBe(once)

@@ -69,7 +69,7 @@ test('WorkspaceLayout.remoteTab', async () => {
   const { default: WorkspaceLayout } = await import('./WorkspaceLayout')
   const { useWorkspaceStore } = await import('../../store/workspaceStore')
   const { publishRemoteConversationList, resetRemoteConversationFacts } =
-    await import('./remoteBand/remoteConversationFacts')
+    await import('./otherMachines/remoteConversationFacts')
   const { MESH_CONVERSATION_COMPONENT, meshConversationSessionId } = await import('../../../../shared/tailnet-mesh')
 
   const remoteTab = {

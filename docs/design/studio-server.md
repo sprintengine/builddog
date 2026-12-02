@@ -1257,11 +1257,20 @@ distributions is started by that environment's own `conversation.create`, by
 its route, in one of its projects or in a folder typed for it
 (`new-chat-folder`); the agent CLIs it offers are that machine's.
 
+Every chat record a desktop keeps is its own chat (data format 10 deleted the
+records that stood for another machine's chats). Another machine's chat is a
+row from that machine's own list (`workspaces.list`), and a window holds it as
+a view at its address (`chat_view.open`), with no record here. A window's
+arrangement (which window holds a chat, which tab is in front, the layout) is
+kept per view, by address, the same way for every chat, this computer's
+included. A record's `hostId` says only where this computer runs the chat's
+terminals (`wsl.exe`, for a WSL terminal chat), never where the chat lives.
+
 _As built so far (2026-11-11)_: the types are in
 `@sprintengine/studio-protocol` (`environment.ts`: `EnvironmentDescriptor`,
 `EnvironmentRoute` with its order, `ChatAddress` `{ environmentId, chatId }`);
-today's machine keys (`hostId`, the router's keys, `ssh://` paths, a
-workspace's SSH record, pairing ids) map onto them in
+today's machine keys (`hostId`, the router's keys, `ssh://` paths, pairing
+ids) map onto them in
 `src/shared/environment-keys.ts`; and the desktop keeps the list in
 `src/main/environments/environment-registry.ts`, fed by the WSL settings, the
 saved SSH machines and the paired desktops, with what each route answered kept

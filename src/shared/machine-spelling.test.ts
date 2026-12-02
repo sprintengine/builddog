@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'vitest'
 
-import { environmentRouteOfRecord, wslRouteOfMachine } from './environment-clients'
+import { wslRouteOfMachine } from './environment-clients'
 import { machinePanePathsIn, machinePathsIn, machinePathsOut } from './machine-path-edge'
 import { machineRouteOfPath, machineSpellingOf } from './machine-spelling'
 
@@ -66,12 +66,6 @@ test('the machine a path is on: an SSH machine, a WSL share; a drive is this com
   assert.equal(machineRouteOfPath('/Users/dev'), null)
   assert.equal(machineSpellingOf('local'), null)
   assert.equal(machineSpellingOf('tailnet:pair-1'), null)
-})
-
-test("a chat's record says where it is by its environment only; a WSL host is this computer's chat", () => {
-  assert.equal(environmentRouteOfRecord({ environment: { kind: 'ssh', id: 'box-1' } }), 'ssh:box-1')
-  assert.equal(environmentRouteOfRecord({ environment: { kind: 'wsl', id: 'Ubuntu' } }), 'wsl:Ubuntu')
-  assert.equal(environmentRouteOfRecord({ hostId: 'wsl:Ubuntu', folderPath: 'C:\\code' } as never), null)
 })
 
 test('what is set to run in a distribution runs there: its host, else on Windows its folder', () => {

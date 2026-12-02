@@ -37,17 +37,13 @@ import { workspaceStorePath } from './workspace-store'
  *   works in, never one Studio did not make, and never one on another machine.
  *   Commits not pushed stay on the kept branch; the confirmation says so.
  *
- * A chat opened here from a paired machine lives on that machine: deleting it
- * takes this computer's record and nothing else (see `remoteMachine`).
- *
  * The plan is what the window shows before asking; the delete checks it all
  * again, since a worktree may have been written to while the dialog was open.
  */
 
-type ChatRecord = Pick<
-  Workspace,
-  'id' | 'folderPath' | 'worktree' | 'worktreeState' | 'agents' | 'settledAt' | 'remoteOrigin' | 'environment'
-> & { hostId?: string | null }
+type ChatRecord = Pick<Workspace, 'id' | 'folderPath' | 'worktree' | 'worktreeState' | 'agents' | 'settledAt'> & {
+  hostId?: string | null
+}
 
 type CommandResult = { ok: true } | { ok: false; message: string }
 
@@ -184,7 +180,8 @@ export function createSettledChatDeletion(deps: SettledChatDeletionDeps) {
   ): Promise<Array<SettledChatWorktreePlan & { repoRoot: string | null }>> {
     const owned = ownedWorktreesOf(chat)
     if (owned.length === 0) return []
-    const elsewhere = Boolean(chat.environment) || isWslHostId(workspaceHostIdOf(chat))
+    // A WSL terminal chat's worktree is in its distribution, where its git runs.
+    const elsewhere = isWslHostId(workspaceHostIdOf(chat))
     const otherPaths = await Promise.all(others.flatMap(pathsOf).map((path) => pathSpellings(path)))
     const plans: Array<SettledChatWorktreePlan & { repoRoot: string | null }> = []
     for (const worktree of owned) {
@@ -241,24 +238,18 @@ export function createSettledChatDeletion(deps: SettledChatDeletionDeps) {
     worktrees: Array<SettledChatWorktreePlan & { repoRoot: string | null }>
   }> {
     const chat = chats.find((candidate) => candidate.id === workspaceId) ?? null
-    const remoteMachine = chat?.remoteOrigin?.machineName ?? null
     const refusal = (refused: string) => ({
-      plan: { workspaceId, remoteMachine, worktrees: [], refused },
+      plan: { workspaceId, worktrees: [], refused },
       chat,
       worktrees: [],
     })
     if (!chat) return refusal('It is no longer on record.')
     if (!isSettledWorkspace(chat)) return refusal('Only a settled chat can be deleted. Settle it first.')
     if (isWorking(workspaceId)) return refusal('An agent in it is working.')
-    // An SSH machine's chat is that machine's record: the window asks that
-    // machine's own Studio to delete it, and this copy goes when it says so.
-    if (chat.environment) return refusal(`It is ${chat.environment.label}’s chat: it is deleted there.`)
-    // A paired machine's chat: its worktree is on that machine, and stays.
-    if (chat.remoteOrigin) return { plan: { workspaceId, remoteMachine, worktrees: [] }, chat, worktrees: [] }
     const others = chats.filter((candidate) => candidate.id !== workspaceId)
     const worktrees = await worktreePlan(chat, others)
     return {
-      plan: { workspaceId, remoteMachine, worktrees: worktrees.map(({ repoRoot: _repoRoot, ...entry }) => entry) },
+      plan: { workspaceId, worktrees: worktrees.map(({ repoRoot: _repoRoot, ...entry }) => entry) },
       chat,
       worktrees,
     }
@@ -280,27 +271,23 @@ export function createSettledChatDeletion(deps: SettledChatDeletionDeps) {
   async function deleteOne(workspaceId: string): Promise<SettledChatDeletionOutcome> {
     const { plan: checked, chat, worktrees } = await planOne(workspaceId, deps.listChats())
     if (checked.refused || !chat) return { workspaceId, ok: false, message: checked.refused ?? 'It is gone.' }
-    if (!chat.remoteOrigin) {
-      const { transcripts, folders } = await transcriptsOf(chat, deps)
-      for (const transcript of transcripts) {
-        const deleted = await deps.conversations.deleteTranscript({ ...transcript, workspaceId })
-        // Stopped before the record goes, so the chat can be deleted again once the cause is gone.
-        if (!deleted.ok) return { workspaceId, ok: false, message: `Its history was not deleted: ${deleted.message}` }
-      }
-      for (const folder of folders) {
-        try {
-          await deps.removeConversationStorage(folder.root, folder.path)
-        } catch (error) {
-          const message = error instanceof Error ? error.message : String(error)
-          return { workspaceId, ok: false, message: `Its history folder was not deleted: ${message}` }
-        }
+    const { transcripts, folders } = await transcriptsOf(chat, deps)
+    for (const transcript of transcripts) {
+      const deleted = await deps.conversations.deleteTranscript({ ...transcript, workspaceId })
+      // Stopped before the record goes, so the chat can be deleted again once the cause is gone.
+      if (!deleted.ok) return { workspaceId, ok: false, message: `Its history was not deleted: ${deleted.message}` }
+    }
+    for (const folder of folders) {
+      try {
+        await deps.removeConversationStorage(folder.root, folder.path)
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error)
+        return { workspaceId, ok: false, message: `Its history folder was not deleted: ${message}` }
       }
     }
     const removed = deps.removeChat(workspaceId)
     if (!removed.ok) return { workspaceId, ok: false, message: removed.message }
-    log(
-      `Deleted settled chat ${workspaceId}${chat.remoteOrigin ? ` (this computer's record of a chat on ${chat.remoteOrigin.machineName})` : ''}.`,
-    )
+    log(`Deleted settled chat ${workspaceId}.`)
     // The record is gone first, so nothing of the app's still counts the
     // worktree as the chat's (its transcript inside it included).
     const outcomes: SettledChatWorktreeOutcome[] = []

@@ -334,7 +334,7 @@ async function openPairedFork(input: {
 }): Promise<void> {
   const { target, newAgentId: agentId, name } = input
   // A pane following the chat from another chat's layout is a paired desktop's alone.
-  const connectionId = pairedConnectionOf(input.route)
+  const connectionId = pairedConnectionOf(input.route) // chat-locality-allow: a pane following a fork is a paired desktop's alone
   const remote = { route: input.route, workspaceId: input.remoteWorkspaceId }
   const machineName = input.machineName ?? 'the other machine'
   // The fork is a new agent of the same chat over there. In the chat's own

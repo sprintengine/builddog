@@ -2,7 +2,7 @@ import type { AgentState } from '../../../../../shared/workspace'
 import type { ChatLink } from '../../../../../shared/deep-link'
 import type { ConvertedChat } from '../../../../../shared/workspace-sync'
 import { WINDOW_STUDIO_ROUTE } from '../../../studio/environmentStudio'
-import type { RemoteConversation } from '../remoteBand/remoteSessionsModel'
+import type { RemoteConversation } from '../otherMachines/remoteSessionsModel'
 
 // What a window does with a `sprintengine://chat/…` link main handed it
 // (main/chat-link-router.ts picked the window): select the chat, and bring the

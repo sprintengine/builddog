@@ -1,7 +1,7 @@
 import { primaryPullRequest, type BranchPullRequest } from '../../../../shared/git/pull-request'
 import { WINDOW_STUDIO_ROUTE } from '../../studio/environmentStudio'
 import { remoteProjectName } from '../workspace/sidebar/folderGroups'
-import type { RemoteConversation } from '../workspace/remoteBand/remoteSessionsModel'
+import type { RemoteConversation } from '../workspace/otherMachines/remoteSessionsModel'
 
 // What a chat row in the palette can be found by beyond its title and folder:
 // the pull requests the chat holds and the branch it works on. Someone coming

@@ -12,7 +12,7 @@ import { publishRemoteChat } from '../../../panels/agentChat/remoteChatRegistry'
 import type { ChatBinding } from '../../../panels/agentChat/chatBinding'
 import type { ConversationTransport } from '../../../panels/agentChat/conversationTransport'
 import { chatViewOfWorkspace } from '../../../../store/windowChatViews'
-import { windowViewsOf, type SeedRecord } from '../../../../utils/windowViews.test-helper'
+import { farViewOf, windowViewsOf, type SeedRecord } from '../../../../utils/windowViews.test-helper'
 
 // The panel's own reading of the checkout, for a tab with no chat to say.
 const checkout = vi.hoisted(() => ({
@@ -36,14 +36,31 @@ function seed(workspace: Partial<Workspace> = {}, focused: string | null = AGENT
   })
 }
 
-function render() {
+/** Another machine's chat, held by its address with no record: its layer is its view's key. */
+function seedFar(route: string, chatId: string, focused: string | null = AGENT): string {
+  const view = farViewOf(route, chatId)
+  const seeded = windowViewsOf([])
+  useWorkspaceStore.setState({
+    ...seeded,
+    chatViews: [view],
+    activeChat: view.key,
+    workspaceWindows: seeded.workspaceWindows.map((each) => ({ ...each, chats: [view.key], activeChat: view.key })),
+    focusedAgentByWorkspaceId: focused ? { [view.key]: focused } : {},
+  })
+  return view.key
+}
+
+const rendered = new Set<string>()
+
+function render(workspaceId = WS) {
+  rendered.add(workspaceId)
   host = document.createElement('div')
   document.body.append(host)
   root = createRoot(host)
   act(() =>
     root!.render(
       <ChatPanel
-        workspaceId={WS}
+        workspaceId={workspaceId}
         tabs={[]}
         items={[]}
         currentTabId={null}
@@ -70,7 +87,8 @@ afterEach(() => {
   act(() => root?.unmount())
   root = null
   host.remove()
-  publishChatPanelFacts(WS, AGENT, null)
+  for (const workspaceId of rendered) publishChatPanelFacts(workspaceId, AGENT, null)
+  rendered.clear()
 })
 
 test('the head says what the chat is and how it runs', () => {
@@ -119,24 +137,15 @@ test("an SSH machine's chat names its project there as a paired one does, and th
   expect(host.querySelector('header')?.textContent).not.toContain('demo-app')
 })
 
-// A paired chat's attached record: its address is on that machine.
-const PAIRED = {
-  remoteOrigin: {
-    connectionId: 'connection-1',
-    machineName: 'mac-mini',
-    workspaceId: 'far-workspace',
-    workspaceName: 'demo-app',
-    workspaceRoot: null,
-  },
-  folderPath: null,
-} as never
+// A paired chat, held by its address on that machine.
+const PAIRED = ['tailnet:connection-1', 'far-workspace'] as const
 
 test('on a paired machine what this computer cannot open says so, and nothing offers a dead click', () => {
-  seed(PAIRED)
-  render()
+  const layer = seedFar(...PAIRED)
+  render(layer)
   act(() =>
     publishChatPanelFacts(
-      WS,
+      layer,
       AGENT,
       panelFacts({
         environmentLabel: 'mac-mini',
@@ -148,16 +157,17 @@ test('on a paired machine what this computer cannot open says so, and nothing of
   )
   for (const name of ['Changes', 'Files', 'Terminal', 'Branch'])
     expect(row(name)?.getAttribute('data-panel-row'), name).toBe('fact')
-  expect(row('Files')?.textContent).toContain('On mac-mini')
-  expect(row('Terminal')?.textContent).toContain('On mac-mini')
+  // No environment list in this test: the machine is named by its route.
+  expect(row('Files')?.textContent).toContain('On tailnet:connection-1')
+  expect(row('Terminal')?.textContent).toContain('On tailnet:connection-1')
   expect(row('Branch')?.textContent).toContain('agent/calendar')
   expect(row('Library')?.getAttribute('data-panel-row')).toBe('action')
 })
 
 // A chat on a paired machine as its pane publishes it here, with whether that
 // machine reads the chat's changes for this window (`conversation-changes`).
-function publishPaired(hostChanges: boolean) {
-  return publishRemoteChat(WS, {
+function publishPaired(layer: string, hostChanges: boolean) {
+  return publishRemoteChat(layer, {
     agentId: AGENT,
     key: { connectionId: 'connection-1', workspaceId: 'far-workspace', agentId: AGENT },
     machineName: 'mac-mini',
@@ -170,13 +180,13 @@ function publishPaired(hostChanges: boolean) {
 }
 
 test('on a paired machine that reads them, Changes opens the chat’s changes from there', () => {
-  seed(PAIRED)
-  const take = publishPaired(true)
+  const layer = seedFar(...PAIRED)
+  const take = publishPaired(layer, true)
   try {
-    render()
+    render(layer)
     act(() =>
       publishChatPanelFacts(
-        WS,
+        layer,
         AGENT,
         panelFacts({ environmentLabel: 'mac-mini', machine: { name: 'mac-mini', identity: MACHINE }, changes: null }),
       ),
@@ -185,7 +195,7 @@ test('on a paired machine that reads them, Changes opens the chat’s changes fr
     expect(row('Changes')?.getAttribute('data-panel-row')).toBe('action')
     expect(row('Files')?.getAttribute('data-panel-row'), 'Files stays on the machine').toBe('fact')
     act(() => row('Changes')!.click())
-    const tabs = chatViewOfWorkspace(useWorkspaceStore.getState(), WS)?.paneState?.tabs ?? []
+    const tabs = chatViewOfWorkspace(useWorkspaceStore.getState(), layer)?.paneState?.tabs ?? []
     expect(tabs.map((tab) => [tab.kind, tab.diff?.paired])).toEqual([
       ['diff', { connectionId: 'connection-1', workspaceId: 'far-workspace', agentId: AGENT, machineName: 'mac-mini' }],
     ])
@@ -195,13 +205,13 @@ test('on a paired machine that reads them, Changes opens the chat’s changes fr
 })
 
 test('on a paired machine that does not read them, Changes stays its count and opens nothing', () => {
-  seed(PAIRED)
-  const take = publishPaired(false)
+  const layer = seedFar(...PAIRED)
+  const take = publishPaired(layer, false)
   try {
-    render()
+    render(layer)
     act(() =>
       publishChatPanelFacts(
-        WS,
+        layer,
         AGENT,
         panelFacts({
           environmentLabel: 'mac-mini',
@@ -218,14 +228,11 @@ test('on a paired machine that does not read them, Changes stays its count and o
 })
 
 test('an SSH machine’s chat opens its Files, Changes and Branch there, and says its terminals stay there', () => {
-  seed({
-    folderPath: 'ssh://build-box/home/dev/demo-app',
-    environment: { kind: 'ssh', id: 'build-box', label: 'dev@build-box' },
-  } as never)
-  render()
+  const layer = seedFar('ssh:build-box', 'far-workspace')
+  render(layer)
   act(() =>
     publishChatPanelFacts(
-      WS,
+      layer,
       AGENT,
       panelFacts({
         environmentLabel: 'dev@build-box',
@@ -239,20 +246,18 @@ test('an SSH machine’s chat opens its Files, Changes and Branch there, and say
     expect(row(name)?.getAttribute('data-panel-row'), name).toBe('action')
   expect(row('Files')?.textContent).not.toContain('On ')
   expect(row('Terminal')?.getAttribute('data-panel-row')).toBe('fact')
-  expect(row('Terminal')?.textContent).toContain('On dev@build-box')
+  // No environment list in this test: the machine is named by its route.
+  expect(row('Terminal')?.textContent).toContain('On ssh:build-box')
   act(() => row('Files')!.click())
   act(() => row('Changes')!.click())
-  const tabs = chatViewOfWorkspace(useWorkspaceStore.getState(), WS)?.paneState?.tabs ?? []
+  const tabs = chatViewOfWorkspace(useWorkspaceStore.getState(), layer)?.paneState?.tabs ?? []
   expect(tabs.map((tab) => tab.kind)).toEqual(['files', 'diff'])
   expect(tabs[1]?.diff?.paired).toBeUndefined()
 })
 
 test('an SSH machine’s chat kept by its address alone opens its changes from that machine, over its route', () => {
-  seed({
-    folderPath: 'ssh://build-box/home/dev/demo-app',
-    environment: { kind: 'ssh', id: 'build-box', label: 'dev@build-box' },
-  } as never)
-  const take = publishRemoteChat(WS, {
+  const layer = seedFar('ssh:build-box', 'far-workspace')
+  const take = publishRemoteChat(layer, {
     agentId: AGENT,
     key: { connectionId: 'ssh:build-box', workspaceId: 'far-workspace', agentId: AGENT },
     route: 'ssh:build-box',
@@ -264,10 +269,10 @@ test('an SSH machine’s chat kept by its address alone opens its changes from t
     subagentTransport: () => ({}) as ConversationTransport,
   })
   try {
-    render()
+    render(layer)
     act(() =>
       publishChatPanelFacts(
-        WS,
+        layer,
         AGENT,
         panelFacts({
           environmentLabel: 'dev@build-box',
@@ -277,7 +282,7 @@ test('an SSH machine’s chat kept by its address alone opens its changes from t
       ),
     )
     act(() => row('Changes')!.click())
-    const tabs = chatViewOfWorkspace(useWorkspaceStore.getState(), WS)?.paneState?.tabs ?? []
+    const tabs = chatViewOfWorkspace(useWorkspaceStore.getState(), layer)?.paneState?.tabs ?? []
     expect(tabs.map((tab) => tab.diff?.paired?.route)).toEqual(['ssh:build-box'])
   } finally {
     act(() => take())
@@ -285,14 +290,11 @@ test('an SSH machine’s chat kept by its address alone opens its changes from t
 })
 
 test('a WSL distribution’s chat opens its Files and a terminal, which runs in the distribution', () => {
-  seed({
-    folderPath: 'C:\\code\\demo-app',
-    environment: { kind: 'wsl', id: 'Ubuntu', label: 'WSL: Ubuntu' },
-  } as never)
-  render()
+  const layer = seedFar('wsl:Ubuntu', 'far-workspace')
+  render(layer)
   act(() =>
     publishChatPanelFacts(
-      WS,
+      layer,
       AGENT,
       panelFacts({ environmentLabel: 'WSL: Ubuntu', machine: { name: 'WSL: Ubuntu', identity: MACHINE } }),
     ),
@@ -300,7 +302,7 @@ test('a WSL distribution’s chat opens its Files and a terminal, which runs in 
   for (const name of ['Changes', 'Files', 'Terminal'])
     expect(row(name)?.getAttribute('data-panel-row'), name).toBe('action')
   act(() => row('Terminal')!.click())
-  expect(chatViewOfWorkspace(useWorkspaceStore.getState(), WS)?.paneState?.tabs.map((tab) => tab.kind)).toEqual([
+  expect(chatViewOfWorkspace(useWorkspaceStore.getState(), layer)?.paneState?.tabs.map((tab) => tab.kind)).toEqual([
     'terminal',
   ])
 })

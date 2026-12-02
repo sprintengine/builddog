@@ -1,11 +1,11 @@
 // Today's machine keys, as environment routes and chat addresses.
 //
 // Before environments, each part of the app named a machine its own way: a
-// workspace's `hostId` (`local`, `wsl:<distro>`), a folder spelled on an SSH
-// machine (`ssh://<saved id>/…`), a workspace's SSH or WSL record, a paired
-// machine's pairing id. Each maps here onto one `EnvironmentRoute`, and back
-// where a key has a way back, so a caller can move onto routes and addresses
-// on its own, one at a time, and mean exactly what the key it replaces meant.
+// `hostId` (`local`, `wsl:<distro>`), a folder spelled on an SSH machine
+// (`ssh://<saved id>/…`), a paired machine's pairing id. Each maps here onto
+// one `EnvironmentRoute`, and back where a key has a way back, so a caller can
+// move onto routes and addresses on its own, one at a time, and mean exactly
+// what the key it replaces meant.
 //
 // Pure and shared: no fs, no electron.
 
@@ -15,7 +15,7 @@ import {
   type EnvironmentRoute,
 } from '../../packages/studio-protocol/src/environment'
 import { environmentOfRoute, type EnvironmentEntry } from './environments'
-import { distroOfHostId, executionHostLabel, LOCAL_HOST_ID, wslHostId, workspaceHostIdOf } from './execution-host'
+import { distroOfHostId, executionHostLabel, LOCAL_HOST_ID, wslHostId } from './execution-host'
 import type { ExecutionHostId, ExecutionHostSettings } from './execution-host'
 import { isMachinePath, machinePath, parseMachinePath } from './machine-paths'
 import type { MachineRef } from './machine-identity'
@@ -49,12 +49,7 @@ export function machinePathOnEnvironmentRoute(route: Extract<EnvironmentRoute, {
   return machinePath(route.machine, path)
 }
 
-/** The route of a workspace's SSH record (`Workspace.environment`). */
-export function environmentRouteOfWorkspaceEnvironment(ref: { kind: 'ssh'; id: string }): EnvironmentRoute {
-  return { kind: 'ssh', machine: ref.id }
-}
-
-/** The route a pairing with another desktop is (`MeshConnection.id`, `remoteOrigin.connectionId`). */
+/** The route a pairing with another desktop is (`MeshConnection.id`). */
 export function environmentRouteOfMeshConnection(connectionId: string): EnvironmentRoute {
   return { kind: 'tailnet', connection: connectionId }
 }
@@ -62,31 +57,6 @@ export function environmentRouteOfMeshConnection(connectionId: string): Environm
 /** The pairing a tailnet route is; null for any other route. */
 export function meshConnectionIdOfEnvironmentRoute(route: EnvironmentRoute): string | null {
   return route.kind === 'tailnet' ? route.connection : null
-}
-
-/** What a sidebar row knows about where its chat is. */
-export type WorkspaceMachineFacts = {
-  hostId?: string | null
-  folderPath?: string | null
-  environment?: { kind: 'ssh'; id: string } | null
-  remoteOrigin?: { connectionId: string; workspaceId: string } | null
-}
-
-/**
- * The machine a workspace's chats run on, as a route: the paired desktop it
- * was born on; else its SSH machine (its record, or a folder spelled on
- * one); else, on Windows, the machine its `hostId` names, or its folder's
- * distribution (`workspaceHostIdOf`); else this
- * machine. Off Windows a `wsl:` id names nothing (`distroOfHostId`), so the
- * chat runs here.
- */
-export function environmentRouteOfWorkspace(workspace: WorkspaceMachineFacts, platform: string): EnvironmentRoute {
-  if (workspace.remoteOrigin?.connectionId) return environmentRouteOfMeshConnection(workspace.remoteOrigin.connectionId)
-  if (workspace.environment?.kind === 'ssh') return environmentRouteOfWorkspaceEnvironment(workspace.environment)
-  const machine = environmentRouteOfMachinePath(workspace.folderPath)
-  if (machine) return machine
-  if (platform !== 'win32') return { kind: 'local' }
-  return environmentRouteOfHostId(workspaceHostIdOf(workspace))
 }
 
 // ── Chat addresses ──────────────────────────────────────────────────────────

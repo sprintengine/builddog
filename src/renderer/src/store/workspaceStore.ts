@@ -421,10 +421,8 @@ export interface WorkspaceStore
     options?: {
       name?: string
       folderPath?: string | null
-      // The machine on this computer the workspace runs on; see Workspace.hostId.
+      // Where this computer runs the chat's terminals; see Workspace.hostId.
       hostId?: import('../../../shared/execution-host').ExecutionHostId | null
-      // The SSH machine it is on; see Workspace.environment.
-      environment?: import('../../../shared/workspace').WorkspaceEnvironmentRef | null
       worktree?: WorkspaceWorktree | null
       templateAgentCli?: AgentCli | null
       seedAgent?: SoloChatSeed | null

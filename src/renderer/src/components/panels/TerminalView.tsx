@@ -313,7 +313,7 @@ function TerminalViewOnThisComputer({
   const hostId = useWorkspaceStore((s) => {
     const workspace = s.workspaces.find((w) => w.id === workspaceId)
     // A workspace from before hosts, inside a distribution, runs there too.
-    return agent?.hostId ?? routeHostId ?? workspace?.hostId ?? hostIdForFolder(workspace?.folderPath) ?? undefined
+    return agent?.hostId ?? routeHostId ?? workspace?.hostId ?? hostIdForFolder(workspace?.folderPath) ?? undefined // chat-locality-allow: where the terminal runs
   })
   const mcpSettings = useWorkspaceStore((s) => s.appSettings.mcp ?? EMPTY_MCP_SETTINGS)
   const cli = agent?.cli
@@ -602,7 +602,7 @@ function TerminalViewOnThisComputer({
         wslDistro: () =>
           terminalWslDistro({
             platform: hostPlatform(),
-            hostId: currentContext().hostId,
+            hostId: currentContext().hostId, // chat-locality-allow: where the terminal runs
             roots: [launchExecutionRoot, linkRoots.workspaceRoot],
           }),
         inspectPath,

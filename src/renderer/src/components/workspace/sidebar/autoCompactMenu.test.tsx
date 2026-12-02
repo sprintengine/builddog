@@ -47,8 +47,6 @@ test('the switch follows the chat’s own choice, else the default, and knows a 
   })
   expect(autoCompactSwitchOf(chat('codex-agent'), true)?.claude).toBe(false)
   expect(autoCompactSwitchOf(chat('claude-agent', { agents: {} } as Partial<Workspace>), true)).toBeNull()
-  const remote = chat('claude-agent', { remoteOrigin: { connectionId: 'c', machineName: 'mac-mini' } } as never)
-  expect(autoCompactSwitchOf(remote, true)).toBeNull()
 })
 
 function open(autoCompact: { on: boolean; claude: boolean; byDefault?: boolean }, picked: EnvironmentChatMenuAction[]) {

@@ -5,7 +5,7 @@ import type {
   TerminalSessionSnapshot,
   WorkspaceChangeSummary,
 } from '../../../../shared/electron-api'
-import type { RemoteSessionRow } from './remoteBand/remoteSessionsModel'
+import type { RemoteSessionRow } from './otherMachines/remoteSessionsModel'
 import type { BranchPullRequest } from '../../../../shared/git/pull-request'
 import {
   MAX_TERMINAL_LINES,
@@ -174,7 +174,7 @@ test('terminalLines', async () => {
   // named Terminal; a mesh pane is a line with its machine and no diff claim.
   {
     const { lines } = terminalLinesOf({
-      workspace: workspace({ remoteOrigin: { checkout: { branch: 'remote-main' } } as never }),
+      workspace: workspace({}),
       sessions: [
         session({ sessionId: 'idle-recent', lastOutputAt: 900 }),
         session({
@@ -200,7 +200,7 @@ test('terminalLines', async () => {
     )
     const pane = lines[3]
     assert.equal(pane.machineName, 'air.local', 'the machine is the glyph’s name, never line text')
-    assert.equal(pane.branch, 'remote-main', 'the branch stamped at the remote create')
+    assert.equal(pane.branch, null, 'no branch is claimed for a pane of another machine')
     assert.equal(pane.additions + pane.deletions, 0, 'no ±lines are claimed for a checkout on another disk')
     assert.equal(lines[2].branch, 'main', 'a shell on the workspace checkout still names the branch')
   }

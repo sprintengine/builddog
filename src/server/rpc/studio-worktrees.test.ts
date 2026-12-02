@@ -86,7 +86,7 @@ function fakePool() {
     },
     settledChatDeletion: (actor: 'ui' | 'mobile') => ({
       plan: async (workspaceIds: string[]): Promise<SettledChatDeletionPlan[]> =>
-        workspaceIds.map((workspaceId) => ({ workspaceId, remoteMachine: null, worktrees: [] })),
+        workspaceIds.map((workspaceId) => ({ workspaceId, worktrees: [] })),
       delete: async (workspaceIds: string[]): Promise<SettledChatDeletionOutcome[]> => {
         deletions.push({ actor, workspaceIds })
         return workspaceIds.map((workspaceId) => ({ workspaceId, ok: true as const, worktrees: [] }))

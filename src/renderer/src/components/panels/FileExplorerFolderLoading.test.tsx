@@ -139,13 +139,6 @@ test('a chat on an SSH machine has its folder read on that machine, and offers n
     name: 'Proj',
     folderPath: 'ssh://machine-1/home/dev/proj',
   })
-  useWorkspaceStore.setState((state) => ({
-    workspaces: state.workspaces.map((workspace) =>
-      workspace.id === workspaceId
-        ? { ...workspace, environment: { kind: 'ssh', id: 'machine-1', label: 'dev@build-box' } }
-        : workspace,
-    ),
-  }))
   host = document.createElement('div')
   document.body.appendChild(host)
   root = createRoot(host)

@@ -1,5 +1,5 @@
 import React, { forwardRef, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react'
-import { isWslHostId } from '../../../../shared/execution-host'
+import { isWslHostId, type ExecutionHostId } from '../../../../shared/execution-host'
 import type { InstalledSkill, InstalledSkillsInput, InstalledSkillsResult } from '../../../../shared/installed-skills'
 import type { TerminalSessionSnapshot } from '../../../../shared/electron-api'
 import type { PaletteAgentTarget } from './paletteOpenRequest'
@@ -84,9 +84,7 @@ export const InstalledSkillsPanel = forwardRef<InstalledSkillsPanelHandle, Props
 ) {
   const clis = useWorkspaceStore((state) => state.pluginCatalogEntries)
   const cliAvailability = useWorkspaceStore((state) => state.cliAvailability)
-  const workspaceHostId = useWorkspaceStore((state) =>
-    workspaceId ? (state.workspaces.find((workspace) => workspace.id === workspaceId)?.hostId ?? undefined) : undefined,
-  )
+  const workspaceHostId = useWorkspaceStore((state) => terminalHostOf(state.workspaces, workspaceId))
   const lastSelectedCli = useWorkspaceStore((state) => state.appSettings.lastSelectedCli)
   const focusedAgentId = useWorkspaceStore((state) =>
     workspaceId ? state.focusedAgentByWorkspaceId[workspaceId] : undefined,
@@ -500,3 +498,12 @@ export const InstalledSkillsPanel = forwardRef<InstalledSkillsPanelHandle, Props
     </section>
   )
 })
+
+/** Where this computer runs a chat's terminals: the skills its CLI reads are there. */
+function terminalHostOf(
+  workspaces: ReadonlyArray<{ id: string; hostId?: ExecutionHostId | null }>,
+  workspaceId: string | null | undefined,
+): ExecutionHostId | undefined {
+  const record = workspaceId ? workspaces.find((workspace) => workspace.id === workspaceId) : undefined
+  return record?.hostId ?? undefined // chat-locality-allow: the skills its CLI reads where its terminals run
+}

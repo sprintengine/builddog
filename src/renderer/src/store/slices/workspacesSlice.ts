@@ -36,7 +36,7 @@ import {
 } from '../../../../shared/workspace-lifecycle'
 import { noteChatOpened } from '../../components/panels/agentChat/unreadDivider'
 import { isRetiredWorkspaceMode } from '../../../../shared/workspace-mode'
-import { distroOfHostId, executionHostLabel, hostIdToRecord, isWslHostId } from '../../../../shared/execution-host'
+import { hostIdToRecord } from '../../../../shared/execution-host'
 import { instantiateTemplateAgentIds } from '../../../../shared/agent-ids'
 import { workspaceProjectRoot, workspaceProjectRootOf } from '../../utils/workspaceWorktree'
 import { isProjectlessChatsRoot } from '../../../../shared/projectless-chats'
@@ -378,10 +378,8 @@ interface WorkspacesSliceActions {
     options?: {
       name?: string
       folderPath?: string | null
-      // The machine on this computer the workspace runs on; see Workspace.hostId.
+      // Where this computer runs the chat's terminals; see Workspace.hostId.
       hostId?: import('../../../../shared/execution-host').ExecutionHostId | null
-      // The SSH machine it is on; see Workspace.environment.
-      environment?: import('../../../../shared/workspace').WorkspaceEnvironmentRef | null
       worktree?: WorkspaceWorktree | null
       // CLI for the general template agents (e.g. the solo "New chat" agent).
       // When set, overrides the remembered `lastSelectedCli` default below.
@@ -521,19 +519,18 @@ function clearRoutedSurfaces(state: WorkspacesSliceCarrier): void {
 // there, and the sidebar's visit target says its opening with that clock.
 function noteWorkspaceOpening(state: WorkspacesSliceCarrier, id: WorkspaceId): void {
   const opened = state.workspaces.find((w) => w.id === id)
-  if (opened && !opened.remoteOrigin)
-    noteChatOpened(id, typeof opened.lastVisitedAt === 'number' ? opened.lastVisitedAt : null, Date.now())
+  if (opened) noteChatOpened(id, typeof opened.lastVisitedAt === 'number' ? opened.lastVisitedAt : null, Date.now())
 }
 
 /**
  * Inside the store update: spends the opened chat's snooze, and returns the
- * Wake to ask of its Studio, if any. A record this window keeps of another
- * machine's chat (a copy, a paired chat attached here) is not woken here: its
- * address row is, on that machine, as it is opened (`openRemoteSession`).
+ * Wake to ask of its Studio, if any. (Another machine's chat has no record
+ * here: its address row is woken on that machine as it is opened,
+ * `openRemoteSession`.)
  */
 function spendSnoozeOnOpening(state: WorkspacesSliceCarrier, id: WorkspaceId): WorkspaceLifecycleRequest | null {
   const ws = state.workspaces.find((w) => w.id === id)
-  if (!ws || !hasSnooze(ws) || ws.environment || ws.remoteOrigin) return null
+  if (!ws || !hasSnooze(ws)) return null
   const snapshot = workspaceLifecycleSnapshot(ws)
   Object.assign(ws, wakeSnoozedWorkspacePatch())
   return { workspaceId: id, snapshot, intent: { kind: 'wake' } }
@@ -786,9 +783,8 @@ export function createWorkspacesSlice(
   // its Studio wrote it on the registry the window mirrors.
   //
   // `unavailable` (no Studio to ask, as in a test harness) leaves it as applied.
-  // The chat a change is asked of: its record as the window has it, for where it lives.
-  const chatOf = (id: WorkspaceId): Pick<Workspace, 'id' | 'environment'> =>
-    getState().workspaces.find((w) => w.id === id) ?? { id }
+  // The chat a change is asked of, by its id on this window's own Studio.
+  const chatOf = (id: WorkspaceId): Pick<Workspace, 'id'> => ({ id })
   const inFlight = new Map<WorkspaceId, Promise<WorkspaceLifecycleResult>>()
   // A star, colour, name or Auto-settle asked of the chat's own Studio. The
   // record moved at once; a refusal puts back what it held before, field by
@@ -1720,20 +1716,6 @@ export function createWorkspacesSlice(
           // distribution, that distribution), so every workspace on macOS and
           // Linux stays exactly the record it always was.
           ...(recordedHostId ? { hostId: recordedHostId } : {}),
-          // A chat on a WSL distribution is that distribution's Studio's from
-          // the start (design-wsl-ssh-direct PR 3c): its record here is the
-          // copy main makes there, and its chat view asks the distribution.
-          ...(options?.environment
-            ? { environment: options.environment }
-            : recordedHostId && isWslHostId(recordedHostId)
-              ? {
-                  environment: {
-                    kind: 'wsl' as const,
-                    id: distroOfHostId(recordedHostId)!,
-                    label: executionHostLabel(recordedHostId, 'win32'),
-                  },
-                }
-              : {}),
           ...(options?.worktree ? { worktree: options.worktree } : {}),
           templateId: template.id,
           agents,
@@ -1961,12 +1943,6 @@ export function createWorkspacesSlice(
     setFolderPath: (id, folderPath) =>
       set((state) => {
         const ws = state.workspaces.find((w) => w.id === id)
-        // A chat another environment holds (an SSH machine's, a WSL
-        // distribution's) keeps the folder that environment gives it: this
-        // record is its copy (none is left since data format 10). A folder picked here
-        // would re-root it to this computer, and its chat would be read under
-        // a key the machine never wrote.
-        if (ws?.environment) return
         if (ws) {
           const folderChanged = ws.folderPath !== folderPath
           ws.folderPath = folderPath

@@ -173,11 +173,11 @@ import {
   environmentChatsNow,
   heldChatOpenSpec,
   windowChatsRead,
-} from './remoteBand/environmentChatsNow'
+} from './otherMachines/environmentChatsNow'
 import { machineNameOfRoute } from '../panels/agentChat/paneChat'
-import { wakeOnOpening } from './remoteBand/environmentChatWake'
+import { wakeOnOpening } from './otherMachines/environmentChatWake'
 import { openChatInNewWindow } from './manager/chatInNewWindow'
-import { useListedChatTitle, useWorkingLayerIds } from './remoteBand/listedChatAgents'
+import { useListedChatTitle, useWorkingLayerIds } from './otherMachines/listedChatAgents'
 import { environmentIdsOf } from '../../../../shared/environment-keys'
 import { currentEnvironments } from '../../hooks/useEnvironments'
 import { setAppCommandRunner } from '../../commands/appCommandRunner'
@@ -199,11 +199,7 @@ import { SidebarChrome } from './SidebarChrome'
 import { SidebarRevealFrame, SidebarRevealZones, useFineHover, useSidebarHoverReveal } from './sidebarHoverReveal'
 import { useStableCallback } from '../../hooks/useStableCallback'
 import { useNarrowViewport } from '../../hooks/useNarrowViewport'
-import {
-  remoteConversationTitle,
-  type RemoteSessionOpenSpec,
-  type RemoteWindowPlace,
-} from './remoteBand/remoteSessionsModel'
+import { type RemoteSessionOpenSpec, type RemoteWindowPlace } from './otherMachines/remoteSessionsModel'
 import { useSurfaceView } from './surfaceView'
 import type { NewAgentPanelMode, RemoteNewChatLaunch } from './agentComposer/NewAgentPanel'
 import { useScheduledAgents } from '../../store/scheduledAgentsStore'
@@ -276,6 +272,7 @@ import {
   activeLayerOf,
   newChatProjectOptionsOf,
   showsNoWorkspaceState,
+  soloChatRefusal,
   type WorkspaceActivity,
 } from './workspaceManagerHelpers'
 import { residentAgentWorkspaceIds } from '../../utils/workspaceResidency'
@@ -327,7 +324,7 @@ import {
 // deferred chunk.
 import { paletteScopeForCommand, type PaletteScope } from '../commandPaletteSearch'
 import { subscribePaletteOpenRequest, type PaletteAgentTarget } from '../palette/paletteOpenRequest'
-import { subscribeEnvironmentChatOpenRequest } from './remoteBand/environmentChatOpenRequest'
+import { subscribeEnvironmentChatOpenRequest } from './otherMachines/environmentChatOpenRequest'
 import { isGlobalShortcutSuppressedTarget, isTerminalKeyTarget } from '../../utils/keyboard'
 import { controlTabContextItemOf, controlTabContextOf, cycleFocusedControlTabScope } from '../../utils/controlTab'
 import { useExtensionsDrawerRows } from './extensionsDrawerRows'
@@ -525,7 +522,7 @@ export default function WorkspaceManager() {
   const sidebarDeleteSettledChat = useCallback(
     (workspaceId: string) => {
       const workspace = useWorkspaceStore.getState().workspaces.find((candidate) => candidate.id === workspaceId)
-      const title = workspace ? remoteConversationTitle(workspace) : 'this chat'
+      const title = workspace?.name ?? 'this chat'
       void deleteSettledChats([{ key: workspaceId, chatId: workspaceId, title, environment: null }])
     },
     [deleteSettledChats],
@@ -848,9 +845,9 @@ export default function WorkspaceManager() {
       machineName: string
       agent: ScheduledAgentView
     } | null
-    // Opened on a paired machine's project ("New chat in project" on its chat
+    // Opened on another machine's project ("New chat in project" on its chat
     // or header): the panel starts on that machine and project.
-    remoteProject?: { connectionId: string; workspaceId: string } | null
+    remoteProject?: { route: string; workspaceId: string } | null
   } | null>(null)
   const scheduledAgents = useScheduledAgents()
   const newChatPanelOpen = newChatPanelState !== null
@@ -1624,8 +1621,14 @@ export default function WorkspaceManager() {
       const hostId =
         opts.hostId ??
         newChatHostRef.current ??
-        (opts.folderPath === undefined ? activeWorkspace?.hostId : null) ??
+        (opts.folderPath === undefined ? activeWorkspace?.hostId : null) ?? // chat-locality-allow: New chat runs its terminals where the chat in front runs them
         hostIdForFolder(targetFolderPath)
+      // No chat of this computer seeded with a chat agent its runtime would refuse.
+      const refused = soloChatRefusal(hostId, opts.seedAgent)
+      if (refused) {
+        showToast({ tone: 'error', title: appCopy.workspace.workspaceManager.chatNotStarted, description: refused })
+        return null
+      }
       // The id is returned so a caller that must reach the agent it just seeded —
       // the Backlog handoff, which records the item ↔ agent link — can find it
       // without racing the mount. Every other caller ignores it.
@@ -1654,7 +1657,7 @@ export default function WorkspaceManager() {
     },
     [
       activeWorkspace?.folderPath,
-      activeWorkspace?.hostId,
+      activeWorkspace?.hostId, // chat-locality-allow: New chat's terminal host follows the chat in front
       addWorkspace,
       closeSettingsOverlay,
       newChatStay,
@@ -5158,7 +5161,7 @@ export default function WorkspaceManager() {
   const sidebarNewChatInFolder = useStableCallback((folderPath: string) => openNewChatPanel(folderPath))
   // A paired machine's project: the panel opens as for any project, then
   // picks that machine and project itself (`NewAgentPanel.remoteProject`).
-  const sidebarNewChatOnMachine = useStableCallback((remoteProject: { connectionId: string; workspaceId: string }) => {
+  const sidebarNewChatOnMachine = useStableCallback((remoteProject: { route: string; workspaceId: string }) => {
     openNewChatPanel(null)
     setNewChatPanelState((prev) => (prev ? { ...prev, remoteProject } : prev))
   })
@@ -5648,7 +5651,7 @@ export default function WorkspaceManager() {
                         open panel must remount; keyed on identity, so removing
                         the chip never does. */}
                             <NewAgentPanel
-                              key={`${newChatPanelState.connector?.id ?? 'plain'}:${newChatPanelState.forcedSelection?.kind ?? 'remembered'}:${newChatPanelState.mode ?? 'chat'}:${newChatPanelState.editingScheduledAgentId ?? ''}:${editingRemoteRef ? `${editingRemoteRef.route}/${editingRemoteRef.id}` : ''}:${newChatPanelState.remoteProject ? `${newChatPanelState.remoteProject.connectionId}/${newChatPanelState.remoteProject.workspaceId}` : ''}:${newChatDraftGeneration}`}
+                              key={`${newChatPanelState.connector?.id ?? 'plain'}:${newChatPanelState.forcedSelection?.kind ?? 'remembered'}:${newChatPanelState.mode ?? 'chat'}:${newChatPanelState.editingScheduledAgentId ?? ''}:${editingRemoteRef ? `${editingRemoteRef.route}/${editingRemoteRef.id}` : ''}:${newChatPanelState.remoteProject ? `${newChatPanelState.remoteProject.route}/${newChatPanelState.remoteProject.workspaceId}` : ''}:${newChatDraftGeneration}`}
                               remoteProject={newChatPanelState.remoteProject ?? null}
                               initialMcpServers={newChatPanelState.connector ? [newChatPanelState.connector] : null}
                               workspaceId={windowActiveWorkspaceId ?? ''}

@@ -22,7 +22,6 @@ import { registerEnvironmentsIpc } from './ipc/environments-ipc'
 import type { EnvironmentTicketResult } from '../shared/environments'
 import { isMachinePath } from '../shared/machine-paths'
 import { workspaceProjectRootOf } from '../shared/worktree-paths'
-import type { WorkspaceEnvironmentRef } from '../shared/workspace'
 import { ownChatIdsHeld } from '../shared/workspace-sync'
 import { sessionSshPreview } from './environments/ssh/ssh-preview'
 import { cliTakesLaunchPlugins } from './agent-launch-render'
@@ -626,16 +625,10 @@ export function createAppServices(
   // SSH machines (phase 8), a preview off by default: with it off, none of
   // this exists. Main holds their sessions, because their prompts are dialogs
   // and the pane's forward is a session proxy.
-  // Read lazily: the registry is the core's, built just below.
-  const workspaceRegistryOf = (): {
-    getRecord(id: string): { environment?: WorkspaceEnvironmentRef | null } | null | undefined
-  } => core.workspaceRegistry
   const ssh: DesktopSsh | null = sessionSshPreview()
     ? createDesktopSsh({
         version: platform.identity.version(),
         server,
-        workspaceEnvironment: (workspaceId: string): WorkspaceEnvironmentRef | null =>
-          workspaceRegistryOf().getRecord(workspaceId)?.environment ?? null,
       })
     : null
 

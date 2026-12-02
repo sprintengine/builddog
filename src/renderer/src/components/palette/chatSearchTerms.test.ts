@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest'
 import type { BranchPullRequest } from '../../../../shared/git/pull-request'
 import { commandMatchesQuery } from '../commandPaletteSearch'
-import type { RemoteConversation } from '../workspace/remoteBand/remoteSessionsModel'
+import type { RemoteConversation } from '../workspace/otherMachines/remoteSessionsModel'
 import {
   chatMatchReason,
   chatPullRequestBadge,

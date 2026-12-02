@@ -462,12 +462,6 @@ export type SettledChatWorktreePlan = {
 
 export type SettledChatDeletionPlan = {
   workspaceId: string
-  /**
-   * The paired machine the chat lives on, for one opened here from there.
-   * Deleting it takes this computer's record only; the chat, its history and
-   * its worktree stay on that machine.
-   */
-  remoteMachine: string | null
   worktrees: SettledChatWorktreePlan[]
   /** Why it cannot be deleted now (not settled, working, gone). Absent when it can. */
   refused?: string

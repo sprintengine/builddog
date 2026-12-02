@@ -29,7 +29,7 @@ export function chatRunsHere(
   environment: { route: string | null } | null | undefined,
   hostId?: string | null,
 ): boolean {
-  const here = !environment?.route || parseEnvironmentRoute(environment.route)?.kind === 'local'
+  const here = !environment?.route || parseEnvironmentRoute(environment.route)?.kind === 'local' // chat-locality-allow: a file path names a disk only on this computer
   return here && (hostId ?? LOCAL_HOST_ID) === LOCAL_HOST_ID
 }
 

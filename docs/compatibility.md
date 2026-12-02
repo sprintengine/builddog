@@ -1263,7 +1263,7 @@ waiting view its address and take a forgotten machine's views out.
 that has not said its id, its route and chat id): the registry makes its view,
 with an empty layout, when there is none, and moves it otherwise. It is the one
 way any machine's chat opens in a window: another machine's chat opens at its
-address whether or not a record here stands for it, and this Studio's own chat
+address, with no record here, and this Studio's own chat
 opens only while its record is here (`no_chat_record` otherwise). It refuses an
 open into a window it does not know (`unknown_window`), unless the open says it
 makes that window (`newWindow`, Move to New Window). `chat_view.close {chat}`
@@ -1276,7 +1276,10 @@ until it is closed here, and so does a view of an SSH machine's or a WSL distrib
 since data format 10 a desktop keeps no copy of another machine's chat, so no removal here
 names it. A `workspace.created` whose
 record names another machine's chat (`remoteOrigin`, the retired attach path)
-is refused (`remote_origin_retired`). A command naming a view by a key the
+is refused (`remote_origin_retired`). One whose record still names the SSH
+machine or WSL distribution its chat was a copy of (`environment`) is
+accepted without that field: it is this computer's chat, with its `hostId`
+(where its terminals run) kept. A command naming a view by a key the
 registry has since changed (a waiting key it placed or merged, or an address a
 window guessed while the view still waits) reaches that view only when exactly
 one view the key could mean is held by the command's window; otherwise it is

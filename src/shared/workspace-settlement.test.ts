@@ -110,14 +110,6 @@ test('workspaceSettle', async () => {
     false,
     'starred never settles',
   )
-  assert.equal(
-    shouldAutoSettleWorkspace(
-      ws({ remoteOrigin: { connectionId: 'c', machineName: 'm' } as unknown as Workspace['remoteOrigin'] }),
-      NOW,
-    ),
-    false,
-    "a row born on a paired machine is the Remote band's, not the sweep's",
-  )
 
   // A row whose MODULE reports a run still in flight never settles on its own,
   // however old it is; a run the module reports finished settles like any other

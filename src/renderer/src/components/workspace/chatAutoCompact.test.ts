@@ -11,14 +11,10 @@ const chat = (
   overrides: {
     autoCompactEnabled?: boolean | null
     settledAt?: number | null
-    remote?: boolean
-    on?: 'ssh' | 'wsl'
   } = {},
 ) => ({
   autoCompactEnabled: overrides.autoCompactEnabled ?? null,
   settledAt: overrides.settledAt ?? null,
-  ...(overrides.remote ? { remoteOrigin: { connectionId: 'c', machineName: 'mac-mini' } as never } : {}),
-  ...(overrides.on ? { environment: { kind: overrides.on, id: `${overrides.on}-1`, label: 'build-box' } } : {}),
 })
 
 test('a chat that left the switch unset follows the default', () => {
@@ -38,29 +34,7 @@ test('only a Claude chat that is not settled compacts by itself', () => {
   expect(chatCompactsByItself(null, 'claude-agent', true)).toBe(false)
 })
 
-test('a paired machine’s chat reads that machine’s switch, never this one’s default', () => {
-  expect(chatCompactsByItself(chat({ remote: true }), 'claude-agent', true)).toBe(false)
-  expect(chatCompactsByItself(chat({ remote: true }), 'claude-agent', false, true)).toBe(true)
-  expect(chatCompactsByItself(chat({ remote: true, autoCompactEnabled: true }), 'claude-agent', true, false)).toBe(
-    false,
-  )
-  expect(chatCompactsByItself(chat({ remote: true }), 'codex-agent', true, true)).toBe(false)
-})
-
-test('an SSH machine’s or WSL distribution’s chat reads that machine’s switch, never this one’s default', () => {
-  for (const on of ['ssh', 'wsl'] as const) {
-    // This computer's default on, the machine's switch off: off.
-    expect(chatCompactsByItself(chat({ on }), 'claude-agent', true, false)).toBe(false)
-    // This computer's default off, the machine's switch on: on.
-    expect(chatCompactsByItself(chat({ on }), 'claude-agent', false, true)).toBe(true)
-    // The record's own copy of the switch is not the machine's word.
-    expect(chatCompactsByItself(chat({ on, autoCompactEnabled: true }), 'claude-agent', true, false)).toBe(false)
-    // A machine that does not say leaves it off.
-    expect(chatCompactsByItself(chat({ on }), 'claude-agent', true, null)).toBe(false)
-  }
-})
-
-test('a chat open here by its address alone, with no record, reads its machine’s word', () => {
+test('another machine’s chat, open here by its address with no record, reads its machine’s word', () => {
   expect(chatCompactsByItself(null, 'claude-agent', false, true)).toBe(true)
   expect(chatCompactsByItself(undefined, 'claude-agent', true, false)).toBe(false)
   expect(chatCompactsByItself(null, 'claude-agent', true, null)).toBe(false)

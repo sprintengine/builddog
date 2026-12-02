@@ -10,6 +10,7 @@ import {
   ToolRow,
 } from './ToolRow'
 import { ConversationLinkProvider } from '../conversationLinks'
+import { setConversationDisclosures } from '../conversationViewState'
 import type { TranscriptToolEntry } from '../conversationProjection'
 import type { ChatEnvironment, ConversationTransport } from '../conversationTransport'
 import { JSDOM } from 'jsdom'
@@ -1151,4 +1152,20 @@ test('a step that answered only with pictures still opens, to show them', () => 
   const shot = tool({ name: 'mcp__studio__browser_screenshot', input: {}, output: '', images: ['/Users/dev/a.png'] })
   expect(toolHasBody(shot, 'other')).toBe(true)
   expect(toolHasBody({ ...shot, images: undefined }, 'other')).toBe(false)
+})
+
+test("a row's open state is its view's: two views of chats with the same ids keep their own", () => {
+  // Two machines' chats can share a workspace id and an agent id; each view
+  // files what it opened under its own key.
+  const row = tool({ id: 'tool-shared', toolKind: 'command', input: { command: 'ls' }, output: 'a\nb' })
+  setConversationDisclosures('env-a:chat-1', ['tool:tool-shared'], true)
+  const inView = (viewKey: string) =>
+    renderToStaticMarkup(
+      <ConversationLinkProvider viewKey={viewKey} workspaceId="chat-1" agentId="agent-1" workspaceRoot="/r" cwd="/r">
+        <ToolRow tool={row} />
+      </ConversationLinkProvider>,
+    )
+  expect(inView('env-a:chat-1')).toContain('aria-expanded="true"')
+  expect(inView('env-b:chat-1')).toContain('aria-expanded="false"')
+  setConversationDisclosures('env-a:chat-1', ['tool:tool-shared'], false)
 })

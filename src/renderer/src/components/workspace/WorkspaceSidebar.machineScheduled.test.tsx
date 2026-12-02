@@ -166,22 +166,14 @@ test('WorkspaceSidebar.machineScheduled', async () => {
   useWorkspaceStore.setState({ chatListView: 'projects' })
   type SidebarProps = Parameters<typeof WorkspaceSidebar>[0]
   type Workspace = SidebarProps['workspaces'][number]
-  // A chat on the machine: the window follows the machine's chats for it.
-  const workspaces = [
-    {
-      id: 'w-box',
-      name: 'On the box',
-      mode: 'standard',
-      folderPath: 'ssh://m1/home/dev/proj',
-      environment: { kind: 'ssh', id: 'm1', label: 'dev@build-box' },
-      createdAt,
-    } as unknown as Workspace,
-  ]
+  // The window follows the machine's chats; no record here stands for them.
+  const workspaces: Workspace[] = []
   followEnvironmentChats([{ route: 'ssh:m1', name: 'dev@build-box' }])
 
   const noop = () => {}
   const opened: Array<{ route: string | null; id: string }> = []
   const newChatFolders: string[] = []
+  const newChatsOnMachine: Array<{ route: string; workspaceId: string }> = []
   const props = {
     workspaces,
     workspaceWindowId: 'win1',
@@ -198,6 +190,7 @@ test('WorkspaceSidebar.machineScheduled', async () => {
     onForgetFolder: noop,
     onNewChat: noop,
     onNewChatInFolder: (folder: string) => newChatFolders.push(folder),
+    onNewChatOnMachine: (target: { route: string; workspaceId: string }) => newChatsOnMachine.push(target),
     onRevealFolder: noop,
     // One opener for every machine's schedules, by the machine's route.
     onOpenScheduledAgent: (agent: { route: string | null; id: string }) => opened.push(agent),
@@ -405,8 +398,8 @@ test('WorkspaceSidebar.machineScheduled', async () => {
       'and its schedules are listed from that read',
     )
 
-    // The box's chat is its row by address, not the copy's; New chat in
-    // project opens in the copy's folder there, as the copy's own row did.
+    // The box's chat is its row by address; New chat in project opens New
+    // chat on the box, in the project that chat stands in there.
     const chatRow = [...container.querySelectorAll<HTMLElement>('[data-remote-conversation]')].find((candidate) =>
       (candidate.textContent ?? '').includes('On the box'),
     )
@@ -421,7 +414,8 @@ test('WorkspaceSidebar.machineScheduled', async () => {
     act(() => {
       newChat.click()
     })
-    assert.deepEqual(newChatFolders, ['ssh://m1/home/dev/proj'])
+    assert.deepEqual(newChatsOnMachine, [{ route: 'ssh:m1', workspaceId: 'w-box' }])
+    assert.deepEqual(newChatFolders, [], 'never a folder of this computer')
   } finally {
     act(() => {
       root.unmount()

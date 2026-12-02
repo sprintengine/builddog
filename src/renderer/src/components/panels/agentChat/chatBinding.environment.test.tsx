@@ -89,7 +89,6 @@ test("a forgotten machine's scheduled messages are no longer shown in its chat",
       workspace.id === workspaceId
         ? {
             ...workspace,
-            environment: { kind: 'ssh', id: 'm1', label: 'dev@build-box' },
             agents: { 'agent-1': { name: 'Chat', conversation: { providerId: 'fake' } } as never },
           }
         : workspace,

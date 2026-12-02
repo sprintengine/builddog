@@ -84,10 +84,8 @@ test('each member is the method it names, answers as before, and a write carries
   fake.answer = { ok: true, message: null }
   await worktreesApi.worktreePoolAction({ kind: 'release', leaseId: 'lease-1' })
   await worktreesApi.worktreePoolAction({ kind: 'release', leaseId: 'lease-1' })
-  fake.answer = { plans: [{ workspaceId: 'ws-1', remoteMachine: null, worktrees: [] }] }
-  assert.deepEqual(await worktreesApi.planSettledChatDeletion(['ws-1']), [
-    { workspaceId: 'ws-1', remoteMachine: null, worktrees: [] },
-  ])
+  fake.answer = { plans: [{ workspaceId: 'ws-1', worktrees: [] }] }
+  assert.deepEqual(await worktreesApi.planSettledChatDeletion(['ws-1']), [{ workspaceId: 'ws-1', worktrees: [] }])
   fake.answer = { outcomes: [{ workspaceId: 'ws-1', ok: true, worktrees: [] }] }
   assert.deepEqual(await worktreesApi.deleteSettledChats(['ws-1']), [{ workspaceId: 'ws-1', ok: true, worktrees: [] }])
   const [snapshot, installs, cancel, first, second, plan, deleted] = fake.requests

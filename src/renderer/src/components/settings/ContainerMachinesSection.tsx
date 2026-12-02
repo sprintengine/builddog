@@ -96,8 +96,8 @@ export function NewContainerForm({
   const hosts = containerHosts(machines)
   const nameId = useId()
   const cloneId = useId()
-  const [hostValue, setHostValue] = useState<string>(() =>
-    initialHost?.kind === 'ssh' ? `ssh:${initialHost.machine}` : (hosts[0]?.value ?? 'local'),
+  const [hostValue, setHostValue] = useState<string>(
+    () => (initialHost?.kind === 'ssh' ? `ssh:${initialHost.machine}` : (hosts[0]?.value ?? 'local')), // chat-locality-allow: a container's host machine, not a chat's
   )
   const [status, setStatus] = useState<DockerStatus | null>(null)
   const [starting, setStarting] = useState(false)

@@ -48,7 +48,7 @@ function chat(id: string, folderPath: string, fields: Record<string, unknown> = 
   }
 }
 
-test('a Studio without the desktop shell lists its own chats with their rows, and no copy of another machine’s', async () => {
+test('a Studio without the desktop shell lists its own chats with their rows, and none of another machine’s', async () => {
   const core = createStudioCore(
     createNodeStudioPlatform({ dataDir: join(scratch, 'data'), packaged: false, version: '0.0.0-test' }),
     { role: 'server' },
@@ -70,8 +70,8 @@ test('a Studio without the desktop shell lists its own chats with their rows, an
   }
   // A chat with no agent listed (a terminal-only chat) is a chat all the same.
   create(chat('ws-terminal', project, { createdAt: 1_000, highlight: { starred: true } }))
-  // This machine's copy of a chat another machine holds is that machine's to list.
-  create(chat('ws-copy', project, { environment: { kind: 'ssh', id: 'build-box' } }))
+  // A record still in an SSH machine's folder is that machine's to list.
+  create(chat('ws-copy', 'ssh://build-box/home/dev/repo'))
   const client = await connect({
     transport: rpc.shellTransport(),
     client: { name: 'Studio desktop', kind: 'desktop' },
@@ -111,10 +111,7 @@ test('a Studio without the desktop shell answers what a client reads before it s
   git('-c', 'user.name=dev', '-c', 'user.email=dev@example.com', 'commit', '-q', '--allow-empty', '-m', 'first')
   git('branch', 'feat/x')
   const windowId = core.workspaceSyncService.getSnapshot().state.primaryWorkspaceWindowId
-  for (const workspace of [
-    chat('ws-repo', project),
-    chat('ws-copy', project, { environment: { kind: 'ssh', id: 'build-box' } }),
-  ]) {
+  for (const workspace of [chat('ws-repo', project), chat('ws-copy', 'ssh://build-box/home/dev/repo')]) {
     const created = core.workspaceSyncService.dispatch({
       sourceWindowId: windowId,
       command: {

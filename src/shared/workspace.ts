@@ -803,68 +803,19 @@ export type WorkspaceWorktree = {
  */
 export type WorkspaceModuleStateBag = Record<string, unknown>
 
-export type WorkspaceRemoteOrigin = {
-  // The paired machine (mesh connection id) the workspace was created on.
-  connectionId: string
-  machineName: string
-  // The remote gateway's workspace: its id, display name, and folder there.
-  workspaceId: string
-  workspaceName: string
-  workspaceRoot: string | null
-  /**
-   * The remote session this workspace's pane attaches to
-   * (remote-band-in-the-sidebar): how the sidebar's Remote band knows that a
-   * session the machine lists is THIS row, and focuses it rather than opening
-   * a second attachment. Absent on rows born before the band existed, which
-   * the band matches by the mesh pane still in their layout instead.
-   */
-  sessionId?: string
-  /**
-   * Where the chat runs there (checkout-and-branch-on-remote-create): the
-   * remote workspace's own checkout, or a worktree the create minted, and
-   * the branch either is on as of the create. The row's branch reads from
-   * here — the local git poll has no path on this disk to ask. Absent on
-   * rows born before the choice existed.
-   */
-  checkout?: {
-    mode: 'current' | 'worktree'
-    branch: string | null
-    worktreePath: string | null
-  } | null
-  /**
-   * Which repository the remote workspace is a clone of, as its machine's
-   * `workspace.list` served it (one-project-across-machines). The sidebar
-   * files the row under a local clone of the same repository when one is
-   * open. Null when the remote had no identity to give.
-   */
-  repository?: import('./repository-identity').RepositoryIdentity | null
-}
-
-/** Another machine a workspace lives on: today an SSH machine, by its saved id. */
-export type WorkspaceEnvironmentRef = { kind: 'ssh' | 'wsl'; id: string; label: string }
-
 export type Workspace = {
   id: WorkspaceId
   name: string
   mode: WorkspaceMode
   folderPath: string | null
   folderMissing?: boolean
-  // Where a remote-born workspace's code and agent actually live
-  // (remote-sessions-ux / new-chat-on-a-remote-machine). Set once at creation
-  // for a chat started on a paired machine; the sidebar groups and badges by
-  // it, so the row keeps its provenance even after its mesh pane closes.
-  // Absent for every local workspace — local is the unmarked default.
-  remoteOrigin?: WorkspaceRemoteOrigin | null
-  // The machine on this computer the workspace runs on (shared/execution-host):
-  // absent or `local` is this machine; `wsl:<distro>` is a WSL distribution,
-  // where its agents, terminals and git all run. Set when the workspace is
-  // created and never changed after — a chat does not move machines.
+  // Where this computer runs this chat's terminals (its terminal agents
+  // included) and git (shared/execution-host): absent or `local` runs them
+  // here; `wsl:<distro>` runs them in that WSL distribution, through `wsl.exe`. It never says
+  // which machine the chat belongs to: every record is this computer's own
+  // chat, and another machine's chats are read from that machine's list.
+  // Set when the chat is created and never changed after.
   hostId?: import('./execution-host').ExecutionHostId | null
-  // The SSH machine the workspace is on (phase 8): its folder is that
-  // machine's path, and its chats run on that machine's Studio server, reached
-  // over the SSH connection the desktop holds. Absent for every workspace on
-  // this computer. Set at creation and never changed, as `hostId` is.
-  environment?: WorkspaceEnvironmentRef | null
   worktree?: WorkspaceWorktree | null
   // The scheduled agent whose run started this chat (shared/scheduled-agents).
   // Set once, by main, when a run's workspace is created, and never changed:

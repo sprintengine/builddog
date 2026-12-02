@@ -280,25 +280,29 @@ async function startListener() {
   const root = scratch()
   const project = join(root, 'acme-app')
   const outside = join(root, 'elsewhere')
+  // A project this machine works in only through a worktree chat: the chat's
+  // folder is its slot, and the project is the one it files under.
+  const worktreeProject = join(root, 'tide')
+  const slot = join(root, 'slots', 'tide-01')
   mkdirSync(project)
   mkdirSync(outside)
+  mkdirSync(worktreeProject)
+  mkdirSync(slot, { recursive: true })
   const workspaces = [
     { id: 'w-here', name: 'acme-app', mode: 'agents', folderPath: project, agents: {} },
+    {
+      id: 'w-slot',
+      name: 'tide',
+      mode: 'agents',
+      folderPath: slot,
+      worktree: { branch: 'agent/tide', repoRoot: worktreeProject },
+      agents: {},
+    },
     {
       id: 'w-ssh',
       name: 'repo',
       mode: 'agents',
       folderPath: 'ssh://build-box/home/dev/repo',
-      environment: { kind: 'ssh', id: 'build-box', label: 'build-box' },
-      agents: {},
-    },
-    {
-      id: 'w-wsl',
-      name: 'distro-app',
-      mode: 'agents',
-      folderPath: '/home/dev/distro-app',
-      hostId: 'wsl:Ubuntu',
-      environment: { kind: 'wsl', id: 'Ubuntu', label: 'Ubuntu' },
       agents: {},
     },
   ]
@@ -483,6 +487,7 @@ async function startListener() {
   return {
     project,
     outside,
+    worktreeProject,
     reached,
     launchedHere,
     created,
@@ -520,7 +525,7 @@ test("a device cannot start a chat on an SSH machine or in a WSL distribution, o
   }
 })
 
-test("a device lists and reads only this machine's own workspaces, never the copies of another environment's chats", async () => {
+test("a device lists and reads only this machine's own workspaces, never another environment's chats", async () => {
   const listener = await startListener()
   try {
     for (const call of [listener.overMcp, listener.overStream]) {
@@ -528,7 +533,7 @@ test("a device lists and reads only this machine's own workspaces, never the cop
       assert.ok(listed.ok)
       assert.deepEqual(
         (listed.value.workspaces as Array<{ id: string }>).map((workspace) => workspace.id),
-        ['w-here'],
+        ['w-here', 'w-slot'],
       )
       for (const workspaceId of ['w-ssh', 'w-wsl']) {
         assert.equal((await call('workspace.status', { workspaceId })).code, 'unknown_workspace', workspaceId)
@@ -577,6 +582,18 @@ test('a device names only folders inside the projects this machine has open', as
     assert.deepEqual(listener.created, [inside])
     assert.deepEqual(listener.moved, [inside])
     assert.deepEqual(listener.backlogRoots, [listener.project])
+  } finally {
+    await listener.close()
+  }
+})
+
+test('a device names the project a worktree chat files under, as it may change files there', async () => {
+  const listener = await startListener()
+  try {
+    // Only the chat's slot is a chat's folder; its project is where it files.
+    assert.ok((await listener.overMcp('backlog.list', { projectRoot: listener.worktreeProject })).ok)
+    assert.deepEqual(listener.backlogRoots, [listener.worktreeProject])
+    assert.equal((await listener.overMcp('backlog.list', { projectRoot: listener.outside })).code, 'folder_refused')
   } finally {
     await listener.close()
   }

@@ -1,15 +1,6 @@
 import type { IJsonModel } from 'flexlayout-react'
 
-import {
-  formatChatAddress,
-  formatEnvironmentRoute,
-  isChatAddress,
-  isEnvironmentId,
-  parseEnvironmentRoute,
-  type EnvironmentRoute,
-} from '../../packages/studio-protocol/src/environment'
-import { environmentRouteOfMeshConnection } from './environment-keys'
-import { parseMeshConversationSessionId } from './tailnet-mesh'
+import { formatChatAddress, isChatAddress, isEnvironmentId } from '../../packages/studio-protocol/src/environment'
 import type { Workspace, WorkspaceModuleStateBag, WorkspacePaneState } from './workspace'
 
 // A window arranges chats by their address (design-environments PR 3c-4b).
@@ -83,55 +74,16 @@ export function chatViewKeyOf(view: Pick<ChatView, 'chatId' | 'route' | 'environ
 }
 
 /**
- * The chat a record here stands for: the route of the environment that holds
- * it (null for this Studio's own) and its id there, as the chat pane read it
- * before views: a paired desktop's attached record
- * names that machine and its chat there, an SSH machine's or a WSL
- * distribution's copy names its environment, and every other record is this
- * Studio's own. Format 10 deleted the records that stood for other machines'
- * chats, so every record left is this Studio's own.
+ * The chat a record here stands for: this Studio's own chat, by its id. Since
+ * format 10 no record stands for another machine's chat
+ * (`server/db/converted-chats-step.ts`); a view of one is kept by its
+ * address alone.
  */
-export function chatTargetOfRecord(record: Pick<Workspace, 'id' | 'environment' | 'remoteOrigin'>): {
+export function chatTargetOfRecord(record: Pick<Workspace, 'id'>): {
   route: string | null
   chatId: string
 } {
-  const origin = record.remoteOrigin
-  if (origin) {
-    const session = origin.sessionId ? parseMeshConversationSessionId(origin.sessionId) : null
-    return {
-      route: routeText(environmentRouteOfMeshConnection(origin.connectionId)),
-      chatId: session?.workspaceId ?? origin.workspaceId ?? record.id,
-    }
-  }
-  const environment = record.environment
-  if (environment?.kind === 'ssh')
-    return { route: routeText({ kind: 'ssh', machine: environment.id }), chatId: record.id }
-  if (environment?.kind === 'wsl')
-    return { route: routeText({ kind: 'wsl', distro: environment.id }), chatId: record.id }
   return { route: null, chatId: record.id }
-}
-
-/**
- * A route as text. One that does not read (a connection id with a space)
- * keeps its own text, as format 9 kept it: it is never placed, and it is
- * never read as this Studio's own, which a null route is.
- */
-function routeText(route: EnvironmentRoute): string {
-  try {
-    const text = formatEnvironmentRoute(route)
-    if (parseEnvironmentRoute(text)) return text
-  } catch {
-    // Kept as its own text, below.
-  }
-  const raw =
-    route.kind === 'tailnet'
-      ? route.connection
-      : route.kind === 'ssh'
-        ? route.machine
-        : route.kind === 'wsl'
-          ? route.distro
-          : ''
-  return `${route.kind}:${raw}`
 }
 
 /**
@@ -145,17 +97,15 @@ export function isOwnChatView(view: Pick<ChatView, 'route' | 'environmentId'>): 
 
 /**
  * Whether `view` is the view of the chat `record` stands for. A placed view
- * is kept at its chat's address, and two records can name one address by two
- * routes (an SSH machine's copy and a paired desktop's attached record of one
- * machine). So once `addressing` knows the environment the record's route
- * answered as, a placed view is the record's exactly when it is at that
- * address (a route repointed to another machine names another chat). A
- * waiting view, a record whose route has not answered, or a read with no
- * addressing, is by route and chat id.
+ * is kept at its chat's address, so once `addressing` knows this Studio's
+ * id, a placed view is the record's exactly when it is at this Studio's
+ * address of that chat (another machine's chat with the same id is another
+ * chat). A waiting view, or a read with no addressing, is by route and chat
+ * id.
  */
 export function viewIsOfRecord(
   view: Pick<ChatView, 'route' | 'chatId' | 'environmentId'>,
-  record: Pick<Workspace, 'id' | 'environment' | 'remoteOrigin'>,
+  record: Pick<Workspace, 'id'>,
   addressing?: ChatViewAddressing,
 ): boolean {
   const target = chatTargetOfRecord(record)
@@ -179,17 +129,14 @@ function environmentOfTarget(target: { route: string | null }, addressing: ChatV
 }
 
 /** The key the view of a record's chat has, or would have: its address, else a waiting key. */
-export function chatViewKeyOfRecord(
-  record: Pick<Workspace, 'id' | 'environment' | 'remoteOrigin'>,
-  addressing: ChatViewAddressing,
-): ChatViewKey {
+export function chatViewKeyOfRecord(record: Pick<Workspace, 'id'>, addressing: ChatViewAddressing): ChatViewKey {
   const target = chatTargetOfRecord(record)
   return chatViewKeyOf({ ...target, environmentId: environmentOfTarget(target, addressing) })
 }
 
 /** The view a record's chat gets, with the arrangement it was made with. */
 export function viewOfRecord(
-  record: Pick<Workspace, 'id' | 'environment' | 'remoteOrigin'>,
+  record: Pick<Workspace, 'id'>,
   arrangement: ChatViewArrangement,
   layoutEditedAt: number,
   addressing: ChatViewAddressing,

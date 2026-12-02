@@ -47,12 +47,10 @@ import {
 /** This desktop as the identity endpoint names it to a paired device: its kind and colour. */
 export type TailnetSelfMachine = { kind: string; color: string }
 
-/** What a workspace record says about the machine its chats run on. */
+/** What a workspace record says about where this computer runs its chat's terminals. */
 export type ConversationMachineRecord = {
   hostId?: string | null
   folderPath?: string | null
-  environment?: { kind: 'ssh' | 'wsl'; id: string; label: string } | null
-  remoteOrigin?: { machineName: string } | null
 }
 
 export type ConversationMachineContext = {
@@ -62,13 +60,6 @@ export type ConversationMachineContext = {
   platform: string
   /** The person's kinds and colours, by machine id (`AgentLaunchSettings.machineMarks`). */
   marks: MachineMarkSettings | null | undefined
-  /**
-   * An SSH machine by its saved id: the host its SSH config resolves to (else
-   * what was typed) and the resolved port, as Settings › Machines keys its
-   * mark (`sshMachineRef`). Null when this process does not hold the SSH
-   * machines.
-   */
-  sshMachineOf?: (savedId: string) => { host: string; port?: number | null } | null
 }
 
 /** This desktop's own kind and colour, as the identity endpoint sends them. */
@@ -80,16 +71,15 @@ export function tailnetSelfMachine(
 }
 
 /**
- * The machine a workspace's chats run on, for its rows in the list. `local`
- * for this machine, so a phone can tell it apart and draw no mark for it.
- * Null when the machine cannot be named yet (an SSH machine this process does
- * not hold): the row then carries no `host`, as from an older desktop, rather
- * than a colour that would change once the machine is known.
+ * Where this computer runs a chat's terminals, as its row in the list marks
+ * it: the WSL distribution they run in, or `local` for this machine, so a
+ * phone can tell it apart and draw no mark for it. Every chat here is this
+ * computer's own, so a row always has one.
  */
 export function conversationHostOf(
   workspace: ConversationMachineRecord | null | undefined,
   context: ConversationMachineContext,
-): ConversationWireHost | null {
+): ConversationWireHost {
   const local = (): ConversationWireHost => {
     const self = tailnetSelfMachine(context)
     const label = shortHostName(context.hostName) || executionHostLabel(LOCAL_HOST_ID, context.platform)
@@ -99,15 +89,6 @@ export function conversationHostOf(
   const marked = (ref: MachineRef, label: string): ConversationWireHost | null => {
     const identity = resolveMachineIdentity(ref, context.marks)
     return identity ? { id: identity.id, kind: identity.kind, label, color: identity.colour } : null
-  }
-  if (workspace.environment?.kind === 'ssh') {
-    const ssh = context.sshMachineOf?.(workspace.environment.id)
-    const host = ssh?.host.trim()
-    return host ? marked({ kind: 'ssh', host, port: ssh?.port ?? null }, workspace.environment.label || host) : null
-  }
-  if (workspace.remoteOrigin?.machineName) {
-    const name = workspace.remoteOrigin.machineName
-    return marked({ kind: 'paired', name }, name)
   }
   if (context.platform === 'win32') {
     const hostId = workspaceHostIdOf(workspace)

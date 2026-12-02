@@ -50,13 +50,8 @@ test('a chat whose worktree is where it should be costs a look in memory and not
   assert.deepEqual(restores, [])
 })
 
-test('only a worktree chat running in its own folder on this machine is brought back', async () => {
-  for (const chat of [
-    null,
-    { folderPath: SLOT, worktree: null },
-    { folderPath: SLOT, worktree: { branch: 'agent/chat' }, environment: { kind: 'ssh' } },
-    { folderPath: SLOT, worktree: { branch: 'agent/chat' }, remoteOrigin: { peerId: 'mac-mini' } },
-  ]) {
+test('only a worktree chat running in its own folder is brought back', async () => {
+  for (const chat of [null, { folderPath: SLOT, worktree: null }]) {
     const { guard, restores, asked } = harness({ chat })
     assert.deepEqual(await guard({ workspaceId: 'ws-1', workspaceRoot: SLOT }), { ok: true })
     assert.deepEqual(restores, [])

@@ -10,8 +10,7 @@ test('WorkspaceSidebar.remoteLink', async () => {
   // still see them even though I have disconnected").
   //
   // A chat over there is drawn by its address, from its machine's list,
-  // whether or not a window here has it open: a record here of it (stamped
-  // with `remoteOrigin`) is never a row of its own. The rows are gated on the
+  // whether or not a window here has it open. The rows are gated on the
   // LINK — is Tailscale up on this machine — rather than on the listener,
   // which is the inbound half and says nothing about whether the mesh can be
   // reached.
@@ -138,24 +137,6 @@ test('WorkspaceSidebar.remoteLink', async () => {
     type SidebarProps = Parameters<typeof WorkspaceSidebar>[0]
     const workspaces = [
       { id: 'w1', name: 'Alpha', mode: 'standard', folderPath: '/projA' },
-      // A chat opened from the Mini, stored under the OLD naming rule: the
-      // agent's name in front of the chat's. The row is its address row, named
-      // as its machine lists it.
-      {
-        id: 'w2',
-        name: 'Tara Boyle · sprintengine',
-        mode: 'standard',
-        folderPath: null,
-        remoteOrigin: {
-          connectionId: 'c1',
-          machineName: 'mac-mini',
-          workspaceId: 'rw1',
-          workspaceName: 'sprintengine',
-          workspaceRoot: '/Users/mini/sprintengine',
-          sessionId: 'conversation:rw1:agent-1',
-        },
-        layoutModel: { layout: { type: 'row', children: [] } },
-      },
     ] as unknown as SidebarProps['workspaces']
 
     const noop = () => {}
@@ -243,10 +224,8 @@ test('WorkspaceSidebar.remoteLink', async () => {
         ['starred-remote-session-tailnet:c1:rw1'],
         'on the tailnet the chat on the Mini is a row, in Starred because it is starred there',
       )
-      assert.deepEqual(rowsFor('w2'), [], 'the record here of it is not a row of its own')
 
-      // Titled with the CHAT, as its machine lists it, never with the record's
-      // stored name (the agent's name in front of the chat's, an old rule).
+      // Titled with the CHAT, as its machine lists it, never with its agent's name.
       const remoteRow = container.querySelector(`[data-row-key="starred-remote-session-${address}"]`)!
       assert.ok(
         !(remoteRow.textContent ?? '').includes('Tara Boyle'),
@@ -266,13 +245,13 @@ test('WorkspaceSidebar.remoteLink', async () => {
       await render()
       assert.ok(rowKeys().includes('w1'), 'a local chat is untouched by the tailnet going away')
       assert.deepEqual(
-        [...rowsFor(address), ...rowsFor('w2')],
+        rowsFor(address),
         [],
         `off the tailnet the remote chat is nowhere — not in its project, not in Starred: ${rowKeys().join(', ')}`,
       )
       // Nothing was closed or forgotten — the workspace is still in the props the
       // sidebar was handed, and comes back when the link does.
-      assert.equal(workspaces.length, 2)
+      assert.equal(workspaces.length, 1)
 
       tailnetAddress = '100.64.0.5'
       await render()

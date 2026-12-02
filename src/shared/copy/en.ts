@@ -5080,8 +5080,6 @@ export const en = {
     },
     // src/renderer/src/utils/settledChatDeletion.ts
     settledChatDeletion: {
-      removeFromThisComputer: (title: unknown) => `Remove “${title}” from this computer?`,
-      remove: 'Remove',
       delete: (title: unknown) => `Delete “${title}”?`,
       delete2: 'Delete',
       deleteSettledChats: (length: unknown) => `Delete ${length} settled chats?`,
@@ -5322,6 +5320,12 @@ export const en = {
         whichFolder: 'Which folder?',
         thatChatCannotTravelYet: 'That chat cannot travel yet',
         removeTheAttachedFilesOr: 'Remove the attached files, or start it on This device.',
+        chatNotStartedIn: (machineName: unknown) => `No chat started in ${machineName}`,
+        aChatThereStartsOnItsServer:
+          'A chat agent there runs on that distribution’s own BuildDog server, which this window cannot reach. Start it from the main window, or pick a terminal agent.',
+        removeTheAttachedSkillsOr: 'Remove the attached skills, or start it on This PC.',
+        aScheduleInWslRunsThere: (machineName: unknown) =>
+          `A chat agent in ${machineName} runs on that distribution’s own BuildDog server, which New chat does not schedule on yet. Schedule it on This PC, or start it now.`,
         folderOn: (label: unknown) => `Folder on ${label}`,
         folderOnSuchAs: (label: unknown, machineFolderExample: unknown) =>
           `Folder on ${label}, such as ${machineFolderExample}`,
@@ -6455,8 +6459,8 @@ export const en = {
       stopWatchingPullRequest: (number: unknown) => `Stop watching pull request ${number}`,
       allPullRequestsInThis2: (length: unknown) => `All pull requests in this chat, ${length}, and Stop watching`,
     },
-    remoteBand: {
-      // src/renderer/src/components/workspace/remoteBand/remoteSessionsModel.ts
+    otherMachines: {
+      // src/renderer/src/components/workspace/otherMachines/remoteSessionsModel.ts
       remoteSessionsModel: {
         running: 'Running',
         needsApproval: 'Needs approval',
@@ -6464,7 +6468,7 @@ export const en = {
         done: 'Done',
         conversation: 'Conversation',
       },
-      // src/renderer/src/components/workspace/remoteBand/remoteListFreshness.ts
+      // src/renderer/src/components/workspace/otherMachines/remoteListFreshness.ts
       remoteListFreshness: {
         signedOut: 'Signed out',
         notConnected: 'Not connected',
@@ -6872,6 +6876,8 @@ export const en = {
       open: 'Open',
       couldNotStartAChat: (machineName: unknown) => `Could not start a chat on ${machineName}`,
       chatNotStarted: 'Chat not started',
+      aChatAgentInWslStartsThere: (machineName: unknown) =>
+        `A chat agent in ${machineName} runs on that distribution’s own BuildDog server. Start it from New chat with ${machineName} picked, or start a terminal agent here.`,
       thatFolderIsOnAnSshMachine:
         'That folder is on an SSH machine. Connect it in Settings ▸ Machines, then pick it in New chat.',
       startedOnButNoPane: (machineName: unknown) => `Started on ${machineName}, but no pane could open`,
@@ -6916,7 +6922,6 @@ export const en = {
       isStillWorking: (name: unknown) => `${name} is still working`,
       itCanBeSettledOnce: 'It can be settled once its agents finish.',
       wasNotRenamed: (name: unknown) => `${name} was not renamed`,
-      chatsFromAPairedMachine: 'Chats from a paired machine are named there.',
       thereSNothingInIt: "There's nothing in it to name it from yet.",
       wasNotRenamed2: (before: unknown) => `${before} was not renamed`,
       agentNotMoved: 'Agent not moved',

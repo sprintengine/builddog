@@ -32,7 +32,7 @@ import type { CliRuntimeOption } from '../../ui/CliModelPicker'
 import {
   publishRemoteConversationList,
   useRemoteConversationFactsOf,
-} from '../../workspace/remoteBand/remoteConversationFacts'
+} from '../../workspace/otherMachines/remoteConversationFacts'
 import { remoteFileCountsOf } from '../../workspace/terminalLines'
 import {
   environmentChatSourceFor,
@@ -355,7 +355,7 @@ export function useListedChat({ workspaceId, agentId: remoteAgentId, chat, subag
   // chat is followed by its route. An identity for what this window keeps of
   // the chat (its list's facts, its `/` list), never something to dial: the
   // route is what is dialled.
-  const connectionId = pairedConnectionOf(route) ?? route
+  const connectionId = pairedConnectionOf(route) ?? route // chat-locality-allow: a paired chat's key names its pairing
   const remoteWorkspaceId = chat.chatId
   const key = useMemo<MeshConversationKey>(
     () => ({ connectionId, workspaceId: remoteWorkspaceId, agentId: remoteAgentId }),

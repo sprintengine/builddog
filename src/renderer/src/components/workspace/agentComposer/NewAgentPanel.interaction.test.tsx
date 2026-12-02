@@ -713,21 +713,24 @@ test('NewAgentPanel interaction', async () => {
       },
     )
 
-    await check('a file picked for a chat on another machine is typed as its path, and main is not told', async () => {
-      seedStore({ workspace: { environment: { kind: 'ssh', id: 'build-box', label: 'build-box' } } })
-      registered.length = 0
-      const view = await render({ initialSelection: { kind: 'conversation' } })
-      const input = view.container.querySelector<HTMLInputElement>('input[type="file"]')!
-      const file = new dom.window.File(['a,b'], 'Q3 budget.xlsx', { type: 'application/vnd.ms-excel' })
-      Object.defineProperty(input, 'files', { value: [file], configurable: true })
-      await act(async () => {
-        input.dispatchEvent(new dom.window.Event('change', { bubbles: true }))
-      })
-      assert.equal(view.container.querySelector('button[aria-label="Open Q3 budget.xlsx"]'), null, 'no card')
-      assert.ok(composerField(view.container).textContent?.includes('Q3 budget.xlsx'), 'its path is typed')
-      assert.deepEqual(registered, [], 'nothing was registered with main')
-      view.unmount()
-    })
+    await check(
+      'a file picked for a chat whose terminals run in WSL is typed as its path, and main is not told',
+      async () => {
+        seedStore({ workspace: { hostId: 'wsl:Ubuntu' } })
+        registered.length = 0
+        const view = await render({ initialSelection: { kind: 'conversation' } })
+        const input = view.container.querySelector<HTMLInputElement>('input[type="file"]')!
+        const file = new dom.window.File(['a,b'], 'Q3 budget.xlsx', { type: 'application/vnd.ms-excel' })
+        Object.defineProperty(input, 'files', { value: [file], configurable: true })
+        await act(async () => {
+          input.dispatchEvent(new dom.window.Event('change', { bubbles: true }))
+        })
+        assert.equal(view.container.querySelector('button[aria-label="Open Q3 budget.xlsx"]'), null, 'no card')
+        assert.ok(composerField(view.container).textContent?.includes('Q3 budget.xlsx'), 'its path is typed')
+        assert.deepEqual(registered, [], 'nothing was registered with main')
+        view.unmount()
+      },
+    )
 
     await check('a pasted screenshot is staged and rides the launch', async () => {
       seedStore()

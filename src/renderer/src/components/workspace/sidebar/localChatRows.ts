@@ -1,7 +1,7 @@
 import type { Workspace } from '../../../../../shared/workspace'
 import { waitingChatViewKey, type ChatViewKey } from '../../../../../shared/chat-views'
 import { WINDOW_STUDIO_ROUTE } from '../../../studio/environmentStudio'
-import { isEnvironmentRecord, type RemoteConversation } from '../remoteBand/remoteSessionsModel'
+import type { RemoteConversation } from '../otherMachines/remoteSessionsModel'
 
 /**
  * This computer's chats as the sidebar draws them (design-environments PR 3):
@@ -15,8 +15,8 @@ import { isEnvironmentRecord, type RemoteConversation } from '../remoteBand/remo
  * arrangement, its terminals and their agents, its worktree and the clocks
  * this computer's terminal agents keep. A chat the list has and the window has
  * no record of yet (one just started elsewhere) is drawn once its record comes,
- * a moment later; a record the list does not name (a copy of another
- * machine's chat, a hidden kind) has no row here. The rows keep the window's
+ * a moment later; a record the list does not name (a hidden kind) has no row
+ * here. The rows keep the window's
  * order of its records, which drag reorders.
  *
  * `rows` are the list's chats (any environment's; only this computer's are
@@ -34,7 +34,6 @@ export function localChatRows(
   for (const row of rows) if (row.route === WINDOW_STUDIO_ROUTE) listed.set(row.workspaceId, row)
   const drawn: Workspace[] = []
   for (const record of records) {
-    if (isEnvironmentRecord(record)) continue
     const row = listed.get(record.id)
     if (row) drawn.push(withRowFacts(record, row))
   }

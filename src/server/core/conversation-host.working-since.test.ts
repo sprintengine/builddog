@@ -12,7 +12,7 @@ import { conversationPhaseWorking, conversationSummaryPhase } from '../../shared
 import { WORKING_STRETCH_GAP_MS } from '../../shared/conversation/workingStretch'
 import type { MeshConnection, MeshConversation } from '../../shared/tailnet-mesh'
 import type { ConversationBackend } from './conversation-backend'
-import { environmentChatRows } from '../../renderer/src/components/workspace/remoteBand/remoteSessionsModel'
+import { environmentChatRows } from '../../renderer/src/components/workspace/otherMachines/remoteSessionsModel'
 import { createConversationSessionsStore } from '../../renderer/src/hooks/conversationSessionsStore'
 import { ConversationRuntime } from '../../main/conversation-runtime'
 import type {

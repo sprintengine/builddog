@@ -6,8 +6,6 @@ import {
   environmentRouteOfHostId,
   environmentRouteOfMachinePath,
   environmentRouteOfMeshConnection,
-  environmentRouteOfWorkspace,
-  environmentRouteOfWorkspaceEnvironment,
   hostIdOfEnvironmentRoute,
   localEnvironmentSource,
   machinePathOnEnvironmentRoute,
@@ -47,35 +45,11 @@ test('a folder spelled on an SSH machine is that machine, and the route spells i
     assert.equal(environmentRouteOfMachinePath(plain), null, String(plain))
 })
 
-test("a workspace's SSH record and a pairing id are routes, and the pairing id comes back", () => {
-  assert.equal(
-    formatEnvironmentRoute(environmentRouteOfWorkspaceEnvironment({ kind: 'ssh', id: 'ssh_k3J9x' })),
-    'ssh:ssh_k3J9x',
-  )
+test('a pairing id is a route, and comes back', () => {
   const route = environmentRouteOfMeshConnection('tnc_AbC123')
   assert.equal(formatEnvironmentRoute(route), 'tailnet:tnc_AbC123')
   assert.equal(meshConnectionIdOfEnvironmentRoute(route), 'tnc_AbC123')
   assert.equal(meshConnectionIdOfEnvironmentRoute({ kind: 'local' }), null)
-})
-
-test('a workspace runs on its machine: pairing, then SSH, then its machine on Windows, else here', () => {
-  const route = (workspace: Parameters<typeof environmentRouteOfWorkspace>[0], platform = 'win32') =>
-    formatEnvironmentRoute(environmentRouteOfWorkspace(workspace, platform))
-  assert.equal(
-    route({ remoteOrigin: { connectionId: 'tnc_1', workspaceId: 'ws_remote' }, hostId: 'wsl:Ubuntu' }),
-    'tailnet:tnc_1',
-  )
-  assert.equal(route({ environment: { kind: 'ssh', id: 'm1' }, hostId: 'wsl:Ubuntu' }), 'ssh:m1')
-  assert.equal(route({ folderPath: machinePath('m2', '/srv/app') }), 'ssh:m2')
-  assert.equal(route({ hostId: 'wsl:Ubuntu', folderPath: 'C:\\code\\app' }), 'wsl:Ubuntu')
-  // The machine the person picked wins over the folder's distribution (owner ruling 2026-10-03).
-  assert.equal(route({ hostId: 'local', folderPath: '\\\\wsl.localhost\\Debian\\home\\dev\\app' }), 'local')
-  // A workspace that records no machine goes by its folder.
-  assert.equal(route({ folderPath: '\\\\wsl.localhost\\Debian\\home\\dev\\app' }), 'wsl:Debian')
-  assert.equal(route({}), 'local')
-  // Off Windows a WSL id names nothing: the route is here.
-  assert.equal(route({ hostId: 'wsl:Ubuntu' }, 'darwin'), 'local')
-  assert.equal(route({ environment: { kind: 'ssh', id: 'm1' } }, 'linux'), 'ssh:m1')
 })
 
 test("today's records are sources, and each machine's mark id follows from its source", () => {

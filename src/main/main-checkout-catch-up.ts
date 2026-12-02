@@ -46,8 +46,6 @@ import {
 export type CatchUpChat = {
   folderPath?: string | null
   worktree?: unknown
-  environment?: unknown
-  remoteOrigin?: unknown
   hostId?: string | null
 }
 
@@ -80,9 +78,10 @@ export function createMainCheckoutCatchUp(deps: MainCheckoutCatchUpDeps): MainCh
     const chat = deps.chat(workspaceId)
     const folder = chat?.folderPath
     if (!chat || !folder) return { kind: 'skipped', why: 'no chat on record' }
-    if (chat.worktree || chat.environment || chat.remoteOrigin || isMachinePath(folder)) {
+    if (chat.worktree || isMachinePath(folder)) {
       return { kind: 'skipped', why: 'not a folder chat on this machine' }
     }
+    // Its terminals and git run in a WSL distribution, not on this computer's disk.
     if (workspaceHostIdOf(chat) !== LOCAL_HOST_ID) return { kind: 'skipped', why: 'not on this machine' }
     if (comparablePath(folder) !== comparablePath(workspaceRoot)) {
       return { kind: 'skipped', why: 'the session runs outside the chat’s folder' }

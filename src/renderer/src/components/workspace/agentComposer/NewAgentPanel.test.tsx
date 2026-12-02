@@ -1659,7 +1659,7 @@ test('NewAgentPanel', async () => {
           workspaces: [workspace('w1', 'alpha'), workspace('w2', 'beta')],
           gaps: [],
         })
-        const view = await remoteRender({ remoteProject: { connectionId: 'm2', workspaceId: 'w2' } })
+        const view = await remoteRender({ remoteProject: { route: 'tailnet:m2', workspaceId: 'w2' } })
         await settle()
         assert.ok(machineTrigger(view)?.textContent?.includes('Mini'), 'the machine is picked')
         assert.ok(buttonWithText(view.container, 'beta'), 'and the project, though there are two')
@@ -2002,7 +2002,7 @@ test('NewAgentPanel', async () => {
           await act(async () => {
             start!.dispatchEvent(new dom.window.MouseEvent('click', { bubbles: true }))
           })
-          assert.equal(view.launches.at(-1)?.hostId, 'wsl:Debian', 'the machine rides the launch')
+          assert.equal(view.launches.at(-1)?.hostId, 'wsl:Debian', 'the machine rides the launch') // chat-locality-allow: the launch's machine
           view.unmount()
 
           // Debian is then turned off: the remembered pick no longer counts.
@@ -2052,7 +2052,7 @@ test('NewAgentPanel', async () => {
           await act(async () => {
             startHere!.dispatchEvent(new dom.window.MouseEvent('click', { bubbles: true }))
           })
-          assert.equal(inDistro.launches.at(-1)?.hostId, 'local', 'This PC rides the launch')
+          assert.equal(inDistro.launches.at(-1)?.hostId, 'local', 'This PC rides the launch') // chat-locality-allow: the launch's machine
           inDistro.unmount()
         } finally {
           hostsAnswer = { hosts: [], wsl: null }
@@ -2061,55 +2061,64 @@ test('NewAgentPanel', async () => {
       },
     )
 
-    await check('a Claude Code chat runs on the WSL machine it was started on', async () => {
-      seedStore()
-      resetRememberedMachineForTests()
-      meshConnections = []
-      hostsAnswer = {
-        hosts: [
-          { id: 'local', kind: 'windows', label: 'This PC (Windows)', pathStyle: 'windows', state: 'ready' },
-          { id: 'wsl:Ubuntu', kind: 'wsl', label: 'WSL: Ubuntu', pathStyle: 'wsl', state: 'ready', enabled: true },
-        ],
-        wsl: { available: true },
-      }
-      try {
-        const view = await render({
-          initialSelection: { kind: 'conversation' },
-          folderPath: '\\\\wsl.localhost\\Ubuntu\\home\\dev\\repo',
-          projectOptions: [],
-          onSelectProject: () => {},
-        })
-        await settle()
-        assert.equal(machineTrigger(view)?.textContent?.trim(), 'WSL: Ubuntu')
-        const menu = await openMachineMenu(view)
-        const ubuntu = menu.querySelector<HTMLButtonElement>('[data-machine-route="wsl:Ubuntu"]')
-        assert.equal(ubuntu?.disabled, false, 'a chat may pick the distribution')
-        assert.doesNotMatch(ubuntu?.textContent ?? '', /run on This PC/u)
-        await act(async () => {
-          dom.window.document.dispatchEvent(new dom.window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
-        })
-        const field = composerField(view.container)
-        await act(async () => {
-          typeIntoComposer(field, 'hi')
-        })
-        await act(async () => {
-          field.dispatchEvent(
-            new dom.window.KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }),
-          )
-        })
-        const launch = view.launches.at(-1)
-        assert.equal(launch?.kind, 'conversation')
-        assert.equal(launch?.hostId, 'wsl:Ubuntu', 'the chat runs where its folder is, not on This PC')
-        view.unmount()
-      } finally {
-        hostsAnswer = { hosts: [], wsl: null }
+    await check(
+      'a Claude Code chat on a WSL machine is started by that distribution, never as a chat here',
+      async () => {
+        seedStore()
         resetRememberedMachineForTests()
-      }
-    })
+        meshConnections = []
+        hostsAnswer = {
+          hosts: [
+            { id: 'local', kind: 'windows', label: 'This PC (Windows)', pathStyle: 'windows', state: 'ready' },
+            { id: 'wsl:Ubuntu', kind: 'wsl', label: 'WSL: Ubuntu', pathStyle: 'wsl', state: 'ready', enabled: true },
+          ],
+          wsl: { available: true },
+        }
+        try {
+          const remoteLaunches: Array<Record<string, unknown>> = []
+          const view = await render({
+            initialSelection: { kind: 'conversation' },
+            folderPath: '\\\\wsl.localhost\\Ubuntu\\home\\dev\\repo',
+            projectOptions: [],
+            onSelectProject: () => {},
+            onLaunchRemote: async (launch: Record<string, unknown>) => {
+              remoteLaunches.push(launch)
+            },
+          })
+          await settle()
+          assert.equal(machineTrigger(view)?.textContent?.trim(), 'WSL: Ubuntu')
+          const menu = await openMachineMenu(view)
+          const ubuntu = menu.querySelector<HTMLButtonElement>('[data-machine-route="wsl:Ubuntu"]')
+          assert.equal(ubuntu?.disabled, false, 'a chat may pick the distribution')
+          assert.doesNotMatch(ubuntu?.textContent ?? '', /run on This PC/u)
+          await act(async () => {
+            dom.window.document.dispatchEvent(new dom.window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+          })
+          const field = composerField(view.container)
+          await act(async () => {
+            typeIntoComposer(field, 'hi')
+          })
+          await act(async () => {
+            field.dispatchEvent(
+              new dom.window.KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }),
+            )
+          })
+          assert.equal(view.launches.length, 0, 'no chat of this computer is made for it')
+          assert.equal(remoteLaunches.length, 1, 'the distribution starts it')
+          assert.equal(remoteLaunches[0]?.route, 'wsl:Ubuntu', 'where its folder is, not on This PC')
+          assert.equal(remoteLaunches[0]?.folder, '\\\\wsl.localhost\\Ubuntu\\home\\dev\\repo')
+          assert.equal(remoteLaunches[0]?.prompt, 'hi')
+          view.unmount()
+        } finally {
+          hostsAnswer = { hosts: [], wsl: null }
+          resetRememberedMachineForTests()
+        }
+      },
+    )
 
     // Every chat runtime runs on a WSL machine (owner ruling 2026-10-01): a
     // Codex chat there is neither stranded nor sent back to This PC.
-    await check('a Codex chat runs on the WSL machine it was started on, like any other chat', async () => {
+    await check('a Codex chat on a WSL machine is started by that distribution, like any other chat', async () => {
       seedStore({
         plugins: [
           {
@@ -2136,11 +2145,15 @@ test('NewAgentPanel', async () => {
         wsl: { available: true },
       }
       try {
+        const remoteLaunches: Array<Record<string, unknown>> = []
         const view = await render({
           initialSelection: { kind: 'conversation' },
           folderPath: '\\\\wsl.localhost\\Ubuntu\\home\\dev\\repo',
           projectOptions: [],
           onSelectProject: () => {},
+          onLaunchRemote: async (launch: Record<string, unknown>) => {
+            remoteLaunches.push(launch)
+          },
         })
         await settle()
         assert.equal(machineTrigger(view)?.textContent?.trim(), 'WSL: Ubuntu')
@@ -2161,10 +2174,9 @@ test('NewAgentPanel', async () => {
             new dom.window.KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }),
           )
         })
-        const launch = view.launches.at(-1)
-        assert.equal(launch?.kind, 'conversation')
-        assert.equal(launch?.cli, 'codex')
-        assert.equal(launch?.hostId, 'wsl:Ubuntu', 'the Codex chat runs where its folder is')
+        assert.equal(view.launches.length, 0, 'no chat of this computer is made for it')
+        assert.equal(remoteLaunches[0]?.cli, 'codex')
+        assert.equal(remoteLaunches[0]?.route, 'wsl:Ubuntu', 'the Codex chat is started where its folder is')
         view.unmount()
       } finally {
         detectAnswer = claudeOnly
@@ -3858,6 +3870,38 @@ test('NewAgentPanel', async () => {
     }
     const sendButton = (view: Harness): HTMLElement | undefined =>
       [...view.container.querySelectorAll<HTMLElement>('[data-new-chat-composer] button')].pop()
+
+    await check(
+      'a chat agent in a WSL distribution is not scheduled here, where every run would be refused',
+      async () => {
+        seedStore()
+        resetRememberedMachineForTests()
+        meshConnections = []
+        hostsAnswer = {
+          hosts: [
+            { id: 'local', kind: 'windows', label: 'This PC (Windows)', pathStyle: 'windows', state: 'ready' },
+            { id: 'wsl:Ubuntu', kind: 'wsl', label: 'WSL: Ubuntu', pathStyle: 'wsl', state: 'ready', enabled: true },
+          ],
+          wsl: { available: true },
+        }
+        try {
+          const door = await scheduleDoor({ folderPath: '\\\\wsl.localhost\\Ubuntu\\home\\dev\\repo' })
+          await settle()
+          const toggle = await scheduleRow(door.view)
+          await act(async () => {
+            toggle!.dispatchEvent(new dom.window.MouseEvent('click', { bubbles: true }))
+          })
+          const field = await door.type('Triage the new issues.')
+          await door.enter(field)
+          assert.equal(door.drafts.length, 0, 'no scheduled agent is made')
+          assert.equal(door.view.launches.length, 0, 'and nothing is started')
+          door.view.unmount()
+        } finally {
+          hostsAnswer = { hosts: [], wsl: null }
+          resetRememberedMachineForTests()
+        }
+      },
+    )
 
     await check('Schedule saves the launch on screen, to send once at the tag’s time, and starts nothing', async () => {
       seedStore()

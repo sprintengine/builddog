@@ -110,18 +110,16 @@ import { dataTransferHasTabDrag, readTabDragPayload, type TabDragPayload } from 
 import { useRelativeNow, useRelativeNowFor } from '../../hooks/useRelativeNow'
 import { chatMachineName, useChatMachineRef } from '../../hooks/useMachineIdentity'
 import { useStableCallback } from '../../hooks/useStableCallback'
-import { useRemoteSessions } from './remoteBand/useRemoteSessions'
+import { useRemoteSessions } from './otherMachines/useRemoteSessions'
 import { workspaceLastUserMessageAt } from '../../utils/workspaceRecency'
 import { useEnvironments } from '../../hooks/useEnvironments'
-import { useEnvironmentChatRows } from './remoteBand/useEnvironmentChatRows'
+import { useEnvironmentChatRows } from './otherMachines/useEnvironmentChatRows'
 import { drawnEnvironmentRows, localChatRows, restsOffRail } from './sidebar/localChatRows'
 import { WINDOW_STUDIO_TARGET } from '../../studio/environmentChats'
 import {
-  isEnvironmentRecord,
   openSpecOfConversation,
   remoteRowActivity,
   remoteRowFinishUnseen,
-  remoteConversationTitle,
   interleaveChats,
   sortChatsByRecency,
   remoteConversationAsleep,
@@ -135,7 +133,7 @@ import {
   type RemoteConversation,
   type RemoteSessionOpenSpec,
   type RemoteWindowPlace,
-} from './remoteBand/remoteSessionsModel'
+} from './otherMachines/remoteSessionsModel'
 import { chatLinkFor } from '../../../../../packages/studio-protocol/src/chat-link'
 import { formatRelativeMs, formatRelativeMsAgo, relativeFromNow } from '../../utils/relativeTime'
 import { deriveWorkspaceRunGlyph } from '../../utils/workspaceRunGlyph'
@@ -147,6 +145,7 @@ import { followRestAnswer, restRefusalToast, stillWorkingToast } from './sidebar
 import { PANEL_COMMAND_EVENT } from '../../utils/panelCommands'
 import { openDiffTab } from './pane/popout/panePopOutHost'
 import { chatSettleStep } from './chatSettleCommand'
+import { remoteNewChatTarget, type RemoteNewChat } from './sidebar/remoteNewChat'
 import { waitingChatCount, waitingLabel } from './sidebar/projectWaiting'
 import { chatStatusRank, orderByStatus } from './sidebar/statusOrder'
 import {
@@ -382,7 +381,7 @@ type WorkspaceSidebarProps = {
    * `workspaceId` there stands in. Absent, a paired machine's chats and
    * projects offer no New chat in project.
    */
-  onNewChatOnMachine?: (target: { connectionId: string; workspaceId: string }) => void
+  onNewChatOnMachine?: (target: { route: string; workspaceId: string }) => void
   onRevealFolder: (folderPath: string) => void
   /**
    * Delete a settled chat for good, after asking (`useDeleteSettledChats`).
@@ -802,7 +801,7 @@ function WorkspaceSidebar({
     const marked: string[] = []
     for (const workspace of useWorkspaceStore.getState().workspaces) {
       const rewoundAt = workspace.visitRewoundAt
-      if (typeof rewoundAt !== 'number' || workspace.id === onScreenWorkspaceId || workspace.remoteOrigin) continue
+      if (typeof rewoundAt !== 'number' || workspace.id === onScreenWorkspaceId) continue
       const finishedAt = latestFinishOf(workspace, conversationsByWorkspaceId.get(workspace.id) ?? NO_CONVERSATIONS)
       const visitedAt = typeof workspace.lastVisitedAt === 'number' ? workspace.lastVisitedAt : null
       if (finishedAt === null || finishedAt > rewoundAt) continue
@@ -1489,7 +1488,7 @@ function WorkspaceSidebar({
   const scheduledEnvironments = useMemo(
     () =>
       remoteLink === 'down'
-        ? environments.filter((entry) => pairedConnectionOf(environmentRouteOf(entry)) === null)
+        ? environments.filter((entry) => pairedConnectionOf(environmentRouteOf(entry)) === null) // chat-locality-allow: off the tailnet, no paired desktop's schedules are read
         : environments,
     [environments, remoteLink],
   )
@@ -1624,11 +1623,7 @@ function WorkspaceSidebar({
             restore(answer.message)
             return
           }
-          // A chat attached here rests here too (a copy's rest is mirrored
-          // from its machine), and its own Settle moves on.
-          if (held && useWorkspaceStore.getState().workspaces.some((w) => w.id === held && w.remoteOrigin))
-            settleWorkspaceById(held)
-          else handOff()
+          handOff()
         })
         .catch((error: unknown) => restore(error instanceof Error ? error.message : String(error)))
     },
@@ -1740,11 +1735,11 @@ function WorkspaceSidebar({
   const visitTarget = useMemo((): VisitTarget | null => {
     if (!frontWorkspaceId) return null
     const workspace = workspaces.find((candidate) => candidate.id === frontWorkspaceId)
-    // Another environment's chat in front (by its address, whether or not a
-    // record here stands for it) stamps the chat's visit there, where its read
-    // state is kept, when it keeps one.
+    // Another environment's chat in front (by its address; no record here
+    // stands for it) stamps the chat's visit there, where its read state is
+    // kept, when it keeps one.
     const row = drawnRemote.find((conversation) => conversation.layerId === frontWorkspaceId)
-    if (row || !workspace || isEnvironmentRecord(workspace)) {
+    if (row || !workspace) {
       if (!row?.lifecycle || !environmentStudioAvailable()) return null
       const layerId = frontWorkspaceId
       return {
@@ -1812,27 +1807,13 @@ function WorkspaceSidebar({
     if (unseenDoneIds.has(workspace.id) || unreadOnLeaveRef.current.has(workspace.id)) return false
     return latestFinishOf(workspace, conversationsByWorkspaceId.get(workspace.id) ?? NO_CONVERSATIONS) !== null
   }
-  // New chat in project on another environment's chat: a paired desktop's
-  // opens on that machine, where this device may start a chat there
-  // (`conversation.create` on `conversation:operate`), in the project the chat
-  // stands in. An SSH machine's or a WSL distribution's opens in its copy's
-  // folder here, as that copy's own row did, until windows arrange chats by
-  // address.
-  type RemoteNewChat = { machine: { connectionId: string; workspaceId: string } } | { folder: string }
-  const remoteNewChatTargetOf = (conversation: RemoteConversation | undefined): RemoteNewChat | null => {
-    if (!conversation) return null
-    const connectionId = conversation.connectionId
-    if (connectionId) {
-      if (!onNewChatOnMachine) return null
-      const source = environmentSources.find((candidate) => candidate.route === conversation.route)
-      return source?.entry.access === 'operate'
-        ? { machine: { connectionId, workspaceId: conversation.workspaceId } }
-        : null
-    }
-    const copy = conversation.layerId ? workspaceById.get(conversation.layerId) : undefined
-    const folder = copy?.environment ? newChatProjectTarget(copy) : null
-    return folder ? { folder } : null
-  }
+  const remoteNewChatTargetOf = (conversation: RemoteConversation | undefined): RemoteNewChat | null =>
+    remoteNewChatTarget(
+      conversation,
+      environments,
+      (route) => environmentSources.find((candidate) => candidate.route === route)?.entry.access,
+      Boolean(onNewChatOnMachine),
+    )
   const startRemoteNewChat = (target: RemoteNewChat) => {
     if ('machine' in target) onNewChatOnMachine?.(target.machine)
     else onNewChatInFolder(target.folder)
@@ -1843,14 +1824,7 @@ function WorkspaceSidebar({
   const renameRemoteChat = (target: RemoteChatTarget & Pick<RemoteConversation, 'layerId'>, typed: string) => {
     const name = typed.trim()
     if (!name || name === target.title) return
-    // A chat attached here takes the name here too once its machine took it,
-    // so its window and tabs read what every device lists (a copy's name is
-    // mirrored from its machine).
-    const held = target.layerId
-    const attached = held !== null && workspaces.some((w) => w.id === held && w.remoteOrigin)
-    changeRemoteChat(target, { kind: 'rename', name }, { title: name }, () => {
-      if (attached) renameWorkspace(held, name)
-    })
+    changeRemoteChat(target, { kind: 'rename', name }, { title: name })
   }
 
   // Auto compact on another environment's chat is that environment's rule
@@ -2363,11 +2337,7 @@ function WorkspaceSidebar({
     }
     const step = chatSettleStep(workspace, rowIsWorking(id))
     if (step === 'restore') setWorkspaceSettled(id, false)
-    else if (step === 'settle-remote') {
-      // A record here of another environment's chat: the chat is settled there.
-      const row = drawnRemote.find((conversation) => conversation.layerId === id)
-      if (row?.lifecycle) settleRemoteConversation(row)
-    } else if (step === 'settle') settleWorkspaceById(id)
+    else if (step === 'settle') settleWorkspaceById(id)
     else
       showToast({
         tone: 'neutral',
@@ -2384,9 +2354,7 @@ function WorkspaceSidebar({
       showToast({
         tone: 'neutral',
         title: appCopy.workspace.workspaceSidebar.wasNotRenamed(workspace.name),
-        description: workspace.remoteOrigin
-          ? appCopy.workspace.workspaceSidebar.chatsFromAPairedMachine
-          : appCopy.workspace.workspaceSidebar.thereSNothingInIt,
+        description: appCopy.workspace.workspaceSidebar.thereSNothingInIt,
       })
       return
     }
@@ -2499,7 +2467,6 @@ function WorkspaceSidebar({
     const referenced = setChatReferenceDragData(event.dataTransfer, {
       id: workspace.id,
       name: workspace.name,
-      remote: Boolean(workspace.remoteOrigin),
       address: addressOfRow(workspace, environments),
     })
     event.dataTransfer.effectAllowed = referenced ? 'copyMove' : 'move'
@@ -2783,14 +2750,11 @@ function WorkspaceSidebar({
   // sidebar's current state (the drag in flight, the rename being typed).
   // Several chats selected at once (Shift- and Cmd-click), for the menu that
   // acts on all of them (sidebar/sidebarBulkSelection.ts). Only a chat here
-  // is selected: a paired machine's keeps its marks there.
+  // is selected: another machine's keeps its marks there.
   const bulk = useSidebarBulkSelection({
     treeRef,
     cursorId: frontWorkspaceId,
-    canSelect: (id) => {
-      const workspace = workspaceById.get(id)
-      return Boolean(workspace && !workspace.remoteOrigin)
-    },
+    canSelect: (id) => workspaceById.has(id),
   })
   const [bulkMenu, setBulkMenu] = useState<{ x: number; y: number } | null>(null)
   const pruneBulk = bulk.prune
@@ -4620,10 +4584,8 @@ function WorkspaceSidebar({
         {confirmForget
           ? (() => {
               const group = groups.find((g) => g.fullPath === confirmForget)
-              // Forgetting a folder closes its LOCAL rows; a paired machine's
-              // clone filed under it keeps its own machine header afterwards,
-              // so it is not counted as something this closes.
-              const count = group?.workspaces.filter((workspace) => !workspace.remoteOrigin).length ?? 0
+              // Forgetting a folder closes its rows here.
+              const count = group?.workspaces.length ?? 0
               return (
                 <>
                   <ModalHeader
@@ -4864,8 +4826,8 @@ const WorkspaceRow = React.memo(function WorkspaceRow({
   // row here is this computer's chat (another environment's is its address
   // row), so the one it wears is the WSL distribution its terminals run in.
   // Null on this computer, which wears no mark.
-  const workspaceMachineRef = useChatMachineRef(null, workspace.hostId)
-  const rowMachineName = chatMachineName(null, workspace.hostId)
+  const workspaceMachineRef = useChatMachineRef(null, workspace.hostId) // chat-locality-allow: the row's mark of where its terminals run
+  const rowMachineName = chatMachineName(null, workspace.hostId) // chat-locality-allow: the row's name for where its terminals run
   const rowMachine: RowMachine | null =
     rowMachineName && workspaceMachineRef ? { ref: workspaceMachineRef, name: rowMachineName } : null
   // A chat whose agent has Studio watching a pull request reads as working
@@ -4977,11 +4939,7 @@ const WorkspaceRow = React.memo(function WorkspaceRow({
   // lines, and everything on them, are gated on liveness: no terminal, no
   // line. (The poll above already asks about live rows only; the gate here
   // keeps the render honest even mid-transition.)
-  // A remote-born row is titled with the CHAT, never with an agent standing
-  // in it (owner, 2026-09-13). `remoteConversationTitle` also rescues the
-  // rows already stored under the old `${agentName} · ${chatName}` rule, so
-  // the fix reaches chats that exist rather than only the next one opened.
-  const rowTitle = remoteConversationTitle(workspace)
+  const rowTitle = workspace.name
   // Live while a terminal, a chat agent or a pane from another machine stands
   // in it. A chat on another environment is never this row: its address row is.
   // The panes and the tabs are the chat's view's (`windowChatViews.ts`).
@@ -5653,11 +5611,7 @@ const WorkspaceRow = React.memo(function WorkspaceRow({
               the checkout's present state and not anything this chat did
               (the-diff-an-agent-made, decision 9) — the pull request is the
               one fact that is still this conversation's. */}
-          <PullRequestMark
-            pullRequests={rowOnlyPullRequests}
-            dim={emphasis === 'quiet'}
-            workspaceId={workspace.remoteOrigin ? undefined : workspace.id}
-          />
+          <PullRequestMark pullRequests={rowOnlyPullRequests} dim={emphasis === 'quiet'} workspaceId={workspace.id} />
           <PullRequestWatchWords pullRequests={rowOnlyPullRequests} dim={emphasis === 'quiet'} />
           {flatProject ? null : statusSeat}
         </div>
@@ -5681,7 +5635,7 @@ const WorkspaceRow = React.memo(function WorkspaceRow({
             seatOverlay={index === 0 && !flatProject ? rowActionsOverlay : undefined}
             disambiguate={rowLines.lines.length > 1}
             dim={emphasis === 'quiet'}
-            workspaceId={workspace.remoteOrigin ? undefined : workspace.id}
+            workspaceId={workspace.id}
             rowOwnsStatus={flatProject !== null}
             onOpenDiff={
               lineAgentId
@@ -5726,7 +5680,7 @@ const WorkspaceRow = React.memo(function WorkspaceRow({
             <PullRequestMark
               pullRequests={chatLinePullRequestsOf(session.agentId)}
               dim={emphasis === 'quiet'}
-              workspaceId={workspace.remoteOrigin ? undefined : workspace.id}
+              workspaceId={workspace.id}
             />
             {/* Between its turns, a chat babysitting its pull request says
                 what the pull request waits on; while its agent works, the

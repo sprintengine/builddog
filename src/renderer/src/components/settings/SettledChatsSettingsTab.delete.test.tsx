@@ -28,15 +28,10 @@ vi.mock('../../store/toastStore', () => ({
 
 const { SettledChatsSettingsTab } = await import('./SettledChatsSettingsTab')
 const { ConfirmDialogProvider } = await import('../ui/ConfirmDialog')
-// This computer's chats are the ones its own Studio lists: its records, less
-// the one this window keeps of a paired machine's chat.
+// This computer's chats are the ones its own Studio lists: its records.
 const { serveWindowChats } = await import('../../studio/windowStudioChats.double')
 const { followEnvironmentChats } = await import('../../studio/environmentChats')
-const serveHere = () =>
-  serveWindowChats(
-    (window as unknown as { api: object }).api,
-    (fixtures.state.workspaces as Array<{ remoteOrigin?: unknown }>).filter((w) => !w.remoteOrigin) as never,
-  )
+const serveHere = () => serveWindowChats((window as unknown as { api: object }).api, fixtures.state.workspaces as never)
 
 let root: Root
 let host: HTMLDivElement
@@ -67,26 +62,10 @@ beforeEach(() => {
       createdAt: now - 10 * DAY,
       settledAt: now - DAY,
     },
-    {
-      id: 'w4',
-      name: 'Look at the flaky test',
-      mode: 'standard',
-      folderPath: '/Users/dev/app',
-      createdAt: now - 10 * DAY,
-      settledAt: now - 2 * DAY,
-      remoteOrigin: {
-        connectionId: 'c1',
-        machineName: 'mac-mini',
-        workspaceId: 'remote-w4',
-        workspaceName: 'Look at the flaky test',
-        workspaceRoot: '/Users/dev/app',
-      },
-    },
   ]
   plans = (ids) =>
     ids.map((workspaceId) => ({
       workspaceId,
-      remoteMachine: workspaceId === 'w4' ? 'mac-mini' : null,
       worktrees:
         workspaceId === 'w2'
           ? [
@@ -235,7 +214,6 @@ test('a chat main will not delete is not offered a confirmation; the toast says 
   plans = (ids) =>
     ids.map((workspaceId) => ({
       workspaceId,
-      remoteMachine: null,
       worktrees: [],
       refused: 'An agent in it is working.',
     }))

@@ -136,11 +136,12 @@ export type BrowserManagerDeps = {
   isHostShowing?: (host: WebContents) => boolean
   now?: () => number
   /**
-   * SSH machines' partitions (phase 8): a workspace on one gets that
-   * machine's, behind its forward; null keeps this computer's.
+   * SSH machines' partitions (phase 8): a tab beside a chat on one, by the
+   * route of the chat's address, gets that machine's, behind its forward;
+   * null keeps this computer's.
    */
   machinePartitions?: {
-    forWorkspace(workspaceId: string): Promise<{ partition: string; label: string } | null>
+    forRoute(route: string): Promise<{ partition: string; label: string } | null>
     isMachinePartition(partition: string): boolean
     tabOpened(partition: string, tabId: string): void
     tabClosed(tabId: string): void
@@ -861,10 +862,11 @@ export function createBrowserManager(deps: BrowserManagerDeps) {
   }
 
   return {
-    async getConfig(workspaceId?: string) {
-      // A workspace on an SSH machine: that machine's partition, its forward
-      // open and its proxy set before the guest is made (phase 8 spec, 6.8).
-      const machine = workspaceId ? await deps.machinePartitions?.forWorkspace(workspaceId) : null
+    async getConfig(route?: string) {
+      // A tab beside a chat on an SSH machine (the route of its address):
+      // that machine's partition, its forward open and its proxy set before
+      // the guest is made (phase 8 spec, 6.8).
+      const machine = route ? await deps.machinePartitions?.forRoute(route) : null
       if (machine) {
         ensureSession(machine.partition)
         return {

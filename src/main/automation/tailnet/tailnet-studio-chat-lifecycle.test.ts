@@ -64,7 +64,6 @@ async function rig(): Promise<
       plan: async (ids) =>
         ids.map((workspaceId) => ({
           workspaceId,
-          remoteMachine: null,
           worktrees: [worktree],
           ...(records.get(workspaceId)?.settledAt ? {} : { refused: 'Settle it first.' }),
         })),

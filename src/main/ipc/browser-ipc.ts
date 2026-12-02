@@ -19,8 +19,8 @@ export function registerBrowserIpc(
   recorder: Pick<BrowserRecorder, 'stop'>,
 ): void {
   ipcMain.handle('browser:config', (_event, input: unknown) => {
-    const workspaceId = (input as { workspaceId?: unknown } | null)?.workspaceId
-    return manager.getConfig(typeof workspaceId === 'string' && workspaceId ? workspaceId : undefined)
+    const route = (input as { route?: unknown } | null)?.route
+    return manager.getConfig(typeof route === 'string' && route ? route : undefined)
   })
 
   ipcMain.handle('browser:register', (event: IpcMainInvokeEvent, input: BrowserRegisterInput) => {

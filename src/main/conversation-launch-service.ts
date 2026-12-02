@@ -59,7 +59,7 @@ import type { WorktreeDependencyInstallView } from '../shared/ipc/worktree-pool'
 import type { StartedDependencyInstall } from './worktree-pool/dependency-install'
 import type { CliPermissionPreset } from '../shared/cli-permission-preset'
 import { parseCliPermissionModeId } from '../shared/cli-permission-mode'
-import { workspaceHostIdOf, type ExecutionHostId } from '../shared/execution-host'
+import { executionHostLabel, isWslHostId, workspaceHostIdOf, type ExecutionHostId } from '../shared/execution-host'
 import { resolveConnectorLaunchFrom } from '../shared/connector-launch'
 import { conversationCliRuntimesForHost } from '../shared/conversation-cli-runtimes'
 import type { McpServerConfig } from '../shared/ipc/mcp'
@@ -567,6 +567,18 @@ export function createConversationLaunchService(deps: ConversationLaunchServiceD
         ok: false,
         code: 'unavailable',
         message: 'That folder is on an SSH machine: its chats start on that machine’s BuildDog, not on this computer.',
+      }
+    }
+    // A chat agent in a WSL distribution is that distribution's own chat, made
+    // and run by its BuildDog server. A chat of this computer whose terminals
+    // run there takes terminal agents only, so none is started for it here,
+    // where the runtime would refuse it every time.
+    const host = workspaceHostIdOf(workspace)
+    if (isWslHostId(host)) {
+      return {
+        ok: false,
+        code: 'unavailable',
+        message: `That chat's terminals run in ${executionHostLabel(host, 'win32')}, and a chat agent there runs on that distribution's own BuildDog server. Start the chat there from New chat, or start a terminal agent here.`,
       }
     }
 

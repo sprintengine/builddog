@@ -2894,7 +2894,7 @@ function ConversationChatBodyAt({
   // With the SSH machines preview off, such a chat has nowhere to sign in:
   // this computer's CLI is not the one the chat runs.
   const chatRoute = environment.route ? parseEnvironmentRoute(environment.route) : null
-  const machineId = chatRoute?.kind === 'ssh' ? chatRoute.machine : null
+  const machineId = chatRoute?.kind === 'ssh' ? chatRoute.machine : null // chat-locality-allow: an SSH machine's chat signs in by its saved id
   // A chat in a WSL distribution signs in there, in a terminal this PC's
   // Studio opens in the distribution: the distribution's own Studio has none.
   const wslSignInHostId = isWslHostId(chatHostId) ? chatHostId : null
@@ -3947,7 +3947,7 @@ function ConversationChatBodyAt({
   // chat (an SSH machine's, a paired desktop's) says where in words instead.
   // A WSL distribution's CLIs are this PC's Settings ▸ Agents' to update.
   const onOpenAgentSettings =
-    chatRoute?.kind === 'ssh' || chatRoute?.kind === 'tailnet' ? undefined : openAgentSettingsForChat
+    chatRoute?.kind === 'ssh' || chatRoute?.kind === 'tailnet' ? undefined : openAgentSettingsForChat // chat-locality-allow: Agent settings are this PC's and its distributions'
   const onCompact = operate ? compactFromCard : undefined
   const chrome: TimelineChrome =
     oldChrome &&

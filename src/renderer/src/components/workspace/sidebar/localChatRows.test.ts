@@ -4,7 +4,7 @@ import { test } from 'vitest'
 
 import type { Workspace } from '../../../../../shared/workspace'
 import { WINDOW_STUDIO_ROUTE } from '../../../studio/environmentStudio'
-import type { RemoteConversation } from '../remoteBand/remoteSessionsModel'
+import type { RemoteConversation } from '../otherMachines/remoteSessionsModel'
 import { drawnEnvironmentRows, localChatRows } from './localChatRows'
 
 // This computer's rows are the chats its own Studio lists, each drawn over the
@@ -59,10 +59,10 @@ test('a settled chat keeps its row for the chat in front, from the settled list'
   )
 })
 
-test('another machine’s chats, a copy here, and a chat with no record yet have no row of this computer', () => {
+test('another machine’s chats and a chat with no record yet have no row of this computer', () => {
   const rows = localChatRows(
-    [record('copy', { environment: { route: 'ssh:build-box' } as unknown as Workspace['environment'] }), record('a')],
-    [listed('copy'), listed('a'), listed('new'), { ...listed('a'), route: 'ssh:build-box' }],
+    [record('a')],
+    [listed('a'), listed('new'), { ...listed('a'), route: 'ssh:build-box' }],
     [],
   )
   assert.deepEqual(

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { afterEach, beforeEach, test, vi } from 'vitest'
 
 import { StudioError } from '../../../../packages/client-runtime/src/public'
-import type { RemoteConversation } from '../components/workspace/remoteBand/remoteSessionsModel'
+import type { RemoteConversation } from '../components/workspace/otherMachines/remoteSessionsModel'
 import { createEnvironmentChatSource, followEnvironmentChats } from './environmentChats'
 import { fakePairedStudios } from './environmentStudio.double'
 import { holdEnvironmentStudio, WINDOW_STUDIO_ROUTE } from './environmentStudio'

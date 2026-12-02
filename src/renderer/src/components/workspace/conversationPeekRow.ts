@@ -14,7 +14,7 @@ import type {
 import type { BranchPullRequest } from '../../../../shared/git/pull-request'
 import { executionHostLabel, isWslHostId, LOCAL_HOST_ID } from '../../../../shared/execution-host'
 import { cliForConversationProvider } from '../../../../shared/conversation-harness'
-import type { RemoteSessionRow } from './remoteBand/remoteSessionsModel'
+import type { RemoteSessionRow } from './otherMachines/remoteSessionsModel'
 import { copy } from '../../../../shared/copy'
 
 // What a SIDEBAR ROW knows about the conversations behind it.
@@ -86,18 +86,15 @@ export function peekStatusOf(activity: ConversationPeekRowActivity, idleFor: str
   return { kind: 'idle', label: copy.workspace.conversationPeekRow.idle2 }
 }
 
-type PlaceWorkspace = Partial<Pick<Workspace, 'hostId' | 'environment' | 'worktree' | 'remoteOrigin'>>
+type PlaceWorkspace = Partial<Pick<Workspace, 'hostId' | 'worktree'>>
 
 /**
- * The machine a chat runs on, by the one rule the workspace records: a chat
- * born on a paired machine is that machine's, one on an SSH machine is that
- * one's, and everything else runs in one of this computer's WSL hosts or on
- * this computer itself — which is null, because local is the unmarked default.
+ * Where this computer runs a chat's terminals: in one of its WSL
+ * distributions, or on this computer itself — which is null, because local is
+ * the unmarked default.
  */
 export function peekMachineOf(workspace: PlaceWorkspace, platform: string): ConversationPeekMachine | null {
-  if (workspace.remoteOrigin) return { label: workspace.remoteOrigin.machineName, kind: 'remote' }
-  if (workspace.environment) return { label: workspace.environment.label, kind: 'remote' }
-  const hostId = workspace.hostId ?? LOCAL_HOST_ID
+  const hostId = workspace.hostId ?? LOCAL_HOST_ID // chat-locality-allow: where the chat's terminal agent runs, on its card
   return isWslHostId(hostId) ? { label: executionHostLabel(hostId, platform), kind: 'wsl' } : null
 }
 
@@ -114,11 +111,7 @@ export function peekPlaceOf(
   const observed = session?.observedCheckout?.resolved ? session.observedCheckout.branch : null
   return {
     machine: peekMachineOf(workspace, platform),
-    branch:
-      observed?.trim() ||
-      workspace.worktree?.branch?.trim() ||
-      workspace.remoteOrigin?.checkout?.branch?.trim() ||
-      null,
+    branch: observed?.trim() || workspace.worktree?.branch?.trim() || null,
   }
 }
 
@@ -268,39 +261,35 @@ export function rowConversationPeekIdentities(input: {
     seenAgents.add(session.agentId)
   }
 
-  // Parked records, for the chats main's session list has never heard of. Never
-  // for a chat that belongs to a paired machine: its ids are that machine's, and
-  // this main has neither a session nor a sidecar under any of them.
-  if (!input.workspace.remoteOrigin) {
-    for (const record of Object.values(agents ?? {})) {
-      const sessionId = record.cliSessionId
-      if (!sessionId || record.cliHasLaunched !== true) continue
-      if (byId.has(sessionId) || seenAgents.has(record.id)) continue
-      byId.set(sessionId, {
-        identity: {
-          name: input.workspace.name,
-          place: peekPlaceOf(input.workspace, null, input.platform),
-          status: agentStatusOf(null, input.now),
-          open: openOf(record.id, record.name || input.workspace.name),
-          ...held,
-          agent: {
-            sessionId,
-            name: record.name || null,
-            agentId: record.id,
-            cli: record.cli ?? null,
-            model: record.cliModel ?? null,
-            // A parked record is not a session: main holds no ledger for it.
-            // Its pull requests are the conversation's in the Studio's record,
-            // which files them by agent whether or not anything is running.
-            pullRequests: pullRequestsOf(record.id),
-            activeSubagents: 0,
-            contextUsage: null,
-          },
+  // Parked records, for the chats main's session list has never heard of.
+  for (const record of Object.values(agents ?? {})) {
+    const sessionId = record.cliSessionId
+    if (!sessionId || record.cliHasLaunched !== true) continue
+    if (byId.has(sessionId) || seenAgents.has(record.id)) continue
+    byId.set(sessionId, {
+      identity: {
+        name: input.workspace.name,
+        place: peekPlaceOf(input.workspace, null, input.platform),
+        status: agentStatusOf(null, input.now),
+        open: openOf(record.id, record.name || input.workspace.name),
+        ...held,
+        agent: {
+          sessionId,
+          name: record.name || null,
+          agentId: record.id,
+          cli: record.cli ?? null,
+          model: record.cliModel ?? null,
+          // A parked record is not a session: main holds no ledger for it.
+          // Its pull requests are the conversation's in the Studio's record,
+          // which files them by agent whether or not anything is running.
+          pullRequests: pullRequestsOf(record.id),
+          activeSubagents: 0,
+          contextUsage: null,
         },
-        live: false,
-        at: record.cliLastExitedAt ?? 0,
-      })
-    }
+      },
+      live: false,
+      at: record.cliLastExitedAt ?? 0,
+    })
   }
 
   const ordered = [...byId.values()]

@@ -45,13 +45,6 @@ test('every item of a chat’s menu, here or on a paired machine, has a tooltip'
     agents: {},
     createdAt: now - 60_000,
   } as unknown as Workspace
-  const origin = {
-    connectionId: 'c1',
-    machineName: 'mac-mini',
-    workspaceId: 'rw1',
-    workspaceName: 'parser',
-    workspaceRoot: '/Users/dev/parser',
-  }
   const noop = () => {}
   // This computer's chat: the one chat menu, with what the window holds of it.
   const local = (given: Partial<Workspace>, extra: Record<string, unknown> = {}) => {
@@ -120,18 +113,6 @@ test('every item of a chat’s menu, here or on a paired machine, has a tooltip'
     ['a snoozed chat', local({ snoozedUntil: now + 3_600_000 })],
     ['a chat whose folder is gone', local({ folderMissing: true })],
     ['a chat in a window of its own', local({}, { isDetachedWindow: true })],
-    [
-      'a paired machine’s chat opened here, from a machine that keeps the marks',
-      local({ folderPath: null, remoteOrigin: origin } as Partial<Workspace>, {
-        remoteSettle: true,
-        remoteMarks: true,
-        canMarkUnread: true,
-      }),
-    ],
-    [
-      'a paired machine’s chat opened here, from a machine that does not',
-      local({ folderPath: null, remoteOrigin: origin } as Partial<Workspace>),
-    ],
     ['a paired machine’s chat', remote()],
     ['a paired machine’s chat, asleep and starred', remote({ snoozedUntil: now + 60_000, starred: true })],
     ['a paired machine’s chat whose agent works', remote({ working: true, isDetachedWindow: true })],

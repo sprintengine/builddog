@@ -50,12 +50,11 @@ function prefetch(workspaceId: string): void {
   // The chat's code is loaded here too, the first time: the open needs it.
   void Promise.all([
     import('../panels/agentChat/useConversationSession'),
-    import('../panels/agentChat/environmentChat'),
+    import('../panels/agentChat/conversationTransport'),
   ])
-    .then(([session, environment]) => {
-      // Over the transport its chat view opens it on: an SSH machine's chat there.
-      const transport = environment.conversationTransportOfRecord(workspace?.environment)
-      for (const key of keys) session.prefetchConversationSession(transport, key)
+    .then(([session, transports]) => {
+      // Over the transport its chat view opens it on: this window's own Studio.
+      for (const key of keys) session.prefetchConversationSession(transports.localConversationTransport, key)
     })
     .catch(() => undefined)
 }

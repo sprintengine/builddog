@@ -5,7 +5,7 @@ import { fakePairedStudios } from '../../../../studio/environmentStudio.double'
 import type { Workspace } from '../../../../../../shared/workspace'
 
 const state = vi.hoisted(() => ({
-  workspaces: [] as Array<Pick<Workspace, 'id' | 'remoteOrigin'>>,
+  workspaces: [] as Array<Pick<Workspace, 'id'>>,
   openPaneTab: vi.fn(),
   setActiveWorkspace: vi.fn(),
   addWorkspace: vi.fn(() => 'local-chat'),
@@ -63,13 +63,6 @@ const {
 
 const STORE = `ws_${'a'.repeat(24)}`
 const ID = `canvas://${STORE}/fleet.excalidraw`
-const origin = {
-  connectionId: 'conn-1',
-  machineName: 'mac-mini',
-  workspaceId: 'far-chat',
-  workspaceName: 'harbor',
-  workspaceRoot: null,
-}
 const paired = {
   kind: 'paired',
   connectionId: 'conn-1',
@@ -137,7 +130,7 @@ test("a row of the chat's own project opens without a store, and a foreign row w
 })
 
 test('continuing on a paired machine starts the chat there, naming the board, with its tab open here', async () => {
-  state.workspaces = [{ id: 'local-chat', remoteOrigin: origin }]
+  state.workspaces = [{ id: 'local-chat' }]
   const studio = pairedStudio(() => ({
     conversation: { workspaceId: 'new-far', agentId: 'agent-1', name: 'Chat', providerId: 'p', modelId: 'm' },
   }))
@@ -160,7 +153,7 @@ test('continuing on a paired machine starts the chat there, naming the board, wi
 })
 
 test("an older machine, with no id to give, is asked by the board's path", async () => {
-  state.workspaces = [{ id: 'local-chat', remoteOrigin: origin }]
+  state.workspaces = [{ id: 'local-chat' }]
   const studio = pairedStudio(() => {
     throw new StudioError('x', 'Refused there.')
   })

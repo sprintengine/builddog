@@ -112,10 +112,10 @@ export function createConversationMove(deps: ConversationMoveDeps) {
 
   function refusal(record: WorkspaceRegistryRecord): ConversationMoveFailure | null {
     const notMovable = (message: string): ConversationMoveFailure => ({ ok: false, code: 'not_movable', message })
-    if (record.remoteOrigin)
-      return notMovable('This chat lives on another machine. Ask the agent there, which moves it on that machine.')
-    if ((record.hostId && record.hostId !== LOCAL_HOST_ID) || isMachinePath(record.folderPath))
-      return notMovable('This chat runs on another machine of yours (WSL or SSH), where it stays.')
+    if (record.hostId && record.hostId !== LOCAL_HOST_ID)
+      return notMovable("This chat's terminals run in a WSL distribution, in its folder there, where they stay.")
+    if (isMachinePath(record.folderPath))
+      return notMovable('This chat is in a folder on an SSH machine, where it stays.')
     if (record.worktree)
       return notMovable(
         'This chat works in a worktree of its project, which the worktree pool keeps for it. Start a chat in the new project instead.',

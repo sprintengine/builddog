@@ -1,4 +1,3 @@
-import { environmentRouteOfRecord } from '../../shared/environment-clients'
 import { shownWorkspaceIds } from '../../shared/workspace-sync'
 import type { ConversationEvent, ConversationSessionSummary } from '../../shared/conversation-runtime'
 import { conversationSessionWorking } from '../../shared/conversation/phase'
@@ -127,13 +126,8 @@ export function createStudioSettlement(deps: StudioSettlementDeps) {
   }
 
   const sweep = createWorkspaceSettlementSweep({
-    // A copy of another environment's chat comes to rest there, by that
-    // Studio's own sweep; this one rests only the chats this core holds.
-    records: () => deps.registry.getRecords().filter((record) => !environmentRouteOfRecord(record)),
-    record: (workspaceId) => {
-      const record = deps.registry.getRecord(workspaceId)
-      return record && !environmentRouteOfRecord(record) ? record : null
-    },
+    records: () => deps.registry.getRecords(),
+    record: (workspaceId) => deps.registry.getRecord(workspaceId) ?? null,
     onScreen: () => shownWorkspaceIds(deps.registry.getState()),
     live,
     pullRequests: pullRequestsOf,

@@ -87,8 +87,8 @@ import { ChatExportMenuItems } from './ChatExportMenuItems'
 import { mountedChatViewFor } from '../panels/agentChat/mountedChatViews'
 import type { ChatExportAction } from '../../../../shared/chat-export'
 import { ModuleContributionBoundary } from '../../modules/ModuleContributionBoundary'
-import { remotePaneTabLabel } from './remoteBand/remoteSessionsModel'
-import { listedAgentsOfChat, useListedAgentsOfChat } from './remoteBand/listedChatAgents'
+import { remotePaneTabLabel } from './otherMachines/remoteSessionsModel'
+import { listedAgentsOfChat, useListedAgentsOfChat } from './otherMachines/listedChatAgents'
 import { shortMachineName } from '../remote/machineRowModel'
 import {
   ContextMenu,
@@ -109,7 +109,7 @@ import {
   meshConversationSessionId,
   MESH_CONVERSATION_COMPONENT,
 } from '../../../../shared/tailnet-mesh'
-import { remoteConversationFactsKey, useRemoteConversationFacts } from './remoteBand/remoteConversationFacts'
+import { remoteConversationFactsKey, useRemoteConversationFacts } from './otherMachines/remoteConversationFacts'
 import { isImeKey } from '../../utils/imeKey'
 import { agentPanelChunk, AgentChatView } from '../panels/agentPanelChunks'
 import { ChatViewErrorBoundary } from '../panels/agentChat/ChatViewErrorBoundary'
@@ -486,7 +486,7 @@ function WorkspaceLayoutBody({
   // the host its terminals run on (a WSL project's `wsl.exe`). Read as
   // primitives so a write elsewhere on the workspace does not redraw the tabs.
   const paneChat = usePaneChat(workspaceId)
-  const workspaceHostId = useWorkspaceStore((s) => s.workspaces.find((w) => w.id === workspaceId)?.hostId ?? null)
+  const workspaceHostId = useWorkspaceStore((s) => s.workspaces.find((w) => w.id === workspaceId)?.hostId ?? null) // chat-locality-allow: the mark its terminal tabs wear
   // Another machine's chat whose agents no record here keeps (a paired
   // desktop's, opened by its address): its tabs are the agents its machine
   // lists, never a blank New chat (`useListedAgentsOfChat` below).
@@ -628,7 +628,7 @@ function WorkspaceLayoutBody({
     const current = useWorkspaceStore.getState()
     const record = current.workspaces.find((workspace) => workspace.id === workspaceId)
     const view = selectChatViewOfWorkspace(current, workspaceId)
-    const pairing = pairedConnectionOf(view?.route ?? null)
+    const pairing = pairedConnectionOf(view?.route ?? null) // chat-locality-allow: a paired view's panes heal by its pairing
     const healed =
       view && pairing
         ? layoutHealedOwnChatTabs(layoutModel ?? EMPTY_LAYOUT_MODEL, { connectionId: pairing, chatId: view.chatId })

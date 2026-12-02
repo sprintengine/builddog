@@ -7,8 +7,6 @@ import type { WorktreePoolService } from './worktree-pool-service'
 export type GuardedChat = {
   folderPath?: string | null
   worktree?: { branch?: string; repoRoot?: string } | null
-  environment?: unknown
-  remoteOrigin?: unknown
 }
 
 export type ChatFolderGuardDeps = {
@@ -46,10 +44,9 @@ export function createChatFolderGuard(deps: ChatFolderGuardDeps): ChatFolderGuar
     const chat = deps.chat(workspaceId)
     const branch = chat?.worktree?.branch
     const folder = chat?.folderPath
-    // A chat on another machine has its folder there; one opened on a plain
-    // folder, or running somewhere other than its own folder (a run's
-    // worktree), is not the pool's to bring back.
-    if (!chat || !folder || !branch || chat.environment || chat.remoteOrigin) return { ok: true }
+    // A chat opened on a plain folder, or running somewhere other than its
+    // own folder (a run's worktree), is not the pool's to bring back.
+    if (!chat || !folder || !branch) return { ok: true }
     if (comparablePath(folder) !== comparablePath(workspaceRoot)) return { ok: true }
     await pool.load()
     if (!pool.awaitsChat(folder, branch)) return { ok: true }

@@ -1,10 +1,8 @@
 import assert from 'node:assert/strict'
-import { seedViewOf, type SeedRecord } from '../../utils/windowViews.test-helper'
+import { farViewOf, seedViewOf, type SeedRecord } from '../../utils/windowViews.test-helper'
 
 import { JSDOM } from 'jsdom'
 import { test } from 'vitest'
-
-import { meshConversationSessionId } from '../../../../shared/tailnet-mesh'
 
 test('WorkspaceSidebar.remoteManage', async () => {
   // A paired machine's chat is managed from here as a local one is, where its
@@ -159,27 +157,10 @@ test('WorkspaceSidebar.remoteManage', async () => {
   useWorkspaceStore.setState({
     renameWorkspace: (id: string, name: string) => renamed.push({ id, name }),
   } as never)
+  // The second chat, open here by its address: no record stands for it.
+  const followed = farViewOf('tailnet:c1', 'rw4')
   const props = {
-    workspaces: [
-      { id: 'w1', name: 'Alpha', mode: 'standard', folderPath: '/projA' },
-      // The second chat, opened here: a row of this desktop's following it.
-      {
-        id: 'w-followed',
-        name: 'Another chat',
-        mode: 'standard',
-        folderPath: null,
-        agents: {},
-        createdAt: Date.now() - hour,
-        remoteOrigin: {
-          connectionId: 'c1',
-          machineName: 'mac-mini',
-          workspaceId: 'rw4',
-          workspaceName: 'parser',
-          workspaceRoot: '/Users/dev/parser',
-          sessionId: meshConversationSessionId('rw4', 'agent-1'),
-        },
-      },
-    ],
+    workspaces: [{ id: 'w1', name: 'Alpha', mode: 'standard', folderPath: '/projA' }],
     activeWorkspaceId: 'w1',
     workspaceWindowId: 'win1',
     isDetachedWindow: false,
@@ -265,7 +246,7 @@ test('WorkspaceSidebar.remoteManage', async () => {
     act(() => {
       useWorkspaceStore.setState({
         workspaces: props.workspaces,
-        chatViews: (props.workspaces as SeedRecord[]).map((record) => seedViewOf(record)),
+        chatViews: [...(props.workspaces as SeedRecord[]).map((record) => seedViewOf(record)), followed],
       } as never)
       serveWindowChats(window.api, props.workspaces)
       root.render(React.createElement(WorkspaceSidebar, props))
@@ -276,7 +257,7 @@ test('WorkspaceSidebar.remoteManage', async () => {
     // The chat open here takes its machine's Auto compact word by the layer
     // it is open in; one no window here holds is not open, so has no layer.
     const { usePairedAutoCompactStore } = await import('./chatAutoCompact')
-    assert.deepEqual([...usePairedAutoCompactStore.getState().byWorkspace], [['w-followed', true]])
+    assert.deepEqual([...usePairedAutoCompactStore.getState().byWorkspace], [[followed.key, true]])
 
     // ── Rename ──
     // A chat no window here holds is renamed in its row, and asked of its machine.
@@ -294,7 +275,7 @@ test('WorkspaceSidebar.remoteManage', async () => {
     })
     assert.ok(remoteRowOf('Parser, reviewed'), 'the row reads the new name')
 
-    // A chat opened here is renamed there too, and its record here takes the name once taken.
+    // A chat open here is renamed there, and its row reads the name its machine lists.
     const followedMenu = await openMenuOn(followedRow())
     await click(followedMenu, 'Rename')
     const followedField = container.querySelector<HTMLInputElement>('input[aria-label="Rename Another chat"]')
@@ -306,7 +287,7 @@ test('WorkspaceSidebar.remoteManage', async () => {
       method: 'conversation.rename',
       params: { workspaceId: 'rw4', name: 'Another chat, renamed' },
     })
-    assert.deepEqual(renamed, [{ id: 'w-followed', name: 'Another chat, renamed' }])
+    assert.deepEqual(renamed, [], 'no record here takes the name')
     assert.ok(
       [...container.querySelectorAll('[role="treeitem"]')].some((row) =>
         (row.textContent ?? '').includes('Another chat, renamed'),
@@ -364,10 +345,10 @@ test('WorkspaceSidebar.remoteManage', async () => {
     await escape()
     const newChatMenu = await openMenuOn(remoteRowOf('Parser, reviewed'))
     await click(newChatMenu, 'New chat in project')
-    assert.deepEqual(newChats.at(-1), { connectionId: 'c1', workspaceId: 'rw1' })
+    assert.deepEqual(newChats.at(-1), { route: 'tailnet:c1', workspaceId: 'rw1' })
     const followedNewChat = await openMenuOn(followedRow())
     await click(followedNewChat, 'New chat in project')
-    assert.deepEqual(newChats.at(-1), { connectionId: 'c1', workspaceId: 'rw4' })
+    assert.deepEqual(newChats.at(-1), { route: 'tailnet:c1', workspaceId: 'rw4' })
     // …and the project's own header, founded here by that machine's chats.
     const headerActions = container.querySelector<HTMLElement>('[aria-label="Folder actions: parser"]')
     assert.ok(headerActions, 'the project there has a header here')
@@ -376,7 +357,7 @@ test('WorkspaceSidebar.remoteManage', async () => {
     })
     await click(menu()!, 'New chat in project')
     assert.equal(newChats.length, 3)
-    assert.equal((newChats.at(-1) as { connectionId: string }).connectionId, 'c1')
+    assert.equal((newChats.at(-1) as { route: string }).route, 'tailnet:c1')
   } finally {
     act(() => {
       root.unmount()
