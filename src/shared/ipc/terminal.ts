@@ -28,15 +28,6 @@ import type { TerminalKind } from '../../../packages/studio-protocol/src/public'
 import type { AgentCli } from './conversations'
 export type { GitFileStatus } from '../../../packages/studio-protocol/src/public'
 
-/** Main's answer to a window's one-time registry hydration offer. */
-export type WorkspaceRegistryHydrateResult = {
-  changed: boolean
-  reason: 'seeded' | 'already_present' | 'refused_dangerous_empty' | 'seeded_empty_intent'
-  classification?: string
-  seededWorkspaceCount?: number
-  droppedRecordIds?: string[]
-}
-
 // One process row from Electron's app.getAppMetrics() plus throttled child
 // process tree sampling. `kind` maps Electron's process type and known spawned
 // child categories to the roles operators reason about: 'main' (Browser),

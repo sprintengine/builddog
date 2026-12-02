@@ -26,8 +26,6 @@ function blank(): Api {
     workspaceMarkUnread: () => notStubbed('workspaceMarkUnread'),
     setSettledChatsSettings: () => notStubbed('setSettledChatsSettings'),
     setModuleRunStates: () => notStubbed('setModuleRunStates'),
-    workspaceRegistryNeedsHydration: () => notStubbed('workspaceRegistryNeedsHydration'),
-    workspaceRegistryHydrate: () => notStubbed('workspaceRegistryHydrate'),
     workspaceBackupWrite: () => notStubbed('workspaceBackupWrite'),
     workspaceBackupRead: () => notStubbed('workspaceBackupRead'),
     projectlessChatsRoot: () => notStubbed('projectlessChatsRoot'),

@@ -2,14 +2,12 @@ import type {
   StudioWorkspaceBackupPayload,
   StudioWorkspaceBackupReadResult,
   StudioWorkspaceBackupWriteResult,
-  StudioWorkspaceRegistryHydrateResult,
   StudioWorkspaceSyncCommandResult,
   StudioWorkspaceSyncEvent,
   StudioWorkspaceSyncSnapshot,
 } from '../../../packages/studio-protocol/src/public'
 import { createProjectlessChatFolder, ensureProjectlessChatsRoot } from '../../main/projectless-chat-folders'
 import { createWorkspaceBackupService } from '../../main/workspace-backup'
-import type { WorkspaceRegistryHydratePayload } from '../../main/workspace-registry-service'
 import type { StudioCore } from '../core/studio-core'
 
 // The desktop's own windows' workspace registry as the protocol serves it
@@ -25,8 +23,6 @@ export type StudioWorkspaceSync = {
   dispatch(command: Record<string, unknown>, windowId: string): Promise<StudioWorkspaceSyncCommandResult>
   setSettledChatsSettings(settings: Record<string, unknown>): void
   setModuleRunStates(states: Record<string, unknown>): void
-  needsHydration(): boolean
-  hydrate(payload: Record<string, unknown>): StudioWorkspaceRegistryHydrateResult
   backupRead(): Promise<StudioWorkspaceBackupReadResult>
   backupWrite(payload: StudioWorkspaceBackupPayload): Promise<StudioWorkspaceBackupWriteResult>
   projectlessRoot(): Promise<string>
@@ -67,8 +63,6 @@ export function createStudioWorkspaceSync(core: Core): StudioWorkspaceSync {
     },
     setSettledChatsSettings: (settings) => core.settledChatsSettings.set(settings),
     setModuleRunStates: (states) => core.settlement.setModuleRunStates(states),
-    needsHydration: () => core.workspaceRegistry.needsHydration(),
-    hydrate: (payload) => core.workspaceRegistry.hydrate(payload as WorkspaceRegistryHydratePayload),
     backupRead: () => backup.read(),
     backupWrite: (payload) => backup.write(payload),
     projectlessRoot: () => ensureProjectlessChatsRoot(),

@@ -188,11 +188,6 @@ test('the window’s backup goes and comes back, and the hydration offer is answ
     codeOf(await window.request('workspaceBackup.write', { commandId: 'b-2', payload: { version: 7 } })),
     'invalid_params',
   )
-  assert.equal(
-    typeof resultOf<{ needsHydration: boolean }>(await window.request('workspaceRegistry.needsHydration', {}))
-      .needsHydration,
-    'boolean',
-  )
 })
 
 test('a paired device reaches none of it, whatever it holds', async () => {

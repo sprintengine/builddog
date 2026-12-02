@@ -59,15 +59,6 @@ export type StudioWorkspaceSyncCommandResult =
   | { ok: true; event: StudioWorkspaceSyncEvent; snapshot?: StudioWorkspaceSyncSnapshot }
   | { ok: false; reason: string; message: string; snapshot?: StudioWorkspaceSyncSnapshot }
 
-/** Main's answer to a window's one-time hydration offer. */
-export type StudioWorkspaceRegistryHydrateResult = {
-  changed: boolean
-  reason: 'seeded' | 'already_present' | 'refused_dangerous_empty' | 'seeded_empty_intent'
-  classification?: string
-  seededWorkspaceCount?: number
-  droppedRecordIds?: string[]
-}
-
 /** The window's backup of its own settings. */
 export type StudioWorkspaceBackupPayload = { version: number; writtenAt: string; data: unknown }
 export type StudioWorkspaceBackupReadResult =
@@ -93,13 +84,6 @@ export type StudioWorkspaceSyncMethodMap = {
   'workspaceSync.setModuleRunStates': {
     params: Commanded<{ states: Record<string, unknown> }>
     result: Record<string, never>
-  }
-  /** Whether main has never written a registry, so a window's stored copy may seed it. */
-  'workspaceRegistry.needsHydration': { params: Record<string, never>; result: { needsHydration: boolean } }
-  /** Seed main's registry from a window's stored copy, once; a no-op once main has one. */
-  'workspaceRegistry.hydrate': {
-    params: Commanded<{ payload: Fields }>
-    result: StudioWorkspaceRegistryHydrateResult
   }
   'workspaceBackup.read': { params: Record<string, never>; result: StudioWorkspaceBackupReadResult }
   'workspaceBackup.write': {
@@ -168,11 +152,6 @@ export const STUDIO_WORKSPACE_SYNC_METHODS: StudioMethodTable<StudioWorkspaceSyn
   'workspaceSync.setModuleRunStates': {
     ...writing,
     params: commanded(record('states', '"states" maps each module chat to its run state, or null.')),
-  },
-  'workspaceRegistry.needsHydration': { ...reading, params: studioNoParams },
-  'workspaceRegistry.hydrate': {
-    ...writing,
-    params: commanded(record('payload', '"payload" is the window\'s stored copy.')),
   },
   'workspaceBackup.read': { ...reading, params: studioNoParams },
   'workspaceBackup.write': {

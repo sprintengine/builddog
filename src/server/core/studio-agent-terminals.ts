@@ -92,7 +92,7 @@ export type StudioAgentTerminalsDeps = {
   reporterListens: boolean
   /** The data folder's database: the agents' prompts and the launch notices are kept in it. */
   database: StudioDatabase
-  workspaceRegistry: Pick<WorkspaceRegistryService, 'getRecord' | 'getState' | 'subscribe' | 'needsHydration'>
+  workspaceRegistry: Pick<WorkspaceRegistryService, 'getRecord' | 'getState' | 'subscribe' | 'knowsEveryRecord'>
   workspaceSyncService: WorkspaceSyncService
   agentLaunchSettings: Pick<AgentLaunchSettingsStore, 'get'>
   conversations: ConversationBackend
@@ -147,8 +147,8 @@ export function createStudioAgentTerminals(deps: StudioAgentTerminalsDeps) {
     agentExists: ({ workspaceId, agentId }) => {
       const record = workspaceRegistry.getRecord(workspaceId)
       if (record) return Object.hasOwn(record.agents, agentId)
-      // Gone only once the registry is authoritative; before hydration nothing is known.
-      return workspaceRegistry.needsHydration() ? undefined : false
+      // Gone only when the registry is every record there is.
+      return workspaceRegistry.knowsEveryRecord() ? false : undefined
     },
     logDiagnostic: logTerminal,
   })

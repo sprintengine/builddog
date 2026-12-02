@@ -13,6 +13,10 @@
 - `workspaceSync.snapshot`'s state no longer carries `convertedChats`, where
   each record format 10 let go of had gone: a folder from before format 11 is
   set aside, so no such record is left. An older window reads it as absent.
+- `workspaceRegistry.needsHydration` and `workspaceRegistry.hydrate`: a
+  window no longer offers the registry an older build kept in its own
+  storage, so an empty registry stays empty. An older window that asks is
+  answered `unknown_method` and offers nothing.
 - `schedules.list` and `schedules.changed` no longer carry `held`: a desktop
   no longer hands its records to a machine, so nothing waits on a hand-over
   to read. An older client reads the field as absent.

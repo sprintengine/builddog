@@ -241,8 +241,6 @@ const OWNER_ONLY: ReadonlyArray<StudioMethod | StudioTopic> = [
   'workspaceSync.dispatch',
   'workspaceSync.setSettledChatsSettings',
   'workspaceSync.setModuleRunStates',
-  'workspaceRegistry.needsHydration',
-  'workspaceRegistry.hydrate',
   'workspaceBackup.read',
   'workspaceBackup.write',
   'projectlessChats.root',
