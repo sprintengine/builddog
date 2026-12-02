@@ -1013,3 +1013,37 @@ test('the list says what a waiting schedule waits for, and Run now says it in wo
     file.cleanup()
   }
 })
+
+test('a schedule for another machine is refused in words, and nothing is saved: an SSH folder, or a WSL distribution on Windows', async () => {
+  for (const [platform, extra, words] of [
+    ['darwin', { folderPath: 'ssh://build-box/home/dev/repo' }, /on build-box: make the schedule there/u],
+    ['win32', { folderPath: 'C:\\code\\repo', hostId: 'wsl:Ubuntu' }, /runs in Ubuntu: make the schedule there/u],
+  ] as const) {
+    const file = tempFile()
+    try {
+      const store = createScheduledAgentsStore({ storage: schedulesAt(file.path), now: () => NOW })
+      await store.load()
+      const scheduler = schedulerWithRunRecords({
+        list: () => store.list(),
+        run: async () => ({ at: NOW, ok: true, workspaceId: 'w' }),
+        recordRun: (entry, run) => store.recordRun(entry, run),
+        now: () => NOW,
+        setTimer: () => null,
+        clearTimer: () => undefined,
+      })
+      const service = createScheduledAgentsService({ store, scheduler, now: () => NOW, platform })
+      const refused = await service.create({ ...draft(), ...extra })
+      assert.equal(refused.ok, false)
+      assert.match(refused.ok ? '' : refused.message, words)
+      assert.deepEqual(service.list(), [], 'nothing is saved')
+      // Nor can one made here be moved there by an update.
+      const mine = await service.create(draft())
+      assert.ok(mine.ok)
+      const moved = await service.update(mine.agent.id, { ...draft(), ...extra })
+      assert.equal(moved.ok, false)
+      assert.equal(service.get(mine.agent.id)?.folderPath, draft().folderPath)
+    } finally {
+      file.cleanup()
+    }
+  }
+})
