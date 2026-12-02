@@ -124,6 +124,7 @@ import {
   APP_SETTINGS_STORAGE_KEY,
   WORKSPACE_STORAGE_KEY,
   WORKSPACE_STORE_VERSION,
+  migrateWindowSettings,
   type HydrationDiagnostic,
   type HydrationStorageSource,
   type PersistedStateClassification,
@@ -1081,10 +1082,7 @@ export const useWorkspaceStore: WorkspaceStoreHook = create<WorkspaceStore>()(
       // The middleware's option type is widened to `unknown` by the explicit
       // hook type above; partialize and this storage agree on the slice.
       storage: workspaceStateStorage as PersistStorage<unknown>,
-      // Nothing converts an older window's settings: they are read as they
-      // are, through the same normalizers `merge` gives every hydration, and
-      // a newer build's likewise.
-      migrate: (persisted: unknown) => persisted,
+      migrate: migrateWindowSettings,
       merge: (persisted, current) => {
         const state = persisted as
           | Partial<

@@ -5,6 +5,7 @@ import {
   WORKSPACE_STORE_VERSION,
   classifyPersistedWorkspaceState,
   isDangerousEmptyClassification,
+  migrateWindowSettings,
   nonEmptyPersistedWorkspaceState,
   readPersistedWorkspaceState,
 } from './persistenceSlice'
@@ -95,6 +96,21 @@ test('persistenceSlice', async () => {
 
   stored[WORKSPACE_STORAGE_KEY] = JSON.stringify({ state: { workspaces: [] } })
   assert.equal(nonEmptyPersistedWorkspaceState(), null)
+
+  // migrateWindowSettings ------------------------------------------------------
+  // Before version 77 nobody chose where files open: an older profile opens them in the editor window.
+  assert.deepEqual(migrateWindowSettings({ openFilesInExternalWindow: false, sidebarCollapsed: true }, 76), {
+    openFilesInExternalWindow: true,
+    sidebarCollapsed: true,
+  })
+  // A choice made since is the person's, and a newer build's settings are read as they are.
+  assert.deepEqual(migrateWindowSettings({ openFilesInExternalWindow: false }, 77), {
+    openFilesInExternalWindow: false,
+  })
+  assert.deepEqual(migrateWindowSettings({ openFilesInExternalWindow: false }, WORKSPACE_STORE_VERSION + 1), {
+    openFilesInExternalWindow: false,
+  })
+  assert.equal(migrateWindowSettings(null, 3), null)
 
   console.log('persistenceSlice.test.ts: ok')
 })

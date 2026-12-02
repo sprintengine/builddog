@@ -19,6 +19,19 @@ export const WORKSPACE_STORE_VERSION = 78
 export const PRIMARY_WORKSPACE_WINDOW_ID: WorkspaceWindowId = 'primary'
 
 /**
+ * A window's stored settings, as an older or newer build left them: read as
+ * they are, through the normalizers every hydration runs. One step stays:
+ * before version 77 nobody had chosen where files open (a stored `false` was a
+ * sticky accident), so an older profile opens them in the editor window, as a
+ * new one does.
+ */
+export function migrateWindowSettings(persisted: unknown, version: number): unknown {
+  return version < 77 && persisted && typeof persisted === 'object'
+    ? { ...persisted, openFilesInExternalWindow: true }
+    : persisted
+}
+
+/**
  * A record as the frozen legacy key (`sprintengine-workspaces`, v78) holds it:
  * with the arrangement a chat's view keeps now.
  * Read at hydration only, and offered to main in this shape.
