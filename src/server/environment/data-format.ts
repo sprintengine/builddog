@@ -87,7 +87,11 @@ export function prepareDataFolder(dataDir: string, options: PrepareDataFolderOpt
       )
     if (found.kind === 'format' && found.format === STUDIO_DATA_FORMAT)
       return { format: STUDIO_DATA_FORMAT, setAsideTo: null }
-    if (found.kind === 'missing' && entriesToMove(dataDir, options.layout).length === 0) {
+    // No format: a fresh folder, or one a person or a harness put settings in
+    // before its first start. Every build since the database writes a format,
+    // so it is never an older build's data, and nothing here reads files that
+    // came before the database.
+    if (found.kind === 'missing') {
       writeFormat(dataDir, options.version)
       return { format: STUDIO_DATA_FORMAT, setAsideTo: null }
     }

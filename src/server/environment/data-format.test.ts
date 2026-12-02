@@ -80,10 +80,10 @@ test('a format-5 folder and a format-10 folder are each set aside whole, beside 
   }
 })
 
-test('a folder with no format but files of an older build is set aside, and so is one whose format does not read', () => {
-  const unmarked = dataDir({ 'studio.sqlite': 'rows' })
-  assert.ok(prepareDataFolder(unmarked, { version: '2.0.0', layout: SERVER, now: DAY }).setAsideTo)
-  assert.deepEqual(listed(unmarked), [DATA_FORMAT_FILENAME])
+test('a folder with no format is taken as fresh, its files kept; one whose format does not read is set aside', () => {
+  const seeded = dataDir({ 'tailnet-remote-settings.json': '{"enabled":true}' })
+  assert.equal(prepareDataFolder(seeded, { version: '2.0.0', layout: SERVER, now: DAY }).setAsideTo, null)
+  assert.deepEqual(listed(seeded), [DATA_FORMAT_FILENAME, 'tailnet-remote-settings.json'])
 
   const torn = dataDir({ [DATA_FORMAT_FILENAME]: '{"form' })
   assert.ok(prepareDataFolder(torn, { version: '2.0.0', layout: SERVER, now: DAY }).setAsideTo)
