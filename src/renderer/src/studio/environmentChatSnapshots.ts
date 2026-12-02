@@ -1,0 +1,347 @@
+import { formatChatAddress, isChatAddress } from '../../../../packages/studio-protocol/src/environment'
+import type { ConversationEvent } from '../../../shared/conversation-runtime'
+import {
+  CHAT_SNAPSHOT_SAVED_INDEX,
+  CHAT_SNAPSHOT_STORE,
+  ENVIRONMENT_CHATS_DB,
+  openEnvironmentChatsDatabase,
+} from './environmentChatsCache'
+
+// Each chat on another machine as this window last saw it: its newest turns
+// in the timeline's own events, kept in the window's IndexedDB beside the
+// machine's last-known list (`environmentChatsCache.ts`), by the chat's
+// address and agent. A chat opened while its machine is not connected, or is
+// still connecting, is drawn from here, read only, until the machine answers
+// and its live stream replaces it (`useConversationSession.ts`). This
+// computer's own chats are always live and keep none.
+//
+// What is kept is bounded: each chat's last `SNAPSHOT_TURNS` turns, fewer if
+// they weigh more than `SNAPSHOT_MAX_BYTES`, and none when its newest turn
+// alone does; at most `SNAPSHOTS_MAX_ROWS` chats and `SNAPSHOTS_MAX_BYTES`
+// across all machines, none older than `SNAPSHOTS_MAX_AGE_MS`. The caps are
+// walked once per batch of saves, which trims a batch below them, so they hold
+// between walks; the batch count is in the database, so windows share it.
+//
+// Nothing here is read across a change of what is stored, and nothing torn is
+// read: an entry of another version, of other ids, too large or not JSON is
+// deleted and read as none, never thrown. Forgetting a machine (it leaves the
+// environment list) drops its chats' snapshots with its list, and a chat its
+// machine no longer lists loses its own when the live list arrives. They stay
+// on this computer: nothing sends them anywhere.
+
+/** Bump when what is stored changes shape: snapshots of any other version are dropped. */
+export const CHAT_SNAPSHOT_VERSION = 1
+
+/** How many of a chat's newest turns are kept: the window a live open reads first. */
+export const SNAPSHOT_TURNS = 10
+/** What one chat's snapshot may weigh as JSON. */
+export const SNAPSHOT_MAX_BYTES = 4 * 1024 * 1024
+/** How many chats' snapshots are kept, across every machine. */
+export const SNAPSHOTS_MAX_ROWS = 256
+/** What every snapshot together may weigh. */
+export const SNAPSHOTS_MAX_BYTES = 32 * 1024 * 1024
+/** How old a snapshot may be before it is not drawn, and is pruned. */
+export const SNAPSHOTS_MAX_AGE_MS = 30 * 24 * 60 * 60_000
+/** The caps are walked once per this many saves, or this many bytes saved. */
+const PRUNE_BATCH_ROWS = 32
+const PRUNE_BATCH_BYTES = 1024 * 1024
+
+/** A chat on another machine as this window last saw it. */
+export type ChatSnapshot = {
+  environmentId: string
+  chatId: string
+  agentId: string
+  /** Epoch ms it was saved: the conversation is as of then. */
+  savedAt: number
+  /** What the chat was called then. */
+  title?: string
+  /** Its newest turns, in sequence order. */
+  events: ConversationEvent[]
+}
+
+export type EnvironmentChatSnapshots = {
+  /** The chat's snapshot, or null for none (or one that could not be read, which is dropped). */
+  load(address: { environmentId: string; chatId: string }, agentId: string): Promise<ChatSnapshot | null>
+  /** Keep the chat as it is now, bounded; one too large to keep drops its older copy. */
+  save(snapshot: Omit<ChatSnapshot, 'savedAt'>): Promise<void>
+  /** Drop the snapshots of every environment not named; a save for one is refused from now on. */
+  keepOnly(environmentIds: ReadonlySet<string>): Promise<void>
+  /** Drop the snapshots of an environment's chats it no longer lists. */
+  keepChats(environmentId: string, chatIds: ReadonlySet<string>): Promise<void>
+}
+
+/**
+ * Whether a conversation is at rest: no turn is running, so nothing in it is
+ * waiting on an answer (an approval, a question) that a snapshot would show as
+ * open. Only a conversation at rest is saved.
+ */
+export function conversationSettled(events: readonly ConversationEvent[]): boolean {
+  for (let index = events.length - 1; index >= 0; index--) {
+    const type = events[index]!.type
+    if (type === 'turn_completed' || type === 'turn_failed' || type === 'session_closed') return true
+    if (type === 'turn_started' || type === 'user_message') return false
+  }
+  return true
+}
+
+/** What a string weighs as UTF-8. */
+function utf8Length(text: string): number {
+  let bytes = 0
+  for (let index = 0; index < text.length; index++) {
+    const code = text.charCodeAt(index)
+    if (code < 0x80) bytes += 1
+    else if (code < 0x800) bytes += 2
+    else if (code >= 0xd800 && code <= 0xdbff) {
+      bytes += 4
+      index++
+    } else bytes += 3
+  }
+  return bytes
+}
+
+/**
+ * The stored form of a snapshot, bounded: its last `turns` turns (a turn
+ * starts at its `user_message`), fewer while they weigh more than `maxBytes`.
+ * Null when the newest turn alone does.
+ */
+export function encodeChatSnapshot(
+  snapshot: ChatSnapshot,
+  bounds: { turns?: number; maxBytes?: number } = {},
+): { payload: string; bytes: number } | null {
+  const turns = bounds.turns ?? SNAPSHOT_TURNS
+  const maxBytes = bounds.maxBytes ?? SNAPSHOT_MAX_BYTES
+  const { events, ...meta } = snapshot
+  // Each turn's first event, oldest first; what comes before the first is part of it.
+  const starts: number[] = []
+  for (let index = 0; index < events.length; index++) if (events[index]!.type === 'user_message') starts.push(index)
+  if (starts[0] !== 0) starts.unshift(0)
+  const encoded = events.map((event) => JSON.stringify(event))
+  const weights = encoded.map(utf8Length)
+  // The envelope, with the events spliced in where its empty list is.
+  const head = JSON.stringify({ version: CHAT_SNAPSHOT_VERSION, ...meta, events: [] })
+  const envelope = utf8Length(head)
+  let first = Math.max(0, starts.length - turns)
+  let total = envelope
+  for (let index = starts[first]!; index < events.length; index++) total += weights[index]! + 1
+  while (total > maxBytes) {
+    if (first >= starts.length - 1) return null
+    for (let index = starts[first]!; index < starts[first + 1]!; index++) total -= weights[index]! + 1
+    first += 1
+  }
+  const kept = encoded.slice(starts[first])
+  // Each event was counted with a comma after it; the last has none.
+  return { payload: `${head.slice(0, -3)}[${kept.join(',')}]}`, bytes: total - (kept.length ? 1 : 0) }
+}
+
+/** A stored entry as this build reads it, or null for one of another version, other ids, or torn. */
+function decodeChatSnapshot(
+  value: unknown,
+  address: { environmentId: string; chatId: string },
+  agentId: string,
+  now: number,
+): ChatSnapshot | null {
+  const stored = value as Partial<StoredEntry> | null | undefined
+  if (!stored || typeof stored !== 'object' || typeof stored.payload !== 'string') return null
+  if (typeof stored.bytes !== 'number' || stored.bytes > SNAPSHOT_MAX_BYTES) return null
+  if (typeof stored.savedAt !== 'number' || stored.savedAt < now - SNAPSHOTS_MAX_AGE_MS) return null
+  let parsed: Partial<ChatSnapshot> & { version?: unknown }
+  try {
+    parsed = JSON.parse(stored.payload) as typeof parsed
+  } catch {
+    return null
+  }
+  if (
+    !parsed ||
+    typeof parsed !== 'object' ||
+    parsed.version !== CHAT_SNAPSHOT_VERSION ||
+    parsed.environmentId !== address.environmentId ||
+    parsed.chatId !== address.chatId ||
+    parsed.agentId !== agentId ||
+    typeof parsed.savedAt !== 'number' ||
+    !Array.isArray(parsed.events) ||
+    !parsed.events.every(
+      (event: unknown) =>
+        event !== null &&
+        typeof event === 'object' &&
+        typeof (event as ConversationEvent).id === 'string' &&
+        typeof (event as ConversationEvent).type === 'string' &&
+        typeof (event as ConversationEvent).seq === 'number',
+    )
+  )
+    return null
+  return {
+    environmentId: parsed.environmentId,
+    chatId: parsed.chatId,
+    agentId: parsed.agentId,
+    savedAt: parsed.savedAt,
+    ...(typeof parsed.title === 'string' ? { title: parsed.title } : {}),
+    events: parsed.events,
+  }
+}
+
+/** One stored snapshot: what the caps read (`savedAt`, `bytes`) beside the payload. */
+type StoredEntry = {
+  environmentId: string
+  chatId: string
+  agentId: string
+  savedAt: number
+  bytes: number
+  payload: string
+}
+
+/** The count of saves since the caps were last walked, kept under a key no address can take. */
+const BATCH_KEY = '\u0000batch'
+type Batch = { rows: number; bytes: number }
+const isBatch = (value: unknown): value is Batch =>
+  value !== null &&
+  typeof value === 'object' &&
+  typeof (value as Batch).rows === 'number' &&
+  typeof (value as Batch).bytes === 'number'
+
+/**
+ * A snapshot's key: its chat's address, then its agent. Neither an
+ * environment id nor a chat id carries `:` or `/`, so a key says both.
+ */
+function snapshotKey(address: { environmentId: string; chatId: string }, agentId: string): string {
+  return `${formatChatAddress(address)}/${agentId}`
+}
+/** The environment and chat a key names. */
+function keyParts(key: string): { environmentId: string; chatId: string } {
+  const colon = key.indexOf(':')
+  const slash = key.indexOf('/', colon + 1)
+  return { environmentId: key.slice(0, colon), chatId: key.slice(colon + 1, slash < 0 ? undefined : slash) }
+}
+
+/** The window's snapshots: one IndexedDB object store beside the last-known lists. */
+export function indexedDbEnvironmentChatSnapshots(
+  factory: IDBFactory,
+  options: { name?: string; now?: () => number } = {},
+): EnvironmentChatSnapshots {
+  const database = openEnvironmentChatsDatabase(factory, options.name ?? ENVIRONMENT_CHATS_DB)
+  const now = options.now ?? Date.now
+  // The environments last kept: a save for any other (a pane closing after
+  // its machine was forgotten) would bring back what was just dropped.
+  let kept: ReadonlySet<string> | null = null
+  const run = <T>(
+    mode: IDBTransactionMode,
+    work: (store: IDBObjectStore) => IDBRequest<T> | void,
+  ): Promise<T | undefined> =>
+    database().then(
+      (db) =>
+        new Promise<T | undefined>((resolve, reject) => {
+          const transaction = db.transaction(CHAT_SNAPSHOT_STORE, mode)
+          const request = work(transaction.objectStore(CHAT_SNAPSHOT_STORE))
+          transaction.oncomplete = () => resolve(request ? request.result : undefined)
+          transaction.onabort = () =>
+            reject(transaction.error ?? new Error('The chat snapshot store refused the change.'))
+        }),
+    )
+  // Every key its test says to drop, deleted in one transaction; a key of no
+  // snapshot (the batch count aside) goes too. Keys only: at most a few hundred.
+  const dropKeys = (drop: (parts: { environmentId: string; chatId: string }) => boolean) =>
+    run('readwrite', (store) => {
+      const request = store.openKeyCursor()
+      request.onsuccess = () => {
+        const cursor = request.result
+        if (!cursor) return
+        const key = cursor.primaryKey
+        if (typeof key !== 'string' || (key !== BATCH_KEY && drop(keyParts(key)))) store.delete(key)
+        cursor.continue()
+      }
+    })
+
+  return {
+    load: async (address, agentId) => {
+      if (!isChatAddress(address)) return null
+      const key = snapshotKey(address, agentId)
+      try {
+        const snapshot = decodeChatSnapshot(
+          await run<unknown>('readonly', (store) => store.get(key)),
+          address,
+          agentId,
+          now(),
+        )
+        if (!snapshot) await run('readwrite', (store) => store.delete(key))
+        return snapshot
+      } catch {
+        return null
+      }
+    },
+    save: async ({ environmentId, chatId, agentId, title, events }) => {
+      const address = { environmentId, chatId }
+      if (!isChatAddress(address) || (kept && !kept.has(environmentId))) return
+      const savedAt = now()
+      const key = snapshotKey(address, agentId)
+      const encoded = encodeChatSnapshot({
+        environmentId,
+        chatId,
+        agentId,
+        savedAt,
+        ...(title ? { title } : {}),
+        events,
+      })
+      await run('readwrite', (store) => {
+        // One too large to keep must not leave its older copy to be drawn.
+        if (!encoded) {
+          store.delete(key)
+          return
+        }
+        const entry: StoredEntry = {
+          environmentId,
+          chatId,
+          agentId,
+          savedAt,
+          bytes: encoded.bytes,
+          payload: encoded.payload,
+        }
+        store.put(entry, key)
+        const batchRequest = store.get(BATCH_KEY)
+        batchRequest.onsuccess = () => {
+          const batch: unknown = batchRequest.result
+          const rows = (isBatch(batch) ? batch.rows : 0) + 1
+          const written = (isBatch(batch) ? batch.bytes : 0) + encoded.bytes
+          if (isBatch(batch) && rows < PRUNE_BATCH_ROWS && written < PRUNE_BATCH_BYTES) {
+            store.put({ rows, bytes: written }, BATCH_KEY)
+            return
+          }
+          store.put({ rows: 0, bytes: 0 }, BATCH_KEY)
+          // Newest first: past the caps (less a batch, so they hold until the
+          // next walk) or past the age, an entry goes.
+          const walk = store.index(CHAT_SNAPSHOT_SAVED_INDEX).openKeyCursor(null, 'prev')
+          let count = 0
+          let total = 0
+          walk.onsuccess = () => {
+            const cursor = walk.result
+            if (!cursor) return
+            const [rowSavedAt, rowBytes] = cursor.key as [number, number]
+            count += 1
+            total += rowBytes
+            if (
+              count > SNAPSHOTS_MAX_ROWS - PRUNE_BATCH_ROWS ||
+              total > SNAPSHOTS_MAX_BYTES - PRUNE_BATCH_BYTES ||
+              rowSavedAt < savedAt - SNAPSHOTS_MAX_AGE_MS
+            )
+              store.delete(cursor.primaryKey)
+            cursor.continue()
+          }
+        }
+      }).catch(() => undefined)
+    },
+    keepOnly: async (environmentIds) => {
+      kept = new Set(environmentIds)
+      await dropKeys((parts) => !environmentIds.has(parts.environmentId)).catch(() => undefined)
+    },
+    keepChats: async (environmentId, chatIds) => {
+      await dropKeys((parts) => parts.environmentId === environmentId && !chatIds.has(parts.chatId)).catch(
+        () => undefined,
+      )
+    },
+  }
+}
+
+let shared: EnvironmentChatSnapshots | null | undefined
+/** This window's snapshots; none outside a browser, so a test keeps nothing between tests. */
+export function windowEnvironmentChatSnapshots(): EnvironmentChatSnapshots | null {
+  if (shared !== undefined) return shared
+  return (shared = typeof indexedDB === 'undefined' ? null : indexedDbEnvironmentChatSnapshots(indexedDB))
+}
