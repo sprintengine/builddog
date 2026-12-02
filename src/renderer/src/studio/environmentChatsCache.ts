@@ -91,6 +91,8 @@ export function indexedDbEnvironmentChatsCache(factory: IDBFactory, name: string
       }
       request.onsuccess = () => resolve(request.result)
       request.onerror = () => reject(request.error ?? new Error('The chat list store did not open.'))
+      // Another window holds an older version open: this open is refused, and the next one tries again.
+      request.onblocked = () => reject(new Error('The chat list store is held open by another window.'))
     }).catch((error: unknown) => {
       opened = null
       throw error

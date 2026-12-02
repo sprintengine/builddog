@@ -23,6 +23,7 @@ import {
   type EnvironmentListFailure,
   type ReadHistory,
 } from './environmentChatsFreshness'
+import { windowEnvironmentChatSnapshots, type EnvironmentChatSnapshots } from './environmentChatSnapshots'
 import { cachedRowsOf, windowEnvironmentChatsCache, type EnvironmentChatsCache } from './environmentChatsCache'
 import { browseEnvironmentThrough, type EnvironmentBrowse } from './environmentDiscovery'
 import {
@@ -149,6 +150,17 @@ export type EnvironmentChatSource = {
    * by its welcome wins.
    */
   loadCached(environmentId: string): void
+  /**
+   * The environment's id: as its welcome says it, else as the window's
+   * environment list said it (`loadCached`); null before either.
+   */
+  environmentId(): string | null
+  /**
+   * The environment's id once it is known (`environmentId`): at once if it
+   * is, else when its welcome or the window's environment list says it; null
+   * if the source closes first.
+   */
+  whenEnvironmentId(): Promise<string | null>
   /** Stop following the environment and let its connection go. */
   close(): void
 }
@@ -204,12 +216,15 @@ export function createEnvironmentChatSource(
     activity?: WindowActivity
     /** Where its last-known rows are kept; the window's own unless a test says otherwise. */
     cache?: EnvironmentChatsCache | null
+    /** Where its chats' last-known conversations are kept; the window's own unless a test says otherwise. */
+    snapshots?: EnvironmentChatSnapshots | null
   } = {},
 ): EnvironmentChatSource {
   const holdOf = options.hold ?? ((given: EnvironmentTarget) => holdEnvironmentStudio(given))
   const settleMs = options.settleMs ?? REFRESH_SETTLE_MS
   const activity = options.activity ?? windowActivity()
   const cache = options.cache === undefined ? windowEnvironmentChatsCache() : options.cache
+  const snapshots = options.snapshots === undefined ? windowEnvironmentChatSnapshots() : options.snapshots
   // The window's own sessions are the window's list already; its source reads its rows.
   const readsSessions = target.route !== WINDOW_STUDIO_ROUTE
   const listeners = new Set<() => void>()
@@ -230,7 +245,10 @@ export function createEnvironmentChatSource(
     stopState = taken.onState((next) => {
       const wasOpen = state === 'open'
       state = next
-      if (next === 'open' && !wasOpen) for (const listener of [...openListeners]) listener()
+      if (next === 'open' && !wasOpen) {
+        tellId()
+        for (const listener of [...openListeners]) listener()
+      }
       if (next !== 'open') markStale()
     })
     taken.client.then(
@@ -243,6 +261,7 @@ export function createEnvironmentChatSource(
         }
         if (client.state === 'open') {
           state = 'open'
+          tellId()
           for (const listener of [...openListeners]) listener()
         }
         const letGo = () => {
@@ -437,6 +456,23 @@ export function createEnvironmentChatSource(
         if (failure !== undefined) next.listFailure = failure
         return next
       })
+      // A chat it no longer lists keeps no last-known conversation here. The
+      // list cannot say it left one out (a workspace whose chats could not be
+      // read is skipped there), so a chat is dropped only when its workspace
+      // is gone from what the machine holds too, as its newest whole browse says.
+      const listedId = current?.welcome?.environment?.id
+      const held = snapshot.rows.browse
+      const holdsAll = held?.reachable === true && !held.gaps.some((gap) => gap.part === 'workspaces')
+      if (answered && listed?.ok && held && holdsAll && snapshots && listedId && isEnvironmentId(listedId))
+        void snapshots
+          .keepChats(
+            listedId,
+            new Set([
+              ...listed.conversations.map((conversation) => conversation.workspaceId),
+              ...held.workspaces.map((workspace) => workspace.id),
+            ]),
+          )
+          .catch(() => undefined)
       if (result?.reachable || answered) {
         readLive = true
         keep()
@@ -489,9 +525,27 @@ export function createEnvironmentChatSource(
   const keep = (): void => {
     if (cache && saveTimer === null && !closed) saveTimer = setTimeout(save, CACHE_SAVE_MS)
   }
+  // Who waits for the environment's id (`whenEnvironmentId`).
+  let idWaiters: ((id: string | null) => void)[] = []
+  const knownId = (): string | null => current?.welcome?.environment?.id ?? cachedId
+  function tellId(): void {
+    const id = closed ? null : knownId()
+    if (!closed && id === null) return
+    const waiting = idWaiters
+    idWaiters = []
+    for (const resolve of waiting) resolve(id)
+  }
+  const whenEnvironmentId = (): Promise<string | null> => {
+    const id = knownId()
+    if (id !== null || closed) return Promise.resolve(closed ? null : id)
+    return new Promise((resolve) => idWaiters.push(resolve))
+  }
   const loadCached = (environmentId: string): void => {
-    if (!cache || cachedId !== null || closed || !isEnvironmentId(environmentId)) return
+    if (cachedId !== null || closed || !isEnvironmentId(environmentId)) return
+    // Its id is known from here, kept or not: its chats' last-known conversations are kept by it.
     cachedId = environmentId
+    tellId()
+    if (!cache) return
     void cache.load(environmentId).then(
       (kept) => {
         if (!kept || readLive || closed) return
@@ -601,12 +655,15 @@ export function createEnvironmentChatSource(
     },
     reread,
     loadCached,
+    environmentId: knownId,
+    whenEnvironmentId,
     client,
     welcome: () => current?.welcome ?? null,
     watchOpen,
     close() {
       if (closed) return
       closed = true
+      tellId()
       if (timer !== null) clearTimeout(timer)
       timer = null
       if (changeTimer !== null) clearTimeout(changeTimer)
@@ -744,12 +801,14 @@ function wake(entry: Followed): void {
 /**
  * The environments this desktop knows, as the window's list says them (every
  * route of each, by its id): each followed source draws its environment's
- * last-known rows, and the cache drops the rows of every environment no
- * longer listed. An empty list is one not read yet, and forgets nothing.
+ * last-known rows, and the cache drops the rows, and the snapshots of the
+ * chats, of every environment no longer listed (a machine forgotten or
+ * unpaired). An empty list is one not read yet, and forgets nothing.
  */
 export function knowEnvironments(
   entries: readonly { environmentId: string | null; routes: readonly string[] }[],
   cache: EnvironmentChatsCache | null = windowEnvironmentChatsCache(),
+  snapshots: EnvironmentChatSnapshots | null = windowEnvironmentChatSnapshots(),
 ): void {
   if (entries.length === 0) return
   const next = new Map<string, string>()
@@ -760,7 +819,9 @@ export function knowEnvironments(
     const id = next.get(route)
     if (id) entry.source.loadCached(id)
   }
-  void cache?.keepOnly(new Set(next.values())).catch(() => undefined)
+  const known = new Set(next.values())
+  void cache?.keepOnly(known).catch(() => undefined)
+  void snapshots?.keepOnly(known).catch(() => undefined)
 }
 
 /**

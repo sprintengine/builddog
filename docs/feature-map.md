@@ -132,7 +132,10 @@ Tests: `src/main/worktree-pool/worktree-pool-service.test.ts`, `src/main/agent-w
 **Paired machines and devices over the tailnet**: `src/main/automation/tailnet/` (gateway server, devices,
 mesh), the window's side in `src/renderer/src/components/remote/` and
 `src/renderer/src/components/settings/RemoteTailnetSettingsTab.tsx`; a paired desktop's chats through
-`src/renderer/src/components/panels/agentChat/pairedChat.ts`. Doc: `docs/conversations.md` ("Remote
+`src/renderer/src/components/panels/agentChat/pairedChat.ts`. What the window keeps of other machines while they are
+away: each machine's last-known chat list in `src/renderer/src/studio/environmentChatsCache.ts`, and each chat's
+last-known conversation, drawn read only while its machine is not connected, in
+`src/renderer/src/studio/environmentChatSnapshots.ts` (tests beside each). Doc: `docs/conversations.md` ("Remote
 connection over the tailnet"), `docs/compatibility.md`. Tests: `src/main/automation/tailnet/tailnet-device-reach.test.ts`,
 `tests/cross-client/`.
 

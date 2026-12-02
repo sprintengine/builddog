@@ -83,9 +83,14 @@ export function watchEnvironments(listener: () => void): () => void {
 
 /** Ask the owner of an environment's best route to try it again now. */
 export function retryEnvironment(entry: Pick<EnvironmentEntry, 'routes'>): Promise<void> {
+  return retryEnvironmentRoute(formatEnvironmentRoute(entry.routes[0]!))
+}
+
+/** Ask the owner of the environment a route reaches to try it again now (a chat's Reconnect). */
+export function retryEnvironmentRoute(route: string): Promise<void> {
   const api = typeof window !== 'undefined' ? (window.api as Partial<Window['api']> | undefined) : undefined
   if (typeof api?.environmentsRetry !== 'function') return Promise.resolve()
-  return api.environmentsRetry(formatEnvironmentRoute(entry.routes[0]!))
+  return api.environmentsRetry(route)
 }
 
 /** Test seam: forget what the store holds. */

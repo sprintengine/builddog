@@ -6,6 +6,7 @@ import { followWindowStudioPush } from '../../../studio/windowStudioPush'
 import type { EnvironmentId, StudioWelcomeFrame } from '../../../../../../packages/studio-protocol/src/public'
 
 import type { ChatServices } from './chatServices'
+import { copy as appCopy } from '../../../../../shared/copy'
 import type { StudioTransportParts } from './studioChat'
 import { windowChatServices, windowStudioImplementation as studioImplementation } from './windowChat'
 import { studioPullRequestHost, type PullRequestHost } from './pullRequestHost'
@@ -46,6 +47,7 @@ import type {
   ConversationSubscribeInput,
   ConversationToolDetailInput,
   ConversationToolDetailResult,
+  ConversationEvent,
   ConversationEventReadInput,
   ConversationEventReadResult,
   ConversationTurnDiffInput,
@@ -109,6 +111,14 @@ export type ChatEnvironment = {
   readonly route: string | null
 }
 
+/** A chat's last-known conversation, kept on this computer by its address (`ConversationTransport.lastKnown`). */
+export type LastKnownConversation = {
+  /** The kept conversation and when it was saved, or null: none kept, or its machine is live. */
+  load(): Promise<{ events: ConversationEvent[]; savedAt: number } | null>
+  /** Keep the conversation as the live stream holds it now. */
+  save(events: ConversationEvent[]): void
+}
+
 export type ConversationTransport = {
   /**
    * Where the chat's Create PR does its work: the server it runs on, in its
@@ -118,6 +128,14 @@ export type ConversationTransport = {
   capabilities: ConversationTransportCapabilities
   readonly environment: ChatEnvironment
   subscribe(input: ConversationSubscribeInput, cb: (frame: ConversationSessionFrame) => void): () => void
+  /**
+   * The conversation as this window last saw it, for a chat whose machine may
+   * be out of reach (`environmentChatSnapshots.ts`): drawn, read only, while
+   * that machine is not connected, until its live stream replaces it, and
+   * kept from that stream while the chat is at rest. Absent for a chat this
+   * computer's own Studio holds, which is always live.
+   */
+  lastKnown?: LastKnownConversation
   loadEarlier(input: ConversationLoadEarlierInput): Promise<ConversationPageResult>
   toolDetail(input: ConversationToolDetailInput): Promise<ConversationToolDetailResult>
   /** The whole of an event that crossed cut to fit (`wireClipped`), by the `seq` and `id` it came under. */
@@ -518,6 +536,116 @@ const watchWelcome = (listener: () => void) => {
 const readWelcome = () => {
   const api = windowApi()
   return api ? windowStudioWelcome(api) : null
+}
+
+// ── Read only ───────────────────────────────────────────────────────────────
+
+/** What a read-only view may still ask of its chat's transport: reads, never a change. */
+const READ_ONLY_CALLS: ReadonlySet<PropertyKey> = new Set<keyof ConversationTransport>([
+  'subscribe',
+  'loadEarlier',
+  'toolDetail',
+  'readEvent',
+  'turnDiff',
+  'attachment',
+  'toolImage',
+  'readContextBreakdown',
+  'readFileView',
+  'searchMentions',
+  'listCommands',
+])
+/** What it may still offer: reading, never changing. Every other capability is off. */
+const READ_ONLY_CAPABILITIES: ReadonlySet<keyof ConversationTransportCapabilities> = new Set([
+  'keepsSideQuestions',
+  'hostChanges',
+  'transcriptExport',
+])
+/**
+ * What a read-only view may still ask of the chat's services: reads, by name,
+ * as its own calls are. A service read whole (`true`) is one call that only
+ * reads; any other call, or a service added later and not named here, is
+ * refused.
+ */
+const SERVICE_READS: Record<string, true | ReadonlySet<string>> = {
+  followPush: true,
+  planDocument: true,
+  providers: new Set(['list', 'models', 'secretStatus']),
+  files: new Set(['search', 'cancelSearch', 'stat', 'readImage', 'repoRoot']),
+  commands: new Set(['list', 'onChanged']),
+  sessions: new Set(['list', 'onLifecycleEvent']),
+  history: new Set(['threads', 'search', 'cancelSearch']),
+  approvalRules: new Set(['list']),
+}
+
+const readOnlyOf = new WeakMap<ConversationTransport, ConversationTransport>()
+const liveOf = new WeakMap<ConversationTransport, ConversationTransport>()
+
+/**
+ * A chat's transport as a read-only view holds it (a last-known conversation
+ * drawn while its machine is not connected): every capability that would
+ * change the chat is off, and every call that would is refused in words,
+ * naming the machine as it is called when it refuses, without reaching the
+ * server, whichever control asks (a button, the palette, a shortcut, a slash
+ * command). Reads go through. One per transport, so a view keeps it across
+ * renders.
+ */
+export function readOnlyConversationTransport(live: ConversationTransport): ConversationTransport {
+  const held = readOnlyOf.get(live)
+  if (held) return held
+  const refused = async () => ({
+    ok: false as const,
+    message: appCopy.panels.agentChatView.readOnlyUntilConnected(live.environment.label ?? ''),
+    reason: 'failed' as const,
+  })
+  let said: { from: ConversationTransportCapabilities; to: ConversationTransportCapabilities } | null = null
+  const services = Object.fromEntries(
+    Object.entries(live.services).map(([name, service]) => {
+      const reads = SERVICE_READS[name]
+      if (reads === true) return [name, service]
+      if (typeof service === 'function') return [name, refused]
+      if (!service || typeof service !== 'object') return [name, service]
+      return [
+        name,
+        Object.fromEntries(
+          Object.entries(service).map(([call, value]) => [
+            call,
+            typeof value === 'function' && !reads?.has(call) ? refused : value,
+          ]),
+        ),
+      ]
+    }),
+  ) as ChatServices
+  const guarded = new Proxy(live, {
+    get(target, property, receiver) {
+      if (property === 'capabilities') {
+        const from = target.capabilities
+        if (said?.from !== from) {
+          const to = Object.fromEntries(
+            Object.entries(from).map(([name, value]) => [
+              name,
+              READ_ONLY_CAPABILITIES.has(name as keyof ConversationTransportCapabilities) ? value : false,
+            ]),
+          ) as ConversationTransportCapabilities
+          said = { from, to }
+        }
+        return said.to
+      }
+      if (property === 'services') return services
+      const value: unknown = Reflect.get(target, property, receiver)
+      if (typeof value !== 'function' || READ_ONLY_CALLS.has(property)) return value
+      // Create PR's host is never offered; a call that changes the chat is refused.
+      if (property === 'pullRequestHost') return undefined
+      return refused
+    },
+  })
+  readOnlyOf.set(live, guarded)
+  liveOf.set(guarded, live)
+  return guarded
+}
+
+/** The transport a read-only one stands for, or the transport itself: what a chat's session is shared by. */
+export function liveConversationTransport(transport: ConversationTransport): ConversationTransport {
+  return liveOf.get(transport) ?? transport
 }
 
 /**

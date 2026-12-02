@@ -28,6 +28,11 @@ it while the server runs) holds the records. Its code is in `src/server/db/`.
 - the worktree records: the branches BuildDog made for worktrees, and each
   worktree pool's record.
 
+The data folder keeps no copy of another machine's chat. A window keeps its
+own: each such chat's last ten turns as it last saw them, in its own storage
+(IndexedDB, outside the data folder), drawn read only while that machine is
+not connected (`docs/conversations.md`, "Following from another desktop").
+
 A paired machine's token is kept sealed by the platform's cipher.
 
 What people or agent CLIs open by path stays a file: pictures (a first
