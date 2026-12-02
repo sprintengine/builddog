@@ -6,7 +6,7 @@ import type { SshEnvironmentSummary } from './ssh-environments'
 import type { MeshMachineReachability } from './tailnet-mesh'
 
 // How each kind of machine's own owner says it stands, as an environment's
-// connection (design-environments): the SSH machines' state machine, the
+// connection: the SSH machines' state machine, the
 // mesh's reachability checks, the WSL distributions' states. Main's registry
 // is fed through these; once the machines are direct environments, their
 // connection supervisors report instead and these go.

@@ -3,8 +3,8 @@
 // Every chat runtime that drives a CLI over stdio (Claude Code through the
 // SDK, Codex's app-server, the ACP agents) starts it here, directly, or
 // through its shim on Windows (`cliSpawnTarget`). A chat in a WSL
-// distribution or on an SSH machine is that machine's own Studio's to run
-// (design-wsl-ssh-direct): its CLI is started there, by this same code, as
+// distribution or on an SSH machine is that machine's own Studio's to run:
+// its CLI is started there, by this same code, as
 // that machine's local child.
 //
 // Every child that is a conversation's agent is issued a gateway token, bound

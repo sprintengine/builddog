@@ -2,7 +2,7 @@
 
 These checks need a real Windows PC with WSL 2. Every WSL distribution's
 chats run on a BuildDog server inside it: there is no switch and no
-one-process-per-chat path (design-wsl-ssh-direct PR 3c). The phase 7 spec asks
+one-process-per-chat path. The phase 7 spec asks
 for this checklist (`docs/design/studio-server/phase-7-wsl-server.md`, section
 9.3); this file turns it into steps. Owner ruling 2026-10-02 (decision R72):
 the checklist is run by hand, and a self-hosted Windows runner with WSL 2 runs

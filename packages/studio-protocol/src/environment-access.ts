@@ -19,7 +19,7 @@ import {
 // sign-in on that machine with no terminal.
 //
 // A WSL distribution's or an SSH machine's Studio is reached by the desktop's
-// windows directly (design-wsl-ssh-direct): each window's socket goes to a
+// windows directly: each window's socket goes to a
 // loopback route the desktop's shell keeps, which carries it to the machine's
 // own window listener. That listener admits a socket only with a ticket it
 // minted itself, so the shell asks for one here, over its own connection,

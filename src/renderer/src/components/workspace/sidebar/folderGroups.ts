@@ -136,8 +136,8 @@ export function groupKeyOf(workspace: Workspace): string {
 }
 
 /**
- * Which header a chat files under, whichever environment it is on
- * (design-environments PR 3): one header per repository, however many
+ * Which header a chat files under, whichever environment it is on:
+ * one header per repository, however many
  * machines hold a clone of it (this window's own header of it when it has
  * one); otherwise one per folder on its environment, since the same path on
  * two machines is two folders; and one for every chat started without a

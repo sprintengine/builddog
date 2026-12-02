@@ -33,7 +33,7 @@ const LEGACY_WORKSPACE_STORAGE_KEY = ['free', 'ai', 'ide', 'workspaces'].join('-
 
 /**
  * A record as the frozen legacy key (`sprintengine-workspaces`, v78) holds it:
- * with the arrangement a chat's view keeps now (design-environments PR 3c-4b).
+ * with the arrangement a chat's view keeps now.
  * Read at hydration only, and offered to main in this shape.
  */
 export type LegacyWorkspace = Workspace & {

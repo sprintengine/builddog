@@ -195,8 +195,8 @@ export function deviceLivenessText(
 }
 
 /**
- * One paired machine: how it stands, as the environment list says
- * (design-environments), the one action that earns (Retry for a machine that
+ * One paired machine: how it stands, as the environment list says,
+ * the one action that earns (Retry for a machine that
  * stopped answering, Pair again for one that revoked us), and Disconnect, which is always available
  * (owner ruling 2026-09-05: a machine you can add here is a machine you can
  * drop here).

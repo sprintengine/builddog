@@ -12,7 +12,7 @@ import type {
 import type { MachineRef } from './machine-identity'
 
 // The environments this desktop knows, as every window reads them: one list,
-// whatever kind of machine each is (design-environments). Main's registry
+// whatever kind of machine each is. Main's registry
 // (`src/main/environments/environment-registry.ts`) builds it; the window
 // reads it over the shell channels below. The saved list of machines is the
 // client's own state, like its window geometry, so it is shell IPC, not a
@@ -56,8 +56,8 @@ export const ENVIRONMENT_CHANNELS = {
 } as const
 
 /**
- * A window's ticket for one connection to an environment's Studio
- * (design-lane-on-protocol D1): where the socket goes and the credential its
+ * A window's ticket for one connection to an environment's Studio:
+ * where the socket goes and the credential its
  * hello presents, good once, for thirty seconds, from that window's origin.
  * Main keeps the long-lived credential (a paired desktop's device token) and
  * buys a ticket with it for each connection; the window spends the ticket and

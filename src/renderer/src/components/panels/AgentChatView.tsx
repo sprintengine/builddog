@@ -4465,7 +4465,7 @@ function ConversationChatBodyAt({
   // "Create PR" is asked of the server the chat runs on, which does every
   // step in the chat's own checkout there (owner ruling 2026-10-18), where it
   // serves it and this client may drive the chat. A chat on WSL or an SSH
-  // machine opens none from here (design-wsl-ssh-direct), read off its address.
+  // machine opens none from here, read off its address.
   const pullRequestHost = useMemo(
     () =>
       transport.capabilities.hostPullRequests && operate && chatServerOpensPullRequests(transport.environment.route)

@@ -51,7 +51,7 @@ import {
 //   to send: core/background-work.ts), the server is drained and stopped, so
 //   the VM can idle (decision R36).
 // - The desktop holds one owner connection to each server, on its `studio`
-//   door (design-wsl-ssh-direct PR 3), as it does to an SSH machine's: it
+//   door, as it does to an SSH machine's: it
 //   pings the server every ten seconds and is lost after two unanswered. The
 //   idle check and the quit question ask it `environment.work`.
 // - An owner connection or a wire that closes is reconnected only once the

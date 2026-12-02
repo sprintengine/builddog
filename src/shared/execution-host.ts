@@ -99,7 +99,7 @@ export function normalizeExecutionHostId(value: unknown, platform?: string): Exe
  * A chat's CLI runtimes with every host id dropped: a chat's CLI always runs
  * on the machine of the Studio that runs the chat. A chat in a WSL
  * distribution is that distribution's Studio's, which starts its CLI there as
- * its own (design-wsl-ssh-direct). An id a window or an older peer still
+ * its own. An id a window or an older peer still
  * sends would send the CLI's lookup into a distribution from Windows, or
  * looking for `wsl.exe` from Linux.
  */

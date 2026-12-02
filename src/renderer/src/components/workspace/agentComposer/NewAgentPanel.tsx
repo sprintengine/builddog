@@ -398,7 +398,7 @@ export type NewAgentPanelMode = 'chat' | 'scheduled' | 'extension'
  * followed from here; terminals do not cross the tailnet.
  */
 /**
- * A chat New chat starts on another environment (design-environments PR 2):
+ * A chat New chat starts on another environment:
  * by its route, whatever kind of machine it is, through that environment's
  * own `conversation.create`.
  */
@@ -576,8 +576,8 @@ export default function NewAgentPanel({
   const scheduledAgentsEnabled = useWorkspaceStore((s) =>
     selectModuleEnabled(s.appSettings.modules, 'scheduled-agents'),
   )
-  // Every machine this desktop knows, one list whatever kind each is
-  // (design-environments PR 2). Those on THIS computer (this one, and the WSL
+  // Every machine this desktop knows, one list whatever kind each is.
+  // Those on THIS computer (this one, and the WSL
   // distributions turned on in Settings ▸ Machines) are offered only where a
   // launch creates its workspace — the door — because a workspace's machine
   // is fixed once it exists. One entry on macOS and Linux, which draws exactly
@@ -707,8 +707,7 @@ export default function NewAgentPanel({
   // below for why that inversion is the bug this replaces.
   const canChooseProject =
     Boolean(onBrowseProject) || Boolean(onSelectProject && projectOptions && projectOptions.length > 0)
-  // The machine dimension (remote-sessions-ux / new-chat-on-a-remote-machine,
-  // design-environments PR 2). One dropdown: This device is the default entry,
+  // The machine dimension. One dropdown: This device is the default entry,
   // every other environment follows, whatever its route. Another machine as
   // the target swaps the project choice for that machine's own projects
   // (asked of its Studio), or a folder typed for it, and routes the launch to

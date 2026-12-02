@@ -382,8 +382,8 @@ sandbox against a malicious process repeatedly replacing directory ancestors.
 
 On Windows, every chat runtime runs on a WSL machine as well as on This PC
 (owner ruling 2026-10-01): Claude Code, Codex, Cursor, Grok, Kimi Code and OpenCode alike.
-A chat in a workspace on a WSL machine is that distribution's own BuildDog's
-(design-wsl-ssh-direct): its BuildDog starts the CLI there as a local child
+A chat in a workspace on a WSL machine is that distribution's own BuildDog's:
+its BuildDog starts the CLI there as a local child
 (`cli-host-child.ts`), the same way this PC's BuildDog starts one here, and the
 window reaches it on the BuildDog protocol. The chat is handed the command set
 for that machine in Settings (or the one its PATH finds), and no host id

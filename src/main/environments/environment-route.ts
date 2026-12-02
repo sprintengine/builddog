@@ -2,7 +2,7 @@ import { createServer, type AddressInfo, type Server, type Socket } from 'node:n
 import type { Duplex } from 'node:stream'
 
 // How a client on this computer reaches an environment's Studio that only
-// main can reach (design-wsl-ssh-direct, target 2): a WSL distribution's or an
+// main can reach: a WSL distribution's or an
 // SSH machine's server, behind its front door. Main keeps a loopback route
 // for each such environment, a 127.0.0.1 port of its own, and splices every
 // socket that connects there onto a fresh front-door stream for the `ws`

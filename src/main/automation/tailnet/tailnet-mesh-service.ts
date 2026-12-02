@@ -45,7 +45,7 @@ import { powerActivity, type PowerActivity } from '../../power-activity'
 //
 // The machines this Studio is paired with: pairing and forgetting them, whether
 // each answers, and the tickets a window spends to reach each one's Studio
-// itself (design-lane-on-protocol D1), with the device tokens kept in main. A
+// itself, with the device tokens kept in main. A
 // window never holds a credential; what it asks of a paired machine (its
 // chats, what it holds, its boards) it asks that machine's Studio directly.
 
@@ -827,7 +827,7 @@ export function createTailnetMeshService(options: TailnetMeshServiceOptions): Ta
 
   // ── A window's own connection to a paired machine's Studio ──────────────
   //
-  // The window asks that machine's Studio itself (design-lane-on-protocol D1);
+  // The window asks that machine's Studio itself;
   // what it needs from here is a ticket for each connection, bought with the
   // device token kept here, good once and from its origin alone.
   async function windowTicket(connectionId: unknown, origin: string): Promise<EnvironmentTicketResult> {

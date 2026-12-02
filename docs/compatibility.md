@@ -55,7 +55,7 @@ needs no bump.
 There was a fourth, the conversation backend wire (`BACKEND_WIRE_VERSION`, last
 9), which carried a WSL distribution's chats to the desktop's router while a
 per-distribution switch sent them there. It went on 2026-11-13 with the router
-and the switch (design-wsl-ssh-direct PR 3c): every WSL chat is the
+and the switch: every WSL chat is the
 distribution's own BuildDog's, reached on the BuildDog protocol like an SSH
 machine's. The front door's purposes are now `studio` (the desktop's owner
 connection), `ws` (2026-11-13): a window's socket, which the desktop's

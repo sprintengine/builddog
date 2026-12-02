@@ -1413,7 +1413,7 @@ function WorkspaceSidebar({
     { kind: 'new' } | { kind: 'workspace'; id: WorkspaceId } | { kind: 'folder'; key: string } | null
   >(null)
 
-  // Every environment's chats (design-environments PR 3), this computer's
+  // Every environment's chats, this computer's
   // included: each paired desktop's, SSH machine's and WSL distribution's, and
   // the window's own Studio's, as each Studio lists them, by address, wearing
   // the changes asked of them that their lists do not say yet
@@ -1423,7 +1423,7 @@ function WorkspaceSidebar({
   //
   // Read HERE, above the grouping, because the grouping depends on it.
   const remoteSessions = useRemoteSessions()
-  // How each machine stands (design-environments), for whether its rows are a last read.
+  // How each machine stands, for whether its rows are a last read.
   const environments = useEnvironments()
   const { sources: environmentSources, link: remoteLink, refresh: refreshRemote } = remoteSessions
   const listedRows = useEnvironmentChatRows(moduleOverrides)

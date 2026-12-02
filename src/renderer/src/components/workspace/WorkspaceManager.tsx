@@ -4170,9 +4170,8 @@ export default function WorkspaceManager() {
   // has no path to this opener, so it asks by a window event.
   useEffect(() => subscribeEnvironmentChatOpenRequest((spec) => void openRemoteSession(spec)), [openRemoteSession])
 
-  // A chat agent started on another environment (remote-sessions-ux /
-  // new-chat-on-a-remote-machine, design-environments PR 2), whatever kind of
-  // machine it is: it is created THERE, on that machine's Studio, by this
+  // A chat agent started on another environment, whatever kind of machine it
+  // is: it is created THERE, on that machine's Studio, by this
   // window's own client of it (`createEnvironmentChat`) — cli, prompt, model,
   // and preset forwarded verbatim, so the machine's own refusals (a scope, a
   // CLI it lacks, a folder it does not have) surface word for word — and runs

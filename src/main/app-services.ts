@@ -1208,7 +1208,7 @@ export function createAppServices(
   // Every Studio this desktop knows, with the routes it reaches each by and how
   // each stands: this machine, its WSL distributions, its SSH machines and its
   // paired desktops (environments/environment-registry.ts). Every window draws
-  // its machines from it (design-environments).
+  // its machines from it.
   const environments = createDesktopEnvironments({
     userDataDir: app.getPath('userData'),
     platform: process.platform,
@@ -1246,8 +1246,8 @@ export function createAppServices(
   registerEnvironmentsIpc(ipcMain, {
     environments,
     broadcast: (channel) => broadcastToAllWindows(channel, null),
-    // A window's own client of a paired desktop's Studio (design-lane-on-protocol
-    // D1): the mesh keeps the device token and buys each connection's ticket.
+    // A window's own client of a paired desktop's Studio:
+    // the mesh keeps the device token and buys each connection's ticket.
     // The other kinds of route are reached through this machine's server for now.
     ticket: async (route, origin, windowKey) => {
       // An SSH machine's own window listener mints it, asked over main's
