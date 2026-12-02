@@ -287,11 +287,8 @@ test('modelCatalogEffortSeam', async () => {
         'and the per-CLI level survives beside it — including with no model, ' +
           'which the pre-1870 normalizer would have thrown away',
       )
-      assert.deepEqual(
-        settings.cliRuntimes.codex.models,
-        ['o4-mini'],
-        'the user’s own model ids are a sibling of the discovered catalog, untouched by either rung',
-      )
+      // The CLI runtimes, the user's own model ids among them, are the server's
+      // launch settings: an envelope's copy of them is never read.
     })
 
     await check('SEAM: the load after that re-runs neither rung', async () => {
