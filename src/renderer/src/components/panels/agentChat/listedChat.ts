@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 
 import type { ConversationSessionSummary } from '../../../../../shared/conversation-runtime'
 import { meshConversationSessionId } from '../../../../../shared/tailnet-mesh'
@@ -377,6 +377,8 @@ export function useListedChat({ workspaceId, agentId: remoteAgentId, chat, subag
   // chip names what the machine says the chat is now on.
   const [listVersion, setListVersion] = useState(0)
   const features = useMemo(() => remoteSessionFeatures(welcome), [welcome])
+  // What the chat is called now, kept with its last-known conversation.
+  const titleRef = useRef<string | undefined>(undefined)
 
   // One transport per conversation, never rebuilt on a grant change: a new
   // transport is a new subscription. Its capabilities read the welcome as it is now.
@@ -385,6 +387,7 @@ export function useListedChat({ workspaceId, agentId: remoteAgentId, chat, subag
       key,
       target,
       machineName,
+      title: () => titleRef.current,
       // A pull request Create PR opened there is in the machine's list now:
       // read it again, so the strip says "Open PR #N" without waiting for the
       // sidebar's next read.
@@ -556,6 +559,9 @@ export function useListedChat({ workspaceId, agentId: remoteAgentId, chat, subag
     }
   }, [facts, folder])
   const displayTitle = thread?.title || title || 'Conversation'
+  useEffect(() => {
+    titleRef.current = displayTitle
+  }, [displayTitle])
   // Its live session as that machine lists it, where it has one; else what
   // its list row says it can do, as a session a send there wakes.
   const session = useMemo(

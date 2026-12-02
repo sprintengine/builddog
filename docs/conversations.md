@@ -1132,6 +1132,28 @@ each is reached only from the desktop that holds it.
   cursor; another generation, or a cursor too far behind, comes back as a
   reset snapshot that replaces what the view held. A window lets its
   connection go after five idle minutes, and forgetting the machine closes it.
+- **A machine that is not connected shows its chats as last seen** (2026-12-02).
+  Each chat on another machine (a paired desktop, an SSH machine, a WSL
+  distribution) is kept in the window as it was last seen: its last ten turns
+  (fewer if they weigh more than 4 MB), what it was called, and when, saved a
+  moment after the chat comes to rest and at most every ten seconds after,
+  never while a turn runs (`src/renderer/src/studio/environmentChatSnapshots.ts`).
+  Opening one while its machine is not connected, or is still connecting,
+  draws that copy with "<machine> is not connected. Showing the conversation as
+  of <time>." in the composer tray ("Connecting to <machine>." while a
+  connection is under way, "<machine> turned this computer away." when it
+  refused this one), with Reconnect where trying again could help. It is read
+  only: the composer is closed and says why, and nothing (a message, a fork,
+  an edit, a restart, a model change) is sent from it, until the live
+  conversation has replaced the copy whole. At most 256 chats and 32 MB are
+  kept across every machine, none older than 30 days. Forgetting or unpairing
+  a machine drops its chats' copies with its last-known list, and a chat that
+  is neither in the machine's chat list nor among its workspaces (a settled
+  chat, a deleted one) loses its copy when the live list arrives; neither
+  comes back from a late save in any window. This computer's own chats are
+  always live and keep none. **The copies stay on this computer**: they live
+  in the window's own storage (IndexedDB, in a database of their own beside
+  the last-known lists), and nothing sends them anywhere.
 - **Every frame is read against the protocol** before the view sees it. A
   frame of a known type in the wrong shape drops the connection, which then
   resumes from the cursor, since skipping an event and moving the cursor past

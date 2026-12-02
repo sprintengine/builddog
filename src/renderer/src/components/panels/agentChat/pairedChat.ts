@@ -11,7 +11,13 @@ import { randomId } from '../../../../../shared/random-id'
 import { environmentChatSourceFor } from '../../../studio/environmentChats'
 import { pairedTarget, type EnvironmentTarget } from '../../../studio/environmentStudio'
 import { changeEnvironmentChat } from '../../../studio/environmentChatRecords'
-import type { ChatEnvironment, ConversationTransport, ConversationTransportCapabilities } from './conversationTransport'
+import { windowEnvironmentChatSnapshots, type EnvironmentChatSnapshots } from '../../../studio/environmentChatSnapshots'
+import type {
+  ChatEnvironment,
+  ConversationTransport,
+  ConversationTransportCapabilities,
+  LastKnownConversation,
+} from './conversationTransport'
 import { environmentConversationTransport } from './environmentChat'
 import { studioPullRequestHost } from './pullRequestHost'
 import { ask, askUntilAnswered, commanded, createStudioConversationParts, outcome, upload } from './studioChat'
@@ -60,6 +66,10 @@ export function createPairedChatTransport(input: {
   machineName: string
   /** Told once a pull request Create PR opened there is recorded as the chat's. */
   onPullRequestRecorded?: () => void
+  /** What the chat is called now, kept with its last-known conversation. */
+  title?: () => string | undefined
+  /** Where its last-known conversation is kept; the window's own unless a test says otherwise. */
+  snapshots?: EnvironmentChatSnapshots | null
 }): ConversationTransport {
   const { key, machineName } = input
   const target = input.target ?? pairedTarget({ id: key.connectionId, machineName })
@@ -153,6 +163,31 @@ export function createPairedChatTransport(input: {
   let where: ChatEnvironment | null = null
   const welcome = (): StudioWelcomeFrame | null => source.welcome()
 
+  // The chat as this window last saw it, by its address there: drawn only
+  // while the machine is not live (a live machine's stream is the chat), and
+  // kept from that stream.
+  const snapshots = input.snapshots === undefined ? windowEnvironmentChatSnapshots() : input.snapshots
+  const lastKnown: LastKnownConversation | undefined = snapshots
+    ? {
+        load: async () => {
+          // A pane restored as the window starts can open before the window's
+          // list of machines says this one's id: it waits for it.
+          const environmentId = source.environmentId() ?? (await source.whenEnvironmentId())
+          if (!environmentId || (welcome() && !source.snapshot().stale)) return null
+          const kept = await snapshots.load({ environmentId, chatId: ref.workspaceId }, ref.agentId)
+          return kept ? { events: kept.events, savedAt: kept.savedAt } : null
+        },
+        save: (events) => {
+          const environmentId = source.environmentId()
+          if (!environmentId) return
+          const title = input.title?.()
+          void snapshots
+            .save({ environmentId, chatId: ref.workspaceId, agentId: ref.agentId, events, ...(title ? { title } : {}) })
+            .catch(() => undefined)
+        },
+      }
+    : undefined
+
   return {
     get capabilities() {
       const now = welcome()
@@ -169,6 +204,7 @@ export function createPairedChatTransport(input: {
       return where
     },
     services,
+    ...(lastKnown ? { lastKnown } : {}),
     // Every Create PR step over there, in the chat's own checkout there.
     pullRequestHost: () => {
       const host = studioPullRequestHost(ref, client)

@@ -1522,6 +1522,14 @@ export const en = {
       systemSettingsDidNotOpen: 'System Settings did not open',
       thisAgentHasNoConversation: 'This agent has no conversation provider selected.',
       waitingForMachineToList: (machineName: unknown) => `Waiting for ${machineName} to list this chat…`,
+      showingLastKnownConversation: (machineName: unknown, savedAt: unknown) =>
+        `${machineName} is not connected. Showing the conversation as of ${savedAt}.`,
+      connectingShowingLastKnown: (machineName: unknown, savedAt: unknown) =>
+        `Connecting to ${machineName}. Showing the conversation as of ${savedAt}.`,
+      turnedAwayShowingLastKnown: (machineName: unknown, savedAt: unknown) =>
+        `${machineName} turned this computer away. Showing the conversation as of ${savedAt}.`,
+      reconnect: 'Reconnect',
+      readOnlyUntilConnected: (machineName: unknown) => `Read only until ${machineName} is connected.`,
       providerCheckFailed: 'Provider check failed.',
       turnFailed: (label: unknown) => `${label} turn failed`,
       couldNotStart: (label: unknown) => `${label} could not start`,
