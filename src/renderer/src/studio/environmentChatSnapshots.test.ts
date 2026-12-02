@@ -216,6 +216,16 @@ test('a torn, foreign or oversized entry is read as none and dropped, never thro
     expired: entry('expired', {
       payload: payload({ chatId: 'expired', savedAt: clock.now - SNAPSHOTS_MAX_AGE_MS - 1 }),
     }),
+    // An event at a time no `Date` holds, or a step that says it ended at one.
+    eventTime: entry('eventTime', {
+      payload: payload({ chatId: 'eventTime', events: [{ ...turn('a')[0], createdAt: 1e100 }] }),
+    }),
+    stepTime: entry('stepTime', {
+      payload: payload({
+        chatId: 'stepTime',
+        events: [{ ...turn('a')[2], type: 'tool_completed', payload: { toolUseId: 't', result: { endedAt: 1e100 } } }],
+      }),
+    }),
     // A time no clock or formatter can take.
     farFuture: entry('farFuture', { savedAt: 1e100, payload: payload({ chatId: 'farFuture', savedAt: 1e100 }) }),
     notANumber: entry('notANumber', { savedAt: Number.NaN }),

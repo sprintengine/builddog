@@ -131,6 +131,25 @@ export function encodeChatSnapshot(
   return { payload: `${head.slice(0, -3)}[${kept.join(',')}]}`, bytes: total - (kept.length ? 1 : 0) }
 }
 
+/** The farthest a `Date` reaches either side of 1970, in ms. */
+const DATE_LIMIT_MS = 8.64e15
+
+/**
+ * Whether every time in a value is one a `Date` can hold: each number under
+ * a name that says it is a time (`createdAt`, `endedAt`, `at`, …), however
+ * deep in the event's payload. A step's clock formats them, and one out of
+ * range throws there.
+ */
+function timesHold(value: unknown, depth = 0): boolean {
+  if (value === null || typeof value !== 'object' || depth > 8) return true
+  for (const [name, inner] of Object.entries(value)) {
+    if (typeof inner === 'number' && (name === 'at' || /[a-z]At$/.test(name)))
+      if (!Number.isFinite(inner) || Math.abs(inner) > DATE_LIMIT_MS) return false
+    if (typeof inner === 'object' && !timesHold(inner, depth + 1)) return false
+  }
+  return true
+}
+
 /** How far ahead of this computer's clock a saved time may be, for a clock set back since. */
 const SAVED_AT_SKEW_MS = 5 * 60_000
 
@@ -174,7 +193,7 @@ function decodeChatSnapshot(
   for (const each of parsed.events) {
     const event = parseConversationWireEvent(each)
     // Every event the view draws came with its place in the log.
-    if (!event || event.seq === undefined) return null
+    if (!event || event.seq === undefined || !timesHold(event)) return null
     events.push(event as ConversationEvent)
   }
   return {
