@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import { open, rename, type FileHandle } from 'node:fs/promises'
+import type { FileHandle } from 'node:fs/promises'
 import { basename, dirname } from 'node:path'
 
 import { openConfinedExistingFile } from '../../main/conversation-file-access'
@@ -172,56 +172,6 @@ export function createChatLogs(options: { database: StudioDatabase; log?: (messa
     ensure,
     info,
     /**
-     * A transcript a hand-over brings for the log whose transcript goes at
-     * `path`: `incoming`, or `path` itself when the file there came byte for
-     * byte. It becomes the log's history when what this server holds of the
-     * log is a beginning of it: the same events, by id, at the first and
-     * last numbers here (an import of the copy from before the upgrade a
-     * store shared with the desktop kept, say). The file takes the place of
-     * the one at `path`, the log's rows go, and it is imported, behind this:
-     * a read waits for it. Anything appended here meanwhile is this server's
-     * own history, kept. False when the log here is not a beginning of it;
-     * the caller writes nothing here meanwhile (the runtime's
-     * `adoptTranscript`).
-     */
-    async adopt(path: string, root: string, incoming: string): Promise<boolean> {
-      const key = chatLogKey(path)
-      // What is there now is taken up first: it may be this server's own.
-      await ensure(path, root)
-      const ends = await logEnds(db, key)
-      const brought = await eventIds(incoming, ends ? [ends.first.seq, ends.last.seq] : [])
-      if (
-        ends &&
-        (brought.ids.get(ends.first.seq) !== ends.first.id || brought.ids.get(ends.last.seq) !== ends.last.id)
-      )
-        return false
-      // It holds nothing more than this log does: the log is it already.
-      if (ends && brought.lastSeq <= ends.last.seq) return true
-      let answer!: (taken: boolean) => void
-      const answered = new Promise<boolean>((resolve) => (answer = resolve))
-      after(key, async () => {
-        try {
-          if (incoming !== path) await rename(incoming, path)
-          const cleared = await db.transaction(async (tx) => {
-            const last = await tx.get<{ seq: number }>(
-              'SELECT seq FROM chat_events WHERE log_key = ? ORDER BY seq DESC LIMIT 1',
-              [key],
-            )
-            if ((last?.seq ?? null) !== (ends?.last.seq ?? null)) return false
-            for (const statement of historyStatements(key)) await tx.run(statement.sql, statement.params)
-            await tx.run('DELETE FROM imports WHERE source = ?', [importSource(key)])
-            return true
-          })
-          answer(cleared)
-          if (cleared) await importOnce(key, path, root)
-        } catch (error) {
-          answer(false)
-          throw error
-        }
-      }).catch(() => undefined)
-      return answered
-    },
-    /**
      * Append rows and receipts to a log, in one transaction: all of them or
      * none. A log's first rows begin it, its generation named by the first.
      */
@@ -332,33 +282,6 @@ export const IMPORT_PENDING = -1
 async function imported(db: Pick<StudioDatabase, 'get'>, key: string): Promise<boolean> {
   const note = await db.get<{ records: number }>('SELECT records FROM imports WHERE source = ?', [importSource(key)])
   return note !== undefined && note.records !== IMPORT_PENDING
-}
-
-/** A log's first and last events, by number and id; null for a log with none. */
-async function logEnds(
-  db: Pick<StudioDatabase, 'get'>,
-  key: string,
-): Promise<{ first: { seq: number; id: string }; last: { seq: number; id: string } } | null> {
-  const end = async (order: 'ASC' | 'DESC') => {
-    const row = await db.get<{ seq: number; body: string }>(
-      `SELECT seq, body FROM chat_events WHERE log_key = ? ORDER BY seq ${order} LIMIT 1`,
-      [key],
-    )
-    return row ? { seq: row.seq, id: idOf(row.body) } : null
-  }
-  const first = await end('ASC')
-  const last = await end('DESC')
-  return first && last ? { first, last } : null
-}
-
-/** What an event is known by: its id, or for one without (a hand-written line), the event as stored. */
-function idOf(body: string): string {
-  try {
-    const id = (JSON.parse(body) as { id?: unknown }).id
-    return typeof id === 'string' ? `id:${id}` : `body:${body}`
-  } catch {
-    return `body:${body}`
-  }
 }
 
 /** The statements that delete a log's history: its events, receipts, list row and search rows. */
@@ -615,24 +538,6 @@ async function* transcriptRecords(file: FileHandle): AsyncGenerator<TranscriptRe
       yield { kind: 'events', rows, bytes }
     } else yield { kind: 'other', bytes }
   }
-}
-
-/** The ids of a transcript file's events at the numbers `wanted`, as an import would number them, and its last number. */
-async function eventIds(path: string, wanted: number[]): Promise<{ ids: Map<number, string>; lastSeq: number }> {
-  const want = new Set(wanted)
-  const ids = new Map<number, string>()
-  let lastSeq = 0
-  const file = await open(path, 'r')
-  try {
-    for await (const record of transcriptRecords(file)) {
-      if (record.kind !== 'events') continue
-      for (const row of record.rows) if (want.has(row.seq)) ids.set(row.seq, idOf(row.body))
-      lastSeq = record.rows.at(-1)!.seq
-    }
-  } finally {
-    await file.close()
-  }
-  return { ids, lastSeq }
 }
 
 /** The rows one stored line becomes, numbered after `seq`. */

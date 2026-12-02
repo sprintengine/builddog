@@ -4,6 +4,12 @@
 
 ### Removed (no hand-over)
 
+- `environment.adopt` and its capability `environment-adopt`, with
+  `STUDIO_ADOPTED_RECORD_KINDS`, `StudioAdoptedRecord`, `StudioAdoptedFile`,
+  `StudioAdoptResult`, `MAX_ADOPTED_RECORDS`, `MAX_ADOPTED_FILES` and
+  `MAX_ADOPTED_PART_BYTES`. No desktop hands its records over any more. A
+  Studio leaves the capability out of its welcome and answers the method
+  `unknown_method`; an older desktop that calls it keeps its records.
 - `schedules.list` and `schedules.changed` no longer carry `held`: a desktop
   no longer hands its records to a machine, so nothing waits on a hand-over
   to read. An older client reads the field as absent.

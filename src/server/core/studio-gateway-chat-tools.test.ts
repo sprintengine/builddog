@@ -230,8 +230,8 @@ test("a tool given a link to an SSH machine's chat drives it there; a paired des
     assert.match(body(own).error.message, /this machine/u)
     assert.equal(routesAsked.length, asked)
   } finally {
-    // Shut once the file is done: what the core starts (its hand-over plan)
-    // must not be cut short by a shutdown, nor log after the platform goes.
+    // Shut once the file is done: what the core starts must not be cut
+    // short by a shutdown, nor log after the platform goes.
     stopLater(async () => {
       await gateway.shutdown()
       await core.shutdown()

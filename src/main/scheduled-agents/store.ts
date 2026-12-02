@@ -26,9 +26,7 @@
 // Runs on their way added the file's `runs` the same way: each run is written
 // down before it makes anything, keyed by the command id its first message
 // goes under (`ScheduledRunRecord`), and leaves once that message is answered.
-// A plain record, keyed as the chat's own receipt is, so a hand-over to
-// another machine carries it as it is. An older app reading the file drops it,
-// and what it does then is what it did before runs were written down.
+// A plain record, keyed as the chat's own receipt is.
 
 import { randomUUID } from 'node:crypto'
 
@@ -327,12 +325,8 @@ export function createScheduledAgentsStore(options: ScheduledAgentsStoreOptions)
 // entry is held back with a warning rather than scheduled in a shape nothing
 // else would have written, and written back as it was. Null for a file whose
 // shape is not this store's at all.
-/**
- * One scheduled agent as this store writes it, read back as it reads its own
- * file: the record another Studio kept, handed over (`environment.adopt`),
- * is held to exactly what this one would have written.
- */
-export function readStoredScheduledAgent(
+/** One scheduled agent as this store writes it, read back. */
+function readStoredScheduledAgent(
   entry: unknown,
   now: number,
 ): { ok: true; agent: ScheduledAgent } | { ok: false; message: string } {

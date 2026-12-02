@@ -1129,6 +1129,12 @@ connect, and tells the person; a conflict is done with. A BuildDog before it say
 upload goes ahead in parts, as a chat's do, and its entry names them (`parts`, in order); a
 call stages at most `MAX_ADOPTED_FILES` files, and a hand-over carrying more goes in more calls.
 No capability was added.
+Removed (2026-12-02): `environment-adopt` and `environment.adopt`. No desktop hands its
+records to a machine any more, so no BuildDog takes them. A BuildDog from now on leaves the
+capability out of its welcome and answers the method `unknown_method` (no such method). An older
+desktop asks for the capability before it hands anything over, so it finds none and keeps what
+it planned; one that calls the method anyway is answered `unknown_method`, and its records stay
+on that desktop. Nothing is lost on the machine: it never had them.
 `provider-sign-in-flow` (2026-11-13) adds `providers.signInStart`, `.signInPaste`,
 `.signInWait` and `.signInCancel`, each under a `commandId`: a CLI's own login on
 that machine with no terminal (decision R34), named by provider, never by a

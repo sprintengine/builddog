@@ -41,7 +41,7 @@ function within<T>(work: Promise<T>, ms: number, late: () => T): Promise<T> {
 
 export function createMachineSchedules(deps: {
   clients: EnvironmentClients
-  /** The routes of the machines this desktop holds chats of: where a schedule handed over lives. */
+  /** The routes of the machines this desktop knows: where their schedules are. */
   routes: () => Iterable<string>
   commandId: () => string
   readTimeoutMs?: number

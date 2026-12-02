@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import { copyFile, lstat, mkdir, readdir, readFile, rename, rm, stat, utimes, writeFile } from 'node:fs/promises'
+import { copyFile, lstat, mkdir, readdir, readFile, rm, stat, utimes } from 'node:fs/promises'
 import { join, sep } from 'node:path'
 
 import { quotePromptPath } from '../../shared/prompt-path'
@@ -18,12 +18,6 @@ import { attachmentImagesRoot } from '../attachment-image-file'
 // hour is left whichever prompt names it, so a save still being written is
 // never raced by another's prune.
 //
-// A schedule handed over to another machine (design-wsl-ssh-direct) takes
-// its kept images with it: `keptImagesIn` names them here, and that
-// machine's Studio keeps the bytes under its own data directory
-// (`keepScheduledImage`) and names its copies in the prompt instead
-// (`respellPromptPath`).
-
 export const SCHEDULED_IMAGES_DIRNAME = 'scheduled-images'
 const FRESH_MS = 60 * 60 * 1000
 /** How a temp image's folder is named (`writeAttachmentImageFile`'s `mkdtemp`). */
@@ -125,18 +119,6 @@ function imageFolderOf(bytes: Buffer): string {
  * The prompt with `from` named as `to`: the quoted spelling first, then any
  * bare one the person typed; `to` is quoted wherever its path needs it.
  */
-export function respellPromptPath(prompt: string, from: string, to: string): string {
+function respellPromptPath(prompt: string, from: string, to: string): string {
   return prompt.split(quotePromptPath(from)).join(quotePromptPath(to)).split(from).join(quotePromptPath(to))
-}
-
-/** Keep an image a handed-over schedule's prompt names, as `keep` keeps a pasted one; answers where. */
-export async function keepScheduledImage(dataDir: string, bytes: Buffer, name: string): Promise<string> {
-  const safe = name.replace(/[\\/]/gu, '_').replace(/^\.+/u, '_').slice(0, 200) || 'picture'
-  const folder = join(dataDir, SCHEDULED_IMAGES_DIRNAME, imageFolderOf(bytes))
-  await mkdir(folder, { recursive: true, mode: 0o700 })
-  const kept = join(folder, safe)
-  const staged = `${kept}.${process.pid}.tmp`
-  await writeFile(staged, bytes, { mode: 0o600 })
-  await rename(staged, kept)
-  return kept
 }

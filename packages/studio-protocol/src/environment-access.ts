@@ -6,7 +6,6 @@ import {
   type StudioTopicTable,
 } from './contract.js'
 import {
-  STUDIO_ENVIRONMENT_ADOPT_CAPABILITY,
   STUDIO_ENVIRONMENT_LAUNCH_TOKENS_CAPABILITY,
   STUDIO_ENVIRONMENT_MACHINE_CAPABILITY,
   STUDIO_ENVIRONMENT_TERMINAL_HOST_CAPABILITY,
@@ -43,84 +42,6 @@ export type StudioWindowTicketGrant = {
   /** Where on the window listener the socket goes, with the ticket in its query: `/ws?ticket=…`. */
   path: string
 }
-
-/**
- * The kinds of record a desktop hands over to the machine whose chats they
- * concern (`environment.adopt`), in the order they are kept: a workspace
- * first, so what names its chats finds them.
- */
-export const STUDIO_ADOPTED_RECORD_KINDS = [
-  'workspace',
-  'chat',
-  'approval-rule',
-  'schedule',
-  'scheduled-message',
-  'usage-limit-resume',
-  'pull-request',
-] as const
-
-export type StudioAdoptedRecordKind = (typeof STUDIO_ADOPTED_RECORD_KINDS)[number]
-
-/**
- * One record handed over: its kind, its id there, the sha-256 of its body as
- * canonical JSON (keys sorted, no spaces), and the body in the machine's own
- * spelling of its paths. What each body holds is the record as the desktop's
- * own store keeps it: a workspace record; a scheduled agent; a scheduled or
- * held message; `{ workspaceId, agentId }` for a usage-limit resume to keep
- * scheduled; `{ workspaceId, agentId, url, title?, watched?, untold? }` for
- * a pull request a chat opened, `untold` being the news its watch found that
- * the chat has not been told yet.
- *
- * A chat the desktop ran itself (`chat`, id `<workspaceId>:<agentId>`) is
- * `{ workspaceId, agentId, workspaceRoot, files }`: each file the chat keeps,
- * `{ place, path, sha256, bytes, parts }`. `place` is `store` (a path under
- * the chat's workspace store's `conversations/<workspaceId>/`: its
- * transcript, its tools' details, its handoffs) or `attachments`, `images`
- * or `plans` (`<folder>/<file>` in that store of the data directory); `parts`
- * are the sha-256s of its pieces, in order, each staged through `uploads.*`
- * (`MAX_ADOPTED_PART_BYTES`). A saved approval (`approval-rule`, id the
- * rule's) is the rule as the desktop keeps it.
- *
- * A held message's pictures and files travel beside the records
- * (`StudioAdoptedFile`): its body names each in `carried.images` and
- * `carried.files` by the sha-256 of its bytes, and the call stages each once
- * through `uploads.*` and names its upload by that digest.
- */
-export type StudioAdoptedRecord = {
-  kind: StudioAdoptedRecordKind
-  id: string
-  digest: string
-  body: Record<string, unknown>
-}
-
-/** A file a handed-over record carries: an upload this connection staged, by the sha-256 of its bytes. */
-export type StudioAdoptedFile = { uploadId: string; digest: string }
-
-/**
- * What a hand-over came to: what the machine now keeps; what it kept its own
- * copy of instead (`conflicts`, final: the desktop's copy is done with); and
- * what it did not take (`refused`: a picture that did not arrive whole, a
- * chat whose workspace is not there yet), which the desktop keeps and sends
- * again. A Studio from before `refused` reports both as conflicts.
- */
-export type StudioAdoptResult = {
-  held: Array<{ kind: StudioAdoptedRecordKind; id: string }>
-  conflicts: Array<{ kind: StudioAdoptedRecordKind; id: string; reason: string }>
-  refused?: Array<{ kind: StudioAdoptedRecordKind; id: string; reason: string }>
-}
-
-/** The most records one hand-over carries; a longer one is sent in parts under the same migration. */
-export const MAX_ADOPTED_RECORDS = 500
-
-/** The most files one hand-over call stages beside its records: as many as a client may stage at once. */
-export const MAX_ADOPTED_FILES = 16
-
-/**
- * The largest piece of a chat's file one upload carries. A call that stages
- * files and names no record keeps them for the records that follow under the
- * same migration, so a transcript of any size goes in parts.
- */
-export const MAX_ADOPTED_PART_BYTES = 4 * 1024 * 1024
 
 /**
  * What a Studio is doing that stopping it would end: a chat working (starting,
@@ -255,17 +176,6 @@ export type StudioEnvironmentAccessMethodMap = {
    */
   'environment.revokeWindow': { params: { windowKey: string }; result: { revoked: true } }
   /**
-   * Keep records the desktop that holds this Studio kept for its chats, so
-   * they go on here with no desktop watching (design-environment-migration).
-   * Safe to repeat: a record already kept under the same digest is held
-   * again and nothing changes; one already here under another is left as
-   * this Studio has it and reported. Answered only for what is on disk.
-   */
-  'environment.adopt': {
-    params: { commandId: string; migrationId: string; records: StudioAdoptedRecord[]; files?: StudioAdoptedFile[] }
-    result: StudioAdoptResult
-  }
-  /**
    * The launch tokens of the desktop's terminal agents that run inside this
    * machine (a WSL terminal is the desktop's pty, its agent runs here), by
    * digest: an agent whose MCP bridge presents one to this Studio's gateway
@@ -339,8 +249,6 @@ const signInId = (value: Record<string, unknown>) => text(value.id, 200)
 const OWN_WINDOW =
   'It admits a window of BuildDog’s own, shown what an owner is shown, so only the desktop that holds this BuildDog asks.'
 const WINDOW_KEY = '"windowKey" names the window: 1 to 200 characters.'
-const ADOPTS =
-  'It writes this BuildDog’s own stores with the records the desktop that holds it kept, so only that desktop asks.'
 const HOLDS =
   'It names this BuildDog’s schedules and watched pull requests, for the desktop that holds it to decide whether to stop it.'
 const SIGNS_IN = 'It runs a CLI’s login on this machine and keeps its credential here.'
@@ -457,75 +365,6 @@ export const STUDIO_ENVIRONMENT_ACCESS_METHODS: StudioMethodTable<StudioEnvironm
     shell: OWN_WINDOW,
     params: (value) =>
       text(value.windowKey, 200) ? studioParams({ windowKey: value.windowKey }) : studioParamsRefused(WINDOW_KEY),
-  },
-  'environment.adopt': {
-    scope: null,
-    mutation: true,
-    capability: STUDIO_ENVIRONMENT_ADOPT_CAPABILITY,
-    owner: ADOPTS,
-    shell: ADOPTS,
-    params: (value) => {
-      if (!commandId(value)) return studioParamsRefused(COMMAND_ID)
-      if (!(typeof value.migrationId === 'string' && /^[A-Za-z0-9_-]{1,128}$/u.test(value.migrationId)))
-        return studioParamsRefused('"migrationId" names the hand-over: 1 to 128 of [A-Za-z0-9_-].')
-      const given = value.records
-      // None, only when it stages parts for the records that follow.
-      const least = Array.isArray(value.files) && value.files.length > 0 ? 0 : 1
-      if (!Array.isArray(given) || given.length < least || given.length > MAX_ADOPTED_RECORDS)
-        return studioParamsRefused(
-          `"records" holds 1 to ${MAX_ADOPTED_RECORDS} records, or none when "files" stages parts for the records that follow.`,
-        )
-      const kinds: readonly string[] = STUDIO_ADOPTED_RECORD_KINDS
-      const records: StudioAdoptedRecord[] = []
-      for (const entry of given) {
-        const record = entry as Record<string, unknown> | null
-        if (
-          !record ||
-          typeof record !== 'object' ||
-          typeof record.kind !== 'string' ||
-          !kinds.includes(record.kind) ||
-          !text(record.id, 200) ||
-          !(typeof record.digest === 'string' && /^[0-9a-f]{64}$/u.test(record.digest)) ||
-          !record.body ||
-          typeof record.body !== 'object' ||
-          Array.isArray(record.body)
-        )
-          return studioParamsRefused(
-            'Each record is { kind, id, digest, body }: a kind this BuildDog keeps, its id, the sha-256 of its body, and the body.',
-          )
-        records.push({
-          kind: record.kind as StudioAdoptedRecordKind,
-          id: record.id,
-          digest: record.digest,
-          body: record.body as Record<string, unknown>,
-        })
-      }
-      const staged = value.files
-      if (
-        staged !== undefined &&
-        !(
-          Array.isArray(staged) &&
-          staged.length <= MAX_ADOPTED_FILES &&
-          staged.every(
-            (file) =>
-              file !== null &&
-              typeof file === 'object' &&
-              text((file as Record<string, unknown>).uploadId, 200) &&
-              /^[0-9a-f]{64}$/u.test(String((file as Record<string, unknown>).digest)),
-          )
-        )
-      )
-        return studioParamsRefused(
-          `"files" lists at most ${MAX_ADOPTED_FILES} { uploadId, digest }: an upload this connection staged and the sha-256 of its bytes.`,
-        )
-      const files = (staged as StudioAdoptedFile[] | undefined)?.map(({ uploadId, digest }) => ({ uploadId, digest }))
-      return studioParams({
-        commandId: value.commandId as string,
-        migrationId: value.migrationId,
-        records,
-        ...(files?.length ? { files } : {}),
-      })
-    },
   },
   'environment.launchTokens': {
     scope: null,

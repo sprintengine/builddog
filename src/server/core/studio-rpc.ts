@@ -1,10 +1,8 @@
 import type { StudioTerminalAgents } from '../terminals/terminal-agents'
-import { randomUUID } from 'node:crypto'
 import type { DistributionTerminalHost } from '../wsl/distribution-terminal-host'
 import type { DistributionMachine } from '../wsl/distribution-machine'
-import { mkdir, writeFile } from 'node:fs/promises'
 import { hostname } from 'node:os'
-import { basename, isAbsolute, join, relative, sep } from 'node:path'
+import { isAbsolute, join, relative, sep } from 'node:path'
 import type { StudioBrowserTabs } from '../processes/browser-tabs'
 
 import { writeDiagnosticLog } from '../../main/diagnostics-service'
@@ -22,14 +20,12 @@ import { workspaceStoreRoot } from '../../main/workspace-store'
 import { storePathOfLegacy } from '../../main/workspace-store-migration'
 import { createStudioFiles } from '../rpc/studio-files'
 import { createStudioFileSystem, type StudioFileSystemShell } from '../files/studio-file-system'
-import { keepScheduledImage } from '../../main/scheduled-agents/prompt-images'
 import { knownFolders, workspaceFolders } from '../files/known-folders'
 import { createStudioGit } from '../git/studio-git'
 import { createStudioWorktrees } from '../worktrees/studio-worktrees'
 import { createStudioWorkspaceSync } from '../workspaces/studio-workspace-sync'
 import type { GitHubTokenStore } from '../../main/github-token-store'
 import { createStudioDiscovery } from './studio-discovery'
-import { conversationWorkingRoot } from '../../shared/agent-state'
 import { backgroundWorkOf } from './background-work'
 import { applyGatewayLaunchTokenChanges } from './gateway-launch-tokens'
 import { chatsAreWorking } from './chats-working'
@@ -37,11 +33,7 @@ import { isMachinePath } from '../../shared/machine-paths'
 import { SIDECAR_DIR_NAME } from '../../shared/workspace-sidecar'
 import type { StudioUpdates } from '../update/studio-updates'
 import type { SignIns } from '../machine/machine-sign-in'
-import { createEnvironmentAdoption, type EnvironmentAdoption } from '../environment/environment-adoption'
-import type { UsageLimitProvider } from '../../shared/usage-limits'
 import type { StudioCore } from './studio-core'
-import { studioHeldMessages } from './studio-scheduled-messages'
-import type { ConversationWireMention } from '../../../packages/conversation-protocol/src/public'
 import { createConversationPullRequests } from '../../main/automation/conversation-pull-request-tools'
 import { studioPullRequestCreationDeps } from '../pull-requests/pull-request-creation'
 import type { StudioGateway } from './studio-gateway'
@@ -138,9 +130,6 @@ export function createStudioRpc(
     extensionEvents: core.extensionEvents,
     ...(options.canvas ? { canvas: createStudioCanvasDomain(options.canvas) } : {}),
     ...(options.signIns ? { signIns: options.signIns } : {}),
-    // A Studio a desktop holds over its front door keeps what that desktop
-    // kept for its chats, once the desktop hands it over.
-    ...(options.hostKind === 'wsl' || options.hostKind === 'ssh' ? { adoption: environmentAdoptionOf(core) } : {}),
     // A WSL distribution's gateway knows the desktop's terminal agents that run
     // inside it by their launch tokens, which the desktop says by digest.
     ...(options.hostKind === 'wsl'
@@ -352,100 +341,6 @@ export function createStudioRpc(
   // A Studio server this desktop displaced has gone before the core was
   // built (`take-data-dir.ts`), so its listener no longer answers.
   return service
-}
-
-/** The hand-over into this core's own stores, each through its own way in. */
-function environmentAdoptionOf(core: StudioCore): EnvironmentAdoption {
-  const dataDir = core.platform.paths.dataDir()
-  const primaryWindow = () => core.workspaceRegistry.getState().primaryWorkspaceWindowId
-  return createEnvironmentAdoption({
-    dataDir,
-    database: core.database,
-    stores: {
-      chatHistory: core.chatHistory,
-      flush: async () => {
-        await Promise.all([
-          core.workspaceRegistry.flush(),
-          core.scheduledMessages.flush(),
-          core.usageLimitResumes.flush(),
-          core.pullRequests.record.flush(),
-        ])
-      },
-      workspaces: {
-        has: (workspaceId) => core.workspaceRegistry.getRecord(workspaceId) !== null,
-        chatRoot: (workspaceId, agentId) => {
-          const record = core.workspaceRegistry.getRecord(workspaceId)
-          return record ? conversationWorkingRoot(record.agents[agentId], record.folderPath) : null
-        },
-        // As a window's create is: the sync bus validates it and the registry normalizes and stamps it.
-        adopt: (record) => {
-          const windowId = primaryWindow()
-          const result = core.workspaceSyncService.dispatch({
-            sourceWindowId: windowId,
-            command: {
-              type: 'workspace.created',
-              payload: {
-                workspace: record,
-                windowId,
-                insert: {
-                  kind: 'folder_head',
-                  folderPath: typeof record.folderPath === 'string' ? record.folderPath : null,
-                },
-                activate: false,
-              },
-            },
-          })
-          return result.ok ? { ok: true } : { ok: false, message: result.message }
-        },
-      },
-      schedules: {
-        has: (id) => core.scheduledAgents.service.get(id) !== null,
-        adopt: (record) => core.scheduledAgents.service.adopt(record),
-        keepImage: (bytes, name) => keepScheduledImage(dataDir, bytes, name),
-      },
-      messages: {
-        scheduleFrom: (chat, text, sendAt, source, untilLimitReset) =>
-          core.scheduledMessages.scheduleFrom(
-            chat,
-            text,
-            sendAt,
-            source,
-            untilLimitReset as UsageLimitProvider | undefined,
-          ),
-        hold: (chat, text, source) => core.scheduledMessages.hold(chat, text, source),
-        holdCarrying: async (chat, text, source, carried) => {
-          // Its files go where a device's uploads are kept, as a file a
-          // device queued is; the held message marks them its own.
-          const placed: Array<{ path: string; name: string; bytes: number }> = []
-          for (const file of carried.files) {
-            const folder = join(dataDir, TAILNET_UPLOADS_DIRNAME, randomUUID())
-            await mkdir(folder, { recursive: true, mode: 0o700 })
-            const path = join(folder, basename(file.name) || 'file')
-            await writeFile(path, file.bytes, { mode: 0o600 })
-            placed.push({ path, name: file.name, bytes: file.bytes.length })
-          }
-          const held = await studioHeldMessages(() => core.scheduledMessages, dataDir).hold(chat, text, source, {
-            images: carried.images,
-            files: placed,
-            skills: carried.skills,
-            mentions: carried.mentions as ConversationWireMention[],
-          })
-          return held.ok ? { ok: true } : { ok: false, reason: held.message }
-        },
-      },
-      approvalRules: {
-        adopt: (rule) => core.approvalRules.adopt(rule),
-      },
-      resumes: {
-        adopt: (stored) => core.usageLimitResumes.adopt(stored),
-      },
-      pullRequests: {
-        noteOpened: (chat, input) => core.pullRequests.record.noteOpened(chat, input),
-        watch: (chat, input) => core.pullRequests.record.watch(chat, input),
-        keepUntold: (chat, url, untold) => core.pullRequests.record.keepUntold(chat, url, untold),
-      },
-    },
-  })
 }
 
 /** The tailnet family's domain over the gateway's listener and mesh, and this machine's shared dev servers. */

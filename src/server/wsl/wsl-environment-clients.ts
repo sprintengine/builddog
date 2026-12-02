@@ -6,8 +6,7 @@ import type { WslEnvironmentManager, WslServerConnection } from './wsl-environme
 
 // The desktop core's clients of its WSL distributions' own Studios
 // (design-wsl-ssh-direct PR 3c), for every caller here that acts on a chat a
-// distribution holds: the record copy, the hand-over, the gateway's
-// conversation tools. Each is the core's owner connection to that server
+// distribution holds: the gateway's conversation tools. Each is the core's owner connection to that server
 // (`WslServerConnection.owner`), its paths spelled as Windows spells them:
 // the distribution's share, or a drive under its own mount root. Asking for
 // one starts the server, as opening a chat there does.
