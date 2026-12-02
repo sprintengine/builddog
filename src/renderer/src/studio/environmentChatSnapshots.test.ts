@@ -294,3 +294,42 @@ test('the last-known lists keep their own database as it was, so a build without
   assert.equal(version, 1)
   assert.deepEqual(await indexedDbEnvironmentChatsCache(factory).load(ENV), { browse: null, listedAt: 5 })
 })
+
+test('a machine forgotten in one window is not brought back by a save from another', async () => {
+  const { factory, snapshots, keys } = store()
+  const other = indexedDbEnvironmentChatSnapshots(factory)
+  await snapshots.save({ ...chat('rw1'), events: turn('a') })
+  await snapshots.keepOnly(new Set([OTHER]))
+  // The other window still lists it, and a pane of its chat closes there.
+  await other.save({ ...chat('rw1'), events: turn('b') })
+  await other.save({ ...chat('rw2'), events: turn('b') })
+  assert.deepEqual(await keys(), [])
+  // Listed again, it is kept again.
+  await snapshots.keepOnly(new Set([ENV, OTHER]))
+  await other.save({ ...chat('rw1'), events: turn('c') })
+  assert.deepEqual(await keys(), [`${ENV}:rw1/ada`])
+})
+
+test('a machine this window knew is marked forgotten even with nothing kept of it', async () => {
+  const { factory, snapshots, keys } = store()
+  await snapshots.keepOnly(new Set([ENV, OTHER]))
+  await snapshots.keepOnly(new Set([OTHER]))
+  await indexedDbEnvironmentChatSnapshots(factory).save({ ...chat('rw1'), events: turn('a') })
+  assert.deepEqual(await keys(), [])
+})
+
+test('a chat its machine stopped listing is not brought back by a later save, until it is listed again', async () => {
+  const { snapshots, keys } = store()
+  await snapshots.save({ ...chat('rw1'), events: turn('a') })
+  await snapshots.save({ ...chat('rw2'), events: turn('a') })
+  await snapshots.keepChats(ENV, new Set())
+  assert.deepEqual(await keys(), [])
+  await snapshots.save({ ...chat('rw1'), events: turn('b') })
+  assert.deepEqual(await keys(), [], 'a pane closing late does not bring it back')
+  // A chat never kept is not marked: one made since the list was read is saved.
+  await snapshots.save({ ...chat('rw3'), events: turn('a') })
+  assert.deepEqual(await keys(), [`${ENV}:rw3/ada`])
+  await snapshots.keepChats(ENV, new Set(['rw1', 'rw3']))
+  await snapshots.save({ ...chat('rw1'), events: turn('c') })
+  assert.deepEqual((await keys()).sort(), [`${ENV}:rw1/ada`, `${ENV}:rw3/ada`])
+})

@@ -190,10 +190,20 @@ export const CHAT_SNAPSHOTS_DB = 'sprintengine-chat-snapshots'
 export const CHAT_SNAPSHOT_STORE = 'chats'
 /** The snapshots by when each was saved and what it weighs: what the caps walk. */
 const SAVED_INDEX = 'saved'
-/** What the store keeps about itself: the batch count. */
+/**
+ * What the store keeps about itself: the batch count, and what was dropped
+ * and must not come back. A machine forgotten (`forgotten:<environmentId>`)
+ * and a chat its machine stopped listing (`removed:<environmentId>:<chatId>`)
+ * refuse every save until they are listed again, whichever window saves:
+ * each window holds its own list, and a pane closing late in another must
+ * not bring back what this one dropped. Each is written in the transaction
+ * that drops the snapshots, and each save reads them in its own.
+ */
 const MARK_STORE = 'marks'
 /** The count of saves since the caps were last walked. */
 const BATCH_KEY = 'batch'
+const forgottenKey = (environmentId: string) => `forgotten:${environmentId}`
+const removedKey = (environmentId: string, chatId: string) => `removed:${environmentId}:${chatId}`
 type Batch = { rows: number; bytes: number }
 const isBatch = (value: unknown): value is Batch =>
   value !== null &&
@@ -268,16 +278,40 @@ export function indexedDbEnvironmentChatSnapshots(
             reject(transaction.error ?? new Error('The chat snapshot store refused the change.'))
         }),
     )
-  // Every key its test says to drop, deleted in one transaction; a key of no
-  // snapshot goes too. Keys only: at most a few hundred.
-  const dropKeys = (drop: (parts: { environmentId: string; chatId: string }) => boolean) =>
-    run('readwrite', (store) => {
+  // Every snapshot its test says to drop, deleted in one transaction with
+  // the mark that keeps it from coming back; a key of no snapshot goes too.
+  // Then the marks are walked: `unmark` says which are listed again. Keys
+  // only: at most a few hundred.
+  const dropKeys = (
+    drop: (parts: { environmentId: string; chatId: string }) => string | null,
+    unmark: (mark: string) => boolean,
+    alsoMark: readonly string[] = [],
+  ) =>
+    run('readwrite', (store, marks) => {
+      const at = now()
+      for (const mark of alsoMark) marks.put({ at }, mark)
       const request = store.openKeyCursor()
       request.onsuccess = () => {
         const cursor = request.result
-        if (!cursor) return
+        if (!cursor) {
+          const walk = marks.openCursor()
+          walk.onsuccess = () => {
+            const mark = walk.result
+            if (!mark) return
+            const key = String(mark.primaryKey)
+            const value = mark.value as { at?: unknown } | null
+            const stale = typeof value?.at !== 'number' || value.at < at - SNAPSHOTS_MAX_AGE_MS
+            if (key !== BATCH_KEY && (unmark(key) || stale)) marks.delete(mark.primaryKey)
+            mark.continue()
+          }
+          return
+        }
         const key = cursor.primaryKey
-        if (typeof key !== 'string' || drop(keyParts(key))) store.delete(key)
+        const mark = typeof key === 'string' ? drop(keyParts(key)) : ''
+        if (mark !== null) {
+          store.delete(key)
+          if (mark) marks.put({ at }, mark)
+        }
         cursor.continue()
       }
     })
@@ -313,6 +347,18 @@ export function indexedDbEnvironmentChatSnapshots(
         events,
       })
       await run('readwrite', (store, marks) => {
+        // A machine forgotten, or a chat its machine stopped listing, is not
+        // brought back by a save, from this window or another.
+        const forgotten = marks.count(forgottenKey(environmentId))
+        forgotten.onsuccess = () => {
+          if (forgotten.result > 0) return
+          const removed = marks.count(removedKey(environmentId, chatId))
+          removed.onsuccess = () => {
+            if (removed.result === 0) write(store, marks)
+          }
+        }
+      }).catch(() => undefined)
+      function write(store: IDBObjectStore, marks: IDBObjectStore): void {
         // One too large to keep must not leave its older copy to be drawn.
         if (!encoded) {
           store.delete(key)
@@ -357,16 +403,34 @@ export function indexedDbEnvironmentChatSnapshots(
             cursor.continue()
           }
         }
-      }).catch(() => undefined)
+      }
     },
     keepOnly: async (environmentIds) => {
+      // Those this window knew and no longer does are marked even with no snapshot kept.
+      const gone = [...(kept ?? [])].filter((id) => !environmentIds.has(id)).map(forgottenKey)
       kept = new Set(environmentIds)
-      await dropKeys((parts) => !environmentIds.has(parts.environmentId)).catch(() => undefined)
+      await dropKeys(
+        (parts) => (environmentIds.has(parts.environmentId) ? null : forgottenKey(parts.environmentId)),
+        (mark) => {
+          // Listed again: no longer forgotten. Forgotten: its chats' own marks are not needed.
+          if (mark.startsWith('forgotten:')) return environmentIds.has(mark.slice('forgotten:'.length))
+          const environmentId = mark.split(':')[1] ?? ''
+          return mark.startsWith('removed:') && !environmentIds.has(environmentId)
+        },
+        gone,
+      ).catch(() => undefined)
     },
     keepChats: async (environmentId, chatIds) => {
-      await dropKeys((parts) => parts.environmentId === environmentId && !chatIds.has(parts.chatId)).catch(
-        () => undefined,
-      )
+      await dropKeys(
+        (parts) =>
+          parts.environmentId === environmentId && !chatIds.has(parts.chatId)
+            ? removedKey(environmentId, parts.chatId)
+            : null,
+        (mark) => {
+          const [kind, markedEnvironment, chatId] = mark.split(':')
+          return kind === 'removed' && markedEnvironment === environmentId && chatIds.has(chatId ?? '')
+        },
+      ).catch(() => undefined)
     },
   }
 }
