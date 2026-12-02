@@ -78,13 +78,18 @@ export type PrepareDataFolderOptions = {
  * holding the run lock, before anything reads it.
  */
 export function prepareDataFolder(dataDir: string, options: PrepareDataFolderOptions): PreparedDataFolder {
-  const interrupted = readSetAsideNote(dataDir)
+  const tooNew = (format: number, writtenBy: string | null) =>
+    new StudioDataTooNewError(
+      `This data was written by BuildDog ${writtenBy ?? 'a newer version'} (data format ${format}); this BuildDog server (${options.version}) reads format ${STUDIO_DATA_FORMAT} or older. Update this server.`,
+    )
+  // A newer build's data is never touched, a move it was making included:
+  // checked before any note is read, and the note says whose move it is.
+  const found = readFormat(dataDir)
+  if (found.kind === 'format' && found.format > STUDIO_DATA_FORMAT) throw tooNew(found.format, found.writtenBy)
+  const note = readSetAsideNote(dataDir)
+  if (note && note.format > STUDIO_DATA_FORMAT) throw tooNew(note.format, note.writtenBy)
+  const interrupted = note?.to ?? null
   if (interrupted === null) {
-    const found = readFormat(dataDir)
-    if (found.kind === 'format' && found.format > STUDIO_DATA_FORMAT)
-      throw new StudioDataTooNewError(
-        `This data was written by BuildDog ${found.writtenBy ?? 'a newer version'} (data format ${found.format}); this BuildDog server (${options.version}) reads format ${STUDIO_DATA_FORMAT} or older. Update this server.`,
-      )
     if (found.kind === 'format' && found.format === STUDIO_DATA_FORMAT)
       return { format: STUDIO_DATA_FORMAT, setAsideTo: null }
     // No format: a fresh folder, or one a person or a harness put settings in
@@ -102,7 +107,8 @@ export function prepareDataFolder(dataDir: string, options: PrepareDataFolderOpt
     )
   const target = interrupted ?? setAsideFolderFor(dataDir, (options.now ?? (() => new Date()))())
   // The note first, durably: from here a crash is finished by the next start.
-  writeFileAtomicSync(join(dataDir, SET_ASIDE_NOTE_FILENAME), `${JSON.stringify({ to: target })}\n`, {
+  const noted = { to: target, format: STUDIO_DATA_FORMAT, writtenBy: options.version }
+  writeFileAtomicSync(join(dataDir, SET_ASIDE_NOTE_FILENAME), `${JSON.stringify(noted)}\n`, {
     mode: 0o600,
     durable: true,
   })
@@ -154,8 +160,11 @@ function writeFormat(dataDir: string, version: string): void {
   )
 }
 
-/** The folder a move a crash cut short was taking the entries to, or null when there is none. */
-function readSetAsideNote(dataDir: string): string | null {
+/**
+ * The move a crash cut short: the folder it was taking the entries to, and
+ * the format of the build making it; null when there is none.
+ */
+function readSetAsideNote(dataDir: string): { to: string; format: number; writtenBy: string | null } | null {
   let text: string
   try {
     text = readFileSync(join(dataDir, SET_ASIDE_NOTE_FILENAME), 'utf8')
@@ -163,14 +172,19 @@ function readSetAsideNote(dataDir: string): string | null {
     return null
   }
   try {
-    const to = (JSON.parse(text) as { to?: unknown }).to
+    const note = JSON.parse(text) as { to?: unknown; format?: unknown; writtenBy?: unknown }
+    const { to } = note
     // Only ever a folder beside this one, as this code names it.
     if (
       typeof to === 'string' &&
       dirname(to) === dirname(dataDir) &&
       basename(to).startsWith(`${basename(dataDir)}-set-aside-`)
     )
-      return to
+      return {
+        to,
+        format: typeof note.format === 'number' && Number.isSafeInteger(note.format) ? note.format : STUDIO_DATA_FORMAT,
+        writtenBy: typeof note.writtenBy === 'string' ? note.writtenBy : null,
+      }
   } catch {
     // A note torn before it was whole: nothing had moved yet.
   }

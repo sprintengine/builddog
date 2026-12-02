@@ -194,3 +194,31 @@ test('a server keeps run, tmp and a logs folder inside its data folder, and noth
   assert.deepEqual(serverKeeps('/srv/data', '/srv/data/var/log'), ['run', 'tmp', 'var'])
   assert.deepEqual(serverKeeps('/srv/data', '/var/log/builddog'), ['run', 'tmp'])
 })
+
+test("a newer build's move a crash cut short is left to it: by its fresh format, or by its note", () => {
+  // Its fresh format was written; its note was still there.
+  const marked = dataDir({
+    [DATA_FORMAT_FILENAME]: JSON.stringify({ format: STUDIO_DATA_FORMAT + 1, writtenBy: '9.0.0' }),
+    'run/studio.lock': 'held',
+  })
+  const target = `${marked}-set-aside-2026-11-30`
+  mkdirSync(target)
+  writeFileSync(join(marked, SET_ASIDE_NOTE_FILENAME), JSON.stringify({ to: target }))
+  assert.throws(() => prepareDataFolder(marked, { version: '2.0.0', layout: SERVER, now: DAY }), StudioDataTooNewError)
+  assert.deepEqual(listed(marked), [DATA_FORMAT_FILENAME, 'run', SET_ASIDE_NOTE_FILENAME].sort())
+  assert.deepEqual(format(marked), { format: STUDIO_DATA_FORMAT + 1, writtenBy: '9.0.0' })
+
+  // Cut short before it: the old format had already moved, and only its note says whose move it is.
+  const unmarked = dataDir({ 'studio.sqlite': 'rows' })
+  const its = `${unmarked}-set-aside-2026-11-30`
+  mkdirSync(its)
+  writeFileSync(
+    join(unmarked, SET_ASIDE_NOTE_FILENAME),
+    JSON.stringify({ to: its, format: STUDIO_DATA_FORMAT + 1, writtenBy: '9.0.0' }),
+  )
+  assert.throws(
+    () => prepareDataFolder(unmarked, { version: '2.0.0', layout: SERVER, now: DAY }),
+    (error: unknown) => error instanceof StudioDataTooNewError && /BuildDog 9\.0\.0/u.test(error.message),
+  )
+  assert.deepEqual(listed(unmarked), [SET_ASIDE_NOTE_FILENAME, 'studio.sqlite'])
+})
