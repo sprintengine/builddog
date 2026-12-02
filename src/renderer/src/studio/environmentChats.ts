@@ -13,6 +13,7 @@ import {
 import type { EnvironmentEntry } from '../../../shared/environments'
 import type { ConversationEvent, ConversationSessionSummary } from '../../../shared/conversation-runtime'
 import type { MeshConversation, MeshConversationAccess } from '../../../shared/tailnet-mesh'
+import { windowChatMemory, type ChatMemory } from '../components/panels/agentChat/machineChatMemory'
 import { createStudioChatServices } from '../components/panels/agentChat/studioChat'
 import { windowActivity, type WindowActivity } from '../utils/windowActivity'
 import { listEnvironmentChatsThrough } from './environmentChatRecords'
@@ -801,14 +802,18 @@ function wake(entry: Followed): void {
 /**
  * The environments this desktop knows, as the window's list says them (every
  * route of each, by its id): each followed source draws its environment's
- * last-known rows, and the cache drops the rows, and the snapshots of the
- * chats, of every environment no longer listed (a machine forgotten or
- * unpaired). An empty list is one not read yet, and forgets nothing.
+ * last-known rows, and everything this window keeps of an environment no
+ * longer listed (a machine forgotten or unpaired) goes: the cache's rows, the
+ * snapshots of its chats, and the window's memory of them (drafts, pending
+ * sends, view memory). This is the one place any of it is let go of, however
+ * the machine was removed, and every window runs it. An empty list is one not
+ * read yet, and forgets nothing.
  */
 export function knowEnvironments(
   entries: readonly { environmentId: string | null; routes: readonly string[] }[],
   cache: EnvironmentChatsCache | null = windowEnvironmentChatsCache(),
   snapshots: EnvironmentChatSnapshots | null = windowEnvironmentChatSnapshots(),
+  memory: ChatMemory | null = windowChatMemory(),
 ): void {
   if (entries.length === 0) return
   const next = new Map<string, string>()
@@ -822,6 +827,7 @@ export function knowEnvironments(
   const known = new Set(next.values())
   void cache?.keepOnly(known).catch(() => undefined)
   void snapshots?.keepOnly(known).catch(() => undefined)
+  memory?.keepOnly(known)
 }
 
 /**

@@ -152,7 +152,6 @@ import { configureTerminals, listTerminals } from '../studio/terminals'
 import { watchWindowStudio, windowStudioState } from '../studio/windowStudioClient'
 import { workspaceSyncApi, workspaceSyncReachable } from '../studio/workspaceSync'
 import { copy as appCopy } from '../../../shared/copy'
-import { forgetMachineChatMemory } from '../components/panels/agentChat/machineChatMemory'
 
 export interface WorkspaceStore
   extends
@@ -1463,11 +1462,8 @@ function initWorkspaceSyncClient(): void {
       applyImportedSyncEvent(() => useWorkspaceStore.getState().applyChatViewsPlacedEvent(apply))
       if (heldChats) closeWindowIfLeftEmpty(windowId)
     },
-    applyChatViewsForgotten: (apply) => {
-      // This window's memory of the machine's chats goes first, while their views still name their environment.
-      forgetMachineChatMemory(apply.route, useWorkspaceStore.getState().chatViews)
-      applyImportedSyncEvent(() => useWorkspaceStore.getState().applyChatViewsForgottenEvent(apply))
-    },
+    applyChatViewsForgotten: (apply) =>
+      applyImportedSyncEvent(() => useWorkspaceStore.getState().applyChatViewsForgottenEvent(apply)),
     // An open that took this detached window's last chat elsewhere closes it, as after a place.
     applyChatViewOpened: (apply) => {
       const windowId = getCurrentWorkspaceWindowIdForSlice()

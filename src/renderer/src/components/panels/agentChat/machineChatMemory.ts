@@ -1,63 +1,48 @@
-import { formatEnvironmentRoute } from '../../../../../../packages/studio-protocol/src/environment'
-import type { ChatView } from '../../../../../shared/chat-views'
-import type { EnvironmentEntry } from '../../../../../shared/environments'
-import { currentEnvironments } from '../../../hooks/useEnvironments'
 import { chatMemoryEnvironmentOf } from './chatMemoryKeys'
 import { forgetConversationViews } from './conversationViewState'
 import { composerDraftStore } from './draftStore'
+import { forgetForkedAttachments } from './forkedAttachments'
 
-// What this window remembers of a forgotten machine's chats (their agents'
-// drafts, pending sends and how each conversation was left) goes with the
-// machine. It is filed by the chat's environment (`chatMemoryKeys.ts`), so
-// each store lets go of what it holds for that environment, each on its own:
-// one that fails leaves the others to finish.
+// What this window remembers of each chat is filed under the chat's address
+// and agent (`chatMemoryKeys.ts`), and the address names the chat's
+// environment: its agents' drafts and pending sends, how each conversation
+// was left, and the pictures a fork's composer is handed. When an environment
+// leaves the window's list (a machine forgotten, a desktop unpaired), what is
+// filed under it goes from every one of them, beside the chats' last-known
+// lists and snapshots (`knowEnvironments`), however the machine was removed.
+// Each store lets go on its own: one that fails leaves the others to finish.
 
-/**
- * The environments a route forgotten takes its chats' memory with: those its
- * views and the environment list name it by, less any still reached by
- * another route, whose chats are still there to be typed into.
- */
-export function environmentsForgottenWith(
-  route: string,
-  views: readonly Pick<ChatView, 'route' | 'environmentId'>[],
-  environments: readonly Pick<EnvironmentEntry, 'environmentId' | 'routes'>[],
-): Set<string> {
-  const ids = new Set<string>()
-  for (const view of views) if (view.route === route && view.environmentId) ids.add(view.environmentId)
-  const reachedElsewhere = new Set<string>()
-  for (const entry of environments) {
-    if (!entry.environmentId) continue
-    const routes = entry.routes.map((each) => formatEnvironmentRoute(each))
-    if (routes.includes(route)) ids.add(entry.environmentId)
-    if (routes.some((each) => each !== route)) reachedElsewhere.add(entry.environmentId)
-  }
-  for (const id of reachedElsewhere) ids.delete(id)
-  return ids
+/** A window's memory of its chats, by environment. */
+export type ChatMemory = {
+  /** Let go of everything filed under an environment not named. */
+  keepOnly(environmentIds: ReadonlySet<string>): void
 }
 
-/**
- * Let go of this window's memory of the chats a forgotten route reached. Run
- * before its views go, while they still say which environment they were in.
- */
-export function forgetMachineChatMemory(route: string, views: readonly ChatView[]): void {
-  const ids = environmentsForgottenWith(route, views, currentEnvironments())
-  if (ids.size === 0) return
-  const isGone = (key: string) => {
-    const environmentId = chatMemoryEnvironmentOf(key)
-    return environmentId !== null && ids.has(environmentId)
-  }
-  const clears: [string, () => void][] = [
-    ['drafts', () => composerDraftStore().getState().forgetChats(isGone)],
-    ['conversation views', () => forgetConversationViews(isGone)],
-  ]
-  for (const [what, clear] of clears) {
-    try {
-      clear()
-    } catch (error) {
-      console.warn(
-        `[chat-memory] could not forget a machine's ${what}:`,
-        error instanceof Error ? error.message : error,
-      )
-    }
+/** The window's own chat memory; null where there is no window storage (a test, a worker). */
+export function windowChatMemory(): ChatMemory | null {
+  if (typeof window === 'undefined' || !window.localStorage) return null
+  return {
+    keepOnly: (environmentIds) => {
+      // A key that names no address (a chat whose environment has not said its id) is kept.
+      const isGone = (key: string) => {
+        const environmentId = chatMemoryEnvironmentOf(key)
+        return environmentId !== null && !environmentIds.has(environmentId)
+      }
+      const clears: [string, () => void][] = [
+        ['drafts and pending sends', () => composerDraftStore().getState().forgetChats(isGone)],
+        ['conversation views', () => forgetConversationViews(isGone)],
+        ["forks' pictures", () => forgetForkedAttachments(isGone)],
+      ]
+      for (const [what, clear] of clears) {
+        try {
+          clear()
+        } catch (error) {
+          console.warn(
+            `[chat-memory] could not let go of a forgotten machine's ${what}:`,
+            error instanceof Error ? error.message : error,
+          )
+        }
+      }
+    },
   }
 }

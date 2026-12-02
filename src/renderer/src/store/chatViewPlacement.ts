@@ -2,7 +2,6 @@ import { formatEnvironmentRoute, type EnvironmentRoute } from '../../../../packa
 import type { EnvironmentEntry } from '../../../shared/environments'
 import type { ChatView } from '../../../shared/chat-views'
 import { currentEnvironments, watchEnvironments } from '../hooks/useEnvironments'
-import { forgetMachineChatMemory } from '../components/panels/agentChat/machineChatMemory'
 import { useWorkspaceStore, workspaceRegistryReady } from './workspaceStore'
 import { workspaceSyncClient } from './workspaceSyncClient'
 
@@ -76,15 +75,11 @@ export function followChatViewPlacement(): () => void {
 /**
  * A machine the person put away (Settings: an SSH machine forgotten, a paired
  * desktop revoked): every view of its chats goes from the windows
- * (`chat_view.forget`), and what this window remembers of them (drafts, view
- * memory) goes too. Every other window lets go of its own memory when the
- * forget reaches it; this one does here as well, since a machine with no view
- * left has nothing to forget and no forget reaches anyone. Only these gestures
- * forget; a route that drops off the environment list keeps its views, and so
- * does a WSL distribution turned off.
+ * (`chat_view.forget`). Only these gestures forget; a route that drops off the
+ * environment list keeps its views, and so does a WSL distribution turned off.
+ * What a window remembers of the machine's chats (drafts, view memory) goes
+ * when the machine leaves the environment list (`knowEnvironments`).
  */
 export function forgetMachineChatViews(route: EnvironmentRoute): void {
-  const formatted = formatEnvironmentRoute(route)
-  forgetMachineChatMemory(formatted, useWorkspaceStore.getState().chatViews)
-  void workspaceSyncClient.dispatchForgetChatViews(formatted).catch(() => undefined)
+  void workspaceSyncClient.dispatchForgetChatViews(formatEnvironmentRoute(route)).catch(() => undefined)
 }
