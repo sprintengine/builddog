@@ -1141,8 +1141,10 @@ each is reached only from the desktop that holds it.
   conversation has replaced the copy whole. At most 256 chats and 32 MB are
   kept across every machine, none older than 30 days. Forgetting or unpairing
   a machine drops its chats' copies with its last-known list, and with them
-  what the window remembers of its chats: their drafts, pending sends and how
-  each conversation was left. A chat that
+  what the windows remember of its chats: their drafts, pending sends and how
+  each conversation was left. A machine only missing from the environment list
+  (a start before it has answered, a distribution turned off) keeps all of it.
+  A chat that
   is neither in the machine's chat list nor among its workspaces (a settled
   chat, a deleted one) loses its copy when the live list arrives; neither
   comes back from a late save in any window. This computer's own chats are

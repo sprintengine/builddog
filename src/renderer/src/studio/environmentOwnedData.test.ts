@@ -1,0 +1,242 @@
+import assert from 'node:assert/strict'
+
+import { IDBFactory } from 'fake-indexeddb'
+import { afterEach, beforeEach, test, vi } from 'vitest'
+
+import type { EnvironmentRoute } from '../../../../packages/studio-protocol/src/environment'
+import type { ConversationEvent } from '../../../shared/conversation-runtime'
+import type { ConversationImageAttachment } from '../../../shared/conversation-runtime'
+import { chatMemoryKey } from '../components/panels/agentChat/chatMemoryKeys'
+import { FORGOTTEN_ENVIRONMENTS_KEY } from './forgottenEnvironments'
+
+// What this computer keeps of a machine's chats goes only when the person
+// removes the machine, from every store, in every window, and is not written
+// back; a machine only missing from the environment list keeps all of it.
+
+const OWN = 'env-own-000000000000000001'
+const BOX = 'env-build-box-0000000001'
+const DESK = 'env-desk-b-00000000000001'
+const UBUNTU = 'env-ubuntu-0000000000001'
+const boxRoute: EnvironmentRoute = { kind: 'ssh', machine: 'build-box' }
+const deskRoute: EnvironmentRoute = { kind: 'tailnet', connection: 'tnc_desk_b' }
+const ubuntuRoute: EnvironmentRoute = { kind: 'wsl', distro: 'Ubuntu' }
+
+const state = vi.hoisted(() => ({
+  chatViews: [] as { route: string | null; environmentId: string | null }[],
+  environments: [] as { environmentId: string | null; routes: EnvironmentRoute[] }[],
+  forgotten: [] as string[],
+}))
+vi.mock('../store/workspaceStore', () => ({
+  useWorkspaceStore: { getState: () => ({ chatViews: state.chatViews }), subscribe: () => () => {} },
+  workspaceRegistryReady: new Promise(() => {}),
+}))
+vi.mock('../store/workspaceSyncClient', () => ({
+  workspaceSyncClient: { dispatchForgetChatViews: async (route: string) => void state.forgotten.push(route) },
+}))
+vi.mock('../hooks/useEnvironments', () => ({
+  currentEnvironments: () => state.environments,
+  watchEnvironments: () => () => {},
+}))
+
+function memoryStorage() {
+  const data = new Map<string, string>()
+  return {
+    getItem: (key: string) => data.get(key) ?? null,
+    setItem: (key: string, value: string) => void data.set(key, value),
+    removeItem: (key: string) => void data.delete(key),
+  }
+}
+
+type Shared = { storage: ReturnType<typeof memoryStorage>; databases: IDBFactory }
+
+// A window of this app: its own modules over the storage and databases every window shares.
+async function openWindow(shared: Shared) {
+  vi.resetModules()
+  const page = Object.assign(new EventTarget(), { localStorage: shared.storage })
+  vi.stubGlobal('window', page)
+  vi.stubGlobal('indexedDB', shared.databases)
+  const [placement, chats, owned, drafts, views, forks, snapshots, lists] = await Promise.all([
+    import('../store/chatViewPlacement'),
+    import('./environmentChats'),
+    import('./environmentOwnedData'),
+    import('../components/panels/agentChat/draftStore'),
+    import('../components/panels/agentChat/conversationViewState'),
+    import('../components/panels/agentChat/forkedAttachments'),
+    import('./environmentChatSnapshots'),
+    import('./environmentChatsCache'),
+  ])
+  owned.followForgottenEnvironments()
+  return {
+    page,
+    forgetMachineChatViews: placement.forgetMachineChatViews,
+    knowEnvironments: chats.knowEnvironments,
+    drafts: drafts.composerDraftStore(),
+    views,
+    forks,
+    snapshots: snapshots.windowEnvironmentChatSnapshots()!,
+    lists: lists.windowEnvironmentChatsCache()!,
+    /** Another window recorded a removal: the page hears it as a storage event. */
+    hearRemoval: () => page.dispatchEvent(Object.assign(new Event('storage'), { key: FORGOTTEN_ENVIRONMENTS_KEY })),
+  }
+}
+type Window = Awaited<ReturnType<typeof openWindow>>
+
+const chat = (environmentId: string) => `${environmentId}:c1`
+const words = (text: string) => ({ text, skillIds: [], mentions: [] })
+const send = (text: string) => ({
+  ...words(text),
+  files: [],
+  attachments: [],
+  picturesNotKept: 0,
+  commandId: `command-${text}`,
+  localTurnId: `turn-${text}`,
+  fromDraft: true,
+  at: 1,
+})
+const picture = { mediaType: 'image/png', dataBase64: 'AAAA' } as ConversationImageAttachment
+let seq = 0
+const event = (type: string, payload: Record<string, unknown>): ConversationEvent => {
+  seq++
+  return {
+    id: `event-${seq}`,
+    seq,
+    sessionId: 'session',
+    workspaceId: 'c1',
+    agentId: 'agent',
+    providerId: 'claude-agent',
+    modelId: 'opus',
+    type,
+    createdAt: seq,
+    payload,
+  } as ConversationEvent
+}
+const said = (text: string): ConversationEvent[] => [
+  event('user_message', { turnId: text, text }),
+  event('turn_started', { turnId: text }),
+  event('content_delta', { turnId: text, text: `Reply to ${text}.` }),
+  event('turn_completed', { turnId: text }),
+]
+
+/** Keep something of a machine's chat in every store. */
+async function keepAll(window: Window, environmentId: string): Promise<void> {
+  const address = chat(environmentId)
+  window.drafts.getState().put(address, 'agent', words(`draft on ${environmentId}`))
+  window.drafts.getState().putSend(address, 'agent', send(environmentId))
+  window.views.rememberConversationScroll(chatMemoryKey(address, 'agent'), { offset: 20, atEnd: false })
+  window.forks.holdForkedAttachments(address, 'agent', [picture])
+  await window.snapshots.save({ environmentId, chatId: 'c1', agentId: 'agent', events: said(environmentId) })
+  await window.lists.save(environmentId, { browse: null, conversations: [], listedAt: 1, listAskedAt: 1 })
+}
+
+/** What each store holds of a machine's chat now. */
+async function heldOf(window: Window, environmentId: string) {
+  const address = chat(environmentId)
+  return {
+    draft: window.drafts.getState().read(address, 'agent').text !== '',
+    send: window.drafts.getState().readSend(address, 'agent') !== null,
+    view: window.views.recalledConversationScroll(chatMemoryKey(address, 'agent')) !== undefined,
+    snapshot: (await window.snapshots.load({ environmentId, chatId: 'c1' }, 'agent')) !== null,
+    list: (await window.lists.load(environmentId)) !== null,
+  }
+}
+const all = { draft: true, send: true, view: true, snapshot: true, list: true }
+const none = { draft: false, send: false, view: false, snapshot: false, list: false }
+
+const entry = (environmentId: string, route: EnvironmentRoute) => ({ environmentId, routes: [route] })
+const listed = (...entries: { environmentId: string; routes: EnvironmentRoute[] }[]) =>
+  entries.map((each) => ({ environmentId: each.environmentId, routes: each.routes.map(formatRoute) }))
+const formatRoute = (route: EnvironmentRoute) =>
+  route.kind === 'ssh'
+    ? `ssh:${route.machine}`
+    : route.kind === 'tailnet'
+      ? `tailnet:${route.connection}`
+      : route.kind === 'wsl'
+        ? `wsl:${route.distro}`
+        : 'local'
+
+let shared: Shared
+beforeEach(() => {
+  shared = { storage: memoryStorage(), databases: new IDBFactory() }
+  state.chatViews = []
+  state.environments = [
+    entry(OWN, { kind: 'local' }),
+    entry(BOX, boxRoute),
+    entry(DESK, deskRoute),
+    entry(UBUNTU, ubuntuRoute),
+  ]
+  state.forgotten = []
+})
+
+afterEach(() => {
+  vi.unstubAllGlobals()
+})
+
+test('a start whose first list lacks a distribution and a paired desktop keeps all of theirs', async () => {
+  const window = await openWindow(shared)
+  for (const id of [OWN, UBUNTU, DESK]) await keepAll(window, id)
+  // Before the server mirror loads, only this computer and the SSH machine are listed.
+  window.knowEnvironments(listed(entry(OWN, { kind: 'local' }), entry(BOX, boxRoute)))
+  // Then the whole list arrives.
+  window.knowEnvironments(
+    listed(entry(OWN, { kind: 'local' }), entry(BOX, boxRoute), entry(DESK, deskRoute), entry(UBUNTU, ubuntuRoute)),
+  )
+  for (const id of [OWN, UBUNTU, DESK]) assert.deepEqual(await heldOf(window, id), all, id)
+  assert.deepEqual(window.forks.takeForkedAttachments(chat(DESK), 'agent'), [picture])
+})
+
+test('a distribution turned off and on again keeps everything of its chats', async () => {
+  const window = await openWindow(shared)
+  await keepAll(window, UBUNTU)
+  window.knowEnvironments(listed(entry(OWN, { kind: 'local' }), entry(BOX, boxRoute)))
+  window.knowEnvironments(listed(entry(OWN, { kind: 'local' }), entry(BOX, boxRoute), entry(UBUNTU, ubuntuRoute)))
+  assert.deepEqual(await heldOf(window, UBUNTU), all)
+})
+
+for (const [gesture, route, removed] of [
+  ['forgetting an SSH machine', boxRoute, BOX],
+  ['unpairing a desktop', deskRoute, DESK],
+] as const) {
+  test(`${gesture} clears every store of that machine only, in this window and another`, async () => {
+    const other = await openWindow(shared)
+    const window = await openWindow(shared)
+    for (const id of [OWN, BOX, DESK]) await keepAll(window, id)
+    // The other window holds its own copy of the drafts and views in memory.
+    other.drafts.getState().put(chat(removed), 'agent', words('typed in the other window'))
+    other.views.rememberConversationScroll(chatMemoryKey(chat(removed), 'agent'), { offset: 5, atEnd: false })
+
+    window.forgetMachineChatViews(route)
+    other.hearRemoval()
+    await vi.waitFor(async () => assert.deepEqual(await heldOf(window, removed), none))
+
+    assert.deepEqual(window.forks.takeForkedAttachments(chat(removed), 'agent'), [], "a fork's pictures")
+    assert.equal(other.drafts.getState().read(chat(removed), 'agent').text, '', "the other window's draft")
+    assert.equal(other.views.recalledConversationScroll(chatMemoryKey(chat(removed), 'agent')), undefined)
+    for (const kept of [OWN, BOX, DESK].filter((id) => id !== removed))
+      assert.deepEqual(await heldOf(window, kept), all, kept)
+    assert.deepEqual(state.forgotten, [formatRoute(route)], 'and its views are forgotten in every window')
+  })
+}
+
+test('a save after a removal is refused in every store, until a list asked after it answers', async () => {
+  const other = await openWindow(shared)
+  const window = await openWindow(shared)
+  window.forgetMachineChatViews(boxRoute)
+  await vi.waitFor(async () => assert.deepEqual(await heldOf(window, BOX), none))
+  // A pane of its chat closing late, in either window, writes everything back.
+  for (const each of [window, other]) await keepAll(each, BOX)
+  assert.deepEqual(await heldOf(window, BOX), none)
+  assert.deepEqual(other.forks.takeForkedAttachments(chat(BOX), 'agent'), [])
+
+  // The machine is added again: its own list, asked for after the removal, lets it back in.
+  const { rememberEnvironment } = await import('./forgottenEnvironments')
+  rememberEnvironment(BOX, Date.now() + 1)
+  await window.snapshots.keepChats(BOX, new Set(['c1']), Date.now() + 1)
+  await window.lists.save(BOX, {
+    browse: null,
+    conversations: [],
+    listedAt: Date.now() + 2,
+    listAskedAt: Date.now() + 1,
+  })
+  await keepAll(window, BOX)
+  assert.deepEqual(await heldOf(window, BOX), all)
+})

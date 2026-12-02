@@ -159,6 +159,7 @@ import { setWorkspaceChatOpener } from '../../modules/chat-opener'
 import { composerDraftStore } from '../panels/agentChat/draftStore'
 import { layerChatAddress } from '../panels/agentChat/chatMemory'
 import { followChatViewPlacement } from '../../store/chatViewPlacement'
+import { followForgottenEnvironments } from '../../studio/environmentOwnedData'
 import { answerDiffToChat } from '../panels/agentChat/composerHandoff'
 import { setBuildExtensionOpener } from '../extensions/buildExtensionHost'
 import { extensionBriefMarkdown } from '../../../../shared/extension-scaffold'
@@ -3664,6 +3665,7 @@ export default function WorkspaceManager() {
   // A view waiting on a machine that had not said its id is placed at its
   // address once the environment list names it (`chatViewPlacement.ts`).
   useEffect(() => followChatViewPlacement(), [])
+  useEffect(() => followForgottenEnvironments(), [])
 
   useEffect(() => {
     setWorkspaceChatOpener(

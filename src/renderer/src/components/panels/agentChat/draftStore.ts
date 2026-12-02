@@ -14,6 +14,7 @@ import {
   type ConversationMentionRef as ComposerMentionRef,
 } from '../../../../../shared/conversation/mentions'
 import { clipKeepingQuotes } from '../../../../../shared/chat-quotes'
+import { isForgottenChat } from '../../../studio/forgottenEnvironments'
 import { chatMemoryKey } from './chatMemoryKeys'
 import type { ConversationImageAttachment } from '../../../../../shared/conversation-runtime'
 // `files` are the files attached by path (the composer's file cards), local to
@@ -295,6 +296,8 @@ export function createComposerDraftStore(storage: StateStorage, now = Date.now) 
         readSend: (chat, agentId) => get().sends[keyOf(chat, agentId)] ?? null,
         putSend: (chat, agentId, send) =>
           set((state) => {
+            // A removed machine's chat keeps nothing new here (`forgottenEnvironments.ts`).
+            if (send && isForgottenChat(chat)) return state
             const sends = { ...state.sends }
             if (send) sends[keyOf(chat, agentId)] = send
             else delete sends[keyOf(chat, agentId)]
@@ -310,6 +313,7 @@ export function createComposerDraftStore(storage: StateStorage, now = Date.now) 
           return touched
         },
         put: (chat, agentId, draft) => {
+          if (isForgottenChat(chat)) return
           const value = normalizeDraft({ ...draft, updatedAt: nextAccess(get().drafts) })!
           if (!value.text && !value.skillIds.length && !value.mentions.length && !value.files.length) {
             get().remove(chat, agentId)

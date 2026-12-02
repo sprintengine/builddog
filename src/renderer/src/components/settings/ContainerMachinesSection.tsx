@@ -5,6 +5,7 @@ import type { SshEnvironmentSummary } from '../../../../shared/ssh-environments'
 import { GhostButton, InlineNotice, Input, OutlineButton, Select, useConfirmDialog, WorkingMark } from '../ui'
 import { SettingsRow } from './SettingsAtoms'
 import { copy } from '../../../../shared/copy'
+import { forgetMachineChatViews } from '../../store/chatViewPlacement'
 
 // Containers in Settings › Machines and New chat (docs/design/container-chats.md).
 // A container is a machine: its row is the machine list's, as an SSH
@@ -367,8 +368,13 @@ export async function deleteContainer(
     tone: 'danger',
   })
   if (!yes) return { deleted: false, message: null }
+  // A container deleted is a machine removed: its chats' views and what this computer keeps of them go too.
+  const forgetViews = () => forgetMachineChatViews({ kind: 'ssh', machine: machine.id })
   const forgotten = await api.sshEnvironmentForget(machine.id)
-  if (forgotten.ok) return { deleted: true, message: null }
+  if (forgotten.ok) {
+    forgetViews()
+    return { deleted: true, message: null }
+  }
   const recordOnly = await askFirst({
     title: copy.settings.containerMachinesSection.forgetOnlySRecord(machine.label),
     body: copy.settings.containerMachinesSection.forgettingItsRecordLeavesWhatever(forgotten.message),
@@ -377,7 +383,9 @@ export async function deleteContainer(
   })
   if (!recordOnly) return { deleted: false, message: forgotten.message }
   const dropped = await api.sshEnvironmentForget(machine.id, { recordOnly: true })
-  return dropped.ok ? { deleted: true, message: null } : { deleted: false, message: dropped.message }
+  if (!dropped.ok) return { deleted: false, message: dropped.message }
+  forgetViews()
+  return { deleted: true, message: null }
 }
 
 /** A container's detail in Settings › Machines: where it runs, a clone, its diagnostics, and Delete. */

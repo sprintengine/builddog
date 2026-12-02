@@ -13,7 +13,6 @@ import {
 import type { EnvironmentEntry } from '../../../shared/environments'
 import type { ConversationEvent, ConversationSessionSummary } from '../../../shared/conversation-runtime'
 import type { MeshConversation, MeshConversationAccess } from '../../../shared/tailnet-mesh'
-import { windowChatMemory, type ChatMemory } from '../components/panels/agentChat/machineChatMemory'
 import { createStudioChatServices } from '../components/panels/agentChat/studioChat'
 import { windowActivity, type WindowActivity } from '../utils/windowActivity'
 import { listEnvironmentChatsThrough } from './environmentChatRecords'
@@ -26,6 +25,7 @@ import {
 } from './environmentChatsFreshness'
 import { windowEnvironmentChatSnapshots, type EnvironmentChatSnapshots } from './environmentChatSnapshots'
 import { cachedRowsOf, windowEnvironmentChatsCache, type EnvironmentChatsCache } from './environmentChatsCache'
+import { rememberEnvironment } from './forgottenEnvironments'
 import { browseEnvironmentThrough, type EnvironmentBrowse } from './environmentDiscovery'
 import {
   environmentRefusal,
@@ -472,8 +472,11 @@ export function createEnvironmentChatSource(
               ...listed.conversations.map((conversation) => conversation.workspaceId),
               ...held.workspaces.map((workspace) => workspace.id),
             ]),
+            askedAt,
           )
           .catch(() => undefined)
+      // A list asked after the machine was removed says it is back (re-paired, added again).
+      if (answered && listedId && isEnvironmentId(listedId)) rememberEnvironment(listedId, askedAt)
       if (result?.reachable || answered) {
         readLive = true
         keep()
@@ -802,18 +805,13 @@ function wake(entry: Followed): void {
 /**
  * The environments this desktop knows, as the window's list says them (every
  * route of each, by its id): each followed source draws its environment's
- * last-known rows, and everything this window keeps of an environment no
- * longer listed (a machine forgotten or unpaired) goes: the cache's rows, the
- * snapshots of its chats, and the window's memory of them (drafts, pending
- * sends, view memory). This is the one place any of it is let go of, however
- * the machine was removed, and every window runs it. An empty list is one not
- * read yet, and forgets nothing.
+ * last-known rows. Nothing is let go of here: the list can be partial (a
+ * start before every machine has answered) or shrink for a while (a
+ * distribution turned off), so what the window keeps of a machine goes only
+ * when the person removes it (`environmentOwnedData.ts`).
  */
 export function knowEnvironments(
   entries: readonly { environmentId: string | null; routes: readonly string[] }[],
-  cache: EnvironmentChatsCache | null = windowEnvironmentChatsCache(),
-  snapshots: EnvironmentChatSnapshots | null = windowEnvironmentChatSnapshots(),
-  memory: ChatMemory | null = windowChatMemory(),
 ): void {
   if (entries.length === 0) return
   const next = new Map<string, string>()
@@ -824,10 +822,6 @@ export function knowEnvironments(
     const id = next.get(route)
     if (id) entry.source.loadCached(id)
   }
-  const known = new Set(next.values())
-  void cache?.keepOnly(known).catch(() => undefined)
-  void snapshots?.keepOnly(known).catch(() => undefined)
-  memory?.keepOnly(known)
 }
 
 /**

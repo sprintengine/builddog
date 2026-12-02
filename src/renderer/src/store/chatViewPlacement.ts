@@ -4,6 +4,7 @@ import type { ChatView } from '../../../shared/chat-views'
 import { currentEnvironments, watchEnvironments } from '../hooks/useEnvironments'
 import { useWorkspaceStore, workspaceRegistryReady } from './workspaceStore'
 import { workspaceSyncClient } from './workspaceSyncClient'
+import { environmentsRemovedWith, forgetEnvironmentOwnedData } from '../studio/environmentOwnedData'
 
 /**
  * The places a window asks the registry to make: for each route a view waits
@@ -73,13 +74,17 @@ export function followChatViewPlacement(): () => void {
 }
 
 /**
- * A machine the person put away (Settings: an SSH machine forgotten, a paired
- * desktop revoked): every view of its chats goes from the windows
- * (`chat_view.forget`). Only these gestures forget; a route that drops off the
- * environment list keeps its views, and so does a WSL distribution turned off.
- * What a window remembers of the machine's chats (drafts, view memory) goes
- * when the machine leaves the environment list (`knowEnvironments`).
+ * A machine the person put away (Settings: an SSH machine forgotten, a
+ * container deleted, a paired desktop revoked): everything this computer keeps
+ * of its chats goes (`environmentOwnedData.ts`), and every view of them goes
+ * from the windows (`chat_view.forget`). Only these gestures forget; a route
+ * that drops off the environment list keeps its views and their memory, and
+ * so does a WSL distribution turned off.
  */
 export function forgetMachineChatViews(route: EnvironmentRoute): void {
-  void workspaceSyncClient.dispatchForgetChatViews(formatEnvironmentRoute(route)).catch(() => undefined)
+  const formatted = formatEnvironmentRoute(route)
+  forgetEnvironmentOwnedData(
+    environmentsRemovedWith(formatted, useWorkspaceStore.getState().chatViews, currentEnvironments()),
+  )
+  void workspaceSyncClient.dispatchForgetChatViews(formatted).catch(() => undefined)
 }

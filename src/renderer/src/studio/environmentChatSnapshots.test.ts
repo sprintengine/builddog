@@ -241,19 +241,36 @@ test('a torn, foreign or oversized entry is read as none and dropped, never thro
   assert.equal(await snapshots.load({ environmentId: 'not an id', chatId: 'rw1' }, 'ada'), null)
 })
 
-test('forgetting a machine drops its chats, and a save for it after that is refused', async () => {
-  const { snapshots, keys } = store()
+test('forgetting a machine drops its chats, and a save for it is refused until a list asked after answers', async () => {
+  const { snapshots, keys, clock } = store()
   await snapshots.save({ ...chat('rw1'), events: turn('a') })
   await snapshots.save({ ...chat('rw1', 'ada', OTHER), events: turn('a') })
-  // The window's list of environments no longer holds it (Settings forgot or unpaired it).
-  knowEnvironments([{ environmentId: OTHER, routes: ['ssh:build-box'] }], null, snapshots)
-  await vi.waitFor(async () => assert.deepEqual(await keys(), [`${OTHER}:rw1/ada`]))
+  // Settings forgot or unpaired it.
+  await snapshots.forget(ENV)
+  assert.deepEqual(await keys(), [`${OTHER}:rw1/ada`])
   // A pane of its chat closing after that does not bring it back.
   await snapshots.save({ ...chat('rw1'), events: turn('b') })
   assert.deepEqual(await keys(), [`${OTHER}:rw1/ada`])
-  // An empty list is one not read yet, and forgets nothing.
-  knowEnvironments([], null, snapshots)
+  // A list asked before the removal answering late does not let it back in.
+  await snapshots.keepChats(ENV, new Set(['rw1']), clock.now - 1)
+  await snapshots.save({ ...chat('rw1'), events: turn('c') })
   assert.deepEqual(await keys(), [`${OTHER}:rw1/ada`])
+  // One asked after it does: the machine is back.
+  await snapshots.keepChats(ENV, new Set(['rw1']), clock.now + 1)
+  await snapshots.save({ ...chat('rw1'), events: turn('d') })
+  assert.deepEqual(await keys(), [`${ENV}:rw1/ada`, `${OTHER}:rw1/ada`])
+})
+
+test('the environment list never drops a snapshot, however it changes', async () => {
+  const { snapshots, keys } = store()
+  await snapshots.save({ ...chat('rw1'), events: turn('a') })
+  // A start before the machine has answered, then a distribution turned off and on.
+  knowEnvironments([{ environmentId: OTHER, routes: ['ssh:build-box'] }])
+  knowEnvironments([])
+  knowEnvironments([{ environmentId: ENV, routes: ['wsl:Ubuntu'] }])
+  assert.deepEqual(await keys(), [`${ENV}:rw1/ada`])
+  await snapshots.save({ ...chat('rw1'), events: turn('b') })
+  assert.deepEqual(await keys(), [`${ENV}:rw1/ada`])
 })
 
 test('a chat its machine no longer lists loses its snapshot when the live list arrives', async () => {
@@ -338,21 +355,20 @@ test('a machine forgotten in one window is not brought back by a save from anoth
   const { factory, snapshots, keys } = store()
   const other = indexedDbEnvironmentChatSnapshots(factory)
   await snapshots.save({ ...chat('rw1'), events: turn('a') })
-  await snapshots.keepOnly(new Set([OTHER]))
-  // The other window still lists it, and a pane of its chat closes there.
+  await snapshots.forget(ENV)
+  // A pane of its chat closes in the other window.
   await other.save({ ...chat('rw1'), events: turn('b') })
   await other.save({ ...chat('rw2'), events: turn('b') })
   assert.deepEqual(await keys(), [])
-  // Listed again, it is kept again.
-  await snapshots.keepOnly(new Set([ENV, OTHER]))
+  // A list asked after the removal, in the other window, lets it back in.
+  await other.keepChats(ENV, new Set(['rw1']), Number.MAX_SAFE_INTEGER)
   await other.save({ ...chat('rw1'), events: turn('c') })
   assert.deepEqual(await keys(), [`${ENV}:rw1/ada`])
 })
 
-test('a machine this window knew is marked forgotten even with nothing kept of it', async () => {
+test('a machine is marked forgotten even with nothing kept of it', async () => {
   const { factory, snapshots, keys } = store()
-  await snapshots.keepOnly(new Set([ENV, OTHER]))
-  await snapshots.keepOnly(new Set([OTHER]))
+  await snapshots.forget(ENV)
   await indexedDbEnvironmentChatSnapshots(factory).save({ ...chat('rw1'), events: turn('a') })
   assert.deepEqual(await keys(), [])
 })

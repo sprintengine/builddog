@@ -1,4 +1,5 @@
 import type { ConversationImageAttachment } from '../../../../../shared/conversation-runtime'
+import { isForgottenChat } from '../../../studio/forgottenEnvironments'
 import { chatMemoryKey } from './chatMemoryKeys'
 
 // The images a fork's composer starts with, until its view mounts and takes
@@ -24,6 +25,7 @@ function letGoOfStaleForks(now: number): void {
 }
 
 export function holdForkedAttachments(chat: string, agentId: string, attachments: ConversationImageAttachment[]) {
+  if (isForgottenChat(chat)) return
   const key = chatMemoryKey(chat, agentId)
   forkedAttachments.delete(key)
   forkedAttachments.set(key, { attachments, at: Date.now() })

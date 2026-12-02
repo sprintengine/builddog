@@ -1,4 +1,6 @@
 import { useCallback, useSyncExternalStore } from 'react'
+import { forgottenEnvironments } from '../../../studio/forgottenEnvironments'
+import { chatMemoryEnvironmentOf } from './chatMemoryKeys'
 import {
   createConversationViewWriter,
   MAX_DISCLOSURES_PER_CONVERSATION,
@@ -101,7 +103,14 @@ export function useConversationDisclosure(
 }
 
 /** Sets several disclosures at once — an "expand all" over rows that each own one. */
+/** Whether a key is a removed machine's chat's, which keeps nothing new (`forgottenEnvironments.ts`). */
+function isForgottenKey(conversationKey: string): boolean {
+  const environmentId = chatMemoryEnvironmentOf(conversationKey)
+  return environmentId !== null && forgottenEnvironments()[environmentId] !== undefined
+}
+
 export function setConversationDisclosures(conversationKey: string, ids: readonly string[], next: boolean): void {
+  if (isForgottenKey(conversationKey)) return
   const { disclosures } = touch(conversationKey)
   for (const id of ids) {
     // Re-inserted, so the map's order is the order things were last toggled
@@ -118,6 +127,7 @@ export function setConversationDisclosures(conversationKey: string, ids: readonl
 }
 
 export function rememberConversationScroll(conversationKey: string, memory: ConversationScrollMemory): void {
+  if (isForgottenKey(conversationKey)) return
   const view = touch(conversationKey)
   const previous = view.scroll
   // Whole pixels: a sub-pixel drift is not a new position worth a write.
