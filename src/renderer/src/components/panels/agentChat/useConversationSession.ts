@@ -73,6 +73,9 @@ type Session = {
   lastKnown: LastKnownConversation | undefined
   // A frame of the live stream has come: no last-known conversation is drawn over it.
   live: boolean
+  // The last-known conversation drawn when a join began over it: what is
+  // drawn again if the join fails before its fence, read only as before.
+  drawn: SessionState | null
   // The next keep of the last-known conversation, its due time, and whether one is wanted.
   keepTimer: ReturnType<typeof setTimeout> | null
   keptAt: number
@@ -383,6 +386,7 @@ function openSharedSession(transport: ConversationTransport, key: ConversationKe
     retrySaid: null,
     lastKnown: transport.lastKnown,
     live: false,
+    drawn: null,
     keepTimer: null,
     keptAt: 0,
     keepWanted: false,
@@ -412,13 +416,15 @@ function openSharedSession(transport: ConversationTransport, key: ConversationKe
           replaced = true
           session.live = true
           session.seenSeq.clear()
-          // Replaces a last-known conversation drawn meanwhile too, at this join's fence.
+          // A last-known conversation drawn meanwhile is put aside, not let
+          // go: the join replaces it only at its fence, and it stays read only
+          // until then (`lastKnown` is carried into the join's state).
+          if (session.state.lastKnown && !session.drawn) session.drawn = session.state
           session.state = {
             ...session.state,
             ...frame.page,
             events: takePage(session, frame.page.events),
             completionRevision: frame.page.events.findLast((event) => event.type === 'turn_completed')?.seq ?? 0,
-            lastKnown: null,
           }
           session.logShared = false
           session.compactedTo = session.state.events.length
@@ -456,9 +462,21 @@ function openSharedSession(transport: ConversationTransport, key: ConversationKe
           session.cursor = { seq: frame.seq, generation: frame.generation }
           session.joining = false
           session.retries = 0
+          // The live conversation is whole: it replaces the last-known one here.
+          session.drawn = null
+          session.state.lastKnown = null
           keepLastKnown(session)
           break
         case 'error':
+          // A join that fails before its fence leaves the last-known
+          // conversation drawn as it was, read only.
+          if (session.drawn) {
+            session.state = session.drawn
+            session.drawn = null
+            session.seenSeq.clear()
+            session.logShared = true
+            session.compactedTo = session.state.events.length
+          }
           session.state.error = frame.message
           // The runtime ends a subscription after an error, so a panel
           // opened mid-stream would otherwise stay frozen. Subscribe again,

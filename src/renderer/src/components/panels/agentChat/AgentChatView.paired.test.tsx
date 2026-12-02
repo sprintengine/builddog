@@ -3104,3 +3104,41 @@ test('while what a chat last said is drawn and the link is back, nothing the vie
     await chat.unmount()
   }
 })
+
+test('a live join that fails before its fence leaves what the chat last said drawn, read only', async () => {
+  const snapshots = await keepChats()
+  const last = [
+    event('user_message', { turnId: 'kept', text: 'Bump the timeout' }),
+    event('turn_started', { turnId: 'kept' }),
+    event('content_delta', { turnId: 'kept', text: 'Raised it to ten seconds.' }),
+    event('turn_completed', { turnId: 'kept' }),
+  ]
+  await snapshots.save({ environmentId: 'env-connection', chatId: key.workspaceId, agentId: key.agentId, events: last })
+  const { knowEnvironments } = await import('../../../studio/environmentChats')
+  knowEnvironments([{ environmentId: 'env-connection', routes: ['tailnet:connection'] }], null, snapshots)
+  const chat = await mountRemote({ access: 'operate', refused: new StudioError('unavailable', 'Not answering.') })
+  try {
+    await until(chat, () => chat.host.textContent?.includes('Raised it to ten seconds.') === true)
+    chat.studio.refuse = () => null
+    await until(chat, () => chat.followed.length > 0)
+    const since = event('content_delta', { turnId: 'since', text: 'Three, with backoff.' })
+    await chat.act(async () => {
+      chat.emit({
+        type: 'snapshot',
+        page: { events: [...last, since], hasMore: false, beforeCursor: null },
+        generation: 'g',
+      })
+      chat.studio.frame({ type: 'error', message: 'The stream broke.' })
+    })
+    expect(chat.host.textContent).toContain('Showing the conversation as of')
+    expect(chat.host.textContent).toContain('Raised it to ten seconds.')
+    expect(chat.host.textContent).not.toContain('Three, with backoff.')
+    expect(chat.composer().getAttribute('contenteditable')).toBe('false')
+    await chat.act(async () => chat.type('Is it back?'))
+    await chat.act(async () => chat.enter())
+    expect(chat.far['conversation.send']).not.toHaveBeenCalled()
+  } finally {
+    keptChats.current = null
+    await chat.unmount()
+  }
+})

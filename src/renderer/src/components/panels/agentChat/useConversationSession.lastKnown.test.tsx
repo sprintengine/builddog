@@ -128,3 +128,17 @@ test('a kept copy is drawn through joins that fail, again and again, and the liv
   await act(async () => vi.advanceTimersByTimeAsync(1_000))
   expect(save).toHaveBeenCalledExactlyOnceWith(hook.events)
 })
+
+test('a join that fails after its snapshot and before its fence leaves the kept copy drawn, read only', async () => {
+  await act(async () => load.resolve({ events: kept, savedAt: 1 }))
+  await settle()
+  const follow = follows.at(-1)!
+  await act(async () => {
+    follow.receive({ type: 'snapshot', page: { events: live, hasMore: false, beforeCursor: null }, generation: 'g' })
+    follow.receive({ type: 'error', message: 'Not answering.' })
+  })
+  expect(hook.lastKnown).toEqual({ savedAt: 1 })
+  expect(hook.events).toEqual(kept)
+  expect(hook.error).toBe('Not answering.')
+  expect(save).not.toHaveBeenCalled()
+})
