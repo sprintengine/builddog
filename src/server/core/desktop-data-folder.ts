@@ -54,7 +54,12 @@ export function prepareDesktopDataFolder(
     if (taken.ok) {
       lock = taken.lock
       const server = taken.displaced?.role === 'server' && taken.displaced.pid > 0 ? taken.displaced : null
-      if (server) (deps.recordDisplaced ?? recordDisplacedServer)(dataDir, server)
+      if (server)
+        try {
+          ;(deps.recordDisplaced ?? recordDisplacedServer)(dataDir, server)
+        } catch (error) {
+          lockProblem = `the BuildDog server it took the folder from (pid ${server.pid}) could not be recorded, so its exit could not be waited for: ${errorMessage(error)}`
+        }
     } else lockProblem = taken.message
   } catch (error) {
     lockProblem = errorMessage(error)
@@ -65,8 +70,10 @@ export function prepareDesktopDataFolder(
     const prepared = prepareDataFolder(dataDir, {
       version: platform.identity.version(),
       layout: { kind: 'desktop' },
-      // Without the lock another process may have the folder open: nothing moves.
-      ...(lock ? {} : { setAside: false }),
+      // Without the lock, or without a record of the server it displaced (so
+      // its exit was not waited for), another process may have the folder
+      // open: nothing moves.
+      ...(lock && lockProblem === null ? {} : { setAside: false }),
       ...(deps.now ? { now: deps.now } : {}),
       log: (message) => log({ level: 'warning', source: 'workspace', title: 'Data folder set aside', message }),
     })

@@ -112,3 +112,23 @@ test('a folder that cannot be started on refuses the start: the person is told w
   const fresh = userData({})
   assert.equal(prepareDataFolderAtStart(platformAt(fresh), { log: () => undefined }), null)
 })
+
+test('a displaced server that cannot be recorded is not waited for, so nothing moves under it', () => {
+  const dir = userData({ 'format.json': JSON.stringify({ format: 10 }), 'studio.sqlite': 'rows a server writes' })
+  assert.ok(acquireDataDirLock(dir, 'server', { pid: 4242 }).ok)
+  const logged: DiagnosticLogInput[] = []
+  const refusal = prepareDataFolderAtStart(platformAt(dir), {
+    acquire: (directory, role, deps) => acquireDataDirLock(directory, role, { ...deps, isRunning: () => true }),
+    isRunning: () => true,
+    recordDisplaced: () => {
+      throw Object.assign(new Error('EIO: i/o error'), { code: 'EIO' })
+    },
+    log: (entry) => logged.push(entry),
+  })
+  assert.match(refusal ?? '', /could not be recorded.*EIO/su)
+  assert.ok(existsSync(join(dir, 'studio.sqlite')), 'the database stays where it is')
+  assert.equal(
+    readdirSync(join(dir, '..')).some((name) => name.includes('set-aside')),
+    false,
+  )
+})
