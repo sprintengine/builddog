@@ -828,6 +828,11 @@ test('a stateful turn that finishes is not failed when its stream ends', async (
 })
 
 test('a stateful turn the person stopped ends as stopped, not as a stream that ended early', async () => {
+  // Stop is pressed once the provider's stream is open. The session reads as
+  // active earlier, while the message is still being written, and a Stop then
+  // is a different case: the message is not sent at all.
+  let streamOpen!: () => void
+  const streaming = new Promise<void>((resolve) => (streamOpen = resolve))
   const provider = recordingProvider({
     sessions: 'stateful',
     sendTurn: (input) =>
@@ -837,6 +842,7 @@ test('a stateful turn the person stopped ends as stopped, not as a stream that e
         // The provider answers Stop by ending its stream, with no end of its own.
         // Stop can land while the runtime is still writing the delta, before
         // this listens: a signal already aborted ends the stream too.
+        streamOpen()
         await new Promise<void>((resolve) => {
           if (input.signal?.aborted) resolve()
           else input.signal?.addEventListener('abort', () => resolve())
@@ -854,9 +860,11 @@ test('a stateful turn the person stopped ends as stopped, not as a stream that e
       const listed = runtime.listSessions()
       return listed.ok ? listed.sessions[0] : undefined
     }
-    await until(() => summary()?.status === 'active')
+    await streaming
+    assert.equal(summary()?.status, 'active')
     assert.ok((await runtime.interrupt({ sessionId })).ok)
-    assert.ok((await running).ok)
+    const ran = await running
+    assert.ok(ran.ok, JSON.stringify(ran))
     assert.equal(summary()?.status, 'ready')
     const replayed = await runtime.readTranscript(key)
     assert.ok(replayed.ok)
