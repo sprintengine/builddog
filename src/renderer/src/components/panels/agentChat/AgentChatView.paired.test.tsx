@@ -2944,6 +2944,14 @@ test('a chat whose machine is not connected shows what it last said, read only, 
     await chat.act(async () => chat.enter())
     expect(chat.far['conversation.send']).not.toHaveBeenCalled()
 
+    // The row the copy drew, to find again once the live chat replaces it.
+    const replyRow = () =>
+      Array.from(chat.host.querySelectorAll<HTMLElement>('p, div')).find(
+        (each) => each.childElementCount === 0 && each.textContent === 'Raised it to ten seconds.',
+      )
+    const drawn = replyRow()
+    expect(drawn).toBeDefined()
+
     // The machine answers: its live chat replaces what was kept, whole.
     chat.studio.refuse = () => null
     await until(chat, () => chat.followed.length > 0)
@@ -2959,8 +2967,10 @@ test('a chat whose machine is not connected shows what it last said, read only, 
       chat.emit({ type: 'synchronized', seq: live.at(-1)!.seq!, generation: 'g' })
     })
     expect(chat.host.textContent).not.toContain('Showing the conversation as of')
-    expect(chat.host.textContent).toContain('Raised it to ten seconds.')
     expect(chat.host.textContent).toContain('Three, with backoff.')
+    // The same row, never drawn again: the list keeps its place at the hand-over.
+    expect(replyRow()).toBe(drawn)
+    expect(drawn!.isConnected).toBe(true)
   } finally {
     keptChats.current = null
     await chat.unmount()
@@ -3071,6 +3081,9 @@ test('while what a chat last said is drawn and the link is back, nothing the vie
       if (sonnet) await chat.act(async () => sonnet.click())
     }
     await chat.act(async () => chat.type('/effort high'))
+    await chat.act(async () => chat.enter())
+    // A message typed now does not go either, however the link stands.
+    await chat.act(async () => chat.type('Is it back?'))
     await chat.act(async () => chat.enter())
     if (await openExtensions(chat, true)) {
       const reconnect = Array.from(chat.document.querySelectorAll('button')).find(
