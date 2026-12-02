@@ -107,24 +107,26 @@ export function encodeChatSnapshot(
   const turns = bounds.turns ?? SNAPSHOT_TURNS
   const maxBytes = bounds.maxBytes ?? SNAPSHOT_MAX_BYTES
   const { events, ...meta } = snapshot
-  // Each turn's first event, oldest first; what comes before the first is part of it.
+  // Each turn's first event, oldest first; what comes before the first is
+  // part of it. Found before anything is encoded, so only the turns that may
+  // be kept are: a chat whose earlier turns were paged in is not encoded whole.
   const starts: number[] = []
   for (let index = 0; index < events.length; index++) if (events[index]!.type === 'user_message') starts.push(index)
   if (starts[0] !== 0) starts.unshift(0)
-  const encoded = events.map((event) => JSON.stringify(event))
+  let first = Math.max(0, starts.length - turns)
+  const from = starts[first]!
+  const encoded = events.slice(from).map((event) => JSON.stringify(event))
   const weights = encoded.map(utf8Length)
   // The envelope, with the events spliced in where its empty list is.
   const head = JSON.stringify({ version: CHAT_SNAPSHOT_VERSION, ...meta, events: [] })
-  const envelope = utf8Length(head)
-  let first = Math.max(0, starts.length - turns)
-  let total = envelope
-  for (let index = starts[first]!; index < events.length; index++) total += weights[index]! + 1
+  let total = utf8Length(head)
+  for (const weight of weights) total += weight + 1
   while (total > maxBytes) {
     if (first >= starts.length - 1) return null
-    for (let index = starts[first]!; index < starts[first + 1]!; index++) total -= weights[index]! + 1
+    for (let index = starts[first]!; index < starts[first + 1]!; index++) total -= weights[index - from]! + 1
     first += 1
   }
-  const kept = encoded.slice(starts[first])
+  const kept = encoded.slice(starts[first]! - from)
   // Each event was counted with a comma after it; the last has none.
   return { payload: `${head.slice(0, -3)}[${kept.join(',')}]}`, bytes: total - (kept.length ? 1 : 0) }
 }

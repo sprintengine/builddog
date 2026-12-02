@@ -110,6 +110,13 @@ test('a chat keeps its last turns, fewer when they weigh too much, and none when
   assert.equal(kept.events.filter((each) => each.type === 'user_message').length, SNAPSHOT_TURNS)
   assert.deepEqual(kept.events, many.slice(-SNAPSHOT_TURNS * 4), 'the newest ones, whole')
   assert.equal(encoded.bytes, new TextEncoder().encode(encoded.payload).length, 'weighed as stored')
+  // Only the turns that may be kept are encoded: the older ones are never read.
+  const unread = turn('paged-in')
+  Object.defineProperty(unread[2]!, 'payload', {
+    get: () => assert.fail('an event older than the kept turns was encoded'),
+    enumerable: true,
+  })
+  assert.ok(encodeChatSnapshot({ ...chat('rw1'), savedAt: 1, events: [...unread, ...many] }))
 
   // Two turns, the older one long: only the newer fits.
   const long = [...turn('old', 'x'.repeat(4_000)), ...turn('new')]
