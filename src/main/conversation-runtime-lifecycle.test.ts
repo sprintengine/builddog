@@ -7,6 +7,7 @@ import { test } from 'vitest'
 
 import type { ConversationEvent, ConversationEventType } from '../shared/conversation-runtime'
 import { ConversationRuntime } from './conversation-runtime'
+import { ConversationOutbox } from './conversation-outbox'
 import { conversationSummaryPhase } from '../shared/conversation/phase'
 import { createConversationPeekService } from './conversation-peek/service'
 import type { ConversationProviderAdapter, MockAdapterSessionInput } from './providers/mock-conversation-provider'
@@ -50,11 +51,17 @@ function echoProvider(options: { padding?: string } = {}): ConversationProviderA
 async function withRuntime(
   adapters: ConversationProviderAdapter[],
   body: (context: { runtime: ConversationRuntime; workspaceRoot: string }) => Promise<void>,
-  options: { now?: () => number; transcriptLimits?: { pageBytes: number } } = {},
+  options: {
+    now?: () => number
+    transcriptLimits?: { pageBytes: number }
+    outbox?: (database: ReturnType<typeof testChatDatabase>) => ConversationOutbox
+  } = {},
 ): Promise<void> {
   const workspaceRoot = await mkdtemp(join(tmpdir(), 'sprintengine-conversation-lifecycle-'))
+  const database = testChatDatabase()
   const runtime = new ConversationRuntime({
-    database: testChatDatabase(),
+    database,
+    ...(options.outbox ? { outbox: options.outbox(database) } : {}),
     adapters,
     getProviderById: () => undefined,
     secretStore: {
@@ -825,6 +832,58 @@ test('a stateful turn that finishes is not failed when its stream ends', async (
     assert.ok(!replayed.events.some((event) => event.type === 'turn_failed'))
     assert.equal(replayed.events.filter((event) => event.type === 'turn_completed').length, 1)
   })
+})
+
+test('Stop pressed before the provider is handed the turn: the message is not sent, and nothing runs', async () => {
+  // The turn reads as active while its message is still being written; Stop
+  // lands in that moment, held open here at the outbox the write waits on.
+  let reached!: () => void
+  const atOutbox = new Promise<void>((resolve) => (reached = resolve))
+  let release!: () => void
+  const held = new Promise<void>((resolve) => (release = resolve))
+  class HeldOutbox extends ConversationOutbox {
+    override async open(chat: Parameters<ConversationOutbox['open']>[0]): Promise<void> {
+      reached()
+      await held
+      return super.open(chat)
+    }
+  }
+  let turnsHanded = 0
+  const provider = recordingProvider({
+    sessions: 'stateful',
+    sendTurn: (input) => {
+      turnsHanded += 1
+      return [runtimeEvent(input, 'turn_started', { turnId: input.turnId })]
+    },
+    interrupt: () => [],
+  })
+  await withRuntime(
+    [provider.adapter],
+    async ({ runtime, workspaceRoot }) => {
+      const key = { workspaceRoot, workspaceId: 'workspace', agentId: 'agent' }
+      const started = await runtime.startSession({ ...key, providerId: 'echo-provider', modelId: 'model' })
+      assert.ok(started.ok)
+      const sessionId = started.session.sessionId
+      const running = runtime.sendTurn({ sessionId, message: 'Go' })
+      await atOutbox
+      assert.ok((await runtime.interrupt({ sessionId })).ok)
+      release()
+      const ran = await running
+      assert.deepEqual(ran, { ok: false, message: 'The message was not sent: the conversation was stopped first.' })
+      assert.equal(turnsHanded, 0, 'the provider is never handed the turn')
+      const listed = runtime.listSessions()
+      assert.ok(listed.ok)
+      assert.equal(listed.sessions[0]?.status, 'ready')
+      const replayed = await runtime.readTranscript(key)
+      assert.ok(replayed.ok)
+      assert.equal(
+        replayed.events.some((event) => event.type === 'user_message'),
+        false,
+        'the message is not in the chat: the person still has it',
+      )
+    },
+    { outbox: (database) => new HeldOutbox(database) },
+  )
 })
 
 test('a stateful turn the person stopped ends as stopped, not as a stream that ended early', async () => {
