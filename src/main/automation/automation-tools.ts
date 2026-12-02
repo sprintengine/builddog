@@ -189,10 +189,10 @@ export type AutomationBackends = {
   getScheduledAgents(): ScheduledAgentsService | null
   /**
    * The schedules of the machines this computer owns (an SSH machine's, a WSL
-   * distribution's), where a schedule made for a machine's folder is handed
-   * over and runs: `schedule.list` lists them beside this computer's, and
-   * `schedule.run`, `.pause`, `.resume` and `.delete` reach one by its id.
-   * Absent, only this computer's.
+   * distribution's), each kept and run on that machine's own BuildDog:
+   * `schedule.list` lists them beside this computer's, and `schedule.run`,
+   * `.pause`, `.resume` and `.delete` reach one by its id. Absent, only this
+   * computer's.
    */
   machineSchedules?: MachineSchedules
   /** The CLI a scheduled agent runs when its creator names none: the last one picked here. */

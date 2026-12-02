@@ -185,6 +185,10 @@ schedules, the worktree pool's settings, paired phones and machines (they pair a
 and this BuildDog's environment id, which is made anew. A window's own
 settings (kept in Chromium's storage) stay.
 
-To go back to the older build, quit BuildDog (or stop the server), move the
-fresh folder's contents out, move the set-aside folder's contents back into the
-data folder, and start the older build.
+To go back to the older build, quit BuildDog (or stop the server), move
+BuildDog's entries in the data folder out (on the desktop, only those the
+fresh start wrote: Chromium's and the ones left in place stay), move the
+set-aside folder's entries back into the data folder, and start the older
+build. An entry a start a crash cut short moved twice is in the set-aside
+folder as `<name>.2` (`.3` and so on): the one without a number is the older
+one.

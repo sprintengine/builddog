@@ -7,7 +7,9 @@ the front door's router and the private backend wire are gone. Every WSL
 distribution is an environment of its own: its BuildDog holds its chats, the
 desktop reaches it on the BuildDog protocol over its owner connection and a
 loopback route per window, and the chats that ran one process each were
-handed over to it (`environment.adopt`). WSL 1 chats are refused with the
+handed over to it (`environment.adopt`; history: the hand-over was removed on
+2026-12-02, when an older data folder came to be set aside rather than
+carried forward, `docs/data-folder.md`). WSL 1 chats are refused with the
 conversion command (R70). The per-process path (one `wsl.exe` per chat,
 section 7's release plan) was deleted in the PR after. Where this file
 describes the router, the switch, the backend wire or the per-process path,
