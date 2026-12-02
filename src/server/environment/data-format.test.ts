@@ -1,5 +1,14 @@
 import assert from 'node:assert/strict'
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, test } from 'vitest'
@@ -235,4 +244,39 @@ test('a format file that is there but cannot be read refuses the start, naming i
   )
   assert.deepEqual(listed(dir), [DATA_FORMAT_FILENAME, 'studio.sqlite'])
   assert.equal(existsSync(`${dir}-set-aside-2026-12-02`), false)
+})
+
+test('a folder that cannot be set aside by renames refuses in words, naming it, before anything moves', () => {
+  // A data folder that is a mount point: a rename cannot leave it.
+  const mounted = dataDir({ [DATA_FORMAT_FILENAME]: JSON.stringify({ format: 9 }), 'studio.sqlite': 'rows' })
+  assert.throws(
+    () =>
+      prepareDataFolder(mounted, {
+        version: '2.0.0',
+        layout: SERVER,
+        now: DAY,
+        deviceOf: (path) => (path === mounted ? 2 : 1),
+      }),
+    (error: unknown) =>
+      error instanceof StudioDataFolderNotSetAsideError &&
+      error.message.includes(mounted) &&
+      /file system of its own.*by hand/su.test(error.message),
+  )
+  assert.deepEqual(listed(mounted), [DATA_FORMAT_FILENAME, 'studio.sqlite'])
+  assert.equal(existsSync(join(mounted, SET_ASIDE_NOTE_FILENAME)), false, 'no move was begun')
+
+  // A parent folder it may not write in.
+  if (process.platform === 'win32' || process.getuid?.() === 0) return
+  const locked = dataDir({ [DATA_FORMAT_FILENAME]: JSON.stringify({ format: 9 }), 'studio.sqlite': 'rows' })
+  chmodSync(join(locked, '..'), 0o500)
+  try {
+    assert.throws(
+      () => prepareDataFolder(locked, { version: '2.0.0', layout: SERVER, now: DAY }),
+      (error: unknown) =>
+        error instanceof StudioDataFolderNotSetAsideError && /could not be made.*by hand/su.test(error.message),
+    )
+  } finally {
+    chmodSync(join(locked, '..'), 0o700)
+  }
+  assert.deepEqual(listed(locked), [DATA_FORMAT_FILENAME, 'studio.sqlite'])
 })

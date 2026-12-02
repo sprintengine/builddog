@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync } from 'node:fs'
+import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync } from 'node:fs'
 import { basename, dirname, join, relative, sep } from 'node:path'
 
 import { flushFolderSync, writeFileAtomicSync } from '../platform/atomic-file'
@@ -79,6 +79,8 @@ export type PrepareDataFolderOptions = {
   /** The day the set-aside folder is named for. */
   now?: () => Date
   log?: (message: string) => void
+  /** The device a folder is on (`stat().dev`); a test's stand-in for a mount point. */
+  deviceOf?: (path: string) => number
 }
 
 /**
@@ -114,14 +116,34 @@ export function prepareDataFolder(dataDir: string, options: PrepareDataFolderOpt
       `${dataDir} holds data an older BuildDog wrote, which is set aside when the app starts, and it was not. The diagnostics log says why. Quit BuildDog and start it again.`,
     )
   const target = interrupted ?? setAsideFolderFor(dataDir, (options.now ?? (() => new Date()))())
+  const byHand = (why: string) =>
+    new StudioDataFolderNotSetAsideError(
+      `${dataDir} holds data an older BuildDog wrote, and it cannot be set aside: ${why} Move its contents to a folder of your own by hand (leave run/ where it is), then start BuildDog again.`,
+    )
+  // A rename cannot leave the folder's file system (the data folder is a mount
+  // point): said before anything moves, never found part way.
+  const deviceOf = options.deviceOf ?? ((path: string) => statSync(path).dev)
+  if (deviceOf(dataDir) !== deviceOf(dirname(dataDir)))
+    throw byHand(`it is on a file system of its own, and ${dirname(target)} is not.`)
+  try {
+    mkdirSync(target, { recursive: true, mode: 0o700 })
+  } catch (error) {
+    throw byHand(`${target} could not be made (${messageOf(error)}).`)
+  }
   // The note first, durably: from here a crash is finished by the next start.
   const noted = { to: target, format: STUDIO_DATA_FORMAT, writtenBy: options.version }
   writeFileAtomicSync(join(dataDir, SET_ASIDE_NOTE_FILENAME), `${JSON.stringify(noted)}\n`, {
     mode: 0o600,
     durable: true,
   })
-  mkdirSync(target, { recursive: true, mode: 0o700 })
-  for (const name of entriesToMove(dataDir, options.layout)) renameSync(join(dataDir, name), freeName(target, name))
+  for (const name of entriesToMove(dataDir, options.layout)) {
+    try {
+      renameSync(join(dataDir, name), freeName(target, name))
+    } catch (error) {
+      // What moved stays moved: the note finishes the move at the next start.
+      throw byHand(`${join(dataDir, name)} could not be moved to ${target} (${messageOf(error)}).`)
+    }
+  }
   flushFolderSync(target)
   flushFolderSync(dataDir)
   writeFormat(dataDir, options.version)
