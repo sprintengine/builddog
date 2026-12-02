@@ -904,9 +904,9 @@ message that names the file to remove, which is the safe side of a guess.
    show "Starting BuildDog server…" in words, never a status dot. Everything the
    shell owns works meanwhile: terminals, the git panel, the file explorer and
    Settings sections that do not read server state.
-7. **Deferred boot jobs** (WSL CLI detection, the checkpoint sweep, the plugin
-   source check) run where their data lives. The checkpoint sweep and model
-   discovery run in the server and start on `SERVING`.
+7. **Deferred boot jobs** (WSL CLI detection, the plugin source check) run
+   where their data lives. Model discovery runs in the server and starts on
+   `SERVING`.
 8. Module startup hooks run in the server after `COMPOSING`. The shell sends
    `integrationsReady` once `prepareStudioIntegrations` has written the
    launcher. Launches wait for it exactly as `whenAgentLaunchReady` does today.

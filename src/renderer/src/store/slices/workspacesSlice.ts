@@ -35,7 +35,6 @@ import {
   type WorkspaceLifecycleSnapshot,
 } from '../../../../shared/workspace-lifecycle'
 import { noteChatOpened } from '../../components/panels/agentChat/unreadDivider'
-import { isRetiredWorkspaceMode } from '../../../../shared/workspace-mode'
 import { hostIdToRecord } from '../../../../shared/execution-host'
 import { instantiateTemplateAgentIds } from '../../../../shared/agent-ids'
 import { workspaceProjectRoot, workspaceProjectRootOf } from '../../utils/workspaceWorktree'
@@ -1135,12 +1134,9 @@ export function createWorkspacesSlice(
     // applying its own accepted event, or a duplicate broadcast) keeps its local
     // object; a view key it guessed before the registry answered is moved to
     // the registry's, keeping this window's panels. Only the renderer that owns
-    // the target window moves its active chat. A retired-mode record
-    // (`RETIRED_WORKSPACE_MODES`) is ignored: main refuses to mint one, and an
-    // older main's broadcast must not bring a dropped row back.
+    // the target window moves its active chat.
     applyWorkspaceCreatedEvent: ({ workspace, view, windowId, createdAt, isCurrentWindowTarget, activate }) =>
       set((state) => {
-        if (isRetiredWorkspaceMode(workspace.mode)) return
         if (!state.workspaces.some((candidate) => candidate.id === workspace.id)) {
           // The event's `folderPath` is the workspace's own folder, which for a
           // worktree chat is the worktree; the block it belongs in is the

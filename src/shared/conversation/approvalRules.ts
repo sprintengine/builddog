@@ -720,7 +720,8 @@ export function matchesApprovalRule(
   return JSON.stringify(rule.matcher) === JSON.stringify(candidate.matcher)
 }
 
-function isConversationApprovalRule(value: unknown): value is ConversationApprovalRule {
+/** Whether a saved rule is one this build reads; any other is dropped. */
+export function isConversationApprovalRule(value: unknown): value is ConversationApprovalRule {
   const rule = approvalInput(value)
   const matcher = approvalInput(rule.matcher)
   if (
@@ -745,25 +746,4 @@ function isConversationApprovalRule(value: unknown): value is ConversationApprov
       typeof matcher.server === 'string' &&
       typeof matcher.tool === 'string')
   )
-}
-
-/**
- * Rules saved before command grants named a subcommand matched every use of
- * the program. Keep only those whose program takes data rather than an action;
- * the rest cannot be narrowed without knowing what was approved, so they are
- * dropped and the next request asks again. Returns null for a rule to drop.
- */
-export function migrateConversationApprovalRule(value: unknown): ConversationApprovalRule | null {
-  if (isConversationApprovalRule(value)) return value
-  const rule = approvalInput(value)
-  const matcher = approvalInput(rule.matcher)
-  if (rule.toolKind !== 'command' || matcher.type !== 'program' || typeof matcher.program !== 'string') return null
-  const program = matcher.program.toLowerCase()
-  if (!ARGUMENT_PROGRAMS.has(program) || typeof rule.toolName !== 'string') return null
-  const next = {
-    ...rule,
-    matcher: { type: 'command', program },
-    label: `${rule.toolName}: ${commandText({ type: 'command', program })}`,
-  }
-  return isConversationApprovalRule(next) ? next : null
 }

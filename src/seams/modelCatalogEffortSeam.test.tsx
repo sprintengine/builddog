@@ -139,8 +139,7 @@ test('modelCatalogEffortSeam', async () => {
     const { createRoot } = await import('react-dom/client')
 
     const { useWorkspaceStore } = await import('../renderer/src/store/workspaceStore')
-    const { WORKSPACE_STORE_VERSION, migratePersistedWorkspaceState } =
-      await import('../renderer/src/store/slices/persistenceSlice')
+    const { WORKSPACE_STORE_VERSION } = await import('../renderer/src/store/slices/persistenceSlice')
     const { normalizeAppSettings } = await import('../renderer/src/store/slices/settingsSlice')
     const { buildAgentCliCatalog, resolveCliReasoning, resolveSurfaceModel } =
       await import('../renderer/src/components/workspace/newWorkspace/cliRuntimeOptions')
@@ -258,28 +257,13 @@ test('modelCatalogEffortSeam', async () => {
     // ── Seam 1: discovered catalog (store v69) × effort level (store v70) ──────────────────────
 
     await check('SEAM: a store written by the previous build hydrates with its catalog AND its level intact', () => {
-      // 2026-09-06: this asserted `WORKSPACE_STORE_VERSION === 70` — the ladder's
-      // height when run D shipped, when "two rungs, 69 then 70" and "the current
-      // version" happened to be the same statement. They stopped being the same
-      // when the counter reached 74 on four unrelated rungs (v71 the module
-      // state bag, v72 the remembered spawn default, v73/v74 the rail → pane
-      // layout heals), and the pin then failed for a reason this seam has no
-      // opinion about. What the seam is actually for is BELOW: a store written at
-      // v69 by the previous build arrives with its catalog and its levels intact
-      // no matter how many rungs it climbs on the way. Verified at v74 on
-      // 2026-09-06 — all three deepEquals pass — so the floor is the assertion
-      // and the hydration is the proof. `the load after that re-runs neither
-      // rung` exercises the 69 and 70 rungs themselves.
-      assert.ok(
-        WORKSPACE_STORE_VERSION >= 70,
-        `the 69 → 70 rungs are still in the ladder this store hydrates through (at ${WORKSPACE_STORE_VERSION})`,
-      )
-
+      // Nothing converts an older window's settings: they are read as they
+      // are, through the normalizers every hydration runs.
       const settings = useWorkspaceStore.getState().appSettings
       assert.deepEqual(
         settings.cliModelCatalog,
         PREVIOUS_BUILD_CATALOG,
-        'the discovered catalog survives the effort-level rung added on top of it',
+        'the discovered catalog survives the hydration',
       )
       assert.deepEqual(
         settings.lastSelectedAgentModel,
@@ -291,48 +275,9 @@ test('modelCatalogEffortSeam', async () => {
       // launch settings: an envelope's copy of them is never read.
     })
 
-    await check('SEAM: the load after that re-runs neither rung', async () => {
-      // Observable, not argued. Every rung in this ladder replaces `appSettings`
-      // with a fresh object (normalizeAppSettings always returns a new one), so
-      // reference identity says exactly which rungs fired.
-      const envelope = () => ({
-        workspaces: [{ id: 'ws-seam', mode: 'standard', folderPath: '/repo/seam', agents: {} }],
-        activeWorkspaceId: 'ws-seam',
-        appSettings: {
-          cliModelCatalog: PREVIOUS_BUILD_CATALOG,
-          lastSelectedAgentModel: PREVIOUS_BUILD_SELECTION,
-        },
-      })
-
-      const atV69 = envelope()
-      const beforeV69 = atV69.appSettings
-      const migratedV69 = migratePersistedWorkspaceState(atV69, 69) as { appSettings: unknown }
-      assert.notEqual(migratedV69.appSettings, beforeV69, 'loading a v69 store runs the v70 rung')
-
-      const atV68 = envelope()
-      const beforeV68 = atV68.appSettings
-      const migratedV68 = migratePersistedWorkspaceState(atV68, 68) as { appSettings: unknown }
-      assert.notEqual(migratedV68.appSettings, beforeV68, 'loading a v68 store runs the v69 rung too')
-      assert.deepEqual(
-        (migratedV68 as { appSettings: { cliModelCatalog?: unknown } }).appSettings.cliModelCatalog,
-        PREVIOUS_BUILD_CATALOG,
-        'and both rungs together still leave the catalog exactly as written',
-      )
-
-      const atCurrent = envelope()
-      const beforeCurrent = atCurrent.appSettings
-      const migratedCurrent = migratePersistedWorkspaceState(atCurrent, WORKSPACE_STORE_VERSION) as {
-        appSettings: unknown
-      }
-      assert.equal(
-        migratedCurrent.appSettings,
-        beforeCurrent,
-        'a store already at the current version runs NEITHER rung — same object, untouched',
-      )
-
-      // And the real second load, through the whole persist path: the app has
-      // re-stamped the envelope at the current version, so this hydration reaches
-      // merge() alone and must land on the same settings.
+    await check('SEAM: a second load lands on the same settings', async () => {
+      // The app has re-stamped the envelope at the current version; this
+      // hydration must land on the same settings.
       const first = useWorkspaceStore.getState().appSettings
       seedStorage(WORKSPACE_STORE_VERSION)
       await useWorkspaceStore.persist.rehydrate()

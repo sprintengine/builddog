@@ -4,7 +4,6 @@ import {
   approvalRuleCandidate,
   isNeverAutoApprovableCommand,
   matchesApprovalRule,
-  migrateConversationApprovalRule,
 } from './approvalRules'
 
 test.each([
@@ -249,23 +248,6 @@ test('file grants never cover a git directory, however it is spelled', () => {
     matchesApprovalRule(rule, { action: 'Write', input: { path: '.github/workflows/ci.yml' } }, '/workspace/app'),
   ).toBe(true)
   expect(matchesApprovalRule(rule, { action: 'Write', input: { path: '.gitignore' } }, '/workspace/app')).toBe(true)
-})
-
-test('saved program-wide command grants are narrowed or dropped', () => {
-  const legacy = (program: string) => ({
-    id: program,
-    workspaceRoot: '/w',
-    toolKind: 'command',
-    toolName: 'Bash',
-    matcher: { type: 'program', program },
-    label: `Bash: ${program}`,
-    createdAt: 1,
-  })
-  expect(migrateConversationApprovalRule(legacy('git'))).toBeNull()
-  expect(migrateConversationApprovalRule(legacy('npm'))).toBeNull()
-  const rg = migrateConversationApprovalRule(legacy('rg'))!
-  expect(rg.matcher).toEqual({ type: 'command', program: 'rg' })
-  expect(matchesApprovalRule(rg, { action: 'Bash', input: { command: 'rg other' } }, '/w')).toBe(true)
 })
 
 // Git runs an unambiguous prefix of any long option as the option itself, so

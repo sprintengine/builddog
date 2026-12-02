@@ -75,7 +75,6 @@ const SERVER_BOUND: readonly string[] = [
   'src/main/power-activity.ts',
   // Checkpoints, the thread index, git for chat.
   'src/main/conversation-checkpoints.ts',
-  'src/main/checkpoint-sweep.ts',
   'src/main/conversation-index.ts',
   'src/main/git-run.ts',
   'src/main/git.ts',

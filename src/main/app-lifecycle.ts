@@ -1,6 +1,5 @@
 import { app, BrowserWindow, ipcMain, Menu, net, powerMonitor } from 'electron'
 import { createAppMenu, setChatWindowsForCloseChord } from './app-menu'
-import { sweepRetiredCheckpoints } from './checkpoint-sweep'
 import { createBootReveal, onRendererBootComplete } from './boot-reveal'
 import { DEEP_LINK_SCHEMES, withoutDeepLinks } from '../shared/deep-link-scheme'
 import { CHAT_LINK_OPEN_CHANNEL, chatLinkFromArgv, type ChatLink } from '../shared/deep-link'
@@ -513,28 +512,6 @@ export function registerAppLifecycle({
       // After the reveal: asking may start the distribution's helper, which is
       // not something the first paint should wait behind.
       void server.detectClis('wsl').catch(() => undefined)
-      // One-shot cleanup of the retired checkpoint machinery
-      // (the-diff-an-agent-made / remove-checkpoint-machinery). Deliberately not
-      // awaited and deliberately after the window exists: it walks repos with
-      // `git update-ref -d`, and a cleanup that cannot finish must never be
-      // something a launch waits on. With no checkpoint index on disk it returns
-      // immediately, which is every machine that never ran those builds.
-      // MIGRATION — remove this call and src/main/checkpoint-sweep.ts one release
-      // after it ships (target: 2026-10).
-      void sweepRetiredCheckpoints(app.getPath('userData'))
-        .then((result) => {
-          if (result.refsDeleted > 0 || result.indexRemoved) {
-            void writeDiagnosticLog({
-              level: 'info',
-              source: 'workspace',
-              title: 'Retired checkpoint refs swept',
-              message: `Removed ${result.refsDeleted} ref(s) across ${result.reposVisited} repo(s)`,
-            }).catch(() => undefined)
-          }
-        })
-        .catch(() => {
-          // The index survives a failure, so the next launch tries again.
-        })
     }
 
     // An agent that finished or is waiting flashes the taskbar button or

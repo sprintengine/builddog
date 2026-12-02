@@ -4,13 +4,11 @@ import { persist, type PersistStorage, type StorageValue } from 'zustand/middlew
 import { immer } from 'zustand/middleware/immer'
 import type { IJsonModel } from 'flexlayout-react'
 import type { ChatViewKey } from '../../../shared/chat-views'
-import { dropViewsOfRemovedRecords, normalizeWindowChats } from '../../../shared/workspace-sync'
 import {
   chatViewOfWorkspace,
   layerIdOfChatView,
   ownEnvironmentIdOf,
   selectActiveWorkspaceId,
-  windowAddressing,
   windowChatView,
   windowLeftEmpty,
   type WindowChatView,
@@ -107,7 +105,6 @@ import { isSnoozeUnexpired } from '../utils/workspaceSnooze'
 import { noteWorkspaceSettledElsewhere, noteWorkspaceSnoozedElsewhere } from '../utils/settledElsewhere'
 import { isPlaceholderAgentName } from '../utils/agentNames'
 import { applyAgentPatch, applyWorkspaceFieldsPatch } from '../../../shared/workspace-sync'
-import { isRetiredWorkspaceMode } from '../../../shared/workspace-mode'
 import {
   configureWorkspaceSyncClient,
   workspaceSyncClient,
@@ -133,8 +130,6 @@ import {
   type WorkspaceMigrationState,
   classifyPersistedWorkspaceState,
   isDangerousEmptyClassification,
-  migrateLegacyWorkspaceStorageKey,
-  migratePersistedWorkspaceState,
 } from './slices/persistenceSlice'
 import { launchSettingsApiFromWindow, launchSettingsClient } from './launchSettingsClient'
 import { showToast } from './toastStore'
@@ -158,8 +153,6 @@ import { watchWindowStudio, windowStudioState } from '../studio/windowStudioClie
 import { workspaceSyncApi, workspaceSyncReachable } from '../studio/workspaceSync'
 import { copy as appCopy } from '../../../shared/copy'
 import { forgetMachineChatMemory } from '../components/panels/agentChat/machineChatMemory'
-
-migrateLegacyWorkspaceStorageKey()
 
 export interface WorkspaceStore
   extends
@@ -1087,14 +1080,10 @@ export const useWorkspaceStore: WorkspaceStoreHook = create<WorkspaceStore>()(
       // The middleware's option type is widened to `unknown` by the explicit
       // hook type above; partialize and this storage agree on the slice.
       storage: workspaceStateStorage as PersistStorage<unknown>,
-      migrate: (persisted: unknown, version: number) => {
-        try {
-          return migratePersistedWorkspaceState(persisted, version)
-        } catch (error) {
-          hydrationContext.parseError = error instanceof Error ? error.message : 'migration_failed'
-          throw error
-        }
-      },
+      // Nothing converts an older window's settings: they are read as they
+      // are, through the same normalizers `merge` gives every hydration, and
+      // a newer build's likewise.
+      migrate: (persisted: unknown) => persisted,
       merge: (persisted, current) => {
         const state = persisted as
           | Partial<
@@ -1215,36 +1204,12 @@ function syncTerminalPolicyToStudio(): void {
 }
 syncTerminalPolicyToStudio()
 
-function withoutRetiredModeWorkspaces(
-  snapshot: import('../../../shared/workspace-sync').WorkspaceSyncSnapshot,
-): import('../../../shared/workspace-sync').WorkspaceSyncSnapshot {
-  const retired = snapshot.state.workspaces.filter((workspace) => isRetiredWorkspaceMode(workspace.mode))
-  if (retired.length === 0) return snapshot
-  const state = {
-    ...snapshot.state,
-    workspaces: snapshot.state.workspaces.filter((workspace) => !isRetiredWorkspaceMode(workspace.mode)),
-    workspaceWindows: snapshot.state.workspaceWindows.map((windowState) => ({
-      ...windowState,
-      chats: [...windowState.chats],
-    })),
-  }
-  dropViewsOfRemovedRecords(state, retired, windowAddressing(state))
-  normalizeWindowChats(state, Date.now())
-  if (state.activeChat && !state.chatViews.some((view) => view.key === state.activeChat)) state.activeChat = null
-  return { ...snapshot, state }
-}
-
 // Adopt main's registry wholesale. This is the mirror's seed at start and its
 // recovery after a sequence gap. Presentation state the renderer still owns
 // (open editor files, the file-explorer/backlog/git panel view) is preserved
 // per workspace: main strips those fields on write, so taking the snapshot
 // verbatim would blank the panels of every workspace on every resync.
-function adoptRegistrySnapshot(rawSnapshot: import('../../../shared/workspace-sync').WorkspaceSyncSnapshot): void {
-  // Retired-mode rows (`RETIRED_WORKSPACE_MODES`) never enter the window, the
-  // same filter `dropRetiredModeWorkspaces` applies to the localStorage path.
-  // Main drops them when it loads its registry; this covers a snapshot from a
-  // main that still carries one.
-  const snapshot = withoutRetiredModeWorkspaces(rawSnapshot)
+function adoptRegistrySnapshot(snapshot: import('../../../shared/workspace-sync').WorkspaceSyncSnapshot): void {
   // An empty registry never replaces a non-empty window. This is the same wipe
   // guard the localStorage path has carried since an empty snapshot overwrote a
   // real profile once, moved to the seam where the hazard now lives: on the
@@ -1326,7 +1291,7 @@ function adoptRegistrySnapshot(rawSnapshot: import('../../../shared/workspace-sy
   // not hold the view (a refusal reads the registry again, which would heal
   // and write again).
   const ownChats = new Set(
-    rawSnapshot.state.workspaceWindows.find((windowState) => windowState.id === getCurrentWorkspaceWindowIdForSlice())
+    snapshot.state.workspaceWindows.find((windowState) => windowState.id === getCurrentWorkspaceWindowIdForSlice())
       ?.chats ?? [],
   )
   for (const healed of healedLayouts) {

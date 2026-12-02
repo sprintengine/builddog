@@ -14,15 +14,10 @@
  * round-trip. No fs, no electron, no `window` — `src/main/workspace-registry-store.ts`
  * holds the fs/clock seam and `src/main/workspace-registry-service.ts` the
  * authority that mutates through it.
- *
- * The record shape derives from `normalizeWorkspaceForPartialize`
- * (`src/renderer/src/store/slices/normalizers.ts`), which is the authoritative
- * statement of what survives a restart today — it is not invented here.
  */
 import { isDefaultWorkspaceName } from './workspace-title'
 import { isRecord } from './records'
-import { isOwnChatView, parseChatView, splitRecordArrangement, type ChatView, type ChatViewKey } from './chat-views'
-import { isRetiredWorkspaceMode } from './workspace-mode'
+import { parseChatView, splitRecordArrangement, type ChatView, type ChatViewKey } from './chat-views'
 import type {
   AgentState,
   Workspace,
@@ -172,8 +167,7 @@ export function emptyWorkspaceRegistryFile(now = 0): WorkspaceRegistryFile {
 // ---------------------------------------------------------------------------
 
 /**
- * Strip an agent down to what survives a restart, mirroring
- * `normalizeWorkspaceForPartialize` (`normalizers.ts`) field for field.
+ * Strip an agent down to what survives a restart.
  *
  * Durable resume identity stays: `cliSessionId` keys the painted screen on disk
  * and `cliResumeAvailable`/`cliHasLaunched` are what `claude --resume` and
@@ -260,17 +254,7 @@ export type WorkspaceRegistryParseResult = {
   file: WorkspaceRegistryFile
   /** Records dropped by per-record validation, with the field that failed. */
   droppedRecords: { id: string; reason: string }[]
-  /**
-   * Records dropped because their mode is retired (`RETIRED_WORKSPACE_MODES`).
-   * Kept apart from `droppedRecords`: they are not malformed, just rows no
-   * build can render any more, and a profile can carry a hundred of them.
-   */
-  retiredRecordIds: string[]
-  /**
-   * Views dropped because they do not read (no layout, no chat id), by key,
-   * with what failed. A retired record's view is not one: it goes with its
-   * record, which `retiredRecordIds` names.
-   */
+  /** Views dropped because they do not read (no layout, no chat id), by key, with what failed. */
   droppedViews: { key: string; reason: string }[]
 }
 
@@ -292,17 +276,8 @@ export function parseWorkspaceRegistryFile(raw: unknown): WorkspaceRegistryParse
   if (!Array.isArray(raw.workspaces)) return null
 
   const droppedRecords: { id: string; reason: string }[] = []
-  const retiredRecordIds: string[] = []
   const workspaces: WorkspaceRegistryRecord[] = []
   for (const [index, candidate] of raw.workspaces.entries()) {
-    // A row whose mode was retired is filtered, not migrated: nothing registers
-    // its type, so it would surface as an uninstalled-type placeholder whose
-    // old roster could still be launched. Dropping it here keeps it out of
-    // every consumer of main's registry, and the next write persists without it.
-    if (isRecord(candidate) && typeof candidate.id === 'string' && isRetiredWorkspaceMode(candidate.mode)) {
-      retiredRecordIds.push(candidate.id)
-      continue
-    }
     const parsed = parseWorkspaceRegistryRecord(candidate)
     if ('reason' in parsed) {
       droppedRecords.push({
@@ -317,7 +292,6 @@ export function parseWorkspaceRegistryFile(raw: unknown): WorkspaceRegistryParse
   const chatViews: ChatView[] = []
   const droppedViews: { key: string; reason: string }[] = []
   const viewKeys = new Set<string>()
-  const retired = new Set(retiredRecordIds)
   for (const [index, candidate] of (Array.isArray(raw.chatViews) ? raw.chatViews : []).entries()) {
     const view = parseChatView(candidate)
     if (!view) {
@@ -329,8 +303,6 @@ export function parseWorkspaceRegistryFile(raw: unknown): WorkspaceRegistryParse
       droppedViews.push({ key: view.key, reason: 'duplicate_key' })
       continue
     }
-    // A retired record's view goes with it, and so out of its window.
-    if (isOwnChatView(view) && retired.has(view.chatId)) continue
     viewKeys.add(view.key)
     chatViews.push(view)
   }
@@ -362,7 +334,7 @@ export function parseWorkspaceRegistryFile(raw: unknown): WorkspaceRegistryParse
     registryEmptyState: isRegistryEmptyState(raw.registryEmptyState) ? raw.registryEmptyState : null,
     tombstones: Array.isArray(raw.tombstones) ? raw.tombstones.filter(isTombstone).map((entry) => ({ ...entry })) : [],
   }
-  return { file, droppedRecords, retiredRecordIds, droppedViews }
+  return { file, droppedRecords, droppedViews }
 }
 
 /** The first field a stored view fails on, for the diagnostic naming it. */

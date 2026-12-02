@@ -1,8 +1,8 @@
 /**
  * Main's launch settings store, the one owner of the agent-launch settings.
  * Real tmpdir, no Electron and no window: the headless read path the scheduler
- * and the boot-time discovery sweep take, the partial writes windows make, the
- * broadcast they follow, and the one-time migration from localStorage.
+ * and the boot-time discovery sweep take, the partial writes windows make, and
+ * the broadcast they follow.
  */
 import assert from 'node:assert/strict'
 import { mkdtemp, readFile, readdir, rm, writeFile } from 'fs/promises'
@@ -340,32 +340,6 @@ test('a fresh install reads empty defaults and has no record', async () => {
   })
 })
 
-// The original file held bare settings with no revision: it still reads (no
-// regression for a scheduler booting straight after the upgrade), a migration
-// replaces it, and an update applies on top of it.
-test('a legacy bare settings file reads, and carries into an update', async () => {
-  await withHarness(async (harness) => {
-    const legacy = {
-      cliRuntimes: { legacy: { command: 'legacy-cli' } },
-      mcp: { syncEnabled: true, servers: {} },
-      projectKnowledgeRoots: {},
-    }
-    await writeFile(harness.filePath, JSON.stringify(legacy), 'utf8')
-    const store = harness.create()
-    assert.equal(store.getRecord(), null, 'a bare settings file is readable but not authoritative')
-    assert.equal(store.get().cliRuntimes.legacy?.command, 'legacy-cli')
-    assert.equal((await store.getSnapshot()).settings.cliRuntimes.legacy?.command, 'legacy-cli')
-
-    await writeFile(harness.filePath, JSON.stringify(legacy), 'utf8')
-    const updated = harness.create().update({ lastSelectedCli: 'codex' }, 'ui')
-    assert.equal(updated.record.settings.cliRuntimes.legacy?.command, 'legacy-cli', 'the legacy file is carried')
-    assert.equal(updated.record.settings.lastSelectedCli, 'codex')
-    await updated.persisted
-  })
-})
-
-// A write failure is fail-soft: the in-memory value still serves reads and the
-// failure is reported rather than swallowed.
 test('an unwritable store keeps its in-memory values and reports the failure', async () => {
   await withHarness(async (harness) => {
     const store = createAgentLaunchSettingsStore({
