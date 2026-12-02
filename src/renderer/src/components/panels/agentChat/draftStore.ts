@@ -250,6 +250,8 @@ type DraftState = {
   drafts: Record<string, ComposerDraft>
   /** Each chat's send not yet answered, or given back (`PendingComposerSend`). */
   sends: Record<string, PendingComposerSend>
+  /** Let go of every draft and pending send filed under a key `isGone` names (`chatMemoryKey`). */
+  forgetChats(isGone: (key: string) => boolean): void
   readSend(chat: string, agentId: string): PendingComposerSend | null
   /** Keep (or, with null, let go of) the chat's pending send. */
   putSend(chat: string, agentId: string, send: PendingComposerSend | null): void
@@ -285,6 +287,18 @@ export function createComposerDraftStore(storage: StateStorage, now = Date.now) 
       (set, get) => ({
         drafts: {},
         sends: {},
+        forgetChats: (isGone) => {
+          const { drafts, sends } = get()
+          const kept = <T>(records: Record<string, T>) =>
+            Object.fromEntries(Object.entries(records).filter(([key]) => !isGone(key)))
+          const nextDrafts = kept(drafts)
+          const nextSends = kept(sends)
+          if (
+            Object.keys(nextDrafts).length !== Object.keys(drafts).length ||
+            Object.keys(nextSends).length !== Object.keys(sends).length
+          )
+            set({ drafts: nextDrafts, sends: nextSends })
+        },
         readSend: (chat, agentId) => get().sends[keyOf(chat, agentId)] ?? null,
         putSend: (chat, agentId, send) =>
           set((state) => {

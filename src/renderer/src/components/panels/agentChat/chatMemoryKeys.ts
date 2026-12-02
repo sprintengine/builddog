@@ -123,6 +123,17 @@ export function chatAddressIn(environmentId: string | null, chatId: string): str
   return isChatAddress(address) ? formatChatAddress(address) : null
 }
 
+/** The environment of the chat a memory key (`chatMemoryKey`) files; null for a key that names no address. */
+export function chatMemoryEnvironmentOf(key: string): string | null {
+  let parsed: unknown
+  try {
+    parsed = JSON.parse(key)
+  } catch {
+    return null
+  }
+  return Array.isArray(parsed) ? (parseChatAddress(parsed[0])?.environmentId ?? null) : null
+}
+
 /** A chat's address on a route (null: the window's own Studio), or null while its environment's id is not known. */
 export function chatAddressOn(route: string | null, chatId: string, ids: WindowEnvironmentIds): string | null {
   return chatAddressIn(route === null ? ids.local : ids.ofRoute(route), chatId)

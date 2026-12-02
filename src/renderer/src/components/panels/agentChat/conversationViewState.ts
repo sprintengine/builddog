@@ -56,6 +56,13 @@ function forget(key: string) {
   for (const notify of disclosureListeners.get(key) ?? []) notify()
 }
 
+/** Let go of every remembered view filed under a key `isGone` names (`chatMemoryKey`). */
+export function forgetConversationViews(isGone: (key: string) => boolean): void {
+  const gone = [...state().keys()].filter(isGone)
+  for (const key of gone) forget(key)
+  if (gone.length) writer?.schedule()
+}
+
 function touch(key: string): RememberedConversationView {
   const all = state()
   const view = all.get(key) ?? { disclosures: new Map() }
