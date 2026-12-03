@@ -70,7 +70,8 @@ export function ComponentsPanelHost({
         // strip across the panel (AGENTS.md, "Warnings").
         <InlineNotice
           tone="error"
-          title={`${extensionName}: ${state.errors[state.errors.length - 1]}`}
+          title={copy.extensions.components.componentsPanelHost.hitAnError(extensionName)}
+          detail={state.errors[state.errors.length - 1]}
           action={
             <GhostButton size="sm" onClick={() => session.dismissError()}>
               {copy.extensions.components.componentsPanelHost.dismiss}

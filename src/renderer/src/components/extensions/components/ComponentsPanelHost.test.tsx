@@ -88,7 +88,7 @@ test('an error before the first tree is shown at once, not a wait', async () => 
   drawn.receive(M.ready, { document: 'one' })
   drawn.receive(M.error, { document: 'one', revision: 0, message: 'src/panel.tsx:3:5 boom' })
   const view = await shown(drawn)
-  assert.match(view.text, /Todos: src\/panel\.tsx:3:5 boom/)
+  assert.match(view.text, /Todos hit an error.*src\/panel\.tsx:3:5 boom/)
   await view.done()
 })
 

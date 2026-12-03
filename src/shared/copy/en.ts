@@ -678,6 +678,7 @@ export const en = {
       },
       // src/renderer/src/components/extensions/components/ComponentsPanelHost.tsx
       componentsPanelHost: {
+        hitAnError: (name: unknown) => `${name} hit an error`,
         couldNotLoad: 'This panel could not load',
         loadingThePanel: 'Loading the panel',
         dismiss: 'Dismiss',
