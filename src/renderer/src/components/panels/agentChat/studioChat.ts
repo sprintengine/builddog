@@ -176,12 +176,19 @@ export async function upload(
   })
   const quanta = Math.max(1, Math.floor(begun.chunkBytes / 3))
   const step = quanta * 4
-  for (let at = 0, offset = 0; at < attachment.dataBase64.length; at += step, offset += quanta * 3) {
-    await ask(client, 'uploads.append', {
-      uploadId: begun.uploadId,
-      offset,
-      dataBase64: attachment.dataBase64.slice(at, at + step),
-    })
+  try {
+    for (let at = 0, offset = 0; at < attachment.dataBase64.length; at += step, offset += quanta * 3) {
+      await ask(client, 'uploads.append', {
+        uploadId: begun.uploadId,
+        offset,
+        dataBase64: attachment.dataBase64.slice(at, at + step),
+      })
+    }
+  } catch (error) {
+    // Begun but not finished: given back, or the Studio holds it against
+    // this window's budget until it expires.
+    void ask(client, 'uploads.discard', { uploadIds: [begun.uploadId] }).catch(() => undefined)
+    throw error
   }
   return begun.uploadId
 }
@@ -691,22 +698,30 @@ export function createStudioConversationParts(
         // there once, not once there and again here when the view keeps it.
         const id = commandId()
         const stagedIds: string[] = []
+        // Once the hold has failed, an upload still finishing is given back as it does.
+        let abandoned = false
+        const giveBack = (uploadIds: string[]) => {
+          if (uploadIds.length) void ask(client, 'uploads.discard', { uploadIds }).catch(() => undefined)
+        }
+        const kept = (uploadId: string) => {
+          if (abandoned) giveBack([uploadId])
+          else stagedIds.push(uploadId)
+          return uploadId
+        }
         try {
-          const pictures = await mapWithLimit(input.attachments ?? [], UPLOADS_AT_ONCE, async (attachment) => {
-            const uploadId = await upload(client, attachment)
-            stagedIds.push(uploadId)
-            return uploadId
-          })
+          const pictures = await mapWithLimit(input.attachments ?? [], UPLOADS_AT_ONCE, async (attachment) =>
+            kept(await upload(client, attachment)),
+          )
           const files = await mapWithLimit(input.files ?? [], UPLOADS_AT_ONCE, async (file) => {
             const read = await readFile(file.path)
             if (!read.ok) throw new Error(read.message)
-            const uploadId = await upload(
-              client,
-              { mediaType: 'application/octet-stream', dataBase64: read.dataBase64, name: read.name },
-              'attachment',
+            return kept(
+              await upload(
+                client,
+                { mediaType: 'application/octet-stream', dataBase64: read.dataBase64, name: read.name },
+                'attachment',
+              ),
             )
-            stagedIds.push(uploadId)
-            return uploadId
           })
           const uploadIds = [...pictures, ...files]
           return await askUntilAnswered(client, 'conversation.send', {
@@ -720,7 +735,8 @@ export function createStudioConversationParts(
           })
         } catch (error) {
           // Not held: what went up is given back rather than kept against this window.
-          if (stagedIds.length) void ask(client, 'uploads.discard', { uploadIds: stagedIds }).catch(() => undefined)
+          abandoned = true
+          giveBack(stagedIds.splice(0))
           throw error
         }
       }),

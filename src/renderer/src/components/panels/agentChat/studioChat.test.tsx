@@ -655,6 +655,38 @@ test('where the chat says its Studio holds a queued message whole, its transport
   })
 })
 
+test('a queued message whose upload fails gives back every upload it began, one that finishes after the failure too', async () => {
+  const { createStudioConversationParts } = await import('./studioChat')
+  const discarded: string[] = []
+  let uploads = 0
+  let finishLate!: () => void
+  const late = new Promise<void>((resolve) => (finishLate = resolve))
+  const client = {
+    request: async (method: string, params: Record<string, unknown>) => {
+      if (method === 'uploads.begin') return { uploadId: `up-${++uploads}`, chunkBytes: 512 * 1024 }
+      if (method === 'uploads.append') {
+        // The first picture's piece is refused; the second's lands only after the hold has failed.
+        if (params.uploadId === 'up-1') throw new Error('The upload was refused.')
+        await late
+        return { received: 0 }
+      }
+      if (method === 'uploads.discard') {
+        discarded.push(...(params.uploadIds as string[]))
+        return { discarded: 0 }
+      }
+      throw new Error(`not expected: ${method}`)
+    },
+  }
+  const parts = createStudioConversationParts(async () => client as never)
+  const key = { workspaceId: 'workspace', agentId: 'agent', workspaceRoot: '/Users/dev/app' }
+  const picture = (id: string) => ({ id, mediaType: 'image/png', dataBase64: 'iVBORw0KGgo=', byteLength: 8 })
+  const held = await parts.queue!({ key, message: 'two pictures', attachments: [picture('a'), picture('b')] })
+  expect(held.ok).toBe(false)
+  finishLate()
+  await until(() => discarded.length === 2, 'both uploads given back')
+  expect(discarded.sort()).toEqual(['up-1', 'up-2'])
+})
+
 test('a push stream that cannot be followed waits longer each time, and a minute at once for an older Studio, however it failed', async () => {
   vi.useFakeTimers()
   try {
