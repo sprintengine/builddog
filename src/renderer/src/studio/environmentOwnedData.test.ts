@@ -66,11 +66,11 @@ async function openWindow(shared: Shared) {
   return {
     page,
     /**
-     * A machine's removal reaches this window, before its views go: as its
-     * owner recorded it, naming the Studio its record said the route reached.
+     * A machine's removal reaches this window: as the Studio recorded it,
+     * naming the Studios whose last route went, as the shell decided.
      */
-    hearMachineRemoved: (route: EnvironmentRoute, environmentIds: string[]) =>
-      owned.forgetRemovedMachine({ route: formatRoute(route), environmentIds }, state.chatViews, state.environments),
+    hearMachineRemoved: (_route: EnvironmentRoute, environmentIds: string[]) =>
+      owned.forgetRemovedMachine({ environmentIds }),
     knowEnvironments: chats.knowEnvironments,
     drafts: drafts.composerDraftStore(),
     views,
@@ -331,13 +331,18 @@ test("a pairing an agent's tool or another client forgot clears its data, with n
   for (const kept of [BOX, UBUNTU]) assert.deepEqual(await heldOf(window, kept), all, kept)
 })
 
-test('a machine still reached over another route keeps its chats when one route is removed', async () => {
+test("a window's own list decides nothing: empty or behind, it clears exactly the Studios the removal names", async () => {
   const window = await openWindow(shared)
-  await keepAll(window, DESK)
-  state.environments = [
-    entry(OWN, { kind: 'local' }),
-    { environmentId: DESK, routes: [deskRoute, { kind: 'ssh', machine: 'desk-b' }] },
-  ]
+  for (const id of [BOX, DESK, UBUNTU]) await keepAll(window, id)
+  // A window just opened: no list yet, and no view of anything.
+  state.environments = []
+  state.chatViews = []
   window.hearMachineRemoved(deskRoute, [DESK])
-  assert.deepEqual(await heldOf(window, DESK), all)
+  await vi.waitFor(async () => assert.deepEqual(await heldOf(window, DESK), none))
+  for (const kept of [BOX, UBUNTU]) assert.deepEqual(await heldOf(window, kept), all, kept)
+  // A list behind the removal still names the box by the removed route alone;
+  // the shell found another route to it, so the removal names nothing.
+  state.environments = [entry(BOX, boxRoute)]
+  window.hearMachineRemoved(boxRoute, [])
+  assert.deepEqual(await heldOf(window, BOX), all)
 })

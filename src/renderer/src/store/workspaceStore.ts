@@ -154,7 +154,6 @@ import { watchWindowStudio, windowStudioState } from '../studio/windowStudioClie
 import { workspaceSyncApi, workspaceSyncReachable } from '../studio/workspaceSync'
 import { copy as appCopy } from '../../../shared/copy'
 import { forgetRemovedMachine } from '../studio/environmentOwnedData'
-import { currentEnvironments } from '../hooks/useEnvironments'
 
 export interface WorkspaceStore
   extends
@@ -1463,9 +1462,9 @@ function initWorkspaceSyncClient(): void {
       if (heldChats) closeWindowIfLeftEmpty(windowId)
     },
     applyChatViewsForgotten: (apply) => {
-      // A machine removed: this window lets go of what it keeps of its chats,
-      // named by its owner and by their views before they go (`environmentOwnedData.ts`).
-      forgetRemovedMachine(apply, useWorkspaceStore.getState().chatViews, currentEnvironments())
+      // A machine removed: this window lets go of what it keeps of the chats of
+      // the Studios whose last route went, as the shell named them (`environmentOwnedData.ts`).
+      forgetRemovedMachine(apply)
       applyImportedSyncEvent(() => useWorkspaceStore.getState().applyChatViewsForgottenEvent(apply))
     },
     // An open that took this detached window's last chat elsewhere closes it, as after a place.

@@ -18,6 +18,8 @@ import { createAgentStateService } from './agent-state-service'
 import { primeDefaultWslDistro } from './hosts/wsl-distro'
 import { createDesktopSsh, type DesktopSsh } from './environments/ssh/desktop-ssh'
 import { createDesktopEnvironments } from './environments/desktop-environments'
+import { createEnvironmentRemovals, type EnvironmentRemovals } from './environments/environment-removals'
+import { environmentRouteOfMeshConnection } from '../shared/environment-keys'
 import { registerEnvironmentsIpc } from './ipc/environments-ipc'
 import type { EnvironmentTicketResult } from '../shared/environments'
 import { isMachinePath } from '../shared/machine-paths'
@@ -624,10 +626,15 @@ export function createAppServices(
   // SSH machines (phase 8), a preview off by default: with it off, none of
   // this exists. Main holds their sessions, because their prompts are dialogs
   // and the pane's forward is a session proxy.
+  // A machine removed, whoever asked: decided against every route once the
+  // environment registry below exists (environment-removals.ts).
+  let environmentRemovals: EnvironmentRemovals | null = null
   const ssh: DesktopSsh | null = sessionSshPreview()
     ? createDesktopSsh({
         version: platform.identity.version(),
         server,
+        onMachineRemoved: (saved) =>
+          environmentRemovals?.removed({ kind: 'ssh', machine: saved.id }, saved.environmentId),
       })
     : null
 
@@ -1234,6 +1241,24 @@ export function createAppServices(
     log: (message) => {
       void writeDiagnosticLog({ level: 'info', title: 'Environments', message, source: 'workspace' })
     },
+  })
+  // A machine's route removed on purpose: which Studios' last route it was is
+  // decided here, where every route is known, and the server records it for
+  // every window (`chat_view.forget`).
+  environmentRemovals = createEnvironmentRemovals({
+    environments,
+    deliver: (removal) => server.rpc.call(SERVER_METHODS.forgetMachineChats, removal),
+    log: (message) => {
+      void writeDiagnosticLog({ level: 'warning', title: 'Environments', message, source: 'workspace' })
+    },
+  })
+  server.rpc.on(SERVER_EVENTS.meshConnectionRemoved, (payload) => {
+    const removed = payload as { connectionId?: unknown; environmentId?: unknown } | null
+    if (typeof removed?.connectionId !== 'string') return
+    environmentRemovals?.removed(
+      environmentRouteOfMeshConnection(removed.connectionId),
+      typeof removed.environmentId === 'string' ? removed.environmentId : null,
+    )
   })
   // The routes to one environment, for the server's agent tools, which take a
   // chat's address: the registry stays here, read where it is kept.

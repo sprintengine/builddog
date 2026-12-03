@@ -1,6 +1,3 @@
-import { formatEnvironmentRoute, type EnvironmentRoute } from '../../../../packages/studio-protocol/src/environment'
-import type { ChatView } from '../../../shared/chat-views'
-import type { EnvironmentEntry } from '../../../shared/environments'
 import { chatMemoryEnvironmentOf } from '../components/panels/agentChat/chatMemoryKeys'
 import { forgetConversationViews } from '../components/panels/agentChat/conversationViewState'
 import { composerDraftStore } from '../components/panels/agentChat/draftStore'
@@ -13,11 +10,11 @@ import { FORGOTTEN_ENVIRONMENTS_KEY, forgottenEnvironments, markEnvironmentsForg
 // machine is removed: an SSH machine forgotten, a container deleted, a desktop
 // unpaired, whoever asked for it (Settings, the account menu, an agent's tool,
 // another client on the protocol). The route's owner records the removal once
-// it went (`chat_view.forget`, naming the Studios the route reached as its
-// record said before), and every window runs the same removal as that event
-// reaches it (`forgetRemovedMachine`). A machine missing from the environment
-// list (a start before every machine has answered, a distribution turned off,
-// a store that could not be read) keeps everything.
+// it went, the shell names the Studios whose last route that was, and the
+// Studio records it (`chat_view.forget`); every window runs the same removal
+// as that event reaches it (`forgetRemovedMachine`). A machine missing from
+// the environment list (a start before every machine has answered, a
+// distribution turned off, a store that could not be read) keeps everything.
 //
 // Every store keyed by a chat's address goes, for that machine only, each on
 // its own so one that fails leaves the others to finish:
@@ -85,45 +82,17 @@ export function forgetEnvironmentOwnedData(
 }
 
 /**
- * The environments a route removed takes with it: those its owner named
- * before the removal, and those this window's views of its chats and the
- * environment list name it by, less any another route still reaches, whose
- * chats are still there.
- */
-export function environmentsRemovedWith(
-  route: string,
-  views: readonly Pick<ChatView, 'route' | 'environmentId'>[],
-  environments: readonly Pick<EnvironmentEntry, 'environmentId' | 'routes'>[],
-  named: Iterable<string> = [],
-): Set<string> {
-  const ids = new Set<string>(named)
-  for (const view of views) if (view.route === route && view.environmentId) ids.add(view.environmentId)
-  const reachedElsewhere = new Set<string>()
-  for (const entry of environments) {
-    if (!entry.environmentId) continue
-    const routes = entry.routes.map((each: EnvironmentRoute) => formatEnvironmentRoute(each))
-    if (routes.includes(route)) ids.add(entry.environmentId)
-    if (routes.some((each) => each !== route)) reachedElsewhere.add(entry.environmentId)
-  }
-  for (const id of reachedElsewhere) ids.delete(id)
-  return ids
-}
-
-/**
- * A machine removed (`chat_view.forgotten`), as the event reaches this window
- * and before its views go: let go of everything kept of the chats of the
- * environments it took (`environmentsRemovedWith`).
+ * A machine removed (`chat_view.forgotten`), as the event reaches this window:
+ * let go of everything kept of the chats of exactly the Studios it names,
+ * those whose last route went. The shell decided that against every route;
+ * this window's own list (empty in a window just opened, behind after two
+ * removals) decides nothing.
  */
 export function forgetRemovedMachine(
-  removed: { route: string; environmentIds?: readonly string[] },
-  views: readonly Pick<ChatView, 'route' | 'environmentId'>[],
-  environments: readonly Pick<EnvironmentEntry, 'environmentId' | 'routes'>[],
+  removed: { environmentIds?: readonly string[] },
   stores?: EnvironmentOwnedStores,
 ): void {
-  forgetEnvironmentOwnedData(
-    environmentsRemovedWith(removed.route, views, environments, removed.environmentIds ?? []),
-    stores,
-  )
+  forgetEnvironmentOwnedData(removed.environmentIds ?? [], stores)
 }
 
 /**
