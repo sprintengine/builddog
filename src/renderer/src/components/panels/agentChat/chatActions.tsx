@@ -123,14 +123,15 @@ function ThisChatRows({ model, close }: { model: ChatActionsModel; close: () => 
         <MenuItem
           icon={GLYPH.compact(ROW_GLYPH)}
           // Said quietly after the name, in words, not in a shortcut's type.
+          // A compaction is a turn of its own, so it waits for the running one.
           trailing={
-            model.contextPercent !== null ? (
+            model.running || model.contextPercent !== null ? (
               <span className="shrink-0 text-micro tabular-nums text-[color:var(--text-subtle)]">
-                {words.contextUsed(model.contextPercent)}
+                {model.running ? words.afterThisTurn : words.contextUsed(model.contextPercent!)}
               </span>
             ) : undefined
           }
-          disabled={model.compactDisabled}
+          disabled={model.compactDisabled || model.running}
           data-chat-action="compact"
           onClick={() => {
             close()
@@ -338,7 +339,8 @@ export function ChatActionsCard({
         ) : (
           <ul className="flex flex-col">
             {model.offered.map((id) => {
-              const waits = (id === 'fork' || id === 'rewind') && model.running
+              // Compact is a turn of its own; a fork or a rewind cuts at a point.
+              const waits = (id === 'compact' || id === 'fork' || id === 'rewind') && model.running
               const disabled = waits || (id === 'compact' && model.compactDisabled)
               return (
                 <li key={id}>
@@ -365,14 +367,14 @@ export function ChatActionsCard({
                         <span className="min-w-0 flex-1 truncate text-[color:var(--text-strong)]">
                           {words.name[id]}
                         </span>
-                        {id === 'compact' && model.contextPercent !== null ? (
+                        {id === 'compact' && model.contextPercent !== null && !waits ? (
                           <span className="shrink-0 text-meta tabular-nums text-[color:var(--text-subtle)]">
                             {words.contextUsed(model.contextPercent)}
                           </span>
                         ) : null}
                         {waits ? (
                           <span className="shrink-0 text-meta text-[color:var(--text-subtle)]">
-                            {words.stopTheTurnFirst}
+                            {words.afterThisTurn}
                           </span>
                         ) : null}
                       </span>

@@ -6,7 +6,7 @@ import { useTheme, useThemedStyles } from "../../theme/ThemeProvider";
 import { space, typography, type Theme } from "../../theme/tokens";
 import { copy } from "../../../../src/shared/copy";
 import { messageRowText, phoneMenuActions, type ChatActionId, type ChatActionMessage } from "./chatActionsLogic";
-import { ActionsGlyph, CompactGlyph, ForkChatGlyph, HandOffGlyph, RewindChatGlyph } from "./toolGlyphs";
+import { ActionsGlyph, ChevronLeftGlyph, CompactGlyph, ForkChatGlyph, HandOffGlyph, RewindChatGlyph } from "./toolGlyphs";
 
 // The phone's "This chat" in the composer's "+" sheet, as the desktop's "+"
 // menu has it (app-shell redesign, owner 2026-12-03): Compact and Hand off
@@ -77,7 +77,7 @@ export function ThisChatGroup({
 }) {
   const styles = useThemedStyles(createStyles);
   const { colors } = useTheme();
-  const waits = model.running ? words.stopTheTurnFirst : undefined;
+  const waits = model.running ? words.afterThisTurn : undefined;
   return (
     <View accessibilityLabel={words.thisChat} style={styles.group}>
       <Text accessibilityRole="header" style={styles.groupLabel}>
@@ -114,18 +114,28 @@ export function ChatActionsPageView({
   model,
   onPage,
   onDone,
+  onBack,
 }: {
   page: ChatActionsPage;
   model: PhoneThisChat;
   onPage: (page: ChatActionsPage) => void;
   onDone: () => void;
+  /** Back a page; iOS has no system back, and a tap outside closes the sheet. */
+  onBack: () => void;
 }) {
   const styles = useThemedStyles(createStyles);
   const { colors } = useTheme();
+  const backRow = (
+    <SheetOption
+      icon={<ChevronLeftGlyph color={colors.textMuted} />}
+      label={copy.phone.conversations.chatActions.back}
+      onPress={onBack}
+    />
+  );
   if (page === "actions")
     return (
       <View>
-        <Text style={styles.lead}>{words.actionsSub}</Text>
+        {backRow}
         {model.offered.map((id) => {
           const waits = (id === "fork" || id === "rewind") && model.running;
           return (
@@ -135,15 +145,22 @@ export function ChatActionsPageView({
               key={id}
               label={words.name[id]}
               onPress={() => act(id, model, onPage, onDone)}
-              sub={waits ? words.stopTheTurnFirst : words.description[id]}
+              sub={waits ? words.afterThisTurn : words.description[id]}
             />
           );
         })}
       </View>
     );
-  if (model.messages.length === 0) return <Text style={styles.lead}>{words.noMessagesYet}</Text>;
+  if (model.messages.length === 0)
+    return (
+      <View>
+        {backRow}
+        <Text style={styles.lead}>{words.noMessagesYet}</Text>
+      </View>
+    );
   return (
     <View>
+      {backRow}
       {model.messages.map((message) => (
         <SheetOption
           disabled={model.running}

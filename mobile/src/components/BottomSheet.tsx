@@ -16,6 +16,11 @@ interface BottomSheetProps {
   closeLabel?: string;
   /** iOS: the sheet has finished sliding away (see `useSheetHandoff`). */
   onDismiss?: () => void;
+  /**
+   * A sheet on a page past its first: the system back goes back a page, while
+   * a tap outside still closes the sheet. Absent, both close it.
+   */
+  onBack?: () => void;
   children: ReactNode;
 }
 
@@ -32,7 +37,7 @@ interface BottomSheetProps {
  * otherwise stayed up and covered half the sheet; a field inside the sheet
  * brings it back when tapped.
  */
-export function BottomSheet({ visible, onClose, title, closeLabel, onDismiss, children }: BottomSheetProps) {
+export function BottomSheet({ visible, onClose, title, closeLabel, onDismiss, onBack, children }: BottomSheetProps) {
   const styles = useThemedStyles(createStyles);
   const reducedMotion = useReducedMotion();
   const insets = useSafeAreaInsets();
@@ -44,7 +49,7 @@ export function BottomSheet({ visible, onClose, title, closeLabel, onDismiss, ch
     <Modal
       animationType={reducedMotion ? "none" : "slide"}
       onDismiss={onDismiss}
-      onRequestClose={onClose}
+      onRequestClose={onBack ?? onClose}
       transparent
       visible={visible}
     >

@@ -4737,6 +4737,9 @@ function ConversationChatBodyAt({
     [chatActionIdsKey, shapeEntries, projection.activeTurn, chatContextPercent, composerDisabled, restoreDraft],
   )
   const chatActionsSection = useMemo(() => chatActionsMenuSection(chatActionsModel), [chatActionsModel])
+  // A chat that loses its actions (the pairing drops to following) takes the
+  // card with it, and it does not come back by itself when they return.
+  if (actionsCardOpen && chatActionsModel === null) setActionsCardOpen(false)
   const closeActionsCard = useCallback((focusBack: boolean) => {
     setActionsCardOpen(false)
     if (focusBack) plusMenuRef.current?.focus()

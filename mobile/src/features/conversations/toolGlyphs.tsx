@@ -73,6 +73,10 @@ export function ForkChatGlyph({ color, size = iconSize.xs, label }: MarkProps) {
 export function RewindChatGlyph(props: MarkProps) {
   return <Stroke d="M2.8 8a5.2 5.2 0 1 0 1.6-3.8M2.8 2.6v2.9h2.9" {...props} />;
 }
+/** A chevron pointing back: a sheet's page goes back to the one before. */
+export function ChevronLeftGlyph(props: MarkProps) {
+  return <Stroke d="M10 3.5 5.5 8l4.5 4.5" {...props} />;
+}
 /** A bolt: every action for this chat. The desktop's `glyphs/actions`. */
 export function ActionsGlyph(props: MarkProps) {
   return <Stroke d="M8.9 2 3.4 9h4.1l-.6 5 5.7-7.1H8.4z" {...props} />;

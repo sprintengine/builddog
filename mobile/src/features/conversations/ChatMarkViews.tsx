@@ -184,8 +184,14 @@ export function ComposerOptionsSheet({
   const back = () => setPages((current) => current.slice(0, -1));
   if (page && thisChat)
     return (
-      <BottomSheet onClose={back} onDismiss={onDismiss} title={chatActionsPageTitle(page)} visible={visible}>
-        <ChatActionsPageView model={thisChat} onDone={onClose} onPage={toPage} page={page} />
+      <BottomSheet
+        onBack={back}
+        onClose={onClose}
+        onDismiss={onDismiss}
+        title={chatActionsPageTitle(page)}
+        visible={visible}
+      >
+        <ChatActionsPageView model={thisChat} onBack={back} onDone={onClose} onPage={toPage} page={page} />
       </BottomSheet>
     );
   const title = rows.some((row) => row.kind !== "attach") || thisChat ? "Options" : "Attach";

@@ -259,12 +259,16 @@ test('Rewind to… asks first, then rewinds the conversation to before the messa
   )
 })
 
-test('while a turn runs, Fork from… and Rewind to… wait for it', async () => {
+test('while a turn runs, Compact, Fork from… and Rewind to… wait for it', async () => {
   const view = await mount('Claude Code', { running: true })
   await view.click(view.plus())
   const fork = view.doc.querySelector<HTMLButtonElement>('[data-chat-action="fork"]')!
   expect(fork.disabled).toBe(true)
   expect(fork.textContent).toContain('After this turn')
+  // A compaction is a turn of its own: it waits too, rather than being refused as busy.
+  const compact = view.doc.querySelector<HTMLButtonElement>('[data-chat-action="compact"]')!
+  expect(compact.disabled).toBe(true)
+  expect(compact.textContent).toContain('After this turn')
 })
 
 test('All actions for this chat… opens the card', async () => {
