@@ -103,7 +103,6 @@ function toWorkerError(error: unknown): WorkerError {
   return { message: String(error) }
 }
 
-
 /**
  * `own`, held to every other invoker the worker serves now: only what all of
  * them hold, the person's own reach only if every one is the person, and the

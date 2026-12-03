@@ -548,7 +548,10 @@ function sessionNotFound(): ConversationSessionActionResult {
  * preset (none passes the CLI no setting, as `none` does), or with tools it
  * may use unasked, which it runs as `bypass` would. Null when it does not.
  */
-function beyondLimit(session: RuntimeSession, limit: ConversationPermissionPreset): ConversationSessionActionResult | null {
+function beyondLimit(
+  session: RuntimeSession,
+  limit: ConversationPermissionPreset,
+): ConversationSessionActionResult | null {
   const running: ConversationPermissionPreset = session.allowedTools?.length
     ? 'bypass'
     : (session.permissionPreset ?? 'none')

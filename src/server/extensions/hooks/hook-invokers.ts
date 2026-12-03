@@ -47,7 +47,6 @@ export function invokerOfGrant(grant: StudioGrant): ExtensionInvoker {
   }
 }
 
-
 export function createHookInvokers(deps: {
   resolveAgentPermissionPreset: AgentPermissionResolver
   /** Who started an agent here, as its record keeps it. */
@@ -74,7 +73,10 @@ export function createHookInvokers(deps: {
     ofClient,
     ofAgent(agent) {
       const invoker = ofStarter(agent?.startedBy)
-      const ceiling = tighterCeiling(invoker.permissionCeiling, parseCliPermissionPreset(agent?.cliPermissionPreset) ?? null)
+      const ceiling = tighterCeiling(
+        invoker.permissionCeiling,
+        parseCliPermissionPreset(agent?.cliPermissionPreset) ?? null,
+      )
       return ceiling === invoker.permissionCeiling ? invoker : { ...invoker, permissionCeiling: ceiling }
     },
     ofGatewayCaller(context) {

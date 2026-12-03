@@ -604,6 +604,135 @@ test('a remote send reaches a chat in bypass, as a send from this machine does',
   }
 })
 
+test("a command held to its caller's limit is refused by a chat that runs looser, and nothing of it runs", async () => {
+  const f = await fixture({ preset: 'bypass' })
+  try {
+    const started = await f.start()
+    assert.ok(started.ok)
+    const sends = vi.spyOn(f.runtime, 'sendTurn')
+    const refused = await f.host.command(f.key, 'agent', 'send-1', { kind: 'send', message: 'go' }, undefined, {
+      limit: 'auto',
+    })
+    assert.equal(refused.ok, false)
+    assert.equal(refused.code, 'ceiling_exceeded')
+    assert.match(refused.message ?? '', /"bypass".*"auto"/u)
+    assert.equal(sends.mock.calls.length, 0, 'refused before the runtime was asked')
+    // A queued message is refused too, rather than held to go later.
+    const held = await f.host.command(
+      f.key,
+      'agent',
+      'send-2',
+      { kind: 'send', message: 'later', queue: true },
+      undefined,
+      { limit: 'auto' },
+    )
+    assert.equal(held.code, 'ceiling_exceeded')
+    // Holding the chat back is never refused for its preset (this one has no
+    // turn to stop, which is said in its own words).
+    const interrupted = await f.host.command(f.key, 'agent', 'stop-1', { kind: 'interrupt' }, undefined, {
+      limit: 'auto',
+    })
+    assert.notEqual(interrupted.code, 'ceiling_exceeded')
+    assert.match(interrupted.message ?? '', /no active turn/u)
+    // At the caller's level, it goes.
+    const lowered = await f.host.command(f.key, 'phone', 'lower', { kind: 'setPermissionPreset', preset: 'auto' })
+    assert.equal(lowered.ok, true, lowered.message ?? '')
+    const sent = await f.host.command(f.key, 'agent', 'send-3', { kind: 'send', message: 'go' }, undefined, {
+      limit: 'auto',
+    })
+    assert.equal(sent.ok, true, sent.message ?? '')
+  } finally {
+    await f.cleanup()
+  }
+})
+
+test("a chat at rest that would resume looser than a caller's limit is not resumed to be refused", async () => {
+  const f = await fixture({ preset: 'bypass' })
+  try {
+    const started = await f.start()
+    assert.ok(started.ok)
+    await f.runtime.stopSession({ sessionId: started.session.sessionId })
+    const starts = vi.spyOn(f.runtime, 'startSession')
+    const refused = await f.host.command(f.key, 'agent', 'send-1', { kind: 'send', message: 'go' }, undefined, {
+      limit: 'manual',
+    })
+    assert.equal(refused.code, 'ceiling_exceeded')
+    assert.equal(starts.mock.calls.length, 0)
+  } finally {
+    await f.cleanup()
+  }
+})
+
+test("a chat allowed tools unasked counts as bypass for a caller's limit", async () => {
+  const f = await fixture({ preset: 'manual' })
+  try {
+    const mock = createMockConversationProvider()
+    const started = await f.runtime.startSession({
+      ...f.key,
+      providerId: mock.id,
+      modelId: mock.listModels()[0],
+      permissionPreset: 'manual',
+      allowedTools: ['Bash'],
+    })
+    assert.ok(started.ok, started.ok ? '' : started.message)
+    const refused = await f.host.command(f.key, 'agent', 'send-1', { kind: 'send', message: 'go' }, undefined, {
+      limit: 'auto',
+    })
+    assert.equal(refused.code, 'ceiling_exceeded')
+  } finally {
+    await f.cleanup()
+  }
+})
+
+test("a preset raised after the caller's limit was first checked is refused as the command runs", async () => {
+  // The raise is on its way to the agent when the host looks (the session
+  // still reads `auto`), and lands before the send runs: the runtime checks
+  // again once it has, and refuses the send rather than run it on `bypass`.
+  let release!: () => void
+  const held = new Promise<void>((resolve) => (release = resolve))
+  const adapter = {
+    ...createMockConversationProvider(),
+    setPermissionPreset: async () => {
+      await held
+      return { ok: true as const }
+    },
+  }
+  const f = await fixture({ preset: 'auto', adapter })
+  try {
+    const started = await f.start()
+    assert.ok(started.ok)
+    const raised = f.runtime.setPermission({
+      sessionId: started.session.sessionId,
+      commandId: 'raise',
+      permissionPreset: 'bypass',
+    })
+    const sending = f.host.command(f.key, 'agent', 'send-1', { kind: 'send', message: 'go' }, undefined, {
+      limit: 'auto',
+    })
+    release()
+    assert.equal((await raised).ok, true)
+    const refused = await sending
+    assert.equal(refused.ok, false)
+    assert.equal(refused.code, 'ceiling_exceeded')
+    const transcript = await f.runtime.readTranscript(f.key)
+    assert.ok(transcript.ok)
+    assert.equal(
+      transcript.events.some((entry) => entry.type === 'user_message'),
+      false,
+      'the message never reached the chat',
+    )
+    // Refused, nothing recorded: the same command runs once the chat is lowered.
+    const lowered = await f.host.command(f.key, 'phone', 'lower', { kind: 'setPermissionPreset', preset: 'auto' })
+    assert.equal(lowered.ok, true, lowered.message ?? '')
+    const again = await f.host.command(f.key, 'agent', 'send-1', { kind: 'send', message: 'go' }, undefined, {
+      limit: 'auto',
+    })
+    assert.equal(again.ok, true, again.message ?? '')
+  } finally {
+    await f.cleanup()
+  }
+})
+
 test('the list names the live preset of each conversation, and a remote switch moves it both ways', async () => {
   const f = await fixture({ preset: 'bypass' })
   try {

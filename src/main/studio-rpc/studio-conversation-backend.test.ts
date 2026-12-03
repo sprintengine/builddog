@@ -32,6 +32,28 @@ function backend(sessions: ConversationSessionSummary[]) {
   })
 }
 
+test("a command's limit reaches the conversation host, which holds the command to it as it runs", async () => {
+  const asked: unknown[] = []
+  const carried = createStudioConversationBackend({
+    host: {
+      command: async (...args: unknown[]) => {
+        asked.push(args)
+        return { ok: true }
+      },
+    } as never,
+    launch: async () => ({ ok: false, code: 'unused', message: 'unused' }),
+    listSessions: () => ({ ok: true, sessions: [] }),
+    stopSession: async () => ({ ok: true, session: session() }),
+    getWorkspaceAgents: () => [],
+  })
+  await carried.command(key, 'client-1', 'client:client-1:c1', { kind: 'send', message: 'go' }, 'print', 'auto')
+  await carried.command(key, 'owner', 'owner:c2', { kind: 'send', message: 'go' }, 'print')
+  assert.deepEqual(asked, [
+    [key, 'client-1', 'client:client-1:c1', { kind: 'send', message: 'go' }, 'print', { limit: 'auto' }],
+    [key, 'owner', 'owner:c2', { kind: 'send', message: 'go' }, 'print', undefined],
+  ])
+})
+
 test('replies are redacted as the tailnet lane redacts them', () => {
   assert.deepEqual(backend([]).redact({ headers: { authorization: 'Bearer x' }, usage: { inputTokens: 4 } }), {
     headers: { authorization: '[redacted]' },
