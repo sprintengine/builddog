@@ -376,16 +376,30 @@ function baseRef() {
   return process.env.GITHUB_BASE_REF ? `origin/${process.env.GITHUB_BASE_REF}` : 'origin/main'
 }
 
-function mainBaselineOrNull() {
+function git(args) {
   try {
-    const text = execFileSync('git', ['show', `${baseRef()}:${BASELINE}`], {
-      cwd: repoRoot,
-      stdio: ['ignore', 'pipe', 'ignore'],
-    })
-    return JSON.parse(text.toString())
+    const out = execFileSync('git', args, { cwd: repoRoot, stdio: ['ignore', 'pipe', 'ignore'] })
+    return { ok: true, out: out.toString() }
   } catch {
-    return null
+    return { ok: false, out: '' }
   }
+}
+
+/**
+ * The base branch's baseline. A base that has none yet is null: nothing to
+ * compare. A base that was named (`GITHUB_BASE_REF` in CI, or
+ * `COPY_BASELINE_BASE`) but is not fetched is an error, so the comparison
+ * cannot quietly switch itself off; locally, with neither set, a missing
+ * `origin/main` is skipped.
+ */
+export function baseBaseline(ref, required, run = git) {
+  if (!run(['rev-parse', '--verify', '--quiet', `${ref}^{commit}`]).ok)
+    return required
+      ? { error: `${ref} is not fetched, so the baseline cannot be compared with it. Fetch the base branch first.` }
+      : { baseline: null }
+  const shown = run(['show', `${ref}:${BASELINE}`])
+  if (!shown.ok) return { baseline: null }
+  return { baseline: JSON.parse(shown.out) }
 }
 
 function catalogCopy() {
@@ -446,7 +460,13 @@ function main() {
     } catch {
       baseline = {}
     }
-    const problems = compareBaseline(counts, baseline, mainBaselineOrNull())
+    const base = baseBaseline(baseRef(), Boolean(process.env.GITHUB_BASE_REF || process.env.COPY_BASELINE_BASE))
+    if (base.error) {
+      console.error(`report-copy: ${base.error}`)
+      process.exitCode = 1
+      return
+    }
+    const problems = compareBaseline(counts, baseline, base.baseline)
     if (problems.length === 0) {
       console.log(`report-copy: no new inline words (${inline.length} left to move into ${CATALOG}).`)
       return

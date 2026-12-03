@@ -5,7 +5,7 @@
 
 import assert from 'node:assert/strict'
 
-import { compareBaseline, isExcludedFile, scanSource, toPosix } from '../report-copy.mjs'
+import { baseBaseline, compareBaseline, isExcludedFile, scanSource, toPosix } from '../report-copy.mjs'
 
 let failures = 0
 function probe(name, fn) {
@@ -109,6 +109,16 @@ probe('against origin/main the baseline only goes down, and a rename carries its
     'added',
   )
   assert.deepEqual(compareBaseline({ 'a2.ts': 2, 'b.ts': 1 }, { 'a2.ts': 2, 'b.ts': 1 }, main), [], 'a rename')
+})
+
+probe('a base branch named in CI but not fetched fails, rather than switching the comparison off', () => {
+  const missing = () => ({ ok: false, out: '' })
+  assert.match(baseBaseline('origin/feat/x', true, missing).error ?? '', /origin\/feat\/x is not fetched/)
+  assert.deepEqual(baseBaseline('origin/main', false, missing), { baseline: null }, 'locally it is skipped')
+  const noFileYet = (args) => (args[0] === 'rev-parse' ? { ok: true, out: '' } : { ok: false, out: '' })
+  assert.deepEqual(baseBaseline('origin/feat/x', true, noFileYet), { baseline: null }, 'a base with no baseline yet')
+  const present = (args) => (args[0] === 'rev-parse' ? { ok: true, out: '' } : { ok: true, out: '{"a.ts": 2}' })
+  assert.deepEqual(baseBaseline('origin/feat/x', true, present), { baseline: { 'a.ts': 2 } })
 })
 
 if (failures > 0) {
