@@ -1,3 +1,4 @@
+import { copy } from '../../shared/copy'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
@@ -105,7 +106,7 @@ function mainEntryLaunchView(
       status: 'killed',
       hasMainEntry,
       expectedToLoad: false,
-      message: `BuildDog switched it off: its kill list removed this version. ${standing.killed.reason}`,
+      message: copy.settings.extensionsModel.blockedThisVersion(standing.killed.reason, ''),
     }
   }
   if (standing.signature === 'invalid') {

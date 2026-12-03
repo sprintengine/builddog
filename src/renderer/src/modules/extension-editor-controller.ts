@@ -1,3 +1,5 @@
+import { copy } from '../../../shared/copy'
+
 // One custom editor open on one file in this window: its document session,
 // the frames that come and go in front of it, and what has to happen before
 // the person leaves it.
@@ -79,9 +81,12 @@ export type ExtensionEditorController = {
   dispose(): void
 }
 
-const NO_FRAME: EditorRead = { ok: false, code: 'unavailable', message: 'The editor is not drawn yet.' }
-export const LEAVE_FLUSH_FAILED =
-  'The editor did not hand over its latest changes in time, so it stays open. Try again in a moment.'
+const NO_FRAME: EditorRead = {
+  ok: false,
+  code: 'unavailable',
+  message: copy.modules.extensionEditorController.notDrawn,
+}
+export const LEAVE_FLUSH_FAILED = copy.modules.extensionEditorController.changesNotSent
 
 export function createExtensionEditorController(options: ExtensionEditorControllerOptions): ExtensionEditorController {
   let port: ExtensionEditorPort | null = null
@@ -129,7 +134,8 @@ export function createExtensionEditorController(options: ExtensionEditorControll
     model: options.model,
     read,
     write: async (content, expected, create) => {
-      if (!port) return { ok: false, code: 'unavailable', message: 'The editor is not drawn, so nothing was saved.' }
+      if (!port)
+        return { ok: false, code: 'unavailable', message: copy.modules.extensionEditorController.notDrawnNothingSaved }
       // A save of text is the person's, as in Studio's text editor: it meets
       // the extensions' `editor.save.before` hooks, which may refuse it or
       // change what is written (`text` in the answer, which the session takes).

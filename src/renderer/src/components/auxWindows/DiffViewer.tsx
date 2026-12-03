@@ -1982,7 +1982,7 @@ export function DiffViewer({
             <span className="app-no-drag flex shrink-0 items-center gap-2 px-1 text-meta">
               <span
                 className="whitespace-nowrap tabular-nums text-[color:var(--text-muted)]"
-                aria-label={`${viewedCount} of ${items.length} viewed`}
+                aria-label={appCopy.auxWindows.diffViewer.viewedOf(viewedCount, items.length)}
               >
                 {viewedCount}/{items.length}
               </span>

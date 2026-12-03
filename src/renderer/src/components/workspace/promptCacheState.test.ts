@@ -132,8 +132,8 @@ test('the blue mark and its tray line say the chat compacts by itself, and when 
   assert.equal(state?.kind, 'expiring')
   if (state?.kind !== 'expiring') return
   assert.deepEqual(promptCacheAutoCompactCopy(state), {
-    label: 'Compacts by itself before the cache goes cold',
+    label: 'Auto-compacts before prompt cache expires',
     detail: 'Cache expires in 8m. Auto compact is on for this chat.',
   })
-  assert.equal(promptCacheAutoCompactNoticeLine(state), 'Compacts by itself before the cache goes cold · expires in 8m')
+  assert.equal(promptCacheAutoCompactNoticeLine(state), 'Auto-compacts before prompt cache expires · expires in 8m')
 })

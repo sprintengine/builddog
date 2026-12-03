@@ -180,7 +180,7 @@ test('closing the aside calls the question off in the provider, and it answers a
     await until(() => f.answering.length === 1)
     assert.deepEqual(await f.runtime.cancelSideQuestion({ sessionId: f.sessionId, requestId: 'side-1' }), { ok: true })
     assert.equal(f.answering[0]!.input.signal.aborted, true)
-    assert.deepEqual(await asking, { ok: false, cancelled: true, message: 'The side question was called off.' })
+    assert.deepEqual(await asking, { ok: false, cancelled: true, message: 'Side question canceled.' })
     // Settled, there is nothing left to call off.
     assert.equal((await f.runtime.cancelSideQuestion({ sessionId: f.sessionId, requestId: 'side-1' })).ok, false)
   } finally {

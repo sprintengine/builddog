@@ -71,7 +71,7 @@ test('a cold cache offers Handoff first, with Compact in its menu saying what it
 
 test('Handoff says what it does on hover, with the real count', () => {
   expect(handoffTooltip(221_000)).toBe(
-    'Start a fresh agent session instead of re-reading ~221k tokens uncached. BuildDog saves this chat’s messages (no tool calls) to a file and points the new session at it with your next message. Your history here stays; a divider marks the handoff.',
+    'Start a fresh session instead of re-sending ~221k tokens uncached. BuildDog saves a summary of your messages (excluding tool calls) for the new session, while keeping your history above a divider.',
   )
 })
 
@@ -99,7 +99,7 @@ test('a chat that compacts by itself is told so while its cache is about to go, 
   render(expiring, true, true)
   const row = host.querySelector<HTMLElement>('[data-tray-tone]')
   expect(row?.dataset.trayTone).toBe('neutral')
-  expect(host.textContent).toContain('Compacts by itself before the cache goes cold · expires in')
+  expect(host.textContent).toContain('Auto-compacts before prompt cache expires · expires in')
   expect(host.textContent).not.toContain('tokens cached')
   expect(labelled('Compact')).toBeUndefined()
   expect(host.querySelector('.text-\\[color\\:var\\(--tone-info\\)\\]')).not.toBeNull()

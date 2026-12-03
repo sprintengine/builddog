@@ -181,6 +181,6 @@ test('a connection that may not read the list says so, rather than that nothing 
     { offered: true, loaded: true, processes: [], tabs: [], unavailable: 'not-allowed' },
     { stopped: [], closed: [] },
   )
-  expect(el.textContent).toContain('cannot read this machine’s programs')
+  expect(el.textContent).toContain("Process controls aren't available here")
   expect(el.textContent).not.toContain('Nothing agents started is running')
 })

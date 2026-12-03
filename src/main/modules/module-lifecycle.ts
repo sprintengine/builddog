@@ -1,3 +1,4 @@
+import { copy } from '../../shared/copy'
 import { lstat, realpath, rm } from 'node:fs/promises'
 import type { StudioExtensionApproval, StudioExtensionDevFolder } from '../../../packages/studio-protocol/src/public'
 import { basename, dirname } from 'node:path'
@@ -747,7 +748,7 @@ export function createModuleLifecycle(deps: ModuleLifecycleDeps): ModuleLifecycl
           if (standing.killed)
             return {
               ok: false,
-              message: `BuildDog’s kill list removed this version of "${moduleId}": ${standing.killed.reason}`,
+              message: copy.settings.extensionsModel.blockedVersionOf(moduleId, standing.killed.reason),
             }
           if (standing.signature === 'invalid')
             return {

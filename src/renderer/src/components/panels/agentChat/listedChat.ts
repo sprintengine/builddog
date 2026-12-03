@@ -606,7 +606,7 @@ export function useListedChat({ workspaceId, agentId: remoteAgentId, chat, subag
               parentName: subagent.parentName,
               onGoToParent: subagent.onGoToParent,
               ...(access !== null && access !== 'operate'
-                ? { blocked: `This pairing lets you read this chat on ${machineName} but not send to it.` }
+                ? { blocked: appCopy.panels.agentChat.listedChat.pairingReadOnlySubagent(machineName) }
                 : {}),
             },
           }

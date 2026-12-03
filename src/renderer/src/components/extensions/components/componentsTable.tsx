@@ -13,12 +13,12 @@ import {
   type MouseEvent,
 } from 'react'
 
+import { copy } from '../../../../../shared/copy'
 import {
   TABLE_BREAKPOINTS,
   type RelativeTimeFormat,
 } from '../../../../../../packages/extension-sdk/src/components/catalog'
 import type { ComponentNode } from '../../../../../../packages/extension-sdk/src/components/tree'
-import { copy } from '../../../../../shared/copy'
 import { CheckIcon } from '../../AppIcons'
 import { GhostButton } from '../../ui/Buttons'
 import { Spinner } from '../../ui/Spinner'
@@ -343,7 +343,7 @@ export function TableView({ node }: { node: ComponentNode; path: string }): JSX.
       ) : null}
       {loading && rows.length === 0 ? (
         <div className="flex items-center gap-2 px-2 py-2 text-meta text-[color:var(--text-muted)]">
-          <Spinner label="Loading" />
+          <Spinner label={copy.extensions.components.componentsTable.loading} />
         </div>
       ) : null}
     </div>

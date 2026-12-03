@@ -264,7 +264,9 @@ export function DiscoverRepoList({
         action={
           // Without a token the line above already says how the list is sorted.
           tokenOnlyGap ? undefined : (
-            <span className="text-meta text-[color:var(--text-subtle)]">Plugin repos first, then stars</span>
+            <span className="text-meta text-[color:var(--text-subtle)]">
+              {copy.workspace.globalSurface.extensions.skills.skillsDiscover.pluginReposFirst}
+            </span>
           )
         }
       >

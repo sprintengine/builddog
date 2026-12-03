@@ -2295,7 +2295,7 @@ export class ConversationRuntime {
     const abort = new AbortController()
     this.sideQuestions.set(key, abort)
     session.sideQuestionsOpen = (session.sideQuestionsOpen ?? 0) + 1
-    const cancelled = { ok: false, cancelled: true, message: 'The side question was called off.' } as const
+    const cancelled = { ok: false, cancelled: true, message: 'Side question canceled.' } as const
     try {
       const result = await adapter.askSideQuestion(session.sessionId, {
         question: input.question,
@@ -2357,7 +2357,7 @@ export class ConversationRuntime {
     if (!session) return { ok: false, reason: 'failed', message: 'Conversation session not found.' }
     const adapter = this.getAdapterForProviderId(session.providerId)
     if (!adapter?.readContextBreakdown || session.capabilities?.contextBreakdown !== true)
-      return { ok: false, reason: 'unsupported', message: 'This chat’s agent does not say what fills its window.' }
+      return { ok: false, reason: 'unsupported', message: "This chat's agent does not report context usage." }
     try {
       return await adapter.readContextBreakdown(session.sessionId)
     } catch (error) {
