@@ -4,6 +4,7 @@ import { basename, dirname } from 'path'
 import { comparablePath } from '../../shared/host-paths'
 import { pathInside } from '../agent-worktree-keep-checks'
 import type { GitWorktreeEntry } from '../git'
+import { agentWorktreeLockName } from '../agent-worktree-lock'
 import { pathExists } from '../git-utils'
 import { parseGitWorktreePorcelain, runGitWorktreeListPorcelain } from '../git-worktree-list'
 import { removeWorktreeLeftovers } from '../worktree-leftovers'
@@ -16,6 +17,7 @@ import { type PoolContext, type PoolRuntime, tail, messageOf } from './pool-cont
 import { forgetRegistration } from './pool-slot-steps'
 import { returnSlot } from './pool-return'
 import { evictSlot } from './pool-eviction'
+import { freeWithoutRecord } from './pool-idle'
 
 /** Crash recovery (worktree-pool-service.ts): finishing or holding what a previous run left mid-step. */
 
@@ -122,9 +124,15 @@ export async function recoverPool(ctx: PoolContext, pool: PoolRuntime): Promise<
   for (const path of goneFromDisk) await forgetRegistration(ctx, pool, path)
 
   // Slot-named worktrees (`<project>-NN`, or `pool-NN` from before slots were
-  // named after their project) in our container with no record: the record was lost.
-  // A leased-looking one is adopted as leased (the next sweep decides), and
-  // anything else as held. None is ever reset on this evidence alone.
+  // named after their project) in our container with no record: the record was
+  // lost (a crash, or an older data folder set aside). A leased-looking one is
+  // adopted as leased, to the agent its lock names if any: the next sweep
+  // returns it unless that agent, or a chat on record, still works in it. One nobody has locked, on a
+  // detached HEAD or on a branch whose work is on a remote or the default
+  // branch, is returned to the pool: the return holds it instead if anything
+  // in it is someone's work (`slotWork`), keeps a commit only its HEAD has on
+  // a branch, and leaves the reset to the next lease, which checks it all
+  // again. Anything else is held. None is ever reset on this evidence alone.
   const known = new Set(survivors.map((slot) => comparablePath(slot.path)))
   const released = new Set(record.releasedPaths.map(comparablePath))
   for (const [key, entry] of registered) {
@@ -140,10 +148,24 @@ export async function recoverPool(ctx: PoolContext, pool: PoolRuntime): Promise<
     // a worktree a chat of that profile is working in.
     if (entry.agentLock === 'other-profile') continue
     const leased = entry.branch !== null && entry.locked && !(entry.lockedReason ?? '').startsWith('held: ')
-    survivors.push({
+    // Locked only by the pool's own hold, or not at all: an agent's lock or a
+    // person's says someone took it to work in, whatever HEAD it is on.
+    const free =
+      !leased &&
+      (await freeWithoutRecord(ctx, pool, entry.path, {
+        lock: entry.locked ? (entry.lockedReason ?? '') : null,
+        branch: entry.branch,
+        oid: entry.head,
+      }))
+    // Whom its lock names: an agent that leased it through MCP is named by its
+    // id, which keeps the slot while that agent is on record
+    // (`agentStillHeld`); a chat's own worktree is named by its branch.
+    const lockName = leased ? agentWorktreeLockName(entry.lockedReason) : null
+    const agentId = lockName !== null && lockName !== entry.branch ? lockName : null
+    const adopted: SlotRecord = {
       id: name,
       path: entry.path,
-      state: leased ? 'leased' : 'held',
+      state: leased ? 'leased' : free ? 'returning' : 'held',
       baseRef: null,
       baseSha: null,
       error: null,
@@ -151,22 +173,27 @@ export async function recoverPool(ctx: PoolContext, pool: PoolRuntime): Promise<
         ? {
             leaseId: randomUUID(),
             branch: entry.branch!,
-            owner: entry.branch!,
-            agentId: null,
+            owner: lockName ?? entry.branch!,
+            agentId,
             workspaceId: null,
             leasedAt: ctx.now(),
-            claimed: false,
+            // Leased before this run, not a new chat's that may not be
+            // recorded yet (`UNCLAIMED_LEASE_MS`): with nobody on record in
+            // it, the next sweep returns it as any unused lease, and a full
+            // pool gives it back once it is clean and pushed (`judgeIdle`).
+            claimed: true,
           }
         : null,
-      held: leased
-        ? null
-        : {
-            reason: 'recovery',
-            detail: 'found in the pool container without a record',
-            changedPaths: null,
-            branch: entry.branch,
-            since: ctx.now(),
-          },
+      held:
+        leased || free
+          ? null
+          : {
+              reason: 'recovery',
+              detail: 'found in the pool container without a record',
+              changedPaths: null,
+              branch: entry.branch,
+              since: ctx.now(),
+            },
       lastUsedAt: null,
       createdAt: ctx.now(),
       op: null,
@@ -175,8 +202,10 @@ export async function recoverPool(ctx: PoolContext, pool: PoolRuntime): Promise<
       size: null,
       kept: null,
       parked: null,
-    })
-    ctx.log(`${entry.path}: adopted into the pool (${leased ? 'leased' : 'held'})`)
+    }
+    survivors.push(adopted)
+    if (free) toReturn.push(adopted)
+    ctx.log(`${entry.path}: adopted into the pool (${leased ? 'leased' : free ? 'returning' : 'held'})`)
   }
   await ctx.withPool(pool, async () => {
     record.slots = survivors

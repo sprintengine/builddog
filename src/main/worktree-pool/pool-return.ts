@@ -16,7 +16,7 @@ import { type PoolContext, type PoolRuntime, holdIdle, tail, messageOf } from '.
 import type { WorktreePoolSweepEntry, WorktreePoolReturnInput } from './worktree-pool-service'
 import { lockReasonOf, isOurLock, hold, holdAfterFailure, forgetSlotsGoneFromDisk, slotWork } from './pool-slot-steps'
 import { evictOverLimit, measureSlot, enforceDiskLimit } from './pool-eviction'
-import { giveBack, judgeIdle, readIdleFacts, type IdleFacts } from './pool-idle'
+import { freeWithoutRecord, giveBack, judgeIdle, readIdleFacts, type IdleFacts } from './pool-idle'
 
 /** Returning a slot (worktree-pool-service.ts): one lease at a time, or every leased slot nothing uses any more. */
 
@@ -105,6 +105,19 @@ export async function recheckHeld(
   if (!gitDir || (await operationInProgress(gitDir))) return 'held'
   const status = await readSlotStatus(ctx.git, slot.path)
   if (!status.ok) return 'held'
+  // Held by recovery, with no record of whose it was: it goes back only as
+  // recovery would have let it (`freeWithoutRecord`), not because it reads
+  // clean. A branch with work no remote has stays held for a person.
+  if (
+    slot.held?.reason === 'recovery' &&
+    !(await freeWithoutRecord(ctx, pool, slot.path, {
+      lock,
+      branch: status.status.branch,
+      oid: status.status.oid,
+    }))
+  ) {
+    return 'held'
+  }
   if ((await slotWork(ctx, pool, slot.path, status.status)).changes > 0) return 'held'
   const outcome = await returnSlot(ctx, pool, slot)
   if (outcome === 'returned') ctx.log(`${slot.path}: was held, and nothing holds it now`)
@@ -187,9 +200,9 @@ async function returnHolding(
     // The MCP config every agent launch writes into its worktree is the
     // app's, not the agent's work, and is removed below; nothing else counts
     // as clean.
-    // So is build output left in a folder the default branch does not have
-    // (`slotWork`), which is removed below too.
-    const work = await slotWork(ctx, pool, slot.path, status.status)
+    // So is build output the default branch has no place for (`slotWork`),
+    // which is removed below too.
+    const work = await slotWork(ctx, pool, slot.path, status.status, { keeping: park !== null })
     const agentChanges = work.changes
     if (agentChanges > 0) {
       return await holdUnlessParking('dirty', null, {
@@ -237,7 +250,7 @@ async function returnHolding(
     if (cleared.length > 0) ctx.log(`${slot.path}: removed the last agent's ${cleared.join(', ')}`)
     const swept = await removeBuildLeftovers(slot.path, work.leftovers)
     if (swept.length > 0)
-      ctx.log(`${slot.path}: removed build output left outside the default branch: ${swept.join(', ')}`)
+      ctx.log(`${slot.path}: removed build output the default branch has no place for: ${swept.join(', ')}`)
     await ctx.git(pool.record.repoRoot, ['worktree', 'unlock', slot.path])
     await ctx.withPool(pool, async () => {
       slot.state = 'idle'
