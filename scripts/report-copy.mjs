@@ -319,7 +319,7 @@ export function scanSource(path, source) {
           for (const hit of literals(argument, source)) add('shown', hit)
         }
       }
-    } else if (node.type === 'NewExpression' && /Error$/.test(calleeName(node.callee) ?? '')) {
+    } else if (node.type === 'NewExpression' && (calleeName(node.callee) ?? '').endsWith('Error')) {
       for (const argument of node.arguments) for (const hit of literals(argument, source)) add('error', hit)
     }
     if (node.type === 'JSXAttribute' && node.name?.type === 'JSXIdentifier' && isCopyKey(node.name.name)) {
