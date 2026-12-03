@@ -2351,7 +2351,7 @@ test("an @ in a chat over there searches the chat's folder there, and the send n
   }
 })
 
-test('the "+" schedules a message on a machine that keeps them: it goes there, and the tray draws what it keeps', async () => {
+test('the "+" schedules a message on a machine that keeps them: it goes there, and the Scheduled pill draws what it keeps', async () => {
   const chat = await mountRemote({ access: 'operate', scheduledSends: true })
   try {
     const plus = chat.host.querySelector<HTMLButtonElement>('[data-composer-options]')
@@ -2378,6 +2378,10 @@ test('the "+" schedules a message on a machine that keeps them: it goes there, a
         messages: [{ id: 'sm-1', text: 'Start the migration.', sendAt: asked.sendAt, createdAt: Date.now() }],
       }),
     )
+    // The Scheduled pill reads what that machine keeps, as a chat here does.
+    const pill = () => chat.host.querySelector<HTMLButtonElement>('[data-chat-pill="scheduled"]')
+    expect(pill()?.getAttribute('aria-label')).toBe('1 scheduled message')
+    await chat.act(async () => pill()!.click())
     const tray = () => chat.host.querySelector<HTMLElement>('[role="group"][aria-label="Scheduled message"]')
     expect(tray()?.textContent).toContain('Sends ')
     expect(tray()?.textContent).toContain('Start the migration.')
@@ -2395,6 +2399,7 @@ test('the "+" schedules a message on a machine that keeps them: it goes there, a
     expect(chat.host.querySelector('[data-send-time-tag="true"]'), 'still set for its time').not.toBeNull()
     await chat.act(async () => chat.emit({ type: 'scheduled', messages: [] }))
     expect(tray()).toBeNull()
+    expect(pill()).toBeNull()
   } finally {
     await chat.unmount()
   }

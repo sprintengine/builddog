@@ -464,6 +464,13 @@ export type AppearanceSettings = {
   // Show a subscription's usage limits (the five-hour and weekly windows the
   // agents report) on a Claude or Codex chat's composer strip.
   usageLimits: boolean
+  // The row of pills above a chat's composer (its sub-agents, task list, pull
+  // request, what it left running, what is scheduled). Hidden, a small pill
+  // beside the "+" brings it back; remembered app-wide (owner, 2026-12-03).
+  chatPills: boolean
+  // The composer tray shrunk to one line: how many rows it holds and the most
+  // urgent of them. It never opens again by itself; remembered app-wide.
+  composerTrayMinimised: boolean
   // Rest each project's folder glyph gray in the chat list, taking its hue on
   // the row under the pointer, in focus or open. Off, the default, every row
   // wears the hue, which is how a project is recognised going down the list.

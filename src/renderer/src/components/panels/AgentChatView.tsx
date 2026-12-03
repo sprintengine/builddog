@@ -27,6 +27,7 @@ import {
 } from '@legendapp/list/react'
 
 import type {
+  ConversationBackgroundTask,
   ConversationApprovalDecision,
   ConversationCliRuntimeOverrides,
   ConversationImageAttachment,
@@ -163,7 +164,7 @@ import { useChatActivityCard } from './agentChat/ChatActivityCard'
 import { usePublishChatPanelFacts, type ChatPanelPermissions } from './agentChat/chatPanelStore'
 import { UsageLimitsComposerButton } from './agentChat/usageLimits'
 import { HostUsageLimitNoticeRow } from './agentChat/usageLimitResume'
-import { HostScheduledMessageRows, type ScheduledMessageView } from './agentChat/scheduledMessages'
+import { type ScheduledMessageView } from './agentChat/scheduledMessages'
 import { WINDOW_STUDIO_NAME } from './agentChat/chatServerHeld'
 import { useShellReach } from './agentChat/shellReach'
 import { SendTimeTag, type SendAtLimitReset } from '../workspace/agentComposer/schedule/SendTimeEditor'
@@ -263,12 +264,17 @@ import { FollowUpSendButton } from './agentChat/FollowUpSendButton'
 import { ComposerTray, ComposerTrayRow } from './agentChat/composerTray'
 import { LastKnownBanner } from './agentChat/lastKnownBanner'
 import { PROMPT_STASH_COMMAND, usePromptStash } from './agentChat/promptStashPicker'
-import { BackgroundTasksTrayRow } from './agentChat/backgroundTasksRow'
-import { GoalTrayRow } from './agentChat/goalTrayRow'
+import {
+  ChatPillsRow,
+  ChatPillsShowButton,
+  useChatPillFacts,
+  useChatPillsShown,
+  type ChatPillScheduled,
+} from './agentChat/chatPills'
+import { useRemoteChat } from './agentChat/remoteChatRegistry'
 import { WorktreeInstallTrayRow } from './agentChat/worktreeInstallRow'
 import { StudioConnectionNotice } from './agentChat/studioConnectionNotice'
 import { tellOfTurnFailure } from './agentChat/turnFailureNotices'
-import { ConversationTodoStrip } from './agentChat/todoProgressStrip'
 import { TimelineRow, type TimelineChrome } from './agentChat/timelineRows'
 import { UnreadDivider } from './agentChat/turnMeta'
 import { editFromHereDraft, type EditFromHereDraft } from './agentChat/editFromHere'
@@ -423,6 +429,7 @@ const EMPTY_MODELS: ConversationProviderModel[] = []
 const NO_MCP_SERVERS: never[] = []
 const NO_PULL_REQUESTS: readonly BranchPullRequest[] = []
 const NO_LOCAL_SERVERS: readonly StudioLocalServer[] = []
+const NO_BACKGROUND_TASKS: readonly ConversationBackgroundTask[] = []
 const ignoreMcpServers = (): void => undefined
 
 // ── Component ───────────────────────────────────────────────────────────────
@@ -4588,6 +4595,85 @@ function ConversationChatBodyAt({
         : null,
     [createPullRequestFlow, createPullRequestReady, createPullRequestForge],
   )
+  // ── The pills above the composer ─────────────────────────────────────────
+  // What the chat has going on, read off what its server already says: its
+  // sub-agents (this window's records for a chat here, the machine's list for
+  // one there), its transcript's shape, its pull requests, servers and
+  // scheduled messages. The shells and monitors its process left running and
+  // its goal only while a session is live: a transcript read back after a
+  // restart names a process that is gone.
+  const hereSubagents = useStudioSubagents(workspaceId, agentId)
+  const listedHere = useRemoteChat(workspaceId, agentId)
+  const listedSubagents = listedHere?.agentId === agentId ? listedHere.subagents : null
+  const pillSubagents = useMemo(
+    () => (listedSubagents ? studioSubagentsOf(listedSubagents) : hereSubagents),
+    [listedSubagents, hereSubagents],
+  )
+  const pillBackgroundTasks =
+    sessionId !== null && !projection.activeTurn ? projection.backgroundTasks : NO_BACKGROUND_TASKS
+  const pillScheduled = useMemo(
+    (): ChatPillScheduled | null =>
+      scheduleOffered && hostSchedule
+        ? {
+            messages: hostSchedule.messages,
+            machineName: hostSchedule.machineName,
+            onSendNow: sendHostScheduledNow,
+            onEdit: editScheduledMessage,
+            onDelete: deleteHostScheduled,
+          }
+        : null,
+    [scheduleOffered, hostSchedule, sendHostScheduledNow, editScheduledMessage, deleteHostScheduled],
+  )
+  const interruptRef = useRef(interrupt)
+  interruptRef.current = interrupt
+  const stopBackground = useCallback(() => void interruptRef.current(), [])
+  const pillInput = useMemo(
+    () => ({
+      workspaceId,
+      entries: shapeEntries,
+      activeTurn: projection.activeTurn,
+      goal: sessionId !== null ? projection.goal : null,
+      backgroundTasks: pillBackgroundTasks,
+      ...(operate ? { onStopBackground: stopBackground } : {}),
+      stoppingBackground: pending === 'stopping',
+      subagents: pillSubagents,
+      laneCli: chatCli,
+      pullRequests: conversationPullRequests,
+      ...(unwatch ? { onStopWatchingPullRequest: stopWatchingPullRequest } : {}),
+      localServers: conversationLocalServers,
+      ...(remoteMachineName !== null ? { serversElsewhere: { machineName: remoteMachineName } } : {}),
+      scheduled: pillScheduled,
+    }),
+    [
+      workspaceId,
+      shapeEntries,
+      projection.activeTurn,
+      projection.goal,
+      sessionId,
+      pillBackgroundTasks,
+      operate,
+      stopBackground,
+      pending,
+      pillSubagents,
+      chatCli,
+      conversationPullRequests,
+      unwatch,
+      stopWatchingPullRequest,
+      conversationLocalServers,
+      remoteMachineName,
+      pillScheduled,
+    ],
+  )
+  const pillFacts = useChatPillFacts(pillInput)
+  const [pillsShown, setPillsShown] = useChatPillsShown()
+  const hidePills = useCallback(() => setPillsShown(false), [setPillsShown])
+  const showPills = useCallback(() => setPillsShown(true), [setPillsShown])
+  const trayMinimised = useWorkspaceStore((state) => state.appSettings.appearance.composerTrayMinimised)
+  const setTrayMinimised = useWorkspaceStore((state) => state.setAppearanceComposerTrayMinimised)
+  const trayMinimise = useMemo(
+    () => ({ minimised: trayMinimised, onChange: setTrayMinimised }),
+    [trayMinimised, setTrayMinimised],
+  )
   // ── What the right-hand panel says about this chat ───────────────────────
   // Published rather than drawn here: the panel stands beside the chat. Each
   // field holds still from render to render unless it changed, so a streamed
@@ -4863,7 +4949,31 @@ function ConversationChatBodyAt({
                * what the session can and cannot do, and what the person just
                * changed, stay beside it.
                */}
-              <ComposerTray>
+              {/* What the chat has going on, one pill each, above the tray and
+              the box: hidden by the round button at the row's end, shown
+              again from the small pill beside the "+". */}
+              {pillsShown ? <ChatPillsRow facts={pillFacts} onHide={hidePills} /> : null}
+              <ComposerTray
+                minimise={trayMinimise}
+                // In full even while the tray is minimised: a request the agent
+                // waits on, and the stash ⌘S opened against the box it
+                // restores into.
+                pinned={
+                  <>
+                    <ConversationPendingDock
+                      placement="tray"
+                      pendingApprovals={pendingApprovalEntries}
+                      workspaceRoot={workspaceRoot ?? undefined}
+                      onApprove={resolveApproval}
+                      modeSwitches={approvalModeSwitches}
+                      onApproveAndSwitch={approveAndSwitch}
+                      // Read-only: the pending requests are shown, not answerable.
+                      busy={respondingRequestId !== null || !operate}
+                    />
+                    {stashPicker.picker}
+                  </>
+                }
+              >
                 {/* A chat whose Studio is out of reach (the window's own, or
                 the machine the chat runs on) says so, in words, while the
                 transcript stays as it was. */}
@@ -4915,26 +5025,8 @@ function ConversationChatBodyAt({
                     <span className="text-[color:var(--text-muted)]">{permissionNotice}</span>
                   </ComposerTrayRow>
                 ) : null}
-                {/* The shells and monitors the agent left running when its turn
-                ended: a monitor it will wake for, a dev server it is done
-                with. Only between turns, and only for a live session: a
-                transcript read back after a restart names a process that is
-                gone. */}
-                {sessionId !== null && !projection.activeTurn ? (
-                  <BackgroundTasksTrayRow
-                    tasks={projection.backgroundTasks}
-                    onStop={operate ? () => void interrupt() : undefined}
-                    stopping={pending === 'stopping'}
-                  />
-                ) : null}
-                {/* The goal the agent keeps working toward by itself, turn after
-                turn, and where it stands: during its turns as between them.
-                Only for a live session, which says its goal again once it has
-                read the thread's. */}
-                {sessionId !== null ? <GoalTrayRow goal={projection.goal} /> : null}
                 {requestPending ? null : (
                   <>
-                    <ConversationTodoStrip entries={shapeEntries} activeTurn={projection.activeTurn} />
                     {/* The prompt cache about to go cold, or gone: what the next
                     message puts at stake, and `/compact` — which Claude Code runs
                     as its own command — to shrink it. Only a Claude chat reports
@@ -5056,17 +5148,6 @@ function ConversationChatBodyAt({
                   />
                 ))}
 
-                <ConversationPendingDock
-                  placement="tray"
-                  pendingApprovals={pendingApprovalEntries}
-                  workspaceRoot={workspaceRoot ?? undefined}
-                  onApprove={resolveApproval}
-                  modeSwitches={approvalModeSwitches}
-                  onApproveAndSwitch={approveAndSwitch}
-                  // Read-only: the pending requests are shown, not answerable.
-                  busy={respondingRequestId !== null || !operate}
-                />
-
                 {/* A turn a usage limit stopped: when the limit resets, and
                 the resume the chat's server can send it then. */}
                 {hostUsageLimits ? (
@@ -5074,20 +5155,6 @@ function ConversationChatBodyAt({
                     notice={hostUsageLimits.notice}
                     autoResume={hostUsageLimits.autoResume}
                     {...(operate && transport.usageLimitResume ? { onAct: actOnHostUsageLimit } : {})}
-                  />
-                ) : null}
-
-                {/* The messages scheduled into this chat from the "+": when each
-                goes out, with Send now, Edit and Delete. Edit takes one back
-                into the composer still set for its time, so pressing
-                Schedule again puts it back. */}
-                {scheduleOffered && hostSchedule ? (
-                  <HostScheduledMessageRows
-                    messages={hostSchedule.messages}
-                    machineName={hostSchedule.machineName}
-                    onSendNow={sendHostScheduledNow}
-                    onEdit={editScheduledMessage}
-                    onDelete={deleteHostScheduled}
                   />
                 ) : null}
 
@@ -5133,8 +5200,6 @@ function ConversationChatBodyAt({
                     {composerError}
                   </ComposerTrayRow>
                 ) : null}
-                {/* The stash ⌘S opened, against the box it restores into. */}
-                {stashPicker.picker}
               </ComposerTray>
 
               {/*
@@ -5354,6 +5419,7 @@ function ConversationChatBodyAt({
                       sideQuestion={sideQuestionOffered ? sideQuestionMenuRow : undefined}
                     />
                   ) : null}
+                  {pillsShown ? null : <ChatPillsShowButton facts={pillFacts} onShow={showPills} />}
                   {/* The tags: when the message is to go, then each skill attached to the next turn. */}
                   {sendAt !== null ? (
                     <SendTimeTag

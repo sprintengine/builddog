@@ -290,3 +290,48 @@ test('neutral rows and grouped message rows remain outside the single warning ar
   )
   expect(host.textContent).toContain('Permission applies from the next turn.')
 })
+
+test('minimised, the tray is one line: how many rows, the most urgent, and the round button pointing up', () => {
+  const changes: boolean[] = []
+  function Tray({ minimised }: { minimised: boolean }) {
+    return (
+      <ComposerTray
+        minimise={{ minimised, onChange: (next) => changes.push(next) }}
+        pinned={<div data-test-pinned="">Allow npm test?</div>}
+      >
+        <ComposerTrayRow role="group">Queued: also bump the version</ComposerTrayRow>
+        <ComposerTrayRow tone="warn">The prompt cache goes cold in 4 min</ComposerTrayRow>
+      </ComposerTray>
+    )
+  }
+  act(() => root.render(<Tray minimised={false} />))
+  const minimise = host.querySelector<HTMLButtonElement>('[data-tray-minimise]')
+  expect(minimise?.getAttribute('aria-label')).toBe('Minimise to one line')
+  expect(host.querySelector('[data-tray-minimised-line]')).toBeNull()
+  act(() => minimise!.click())
+  expect(changes).toEqual([true])
+
+  act(() => root.render(<Tray minimised />))
+  const line = host.querySelector<HTMLElement>('[data-tray-minimised-line]')
+  expect(line?.textContent).toContain('2 things need you:')
+  expect(line?.textContent).toContain('The prompt cache goes cold in 4 min')
+  expect(line?.querySelector('[data-tray-tone="warn"]')).not.toBeNull()
+  expect(host.querySelector<HTMLElement>('[data-tray-rows]')?.className).toContain('hidden')
+  // What the agent waits on is never folded into the line.
+  expect(host.querySelector('[data-test-pinned]')).not.toBeNull()
+  act(() => line!.querySelector<HTMLButtonElement>('[data-minimise-button="up"]')!.click())
+  expect(changes).toEqual([true, false])
+})
+
+test('a tray that cannot minimise draws no minimise button, and one with no rows draws no line', () => {
+  act(() =>
+    root.render(
+      <ComposerTray>
+        <ComposerTrayRow>Reading the chat…</ComposerTrayRow>
+      </ComposerTray>,
+    ),
+  )
+  expect(host.querySelector('[data-tray-minimise]')).toBeNull()
+  act(() => root.render(<ComposerTray minimise={{ minimised: true, onChange: () => undefined }}>{null}</ComposerTray>))
+  expect(host.querySelector('[data-tray-minimised-line]')).toBeNull()
+})

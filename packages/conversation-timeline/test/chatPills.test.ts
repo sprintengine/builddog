@@ -47,7 +47,7 @@ test('the task list is live while the turn that wrote it runs', () => {
 })
 
 test('the list is kept after the agent stops, and after the next message', () => {
-  const ended = [user('u1'), assistant('t1', 'completed'), todoWrite('a', 't1', LIST)]
+  const ended = [user('u1'), assistant('t1', 'complete'), todoWrite('a', 't1', LIST)]
   expect(deriveTaskList(ended, false)).toMatchObject({ completed: 1, total: 3, current: 'Write the test', live: false })
   const next = [...ended, user('u2'), assistant('t2')]
   expect(deriveTaskList(next, true)).toMatchObject({ total: 3, live: false })
@@ -55,7 +55,7 @@ test('the list is kept after the agent stops, and after the next message', () =>
 
 test('a finished list stays too, until the agent writes a new one', () => {
   const done = LIST.map((step) => ({ ...step, status: 'completed' }))
-  const entries = [user('u1'), assistant('t1', 'completed'), todoWrite('a', 't1', done)]
+  const entries = [user('u1'), assistant('t1', 'complete'), todoWrite('a', 't1', done)]
   expect(deriveTaskList(entries, false)).toMatchObject({ completed: 3, total: 3 })
   const replaced = [
     ...entries,

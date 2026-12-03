@@ -1,0 +1,261 @@
+// @vitest-environment jsdom
+import React, { act } from 'react'
+import { createRoot, type Root } from 'react-dom/client'
+import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+
+import type { BranchPullRequest } from '../../../../../shared/git/pull-request'
+import type { StudioLocalServer } from '../../../../../../packages/studio-protocol/src/public'
+import type { StudioSubagent } from './chatSubagents'
+import type { TranscriptEntry } from './conversationProjection'
+import { ChatPillsRow, ChatPillsShowButton, useChatPillFacts, type ChatPillsInput } from './chatPills'
+
+let root: Root
+let host: HTMLDivElement
+
+beforeEach(() => {
+  ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
+  host = document.createElement('div')
+  document.body.append(host)
+  root = createRoot(host)
+})
+
+afterEach(() => {
+  act(() => root.unmount())
+  host.remove()
+  document.body.innerHTML = ''
+})
+
+const QUIET: ChatPillsInput = {
+  workspaceId: 'ws-1',
+  entries: [],
+  activeTurn: false,
+  goal: null,
+  backgroundTasks: [],
+  subagents: [],
+  laneCli: 'claude-code',
+  pullRequests: [],
+  localServers: [],
+  scheduled: null,
+}
+
+const todoEntries: TranscriptEntry[] = [
+  { kind: 'user', id: 'u1', text: 'go' },
+  { kind: 'assistant', turnId: 't1', text: '', reasoning: '', status: 'complete' },
+  {
+    kind: 'tool',
+    id: 'todo',
+    turnId: 't1',
+    name: 'TodoWrite',
+    toolKind: 'todo',
+    status: 'done',
+    input: {
+      todos: [
+        { content: 'Read the config', status: 'completed' },
+        { content: 'Write the test', status: 'in_progress' },
+        { content: 'Run the suite', status: 'pending' },
+      ],
+    },
+  },
+]
+
+function subagent(overrides: Partial<StudioSubagent> = {}): StudioSubagent {
+  return {
+    id: 'sub-1',
+    name: 'Reviewer',
+    cli: 'codex',
+    readOnly: true,
+    status: 'working',
+    task: 'Review the diff',
+    startedAt: Date.now() - 60_000,
+    endedAt: null,
+    error: null,
+    ...overrides,
+  }
+}
+
+function pr(overrides: Partial<BranchPullRequest> = {}): BranchPullRequest {
+  return {
+    url: 'https://github.com/acme/app/pull/783',
+    repoKey: 'github.com/acme/app',
+    repoName: 'app',
+    number: 783,
+    title: 'Say connection state in plain words',
+    state: 'open',
+    isDraft: false,
+    openedAt: Date.now() - 3_600_000,
+    stateAt: Date.now(),
+    ...overrides,
+  } as BranchPullRequest
+}
+
+function server(overrides: Partial<StudioLocalServer> = {}): StudioLocalServer {
+  return {
+    id: 'srv-1',
+    agentId: 'agent-1',
+    url: 'http://localhost:5173/',
+    title: 'Vite',
+    port: 5173,
+    state: 'running',
+    linkedAt: 1,
+    stateAt: 2,
+    ...overrides,
+  }
+}
+
+function Row({ input, onHide = () => undefined }: { input: ChatPillsInput; onHide?: () => void }) {
+  const facts = useChatPillFacts(input)
+  return <ChatPillsRow facts={facts} onHide={onHide} />
+}
+
+const pills = () => Array.from(host.querySelectorAll<HTMLButtonElement>('[data-chat-pill]'))
+const pill = (hue: string) => host.querySelector<HTMLButtonElement>(`[data-chat-pill="${hue}"]`)
+const card = () => host.querySelector<HTMLElement>('[data-chat-pill-card]')
+
+test('a quiet chat draws no row at all', () => {
+  act(() => root.render(<Row input={QUIET} />))
+  expect(host.querySelector('[data-chat-pills]')).toBeNull()
+})
+
+test('each pill appears with its facts and goes with them, in the row order', () => {
+  const busy: ChatPillsInput = {
+    ...QUIET,
+    entries: todoEntries,
+    subagents: [subagent()],
+    pullRequests: [pr()],
+    localServers: [server()],
+    backgroundTasks: [{ taskId: 'm', kind: 'monitor', description: 'CI checks' }],
+    scheduled: {
+      messages: [{ id: 's1', text: 'Check CI', sendAt: Date.now() + 3_600_000 }],
+      machineName: 'mac-mini',
+      onSendNow: () => undefined,
+      onEdit: () => undefined,
+      onDelete: () => undefined,
+    },
+  }
+  act(() => root.render(<Row input={busy} />))
+  expect(pills().map((button) => button.dataset.chatPill)).toEqual(['agents', 'tasks', 'pr', 'running', 'scheduled'])
+  expect(pill('agents')?.getAttribute('aria-label')).toBe('1 sub-agent working')
+  expect(pill('tasks')?.getAttribute('aria-label')).toBe('Tasks, 1 of 3 done')
+  expect(pill('tasks')?.textContent).toContain('1/3')
+  expect(pill('pr')?.textContent).toContain(`#${783}`)
+  expect(pill('running')?.textContent).toContain(':5173')
+  expect(pill('running')?.textContent).toContain('+1')
+  expect(pill('scheduled')?.getAttribute('aria-label')).toBe('1 scheduled message')
+
+  act(() =>
+    root.render(<Row input={{ ...busy, subagents: [subagent({ status: 'completed', endedAt: Date.now() })] }} />),
+  )
+  expect(pill('agents')).toBeNull()
+  act(() => root.render(<Row input={{ ...busy, localServers: [server({ state: 'stopped' })], backgroundTasks: [] }} />))
+  expect(pill('running')).toBeNull()
+})
+
+test('a Codex goal alone keeps the Tasks pill, and its card leads with the goal', () => {
+  act(() => root.render(<Row input={{ ...QUIET, goal: { objective: 'Rename the product', status: 'active' } }} />))
+  expect(pill('tasks')?.getAttribute('aria-label')).toBe('Goal, working: Rename the product')
+  act(() => pill('tasks')!.click())
+  expect(card()?.textContent).toContain('Rename the product')
+})
+
+test('a pill opens its card, and the card closes from its button, the pill again, or Esc', () => {
+  act(() => root.render(<Row input={{ ...QUIET, entries: todoEntries }} />))
+  const tasks = pill('tasks')!
+  expect(tasks.getAttribute('aria-expanded')).toBe('false')
+  act(() => tasks.click())
+  expect(tasks.getAttribute('aria-expanded')).toBe('true')
+  expect(card()?.getAttribute('role')).toBe('dialog')
+  expect(card()?.textContent).toContain('Run the suite')
+  expect(card()?.textContent).toContain('1 of 3 done')
+
+  act(() => card()!.querySelector<HTMLButtonElement>('[data-minimise-button="down"]')!.click())
+  expect(card()).toBeNull()
+
+  act(() => tasks.click())
+  act(() => tasks.click())
+  expect(card()).toBeNull()
+
+  act(() => tasks.click())
+  act(() => document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })))
+  expect(card()).toBeNull()
+})
+
+test('the scheduled card offers Send now, Edit and Delete for each message', () => {
+  const onSendNow = vi.fn()
+  const onDelete = vi.fn()
+  const message = { id: 's1', text: 'Check CI and merge if green', sendAt: Date.now() + 3_600_000 }
+  act(() =>
+    root.render(
+      <Row
+        input={{
+          ...QUIET,
+          scheduled: { messages: [message], machineName: 'mac-mini', onSendNow, onEdit: () => undefined, onDelete },
+        }}
+      />,
+    ),
+  )
+  act(() => pill('scheduled')!.click())
+  const buttons = Array.from(card()!.querySelectorAll('button')).map((button) => button.textContent)
+  expect(buttons).toEqual(expect.arrayContaining(['Send now', 'Edit', 'Delete']))
+  act(() =>
+    Array.from(card()!.querySelectorAll('button'))
+      .find((button) => button.textContent === 'Send now')!
+      .click(),
+  )
+  expect(onSendNow).toHaveBeenCalledWith(message)
+})
+
+test('the running card lists the servers up and the work left running, with Stop', () => {
+  const onStopBackground = vi.fn()
+  act(() =>
+    root.render(
+      <Row
+        input={{
+          ...QUIET,
+          localServers: [server()],
+          backgroundTasks: [{ taskId: 'c', kind: 'command', description: 'npm run storybook' }],
+          onStopBackground,
+        }}
+      />,
+    ),
+  )
+  act(() => pill('running')!.click())
+  expect(card()?.textContent).toContain('Vite')
+  expect(card()?.textContent).toContain('npm run storybook')
+  act(() =>
+    Array.from(card()!.querySelectorAll('button'))
+      .find((button) => button.textContent === 'Stop')!
+      .click(),
+  )
+  expect(onStopBackground).toHaveBeenCalled()
+})
+
+test('the pull request card lists them open first, and the row hides from its round button', () => {
+  const onHide = vi.fn()
+  act(() =>
+    root.render(
+      <Row
+        input={{ ...QUIET, pullRequests: [pr({ number: 782, state: 'merged', url: 'u-782' }), pr()] }}
+        onHide={onHide}
+      />,
+    ),
+  )
+  expect(pill('pr')?.textContent).toContain(`#${783}`)
+  expect(pill('pr')?.textContent).toContain('+1')
+  act(() => pill('pr')!.click())
+  expect(card()?.textContent?.indexOf('Open')).toBeLessThan(card()?.textContent?.indexOf('Merged') ?? 0)
+  act(() => host.querySelector<HTMLButtonElement>('[aria-label="Hide the pills"]')!.click())
+  expect(onHide).toHaveBeenCalled()
+})
+
+test('while hidden, the small pill beside the "+" counts the pills with something to say', () => {
+  const onShow = vi.fn()
+  function Show() {
+    const facts = useChatPillFacts({ ...QUIET, entries: todoEntries, pullRequests: [pr()] })
+    return <ChatPillsShowButton facts={facts} onShow={onShow} />
+  }
+  act(() => root.render(<Show />))
+  const button = host.querySelector<HTMLButtonElement>('[data-chat-pills-show]')!
+  expect(button.getAttribute('aria-label')).toBe('Show the pills: 2 with something to say')
+  act(() => button.click())
+  expect(onShow).toHaveBeenCalled()
+})
