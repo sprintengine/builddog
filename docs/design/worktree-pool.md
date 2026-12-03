@@ -228,7 +228,7 @@ were settled:
   worktree nothing uses goes even unmerged, its commits staying on its
   `agent/` branch (never deleted while unmerged), as a returned slot's do.
   Reopening the chat checks its branch out again while the branch is there.
-- **Slots nothing holds any more go back** (2026-11-21). Four ways the pool
+- **Slots nothing holds any more go back** (2026-11-21). Five ways the pool
   kept worktrees it could have handed on, which piled up:
   - _A held slot is read again, not trusted._ The held record says what was
     found when the slot was held; a person who deleted the stray file found
@@ -243,16 +243,33 @@ were settled:
     slot. An untracked file counts as work unless it is build output by its
     name (under `node_modules`, `dist`, `build`, `out`, `coverage`, `.turbo`,
     `.next` or `.cache`, or a `*.tgz`) in a folder the default branch does not
-    have at all (`buildLeftovers`). A clean return removes those files, so the
-    next lease does not meet them. Every tracked change, and anything
-    untracked outside that rule (a new package's source beside its build, an
-    archive at the root or in a folder the default branch has), is still work
-    and holds the slot.
+    have at all, or at a path the default branch's own `.gitignore` files
+    ignore (`buildLeftovers`: a slot at an older commit, from before the
+    default branch added the package and the rule that ignores its packed
+    test archive), or unless the default branch tracks it at the same path
+    with the same content (`copiesOfBase`), which the reset writes back as it
+    is. Both are read from the default branch with git, without checking
+    anything out. A clean return removes those files, so the next lease does
+    not meet them. Every tracked change, and anything untracked outside those
+    rules (a new package's source beside its build, an archive at the root or
+    in a folder the default branch has and does not ignore, a file the
+    default branch has with other content), is still work and holds the
+    slot.
   - _A detached HEAD with nobody to come back to it is returned._ A slot
     whose chat, or whose agent's chat, is gone was refused as "on a detached
     HEAD" by a full pool's lease, and waited for a sweep. It is returned now
     as an unused slot is, any commit only that HEAD has first put on a branch
     of its own.
+  - _Slots found without a record are handed on (2026-12-03)._ When the
+    pool's records are lost (an older data folder set aside), recovery finds
+    its slots by their marker. One nobody has locked, on a detached HEAD or on
+    a branch whose work is on a remote or the default branch, goes through
+    the ordinary return, which holds it if anything in it is work; any other
+    is held, as before. One on a branch under this profile's agent lock is
+    adopted as leased to no chat, and counts as leased before this run, not
+    as a new chat's lease that may not be recorded yet: the next sweep
+    returns it unless a chat on record works in it, rather than an hour
+    later.
   - _An agent's own leases end with its work._ The slots an agent leased
     (`worktree.lease`) go back a few seconds after its chat settles or is
     removed, the agent is removed, or a sub-agent's task ends
