@@ -194,8 +194,12 @@ the view and its key in `src/shared/chat-views.ts`, the registry's views and the
 `chat_view.close`, `chat_view.place`, `chat_view.forget`, `workspace.update_layout {chat}`) in
 `src/main/workspace-registry-service.ts` and `src/shared/workspace-sync.ts`, the window's store in
 `src/renderer/src/store/windowChatViews.ts` (a view no record stands for is a layer by its key, `layerIdOfChatView`) and
-`src/renderer/src/store/slices/workspacesSlice.ts` (`openChatInWindow`, `closeChatAtAddress`), waiting views placed and
-machines' views forgotten in `src/renderer/src/store/chatViewPlacement.ts`. Opening any machine's chat by its address:
+`src/renderer/src/store/slices/workspacesSlice.ts` (`openChatInWindow`, `closeChatAtAddress`), waiting views placed in
+`src/renderer/src/store/chatViewPlacement.ts`. A removed machine's views go when its route's owner records it
+(`forgetChatViews` in `src/main/workspace-sync-service.ts`, fed by the mesh's `onConnectionRemoved` in
+`src/server/desktop/desktop-server.ts` and the SSH machines' `onRemoved` in `src/main/environments/ssh/desktop-ssh.ts`),
+and each window lets go of what it keeps of its chats (`forgetRemovedMachine` in
+`src/renderer/src/studio/environmentOwnedData.ts`). Opening any machine's chat by its address:
 `openEnvironmentChatAt` in `src/renderer/src/components/workspace/WorkspaceManager.tsx`; a view's tabs from the agents its
 machine lists in `src/renderer/src/components/workspace/otherMachines/listedChatAgents.ts`, and the heal of a paired view's
 own panes into agent tabs (`layoutHealedOwnChatTabs`) in `src/renderer/src/utils/modelRegistry.ts`. Doc:

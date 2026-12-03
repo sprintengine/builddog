@@ -325,9 +325,11 @@ export function createWorkspaceRegistryService(options: WorkspaceRegistryService
       )
       return waits ? { ok: true } : { ok: false, reason: 'nothing_to_place', message: `No view waits on "${route}".` }
     }
+    // A forget that names the environments the machine took is an event with
+    // no view of it too: every window lets go of what it keeps of their chats.
     if (command.type === 'chat_view.forget') {
-      const { route } = command.payload
-      return state.chatViews.some((view) => view.route === route)
+      const { route, environmentIds } = command.payload
+      return state.chatViews.some((view) => view.route === route) || (environmentIds?.length ?? 0) > 0
         ? { ok: true }
         : { ok: false, reason: 'nothing_to_forget', message: `No view is of a chat on "${route}".` }
     }

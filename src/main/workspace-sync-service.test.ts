@@ -593,6 +593,45 @@ test('a waiting view is placed when its route answers, and goes only when its ma
   assert.equal(service.getSnapshot().sequence, sequence + 1)
 })
 
+test("a machine's owner records its removal, with the Studio it reached, even with no view of it left", () => {
+  const route = 'ssh:build-box'
+  const box = 'env-build-box-0000000001'
+  const registry = createWorkspaceRegistryService({
+    addressing: testChatViewAddressing(),
+    store: createInMemoryWorkspaceRegistryStore({
+      ...emptyWorkspaceRegistryFile(1),
+      revision: 1,
+      chatViews: [ownView('ws-one'), { ...ownView('chat-b'), key: `${box}:chat-b`, route, environmentId: box }],
+      workspaceWindows: [
+        { ...emptyWorkspaceRegistryFile(1).workspaceWindows[0]!, chats: [k('ws-one'), `${box}:chat-b`] },
+      ],
+    }),
+    now: () => 1234,
+  })
+  const service = createWorkspaceSyncService({ registry, now: () => 1234 })
+  const heard: unknown[] = []
+  service.subscribeEvents((event) => heard.push(event.payload))
+
+  // No window asked: the machine's owner (main) records it once the removal went.
+  const removed = service.forgetChatViews(route, [box, box], 'system')
+  assert.equal(removed.ok, true)
+  assert.deepEqual(heard, [{ route, environmentIds: [box] }], 'every window hears which Studio went')
+  assert.deepEqual(
+    registry.getState().chatViews.map((view) => view.key),
+    [k('ws-one')],
+  )
+  // A window's list may still hold the machine's chats with no view of them left: still said.
+  assert.equal(service.forgetChatViews(route, [box], 'system').ok, true)
+  // Nothing of it named, and no view: nothing to say.
+  const nothing = service.forgetChatViews(route, [], 'system')
+  assert.equal(nothing.ok, false)
+  assert.equal(nothing.reason, 'nothing_to_forget')
+  const unnamed = service.forgetChatViews(route, ['not an id'], 'system')
+  assert.equal(unnamed.ok, false)
+  assert.equal(unnamed.reason, 'invalid_environment_id')
+  assert.equal(heard.length, 2)
+})
+
 test('a command naming a view by a key the registry has since changed reaches that view', () => {
   const route = 'tailnet:desk-b'
   const deskB = 'env-desk-b-00000000000001'

@@ -15,7 +15,8 @@ import { channelForVersion } from '../../update-channel-store'
 import { readStudioEnv } from '../../../shared/studio-env'
 import type { ShellServerLink } from '../../server-supervisor/remote-core'
 import { splicePort } from '../../../server/ipc/port-duplex'
-import { SERVER_EVENTS, SHELL_METHODS } from '../../../server/desktop/server-methods'
+import { SERVER_EVENTS, SERVER_METHODS, SHELL_METHODS } from '../../../server/desktop/server-methods'
+import { formatEnvironmentRoute } from '../../../../packages/studio-protocol/src/environment'
 import { PanePartitions, sshMachineOfRoute } from './pane-partitions'
 import { SshEnvironments } from './ssh-environments'
 import { broadcastToAllWindows } from '../../window-broadcast'
@@ -65,6 +66,24 @@ export function createDesktopSsh(deps: {
         clearBrowsingData: options.clearBrowsingData,
         environmentId: saved.environmentId,
       }),
+    // Whoever asked for it, a machine removed takes its chats' views from the
+    // windows and what each window keeps of them (`chat_view.forget`), named
+    // by the Studio its record says it reached.
+    onRemoved: (saved) => {
+      void deps.server?.rpc
+        .call(SERVER_METHODS.forgetMachineChats, {
+          route: formatEnvironmentRoute({ kind: 'ssh', machine: saved.id }),
+          environmentIds: saved.environmentId ? [saved.environmentId] : [],
+        })
+        .catch((error: unknown) => {
+          void writeDiagnosticLog({
+            level: 'warning',
+            title: 'SSH machine',
+            message: `Could not tell the windows ${saved.label} was removed: ${error instanceof Error ? error.message : String(error)}`,
+            source: 'workspace',
+          })
+        })
+    },
     log: (message) => {
       void writeDiagnosticLog({ level: 'info', title: 'SSH machine', message, source: 'workspace' })
     },

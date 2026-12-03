@@ -96,6 +96,20 @@
   started in a pool slot by its folder): the project the worktree's
   container names, as the machine's own sidebar files it.
 
+### Added (a removed machine names the Studios it took)
+
+- `chat_view.forget` and its `chat_view.forgotten` event take
+  `environmentIds`: the Studios the forgotten route reached, as the route's
+  owner named them before the removal. The owner (the desktop that keeps the
+  SSH machine, the container or the pairing) records it once the removal
+  went, whoever asked for it, and every window lets go of what it keeps of
+  those Studios' chats (drafts, pending sends, views' memory, last-known
+  lists, snapshots) unless another route still reaches them. With
+  `environmentIds`, a forget is an event even when no view is of that route.
+  A window no longer sends `chat_view.forget` itself. An older window reads
+  the field as absent and names the Studios by its own views and list, as
+  before.
+
 ### Added (a new chat's mode)
 
 - `conversation.create` takes `mode`: `plan` or `ask` (`default` is read as

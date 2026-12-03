@@ -9,9 +9,11 @@ import type { ConversationImageAttachment } from '../../../shared/conversation-r
 import { chatMemoryKey } from '../components/panels/agentChat/chatMemoryKeys'
 import { FORGOTTEN_ENVIRONMENTS_KEY } from './forgottenEnvironments'
 
-// What this computer keeps of a machine's chats goes only when the person
-// removes the machine, from every store, in every window, and is not written
-// back; a machine only missing from the environment list keeps all of it.
+// What this computer keeps of a machine's chats goes only when the machine is
+// removed, whoever asked for it, from every store, in every window, and is not
+// written back; a machine only missing from the environment list keeps all of it.
+// The removal reaches each window as its owner recorded it (`chat_view.forget`,
+// naming the Studio the route reached), and the window runs `forgetRemovedMachine`.
 
 const OWN = 'env-own-000000000000000001'
 const BOX = 'env-build-box-0000000001'
@@ -24,14 +26,10 @@ const ubuntuRoute: EnvironmentRoute = { kind: 'wsl', distro: 'Ubuntu' }
 const state = vi.hoisted(() => ({
   chatViews: [] as { route: string | null; environmentId: string | null }[],
   environments: [] as { environmentId: string | null; routes: EnvironmentRoute[] }[],
-  forgotten: [] as string[],
 }))
 vi.mock('../store/workspaceStore', () => ({
   useWorkspaceStore: { getState: () => ({ chatViews: state.chatViews }), subscribe: () => () => {} },
   workspaceRegistryReady: new Promise(() => {}),
-}))
-vi.mock('../store/workspaceSyncClient', () => ({
-  workspaceSyncClient: { dispatchForgetChatViews: async (route: string) => void state.forgotten.push(route) },
 }))
 vi.mock('../hooks/useEnvironments', () => ({
   currentEnvironments: () => state.environments,
@@ -55,8 +53,7 @@ async function openWindow(shared: Shared) {
   const page = Object.assign(new EventTarget(), { localStorage: shared.storage })
   vi.stubGlobal('window', page)
   vi.stubGlobal('indexedDB', shared.databases)
-  const [placement, chats, owned, drafts, views, forks, snapshots, lists] = await Promise.all([
-    import('../store/chatViewPlacement'),
+  const [chats, owned, drafts, views, forks, snapshots, lists] = await Promise.all([
     import('./environmentChats'),
     import('./environmentOwnedData'),
     import('../components/panels/agentChat/draftStore'),
@@ -68,9 +65,12 @@ async function openWindow(shared: Shared) {
   owned.followForgottenEnvironments()
   return {
     page,
-    beginMachineRemoval: placement.beginMachineRemoval,
-    /** A removal begun, asked for and gone through, with nothing changing in between. */
-    forgetMachineChatViews: (route: EnvironmentRoute) => placement.beginMachineRemoval(route).removed(),
+    /**
+     * A machine's removal reaches this window, before its views go: as its
+     * owner recorded it, naming the Studio its record said the route reached.
+     */
+    hearMachineRemoved: (route: EnvironmentRoute, environmentIds: string[]) =>
+      owned.forgetRemovedMachine({ route: formatRoute(route), environmentIds }, state.chatViews, state.environments),
     knowEnvironments: chats.knowEnvironments,
     drafts: drafts.composerDraftStore(),
     views,
@@ -172,7 +172,6 @@ beforeEach(() => {
     entry(DESK, deskRoute),
     entry(UBUNTU, ubuntuRoute),
   ]
-  state.forgotten = []
 })
 
 afterEach(() => {
@@ -200,11 +199,11 @@ test('a distribution turned off and on again keeps everything of its chats', asy
   assert.deepEqual(await heldOf(window, UBUNTU), all)
 })
 
-for (const [gesture, route, removed] of [
-  ['forgetting an SSH machine', boxRoute, BOX],
-  ['unpairing a desktop', deskRoute, DESK],
+for (const [removal, route, removed] of [
+  ['an SSH machine forgotten', boxRoute, BOX],
+  ['a desktop unpaired', deskRoute, DESK],
 ] as const) {
-  test(`${gesture} clears every store of that machine only, in this window and another`, async () => {
+  test(`${removal} clears every store of that machine only, in this window and another`, async () => {
     const other = await openWindow(shared)
     const window = await openWindow(shared)
     for (const id of [OWN, BOX, DESK]) await keepAll(window, id)
@@ -212,7 +211,7 @@ for (const [gesture, route, removed] of [
     other.drafts.getState().put(chat(removed), 'agent', words('typed in the other window'))
     other.views.rememberConversationScroll(chatMemoryKey(chat(removed), 'agent'), { offset: 5, atEnd: false })
 
-    window.forgetMachineChatViews(route)
+    window.hearMachineRemoved(route, [removed])
     other.hearRemoval()
     await vi.waitFor(async () => assert.deepEqual(await heldOf(window, removed), none))
 
@@ -221,14 +220,13 @@ for (const [gesture, route, removed] of [
     assert.equal(other.views.recalledConversationScroll(chatMemoryKey(chat(removed), 'agent')), undefined)
     for (const kept of [OWN, BOX, DESK].filter((id) => id !== removed))
       assert.deepEqual(await heldOf(window, kept), all, kept)
-    assert.deepEqual(state.forgotten, [formatRoute(route)], 'and its views are forgotten in every window')
   })
 }
 
 test('a save after a removal is refused in every store, until a list asked after it answers', async () => {
   const other = await openWindow(shared)
   const window = await openWindow(shared)
-  window.forgetMachineChatViews(boxRoute)
+  window.hearMachineRemoved(boxRoute, [BOX])
   await vi.waitFor(async () => assert.deepEqual(await heldOf(window, BOX), none))
   // A pane of its chat closing late, in either window, writes everything back.
   for (const each of [window, other]) await keepAll(each, BOX)
@@ -257,7 +255,7 @@ test("a write another window queued before a removal does not bring the machine'
   other.drafts.getState().put(chat(DESK), 'agent', words('kept'))
   other.views.rememberConversationScroll(chatMemoryKey(chat(BOX), 'agent'), { offset: 9, atEnd: false })
   const window = await openWindow(shared)
-  window.forgetMachineChatViews(boxRoute)
+  window.hearMachineRemoved(boxRoute, [BOX])
   // The other window writes what it queued before it has heard of the removal.
   other.drafts.flushDrafts()
   other.page.dispatchEvent(new Event('pagehide'))
@@ -293,7 +291,7 @@ test("a removed machine's chats are not read back from what an older write left"
 test('a save read before a removal is refused even once the machine is back', async () => {
   const window = await openWindow(shared)
   const before = Date.now() - 1_000
-  window.forgetMachineChatViews(boxRoute)
+  window.hearMachineRemoved(boxRoute, [BOX])
   await vi.waitFor(async () => assert.deepEqual(await heldOf(window, BOX), none))
   // Re-added: a list of its chats asked after the removal answers, and fresh data is kept.
   const back = Date.now() + 1
@@ -320,15 +318,26 @@ test('a save read before a removal is refused even once the machine is back', as
   assert.equal(kept?.events[0]?.payload?.text, 'fresh', 'and so does the fresh snapshot')
 })
 
-test('forgetting a machine with no view open clears its data, though the list drops it before the forget answers', async () => {
+test("a pairing an agent's tool or another client forgot clears its data, with no view open and the list already without it", async () => {
   const window = await openWindow(shared)
-  await keepAll(window, BOX)
-  await keepAll(window, DESK)
+  for (const id of [BOX, DESK, UBUNTU]) await keepAll(window, id)
   state.chatViews = []
-  const removal = window.beginMachineRemoval(boxRoute)
-  // The main process forgets it, and the window's list is read again before the answer lands.
-  state.environments = state.environments.filter((each) => each.environmentId !== BOX)
-  removal.removed()
-  await vi.waitFor(async () => assert.deepEqual(await heldOf(window, BOX), none))
+  // No window asked: the Studio forgot the pairing, and this window's list was
+  // read again before the removal's event reached it. Only the pairing's
+  // record, as it stood, names the Studio it reached.
+  state.environments = state.environments.filter((each) => each.environmentId !== DESK)
+  window.hearMachineRemoved(deskRoute, [DESK])
+  await vi.waitFor(async () => assert.deepEqual(await heldOf(window, DESK), none))
+  for (const kept of [BOX, UBUNTU]) assert.deepEqual(await heldOf(window, kept), all, kept)
+})
+
+test('a machine still reached over another route keeps its chats when one route is removed', async () => {
+  const window = await openWindow(shared)
+  await keepAll(window, DESK)
+  state.environments = [
+    entry(OWN, { kind: 'local' }),
+    { environmentId: DESK, routes: [deskRoute, { kind: 'ssh', machine: 'desk-b' }] },
+  ]
+  window.hearMachineRemoved(deskRoute, [DESK])
   assert.deepEqual(await heldOf(window, DESK), all)
 })

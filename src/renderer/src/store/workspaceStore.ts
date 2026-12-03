@@ -153,7 +153,7 @@ import { configureTerminals, listTerminals } from '../studio/terminals'
 import { watchWindowStudio, windowStudioState } from '../studio/windowStudioClient'
 import { workspaceSyncApi, workspaceSyncReachable } from '../studio/workspaceSync'
 import { copy as appCopy } from '../../../shared/copy'
-import { environmentsRemovedWith, forgetEnvironmentOwnedData } from '../studio/environmentOwnedData'
+import { forgetRemovedMachine } from '../studio/environmentOwnedData'
 import { currentEnvironments } from '../hooks/useEnvironments'
 
 export interface WorkspaceStore
@@ -1464,10 +1464,8 @@ function initWorkspaceSyncClient(): void {
     },
     applyChatViewsForgotten: (apply) => {
       // A machine removed: this window lets go of what it keeps of its chats,
-      // named by their views before they go (`environmentOwnedData.ts`).
-      forgetEnvironmentOwnedData(
-        environmentsRemovedWith(apply.route, useWorkspaceStore.getState().chatViews, currentEnvironments()),
-      )
+      // named by its owner and by their views before they go (`environmentOwnedData.ts`).
+      forgetRemovedMachine(apply, useWorkspaceStore.getState().chatViews, currentEnvironments())
       applyImportedSyncEvent(() => useWorkspaceStore.getState().applyChatViewsForgottenEvent(apply))
     },
     // An open that took this detached window's last chat elsewhere closes it, as after a place.

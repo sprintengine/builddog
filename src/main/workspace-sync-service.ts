@@ -239,6 +239,25 @@ export function createWorkspaceSyncService(options: WorkspaceSyncServiceOptions)
   }
 
   /**
+   * A machine removed by its route's owner (an SSH machine forgotten, a
+   * container deleted, a pairing undone), whoever asked for it: its views go,
+   * and every window lets go of what it keeps of the chats of
+   * `environmentIds`, named by the owner before the removal. Recorded even with
+   * no view of it, since a window may still hold its last-known list.
+   */
+  function forgetChatViews(
+    route: string,
+    environmentIds: readonly string[],
+    actor: WorkspaceMutationActor,
+  ): WorkspaceSyncCommandResult {
+    const validation = validateForget({ route, environmentIds: [...environmentIds] })
+    if (!validation.ok) return failure(validation.reason, validation.message)
+    const precheck = registry.precheckCommand(validation.command)
+    if (!precheck.ok) return failure(precheck.reason, precheck.message)
+    return emit(validation.command, registry.getState().primaryWorkspaceWindowId, actor)
+  }
+
+  /**
    * Record a main-originated field change (folder resolution, archive, the
    * scheduler's own bookkeeping). Not last-write-wins: main's subsystems write
    * through the service and carry no user gesture to stamp.
@@ -353,6 +372,7 @@ export function createWorkspaceSyncService(options: WorkspaceSyncServiceOptions)
     adoptWorkspace,
     createWorkspace,
     dispatch,
+    forgetChatViews,
     flush: () => registry.flush(),
     whenWritten: () => registry.whenWritten(),
     getEventsAfter,
@@ -841,7 +861,17 @@ function validatePlace(payload: Record<string, unknown>): ValidationResult {
 function validateForget(payload: Record<string, unknown>): ValidationResult {
   const route = typeof payload.route === 'string' ? parseEnvironmentRoute(payload.route) : null
   if (!route) return reject('invalid_route', 'Forgetting views requires the route of the machine forgotten.')
-  return { ok: true, command: { type: 'chat_view.forget', payload: { route: formatEnvironmentRoute(route) } } }
+  const named = payload.environmentIds
+  if (named !== undefined && (!Array.isArray(named) || !named.every((id) => isEnvironmentId(id))))
+    return reject('invalid_environment_id', 'The environments a forgotten machine took are named by their ids.')
+  const environmentIds = [...new Set((named ?? []) as string[])]
+  return {
+    ok: true,
+    command: {
+      type: 'chat_view.forget',
+      payload: { route: formatEnvironmentRoute(route), ...(environmentIds.length > 0 ? { environmentIds } : {}) },
+    },
+  }
 }
 
 function validateOpen(

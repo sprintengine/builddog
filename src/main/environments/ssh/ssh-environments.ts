@@ -93,6 +93,13 @@ export type SshEnvironmentsDeps = {
   localRunner?: HostRunner
   /** A machine was forgotten (its pane forward closes; its browsing data goes when asked). */
   onForget?(saved: SavedSshEnvironment, options: { clearBrowsingData: boolean }): Promise<void> | void
+  /**
+   * A machine's record is gone, whichever way: forgotten, a container deleted
+   * or only its record dropped, or a container's record dropped with the
+   * machine it ran on. `saved` is the record as it stood, which names the
+   * Studio it reached.
+   */
+  onRemoved?(saved: SavedSshEnvironment): void
   log?(message: string): void
 }
 
@@ -877,12 +884,7 @@ export class SshEnvironments {
       const stopped = await this.stopServer(id)
       if (!stopped.ok) return stopped
     }
-    machine?.disconnect()
-    this.machines.delete(id)
-    void this.routes.get(id)?.close()
-    this.routes.delete(id)
-    this.saved = this.saved.filter((entry) => entry.id !== id)
-    this.persist()
+    this.dropRecord(id)
     if (saved) await this.deps.onForget?.(saved, { clearBrowsingData: options.clearBrowsingData === true })
     return { ok: true }
   }
@@ -894,12 +896,19 @@ export class SshEnvironments {
 
   /** Forget a record without touching anything on its machine (a container on a machine that is gone). */
   private dropRecord(id: string): void {
+    const saved = this.saved.find((entry) => entry.id === id)
     this.machines.get(id)?.disconnect()
     this.machines.delete(id)
     void this.routes.get(id)?.close()
     this.routes.delete(id)
     this.saved = this.saved.filter((entry) => entry.id !== id)
     this.persist()
+    if (!saved) return
+    try {
+      this.deps.onRemoved?.(saved)
+    } catch (error) {
+      this.deps.log?.(`Could not announce that ${saved.label} was removed: ${String(error)}`)
+    }
   }
 
   diagnostics(id: string): { ok: true; text: string } | { ok: false; message: string } {

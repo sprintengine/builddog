@@ -23,11 +23,6 @@ const fixtures = vi.hoisted(() => ({
 vi.mock('../../store/workspaceStore', () => ({
   useWorkspaceStore: (select: (state: typeof fixtures.state) => unknown) => select(fixtures.state),
 }))
-// The machines whose chats' views Settings forgets.
-const forgotten = vi.hoisted(() => [] as unknown[])
-vi.mock('../../store/chatViewPlacement', () => ({
-  beginMachineRemoval: (route: unknown) => ({ removed: () => void forgotten.push(route) }),
-}))
 
 const { ConfirmDialogProvider } = await import('../ui')
 const { MachinesSettingsTab, serverWords, formatEnvLines, parseEnvLines } = await import('./MachinesSettingsTab')
@@ -143,7 +138,6 @@ test('turning a distribution on writes its settings whole', async () => {
 })
 
 test("turning a distribution off and on again keeps its chats' views, as an unreachable machine's wait", async () => {
-  forgotten.length = 0
   fixtures.state.appSettings.hosts = { ...UBUNTU_ON }
   await render()
   await act(async () => host.querySelector<HTMLElement>('[role="switch"]')!.click())
@@ -153,7 +147,6 @@ test("turning a distribution off and on again keeps its chats' views, as an unre
   await render()
   await act(async () => host.querySelector<HTMLElement>('[role="switch"]')!.click())
   expect(writes.at(-1)).toEqual(['wsl:Ubuntu', { enabled: true, cliCommands: {}, env: {} }])
-  expect(forgotten).toEqual([])
 })
 
 test('each machine that is on opens its agent CLIs on the Agents tab', async () => {

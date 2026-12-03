@@ -56,6 +56,8 @@ import { resolveScaffoldRoots } from '../../main/extension-scaffold'
 import { createStudioRpc } from '../core/studio-rpc'
 import { mirroredStudioUpdates, type StudioUpdateStart } from '../update/studio-updates'
 import type { StudioBrowserTab } from '../../../packages/studio-protocol/src/public'
+import { formatEnvironmentRoute } from '../../../packages/studio-protocol/src/environment'
+import { environmentRouteOfMeshConnection } from '../../shared/environment-keys'
 import type { MessagePortLike } from '../ipc/port-duplex'
 import { createStaticAppIdentity } from '../platform/app-identity'
 import { installStudioPlatform, type StudioPlatform } from '../platform/platform'
@@ -634,6 +636,16 @@ export const startDesktopServer: ServerStart = async ({ envelope, rpc, log, requ
   })
   workspaceRegistry.subscribe(() => rpc.emit(SERVER_EVENTS.mirrorRegistry, registryView()))
   workspaceSyncService.subscribeEvents((event) => rpc.emit(SERVER_EVENTS.mirrorWorkspaceEvent, event))
+  // A paired desktop this Studio stops driving, whoever asked (Settings, the
+  // account menu, another client on the protocol): every window lets go of
+  // its chats' views and of what it keeps of them (`chat_view.forget`).
+  gateway?.mesh().onConnectionRemoved(({ connectionId, environmentId }) => {
+    workspaceSyncService.forgetChatViews(
+      formatEnvironmentRoute(environmentRouteOfMeshConnection(connectionId)),
+      environmentId ? [environmentId] : [],
+      'system',
+    )
+  })
   agentLaunchSettings.subscribe(() => rpc.emit(SERVER_EVENTS.mirrorLaunchSettings, launchSettingsView()))
   const handlers = serveShellRequests({
     rpc,
@@ -901,6 +913,15 @@ function serveShellRequests(deps: {
       input.patch as never,
       (input.actor ?? 'system') as never,
       ...(typeof input.stamp === 'number' ? [input.stamp] : []),
+    )
+  })
+  rpc.handle(SERVER_METHODS.forgetMachineChats, (params) => {
+    const input = params as { route?: unknown; environmentIds?: unknown } | null
+    const environmentIds = Array.isArray(input?.environmentIds) ? input.environmentIds : []
+    return core.workspaceSyncService.forgetChatViews(
+      typeof input?.route === 'string' ? input.route : '',
+      environmentIds.filter((id): id is string => typeof id === 'string'),
+      'system',
     )
   })
   rpc.handle(SERVER_METHODS.githubToken, (params) => {

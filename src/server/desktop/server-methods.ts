@@ -14,6 +14,12 @@ export const SERVER_METHODS = {
   mirrorSnapshot: 'mirror.snapshot',
   /** `{ workspaceId, agentId, patch, actor, stamp? }` → the sync service's result. */
   updateWorkspaceAgent: 'workspace.update-agent',
+  /**
+   * `{ route, environmentIds }` → the sync service's result: a machine the
+   * shell owns the route to (an SSH machine, a container) was removed, and its
+   * chats' views and what every window keeps of them go (`chat_view.forget`).
+   */
+  forgetMachineChats: 'workspace.forget-machine-chats',
   /** `{ op, token? }` → the GitHub token store's answer. */
   githubToken: 'github.token',
   /**
