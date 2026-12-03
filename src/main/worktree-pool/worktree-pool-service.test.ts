@@ -1597,7 +1597,12 @@ test('a slot from before slots were named after their project is still adopted, 
     true,
     'the marked pool-01 is adopted',
   )
-  assert.match(next.path, /[\\/]app-02$/, 'number 1 is taken by pool-01, so the new slot is the second')
+  // The clean pool-01 is returned in the background: the lease takes it if it
+  // is back by then, and otherwise makes a slot of its own, never number 1.
+  assert.ok(
+    next.path === legacy || /[\\/]app-02$/.test(next.path),
+    `number 1 is taken by pool-01, so the new slot is the second (${next.path})`,
+  )
 })
 
 test('a repository on a WSL machine gets no pool', async () => {
@@ -3046,16 +3051,17 @@ test('a slot found without a record, holding only files the default branch accou
 
   const restarted = makeService()
   // The first lease recovers the pool; the slot found without a record is
-  // returned in the background, so this lease makes a slot of its own.
+  // returned in the background, and this lease takes it if it is back by then.
   const first = await lease(restarted, 'first')
-  assert.notEqual(first.path, old.path)
   await untilReturned(restarted)
-  const slot = await slotAt(restarted, basename(old.path))
-  assert.equal(slot.state, 'idle', slot.held?.detail ?? slot.held?.reason ?? '')
-  assert.equal(await lockReason(old.path), null, 'unlocked')
+  if (first.path !== old.path) {
+    const slot = await slotAt(restarted, basename(old.path))
+    assert.equal(slot.state, 'idle', slot.held?.detail ?? slot.held?.reason ?? '')
+    assert.equal(await lockReason(old.path), null, 'unlocked')
+  }
   assert.equal(await exists(join(sdk, 'test-fixtures', 'sdk-1.0.0.tgz')), false, 'the archive is removed')
 
-  const next = await lease(restarted, 'next')
+  const next = first.path === old.path ? first : await lease(restarted, 'next')
   assert.equal(next.path, old.path, 'leased again, not held for a person')
   assert.equal(await readFile(join(next.path, 'packages', 'sdk', 'index.ts'), 'utf8'), 'export {}\n')
   assert.equal(await git(next.path, 'status', '--porcelain'), '')
