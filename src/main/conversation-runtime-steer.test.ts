@@ -7,6 +7,7 @@ import { afterEach, test } from 'vitest'
 
 import { ConversationRuntime, type ConversationRuntimeOptions } from './conversation-runtime'
 import { createWorktreeLeases, type WorktreeLeases } from './worktree-leases'
+import { ConversationApprovalRuleStore } from './conversation-approval-rules'
 import type { ConversationAttachmentStore } from './conversation-attachment-store'
 import type { ConversationSkillsResolver } from './conversation-skills'
 import type {
@@ -155,6 +156,7 @@ async function setup(
     resolveSkills?: ConversationSkillsResolver
     prepareChatFolder?: ConversationRuntimeOptions['prepareChatFolder']
     worktreeLeases?: WorktreeLeases
+    approvalRules?: ConversationApprovalRuleStore
   } = {},
 ) {
   const workspaceRoot = await mkdtemp(join(tmpdir(), 'sprintengine-conversation-steer-'))
@@ -169,6 +171,7 @@ async function setup(
     ...(options.resolveSkills ? { resolveSkills: options.resolveSkills } : {}),
     ...(options.prepareChatFolder ? { prepareChatFolder: options.prepareChatFolder } : {}),
     ...(options.worktreeLeases ? { worktreeLeases: options.worktreeLeases } : {}),
+    ...(options.approvalRules ? { approvalRules: options.approvalRules } : {}),
   })
   runtimes.add(runtime)
   const key = { workspaceRoot, workspaceId: 'workspace', agentId: 'agent' }
@@ -544,4 +547,75 @@ test('a steer whose turn ends while it is read goes as an ordinary send: after t
   chat.provider.finish(Array.from(chat.provider.streams.keys()).at(-1)!)
   assert.equal((await steer).ok, true)
   assert.deepEqual(chat.provider.steers, [], 'nothing was steered')
+})
+
+test('a preset raised while a steer waits its turn is refused where the steer is handed to the agent', async () => {
+  // The steer passes the first look at the chat, then waits on its skills;
+  // the chat is raised past the caller's limit meanwhile.
+  const hold = { gate: null as Promise<void> | null }
+  const chat = await setup({
+    resolveSkills: async () => {
+      await hold.gate
+      return { ids: [], context: '' }
+    },
+  })
+  chat.provider.adapter.setPermissionPreset = async () => ({ ok: true })
+  assert.equal((await chat.runtime.setPermission({ sessionId: chat.sessionId, permissionPreset: 'auto' })).ok, true)
+  const first = await chat.sendRunning('investigate')
+  let release: () => void = () => undefined
+  hold.gate = new Promise<void>((resolve) => (release = resolve))
+  const steer = chat.runtime.sendTurn({ sessionId: chat.sessionId, message: 'and lint', steer: true, limit: 'auto' })
+  await tick()
+  assert.equal((await chat.runtime.setPermission({ sessionId: chat.sessionId, permissionPreset: 'bypass' })).ok, true)
+  release()
+  const refused = await steer
+  assert.equal(refused.ok, false)
+  assert.equal(!refused.ok && refused.code, 'ceiling_exceeded')
+  assert.deepEqual(chat.provider.steers, [], 'the agent was never handed it')
+  assert.equal(chat.events.filter((next) => next.type === 'user_message').length, 1, 'nothing was written')
+  chat.provider.finish(first.turnId)
+  assert.equal((await first.settled).ok, true)
+})
+
+test('an approval refused where the agent is handed it keeps no rule it saved on the way', async () => {
+  // Saving the rule waits; the chat is raised past the caller's limit
+  // meanwhile, and the answer is refused once the rule is saved.
+  const rules: string[] = []
+  let release: () => void = () => undefined
+  const gate = new Promise<void>((resolve) => (release = resolve))
+  let saving: () => void = () => undefined
+  const saved = new Promise<void>((resolve) => (saving = resolve))
+  class PausedRules extends ConversationApprovalRuleStore {
+    override async remember(...args: Parameters<ConversationApprovalRuleStore['remember']>) {
+      saving()
+      await gate
+      const rule = { id: 'rule-1', createdAt: 0, workspaceRoot: args[0], toolKind: 'command', toolName: 'Bash' }
+      rules.push(rule.id)
+      return rule as unknown as Awaited<ReturnType<ConversationApprovalRuleStore['remember']>>
+    }
+    override async forget(_sessionId: string, rule: { id: string }) {
+      rules.splice(rules.indexOf(rule.id), 1)
+    }
+  }
+  const chat = await setup({ approvalRules: new PausedRules() })
+  chat.provider.adapter.setPermissionPreset = async () => ({ ok: true })
+  assert.equal((await chat.runtime.setPermission({ sessionId: chat.sessionId, permissionPreset: 'auto' })).ok, true)
+  const first = await chat.sendRunning('investigate')
+  chat.provider.emit(first.turnId, 'approval_requested', { requestId: 'approval_r', action: 'Bash', summary: 'Tests' })
+  await until(() => chat.summary()?.status === 'awaiting_approval', 'the card')
+  const answering = chat.runtime.respondToRequest({
+    sessionId: chat.sessionId,
+    requestId: 'approval_r',
+    approved: true,
+    decision: 'conversation',
+    limit: 'auto',
+  })
+  await saved
+  assert.equal((await chat.runtime.setPermission({ sessionId: chat.sessionId, permissionPreset: 'bypass' })).ok, true)
+  release()
+  const refused = await answering
+  assert.equal(!refused.ok && refused.code, 'ceiling_exceeded')
+  assert.deepEqual(rules, [], 'the rule saved on the way is taken back')
+  assert.deepEqual(chat.provider.resolved, [], 'the agent was never handed the answer')
+  assert.equal(chat.summary()?.status, 'awaiting_approval', 'the request still waits')
 })

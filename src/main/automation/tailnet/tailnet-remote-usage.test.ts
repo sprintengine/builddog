@@ -1,7 +1,6 @@
-import { testDatabaseAt } from '../../../../tests/studio-database'
-import { TEMP_REMOVAL } from '../../../../tests/temp-folders'
+import { removeTestFolder, testDatabaseAt } from '../../../../tests/studio-database'
 import assert from 'node:assert/strict'
-import { mkdtempSync, rmSync } from 'node:fs'
+import { mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'vitest'
@@ -72,7 +71,7 @@ async function pairedMachine(scopes: TailnetScope[] = ['workspace:read', 'conver
       mesh.shutdown()
       await this.stop()
       // The database may still be closing a file as the mesh shuts down.
-      rmSync(dir, TEMP_REMOVAL)
+      await removeTestFolder(dir)
     },
   }
 }

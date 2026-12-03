@@ -545,7 +545,7 @@ type SuspendedPlaceholderSessionInput = {
   at?: number
 }
 
-// Durable freeze-the-view: materialize a suspended session from a persisted
+// Durable suspend: materialize a suspended session from a persisted
 // snapshot sidecar after an app restart, so the existing pause/replay/resume
 // flow treats it exactly like a session suspended in this process: processAlive
 // false, `suspended` true, painted content preferred from `replaySnapshot`.

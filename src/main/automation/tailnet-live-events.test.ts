@@ -1,9 +1,9 @@
-import { testDatabaseAt } from '../../../tests/studio-database'
+import { removeTestFolder, testDatabaseAt } from '../../../tests/studio-database'
 import assert from 'node:assert/strict'
 import { randomBytes } from 'node:crypto'
 import { once } from 'node:events'
 import { request as httpRequest } from 'node:http'
-import { mkdtempSync, rmSync } from 'node:fs'
+import { mkdtempSync } from 'node:fs'
 import { connect, createServer, type Socket } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -210,7 +210,7 @@ test('tailnet-live-events', async () => {
       assert.equal(events.payloads.length, 0, 'a disabled startup emits nothing at all')
     } finally {
       await service.shutdown()
-      rmSync(userDataDir, { recursive: true, force: true })
+      await removeTestFolder(userDataDir)
       assert.equal(events.payloads.length, 0, 'shutdown of a never-started listener stays silent too')
     }
   })
@@ -340,7 +340,7 @@ test('tailnet-live-events', async () => {
       )
     } finally {
       await service.shutdown()
-      rmSync(userDataDir, { recursive: true, force: true })
+      await removeTestFolder(userDataDir)
     }
   })
 
@@ -386,7 +386,7 @@ test('tailnet-live-events', async () => {
       )
     } finally {
       await service.shutdown()
-      rmSync(userDataDir, { recursive: true, force: true })
+      await removeTestFolder(userDataDir)
     }
   })
 
@@ -429,7 +429,7 @@ test('tailnet-live-events', async () => {
       )
     } finally {
       await service.shutdown()
-      rmSync(userDataDir, { recursive: true, force: true })
+      await removeTestFolder(userDataDir)
     }
   })
 
@@ -471,7 +471,7 @@ test('tailnet-live-events', async () => {
       )
     } finally {
       await service.shutdown()
-      rmSync(userDataDir, { recursive: true, force: true })
+      await removeTestFolder(userDataDir)
     }
   })
 
@@ -512,7 +512,7 @@ test('tailnet-live-events', async () => {
       await service.shutdown()
       squatter.close()
       await once(squatter, 'close')
-      rmSync(userDataDir, { recursive: true, force: true })
+      await removeTestFolder(userDataDir)
     }
   })
 

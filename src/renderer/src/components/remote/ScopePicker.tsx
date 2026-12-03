@@ -5,7 +5,7 @@ import { DescribedCheckRow, DescribedCheckRowList, SegmentedControl } from '../u
 import { SCOPE_ROWS, presetFor, scopesForPreset, toggleScope, type ScopePreset } from './scopePickerModel'
 import { copy as appCopy } from '../../../../shared/copy'
 
-// The permission body, once (remote-settings-rebuild): a preset strip and the
+// The permission body, once: a preset strip and the
 // six described rows, in `TAILNET_SCOPES` order.
 //
 // It is ONE component because two surfaces put the same question and used to

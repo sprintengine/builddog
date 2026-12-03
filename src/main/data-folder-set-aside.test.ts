@@ -7,7 +7,7 @@ import { afterEach, test } from 'vitest'
 import type { DiagnosticLogInput } from '../shared/ipc/diagnostics'
 import { createNodeStudioPlatform } from '../server/platform/platform'
 import { acquireDataDirLock } from '../server/core/data-dir'
-import { prepareDataFolderAtStart, refuseStartOverDataFolder, takeDataFolderSetAside } from './data-folder-set-aside'
+import { prepareDataFolderAtStart, refuseStartOverDataFolder } from './data-folder-set-aside'
 
 const parents: string[] = []
 afterEach(() => {
@@ -27,7 +27,7 @@ function userData(files: Record<string, string>): string {
 
 const platformAt = (dir: string) => createNodeStudioPlatform({ dataDir: dir, packaged: false, version: '2.0.0' })
 
-test('an older folder is set aside at start, said in the log, and told to the first window once', () => {
+test('an older folder is set aside at start and said in the log', () => {
   const dir = userData({
     'format.json': JSON.stringify({ format: 10, writtenBy: '1.0.0' }),
     'studio.sqlite': 'rows',
@@ -38,10 +38,8 @@ test('an older folder is set aside at start, said in the log, and told to the fi
     log: (entry) => logged.push(entry),
     now: () => new Date('2026-12-02T09:00:00Z'),
   })
-  const setAside = takeDataFolderSetAside()
-  assert.equal(setAside, `${dir}-set-aside-2026-12-02`)
-  assert.equal(takeDataFolderSetAside(), null, 'once')
-  assert.ok(existsSync(join(setAside!, 'studio.sqlite')))
+  const setAside = `${dir}-set-aside-2026-12-02`
+  assert.ok(existsSync(join(setAside, 'studio.sqlite')))
   assert.ok(existsSync(join(dir, 'Local State')), "Electron's entries stay")
   assert.equal(existsSync(join(dir, 'run', 'studio.lock')), false, 'the lock is given back for the server')
   assert.deepEqual(
@@ -49,9 +47,9 @@ test('an older folder is set aside at start, said in the log, and told to the fi
     [['warning', 'Data folder set aside']],
   )
 
-  // The next start finds this format: nothing to tell.
+  // The next start finds this format: nothing moves, nothing is logged.
   prepareDataFolderAtStart(platformAt(dir), { log: (entry) => logged.push(entry) })
-  assert.equal(takeDataFolderSetAside(), null)
+  assert.equal(logged.length, 1)
   assert.deepEqual(readdirSync(dir).sort(), ['Local State', 'format.json', 'run'])
 })
 
@@ -66,7 +64,6 @@ test('a BuildDog server still on the folder is waited for, and the folder left a
     pollMs: 5,
     log: (entry) => logged.push(entry),
   })
-  assert.equal(takeDataFolderSetAside(), null)
   assert.ok(existsSync(join(dir, 'studio.sqlite')), 'nothing moved under a running server')
 })
 
@@ -79,7 +76,6 @@ test('a folder whose run lock cannot be taken is never moved: a start that needs
     },
     log: (entry) => logged.push(entry),
   })
-  assert.equal(takeDataFolderSetAside(), null)
   assert.ok(existsSync(join(dir, 'studio.sqlite')), 'the database stays where it is')
   assert.equal(
     readdirSync(join(dir, '..')).some((name) => name.includes('set-aside')),

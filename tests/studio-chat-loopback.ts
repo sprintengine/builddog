@@ -62,7 +62,6 @@ function conversationsOver(api: Api): StudioConversationBackend {
         ? call(api, 'conversationCommand', { key, commandId, command })
         : { ok: false, code: 'unavailable', message: 'A window drives a chat by its session.' },
     stop: async () => ({ ok: true }),
-    permissionOf: () => 'bypass',
     findCreated: () => null,
     create: async () => ({ ok: false, code: 'unavailable', message: 'A window starts a chat by its session.' }),
     redact: (value) => value,

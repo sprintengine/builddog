@@ -1,4 +1,4 @@
-import { testDatabaseAt, testChatDatabase } from '../../../../tests/studio-database'
+import { removeTestFolder, testChatDatabase, testDatabaseAt } from '../../../../tests/studio-database'
 import assert from 'node:assert/strict'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { request as httpRequest } from 'node:http'
@@ -464,7 +464,7 @@ async function identityRead(machine: (() => { kind: string; color: string } | nu
     return identity.body
   } finally {
     await server.stop()
-    rmSync(devicesDir, { recursive: true, force: true })
+    await removeTestFolder(devicesDir)
   }
 }
 

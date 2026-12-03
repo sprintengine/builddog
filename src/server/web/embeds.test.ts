@@ -1,5 +1,5 @@
-import { savedRecordRows, testDatabaseAt } from '../../../tests/studio-database'
-import { mkdtempSync, rmSync } from 'node:fs'
+import { removeTestFolder, savedRecordRows, testDatabaseAt } from '../../../tests/studio-database'
+import { mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { PassThrough } from 'node:stream'
@@ -13,7 +13,7 @@ beforeEach(() => {
   dataDir = mkdtempSync(join(tmpdir(), 'embeds-'))
   now = Date.parse('2026-10-03T00:00:00Z')
 })
-afterEach(() => rmSync(dataDir, { recursive: true, force: true }))
+afterEach(() => removeTestFolder(dataDir))
 
 const store = () => createEmbedStore({ database: testDatabaseAt(dataDir), now: () => now })
 const conversation = { workspaceId: 'ws-1', agentId: 'agent-1' }

@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto'
 import { StudioError } from '../../../packages/client-runtime/src/public'
 import {
   parseEnvironmentRoute,
+  STUDIO_CALLER_LIMIT_CAPABILITY,
   STUDIO_CHAT_LIFECYCLE_CAPABILITY,
   STUDIO_COMMAND_METHODS,
   STUDIO_CONVERSATION_CREATE_CAPABILITY,
@@ -13,7 +14,11 @@ import {
   type StudioMethodResult,
 } from '../../../packages/studio-protocol/src/public'
 import type { ConversationCommand } from '../../../packages/conversation-protocol/src/public'
-import type { ConversationEvent, ConversationKey } from '../../shared/conversation-runtime'
+import type {
+  ConversationEvent,
+  ConversationKey,
+  ConversationPermissionPreset,
+} from '../../shared/conversation-runtime'
 import type { EnvironmentClients } from '../../shared/environment-clients'
 import type { ConversationGatewayCommandResult } from './conversation-host'
 import type { ConversationLaunchResult } from '../../main/conversation-launch-service'
@@ -40,18 +45,26 @@ const COMMAND_METHOD_OF = new Map<string, StudioCommandMethod>(
   ]),
 )
 
-/** One command carried out on the environment that holds the chat, answered as this core's host answers it. */
+/**
+ * One command carried out on the environment that holds the chat, answered as
+ * this core's host answers it. `limit` (the calling agent's ceiling) goes
+ * with it, and that Studio holds the command to it; one too old to
+ * (`caller-limit`) is not sent it at all, which the client runtime refuses.
+ */
 export async function environmentCommand(
   clients: EnvironmentClients | null,
   route: string,
   key: ConversationKey,
   commandId: string,
   command: ConversationCommand,
+  limit?: ConversationPermissionPreset,
 ): Promise<ConversationGatewayCommandResult> {
   const method = COMMAND_METHOD_OF.get(command.kind)
   if (!method)
     return { ok: false, code: 'invalid_frame', message: `A chat on another machine cannot ${command.kind} from here.` }
-  const reached = await clients?.clientFor(route)
+  // A machine too old to hold the limit is said so as it is, as an update
+  // to make, never as a chat running looser than the caller.
+  const reached = await clients?.clientFor(route, limit ? STUDIO_CALLER_LIMIT_CAPABILITY : null)
   if (!reached) return { ok: false, code: 'unavailable', message: 'That machine cannot be reached from this computer.' }
   if (!reached.ok) return { ok: false, code: 'unavailable', message: reached.message }
   const { kind: _kind, ...members } = command
@@ -60,6 +73,7 @@ export async function environmentCommand(
       key: { workspaceId: key.workspaceId, agentId: key.agentId, workspaceRoot: key.workspaceRoot },
       commandId,
       ...members,
+      ...(limit ? { limit } : {}),
     })) as { notice?: string } | null
     return { ok: true, ...(answer?.notice ? { notice: answer.notice } : {}) }
   } catch (error) {
@@ -233,6 +247,12 @@ export function chatEnvironments(deps: {
   })
 
   const launch = async (route: string, request: EnvironmentLaunchRequest): Promise<ConversationLaunchResult> => {
+    // A machine too old to hold the caller's limit is told to update first.
+    if (request.limit) {
+      const reached = await deps.clients?.clientFor(route, STUDIO_CALLER_LIMIT_CAPABILITY)
+      if (!reached) return { ok: false, code: 'unavailable', message: UNREACHABLE }
+      if (!reached.ok) return { ok: false, code: 'unavailable', message: reached.message }
+    }
     const created = await ask(route, STUDIO_CONVERSATION_CREATE_CAPABILITY, 'conversation.create', {
       commandId: request.launchCommandId ?? randomUUID(),
       ...(request.noProject ? { noProject: true as const } : { workspaceId: request.workspaceId }),
@@ -252,6 +272,9 @@ export function chatEnvironments(deps: {
       ...(request.permissionPreset ? { permissionPreset: request.permissionPreset } : {}),
       ...(request.permissionMode ? { permissionMode: request.permissionMode } : {}),
       ...(request.allowedTools?.length ? { allowedTools: request.allowedTools } : {}),
+      // The calling agent's ceiling, which that Studio holds the chat to; a
+      // Studio too old to (`caller-limit`) is refused it by the client runtime.
+      ...(request.limit ? { limit: request.limit } : {}),
     })
     if (!created.ok) return created
     const chat = created.answer.conversation

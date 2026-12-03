@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+### Added (a call held to its caller's limit)
+
+- `STUDIO_CALLER_LIMIT_CAPABILITY` (`caller-limit`) and `StudioCallerLimit`:
+  every command method and `conversation.create` take an optional `limit`, a
+  permission preset beside `key` and `commandId` (never a member of the
+  command). The Studio holds the call to the tighter of its connection's
+  ceiling and the limit, and judges whether the chat runs looser as the
+  command runs, so a preset raised after the client looked is refused
+  (`ceiling_exceeded`). `StudioParsedCommand` carries the limit read. The
+  client runtime refuses a call with a limit to a Studio that does not say
+  `caller-limit` (`ceiling_exceeded`) and sends nothing: an older Studio
+  would ignore it.
+
 ### Added
 
 - `providers.models` takes an optional `cwd`, the folder a chat runs in, and
@@ -103,6 +116,25 @@
   project it files under even where the workspace recorded none (a chat
   started in a pool slot by its folder): the project the worktree's
   container names, as the machine's own sidebar files it.
+
+### Added (a removed machine names the Studios it took)
+
+- `chat_view.forget` and its `chat_view.forgotten` event take
+  `environmentIds` and `removalId`, set by the desktop alone (a window's
+  forget takes views only; ids it sends are dropped). When a machine's route
+  is removed, whoever asked for it, the desktop decides against every route
+  it knows which Studios' last route that was, and names exactly those;
+  every window lets go of what it keeps of their chats (drafts, pending
+  sends, views' memory, last-known lists, snapshots), stamped with the
+  event's `createdAt`. Such a forget is always an event, with no view of the
+  route too. An id that is not an environment id is dropped, not the forget.
+- `workspaceSync.snapshot`'s state carries `removedEnvironments`
+  (`{ environmentId, removedAt }[]`), each removal kept for 30 days, so a
+  window that was not open to hear one lets go of that Studio's chats as it
+  starts or reconnects; a window applies each removal once. A removal
+  delivered twice (`removalId`) is recorded once.
+- An older window reads the new fields as absent and names the Studios by
+  its own views and list, as before.
 
 ### Added (a new chat's mode)
 

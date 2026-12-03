@@ -1,8 +1,8 @@
-import { closeTestDatabaseAt, testDatabaseAt } from '../../../../tests/studio-database'
+import { removeTestFolder, testDatabaseAt } from '../../../../tests/studio-database'
 import assert from 'node:assert/strict'
 import { createHash, randomBytes } from 'node:crypto'
 import { request as httpRequest } from 'node:http'
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'vitest'
@@ -117,8 +117,7 @@ async function withGateway(run: (gateway: Gateway) => Promise<void>): Promise<vo
   } finally {
     oauth.dispose()
     await server.stop()
-    await closeTestDatabaseAt(dir)
-    rmSync(dir, { recursive: true, force: true })
+    await removeTestFolder(dir)
   }
 }
 
@@ -952,7 +951,7 @@ test('the pure rules: redirect URIs, PKCE, resource indicators', () => {
   assert.equal(canonicalResource('mac-mini.example.ts.net'), null)
 })
 
-test('the store keeps its signing key across restarts and no registration at all', () => {
+test('the store keeps its signing key across restarts and no registration at all', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'tailnet-oauth-store-'))
   try {
     const devices = createTailnetDeviceStore({ database: testDatabaseAt(dir) })
@@ -967,7 +966,7 @@ test('the store keeps its signing key across restarts and no registration at all
     const stored = JSON.parse(readFileSync(join(dir, TAILNET_OAUTH_FILENAME), 'utf8'))
     assert.deepEqual(stored.grants, [])
   } finally {
-    rmSync(dir, { recursive: true, force: true })
+    await removeTestFolder(dir)
   }
 })
 
@@ -1081,8 +1080,7 @@ test('behind Tailscale Serve, only OAuth sign-in and OAuth MCP calls are served,
   } finally {
     oauth.dispose()
     await server.stop()
-    await closeTestDatabaseAt(dir)
-    rmSync(dir, { recursive: true, force: true })
+    await removeTestFolder(dir)
   }
 })
 
@@ -1141,8 +1139,7 @@ test('the service publishes HTTPS when asked, names it in the MCP URL, and takes
     assert.equal(refused.mcp?.url?.startsWith('http://'), true)
   } finally {
     await service.shutdown()
-    await closeTestDatabaseAt(dir)
-    rmSync(dir, { recursive: true, force: true })
+    await removeTestFolder(dir)
   }
 })
 
@@ -1278,8 +1275,7 @@ test('behind Tailscale Serve, a caller with no tailnet address, or one that came
   } finally {
     oauth.dispose()
     await server.stop()
-    await closeTestDatabaseAt(dir)
-    rmSync(dir, { recursive: true, force: true })
+    await removeTestFolder(dir)
   }
 })
 
@@ -1316,7 +1312,7 @@ test('a serve mapping an earlier run left behind is withdrawn at startup while H
     })
     assert.deepEqual(ran, [])
   } finally {
-    rmSync(dir, { recursive: true, force: true })
+    await removeTestFolder(dir)
   }
 
   let withdrawn = 0
@@ -1339,7 +1335,7 @@ test('a serve mapping an earlier run left behind is withdrawn at startup while H
     assert.equal(withdrawn, 1)
   } finally {
     await service.shutdown()
-    rmSync(serviceDir, { recursive: true, force: true })
+    await removeTestFolder(serviceDir)
   }
 })
 
@@ -1478,6 +1474,6 @@ test('HTTPS runs a foreground serve that is up once Serve reports it, and ends w
     assert.deepEqual(killed, [777])
     assert.equal(existsSync(join(dir, 'tailnet-https-serve.json')), false)
   } finally {
-    rmSync(dir, { recursive: true, force: true })
+    await removeTestFolder(dir)
   }
 })

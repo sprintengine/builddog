@@ -1,5 +1,6 @@
-import { lstat, readFile, rm, stat, writeFile } from 'fs/promises'
-import { join } from 'path'
+import { lstat, mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'fs/promises'
+import { tmpdir } from 'os'
+import { dirname, join } from 'path'
 import type { GitCommandResult } from '../git'
 import { runGitCommand, type GitRunOptions } from '../git-run'
 import { branchNamespaceParents, isReservedFirstComponent, remoteShadowedBy } from '../../shared/worktree-branch'
@@ -587,7 +588,109 @@ export async function buildLeftovers(
   return leftovers
 }
 
-/** Remove the build leftovers a clean return found ({@link buildLeftovers}): files only, each inside the slot. */
+/**
+ * Build output a slot left at an older commit of the default branch (`base`)
+ * that the base itself ignores: the case of a package the base added after
+ * that commit, with a `.gitignore` of its own that ignores what its build
+ * and tests write (`test-fixtures/*.tgz`). The older tree has no such rule,
+ * so the output reads as untracked there; the base would never show it.
+ *
+ * A path counts only when every one of these holds, and the caller asks only
+ * for a slot on a detached HEAD that is an ancestor of the base, being
+ * returned to the pool rather than kept for anyone (`slotWork`):
+ *
+ * - it is build output by its name ({@link isBuildOutputPath});
+ * - the base does not track it (a file committed in spite of a rule is the
+ *   base's, not a build's), in any case where the repository ignores case;
+ * - the base's own `.gitignore` files ignore it, and nothing else does. They
+ *   are read from the base (regular files only: a link is not a rule file),
+ *   put alone in a scratch repository with no `info/exclude`, and asked of
+ *   `check-ignore` with the person's global excludes switched off and the
+ *   repository's own `core.ignoreCase`.
+ *
+ * Nothing is checked out or built. Unreadable, none counts.
+ */
+export async function ignoredBuildOutput(
+  run: SlotGitRunner,
+  slotPath: string,
+  untrackedPaths: readonly string[],
+  base: string,
+): Promise<string[]> {
+  const candidates = untrackedPaths.filter(isBuildOutputPath)
+  if (candidates.length === 0) return []
+  const listTree = async (paths: readonly string[]): Promise<string[] | null> => {
+    const records: string[] = []
+    for (let start = 0; start < paths.length; start += 200) {
+      const chunk = paths.slice(start, start + 200).map((path) => `:(literal)${path}`)
+      const listed = await run(slotPath, ['ls-tree', '-z', '--full-tree', base, '--', ...chunk])
+      if (!listed.ok) return null
+      records.push(...listed.stdout.split('\0').filter(Boolean))
+    }
+    return records
+  }
+  const ignoreCase = (await run(slotPath, ['config', '--bool', 'core.ignoreCase'])).stdout.trim() === 'true'
+  let untracked: string[]
+  if (ignoreCase) {
+    // A file system that ignores case puts the base's `input.tgz` where this
+    // `INPUT.tgz` is: the reset would write over it. Every path the base
+    // tracks is read once, and matched in any case.
+    const listed = await run(slotPath, ['ls-tree', '-r', '-z', '--name-only', '--full-tree', base])
+    if (!listed.ok) return []
+    const onBase = new Set(listed.stdout.split('\0').map((path) => path.toLowerCase()))
+    untracked = candidates.filter((path) => !onBase.has(path.toLowerCase()))
+  } else {
+    const tracked = await listTree(candidates)
+    if (tracked === null) return []
+    const onBase = new Set(tracked.map((record) => record.slice(record.indexOf('\t') + 1)))
+    untracked = candidates.filter((path) => !onBase.has(path))
+  }
+  if (untracked.length === 0) return []
+  const rules = new Set<string>()
+  for (const path of untracked) {
+    const parts = path.split('/')
+    for (let depth = 0; depth < parts.length; depth += 1) {
+      rules.add([...parts.slice(0, depth), '.gitignore'].join('/'))
+    }
+  }
+  const ruleRecords = await listTree([...rules])
+  if (ruleRecords === null) return []
+  const scratch = await mkdtemp(join(tmpdir(), 'pool-ignore-'))
+  try {
+    // No template: no `info/exclude` of its own.
+    if (!(await run(scratch, ['init', '--quiet', '--template=', '.'])).ok) return []
+    for (const record of ruleRecords) {
+      const match = /^100(?:644|755) blob ([0-9a-f]+)\t(.+)$/su.exec(record)
+      if (!match) continue
+      const blob = await run(slotPath, ['cat-file', 'blob', match[1]!])
+      if (!blob.ok) return []
+      const target = join(scratch, ...match[2]!.split('/'))
+      await mkdir(dirname(target), { recursive: true })
+      await writeFile(target, blob.stdout)
+    }
+    // Exit 1 is "none ignored"; anything worse leaves none counted too.
+    const checked = await run(
+      scratch,
+      [
+        '-c',
+        'core.excludesFile=',
+        '-c',
+        `core.ignoreCase=${ignoreCase}`,
+        'check-ignore',
+        '--no-index',
+        '-z',
+        '--stdin',
+      ],
+      { stdin: untracked.map((path) => `${path}\0`).join('') },
+    )
+    if (!checked.ok) return []
+    const ignored = new Set(checked.stdout.split('\0').filter(Boolean))
+    return untracked.filter((path) => ignored.has(path))
+  } finally {
+    await rm(scratch, { recursive: true, force: true })
+  }
+}
+
+/** Remove the leftovers a clean return found (`slotWork`): files only, each inside the slot. */
 export async function removeBuildLeftovers(slotPath: string, paths: readonly string[]): Promise<string[]> {
   const removed: string[] = []
   for (const relative of paths) {

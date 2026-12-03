@@ -1572,7 +1572,7 @@ test('Send now on a held message carrying a picture stops the turn there, rather
   }
 })
 
-test('a message the machine could not hold waits here, and goes from here when the turn ends', async () => {
+test('a message the machine could not hold waits here without a word above the composer, and goes from here when the turn ends', async () => {
   const chat = await mountRemote({ access: 'operate', queuedSends: true })
   try {
     chat.far['conversation.send'].mockImplementationOnce(() =>
@@ -1581,7 +1581,9 @@ test('a message the machine could not hold waits here, and goes from here when t
     await chat.act(async () => chat.type('Try it with --runInBand'))
     await chat.act(async () => chat.enter())
     expect(chat.host.querySelector('[aria-label="Queued message"]')?.textContent).toContain('Try it with --runInBand')
-    expect(chat.host.textContent).toContain('mac-mini could not hold the message')
+    // The Queued row shows it waiting; no error is drawn for it.
+    expect(chat.host.textContent).not.toContain('could not hold the message')
+    expect(chat.host.querySelector('[role="alert"]')).toBeNull()
     await chat.act(async () => {
       chat.emit({ type: 'event', event: event('approval_resolved', { requestId: 'approval-1', approved: false }) })
       chat.emit({ type: 'event', event: event('turn_completed', { turnId: 'a' }) })

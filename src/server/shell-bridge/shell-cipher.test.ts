@@ -1,6 +1,6 @@
-import { testDatabaseAt } from '../../../tests/studio-database'
+import { removeTestFolder, testDatabaseAt } from '../../../tests/studio-database'
 import assert from 'node:assert/strict'
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { mkdtempSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, test } from 'vitest'
@@ -15,8 +15,8 @@ import type { ShellBridge } from './shell-bridge'
 // store, which opens as it is built, is served from what was opened ahead.
 
 const dirs: string[] = []
-afterEach(() => {
-  for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true })
+afterEach(async () => {
+  for (const dir of dirs.splice(0)) await removeTestFolder(dir)
 })
 function dataDir(): string {
   const dir = mkdtempSync(join(tmpdir(), 'se-shell-cipher-'))

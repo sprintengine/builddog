@@ -1,6 +1,6 @@
-import { savedRecordRows, seedRecordRows, testDatabaseAt } from '../../../tests/studio-database'
+import { removeTestFolder, savedRecordRows, seedRecordRows, testDatabaseAt } from '../../../tests/studio-database'
 import assert from 'node:assert/strict'
-import { mkdtempSync, rmSync, statSync } from 'node:fs'
+import { mkdtempSync, statSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, test } from 'vitest'
@@ -9,8 +9,8 @@ import { STUDIO_DATABASE_FILENAME } from '../db/database'
 import { createClientToolsetStore } from './client-toolset-store'
 
 const directories: string[] = []
-afterEach(() => {
-  for (const directory of directories.splice(0)) rmSync(directory, { recursive: true, force: true })
+afterEach(async () => {
+  for (const directory of directories.splice(0)) await removeTestFolder(directory)
 })
 const dataDir = () => {
   const directory = mkdtempSync(join(tmpdir(), 'client-toolsets-'))

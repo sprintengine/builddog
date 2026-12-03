@@ -2,7 +2,7 @@ import type { TailnetDevice, TailnetScope } from './tailnet'
 import type { MeshConnection } from './tailnet-mesh'
 import type { TailnetPeer } from './tailnet-peers'
 
-// One machine, from three directions at once (remote-settings-rebuild).
+// One machine, from three directions at once.
 //
 // Settings → Remote used to show three lists that were really one: the devices
 // paired INTO this machine (`TailnetDevice`), the machines this one is paired

@@ -58,8 +58,7 @@ or two in `\\wsl.localhost\Ubuntu-24.04\home\<you>\repo`, so the desktop's
 data folder and the distribution's are both in an older format.
 
 1. Install the build under test and start it.
-   **Expect:** the first window says once that BuildDog started fresh, naming
-   the folder the older data went to. **PowerShell:** a
+   **Expect:** no notice in any window. **PowerShell:** a
    `%APPDATA%\<app>-set-aside-YYYY-MM-DD` folder beside the app's data folder
    holds `studio.sqlite` and BuildDog's other files; Chromium's (`Local State`,
    `Local Storage\`, `IndexedDB\`) and `run\` are still in the data folder.
@@ -70,8 +69,7 @@ data folder and the distribution's are both in an older format.
    `tmp/` and a fresh `format.json` (`"format":11`). The server log has a "Data
    folder set aside" line. No older chat is listed: everything starts empty.
 3. Quit and start the app again.
-   **Expect:** no notice this time, and no second set-aside folder on either
-   side.
+   **Expect:** no second set-aside folder on either side.
 4. Start a new chat in the workspace and send a message.
    **Expect:** a reply. **distro:** `ps -ef | grep server.cjs` shows one
    server; `ps -ef | grep -E 'claude|codex'`: the agents run in the

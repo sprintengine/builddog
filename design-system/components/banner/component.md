@@ -69,11 +69,10 @@ interactive part.
 - Never above the window's band, the 36px top row. That row is the window's
   chrome, the drag region and the home of the caption buttons. A strip over it
   pushes the band down and reads as an error printed on the title bar.
-- A condition about the whole window rather than one panel (the BuildDog server
-  starting, reconnecting or stopped) sits at the **foot of the workspace
-  card**, full width of the card, inside its rounded bottom corners. The
-  card's top is not free: the band floats over the layout's top row of tab
-  strips there. (Owner ruling 2026-11-27.)
+- Never across the workspace. A condition about the whole window rather than
+  one panel is a toast, kept for what matters (the BuildDog server stopped);
+  anything less goes to the diagnostics log. The strip that used to sit at the
+  foot of the workspace card is gone (owner ruling 2026-12-03).
 - One line. The message states the condition ("Feed unavailable"), not the
   exception; detail belongs behind the action or in an `inline-notice` at the
   failure site. A banner that needs to wrap is carrying a paragraph that

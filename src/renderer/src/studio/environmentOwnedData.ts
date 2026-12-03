@@ -1,20 +1,26 @@
-import { formatEnvironmentRoute, type EnvironmentRoute } from '../../../../packages/studio-protocol/src/environment'
-import type { ChatView } from '../../../shared/chat-views'
-import type { EnvironmentEntry } from '../../../shared/environments'
 import { chatMemoryEnvironmentOf } from '../components/panels/agentChat/chatMemoryKeys'
 import { forgetConversationViews } from '../components/panels/agentChat/conversationViewState'
 import { composerDraftStore } from '../components/panels/agentChat/draftStore'
 import { forgetForkedAttachments } from '../components/panels/agentChat/forkedAttachments'
 import { windowEnvironmentChatSnapshots, type EnvironmentChatSnapshots } from './environmentChatSnapshots'
 import { windowEnvironmentChatsCache, type EnvironmentChatsCache } from './environmentChatsCache'
-import { FORGOTTEN_ENVIRONMENTS_KEY, forgottenEnvironments, markEnvironmentsForgotten } from './forgottenEnvironments'
+import {
+  appliedRemovals,
+  FORGOTTEN_ENVIRONMENTS_KEY,
+  forgottenEnvironments,
+  markEnvironmentsForgotten,
+  markRemovalsApplied,
+} from './forgottenEnvironments'
 
 // What this computer keeps of a machine's chats, and lets go of only when the
-// person removes the machine: an SSH machine forgotten, a container deleted,
-// a desktop unpaired (`beginMachineRemoval`), and the views' forget as it
-// reaches each window. A machine missing from the environment list (a start
-// before every machine has answered, a distribution turned off, a store that
-// could not be read) keeps everything.
+// machine is removed: an SSH machine forgotten, a container deleted, a desktop
+// unpaired, whoever asked for it (Settings, the account menu, an agent's tool,
+// another client on the protocol). The route's owner records the removal once
+// it went, the shell names the Studios whose last route that was, and the
+// Studio records it (`chat_view.forget`); every window runs the same removal
+// as that event reaches it (`forgetRemovedMachine`). A machine missing from
+// the environment list (a start before every machine has answered, a
+// distribution turned off, a store that could not be read) keeps everything.
 //
 // Every store keyed by a chat's address goes, for that machine only, each on
 // its own so one that fails leaves the others to finish:
@@ -62,46 +68,83 @@ function forgetWindowMemory(environmentIds: ReadonlySet<string>): void {
   settle("forks' pictures", () => forgetForkedAttachments(isGone))
 }
 
-/**
- * Let go of everything this computer keeps of these removed environments'
- * chats, in every store, and refuse it from now on in every window.
- */
-export function forgetEnvironmentOwnedData(
-  environmentIds: Iterable<string>,
-  stores: EnvironmentOwnedStores = windowStores(),
-): void {
-  const ids = new Set(environmentIds)
-  if (ids.size === 0) return
-  // Recorded first, so a write racing the clear below is refused.
-  markEnvironmentsForgotten(ids, Date.now())
-  forgetWindowMemory(ids)
-  for (const id of ids) {
-    settle('last-known list', () => stores.cache?.forget(id))
-    settle('snapshots', () => stores.snapshots?.forget(id))
+/** A store kept on disk let go of: true once it has, false (and said) when it could not. */
+async function clearKept(what: string, clear: () => unknown): Promise<boolean> {
+  try {
+    await clear()
+    return true
+  } catch (error) {
+    console.warn(
+      `[environment-data] could not let go of a removed machine's ${what}; it is tried again at the next start:`,
+      error instanceof Error ? error.message : error,
+    )
+    return false
   }
 }
 
 /**
- * The environments a route removed takes with it: those this window's views
- * of its chats and the environment list name it by, less any another route
- * still reaches, whose chats are still there.
+ * Let go of everything this computer keeps of these removed environments'
+ * chats, in every store, and refuse it from now on in every window. The
+ * refusal is recorded at once; the removal counts as applied, for one
+ * environment, only once every store kept on disk has let go of it, so one
+ * that could not is tried again when the Studio's kept removals are next
+ * reconciled. Settles when that is known.
  */
-export function environmentsRemovedWith(
-  route: string,
-  views: readonly Pick<ChatView, 'route' | 'environmentId'>[],
-  environments: readonly Pick<EnvironmentEntry, 'environmentId' | 'routes'>[],
-): Set<string> {
-  const ids = new Set<string>()
-  for (const view of views) if (view.route === route && view.environmentId) ids.add(view.environmentId)
-  const reachedElsewhere = new Set<string>()
-  for (const entry of environments) {
-    if (!entry.environmentId) continue
-    const routes = entry.routes.map((each: EnvironmentRoute) => formatEnvironmentRoute(each))
-    if (routes.includes(route)) ids.add(entry.environmentId)
-    if (routes.some((each) => each !== route)) reachedElsewhere.add(entry.environmentId)
+export function forgetEnvironmentOwnedData(
+  environmentIds: Iterable<string>,
+  stores: EnvironmentOwnedStores = windowStores(),
+  /** When the removal happened: the Studio's record of it, so every window stamps the same time. */
+  at: number = Date.now(),
+): Promise<void> {
+  const ids = new Set(environmentIds)
+  if (ids.size === 0) return Promise.resolve()
+  // Recorded first, so a write racing the clear below is refused.
+  markEnvironmentsForgotten(ids, at)
+  forgetWindowMemory(ids)
+  return Promise.all(
+    [...ids].map(async (id) => {
+      const cleared = await Promise.all([
+        clearKept('last-known list', () => stores.cache?.forget(id, at)),
+        clearKept('snapshots', () => stores.snapshots?.forget(id, at)),
+      ])
+      if (cleared.every(Boolean)) markRemovalsApplied([id], at)
+    }),
+  ).then(() => undefined)
+}
+
+/**
+ * A machine removed (`chat_view.forgotten`), as the event reaches this window:
+ * let go of everything kept of the chats of exactly the Studios it names,
+ * those whose last route went. The shell decided that against every route;
+ * this window's own list (empty in a window just opened, behind after two
+ * removals) decides nothing.
+ */
+export function forgetRemovedMachine(
+  removed: { environmentIds?: readonly string[]; createdAt: number },
+  stores?: EnvironmentOwnedStores,
+): Promise<void> {
+  // The removal's time is the event's, the same in every window, not each window's clock.
+  return forgetEnvironmentOwnedData(removed.environmentIds ?? [], stores, removed.createdAt)
+}
+
+/**
+ * The removals the Studio keeps (its snapshot's `removedEnvironments`), as a
+ * window starts or reconnects: one no window of this computer applied yet (a
+ * machine removed while none was open) lets go of that Studio's chats now, at
+ * the removal's time. One applied already is never applied again, so a
+ * machine paired again since keeps what came after.
+ */
+export function reconcileRemovedEnvironments(
+  removals: readonly { environmentId: string; removedAt: number }[],
+  stores?: EnvironmentOwnedStores,
+): Promise<void> {
+  const applied = appliedRemovals()
+  const pending: Promise<void>[] = []
+  for (const { environmentId, removedAt } of removals) {
+    if ((applied[environmentId] ?? -Infinity) >= removedAt) continue
+    pending.push(forgetEnvironmentOwnedData([environmentId], stores, removedAt))
   }
-  for (const id of reachedElsewhere) ids.delete(id)
-  return ids
+  return Promise.all(pending).then(() => undefined)
 }
 
 /**

@@ -391,3 +391,33 @@ test('a steer that can be neither taken nor held is sent again until its turn is
     await chat.cleanup()
   }
 })
+
+test("a steer the runtime refuses for its caller's limit is refused, never held to go later without it", async () => {
+  const f = await fixture()
+  try {
+    // The chat read `auto` when the host looked; a raise landed before the
+    // steer reached the turn, and the runtime refused it for the limit.
+    vi.spyOn(f.runtime, 'listSessions').mockReturnValue({
+      ok: true,
+      sessions: [{ ...f.session, status: 'active', permissionPreset: 'auto' }],
+    })
+    vi.spyOn(f.runtime, 'sendTurn').mockResolvedValue({
+      ok: false,
+      code: 'ceiling_exceeded',
+      message: 'This conversation runs on "bypass", looser than the "auto" this command may drive it at.',
+    })
+    const answer = await f.host.command(
+      f.key,
+      'agent',
+      'steer-1',
+      { kind: 'send', message: 'Keep it to one file', steer: true },
+      undefined,
+      { limit: 'auto' },
+    )
+    assert.equal(answer.ok, false)
+    assert.equal(answer.code, 'ceiling_exceeded')
+    assert.deepEqual(f.holds, [])
+  } finally {
+    await f.cleanup()
+  }
+})

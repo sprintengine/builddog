@@ -4,10 +4,9 @@
 // changed (across re-type, rename, or re-triage). It lives in the item's
 // markdown frontmatter as `id: 240` (committed — git is the shared ledger). The
 // human-facing identifier is `<KEY>-<number>` (e.g. `MC-240`), composed at
-// render time from that number plus a per-workspace key, exactly like Jira
-// (`PROJ-123`) and Linear (`ENG-123`): the prefix is the project/workspace, the
-// number is permanent, and the item's *type* is conveyed by a glyph, never by
-// the id.
+// render time from that number plus a per-workspace key: a project key, a dash,
+// then the number. The prefix is the project/workspace, the number is permanent,
+// and the item's *type* is conveyed by a glyph, never by the id.
 //
 // This module is pure and shared by both processes and (in spirit) the /backlog
 // skill, so it must stay free of renderer-only or main-only imports — the same
@@ -26,7 +25,7 @@ export type BacklogIdItem = {
 }
 
 // An external (imported) identity that should display in place of the native
-// `<KEY>-<number>` scheme — a Jira/Linear/GitHub key kept verbatim. Reserved now
+// `<KEY>-<number>` scheme — another tracker's issue key kept verbatim. Reserved now
 // so the importer item can light it up without reshaping this contract; native
 // items pass it as undefined.
 export type BacklogExternalId = {
@@ -108,8 +107,7 @@ function compareForAllocation(a: BacklogIdItem, b: BacklogIdItem): number {
 
 // Compose the human-facing display id. An external identity (imported issue)
 // wins so a synced item shows its tracker key verbatim; otherwise it is the
-// native `<KEY>-<number>`. No zero-padding — the number alone is the identity,
-// matching Jira/Linear/GitHub.
+// native `<KEY>-<number>`. No zero-padding — the number alone is the identity.
 export function formatBacklogDisplayId(input: {
   key: string
   numericId: number
@@ -120,8 +118,8 @@ export function formatBacklogDisplayId(input: {
   return `${input.key}-${input.numericId}`
 }
 
-// Derive a default workspace key from the workspace folder name, the same way a
-// user would pick a Jira project key: initials for a multi-word name (ACME Web
+// Derive a default workspace key from the workspace folder name, the way a
+// person would pick a short project key: initials for a multi-word name (ACME Web
 // -> AW), else the first letters of a single word (sprintengine -> MUL). Uppercased
 // and alphanumeric; falls back to `BL` (backlog) for an empty/symbol-only name.
 // This is only the default — the key is configurable per workspace.

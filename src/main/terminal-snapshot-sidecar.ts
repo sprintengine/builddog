@@ -12,7 +12,7 @@ import type {
 } from '../shared/electron-api'
 import type { PromptCacheReading } from '../shared/prompt-cache'
 
-// Durable freeze-the-view: per-terminal snapshot sidecars under
+// Durable suspend: per-terminal snapshot sidecars under
 // `<userData>/terminal-snapshots/<sessionId>.json`.
 //
 // The suspend path (terminal-runtime.suspendTerminal) already builds a faithful

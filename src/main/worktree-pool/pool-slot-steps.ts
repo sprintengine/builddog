@@ -6,7 +6,7 @@ import { parseGitWorktreePorcelain, runGitWorktreeListPorcelain } from '../git-w
 import { withWorktreeRegistryLock } from '../worktree-registry-lock'
 import { RESERVED_PATHS_MAX, type ReservedPath, type SlotRecord } from './pool-store'
 import { type PoolContext, type PoolRuntime, messageOf } from './pool-context'
-import { buildLeftovers, isPerAgentFile, resolvePoolBaseRef, type SlotStatus } from './slot-git'
+import { buildLeftovers, ignoredBuildOutput, isPerAgentFile, resolvePoolBaseRef, type SlotStatus } from './slot-git'
 
 /**
  * Steps on one slot that leasing, returning, evicting and recovery all take:
@@ -19,23 +19,35 @@ import { buildLeftovers, isPerAgentFile, resolvePoolBaseRef, type SlotStatus } f
  * The changes in a slot that are someone's work, by its status: every
  * tracked change, and every untracked file but two kinds the app or a build
  * leaves. The files each agent launch writes (`isPerAgentFile`) are the
- * app's; build output in a folder the default branch does not have
- * (`buildLeftovers`) is a build's, made again by running it. `leftovers` are
- * the second kind, which a clean return removes so the next lease does not
- * meet them. Every return, every give-back and every recheck of a held slot
- * counts the same way.
+ * app's; build output is a build's, made again by running it, when it is in
+ * a folder the default branch does not have (`buildLeftovers`), or, in a
+ * slot being returned to the pool on a detached HEAD at an older commit of
+ * the default branch, where the default branch's own ignore rules ignore it
+ * (`ignoredBuildOutput`). `leftovers` are the build's, which a clean return
+ * removes so the next lease does not meet them. Every return, every
+ * give-back and every recheck of a held slot counts the same way; `keeping`
+ * says the slot stays someone's (given back to a chat or an agent that still
+ * exists), and then only the first rule applies.
  */
 export async function slotWork(
   ctx: PoolContext,
   pool: PoolRuntime,
   slotPath: string,
   status: SlotStatus,
+  options: { keeping?: boolean } = {},
 ): Promise<{ changes: number; leftovers: string[] }> {
   const own = status.untrackedPaths.filter(isPerAgentFile)
   const rest = status.untrackedPaths.filter((path) => !isPerAgentFile(path))
   const base =
     rest.length > 0 ? ((await resolvePoolBaseRef(ctx.git, pool.record.repoRoot)) ?? pool.record.defaultRef) : null
   const leftovers = await buildLeftovers(ctx.git, slotPath, rest, base)
+  if (base && !options.keeping && status.branch === null && status.oid) {
+    const found = new Set(leftovers)
+    const others = rest.filter((path) => !found.has(path))
+    if (others.length > 0 && (await ctx.git(slotPath, ['merge-base', '--is-ancestor', status.oid, base])).ok) {
+      leftovers.push(...(await ignoredBuildOutput(ctx.git, slotPath, others, base)))
+    }
+  }
   return { changes: status.changedPaths - own.length - leftovers.length, leftovers }
 }
 

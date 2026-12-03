@@ -33,9 +33,8 @@ export type NewChatWorktreeOptions = {
 }
 
 /**
- * The worktree the New chat door asked for under ⋯ (found at the seam of
- * checkout-and-branch-on-remote-create: the door offered the option and its
- * confirm dropped it on the floor). Same container, branch and include-set as
+ * The worktree the New chat door asked for under ⋯ (found at a seam where
+ * the door offered the option and its confirm dropped it on the floor). Same container, branch and include-set as
  * the tab strip's worktree spawn; the chat then opens IN the worktree, the way
  * the Worktree panel's "New chat here" does. When it cannot be made, a
  * diagnostic says why and the answer carries the same words — the caller

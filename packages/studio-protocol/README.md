@@ -89,7 +89,17 @@ The `welcome`'s `grant` is what the connection may do:
   tools unasked counts as `bypass` for that. Naming `allowedTools` needs a
   `bypass` ceiling, since a tool allowed unasked is as loose as bypass for it,
   and answering a request `conversation` (an allow rule for its kind) needs a
-  ceiling of at least `auto`.
+  ceiling of at least `auto`. Whether a chat runs looser is decided as the
+  command runs, in the chat's own command order, so a preset raised after the
+  client looked is refused rather than run past.
+- `limit` (`caller-limit`) — a command method's or `conversation.create`'s own
+  ceiling for one call, beside `key` and `commandId`: the loosest preset the
+  caller may drive a chat at, such as the preset of an agent another machine
+  calls for over its owner connection. The call is held to the tighter of the
+  grant's ceiling and its `limit`, exactly as above, and a limit can only
+  narrow. A Studio before `caller-limit` ignores the member, so the client
+  runtime refuses a call carrying one to it (`ceiling_exceeded`) and sends
+  nothing.
 - `environment:maintain` — update this BuildDog (`update.start`): download a
   new version, drain and restart into it; install or update an agent CLI on
   its machine (`cliRuntimes.install`, `.update`, `.updateAll`, and their

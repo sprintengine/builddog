@@ -1,6 +1,6 @@
-import { savedRecordRows, testDatabaseAt } from '../../../tests/studio-database'
+import { removeTestFolder, savedRecordRows, testDatabaseAt } from '../../../tests/studio-database'
 import assert from 'node:assert/strict'
-import { mkdtempSync, rmSync, statSync } from 'node:fs'
+import { mkdtempSync, statSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
@@ -106,8 +106,8 @@ test('tailnet-mesh', async () => {
       async close(): Promise<void> {
         mesh.shutdown()
         await server.stop().catch(() => {})
-        rmSync(remoteDir, { recursive: true, force: true })
-        rmSync(localDir, { recursive: true, force: true })
+        await removeTestFolder(remoteDir)
+        await removeTestFolder(localDir)
       },
     }
   }
@@ -352,6 +352,68 @@ test('tailnet-mesh', async () => {
         forgottenConnectionId: null,
       })
     } finally {
+      await harness.close()
+    }
+  })
+
+  // Whoever asks (Settings' Revoke, the account menu's Disconnect, another
+  // client on the protocol), a pairing this machine stops driving is said once,
+  // with the Studio its record named: every window lets go of that machine's
+  // chats from it. A device revoked alone, as an agent's `tailnet.revoke_device`
+  // does, ends only that machine's way in here: this machine still drives it,
+  // its chats are still reachable, and nothing is said.
+  test('a pairing forgotten from any path is announced once, with the Studio it reached; a device revoked alone is not', async () => {
+    const harness = await startHarness()
+    const removed: Array<{ connectionId: string; environmentId: string | null }> = []
+    const stop = harness.mesh.onConnectionRemoved((each) => removed.push(each))
+    try {
+      const viaForget = await harness.pair(['workspace:read'])
+      await harness.mesh.checkReachability(viaForget)
+      assert.equal(
+        harness.mesh.listConnections().find((each) => each.id === viaForget)?.environmentId,
+        REMOTE_ENVIRONMENT_ID,
+        'the machine said which Studio it is',
+      )
+      const inbound = harness.localDevices.mintDevice({
+        name: 'mac-mini',
+        scopes: ['workspace:read'],
+        origin: { kind: 'reverse', by: 'mac-mini.tail1234.ts.net' },
+      })
+      harness.mesh.forgetMachine({ deviceId: inbound.device.id })
+      assert.equal(removed.length, 0, 'a device revoked alone leaves the pairing this machine drives')
+
+      harness.mesh.forget(viaForget)
+      harness.mesh.forget(viaForget)
+      assert.deepEqual(removed, [{ connectionId: viaForget, environmentId: REMOTE_ENVIRONMENT_ID }])
+
+      const viaRevoke = await harness.pair(['workspace:read'])
+      harness.mesh.forgetMachine({ connectionId: viaRevoke })
+      assert.deepEqual(
+        removed.map((each) => each.connectionId),
+        [viaForget, viaRevoke],
+        "Settings' Revoke says it the same way",
+      )
+
+      // A reverse pairing replaced by a fresh one to the same machine: the
+      // machine is still driven, so nothing of its chats goes.
+      const grant = (deviceId: string) => ({
+        grant: {
+          endpoint: '127.0.0.1:1',
+          machineName: 'build-box',
+          deviceId,
+          deviceName: 'laptop',
+          deviceToken: `mctn_${deviceId}`,
+          scopes: ['workspace:read' as const],
+        },
+        askerName: 'build-box',
+        peerNode: null,
+      })
+      assert.ok(harness.mesh.adoptReverseGrant(grant('tnd_first')))
+      assert.ok(harness.mesh.adoptReverseGrant(grant('tnd_second')))
+      assert.equal(harness.mesh.listConnections().length, 1, 'the second replaced the first')
+      assert.equal(removed.length, 2, 'a replaced pairing is not a removed machine')
+    } finally {
+      stop()
       await harness.close()
     }
   })

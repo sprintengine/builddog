@@ -163,13 +163,17 @@ export type WorkspaceSyncCommand =
       type: 'chat_view.close'
       payload: { chat: ChatViewKey }
     }
-  // A machine was forgotten on purpose (an SSH machine removed, a pairing
-  // undone): its views go. A distribution turned off is not forgotten: its
-  // views wait, as an unreachable machine's do. Never sent because a
-  // route dropped out of a list, which a failed listing would do.
+  // A machine was forgotten on purpose (an SSH machine removed, a container
+  // deleted, a pairing undone): its views go, and every window lets go of
+  // what it keeps of the chats of `environmentIds`, the Studios that route
+  // reached, as its owner named them before the removal. Sent by the route's
+  // owner once the removal went, whoever asked for it. A distribution turned
+  // off is not forgotten: its views wait, as an unreachable machine's do.
+  // Never sent because a route dropped out of a list, which a failed listing
+  // would do.
   | {
       type: 'chat_view.forget'
-      payload: { route: string }
+      payload: { route: string; environmentIds?: string[]; removalId?: string }
     }
 
 /**
@@ -419,7 +423,14 @@ export type ViewArrangementState = Pick<
 
 export type WorkspaceSyncSnapshot = {
   sequence: number
-  state: Omit<WorkspaceSyncState, 'lastAppliedWorkspaceSyncSequence'>
+  state: Omit<WorkspaceSyncState, 'lastAppliedWorkspaceSyncSequence'> & {
+    /**
+     * The Studios machines' removals took, with when (`chat_view.forget`): a
+     * window starting or reconnecting lets go of what it keeps of their chats
+     * if it has not yet.
+     */
+    removedEnvironments?: Array<{ environmentId: string; removedAt: number }>
+  }
 }
 
 export type WorkspaceSyncCommandResult =

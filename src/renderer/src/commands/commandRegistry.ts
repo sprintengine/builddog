@@ -760,8 +760,8 @@ export const COMMAND_REGISTRY = [
     availability: ['activeWorkspace', 'gitPanelActive'],
     handlerPath: { kind: 'panel-event', eventId: 'git.changes.moveToChangelist' },
   }),
-  // No Fleet command: the Fleet panel was retired on 2026-09-05
-  // (remote-sessions-in-the-sidebar). Paired machines' sessions are rows in
+  // No Fleet command: the Fleet panel was retired on 2026-09-05.
+  // Paired machines' sessions are rows in
   // the sidebar's Remote band; machine management is Settings → Remote and
   // the account menu's Remote row (AccountSurfaces → RemotePopover).
   command({

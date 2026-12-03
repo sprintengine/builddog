@@ -91,6 +91,25 @@ export type WorkspaceRegistryTombstone = {
   revision: number
 }
 
+/**
+ * A Studio a machine's removal took (`chat_view.forget` naming it), with when.
+ * Kept so a window that was not open to hear it lets go of that Studio's
+ * chats as it next starts or reconnects. `removalId` names the removal, so
+ * one delivered twice is recorded once.
+ */
+export type WorkspaceRegistryRemovedEnvironment = {
+  environmentId: string
+  removedAt: number
+  removalId: string | null
+}
+
+/**
+ * How long a removal is kept for a window to reconcile: one not opened for
+ * this long has nothing of that Studio that a write after it did not
+ * already refuse, and keeps the record from growing.
+ */
+export const WORKSPACE_REGISTRY_REMOVED_ENVIRONMENT_TTL_MS = 30 * 24 * 60 * 60 * 1000
+
 export type WorkspaceRegistryFile = {
   schemaVersion: typeof WORKSPACE_REGISTRY_SCHEMA_VERSION
   /**
@@ -114,6 +133,8 @@ export type WorkspaceRegistryFile = {
    */
   registryEmptyState: WorkspaceRegistryEmptyState | null
   tombstones: WorkspaceRegistryTombstone[]
+  /** The Studios machines' removals took, for windows that were not open to hear them. */
+  removedEnvironments: WorkspaceRegistryRemovedEnvironment[]
 }
 
 /** Tombstones are pruned past whichever of these bounds comes first. */
@@ -159,6 +180,7 @@ export function emptyWorkspaceRegistryFile(now = 0): WorkspaceRegistryFile {
     activeChat: null,
     registryEmptyState: null,
     tombstones: [],
+    removedEnvironments: [],
   }
 }
 
@@ -239,6 +261,7 @@ export function serializeWorkspaceRegistryContent(file: WorkspaceRegistryFile): 
     activeChat: file.activeChat,
     registryEmptyState: file.registryEmptyState,
     tombstones: file.tombstones,
+    removedEnvironments: file.removedEnvironments,
   })
 }
 
@@ -333,6 +356,9 @@ export function parseWorkspaceRegistryFile(raw: unknown): WorkspaceRegistryParse
     activeChat: held(typeof raw.activeChat === 'string' ? raw.activeChat : null),
     registryEmptyState: isRegistryEmptyState(raw.registryEmptyState) ? raw.registryEmptyState : null,
     tombstones: Array.isArray(raw.tombstones) ? raw.tombstones.filter(isTombstone).map((entry) => ({ ...entry })) : [],
+    removedEnvironments: Array.isArray(raw.removedEnvironments)
+      ? raw.removedEnvironments.filter(isRemovedEnvironment).map((entry) => ({ ...entry }))
+      : [],
   }
   return { file, droppedRecords, droppedViews }
 }
@@ -555,6 +581,45 @@ function isRegistryActor(value: unknown): value is WorkspaceRegistryActor {
 
 function isRegistryEmptyState(value: unknown): value is WorkspaceRegistryEmptyState {
   return isRecord(value) && typeof value.reason === 'string'
+}
+
+function isRemovedEnvironment(value: unknown): value is WorkspaceRegistryRemovedEnvironment {
+  return (
+    isRecord(value) &&
+    typeof value.environmentId === 'string' &&
+    value.environmentId.length > 0 &&
+    typeof value.removedAt === 'number' &&
+    Number.isFinite(value.removedAt) &&
+    (value.removalId === null || typeof value.removalId === 'string')
+  )
+}
+
+/**
+ * Record what a removal took, once: a removal named again (delivered twice)
+ * adds nothing, and records past the bound go.
+ */
+export function addRemovedEnvironments(
+  recorded: readonly WorkspaceRegistryRemovedEnvironment[],
+  removal: { environmentIds: readonly string[]; removedAt: number; removalId: string | null },
+  now: number,
+): WorkspaceRegistryRemovedEnvironment[] {
+  const cutoff = now - WORKSPACE_REGISTRY_REMOVED_ENVIRONMENT_TTL_MS
+  const kept = recorded.filter(
+    (entry) =>
+      entry.removedAt > cutoff &&
+      !(removal.environmentIds.includes(entry.environmentId) && entry.removedAt <= removal.removedAt),
+  )
+  for (const environmentId of new Set(removal.environmentIds))
+    kept.push({ environmentId, removedAt: removal.removedAt, removalId: removal.removalId })
+  return kept
+}
+
+/** Whether a removal by this id is recorded already: a delivery tried again. */
+export function isRemovalRecorded(
+  recorded: readonly WorkspaceRegistryRemovedEnvironment[],
+  removalId: string,
+): boolean {
+  return recorded.some((entry) => entry.removalId === removalId)
 }
 
 function isTombstone(value: unknown): value is WorkspaceRegistryTombstone {

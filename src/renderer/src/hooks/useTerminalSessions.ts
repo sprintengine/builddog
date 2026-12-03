@@ -256,7 +256,7 @@ export function deriveWorkspaceWorkingSince(workspaceId: string, sessions: Termi
 
 /**
  * When THIS session's turn in flight began — the clock behind a sidebar
- * terminal line's "working for 4m" (sidebar-lists-every-terminal) — or null
+ * terminal line's "working for 4m" — or null
  * when it is not mid-turn. The per-session half of
  * {@link deriveWorkspaceWorkingSince}: the workspace's clock is the fold of
  * these, so a row and its lines can never disagree on who is working.

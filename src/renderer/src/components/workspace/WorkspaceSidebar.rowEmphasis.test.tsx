@@ -7,7 +7,7 @@ import { terminalsDouble } from '../../studio/terminals.double'
 vi.mock('../../studio/terminals', () => import('../../studio/terminals.double'))
 
 test('WorkspaceSidebar.rowEmphasis', async () => {
-  // Row contrast (contrast-for-quiet-chats, 2026-09-07; residency replacing the
+  // Row contrast (2026-09-07; residency replacing the
   // clock, 2026-09-09). A sidebar where every chat is drawn at full ink has no
   // foreground: weight goes to the chats with an agent alive in them, dim ink to
   // the ones that are only a record.

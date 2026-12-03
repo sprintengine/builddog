@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict'
-import { mkdir, mkdtemp, readFile, rm } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { test } from 'vitest'
 
-import { openTestDatabase, testChatDatabase } from '../../tests/studio-database'
+import { openTestDatabase, removeTestFolder, testChatDatabase } from '../../tests/studio-database'
 import type { StudioDatabase } from '../server/db/database'
 
 import type { ConversationSessionActionResult, ConversationSessionSummary } from '../shared/conversation-runtime'
@@ -115,7 +115,7 @@ test('a created chat’s first message is written down before the launch answers
       'the answered first message to be let go of',
     )
   } finally {
-    await rm(dir, { recursive: true, force: true })
+    await removeTestFolder(dir)
   }
 })
 
@@ -210,7 +210,7 @@ test('a first message a stop cut off is sent at the next start, and one that wen
           commandId,
           { kind: 'send', message: kept.message },
           undefined,
-          images.length ? { images, files: [] } : undefined,
+          images.length ? { carried: { images, files: [] } } : undefined,
         )
         return sent.ok ? { ok: true } : { ok: false, message: sent.message ?? 'refused' }
       },
@@ -235,7 +235,7 @@ test('a first message a stop cut off is sent at the next start, and one that wen
     assert.deepEqual(await store.all(), {}, 'each let go of once answered')
   } finally {
     await after.shutdown()
-    await rm(dir, { recursive: true, force: true })
+    await removeTestFolder(dir)
   }
 })
 
@@ -292,7 +292,7 @@ test('a first message with pictures is kept whole, its pictures on disk, before 
     assert.equal(kept?.images?.[0]?.mediaType, 'image/png')
     assert.deepEqual(await readFile(next.imagePath(commandId, kept!.images![0]!)), PNG)
   } finally {
-    await rm(dir, { recursive: true, force: true })
+    await removeTestFolder(dir)
   }
 })
 
@@ -311,7 +311,7 @@ test('a launch whose first message cannot be written down is refused before any 
     assert.equal(launched.ok, false)
     assert.deepEqual(written, [], 'no chat made')
   } finally {
-    await rm(dir, { recursive: true, force: true })
+    await removeTestFolder(dir)
   }
 })
 
@@ -347,7 +347,7 @@ test('a refusal the chat did not record keeps the first message; one it recorded
           'the refused first message to be let go of',
         )
     } finally {
-      await rm(dir, { recursive: true, force: true })
+      await removeTestFolder(dir)
     }
   }
 })
@@ -376,7 +376,7 @@ test('at the next start, a transient refusal keeps the first message for the sta
     assert.deepEqual(await store.all(), {}, 'a recorded refusal lets it go')
     await assert.rejects(readFile(store.imagePath(commandId, picture)), 'its picture goes with it')
   } finally {
-    await rm(dir, { recursive: true, force: true })
+    await removeTestFolder(dir)
   }
 })
 
@@ -464,7 +464,7 @@ test('a first message sent again at the next start meets the prompt hooks as a r
     assert.equal(told.at(-1), 'hello lost (checked)')
   } finally {
     await runtime.shutdown()
-    await rm(dir, { recursive: true, force: true })
+    await removeTestFolder(dir)
   }
 })
 
@@ -513,6 +513,6 @@ test('a kept first message says whether nobody typed it, and only such a one is 
     assert.equal(recoveryHookAs(person), undefined, 'a person’s words are never hooked')
     assert.deepEqual(recoveryHookAs(agent), { inputKind: 'recovery', from: 'agent' })
   } finally {
-    await rm(dir, { recursive: true, force: true })
+    await removeTestFolder(dir)
   }
 })
