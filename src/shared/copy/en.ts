@@ -811,7 +811,7 @@ export const en = {
     extensionEditorSession: {
       documentNotOpen: 'The document is not open yet.',
       readOnly: 'This document is read only.',
-      editShape: (kind: unknown) => `An edit needs a base version and ${kind} content.`,
+      editShape: (kind: unknown) => `An edit is { baseVersion, content } with ${kind} content.`,
       fileChanged: 'The file changed outside this editor. Edit the latest version.',
       changesNotSent:
         "The editor didn't send its latest changes in time, so nothing was saved. Your changes are still here.",
@@ -2361,7 +2361,7 @@ export const en = {
         codeRefusedCodesAreSingle: 'Code refused. Codes are single-use and expire — make a new one on the desktop.',
         theDesktopReturnedAnInvalid: 'The desktop returned an invalid pairing response.',
         theDesktopDidNotAnswer: "The desktop didn't respond.",
-        theDesktopAnswered: (status: unknown) => `The desktop returned an unexpected error (HTTP ${status}).`,
+        theDesktopAnswered: (status: unknown) => `The desktop sent an unexpected response (HTTP ${status}).`,
         thisDeviceIsNoLonger: 'This device is no longer paired with the desktop.',
       },
     },
@@ -4724,7 +4724,7 @@ export const en = {
       studioDidnTAnswer: (value: unknown) => `BuildDog didn't respond: ${value}.`,
       failedToReplayMissedWorkspace: 'Failed to replay missed workspace sync events after a sequence gap.',
       workspaceSyncReplayAfterSequence: (previousSequence: unknown, sequence: unknown) =>
-        `Lost workspace sync between updates ${previousSequence} and ${sequence}. Reload the window.`,
+        `Lost workspace sync between updates ${previousSequence} and ${sequence}.`,
       failedToReadTheWorkspace: 'Failed to read the workspace sync snapshot after replay recovery.',
       workspaceSyncAPIIsUnavailable: 'Workspace sync API is unavailable; skipped noncontiguous workspace sync event.',
       failedToReadTheWorkspace2: 'Failed to read the workspace sync snapshot after a reconnect.',
