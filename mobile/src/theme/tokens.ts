@@ -160,6 +160,18 @@ export interface ThemeColors {
   markRed: string;
 
   /**
+   * `--sem-color-pill-*`: the hue each pill above a chat's composer wears
+   * (owner ruling 2026-12-03: every pill a different colour). The desktop's own
+   * values, Light and Dark. Glyph and count ink, and the pill's wash mixed
+   * from it; never body text.
+   */
+  pillAgents: string;
+  pillTasks: string;
+  pillPr: string;
+  pillRunning: string;
+  pillScheduled: string;
+
+  /**
    * `--sem-color-chart-1` to `-8` and `--sem-color-chart-other`: the eight
    * categorical series a chart in a reply's ```visual block colours with, in
    * slot order, and the grey its folded "Other" series wears. The desktop's own
@@ -264,6 +276,12 @@ const darkColors: ThemeColors = {
   markViolet: "#8957e5",
   markRed: "#fc787c",
 
+  pillAgents: "#69b88a",
+  pillTasks: "#5aa2e6",
+  pillPr: "#e0895a",
+  pillRunning: "#47c2c2",
+  pillScheduled: "#a7c957",
+
   chart1: "#0c84fa",
   chart2: "#ea630c",
   chart3: "#1ba995",
@@ -358,6 +376,12 @@ const lightColors: ThemeColors = {
   markYellow: "#9a6000",
   markViolet: "#8957e5",
   markRed: "#d92d2d",
+
+  pillAgents: "#2f8a5b",
+  pillTasks: "#2b6cd4",
+  pillPr: "#b5571f",
+  pillRunning: "#0f7c78",
+  pillScheduled: "#5c7a0e",
 
   chart1: "#077ef0",
   chart2: "#883601",

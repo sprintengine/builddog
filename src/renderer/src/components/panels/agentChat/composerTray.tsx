@@ -13,6 +13,12 @@
 // empty tray is not drawn. Its top corners are `radius.composer-companion`, so
 // the tray reads as part of the composer's set rather than a ramp card above a
 // 22px box; its bottom corners are hidden under the composer.
+//
+// It minimises to one line (owner, 2026-12-03): how many rows it holds and the
+// most urgent of them, ended by the round minimise button pointing up. It never
+// opens again by itself; a request the agent waits on (`pinned`) stays in full
+// either way, since hiding a permission behind a line adds a click to every
+// answer. Every row registers what it says, so the one line can say it.
 
 import React, {
   createContext,
@@ -27,7 +33,7 @@ import React, {
   useSyncExternalStore,
 } from 'react'
 import { CheckIcon, ChevronDownIcon } from '../../AppIcons'
-import { CloseIconButton, GhostButton, LifecycleGlyph, RowButton } from '../../ui'
+import { CloseIconButton, GhostButton, LifecycleGlyph, MinimiseButton, RowButton } from '../../ui'
 import { MarkdownAlertGlyph } from '../../ui/MarkdownAlertGlyph'
 import { copy } from '../../../../../shared/copy'
 
@@ -46,11 +52,17 @@ export type TrayNoticeEntry = {
   children: React.ReactNode
 }
 
+/** What a row says, for the minimised tray's one line. */
+export type TrayRowSummary = { id: string; tone: ComposerTrayTone; summary: string }
+
 type TrayNoticeStore = {
   upsert: (entry: TrayNoticeEntry) => void
   remove: (id: string) => void
   subscribe: (listener: () => void) => () => void
   getSnapshot: () => readonly TrayNoticeEntry[]
+  upsertRow: (row: TrayRowSummary) => void
+  removeRow: (id: string) => void
+  getRows: () => readonly TrayRowSummary[]
 }
 
 const ComposerTrayNoticeContext = createContext<TrayNoticeStore | null>(null)
@@ -70,11 +82,17 @@ function sameEntry(a: TrayNoticeEntry, b: TrayNoticeEntry): boolean {
 
 function createTrayNoticeStore(): TrayNoticeStore {
   const entries = new Map<string, TrayNoticeEntry>()
+  const rows = new Map<string, TrayRowSummary>()
   const listeners = new Set<() => void>()
   let snapshot: readonly TrayNoticeEntry[] = []
+  let rowSnapshot: readonly TrayRowSummary[] = []
 
   const emit = () => {
     snapshot = Array.from(entries.values())
+    for (const listener of listeners) listener()
+  }
+  const emitRows = () => {
+    rowSnapshot = Array.from(rows.values())
     for (const listener of listeners) listener()
   }
 
@@ -99,7 +117,29 @@ function createTrayNoticeStore(): TrayNoticeStore {
     getSnapshot() {
       return snapshot
     },
+    upsertRow(row) {
+      const existing = rows.get(row.id)
+      if (existing && existing.tone === row.tone && existing.summary === row.summary) return
+      rows.set(row.id, row)
+      emitRows()
+    },
+    removeRow(id) {
+      if (!rows.delete(id)) return
+      emitRows()
+    },
+    getRows() {
+      return rowSnapshot
+    },
   }
+}
+
+const TONE_RANK: Record<ComposerTrayTone, number> = { error: 0, warn: 1, neutral: 2 }
+
+/** The row the minimised tray names: an error before a warning before the rest, else the first. */
+export function mostUrgentTrayRow(rows: readonly TrayRowSummary[]): TrayRowSummary | null {
+  let best: TrayRowSummary | null = null
+  for (const row of rows) if (!best || TONE_RANK[row.tone] < TONE_RANK[best.tone]) best = row
+  return best
 }
 
 /**
@@ -162,20 +202,96 @@ function extractPlainText(node: React.ReactNode): string {
   return ''
 }
 
-export function ComposerTray({ children }: { children: React.ReactNode }) {
+export function ComposerTray({
+  children,
+  pinned,
+  minimise,
+}: {
+  children: React.ReactNode
+  /** Shown in full even while the tray is minimised: what the agent is waiting on the person for. */
+  pinned?: React.ReactNode
+  /** Offered where the tray can shrink to one line; absent, it never does. */
+  minimise?: { minimised: boolean; onChange: (minimised: boolean) => void }
+}) {
   const store = useMemo(() => createTrayNoticeStore(), [])
+  const minimised = minimise?.minimised === true
   return (
     <ComposerTrayNoticeContext.Provider value={store}>
       <div
         data-composer-tray=""
-        className="composer-tray relative mx-3 -mb-2.5 overflow-hidden rounded-t-[var(--sem-radius-composer-companion)] border border-b-0 border-[color:var(--border-default)] bg-[color:var(--bg-surface)] pb-2.5 empty:hidden [&>*+*]:border-t [&>*+*]:border-[color:var(--border-subtle)]"
+        data-tray-minimised={minimised ? '' : undefined}
+        // The rows and the pinned requests sit in wrappers that take no box of
+        // their own (`contents`); the hairline between rows, and hiding the
+        // tray while neither holds one, are `.composer-tray`'s in index.css.
+        className="composer-tray relative mx-3 -mb-2.5 overflow-hidden rounded-t-[var(--sem-radius-composer-companion)] border border-b-0 border-[color:var(--border-default)] bg-[color:var(--bg-surface)] pb-2.5"
       >
-        <ComposerTrayNoticeSlot store={store} />
-        {children}
+        {minimise ? <ComposerTrayMinimised store={store} minimise={minimise} /> : null}
+        <div
+          data-tray-rows=""
+          className={minimised ? 'hidden' : `contents ${minimise ? '[&>*:first-child]:pr-8' : ''}`}
+        >
+          <ComposerTrayNoticeSlot store={store} />
+          {children}
+        </div>
+        {pinned ? (
+          <div data-tray-pinned="" className="contents">
+            {pinned}
+          </div>
+        ) : null}
       </div>
     </ComposerTrayNoticeContext.Provider>
   )
 }
+
+/**
+ * The tray's minimise control while it is open, and its one line while it is
+ * minimised: how many rows it holds and the most urgent of them, ended by the
+ * same button pointing up. Nothing while no row has anything to say.
+ */
+const ComposerTrayMinimised = React.memo(function ComposerTrayMinimised({
+  store,
+  minimise,
+}: {
+  store: TrayNoticeStore
+  minimise: { minimised: boolean; onChange: (minimised: boolean) => void }
+}) {
+  const rows = useSyncExternalStore(store.subscribe, store.getRows, store.getRows)
+  const urgent = mostUrgentTrayRow(rows)
+  if (!urgent) return null
+  if (!minimise.minimised)
+    return (
+      <MinimiseButton
+        data-tray-minimise=""
+        label={copy.panels.agentChat.composerTray.minimise}
+        onClick={() => minimise.onChange(true)}
+        className="!absolute right-1 top-1"
+      />
+    )
+  return (
+    <div data-tray-minimised-line="">
+      <ComposerTrayRowView
+        tone={urgent.tone}
+        role="status"
+        actions={
+          <MinimiseButton
+            direction="up"
+            label={copy.panels.agentChat.composerTray.show}
+            onClick={() => minimise.onChange(false)}
+          />
+        }
+      >
+        <span className="block truncate">
+          {rows.length > 1 ? (
+            <>
+              <span className="font-medium">{copy.panels.agentChat.composerTray.thingsNeedYou(rows.length)}</span>{' '}
+            </>
+          ) : null}
+          {urgent.summary}
+        </span>
+      </ComposerTrayRowView>
+    </div>
+  )
+})
 
 // A faint wash of the tone, not a slab of it: the glyph carries the tone, and
 // a row stays readable stacked beside rows of another.
@@ -442,6 +558,16 @@ export function ComposerTrayRow({
   const store = useContext(ComposerTrayNoticeContext)
   const id = useId()
   const alertTone: ComposerTrayAlertTone | null = store !== null && tone !== 'neutral' && role !== 'group' ? tone : null
+  const said = summary ?? extractPlainText(children)
+
+  // Every row says what it says, for the minimised tray's one line.
+  useLayoutEffect(() => {
+    store?.upsertRow({ id, tone, summary: said })
+  }, [store, id, tone, said])
+  useLayoutEffect(() => {
+    if (!store) return
+    return () => store.removeRow(id)
+  }, [store, id])
 
   useLayoutEffect(() => {
     if (!alertTone || !store) return

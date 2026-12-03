@@ -29,6 +29,7 @@
     "src/features/conversations/subagentLogic.ts",
     "src/features/conversations/quoteLogic.ts",
     "src/features/conversations/chatPanelLogic.ts",
+    "src/features/conversations/chatPillsLogic.ts",
     "src/features/conversations/photoPicks.ts",
     "src/api/tailnetTransport.ts",
     "src/api/desktopConversations.ts",

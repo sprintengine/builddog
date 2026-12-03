@@ -555,11 +555,11 @@ test('typing into a long chat redraws the composer, not the transcript', async (
     }
     expect(chat.host.querySelector('.cm-content')?.textContent).toBe(text)
     if (chat.counter) {
-      // What a keystroke has nothing to say to: the dock, the checklist, the
+      // What a keystroke has nothing to say to: the dock, the pills, the
       // connection notice, the quote toolbar and the quoted passages' marks.
       for (const name of [
         'ConversationPendingDock',
-        'ConversationTodoStrip',
+        'ChatPillsRow',
         'StudioConnectionNotice',
         'QuoteSelectionToolbar',
         'QuoteHighlights',

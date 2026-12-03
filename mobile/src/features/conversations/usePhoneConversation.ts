@@ -323,7 +323,14 @@ export function usePhoneConversation(
     const lanes = keepUnchanged(shown.current.lanes, projected.lanes, (lane) => lane.id);
     const changedTurns = keepUnchanged(shown.current.changedTurns, projected.changedTurns, (turn) => turn.id);
     shown.current = { rows, lanes, changedTurns };
-    return { ...projected, rows, lanes, changedTurns };
+    // What the pills above the composer read (`chatPillsLogic.ts`).
+    const pills = {
+      entries: state.projection.entries,
+      activeTurn: state.projection.activeTurn,
+      goal: state.projection.goal,
+      backgroundTasks: state.projection.backgroundTasks,
+    };
+    return { ...projected, rows, lanes, changedTurns, pills };
   }, [events, showsFileViews]);
   turnBusyRef.current = projection.turnBusy;
   phoneQueuedRef.current = queued.length;
@@ -1655,6 +1662,8 @@ export function usePhoneConversation(
     stoppingAgentIds,
     /** The chats this one started, where the desktop names them; empty otherwise. */
     subagents,
+    /** The transcript, turn, goal and background work the pills above the composer read. */
+    pills: projection.pills,
     /** Whether the desktop names them at all (`conversation-subagents`). */
     watchesSubagents,
     /** The usage limits of the plans this chat runs on, where the desktop says; empty otherwise. */

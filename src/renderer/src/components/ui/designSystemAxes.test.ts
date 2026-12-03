@@ -333,7 +333,10 @@ test('designSystemAxes', async () => {
       'components/diagnostics': 8,
       'components/htmlArtifact': 2,
       // 16 → 15, 2026-11-21: the knowledge graph panel was removed.
-      'components/panels': 15,
+      // 15 → 14, 2026-12-03: the composer tray's hairline between rows moved
+      // to `.composer-tray` in index.css, so the minimised tray can fold its
+      // rows away in one wrapper.
+      'components/panels': 14,
       'components/settings': 3,
       'components/ui': 9,
       'components/usage': 2,

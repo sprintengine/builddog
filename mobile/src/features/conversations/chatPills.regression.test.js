@@ -1,0 +1,91 @@
+/* global __dirname */
+const assert = require("node:assert/strict");
+const path = require("node:path");
+const test = require("node:test");
+
+const buildRoot = path.resolve(__dirname, "../../../.mobile-test-build/mobile");
+const { phonePillFacts } = require(path.join(buildRoot, "src/features/conversations/chatPillsLogic.js"));
+
+const QUIET = {
+  entries: [],
+  activeTurn: false,
+  goal: null,
+  backgroundTasks: [],
+  lanes: [],
+  subagents: [],
+  providerId: "claude-code",
+  pullRequests: undefined,
+  localServers: undefined,
+  scheduledCount: 0,
+};
+
+const todo = {
+  kind: "tool",
+  id: "todo",
+  turnId: "t1",
+  name: "TodoWrite",
+  toolKind: "todo",
+  status: "done",
+  input: {
+    todos: [
+      { content: "Read the config", status: "completed" },
+      { content: "Write the test", status: "in_progress" },
+    ],
+  },
+};
+
+test("a quiet chat has no pills", () => {
+  assert.deepEqual(phonePillFacts(QUIET).order, []);
+});
+
+test("the phone shows the same pills the desktop does, in the same order", () => {
+  const facts = phonePillFacts({
+    ...QUIET,
+    entries: [
+      { kind: "user", id: "u1", text: "go" },
+      { kind: "assistant", turnId: "t1", text: "", reasoning: "", status: "complete" },
+      todo,
+    ],
+    lanes: [
+      { id: "l1", turn: "t1", task: "Review", status: "running", startedAt: 1, messages: [] },
+      { id: "l2", turn: "t1", task: "Nested", status: "running", parentId: "l1", startedAt: 1, messages: [] },
+      { id: "l3", turn: "t1", task: "Finished", status: "done", startedAt: 1, messages: [] },
+    ],
+    subagents: [
+      {
+        agentId: "s1",
+        title: "Second opinion",
+        status: "working",
+        providerId: "codex",
+        readOnly: true,
+        task: "",
+        startedAt: 1,
+      },
+    ],
+    pullRequests: [
+      { number: 782, state: "merged", url: "u-782", title: "Old" },
+      { number: 783, state: "open", url: "u-783", title: "New" },
+    ],
+    localServers: [{ id: "a", url: "http://localhost:5173/", title: "Vite", port: 5173, state: "running" }],
+    scheduledCount: 2,
+  });
+  assert.deepEqual(facts.order, ["agents", "tasks", "pr", "running", "scheduled"]);
+  assert.deepEqual(
+    facts.agents.map((agent) => agent.key),
+    ["chat:s1", "lane:l1"],
+    "live ones only, and a lane's own lanes are its",
+  );
+  assert.equal(facts.tasks.completed, 1);
+  assert.equal(facts.tasks.total, 2);
+  assert.equal(facts.pullRequests[0].number, 783, "the open one first");
+  assert.equal(facts.running.port, 5173);
+});
+
+test("a goal alone keeps Tasks; a stopped server alone shows no Running", () => {
+  const facts = phonePillFacts({
+    ...QUIET,
+    goal: { objective: "Ship it", status: "active" },
+    localServers: [{ id: "a", url: "http://localhost:5173/", title: "Vite", port: 5173, state: "stopped" }],
+  });
+  assert.deepEqual(facts.order, ["tasks"]);
+});
