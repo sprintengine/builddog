@@ -15,7 +15,7 @@ import { parseMachinePath } from '../../../../shared/machine-paths'
 import { isWslHostId } from '../../../../shared/execution-host'
 import { withoutStudioNoticePrefix } from '../../../../shared/studio-notice'
 import { limitResetSendAt } from '../../../../shared/scheduled-messages'
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import type { BranchPullRequest } from '../../../../shared/git/pull-request'
 import type { StudioLocalServer } from '../../../../../packages/studio-protocol/src/public'
@@ -151,6 +151,8 @@ import { chatMemoryKey } from './agentChat/chatMemoryKeys'
 import { useComposerRecall } from './agentChat/composerRecall'
 import { ComposerField, type ComposerFieldHandle, type ComposerKeyEvent } from './agentChat/ComposerField'
 import { ComposerContextChips, SkillContextChip, useComposerContextPicker } from './agentChat/composerContextPicker'
+import { useRemoteExtensions } from '../workspace/agentComposer/SkillsAndMcpsPicker'
+import { EXTENSIONS_DRAWER_VIEWS } from '../workspace/globalSurface/extensions/extensionsSurfaceTarget'
 import { ComposerPlusMenu, type ComposerPlusMenuHandle } from '../workspace/agentComposer/ComposerPlusMenu'
 import {
   CreatePullRequestDialogHost,
@@ -273,9 +275,18 @@ import {
 } from './agentChat/chatPills'
 import { ChatActionsCard, chatActionsMenuSection, type ChatActionsModel } from './agentChat/chatActions'
 import {
+  ChatSkillsCard,
+  chatSkillEntries,
+  rememberSkillUse,
+  useSkillUses,
+  type ChatSkillEntry,
+} from './agentChat/chatSkills'
+import {
   chatActionsOffered,
   chatCompacts,
   contextUsedPercent,
+  insertChatSkill,
+  recentChatSkills,
 } from '../../../../../packages/conversation-timeline/src/public'
 import { useRemoteChat } from './agentChat/remoteChatRegistry'
 import { WorktreeInstallTrayRow } from './agentChat/worktreeInstallRow'
@@ -3863,6 +3874,7 @@ function ConversationChatBodyAt({
       // as `/name` where the token opens the message, and as a form the agent
       // reads mid-message anywhere else. A space already after the token is
       // reused rather than doubled.
+      if (command.source === 'skill') rememberSkillUse(command.name)
       const opensMessage = tokenOpensMessage(draft, range.start)
       const text = commandInsertText(command, opensMessage)
       const end = text.endsWith(' ') && /^\s/u.test(draft.slice(range.end)) ? range.end + 1 : range.end
@@ -3879,6 +3891,7 @@ function ConversationChatBodyAt({
       )
     },
     onPickSkill: (skill, range) => {
+      rememberSkillUse(skill.name)
       setAttachedSkills([...attachedSkills, skill])
       removeContextTrigger(range)
     },
@@ -4714,6 +4727,8 @@ function ConversationChatBodyAt({
     terminal: () => resumeInTerminalRef.current(),
   }
   const [actionsCardOpen, setActionsCardOpen] = useState(false)
+  // The Skills card (below) stands in the same place: one card at a time.
+  const [skillsCardOpen, setSkillsCardOpen] = useState(false)
   const plusMenuRef = useRef<ComposerPlusMenuHandle>(null)
   const chatActionsModel = useMemo<ChatActionsModel | null>(
     () =>
@@ -4731,7 +4746,10 @@ function ConversationChatBodyAt({
             onRestoreDraft: restoreDraft,
             onSideQuestion: () => chatActionsLive.current.sideQuestion(),
             onTerminal: () => chatActionsLive.current.terminal(),
-            onAllActions: () => setActionsCardOpen(true),
+            onAllActions: () => {
+              setSkillsCardOpen(false)
+              setActionsCardOpen(true)
+            },
           }
         : null,
     [chatActionIdsKey, shapeEntries, projection.activeTurn, chatContextPercent, composerDisabled, restoreDraft],
@@ -4745,6 +4763,93 @@ function ConversationChatBodyAt({
     if (focusBack) plusMenuRef.current?.focus()
   }, [])
   const openPlusMenuAt = useCallback((page: string) => plusMenuRef.current?.openAt([page]), [])
+  // ── The skills the chat can use ──────────────────────────────────────────
+  // The Skills pill at the row's far end and its card (agentChat/chatSkills.tsx),
+  // which the "+" menu's "Skills, plugins & MCPs" row opens too. The skills
+  // are the skill rows of the chat's `/` list, for a chat here and on a paired
+  // machine alike, and the skills the app installed for it that the CLI has
+  // not listed yet. Offered where this window may send into the chat.
+  const skillsCardId = useId()
+  const skillsPillRef = useRef<HTMLButtonElement | null>(null)
+  const skillsOpenedFrom = useRef<'pill' | 'plus'>('pill')
+  const skillsOffered = operate && (commandMenuAvailable || supportsSkills)
+  const pairedSkillInventory = useRemoteExtensions(
+    supportsSkills ? pairedSkills : null,
+    null,
+    skillsCardOpen && skillsOffered,
+  )
+  const chatSkills = useMemo(
+    () =>
+      chatSkillEntries(
+        conversationCommands.commands,
+        supportsSkills ? (pairedSkills ? pairedSkillInventory.skills : skillInventory.skills) : [],
+      ),
+    [conversationCommands.commands, supportsSkills, pairedSkills, pairedSkillInventory.skills, skillInventory.skills],
+  )
+  // Unknown until the CLI has answered for the chat's folder: a chat on a
+  // paired machine asks only once the card opens, since asking may start the
+  // CLI over there.
+  const skillsCount = commandMenuAvailable && !commandCatalog?.fetchedAt ? null : chatSkills.length
+  const skillUses = useSkillUses()
+  const recentSkillNames = useMemo(
+    () => recentChatSkills(chatSkills, skillUses, 3).map((skill) => skill.name),
+    [chatSkills, skillUses],
+  )
+  const refreshCommandsIfStale = conversationCommands.refreshIfStale
+  const openSkillsCard = useCallback(
+    (from: 'pill' | 'plus') => {
+      skillsOpenedFrom.current = from
+      setActionsCardOpen(false)
+      setSkillsCardOpen(true)
+      refreshCommandsIfStale()
+    },
+    [refreshCommandsIfStale],
+  )
+  const closeSkillsCard = useCallback((focusBack: boolean) => {
+    setSkillsCardOpen(false)
+    if (!focusBack) return
+    if (skillsOpenedFrom.current === 'plus') plusMenuRef.current?.focus()
+    else skillsPillRef.current?.focus()
+  }, [])
+  const openSkillsCardFromPlus = useCallback(() => openSkillsCard('plus'), [openSkillsCard])
+  // A pill's own card is opening: the Actions and Skills cards give way.
+  const closeOtherCards = useCallback(
+    (focusBack: boolean) => {
+      setSkillsCardOpen(false)
+      closeActionsCard(focusBack)
+    },
+    [closeActionsCard],
+  )
+  if (skillsCardOpen && !skillsOffered) setSkillsCardOpen(false)
+  const pickChatSkill = (entry: ChatSkillEntry) => {
+    setSkillsCardOpen(false)
+    rememberSkillUse(entry.name)
+    if (entry.attach) {
+      setAttachedSkills([...attachedSkills, entry.attach])
+      composerRef.current?.focus()
+      return
+    }
+    const next = insertChatSkill(draft, composerCaret, entry)
+    setDraft(next.draft)
+    pendingCaretRef.current = next.caret
+    setComposerCaret(next.caret)
+    detachRecall()
+  }
+  const skillsPill = useMemo(
+    () =>
+      skillsOffered && (skillsCount === null || skillsCount > 0 || skillsCardOpen)
+        ? {
+            count: skillsCount,
+            recent: recentSkillNames,
+            open: skillsCardOpen,
+            cardId: skillsCardId,
+            pillRef: skillsPillRef,
+            onToggle: () => (skillsCardOpen ? closeSkillsCard(false) : openSkillsCard('pill')),
+          }
+        : null,
+    [skillsOffered, skillsCount, skillsCardOpen, recentSkillNames, skillsCardId, closeSkillsCard, openSkillsCard],
+  )
+  const openExtensionsSurface = useWorkspaceStore((state) => state.openExtensionsSurface)
   const trayMinimised = useWorkspaceStore((state) => state.appSettings.appearance.composerTrayMinimised)
   const setTrayMinimised = useWorkspaceStore((state) => state.setAppearanceComposerTrayMinimised)
   const trayMinimise = useMemo(
@@ -5032,12 +5137,36 @@ function ConversationChatBodyAt({
               {actionsCardOpen && chatActionsModel ? (
                 <ChatActionsCard model={chatActionsModel} onClose={closeActionsCard} onOpenMenuAt={openPlusMenuAt} />
               ) : null}
+              {skillsCardOpen && skillsOffered ? (
+                <ChatSkillsCard
+                  id={skillsCardId}
+                  skills={chatSkills}
+                  loading={conversationCommands.loading || pairedSkillInventory.loading}
+                  error={chatSkills.length === 0 ? (commandCatalog?.error ?? null) : null}
+                  onPick={pickChatSkill}
+                  onClose={closeSkillsCard}
+                  onAddSkills={() => {
+                    setSkillsCardOpen(false)
+                    openExtensionsSurface({ view: EXTENSIONS_DRAWER_VIEWS.skills })
+                  }}
+                  {...(plusMenuSkills
+                    ? {
+                        onMcpServers: () => {
+                          setSkillsCardOpen(false)
+                          plusMenuRef.current?.openPicker('mcp')
+                        },
+                      }
+                    : {})}
+                  className="absolute inset-x-0 bottom-full z-[var(--z-float)] mb-2"
+                />
+              ) : null}
               {pillsShown ? (
                 <ChatPillsRow
                   facts={pillFacts}
                   onHide={hidePills}
-                  otherCardOpen={actionsCardOpen && chatActionsModel !== null}
-                  onCardOpen={closeActionsCard}
+                  otherCardOpen={(actionsCardOpen && chatActionsModel !== null) || skillsCardOpen}
+                  onCardOpen={closeOtherCards}
+                  skills={skillsPill}
                 />
               ) : null}
               <ComposerTray
@@ -5505,6 +5634,7 @@ function ConversationChatBodyAt({
                       onAttach={imagesEnabled || filesEnabled ? openFilePicker : undefined}
                       schedule={scheduleOption}
                       skills={plusMenuSkills}
+                      onOpenSkillsCard={skillsOffered ? openSkillsCardFromPlus : undefined}
                       sideQuestion={sideQuestionOffered ? sideQuestionMenuRow : undefined}
                       thisChat={chatActionsSection}
                     />
