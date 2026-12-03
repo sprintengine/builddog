@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactElement } from 'react'
 
+import { copy } from '../../../../../shared/copy'
 import { parseComponentTree } from '../../../../../../packages/extension-sdk/src/components/tree'
 import { EmptyState } from '../../ui/EmptyState'
 import { ComponentsView } from './ComponentsView'
@@ -144,7 +145,7 @@ export default function ComponentsShotApp(): ReactElement {
       data-components-shot=""
     >
       {shot && !shot.tree && shot.failure ? (
-        <EmptyState title="This panel could not load" body={shot.failure} />
+        <EmptyState title={copy.extensions.components.componentsShotApp.couldNotLoad} body={shot.failure} />
       ) : shot ? (
         // Inset as the panel host insets it in a pane (ComponentsPanelHost.tsx).
         <ComponentsView

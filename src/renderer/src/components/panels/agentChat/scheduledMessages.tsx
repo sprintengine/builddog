@@ -28,14 +28,19 @@ export type ScheduledMessageView = Pick<
 
 /** What the row says of when the message goes: "Sends Today 3:00 PM", "Sending…". */
 export function scheduledMessageStatus(message: ScheduledMessageView, now: number): string {
-  if (message.sending) return 'Sending…'
+  if (message.sending) return copy.panels.agentChat.scheduledMessages.sending
   if (message.failure !== undefined) {
     const reason = message.failure.trim().replace(/\.$/u, '')
-    return `Couldn't send: ${reason ? reason.charAt(0).toLowerCase() + reason.slice(1) : 'the chat refused it'}.`
+    return copy.panels.agentChat.scheduledMessages.couldNotSend(
+      reason
+        ? reason.charAt(0).toLowerCase() + reason.slice(1)
+        : copy.panels.agentChat.scheduledMessages.chatCouldNotAccept,
+    )
   }
-  if (message.waitingSince !== undefined) return 'Sends when this turn ends'
-  if (message.untilLimitReset) return `Sends when the limit resets, ${sendTimeWords(message.sendAt, now)}`
-  return `Sends ${sendTimeWords(message.sendAt, now)}`
+  if (message.waitingSince !== undefined) return copy.panels.agentChat.scheduledMessages.sendsWhenTurnEnds
+  if (message.untilLimitReset)
+    return copy.panels.agentChat.scheduledMessages.sendsWhenLimitResets(sendTimeWords(message.sendAt, now))
+  return copy.panels.agentChat.scheduledMessages.sendsAt(sendTimeWords(message.sendAt, now))
 }
 
 /**

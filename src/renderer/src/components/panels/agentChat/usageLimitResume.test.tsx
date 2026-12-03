@@ -73,7 +73,7 @@ test('the notice names the limit and says when it resets, or when the chat resum
     `Codex's weekly limit is used up. Resumes at ${clock(resumeAt)} (in 2h 15m).`,
   )
   expect(usageLimitResumeWords(notice({ limit: null, resetsAt: null }), NOW)).toBe(
-    "Claude's usage limit is used up. It did not say when it resets.",
+    "Claude's usage limit is used up. No reset time was provided.",
   )
 })
 

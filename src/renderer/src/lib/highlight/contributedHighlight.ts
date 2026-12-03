@@ -1,5 +1,6 @@
 import type { ThemedToken } from 'shiki/core'
 
+import { copy } from '../../../../shared/copy'
 import { showToast } from '../../store/toastStore'
 import { colorOfCodeRole } from './codeTheme'
 import { contributedSyntax, contributedSyntaxContent } from './contributedSyntaxes'
@@ -37,7 +38,7 @@ function grammarHost(): GrammarHost {
   host.onFailure((failure) =>
     showToast({
       tone: 'warn',
-      title: `${failure.extensionName}’s highlighting stopped`,
+      title: copy.highlight.contributedHighlight.stopped(failure.extensionName),
       description: failure.message,
     }),
   )

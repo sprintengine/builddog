@@ -2438,7 +2438,7 @@ export function createClaudeAgentProvider(options: ClaudeAgentProviderOptions = 
         return { ok: false, reason: 'failed', message: `Claude Code could not read its context window: ${message}` }
       }
       if (answer === TIMED_OUT)
-        return { ok: false, reason: 'failed', message: 'Claude Code did not say what fills its window in time.' }
+        return { ok: false, reason: 'failed', message: 'Claude Code did not report context usage in time.' }
       const breakdown = contextBreakdownFromSdk(answer, { estimated: true, measuredAt: now() })
       if (!breakdown)
         return { ok: false, reason: 'failed', message: 'Claude Code’s reading of its window was not one.' }
@@ -2667,9 +2667,9 @@ type SideQuestionQuery = Query & {
 const SIDE_QUESTION_UNSUPPORTED = 'This version of Claude Code cannot answer side questions. Update it to ask one.'
 
 const CONTEXT_BREAKDOWN_NOT_RUNNING =
-  'Claude Code is not running for this chat now. Send a message and it can say what fills the window.'
+  'Claude Code is not running for this chat now. Send a message to view context usage.'
 const CONTEXT_BREAKDOWN_UNSUPPORTED =
-  'This version of Claude Code does not say what fills its window. Update it to see.'
+  'This version of Claude Code does not report context usage. Update it to see the breakdown.'
 
 // A reading walks every tool, skill and memory file the child has loaded, and
 // a child busy with a turn answers it between other work, so it is given

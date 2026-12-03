@@ -6,6 +6,8 @@
 
 import { useId, useMemo, useRef, useState, type JSX, type KeyboardEvent } from 'react'
 
+import { copy } from '../../../../../shared/copy'
+
 import type { TreeItemData } from '../../../../../../packages/extension-sdk/src/components/catalog'
 import type { ComponentNode } from '../../../../../../packages/extension-sdk/src/components/tree'
 import { FileTreeChevron } from '../../ui/FileTree'
@@ -26,7 +28,7 @@ export function visibleTreeRows(items: readonly TreeItemData[], open: ReadonlySe
       if (item.children) walk(item.children, depth + 1, item.key)
       else if (item.hasChildren)
         out.push({
-          item: { key: `${item.key}\u0000loading`, label: 'Loading' },
+          item: { key: `${item.key}\u0000loading`, label: copy.extensions.components.componentsTree.loading },
           depth: depth + 1,
           parent: item.key,
           loading: true,
@@ -140,7 +142,7 @@ export function TreeView({ node }: { node: ComponentNode; path: string }): JSX.E
               style={{ paddingInlineStart: `${row.depth * 12 + 20}px` }}
             >
               <Spinner size={12} />
-              Loading
+              {copy.extensions.components.componentsTree.loading}
             </div>
           )
         const isOpen = open.has(item.key)

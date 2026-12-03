@@ -104,7 +104,7 @@ export function environmentStatus(entry: EnvironmentStatusInput, now: number = D
         actionLabel: null,
       }
     case 'offline': {
-      const lead = connection.detail ?? 'Not answering'
+      const lead = connection.detail ?? 'Offline'
       return {
         kind: 'offline',
         tone: 'neutral',
@@ -117,7 +117,7 @@ export function environmentStatus(entry: EnvironmentStatusInput, now: number = D
       return {
         kind: 'signed-out',
         tone: 'danger',
-        words: connection.detail ?? 'Refused this device',
+        words: connection.detail ?? 'Access revoked',
         action: 'open-settings',
         actionLabel: connection.remedy ?? 'Open settings',
       }
@@ -139,7 +139,7 @@ export function environmentAnswering(entry: Omit<EnvironmentStatusInput, 'displa
 
 /**
  * How long something has been true, without the "ago": "8 min", "2 h". A row
- * that already says what the state is ("Not answering") wants the duration of
+ * that already says what the state is ("Offline") wants the duration of
  * that state, not a second sentence about when it last was not (owner ruling
  * 2026-09-05).
  */

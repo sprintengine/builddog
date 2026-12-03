@@ -1,5 +1,6 @@
 import { useEffect, useState, useSyncExternalStore, type ReactElement } from 'react'
 
+import { copy } from '../../../../../shared/copy'
 import { Badge } from '../../ui/Badge'
 import { Banner } from '../../ui/Banner'
 import { EmptyState } from '../../ui/EmptyState'
@@ -50,13 +51,13 @@ export function ComponentsPanelHost({
   }, [])
 
   if (!state.tree && state.loadError) {
-    return <EmptyState title="This panel could not load" body={state.loadError} />
+    return <EmptyState title={copy.extensions.components.componentsPanelHost.couldNotLoad} body={state.loadError} />
   }
   // Waiting for the first tree, unless the panel already threw or drew what Studio refused.
   if (!state.tree && !state.drawn && state.errors.length === 0 && !state.refused) {
     return (
       <div className="flex h-full items-center justify-center" aria-busy="true">
-        {waited ? <Spinner label="Loading the panel" /> : null}
+        {waited ? <Spinner label={copy.extensions.components.componentsPanelHost.loadingThePanel} /> : null}
       </div>
     )
   }
@@ -71,7 +72,7 @@ export function ComponentsPanelHost({
           message={`${extensionName}: ${state.errors[state.errors.length - 1]}`}
           action={
             <GhostButton size="sm" onClick={() => session.dismissError()}>
-              Dismiss
+              {copy.extensions.components.componentsPanelHost.dismiss}
             </GhostButton>
           }
         />
@@ -82,8 +83,8 @@ export function ComponentsPanelHost({
           tone="error"
           title={
             session.development
-              ? 'This save did not load; the last version that did is shown'
-              : 'This panel stopped; the last view it drew is shown'
+              ? copy.extensions.components.componentsPanelHost.saveDidNotLoad
+              : copy.extensions.components.componentsPanelHost.panelStopped
           }
           hint={loadErrorLines[0]}
           {...(loadErrorLines.length > 1 ? { detail: state.loadError ?? '' } : {})}
@@ -106,7 +107,7 @@ export function ComponentsPanelHost({
       </div>
       {reloadedShown ? (
         <div className="pointer-events-none absolute right-[var(--sem-space-sm)] top-[var(--sem-space-sm)]">
-          <Badge tone="accent">Reloaded</Badge>
+          <Badge tone="accent">{copy.extensions.components.componentsPanelHost.reloaded}</Badge>
         </div>
       ) : null}
     </div>

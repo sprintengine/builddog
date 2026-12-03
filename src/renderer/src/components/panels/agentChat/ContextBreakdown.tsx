@@ -495,9 +495,9 @@ export function ContextBreakdownPanel({
           />
           <p className="text-meta text-[color:var(--text-subtle)]" data-context-breakdown-note="">
             {!source?.load
-              ? (source?.unavailable ?? `${agentName} reports how full the window is, not what fills it.`)
+              ? (source?.unavailable ?? copy.panels.agentChat.contextBreakdown.reportsHowFull(agentName))
               : reading.loading && !result
-                ? 'Reading what fills the window…'
+                ? copy.panels.agentChat.contextBreakdown.readingContext
                 : result && !result.ok
                   ? result.message
                   : null}
