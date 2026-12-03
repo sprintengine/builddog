@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict'
 import { test } from 'vitest'
-import { mkdtempSync, rmSync } from 'node:fs'
+import { mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { testDatabaseAt } from '../../tests/studio-database'
+import { removeTestFolder, testDatabaseAt } from '../../tests/studio-database'
 import { createWorkspaceRegistryStore } from './workspace-registry-store'
 import { createWorkspaceRegistryService } from './workspace-registry-service'
 import { createWorkspaceSyncService } from './workspace-sync-service'
@@ -30,7 +30,7 @@ function withDir(run: (dir: string) => Promise<void> | void) {
     try {
       await run(dir)
     } finally {
-      rmSync(dir, { recursive: true, force: true })
+      await removeTestFolder(dir)
     }
   }
 }

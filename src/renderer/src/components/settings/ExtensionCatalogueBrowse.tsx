@@ -242,7 +242,9 @@ export function ExtensionCatalogueBrowse({
         </div>
       ) : visible.length === 0 ? (
         <p className="text-body text-[color:var(--text-muted)]">
-          {entries.length === 0 ? 'This catalogue lists no extensions yet.' : 'Nothing here matches.'}
+          {entries.length === 0
+            ? copy.settings.extensionCatalogueBrowse.listsNoExtensionsYet
+            : copy.settings.extensionCatalogueBrowse.nothingMatches}
         </p>
       ) : (
         <SettingCard as="ul" ariaLabel={current?.name ?? copy.settings.extensionCatalogueBrowse.catalogue}>

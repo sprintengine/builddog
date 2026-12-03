@@ -1,6 +1,6 @@
-import { savedRecordRows, seedRecordRows, testDatabaseAt } from '../../../tests/studio-database'
+import { removeTestFolder, savedRecordRows, seedRecordRows, testDatabaseAt } from '../../../tests/studio-database'
 import assert from 'node:assert/strict'
-import { mkdtemp, rm } from 'node:fs/promises'
+import { mkdtemp } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
@@ -21,7 +21,7 @@ afterEach(async () => {
 
 async function dataDir(): Promise<string> {
   const dir = await mkdtemp(join(tmpdir(), 'local-server-record-'))
-  cleanups.push(() => rm(dir, { recursive: true, force: true }))
+  cleanups.push(() => removeTestFolder(dir))
   return dir
 }
 

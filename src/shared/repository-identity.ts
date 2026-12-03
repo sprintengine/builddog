@@ -1,6 +1,6 @@
 export type { RepositoryIdentity, RepositoryIdentityRead } from '../../packages/studio-protocol/src/public'
 import type { RepositoryIdentity } from '../../packages/studio-protocol/src/public'
-// One repository across machines (one-project-across-machines).
+// One repository across machines.
 //
 // Two clones of the same repository — on this disk, on a paired machine's —
 // are one logical project to the person using them: "run this repo on the

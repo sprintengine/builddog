@@ -169,10 +169,10 @@ export function createGrammarHost(options: GrammarHostOptions): GrammarHost {
       source,
       answer === 'timeout' ? 'timeout' : 'error',
       answer === 'timeout'
-        ? `Its grammar took longer than ${budgetMs} ms, so its highlighting is off until the window reloads.`
+        ? copy.highlight.grammarHost.tookTooLong(budgetMs)
         : answer === 'crashed'
-          ? 'Its grammar stopped the highlighter, so its highlighting is off until the window reloads.'
-          : `Its grammar could not be used: ${answer.message}`,
+          ? copy.highlight.grammarHost.stoppedTheHighlighter
+          : copy.highlight.grammarHost.couldNotBeUsed(answer.message),
     )
   }
 

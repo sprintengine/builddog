@@ -14,6 +14,14 @@ export const SERVER_METHODS = {
   mirrorSnapshot: 'mirror.snapshot',
   /** `{ workspaceId, agentId, patch, actor, stamp? }` → the sync service's result. */
   updateWorkspaceAgent: 'workspace.update-agent',
+  /**
+   * `EnvironmentRemoval` (`{ removalId, route, environmentIds }`) → the sync
+   * service's result: a machine's route was removed, and the shell, which
+   * knows every route, says which Studios' last route it was. Its chats'
+   * views go, and what every window keeps of those Studios' chats
+   * (`chat_view.forget`).
+   */
+  forgetMachineChats: 'workspace.forget-machine-chats',
   /** `{ op, token? }` → the GitHub token store's answer. */
   githubToken: 'github.token',
   /**
@@ -202,6 +210,12 @@ export const SERVER_EVENTS = {
    * reads each one's connection from it.
    */
   mirrorMeshReachability: 'mirror.mesh-reachability',
+  /**
+   * Server → shell: `{ connectionId, environmentId }`, a paired desktop this
+   * Studio stopped driving on purpose, with the Studio its record named. The
+   * shell decides what goes with it (environment-removals.ts).
+   */
+  meshConnectionRemoved: 'mesh.connection-removed',
   /** Server → shell: a chat's or a terminal agent's phase moved; the dock badge, banners, keep-awake and tours follow it. */
   attentionPhase: 'attention.agent-phase',
   /** Shell → server: the idle threshold shared with terminals. */

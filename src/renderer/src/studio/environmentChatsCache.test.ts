@@ -93,15 +93,17 @@ test('a machine removed loses its list, and a save for it is refused until a lis
   for (const cache of [memoryEnvironmentChatsCache(), indexedDbEnvironmentChatsCache(new IDBFactory())]) {
     await cache.save(ID, { browse: null, conversations: [chat], listedAt: 5, listAskedAt: 4 })
     await cache.save(OTHER, { browse: null, conversations: [chat], listedAt: 5, listAskedAt: 4 })
-    const removedAt = Date.now()
+    // The removal is stamped somewhere in between these two clocks, however long it takes.
+    const askedBefore = Date.now() - 1
     await cache.forget(ID)
+    const askedAfter = Date.now() + 1
     assert.equal(await cache.load(ID), null, 'its list goes')
     assert.ok(await cache.load(OTHER), "another machine's stays")
     // A read asked before the removal, saved late, does not bring it back.
-    await cache.save(ID, { browse: null, conversations: [chat], listedAt: removedAt + 5, listAskedAt: removedAt - 1 })
+    await cache.save(ID, { browse: null, conversations: [chat], listedAt: askedAfter + 5, listAskedAt: askedBefore })
     assert.equal(await cache.load(ID), null)
     // One asked after it does: the machine is back.
-    await cache.save(ID, { browse: null, conversations: [chat], listedAt: removedAt + 9, listAskedAt: removedAt + 1 })
+    await cache.save(ID, { browse: null, conversations: [chat], listedAt: askedAfter + 9, listAskedAt: askedAfter })
     assert.ok(await cache.load(ID))
   }
 })

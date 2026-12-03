@@ -8,8 +8,8 @@ import { gitApi } from '../../studio/git'
 
 // Git facts for the sidebar's rows:
 // branch + working-tree ±lines, keyed by whatever the caller keys its entries
-// on — a workspace id for a row, a checkout path for the per-terminal lines
-// (sidebar-lists-every-terminal), where every line on one checkout reads one
+// on — a workspace id for a row, a checkout path for the per-terminal lines,
+// where every line on one checkout reads one
 // entry.
 //
 // Read when main reports a checkout changed (see the note on the absent sweep

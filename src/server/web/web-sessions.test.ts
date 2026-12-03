@@ -1,6 +1,6 @@
-import { savedRecordRows, testDatabaseAt } from '../../../tests/studio-database'
+import { removeTestFolder, savedRecordRows, testDatabaseAt } from '../../../tests/studio-database'
 import { STUDIO_DATABASE_FILENAME } from '../db/database'
-import { mkdtempSync, rmSync, statSync } from 'node:fs'
+import { mkdtempSync, statSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, expect, test } from 'vitest'
@@ -29,7 +29,7 @@ beforeEach(() => {
   dataDir = mkdtempSync(join(tmpdir(), 'web-sessions-'))
   now = Date.parse('2026-10-03T00:00:00Z')
 })
-afterEach(() => rmSync(dataDir, { recursive: true, force: true }))
+afterEach(() => removeTestFolder(dataDir))
 
 const store = () =>
   createWebSessionStore({ database: testDatabaseAt(dataDir), environmentId: ENVIRONMENT, now: () => now })

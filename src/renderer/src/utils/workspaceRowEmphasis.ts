@@ -2,7 +2,7 @@
 // has one question to answer about any one of them: is anyone using this, or
 // is it sitting in the background?
 //
-// Owner ruling 2026-09-07 (contrast-for-quiet-chats): a list
+// Owner ruling 2026-09-07: a list
 // where every row is drawn at full ink has no foreground. It landed as three
 // tiers first — lead, in-play, quiet — and the middle one was struck the same
 // day: three steps of text contrast on one column is a ladder the eye has to

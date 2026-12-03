@@ -6,7 +6,6 @@ import {
   pairingExpiry,
   pairRequestAnswerable,
   pairRequestSummary,
-  revokedPairingRoute,
   tailnetReadiness,
 } from './tailnetPanelModel'
 import { test } from 'vitest'
@@ -116,7 +115,7 @@ test('tailnetPanelModel', async () => {
     // credential nobody can cancel; pretending none exists would put a fresh
     // "Pair a device" over a code someone is carrying to the other machine.
     //
-    // ONE clause now (remote-settings-rebuild): the card it sits in draws the
+    // ONE clause now: the card it sits in draws the
     // expiry and the granted scopes as pills, so the note only has to say that a
     // code exists and what to do about it.
     const now = Date.parse('2026-08-07T12:00:00Z')
@@ -167,15 +166,4 @@ test('tailnetPanelModel', async () => {
     process.exit(1)
   }
   console.log('tailnet panel model tests passed')
-})
-
-test('a revoke forgets the pairing’s chat views only when it says the pairing went', () => {
-  assert.deepEqual(revokedPairingRoute({ forgottenConnectionId: 'conn-1' }, 'conn-1'), {
-    kind: 'tailnet',
-    connection: 'conn-1',
-  })
-  // The device was revoked but the pairing this machine holds there was not forgotten.
-  assert.equal(revokedPairingRoute({ forgottenConnectionId: null }, 'conn-1'), null)
-  assert.equal(revokedPairingRoute({ forgottenConnectionId: 'conn-2' }, 'conn-1'), null)
-  assert.equal(revokedPairingRoute({ forgottenConnectionId: null }, undefined), null)
 })

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { mkdtempSync, rmSync } from 'node:fs'
+import { mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, test, vi } from 'vitest'
@@ -10,7 +10,7 @@ import {
   STUDIO_DATABASE_FILENAME,
   type StudioDatabase,
 } from '../server/db/database'
-import { savedRegistry, seedRegistry, testDatabaseAt } from '../../tests/studio-database'
+import { removeTestFolder, savedRegistry, seedRegistry, testDatabaseAt } from '../../tests/studio-database'
 import { createWorkspaceRegistryStore } from './workspace-registry-store'
 import {
   emptyWorkspaceRegistryFile,
@@ -37,8 +37,8 @@ import { ownChatKey, TEST_OWN_ENVIRONMENT_ID } from '../shared/chat-views.test-h
 
 const dirs: string[] = []
 
-afterEach(() => {
-  for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true })
+afterEach(async () => {
+  for (const dir of dirs.splice(0)) await removeTestFolder(dir)
 })
 
 function tempDir(): string {

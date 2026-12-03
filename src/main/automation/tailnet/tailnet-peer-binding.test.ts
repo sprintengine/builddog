@@ -1,7 +1,7 @@
-import { testDatabaseAt } from '../../../../tests/studio-database'
+import { removeTestFolder, testDatabaseAt } from '../../../../tests/studio-database'
 import assert from 'node:assert/strict'
 import { request as httpRequest } from 'node:http'
-import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync } from 'node:fs'
 import { connect, createServer as createNetServer } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -128,7 +128,7 @@ async function withGateway(
     // Its saves land and the database closes before its folder goes.
     await devices.flush()
     await testDatabaseAt(dir).close()
-    rmSync(dir, { recursive: true, force: true })
+    await removeTestFolder(dir)
   }
 }
 
@@ -497,7 +497,7 @@ test('a reverse grant is bound to the machine being asked', async () => {
   } finally {
     mesh.shutdown()
     await remote.shutdown()
-    rmSync(dir, { recursive: true, force: true })
+    await removeTestFolder(dir)
   }
 })
 

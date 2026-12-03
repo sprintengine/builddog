@@ -467,7 +467,7 @@ export function createAutomationService(options: AutomationServiceOptions) {
     setTailnetHttps: (enabled: boolean): Promise<TailnetRemoteStatus> => tailnetService().setHttps(enabled),
     resetTailnetMcpRegistrations: (): TailnetRemoteStatus => tailnetService().resetMcpRegistrations(),
     /**
-     * End a pairing in both directions at once (remote-settings-rebuild).
+     * End a pairing in both directions at once.
      *
      * The only operation that spans both stores, which is why it is composed
      * here rather than in either of them: the inbound device lives on the

@@ -225,7 +225,7 @@ export type AutomationBackends = {
     | { error: string }
   >
   /**
-   * Which repository a folder is a clone of (one-project-across-machines):
+   * Which repository a folder is a clone of:
    * its primary remote, normalised. Null for a non-repo or a remote-less one.
    * Served on `workspace.list` so a paired Studio can match this machine's
    * copy of a repository to its own. Cached in main; never throws.

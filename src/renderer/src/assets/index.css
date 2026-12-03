@@ -659,8 +659,8 @@
   --focus-ring: none;
 }
 
-/* Light theme — paper-warm whites, dark ink text. References: Linear Light,
-   Vercel Light, Stripe Light. Surface, text, border, accent-soft,
+/* Light theme — paper-warm whites, dark ink text. References: Vercel Light,
+   Stripe Light. Surface, text, border, accent-soft,
    tone-soft, and scrollbar tokens override; semantic tone hexes, tool
    identity dots, accent hue, and structural scales stay constant. */
 :root[data-theme="light"] {

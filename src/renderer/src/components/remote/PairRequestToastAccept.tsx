@@ -14,7 +14,7 @@ import { copy } from '../../../../shared/copy'
 // had to go somewhere else to type the digits it was showing.
 //
 // Allow here grants exactly what the asking machine ASKED FOR
-// (`requestedScopes`, remote-settings-rebuild). It used to grant a house
+// (`requestedScopes`). It used to grant a house
 // default, which meant a machine that asked to watch your chats was silently
 // paired without the scope that shows them and nobody was told — the same bug
 // in one click that the old Pair a device button had in another. The card in

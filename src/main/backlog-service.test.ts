@@ -972,7 +972,7 @@ test('backlog-service', async () => {
                 difficulty: 'm',
                 criticality: 'high',
                 risk: 'low',
-                metadata: { jira: 'P-1' },
+                metadata: { tracker: 'P-1' },
                 links: [],
               },
               // Orphan: no file on disk -> must be pruned.
@@ -997,7 +997,7 @@ test('backlog-service', async () => {
       assert.equal(records[0]?.status, undefined)
       assert.equal(records[0]?.type, undefined)
       assert.equal(records[0]?.risk as unknown, undefined)
-      assert.deepEqual(records[0]?.metadata, { jira: 'P-1' })
+      assert.deepEqual(records[0]?.metadata, { tracker: 'P-1' })
 
       // Frontmatter now holds the sidecar-won values; an unknown type is preserved;
       // the body is byte-identical.

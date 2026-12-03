@@ -4,9 +4,8 @@ import type { TooltipChildProps } from '../ui/Tooltip'
 
 // Shape-coded glyph for a Backlog item's *type*, the companion to the lifecycle
 // (status) glyph. Now that the display id is `KEY-number` and no longer encodes
-// the type (the Jira/Linear convention — the prefix is the workspace, not the
-// type), the type is read at a glance from this glyph instead. Each type reads by
-// shape, never colour alone: epic = stacked layers (a container of work), feature
+// the type (the prefix is the workspace, not the type), the type is read at a
+// glance from this glyph instead. Each type reads by shape, never colour alone: epic = stacked layers (a container of work), feature
 // = spark, bug = beetle, mockup = framed artboard, spike = bolt. Decorative by
 // default (aria-hidden); pass `label` to give it an accessible name when it
 // stands alone.
