@@ -1,0 +1,475 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Skill mark</title>
+    <link rel="stylesheet" href="../../foundations/tokens.css" />
+    <link rel="stylesheet" href="component.css" />
+    <style>
+      body {
+        margin: 0;
+        font-family: var(--sem-font-family-ui);
+      }
+      .demo-stage {
+        padding: var(--sem-space-3xl);
+        background: var(--sem-color-bg-app);
+        color: var(--sem-color-text-default);
+      }
+      .demo-label {
+        margin: 0 0 var(--sem-space-md);
+        font-size: var(--sem-font-size-meta);
+        color: var(--sem-color-text-subtle);
+      }
+      .demo-grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: var(--sem-space-xl) var(--sem-space-2xl);
+        margin: 0 0 var(--sem-space-xl);
+      }
+      .demo-row {
+        display: flex;
+        align-items: center;
+        gap: var(--sem-space-lg);
+      }
+      .demo-entry {
+        display: flex;
+        align-items: center;
+        gap: var(--sem-space-lg);
+      }
+      .demo-entry-name {
+        font-size: var(--sem-font-size-body);
+        color: var(--sem-color-text-primary);
+      }
+      .demo-entry-detail {
+        font-size: var(--sem-font-size-micro);
+        color: var(--sem-color-text-subtle);
+      }
+      .demo-small {
+        --ds-skill-mark-size: 20px;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="demo-stage" data-mode="light">
+      <p class="demo-label">Light: four glyphs a word in the name picked, and two shapes the name hashed to.</p>
+      <div class="demo-grid">
+        <div class="demo-entry">
+          <span class="ds-skill-mark" aria-hidden="true"
+            ><svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.7"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6z" /></svg
+          ></span>
+          <span>
+            <span class="demo-entry-name">security-review</span><br />
+            <span class="demo-entry-detail">A word picked it: “security”, the shield</span>
+          </span>
+        </div>
+        <div class="demo-entry">
+          <span class="ds-skill-mark" aria-hidden="true"
+            ><svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.7"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z" />
+              <circle cx="12" cy="12" r="2.8" /></svg
+          ></span>
+          <span>
+            <span class="demo-entry-name">code-review</span><br />
+            <span class="demo-entry-detail"
+              >“review”: the eye, not the braces, because the eye is higher in the list</span
+            >
+          </span>
+        </div>
+        <div class="demo-entry">
+          <span class="ds-skill-mark" aria-hidden="true"
+            ><svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.7"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z" />
+              <path d="M4 7.5l8 4.5 8-4.5M12 12v9" /></svg
+          ></span>
+          <span>
+            <span class="demo-entry-name">containerize-the-product</span><br />
+            <span class="demo-entry-detail">“containerize” starts with “container”</span>
+          </span>
+        </div>
+        <div class="demo-entry">
+          <span class="ds-skill-mark" aria-hidden="true"
+            ><svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.7"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <circle cx="6" cy="5.5" r="2.2" />
+              <circle cx="6" cy="18.5" r="2.2" />
+              <circle cx="18" cy="18.5" r="2.2" />
+              <path d="M6 7.7v8.6M18 16.3V10a3 3 0 0 0-3-3h-4M13 4.5 10.5 7 13 9.5" /></svg
+          ></span>
+          <span>
+            <span class="demo-entry-name">babysit-pr</span><br />
+            <span class="demo-entry-detail">“pr”, a whole word; it never matches “prompts”</span>
+          </span>
+        </div>
+        <div class="demo-entry">
+          <span class="ds-skill-mark ds-skill-mark--shape" aria-hidden="true"
+            ><svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.7"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <rect x="4" y="4" width="16" height="16" rx="3" />
+              <circle cx="9" cy="9" r="1.2" />
+              <circle cx="15" cy="15" r="1.2" />
+              <circle cx="15" cy="9" r="1.2" />
+              <circle cx="9" cy="15" r="1.2" /></svg
+          ></span>
+          <span>
+            <span class="demo-entry-name">grill-me</span><br />
+            <span class="demo-entry-detail">No word matched: the name hashed to a shape, a shade quieter</span>
+          </span>
+        </div>
+        <div class="demo-entry">
+          <span class="ds-skill-mark ds-skill-mark--shape" aria-hidden="true"
+            ><svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.7"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <ellipse cx="12" cy="12" rx="5" ry="8.5" transform="rotate(30 12 12)" />
+              <path d="M8.5 17.5c2-3.5 4.5-7.5 7-11" /></svg
+          ></span>
+          <span>
+            <span class="demo-entry-name">caveman</span><br />
+            <span class="demo-entry-detail">Another name no word matched</span>
+          </span>
+        </div>
+      </div>
+      <p class="demo-label">One size per surface: the same marks at 20px for a dense row.</p>
+      <div class="demo-row">
+        <span class="ds-skill-mark demo-small" aria-hidden="true"
+          ><svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.7"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6z" /></svg
+        ></span>
+        <span class="ds-skill-mark demo-small" aria-hidden="true"
+          ><svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.7"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z" />
+            <circle cx="12" cy="12" r="2.8" /></svg
+        ></span>
+        <span class="ds-skill-mark demo-small" aria-hidden="true"
+          ><svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.7"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z" />
+            <path d="M4 7.5l8 4.5 8-4.5M12 12v9" /></svg
+        ></span>
+        <span class="ds-skill-mark demo-small" aria-hidden="true"
+          ><svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.7"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <circle cx="6" cy="5.5" r="2.2" />
+            <circle cx="6" cy="18.5" r="2.2" />
+            <circle cx="18" cy="18.5" r="2.2" />
+            <path d="M6 7.7v8.6M18 16.3V10a3 3 0 0 0-3-3h-4M13 4.5 10.5 7 13 9.5" /></svg
+        ></span>
+        <span class="ds-skill-mark ds-skill-mark--shape demo-small" aria-hidden="true"
+          ><svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.7"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <rect x="4" y="4" width="16" height="16" rx="3" />
+            <circle cx="9" cy="9" r="1.2" />
+            <circle cx="15" cy="15" r="1.2" />
+            <circle cx="15" cy="9" r="1.2" />
+            <circle cx="9" cy="15" r="1.2" /></svg
+        ></span>
+        <span class="ds-skill-mark ds-skill-mark--shape demo-small" aria-hidden="true"
+          ><svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.7"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <ellipse cx="12" cy="12" rx="5" ry="8.5" transform="rotate(30 12 12)" />
+            <path d="M8.5 17.5c2-3.5 4.5-7.5 7-11" /></svg
+        ></span>
+      </div>
+    </div>
+    <div class="demo-stage" data-mode="dark">
+      <p class="demo-label">Dark: the same pink, from the same token; colour never tells two skills apart.</p>
+      <div class="demo-grid">
+        <div class="demo-entry">
+          <span class="ds-skill-mark" aria-hidden="true"
+            ><svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.7"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6z" /></svg
+          ></span>
+          <span>
+            <span class="demo-entry-name">security-review</span><br />
+            <span class="demo-entry-detail">A word picked it: “security”, the shield</span>
+          </span>
+        </div>
+        <div class="demo-entry">
+          <span class="ds-skill-mark" aria-hidden="true"
+            ><svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.7"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z" />
+              <circle cx="12" cy="12" r="2.8" /></svg
+          ></span>
+          <span>
+            <span class="demo-entry-name">code-review</span><br />
+            <span class="demo-entry-detail"
+              >“review”: the eye, not the braces, because the eye is higher in the list</span
+            >
+          </span>
+        </div>
+        <div class="demo-entry">
+          <span class="ds-skill-mark" aria-hidden="true"
+            ><svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.7"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z" />
+              <path d="M4 7.5l8 4.5 8-4.5M12 12v9" /></svg
+          ></span>
+          <span>
+            <span class="demo-entry-name">containerize-the-product</span><br />
+            <span class="demo-entry-detail">“containerize” starts with “container”</span>
+          </span>
+        </div>
+        <div class="demo-entry">
+          <span class="ds-skill-mark" aria-hidden="true"
+            ><svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.7"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <circle cx="6" cy="5.5" r="2.2" />
+              <circle cx="6" cy="18.5" r="2.2" />
+              <circle cx="18" cy="18.5" r="2.2" />
+              <path d="M6 7.7v8.6M18 16.3V10a3 3 0 0 0-3-3h-4M13 4.5 10.5 7 13 9.5" /></svg
+          ></span>
+          <span>
+            <span class="demo-entry-name">babysit-pr</span><br />
+            <span class="demo-entry-detail">“pr”, a whole word; it never matches “prompts”</span>
+          </span>
+        </div>
+        <div class="demo-entry">
+          <span class="ds-skill-mark ds-skill-mark--shape" aria-hidden="true"
+            ><svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.7"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <rect x="4" y="4" width="16" height="16" rx="3" />
+              <circle cx="9" cy="9" r="1.2" />
+              <circle cx="15" cy="15" r="1.2" />
+              <circle cx="15" cy="9" r="1.2" />
+              <circle cx="9" cy="15" r="1.2" /></svg
+          ></span>
+          <span>
+            <span class="demo-entry-name">grill-me</span><br />
+            <span class="demo-entry-detail">No word matched: the name hashed to a shape, a shade quieter</span>
+          </span>
+        </div>
+        <div class="demo-entry">
+          <span class="ds-skill-mark ds-skill-mark--shape" aria-hidden="true"
+            ><svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.7"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <ellipse cx="12" cy="12" rx="5" ry="8.5" transform="rotate(30 12 12)" />
+              <path d="M8.5 17.5c2-3.5 4.5-7.5 7-11" /></svg
+          ></span>
+          <span>
+            <span class="demo-entry-name">caveman</span><br />
+            <span class="demo-entry-detail">Another name no word matched</span>
+          </span>
+        </div>
+      </div>
+      <p class="demo-label">One size per surface: the same marks at 20px for a dense row.</p>
+      <div class="demo-row">
+        <span class="ds-skill-mark demo-small" aria-hidden="true"
+          ><svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.7"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6z" /></svg
+        ></span>
+        <span class="ds-skill-mark demo-small" aria-hidden="true"
+          ><svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.7"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z" />
+            <circle cx="12" cy="12" r="2.8" /></svg
+        ></span>
+        <span class="ds-skill-mark demo-small" aria-hidden="true"
+          ><svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.7"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z" />
+            <path d="M4 7.5l8 4.5 8-4.5M12 12v9" /></svg
+        ></span>
+        <span class="ds-skill-mark demo-small" aria-hidden="true"
+          ><svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.7"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <circle cx="6" cy="5.5" r="2.2" />
+            <circle cx="6" cy="18.5" r="2.2" />
+            <circle cx="18" cy="18.5" r="2.2" />
+            <path d="M6 7.7v8.6M18 16.3V10a3 3 0 0 0-3-3h-4M13 4.5 10.5 7 13 9.5" /></svg
+        ></span>
+        <span class="ds-skill-mark ds-skill-mark--shape demo-small" aria-hidden="true"
+          ><svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.7"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <rect x="4" y="4" width="16" height="16" rx="3" />
+            <circle cx="9" cy="9" r="1.2" />
+            <circle cx="15" cy="15" r="1.2" />
+            <circle cx="15" cy="9" r="1.2" />
+            <circle cx="9" cy="15" r="1.2" /></svg
+        ></span>
+        <span class="ds-skill-mark ds-skill-mark--shape demo-small" aria-hidden="true"
+          ><svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.7"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <ellipse cx="12" cy="12" rx="5" ry="8.5" transform="rotate(30 12 12)" />
+            <path d="M8.5 17.5c2-3.5 4.5-7.5 7-11" /></svg
+        ></span>
+      </div>
+    </div>
+  </body>
+</html>
