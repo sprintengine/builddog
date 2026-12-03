@@ -1416,7 +1416,12 @@ export function createCodexConversationProvider(
                 sandbox: policy.sandbox,
               }
             : {}),
-          ...(await codexDeveloperInstructions(transport, state.input.workspaceRoot, leasesWorktrees)),
+          ...(await codexDeveloperInstructions(
+            transport,
+            state.input.workspaceRoot,
+            leasesWorktrees,
+            state.input.knowledgeBase?.instruction,
+          )),
         }
         let resumeLost = false
         let forkLost = false
@@ -1986,8 +1991,15 @@ async function codexDeveloperInstructions(
   transport: Pick<CodexRpcTransport, 'request'>,
   cwd: string | undefined,
   leasesWorktrees: boolean,
+  // The project's knowledge base, in one line. Its folder needs no grant:
+  // Codex's sandbox reads outside the workspace by default.
+  knowledgeLine?: string,
 ): Promise<{ developerInstructions?: string }> {
-  const line = [leasesWorktrees ? worktreeLeaseInstruction(GATEWAY_WORKTREE_LEASE_TOOLS) : '', VISUALS_INSTRUCTION]
+  const line = [
+    leasesWorktrees ? worktreeLeaseInstruction(GATEWAY_WORKTREE_LEASE_TOOLS) : '',
+    VISUALS_INSTRUCTION,
+    knowledgeLine ?? '',
+  ]
     .filter(Boolean)
     .join('\n\n')
   try {

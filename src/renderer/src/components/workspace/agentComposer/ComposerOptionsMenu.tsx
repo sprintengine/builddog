@@ -80,6 +80,8 @@ export type ComposerOptionsProps = {
    * answers none. `shortcut` is the chord that does the same, said on the row.
    */
   sideQuestion?: { onAsk: () => void; shortcut?: string | null }
+  /** The Knowledge base row, which slides to its own pages; absent where there is no project to keep one for. */
+  knowledge?: React.ReactNode
   /**
    * The open chat's own group, "This chat" (compact, hand off, fork, rewind,
    * all actions), after a divider at the foot; absent in New chat, which has
@@ -102,6 +104,7 @@ export function ComposerOptions({
   skillsCount,
   schedule,
   sideQuestion,
+  knowledge,
   thisChat,
   close,
 }: ComposerOptionsProps): React.JSX.Element {
@@ -158,6 +161,7 @@ export function ComposerOptions({
           {copy.workspace.agentComposer.composerOptionsMenu.attachFiles}
         </MenuItem>
       ) : null}
+      {knowledge ?? null}
       {onSkills ? (
         <MenuItem
           icon={<PluginsGlyph className="icon-sm shrink-0 text-[color:var(--text-muted)]" />}

@@ -164,6 +164,14 @@ export type ConversationProviderAdapter = {
   disposeAll?(): void | Promise<void>
 }
 
+/** What a session is told of its project's knowledge base. */
+export type ConversationKnowledgeBaseInput = {
+  /** "A knowledge base is configured at …" or "… available through the … MCP server." */
+  instruction: string
+  /** The folder it is in, absolute, for the agent to read without asking. */
+  folder?: string
+}
+
 export type MockAdapterSessionInput = {
   sessionId: string
   workspaceId: string
@@ -203,6 +211,11 @@ export type MockAdapterSessionInput = {
   readableDirectories?: string[]
   // MCP servers the provider starts this session with (`acceptsMcpServers`).
   mcpServers?: ConversationMcpServer[]
+  // The project's knowledge base (owner ruling 2026-12-03): the one line the
+  // agent is told, in its standing instructions where the CLI has them, else
+  // at the top of its first message; and the folder it may read outside the
+  // workspace, where the knowledge base is one.
+  knowledgeBase?: ConversationKnowledgeBaseInput
   // Session-scoped continuation channel (provider → runtime), set on
   // startSession for stateful adapters whose child outlives a single turn. A
   // long-lived agent legitimately keeps working after the SDK `result` that

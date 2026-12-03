@@ -31,6 +31,7 @@ afterEach(async () => {
 })
 
 const CHOICES: StudioAreaSkillChoices = { enabled: ['studio-backlog'], dismissed: [] }
+const HERE = '/Users/dev/app'
 
 function stub() {
   const asked: Array<[string, unknown]> = []
@@ -55,6 +56,12 @@ function stub() {
     onAreaSkillsChanged: (listener) => {
       areas.add(listener)
       return () => void areas.delete(listener)
+    },
+    knowledgeBases: {
+      get: note('kbGet', { projectRoot: HERE, knowledgeBase: null, choices: { folders: [], mcpServers: [] } }),
+      set: note('kbSet', { ok: true, view: { projectRoot: HERE, knowledgeBase: null } }),
+      repositories: note('kbRepositories', { repositories: [] }),
+      forChat: async () => null,
     },
   }
   return {
@@ -99,8 +106,6 @@ async function client(path: string, token: string) {
 const codeOf = (frame: { t: string; ok?: boolean; error?: { code: string } }) =>
   frame.t === 'res' && !frame.ok ? (frame.error?.code ?? null) : null
 
-const HERE = '/Users/dev/app'
-
 /** Each method with params its validator takes, naming a workspace on this disk. */
 const CALLS: Record<StudioAgentSetupMethod, Record<string, unknown>> = {
   'knowledge.resolveRoot': { workspaceFolder: HERE, relativeRoot: 'docs' },
@@ -112,7 +117,13 @@ const CALLS: Record<StudioAgentSetupMethod, Record<string, unknown>> = {
   'areaSkills.get': {},
   'areaSkills.setEnabled': { commandId: 'c5', skillId: 'studio-backlog', enabled: true },
   'areaSkills.dismiss': { commandId: 'c6', skillId: 'studio-backlog' },
+  'knowledgeBase.get': { folder: HERE },
+  'knowledgeBase.set': { commandId: 'c7', folder: HERE, choice: { kind: 'mcp', serverId: 'docs-search' } },
+  'knowledgeBase.repositories': {},
 }
+
+/** The knowledge base is kept beside the workspaces: a grant without their scopes reaches none of it. */
+const keptByWorkspaces = (method: string) => method.startsWith('knowledgeBase.')
 
 const ownersOnly = (method: string) => {
   const access = STUDIO_METHOD_ACCESS[method as StudioAgentSetupMethod]
@@ -158,7 +169,13 @@ test('a paired app reaches what its scopes name, no folder Studio does not know,
   const scopes: StudioScope[] = ['files:read', 'providers:read', 'settings:write']
   const app = await client(started.path, pairFakeClient(started.auth, 'app', scopes))
   for (const [method, params] of Object.entries(CALLS)) {
-    const expected = ownersOnly(method) ? 'owner_required' : namesWorkspace(params) ? 'not_found' : null
+    const expected = ownersOnly(method)
+      ? 'owner_required'
+      : keptByWorkspaces(method)
+        ? 'scope_required'
+        : namesWorkspace(params)
+          ? 'not_found'
+          : null
     assert.deepEqual([method, codeOf(await app.request(method, params))], [method, expected])
   }
   // Nothing about a folder it may not name, nor anything only an owner may do, reached the domain.
@@ -215,5 +232,55 @@ test('a revoked app is ended at its next frame, and hears nothing after', async 
   assert.equal(
     app.line.frames.some((frame) => frame.t === 'push' && JSON.stringify(frame).includes('studio-ship')),
     false,
+  )
+})
+
+test('a knowledge base is offered only where the Studio keeps them', async () => {
+  const domain = stub()
+  const { knowledgeBases: _kept, ...withoutKnowledge } = domain.setup
+  const started = await startTestServer({ agentSetup: withoutKnowledge })
+  cleanups.push(() => started.dispose())
+  const owner = await client(started.path, OWNER_TOKEN)
+  assert.equal(owner.welcome.t === 'welcome' && owner.welcome.capabilities.includes('knowledge-base'), false)
+  assert.equal(codeOf(await owner.request('knowledgeBase.get', { folder: HERE })), 'unavailable')
+  const withIt = await serve()
+  const window = await client(withIt.started.path, OWNER_TOKEN)
+  assert.equal(window.welcome.t === 'welcome' && window.welcome.capabilities.includes('knowledge-base'), true)
+})
+
+test('a paired device that may operate the workspaces sets a knowledge base, pointing only at folders Studio knows', async () => {
+  const knows = { isKnownFolder: async (path: string) => path === HERE || path.startsWith(`${HERE}/`) }
+  const { started, asked } = await serve(true, knows as unknown as StudioChatBackend)
+  const phone = await client(started.path, pairFakeClient(started.auth, 'phone', ['workspaces:operate']))
+  assert.equal(codeOf(await phone.request('knowledgeBase.get', { folder: HERE })), null)
+  assert.equal(codeOf(await phone.request('knowledgeBase.get', { folder: '/Users/dev/secret' })), 'not_found')
+  const inside = { commandId: 'k1', folder: HERE, choice: { kind: 'folder', path: `${HERE}/docs` } }
+  const outside = { commandId: 'k2', folder: HERE, choice: { kind: 'folder', path: '/etc' } }
+  const repository = {
+    commandId: 'k3',
+    folder: HERE,
+    choice: { kind: 'repository', repository: 'https://github.com/acme/handbook' },
+  }
+  const removed = { commandId: 'k4', folder: HERE, choice: null }
+  const server = { commandId: 'k6', folder: HERE, choice: { kind: 'mcp', serverId: 'docs-search' } }
+  assert.equal(codeOf(await phone.request('knowledgeBase.set', inside)), null)
+  assert.equal(codeOf(await phone.request('knowledgeBase.set', outside)), 'not_found')
+  // A clone with the machine's GitHub account, or a server with its keys, is a settings change.
+  assert.equal(codeOf(await phone.request('knowledgeBase.set', repository)), 'scope_required')
+  assert.equal(codeOf(await phone.request('knowledgeBase.set', server)), 'scope_required')
+  assert.equal(codeOf(await phone.request('knowledgeBase.repositories', {})), 'owner_required')
+  assert.equal(codeOf(await phone.request('knowledgeBase.set', removed)), null)
+  const trusted = await client(
+    started.path,
+    pairFakeClient(started.auth, 'trusted', ['workspaces:operate', 'settings:write']),
+  )
+  assert.equal(codeOf(await trusted.request('knowledgeBase.set', { ...repository, commandId: 'k7' })), null)
+  assert.equal(
+    codeOf(await phone.request('knowledgeBase.set', { commandId: 'k5', folder: HERE, choice: { kind: 'index' } })),
+    'invalid_params',
+  )
+  assert.deepEqual(
+    asked.filter(([kind]) => kind === 'kbSet').map(([, args]) => (args as unknown[])[1]),
+    [{ kind: 'folder', path: `${HERE}/docs` }, null, { kind: 'repository', repository: 'acme/handbook' }],
   )
 })

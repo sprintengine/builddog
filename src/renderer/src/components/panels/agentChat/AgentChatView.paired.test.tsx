@@ -324,6 +324,7 @@ async function mountRemote({
   scheduledSends = false,
   usageLimits = false,
   restartSession = false,
+  knowledgeBase = false,
   commands,
   refused,
 }: {
@@ -386,6 +387,11 @@ async function mountRemote({
   usageLimits?: boolean
   /** The machine ends one of its chats' agent sessions from here (`conversation-restart-session`). */
   restartSession?: boolean
+  /**
+   * The machine lists the chat's folder, and keeps its projects' knowledge
+   * bases (`knowledge-base`), or is a build from before them.
+   */
+  knowledgeBase?: false | 'served' | 'outdated'
   /** Why this window's connection to that machine is refused, where it is: it then follows nothing. */
   refused?: StudioError
   /** What the machine lists as the chat's CLI commands. */
@@ -473,9 +479,27 @@ async function mountRemote({
     Object.entries(flags)
       .filter(([, on]) => on)
       .map(([name]) => name)
+  // The project's knowledge base there, and the chat's folder in what the machine holds.
+  const knowledgeAnswers: Record<string, (params: Record<string, unknown>) => unknown> = knowledgeBase
+    ? {
+        'workspaces.list': () => ({
+          workspaces: [{ id: key.workspaceId, name: 'studio', folderPath: '/Users/dev/studio', agents: {} }],
+        }),
+        'knowledgeBase.get': vi.fn(() => ({
+          projectRoot: '/Users/dev/studio',
+          knowledgeBase: null,
+          home: '/Users/dev',
+          choices: { folders: [], mcpServers: [{ id: 'docs-search', name: 'docs-search' }] },
+        })),
+        'knowledgeBase.set': vi.fn(() => ({
+          projectRoot: '/Users/dev/studio',
+          knowledgeBase: { kind: 'mcp', serverId: 'docs-search', name: 'docs-search' },
+        })),
+      }
+    : {}
   const studio: PairedStudiosDouble = fakePairedStudios(
     api,
-    { ...answers, 'workspaces.extensions': workspaceExtensions },
+    { ...answers, 'workspaces.extensions': workspaceExtensions, ...knowledgeAnswers },
     {
       capabilities: served({
         conversations: true,
@@ -488,6 +512,7 @@ async function mountRemote({
         'pull-request-watch': true,
         'conversation-checkpoints': checkpointRevert,
         'pull-request-create': createPullRequest,
+        'knowledge-base': knowledgeBase === 'served',
       }),
       conversationCapabilities: served({
         'conversation-models': modelSwitch,
@@ -1182,6 +1207,57 @@ test('a chat over there opens the same sliding "+" menu, and Escape closes it ba
     })
     expect(chat.document.querySelector('[role="menu"][aria-label="Options"]')).toBeNull()
     expect(chat.document.activeElement?.getAttribute('aria-label')).toBe('Options')
+  } finally {
+    await chat.unmount()
+  }
+})
+
+test('the "+" in a chat over there sets the project\'s knowledge base on that machine, by its folder there', async () => {
+  const chat = await mountRemote({ access: 'operate', knowledgeBase: 'served' })
+  try {
+    const rows = () =>
+      Array.from(
+        chat.document.querySelectorAll<HTMLButtonElement>(
+          '[data-sliding-menu-page][data-active="true"] [data-menu-item="true"]',
+        ),
+      )
+    const click = async (text: string) => {
+      const found = rows().find((row) => row.textContent?.includes(text))
+      expect(found, `a row "${text}"`).toBeTruthy()
+      await chat.act(async () => found!.click())
+      await chat.act(async () => new Promise((resolve) => setTimeout(resolve, 0)))
+    }
+    // The chat's folder there comes with what that machine holds.
+    await chat.act(async () => new Promise((resolve) => setTimeout(resolve, 20)))
+    await optionsMenu(chat)
+    await chat.act(async () => new Promise((resolve) => setTimeout(resolve, 0)))
+    await click('Knowledge base')
+    await click('MCP server')
+    await click('docs-search')
+    const asked = chat.studio.calls.filter((call) => call.method.startsWith('knowledgeBase.'))
+    expect(asked.map((call) => call.method)).toEqual(['knowledgeBase.get', 'knowledgeBase.set', 'knowledgeBase.get'])
+    expect(asked[1]?.params).toMatchObject({
+      folder: '/Users/dev/studio',
+      choice: { kind: 'mcp', serverId: 'docs-search' },
+    })
+  } finally {
+    await chat.unmount()
+  }
+})
+
+test('a chat over there whose machine predates knowledge bases says so on the page, and offers no kind', async () => {
+  const chat = await mountRemote({ access: 'operate', knowledgeBase: 'outdated' })
+  try {
+    await chat.act(async () => new Promise((resolve) => setTimeout(resolve, 20)))
+    await optionsMenu(chat)
+    const knowledge = Array.from(chat.document.querySelectorAll<HTMLButtonElement>('[data-composer-knowledge="true"]'))
+    expect(knowledge).toHaveLength(1)
+    await chat.act(async () => knowledge[0]!.click())
+    await chat.act(async () => new Promise((resolve) => setTimeout(resolve, 0)))
+    const page = chat.document.querySelector<HTMLElement>('[data-sliding-menu-page="knowledge"]')
+    expect(page?.textContent).toContain("mac-mini can't keep a knowledge base yet. Update BuildDog there.")
+    const kinds = Array.from(page!.querySelectorAll<HTMLButtonElement>('[data-knowledge-kind]'))
+    expect(kinds.map((row) => row.disabled)).toEqual([true, true, true])
   } finally {
     await chat.unmount()
   }

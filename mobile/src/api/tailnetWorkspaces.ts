@@ -1,6 +1,14 @@
 import type { ApiResult } from "./types";
 import { desktopStudio, studioFailure, type DesktopStudioOptions } from "./desktopStudio";
 import type { StudioClient } from "../../../packages/client-runtime/src/public";
+import {
+  STUDIO_KNOWLEDGE_BASE_CAPABILITY,
+  type KnowledgeBaseChoice,
+  type KnowledgeBaseChoices,
+  type KnowledgeBaseRepository,
+  type KnowledgeBaseView,
+} from "../../../packages/studio-protocol/src/public";
+import { copy } from "../../../src/shared/copy";
 import { readCliRuntimes, type CliRuntime } from "../features/conversations/launchLogic";
 import { isProjectHue } from "../theme/projectHue";
 import { comparablePath, lastPathSegment, workspaceProject } from "../features/projects/worktreeProjectLogic";
@@ -94,6 +102,16 @@ export interface WorkspacesApi {
    * Null data for a folder that is not a git repository.
    */
   readCheckout(workspace: { workspaceId: string; folderPath: string | null }): Promise<ApiResult<WorkspaceCheckout | null>>;
+  /**
+   * The knowledge base of the project a folder belongs to, on the desktop, with
+   * what it may be set to (`knowledgeBase.get`, `workspaces:read`). Refused in
+   * words by a desktop from before knowledge bases.
+   */
+  readKnowledgeBase(folder: string): Promise<ApiResult<KnowledgeBaseView & { choices: KnowledgeBaseChoices }>>;
+  /** Set it, or remove it with null (`knowledgeBase.set`, `workspaces:operate`). */
+  setKnowledgeBase(folder: string, choice: KnowledgeBaseChoice | null): Promise<ApiResult<KnowledgeBaseView>>;
+  /** The GitHub repositories the desktop's account reaches (`knowledgeBase.repositories`). */
+  listKnowledgeRepositories(): Promise<ApiResult<{ repositories: KnowledgeBaseRepository[]; note?: string }>>;
 }
 
 /**
@@ -222,7 +240,28 @@ export function createTailnetWorkspacesApi(
           ),
         studio,
       ),
+    readKnowledgeBase: (folder) =>
+      ask(options, async (client) => knowledgeBaseClient(client).request("knowledgeBase.get", { folder }), studio),
+    setKnowledgeBase: (folder, choice) =>
+      ask(
+        options,
+        async (client) =>
+          knowledgeBaseClient(client).request("knowledgeBase.set", { commandId: commandId(), folder, choice }),
+        studio,
+      ),
+    listKnowledgeRepositories: () =>
+      ask(options, async (client) => knowledgeBaseClient(client).request("knowledgeBase.repositories", {}), studio),
   };
+}
+
+/** The client, where its desktop keeps knowledge bases; refused in words where it predates them. */
+function knowledgeBaseClient(client: StudioClient): StudioClient {
+  if (!client.supports(STUDIO_KNOWLEDGE_BASE_CAPABILITY)) throw new Error(copy.phone.knowledgeBase.desktopNeedsUpdate);
+  return client;
+}
+
+function commandId(): string {
+  return globalThis.crypto?.randomUUID?.() ?? `phone-${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
 }
 
 /** The project key every "No project" chat of a desktop shares. */

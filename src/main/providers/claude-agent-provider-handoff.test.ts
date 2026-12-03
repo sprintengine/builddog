@@ -234,3 +234,38 @@ test('a folder the session is handed files in may be read unasked, with everythi
     await patterned.adapter.disposeAll()
   }
 })
+
+test('a knowledge base is one line in the system prompt, and its folder an extra directory read unasked', async () => {
+  const h = harness()
+  const folder = '/Users/dev/notes/studio-knowledge'
+  try {
+    await h.adapter.startSession({
+      ...h.turn('turn_1'),
+      knowledgeBase: { instruction: `A knowledge base is configured at ${folder}.`, folder },
+    })
+    await h.run('turn_1', 'hello', 'native-2')
+    const options = h.children[0]!.options
+    const append = (options.systemPrompt as { append?: string }).append ?? ''
+    assert.match(append, /\n\nA knowledge base is configured at \/Users\/dev\/notes\/studio-knowledge\.(\n|$)/u)
+    assert.deepEqual(options.additionalDirectories, [folder])
+    assert.deepEqual(options.allowedTools, [`Read(/${folder}/**)`])
+  } finally {
+    await h.adapter.disposeAll()
+  }
+  const server = harness()
+  try {
+    await server.adapter.startSession({
+      ...server.turn('turn_1'),
+      knowledgeBase: { instruction: 'A knowledge base is available through the docs-search MCP server.' },
+    })
+    await server.run('turn_1', 'hello', 'native-2')
+    const options = server.children[0]!.options
+    assert.match(
+      (options.systemPrompt as { append?: string }).append ?? '',
+      /A knowledge base is available through the docs-search MCP server\./u,
+    )
+    assert.equal(options.additionalDirectories, undefined, 'an MCP server has no folder to read')
+  } finally {
+    await server.adapter.disposeAll()
+  }
+})

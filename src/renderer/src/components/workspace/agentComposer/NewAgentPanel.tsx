@@ -7,7 +7,7 @@ import {
   environmentWorkspaceCheckout,
   type EnvironmentBrowse,
 } from '../../../studio/environmentDiscovery'
-import { environmentCommandId, type EnvironmentTarget } from '../../../studio/environmentStudio'
+import { environmentCommandId, WINDOW_STUDIO_ROUTE, type EnvironmentTarget } from '../../../studio/environmentStudio'
 import { useEnvironments } from '../../../hooks/useEnvironments'
 import {
   environmentOnThisComputer,
@@ -119,6 +119,8 @@ import { showToast } from '../../../store/toastStore'
 import { launchCommandLineKey, launchPreviewRequest, type LaunchCommandLineState } from './launchCommandLine'
 import { drawSuggestions, newSuggestionSeed } from './suggestionBank'
 import { WorktreeChip } from './WorktreeChip'
+import { KnowledgeBaseChip } from './KnowledgeBaseChip'
+import { knowledgeBaseShown, useKnowledgeBase } from './KnowledgeBaseMenu'
 import { ContainerChip } from './ContainerChip'
 import { useNewChatWorktreeReservation } from './useNewChatWorktreeReservation'
 import { readPickedSchedule, ScheduleFailureRow, SchedulePausedRow, ScheduleTag } from './schedule/SchedulePicker'
@@ -2575,6 +2577,21 @@ export default function NewAgentPanel({
         : null,
     [remotePickedRoute, remotePickedWorkspace, remoteMachineName],
   )
+  // The project's knowledge base on the machine the chat will run on: its
+  // chip shows it once set, and the "+" menu sets it there. Picking one here
+  // is what the project's next chats are told (owner ruling 2026-12-03).
+  const knowledge = useKnowledgeBase(
+    modelFolder && !extensionMode
+      ? {
+          target: {
+            route: modelMachineRoute ?? WINDOW_STUDIO_ROUTE,
+            name: modelMachineRoute ? modelMachineName : appCopy.workspace.agentComposer.knowledgeBaseMenu.thisComputer,
+          },
+          folder: modelFolder,
+        }
+      : null,
+    { eager: true },
+  )
   const plusSkills = React.useMemo(
     () =>
       skillsOffered
@@ -2781,7 +2798,12 @@ export default function NewAgentPanel({
     </span>
   ) : null
   const stripShown =
-    machinePickerShown || editingRemote !== null || projectControl !== null || worktreeOffered || Boolean(stripBranch)
+    machinePickerShown ||
+    editingRemote !== null ||
+    projectControl !== null ||
+    worktreeOffered ||
+    Boolean(stripBranch) ||
+    knowledgeBaseShown(knowledge) !== null
 
   // The second line of the send's tooltip, where the door can stay: the chord
   // as this platform spells it, for the person who starts several in a row.
@@ -3001,6 +3023,7 @@ export default function NewAgentPanel({
               onAttach={isTerminalLaunch ? undefined : attachFiles}
               schedule={scheduleOption}
               skills={plusSkills}
+              knowledge={knowledge}
             />
 
             {/* The tags: each choice the "+" made that is not the default. */}
@@ -3277,6 +3300,7 @@ export default function NewAgentPanel({
                 launch runs on. Set apart from the project by the strip's
                 spacing alone, with no rule between. */}
             {worktreeOffered ? <WorktreeChip name={composer.worktreeName} onChange={composer.setWorktreeName} /> : null}
+            {knowledge ? <KnowledgeBaseChip model={knowledge} /> : null}
             {containerOffered ? (
               <ContainerChip
                 elsewhere={

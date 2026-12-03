@@ -1052,7 +1052,7 @@ function trimTrailingSeparators(path: string): string {
 
 // An installed server as a session takes it: what the CLI needs to start or
 // reach it, without the settings-only fields.
-function conversationMcpServer(server: McpServerConfig): ConversationMcpServer {
+export function conversationMcpServer(server: McpServerConfig): ConversationMcpServer {
   return {
     id: server.id,
     name: server.name,

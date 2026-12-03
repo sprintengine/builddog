@@ -59,7 +59,7 @@ test('an MCP sync keeps its own members; an area skill is one Studio ships', () 
   })
 })
 
-test('reading is files:read or providers:read; switching an area skill settings:write; writing what CLIs run an owner’s', () => {
+test('reading is files:read or providers:read; switching an area skill settings:write; writing what CLIs run, or listing the GitHub account’s repositories, an owner’s', () => {
   assert.deepEqual(STUDIO_METHOD_ACCESS['knowledge.resolveRoot'], { permissions: ['filesystem:read'] })
   assert.deepEqual(STUDIO_METHOD_ACCESS['builtinSkills.list'], { permissions: ['providers:read'] })
   assert.deepEqual(STUDIO_METHOD_ACCESS['areaSkills.setEnabled'], { permissions: ['settings:write'] })
@@ -67,5 +67,5 @@ test('reading is files:read or providers:read; switching an area skill settings:
     const access = STUDIO_METHOD_ACCESS[method as keyof typeof STUDIO_METHOD_ACCESS]
     return 'permissions' in access && access.owner !== undefined
   })
-  assert.deepEqual(owners.sort(), ['agentConfig.adopt', 'mcp.sync'])
+  assert.deepEqual(owners.sort(), ['agentConfig.adopt', 'knowledgeBase.repositories', 'mcp.sync'])
 })

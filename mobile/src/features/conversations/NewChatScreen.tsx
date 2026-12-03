@@ -35,6 +35,7 @@ import { projectHueColor } from "../../theme/projectHue";
 import { radius, space, touchSlop, typography, type Theme } from "../../theme/tokens";
 import { DesktopGlyph } from "./ChatMarkViews";
 import { ChatComposer } from "./ChatComposer";
+import { usePhoneKnowledgeBase } from "./KnowledgeBaseSheet";
 import { ComposerStrip, STRIP_ITEM_HEIGHT, type ComposerStripEntry } from "./ComposerStrip";
 import { STRIP_DROP_ORDER } from "./composerStripLogic";
 import { useChats } from "./ChatsContext";
@@ -327,6 +328,9 @@ export function NewChatScreen({
     machineMark: null,
   };
   const projectInk = projectHueColor(place.hue, isDark ? "dark" : "light") ?? colors.textSubtle;
+  // The project's knowledge base on the desktop: picking one here is what the
+  // project's next chats there are told (owner ruling 2026-12-03).
+  const knowledge = usePhoneKnowledgeBase(api ?? null, place.folderPath);
   const optionRows = composerOptions({
     startAs: { offered: PHONE_START_AS, selected: "conversation" },
     attach: {
@@ -803,6 +807,7 @@ export function NewChatScreen({
               onAttach: (source) => void attach(source),
               onSchedule: openSchedule,
               schedule: scheduleMenu,
+              knowledge,
             }}
             picker={{
               cli: selection.cli ?? "claude-code",

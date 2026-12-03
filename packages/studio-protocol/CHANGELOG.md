@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+### Added (a project's knowledge base)
+
+- `STUDIO_KNOWLEDGE_BASE_CAPABILITY` (`knowledge-base`) and
+  `knowledgeBase.get`, `knowledgeBase.set` and `knowledgeBase.repositories`:
+  a project's knowledge base on the Studio's machine, with what it may be set
+  to. `KnowledgeBaseSetting`, `KnowledgeBaseChoice`, `KnowledgeBaseView`,
+  `KnowledgeBaseChoices`, `KnowledgeBaseRepository` and
+  `parseGitHubRepository`.
+- `AgentLaunchSettings.projectKnowledgeRoots` and its patch take a
+  `ProjectKnowledgeValue`: a `KnowledgeBaseSetting`, or a string, the folder
+  relative to the project as before.
+
 ### Added (a call held to its caller's limit)
 
 - `STUDIO_CALLER_LIMIT_CAPABILITY` (`caller-limit`) and `StudioCallerLimit`:

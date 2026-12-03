@@ -42,7 +42,7 @@ test('projectKnowledge', async () => {
     const entries = listOpenProjectKnowledge(workspaces, { '/Users/x/workspace/sprintengine': 'knowledge' })
     assert.equal(entries.length, 1)
     assert.equal(entries[0].name, 'sprintengine')
-    assert.equal(entries[0].relativeRoot, 'knowledge')
+    assert.deepEqual(entries[0].knowledgeBase, { kind: 'folder', path: '/Users/x/workspace/sprintengine/knowledge' })
     assert.equal(entries[0].workspaceCount, 2)
     assert.equal(entries[0].key, '/users/x/workspace/sprintengine')
   })
@@ -63,7 +63,7 @@ test('projectKnowledge', async () => {
     const entries = listOpenProjectKnowledge(workspaces, {})
     assert.equal(entries.length, 1)
     assert.equal(entries[0].name, 'sibling')
-    assert.equal(entries[0].relativeRoot, null)
+    assert.equal(entries[0].knowledgeBase, null)
   })
 
   run('listOpenProjectKnowledge sorts distinct projects by name', () => {

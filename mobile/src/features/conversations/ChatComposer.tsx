@@ -21,6 +21,7 @@ import { useTheme, useThemedStyles } from "../../theme/ThemeProvider";
 import { fontWeight, radius, space, touchSlop, typography, type Theme } from "../../theme/tokens";
 import { ComposerOptionsSheet } from "./ChatMarkViews";
 import type { PhoneThisChat } from "./ChatActionsSheet";
+import type { PhoneKnowledgeBase } from "./KnowledgeBaseSheet";
 import { attachedFileType, middleTruncateFileName } from "./attachedFiles";
 import { composerOptionsLabel, type AttachSource, type ComposerOption } from "./composerOptions";
 import type { PhoneScheduleMenu } from "../scheduled/schedulePage";
@@ -118,6 +119,8 @@ export function ChatComposer({
     schedule?: PhoneScheduleMenu | null;
     /** An open chat's This chat group (compact, hand off, fork, rewind, all actions). */
     thisChat?: PhoneThisChat | null;
+    /** The project's knowledge base on the desktop, set from the sheet's pages. */
+    knowledge?: PhoneKnowledgeBase | null;
   } | null;
   tags?: ReactNode;
   /** The CLI's mark and the model. `onPress` absent: read-only, no chevron. */
@@ -227,12 +230,12 @@ export function ChatComposer({
         ) : null}
 
         <View style={styles.controls}>
-          {(rows.length || options?.thisChat) && options ? (
+          {(rows.length || options?.thisChat || options?.knowledge) && options ? (
             <Pressable
               accessibilityLabel={
                 options.busy
                   ? copy.phone.conversations.chatComposer.addingAPicture
-                  : options.thisChat
+                  : options.thisChat || options.knowledge
                     ? copy.workspace.agentComposer.composerPlusMenu.options
                     : composerOptionsLabel(rows)
               }
@@ -308,6 +311,7 @@ export function ChatComposer({
           }}
           onClose={() => setOptionsOpen(false)}
           onDismiss={handoff.onDismiss}
+          knowledge={options.knowledge}
           rows={rows}
           schedule={options.schedule}
           thisChat={options.thisChat}

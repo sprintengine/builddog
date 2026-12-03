@@ -247,6 +247,8 @@ The New chat composer's own marks (owner ruling 2026-10-04). Stroke 1.4,
 | `ForkChatGlyph`       | `glyphs/fork-chat.svg`       | A line with a second leaving it, three nodes: Fork from…. Not `git-branch.svg`, so a fork of a chat never reads as a git branch                          |
 | `RewindChatGlyph`     | `glyphs/rewind-chat.svg`     | A circle turning back on itself: Rewind to…. No clock hands, so not `history.svg` (the past, the Git log)                                                |
 | `ActionsGlyph`        | `glyphs/actions.svg`         | A bolt: All actions for this chat…, and the head of the Actions card                                                                                     |
+| `KnowledgeGlyph`      | `glyphs/knowledge.svg`       | A node joined to four around it: a knowledge base, on the "+" menu's Knowledge base row and New chat's knowledge chip                                    |
+| `RepositoryGlyph`     | `glyphs/repository.svg`      | A bound book with a bookmark: a knowledge base kept as a GitHub repository                                                                               |
 
 ### Status (16-grid)
 
