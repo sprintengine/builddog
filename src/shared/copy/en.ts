@@ -965,7 +965,7 @@ export const en = {
     agentChat: {
       // src/renderer/src/components/panels/agentChat/agentNoticeRow.tsx
       agentNoticeRow: {
-        itsStartWasCutTo: "Earlier text was truncated. Open the subagent's chat to see the full reply.",
+        itsStartWasCutTo: "Earlier text was truncated. Open the agent's chat to see the full reply.",
       },
       // src/renderer/src/components/panels/agentChat/backgroundTasksRow.tsx
       backgroundTasksRow: {
@@ -2750,7 +2750,7 @@ export const en = {
         sideQuestion2: 'Side question',
         answerTooLongToKeep: 'Response truncated; showing the beginning.',
         itsReply: (title: unknown) => `${title}. Its reply`,
-        itsStartWasCutTo: "Earlier text was truncated. Open the subagent's chat to see the full reply.",
+        itsStartWasCutTo: "Earlier text was truncated. Open the agent's chat to see the full reply.",
         failureDetails: 'Details',
         failureDetailsOf: (title: unknown) => `${title}. Details`,
       },
