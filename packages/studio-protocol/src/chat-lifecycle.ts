@@ -11,7 +11,7 @@ import {
   type StudioMethodTable,
   type StudioParsed,
 } from './contract.js'
-import { STUDIO_CHAT_LIFECYCLE_CAPABILITY } from './handshake.js'
+import { STUDIO_CHAT_LIFECYCLE_CAPABILITY, STUDIO_CHAT_MOVE_CAPABILITY } from './handshake.js'
 
 // A chat's record on the Studio it lives on, beyond its rest and visit clock
 // (`conversation.settle`, `conversation.visit`): its row menu's marks, its
@@ -131,6 +131,12 @@ export type StudioChatSearchAnswer = {
   truncated: boolean
 }
 
+/** A chat moved: the folder it is in now, and the project that folder is in. */
+export type StudioChatMoved = { folderPath: string; project: string }
+
+/** The longest folder path a move takes. */
+export const STUDIO_CHAT_MOVE_FOLDER_MAX_CHARS = 4_096
+
 export type StudioChatLifecycleMethodMap = {
   /**
    * Mark the chat unread on every device: its visit clock moves back to just
@@ -175,6 +181,21 @@ export type StudioChatLifecycleMethodMap = {
     params: Commanded & { name: string }
     result: { name: string }
     errors: 'not_found'
+  }
+  /**
+   * Move the chat to `folder`, a folder on the Studio's machine, and so to the
+   * project that folder is in: its sessions end, its history goes to that
+   * project's store, and its agent starts there on the next turn, resuming
+   * the same conversation. Refused `conflict` while an agent in it works, for
+   * a chat in a worktree or on another machine (an SSH machine, a WSL
+   * distribution), and for a folder that is not there; a paired device is
+   * refused a folder outside the projects the machine has open
+   * (`chat-move`).
+   */
+  'conversation.move': {
+    params: Commanded & { folder: string }
+    result: StudioChatMoved
+    errors: 'not_found' | 'conflict'
   }
   /** What deleting the settled chat would do now. Changes nothing. */
   'conversation.deletePlan': {
@@ -273,6 +294,16 @@ export const STUDIO_CHAT_LIFECYCLE_METHODS: StudioMethodTable<StudioChatLifecycl
       return name && name.length <= STUDIO_CHAT_NAME_MAX_CHARS
         ? studioParams({ name })
         : refuse(`"name" is the chat's name, 1 to ${STUDIO_CHAT_NAME_MAX_CHARS} characters.`)
+    }),
+  },
+  'conversation.move': {
+    ...operating,
+    capability: STUDIO_CHAT_MOVE_CAPABILITY,
+    params: withMember((value) => {
+      const folder = typeof value.folder === 'string' ? value.folder.trim() : ''
+      return folder && folder.length <= STUDIO_CHAT_MOVE_FOLDER_MAX_CHARS
+        ? studioParams({ folder })
+        : refuse(`"folder" is the folder to move the chat to, an absolute path on the Studio's machine.`)
     }),
   },
   'conversation.deletePlan': { ...reading, params: chat },

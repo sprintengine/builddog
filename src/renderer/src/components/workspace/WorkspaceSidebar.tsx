@@ -5812,5 +5812,7 @@ function remoteChangeRefusedTitle(change: MeshConversationChange, title: string)
       return `${title}'s pull request is still watched`
     case 'delete':
       return `${title} was not deleted`
+    case 'move':
+      return `${title} was not moved`
   }
 }

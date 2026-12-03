@@ -40,6 +40,7 @@ import { createStudioAgentSettings } from '../agent-settings/agent-settings-doma
 import { createStudioChatStores } from '../chat-stores/chat-stores-domain'
 import { createStudioSchedulesDomain } from '../schedules/schedules-domain'
 import { createStudioChatLifecycleDomain } from '../chat-lifecycle/chat-lifecycle-domain'
+import { confineToRoots } from '../../main/studio-rpc/studio-file-confinement'
 import { searchChatsHere } from '../../main/automation/conversation-search'
 import { isSettledWorkspace, workspaceLastUserMessageAt } from '../../shared/workspace-lifecycle'
 import { createStudioCanvasDomain, type StudioCanvasHost } from '../canvas/canvas-domain'
@@ -304,6 +305,13 @@ export function createStudioRpc(
               .map((record) => ({ workspaceId: record.id, workspaceRoot: record.folderPath!, chatTitle: record.name })),
           search: (input) => core.conversations.searchThreads(input),
         }),
+      // The row menu's Move to project: the move a chat's agent asks for with
+      // `conversation.change_project`, and a paired device kept to this
+      // machine's own projects, as that tool keeps it.
+      move: {
+        move: (workspaceId, folder, actor) => core.conversationMove.move(workspaceId, folder, actor),
+        deviceMayName: async (folder) => (await confineToRoots(folder, workspaceFolders(core.workspaceRegistry))).ok,
+      },
     }),
     log: (message) => {
       void writeDiagnosticLog({ level: 'warning', source: 'workspace', title: 'Local app socket', message })
