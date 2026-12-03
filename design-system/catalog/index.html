@@ -781,6 +781,8 @@ code {
 #ds-view-component-skeleton:checked ~ .ds-catalog #component-skeleton { display: block; }
 #ds-view-component-slider:checked ~ .ds-catalog #components { display: block; }
 #ds-view-component-slider:checked ~ .ds-catalog #component-slider { display: block; }
+#ds-view-component-sliding-menu:checked ~ .ds-catalog #components { display: block; }
+#ds-view-component-sliding-menu:checked ~ .ds-catalog #component-sliding-menu { display: block; }
 #ds-view-component-spinner:checked ~ .ds-catalog #components { display: block; }
 #ds-view-component-spinner:checked ~ .ds-catalog #component-spinner { display: block; }
 #ds-view-component-split-button:checked ~ .ds-catalog #components { display: block; }
@@ -923,6 +925,8 @@ code {
 #ds-view-component-skeleton:focus-visible ~ .ds-catalog .catalog-nav label[for="ds-view-component-skeleton"] { outline: 2px solid var(--sem-color-accent-hover, #275842); outline-offset: 2px; }
 #ds-view-component-slider:checked ~ .ds-catalog .catalog-nav label[for="ds-view-component-slider"] { color: var(--sem-color-accent-primary, #2f6a4a); font-weight: var(--sem-font-weight-emphasis, 600); box-shadow: inset 2px 0 0 currentColor; }
 #ds-view-component-slider:focus-visible ~ .ds-catalog .catalog-nav label[for="ds-view-component-slider"] { outline: 2px solid var(--sem-color-accent-hover, #275842); outline-offset: 2px; }
+#ds-view-component-sliding-menu:checked ~ .ds-catalog .catalog-nav label[for="ds-view-component-sliding-menu"] { color: var(--sem-color-accent-primary, #2f6a4a); font-weight: var(--sem-font-weight-emphasis, 600); box-shadow: inset 2px 0 0 currentColor; }
+#ds-view-component-sliding-menu:focus-visible ~ .ds-catalog .catalog-nav label[for="ds-view-component-sliding-menu"] { outline: 2px solid var(--sem-color-accent-hover, #275842); outline-offset: 2px; }
 #ds-view-component-spinner:checked ~ .ds-catalog .catalog-nav label[for="ds-view-component-spinner"] { color: var(--sem-color-accent-primary, #2f6a4a); font-weight: var(--sem-font-weight-emphasis, 600); box-shadow: inset 2px 0 0 currentColor; }
 #ds-view-component-spinner:focus-visible ~ .ds-catalog .catalog-nav label[for="ds-view-component-spinner"] { outline: 2px solid var(--sem-color-accent-hover, #275842); outline-offset: 2px; }
 #ds-view-component-split-button:checked ~ .ds-catalog .catalog-nav label[for="ds-view-component-split-button"] { color: var(--sem-color-accent-primary, #2f6a4a); font-weight: var(--sem-font-weight-emphasis, 600); box-shadow: inset 2px 0 0 currentColor; }
@@ -8742,6 +8746,96 @@ button.ds-inbox-row:not(.ds-inbox-row--selected):hover {
   }
 }
 
+/* components/sliding-menu/component.css */
+/* Sliding menu — a menu with pages.
+ *
+ * A row whose choice leads to another choice slides the menu to a page of its
+ * own; the back arrow at the head of that page, and Escape, slide it back. It is
+ * the LIST layer of a menu: the surface is the popover shell and the rows are
+ * menu items, unchanged (see menu/component.css). What this file adds is the
+ * viewport, the track the pages sit on, and a page's head.
+ *
+ *   VIEWPORT — one page wide, clipped, and as tall as the page in view. The
+ *   height follows the page, so the menu resizes to each page rather than
+ *   holding the tallest one's height with air under the shorter ones.
+ *
+ *   TRACK — every page on the stack, side by side; it slides by one page width.
+ *   Pages not in view stay mounted (so the way back is instant) and are inert.
+ *
+ *   HEAD — a page beyond the first leads with the back arrow at the top left,
+ *   then the page's glyph and title. The first page has no head: the surface's
+ *   own name is its name, and its rows start at the top as any menu's do.
+ *
+ * Motion is the deliberate step on the standard curve, for the slide and the
+ * height together, and none at all under reduced motion. */
+
+.ds-sliding-menu {
+  overflow: hidden;
+  transition: height var(--sem-motion-duration-deliberate) var(--sem-motion-ease-standard);
+}
+
+.ds-sliding-menu-track {
+  display: flex;
+  align-items: flex-start;
+  transition: transform var(--sem-motion-duration-deliberate) var(--sem-motion-ease-standard);
+}
+
+.ds-sliding-menu-page {
+  flex: 0 0 100%;
+  min-width: 0;
+}
+
+.ds-sliding-menu-head {
+  display: flex;
+  align-items: center;
+  gap: var(--sem-space-xs);
+  /* The back arrow sits close to the surface's edge, the title on the rows'
+   * own inset once the arrow is past. */
+  padding: 0 var(--sem-space-md) var(--sem-space-2xs) var(--sem-space-2xs);
+}
+
+.ds-sliding-menu-back {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--sem-size-control-xs);
+  height: var(--sem-size-control-xs);
+  flex: none;
+  border: 0;
+  border-radius: var(--sem-radius-control);
+  background: transparent;
+  color: var(--sem-color-text-muted);
+  cursor: pointer;
+}
+
+.ds-sliding-menu-back:hover {
+  background: var(--sem-color-bg-hover);
+  color: var(--sem-color-text-primary);
+}
+
+.ds-sliding-menu-back:focus-visible {
+  outline: var(--sem-focus-ring);
+  outline-offset: var(--sem-focus-ring-offset);
+}
+
+.ds-sliding-menu-title {
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--sem-color-text-primary);
+  font-size: var(--sem-font-size-meta);
+  font-weight: var(--sem-font-weight-medium);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ds-sliding-menu,
+  .ds-sliding-menu-track {
+    transition: none;
+  }
+}
+
 /* components/spinner/component.css */
 /* Spinner — the one "working right now" mark: faint track ring + rotating
  * quarter arc in accent ink (src/renderer/src/components/ui/Spinner.tsx) —
@@ -12691,6 +12785,30 @@ button.ds-inbox-row:not(.ds-inbox-row--selected):hover {
     color: var(--sem-color-text-subtle);
     font-size: var(--sem-font-size-micro);
   }
+.ds-embed-component-sliding-menu {
+        margin: 0;
+        font-family: var(--sem-font-family-ui);
+      }
+.ds-embed-component-sliding-menu .demo-stage {
+        padding: var(--sem-space-3xl);
+        background: var(--sem-color-bg-app);
+        color: var(--sem-color-text-default);
+      }
+.ds-embed-component-sliding-menu .demo-label {
+        margin: 0 0 var(--sem-space-sm);
+        font-size: var(--sem-font-size-meta);
+        color: var(--sem-color-text-subtle);
+      }
+.ds-embed-component-sliding-menu .demo-row {
+        display: flex;
+        gap: var(--sem-space-3xl);
+        align-items: flex-start;
+        flex-wrap: wrap;
+      }
+.ds-embed-component-sliding-menu .demo-surface {
+        position: static;
+        width: 280px;
+      }
 .ds-embed-component-spinner {
     margin: 0;
     font-family: var(--sem-font-family-ui);
@@ -14005,6 +14123,7 @@ button.ds-inbox-row:not(.ds-inbox-row--selected):hover {
 <input type="radio" name="ds-view" class="ds-view-switch" id="ds-view-component-side-pane" />
 <input type="radio" name="ds-view" class="ds-view-switch" id="ds-view-component-skeleton" />
 <input type="radio" name="ds-view" class="ds-view-switch" id="ds-view-component-slider" />
+<input type="radio" name="ds-view" class="ds-view-switch" id="ds-view-component-sliding-menu" />
 <input type="radio" name="ds-view" class="ds-view-switch" id="ds-view-component-spinner" />
 <input type="radio" name="ds-view" class="ds-view-switch" id="ds-view-component-split-button" />
 <input type="radio" name="ds-view" class="ds-view-switch" id="ds-view-component-status-dot" />
@@ -14096,6 +14215,7 @@ button.ds-inbox-row:not(.ds-inbox-row--selected):hover {
 <label class="catalog-nav-item" for="ds-view-component-side-pane">Side pane</label>
 <label class="catalog-nav-item" for="ds-view-component-skeleton">Skeleton</label>
 <label class="catalog-nav-item" for="ds-view-component-slider">Slider</label>
+<label class="catalog-nav-item" for="ds-view-component-sliding-menu">Sliding menu</label>
 <label class="catalog-nav-item" for="ds-view-component-spinner">Spinner</label>
 <label class="catalog-nav-item" for="ds-view-component-split-button">Split button</label>
 <label class="catalog-nav-item" for="ds-view-component-status-dot">Status mark</label>
@@ -44081,6 +44201,481 @@ document.querySelectorAll('.ds-segmented-control').forEach((group) =&gt; {
   }
 &lt;/script&gt;
 &lt;/body&gt;
+&lt;/html&gt;
+</code></pre></details>
+</div>
+<div id="component-sliding-menu" class="catalog-view catalog-component">
+<h3>Sliding menu</h3>
+<div class="catalog-component-grid">
+<div class="catalog-stage ds-embed-component-sliding-menu">
+<div class="demo-stage">
+      <p class="demo-label">Sliding menu — the first page, a page it slides to, and a page from that page</p>
+      <div class="demo-row">
+        <!-- The first page: no head. A row whose choice leads to another choice
+           carries a chevron and the value in force; the rest act at once. -->
+        <div class="ds-popover demo-surface" role="menu" aria-label="Options">
+          <div class="ds-menu">
+            <div class="ds-sliding-menu">
+              <div class="ds-sliding-menu-track">
+                <div class="ds-sliding-menu-page">
+                  <button type="button" class="ds-menu-item" role="menuitem">
+                    <span class="ds-menu-item-glyph" aria-hidden="true">
+                      <svg viewBox="0 0 16 16" width="16" height="16" fill="none">
+                        <path
+                          d="M13 7.5 8 12.5a3.2 3.2 0 0 1-4.5-4.5L9 2.5a2.1 2.1 0 0 1 3 3L6.6 11a1 1 0 0 1-1.5-1.5L10 4.6"
+                          stroke="currentColor"
+                          stroke-width="1.2"
+                          stroke-linecap="round"
+                          stroke-linejoin="round"
+                        />
+                      </svg>
+                    </span>
+                    Attach files
+                  </button>
+                  <button type="button" class="ds-menu-item" role="menuitem" aria-haspopup="menu" aria-expanded="false">
+                    <span class="ds-menu-item-glyph" aria-hidden="true">
+                      <svg viewBox="0 0 16 16" width="16" height="16" fill="none">
+                        <circle cx="4" cy="4" r="1.6" stroke="currentColor" stroke-width="1.2" />
+                        <circle cx="12" cy="4" r="1.6" stroke="currentColor" stroke-width="1.2" />
+                        <circle cx="8" cy="12" r="1.6" stroke="currentColor" stroke-width="1.2" />
+                        <path d="M5.4 5 7 10.5M10.6 5 9 10.5M5.6 4h4.8" stroke="currentColor" stroke-width="1.2" />
+                      </svg>
+                    </span>
+                    Knowledge base
+                    <span class="ds-menu-item-hint">notes</span>
+                    <svg viewBox="0 0 16 16" width="13" height="13" fill="none" aria-hidden="true">
+                      <path
+                        d="M6 4L10 8L6 12"
+                        stroke="currentColor"
+                        stroke-width="1.6"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                      />
+                    </svg>
+                  </button>
+                  <button type="button" class="ds-menu-item" role="menuitem">
+                    <span class="ds-menu-item-glyph" aria-hidden="true"></span>
+                    Side question
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- A page beyond the first: the back arrow at the top left, the page's
+           glyph and title, then its rows. The page is a group named by its
+           title, so focus moving into it announces it. -->
+        <div class="ds-popover demo-surface" role="menu" aria-label="Options">
+          <div class="ds-menu">
+            <div class="ds-sliding-menu">
+              <div class="ds-sliding-menu-track">
+                <div class="ds-sliding-menu-page" role="group" aria-label="Knowledge base">
+                  <div class="ds-sliding-menu-head">
+                    <button type="button" class="ds-sliding-menu-back" role="menuitem" aria-label="Back">
+                      <svg viewBox="0 0 16 16" width="14" height="14" fill="none" aria-hidden="true">
+                        <path
+                          d="M10 3.5 5.5 8l4.5 4.5"
+                          stroke="currentColor"
+                          stroke-width="1.5"
+                          stroke-linecap="round"
+                          stroke-linejoin="round"
+                        />
+                      </svg>
+                    </button>
+                    <span class="ds-sliding-menu-title">Knowledge base</span>
+                  </div>
+                  <button type="button" class="ds-menu-item" role="menuitem" aria-haspopup="menu" aria-expanded="true">
+                    <span class="ds-menu-item-glyph" aria-hidden="true"></span>
+                    Folder
+                    <span class="ds-menu-item-hint">notes</span>
+                    <svg viewBox="0 0 16 16" width="13" height="13" fill="none" aria-hidden="true">
+                      <path
+                        d="M6 4L10 8L6 12"
+                        stroke="currentColor"
+                        stroke-width="1.6"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                      />
+                    </svg>
+                  </button>
+                  <button type="button" class="ds-menu-item" role="menuitem" aria-haspopup="menu" aria-expanded="false">
+                    <span class="ds-menu-item-glyph" aria-hidden="true"></span>
+                    GitHub repository
+                    <svg viewBox="0 0 16 16" width="13" height="13" fill="none" aria-hidden="true">
+                      <path
+                        d="M6 4L10 8L6 12"
+                        stroke="currentColor"
+                        stroke-width="1.6"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                      />
+                    </svg>
+                  </button>
+                  <div class="ds-menu-separator" role="separator"></div>
+                  <button type="button" class="ds-menu-item" role="menuitem">
+                    <span class="ds-menu-item-glyph" aria-hidden="true"></span>
+                    Don't use a knowledge base
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- The third level, the deepest there is: final choices. Picking one
+           applies it and closes the menu; there is no Save. -->
+        <div class="ds-popover demo-surface" role="menu" aria-label="Options">
+          <div class="ds-menu">
+            <div class="ds-sliding-menu">
+              <div class="ds-sliding-menu-track">
+                <div class="ds-sliding-menu-page" role="group" aria-label="Folder">
+                  <div class="ds-sliding-menu-head">
+                    <button type="button" class="ds-sliding-menu-back" role="menuitem" aria-label="Back">
+                      <svg viewBox="0 0 16 16" width="14" height="14" fill="none" aria-hidden="true">
+                        <path
+                          d="M10 3.5 5.5 8l4.5 4.5"
+                          stroke="currentColor"
+                          stroke-width="1.5"
+                          stroke-linecap="round"
+                          stroke-linejoin="round"
+                        />
+                      </svg>
+                    </button>
+                    <span class="ds-sliding-menu-title">Folder</span>
+                  </div>
+                  <div class="ds-menu-group-label">Recent</div>
+                  <button type="button" class="ds-menu-item" role="menuitemradio" aria-checked="true">
+                    <span class="ds-menu-item-glyph" aria-hidden="true"></span>
+                    /Users/dev/notes
+                  </button>
+                  <button type="button" class="ds-menu-item" role="menuitemradio" aria-checked="false">
+                    <span class="ds-menu-item-glyph" aria-hidden="true"></span>
+                    /Users/dev/research
+                  </button>
+                  <div class="ds-menu-separator" role="separator"></div>
+                  <button type="button" class="ds-menu-item" role="menuitem">
+                    <span class="ds-menu-item-glyph" aria-hidden="true"></span>
+                    Choose a folder…
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+</div>
+<div class="catalog-doc">
+<p>A menu with pages. A row whose choice leads to another choice slides the menu to a page of its own; the back arrow at the top left of that page, and Escape, slide it back. The menu takes the height of each page, and a final choice applies and closes it, with no Save.</p>
+<p>It is one component for every menu with choices (owner ruling 2026-12-03). The composer's &quot;+&quot; menu is the first to stand on it; the knowledge base, a schedule, a chat's fork and rewind, a new chat's project and machine, a chat's Move to project and Snooze, and the account menu follow.</p>
+<h4>When to use it</h4>
+<p><strong>The rule: a row slides when choosing it leads to another choice.</strong> Rows that do one thing straight away stay one click, on whatever page they are.</p>
+<ul><li>Use it for a short chain of choices: a kind, then one of that kind.</li><li>Use a [menu](../menu/component.md) when every row acts at once.</li><li>Use a card (a [popover](../popover/component.md) with <code>role=&quot;dialog&quot;</code>) for anything you browse or search through at length, such as the skills, plugins and MCP servers picker. <strong>Never a sliding menu inside a card.</strong></li><li>A page may hold a button only where it needs several values at once (a custom time, a new container). Everywhere else the row is the commit.</li></ul>
+<p><strong>Three levels at most:</strong> the menu, a page, and a page from that page. A choice deeper than that is a card. <code>SLIDING_MENU_MAX_DEPTH</code> refuses a fourth.</p>
+<h5>Why it slides rather than flies out</h5>
+<p>The kit's flyout ([menu](../menu/component.md) → Submenu) opens a second menu beside the first. At phone width there is nowhere beside it to go, and two menus side by side read as two menus. A sliding menu stays one surface the width of its first page: the same on a desktop, in a narrow window and on the phone.</p>
+<h4>Anatomy</h4>
+<p>| Part            | Class                    | Notes                                                                                      | | --------------- | ------------------------ | ------------------------------------------------------------------------------------------ | | Surface         | <code>.ds-popover</code>            | the shared shell, <code>role=&quot;menu&quot;</code>, named by the host                                         | | List            | <code>.ds-menu</code>               | vertical padding only, as for any menu                                                     | | Viewport        | <code>.ds-sliding-menu</code>       | one page wide, clipped, the height of the page in view                                     | | Track           | <code>.ds-sliding-menu-track</code> | the pages on the stack, side by side; slides by a page width                               | | Page            | <code>.ds-sliding-menu-page</code>  | the first page is the menu's own rows; each later one is <code>role=&quot;group&quot;</code> named by its title | | Head            | <code>.ds-sliding-menu-head</code>  | pages after the first only: back arrow, glyph, title                                       | | Back arrow      | <code>.ds-sliding-menu-back</code>  | a <code>menuitem</code> named &quot;Back&quot;, first in the page's walk                                        | | Row that slides | <code>.ds-menu-item</code>          | <code>aria-haspopup=&quot;menu&quot;</code>, <code>aria-expanded</code>, the value in force in the hint slot, then a ›     |</p>
+<p>Rows, separators and group labels are the [menu](../menu/component.md)'s, and a row carrying a value is a [menu-option](../menu-option/component.md). A page adds nothing to them.</p>
+<h4>Behaviour</h4>
+<ul><li><strong>Sliding in.</strong> Choosing a row with › (click, Enter, Space or ArrowRight) slides the track one page left and the viewport takes the new page's height. Focus moves to the new page: a field the page marks as where to start (a search), else the row carrying the value in force, else the first row after the back arrow.</li><li><strong>Sliding back.</strong> The back arrow, Escape or ArrowLeft slides one page right, and focus returns to the row that opened the page. ArrowLeft inside a text field moves the caret instead; Escape there still goes back.</li><li><strong>Closing.</strong> Escape on the first page closes the menu, as for any menu, and focus returns to the trigger. A final choice closes the whole menu from any page, and so does a press outside it.</li><li><strong>Opening deeper.</strong> A host may open the menu at a later page (a chip that opens the &quot;+&quot; menu at its knowledge base page). Its back arrow still leads to the pages above it.</li><li><strong>Resizing.</strong> The viewport follows the page in view while it is there, so a list that filters or a row that grows a line resizes the menu with it.</li></ul>
+<p>Motion is <code>motion.duration.deliberate</code> on <code>motion.ease.standard</code>, for the slide and the height together, and none under reduced motion. The width never changes: it is the host's, set once for the menu.</p>
+<h4>Accessibility</h4>
+<ul><li><strong>Each page is announced by its title.</strong> A page after the first is a <code>group</code> whose accessible name is its title, and focus moves into it as it slides in, so a screen reader says the page's name before its first row.</li><li><strong>The pages not in view are inert.</strong> They stay mounted so the way back is instant, but out of the tab order, the pointer and the accessibility tree. A page that slid out is removed once the slide is over.</li><li><strong>The walk is the page in view.</strong> ArrowUp and ArrowDown move through its rows, wrapping, the back arrow included; Home and End jump to its ends. Disabled rows are skipped.</li><li><strong>A row that slides says so.</strong> <code>aria-haspopup=&quot;menu&quot;</code>, and <code>aria-expanded</code> is true while its page is on the stack.</li><li><strong>Escape never strands focus.</strong> Going back puts focus on the row the page came from; closing puts it on the trigger.</li></ul>
+<h4>Shipped implementation</h4>
+<p><code>src/renderer/src/components/ui/SlidingMenu.tsx</code>: <code>SlidingMenu</code> (the viewport, the track and the pages, with the keyboard model), <code>SlidingMenuRow</code> (a menu item with a ›), <code>useSlidingMenu</code> (for a page that goes back by itself) and <code>focusSlidingMenu</code> (the host popover's <code>onOpenAutoFocus</code>). Pages are asked for by id, so a page always draws from the host's current state.</p>
+<p>Held by <code>ui/SlidingMenu.test.tsx</code> (paging, focus, Escape, the depth limit, the inert pages) and <code>agentComposer/ComposerPlusMenu.test.tsx</code> (the &quot;+&quot; menu on it).</p>
+</div>
+</div>
+<details class="catalog-source"><summary>components/sliding-menu/component.css</summary><pre><code>/* Sliding menu — a menu with pages.
+ *
+ * A row whose choice leads to another choice slides the menu to a page of its
+ * own; the back arrow at the head of that page, and Escape, slide it back. It is
+ * the LIST layer of a menu: the surface is the popover shell and the rows are
+ * menu items, unchanged (see menu/component.css). What this file adds is the
+ * viewport, the track the pages sit on, and a page's head.
+ *
+ *   VIEWPORT — one page wide, clipped, and as tall as the page in view. The
+ *   height follows the page, so the menu resizes to each page rather than
+ *   holding the tallest one's height with air under the shorter ones.
+ *
+ *   TRACK — every page on the stack, side by side; it slides by one page width.
+ *   Pages not in view stay mounted (so the way back is instant) and are inert.
+ *
+ *   HEAD — a page beyond the first leads with the back arrow at the top left,
+ *   then the page's glyph and title. The first page has no head: the surface's
+ *   own name is its name, and its rows start at the top as any menu's do.
+ *
+ * Motion is the deliberate step on the standard curve, for the slide and the
+ * height together, and none at all under reduced motion. */
+
+.ds-sliding-menu {
+  overflow: hidden;
+  transition: height var(--sem-motion-duration-deliberate) var(--sem-motion-ease-standard);
+}
+
+.ds-sliding-menu-track {
+  display: flex;
+  align-items: flex-start;
+  transition: transform var(--sem-motion-duration-deliberate) var(--sem-motion-ease-standard);
+}
+
+.ds-sliding-menu-page {
+  flex: 0 0 100%;
+  min-width: 0;
+}
+
+.ds-sliding-menu-head {
+  display: flex;
+  align-items: center;
+  gap: var(--sem-space-xs);
+  /* The back arrow sits close to the surface's edge, the title on the rows'
+   * own inset once the arrow is past. */
+  padding: 0 var(--sem-space-md) var(--sem-space-2xs) var(--sem-space-2xs);
+}
+
+.ds-sliding-menu-back {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--sem-size-control-xs);
+  height: var(--sem-size-control-xs);
+  flex: none;
+  border: 0;
+  border-radius: var(--sem-radius-control);
+  background: transparent;
+  color: var(--sem-color-text-muted);
+  cursor: pointer;
+}
+
+.ds-sliding-menu-back:hover {
+  background: var(--sem-color-bg-hover);
+  color: var(--sem-color-text-primary);
+}
+
+.ds-sliding-menu-back:focus-visible {
+  outline: var(--sem-focus-ring);
+  outline-offset: var(--sem-focus-ring-offset);
+}
+
+.ds-sliding-menu-title {
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--sem-color-text-primary);
+  font-size: var(--sem-font-size-meta);
+  font-weight: var(--sem-font-weight-medium);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ds-sliding-menu,
+  .ds-sliding-menu-track {
+    transition: none;
+  }
+}
+</code></pre></details>
+<details class="catalog-source"><summary>components/sliding-menu/component.html (demo)</summary><pre><code>&lt;!doctype html&gt;
+&lt;html lang=&quot;en&quot;&gt;
+  &lt;head&gt;
+    &lt;meta charset=&quot;utf-8&quot; /&gt;
+    &lt;meta name=&quot;viewport&quot; content=&quot;width=device-width, initial-scale=1&quot; /&gt;
+    &lt;title&gt;Sliding menu&lt;/title&gt;
+    &lt;link rel=&quot;stylesheet&quot; href=&quot;../../foundations/tokens.css&quot; /&gt;
+    &lt;link rel=&quot;stylesheet&quot; href=&quot;../popover/component.css&quot; /&gt;
+    &lt;link rel=&quot;stylesheet&quot; href=&quot;../menu/component.css&quot; /&gt;
+    &lt;link rel=&quot;stylesheet&quot; href=&quot;component.css&quot; /&gt;
+    &lt;style&gt;
+      body {
+        margin: 0;
+        font-family: var(--sem-font-family-ui);
+      }
+      .demo-stage {
+        padding: var(--sem-space-3xl);
+        background: var(--sem-color-bg-app);
+        color: var(--sem-color-text-default);
+      }
+      .demo-label {
+        margin: 0 0 var(--sem-space-sm);
+        font-size: var(--sem-font-size-meta);
+        color: var(--sem-color-text-subtle);
+      }
+      .demo-row {
+        display: flex;
+        gap: var(--sem-space-3xl);
+        align-items: flex-start;
+        flex-wrap: wrap;
+      }
+      /* The surface is `position: fixed` in the product; pinned in flow here so the
+     spec renders as a static page. Each surface shows one page of the same
+     menu, the way it looks once the slide has finished. */
+      .demo-surface {
+        position: static;
+        width: 280px;
+      }
+    &lt;/style&gt;
+  &lt;/head&gt;
+  &lt;body&gt;
+    &lt;div class=&quot;demo-stage&quot;&gt;
+      &lt;p class=&quot;demo-label&quot;&gt;Sliding menu — the first page, a page it slides to, and a page from that page&lt;/p&gt;
+      &lt;div class=&quot;demo-row&quot;&gt;
+        &lt;!-- The first page: no head. A row whose choice leads to another choice
+           carries a chevron and the value in force; the rest act at once. --&gt;
+        &lt;div class=&quot;ds-popover demo-surface&quot; role=&quot;menu&quot; aria-label=&quot;Options&quot;&gt;
+          &lt;div class=&quot;ds-menu&quot;&gt;
+            &lt;div class=&quot;ds-sliding-menu&quot;&gt;
+              &lt;div class=&quot;ds-sliding-menu-track&quot;&gt;
+                &lt;div class=&quot;ds-sliding-menu-page&quot;&gt;
+                  &lt;button type=&quot;button&quot; class=&quot;ds-menu-item&quot; role=&quot;menuitem&quot;&gt;
+                    &lt;span class=&quot;ds-menu-item-glyph&quot; aria-hidden=&quot;true&quot;&gt;
+                      &lt;svg viewBox=&quot;0 0 16 16&quot; width=&quot;16&quot; height=&quot;16&quot; fill=&quot;none&quot;&gt;
+                        &lt;path
+                          d=&quot;M13 7.5 8 12.5a3.2 3.2 0 0 1-4.5-4.5L9 2.5a2.1 2.1 0 0 1 3 3L6.6 11a1 1 0 0 1-1.5-1.5L10 4.6&quot;
+                          stroke=&quot;currentColor&quot;
+                          stroke-width=&quot;1.2&quot;
+                          stroke-linecap=&quot;round&quot;
+                          stroke-linejoin=&quot;round&quot;
+                        /&gt;
+                      &lt;/svg&gt;
+                    &lt;/span&gt;
+                    Attach files
+                  &lt;/button&gt;
+                  &lt;button type=&quot;button&quot; class=&quot;ds-menu-item&quot; role=&quot;menuitem&quot; aria-haspopup=&quot;menu&quot; aria-expanded=&quot;false&quot;&gt;
+                    &lt;span class=&quot;ds-menu-item-glyph&quot; aria-hidden=&quot;true&quot;&gt;
+                      &lt;svg viewBox=&quot;0 0 16 16&quot; width=&quot;16&quot; height=&quot;16&quot; fill=&quot;none&quot;&gt;
+                        &lt;circle cx=&quot;4&quot; cy=&quot;4&quot; r=&quot;1.6&quot; stroke=&quot;currentColor&quot; stroke-width=&quot;1.2&quot; /&gt;
+                        &lt;circle cx=&quot;12&quot; cy=&quot;4&quot; r=&quot;1.6&quot; stroke=&quot;currentColor&quot; stroke-width=&quot;1.2&quot; /&gt;
+                        &lt;circle cx=&quot;8&quot; cy=&quot;12&quot; r=&quot;1.6&quot; stroke=&quot;currentColor&quot; stroke-width=&quot;1.2&quot; /&gt;
+                        &lt;path d=&quot;M5.4 5 7 10.5M10.6 5 9 10.5M5.6 4h4.8&quot; stroke=&quot;currentColor&quot; stroke-width=&quot;1.2&quot; /&gt;
+                      &lt;/svg&gt;
+                    &lt;/span&gt;
+                    Knowledge base
+                    &lt;span class=&quot;ds-menu-item-hint&quot;&gt;notes&lt;/span&gt;
+                    &lt;svg viewBox=&quot;0 0 16 16&quot; width=&quot;13&quot; height=&quot;13&quot; fill=&quot;none&quot; aria-hidden=&quot;true&quot;&gt;
+                      &lt;path
+                        d=&quot;M6 4L10 8L6 12&quot;
+                        stroke=&quot;currentColor&quot;
+                        stroke-width=&quot;1.6&quot;
+                        stroke-linecap=&quot;round&quot;
+                        stroke-linejoin=&quot;round&quot;
+                      /&gt;
+                    &lt;/svg&gt;
+                  &lt;/button&gt;
+                  &lt;button type=&quot;button&quot; class=&quot;ds-menu-item&quot; role=&quot;menuitem&quot;&gt;
+                    &lt;span class=&quot;ds-menu-item-glyph&quot; aria-hidden=&quot;true&quot;&gt;&lt;/span&gt;
+                    Side question
+                  &lt;/button&gt;
+                &lt;/div&gt;
+              &lt;/div&gt;
+            &lt;/div&gt;
+          &lt;/div&gt;
+        &lt;/div&gt;
+
+        &lt;!-- A page beyond the first: the back arrow at the top left, the page's
+           glyph and title, then its rows. The page is a group named by its
+           title, so focus moving into it announces it. --&gt;
+        &lt;div class=&quot;ds-popover demo-surface&quot; role=&quot;menu&quot; aria-label=&quot;Options&quot;&gt;
+          &lt;div class=&quot;ds-menu&quot;&gt;
+            &lt;div class=&quot;ds-sliding-menu&quot;&gt;
+              &lt;div class=&quot;ds-sliding-menu-track&quot;&gt;
+                &lt;div class=&quot;ds-sliding-menu-page&quot; role=&quot;group&quot; aria-label=&quot;Knowledge base&quot;&gt;
+                  &lt;div class=&quot;ds-sliding-menu-head&quot;&gt;
+                    &lt;button type=&quot;button&quot; class=&quot;ds-sliding-menu-back&quot; role=&quot;menuitem&quot; aria-label=&quot;Back&quot;&gt;
+                      &lt;svg viewBox=&quot;0 0 16 16&quot; width=&quot;14&quot; height=&quot;14&quot; fill=&quot;none&quot; aria-hidden=&quot;true&quot;&gt;
+                        &lt;path
+                          d=&quot;M10 3.5 5.5 8l4.5 4.5&quot;
+                          stroke=&quot;currentColor&quot;
+                          stroke-width=&quot;1.5&quot;
+                          stroke-linecap=&quot;round&quot;
+                          stroke-linejoin=&quot;round&quot;
+                        /&gt;
+                      &lt;/svg&gt;
+                    &lt;/button&gt;
+                    &lt;span class=&quot;ds-sliding-menu-title&quot;&gt;Knowledge base&lt;/span&gt;
+                  &lt;/div&gt;
+                  &lt;button type=&quot;button&quot; class=&quot;ds-menu-item&quot; role=&quot;menuitem&quot; aria-haspopup=&quot;menu&quot; aria-expanded=&quot;true&quot;&gt;
+                    &lt;span class=&quot;ds-menu-item-glyph&quot; aria-hidden=&quot;true&quot;&gt;&lt;/span&gt;
+                    Folder
+                    &lt;span class=&quot;ds-menu-item-hint&quot;&gt;notes&lt;/span&gt;
+                    &lt;svg viewBox=&quot;0 0 16 16&quot; width=&quot;13&quot; height=&quot;13&quot; fill=&quot;none&quot; aria-hidden=&quot;true&quot;&gt;
+                      &lt;path
+                        d=&quot;M6 4L10 8L6 12&quot;
+                        stroke=&quot;currentColor&quot;
+                        stroke-width=&quot;1.6&quot;
+                        stroke-linecap=&quot;round&quot;
+                        stroke-linejoin=&quot;round&quot;
+                      /&gt;
+                    &lt;/svg&gt;
+                  &lt;/button&gt;
+                  &lt;button type=&quot;button&quot; class=&quot;ds-menu-item&quot; role=&quot;menuitem&quot; aria-haspopup=&quot;menu&quot; aria-expanded=&quot;false&quot;&gt;
+                    &lt;span class=&quot;ds-menu-item-glyph&quot; aria-hidden=&quot;true&quot;&gt;&lt;/span&gt;
+                    GitHub repository
+                    &lt;svg viewBox=&quot;0 0 16 16&quot; width=&quot;13&quot; height=&quot;13&quot; fill=&quot;none&quot; aria-hidden=&quot;true&quot;&gt;
+                      &lt;path
+                        d=&quot;M6 4L10 8L6 12&quot;
+                        stroke=&quot;currentColor&quot;
+                        stroke-width=&quot;1.6&quot;
+                        stroke-linecap=&quot;round&quot;
+                        stroke-linejoin=&quot;round&quot;
+                      /&gt;
+                    &lt;/svg&gt;
+                  &lt;/button&gt;
+                  &lt;div class=&quot;ds-menu-separator&quot; role=&quot;separator&quot;&gt;&lt;/div&gt;
+                  &lt;button type=&quot;button&quot; class=&quot;ds-menu-item&quot; role=&quot;menuitem&quot;&gt;
+                    &lt;span class=&quot;ds-menu-item-glyph&quot; aria-hidden=&quot;true&quot;&gt;&lt;/span&gt;
+                    Don't use a knowledge base
+                  &lt;/button&gt;
+                &lt;/div&gt;
+              &lt;/div&gt;
+            &lt;/div&gt;
+          &lt;/div&gt;
+        &lt;/div&gt;
+
+        &lt;!-- The third level, the deepest there is: final choices. Picking one
+           applies it and closes the menu; there is no Save. --&gt;
+        &lt;div class=&quot;ds-popover demo-surface&quot; role=&quot;menu&quot; aria-label=&quot;Options&quot;&gt;
+          &lt;div class=&quot;ds-menu&quot;&gt;
+            &lt;div class=&quot;ds-sliding-menu&quot;&gt;
+              &lt;div class=&quot;ds-sliding-menu-track&quot;&gt;
+                &lt;div class=&quot;ds-sliding-menu-page&quot; role=&quot;group&quot; aria-label=&quot;Folder&quot;&gt;
+                  &lt;div class=&quot;ds-sliding-menu-head&quot;&gt;
+                    &lt;button type=&quot;button&quot; class=&quot;ds-sliding-menu-back&quot; role=&quot;menuitem&quot; aria-label=&quot;Back&quot;&gt;
+                      &lt;svg viewBox=&quot;0 0 16 16&quot; width=&quot;14&quot; height=&quot;14&quot; fill=&quot;none&quot; aria-hidden=&quot;true&quot;&gt;
+                        &lt;path
+                          d=&quot;M10 3.5 5.5 8l4.5 4.5&quot;
+                          stroke=&quot;currentColor&quot;
+                          stroke-width=&quot;1.5&quot;
+                          stroke-linecap=&quot;round&quot;
+                          stroke-linejoin=&quot;round&quot;
+                        /&gt;
+                      &lt;/svg&gt;
+                    &lt;/button&gt;
+                    &lt;span class=&quot;ds-sliding-menu-title&quot;&gt;Folder&lt;/span&gt;
+                  &lt;/div&gt;
+                  &lt;div class=&quot;ds-menu-group-label&quot;&gt;Recent&lt;/div&gt;
+                  &lt;button type=&quot;button&quot; class=&quot;ds-menu-item&quot; role=&quot;menuitemradio&quot; aria-checked=&quot;true&quot;&gt;
+                    &lt;span class=&quot;ds-menu-item-glyph&quot; aria-hidden=&quot;true&quot;&gt;&lt;/span&gt;
+                    /Users/dev/notes
+                  &lt;/button&gt;
+                  &lt;button type=&quot;button&quot; class=&quot;ds-menu-item&quot; role=&quot;menuitemradio&quot; aria-checked=&quot;false&quot;&gt;
+                    &lt;span class=&quot;ds-menu-item-glyph&quot; aria-hidden=&quot;true&quot;&gt;&lt;/span&gt;
+                    /Users/dev/research
+                  &lt;/button&gt;
+                  &lt;div class=&quot;ds-menu-separator&quot; role=&quot;separator&quot;&gt;&lt;/div&gt;
+                  &lt;button type=&quot;button&quot; class=&quot;ds-menu-item&quot; role=&quot;menuitem&quot;&gt;
+                    &lt;span class=&quot;ds-menu-item-glyph&quot; aria-hidden=&quot;true&quot;&gt;&lt;/span&gt;
+                    Choose a folder…
+                  &lt;/button&gt;
+                &lt;/div&gt;
+              &lt;/div&gt;
+            &lt;/div&gt;
+          &lt;/div&gt;
+        &lt;/div&gt;
+      &lt;/div&gt;
+    &lt;/div&gt;
+  &lt;/body&gt;
 &lt;/html&gt;
 </code></pre></details>
 </div>

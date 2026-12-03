@@ -1,0 +1,319 @@
+import assert from 'node:assert/strict'
+
+import { JSDOM } from 'jsdom'
+import { afterEach, beforeAll, test } from 'vitest'
+
+// The sliding menu (design-system/components/sliding-menu): a row with › slides
+// to the next page, the back arrow and Escape slide back, focus goes to the new
+// page and returns to the row it came from, only the page in view can be
+// reached, and three levels is the most there are. The pages here are shaped
+// like the "+" menu's knowledge base: the menu, the kinds, then a kind's
+// choices.
+
+const dom = new JSDOM('<!doctype html><html><body></body></html>', {
+  url: 'http://localhost',
+  pretendToBeVisual: true,
+})
+
+type ReactModule = typeof import('react')
+type SlidingMenuModule = typeof import('./SlidingMenu')
+let React: ReactModule
+let menu: SlidingMenuModule
+let createRoot: typeof import('react-dom/client').createRoot
+let MenuItem: typeof import('./ContextMenu').MenuItem
+
+beforeAll(async () => {
+  Object.assign(globalThis, {
+    window: dom.window,
+    document: dom.window.document,
+    navigator: dom.window.navigator,
+    HTMLElement: dom.window.HTMLElement,
+    HTMLInputElement: dom.window.HTMLInputElement,
+    Node: dom.window.Node,
+    MouseEvent: dom.window.MouseEvent,
+    KeyboardEvent: dom.window.KeyboardEvent,
+    getComputedStyle: dom.window.getComputedStyle.bind(dom.window),
+    requestAnimationFrame: dom.window.requestAnimationFrame.bind(dom.window),
+    cancelAnimationFrame: dom.window.cancelAnimationFrame.bind(dom.window),
+    IS_REACT_ACT_ENVIRONMENT: true,
+  })
+  React = await import('react')
+  ;({ createRoot } = await import('react-dom/client'))
+  menu = await import('./SlidingMenu')
+  ;({ MenuItem } = await import('./ContextMenu'))
+})
+
+const unmounts: Array<() => void> = []
+afterEach(() => {
+  while (unmounts.length) unmounts.pop()?.()
+})
+
+type Mounted = {
+  surface: HTMLElement
+  picked: string[]
+  /** The page in view. */
+  active: () => HTMLElement
+  row: (label: string) => HTMLButtonElement
+  key: (key: string, target?: Element | null) => KeyboardEvent
+  click: (element: Element) => void
+}
+
+function mount(props: { initialPath?: readonly string[] } = {}): Mounted {
+  const { SlidingMenu, SlidingMenuRow, focusSlidingMenu } = menu
+  const picked: string[] = []
+  const pick = (what: string) => () => picked.push(what)
+  const surface = document.createElement('div')
+  surface.setAttribute('role', 'menu')
+  document.body.appendChild(surface)
+  const root = createRoot(surface)
+  const pages = (id: string) => {
+    if (id === 'knowledge') {
+      return {
+        title: 'Knowledge base',
+        content: (
+          <>
+            <SlidingMenuRow to="folder">Folder</SlidingMenuRow>
+            <SlidingMenuRow to="repository">GitHub repository</SlidingMenuRow>
+            <MenuItem onClick={pick('none')}>Don&apos;t use a knowledge base</MenuItem>
+          </>
+        ),
+      }
+    }
+    if (id === 'folder') {
+      return {
+        title: 'Folder',
+        content: (
+          <>
+            <MenuItem onClick={pick('/Users/dev/notes')}>/Users/dev/notes</MenuItem>
+            <MenuItem checked selection="one-of" onClick={pick('/Users/dev/research')}>
+              /Users/dev/research
+            </MenuItem>
+            {/* A fourth level is refused. */}
+            <SlidingMenuRow to="deeper">Deeper</SlidingMenuRow>
+          </>
+        ),
+      }
+    }
+    if (id === 'repository') {
+      return {
+        title: 'GitHub repository',
+        content: (
+          <>
+            <input data-sliding-menu-autofocus="true" aria-label="Find a repository" />
+            <MenuItem onClick={pick('acme/handbook')}>acme/handbook</MenuItem>
+          </>
+        ),
+      }
+    }
+    if (id === 'deeper') return { title: 'Deeper', content: <MenuItem onClick={pick('deep')}>Deep</MenuItem> }
+    return null
+  }
+  React.act(() => {
+    root.render(
+      <SlidingMenu
+        initialPath={props.initialPath}
+        page={pages}
+        root={
+          <>
+            <MenuItem onClick={pick('attach')}>Attach files</MenuItem>
+            <SlidingMenuRow to="knowledge" hint="/Users/dev/research">
+              Knowledge base
+            </SlidingMenuRow>
+            <SlidingMenuRow to="missing">Nowhere</SlidingMenuRow>
+          </>
+        }
+      />,
+    )
+  })
+  React.act(() => focusSlidingMenu(surface))
+  unmounts.push(() => {
+    React.act(() => root.unmount())
+    surface.remove()
+  })
+  const active = () => {
+    const page = surface.querySelector<HTMLElement>('[data-sliding-menu-page][data-active="true"]')
+    assert.ok(page, 'a page is in view')
+    return page
+  }
+  return {
+    surface,
+    picked,
+    active,
+    row: (label) => {
+      const found = Array.from(active().querySelectorAll<HTMLButtonElement>('[data-menu-item="true"]')).find((button) =>
+        (button.getAttribute('aria-label') ?? button.textContent ?? '').includes(label),
+      )
+      assert.ok(found, `row "${label}" is on the page in view`)
+      return found
+    },
+    key: (key, target) => {
+      const event = new dom.window.KeyboardEvent('keydown', { key, bubbles: true, cancelable: true })
+      React.act(() => {
+        ;(target ?? document.activeElement ?? surface).dispatchEvent(event)
+      })
+      return event
+    },
+    click: (element) => {
+      React.act(() => {
+        element.dispatchEvent(new dom.window.MouseEvent('click', { bubbles: true, cancelable: true }))
+      })
+    },
+  }
+}
+
+const pageIds = (m: Mounted) =>
+  Array.from(m.surface.querySelectorAll<HTMLElement>('[data-sliding-menu-page]')).map((page) => ({
+    id: page.dataset.slidingMenuPage,
+    active: page.dataset.active === 'true',
+    inert: page.hasAttribute('inert'),
+  }))
+
+test('opens at its first page, with focus on the first row and no head', () => {
+  const m = mount()
+  assert.deepEqual(pageIds(m), [{ id: 'root', active: true, inert: false }])
+  assert.equal(document.activeElement?.textContent, 'Attach files')
+  assert.equal(m.surface.querySelector('[data-sliding-menu-back]'), null)
+})
+
+test('a row with › says it opens a menu, shows the value in force, and slides to its page on click', () => {
+  const m = mount()
+  const knowledge = m.row('Knowledge base')
+  assert.equal(knowledge.getAttribute('aria-haspopup'), 'menu')
+  assert.equal(knowledge.getAttribute('aria-expanded'), 'false')
+  assert.ok(knowledge.textContent?.includes('/Users/dev/research'), 'the value in force is on the row')
+  m.click(knowledge)
+  const page = m.active()
+  assert.equal(page.dataset.slidingMenuPage, 'knowledge')
+  // The page is announced by its title as focus moves into it.
+  assert.equal(page.getAttribute('role'), 'group')
+  assert.equal(page.getAttribute('aria-label'), 'Knowledge base')
+  assert.equal(document.activeElement?.textContent, 'Folder', 'focus goes to the first row, not the back arrow')
+  assert.equal(knowledge.getAttribute('aria-expanded'), 'true')
+  // Only the page in view can be reached.
+  assert.deepEqual(pageIds(m), [
+    { id: 'root', active: false, inert: true },
+    { id: 'knowledge', active: true, inert: false },
+  ])
+  assert.equal(m.surface.querySelector<HTMLElement>('[data-sliding-menu]')?.dataset.depth, '2')
+})
+
+test('the back arrow slides back and hands focus to the row the page came from', () => {
+  const m = mount()
+  m.click(m.row('Knowledge base'))
+  const back = m.row('Back')
+  assert.equal(back.getAttribute('role'), 'menuitem')
+  m.click(back)
+  assert.equal(m.active().dataset.slidingMenuPage, 'root')
+  assert.equal(document.activeElement?.textContent?.startsWith('Knowledge base'), true)
+})
+
+test('Escape goes back a page and is kept from the surface, then leaves the first page to the host', () => {
+  const m = mount()
+  let reachedHost = 0
+  const onHost = () => (reachedHost += 1)
+  document.addEventListener('keydown', onHost)
+  try {
+    m.click(m.row('Knowledge base'))
+    m.click(m.row('Folder'))
+    assert.equal(m.active().dataset.slidingMenuPage, 'folder')
+    const first = m.key('Escape')
+    assert.equal(first.defaultPrevented, true)
+    assert.equal(m.active().dataset.slidingMenuPage, 'knowledge')
+    assert.equal(document.activeElement?.textContent, 'Folder', 'focus is back on the row that opened the page')
+    m.key('Escape')
+    assert.equal(m.active().dataset.slidingMenuPage, 'root')
+    assert.equal(reachedHost, 0, 'Escape on a deeper page never reaches the popover that closes the menu')
+    const last = m.key('Escape')
+    assert.equal(last.defaultPrevented, false)
+    assert.equal(reachedHost, 1, 'on the first page Escape is the host’s, which closes the menu')
+  } finally {
+    document.removeEventListener('keydown', onHost)
+  }
+})
+
+test('the keyboard: arrows rove the page in view, ArrowRight opens a row’s page, ArrowLeft goes back', () => {
+  const m = mount()
+  m.key('ArrowDown')
+  assert.ok(document.activeElement?.textContent?.startsWith('Knowledge base'))
+  m.key('ArrowRight')
+  assert.equal(m.active().dataset.slidingMenuPage, 'knowledge')
+  // The page in view only: the first page's rows are not in the walk.
+  const walk: string[] = []
+  for (let step = 0; step < 4; step += 1) {
+    m.key('ArrowDown')
+    walk.push((document.activeElement?.getAttribute('aria-label') ?? document.activeElement?.textContent) || '')
+  }
+  assert.deepEqual(walk, ['GitHub repository', "Don't use a knowledge base", 'Back', 'Folder'])
+  m.key('End')
+  assert.equal(document.activeElement?.textContent, "Don't use a knowledge base")
+  m.key('Home')
+  assert.equal(document.activeElement?.getAttribute('aria-label'), 'Back')
+  m.key('ArrowLeft')
+  assert.equal(m.active().dataset.slidingMenuPage, 'root')
+})
+
+test('a final choice is the caller’s row and applies at once', () => {
+  const m = mount()
+  m.click(m.row('Knowledge base'))
+  m.click(m.row('Folder'))
+  m.click(m.row('/Users/dev/notes'))
+  assert.deepEqual(m.picked, ['/Users/dev/notes'])
+})
+
+test('focus lands on the value in force, or on a field the page marks', () => {
+  const m = mount()
+  m.click(m.row('Knowledge base'))
+  m.click(m.row('Folder'))
+  assert.equal(document.activeElement?.textContent, '/Users/dev/research')
+  m.key('Escape')
+  m.click(m.row('GitHub repository'))
+  assert.equal(document.activeElement?.getAttribute('aria-label'), 'Find a repository')
+  // Typing in the field keeps Home, End and ArrowLeft for the text.
+  const home = m.key('Home')
+  assert.equal(home.defaultPrevented, false)
+  m.key('ArrowLeft')
+  assert.equal(m.active().dataset.slidingMenuPage, 'repository')
+  // Escape still goes back from the field.
+  m.key('Escape')
+  assert.equal(m.active().dataset.slidingMenuPage, 'knowledge')
+})
+
+test('three levels at most, and a page that does not exist is never opened', () => {
+  assert.equal(menu.SLIDING_MENU_MAX_DEPTH, 3)
+  const m = mount()
+  m.click(m.row('Nowhere'))
+  assert.equal(m.active().dataset.slidingMenuPage, 'root')
+  m.click(m.row('Knowledge base'))
+  m.click(m.row('Folder'))
+  m.click(m.row('Deeper'))
+  assert.equal(m.active().dataset.slidingMenuPage, 'folder')
+  assert.equal(m.surface.querySelector<HTMLElement>('[data-sliding-menu]')?.dataset.depth, '3')
+})
+
+test('it can open at a deeper page, which still goes back', () => {
+  const m = mount({ initialPath: ['knowledge'] })
+  React.act(() => menu.focusSlidingMenu(m.surface))
+  assert.equal(m.active().dataset.slidingMenuPage, 'knowledge')
+  assert.equal(document.activeElement?.textContent, 'Folder')
+  m.key('Escape')
+  assert.equal(m.active().dataset.slidingMenuPage, 'root')
+})
+
+test('the page that slid out is dropped once the slide is over', async () => {
+  const m = mount()
+  m.click(m.row('Knowledge base'))
+  m.click(m.row('Back'))
+  // Still on the track, out of reach, while it slides away.
+  assert.deepEqual(
+    pageIds(m).map((page) => [page.id, page.inert]),
+    [
+      ['root', false],
+      ['knowledge', true],
+    ],
+  )
+  await React.act(() => new Promise((resolve) => setTimeout(resolve, 400)))
+  assert.deepEqual(
+    pageIds(m).map((page) => page.id),
+    ['root'],
+  )
+})

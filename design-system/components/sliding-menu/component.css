@@ -1,0 +1,88 @@
+/* Sliding menu — a menu with pages.
+ *
+ * A row whose choice leads to another choice slides the menu to a page of its
+ * own; the back arrow at the head of that page, and Escape, slide it back. It is
+ * the LIST layer of a menu: the surface is the popover shell and the rows are
+ * menu items, unchanged (see menu/component.css). What this file adds is the
+ * viewport, the track the pages sit on, and a page's head.
+ *
+ *   VIEWPORT — one page wide, clipped, and as tall as the page in view. The
+ *   height follows the page, so the menu resizes to each page rather than
+ *   holding the tallest one's height with air under the shorter ones.
+ *
+ *   TRACK — every page on the stack, side by side; it slides by one page width.
+ *   Pages not in view stay mounted (so the way back is instant) and are inert.
+ *
+ *   HEAD — a page beyond the first leads with the back arrow at the top left,
+ *   then the page's glyph and title. The first page has no head: the surface's
+ *   own name is its name, and its rows start at the top as any menu's do.
+ *
+ * Motion is the deliberate step on the standard curve, for the slide and the
+ * height together, and none at all under reduced motion. */
+
+.ds-sliding-menu {
+  overflow: hidden;
+  transition: height var(--sem-motion-duration-deliberate) var(--sem-motion-ease-standard);
+}
+
+.ds-sliding-menu-track {
+  display: flex;
+  align-items: flex-start;
+  transition: transform var(--sem-motion-duration-deliberate) var(--sem-motion-ease-standard);
+}
+
+.ds-sliding-menu-page {
+  flex: 0 0 100%;
+  min-width: 0;
+}
+
+.ds-sliding-menu-head {
+  display: flex;
+  align-items: center;
+  gap: var(--sem-space-xs);
+  /* The back arrow sits close to the surface's edge, the title on the rows'
+   * own inset once the arrow is past. */
+  padding: 0 var(--sem-space-md) var(--sem-space-2xs) var(--sem-space-2xs);
+}
+
+.ds-sliding-menu-back {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--sem-size-control-xs);
+  height: var(--sem-size-control-xs);
+  flex: none;
+  border: 0;
+  border-radius: var(--sem-radius-control);
+  background: transparent;
+  color: var(--sem-color-text-muted);
+  cursor: pointer;
+}
+
+.ds-sliding-menu-back:hover {
+  background: var(--sem-color-bg-hover);
+  color: var(--sem-color-text-primary);
+}
+
+.ds-sliding-menu-back:focus-visible {
+  outline: var(--sem-focus-ring);
+  outline-offset: var(--sem-focus-ring-offset);
+}
+
+.ds-sliding-menu-title {
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--sem-color-text-primary);
+  font-size: var(--sem-font-size-meta);
+  font-weight: var(--sem-font-weight-medium);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ds-sliding-menu,
+  .ds-sliding-menu-track {
+    transition: none;
+  }
+}
