@@ -89,7 +89,10 @@ import { isLooserCliPermissionPreset, parseCliPermissionPreset } from '../../../
 import { parseCliPermissionModeId } from '../../../../shared/cli-permission-mode'
 import { pickRandomAgentName } from '../../../../shared/agent-names'
 import { agentModelsEngineOption, lockedChatEngineOption, isModelDerivedChatName } from './agentChat/chatEngine'
-import type { ConversationWireModelOption } from '../../../../../packages/conversation-protocol/src/public'
+import {
+  parseConversationWireModelOptions,
+  type ConversationWireModelOption,
+} from '../../../../../packages/conversation-protocol/src/public'
 import { EnginePickerChip } from '../workspace/agentComposer/enginePicker'
 import type { CliRuntimeOption } from '../ui/CliModelPicker'
 import { PermissionFooter, usePermissionModeOptions } from '../workspace/agentComposer/spawnFooter'
@@ -1243,9 +1246,11 @@ function ConversationChatBodyAt({
       const permissionMode = parseCliPermissionModeId(event.payload?.permissionMode) ?? undefined
       if (!preset && permissionPreset)
         preset = { id: event.id, sessionId: event.sessionId, permissionPreset, permissionMode }
-      const reported = (event.payload?.capabilities as { models?: unknown } | undefined)?.models
-      if (!models && Array.isArray(reported))
-        models = { id: event.id, sessionId: event.sessionId, models: reported as ConversationWireModelOption[] }
+      // From another process: each row is held to the wire's bounds.
+      const reported = parseConversationWireModelOptions(
+        (event.payload?.capabilities as { models?: unknown } | undefined)?.models,
+      )
+      if (!models && reported) models = { id: event.id, sessionId: event.sessionId, models: reported }
     }
     modelScanRef.current = {
       ...modelScanRef.current,

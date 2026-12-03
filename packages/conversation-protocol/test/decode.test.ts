@@ -127,3 +127,19 @@ test('a held message keeps what it carries, and a usage window its length and sc
   assert.equal(limits.limits[0].windows[0].durationMs, 604_800_000)
   assert.equal(limits.limits[0].windows[0].scope, 'model')
 })
+
+test("a session's model list is held to the wire's bounds, as a thread's models are", async () => {
+  const { parseConversationWireModelOptions } = await import('../src/public')
+  assert.equal(parseConversationWireModelOptions('not a list'), null)
+  assert.deepEqual(
+    parseConversationWireModelOptions([
+      { id: 'composer-2.5[fast=true]', label: ' composer-2.5 ' },
+      { id: 'default', label: 'The CLI default is its own row' },
+      { id: 7 },
+      { id: 'x'.repeat(201) },
+      { id: 'grok', label: 'y'.repeat(201) },
+      'not a row',
+    ]),
+    [{ id: 'composer-2.5[fast=true]', label: 'composer-2.5' }, { id: 'grok' }],
+  )
+})
