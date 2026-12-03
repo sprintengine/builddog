@@ -20,7 +20,7 @@ test('Studio’s commands come first and win a name the CLI also reports', () =>
     ['effort', 'app'],
   ])
   const merged = mergeConversationCommands(app, [
-    { name: 'Model', description: 'The CLI’s own', source: 'cli' },
+    { name: 'Effort', description: 'The CLI’s own', source: 'cli' },
     { name: '/compact', source: 'cli' },
     { name: 'compact', source: 'custom' },
     { name: ' ', source: 'cli' },
@@ -29,6 +29,19 @@ test('Studio’s commands come first and win a name the CLI also reports', () =>
     ['model', 'app'],
     ['effort', 'app'],
     ['compact', 'cli'],
+  ])
+})
+
+test('an agent that advertises its own /model keeps it: Studio’s gives way to it alone', () => {
+  const app = studioAppCommands({ model: true, effort: true, sideQuestion: true })
+  const merged = mergeConversationCommands(app, [
+    { name: '/model', description: 'Switch the agent’s model', source: 'cli' },
+    { name: 'btw', description: 'The CLI’s own', source: 'cli' },
+  ])
+  expect(merged.map((entry) => [entry.name, entry.source])).toEqual([
+    ['effort', 'app'],
+    ['btw', 'app'],
+    ['model', 'cli'],
   ])
 })
 

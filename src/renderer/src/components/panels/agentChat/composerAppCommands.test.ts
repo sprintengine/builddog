@@ -20,6 +20,27 @@ test('/model opens the picker, or selects a model it names exactly', () => {
   expect(composerAppCommand('/model gpt', chat)).toEqual({ kind: 'model' })
 })
 
+test("/model in an ACP chat picks among the agent's own models, unless the agent advertises its own /model", () => {
+  const cursor = {
+    ...chat,
+    cli: 'cursor',
+    models: [
+      { id: 'composer-2.5[fast=true]', label: 'composer-2.5' },
+      { id: 'grok-4.7[context=256k]', label: 'grok-4.7' },
+    ],
+    efforts: [],
+    agentCommands: ['simplify', 'loop'],
+  }
+  expect(composerAppCommand('/model', cursor)).toEqual({ kind: 'model' })
+  expect(composerAppCommand('/model composer-2.5', cursor)).toEqual({
+    kind: 'model',
+    model: 'composer-2.5[fast=true]',
+  })
+  // A command the agent advertises is the agent's to run: sent, not answered here.
+  expect(composerAppCommand('/model', { ...cursor, agentCommands: ['model'] })).toBeNull()
+  expect(composerAppCommand('/model fast', { ...cursor, agentCommands: ['/model'] })).toBeNull()
+})
+
 test('/effort steps, sets a named level, or says which levels there are', () => {
   expect(composerAppCommand('/effort', chat)).toEqual({ kind: 'effort' })
   expect(composerAppCommand('/effort HIGH', chat)).toEqual({ kind: 'effort', effort: 'high' })

@@ -169,10 +169,18 @@ export function studioAppCommands(input: {
 }
 
 /**
+ * Studio's own commands that give way to a command of the same name the CLI
+ * reports. Only `/model`: an agent that advertises one (over ACP, which
+ * defines advertised commands as prompt text the agent runs) is asked for it
+ * as it offers. Claude Code's list drops its `/model` for the picker's, so
+ * there Studio's stays. Studio's `/btw`, `/effort` and `/terminal` answer
+ * what a headless CLI cannot, and keep winning.
+ */
+export const AGENT_OWNED_COMMANDS: ReadonlySet<string> = new Set(['model'])
+
+/**
  * Studio's commands first, then the CLI's, one row per name. Studio's win a
- * clash: `/model` from the menu opens the picker here, which is what the
- * person chose it for, where the CLI's own `/model` would change the model
- * behind the chat's back.
+ * clash, but for a command in AGENT_OWNED_COMMANDS the CLI reports.
  */
 export function mergeConversationCommands(
   app: readonly ConversationCommand[],
@@ -180,7 +188,12 @@ export function mergeConversationCommands(
 ): ConversationCommand[] {
   const seen = new Set<string>()
   const merged: ConversationCommand[] = []
-  for (const command of [...app, ...reported]) {
+  const reportedNames = new Set(reported.map((command) => command.name.replace(/^\//u, '').trim().toLowerCase()))
+  const yielded = app.filter((command) => {
+    const key = command.name.replace(/^\//u, '').trim().toLowerCase()
+    return !(AGENT_OWNED_COMMANDS.has(key) && reportedNames.has(key))
+  })
+  for (const command of [...yielded, ...reported]) {
     const name = command.name.replace(/^\//u, '').trim()
     const key = name.toLowerCase()
     if (!name || seen.has(key)) continue

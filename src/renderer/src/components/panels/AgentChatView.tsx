@@ -3533,6 +3533,7 @@ function ConversationChatBodyAt({
       efforts: capabilities?.reasoningEfforts ?? [],
       attachments: attachmentCount,
       sideQuestion: sideQuestionApi !== null,
+      agentCommands: commandCatalog?.commands.map((command) => command.name) ?? [],
     })
     if (!action) return false
     if (action.kind === 'refuse') {
