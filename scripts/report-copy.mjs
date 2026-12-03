@@ -32,7 +32,8 @@
 // The gate is a strict ratchet. `scripts/report-copy-baseline.json` holds how
 // many inline strings each file has, exactly: `--check` fails when a file has
 // more, or fewer (run `--write-baseline` to lock a move in), or when the
-// baseline rises against `origin/main`'s. A renamed file carries its count
+// baseline rises against the base branch's (`GITHUB_BASE_REF` in CI, or
+// `COPY_BASELINE_BASE`, else `origin/main`). A renamed file carries its count
 // under its new name, as long as the total does not rise. The gate catches the
 // usual shapes; a string kept in a local variable first is left to review.
 
@@ -196,7 +197,7 @@ export function isExcludedFile(path) {
   const file = toPosix(path)
   const name = basename(file)
   if (!['.ts', '.tsx'].includes(extname(name))) return true
-  if (/\.(test|spec|stories|double)\.tsx?$/.test(name) || name.endsWith('.d.ts')) return true
+  if (/\.(test|spec|stories|double|test-helper)\.tsx?$/.test(name) || name.endsWith('.d.ts')) return true
   if (EXCLUDED_FILES.has(file)) return true
   return file.split('/').some((part) => EXCLUDED_DIRS.has(part))
 }
@@ -369,9 +370,15 @@ export function compareBaseline(counts, baseline, mainBaseline = null) {
   return problems
 }
 
+// The branch a change lands on: the pull request's base in CI, else main.
+function baseRef() {
+  if (process.env.COPY_BASELINE_BASE) return process.env.COPY_BASELINE_BASE
+  return process.env.GITHUB_BASE_REF ? `origin/${process.env.GITHUB_BASE_REF}` : 'origin/main'
+}
+
 function mainBaselineOrNull() {
   try {
-    const text = execFileSync('git', ['show', `origin/main:${BASELINE}`], {
+    const text = execFileSync('git', ['show', `${baseRef()}:${BASELINE}`], {
       cwd: repoRoot,
       stdio: ['ignore', 'pipe', 'ignore'],
     })
@@ -458,7 +465,7 @@ function main() {
         )
       } else if (problem.kind === 'risen') {
         console.error(
-          `  ${problem.file}: the baseline says ${problem.count}, origin/main says ${problem.allowed}. The baseline only goes down.`,
+          `  ${problem.file}: the baseline says ${problem.count}, ${baseRef()} says ${problem.allowed}. The baseline only goes down.`,
         )
       } else {
         console.error(
