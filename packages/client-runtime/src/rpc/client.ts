@@ -19,6 +19,7 @@ import {
   checkStudioProtocolVersion,
   createStudioRpcClient,
   studioResendableAfterRestart,
+  studioTakesCallerLimit,
   createStudioChunkAssembler,
   isKnownStudioServerFrameType,
   parseStudioServerFrame,
@@ -553,6 +554,7 @@ export async function connect(options: ConnectOptions): Promise<StudioClient> {
    */
   function refusedByWelcome(pending: Pending): StudioError | null {
     if (
+      studioTakesCallerLimit(pending.method) &&
       (pending.params as { limit?: unknown } | null)?.limit !== undefined &&
       !studioPeerSupports(welcome?.capabilities, STUDIO_CALLER_LIMIT_CAPABILITY)
     )

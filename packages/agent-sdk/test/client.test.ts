@@ -550,6 +550,18 @@ test("a call held to its caller's limit goes only to a Studio that holds one; an
   assert.equal(target.backend.commands.length, commands + 1)
 })
 
+test("a search's `limit` is a count, sent to a Studio of any age", async () => {
+  const target = await studio()
+  const token = pairFakeClient(target.auth, 'searcher', ['conversation:read'])
+  const older = await studioWithout(target, token, 'caller-limit')
+  // Sent, and answered by the Studio (this one serves no chat folder to
+  // search), never refused here as a limit it cannot hold.
+  await assert.rejects(
+    older.rpc['conversation.searchFiles']({ key: ref, query: 'src', limit: 50 }),
+    (error: StudioError) => error.code !== 'ceiling_exceeded',
+  )
+})
+
 test('a create in a mode goes only to a Studio that takes one; an older one is refused it, never sent it', async () => {
   const target = await studio()
   const token = pairFakeClient(target.auth, 'planner', ['conversation:create', 'conversation:operate'])

@@ -514,6 +514,16 @@ export const STUDIO_COMMAND_METHODS = {
 
 export type StudioCommandMethod = keyof typeof STUDIO_COMMAND_METHODS
 
+/**
+ * Whether a method's `limit` is its caller's permission limit
+ * (`caller-limit`): the command methods' and `conversation.create`'s. Other
+ * methods' `limit` is a count (a search's, a list's), which is no limit on
+ * anyone.
+ */
+export function studioTakesCallerLimit(method: string): boolean {
+  return method === 'conversation.create' || Object.hasOwn(STUDIO_COMMAND_METHODS, method)
+}
+
 /** A command's params as the conversation command they carry, with its conversation and id. */
 export type StudioParsedCommand = {
   key: StudioConversationKey
