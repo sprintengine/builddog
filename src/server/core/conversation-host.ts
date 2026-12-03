@@ -65,6 +65,7 @@ import { latestTurnEnd } from '../../main/automation/conversation-lifecycle'
 import { randomUUID } from 'node:crypto'
 import { DEFAULT_AGENT_SPAWN_PERMISSION_PRESET } from '../../shared/launch-settings'
 import { parseCliPermissionModeId } from '../../shared/cli-permission-mode'
+import { isLooserCliPermissionPreset } from '../../shared/cli-permission-preset'
 import { basename, dirname, isAbsolute, relative, resolve, sep, win32 } from 'node:path'
 import { stat } from 'node:fs/promises'
 import type { ConversationAttachedFile } from '../../shared/conversation/attachedFiles'
@@ -241,11 +242,6 @@ export type ConversationGatewayHost = {
     dispose?: () => void
   }): string
   /**
-   * The preset the conversation runs under now, or would resume under: the
-   * same answer its listed thread gives as `permissionPreset`.
-   */
-  permissionOf?(key: Pick<ConversationKey, 'workspaceId' | 'agentId'>): ConversationPermissionPreset
-  /**
    * Follow what this desktop holds for a chat until its turn ends: told now,
    * and again whenever it changes. Absent on a host that holds nothing (one
    * built without `heldMessages`); returns what stops the following.
@@ -349,9 +345,13 @@ export type ConversationGatewayHost = {
    * Carry out one command under its client's id. `fingerprint`, where the
    * client's door computes one, is kept with the command's receipt: the same
    * id for a different command is then refused (`command_id_conflict`).
-   * `carried` is what a held message sends beside its words, by where each
-   * picture and file is on this disk: only this machine's held messages pass
-   * it, never a device.
+   * `options.carried` is what a held message sends beside its words, by
+   * where each picture and file is on this disk: only this machine's held
+   * messages pass it, never a device. `options.limit` is the loosest preset
+   * the caller may drive the chat at (`drivesChat`): such a command to a
+   * chat that runs looser is refused `ceiling_exceeded`, here before a chat
+   * at rest is resumed, a message held or a send scheduled for it, and by the
+   * runtime again as the command runs.
    */
   command(
     key: ConversationKey,
@@ -359,7 +359,7 @@ export type ConversationGatewayHost = {
     commandId: string,
     command: ConversationCommand,
     fingerprint?: string,
-    carried?: ConversationHeldSend,
+    options?: ConversationCommandOptions,
   ): Promise<ConversationGatewayCommandResult>
   /**
    * Whether a device's send under `commandId` was carried out before: held
@@ -388,11 +388,42 @@ function relay(
     result.code === undefined ||
     result.code === 'command_id_conflict' ||
     result.code === 'busy' ||
-    result.code === 'stale'
+    result.code === 'stale' ||
+    result.code === 'ceiling_exceeded'
   )
     return result as ConversationGatewayCommandResult
   const { code: _unnamed, ...rest } = result
   return rest as ConversationGatewayCommandResult
+}
+
+/** What a command carries beside itself (`ConversationGatewayHost.command`). */
+export type ConversationCommandOptions = {
+  carried?: ConversationHeldSend
+  limit?: ConversationPermissionPreset
+}
+
+// Commands that move a chat's work forward. The rest — interrupt, a denial, a
+// rejected plan, a stricter preset, stop — only ever hold it back, so they are
+// never refused for the chat's own preset.
+export function drivesChat(command: ConversationCommand): boolean {
+  switch (command.kind) {
+    case 'send':
+    case 'answerQuestion':
+    case 'setModel':
+    // A message scheduled, or sent early, is a send all the same.
+    case 'scheduleSend':
+    case 'sendScheduledNow':
+      return true
+    case 'resolveApproval':
+      return command.decision !== 'deny'
+    case 'resolvePlan':
+      return command.decision === 'approve'
+    // A resume scheduled, or sent again, is a send of Studio's own.
+    case 'usageLimitResume':
+      return command.action === 'schedule' || command.action === 'retry'
+    default:
+      return false
+  }
 }
 
 /** A read for a paired device's composer, or why there is none: no such chat, or nothing to read. */
@@ -414,7 +445,7 @@ export type ConversationSentImage =
 export type ConversationGatewayCommandResult = {
   ok: boolean
   message?: string
-  code?: ConversationWireErrorCode | 'command_id_conflict'
+  code?: ConversationWireErrorCode | 'command_id_conflict' | 'ceiling_exceeded'
   /** With `busy`: when trying again can succeed. */
   retryAfterMs?: number
   notice?: string
@@ -1166,6 +1197,16 @@ export function createConversationGatewayHost(
         )
       : undefined
   }
+  // How loose the chat runs, for a caller's limit: its newest session's
+  // preset, else the one its record resumes it on, as its listed thread says
+  // (`permissionFor`). A live session started with tools it may use unasked
+  // runs those as `bypass` would, and so counts as `bypass`.
+  const runningPreset = (key: ConversationKey): ConversationPermissionPreset => {
+    const listed = api.listSessions({ workspaceId: key.workspaceId, agentId: key.agentId })
+    const sessions = listed.ok ? listed.sessions : []
+    if (sessions.some((session) => session.status !== 'stopped' && session.allowsUnaskedTools)) return 'bypass'
+    return permissionFor(key, sessions).permissionPreset
+  }
   // A chat's sub-agents, oldest first, read as this desktop's own panel
   // reads them: from their records, and each one's newest session. Each row
   // names what the list would name of it, so a device can draw it as a chat.
@@ -1391,6 +1432,7 @@ export function createConversationGatewayHost(
     commandId: string,
     modelId: string,
     fingerprint?: string,
+    limit?: ConversationPermissionPreset,
   ): Promise<ConversationGatewayCommandResult> => {
     let session = sessionFor(key)
     const providerId = session?.providerId ?? (await threadFor(key))?.providerId
@@ -1412,8 +1454,12 @@ export function createConversationGatewayHost(
       commandId,
       modelId,
       ...(fingerprint ? { commandFingerprint: fingerprint } : {}),
+      ...(limit ? { limit } : {}),
     })
-    if (!switched.ok) return { ok: false, message: switched.message }
+    if (!switched.ok)
+      return switched.code === 'ceiling_exceeded'
+        ? { ok: false, code: switched.code, message: switched.message }
+        : { ok: false, message: switched.message }
     registry.writeAgentChoice?.(key, { conversation: { providerId: session.providerId, modelId } })
     return { ok: true, ...(switched.notice ? { notice: switched.notice } : {}) }
   }
@@ -1678,10 +1724,6 @@ export function createConversationGatewayHost(
       return withMarks(listed)
     },
     ...(marks.selfMachine ? { machine: () => marks.selfMachine?.() ?? null } : {}),
-    permissionOf(key) {
-      const listed = api.listSessions({ workspaceId: key.workspaceId, agentId: key.agentId })
-      return permissionFor(key, listed.ok ? listed.sessions : []).permissionPreset
-    },
     resolveKey: (workspaceId, agentId) => {
       const workspaceRoot = resolveWorkspaceRoot(workspaceId)
       return workspaceRoot ? { workspaceRoot, workspaceId, agentId } : null
@@ -1921,8 +1963,24 @@ export function createConversationGatewayHost(
       if (registry.heldMessages?.heldBefore?.(JSON.stringify([deviceId, commandId]))) return true
       return runtime.hasChatCommandReceipt(key, commandId)
     },
-    command(key, deviceId, commandId, command, fingerprint, carried) {
-      if (command.kind === 'setModel') return setModel(key, commandId, command.modelId, fingerprint)
+    command(key, deviceId, commandId, command, fingerprint, options) {
+      const carried = options?.carried
+      // Held to the caller's limit only where the command drives the chat.
+      const limit = options?.limit !== undefined && drivesChat(command) ? options.limit : undefined
+      if (limit) {
+        // Asked first, of the chat as it stands, so a chat at rest is not
+        // resumed, nor a message held or scheduled, only to be refused; the
+        // runtime asks again as the command runs (`runCommand`).
+        const running = runningPreset(key)
+        if (isLooserCliPermissionPreset(running, limit))
+          return Promise.resolve({
+            ok: false,
+            code: 'ceiling_exceeded',
+            message: `This conversation runs on "${running}", looser than the "${limit}" this command may drive it at. Lower its preset first.`,
+          })
+      }
+      const bound = limit ? { limit } : {}
+      if (command.kind === 'setModel') return setModel(key, commandId, command.modelId, fingerprint, limit)
       if (command.kind === 'fork') return fork(key, deviceId, commandId, command)
       if (command.kind === 'setReasoningEffort') return setReasoningEffort(key, command.effort)
       if (command.kind === 'restartSession') return restartSession(key, deviceId, commandId)
@@ -2109,6 +2167,7 @@ export function createConversationGatewayHost(
                 ...turnMode,
                 ...written,
                 ...stamp,
+                ...bound,
                 ...(registry.sendOrigin ? { origin: registry.sendOrigin } : {}),
                 ...(registry.sendHookAs ? { hookAs: registry.sendHookAs } : {}),
               })
@@ -2217,6 +2276,7 @@ export function createConversationGatewayHost(
                 ...turnMode,
                 ...written,
                 ...stamp,
+                ...bound,
                 ...(registry.sendOrigin ? { origin: registry.sendOrigin } : {}),
                 ...(registry.sendHookAs ? { hookAs: registry.sendHookAs } : {}),
               })
@@ -2281,6 +2341,7 @@ export function createConversationGatewayHost(
               approved: command.decision !== 'deny',
               decision: command.decision,
               ...stamp,
+              ...bound,
             })
           case 'answerQuestion':
             return api.answerQuestion({
@@ -2290,6 +2351,7 @@ export function createConversationGatewayHost(
               approved: true,
               answers: command.answers,
               ...stamp,
+              ...bound,
             })
           // A plan's own answer, refused for a request that is not a plan.
           // A plan answered as a `resolveApproval`, as before this command
@@ -2302,6 +2364,7 @@ export function createConversationGatewayHost(
               approved: command.decision === 'approve',
               requestKind: 'plan',
               ...stamp,
+              ...bound,
             })
           case 'setPermissionPreset': {
             // A mode that is no mode id of a CLI's own is dropped, and the

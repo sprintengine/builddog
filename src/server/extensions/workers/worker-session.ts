@@ -3,8 +3,7 @@ import { randomUUID } from 'node:crypto'
 import type { StudioPermission } from '../../../../packages/studio-protocol/src/permissions'
 import { studioPrincipal } from '../../../../packages/studio-protocol/src/permissions'
 import { EXTENSION_HOST_REFUSALS } from '../../../../packages/extension-sdk/src/services'
-import type { CliPermissionPreset } from '../../../shared/cli-permission-preset'
-import { isLooserCliPermissionPreset } from '../../../shared/cli-permission-preset'
+import { tighterCeiling } from '../../../shared/permission-ceiling'
 import type { MainHost } from '../../../main/module-host/main-host'
 import type { AgentStarter } from '../../../shared/agent-state'
 import { ownerInvoker, runAsInvoker, type ExtensionInvoker } from '../../../main/module-host/extension-invocation'
@@ -104,12 +103,6 @@ function toWorkerError(error: unknown): WorkerError {
   return { message: String(error) }
 }
 
-/** The tighter of two ceilings; null is no ceiling. */
-function tighter(a: CliPermissionPreset | null, b: CliPermissionPreset | null): CliPermissionPreset | null {
-  if (a === null) return b
-  if (b === null) return a
-  return isLooserCliPermissionPreset(a, b) ? b : a
-}
 
 /**
  * `own`, held to every other invoker the worker serves now: only what all of
@@ -124,7 +117,7 @@ export function heldToAll(own: ExtensionInvoker, others: readonly ExtensionInvok
       ((own.principal.owner && !other.principal.owner) ||
         (other.noTerminals === true && own.noTerminals !== true) ||
         [...own.principal.permissions].some((permission) => !other.principal.permissions.has(permission)) ||
-        tighter(own.permissionCeiling, other.permissionCeiling) !== own.permissionCeiling),
+        tighterCeiling(own.permissionCeiling, other.permissionCeiling) !== own.permissionCeiling),
   )
   if (narrower.length === 0) return own
   let permissions: Set<StudioPermission> = new Set(own.principal.permissions)
@@ -135,7 +128,7 @@ export function heldToAll(own: ExtensionInvoker, others: readonly ExtensionInvok
     noTerminals ||= other.noTerminals === true
     permissions = new Set([...permissions].filter((permission) => other.principal.permissions.has(permission)))
     owner = owner && other.principal.owner
-    ceiling = tighter(ceiling, other.permissionCeiling)
+    ceiling = tighterCeiling(ceiling, other.permissionCeiling)
   }
   const labels = [...new Set(narrower.map((other) => other.label))].join(' and ')
   return {

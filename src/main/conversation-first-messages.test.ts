@@ -210,7 +210,7 @@ test('a first message a stop cut off is sent at the next start, and one that wen
           commandId,
           { kind: 'send', message: kept.message },
           undefined,
-          images.length ? { images, files: [] } : undefined,
+          images.length ? { carried: { images, files: [] } } : undefined,
         )
         return sent.ok ? { ok: true } : { ok: false, message: sent.message ?? 'refused' }
       },

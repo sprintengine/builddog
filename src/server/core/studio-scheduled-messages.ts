@@ -107,7 +107,7 @@ export function createStudioScheduledMessages(deps: StudioScheduledMessagesDeps)
       const key = host.resolveKey(chat.workspaceId, chat.agentId)
       if (!key) return { ok: false, message: 'The chat has no folder on this machine' }
       const [command, held] = heldMessageSend(text, carried)
-      return host.command(key, STUDIO_SCHEDULED_MESSAGE_CLIENT_ID, commandId, command, undefined, held)
+      return host.command(key, STUDIO_SCHEDULED_MESSAGE_CLIENT_ID, commandId, command, undefined, { carried: held })
     },
     release: (carried, sent) => releaseCarried(deps.dataDir, carried, sent, deps.log),
     ...(deps.now ? { now: deps.now } : {}),

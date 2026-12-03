@@ -1,11 +1,8 @@
 import type { StudioGrant } from '../../../../packages/studio-protocol/src/envelope'
 import { studioGrantPrincipal } from '../../../../packages/studio-protocol/src/permissions'
 import type { AgentStarter } from '../../../shared/agent-state'
-import {
-  isLooserCliPermissionPreset,
-  parseCliPermissionPreset,
-  type CliPermissionPreset,
-} from '../../../shared/cli-permission-preset'
+import { parseCliPermissionPreset } from '../../../shared/cli-permission-preset'
+import { tighterCeiling } from '../../../shared/permission-ceiling'
 import type { McpConnectionContext } from '../../../main/automation/mcp-socket-server'
 import {
   gatewayCallerStarter,
@@ -50,12 +47,6 @@ export function invokerOfGrant(grant: StudioGrant): ExtensionInvoker {
   }
 }
 
-/** The tighter of two ceilings; null is none. */
-function tighter(a: CliPermissionPreset | null, b: CliPermissionPreset | null): CliPermissionPreset | null {
-  if (a === null) return b
-  if (b === null) return a
-  return isLooserCliPermissionPreset(a, b) ? b : a
-}
 
 export function createHookInvokers(deps: {
   resolveAgentPermissionPreset: AgentPermissionResolver
@@ -83,7 +74,7 @@ export function createHookInvokers(deps: {
     ofClient,
     ofAgent(agent) {
       const invoker = ofStarter(agent?.startedBy)
-      const ceiling = tighter(invoker.permissionCeiling, parseCliPermissionPreset(agent?.cliPermissionPreset) ?? null)
+      const ceiling = tighterCeiling(invoker.permissionCeiling, parseCliPermissionPreset(agent?.cliPermissionPreset) ?? null)
       return ceiling === invoker.permissionCeiling ? invoker : { ...invoker, permissionCeiling: ceiling }
     },
     ofGatewayCaller(context) {

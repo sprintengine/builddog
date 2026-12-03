@@ -116,6 +116,12 @@ export type StudioConversationBackend = {
     command: ConversationCommand,
     /** What the command was, kept with its receipt: the id for another command is then refused. */
     fingerprint?: string,
+    /**
+     * The loosest preset the caller may drive the chat at: a command that
+     * drives it is refused `ceiling_exceeded` when the chat runs looser, as
+     * the command runs. Absent, none.
+     */
+    limit?: ConversationWirePermissionPreset,
   ): Promise<StudioCommandOutcome>
   /**
    * End the conversation's live session, if it has one, under the command id
@@ -127,8 +133,6 @@ export type StudioConversationBackend = {
     commandId: string,
     fingerprint?: string,
   ): Promise<{ ok: true } | { ok: false; message: string; code?: string }>
-  /** The preset the conversation runs on now, or resumes on. */
-  permissionOf(key: ConversationKey): ConversationWirePermissionPreset
   /** The conversation an earlier create under this namespaced id started, if it still exists. */
   findCreated(launchCommandId: string): StudioCreatedConversation | null
   /** Start a conversation. `request` has already been held to the client's ceiling. */

@@ -42,3 +42,17 @@ export function ceilingAllowsUnaskedTools(
     (callerCeiling === null || isMostPermissiveCliPermissionPreset(callerCeiling))
   )
 }
+
+/**
+ * The tighter of two ceilings; null is no ceiling. A call made for someone
+ * else is held to the tighter of its own and theirs (a paired app's ceiling
+ * and the agent it calls for, an extension's and the agent behind its call).
+ */
+export function tighterCeiling(
+  a: CliPermissionPreset | null,
+  b: CliPermissionPreset | null | undefined,
+): CliPermissionPreset | null {
+  if (a === null) return b ?? null
+  if (b === null || b === undefined) return a
+  return isLooserCliPermissionPreset(a, b) ? b : a
+}

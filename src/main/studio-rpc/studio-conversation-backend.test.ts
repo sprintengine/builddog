@@ -24,20 +24,13 @@ const session = (extra: Partial<ConversationSessionSummary> = {}): ConversationS
 
 function backend(sessions: ConversationSessionSummary[]) {
   return createStudioConversationBackend({
-    host: { permissionOf: () => 'manual' } as never,
+    host: {} as never,
     launch: async () => ({ ok: false, code: 'unused', message: 'unused' }),
     listSessions: () => ({ ok: true, sessions }),
     stopSession: async () => ({ ok: true, session: session({ status: 'stopped' }) }),
     getWorkspaceAgents: () => [],
   })
 }
-
-test('a chat whose session may use tools unasked counts as bypass for a ceiling', () => {
-  assert.equal(backend([session()]).permissionOf(key), 'manual')
-  assert.equal(backend([session({ allowsUnaskedTools: true })]).permissionOf(key), 'bypass')
-  // A stopped session's tools are not in force.
-  assert.equal(backend([session({ allowsUnaskedTools: true, status: 'stopped' })]).permissionOf(key), 'manual')
-})
 
 test('replies are redacted as the tailnet lane redacts them', () => {
   assert.deepEqual(backend([]).redact({ headers: { authorization: 'Bearer x' }, usage: { inputTokens: 4 } }), {
@@ -50,7 +43,7 @@ test('a create carries New chat’s options to the launch service, and "No proje
   const launched: unknown[] = []
   const made: Array<string | null> = []
   const create = createStudioConversationBackend({
-    host: { permissionOf: () => 'manual' } as never,
+    host: {} as never,
     launch: async (request) => {
       launched.push(request)
       return { ok: false, code: 'stop_here', message: 'stop here' }
@@ -112,7 +105,7 @@ test('a create in a folder there starts a new chat of its own in it, when the fo
   try {
     const launched: unknown[] = []
     const create = createStudioConversationBackend({
-      host: { permissionOf: () => 'manual' } as never,
+      host: {} as never,
       launch: async (request) => {
         launched.push(request)
         return { ok: false, code: 'stop_here', message: 'stop here' }
@@ -153,7 +146,7 @@ test('a "No project" create the launch refuses leaves no empty folder behind', a
   try {
     const folder = join(root, 'fix-it-abc123')
     const outcome = await createStudioConversationBackend({
-      host: { permissionOf: () => 'manual' } as never,
+      host: {} as never,
       launch: async () => ({ ok: false, code: 'unknown_cli', message: 'no such CLI' }),
       listSessions: () => ({ ok: true, sessions: [] }),
       stopSession: async () => ({ ok: true, session: session() }),

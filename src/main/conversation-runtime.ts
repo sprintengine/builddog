@@ -543,6 +543,23 @@ function sessionNotFound(): ConversationSessionActionResult {
   return { ok: false, code: CONVERSATION_SESSION_NOT_FOUND, message: 'Conversation session is invalid.' }
 }
 
+/**
+ * The refusal of a command held to `limit` by a chat that runs looser: on its
+ * preset (none passes the CLI no setting, as `none` does), or with tools it
+ * may use unasked, which it runs as `bypass` would. Null when it does not.
+ */
+function beyondLimit(session: RuntimeSession, limit: ConversationPermissionPreset): ConversationSessionActionResult | null {
+  const running: ConversationPermissionPreset = session.allowedTools?.length
+    ? 'bypass'
+    : (session.permissionPreset ?? 'none')
+  if (!isLooserCliPermissionPreset(running, limit)) return null
+  return {
+    ok: false,
+    code: 'ceiling_exceeded',
+    message: `This conversation runs on "${running}", looser than the "${limit}" this command may drive it at. Lower its preset first.`,
+  }
+}
+
 export class ConversationRuntime {
   private readonly adapters = new Map<string, ConversationProviderAdapter>()
   private readonly secretStore: Pick<ProviderSecretStore, 'getStatus'> &
@@ -3351,10 +3368,17 @@ export class ConversationRuntime {
    * control command acts on the live agent process, which goes with Studio: a
    * retry after a crash that came before its answer was written acts again,
    * on the chat as it is then.
+   *
+   * A command held to a `limit` (the ceiling of whoever it is carried out
+   * for) is checked against the chat as it stands once every preset change
+   * asked of it before has landed, after the receipts and just before it
+   * runs, with nothing in between: a preset raised after a caller looked is
+   * refused here, never run past. A refusal writes nothing, so the same id
+   * runs once the chat is lowered.
    */
   private runCommand(
     sessionId: string,
-    input: { commandId?: string; commandFingerprint?: string },
+    input: { commandId?: string; commandFingerprint?: string; limit?: ConversationPermissionPreset },
     action: (command: CommandInFlight) => Promise<ConversationSessionActionResult>,
     /**
      * A refusal known before anything runs, asked once a retry of a command
@@ -3388,6 +3412,11 @@ export class ConversationRuntime {
       }
       const prior = receipts.get(command.id)
       if (prior) return conflict(prior.fingerprint) ? commandIdConflict() : this.answerFromReceipt(session, prior)
+      if (input.limit) {
+        await this.permissionSettled(session)
+        const beyond = beyondLimit(session, input.limit)
+        if (beyond) return beyond
+      }
       const refused = refuseEarly?.()
       if (refused) return refused
       // A command that throws has still finished, so its failure is its answer.
@@ -3427,6 +3456,18 @@ export class ConversationRuntime {
       })
       .catch(() => undefined)
     return result
+  }
+
+  /**
+   * Once every preset change asked of the session so far has landed or
+   * failed (`permissionChangeTail`): a change records its preset only once
+   * the agent took it, so until then the session reads as the preset before.
+   */
+  private async permissionSettled(session: RuntimeSession): Promise<void> {
+    for (let tail = session.permissionChangeTail; tail; tail = session.permissionChangeTail) {
+      await tail.catch(() => undefined)
+      if (session.permissionChangeTail === tail) return
+    }
   }
 
   /** The receipt line a turn command commits with the message that opens `turnId`. */
