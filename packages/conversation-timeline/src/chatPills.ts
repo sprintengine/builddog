@@ -104,7 +104,8 @@ export type ChatPillPullRequest = {
   url: string
   number: number
   state: 'open' | 'merged' | 'closed'
-  openedAt: number
+  /** Absent where the list does not say (a chat listed to the phone): the list's own order stands. */
+  openedAt?: number
 }
 
 /**
@@ -115,7 +116,9 @@ export function pullRequestsForPill<PullRequest extends ChatPillPullRequest>(
   pullRequests: readonly PullRequest[] | null | undefined,
 ): PullRequest[] {
   const rank = (pr: ChatPillPullRequest) => (pr.state === 'open' ? 0 : 1)
-  return [...(pullRequests ?? [])].sort((a, b) => rank(a) - rank(b) || b.openedAt - a.openedAt || b.number - a.number)
+  return [...(pullRequests ?? [])].sort(
+    (a, b) => rank(a) - rank(b) || (b.openedAt ?? 0) - (a.openedAt ?? 0) || b.number - a.number,
+  )
 }
 
 /** A sub-agent as the Agents pill reads it: live ones only. */

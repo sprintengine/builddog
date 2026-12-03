@@ -36,6 +36,16 @@ Its draft, and how each conversation was left, are kept on this device by the ch
 Tests: `src/renderer/src/components/panels/agentChat/ComposerField.test.tsx`, `draftStore.test.ts`,
 `chatMemoryKeys.test.ts`.
 
+**Pills above the composer** (a chat's live sub-agents, task list, pull request, running work and scheduled
+messages, one card each; the tray's minimise): `src/renderer/src/components/panels/agentChat/chatPills.tsx` on
+`src/renderer/src/components/ui/ChatPill.tsx` (spec `design-system/components/chat-pill/component.md`), the tray in
+`src/renderer/src/components/panels/agentChat/composerTray.tsx`; which pill shows is
+`packages/conversation-timeline/src/chatPills.ts`, which the phone reads too
+(`mobile/src/features/conversations/chatPillsLogic.ts`, `ChatPills.tsx`). Remembered in Settings ▸ Appearance
+(`appearance.chatPills`, `appearance.composerTrayMinimised`). Tests:
+`src/renderer/src/components/panels/agentChat/chatPills.test.tsx`, `composerTray.test.tsx`,
+`packages/conversation-timeline/test/chatPills.test.ts`, `mobile/src/features/conversations/chatPills.regression.test.js`.
+
 **New chat**: `src/renderer/src/components/workspace/agentComposer/NewAgentPanel.tsx`, its machine picker
 over the one environment list (`src/renderer/src/hooks/useEnvironments.ts`), and the start on another
 machine in `src/renderer/src/studio/environmentDiscovery.ts`; the launch in

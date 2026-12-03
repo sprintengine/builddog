@@ -2714,11 +2714,53 @@ export const en = {
         more: (join: unknown) => `More: ${join}`,
         more2: 'More',
       },
+      // mobile/src/features/conversations/ChatPills.tsx
+      chatPills: {
+        rowLabel: 'What this chat has going on',
+        hide: 'Hide the pills',
+        showPills: (count: number) => `Show the pills: ${count} with something to say`,
+        agentsWorking: (count: number) => (count === 1 ? '1 sub-agent working' : `${count} sub-agents working`),
+        working: 'Working',
+        waitingOnYou: 'Waiting on you',
+        tasks: 'Tasks',
+        tasksPill: (completed: number, total: number) => `Tasks, ${completed} of ${total} done`,
+        goal: 'Goal',
+        goalPill: (objective: string) => `Goal: ${objective}`,
+        step: { completed: 'Done', in_progress: 'In progress', pending: 'Pending' } as Record<
+          'completed' | 'in_progress' | 'pending',
+          string
+        >,
+        pullRequestPill: (number: number, more: number) =>
+          more > 0 ? `Pull request #${number} and ${more} more` : `Pull request #${number}`,
+        running: 'Running',
+        runningPill: (servers: number, tasks: number) =>
+          [
+            servers > 0 ? (servers === 1 ? '1 server' : `${servers} servers`) : null,
+            tasks > 0 ? (tasks === 1 ? '1 background task' : `${tasks} background tasks`) : null,
+          ]
+            .filter(Boolean)
+            .join(' and ') + ' running',
+        taskKind: { command: 'Command', monitor: 'Monitor', task: 'Background task' } as Record<
+          'command' | 'monitor' | 'task',
+          string
+        >,
+        stop: 'Stop',
+        scheduled: 'Scheduled',
+        scheduledPill: (count: number) => (count === 1 ? '1 scheduled message' : `${count} scheduled messages`),
+      },
       // mobile/src/features/conversations/ComposerTray.tsx
       composerTray: {
         dismiss: 'Dismiss',
         activeNotices: 'Active warnings and errors',
         switchNotice: (current: number, total: number) => `Switch warning (${current} of ${total})`,
+        minimise: 'Minimise to one line',
+        show: 'Show',
+        thingsNeedYou: (count: number, said: string | null) =>
+          said
+            ? count > 1
+              ? `${count} things need you: ${said}`
+              : said
+            : `${count} ${count === 1 ? 'thing needs' : 'things need'} you`,
       },
       // mobile/src/features/conversations/ConversationAgentScreen.tsx
       conversationAgentScreen: {

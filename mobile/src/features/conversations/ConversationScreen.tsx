@@ -54,6 +54,9 @@ import { useChats } from "./ChatsContext";
 import { followUpAction, followUpSendLabel, steerOffered } from "./followUp";
 import { chatHostMark, stripPullRequest } from "./chatMarks";
 import { openPullRequest } from "./ChatMarkViews";
+import { ChatPills } from "./ChatPills";
+import { phonePillFacts } from "./chatPillsLogic";
+import { useChatPref } from "../../storage/chatPrefs";
 import { ChatComposer } from "./ChatComposer";
 import { conversationChanges } from "./composerStripLogic";
 import { contextRingLabel, contextRingValue } from "./contextUsage";
@@ -1103,6 +1106,37 @@ export function ConversationScreen({
   // none of them under its composer; the page is where they are read and
   // changed.
   const usageNow = usageWindow(chat.usageLimits, chatThreadCli(activeThread));
+  // What the chat has going on, one pill each above the composer: the rules
+  // the desktop's row reads (`chatPillsLogic.ts`), over what this phone is sent.
+  const [pillsShown, setPillsShown] = useChatPref("pillsShown");
+  const [trayMinimised, setTrayMinimised] = useChatPref("trayMinimised");
+  const pillFacts = useMemo(
+    () =>
+      phonePillFacts({
+        entries: chat.pills.entries,
+        activeTurn: chat.pills.activeTurn,
+        goal: chat.pills.goal,
+        // Only between turns, as the desktop shows them.
+        backgroundTasks: chat.pills.activeTurn ? [] : chat.pills.backgroundTasks,
+        lanes: chat.lanes,
+        subagents: chat.subagents,
+        providerId: activeThread.providerId ?? null,
+        pullRequests: activeThread.pullRequests ?? listedThread.pullRequests,
+        localServers: activeThread.localServers ?? listedThread.localServers,
+        scheduledCount: chat.desktopScheduled.length,
+      }),
+    [
+      chat.pills,
+      chat.lanes,
+      chat.subagents,
+      activeThread.providerId,
+      activeThread.pullRequests,
+      listedThread.pullRequests,
+      activeThread.localServers,
+      listedThread.localServers,
+      chat.desktopScheduled.length,
+    ],
+  );
   const servers = serverWords(activeThread.localServers ?? listedThread.localServers);
   // A reset later today reads as its time; one further off names its day too.
   const clock = (at: number) =>
@@ -1658,10 +1692,63 @@ export function ConversationScreen({
           </>
         ) : canOperate ? (
           <>
+            {/* What the chat has going on, one pill each, above the tray. */}
+            <ChatPills
+              facts={pillFacts}
+              shown={pillsShown}
+              onShownChange={setPillsShown}
+              onOpenAgent={(agent) => {
+                if (agent.subagent && openSubagent) openSubagent(agent.subagent);
+                else if (agent.lane && onOpenAgent) onOpenAgent(agent.lane.id);
+              }}
+              onOpenPullRequest={(pr) => (onOpenPullRequest ? onOpenPullRequest(pr.url) : openPullRequest(pr))}
+              {...(canAct ? { onStopBackground: () => void command({ kind: "interrupt" }) } : {})}
+              scheduledRows={
+                <ComposerTray>
+                  {chat.desktopScheduled.map((message) => {
+                    const failed = message.failure !== undefined;
+                    return (
+                      <ComposerTrayRow
+                        key={`scheduled-${message.id}`}
+                        group
+                        tone={failed ? "warn" : "neutral"}
+                        glyph={failed ? undefined : <ScheduleIcon size={iconSize.sm} tone="textSubtle" />}
+                        actions={
+                          message.sending ? null : (
+                            <>
+                              <ComposerTrayAction
+                                disabled={!canAct}
+                                label={failed ? appCopy.phone.conversations.conversationScreen.retry : appCopy.phone.conversations.conversationScreen.sendNow}
+                                onPress={() => actOnScheduled(chat.sendScheduledNow(message.id))}
+                              />
+                              <ComposerTrayAction
+                                disabled={!canAct}
+                                label={appCopy.phone.conversations.conversationScreen.edit}
+                                onPress={() => editScheduled(message.id, message.text, message.sendAt)}
+                              />
+                              <ComposerTrayAction
+                                disabled={!canAct}
+                                label={appCopy.phone.conversations.conversationScreen.delete}
+                                onPress={() => actOnScheduled(chat.cancelScheduled(message.id))}
+                              />
+                            </>
+                          )
+                        }
+                      >
+                        <Text accessibilityLabel={appCopy.phone.conversations.conversationScreen.scheduledMessage(scheduledMessageStatus(message, now), messageInline(message.text))} numberOfLines={3} style={styles.scheduledRow}>
+                          <Text style={styles.scheduledWhen}>{scheduledMessageStatus(message, now)}</Text>
+                          {`  ${messageInline(message.text)}`}
+                        </Text>
+                      </ComposerTrayRow>
+                    );
+                  })}
+                </ComposerTray>
+              }
+            />
             {/* One box, so the tray runs under the composer rather than
                 standing a gap above it. */}
             <View>
-              <ComposerTray>
+              <ComposerTray minimise={{ minimised: trayMinimised, onChange: setTrayMinimised }}>
                 {chat.notice ? (
                   <ComposerTrayRow key="notice" tone="error" onDismiss={() => chat.setNotice("")}>
                     {chat.notice}
@@ -1685,43 +1772,6 @@ export function ConversationScreen({
                     {dictation.error}
                   </ComposerTrayRow>
                 ) : null}
-                {chat.desktopScheduled.map((message) => {
-                  const failed = message.failure !== undefined;
-                  return (
-                    <ComposerTrayRow
-                      key={`scheduled-${message.id}`}
-                      group
-                      tone={failed ? "warn" : "neutral"}
-                      glyph={failed ? undefined : <ScheduleIcon size={iconSize.sm} tone="textSubtle" />}
-                      actions={
-                        message.sending ? null : (
-                          <>
-                            <ComposerTrayAction
-                              disabled={!canAct}
-                              label={failed ? appCopy.phone.conversations.conversationScreen.retry : appCopy.phone.conversations.conversationScreen.sendNow}
-                              onPress={() => actOnScheduled(chat.sendScheduledNow(message.id))}
-                            />
-                            <ComposerTrayAction
-                              disabled={!canAct}
-                              label={appCopy.phone.conversations.conversationScreen.edit}
-                              onPress={() => editScheduled(message.id, message.text, message.sendAt)}
-                            />
-                            <ComposerTrayAction
-                              disabled={!canAct}
-                              label={appCopy.phone.conversations.conversationScreen.delete}
-                              onPress={() => actOnScheduled(chat.cancelScheduled(message.id))}
-                            />
-                          </>
-                        )
-                      }
-                    >
-                      <Text accessibilityLabel={appCopy.phone.conversations.conversationScreen.scheduledMessage(scheduledMessageStatus(message, now), messageInline(message.text))} numberOfLines={3} style={styles.scheduledRow}>
-                        <Text style={styles.scheduledWhen}>{scheduledMessageStatus(message, now)}</Text>
-                        {`  ${messageInline(message.text)}`}
-                      </Text>
-                    </ComposerTrayRow>
-                  );
-                })}
                 {cacheRow ? (
                   <ComposerTrayRow
                     key="cache"
