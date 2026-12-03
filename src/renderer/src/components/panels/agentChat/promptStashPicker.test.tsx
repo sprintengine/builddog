@@ -186,7 +186,7 @@ test('Primary+Backspace deletes the chosen prompt and Escape closes the list', a
 test('an empty stash opens to a line saying how to fill it', async () => {
   const view = await mount()
   await view.press(primaryS())
-  assert.match(view.host.textContent ?? '', /Nothing stashed/)
+  assert.match(view.host.textContent ?? '', /No stashed prompts/)
   await view.unmount()
 })
 

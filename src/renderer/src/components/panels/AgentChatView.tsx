@@ -620,7 +620,7 @@ function LocalSubagentChat({
     () => (local ? { ...local, subagent: { parentAgentId, parentName, onGoToParent: onBack } } : null),
     [local, parentAgentId, parentName, onBack],
   )
-  if (!binding) return <SubagentGone words="This subagent is not here any more." onBack={onBack} />
+  if (!binding) return <SubagentGone words={appCopy.panels.agentChatView.subagentGone} onBack={onBack} />
   const cli = cliForConversationProvider(binding.agent.conversation.providerId)
   return (
     <>
@@ -2758,11 +2758,14 @@ function ConversationChatBodyAt({
       const left = heldMessageCarries({ images: message.images, files: message.files })
       if (left)
         setActionError(
-          `Its ${left} did not come back from ${hostQueue?.machineName ?? 'the other machine'}. Attach them again to send them.`,
+          appCopy.panels.agentChatView.couldNotRestoreAttachments(
+            left,
+            hostQueue?.machineName ?? appCopy.panels.agentChatView.theOtherMachine,
+          ),
         )
       composerRef.current?.focus()
     } catch (err) {
-      setActionError(err instanceof Error ? err.message : 'The message could not be taken back.')
+      setActionError(err instanceof Error ? err.message : appCopy.panels.agentChatView.couldNotRemoveQueuedMessage)
     } finally {
       takingBackRef.current.delete(message.id)
     }

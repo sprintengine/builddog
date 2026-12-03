@@ -297,7 +297,7 @@ test('RemotePopover', async () => {
     )
     assert.equal(revoked.degraded, true, 'a revocation will not fix itself')
     assert.equal(revoked.answering, 0)
-    assert.equal(remoteGlyphTooltip(revoked), 'Remote — live · 0 machines answering · a machine revoked this pairing')
+    assert.equal(remoteGlyphTooltip(revoked), 'Remote — live · 0 machines connected · a machine revoked this pairing')
   })
 
   run('a machine’s state is its own environment’s: another machine’s check does not count', () => {
@@ -467,7 +467,7 @@ test('RemotePopover', async () => {
       // Machines: the shared remote glyph leads the row, the phase dot and text follow.
       assert.match(markup, /Sam’s MacBook Air/)
       assert.match(markup, /data-machine-answering="true"/, 'a machine the last check reached is answering')
-      assert.match(markup, /aria-label="Answering"/, 'said on its glyph')
+      assert.match(markup, /aria-label="Connected"/, 'said on its glyph')
       assert.match(markup, /Remote settings/)
       unmount()
     },
@@ -499,8 +499,8 @@ test('RemotePopover', async () => {
       /status-dot-pulse/,
       'no dots: the words carry the check in flight, the glyph stays in the default ink',
     )
-    assert.match(markup, /Not answering · /)
-    assert.match(markup, /aria-label="Not answering"/)
+    assert.match(markup, /Offline · /)
+    assert.match(markup, /aria-label="Offline"/)
     assert.match(markup, />Paired</, 'a machine with no check yet is paired, nothing more claimed')
     assert.equal((markup.match(/<svg/g) ?? []).length >= 3, true, 'the remote glyph leads every machine row')
     unmount()
@@ -658,7 +658,7 @@ test('RemotePopover', async () => {
       assert.match(remoteGlyphTooltip(state), /no Tailscale address/, 'the error rides the tooltip')
       assert.match(
         remoteGlyphTooltip(glyph(presence({ mesh: [connection()], meshReachability: new Map([['conn-1', reach()]]) }))),
-        /live · 1 machine answering/,
+        /live · 1 machine connected/,
       )
       assert.equal(
         glyph(presence({ mesh: [connection()], meshReachability: new Map([['conn-1', reach()]]) })).answering,
@@ -811,16 +811,16 @@ test('RemotePopover', async () => {
       // fact anyone acts on.
       assert.doesNotMatch(markup, /checked just now/)
       assert.match(markup, /data-machine-answering="true"/)
-      assert.match(markup, /aria-label="Answering"/)
+      assert.match(markup, /aria-label="Connected"/)
       assert.match(
         markup,
-        /Not answering · 2 h/,
+        /Offline · 2 h/,
         'how long it has been silent — not a second clause about when it last was not',
       )
       assert.doesNotMatch(markup, /last reached/)
       assert.match(markup, /Revoked this device/)
-      assert.match(markup, /aria-label="Revoked there"/)
-      click(buttonLabelled(mounted, /^Check whether Studio is answering$/))
+      assert.match(markup, /aria-label="Pairing revoked"/)
+      click(buttonLabelled(mounted, /^Check connection to Studio$/))
       await flush()
       assert.deepEqual(bridge.reachabilityCalls, ['tailnet:conn-2'], 'Retry re-checks that one machine')
       click(buttonNamed(mounted, /Pair again/))

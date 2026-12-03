@@ -111,7 +111,7 @@ test('the ring is a button named by its share and counts, which opens a dialog',
   const strip = await render(<ContextComposerButton context={CONTEXT} source={null} />)
   const trigger = strip.querySelector<HTMLButtonElement>('[data-composer-context]')!
   expect(trigger.tagName).toBe('BUTTON')
-  expect(trigger.getAttribute('aria-label')).toBe('Context 31% used, 61,000 / 200,000 tokens — show what fills it')
+  expect(trigger.getAttribute('aria-label')).toBe('Context 31% used, 61,000 / 200,000 tokens — view context breakdown')
   expect(trigger.getAttribute('aria-haspopup')).toBe('dialog')
   expect(trigger.getAttribute('aria-expanded')).toBe('false')
   // The ring inside is the button's picture; the button carries the name.
@@ -124,7 +124,7 @@ test('an agent with no breakdown opens on the total alone, said as such', async 
   expect(panel.textContent).toContain('31% · 61k of 200k')
   expect(panel.querySelector('[role="meter"]')?.getAttribute('aria-valuenow')).toBe('31')
   expect(panel.querySelector('[data-context-breakdown-note]')?.textContent).toBe(
-    'Codex reports how full the window is, not what fills it.',
+    'Codex reports how full the context window is, not what is in it.',
   )
 })
 

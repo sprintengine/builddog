@@ -15,9 +15,9 @@ import { copy } from '../../../../shared/copy'
 function pendingPairRequestNote(request: MeshPairRequestView, nowMs: number): string {
   const expiresAtMs = Date.parse(request.expiresAt)
   if (Number.isFinite(expiresAtMs) && expiresAtMs <= nowMs) {
-    return `${request.machineName} did not answer in time. Ask again when someone is at it.`
+    return copy.remote.outboundPairRequestCard.didNotRespondInTime(request.machineName)
   }
-  return `Type this code on ${request.machineName} to allow it.`
+  return copy.remote.outboundPairRequestCard.typeCodeOnMachine(request.machineName)
 }
 
 /** "481 972": the digits grouped the way a person reads them aloud. */

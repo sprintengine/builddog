@@ -1857,7 +1857,7 @@ export function createConversationGatewayHost(
       if (sideQuestions.has(asked)) return { ok: false, message: 'That side question is already being answered.' }
       const pending = { calledOff: false }
       sideQuestions.set(asked, pending)
-      const cancelled = { ok: false, cancelled: true, message: 'The side question was called off.' } as const
+      const cancelled = { ok: false, cancelled: true, message: 'Side question canceled.' } as const
       try {
         const started = await ensureSession(key)
         if (pending.calledOff) return cancelled
@@ -1891,7 +1891,7 @@ export function createConversationGatewayHost(
         return {
           ok: false,
           reason: 'not-running',
-          message: 'The agent is not running for this chat now. Send a message and it can say what fills the window.',
+          message: 'The agent is not running for this chat now. Send a message to view context usage.',
         }
       return runtime.readContextBreakdown({ sessionId: live.sessionId })
     },

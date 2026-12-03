@@ -1515,7 +1515,7 @@ test('a message with a picture queued for a machine that holds it whole goes ove
     await chat.act(async () => chat.button('Edit')!.click())
     expect(chat.far['conversation.cancelQueued']).toHaveBeenCalledExactlyOnceWith({ key: ref, queuedId: 'sm-1' })
     expect(chat.draft()).toBe('And this one')
-    expect(chat.host.textContent).toContain('Its 1 picture did not come back from mac-mini')
+    expect(chat.host.textContent).toContain("Couldn't restore 1 picture from mac-mini. Attach them again to send.")
   } finally {
     await chat.unmount()
   }
@@ -1629,7 +1629,7 @@ test('a pairing that may only follow sees the conversation with every action clo
   const chat = await mountRemote({ access: 'read' })
   try {
     expect(chat.host.textContent).toContain('Let me run it.')
-    expect(chat.host.textContent).toContain("View only: this pairing can't drive chats on mac-mini.")
+    expect(chat.host.textContent).toContain("View only: this pairing can't send messages to chats on mac-mini.")
     expect(chat.composer().getAttribute('contenteditable')).toBe('false')
     expect(chat.button('Deny')?.disabled).toBe(true)
     expect(chat.button('Allow once')?.disabled).toBe(true)
@@ -2114,7 +2114,7 @@ test('a link that drops does not list the machine; one that comes back live does
     await chat.act(async () => chat.studio.setState(key.connectionId, 'parked'))
     expect(reads()).toBe(before)
     // What it last said stays on screen, and says so.
-    expect(chat.host.textContent).toContain("mac-mini isn't answering. Showing what it last said.")
+    expect(chat.host.textContent).toContain("mac-mini isn't responding. Showing the last synced messages.")
     expect(chat.host.textContent).toContain('Let me run it.')
     await chat.act(async () => chat.studio.setState(key.connectionId, 'open'))
     await chat.settleReads()
@@ -2614,7 +2614,7 @@ test('a pairing that may only read has no box in a sub-agent over there, only th
     await chat.act(async () => chat.emit({ type: 'subagents', subagents: [farChild] }))
     await chat.act(async () => panelRow(chat.host, 'Reviewer')!.click())
     const bar = chat.host.querySelector('[data-subagent-blocked]')
-    expect(bar?.textContent).toContain('lets you read this chat on mac-mini but not send to it')
+    expect(bar?.textContent).toContain('lets you read this chat on mac-mini, but not send messages')
     await chat.act(async () => bar!.querySelector('button')!.click())
     expect(chat.host.querySelector('[data-subagent-header]')).toBeNull()
   } finally {

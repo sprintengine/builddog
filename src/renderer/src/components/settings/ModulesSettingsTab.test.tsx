@@ -444,7 +444,7 @@ test('the name opens the details: what it adds, its access with ids, and the fac
   expect(details).toBeTruthy()
   const adds = details.querySelector('section[aria-label="Adds"]')!
   expect([...adds.querySelectorAll('li')].map((li) => li.textContent)).toEqual([
-    'Decisions door',
+    'Decisions view',
     '2 commands',
     '2 agent tools',
   ])

@@ -329,10 +329,10 @@ test('ToastHost', async () => {
     reset()
     const mounted = mount()
     fireMesh(meshEvent({ kind: 'machine-paired', connection: { id: 'c1', machineName: 'Air' } }))
-    assert.match(mounted.innerHTML, /Air joined your mesh/)
+    assert.match(mounted.innerHTML, /Paired with Air/)
     assert.ok(mounted.querySelector('[role="status"]'), 'good is polite')
     fireMesh(meshEvent({ kind: 'machine-forgotten', connectionId: 'c1', machineName: 'Air' }))
-    assert.match(mounted.innerHTML, /Air was removed from your mesh/)
+    assert.match(mounted.innerHTML, /Removed Air/)
     unmount()
   })
 

@@ -171,7 +171,7 @@ test('ExtensionsHomeSurface', async () => {
     'and no filter over cards the page is not showing',
   )
   assert.ok(
-    !home.host.textContent?.includes('Or go straight to the parts'),
+    !home.host.textContent?.includes('Or browse by category'),
     'the heading arrives with the cards and leaves with them — with nothing above them the tiles ARE the page again',
   )
   for (const apology of [
@@ -1284,7 +1284,7 @@ test('ExtensionsHomeSurface', async () => {
       'the cards are the reason to be here and the tiles are the way off, so the tiles come last',
     )
     assert.ok(
-      home.host.textContent?.includes('Or go straight to the parts'),
+      home.host.textContent?.includes('Or browse by category'),
       'and the quiet heading that turns them into the way off arrives with the cards',
     )
 

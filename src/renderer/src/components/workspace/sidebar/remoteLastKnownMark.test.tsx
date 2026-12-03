@@ -42,7 +42,7 @@ test('a machine not answering says so, and how old its list is', () => {
   )
   const mark = host.querySelector('[data-remote-last-known]')!
   expect(mark.getAttribute('data-remote-last-known')).toBe('not-answering')
-  expect(mark.textContent).toContain('Not answering · 2d')
+  expect(mark.textContent).toContain('Offline · 2d')
   expect(host.querySelector('button')).toBeNull()
   expect(host.querySelector('.rounded-full')).toBeNull()
   expect(mark.textContent).not.toContain('mac-mini')

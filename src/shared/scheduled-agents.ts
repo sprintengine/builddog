@@ -223,7 +223,7 @@ export function validateScheduledAgentDraft(
   const parsed = parseCronSchedule(cron)
   if (!parsed.ok) return { ok: false, message: parsed.error }
   if (once === undefined && nextCronRun(parsed.schedule, timezone, now) === null) {
-    return { ok: false, message: 'No such date, so it never runs' }
+    return { ok: false, message: "Invalid date — this schedule won't run" }
   }
 
   const hostId = input.hostId === null || input.hostId === undefined ? null : normalizeExecutionHostId(input.hostId)

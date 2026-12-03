@@ -56,7 +56,7 @@ test('what an extension adds is read off its extension.json, before any of its c
       }),
     ),
   ).toEqual([
-    { kind: 'door', label: 'PR Radar door' },
+    { kind: 'door', label: 'PR Radar view' },
     { kind: 'panel', label: 'Review queue panel' },
     { kind: 'settings', label: 'PR Radar settings' },
     { kind: 'top-bar', label: '1 top-bar control' },

@@ -104,7 +104,7 @@ export function environmentStatus(entry: EnvironmentStatusInput, now: number = D
         actionLabel: null,
       }
     case 'offline': {
-      const lead = connection.detail ?? 'Not answering'
+      const lead = connection.detail ?? 'Offline'
       return {
         kind: 'offline',
         tone: 'neutral',
@@ -117,7 +117,7 @@ export function environmentStatus(entry: EnvironmentStatusInput, now: number = D
       return {
         kind: 'signed-out',
         tone: 'danger',
-        words: connection.detail ?? 'Refused this device',
+        words: connection.detail ?? 'Access revoked',
         action: 'open-settings',
         actionLabel: connection.remedy ?? 'Open settings',
       }
