@@ -107,7 +107,7 @@ export type EnvironmentRows = {
   /** What this device may do with its chats, as its newest list said. Absent before a list. */
   access?: MeshConversationAccess
   /** What of its chats' records its Studio keeps for this one, as the newest browse that reached it said. */
-  chatRecord?: { lifecycle: boolean; unwatchPullRequest: boolean }
+  chatRecord?: { lifecycle: boolean; unwatchPullRequest: boolean; move?: boolean }
   /** Epoch ms of the newest read that listed its chats (or got a refusal that is the answer); absent before one. */
   listedAt?: number
   /**

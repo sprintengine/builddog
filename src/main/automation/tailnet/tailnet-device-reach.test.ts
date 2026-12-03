@@ -105,6 +105,9 @@ const DEVICE_METHODS: Readonly<Record<string, readonly TailnetScope[]>> = {
   'conversation.setAutoSettle': CHAT_OPERATE,
   'conversation.setAutoCompact': CHAT_OPERATE,
   'conversation.rename': CHAT_OPERATE,
+  // Moving a chat to another of this machine's projects: the domain keeps a
+  // device's folder inside them, as the agent tool does.
+  'conversation.move': CHAT_OPERATE,
   'conversation.delete': CHAT_OPERATE,
   // Revoking an always-allow rule only makes the chats ask again.
   'conversation.revokeApprovalRule': CHAT_OPERATE,

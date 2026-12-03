@@ -484,6 +484,15 @@ export const STUDIO_CHAT_REST_SEEN_CAPABILITY = 'chat-rest-seen' as const
 export const STUDIO_CALLER_LIMIT_CAPABILITY = 'caller-limit' as const
 
 /**
+ * `conversation.move` (`chat-lifecycle.ts`): move a chat to another folder on
+ * the Studio's machine, and so to the project that folder is in, as a chat's
+ * agent does with `conversation.change_project`. The row menu's Move to
+ * project. Offered beside `chat-lifecycle` where the Studio can move its
+ * chats; a client does not offer the row to a Studio that does not say it.
+ */
+export const STUDIO_CHAT_MOVE_CAPABILITY = 'chat-move' as const
+
+/**
  * A project's knowledge base on this Studio's machine (`knowledgeBase.*`):
  * read it with the choices to set it from (folders already used, the MCP
  * servers installed there, the GitHub repositories its account reaches), and
@@ -570,6 +579,7 @@ export const STUDIO_CAPABILITIES = [
   STUDIO_NEW_CHAT_MODE_CAPABILITY,
   STUDIO_CHAT_REST_SEEN_CAPABILITY,
   STUDIO_CALLER_LIMIT_CAPABILITY,
+  STUDIO_CHAT_MOVE_CAPABILITY,
   STUDIO_KNOWLEDGE_BASE_CAPABILITY,
 ] as const
 

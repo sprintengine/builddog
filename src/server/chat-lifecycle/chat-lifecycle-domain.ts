@@ -2,10 +2,12 @@ import type {
   ConversationHighlightColor,
   StudioChatDeleted,
   StudioChatDeletePlan,
+  StudioChatMoved,
   StudioChatSearchAnswer,
   StudioChatSeen,
 } from '../../../packages/studio-protocol/src/public'
 import type { ConversationLifecycle, ConversationLifecycleFailure } from '../../main/automation/conversation-lifecycle'
+import type { ConversationMoveResult } from '../../main/automation/conversation-move'
 import { deepRedactLocalPaths } from '../../main/mobile/control/path-safety'
 import type { WorkspaceRegistryActor } from '../../shared/workspace-registry'
 import type {
@@ -55,9 +57,21 @@ export type StudioChatLifecycleDomain = {
   setAutoSettle(workspaceId: string, enabled: boolean, byOwner: boolean): Answer<{ enabled: boolean }, Writing>
   setAutoCompact(workspaceId: string, enabled: boolean, byOwner: boolean): Answer<{ enabled: boolean }, Writing>
   rename(workspaceId: string, name: string, byOwner: boolean): Answer<{ name: string }, Writing>
+  /** Absent where this Studio cannot move its chats (`chat-move`). */
+  move?(workspaceId: string, folder: string, byOwner: boolean): Answer<StudioChatMoved, Writing | 'conflict'>
   deletePlan(workspaceId: string): Answer<StudioChatDeletePlan, 'unavailable'>
   delete(workspaceId: string, byOwner: boolean): Answer<StudioChatDeleted, 'conflict' | 'unavailable'>
   searchChats(query: string): Promise<StudioChatSearchAnswer>
+}
+
+/**
+ * Moving a chat to another folder (conversation-move.ts), and whether a paired
+ * device may name a folder: only one inside the projects this machine has open,
+ * as the agent tool holds it (`deviceMayName`).
+ */
+export type StudioChatMoveDeps = {
+  move(workspaceId: string, folder: string, actor: WorkspaceRegistryActor): Promise<ConversationMoveResult>
+  deviceMayName(folder: string): Promise<boolean>
 }
 
 /** Deleting settled chats, as a window's Delete does (settled-chat-deletion-app.ts). */
@@ -76,6 +90,8 @@ export type StudioChatLifecycleDeps = {
   /** Whether this Studio has a record of the chat at all. */
   hasChat(workspaceId: string): boolean
   searchChats(query: string): Promise<StudioChatSearchAnswer>
+  /** Moving a chat to another folder; absent where this Studio cannot (`chat-move` is then not served). */
+  move?: StudioChatMoveDeps
 }
 
 /** A lifecycle refusal in the protocol's words: a chat at work, settled or with nothing finished is a conflict. */
@@ -191,5 +207,40 @@ export function createStudioChatLifecycleDomain(deps: StudioChatLifecycleDeps): 
       }
     },
     searchChats: (query) => deps.searchChats(query),
+    ...(deps.move ? { move: moveWith(deps.move, actor) } : {}),
+  }
+}
+
+/** A move asked of the chat's Studio, refused in the protocol's words. */
+function moveWith(
+  deps: StudioChatMoveDeps,
+  actor: (byOwner: boolean) => WorkspaceRegistryActor,
+): NonNullable<StudioChatLifecycleDomain['move']> {
+  return async (workspaceId, folder, byOwner) => {
+    if (!byOwner && !(await deps.deviceMayName(folder)))
+      return refused(
+        'conflict',
+        'A paired device moves a chat only to a folder inside the projects this machine has open.',
+      )
+    let moved: ConversationMoveResult
+    try {
+      moved = await deps.move(workspaceId, folder, actor(byOwner))
+    } catch (error) {
+      return refused('unavailable', error instanceof Error ? error.message : String(error))
+    }
+    if (moved.ok) return { ok: true, value: { folderPath: moved.folderPath, project: moved.project } }
+    switch (moved.code) {
+      case 'unknown_workspace':
+        return refused('not_found', moved.message)
+      case 'invalid_arguments':
+        return refused('invalid_params', moved.message)
+      case 'not_a_folder':
+      case 'not_movable':
+      case 'working':
+        return refused('conflict', moved.message)
+      case 'move_failed':
+      case 'write_failed':
+        return refused('unavailable', moved.message)
+    }
   }
 }

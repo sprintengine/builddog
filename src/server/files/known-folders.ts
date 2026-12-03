@@ -37,6 +37,23 @@ export function workspaceFolders(registry: Registry): string[] {
   return [...folders]
 }
 
+/**
+ * The projects alone, without the chats' own folders: where a paired device
+ * may move a chat. A chat's folder is not a project to move another chat
+ * into (another chat's worktree, which its pool takes back; a folder of a
+ * chat started without a project).
+ */
+export function projectFolders(registry: Registry): string[] {
+  const projects = new Set<string>()
+  for (const record of registry.getRecords()) {
+    const folder = record.folderPath?.trim()
+    if (folder && isMachinePath(folder)) continue
+    const project = workspaceProjectRootOf(record)
+    if (project && !isMachinePath(project) && !isProjectlessChatsRoot(project)) projects.add(project)
+  }
+  return [...projects]
+}
+
 /** Every folder such a client may read in. */
 export function knownFolders(registry: Registry, dataDir: string): string[] {
   return [

@@ -132,7 +132,7 @@ test('a browse reads its projects, the scopes its grant carries now, and what of
     })
     assert.deepEqual(browse.workspaces[1]!.row, {})
     // The rig serves no chat records and no Stop watching.
-    assert.deepEqual(browse.chatRecord, { lifecycle: false, unwatchPullRequest: false })
+    assert.deepEqual(browse.chatRecord, { lifecycle: false, unwatchPullRequest: false, move: false })
   } finally {
     await machine.close()
   }

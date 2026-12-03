@@ -1,7 +1,7 @@
 import React from 'react'
 
 import { IconButton } from './Buttons'
-import { MenuItem } from './ContextMenu'
+import { DescribedMenuItem, MenuItem } from './ContextMenu'
 import { copy } from '../../../../shared/copy'
 
 // A menu with pages (design-system/components/sliding-menu, owner ruling
@@ -231,6 +231,8 @@ export function SlidingMenu({ root, page, initialPath }: SlidingMenuProps): Reac
   )
 
   React.useEffect(() => {
+    // A host without frames (a bare DOM under test) has nothing to animate.
+    if (typeof requestAnimationFrame !== 'function') return
     const frame = requestAnimationFrame(() => setAnimated(true))
     return () => cancelAnimationFrame(frame)
   }, [])
@@ -266,6 +268,9 @@ export function SlidingMenu({ root, page, initialPath }: SlidingMenuProps): Reac
     // React carries a key through portals: a popover opened from a page (a
     // select on a custom-time page) is not this menu's, and its Escape is its own.
     if (!(event.target instanceof Node) || !event.currentTarget.contains(event.target)) return
+    // A field on the page that spent the key already (a search's Escape
+    // clearing what was typed) leaves the page where it is.
+    if (event.defaultPrevented) return
     const deeper = stackRef.current.length > 1
     if (deeper && (event.key === 'Escape' || (event.key === 'ArrowLeft' && !isTextField(event.target)))) {
       // Before the popover's own Escape, which would close the whole menu.
@@ -275,7 +280,12 @@ export function SlidingMenu({ root, page, initialPath }: SlidingMenuProps): Reac
       return
     }
     if (!ROVE_KEYS.has(event.key)) return
-    if (isTextField(event.target) && (event.key === 'Home' || event.key === 'End')) return
+    if (isTextField(event.target) && (event.key === 'Home' || event.key === 'End')) {
+      // The caret's, in a page's search: not the host menu's walk to its first
+      // or last row, which would take focus out of the field.
+      event.stopPropagation()
+      return
+    }
     const pageElement = activePageRef.current
     if (!pageElement) return
     const rows = rowsOf(pageElement)
@@ -407,27 +417,32 @@ export type SlidingMenuRowProps = {
   hint?: React.ReactNode
   /** Why the row cannot be opened now is the caller's to say, in `hint`. */
   disabled?: boolean
+  /** What the row does, beside it on hover and focus, as `DescribedMenuItem`'s. */
+  tooltip?: React.ReactNode
 } & Omit<
   React.ButtonHTMLAttributes<HTMLButtonElement>,
   'onClick' | 'onContextMenu' | 'onKeyDown' | 'role' | 'type' | 'children'
 >
 
 /** A row with ›: choosing it leads to another choice, so it slides to that page. */
-export function SlidingMenuRow({ to, children, icon, hint, disabled, ...rest }: SlidingMenuRowProps) {
+export function SlidingMenuRow({ to, children, icon, hint, disabled, tooltip, ...rest }: SlidingMenuRowProps) {
   const menu = useSlidingMenu()
   const pageIndex = React.useContext(SlidingMenuPageIndex)
+  // A row that says what it does is the described row; the rest is the same.
+  const Row = tooltip === undefined ? MenuItem : DescribedMenuItem
   if (!menu.canOpen(to, pageIndex)) {
     // A page that is not there, or would be a fourth level: a row that promised
     // a page and did nothing would be worse than a row that says it is off.
     return (
-      <MenuItem {...rest} icon={icon} hint={hint} disabled onClick={() => undefined}>
+      <Row {...rest} tooltip={tooltip} icon={icon} hint={hint} disabled onClick={() => undefined}>
         {children}
-      </MenuItem>
+      </Row>
     )
   }
   return (
-    <MenuItem
+    <Row
       {...rest}
+      tooltip={tooltip}
       icon={icon}
       hint={hint}
       disabled={disabled}
@@ -459,6 +474,6 @@ export function SlidingMenuRow({ to, children, icon, hint, disabled, ...rest }: 
       }
     >
       {children}
-    </MenuItem>
+    </Row>
   )
 }
