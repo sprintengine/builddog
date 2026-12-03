@@ -733,7 +733,7 @@ test("a preset raised after the caller's limit was first checked is refused as t
   }
 })
 
-test("a preset raised while a send is prepared is refused where the turn is handed to the agent", async () => {
+test('a preset raised while a send is prepared is refused where the turn is handed to the agent', async () => {
   const f = await fixture({ preset: 'auto' })
   try {
     const started = await f.start()
