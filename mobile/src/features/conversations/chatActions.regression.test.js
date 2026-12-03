@@ -4,7 +4,7 @@ const path = require("node:path");
 const test = require("node:test");
 
 const buildRoot = path.resolve(__dirname, "../../../.mobile-test-build/mobile");
-const { phoneChatActions, phoneMenuActions, phoneActionMessages, forkAgentId, messageRowText } = require(
+const { phoneChatActions, phoneMenuActions, phoneActionMessages, forkAgentId, messageRowText, messageCarriesUploads } = require(
   path.join(buildRoot, "src/features/conversations/chatActionsLogic.js"),
 );
 
@@ -78,4 +78,15 @@ test("the pages list the person's messages, newest first, not the app's own", ()
 
 test("a fork is named as every client names one", () => {
   assert.equal(forkAgentId("claude-agent", "abc"), "conversation-claude-agent-abc");
+});
+
+test("a message with pictures or files is not rewound or forked from the phone, which would give back only its words", () => {
+  const [withPicture, withFile, plain] = phoneActionMessages([
+    { kind: "user", id: "p", seq: 1, text: "", storedAttachments: [{ id: "i", ref: "r", mediaType: "image/png", byteLength: 4 }] },
+    { kind: "user", id: "f", seq: 2, text: "see", files: [{ path: "/Users/dev/spec.pdf" }] },
+    { kind: "user", id: "t", seq: 3, text: "words" },
+  ]).reverse();
+  assert.equal(messageCarriesUploads(withPicture), true);
+  assert.equal(messageCarriesUploads(withFile), true);
+  assert.equal(messageCarriesUploads(plain), false);
 });

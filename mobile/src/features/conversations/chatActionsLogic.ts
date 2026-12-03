@@ -76,6 +76,17 @@ export function forkAgentId(providerId: string, suffix: string): string {
   return `conversation-${providerId}-${suffix}`;
 }
 
+/**
+ * Whether a message carries pictures or files. The phone gives a message back
+ * as its words only, so it neither rewinds nor forks one of these: a rewind
+ * would take the pictures out of the chat with nowhere to put them back. The
+ * desktop, which reads them back from the chat's store, does both.
+ */
+export function messageCarriesUploads(message: ChatActionMessage): boolean {
+  const { entry } = message;
+  return !!(entry.attachments?.length || entry.storedAttachments?.length || entry.files?.length);
+}
+
 /** A message's text for its row: its first line, the whole of it read out. */
 export function messageRowText(text: string): string {
   const trimmed = text.trim();

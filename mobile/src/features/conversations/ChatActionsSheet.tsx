@@ -5,7 +5,13 @@ import { formatTimestamp } from "../../components/formatTimestamp";
 import { useTheme, useThemedStyles } from "../../theme/ThemeProvider";
 import { space, typography, type Theme } from "../../theme/tokens";
 import { copy } from "../../../../src/shared/copy";
-import { messageRowText, phoneMenuActions, type ChatActionId, type ChatActionMessage } from "./chatActionsLogic";
+import {
+  messageCarriesUploads,
+  messageRowText,
+  phoneMenuActions,
+  type ChatActionId,
+  type ChatActionMessage,
+} from "./chatActionsLogic";
 import { ActionsGlyph, ChevronLeftGlyph, CompactGlyph, ForkChatGlyph, HandOffGlyph, RewindChatGlyph } from "./toolGlyphs";
 
 // The phone's "This chat" in the composer's "+" sheet, as the desktop's "+"
@@ -161,19 +167,25 @@ export function ChatActionsPageView({
   return (
     <View>
       {backRow}
-      {model.messages.map((message) => (
-        <SheetOption
-          disabled={model.running}
-          key={message.id}
-          label={messageRowText(message.text)}
-          onPress={() => {
-            onDone();
-            if (page === "fork") model.onFork(message);
-            else model.onRewind(message);
-          }}
-          sub={message.createdAt !== undefined ? formatTimestamp(new Date(message.createdAt).toISOString()) : undefined}
-        />
-      ))}
+      {model.messages.map((message) => {
+        // Listed, so the page is the chat's messages as they are, but off:
+        // the phone would give it back without its pictures and files.
+        const uploads = messageCarriesUploads(message);
+        const at = message.createdAt !== undefined ? formatTimestamp(new Date(message.createdAt).toISOString()) : undefined;
+        return (
+          <SheetOption
+            disabled={model.running || uploads}
+            key={message.id}
+            label={messageRowText(message.text)}
+            onPress={() => {
+              onDone();
+              if (page === "fork") model.onFork(message);
+              else model.onRewind(message);
+            }}
+            sub={uploads ? copy.phone.conversations.chatActions.withPicturesOnDesktop : at}
+          />
+        );
+      })}
     </View>
   );
 }

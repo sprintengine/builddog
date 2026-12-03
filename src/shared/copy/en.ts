@@ -2789,6 +2789,8 @@ export const en = {
         disconnectedBeforeAnswering:
           'The desktop disconnected before answering. Check the chat before trying again: it may have been done.',
         refused: 'The desktop did not do that.',
+        withPicturesOnDesktop: 'Has pictures or files: do this one on the desktop',
+
         rewindTitle: 'Rewind to before this message?',
         rewindBody:
           'This message and everything after it leave the conversation, and the message comes back to the box. Files stay as they are.',
