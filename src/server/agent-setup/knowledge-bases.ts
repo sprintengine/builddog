@@ -93,8 +93,6 @@ export type StudioKnowledgeBasesDeps = {
   now?: () => number
 }
 
-/** How long a pull is good for: chats started within it of each other read the same copy. */
-const PULL_FRESH_MS = 60_000
 /** How long the list of repositories is kept before `gh` is asked again. */
 const REPOSITORIES_FRESH_MS = 5 * 60_000
 
@@ -123,7 +121,6 @@ export function createStudioKnowledgeBases(deps: StudioKnowledgeBasesDeps): Stud
   const home = deps.home ?? (() => homedir())
   // One copy or pull per repository at a time; chats starting together share it.
   const syncing = new Map<string, Promise<{ ready: boolean; notice?: string }>>()
-  const pulledAt = new Map<string, number>()
   let listed: { at: number; repositories: KnowledgeBaseRepository[] } | null = null
 
   /** The project a folder belongs to: its workspace's, else the one whose knowledge base it falls under, else itself. */
@@ -144,13 +141,8 @@ export function createStudioKnowledgeBases(deps: StudioKnowledgeBasesDeps): Stud
 
   async function syncRepository(repository: string, path: string): Promise<{ ready: boolean; notice?: string }> {
     if (await isFolder(join(path, '.git'))) {
-      const last = pulledAt.get(path)
-      if (last !== undefined && now() - last < PULL_FRESH_MS) return { ready: true }
       const pulled = await deps.gitPull(path)
-      if (pulled.ok) {
-        pulledAt.set(path, now())
-        return { ready: true }
-      }
+      if (pulled.ok) return { ready: true }
       return { ready: true, notice: copy.server.knowledgeBases.pullFailed(repository, pulled.message) }
     }
     // Copied beside where it goes and moved in whole, so a copy cut short is
@@ -163,7 +155,6 @@ export function createStudioKnowledgeBases(deps: StudioKnowledgeBasesDeps): Stud
       if (!cloned.ok) return { ready: false, notice: copy.server.knowledgeBases.copyFailed(repository, cloned.message) }
       await files.remove(path)
       await files.rename(staging, path)
-      pulledAt.set(path, now())
       return { ready: true }
     } catch (error) {
       return {

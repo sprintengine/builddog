@@ -130,9 +130,12 @@ export function knowledgeBaseOf(projectRoot: string, value: ProjectKnowledgeValu
 function resolveRelative(base: string, relative: string): string {
   const joined = joinFilePath(base, relative)
   const separator = pathSeparatorFor(base)
-  const drive = /^[A-Za-z]:/u.exec(joined)?.[0] ?? ''
+  // A drive (`C:`), or a UNC share's server and share (`\\build-box\share`),
+  // which `..` never climbs out of.
+  const unc = /^(?:\\\\|\/\/)[^\\/]+[\\/][^\\/]+/u.exec(joined)?.[0]
+  const drive = unc ?? /^[A-Za-z]:/u.exec(joined)?.[0] ?? ''
   const rest = joined.slice(drive.length)
-  const leading = rest.startsWith('/') || rest.startsWith('\\') ? separator : ''
+  const leading = unc || rest.startsWith('/') || rest.startsWith('\\') ? separator : ''
   const parts: string[] = []
   for (const part of rest.split(/[\\/]+/u)) {
     if (!part || part === '.') continue

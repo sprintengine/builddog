@@ -20,6 +20,10 @@ describe('a knowledge base setting', () => {
       kind: 'folder',
       path: '/Users/dev/shared-notes',
     })
+    expect(knowledgeBaseOf('\\\\build-box\\share\\studio', '..\\..\\notes')).toEqual({
+      kind: 'folder',
+      path: '\\\\build-box\\share\\notes',
+    })
     expect(knowledgeBaseOf('C:\\work\\studio', 'docs\\kb')).toEqual({
       kind: 'folder',
       path: 'C:\\work\\studio\\docs\\kb',

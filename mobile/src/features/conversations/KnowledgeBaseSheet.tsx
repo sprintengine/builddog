@@ -40,8 +40,11 @@ export function usePhoneKnowledgeBase(api: WorkspacesApi | null, folder: string 
   const [refusal, setRefusal] = useState<string | null>(null);
   const [repositories, setRepositories] = useState<PhoneKnowledgeBase["repositories"]>({ list: null, note: null });
   const asking = useRef(0);
+  // Which place the hook is on: a write or a list answered after it moved is not this place's.
+  const place = useRef(0);
   useEffect(() => {
     asking.current += 1;
+    place.current += 1;
     setState(null);
     setRefusal(null);
     setRepositories({ list: null, note: null });
@@ -59,20 +62,24 @@ export function usePhoneKnowledgeBase(api: WorkspacesApi | null, folder: string 
   }, [api, folder]);
   const loadRepositories = useCallback(() => {
     if (!api) return;
-    void api.listKnowledgeRepositories().then((read) =>
+    const at = place.current;
+    void api.listKnowledgeRepositories().then((read) => {
+      if (at !== place.current) return;
       setRepositories(
         read.ok && read.data
           ? { list: read.data.repositories, note: read.data.note ?? null }
           : { list: [], note: read.message ?? words.desktopNeedsUpdate },
-      ),
-    );
+      );
+    });
   }, [api]);
   const set = useCallback(
     async (choice: KnowledgeBaseChoice | null) => {
       if (!api || !folder) return { ok: false as const, message: words.desktopNeedsUpdate };
+      const at = place.current;
       const written = await api.setKnowledgeBase(folder, choice);
       const view = written.data;
       if (!written.ok || !view) return { ok: false as const, message: written.message ?? words.desktopNeedsUpdate };
+      if (at !== place.current) return { ok: true as const };
       setState((current) => ({ ...view, choices: current?.choices ?? { folders: [], mcpServers: [] } }));
       load();
       return { ok: true as const };

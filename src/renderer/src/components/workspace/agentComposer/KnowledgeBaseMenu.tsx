@@ -101,6 +101,9 @@ export function useKnowledgeBase(
   const folder = where?.folder ?? null
   // The answer for the place asked about now; one for a place left behind is dropped.
   const asking = React.useRef(0)
+  // Which place the hook is on: a write or a list answered after it moved to
+  // another project or machine is not that place's.
+  const place = React.useRef(0)
 
   const load = React.useCallback(() => {
     if (route === null || folder === null) return
@@ -114,6 +117,7 @@ export function useKnowledgeBase(
 
   React.useEffect(() => {
     asking.current += 1
+    place.current += 1
     setLoaded({ state: 'idle' })
     setRepositories({ state: 'idle' })
     if (options.eager) load()
@@ -122,7 +126,9 @@ export function useKnowledgeBase(
   const loadRepositories = React.useCallback(() => {
     if (route === null) return
     setRepositories((current) => (current.state === 'ready' ? current : { state: 'loading' }))
-    void listKnowledgeRepositories({ route, name }).then((answer) =>
+    const at = place.current
+    void listKnowledgeRepositories({ route, name }).then((answer) => {
+      if (at !== place.current) return
       setRepositories(
         answer.ok
           ? {
@@ -131,18 +137,20 @@ export function useKnowledgeBase(
               ...(answer.value.note ? { note: answer.value.note } : {}),
             }
           : { state: 'refused', message: answer.message },
-      ),
-    )
+      )
+    })
   }, [route, name])
 
   const set = React.useCallback(
     async (choice: KnowledgeBaseChoice | null) => {
       if (route === null || folder === null) return
+      const at = place.current
       const answer = await setKnowledgeBase({ route, name }, folder, choice)
       if (!answer.ok) {
         showToast({ tone: 'error', title: words.couldNotSet, description: answer.message })
         return
       }
+      if (at !== place.current) return
       setLoaded((current) => ({
         state: 'ready',
         value: {

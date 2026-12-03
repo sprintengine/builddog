@@ -273,6 +273,45 @@ test('New chat’s chip shows only once one is set, and opens at the kinds with 
   expect(knowledge.set).toHaveBeenCalledWith(null)
 })
 
+test('a write answered after the menu moved to another machine is not shown there', async () => {
+  let finish!: (value: unknown) => void
+  studio.read.mockImplementation(async (target: { route: string }) => ({
+    ok: true,
+    value: { ...STATE, knowledgeBase: target.route === 'machine-b' ? null : STATE.knowledgeBase },
+  }))
+  studio.set.mockImplementation(() => new Promise((resolve) => (finish = resolve)))
+  let seen: KnowledgeBaseModel | null = null
+  function Probe({ route }: { route: string }) {
+    seen = useKnowledgeBase({ target: { route, name: route }, folder: '/Users/dev/studio' }, { eager: true })
+    return null
+  }
+  const host = document.createElement('div')
+  document.body.appendChild(host)
+  const root = createRoot(host)
+  unmounts.push(() => {
+    React.act(() => root.unmount())
+    host.remove()
+  })
+  await React.act(async () => root.render(<Probe route="machine-a" />))
+  let writing: Promise<void> | null = null
+  await React.act(async () => {
+    writing = seen!.set({ kind: 'mcp', serverId: 'docs-search' })
+  })
+  await React.act(async () => root.render(<Probe route="machine-b" />))
+  await React.act(async () => {
+    finish({
+      ok: true,
+      value: {
+        projectRoot: '/Users/dev/studio',
+        knowledgeBase: { kind: 'mcp', serverId: 'docs-search', name: 'docs-search' },
+      },
+    })
+    await writing
+  })
+  const loaded = seen!.loaded
+  assert.ok(loaded.state === 'ready' && loaded.value.knowledgeBase === null, 'machine B shows its own, not A’s write')
+})
+
 test('the model asks the machine the chat runs on, about its folder, and keeps what was set', async () => {
   const server = { kind: 'mcp' as const, serverId: 'docs-search', name: 'docs-search' }
   // Read as unset first; read again after the write, as the machine then has it.

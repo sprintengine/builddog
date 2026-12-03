@@ -197,6 +197,10 @@ describe('a chat starting', () => {
         projectKnowledgeRoots: { '/Users/dev/studio': { kind: 'repository', repository: 'acme/handbook', path } },
       },
     })
+    // Pulled before each chat, however close together they start.
+    await bases.forChat({ workspaceId: 'ws-studio', workspaceRoot: '/Users/dev/studio' })
+    await bases.forChat({ workspaceId: 'ws-studio', workspaceRoot: '/Users/dev/studio' })
+    expect(deps.gitPull).toHaveBeenCalledTimes(2)
     vi.mocked(deps.gitPull).mockResolvedValueOnce({ ok: false, message: 'fatal: could not read from remote' })
     const knowledge = await bases.forChat({ workspaceId: 'ws-studio', workspaceRoot: '/Users/dev/studio' })
     expect(deps.gitPull).toHaveBeenCalledWith(path)
