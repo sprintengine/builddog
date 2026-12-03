@@ -627,6 +627,34 @@ test('a queued message is held by its Studio whole: its picture and its file go 
   expect(discarded).toEqual(['up-3'])
 })
 
+test('where the chat says its Studio holds a queued message whole, its transport carries the pictures; where not, the view is told so', async () => {
+  const { createStudioConversationParts } = await import('./studioChat')
+  const { negotiateChatCapabilities } = await import('../../../../../../packages/client-runtime/src/public')
+  const { chatWelcome } = await import('../../../../../../tests/chat-welcome')
+  const asked: string[] = []
+  const client = {
+    request: async (method: string) => {
+      asked.push(method)
+      if (method === 'uploads.begin') return { uploadId: 'up-1', chunkBytes: 512 * 1024 }
+      if (method === 'uploads.append') return { received: 0 }
+      return {}
+    },
+  }
+  const key = { workspaceId: 'workspace', agentId: 'agent', workspaceRoot: '/Users/dev/app' }
+  const picture = { id: 'p1', mediaType: 'image/png', dataBase64: 'iVBORw0KGgo=', byteLength: 8 }
+  // The capability the view hands a message over on, and the transport it hands it to, agree.
+  expect(negotiateChatCapabilities({ via: 'studio', welcome: chatWelcome() }).hostQueueAttachments).toBe(true)
+  const parts = createStudioConversationParts(async () => client as never)
+  expect(await parts.queue!({ key, message: 'with a picture', attachments: [picture] })).toEqual({ ok: true })
+  expect(asked).toEqual(['uploads.begin', 'uploads.append', 'conversation.send'])
+  // A Studio that holds words only says so, and the view keeps such a message itself.
+  const wordsOnly = chatWelcome({ without: ['conversation-queued-attachments'] })
+  expect(negotiateChatCapabilities({ via: 'studio', welcome: wordsOnly })).toMatchObject({
+    hostQueue: true,
+    hostQueueAttachments: false,
+  })
+})
+
 test('a push stream that cannot be followed waits longer each time, and a minute at once for an older Studio, however it failed', async () => {
   vi.useFakeTimers()
   try {
