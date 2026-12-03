@@ -1,5 +1,6 @@
 import type { StudioClient } from "../../../packages/client-runtime/src/public";
 import {
+  STUDIO_CHAT_MOVE_ANSWER_MS,
   STUDIO_CHAT_MOVE_CAPABILITY,
   STUDIO_CHAT_REST_SEEN_CAPABILITY,
   type StudioChatSeen,
@@ -57,7 +58,7 @@ export interface MovedConversation {
 }
 
 /** A move ends the chat's sessions and carries its history: longer than a mark. */
-export const CONVERSATION_MOVE_TIMEOUT_MS = 30_000;
+export const CONVERSATION_MOVE_TIMEOUT_MS = STUDIO_CHAT_MOVE_ANSWER_MS;
 
 export interface MarkedUnreadConversation {
   workspaceId: string;

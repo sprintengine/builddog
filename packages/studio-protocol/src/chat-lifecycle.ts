@@ -134,6 +134,13 @@ export type StudioChatSearchAnswer = {
 /** A chat moved: the folder it is in now, and the project that folder is in. */
 export type StudioChatMoved = { folderPath: string; project: string }
 
+/**
+ * How long a client waits on a move: it ends the chat's sessions and carries
+ * its history to the new project's store, a copy where the two are on
+ * different volumes, far longer than a mark.
+ */
+export const STUDIO_CHAT_MOVE_ANSWER_MS = 30_000
+
 /** The longest folder path a move takes. */
 export const STUDIO_CHAT_MOVE_FOLDER_MAX_CHARS = 4_096
 

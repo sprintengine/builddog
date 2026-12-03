@@ -1,7 +1,12 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { visitEnvironmentChat } from '../../studio/environmentChatRecords'
 import { askChatChange, askChatRest } from '../../studio/pendingChatChanges'
-import { environmentStudioAvailable, pairedConnectionOf, WINDOW_STUDIO_ROUTE } from '../../studio/environmentStudio'
+import {
+  environmentRouteAvailable,
+  environmentStudioAvailable,
+  pairedConnectionOf,
+  WINDOW_STUDIO_ROUTE,
+} from '../../studio/environmentStudio'
 import { pairedScheduledAgentAction } from '../../studio/pairedSchedules'
 import { ChatGlyph, NewChatIcon, RemoteMachineGlyph, ScheduleGlyph, resolveEnabledWorkspaceType } from '../AppIcons'
 import CliIcon from '../CliIcon'
@@ -1636,7 +1641,9 @@ function WorkspaceSidebar({
   // puts the row back as it was, with the machine's own words.
   const changeRemoteChat = useCallback(
     (target: RemoteChatTarget, change: MeshConversationChange, marks?: RemoteChatPending, onTaken?: () => void) => {
-      if (!environmentStudioAvailable()) return
+      // By the chat's route: this computer's own Studio is reached from a web
+      // tab too, where other environments are not (Move to project asks it).
+      if (!environmentRouteAvailable(target.route)) return
       const refused = (message: string) => {
         showToast({ tone: 'error', title: remoteChangeRefusedTitle(change, target.title), description: message })
       }

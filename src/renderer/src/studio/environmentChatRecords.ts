@@ -3,6 +3,7 @@ import { isConversationHighlightColor } from '../../../../packages/conversation-
 import {
   STUDIO_APPROVAL_RULES_CAPABILITY,
   STUDIO_CHAT_LIFECYCLE_CAPABILITY,
+  STUDIO_CHAT_MOVE_ANSWER_MS,
   STUDIO_CHAT_MOVE_CAPABILITY,
   STUDIO_CHAT_REST_SEEN_CAPABILITY,
   STUDIO_CONVERSATIONS_CAPABILITY,
@@ -180,6 +181,7 @@ export async function changeEnvironmentChat(
       message: copy.studio.pairedChats.canTFromHereYet2(machineName, call.ask),
     }),
     (client) => call.send(client, { workspaceId, commandId: environmentCommandId() }),
+    change.kind === 'move' ? { timeoutMs: STUDIO_CHAT_MOVE_ANSWER_MS } : {},
   )
   return answer.ok ? { ok: true, workspaceId } : answer
 }

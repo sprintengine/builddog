@@ -19,7 +19,7 @@ import { canvasBoardStoreDir } from '../../main/canvas/canvas-board-store'
 import { workspaceStoreRoot } from '../../main/workspace-store'
 import { createStudioFiles } from '../rpc/studio-files'
 import { createStudioFileSystem, type StudioFileSystemShell } from '../files/studio-file-system'
-import { knownFolders, workspaceFolders } from '../files/known-folders'
+import { knownFolders, projectFolders, workspaceFolders } from '../files/known-folders'
 import { createStudioGit } from '../git/studio-git'
 import { createStudioWorktrees } from '../worktrees/studio-worktrees'
 import { createStudioWorkspaceSync } from '../workspaces/studio-workspace-sync'
@@ -310,7 +310,7 @@ export function createStudioRpc(
       // machine's own projects, as that tool keeps it.
       move: {
         move: (workspaceId, folder, actor) => core.conversationMove.move(workspaceId, folder, actor),
-        deviceMayName: async (folder) => (await confineToRoots(folder, workspaceFolders(core.workspaceRegistry))).ok,
+        deviceMayName: async (folder) => (await confineToRoots(folder, projectFolders(core.workspaceRegistry))).ok,
       },
     }),
     log: (message) => {

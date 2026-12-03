@@ -50,7 +50,7 @@ import { studioBridgeScriptPath } from '../platform/studio-paths'
 import type { ConversationSessionSummary } from '../../shared/conversation-runtime'
 import type { StudioWorkspace } from '../../../packages/studio-protocol/src/workspaces'
 import { readStudioEnvironmentId } from '../environment/environment-id'
-import { workspaceFolders } from '../files/known-folders'
+import { projectFolders, workspaceFolders } from '../files/known-folders'
 import { confineToRoots } from '../../main/studio-rpc/studio-file-confinement'
 import { chatEnvironments, environmentCommand, environmentPage } from './environment-chat-calls'
 import type { ConversationEnvironments } from '../../main/automation/conversation-tools'
@@ -175,8 +175,9 @@ export function createStudioGateway(core: StudioCore, options: StudioGatewayOpti
       moveChat: core.conversationMove.move,
       // A chat's agent compacting its own chat once its turn ends.
       compactOwnChat: core.selfCompact.request,
-      // A paired device moves a chat only into this machine's own projects.
-      deviceMayName: async (folder) => (await confineToRoots(folder, workspaceFolders(core.workspaceRegistry))).ok,
+      // A paired device moves a chat only into this machine's own projects,
+      // never into another chat's folder (its worktree, a projectless chat's).
+      deviceMayName: async (folder) => (await confineToRoots(folder, projectFolders(core.workspaceRegistry))).ok,
       ...(options.linkLaunchedAgent ? { linkLaunchedAgent: options.linkLaunchedAgent } : {}),
     }),
     // One chat's agent sending to, reading, waiting on and stopping another
