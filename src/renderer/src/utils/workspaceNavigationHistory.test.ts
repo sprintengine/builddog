@@ -1,11 +1,13 @@
 import assert from 'node:assert/strict'
 import {
   EMPTY_WORKSPACE_NAVIGATION_HISTORY,
-  NEW_CHAT_NAV_ENTRY,
   WORKSPACE_NAVIGATION_HISTORY_CAP,
+  newChatNavEntry,
   recordNavigationVisit,
+  sameNavLocation,
   stepNavigationHistory,
   type NavHistoryEntry,
+  type NavSidebar,
   type WorkspaceNavigationHistory,
 } from './workspaceNavigationHistory'
 import { test } from 'vitest'
@@ -21,8 +23,9 @@ test('workspaceNavigationHistory', async () => {
     }
   }
 
-  const ws = (id: string): NavHistoryEntry => ({ kind: 'workspace', id })
-  const surf = (id: string): NavHistoryEntry => ({ kind: 'surface', id })
+  const ws = (id: string, sidebar: NavSidebar = 'home'): NavHistoryEntry => ({ kind: 'workspace', id, sidebar })
+  const surf = (id: string, sidebar: NavSidebar = 'home'): NavHistoryEntry => ({ kind: 'surface', id, sidebar })
+  const NEW_CHAT = newChatNavEntry('home')
 
   function visits(...workspaceIds: string[]): WorkspaceNavigationHistory {
     let history = EMPTY_WORKSPACE_NAVIGATION_HISTORY
@@ -143,25 +146,58 @@ test('workspaceNavigationHistory', async () => {
     // Open New chat over workspace a, then Back: the cursor lands on a and the
     // New chat entry survives as the forward branch — so Forward returns to it.
     let history = visits('a')
-    history = recordNavigationVisit(history, NEW_CHAT_NAV_ENTRY)
-    assert.deepEqual(history.entries, [ws('a'), NEW_CHAT_NAV_ENTRY])
+    history = recordNavigationVisit(history, NEW_CHAT)
+    assert.deepEqual(history.entries, [ws('a'), NEW_CHAT])
     const back = stepNavigationHistory(history, -1, (entry) => entry.kind !== 'new-chat')
     assert.deepEqual(back?.entry, ws('a'))
     const forward = stepNavigationHistory(back!.history, 1, (entry) => entry.kind === 'new-chat')
-    assert.deepEqual(forward?.entry, NEW_CHAT_NAV_ENTRY)
+    assert.deepEqual(forward?.entry, NEW_CHAT)
     // Reopening is re-recording the entry at the cursor: no push, no duplicate.
-    assert.equal(recordNavigationVisit(forward!.history, NEW_CHAT_NAV_ENTRY), forward!.history)
+    assert.equal(recordNavigationVisit(forward!.history, NEW_CHAT), forward!.history)
   })
 
   run('reopening New chat from a sidebar click after parking it is a fresh visit', () => {
     // a → New chat → sidebar to b (parks the panel) → New chat again: the
     // second open is a new visit, so Back from it returns to b, not to a.
     let history = visits('a')
-    history = recordNavigationVisit(history, NEW_CHAT_NAV_ENTRY)
+    history = recordNavigationVisit(history, NEW_CHAT)
     history = recordNavigationVisit(history, ws('b'))
-    history = recordNavigationVisit(history, NEW_CHAT_NAV_ENTRY)
-    assert.deepEqual(history.entries, [ws('a'), NEW_CHAT_NAV_ENTRY, ws('b'), NEW_CHAT_NAV_ENTRY])
+    history = recordNavigationVisit(history, NEW_CHAT)
+    assert.deepEqual(history.entries, [ws('a'), NEW_CHAT, ws('b'), NEW_CHAT])
     assert.deepEqual(stepNavigationHistory(history, -1, (entry) => entry.kind !== 'new-chat')?.entry, ws('b'))
+  })
+
+  run('the sidebar is part of an entry: the same page beside another sidebar is another visit', () => {
+    // A chat beside the chats, then the same chat beside the Extensions drawer.
+    const history = recordNavigationVisit(visits('a'), ws('a', 'extensions'))
+    assert.deepEqual(history.entries, [ws('a'), ws('a', 'extensions')])
+    // Re-recording the page AND sidebar at the cursor is still a no-op.
+    assert.equal(recordNavigationVisit(history, ws('a', 'extensions')), history)
+  })
+
+  run('sameNavLocation compares the page, its view and the sidebar', () => {
+    assert.equal(sameNavLocation(ws('a'), ws('a')), true)
+    assert.equal(sameNavLocation(ws('a'), ws('a', 'extensions')), false)
+    assert.equal(sameNavLocation(null, ws('a')), false)
+    const view = (id: string): NavHistoryEntry => ({ kind: 'surface', id: 'door', view: id, sidebar: 'extensions' })
+    assert.equal(sameNavLocation(view('plugins'), view('plugins')), true)
+    assert.equal(sameNavLocation(view('plugins'), view('skills')), false)
+    assert.equal(sameNavLocation(newChatNavEntry('home'), NEW_CHAT), true)
+  })
+
+  run('Back after Extensions restores the drawer, and Back again the chats', () => {
+    // Chat a beside the chats → Extensions (its page beside the drawer) → chat
+    // b beside the chats. Each step hands back the sidebar with the page.
+    let history = visits('a')
+    history = recordNavigationVisit(history, surf('extensions-home', 'extensions'))
+    history = recordNavigationVisit(history, ws('b'))
+    const back = stepNavigationHistory(history, -1, () => true)
+    assert.deepEqual(back?.entry, surf('extensions-home', 'extensions'))
+    const backAgain = stepNavigationHistory(back!.history, -1, () => true)
+    assert.deepEqual(backAgain?.entry, ws('a'))
+    assert.equal(backAgain?.entry.sidebar, 'home')
+    const forward = stepNavigationHistory(backAgain!.history, 1, () => true)
+    assert.equal(forward?.entry.sidebar, 'extensions')
   })
 
   console.log('workspaceNavigationHistory.test.ts: ok')

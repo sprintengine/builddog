@@ -472,6 +472,13 @@ plugins from the marketplace). Doc: `resources/marketplace/README.md`.
 
 **Settings**: `src/renderer/src/components/settings/SettingsPanel.tsx`, one tab per file beside it.
 
+**Back and Forward** (a window's history: the mouse buttons, the title-bar arrows, the shortcuts): each entry holds
+the page and the sidebar beside it, so a step restores both. The stack in
+`src/renderer/src/utils/workspaceNavigationHistory.ts`; the window's location, recorder, step and restore in
+`src/renderer/src/components/workspace/windowNavigationHistory.ts`, wired in `WorkspaceManager.tsx`. Desktop only:
+the phone moves between screens with its own back. Tests: `src/renderer/src/utils/workspaceNavigationHistory.test.ts`,
+`src/renderer/src/components/workspace/windowNavigationHistory.test.tsx`.
+
 **Agent CLIs** (Settings ▸ Agents: detecting, installing and updating each CLI): detection and installs in
 `src/main/cli-runtime-install.ts`, the update chosen by where a CLI's file lives in `src/main/cli-update-plan.ts`,
 version checks in `src/main/cli-version-advisory.ts`, served by `src/main/cli-runtimes.ts`. The rows in

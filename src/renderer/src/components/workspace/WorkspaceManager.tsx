@@ -275,14 +275,7 @@ import {
   type WorkspaceActivity,
 } from './workspaceManagerHelpers'
 import { residentAgentWorkspaceIds } from '../../utils/workspaceResidency'
-import {
-  EMPTY_WORKSPACE_NAVIGATION_HISTORY,
-  recordNavigationVisit,
-  NEW_CHAT_NAV_ENTRY,
-  stepNavigationHistory,
-  type NavHistoryEntry,
-  type WorkspaceNavigationHistory,
-} from '../../utils/workspaceNavigationHistory'
+import { showNavLocation, useWindowNavigationHistory, windowNavLocation } from './windowNavigationHistory'
 import {
   conversationAgentRuntimePatch,
   conversationLaunchDraftPatch,
@@ -962,11 +955,6 @@ export default function WorkspaceManager() {
   const activeChatRoute = useWorkspaceStore((s) => chatViewOfWorkspace(s, windowActiveWorkspaceId)?.route ?? null)
   const activeChatId = useWorkspaceStore((s) => chatViewOfWorkspace(s, windowActiveWorkspaceId)?.chatId ?? null)
   const commandDispatcherRef = useRef(new RendererCommandDispatcher())
-  // Per-window visit history backing mouse back/forward workspace navigation.
-  // Transient shell state: a ref (not store state) because navigation must not
-  // re-render anything on its own, and per-renderer because each BrowserWindow
-  // tracks only its own activations.
-  const workspaceNavigationHistoryRef = useRef<WorkspaceNavigationHistory>(EMPTY_WORKSPACE_NAVIGATION_HISTORY)
   const disabledCommandIds = useMemo(() => {
     const disabled = new Set(
       Object.entries(keybindingSettings?.disabled ?? {})
@@ -1151,6 +1139,31 @@ export default function WorkspaceManager() {
       (target) => openExtensionsSurface(target),
     )
   }, [activeGlobalSurface, moduleEnablement, moduleRegistryGeneration, openExtensionsSurface])
+
+  // Per-window visit history backing mouse and title-bar Back/Forward
+  // (windowNavigationHistory.ts). Transient shell state kept in a ref, not the
+  // store, because navigation must not re-render anything on its own, and per
+  // renderer because each BrowserWindow tracks only its own activations. Each
+  // location holds the sidebar beside the page, so Back restores both.
+  const currentNavLocation = useMemo(
+    () =>
+      windowNavLocation({
+        surfaceId: activeGlobalSurfaceEntry ? activeGlobalSurface : null,
+        surfaceView: activeSurfaceView,
+        newChatOpen: newChatPanelOpen,
+        workspaceId: windowActiveWorkspaceId,
+        sidebar: sidebarSection,
+      }),
+    [
+      activeGlobalSurfaceEntry,
+      activeGlobalSurface,
+      activeSurfaceView,
+      newChatPanelOpen,
+      windowActiveWorkspaceId,
+      sidebarSection,
+    ],
+  )
+  const stepNavigation = useWindowNavigationHistory(currentNavLocation)
 
   // Resolve the active MODAL surface (doors→modals, 2026-09-01) to its
   // registered entry, gated on the owning module's live enablement. An id
@@ -4351,80 +4364,43 @@ export default function WorkspaceManager() {
       }
       if (commandId === 'workspace.history.back' || commandId === 'workspace.history.forward') {
         // History semantics (the location I was just in), not sidebar order —
-        // sidebar-order cycling stays on workspace.switch.next/previous. Entries
-        // pointing at closed workspaces, workspaces routed to another window, a
-        // door whose module was disabled, or the already-active location are
-        // skipped.
-        const step = stepNavigationHistory(
-          workspaceNavigationHistoryRef.current,
-          commandId === 'workspace.history.back' ? -1 : 1,
-          (entry) => {
-            if (entry.kind === 'surface') {
-              // Don't re-navigate to the door already showing; require its module
-              // to still be enabled and the surface registered (mirrors the mount).
-              if (activeGlobalSurface === entry.id) return false
-              // "Mirrors the mount" has to mean the mount's OWN resolution, not
-              // the registry alone: the Extensions home is core and resolves from
-              // the app (CORE_EXTENSIONS_HOME_SURFACE), so a registry-only
-              // predicate found nothing and Back/Forward stepped straight past
-              // the one door the rail's own glyph opens.
-              if (entry.id === EXTENSIONS_HOME_SURFACE_ID) return true
-              const surface = getRendererHost().getGlobalSurface(entry.id)
-              return surface !== undefined && selectModuleEnabled(moduleEnablement, surface.moduleId)
-            }
-            // The New chat door is a place:
-            // reachable while it is not the one showing AND something is parked
-            // there — after × or a launch there is nothing to return to, and an
-            // empty New chat is not a place worth a Back. It needs no workspace;
-            // it opens over the empty stage too.
-            if (entry.kind === 'new-chat') {
-              return !newChatPanelOpen && newChatDraftHasContent(readNewChatDraft(workspaceWindowId))
-            }
-            // A workspace entry is the current location only when nothing
-            // overlays it; otherwise Back from a door — or from New chat — to its
-            // own underlying workspace is valid.
-            if (!activeGlobalSurface && !newChatPanelOpen && entry.id === windowActiveWorkspaceId) return false
-            // Assignment, not rail membership: history holds places the operator
-            // actually visited, and a rail-hidden workspace (the automations
-            // host) is reached by explicit activation. Gating on the rail would
-            // let Back reach its terminals but never Forward.
-            return visibleWorkspaceIdSet.has(entry.id)
-          },
-        )
-        if (!step) return false
-        workspaceNavigationHistoryRef.current = step.history
-        if (step.entry.kind === 'new-chat') {
-          // Reopen on the parked draft (openNewChatPanel closes any door itself).
-          openNewChatPanel()
-          return true
-        }
-        // Stepping off New chat parks it — explicitly, because Back to the very
-        // workspace it sits over changes no workspace id and would otherwise
-        // leave the panel showing. Opening the door sets the surface without
-        // touching the underlying workspace; activating a workspace clears any
-        // open door as a side effect.
-        setNewChatPanelState(null)
-        if (step.entry.kind === 'surface') {
-          const entry = step.entry
-          const surface = getRendererHost().getGlobalSurface(entry.id)
-          const view = entry.view ? surface?.views?.find((candidate) => candidate.id === entry.view) : undefined
-          if (view) {
-            // The entry names a view, so the step latches THAT view — the same
-            // call the drawer row makes. Running `onOpen` here instead would
-            // discard the latch it just needs, which is exactly how Back out of
-            // Skills used to land on Plugins.
-            view.open()
-          } else {
-            // A plain open — "the room I was in", not "the row I clicked" — so it
-            // discards stale deep-link latches the way a rail glyph does. Without
-            // this a latch left by a dispatch that never mounted could reroute
-            // Back to a different view than the entry names.
-            surface?.onOpen?.()
+        // sidebar-order cycling stays on workspace.switch.next/previous. The
+        // location already showing is skipped by the step itself; so are
+        // entries pointing at closed workspaces, workspaces routed to another
+        // window, or a door whose module was disabled.
+        const entry = stepNavigation(commandId === 'workspace.history.back' ? -1 : 1, (candidate) => {
+          if (candidate.kind === 'surface') {
+            // The door's module must still be enabled and the surface
+            // registered — "mirrors the mount" meaning the mount's OWN
+            // resolution, not the registry alone: the Extensions home is core
+            // and resolves from the app (CORE_EXTENSIONS_HOME_SURFACE), so a
+            // registry-only predicate found nothing and Back/Forward stepped
+            // straight past the one door the rail's own glyph opens.
+            if (candidate.id === EXTENSIONS_HOME_SURFACE_ID) return true
+            const surface = getRendererHost().getGlobalSurface(candidate.id)
+            return surface !== undefined && selectModuleEnabled(moduleEnablement, surface.moduleId)
           }
-          openGlobalSurface(step.entry.id)
-        } else {
-          setActiveWorkspaceForWindow(workspaceWindowId, step.entry.id)
-        }
+          // The New chat door is a place:
+          // reachable while it is not the one showing AND something is parked
+          // there — after × or a launch there is nothing to return to, and an
+          // empty New chat is not a place worth a Back. It needs no workspace;
+          // it opens over the empty stage too.
+          if (candidate.kind === 'new-chat') {
+            return !newChatPanelOpen && newChatDraftHasContent(readNewChatDraft(workspaceWindowId))
+          }
+          // Assignment, not rail membership: history holds places the operator
+          // actually visited, and a rail-hidden workspace (the automations
+          // host) is reached by explicit activation. Gating on the rail would
+          // let Back reach its terminals but never Forward.
+          return visibleWorkspaceIdSet.has(candidate.id)
+        })
+        if (!entry) return false
+        // The page and the sidebar beside it, together.
+        showNavLocation(entry, {
+          windowId: workspaceWindowId,
+          openNewChat: () => openNewChatPanel(),
+          parkNewChat: () => setNewChatPanelState(null),
+        })
         return true
       }
       if (commandId === 'chat.nextWaiting') {
@@ -4658,11 +4634,11 @@ export default function WorkspaceManager() {
       setSidebarCollapsed,
       windowActiveWorkspaceId,
       activeGlobalSurface,
-      openGlobalSurface,
       openModalSurface,
       railWorkspaces,
       visibleWorkspaceIdSet,
       setActiveWorkspaceForWindow,
+      stepNavigation,
       workspaceWindowId,
       terminalSessions,
       moduleEnablement,
@@ -4756,35 +4732,6 @@ export default function WorkspaceManager() {
     moduleCommandContext,
     runPersonCommand,
   ])
-
-  // The window's current navigation location: a door surface takes precedence
-  // over the workspace it overlays (the door is what you're looking at), then
-  // the New chat door over its workspace for the same reason, so opening or
-  // leaving either is itself a visit. Resolves to null only before anything is
-  // active.
-  const currentNavLocation = useMemo<NavHistoryEntry | null>(() => {
-    if (activeGlobalSurfaceEntry && activeGlobalSurface) {
-      // The view is part of the location for a door that has views: the
-      // Extensions door's three catalogues are three places, and a history
-      // entry that named only the door could not step back into two of them.
-      return { kind: 'surface', id: activeGlobalSurface, ...(activeSurfaceView ? { view: activeSurfaceView } : {}) }
-    }
-    if (newChatPanelOpen) return NEW_CHAT_NAV_ENTRY
-    if (windowActiveWorkspaceId) return { kind: 'workspace', id: windowActiveWorkspaceId }
-    return null
-  }, [activeGlobalSurfaceEntry, activeGlobalSurface, activeSurfaceView, newChatPanelOpen, windowActiveWorkspaceId])
-
-  // Record every change of location, whatever caused it (sidebar click, palette,
-  // switch commands, opening a door, sync events). Back/forward navigation moves
-  // the history cursor onto the visited entry before activating, so
-  // recordNavigationVisit sees it already at the cursor and does not push.
-  useEffect(() => {
-    if (!currentNavLocation) return
-    workspaceNavigationHistoryRef.current = recordNavigationVisit(
-      workspaceNavigationHistoryRef.current,
-      currentNavLocation,
-    )
-  }, [currentNavLocation])
 
   useEffect(() => {
     const onMouseUp = (event: MouseEvent) => {

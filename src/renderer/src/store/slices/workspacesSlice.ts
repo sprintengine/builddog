@@ -40,7 +40,7 @@ import { instantiateTemplateAgentIds } from '../../../../shared/agent-ids'
 import { workspaceProjectRoot, workspaceProjectRootOf } from '../../utils/workspaceWorktree'
 import { isProjectlessChatsRoot } from '../../../../shared/projectless-chats'
 import { normalizeProjectRootKey } from '../../utils/projectKnowledge'
-import { normalizeRecentWorkspaceFolders } from './settingsSlice'
+import { normalizeRecentWorkspaceFolders, type SidebarSection, type SidebarTarget } from './settingsSlice'
 import { changeLocalChat, restLocalChat } from '../localChatRecord'
 import { showToast } from '../toastStore'
 import type { MeshConversationChange } from '../../../../shared/tailnet-mesh'
@@ -305,7 +305,9 @@ interface WorkspacesSliceActions {
     /** The target is a window being made now (Move to New Window): the registry may make it for an open. */
     options?: { newWindow?: true },
   ) => void
-  setActiveWorkspaceForWindow: (windowId: WorkspaceWindowId, workspaceId: WorkspaceId) => void
+  // `target.sidebarSection`: the sidebar to show beside the chat, written in
+  // the same state change (a history step restoring its entry).
+  setActiveWorkspaceForWindow: (windowId: WorkspaceWindowId, workspaceId: WorkspaceId, target?: SidebarTarget) => void
   applyWorkspaceActiveChangedEvent: (apply: WorkspaceActiveChangedApply) => void
   applyWorkspaceMovedEvent: (apply: WorkspaceMovedApply) => void
   applyWorkspaceClosedEvent: (apply: WorkspaceClosedApply) => void
@@ -478,6 +480,7 @@ export interface WorkspacesSliceDependencies {
 // store carries both fields; the carrier widens to reach them.
 type WorkspacesSliceCarrier = WorkspacesSliceState & {
   appSettings: AppSettings
+  sidebarSection: SidebarSection
   activeGlobalSurface: string | null
   activeModalSurface: string | null
   activeModalSurfaceWorkspaceId: string | null
@@ -995,7 +998,7 @@ export function createWorkspacesSlice(
       }
     },
 
-    setActiveWorkspaceForWindow: (windowId, workspaceId) => {
+    setActiveWorkspaceForWindow: (windowId, workspaceId, target) => {
       let changed: ChatViewKey | null = null
       let wake: WorkspaceLifecycleRequest | null = null
       const before = getState()
@@ -1006,6 +1009,7 @@ export function createWorkspacesSlice(
         noteWorkspaceOpening(before, workspaceId)
         set((state) => {
           clearRoutedSurfaces(state)
+          if (target?.sidebarSection) state.sidebarSection = target.sidebarSection
           wake = spendSnoozeOnOpening(state, workspaceId)
         })
         if (wake) void sendLifecycleIntent(wake, null)
@@ -1023,6 +1027,7 @@ export function createWorkspacesSlice(
         // Leaving a door-routed full-page surface for a workspace (epic 1704);
         // an open modal closes with it so the workspace lands unobscured.
         clearRoutedSurfaces(state)
+        if (target?.sidebarSection) state.sidebarSection = target.sidebarSection
         // The same opening as `setActiveWorkspace`'s: every door spends the
         // snooze and says the opening (`noteWorkspaceOpening`).
         wake = spendSnoozeOnOpening(state, workspaceId)

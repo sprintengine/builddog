@@ -973,6 +973,16 @@ export interface SettingsSliceState {
 
 export type SidebarSection = 'home' | 'extensions'
 
+/**
+ * The sidebar a navigation lands beside, when its caller knows it: a step
+ * back or forward through history names the sidebar the entry was visited
+ * with, and it is written in the same state change as the page, so the window
+ * never shows the restored page beside the sidebar it is leaving.
+ */
+export interface SidebarTarget {
+  readonly sidebarSection?: SidebarSection
+}
+
 // The shapes the chat rail can take. See `chatListView` above.
 export type ChatListView = 'projects' | 'status' | 'date' | 'all'
 
@@ -1011,7 +1021,8 @@ export interface SettingsSliceActions {
   // `openGlobalSurface` is the generic entry a module's door calls with its own
   // registered surface id; `closeGlobalSurface` returns the card region to the
   // active workspace. Activating a workspace clears it too (see workspacesSlice).
-  openGlobalSurface: (surfaceId: string) => void
+  // `target.sidebarSection` overrides the section the door would choose.
+  openGlobalSurface: (surfaceId: string, target?: SidebarTarget) => void
   closeGlobalSurface: () => void
   // Open/close the modal surface registered under `surfaceId` (doors→modals,
   // 2026-09-01). The generic entry for the surfaces that stayed modals —
@@ -1206,7 +1217,7 @@ export function createSettingsSlice(set: SettingsSliceSet): SettingsSlice {
   // Hoisted out of the object literal so the named conveniences below can CALL
   // it rather than restate it. `openRoadmapSurface` restated it and drifted:
   // it kept the unconditional section flip the drawer ruling removed from here.
-  const openGlobalSurface = (surfaceId: string) =>
+  const openGlobalSurface = (surfaceId: string, target?: SidebarTarget) =>
     set((state) => {
       // The Plugins and Skills catalogue opens as a modal over the card region
       // rather than as a door in it (owner ruling 2026-11-03). Routed here, the
@@ -1235,6 +1246,9 @@ export function createSettingsSlice(set: SettingsSliceSet): SettingsSlice {
       // lands back on the drawer it was opened from rather than on the
       // workspaces tree.
       if (isExtensionsDrawerSurface(surfaceId)) state.sidebarSection = 'extensions'
+      // A history step restores the sidebar its entry was visited with, in
+      // this same write, rather than whatever the door would pick.
+      if (target?.sidebarSection) state.sidebarSection = target.sidebarSection
     })
   return {
     appSettings: defaultAppSettings(),
