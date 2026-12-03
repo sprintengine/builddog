@@ -177,6 +177,12 @@ export interface ThemeColors {
   chartOther: string;
   /** `--sem-color-bg-well`: a faint wash a visual sets a panel or a table's band on, over whatever it sits on. */
   bgWell: string;
+  /**
+   * `--sem-color-pill-skills`: the Skills pink, the desktop's own values. A
+   * skill's mark (its glyph's ink, and its tile's wash mixed from it) and the
+   * Skills pill; never body text.
+   */
+  pillSkills: string;
 }
 
 // Dark — near black, every grey neutral (R = G = B), matched to the desktop's
@@ -268,6 +274,7 @@ const darkColors: ThemeColors = {
   chart8: "#0da4cf",
   chartOther: "#949494",
   bgWell: "rgba(252,252,252,0.06)",
+  pillSkills: "#ec7fb2",
 };
 
 // Light — the site's white page. Cards are white on white and lift on a faint
@@ -362,6 +369,7 @@ const lightColors: ThemeColors = {
   chart8: "#0581a3",
   chartOther: "#808088",
   bgWell: "rgba(32,36,40,0.05)",
+  pillSkills: "#c23b7e",
 };
 
 export type ThemeName = "light" | "dark";

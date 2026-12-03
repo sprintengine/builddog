@@ -21,6 +21,7 @@ import {
   LIFECYCLE_LABEL,
   SearchIcon,
   SettingsIcon,
+  SkillMark,
   StatusShape,
   type AgentCharacterId,
   type AgentGlyphState,
@@ -30,6 +31,7 @@ import {
   type LifecycleState,
 } from "../index";
 import { copy } from "../../../../../src/shared/copy";
+import { SKILL_WORD_GLYPHS } from "../../../../../packages/conversation-timeline/src/skillGlyphs";
 
 // Static review surface for the glyph pack, mirroring the desktop's
 // components/ui/__preview__/PrimitivePreview.tsx. This is a design surface, not
@@ -39,6 +41,15 @@ import { copy } from "../../../../../src/shared/copy";
 //
 // Mount it from a scratch entry point when reviewing the vocabulary. Consuming
 // screens import from ../index, never from here.
+
+// Each word glyph by its first word, then a few names no word matches.
+const SKILL_MARK_SAMPLES: string[] = [
+  ...SKILL_WORD_GLYPHS.map((glyph) => glyph.words[0] ?? glyph.id),
+  "grill-me",
+  "caveman",
+  "rubber-duck",
+  "humanizer",
+];
 
 const LIFECYCLE_STATES: LifecycleState[] = [
   "todo",
@@ -210,6 +221,20 @@ export function GlyphSheet() {
             <SearchIcon size={iconSize.md} />
             <Text style={styles.cellLabel}>{copy.phone.components.glyphs.preview.glyphSheet.search}</Text>
           </View>
+        </View>
+      </Section>
+
+      <Section
+        title={copy.phone.components.glyphs.preview.glyphSheet.skillMarks}
+        caption={copy.phone.components.glyphs.preview.glyphSheet.aWordInTheName}
+      >
+        <View style={styles.grid}>
+          {SKILL_MARK_SAMPLES.map((name) => (
+            <View key={name} style={styles.cell}>
+              <SkillMark name={name} size={iconSize.lg + 4} />
+              <Text style={styles.cellLabel}>{name}</Text>
+            </View>
+          ))}
         </View>
       </Section>
 

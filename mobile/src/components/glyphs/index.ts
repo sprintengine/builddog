@@ -108,3 +108,8 @@ export {
   StarIcon,
   type ChevronDirection,
 } from "./ChromeIcons";
+
+// A skill's mark: the glyph its name picks, on the Skills pink, by the
+// desktop's own code, so a skill looks the same on both screens.
+export { SkillMark } from "./SkillMark";
+export { skillMarkPaint, type SkillMarkPaint } from "./skillMarkLogic";
