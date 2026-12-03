@@ -1167,6 +1167,26 @@ test('a chat over there offers that machine\'s skills from the "+", where it tak
   }
 })
 
+test('a chat over there opens the same sliding "+" menu, and Escape closes it back onto the "+"', async () => {
+  const chat = await mountRemote({ access: 'operate', sendSkills: true })
+  try {
+    await optionsMenu(chat)
+    const surface = chat.document.querySelector<HTMLElement>('[role="menu"][aria-label="Options"]')
+    const page = surface?.querySelector<HTMLElement>('[data-sliding-menu-page="root"][data-active="true"]')
+    expect(page, "the rows are the sliding menu's first page").not.toBeNull()
+    expect(page!.contains(chat.document.activeElement), 'focus is on the page in view').toBe(true)
+    await chat.act(async () => {
+      chat.document.activeElement!.dispatchEvent(
+        new chat.document.defaultView!.KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }),
+      )
+    })
+    expect(chat.document.querySelector('[role="menu"][aria-label="Options"]')).toBeNull()
+    expect(chat.document.activeElement?.getAttribute('aria-label')).toBe('Options')
+  } finally {
+    await chat.unmount()
+  }
+})
+
 /** The chat's cache went cold long ago, with the whole conversation to re-read. */
 async function coldCache(chat: Awaited<ReturnType<typeof mountRemote>>) {
   await settleTurn(chat)

@@ -168,6 +168,8 @@ export type { TabItem } from './Tabs'
 export { TaskCard } from './TaskCard'
 export { Switch, SwitchGlyph } from './Switch'
 export { Pager } from './Pager'
+export { SlidingMenu, SlidingMenuRow, SLIDING_MENU_MAX_DEPTH, focusSlidingMenu, useSlidingMenu } from './SlidingMenu'
+export type { SlidingMenuPage, SlidingMenuProps, SlidingMenuRowProps } from './SlidingMenu'
 export { SegmentedControl } from './SegmentedControl'
 // The ONE Field. `ui/Modal` used to export a second component under this name —
 // a `text-micro` label with no `htmlFor` and no ARIA wiring at all — and both

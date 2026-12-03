@@ -35,6 +35,10 @@ Its draft, and how each conversation was left, are kept on this device by the ch
 `chatMemoryKeys.ts`; what was filed before addresses is moved by `chatMemory.ts`).
 Tests: `src/renderer/src/components/panels/agentChat/ComposerField.test.tsx`, `draftStore.test.ts`,
 `chatMemoryKeys.test.ts`.
+Its "+" menu, the same in New chat and in a chat: `src/renderer/src/components/workspace/agentComposer/ComposerPlusMenu.tsx`
+(its rows in `ComposerOptionsMenu.tsx`), on the kit's sliding menu (`src/renderer/src/components/ui/SlidingMenu.tsx`,
+`design-system/components/sliding-menu/`). Tests: `src/renderer/src/components/workspace/agentComposer/ComposerPlusMenu.test.tsx`,
+`src/renderer/src/components/ui/SlidingMenu.test.tsx`.
 
 **Pills above the composer** (a chat's live sub-agents, task list, pull request, running work and scheduled
 messages, one card each; the tray's minimise): `src/renderer/src/components/panels/agentChat/chatPills.tsx` on

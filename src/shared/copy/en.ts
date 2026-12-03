@@ -5200,6 +5200,10 @@ export const en = {
       searchSkills2: 'Search skills',
       manageSkills: 'Manage skills →',
     },
+    // src/renderer/src/components/ui/SlidingMenu.tsx
+    slidingMenu: {
+      back: 'Back',
+    },
     // src/renderer/src/components/ui/StatusDot.tsx
     statusDot: {
       working: 'Working',
