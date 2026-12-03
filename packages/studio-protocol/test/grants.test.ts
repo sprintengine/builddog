@@ -85,6 +85,7 @@ const OWNER_ONLY: ReadonlyArray<StudioMethod | StudioTopic> = [
   'environment.work',
   'hosts.changed',
   'hosts.list',
+  'knowledgeBase.repositories',
   'localServers.changed',
   'localServers.list',
   'localServers.remove',
