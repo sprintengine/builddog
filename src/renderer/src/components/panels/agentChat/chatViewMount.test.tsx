@@ -1435,7 +1435,7 @@ test('a message queued in words on a chat here is held by its Studio, so a reloa
   }
 })
 
-test('a message its Studio could not hold waits in the view, whole, and says why', async () => {
+test('a message its Studio could not hold waits in the view, whole, with no error drawn for it', async () => {
   const turn = runningTurnSend()
   const studio = heldStudio(() => ({ ok: false, message: 'Too many messages are waiting in this chat.' }))
   const chat = await mountChat({ sendTurn: turn.sendTurn, api: studio.api })
@@ -1451,7 +1451,9 @@ test('a message its Studio could not hold waits in the view, whole, and says why
     await chat.act(async () => chat.enter())
     await settleStudio(chat.act)
     expect(chat.host.querySelector('[aria-label="Queued message"]')?.textContent).toContain('Use the staging config')
-    expect(chat.host.textContent).toContain('could not hold the message')
+    // The Queued row is all it needs: nothing was lost, so nothing is said.
+    expect(chat.host.textContent).not.toContain('could not hold the message')
+    expect(chat.host.textContent).not.toContain('Too many messages are waiting')
   } finally {
     turn.release()
     await chat.unmount()
