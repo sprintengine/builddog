@@ -246,9 +246,9 @@ test('Rewind to… asks first, then rewinds the conversation to before the messa
   await view.settle()
   // The message's own Edit from here dialog: nothing moves until it is accepted.
   expect(view.calls.rewinds).toEqual([])
-  const confirm = Array.from(view.doc.querySelectorAll('button')).filter(
-    (button) => button.textContent === 'Edit from here',
-  )
+  // Worded as the rewind the person chose.
+  expect(view.doc.body.textContent).toContain('Rewind to before this message?')
+  const confirm = Array.from(view.doc.querySelectorAll('button')).filter((button) => button.textContent === 'Rewind')
   await view.click(confirm.at(-1))
   await view.settle()
   expect(view.calls.rewinds).toEqual([

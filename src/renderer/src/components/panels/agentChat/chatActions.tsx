@@ -122,7 +122,14 @@ function ThisChatRows({ model, close }: { model: ChatActionsModel; close: () => 
       {has('compact') ? (
         <MenuItem
           icon={GLYPH.compact(ROW_GLYPH)}
-          hint={model.contextPercent !== null ? words.contextUsed(model.contextPercent) : undefined}
+          // Said quietly after the name, in words, not in a shortcut's type.
+          trailing={
+            model.contextPercent !== null ? (
+              <span className="shrink-0 text-micro tabular-nums text-[color:var(--text-subtle)]">
+                {words.contextUsed(model.contextPercent)}
+              </span>
+            ) : undefined
+          }
           disabled={model.compactDisabled}
           data-chat-action="compact"
           onClick={() => {
@@ -207,6 +214,7 @@ function MessagePage({
         running: model.running,
         canRestoreFiles: model.canRestoreFiles(message.seq),
         onRestoreDraft: model.onRestoreDraft,
+        asRewind: true,
       })
       return
     }
@@ -247,7 +255,7 @@ function MessageRow({
       disabled={disabled}
       aria-label={at !== undefined ? `${formatMessageDateTime(at)}: ${text}` : text}
       icon={
-        <span className="w-14 shrink-0 truncate text-micro tabular-nums text-[color:var(--text-subtle)]">
+        <span className="min-w-10 shrink-0 whitespace-nowrap text-micro tabular-nums text-[color:var(--text-subtle)]">
           {at !== undefined ? formatMessageTime(at) : ''}
         </span>
       }

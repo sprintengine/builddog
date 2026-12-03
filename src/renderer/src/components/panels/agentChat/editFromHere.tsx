@@ -84,25 +84,23 @@ function EditFromHereButton({ entry, running, canRestoreFiles, onRestoreDraft, c
  * the dialog from where it is rendered, so it works the same for a chat on a
  * paired machine.
  */
+type EditFromHereOptions = {
+  running: boolean
+  canRestoreFiles: boolean
+  onRestoreDraft: (draft: EditFromHereDraft) => void
+  /** Reached from the "+" menu's Rewind to…: the dialog says rewind, the word the person chose. */
+  asRewind?: boolean
+}
+
 export function useEditFromHere(): {
   pending: boolean
-  run: (
-    entry: UserEntry,
-    options: { running: boolean; canRestoreFiles: boolean; onRestoreDraft: (draft: EditFromHereDraft) => void },
-  ) => Promise<void>
+  run: (entry: UserEntry, options: EditFromHereOptions) => Promise<void>
 } {
   const context = useConversationLinkContext()
   const transport = useConversationTransport()
   const dialog = useConfirmDialog()
   const [pending, setPending] = useState(false)
-  async function run(
-    entry: UserEntry,
-    {
-      running,
-      canRestoreFiles,
-      onRestoreDraft,
-    }: { running: boolean; canRestoreFiles: boolean; onRestoreDraft: (draft: EditFromHereDraft) => void },
-  ) {
+  async function run(entry: UserEntry, { running, canRestoreFiles, onRestoreDraft, asRewind }: EditFromHereOptions) {
     const turnSeq = entry.seq
     if (!context?.agentId || running || pending || turnSeq === undefined || !transport.rewind) return
     setPending(true)
@@ -123,9 +121,13 @@ export function useEditFromHere(): {
       }
       const choice = { restoreFiles: false }
       const accepted = await dialog.confirm({
-        title: copy.panels.agentChat.editFromHere.editFromHere,
+        title: asRewind
+          ? copy.panels.agentChat.chatActions.rewindDialogTitle
+          : copy.panels.agentChat.editFromHere.editFromHere,
         tone: 'danger',
-        confirmLabel: copy.panels.agentChat.editFromHere.editFromHere2,
+        confirmLabel: asRewind
+          ? copy.panels.agentChat.chatActions.rewindConfirm
+          : copy.panels.agentChat.editFromHere.editFromHere2,
         body: <EditFromHereBody files={files} onRestoreFilesChange={(value) => (choice.restoreFiles = value)} />,
       })
       if (!accepted) return

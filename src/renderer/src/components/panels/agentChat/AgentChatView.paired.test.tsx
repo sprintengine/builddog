@@ -1393,7 +1393,7 @@ test('the "+" of a chat over there has its This chat group, and each action runs
     )!
     await chat.act(async () => rewindTo.click())
     await settle(chat)
-    await chat.act(async () => dialogButton(chat, 'Edit from here')!.click())
+    await chat.act(async () => dialogButton(chat, 'Rewind')!.click())
     await settle(chat)
     expect(chat.far['conversation.rewind']).toHaveBeenCalledExactlyOnceWith({
       key: ref,

@@ -1060,6 +1060,8 @@ export const en = {
         actionsSub: 'for this chat, as its agent runs here',
         close: 'Close',
         noActions: 'Nothing to do to this chat from here.',
+        rewindDialogTitle: 'Rewind to before this message?',
+        rewindConfirm: 'Rewind',
       },
       // src/renderer/src/components/panels/agentChat/changedFilesCard.tsx
       changedFilesCard: {
