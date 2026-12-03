@@ -138,7 +138,11 @@ import { ConversationApprovalRuleStore } from './conversation-approval-rules'
 import { ConversationAttachmentStore } from './conversation-attachment-store'
 import { ConversationPlanStore } from './conversation-plan-store'
 import { ConversationOutbox } from './conversation-outbox'
-import { approvalRememberLabels, approvalRuleCandidate } from '../shared/conversation/approvalRules'
+import {
+  approvalRememberLabels,
+  approvalRuleCandidate,
+  type ConversationApprovalRule,
+} from '../shared/conversation/approvalRules'
 import {
   looksLikePermissionSettingRefusal,
   permissionFallbackNotice,
@@ -2038,6 +2042,12 @@ export class ConversationRuntime {
     const adapter = this.getAdapterForProviderId(session.providerId)
     if (!adapter) return { ok: false, message: 'Conversation provider is unavailable.' }
 
+    // Held to the caller's limit before anything of the answer is kept (a
+    // rule it saves), and again where the agent is handed it.
+    const early = input.limit ? beyondLimit(session, input.limit) : null
+    if (early) return early
+    const held: HeldToLimit | undefined = input.limit ? { limit: input.limit, refused: null } : undefined
+    let remembered: ConversationApprovalRule | null = null
     session.answeredApprovals.add(input.requestId)
     if (input.approved && (input.decision === 'conversation' || input.decision === 'always')) {
       const request = session.approvalRequests.get(input.requestId)
@@ -2046,35 +2056,43 @@ export class ConversationRuntime {
         return { ok: false, message: 'This request can only be allowed once.' }
       }
       try {
-        await this.approvalRules.remember(session.workspaceRoot, session.sessionId, request, input.decision)
+        remembered = await this.approvalRules.remember(
+          session.workspaceRoot,
+          session.sessionId,
+          request,
+          input.decision,
+        )
       } catch (error) {
         session.answeredApprovals.delete(input.requestId)
         return { ok: false, message: error instanceof Error ? error.message : 'Permission rule could not be saved.' }
       }
     }
 
-    // Checked again where the answer is handed to the agent: a preset raised
-    // while a rule was being saved is refused here.
-    const beyond = input.limit ? beyondLimit(session, input.limit) : null
-    if (beyond) {
-      session.answeredApprovals.delete(input.requestId)
-      return beyond
-    }
+    const turnId = session.activeTurnId
     let emitted: EmittedSummary
     try {
       emitted = await this.emitAll(
         session,
-        adapter.resolveApproval({
-          ...session,
-          turnId: session.activeTurnId,
-          requestId: input.requestId,
-          approved: input.decision === 'deny' ? false : input.approved,
-          answers: input.answers,
-        }),
+        this.handOff(session, held, () =>
+          adapter.resolveApproval({
+            ...session,
+            turnId,
+            requestId: input.requestId,
+            approved: input.decision === 'deny' ? false : input.approved,
+            answers: input.answers,
+          }),
+        ),
       )
     } catch (error) {
       session.answeredApprovals.delete(input.requestId)
       throw error
+    }
+    // Refused where the agent would have been handed it (a preset raised
+    // while a rule was saved): the request still waits, and the rule goes.
+    if (held?.refused) {
+      session.answeredApprovals.delete(input.requestId)
+      if (remembered) await this.approvalRules.forget(session.sessionId, remembered).catch(() => undefined)
+      return held.refused
     }
     // A stateful adapter that ended the turn in answering (the provider that
     // asked is gone): the session is settled here as a stop settles it.
@@ -3529,6 +3547,25 @@ export class ConversationRuntime {
       await tail.catch(() => undefined)
       if (session.permissionChangeTail === tail) return
     }
+  }
+
+  /**
+   * What `start` hands the agent, held to the caller's limit: checked as its
+   * events are first asked for, immediately before `start` runs, with nothing
+   * awaited in between. Refused, the agent is handed nothing, and `held`
+   * says why.
+   */
+  private async *handOff(
+    session: RuntimeSession,
+    held: HeldToLimit | undefined,
+    start: () => ConversationProviderEventStream,
+  ): AsyncIterable<ConversationEvent> {
+    const beyond = held ? beyondLimit(session, held.limit) : null
+    if (held && beyond) {
+      held.refused = beyond
+      return
+    }
+    yield* await start()
   }
 
   /** The receipt line a turn command commits with the message that opens `turnId`. */
