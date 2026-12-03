@@ -121,7 +121,8 @@ import { drawSuggestions, newSuggestionSeed } from './suggestionBank'
 import { WorktreeChip } from './WorktreeChip'
 import { ContainerChip } from './ContainerChip'
 import { useNewChatWorktreeReservation } from './useNewChatWorktreeReservation'
-import { ScheduleFailureRow, SchedulePausedRow, ScheduleTag } from './schedule/SchedulePicker'
+import { readPickedSchedule, ScheduleFailureRow, SchedulePausedRow, ScheduleTag } from './schedule/SchedulePicker'
+import type { ScheduleMenuModel } from './schedule/ScheduleMenu'
 import { useScheduledAgentsPause } from '../../../store/scheduledAgentsStore'
 import { setScheduledAgentPaused } from '../../../utils/scheduledAgentsPause'
 import { ComposerTray } from '../../panels/agentChat/composerTray'
@@ -158,7 +159,7 @@ import {
 import { ScheduleSlashPicker, type ScheduleSlashPickerHandle } from './schedule/ScheduleSlashPicker'
 import { CHAT_COMPOSER_PLACEHOLDER } from './composerPlaceholder'
 import { localTimeZone } from './schedule/scheduleEditor'
-import { defaultSendAt, sendTimeWords } from './schedule/sendTime'
+import { sendTimeWords } from './schedule/sendTime'
 import { rememberSchedule } from './schedule/recentSchedules'
 import { selectModuleEnabled } from '../../../modules'
 import {
@@ -2604,29 +2605,34 @@ export default function NewAgentPanel({
     ],
   )
   const scheduleShown = scheduleOffered || editing !== null
-  const scheduleDisabled = editing
-    ? 'A scheduled agent stays one'
-    : selection.kind !== 'conversation'
-      ? 'Only a conversation can run on a schedule'
+  const scheduleDisabled =
+    selection.kind !== 'conversation' && !editing
+      ? appCopy.workspace.agentComposer.newAgentPanel.onlyAConversationCanRunOnASchedule
       : null
-  const scheduleOption = React.useMemo(
-    () =>
-      scheduleShown
-        ? {
-            on: scheduled,
-            disabled: scheduleDisabled,
-            onToggle: () => {
-              if (scheduled) {
-                setMode('chat')
-                return
-              }
-              setOnce(defaultSendAt(Date.now()))
-              setMode('scheduled')
-            },
-          }
-        : undefined,
-    [scheduleDisabled, scheduleShown, scheduled],
-  )
+  // The "+" menu's Schedule row and its pages: a time or a repeat picked there
+  // makes the launch a scheduled agent on it, as the tag's own editor would.
+  // A scheduled agent being edited stays one, so its pages offer no way out.
+  const scheduleOption = React.useMemo<ScheduleMenuModel | undefined>(() => {
+    if (!scheduleShown) return undefined
+    const read = scheduled ? readPickedSchedule({ cron, once }, scheduleTimezone, Date.now()) : null
+    return {
+      target: 'chat',
+      disabled: scheduleDisabled,
+      current: read
+        ? { words: read.ok ? read.words : read.message, once, cron: once === null ? cron : null, limitReset: false }
+        : null,
+      timezone: scheduleTimezone,
+      onPick: (pick) => {
+        if (pick.kind === 'once') setOnce(pick.at)
+        else if (pick.kind === 'repeat') {
+          setCron(pick.cron)
+          setOnce(null)
+        } else return
+        setMode('scheduled')
+      },
+      ...(editing ? {} : { onClear: () => setMode('chat') }),
+    }
+  }, [cron, editing, once, scheduleDisabled, scheduleShown, scheduleTimezone, scheduled])
 
   // ── The context strip ─────────────────────────────────────────────────────
   // Where the launch runs: the machine, the project, the worktree and the

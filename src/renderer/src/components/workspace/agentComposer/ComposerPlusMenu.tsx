@@ -4,6 +4,7 @@ import { ComposerPlusGlyph, IconButton, Popover, SlidingMenu, focusSlidingMenu, 
 import { MENU_LIST_CLASS } from '../../ui/menuClasses'
 import { ComposerOptions, type ComposerOptionsProps, type StartAs } from './ComposerOptionsMenu'
 import { SkillsAndMcpsPicker, type SkillsAndMcpsPickerProps } from './SkillsAndMcpsPicker'
+import { schedulePage } from './schedule/ScheduleMenu'
 import { copy } from '../../../../../shared/copy'
 
 // The composer's "+" (owner ruling 2026-10-04): the round button at the start
@@ -23,9 +24,6 @@ import { copy } from '../../../../../shared/copy'
 // goes back a page before it closes the menu. Its rows are `ComposerOptions`,
 // the first page.
 
-/** The menu's pages, by id: none yet. */
-const noPage = (): null => null
-
 /** Only a conversation: the shape a running chat passes, where how it started is settled. */
 const CONVERSATION_ONLY: ReadonlySet<StartAs> = new Set<StartAs>(['conversation'])
 
@@ -39,7 +37,7 @@ export type ComposerPlusMenuProps = {
   startAs?: { kind: StartAs; offered: ReadonlySet<StartAs>; onStartAs: (kind: StartAs) => void }
   /** Attach files; absent where the composer takes none. */
   onAttach?: ComposerOptionsProps['onAttach']
-  /** The schedule row; absent where scheduling is not offered. */
+  /** The schedule row and its pages; absent where scheduling is not offered. */
   schedule?: ComposerOptionsProps['schedule']
   /**
    * The skills (and, where offered, MCP servers) picker the menu's row opens.
@@ -66,6 +64,10 @@ export const ComposerPlusMenu = React.memo(function ComposerPlusMenu({
   // picked unmounts with the menu, and focus would otherwise fall to the page.
   const triggerRef = React.useRef<HTMLButtonElement | null>(null)
   const skillsCount = skills ? skills.skills.length + (skills.includeMcps === false ? 0 : skills.mcpServers.length) : 0
+  const close = () => {
+    setOptionsOpen(false)
+    triggerRef.current?.focus()
+  }
   return (
     <Popover
       open={optionsOpen}
@@ -128,15 +130,10 @@ export const ComposerPlusMenu = React.memo(function ComposerPlusMenu({
             skillsCount={skillsCount}
             schedule={schedule}
             sideQuestion={sideQuestion}
-            close={() => {
-              setOptionsOpen(false)
-              triggerRef.current?.focus()
-            }}
+            close={close}
           />
         }
-        // No row of the first page slides yet; the pages arrive with the
-        // choices that lead to another choice (the knowledge base, a schedule).
-        page={noPage}
+        page={(id) => (schedule ? schedulePage(id, schedule, close) : null)}
       />
     </Popover>
   )

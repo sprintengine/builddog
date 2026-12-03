@@ -1559,9 +1559,9 @@
           "$extensions": {
             "com.sprintengine": {
               "role": "identity",
-              "use": "The scheduled pill above a chat's composer and its card: the glyph and count ink, and, mixed toward transparent, the pill's wash and hairline. Nothing else.",
+              "use": "The scheduled pill above a chat's composer and its card: the glyph and count ink, and, mixed toward transparent, the pill's wash and hairline. Also the clock on the schedule tag beside the composer's \"+\" (a message sent later, a New chat started later), so the tag and the pill read as one thing. Nothing else.",
               "doNotUse": "Status (that is status.*), the accent, selection, body text, or any surface outside a chat's pills and their cards. Never a category code on a row or section elsewhere, and never on a glyph that answers a lifecycle or status question.",
-              "components": ["chat-pill"],
+              "components": ["chat-pill", "attachment-chip"],
               "modes": {
                 "light": "#5c7a0e",
                 "dark": "#a7c957"

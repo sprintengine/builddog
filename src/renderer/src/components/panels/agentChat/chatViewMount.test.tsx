@@ -2814,7 +2814,14 @@ test('the "+" schedules the next message: Enter hands it to the chat\'s Studio f
     await chat.act(async () => plus!.click())
     const row = doc.querySelector<HTMLElement>('[role="menu"][aria-label="Options"] [data-composer-schedule="true"]')
     expect(row?.textContent?.trim()).toBe('Schedule')
+    // The row slides to its page of times; a quick time sets it and closes the menu.
     await chat.act(async () => row!.click())
+    const page = doc.querySelector<HTMLElement>(
+      '[role="menu"][aria-label="Options"] [role="group"][aria-label="Send this message later"]',
+    )
+    expect(page).not.toBeNull()
+    await chat.act(async () => page!.querySelector<HTMLElement>('[data-schedule-later="hour"]')!.click())
+    expect(doc.querySelector('[role="menu"][aria-label="Options"]')).toBeNull()
     expect(chat.host.querySelector('[data-send-time-tag="true"]')).not.toBeNull()
     expect(chat.host.querySelector('[data-composer-schedule-send="true"]')?.textContent?.trim()).toBe('Schedule')
 

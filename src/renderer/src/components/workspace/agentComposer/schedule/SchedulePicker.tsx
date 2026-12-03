@@ -137,7 +137,7 @@ export function ScheduleTag({
       <ScheduleEditor schedule={schedule} timezone={timezone} onChange={onChange} />
     </Popover>
   )
-  const glyph = <ScheduleGlyph className="icon-xs shrink-0 text-[color:var(--accent-primary)]" />
+  const glyph = <ScheduleGlyph className="icon-xs shrink-0 text-[color:var(--sem-color-pill-scheduled)]" />
   if (onRemove) {
     return (
       <AttachmentChip

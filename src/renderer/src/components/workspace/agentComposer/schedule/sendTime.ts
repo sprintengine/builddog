@@ -54,6 +54,48 @@ export function quickSendTimes(now: number): SendTimeChoice[] {
   ]
 }
 
+/** Which of the "+" menu's later times a row is. */
+export type LaterTimeId = 'half-hour' | 'hour' | 'evening' | 'tomorrow' | 'monday'
+
+export type LaterTime = SendTimeChoice & { id: LaterTimeId }
+
+/** `now`'s day moved by `days` (calendar days, so a clock change is not an hour off), at `hour`:00. */
+function dayAt(now: number, days: number, hour: number): number {
+  const date = new Date(now)
+  date.setDate(date.getDate() + days)
+  date.setHours(hour, 0, 0, 0)
+  return date.getTime()
+}
+
+/**
+ * The times the "+" menu's Schedule page offers, one press each (owner ruling
+ * 2026-12-03): in 30 minutes, in an hour, this evening, tomorrow morning and
+ * Monday morning. This evening is 6 PM, offered only while it is more than an
+ * hour away, as a chat's Snooze offers it; Monday morning is left out on a
+ * Sunday, when it is tomorrow morning.
+ */
+export function laterSendTimes(now: number): LaterTime[] {
+  const words = copy.workspace.agentComposer.schedule.sendTime
+  const times: LaterTime[] = [
+    { id: 'half-hour', label: words.in30Minutes, at: upToFiveMinutes(now + 30 * MINUTE_MS) },
+    { id: 'hour', label: words.in1Hour, at: upToFiveMinutes(now + HOUR_MS) },
+  ]
+  const evening = dayAt(now, 0, 18)
+  if (evening - now > HOUR_MS) times.push({ id: 'evening', label: words.thisEvening, at: evening })
+  times.push({ id: 'tomorrow', label: words.tomorrowMorning, at: dayAt(now, 1, 9) })
+  // Days to the next Monday: 1 on a Sunday, 7 on a Monday.
+  const toMonday = (8 - new Date(now).getDay()) % 7 || 7
+  if (toMonday > 1) times.push({ id: 'monday', label: words.mondayMorning, at: dayAt(now, toMonday, 9) })
+  return times
+}
+
+/** When a later time lands, beside its row: the time today, the weekday and time after. */
+export function laterTimeHint(at: number, now: number): string {
+  const time = formatTimeOfDay(new Date(at))
+  if (new Date(at).toDateString() === new Date(now).toDateString()) return time
+  return `${new Date(at).toLocaleDateString([], { weekday: 'short' })} ${time}`
+}
+
 /** The day, as a date field holds it: "2026-10-07". */
 export function dateFieldValue(at: number): string {
   const date = new Date(at)

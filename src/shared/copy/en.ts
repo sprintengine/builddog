@@ -3332,6 +3332,14 @@ export const en = {
       },
     },
     scheduled: {
+      // mobile/src/features/scheduled/schedulePage.ts
+      schedulePage: {
+        sendThisMessageLater: 'Send this message later',
+        startThisChatLater: 'Start this chat later',
+        custom: 'Custom…',
+        dontSchedule: "Don't schedule",
+        back: 'Back',
+      },
       // mobile/src/features/scheduled/schedulePick.ts
       schedulePick: {
         noSuchDateSoIt: "Invalid date — this schedule won't run",
@@ -3396,6 +3404,10 @@ export const en = {
         in3Hours: 'In 3 hours',
         in5Hours: 'In 5 hours',
         tomorrow9AM: 'Tomorrow 9 AM',
+        in30Minutes: 'In 30 minutes',
+        thisEvening: 'This evening',
+        tomorrowMorning: 'Tomorrow morning',
+        mondayMorning: 'Monday morning',
       },
     },
     session: {
@@ -5704,6 +5716,7 @@ export const en = {
       },
       // src/renderer/src/components/workspace/agentComposer/NewAgentPanel.tsx
       newAgentPanel: {
+        onlyAConversationCanRunOnASchedule: 'Only a conversation can run on a schedule',
         thatMachineIsOffline: 'That machine is offline.',
         couldNotReadThisAgent: 'Could not read this agent’s launch command.',
         chooseAProject: 'Choose a project',
@@ -5855,6 +5868,31 @@ export const en = {
           in3Hours: 'In 3 hours',
           in5Hours: 'In 5 hours',
           tomorrow9AM: 'Tomorrow 9 AM',
+          in30Minutes: 'In 30 minutes',
+          thisEvening: 'This evening',
+          tomorrowMorning: 'Tomorrow morning',
+          mondayMorning: 'Monday morning',
+        },
+        // src/renderer/src/components/workspace/agentComposer/schedule/ScheduleMenu.tsx
+        scheduleMenu: {
+          sendThisMessageLater: 'Send this message later',
+          startThisChatLater: 'Start this chat later',
+          whenMyLimitResets: 'When my limit resets',
+          whenTheLimitResets: 'When the limit resets',
+          recent: 'Recent',
+          custom: 'Custom…',
+          customTime: 'Custom time',
+          dontSchedule: "Don't schedule",
+          day: 'Day',
+          time: 'Time',
+          repeat: 'Repeat',
+          once: 'Once',
+          daily: 'Daily',
+          weekdays: 'Weekdays',
+          weekly: 'Weekly',
+          schedule: 'Schedule',
+          whenItRuns: 'When it runs',
+          next: (value: unknown) => `Next ${value}`,
         },
         // src/renderer/src/components/workspace/agentComposer/schedule/SendTimeEditor.tsx
         sendTimeEditor: {

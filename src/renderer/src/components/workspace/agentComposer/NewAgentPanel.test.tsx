@@ -3871,6 +3871,28 @@ test('NewAgentPanel', async () => {
       const menu = await openOptions(view)
       return menu?.querySelector<HTMLElement>('[data-composer-schedule="true"]') ?? null
     }
+    const clickIn = async (target: Element | null | undefined) => {
+      assert.ok(target, 'the control is there')
+      await act(async () => {
+        target.dispatchEvent(new dom.window.MouseEvent('click', { bubbles: true }))
+      })
+    }
+    // Schedule from the "+": the row slides to its page, Custom… to the day
+    // and time (the next whole hour, once), and Schedule sets it.
+    const scheduleOnce = async (view: Harness) => {
+      const row = await scheduleRow(view)
+      await clickIn(row)
+      const menu = dom.window.document.querySelector('[aria-label="Options"][role="menu"]')
+      await clickIn(menu?.querySelector('[data-schedule-custom="true"]'))
+      await clickIn(menu?.querySelector('[data-schedule-commit="true"]'))
+    }
+    // Don't schedule, from the same page.
+    const stopScheduling = async (view: Harness) => {
+      await clickIn(await scheduleRow(view))
+      await clickIn(
+        dom.window.document.querySelector('[aria-label="Options"][role="menu"] [data-schedule-clear="true"]'),
+      )
+    }
     const sendButton = (view: Harness): HTMLElement | undefined =>
       [...view.container.querySelectorAll<HTMLElement>('[data-new-chat-composer] button')].pop()
 
@@ -3890,10 +3912,7 @@ test('NewAgentPanel', async () => {
         try {
           const door = await scheduleDoor({ folderPath: '\\\\wsl.localhost\\Ubuntu\\home\\dev\\repo' })
           await settle()
-          const toggle = await scheduleRow(door.view)
-          await act(async () => {
-            toggle!.dispatchEvent(new dom.window.MouseEvent('click', { bubbles: true }))
-          })
+          await scheduleOnce(door.view)
           const field = await door.type('Triage the new issues.')
           await door.enter(field)
           assert.equal(door.drafts.length, 0, 'no scheduled agent is made')
@@ -3912,11 +3931,14 @@ test('NewAgentPanel', async () => {
       assert.equal(door.view.container.querySelector('[role="radiogroup"]'), null, 'no Chat | Scheduled switch')
       const toggle = await scheduleRow(door.view)
       assert.ok(toggle, 'the "+" offers Schedule')
-      assert.equal(toggle?.getAttribute('aria-checked'), 'false')
+      assert.equal(toggle?.getAttribute('aria-haspopup'), 'menu', 'a row that slides to its page of times')
       assert.equal(toggle?.textContent?.trim(), 'Schedule', 'the row is its word, with no line under it')
       await act(async () => {
-        toggle!.dispatchEvent(new dom.window.MouseEvent('click', { bubbles: true }))
+        dom.window.document.dispatchEvent(
+          new dom.window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }),
+        )
       })
+      await scheduleOnce(door.view)
       assert.ok(
         door.view.container.querySelector('[data-schedule-tag="true"]')?.textContent?.startsWith('Once, '),
         'a new one is the prompt sent once, later, said on a tag beside the "+"',
@@ -3961,10 +3983,7 @@ test('NewAgentPanel', async () => {
         try {
           const door = await scheduleDoor({ folderPath: 'ssh://m1/home/dev/proj', onLaunchRemote: async () => {} })
           await settle()
-          const toggle = await scheduleRow(door.view)
-          await act(async () => {
-            toggle!.dispatchEvent(new dom.window.MouseEvent('click', { bubbles: true }))
-          })
+          await scheduleOnce(door.view)
           await settle()
           assert.ok(door.view.container.querySelector('[data-schedule-tag="true"]'), 'scheduled')
           // The project's machine is picked, as one picked by hand would be,
@@ -4106,10 +4125,7 @@ test('NewAgentPanel', async () => {
       // Picking Terminal while scheduled stops scheduling, rather than lying
       // about what each run would start.
       await pickKind(door.view, 'conversation')
-      const again = await scheduleRow(door.view)
-      await act(async () => {
-        again!.dispatchEvent(new dom.window.MouseEvent('click', { bubbles: true }))
-      })
+      await scheduleOnce(door.view)
       assert.ok(door.view.container.querySelector('[data-schedule-tag="true"]'), 'scheduled')
       await pickKind(door.view, 'terminal')
       assert.equal(door.view.container.querySelector('[data-schedule-tag="true"]'), null, 'a terminal unschedules')
@@ -4126,7 +4142,10 @@ test('NewAgentPanel', async () => {
       assert.equal(composerText(field), 'Sweep for dead code.', 'the /schedule words leave the prompt')
       assert.equal(door.drafts.length, 0, 'picking a schedule schedules nothing yet')
       const toggle = await scheduleRow(door.view)
-      assert.equal(toggle?.getAttribute('aria-checked'), 'true', 'the door is on Schedule')
+      assert.ok(
+        toggle?.textContent?.includes('Every Sunday at 9:00 PM'),
+        'the door is on Schedule, and its row says so',
+      )
       assert.ok(door.view.text().includes('Every Sunday at 9:00 PM'), 'on that schedule')
       door.view.unmount()
     })
@@ -4150,10 +4169,7 @@ test('NewAgentPanel', async () => {
         assert.equal(sendButton(reopened.view)?.textContent?.trim(), 'Schedule', 'and so is the Schedule button')
         assert.ok(reopened.view.text().includes('Every Sunday at 9:00 PM'), 'on the schedule it was left with')
         // Turned back into a chat, the draft is a chat's again.
-        const toggle = await scheduleRow(reopened.view)
-        await act(async () => {
-          toggle!.dispatchEvent(new dom.window.MouseEvent('click', { bubbles: true }))
-        })
+        await stopScheduling(reopened.view)
         assert.equal(readNewChatDraft('win-sched')?.schedule, null, 'unscheduled, the draft is a chat')
         reopened.view.unmount()
       } finally {
