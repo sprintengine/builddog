@@ -1,6 +1,7 @@
 import {
   CONVERSATION_SEND_MODES,
   explainRejectedConversationMessage,
+  isConversationWirePermissionPreset,
   parseConversationClientMessage,
   parseConversationCreateRequest,
   type ConversationCheckpointDiff,
@@ -256,8 +257,17 @@ type Addressed<T> = { key: StudioConversationKey; commandId: string } & T
  * kind of request for the rest of the conversation.
  */
 type CommandParams<K extends ConversationCommand['kind']> = Addressed<
-  Omit<Extract<ConversationCommand, { kind: K }>, 'kind'>
+  Omit<Extract<ConversationCommand, { kind: K }>, 'kind'> & StudioCallerLimit
 >
+
+/**
+ * The loosest preset the caller may drive a chat at (`caller-limit`), beside
+ * a command's or a create's own members: the Studio holds the call to the
+ * narrower of this and the connection's ceiling, and checks it again as the
+ * command runs. Absent, the connection's ceiling alone. Only for a Studio that
+ * says `caller-limit`; one before it would ignore it.
+ */
+export type StudioCallerLimit = { limit?: ConversationWirePermissionPreset }
 
 /**
  * What the runtime and the launch may refuse a command or a create with, in
@@ -504,8 +514,22 @@ export const STUDIO_COMMAND_METHODS = {
 
 export type StudioCommandMethod = keyof typeof STUDIO_COMMAND_METHODS
 
+/**
+ * Whether a method's `limit` is its caller's permission limit
+ * (`caller-limit`): the command methods' and `conversation.create`'s. Other
+ * methods' `limit` is a count (a search's, a list's), which is no limit on
+ * anyone.
+ */
+export function studioTakesCallerLimit(method: string): boolean {
+  return method === 'conversation.create' || Object.hasOwn(STUDIO_COMMAND_METHODS, method)
+}
+
 /** A command's params as the conversation command they carry, with its conversation and id. */
-export type StudioParsedCommand = { key: StudioConversationKey; commandId: string; command: ConversationCommand }
+export type StudioParsedCommand = {
+  key: StudioConversationKey
+  commandId: string
+  command: ConversationCommand
+} & StudioCallerLimit
 
 function id(value: unknown): value is string {
   return typeof value === 'string' && value.length > 0 && value.length <= 200
@@ -518,6 +542,7 @@ const refuse = (code: StudioParamsRefusalCode, message: string): StudioParamsRef
 
 const KEY_REQUIRED = '"key" names the conversation: { workspaceId, agentId, workspaceRoot? }.'
 const COMMAND_ID = '"commandId" must be a string of 1 to 200 characters.'
+const LIMIT = '"limit", when given, is a permission preset: "none", "manual", "auto" or "bypass".'
 
 /**
  * A command method's params as the conversation command they carry, read by
@@ -532,7 +557,8 @@ export function parseStudioCommand(
   const key = parseStudioConversationKey(params.key)
   if (!key) return refuse('invalid_params', KEY_REQUIRED)
   if (!id(params.commandId)) return refuse('invalid_params', COMMAND_ID)
-  const { key: _key, commandId, ...members } = params
+  const { key: _key, commandId, limit, ...members } = params
+  if (limit !== undefined && !isConversationWirePermissionPreset(limit)) return refuse('invalid_params', LIMIT)
   const frame = { type: 'command', commandId, command: { ...members, kind: STUDIO_COMMAND_METHODS[method] } }
   const parsed = parseConversationClientMessage(frame)
   if (!parsed || parsed.type !== 'command') {
@@ -544,7 +570,7 @@ export function parseStudioCommand(
         : rejection.message,
     )
   }
-  return { key, commandId: parsed.commandId, command: parsed.command }
+  return { key, commandId: parsed.commandId, command: parsed.command, ...(limit === undefined ? {} : { limit }) }
 }
 
 /**
@@ -563,7 +589,12 @@ function commandParams<K extends ConversationCommand['kind']>(
     if (parsed.command.kind !== kind)
       return refuse('invalid_params', `The params of ${method} are not in the documented shape.`)
     const { kind: _kind, ...members } = parsed.command as Extract<ConversationCommand, { kind: K }>
-    return studioParams({ key: parsed.key, commandId: parsed.commandId, ...members } as CommandParams<K>)
+    return studioParams({
+      key: parsed.key,
+      commandId: parsed.commandId,
+      ...members,
+      ...(parsed.limit === undefined ? {} : { limit: parsed.limit }),
+    } as CommandParams<K>)
   }
 }
 
@@ -649,7 +680,7 @@ export type StudioConversationCreate = StudioNewChatOptions &
       })
   )
 
-export type StudioConversationCreateParams = StudioConversationCreate & { commandId: string }
+export type StudioConversationCreateParams = StudioConversationCreate & { commandId: string } & StudioCallerLimit
 
 const EFFORT_ID = /^[a-z][a-z0-9_-]{0,31}$/iu
 
@@ -751,9 +782,11 @@ const STUDIO_CONVERSATION_METHODS: StudioMethodTable<StudioConversationMethodMap
     capability: STUDIO_CONVERSATION_CREATE_CAPABILITY,
     params: (value) => {
       if (!id(value.commandId)) return refuse('invalid_params', COMMAND_ID)
-      const parsed = parseStudioConversationCreate(value)
+      const { limit, ...asked } = value
+      if (limit !== undefined && !isConversationWirePermissionPreset(limit)) return refuse('invalid_params', LIMIT)
+      const parsed = parseStudioConversationCreate(asked)
       return parsed.ok
-        ? studioParams({ ...parsed.create, commandId: value.commandId })
+        ? studioParams({ ...parsed.create, commandId: value.commandId, ...(limit === undefined ? {} : { limit }) })
         : refuse('invalid_params', parsed.message)
     },
   },

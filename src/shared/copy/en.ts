@@ -4861,6 +4861,24 @@ export const en = {
       noTerminalsHere: 'No terminals here.',
     },
   },
+  // What the server and its agents' tools tell a caller held to a permission limit.
+  server: {
+    // src/main/conversation-runtime.ts and src/server/core/conversation-host.ts
+    callerLimit: {
+      chatRunsLooserThanLimit: (running: string, limit: string) =>
+        `This conversation runs on "${running}", looser than the "${limit}" this command may drive it at. Lower its preset first.`,
+    },
+    // src/server/rpc/studio-rpc-router.ts
+    studioRpcRouter: {
+      chatRunsLooserThanApp: (ceiling: string) =>
+        `This conversation runs looser than the "${ceiling}" this app is allowed. Lower its preset first, or pair the app again with a looser ceiling.`,
+    },
+    // src/main/automation/conversation-chat-tools.ts
+    conversationChatTools: {
+      agentMayNotDriveLooserChat: (ceiling: string, detail: string) =>
+        `This agent runs on the "${ceiling}" permission preset, and an agent may only message chats that run at its level or stricter. ${detail}`.trim(),
+    },
+  },
   studioServer: {
     // src/renderer/src/components/studioServer/DataFolderSetAsideBanner.tsx
     dataFolderSetAsideBanner: {

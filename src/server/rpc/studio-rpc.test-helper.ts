@@ -25,6 +25,8 @@ import {
 } from '../../../packages/studio-protocol/src/public'
 import type { ConversationEvent, ConversationKey, ConversationSessionFrame } from '../../shared/conversation-runtime'
 import { redactConversationValue } from '../../main/conversation-tool-details'
+import { drivesChat } from '../core/conversation-host'
+import { isLooserCliPermissionPreset } from '../../shared/cli-permission-preset'
 import { createStudioRpcServer, type StudioRpcServer } from './studio-rpc-server'
 import type { ClientToolRegistry } from '../tools/client-tool-registry'
 import type { StudioPullRequests } from '../pull-requests/pull-request-domain'
@@ -78,6 +80,8 @@ export type FakeBackend = StudioConversationBackend & {
   commands: Array<{ clientId: string; commandId: string; command: ConversationCommand }>
   /** The fingerprint each command carried, in order. */
   fingerprints: Array<string | undefined>
+  /** The limit each command carried, in order: the tighter of the client's ceiling and the call's own. */
+  limits: Array<ConversationWirePermissionPreset | undefined>
   creates: Array<{ request: StudioConversationCreate; launchCommandId: string }>
   /** Every stop carried out, by its namespaced command id. */
   stops: string[]
@@ -94,6 +98,7 @@ export function createFakeBackend(agentIds: string[] = ['agent-1']): FakeBackend
   const backend: FakeBackend = {
     commands: [],
     fingerprints: [],
+    limits: [],
     creates: [],
     stops: [],
     presets: new Map(),
@@ -181,10 +186,16 @@ export function createFakeBackend(agentIds: string[] = ['agent-1']): FakeBackend
     async turnDiff() {
       return { ok: false, message: 'No checkpoint.' }
     },
-    async command(key, clientId, commandId, command, fingerprint) {
+    async command(key, clientId, commandId, command, fingerprint, limit) {
       const prior = receipts.get(commandId)
       if (prior) return prior
       backend.fingerprints.push(fingerprint)
+      backend.limits.push(limit)
+      // As the conversation host holds it: a command that drives a chat
+      // running looser than the call's limit is refused.
+      const running = backend.presets.get(key.agentId) ?? 'auto'
+      if (limit && drivesChat(command) && isLooserCliPermissionPreset(running, limit))
+        return { ok: false, code: 'ceiling_exceeded', message: `This conversation runs on "${running}".` }
       // A refusal in the runtime's own words, which can name internals.
       if (command.kind === 'send' && command.message === 'explode')
         return { ok: false, message: 'ENOENT: no such file, open /Users/dev/app/.sprintengine/secret.json' }
@@ -204,7 +215,6 @@ export function createFakeBackend(agentIds: string[] = ['agent-1']): FakeBackend
       receipts.set(commandId, { ok: true })
       return { ok: true }
     },
-    permissionOf: (key) => backend.presets.get(key.agentId) ?? 'auto',
     findCreated: (launchCommandId) => created.get(launchCommandId) ?? null,
     async create(request, launchCommandId) {
       backend.creates.push({ request, launchCommandId })

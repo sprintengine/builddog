@@ -11,6 +11,7 @@ import {
   type StudioCommandAnswer,
   type StudioCommonErrorCode,
   type StudioConversationKey,
+  type ConversationWirePermissionPreset,
   type StudioCreatedConversation,
   type StudioErrorBody,
   type StudioErrorCode,
@@ -42,7 +43,8 @@ import type { DistributionMachine } from '../wsl/distribution-machine'
 import { createHash, randomBytes } from 'node:crypto'
 import { posix, win32 } from 'node:path'
 
-import { isLooserCliPermissionPreset } from '../../shared/cli-permission-preset'
+import { isLooserCliPermissionPreset, isMostPermissiveCliPermissionPreset } from '../../shared/cli-permission-preset'
+import { copy } from '../../shared/copy'
 import { sanitizeEntryMessage } from '../../shared/modules/entry-messages'
 import { ceilingAllowsUnaskedTools, clampPresetToCeiling } from '../../shared/permission-ceiling'
 import type { ConversationEvent, ConversationImageAttachment, ConversationKey } from '../../shared/conversation-runtime'
@@ -133,15 +135,21 @@ import type {
 //   method's contract, so a method without a handler, or a handler answering
 //   another shape or an undeclared refusal, does not compile.
 // - Ceiling. A paired app's chats run no looser than its ceiling, exactly as a
-//   module's do (permission-ceiling.ts): a preset it asks for is lowered to the
-//   ceiling, none asked for is pinned to it, and naming tools a chat may use
-//   unasked needs the loosest ceiling. An app does not drive a chat that
-//   already runs looser than its ceiling — it may read it, interrupt or stop
-//   it, deny its requests and lower its preset, but not send to it or approve
-//   for it — or the ceiling would hold only for chats the app started. A chat
-//   running with tools it may use unasked counts as `bypass` for that check,
-//   and answering a request for the rest of the conversation (an allow rule
-//   for its kind) needs a ceiling of at least `auto`.
+//   module's do (permission-ceiling.ts), and a call that names a `limit` (the
+//   agent another machine calls for, `caller-limit`) no looser than the
+//   tighter of the two: a preset it asks for is lowered to the ceiling, none
+//   asked for is pinned to it, and naming tools a chat may use unasked needs
+//   the loosest ceiling. A caller does not drive a chat that already runs
+//   looser than its ceiling — it may read it, interrupt or stop it, deny its
+//   requests and lower its preset, but not send to it or approve for it — or
+//   the ceiling would hold only for chats the caller started. That one is the
+//   conversation host's to refuse, as the command runs, and the runtime's
+//   again once any preset change on its way has landed (the ceiling rides
+//   with the command as its `limit`): read here first, a preset raised in
+//   between would pass. A chat running with tools it may use unasked counts
+//   as `bypass` for it, and answering a request for the rest of the
+//   conversation (an allow rule for its kind) needs a ceiling of at least
+//   `auto`.
 // - Command ids. A client's ids are namespaced by the client before they reach
 //   the runtime's receipts (`client:<id>:<commandId>`, `owner:<commandId>`), as
 //   a module's are (`module:<id>:<commandId>`), so one client can neither
@@ -527,30 +535,6 @@ function refused<C extends StudioErrorCode>(outcome: { code: C; message: string;
   }
 }
 
-// Commands that move a chat's work forward. The rest — interrupt, a denial, a
-// rejected plan, a stricter preset, stop — only ever hold it back, so they are
-// never refused for the chat's own preset.
-function drivesChat(command: ConversationCommand): boolean {
-  switch (command.kind) {
-    case 'send':
-    case 'answerQuestion':
-    case 'setModel':
-    // A message scheduled, or sent early, is a send all the same.
-    case 'scheduleSend':
-    case 'sendScheduledNow':
-      return true
-    case 'resolveApproval':
-      return command.decision !== 'deny'
-    case 'resolvePlan':
-      return command.decision === 'approve'
-    // A resume scheduled, or sent again, is a send of Studio's own.
-    case 'usageLimitResume':
-      return command.action === 'schedule' || command.action === 'retry'
-    default:
-      return false
-  }
-}
-
 /** Who asked, and how they are answered: what every handler is given beside its params. */
 type Asking = {
   grant: StudioGrant
@@ -560,9 +544,11 @@ type Asking = {
   fingerprint: string | undefined
 }
 
-/** A conversation command's members, without the address the method carries them under. */
-function members<P extends { key: StudioConversationKey; commandId: string }>(params: P): Omit<P, 'key' | 'commandId'> {
-  const { key: _key, commandId: _commandId, ...rest } = params
+/** A conversation command's members, without the address and the caller's limit the method carries them under. */
+function members<P extends { key: StudioConversationKey; commandId: string; limit?: unknown }>(
+  params: P,
+): Omit<P, 'key' | 'commandId' | 'limit'> {
+  const { key: _key, commandId: _commandId, limit: _limit, ...rest } = params
   return rest
 }
 
@@ -711,22 +697,27 @@ export function createStudioRpcRouter(options: StudioRpcRouterOptions): StudioRp
   type CommandRefused = Refused<StableCode | 'ceiling_exceeded'>
 
   /**
-   * Carry out one conversation command, held to the client's ceiling: what it
-   * was carried as, and the runtime's notice, or why it was refused.
+   * Carry out one conversation command, held to the tighter of the client's
+   * ceiling and the call's `limit`: what it was carried as, and the runtime's
+   * notice, or why it was refused. Whether the chat runs looser than that is
+   * the conversation host's to say, as the command runs (`drivesChat`), not
+   * read here first: read here, a preset raised in between would pass.
    */
   async function command(
     asking: Asking,
-    params: { key: StudioConversationKey; commandId: string },
+    params: { key: StudioConversationKey; commandId: string; limit?: ConversationWirePermissionPreset },
     command: ConversationCommand,
   ): Promise<{ ok: true; carried: ConversationCommand; answer: StudioCommandAnswer } | CommandRefused> {
     const { grant, voice, fingerprint } = asking
     const key = resolve(params.key, grant)
     if (!key) return notFound(params.key)
+    // A limit narrows the ceiling, never widens it.
+    const ceiling = clampPresetToCeiling(params.limit, grant.ceiling) ?? grant.ceiling
     let carried = command
     if (command.kind === 'setPermissionPreset') {
       // Lowered, never refused: the answer names the preset in force. A mode
       // belongs to the preset it was asked with, so one lowered runs its own.
-      const preset = clampPresetToCeiling(command.preset, grant.ceiling) ?? command.preset
+      const preset = clampPresetToCeiling(command.preset, ceiling) ?? command.preset
       carried = {
         kind: 'setPermissionPreset',
         preset,
@@ -735,7 +726,7 @@ export function createStudioRpcRouter(options: StudioRpcRouterOptions): StudioRp
     } else if (
       command.kind === 'resolveApproval' &&
       (command.decision === 'conversation' || command.decision === 'always') &&
-      isLooserCliPermissionPreset(CONVERSATION_RULE_FLOOR, grant.ceiling)
+      isLooserCliPermissionPreset(CONVERSATION_RULE_FLOOR, ceiling)
     ) {
       // Allowing a kind of request for the rest of the chat is an allow rule,
       // as loose for that kind as `auto` lets edits be, and one that outlives
@@ -743,15 +734,8 @@ export function createStudioRpcRouter(options: StudioRpcRouterOptions): StudioRp
       // answers one request at a time.
       return refuse(
         'ceiling_exceeded',
-        `Allowing a request for the rest of the conversation needs a ceiling of "${CONVERSATION_RULE_FLOOR}" or looser; this app's is "${grant.ceiling}". Answer it "once" instead.`,
+        `Allowing a request for the rest of the conversation needs a ceiling of "${CONVERSATION_RULE_FLOOR}" or looser; this call's is "${ceiling}". Answer it "once" instead.`,
       )
-    } else if (drivesChat(command)) {
-      const running = backend.permissionOf(key)
-      if (isLooserCliPermissionPreset(running, grant.ceiling))
-        return refuse(
-          'ceiling_exceeded',
-          `This conversation runs on "${running}", looser than the "${grant.ceiling}" this app is allowed. Lower its preset first, or pair the app again with a looser ceiling.`,
-        )
     }
     const outcome = await backend.command(
       key,
@@ -759,7 +743,18 @@ export function createStudioRpcRouter(options: StudioRpcRouterOptions): StudioRp
       studioRuntimeCommandId(grant, params.commandId),
       carried,
       fingerprint,
+      // None to hold it to at the loosest: a call that may drive any chat.
+      isMostPermissiveCliPermissionPreset(ceiling) ? undefined : ceiling,
     )
+    // The chat runs looser than this call may drive: in the host's words for
+    // a call that named its limit, and in the app's own for its ceiling.
+    if (!outcome.ok && outcome.code === 'ceiling_exceeded')
+      return refuse(
+        'ceiling_exceeded',
+        params.limit !== undefined && outcome.message
+          ? outcome.message
+          : copy.server.studioRpcRouter.chatRunsLooserThanApp(ceiling),
+      )
     if (!outcome.ok)
       return voice.failedFrom(outcome.code, outcome.message, `conversation.${carried.kind}`, outcome.retryAfterMs)
     return { ok: true, carried, answer: outcome.notice ? { notice: outcome.notice } : {} }
@@ -779,7 +774,8 @@ export function createStudioRpcRouter(options: StudioRpcRouterOptions): StudioRp
     params: StudioMethodParams<'conversation.create'>,
     { grant, voice, context }: Asking,
   ): Promise<StudioRpcAnswer<'conversation.create'>> {
-    const { commandId, ...asked } = params
+    const { commandId, limit, ...asked } = params
+    const ceiling = clampPresetToCeiling(limit, grant.ceiling) ?? grant.ceiling
     // A folder no workspace names yet, as one path (`a//b/./c/..` is `a/b`),
     // judged where it lands: any for the owner's own connection; for a
     // connection held to the folders Studio knows, only one it may change
@@ -787,12 +783,12 @@ export function createStudioRpcRouter(options: StudioRpcRouterOptions): StudioRp
     const request = asked.folder !== undefined ? { ...asked, folder: oneFolderPath(asked.folder) } : asked
     if (request.folder !== undefined && !(await mayName(request.folder, { grant, context }, 'write')))
       return refuse('not_found', UNKNOWN_FOLDER)
-    if (request.allowedTools?.length && !ceilingAllowsUnaskedTools(grant.ceiling))
+    if (request.allowedTools?.length && !ceilingAllowsUnaskedTools(ceiling))
       return refuse(
         'ceiling_exceeded',
-        'Letting a chat use tools without asking needs a "bypass" ceiling, which this app was not given.',
+        'Letting a chat use tools without asking needs a "bypass" ceiling, which this call was not given.',
       )
-    const permissionPreset = clampPresetToCeiling(request.permissionPreset, grant.ceiling)
+    const permissionPreset = clampPresetToCeiling(request.permissionPreset, ceiling)
     const capped = {
       ...request,
       permissionPreset,

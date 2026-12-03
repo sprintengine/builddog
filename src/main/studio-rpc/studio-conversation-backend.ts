@@ -3,10 +3,7 @@ import { mkdtemp, rm, rmdir, stat, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
-import type {
-  ConversationWirePermissionPreset,
-  StudioCreatedConversation,
-} from '../../../packages/studio-protocol/src/public'
+import type { StudioCreatedConversation } from '../../../packages/studio-protocol/src/public'
 import type { AgentState } from '../../shared/agent-state'
 import { cliForConversationProvider } from '../../shared/conversation-harness'
 import type {
@@ -15,7 +12,6 @@ import type {
   ConversationSessionActionResult,
   ConversationStopSessionInput,
 } from '../../shared/conversation-runtime'
-import { DEFAULT_AGENT_SPAWN_PERMISSION_PRESET } from '../../shared/launch-settings'
 import type {
   StudioConversationBackend,
   StudioFollowedBackend,
@@ -232,8 +228,8 @@ export function createStudioConversationBackend(deps: StudioConversationBackendD
     toolDetail: (key, toolUseId) => host.getToolDetail(key, toolUseId),
     event: (key, seq, id) => host.getEvent(key, seq, id),
     turnDiff: (key, turnSeq, path) => host.getTurnDiff(key, turnSeq, path),
-    command: (key, clientId, commandId, command, fingerprint) =>
-      host.command(key, clientId, commandId, command, fingerprint),
+    command: (key, clientId, commandId, command, fingerprint, limit) =>
+      host.command(key, clientId, commandId, command, fingerprint, limit ? { limit } : undefined),
     // The newest live session, as a send reaches it, through the receipts.
     async stop(key, commandId, fingerprint) {
       const live = liveSessions(key).sort((a, b) => b.createdAt - a.createdAt)[0]
@@ -247,13 +243,6 @@ export function createStudioConversationBackend(deps: StudioConversationBackendD
         ? { ok: true }
         : { ok: false, message: stopped.message, ...(stopped.code ? { code: stopped.code } : {}) }
     },
-    // How loose the chat runs, for a ceiling: its preset, except that a
-    // session started with tools it may use unasked runs those tools as
-    // `bypass` would, and so counts as `bypass`.
-    permissionOf: (key) =>
-      liveSessions(key).some((session) => session.allowsUnaskedTools)
-        ? 'bypass'
-        : ((host.permissionOf?.(key) ?? DEFAULT_AGENT_SPAWN_PERMISSION_PRESET) as ConversationWirePermissionPreset),
     findCreated(launchCommandId) {
       for (const workspace of deps.getWorkspaceAgents()) {
         for (const agent of Object.values(workspace.agents)) {

@@ -301,3 +301,16 @@ test('a session that will not start with no flag either reports the first failur
   assert.deepEqual(chat.provider.starts, ['bypass', 'none'])
   assert.deepEqual(notices(chat.events), [])
 })
+
+test("a turn held to a caller's limit stricter than no flag is not sent again with no flag", async () => {
+  // `none` passes the CLI no setting, which may let it do more than Manual:
+  // a send held to Manual fails as it is rather than run that way.
+  const chat = await start({ turn: 'flag' }, 'manual')
+  assert.ok(chat.started.ok)
+  await chat.runtime.sendTurn({ sessionId: chat.started.session.sessionId, message: 'go', limit: 'manual' })
+
+  assert.deepEqual(chat.provider.turns, ['manual'])
+  assert.deepEqual(chat.provider.presets, [])
+  assert.equal(chat.events.filter((next) => next.type === 'turn_failed').length, 1)
+  assert.deepEqual(notices(chat.events), [])
+})
