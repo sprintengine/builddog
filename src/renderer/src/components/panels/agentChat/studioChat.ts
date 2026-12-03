@@ -680,24 +680,49 @@ export function createStudioConversationParts(
         ask(client, 'conversation.rewind', { key: refOf(input.key), turnSeq: input.turnSeq, commandId: commandId() }),
       ),
     // The chat's queue, scheduled messages and usage-limit resume, kept by
-    // the Studio that runs it. A held message goes as words: this connection
-    // does not carry a keyed send's pictures or files
-    // (`conversation-queued-attachments` is not served), and the view hands
-    // over only what the Studio holds.
+    // the Studio that runs it. A held message goes whole: its pictures and
+    // files are sent up first (`uploads.*`; a file read off this disk, as
+    // `purpose: 'attachment'`), and the keyed send names them by their
+    // uploads, so the Studio keeps them with the words from the moment it
+    // holds the message (`conversation-queued-attachments`).
     queue: (input) =>
       commanded(async () => {
-        if (input.attachments?.length || input.files?.length)
-          throw new Error('This copy of BuildDog holds a queued message as words only.')
         // One command id for every try: a hold whose answer was lost is held
         // there once, not once there and again here when the view keeps it.
-        return askUntilAnswered(client, 'conversation.send', {
-          key: refOf(input.key),
-          message: input.message,
-          ...(input.skills?.length ? { skills: input.skills.map((skill) => skill.id) } : {}),
-          ...(input.mentions?.length ? { mentions: input.mentions } : {}),
-          queue: true,
-          commandId: commandId(),
-        })
+        const id = commandId()
+        const stagedIds: string[] = []
+        try {
+          const pictures = await mapWithLimit(input.attachments ?? [], UPLOADS_AT_ONCE, async (attachment) => {
+            const uploadId = await upload(client, attachment)
+            stagedIds.push(uploadId)
+            return uploadId
+          })
+          const files = await mapWithLimit(input.files ?? [], UPLOADS_AT_ONCE, async (file) => {
+            const read = await readFile(file.path)
+            if (!read.ok) throw new Error(read.message)
+            const uploadId = await upload(
+              client,
+              { mediaType: 'application/octet-stream', dataBase64: read.dataBase64, name: read.name },
+              'attachment',
+            )
+            stagedIds.push(uploadId)
+            return uploadId
+          })
+          const uploadIds = [...pictures, ...files]
+          return await askUntilAnswered(client, 'conversation.send', {
+            key: refOf(input.key),
+            message: input.message,
+            ...(uploadIds.length ? { uploadIds } : {}),
+            ...(input.skills?.length ? { skills: input.skills.map((skill) => skill.id) } : {}),
+            ...(input.mentions?.length ? { mentions: input.mentions } : {}),
+            queue: true,
+            commandId: id,
+          })
+        } catch (error) {
+          // Not held: what went up is given back rather than kept against this window.
+          if (stagedIds.length) void ask(client, 'uploads.discard', { uploadIds: stagedIds }).catch(() => undefined)
+          throw error
+        }
       }),
     cancelQueued: (input) =>
       commanded(() =>

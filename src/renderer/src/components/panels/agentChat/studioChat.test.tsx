@@ -562,6 +562,71 @@ test('a queued message whose answer was lost with the connection is asked again 
   expect(asked).toHaveLength(1)
 }, 20_000)
 
+test('a queued message is held by its Studio whole: its picture and its file go up first, and the hold names them', async () => {
+  const { createStudioConversationParts } = await import('./studioChat')
+  // A Studio that keeps each finished upload, and holds a queued message with
+  // the uploads it names, as its own hold does.
+  const kept = new Map<string, { name?: string; purpose?: string; data: string }>()
+  const held: Array<{ message: string; carried: Array<{ name?: string; purpose?: string; data: string }> }> = []
+  const discarded: string[] = []
+  let uploads = 0
+  const client = {
+    request: async (method: string, params: Record<string, unknown>) => {
+      if (method === 'uploads.begin') {
+        const uploadId = `up-${++uploads}`
+        kept.set(uploadId, {
+          ...(params.name ? { name: params.name as string } : {}),
+          ...(params.purpose ? { purpose: params.purpose as string } : {}),
+          data: '',
+        })
+        return { uploadId, chunkBytes: 512 * 1024 }
+      }
+      if (method === 'uploads.append') {
+        kept.get(params.uploadId as string)!.data += params.dataBase64 as string
+        return { received: 0 }
+      }
+      if (method === 'uploads.discard') {
+        discarded.push(...(params.uploadIds as string[]))
+        return { discarded: 0 }
+      }
+      expect(method).toBe('conversation.send')
+      expect(params.queue).toBe(true)
+      if (params.message === 'refuse me') throw new Error('This chat already holds as many queued messages as it can.')
+      held.push({
+        message: params.message as string,
+        carried: ((params.uploadIds as string[] | undefined) ?? []).map((id) => kept.get(id)!),
+      })
+      return {}
+    },
+  }
+  const parts = createStudioConversationParts(async () => client as never, {
+    readFile: async () => ({ ok: true, name: 'notes.txt', dataBase64: Buffer.from('the notes').toString('base64') }),
+  })
+  const key = { workspaceId: 'workspace', agentId: 'agent', workspaceRoot: '/Users/dev/app' }
+  const picture = { id: 'p1', mediaType: 'image/png', dataBase64: 'iVBORw0KGgo=', byteLength: 8, name: 'shot.png' }
+  expect(
+    await parts.queue!({
+      key,
+      message: 'And this one',
+      attachments: [picture],
+      files: [{ path: '/Users/dev/notes.txt' }],
+    }),
+  ).toEqual({ ok: true })
+  expect(held).toEqual([
+    {
+      message: 'And this one',
+      carried: [
+        { name: 'shot.png', data: 'iVBORw0KGgo=' },
+        { name: 'notes.txt', purpose: 'attachment', data: Buffer.from('the notes').toString('base64') },
+      ],
+    },
+  ])
+  // One the Studio will not hold gives back what went up for it.
+  const refused = await parts.queue!({ key, message: 'refuse me', attachments: [picture] })
+  expect(refused.ok).toBe(false)
+  expect(discarded).toEqual(['up-3'])
+})
+
 test('a push stream that cannot be followed waits longer each time, and a minute at once for an older Studio, however it failed', async () => {
   vi.useFakeTimers()
   try {
