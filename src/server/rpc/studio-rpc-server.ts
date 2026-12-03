@@ -48,6 +48,7 @@ import {
   STUDIO_AGENT_RUNTIMES_CAPABILITY,
   STUDIO_AGENT_SETTINGS_CAPABILITY,
   STUDIO_AGENT_SETUP_CAPABILITY,
+  STUDIO_KNOWLEDGE_BASE_CAPABILITY,
   STUDIO_ENVIRONMENT_READINESS_CAPABILITY,
   STUDIO_WINDOW_TICKETS_CAPABILITY,
   STUDIO_ENVIRONMENT_WORK_CAPABILITY,
@@ -354,6 +355,7 @@ export function createStudioRpcServer(options: StudioRpcServerOptions): StudioRp
         (capability !== STUDIO_AGENT_RUNTIMES_CAPABILITY || options.runtimes !== undefined) &&
         (capability !== STUDIO_AGENT_SETTINGS_CAPABILITY || options.agentSettings !== undefined) &&
         (capability !== STUDIO_AGENT_SETUP_CAPABILITY || options.agentSetup !== undefined) &&
+        (capability !== STUDIO_KNOWLEDGE_BASE_CAPABILITY || options.agentSetup?.knowledgeBases !== undefined) &&
         (capability !== STUDIO_CHAT_STORES_CAPABILITY || options.chatStores !== undefined) &&
         ((capability !== STUDIO_BACKLOG_CAPABILITY &&
           capability !== STUDIO_SHARES_CAPABILITY &&

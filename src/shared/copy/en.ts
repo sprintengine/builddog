@@ -2368,6 +2368,23 @@ export const en = {
     },
   },
   phone: {
+    // mobile/src/features/conversations/KnowledgeBaseSheet.tsx, knowledgeBaseLogic.ts and api/tailnetWorkspaces.ts
+    knowledgeBase: {
+      knowledgeBase: 'Knowledge base',
+      kinds: { folder: 'Folder', repository: 'GitHub repository', mcp: 'MCP server' },
+      dontUse: "Don't use a knowledge base",
+      back: 'Back',
+      recent: 'Recent',
+      folderOnDesktop: 'A folder on the desktop',
+      repositoryPlaceholder: 'owner/name or a GitHub link',
+      yourRepositories: 'Your repositories',
+      readingRepositories: 'Reading your repositories…',
+      installed: 'Installed',
+      noServers: 'No MCP servers are installed on the desktop.',
+      reading: 'Reading the knowledge base…',
+      desktopNeedsUpdate: "This desktop can't keep a knowledge base yet. Update BuildDog there.",
+      couldNotSet: (message: string) => `Couldn't set the knowledge base. ${message}`,
+    },
     api: {
       // mobile/src/api/conversationLaunch.ts
       conversationLaunch: {
@@ -4260,20 +4277,19 @@ export const en = {
     },
     // src/renderer/src/components/settings/ProjectKnowledgeList.tsx
     projectKnowledgeList: {
-      useAPathRelativeTo: 'Use a path relative to the project folder.',
-      unableToCheckKnowledgePath: 'Unable to check knowledge path.',
-      canTMakeThatFolder: "Can't make that folder relative to the project. Choose another.",
-      canTMakeRelativeTo: (dir: unknown) => `Can't make ${dir} relative to this project.`,
       openAWorkspaceFirst: 'Open a workspace first.',
-      pointAtSharedFolder: 'Point at shared folder…',
-      clear: 'Clear',
-      selectAll: 'Select all',
-      projects: 'Projects',
-      select: (name: unknown) => `Select ${name}`,
+      knowledgeBase: 'Knowledge base',
+      description:
+        "Each project's knowledge base. New chats in the project are told where it is. Picking one from a new chat's + sets it here.",
       current: 'Current',
-      knowledgeFolderFor: (name: unknown) => `Knowledge folder for ${name}`,
-      ecosystemKnowledge: '../ecosystem-knowledge',
-      choose: 'Choose',
+      notSet: 'Not set',
+      kind: { folder: 'folder', repository: 'GitHub repository', mcp: 'MCP server' },
+      change: 'Change',
+      set: 'Set',
+      remove: 'Remove',
+      changeFor: (name: string) => `Change the knowledge base for ${name}`,
+      setFor: (name: string) => `Set a knowledge base for ${name}`,
+      removeFor: (name: string) => `Remove the knowledge base for ${name}`,
     },
     // src/renderer/src/components/settings/providerSettings.ts
     providerSettings: {
@@ -4922,6 +4938,11 @@ export const en = {
       itsFirstMessageDidNot: (first: unknown) => `Chat started, but the first message couldn't be sent: ${first}`,
       chat: 'Chat',
     },
+    // src/renderer/src/studio/knowledgeBases.ts
+    knowledgeBases: {
+      machineNeedsUpdate: (machineName: string) =>
+        `${machineName} can't keep a knowledge base yet. Update BuildDog there.`,
+    },
     // src/renderer/src/studio/pairedSchedules.ts
     pairedSchedules: {
       canTTakeSchedulesFrom: (machineName: unknown) =>
@@ -4967,6 +4988,24 @@ export const en = {
     // src/main/conversation-ipc-inputs.ts
     conversationIpcInputs: {
       cwdMustBeAbsolute: 'cwd is the absolute folder a chat runs in.',
+    },
+    // src/server/agent-setup/knowledge-bases.ts
+    knowledgeBases: {
+      folderMissing: (path: string) =>
+        `The knowledge base at ${path} isn't on this machine, so this chat starts without it.`,
+      pullFailed: (repository: string, reason: string) =>
+        `Couldn't update the knowledge base ${repository}, so this chat reads the copy it already has. ${reason}`.trim(),
+      copyFailed: (repository: string, reason: string) =>
+        `Couldn't copy the knowledge base ${repository} to this machine, so this chat starts without it. ${reason}`.trim(),
+      serverNotInstalled: (name: string) =>
+        `The knowledge base's MCP server ${name} isn't installed on this machine, so this chat starts without it.`,
+      serverNotTaken: (name: string, agent: string) =>
+        `A ${agent} chat can't run MCP servers of its own, so it starts without the knowledge base ${name}.`,
+      noSuchFolder: (path: string) => `There's no folder at ${path} on this machine.`,
+      noSuchServer: "That MCP server isn't installed on this machine.",
+      noGitHubCli: "The GitHub CLI isn't installed on this machine. Type owner/name or a GitHub link instead.",
+      gitHubSignedOut: "The GitHub CLI on this machine isn't signed in. Type owner/name or a GitHub link instead.",
+      gitHubUnreadable: "GitHub didn't list your repositories. Type owner/name or a GitHub link instead.",
     },
     // src/main/automation/conversation-chat-tools.ts
     conversationChatTools: {
@@ -5618,6 +5657,25 @@ export const en = {
       // src/renderer/src/components/workspace/agentComposer/ComposerPlusMenu.tsx
       composerPlusMenu: {
         options: 'Options',
+      },
+      // src/renderer/src/components/workspace/agentComposer/KnowledgeBaseMenu.tsx and KnowledgeBaseChip.tsx
+      knowledgeBaseMenu: {
+        knowledgeBase: 'Knowledge base',
+        kinds: { folder: 'Folder', repository: 'GitHub repository', mcp: 'MCP server' },
+        dontUse: "Don't use a knowledge base",
+        recent: 'Recent',
+        chooseFolder: 'Choose a folder…',
+        folderOn: (machine: string) => `A folder on ${machine}`,
+        repositoryPlaceholder: 'owner/name or a GitHub link',
+        yourRepositories: 'Your repositories',
+        readingRepositories: 'Reading your repositories…',
+        findServer: 'Find a server',
+        installed: 'Installed',
+        noServers: (machine: string) => `No MCP servers are installed on ${machine}.`,
+        addServer: 'Add an MCP server…',
+        couldNotSet: "Couldn't set the knowledge base",
+        chipLabel: (location: string) => `Knowledge base: ${location}`,
+        thisComputer: 'this computer',
       },
       // src/renderer/src/components/workspace/agentComposer/ContainerChip.tsx
       containerChip: {

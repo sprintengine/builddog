@@ -6,6 +6,7 @@ import type { ChatViewKey } from './chat-views'
 import type { BrowserViewport } from './browser-devices'
 import type { CliPermissionPreset } from './cli-permission-preset'
 import type { ProjectUsageMap } from './project-frecency'
+import type { ProjectKnowledgeValue } from './knowledge-base'
 // The `AgentState` record is shared with the main process, which composes agent
 // launches with no window open. Canonical definitions — including all field
 // documentation — live in `src/shared/agent-state.ts`; the imports pull in the
@@ -314,7 +315,7 @@ export type AppSettings = {
    * otherwise no model flag is passed. `null` until the user picks one.
    */
   lastSelectedAgentModel: AgentCliModelSelection | null
-  projectKnowledgeRoots: Record<string, string | null>
+  projectKnowledgeRoots: Record<string, ProjectKnowledgeValue | null>
   /**
    * The colours a person chose for projects' folder glyphs, keyed by
    * `projectColorKey` (utils/projectColor) — the canonical repository key when
