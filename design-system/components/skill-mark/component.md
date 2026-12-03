@@ -79,6 +79,15 @@ request, the calendar, the bell, the server) because the pink tile says
 - The drawing is distinguishable in grayscale; the pink only says "skill".
 - The hashed shape's quieter ink still clears 3:1 against the tile's ground.
 
+## Known drift
+
+- **The composer's pickers draw the glyph even for a plugin's skill.** The
+  installed-skill inventory they read (`WorkspaceSkill`) does not say which
+  plugin a skill came from, so a skill whose plugin has a logo wears the logo
+  on the Extensions page and in the palette but its glyph in the composer.
+  Carrying the plugin's artwork on the inventory, across the wire for a paired
+  machine, closes it.
+
 ## Shipped implementation
 
 - Desktop: `src/renderer/src/components/ui/SkillMark.tsx` (`SkillMark`).

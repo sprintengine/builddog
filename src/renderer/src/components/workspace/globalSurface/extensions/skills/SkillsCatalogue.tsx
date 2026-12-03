@@ -344,7 +344,8 @@ export function SkillsCatalogue({
   // A skill wears its plugin's mark when it ships inside one, so the plugins
   // are indexed by the folder name `skillPluginFolder()` reads off a skill's
   // id — once per scan, not once per row, and per source because under a
-  // search the rows come from every scan at once.
+  // search the rows come from every scan at once. Not the row's `plugin`: that
+  // only labels rows, and is blank when a source holds one plugin.
   const pluginsBySource = useMemo(() => {
     const bySource = new Map<string, Map<string, ScannedPlugin>>()
     for (const source of sources.sources) {
@@ -368,7 +369,9 @@ export function SkillsCatalogue({
             <SkillMark
               name={item.name}
               size={ROW_ICON_SIZE}
-              logo={extensionIconProps(skillArtwork(pluginsBySource.get(row.sourceId)?.get(item.plugin)))}
+              logo={extensionIconProps(
+                skillArtwork(pluginsBySource.get(row.sourceId)?.get(skillPluginFolder(item.skillId))),
+              )}
             />
           }
           name={item.name}
