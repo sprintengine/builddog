@@ -221,9 +221,9 @@ export function ComposerTray({
         data-composer-tray=""
         data-tray-minimised={minimised ? '' : undefined}
         // The rows and the pinned requests sit in wrappers that take no box of
-        // their own (`contents`), so the hairline between rows is still drawn
-        // between siblings; the tray hides when neither wrapper holds a row.
-        className="composer-tray relative mx-3 -mb-2.5 overflow-hidden rounded-t-[var(--sem-radius-composer-companion)] border border-b-0 border-[color:var(--border-default)] bg-[color:var(--bg-surface)] pb-2.5 [&:not(:has([data-tray-rows]>*,[data-tray-pinned]>*))]:hidden [&>*+*]:border-t [&>*+*]:border-[color:var(--border-subtle)] [&>[data-tray-rows]>*+*]:border-t [&>[data-tray-rows]>*+*]:border-[color:var(--border-subtle)] [&>[data-tray-pinned]>*+*]:border-t [&>[data-tray-pinned]>*+*]:border-[color:var(--border-subtle)] [&:has([data-tray-rows]>*)>[data-tray-pinned]>*:first-child]:border-t [&:has([data-tray-rows]>*)>[data-tray-pinned]>*:first-child]:border-[color:var(--border-subtle)]"
+        // their own (`contents`); the hairline between rows, and hiding the
+        // tray while neither holds one, are `.composer-tray`'s in index.css.
+        className="composer-tray relative mx-3 -mb-2.5 overflow-hidden rounded-t-[var(--sem-radius-composer-companion)] border border-b-0 border-[color:var(--border-default)] bg-[color:var(--bg-surface)] pb-2.5"
       >
         {minimise ? <ComposerTrayMinimised store={store} minimise={minimise} /> : null}
         <div
@@ -264,7 +264,7 @@ const ComposerTrayMinimised = React.memo(function ComposerTrayMinimised({
         data-tray-minimise=""
         label={copy.panels.agentChat.composerTray.minimise}
         onClick={() => minimise.onChange(true)}
-        className="!absolute right-1 top-1 z-10"
+        className="!absolute right-1 top-1"
       />
     )
   return (

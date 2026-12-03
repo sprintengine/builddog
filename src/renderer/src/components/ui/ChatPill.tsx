@@ -213,7 +213,7 @@ export const ChatPillCard = React.forwardRef<
         className ?? '',
       ].join(' ')}
     >
-      <div className="flex shrink-0 items-center gap-2 border-b border-[color:var(--border-subtle)] py-1.5 pl-3 pr-2">
+      <div className="flex shrink-0 items-center gap-2 pb-1 pl-3 pr-2 pt-1.5">
         <div className="flex min-w-0 flex-1 items-baseline gap-2">
           <span className="min-w-0 truncate font-medium text-[color:var(--text-strong)]">{title}</span>
           {sub ? <span className="min-w-0 truncate text-meta text-[color:var(--text-subtle)]">{sub}</span> : null}
