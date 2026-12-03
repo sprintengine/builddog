@@ -229,6 +229,9 @@ export function SlidingMenu({ root, page, initialPath }: SlidingMenuProps): Reac
   }, [activeKey])
 
   const onKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
+    // React carries a key through portals: a popover opened from a page (a
+    // select on a custom-time page) is not this menu's, and its Escape is its own.
+    if (!(event.target instanceof Node) || !event.currentTarget.contains(event.target)) return
     const deeper = stackRef.current.length > 1
     if (deeper && (event.key === 'Escape' || (event.key === 'ArrowLeft' && !isTextField(event.target)))) {
       // Before the popover's own Escape, which would close the whole menu.

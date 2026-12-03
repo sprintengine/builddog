@@ -317,3 +317,45 @@ test('the page that slid out is dropped once the slide is over', async () => {
     ['root'],
   )
 })
+
+test('a key from a surface a page opened (a portal) is that surface’s, not the menu’s', async () => {
+  const { SlidingMenu } = menu
+  const { createPortal } = await import('react-dom')
+  const outside = document.createElement('div')
+  document.body.appendChild(outside)
+  const surface = document.createElement('div')
+  surface.setAttribute('role', 'menu')
+  document.body.appendChild(surface)
+  const root = createRoot(surface)
+  React.act(() => {
+    root.render(
+      <SlidingMenu
+        initialPath={['custom']}
+        root={<MenuItem onClick={() => undefined}>Schedule</MenuItem>}
+        page={(id) =>
+          id === 'custom'
+            ? {
+                title: 'Custom',
+                content: createPortal(<button data-nested="true">Weekdays</button>, outside),
+              }
+            : null
+        }
+      />,
+    )
+  })
+  unmounts.push(() => {
+    React.act(() => root.unmount())
+    surface.remove()
+    outside.remove()
+  })
+  const nested = outside.querySelector<HTMLElement>('[data-nested]')!
+  const event = new dom.window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })
+  React.act(() => {
+    nested.dispatchEvent(event)
+  })
+  assert.equal(event.defaultPrevented, false)
+  assert.equal(
+    surface.querySelector<HTMLElement>('[data-sliding-menu-page][data-active="true"]')?.dataset.slidingMenuPage,
+    'custom',
+  )
+})
