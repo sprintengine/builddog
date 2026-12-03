@@ -71,7 +71,7 @@ test('a cold cache offers Handoff first, with Compact in its menu saying what it
 
 test('Handoff says what it does on hover, with the real count', () => {
   expect(handoffTooltip(221_000)).toBe(
-    "Start a fresh session instead of re-sending ~221k tokens uncached. The conversation's text (your messages and its replies, without tool calls) is saved to a file the new session reads; if it's too long, the oldest messages are left out. Your history here stays, above a divider.",
+    "Start a fresh session instead of re-sending ~221k tokens uncached. The conversation's text (your messages and the agent's replies, without tool calls) is saved to a file the new session reads; if it's too long, the oldest messages are left out. Your history here stays, above a divider.",
   )
 })
 

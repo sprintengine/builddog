@@ -176,7 +176,7 @@ test('nothing found is said as what was looked at, not as everything pushed', as
   await act(async () => button('Delete container')!.click())
   await flush()
   expect(document.body.textContent).toContain(
-    'No unpushed commits, uncommitted changes or stashes in its repositories (up to four folders deep in its home, outside hidden folders) or their worktrees.',
+    'No unpushed commits, uncommitted changes or stashes found in its repositories (up to three folders deep in its home, outside hidden folders) or their worktrees.',
   )
   expect(document.body.textContent).toContain('BuildDog could not ask its server whether a chat is running in it.')
   expect(document.body.textContent).not.toContain('Every branch')

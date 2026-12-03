@@ -1379,7 +1379,7 @@ export const en = {
         wholeConversation: 'the whole conversation',
         tokensEstimate: (count: unknown) => `~${count} tokens`,
         handoffTooltip: (tokens: unknown) =>
-          `Start a fresh session instead of re-sending ${tokens} uncached. The conversation's text (your messages and its replies, without tool calls) is saved to a file the new session reads; if it's too long, the oldest messages are left out. Your history here stays, above a divider.`,
+          `Start a fresh session instead of re-sending ${tokens} uncached. The conversation's text (your messages and the agent's replies, without tool calls) is saved to a file the new session reads; if it's too long, the oldest messages are left out. Your history here stays, above a divider.`,
       },
       // src/renderer/src/components/panels/agentChat/promptStashPicker.tsx
       promptStashPicker: {
@@ -3776,7 +3776,7 @@ export const en = {
       onADetachedHEADOn: ' on a detached HEAD, on no branch or remote',
       thisExistsOnlyInThe: 'These changes exist only in the container and will be deleted:',
       inItsRepositoriesInThe:
-        'No unpushed commits, uncommitted changes or stashes in its repositories (up to four folders deep in its home, outside hidden folders) or their worktrees. Deleting it removes everything else inside.',
+        'No unpushed commits, uncommitted changes or stashes found in its repositories (up to three folders deep in its home, outside hidden folders) or their worktrees. Deleting it removes everything else inside.',
       whatStaysIsOnThis:
         "What stays is on this machine's logins volume, which every container here shares: each agent's sign-in, history, sessions and settings, and git's and the GitHub CLI's configuration.",
       delete: (label: unknown) => `Delete ${label}?`,
