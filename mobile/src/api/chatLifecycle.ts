@@ -1,5 +1,10 @@
 import type { StudioClient } from "../../../packages/client-runtime/src/public";
-import { STUDIO_CHAT_REST_SEEN_CAPABILITY, type StudioChatSeen } from "../../../packages/studio-protocol/src/public";
+import {
+  STUDIO_CHAT_MOVE_CAPABILITY,
+  STUDIO_CHAT_REST_SEEN_CAPABILITY,
+  type StudioChatSeen,
+} from "../../../packages/studio-protocol/src/public";
+import { copy } from "../../../src/shared/copy";
 import { desktopStudio, studioFailure, type DesktopStudioOptions } from "./desktopStudio";
 import type { ApiResult } from "./types";
 
@@ -11,7 +16,9 @@ import type { ApiResult } from "./types";
 // visit tells the desktop a person had it on screen, so a turn read here stops
 // showing as finished-and-unseen there too; mark unread moves the visit clock
 // back to just before the chat's latest finish; a snooze sleeps it on its
-// Snoozed shelf until a time, or wakes it now.
+// Snoozed shelf until a time, or wakes it now; a move files it under another
+// of the desktop's projects (`conversation.move`, `chat-move`), its agent
+// starting there on the next turn.
 //
 // Each change carries a command id, so one retried after the connection
 // dropped is carried out once: a settle retried after an Undo does not settle
@@ -42,6 +49,16 @@ export interface SnoozedConversation {
   snoozedUntil: number | null;
 }
 
+export interface MovedConversation {
+  workspaceId: string;
+  /** The folder it is in now, on the desktop, and the project that folder is in. */
+  folderPath: string;
+  project: string;
+}
+
+/** A move ends the chat's sessions and carries its history: longer than a mark. */
+export const CONVERSATION_MOVE_TIMEOUT_MS = 30_000;
+
 export interface MarkedUnreadConversation {
   workspaceId: string;
   /** The desktop's visit clock after the mark: just before the chat's latest finish, or earlier still. */
@@ -60,6 +77,12 @@ export interface ChatLifecycleApi {
    * agent in it works and for a settled chat, in the desktop's words.
    */
   snooze(workspaceId: string, until: number | null, seen?: StudioChatSeen | null): Promise<ApiResult<SnoozedConversation>>;
+  /**
+   * Move the chat to `folder`, a folder of one of the desktop's projects.
+   * Refused while an agent in it works and for a chat in a worktree, in the
+   * desktop's words; a desktop from before the move says it cannot.
+   */
+  move(workspaceId: string, folder: string): Promise<ApiResult<MovedConversation>>;
 }
 
 /** `seen`, for a desktop that reads it; nothing for one that does not, or a row that cannot say. */
@@ -142,6 +165,16 @@ export function createChatLifecycleApi(
         CONVERSATION_SETTLE_TIMEOUT_MS,
       );
       return about(workspaceId, done, (data) => ({ snoozedUntil: data.snoozedUntil }));
+    },
+    async move(workspaceId, folder) {
+      const commandId = newCommandId();
+      const done = await ask(async (client) => {
+        if (!client.supports(STUDIO_CHAT_MOVE_CAPABILITY)) return null;
+        return client.rpc["conversation.move"]({ workspaceId, commandId, folder });
+      }, CONVERSATION_MOVE_TIMEOUT_MS);
+      if (done.ok && done.data === null)
+        return { ok: false, errorCode: "command_not_supported", message: copy.phone.api.chatLifecycle.desktopCannotMove };
+      return about(workspaceId, done, (data) => ({ folderPath: data!.folderPath, project: data!.project }));
     },
   };
 }

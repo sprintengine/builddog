@@ -59,6 +59,8 @@ export function fakeDesktopStudio(input: {
   window?: StudioProtocolWindow;
   /** What its chats serve (`conversation.capabilities` in its welcome). */
   conversationCapabilities?: string[];
+  /** Studio capabilities it leaves out of its welcome, as a desktop from before them does. */
+  withoutCapabilities?: string[];
   /** A chat followed: the frames it answers with at once (a snapshot or the missed events, then a fence). */
   follow?: (
     params: Record<string, unknown>,
@@ -156,7 +158,7 @@ export function fakeDesktopStudio(input: {
           ...window,
           server: { name: "BuildDog", version: "9.9.9" },
           environment: { id: "env-mac-mini", hostKind: "local", os: "darwin", arch: "arm64" },
-          capabilities: [...STUDIO_CAPABILITIES],
+          capabilities: STUDIO_CAPABILITIES.filter((name) => !input.withoutCapabilities?.includes(name)),
           conversation: {
             protocolVersion: CONVERSATION_PROTOCOL_VERSION,
             minProtocolVersion: CONVERSATION_PROTOCOL_MIN_SUPPORTED,
