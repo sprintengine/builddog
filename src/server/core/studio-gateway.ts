@@ -1,6 +1,6 @@
 import type { McpToolRegistration } from '../../shared/modules/mcp-tools'
 import type { AgentStarter } from '../../shared/agent-state'
-import type { ConversationEventType } from '../../shared/conversation-runtime'
+import type { ConversationEvent, ConversationEventType } from '../../shared/conversation-runtime'
 import { createAutomationService } from '../../main/automation/automation-service'
 import { createConversationTools, type ConversationToolsDeps } from '../../main/automation/conversation-tools'
 import {
@@ -73,6 +73,22 @@ const CONVERSATION_LIST_EVENTS = new Set<ConversationEventType>([
   'approval_requested',
   'approval_resolved',
 ])
+
+/**
+ * Whether a conversation event changes what a paired device's list says: one
+ * of CONVERSATION_LIST_EVENTS, or a session telling its agent's new model
+ * list, which a device's model picker reads from the list.
+ */
+export function conversationEventMovesList(event: Pick<ConversationEvent, 'type' | 'payload'>): boolean {
+  if (CONVERSATION_LIST_EVENTS.has(event.type)) return true
+  const capabilities = event.payload?.capabilities
+  return (
+    event.type === 'session_updated' &&
+    typeof capabilities === 'object' &&
+    capabilities !== null &&
+    'models' in capabilities
+  )
+}
 
 // The module host's contribution type, read off the tool set rather than
 // imported from the host, whose file also names Electron's IPC types.
@@ -433,8 +449,11 @@ export function createStudioGateway(core: StudioCore, options: StudioGatewayOpti
   // The list names each chat's local servers too, and a server starting or
   // stopping moves none of the above: it is a push of its own.
   core.localServers.onChanged(() => conversationsChanged())
+  // An agent's models, learned by asking it for a chat that had no session,
+  // are on the list's rows for a device's model picker.
+  conversations.onAgentModelsChanged?.(() => conversationsChanged())
   conversations.onEvent((event) => {
-    if (CONVERSATION_LIST_EVENTS.has(event.type)) conversationsChanged()
+    if (conversationEventMovesList(event)) conversationsChanged()
     // An interrupted turn stops what it was waiting on in a client too.
     cancelClientCallsAtTurnEnd(clientTools, event)
   })

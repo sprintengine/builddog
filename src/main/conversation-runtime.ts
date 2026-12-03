@@ -1,3 +1,4 @@
+import type { ConversationWireModelOption } from '../../packages/conversation-protocol/src/public'
 import { failurePayload } from './providers/agent-failure-error'
 import { randomUUID } from 'node:crypto'
 import { readdir, stat } from 'fs/promises'
@@ -825,8 +826,37 @@ export class ConversationRuntime {
     const since = workingStretchSince(stretch)
     return since === undefined ? {} : { workingSince: since }
   }
+  /** What the provider calls itself (`Cursor`), for a row named after it. */
+  getProviderDisplayName(providerId: string): string | undefined {
+    return this.getAdapterForProviderId(providerId)?.displayName
+  }
   getProviderCapabilities(providerId: string) {
     return this.getAdapterForProviderId(providerId)?.capabilities
+  }
+  /**
+   * The models a provider's agent itself offers in a folder, as it last said
+   * there (`capabilities.models`): null when it has not said, undefined for a
+   * provider whose models are its CLI's catalog.
+   */
+  async listAgentModels(input: {
+    providerId: string
+    cwd?: string
+    /** Ask the agent when it has not said, on a bare session of its own; no chat's session is started. */
+    probe?: boolean
+  }): Promise<ConversationWireModelOption[] | null | undefined> {
+    const adapter = this.getAdapterForProviderId(input.providerId)
+    if (!adapter?.listAgentModels) return undefined
+    return adapter.listAgentModels({
+      ...(input.cwd === undefined ? {} : { cwd: input.cwd }),
+      ...(input.probe ? { probe: true } : {}),
+    })
+  }
+  /** Hear that an agent's model list was learned by asking it (`listAgentModels` with `probe`). */
+  onAgentModelsChanged(listener: () => void): () => void {
+    const stops = Array.from(this.adapters.values(), (adapter) => adapter.onAgentModelsChanged?.(listener))
+    return () => {
+      for (const stop of stops) stop?.()
+    }
   }
   getNativeProviderModels(providerId: string) {
     const adapter = this.getAdapterForProviderId(providerId)

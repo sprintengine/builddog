@@ -1,7 +1,8 @@
 import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process'
 import { Readable, Writable } from 'node:stream'
-import { lstat } from 'node:fs/promises'
-import { resolve, sep } from 'node:path'
+import { lstat, mkdtemp, rm } from 'node:fs/promises'
+import { join, resolve, sep } from 'node:path'
+import { tmpdir } from 'node:os'
 import {
   openConfinedExistingFile,
   readBoundedConversationFile,
@@ -55,6 +56,10 @@ import type {
   ConversationToolKind,
 } from '../../shared/conversation-runtime'
 import { turnUsageOf } from '../../shared/conversation/turn-usage'
+import {
+  CONVERSATION_MAX_MODEL_OPTIONS,
+  type ConversationWireModelOption,
+} from '../../../packages/conversation-protocol/src/public'
 import type {
   ConversationProviderAdapter,
   MockAdapterSessionInput,
@@ -344,6 +349,10 @@ const baseCapabilities = (profile: AcpProfile): ConversationCapabilities => ({
   cost: false,
   contextMeter: false,
   liveModelSwitch: true,
+  // Filled from the agent's own report once a session opens (acpAgentModels).
+  models: [],
+  // ACP defines an advertised command as prompt text the agent runs.
+  agentCommands: true,
   fork: true,
   forkFromLiveSession: true,
 })
@@ -646,6 +655,13 @@ function acpConnection(sdk: AcpSdk, handlers: AcpClientHandlers, stream: Stream)
     setSessionMode: (params: SetSessionModeRequest) => agent.request(methods.session.setMode, params),
     setSessionConfigOption: (params: SetSessionConfigOptionRequest) =>
       agent.request(methods.session.setConfigOption, params),
+    // The model call that came before config options. The SDK's schema no
+    // longer names it, but agents that report `models` (Cursor, Grok) take it.
+    setSessionModel: (params: { sessionId: string; modelId: string }) =>
+      agent.request<unknown>('session/set_model', params),
+    // A bare session opened to read the agent's models leaves nothing behind
+    // where the agent can delete one (OpenCode keeps every session it opens).
+    deleteSession: (params: { sessionId: string }) => agent.request<unknown>('session/delete', params),
     prompt: (params: PromptRequest) => agent.request(methods.session.prompt, params),
     cancel: (params: CancelNotification) => agent.notify(methods.session.cancel, params),
   }
@@ -684,12 +700,19 @@ type State = {
   modes: string[]
   defaultMode?: string
   modeConfigId?: string
-  // The agent's model config option, the value it started on (what the CLI's
-  // own default row maps back to), and the model the live session is on — a
-  // switch is applied at the start of the next turn when these disagree.
-  modelConfigId?: string
+  // How the agent switches models (acpAgentModels), the value it started on
+  // (what the CLI's own default row maps back to), and the model the live
+  // session is on — a switch is applied at the start of the next turn when
+  // these disagree.
+  modelSwitch?: AcpModelSwitch
   defaultModelValue?: string
   appliedModelId?: string
+  // The model list last reported to the runtime, so a respawn or an update
+  // that changes it is reported again and one that does not is not.
+  reportedModels?: string
+  // The models the agent named in its handshake (Grok's `_meta.modelState`),
+  // read when its session names none.
+  handshakeModels?: unknown
   history: Array<{ user: string; assistant: string }>
   replayHistory: boolean
   // A fork the agent could not branch: its first message carries the
@@ -870,9 +893,117 @@ export async function probeAcpConversationCommands(
   }
 }
 
+// How long a folder whose discovery failed (the agent signed out, or not
+// answering) waits before a list read asks again.
+const DISCOVERY_RETRY_MS = 5 * 60_000
+// How long a bare session waits for an agent that names its models only in an
+// update after the session opens.
+const MODEL_ADVERTISEMENT_GRACE_MS = 1500
+
+/**
+ * The models an agent offers in a folder, read off a bare session of its own:
+ * the handshake, a session opened on no particular model, and an update that
+ * follows it within a moment. Null when it names none it can switch between.
+ */
+export async function probeAcpModels(
+  profile: AcpProfile,
+  cwd: string,
+  options: {
+    detect: () => Promise<string>
+    buildEnv: () => Promise<NodeJS.ProcessEnv>
+    timeoutMs?: number
+    spawnChild?: typeof spawn
+  },
+): Promise<ConversationWireModelOption[] | null> {
+  const command = await options.detect()
+  // Nobody asked for this start, so it runs as a check does (cli-probe-env.ts).
+  const env = { ...(await options.buildEnv()), ...cliProbeEnv(profile.cli) }
+  const sdk = await import('@agentclientprotocol/sdk/unstable')
+  const target = cliHostSpawn({ command, args: profile.argv, cwd, env })
+  const child = (options.spawnChild ?? spawn)(target.file, target.args, target.options)
+  child.stderr.on('data', () => undefined)
+  child.stdin.on('error', () => undefined)
+  const failed = new Promise<never>((_, reject) => {
+    child.on('error', reject)
+    child.on('close', () => reject(new Error(`${profile.displayName} exited before answering.`)))
+  })
+  failed.catch(() => undefined)
+  const refuse = async (): Promise<never> => {
+    throw new Error('No conversation is open.')
+  }
+  let updated: ReturnType<typeof acpAgentModels>
+  let heard = () => {}
+  const connection = acpConnection(
+    sdk,
+    {
+      requestPermission: refuse,
+      sessionUpdate: async ({ update }) => {
+        if (update.sessionUpdate === 'available_commands_update')
+          publishConversationCommands({
+            cli: profile.cli,
+            cwd,
+            commands: acpConversationCommands(update.availableCommands),
+          })
+        if (update.sessionUpdate === 'config_option_update') {
+          updated = acpAgentModels({ configOptions: update.configOptions }) ?? updated
+          heard()
+        }
+      },
+      readTextFile: refuse,
+      writeTextFile: refuse,
+    },
+    sdk.ndJsonStream(Writable.toWeb(child.stdin), Readable.toWeb(child.stdout) as ReadableStream<Uint8Array>),
+  )
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const timeout = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new Error(`${profile.displayName} did not answer.`)), options.timeoutMs ?? 30_000)
+  })
+  timeout.catch(() => undefined)
+  const answer = <T>(request: Promise<T>) => Promise.race([request, failed, timeout])
+  try {
+    const hello = await answer(
+      connection.initialize({
+        protocolVersion: sdk.PROTOCOL_VERSION,
+        clientInfo: { name: 'sprintengine-studio', version: '1' },
+        clientCapabilities: { fs: { readTextFile: false, writeTextFile: false }, terminal: false },
+      }),
+    )
+    if (profile.authenticate && hello.authMethods?.some((method) => method.id === profile.authenticate))
+      await answer(connection.authenticate({ methodId: profile.authenticate }))
+    const session = await answer(connection.newSession({ cwd, mcpServers: [] }))
+    let models = acpAgentModels(session, hello._meta?.modelState)
+    if (!models) {
+      await Promise.race([
+        new Promise<void>((resolve) => {
+          heard = resolve
+        }),
+        new Promise((resolve) => setTimeout(resolve, MODEL_ADVERTISEMENT_GRACE_MS)),
+      ])
+      models = updated
+    } else if (updated) models = updated
+    if (hello.agentCapabilities?.sessionCapabilities?.delete)
+      await answer(connection.deleteSession({ sessionId: session.sessionId })).catch(() => undefined)
+    return models ? models.options : null
+  } finally {
+    if (timer) clearTimeout(timer)
+    child.stdin.end()
+    terminateCliChild(child)
+  }
+}
+
 export function createAcpConversationProvider(profile: AcpProfile, options: Options = {}): ConversationProviderAdapter {
   const sessions = new Map<string, State>()
-  const modelIds = new Set<string>(['default'])
+  // The models the agent last reported for each folder (an agent's list can
+  // follow the project: OpenCode reads the project's configuration), kept
+  // until the app quits: what a chat with no live session there lists. The
+  // last report from any folder answers an ask that names none.
+  const knownModels = new Map<string, ConversationWireModelOption[]>()
+  let latestModels: ConversationWireModelOption[] | undefined
+  // Discoveries under way, by folder, so a second ask waits on the first; and
+  // when one last failed, so a list read again soon does not start another.
+  const discovering = new Map<string, Promise<ConversationWireModelOption[] | null>>()
+  const failedDiscovery = new Map<string, number>()
+  const modelListeners = new Set<() => void>()
   let requestSequence = 0
   const event = (
     state: State,
@@ -971,6 +1102,88 @@ export function createAcpConversationProvider(profile: AcpProfile, options: Opti
     })
     return result
   }
+  // The agent's model list, as a session opened or an update changed it: the
+  // session's own, and the folder's for a chat there with no live session.
+  // An empty report is the agent offering none, and replaces the last list.
+  const noteModels = (state: State, models: ConversationWireModelOption[]) => {
+    state.capabilities = { ...state.capabilities, models }
+    knownModels.set(resolve(state.input.workspaceRoot!), models)
+    latestModels = models
+  }
+  // Asks the agent which models it offers in a folder without opening the
+  // chat's session: a bare session of its own, as a check, on no model in
+  // particular (applying the chat's would change Cursor's global default),
+  // deleted where the agent can delete one and closed with its process. As
+  // the reference's provider probe asks. No folder asks in an empty one.
+  const discoverModels = (cwd: string | undefined): Promise<ConversationWireModelOption[] | null> => {
+    const key = cwd === undefined ? '' : resolve(cwd)
+    const running = discovering.get(key)
+    if (running) return running
+    const discovery = (async () => {
+      const scratch = cwd === undefined ? await mkdtemp(join(tmpdir(), 'acp-models-')) : null
+      try {
+        const folder = scratch ?? cwd!
+        const input: MockAdapterSessionInput = {
+          sessionId: 'model-discovery',
+          workspaceId: '',
+          agentId: '',
+          providerId: profile.id,
+          modelId: 'default',
+          workspaceRoot: folder,
+        }
+        const models = await probeAcpModels(profile, folder, {
+          detect: () => (options.detect ?? ((value) => detectAcpCommand(profile, value.cliRuntimes)))(input),
+          buildEnv: () => environment(input),
+          ...(options.spawnChild ? { spawnChild: options.spawnChild } : {}),
+          ...(options.startupTimeoutMs ? { timeoutMs: options.startupTimeoutMs } : {}),
+        })
+        // An agent that names no models it can switch between is asked again
+        // no sooner than one that failed: a list read is not a reason to.
+        if (!models) {
+          failedDiscovery.set(key, Date.now())
+          return null
+        }
+        if (scratch === null) knownModels.set(key, models)
+        latestModels = models
+        failedDiscovery.delete(key)
+        for (const listener of modelListeners) listener()
+        return models
+      } catch {
+        failedDiscovery.set(key, Date.now())
+        return null
+      } finally {
+        if (scratch) await rm(scratch, { recursive: true, force: true }).catch(() => undefined)
+      }
+    })().finally(() => discovering.delete(key))
+    discovering.set(key, discovery)
+    return discovery
+  }
+  // Tells the runtime the session's list when it differs from what it was
+  // last told: after a respawn or a reload, or an agent's update. Inside a
+  // turn it goes with the turn; between turns, on the session's own channel,
+  // so a chat sitting idle shows the agent's new list at once.
+  const reportModels = (state: State) => {
+    if (state.loading) return
+    const models = state.capabilities.models ?? []
+    const key = JSON.stringify(models)
+    if (key === state.reportedModels) return
+    state.reportedModels = key
+    if (state.turn) emit(state, 'session_updated', { capabilities: { models } })
+    else state.input.onSessionEvent?.(event(state, 'session_updated', { capabilities: { models } }))
+  }
+  // A model applied to the live session, by whichever call the agent switches
+  // with. The CLI's own default row maps back to the value the session opened on.
+  const switchModel = async (state: State, connection: AcpConnection, modelId: string) => {
+    const value = modelId === 'default' ? state.defaultModelValue : modelId
+    const via = state.modelSwitch
+    if (!via || !value) throw new Error('This ACP agent does not expose model selection. Choose the default model.')
+    const sessionId = state.nativeId!
+    await selectModel(profile.displayName, modelId, () =>
+      via === 'set_model'
+        ? connection.setSessionModel({ sessionId, modelId: value })
+        : connection.setSessionConfigOption({ sessionId, configId: via.configId, value }),
+    )
+  }
   // The agent's command list, for the composer's `/` menu. ACP agents send it
   // on their own schedule — right after `session/new`, outside any turn — and
   // send it again whole when it changes, so each one replaces the last.
@@ -985,6 +1198,16 @@ export function createAcpConversationProvider(profile: AcpProfile, options: Opti
     // reply, so it touches no turn state. Everything else out of turn is
     // replayed history or stray output and stays dropped.
     if (value.sessionUpdate === 'available_commands_update') return publishCommands(state, value.availableCommands)
+    // The agent's options changed under the session (its list, or a model it
+    // switched to itself): the list is kept and said at once, in a turn or not.
+    if (value.sessionUpdate === 'config_option_update') {
+      const models = acpAgentModels({ configOptions: value.configOptions })
+      if (!models) return
+      state.modelSwitch = models.via
+      noteModels(state, models.options)
+      reportModels(state)
+      return
+    }
     if (state.loading || !state.turn) return
     if (value.sessionUpdate === 'agent_message_chunk' || value.sessionUpdate === 'agent_thought_chunk') {
       if (value.content.type === 'text')
@@ -1330,6 +1553,7 @@ export function createAcpConversationProvider(profile: AcpProfile, options: Opti
         // Grok lists its commands in the handshake, before any session.
         const advertised = hello._meta?.availableCommands
         if (Array.isArray(advertised)) publishCommands(state, advertised)
+        state.handshakeModels = hello._meta?.modelState
         state.loadSupported = hello.agentCapabilities?.loadSession === true
         state.forkSupported = Boolean(hello.agentCapabilities?.sessionCapabilities?.fork)
         state.mcpCapabilities = hello.agentCapabilities?.mcpCapabilities ?? undefined
@@ -1407,28 +1631,15 @@ export function createAcpConversationProvider(profile: AcpProfile, options: Opti
           state.defaultMode = modeConfig.currentValue
         }
         state.capabilities.planMode = state.modes.includes('plan')
-        const modelConfig = session.configOptions?.find((option) => option.category === 'model')
-        state.modelConfigId = modelConfig?.id
-        state.defaultModelValue =
-          modelConfig && 'currentValue' in modelConfig ? String(modelConfig.currentValue) : undefined
+        // The agent's models, and the chat's applied to it. Applied after a
+        // load too: Cursor reopens a session on its global default, not on the
+        // model the session last ran.
+        const models = acpAgentModels(session, state.handshakeModels)
+        state.modelSwitch = models?.via
+        state.defaultModelValue = models?.current
         state.appliedModelId = state.input.modelId
-        if (modelConfig && 'options' in modelConfig) {
-          for (const option of modelConfig.options) {
-            for (const id of 'value' in option ? [option.value] : option.options.map((entry) => entry.value))
-              modelIds.add(id)
-          }
-        }
-        if (state.input.modelId !== 'default') {
-          if (modelConfig)
-            await selectModel(profile.displayName, state.input.modelId, () =>
-              connection.setSessionConfigOption({
-                sessionId: state.nativeId!,
-                configId: modelConfig.id,
-                value: state.input.modelId,
-              }),
-            )
-          else throw new Error('This ACP agent does not expose model selection. Choose the default model.')
-        }
+        noteModels(state, models?.options ?? [])
+        if (state.input.modelId !== 'default') await switchModel(state, connection, state.input.modelId)
       }
       let timer: ReturnType<typeof setTimeout> | undefined
       try {
@@ -1467,7 +1678,18 @@ export function createAcpConversationProvider(profile: AcpProfile, options: Opti
     capabilities: baseCapabilities(profile),
     sessions: 'stateful',
     acceptsMcpServers: true,
-    listModels: () => Array.from(modelIds),
+    listModels: () => ['default', ...(latestModels ?? []).map((model) => model.id)],
+    async listAgentModels(input) {
+      const known = input.cwd === undefined ? latestModels : knownModels.get(resolve(input.cwd))
+      if (known || !input.probe) return known ?? null
+      const failedAt = failedDiscovery.get(input.cwd === undefined ? '' : resolve(input.cwd))
+      if (failedAt !== undefined && Date.now() - failedAt < DISCOVERY_RETRY_MS) return null
+      return discoverModels(input.cwd)
+    },
+    onAgentModelsChanged(listener) {
+      modelListeners.add(listener)
+      return () => modelListeners.delete(listener)
+    },
     async startSession(input) {
       const refused = input.permissionPreset ? presetRefusal(profile, input.permissionPreset) : null
       // Marked, so the runtime knows this is the preset's refusal (Cursor's
@@ -1502,6 +1724,7 @@ export function createAcpConversationProvider(profile: AcpProfile, options: Opti
       }
       const notice = state.resumeNotice
       state.resumeNotice = undefined
+      state.reportedModels = JSON.stringify(state.capabilities.models ?? [])
       return [
         event(state, 'session_started', { providerSessionId: state.nativeId, capabilities: state.capabilities }),
         ...(notice ? [event(state, 'session_updated', { providerSessionId: state.nativeId, notice })] : []),
@@ -1550,14 +1773,9 @@ export function createAcpConversationProvider(profile: AcpProfile, options: Opti
           if (input.signal?.aborted || state.cancelled) throw new Error('interrupted')
           // A model switched since the session last ran lands here, before the
           // prompt, so this turn is the first on the new model.
+          reportModels(state)
           if (state.input.modelId !== state.appliedModelId) {
-            const value = state.input.modelId === 'default' ? state.defaultModelValue : state.input.modelId
-            if (!state.modelConfigId || !value)
-              throw new Error('This ACP agent does not expose model selection. Choose the default model.')
-            const configId = state.modelConfigId
-            await selectModel(profile.displayName, state.input.modelId, () =>
-              state.connection!.setSessionConfigOption({ sessionId: state.nativeId!, configId, value }),
-            )
+            await switchModel(state, state.connection!, state.input.modelId)
             state.appliedModelId = state.input.modelId
           }
           await applySessionMode(state, input.mode)
@@ -1853,6 +2071,85 @@ class AcpMcpServerUnsupportedError extends Error {}
 
 /** An agent refused the model the chat asked it for. */
 class AcpModelSelectionError extends Error {}
+
+/** How an agent switches its model: its model config option, or `session/set_model`. */
+type AcpModelSwitch = { configId: string } | 'set_model'
+
+// The wire's bounds on one row: a row past them is dropped rather than cut,
+// since a shortened id is a different model.
+const MAX_MODEL_ID_CHARS = 200
+const MAX_MODEL_LABEL_CHARS = 200
+
+/**
+ * The models an agent offers, from a session's setup (`session/new`,
+ * `session/load`) or a `config_option_update`: its first select option in the
+ * `model` category, which is what ACP switches with now, else the `models`
+ * state agents reported before config options, else the same state in the
+ * handshake's metadata (`handshake`, Grok's `initialize._meta.modelState`),
+ * both switched with `session/set_model`. Cursor reports both of the first
+ * two, with the same values. The payload comes from the agent process, so
+ * each row is checked rather than trusted.
+ */
+export function acpAgentModels(
+  session: {
+    configOptions?: ReadonlyArray<unknown> | null
+    models?: unknown
+  },
+  handshake?: unknown,
+): { options: ConversationWireModelOption[]; current?: string; via: AcpModelSwitch } | undefined {
+  const option = session.configOptions?.find(
+    (entry): entry is { id: string; type: 'select'; currentValue?: unknown; options: unknown[] } =>
+      isRecord(entry) &&
+      entry.category === 'model' &&
+      entry.type === 'select' &&
+      typeof entry.id === 'string' &&
+      entry.id.trim() !== '' &&
+      Array.isArray(entry.options),
+  )
+  if (option) {
+    // A select's options may come in groups, each with its own options.
+    const flat = option.options.flatMap((entry) =>
+      isRecord(entry) && Array.isArray(entry.options) ? entry.options : [entry],
+    )
+    return {
+      options: modelRows(flat.map((entry) => (isRecord(entry) ? { id: entry.value, label: entry.name } : {}))),
+      ...(typeof option.currentValue === 'string' ? { current: option.currentValue } : {}),
+      via: { configId: option.id },
+    }
+  }
+  const state = isModelState(session.models) ? session.models : isModelState(handshake) ? handshake : undefined
+  if (!state) return undefined
+  return {
+    options: modelRows(
+      state.availableModels.map((entry) => (isRecord(entry) ? { id: entry.modelId, label: entry.name } : {})),
+    ),
+    ...(typeof state.currentModelId === 'string' ? { current: state.currentModelId } : {}),
+    via: 'set_model',
+  }
+}
+
+function modelRows(rows: ReadonlyArray<{ id?: unknown; label?: unknown }>): ConversationWireModelOption[] {
+  const seen = new Set<string>()
+  const models: ConversationWireModelOption[] = []
+  for (const row of rows) {
+    if (typeof row.id !== 'string' || !row.id || row.id.length > MAX_MODEL_ID_CHARS || seen.has(row.id)) continue
+    // The CLI's own default is Studio's row for it, never one of the agent's.
+    if (row.id === 'default') continue
+    seen.add(row.id)
+    const label = typeof row.label === 'string' ? row.label.trim() : ''
+    models.push({ id: row.id, ...(label && label.length <= MAX_MODEL_LABEL_CHARS ? { label } : {}) })
+    if (models.length === CONVERSATION_MAX_MODEL_OPTIONS) break
+  }
+  return models
+}
+
+function isModelState(value: unknown): value is { availableModels: unknown[]; currentModelId?: unknown } {
+  return isRecord(value) && Array.isArray(value.availableModels)
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
 
 // A model id the chat stored can stop being one the agent offers: retired,
 // renamed, or no longer on the account. The agent refuses it with JSON-RPC's

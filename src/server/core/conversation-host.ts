@@ -149,6 +149,9 @@ const wireCapabilities = (capabilities: ConversationSessionSummary['capabilities
         fork: capabilities.fork === true,
         sideQuestion: capabilities.sideQuestion === true,
         contextBreakdown: capabilities.contextBreakdown === true,
+        // Whether the chat's agent runs its own advertised commands, `/model`
+        // among them, which a client then sends rather than answering itself.
+        agentCommands: capabilities.agentCommands === true,
         // The effort levels the chat's provider runs, none for one that runs
         // none (`conversation-reasoning-effort`); a client offers its effort
         // control only where there are some.
@@ -1287,13 +1290,28 @@ export function createConversationGatewayHost(
     code: 'unknown_conversation' as const,
     message: 'No eligible conversation on this machine has that id.',
   }
-  // The models a chat can switch between: its CLI's catalog, and whether its
-  // provider takes a new model mid-conversation — as the live session
-  // declared, else as the provider declares for a session it would resume.
+  // The models a chat can switch between, and whether its provider takes a
+  // new model mid-conversation — as the live session declared, else as the
+  // provider declares for a session it would resume. An agent that names its
+  // own models (an ACP agent) offers those and only those, as this machine's
+  // picker does: its live session's, else what it last said in the chat's
+  // `folder`. Any other chat offers its CLI's catalog.
+  // What a chat's agent last said in its folder, for a chat with no live
+  // session. Not said yet, it is asked, on a bare session of its own that
+  // starts no chat; the list moves (`onAgentModelsChanged`) once it answers,
+  // and a device re-reads it. Nothing is waited on here.
+  const agentModelsIn = async (providerId: string, folder: string | undefined) => {
+    const cwd = folder ? { cwd: folder } : {}
+    const known = await runtime.listAgentModels({ providerId, ...cwd }).catch(() => null)
+    if (known) return known
+    void runtime.listAgentModels({ providerId, ...cwd, probe: true }).catch(() => null)
+    return []
+  }
   const modelsFor = async (
     providerId: string,
     summary: ConversationSessionSummary | undefined,
     catalogs: Map<string, Promise<ConversationModelCatalog | null>> = new Map(),
+    folder?: string,
   ): Promise<ConversationWireModels | null> => {
     let catalog = catalogs.get(providerId)
     if (!catalog) {
@@ -1301,11 +1319,27 @@ export function createConversationGatewayHost(
       catalogs.set(providerId, catalog)
     }
     const listed = await catalog
-    if (!listed) return null
     const capabilities = summary?.capabilities ?? runtime.getProviderCapabilities(providerId)
-    return { ...listed, liveModelSwitch: capabilities?.liveModelSwitch === true }
+    const liveModelSwitch = capabilities?.liveModelSwitch === true
+    const own = !capabilities?.models
+      ? undefined
+      : summary?.capabilities?.models
+        ? summary.capabilities.models
+        : await agentModelsIn(providerId, folder)
+    if (own) {
+      const cli = listed?.cli ?? cliForConversationProvider(providerId)
+      if (!cli) return null
+      // The CLI's default row is named after the provider (Cursor), never its CLI id.
+      const cliLabel = listed?.cliLabel ?? runtime.getProviderDisplayName(providerId) ?? cli
+      return { cli, cliLabel, liveModelSwitch, options: own }
+    }
+    if (!listed) return null
+    return { ...listed, liveModelSwitch }
   }
-  const ensureSession = async (key: ConversationKey) => {
+  // `modelId` starts it on that model rather than the one the chat last ran:
+  // a switch made while it has no session, so a model its agent has since
+  // refused is never asked for again.
+  const ensureSession = async (key: ConversationKey, modelId?: string) => {
     const active = sessionFor(key)
     if (active) return { ok: true as const, session: active }
     const id = JSON.stringify([key.workspaceId, key.agentId])
@@ -1318,7 +1352,7 @@ export function createConversationGatewayHost(
         return runtime.startSession({
           ...key,
           providerId: thread.providerId,
-          modelId: thread.model,
+          modelId: modelId ?? thread.model,
           ...permissionFor(key, listed.ok ? listed.sessions : []),
         })
       })()
@@ -1426,8 +1460,9 @@ export function createConversationGatewayHost(
   // A switch within the chat's own CLI, to a model this machine's picker
   // offers for it. Checked here, before the runtime sees it: the id must be in
   // the catalog (or be the CLI's own default), and the provider must take a
-  // new model mid-conversation. A chat with no live session is resumed, as a
-  // send or a preset switch resumes it, and the switch applies to that session.
+  // new model mid-conversation. A chat with no live session is resumed on the
+  // model asked for, so one it last ran and its agent now refuses is never
+  // asked for again; the record then names the new one.
   const setModel = async (
     key: ConversationKey,
     commandId: string,
@@ -1438,7 +1473,7 @@ export function createConversationGatewayHost(
     let session = sessionFor(key)
     const providerId = session?.providerId ?? (await threadFor(key))?.providerId
     if (!providerId) return { ok: false, message: 'Conversation is unavailable.' }
-    const models = await modelsFor(providerId, session)
+    const models = await modelsFor(providerId, session, undefined, (await chatFolderOf(key))?.folder)
     if (!models)
       return { ok: false, code: 'unsupported_model', message: "This chat's model cannot be changed from here." }
     if (modelId !== CONVERSATION_DEFAULT_MODEL_ID && !models.options.some((option) => option.id === modelId))
@@ -1446,7 +1481,7 @@ export function createConversationGatewayHost(
     if (!models.liveModelSwitch)
       return { ok: false, message: 'This conversation provider cannot change models mid-conversation.' }
     if (!session) {
-      const resumed = await ensureSession(key)
+      const resumed = await ensureSession(key, modelId)
       if (!resumed.ok) return resumed
       session = resumed.session
     }
@@ -1633,7 +1668,7 @@ export function createConversationGatewayHost(
           const key = { workspaceId: workspace.workspaceId, agentId: thread.agentId }
           const sessions = sessionsOf.get(chatId(key)) ?? NO_SESSIONS
           const summary = liveOf.get(chatId(key))
-          const models = await modelsFor(thread.providerId, summary, catalogs)
+          const models = await modelsFor(thread.providerId, summary, catalogs, workspace.workspaceRoot)
           byId.set(chatId(key), {
             workspaceId: workspace.workspaceId,
             agentId: thread.agentId,

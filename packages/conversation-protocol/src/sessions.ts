@@ -1,4 +1,4 @@
-import type { ConversationWirePermissionPreset } from './index.js'
+import type { ConversationWireModelOption, ConversationWirePermissionPreset } from './index.js'
 import type { ConversationBackgroundTask, ConversationEvent, ConversationSessionStatus } from './events.js'
 import type { ConversationJsonValue, ConversationToolKind, ConversationToolStatus } from './tool-types.js'
 
@@ -215,6 +215,15 @@ export type ConversationCapabilities = {
   cost: boolean
   contextMeter: boolean
   liveModelSwitch: boolean
+  // The models the chat's agent itself offers, by the id it takes back to
+  // switch (an ACP agent's model option), as it last reported them. Present,
+  // the chat's model picker lists these and nothing else; empty, the agent
+  // has not said yet. Absent, the picker lists the CLI's catalog.
+  models?: ConversationWireModelOption[]
+  // The agent runs the commands it advertises as prompt text (an ACP agent's
+  // available commands), its own `/model` among them, which then takes the
+  // place of Studio's. Without it Studio's `/model` is the chat's.
+  agentCommands?: boolean
   // What the composer may do to the chat's MCP servers while it runs.
   mcpServerActions?: ConversationMcpServerAction[]
   checkpoints?: boolean

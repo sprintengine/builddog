@@ -7,6 +7,7 @@ import { looksLikePermissionSettingRefusal } from '../../shared/conversation/per
 import { saveToolResultImagesUnder } from './tool-result-images'
 import {
   ACP_PROFILES,
+  acpAgentModels,
   acpLaunchArgv,
   acpLaunchEnv,
   acpApprovalInput,
@@ -47,16 +48,18 @@ const request=(method,params)=>new Promise(resolve=>{const id=++serial;pending.s
 createInterface({input:process.stdin}).on('line',async line=>{
  const m=JSON.parse(line),p=m.params||{};
  if(!m.method){pending.get(m.id)?.(m.result||{error:m.error});pending.delete(m.id);return}
- if(m.method==='initialize')return result(m.id,{protocolVersion:1,agentCapabilities:{loadSession:!process.env.NO_LOAD,promptCapabilities:{image:!process.env.NO_IMAGES},mcpCapabilities:{http:!!process.env.MCP_HTTP},sessionCapabilities:process.env.FORK?{fork:{}}:{}},authMethods:[],_meta:{availableCommands:[{name:'handshake',description:'Listed before any session'}]}});
+ if(m.method==='initialize')return result(m.id,{protocolVersion:1,agentCapabilities:{loadSession:!process.env.NO_LOAD,promptCapabilities:{image:!process.env.NO_IMAGES},mcpCapabilities:{http:!!process.env.MCP_HTTP},sessionCapabilities:{...(process.env.FORK?{fork:{}}:{}),...(process.env.DELETES?{delete:{}}:{})}},authMethods:[],_meta:{availableCommands:[{name:'handshake',description:'Listed before any session'}],...(process.env.HANDSHAKE_MODELS?{modelState:{currentModelId:'model-one',availableModels:[{modelId:'model-one',name:'Model One'},{modelId:'model-two',name:'Model Two'}]}}:{})}});
  if(m.method==='session/load'&&p.sessionId==='gone')return send({id:m.id,error:{code:-32002,message:'Resource not found'}});
  if(m.method==='session/load'&&require('node:fs').existsSync('busy-session'))return send({id:m.id,error:{code:-32603,message:'Internal error',data:{details:'rate limit reached'}}});
  if((m.method==='session/new'||m.method==='session/load')&&require('node:fs').existsSync('fail-session'))return send({id:m.id,error:{code:-32603,message:'session store unavailable'}});
  if(m.method==='session/new'||m.method==='session/load'){
-   opened=m.method;
+   opened=m.method;require('node:fs').appendFileSync('sessions.log',m.method+'\\n');
    if(p.mcpServers?.length)require('node:fs').writeFileSync('mcp-servers.json',JSON.stringify(p.mcpServers));
    if(m.method==='session/load')update({sessionUpdate:'agent_message_chunk',content:{type:'text',text:'REPLAY SHOULD BE SUPPRESSED'}});
    // KIMI_MODES: Kimi Code's four session modes, which its presets are told as. NO_MODES: an agent with none.
-   result(m.id,{...(m.method==='session/new'?{sessionId:'native'}:{}),modes:process.env.NO_MODES?undefined:process.env.KIMI_MODES?{currentModeId:'default',availableModes:['default','plan','auto','yolo'].filter(id=>!process.env.KIMI_MODES.includes('-'+id)).map(id=>({id,name:id}))}:{currentModeId:'agent',availableModes:[{id:'agent',name:'Agent'},{id:'plan',name:'Plan'},{id:'ask',name:'Ask'}]},configOptions:[{id:'model',name:'Model',category:'model',type:'select',currentValue:'model-one',options:[{value:'model-one',name:'Model One'},{value:'model-two',name:'Model Two'}]}]});
+   // LEGACY_MODELS: the models as agents reported them before config options, switched with session/set_model.
+   // HANDSHAKE_MODELS: the same state named only in the handshake's metadata, as Grok names it.
+   result(m.id,{...(m.method==='session/new'?{sessionId:'native'}:{}),modes:process.env.NO_MODES?undefined:process.env.KIMI_MODES?{currentModeId:'default',availableModes:['default','plan','auto','yolo'].filter(id=>!process.env.KIMI_MODES.includes('-'+id)).map(id=>({id,name:id}))}:{currentModeId:'agent',availableModes:[{id:'agent',name:'Agent'},{id:'plan',name:'Plan'},{id:'ask',name:'Ask'}]},...(process.env.HANDSHAKE_MODELS||process.env.NO_MODELS?{}:process.env.LEGACY_MODELS?{models:{currentModelId:'model-one',availableModels:[{modelId:'model-one',name:'Model One'},{modelId:'model-two',name:'Model Two'}]}}:{configOptions:[{id:'model',name:'Model',category:'model',type:'select',currentValue:'model-one',options:[{value:'model-one',name:'Model One'},{value:'model-two',name:'Model Two'}]}]})});
    // Like Cursor and OpenCode: the command list follows the new session, outside any turn. STRAY
    // text goes first, so a test that has seen the list knows the text was read too.
    if(m.method==='session/new'){if(process.env.STRAY)update({sessionUpdate:'agent_message_chunk',content:{type:'text',text:'STRAY OUTSIDE A TURN'}});update({sessionUpdate:'available_commands_update',availableCommands:[{name:'review',description:'Review changes',input:{hint:'[commit|branch]'}},{name:'triage',description:'Sort the open issues. (builtin skill)'},{name:'changelog',description:'Draft a changelog entry. (global)'},{name:'always-approve',description:'Toggle approvals',input:{hint:'on|off'}},{name:'exit',description:'Leave'}]})}
@@ -64,7 +67,15 @@ createInterface({input:process.stdin}).on('line',async line=>{
  }
  if(m.method==='session/fork'){require('node:fs').writeFileSync('forked.json',JSON.stringify(p));return result(m.id,{sessionId:'branch-of-'+p.sessionId})}
  if(m.method==='session/set_mode'){mode=p.modeId;return result(m.id,{})}
- if(m.method==='session/set_config_option'){if(p.configId==='model'&&p.value==='retired-model')return send({id:m.id,error:{code:-32602,message:'Invalid params'}});if(p.configId==='model')model=p.value;return result(m.id,{configOptions:[]})}
+ if(m.method==='session/delete'){require('node:fs').appendFileSync('sessions.log','session/delete\\n');return result(m.id,{})}
+ if(m.method==='session/set_config_option'){require('node:fs').appendFileSync('sessions.log','set_config_option '+p.value+'\\n');if(p.configId==='model'&&p.value==='retired-model')return send({id:m.id,error:{code:-32602,message:'Invalid params'}});if(p.configId==='model')model=p.value;return result(m.id,{configOptions:[]})}
+ if(m.method==='session/set_model'){if(!(process.env.LEGACY_MODELS||process.env.HANDSHAKE_MODELS)||p.modelId==='retired-model')return send({id:m.id,error:{code:-32602,message:'Invalid params'}});model=p.modelId;return result(m.id,{})}
+ // 'new models': the agent's model option changes mid-turn, as a config_option_update.
+ // 'no models': the agent's model option is left with no choices, an explicit empty report.
+ if(m.method==='session/prompt'&&p.prompt[0].text==='no models'){update({sessionUpdate:'config_option_update',configOptions:[{id:'model',name:'Model',category:'model',type:'select',currentValue:'',options:[]}]});return result(m.id,{stopReason:'end_turn'})}
+ // 'later models': the turn ends, and the agent's model option changes after it, while the chat sits idle.
+ if(m.method==='session/prompt'&&p.prompt[0].text==='later models'){result(m.id,{stopReason:'end_turn'});setTimeout(()=>update({sessionUpdate:'config_option_update',configOptions:[{id:'model',name:'Model',category:'model',type:'select',currentValue:'model-one',options:[{value:'model-four',name:'Model Four'}]}]}),50);return}
+ if(m.method==='session/prompt'&&p.prompt[0].text==='new models'){update({sessionUpdate:'config_option_update',configOptions:[{id:'model',name:'Model',category:'model',type:'select',currentValue:'model-one',options:[{value:'model-one',name:'Model One'},{value:'model-three',name:'Model Three'}]}]});update({sessionUpdate:'agent_message_chunk',content:{type:'text',text:'ok'}});return result(m.id,{stopReason:'end_turn'})}
  if(m.method==='session/cancel'){if(process.env.IGNORE_CANCEL)return;if(prompt)result(prompt,{stopReason:'cancelled'});prompt=null;return}
  if(m.method!=='session/prompt')return result(m.id,{});
  prompt=m.id;const text=p.prompt[0].text;
@@ -114,9 +125,11 @@ async function fixture(
   lostSessionId?: string,
   env: Record<string, string> = {},
   options: Parameters<typeof createAcpConversationProvider>[1] = {},
+  extra: { onSessionEvent?: (event: ConversationEvent) => void } = {},
 ) {
   const root = await mkdtemp(join(tmpdir(), 'acp-provider-'))
   const input = {
+    ...extra,
     sessionId: 'session',
     workspaceId: 'workspace',
     agentId: 'agent',
@@ -1265,6 +1278,226 @@ test('a model switch lands on the ACP session config before the next prompt, and
   } finally {
     await f.cleanup()
   }
+})
+
+test('an ACP session reports the models the agent offers, by the ids it switches to, and the adapter keeps them', async () => {
+  const f = await fixture()
+  try {
+    const started = f.started.find((event) => event.type === 'session_started')
+    expect((started?.payload?.capabilities as { models?: unknown }).models).toEqual([
+      { id: 'model-one', label: 'Model One' },
+      { id: 'model-two', label: 'Model Two' },
+    ])
+    // A chat with no live session lists what the agent last said in its folder.
+    expect(await f.provider.listAgentModels?.({ cwd: f.root })).toEqual([
+      { id: 'model-one', label: 'Model One' },
+      { id: 'model-two', label: 'Model Two' },
+    ])
+    expect(
+      await f.provider.listAgentModels?.({ cwd: join(f.root, 'elsewhere') }),
+      'another folder: not said',
+    ).toBeNull()
+    expect(await f.provider.listAgentModels?.({}), 'no folder: the last said anywhere').toHaveLength(2)
+    expect(f.provider.capabilities?.models, "the provider's own marks the agent as naming its models").toEqual([])
+    expect(f.provider.capabilities?.agentCommands, 'it runs the commands it advertises').toBe(true)
+    expect(f.provider.listModels()).toEqual(['default', 'model-one', 'model-two'])
+  } finally {
+    await f.cleanup()
+  }
+})
+
+test('an agent that reports models the older way is switched with session/set_model', async () => {
+  const f = await fixture(false, undefined, { LEGACY_MODELS: '1' })
+  try {
+    const started = f.started.find((event) => event.type === 'session_started')
+    expect((started?.payload?.capabilities as { models?: unknown }).models).toEqual([
+      { id: 'model-one', label: 'Model One' },
+      { id: 'model-two', label: 'Model Two' },
+    ])
+    expect(await f.provider.setModel?.({ ...f.input, nextModelId: 'model-two' })).toEqual({ ok: true })
+    expect((await launched(f)).model, 'the next turn runs on the new model').toBe('model-two')
+    expect(await f.provider.setModel?.({ ...f.input, nextModelId: 'default' })).toEqual({ ok: true })
+    expect((await launched(f)).model, 'the CLI default row maps back to the model it started on').toBe('model-one')
+  } finally {
+    await f.cleanup()
+  }
+})
+
+test('an agent that names its models only in its handshake fills the picker and is switched with session/set_model', async () => {
+  const f = await fixture(false, undefined, { HANDSHAKE_MODELS: '1' })
+  try {
+    const started = f.started.find((event) => event.type === 'session_started')
+    expect((started?.payload?.capabilities as { models?: unknown }).models).toEqual([
+      { id: 'model-one', label: 'Model One' },
+      { id: 'model-two', label: 'Model Two' },
+    ])
+    expect(await f.provider.setModel?.({ ...f.input, nextModelId: 'model-two' })).toEqual({ ok: true })
+    expect((await launched(f)).model, 'the switch went through session/set_model').toBe('model-two')
+  } finally {
+    await f.cleanup()
+  }
+})
+
+test('a model list the agent changes mid-turn is reported to the chat', async () => {
+  const f = await fixture()
+  try {
+    const events = await turn(f, 'new models')
+    const updated = events.find(
+      (event) => event.type === 'session_updated' && (event.payload?.capabilities as { models?: unknown })?.models,
+    )
+    expect((updated?.payload?.capabilities as { models?: unknown }).models).toEqual([
+      { id: 'model-one', label: 'Model One' },
+      { id: 'model-three', label: 'Model Three' },
+    ])
+    expect((await f.provider.listAgentModels?.({ cwd: f.root }))?.map((model) => model.id)).toEqual([
+      'model-one',
+      'model-three',
+    ])
+    // Said once: the next turn does not say it again.
+    const next = await turn(f, 'argv')
+    expect(next.some((event) => event.type === 'session_updated' && event.payload?.capabilities)).toBe(false)
+  } finally {
+    await f.cleanup()
+  }
+})
+
+test('a model list the agent changes while the chat is idle is said at once, on the session channel', async () => {
+  const outside: ConversationEvent[] = []
+  const f = await fixture(false, undefined, {}, {}, { onSessionEvent: (event) => outside.push(event) })
+  try {
+    await turn(f, 'later models')
+    const deadline = Date.now() + 2000
+    while (!outside.length && Date.now() < deadline) await new Promise((resolve) => setTimeout(resolve, 20))
+    expect(outside.map((event) => [event.type, event.payload?.capabilities])).toEqual([
+      ['session_updated', { models: [{ id: 'model-four', label: 'Model Four' }] }],
+    ])
+    expect(outside[0]?.payload?.turnId, 'between turns').toBeUndefined()
+  } finally {
+    await f.cleanup()
+  }
+})
+
+test('asking an agent for its models opens a bare session of its own, applies no model, and asks once per folder', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'acp-discovery-'))
+  const provider = createAcpConversationProvider(
+    {
+      id: 'test-acp',
+      displayName: 'Test agent',
+      cli: 'test',
+      argv: ['-e', agent],
+      authHint: 'Configure test agent.',
+      images: true,
+      planMode: true,
+    },
+    {
+      detect: async () => process.execPath,
+      buildEnv: async () => ({ PATH: process.env.PATH, DELETES: '1' }),
+      startupTimeoutMs: 5000,
+    },
+  )
+  let told = 0
+  provider.onAgentModelsChanged?.(() => told++)
+  try {
+    expect(await provider.listAgentModels?.({ cwd: root }), 'not said, and not asked').toBeNull()
+    const asked = await Promise.all([
+      provider.listAgentModels?.({ cwd: root, probe: true }),
+      provider.listAgentModels?.({ cwd: root, probe: true }),
+    ])
+    expect(asked[0]).toEqual([
+      { id: 'model-one', label: 'Model One' },
+      { id: 'model-two', label: 'Model Two' },
+    ])
+    expect(asked[1]).toEqual(asked[0])
+    expect(await provider.listAgentModels?.({ cwd: root, probe: true }), 'known now: nothing asked').toEqual(asked[0])
+    expect(told).toBe(1)
+    const log = (await readFile(join(root, 'sessions.log'), 'utf8')).trim().split('\n')
+    expect(log, 'one bare session, deleted, and no model set on it').toEqual(['session/new', 'session/delete'])
+  } finally {
+    provider.disposeAll?.()
+    await rm(root, { recursive: true, force: true })
+  }
+})
+
+test('an agent that reports no models is not asked again on the next read', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'acp-discovery-'))
+  const provider = createAcpConversationProvider(
+    {
+      id: 'test-acp',
+      displayName: 'Test agent',
+      cli: 'test',
+      argv: ['-e', agent],
+      authHint: 'Configure test agent.',
+      images: true,
+      planMode: true,
+    },
+    {
+      detect: async () => process.execPath,
+      buildEnv: async () => ({ PATH: process.env.PATH, NO_MODELS: '1' }),
+      startupTimeoutMs: 5000,
+    },
+  )
+  try {
+    expect(await provider.listAgentModels?.({ cwd: root, probe: true })).toBeNull()
+    expect(await provider.listAgentModels?.({ cwd: root, probe: true })).toBeNull()
+    const log = (await readFile(join(root, 'sessions.log'), 'utf8')).trim().split('\n')
+    expect(log, 'one probe for two reads').toEqual(['session/new'])
+  } finally {
+    provider.disposeAll?.()
+    await rm(root, { recursive: true, force: true })
+  }
+})
+
+test("an agent's explicit empty model list replaces the folder's last one", async () => {
+  const f = await fixture()
+  try {
+    await turn(f, 'no models')
+    expect(await f.provider.listAgentModels?.({ cwd: f.root })).toEqual([])
+  } finally {
+    await f.cleanup()
+  }
+})
+
+test('acpAgentModels reads the model option before the older models state, and checks every row', () => {
+  expect(
+    acpAgentModels({
+      configOptions: [
+        {
+          id: 'mode',
+          category: 'mode',
+          type: 'select',
+          currentValue: 'agent',
+          options: [{ value: 'agent', name: 'Agent' }],
+        },
+        {
+          id: 'model',
+          category: 'model',
+          type: 'select',
+          currentValue: 'grok[fast=true]',
+          options: [
+            { value: 'default[]', name: 'Auto' },
+            { group: 'more', name: 'More', options: [{ value: 'grok[fast=true]', name: 'grok' }] },
+            { value: 'default', name: 'Studio owns this row' },
+            { value: 7, name: 'not an id' },
+            { value: 'grok[fast=true]', name: 'duplicate' },
+          ],
+        },
+      ],
+      models: { currentModelId: 'other', availableModels: [{ modelId: 'other', name: 'Other' }] },
+    }),
+  ).toEqual({
+    options: [
+      { id: 'default[]', label: 'Auto' },
+      { id: 'grok[fast=true]', label: 'grok' },
+    ],
+    current: 'grok[fast=true]',
+    via: { configId: 'model' },
+  })
+  expect(acpAgentModels({ models: { currentModelId: 'a', availableModels: [{ modelId: 'a' }] } })).toEqual({
+    options: [{ id: 'a' }],
+    current: 'a',
+    via: 'set_model',
+  })
+  expect(acpAgentModels({ configOptions: [] })).toBeUndefined()
 })
 
 test('ACP publishes the command list the agent sends outside a turn, filtered for chat, without touching turn state', async () => {

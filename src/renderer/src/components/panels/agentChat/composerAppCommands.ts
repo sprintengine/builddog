@@ -1,3 +1,5 @@
+import { AGENT_OWNED_COMMANDS } from './useConversationCommands'
+
 // What a message typed as a command asks of Studio before anything is sent.
 //
 // The `/` menu runs Studio's own commands (`/model`, `/effort`) in the view and
@@ -31,12 +33,16 @@ export function composerAppCommand(
     attachments: number
     /** The chat answers side questions, so `/btw` is Studio's. */
     sideQuestion?: boolean
+    /** The commands the chat's agent owns (`agentOwnedCommandNames`): those are its to run. */
+    agentCommands?: ReadonlySet<string>
   },
 ): ComposerAppCommand | null {
   const match = /^\/([^\s/]+)(?:\s+([\s\S]*))?$/u.exec(text.trim())
   if (!match || !chat.cli) return null
   const name = match[1]!.toLowerCase()
   const argument = match[2]?.trim() ?? ''
+  // An agent that advertises its own `/model` is sent it (AGENT_OWNED_COMMANDS).
+  if (AGENT_OWNED_COMMANDS.has(name) && chat.agentCommands?.has(name)) return null
   if (name === 'model') {
     if (!argument) return { kind: 'model' }
     const wanted = argument.toLowerCase()

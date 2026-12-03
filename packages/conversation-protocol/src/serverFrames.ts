@@ -114,6 +114,12 @@ export type ConversationThread = Omit<ConversationWireThread, 'capabilities'> & 
      */
     contextBreakdown?: boolean
     /**
+     * The chat's agent runs the commands it advertises as prompt text, its
+     * own `/model` among them (an ACP agent). Absent means it does not, or
+     * a desktop built before it.
+     */
+    agentCommands?: boolean
+    /**
      * The reasoning effort levels the chat's provider runs, from a desktop
      * that advertises `conversation-reasoning-effort`; empty for a provider
      * that runs none. Absent means unknown.

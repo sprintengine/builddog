@@ -1047,6 +1047,148 @@ test("a remote model switch outside the chat's CLI catalog is refused before the
   }
 })
 
+test("an agent that names its own models offers those, not its CLI's catalog, and a switch takes them alone", async () => {
+  const { adapter: base, switched } = liveModelProvider()
+  const own = [{ id: 'agent-fast[fast=true]', label: 'agent-fast' }, { id: 'agent-deep' }]
+  const adapter: ConversationProviderAdapter = { ...base, capabilities: { ...base.capabilities!, models: own } }
+  const f = await fixture({ adapter, modelCatalog: mockCatalog })
+  try {
+    assert.ok((await f.start()).ok)
+    assert.deepEqual((await f.host.list())[0].models, {
+      cli: 'mock-cli',
+      cliLabel: 'Mock CLI',
+      liveModelSwitch: true,
+      options: own,
+    })
+    assert.deepEqual(
+      await f.host.command(f.key, 'phone', 'm-catalog', { kind: 'setModel', modelId: 'mock-large' }),
+      { ok: false, code: 'unsupported_model', message: 'Mock CLI does not offer that model.' },
+      "the CLI catalog's ids are not ones the agent takes",
+    )
+    assert.equal(
+      (await f.host.command(f.key, 'phone', 'm-own', { kind: 'setModel', modelId: 'agent-fast[fast=true]' })).ok,
+      true,
+    )
+    assert.deepEqual(switched, ['agent-fast[fast=true]'])
+  } finally {
+    await f.cleanup()
+  }
+})
+
+test("a chat with no live session lists what its agent last said in the chat's folder", async () => {
+  const { adapter: base } = liveModelProvider()
+  const asked: Array<string | undefined> = []
+  const adapter: ConversationProviderAdapter = {
+    ...base,
+    capabilities: { ...base.capabilities!, models: [] },
+    listAgentModels: async (input) => {
+      asked.push(input.cwd)
+      return [{ id: 'agent-deep', label: 'Deep' }]
+    },
+  }
+  const f = await fixture({ adapter, modelCatalog: mockCatalog })
+  try {
+    const started = await f.start()
+    assert.ok(started.ok)
+    await f.runtime.sendTurn({ sessionId: started.session.sessionId, message: '/tools' })
+    await f.runtime.stopSession({ sessionId: started.session.sessionId })
+    assert.deepEqual((await f.host.list())[0].models?.options, [{ id: 'agent-deep', label: 'Deep' }])
+    assert.ok(asked.includes(f.key.workspaceRoot), "asked for the chat's folder")
+  } finally {
+    await f.cleanup()
+  }
+})
+
+test('a chat whose agent has not said its models asks it in the background, and starts no session', async () => {
+  const { adapter: base } = liveModelProvider()
+  const asked: Array<{ cwd?: string; probe?: boolean }> = []
+  const adapter: ConversationProviderAdapter = {
+    ...base,
+    capabilities: { ...base.capabilities!, models: [] },
+    listAgentModels: async (input) => {
+      asked.push(input)
+      return null
+    },
+  }
+  const f = await fixture({ adapter, modelCatalog: mockCatalog })
+  try {
+    const started = await f.start()
+    assert.ok(started.ok)
+    await f.runtime.sendTurn({ sessionId: started.session.sessionId, message: '/tools' })
+    await f.runtime.stopSession({ sessionId: started.session.sessionId })
+    const start = vi.spyOn(f.runtime, 'startSession')
+    assert.deepEqual((await f.host.list())[0].models?.options, [], 'nothing to offer yet')
+    assert.ok(
+      asked.some((input) => input.probe && input.cwd === f.key.workspaceRoot),
+      'the agent is asked',
+    )
+    assert.equal(start.mock.calls.length, 0)
+  } finally {
+    await f.cleanup()
+  }
+})
+
+test('a listed chat says whether its agent runs its own advertised commands', async () => {
+  const { adapter: base } = liveModelProvider()
+  const adapter: ConversationProviderAdapter = { ...base, capabilities: { ...base.capabilities!, agentCommands: true } }
+  const f = await fixture({ adapter, modelCatalog: mockCatalog })
+  try {
+    assert.ok((await f.start()).ok)
+    assert.equal((await f.host.list())[0].capabilities?.agentCommands, true)
+  } finally {
+    await f.cleanup()
+  }
+})
+
+test("an agent's own list from a CLI with no catalog is named after the provider", async () => {
+  const { adapter: base } = liveModelProvider()
+  const adapter: ConversationProviderAdapter = {
+    ...base,
+    // An ACP agent's provider, whose CLI (kimi-code) has no catalog here.
+    id: 'kimi-code-agent',
+    displayName: 'Agent Provider',
+    capabilities: { ...base.capabilities!, models: [{ id: 'agent-deep' }] },
+  }
+  const f = await fixture({ adapter, modelCatalog: async () => null })
+  try {
+    assert.ok((await f.start()).ok)
+    const models = (await f.host.list())[0].models
+    assert.equal(models?.cliLabel, 'Agent Provider')
+  } finally {
+    await f.cleanup()
+  }
+})
+
+test('a paired device moves a chat off a model its agent now refuses', async () => {
+  const { adapter: base } = liveModelProvider()
+  let refusing = false
+  const own = [{ id: 'retired' }, { id: 'agent-ok' }]
+  const adapter: ConversationProviderAdapter = {
+    ...base,
+    capabilities: { ...base.capabilities!, models: own },
+    listModels: () => ['mock-model', 'retired', 'agent-ok'],
+    listAgentModels: async () => own,
+    startSession: async (input) => {
+      if (refusing && input.modelId === 'retired') throw new Error('Test agent did not accept the model "retired".')
+      return base.startSession(input)
+    },
+  }
+  const f = await fixture({ adapter, modelCatalog: mockCatalog })
+  try {
+    const started = await f.start()
+    assert.ok(started.ok)
+    assert.ok((await f.runtime.setModel({ sessionId: started.session.sessionId, modelId: 'retired' })).ok)
+    await f.runtime.sendTurn({ sessionId: started.session.sessionId, message: '/tools' })
+    await f.runtime.stopSession({ sessionId: started.session.sessionId })
+    refusing = true
+    const result = await f.host.command(f.key, 'phone', 'm', { kind: 'setModel', modelId: 'agent-ok' })
+    assert.equal(result.ok, true, result.message ?? '')
+    assert.equal((await f.host.list())[0].modelId, 'agent-ok')
+  } finally {
+    await f.cleanup()
+  }
+})
+
 test('a provider that binds a session to its model refuses a remote switch without resuming anything', async () => {
   const f = await fixture({ modelCatalog: mockCatalog })
   try {
@@ -1066,7 +1208,7 @@ test('a provider that binds a session to its model refuses a remote switch witho
   }
 })
 
-test('a remote model switch on a chat with no live session resumes it and switches that session', async () => {
+test('a remote model switch on a chat with no live session resumes it on the model asked for', async () => {
   const { adapter, switched } = liveModelProvider()
   const f = await fixture({ adapter, modelCatalog: mockCatalog })
   try {
@@ -1074,9 +1216,12 @@ test('a remote model switch on a chat with no live session resumes it and switch
     assert.ok(started.ok)
     await f.runtime.sendTurn({ sessionId: started.session.sessionId, message: '/tools' })
     await f.runtime.stopSession({ sessionId: started.session.sessionId })
+    const start = vi.spyOn(f.runtime, 'startSession')
     const result = await f.host.command(f.key, 'phone', 'm', { kind: 'setModel', modelId: 'mock-large' })
     assert.equal(result.ok, true, result.message ?? '')
-    assert.deepEqual(switched, ['mock-large'])
+    assert.equal(start.mock.calls[0]?.[0].modelId, 'mock-large', 'started on it, not on the model it last ran')
+    assert.deepEqual(switched, [], 'nothing left to switch')
+    assert.deepEqual(f.written, [{ conversation: { providerId: 'mock-provider', modelId: 'mock-large' } }])
     const live = (await f.host.list())[0]
     assert.ok(live.sessionId, 'the switch resumed a session')
     assert.equal(live.modelId, 'mock-large')

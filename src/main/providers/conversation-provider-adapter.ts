@@ -11,6 +11,7 @@ import type {
   ConversationSideQuestionExchange,
   ConversationSideQuestionResult,
 } from '../../shared/conversation-runtime'
+import type { ConversationWireModelOption } from '../../../packages/conversation-protocol/src/public'
 
 /** A side question as the runtime hands it on: `signal` calls it off. */
 export type ConversationProviderSideQuestionInput = {
@@ -49,6 +50,13 @@ export type ConversationProviderAdapter = {
   displayName?: string
   capabilities?: ConversationCapabilities
   listModels(): string[]
+  // The models the agent itself offers in a folder (`capabilities.models`),
+  // as it last reported them there, or, with no folder, anywhere. Null when
+  // it has not said. `probe` asks the agent when it has not, without opening
+  // any chat's session. Absent for a provider whose models are its CLI's catalog.
+  listAgentModels?(input: { cwd?: string; probe?: boolean }): Promise<ConversationWireModelOption[] | null>
+  // Hear that an ask (`probe`) learned a list nothing had reported.
+  onAgentModelsChanged?(listener: () => void): () => void
   // 'stateless' (default when absent): the runtime owns chat history and
   // replays `[...history, user]` every turn. 'stateful': the adapter owns a
   // long-lived provider session (history, native resume, mid-turn approvals);

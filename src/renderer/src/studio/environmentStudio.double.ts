@@ -102,6 +102,9 @@ const READS = new Set([
   'workspaces.checkout',
   'workspaces.extensions',
   'cliRuntimes.list',
+  // What its agents are and the models they offer: New chat asks the machine it would start on.
+  'providers.list',
+  'providers.models',
   'schedules.list',
   'conversation.deletePlan',
   'conversation.searchChats',

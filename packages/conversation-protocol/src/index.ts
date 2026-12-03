@@ -391,13 +391,25 @@ export function parseConversationClientFrame(value: unknown): ConversationClient
  */
 export function parseConversationWireModels(value: unknown): ConversationWireModels | null {
   if (!record(value) || !id(value.cli) || typeof value.cliLabel !== 'string' || value.cliLabel.length > 200) return null
-  if (typeof value.liveModelSwitch !== 'boolean' || !Array.isArray(value.options)) return null
+  if (typeof value.liveModelSwitch !== 'boolean') return null
+  const options = parseConversationWireModelOptions(value.options)
+  if (!options) return null
+  return { cli: value.cli, cliLabel: value.cliLabel, liveModelSwitch: value.liveModelSwitch, options }
+}
+
+/**
+ * A list of model rows as the wire bounds them (`ConversationWireModels`'
+ * options, a session's `capabilities.models`): rows past the bounds, or
+ * naming the CLI's own default, are dropped. Null when it is not a list.
+ */
+export function parseConversationWireModelOptions(value: unknown): ConversationWireModelOption[] | null {
+  if (!Array.isArray(value)) return null
   const options: ConversationWireModelOption[] = []
-  for (const option of value.options) {
+  for (const option of value) {
     if (options.length >= CONVERSATION_MAX_MODEL_OPTIONS) break
     if (!record(option) || !id(option.id) || option.id === CONVERSATION_DEFAULT_MODEL_ID) continue
     const label = typeof option.label === 'string' && option.label.length <= 200 ? option.label.trim() : ''
     options.push({ id: option.id, ...(label ? { label } : {}) })
   }
-  return { cli: value.cli, cliLabel: value.cliLabel, liveModelSwitch: value.liveModelSwitch, options }
+  return options
 }

@@ -1,4 +1,5 @@
 import type { CliRuntimeOption } from '../../ui/CliModelPicker'
+import type { ConversationWireModelOption } from '../../../../../../packages/conversation-protocol/src/public'
 
 // How a chat agent's engine chip reads its CLI's catalog row.
 
@@ -35,4 +36,35 @@ export function isModelDerivedChatName(
   const base = (name ?? '').trim().replace(/ \d+$/u, '')
   if (!base) return true
   return base === 'Conversation Agent' || base === modelId || modelLabels.has(base)
+}
+
+/**
+ * The catalog row for a chat whose agent names its own models
+ * (`capabilities.models`, an ACP agent's report): those models and nothing
+ * else, since they are the ids the agent switches to and the CLI's catalog
+ * lists ids for its terminal (Cursor's `--list-models` are not ones it takes
+ * over ACP). A chat with a live session offers what that session said, even
+ * when it said none; one without (`known` given) offers what the agent last
+ * said in the chat's folder, without the CLI's own default, which is the
+ * row's own. Without `models` the CLI's row is the chat's, as for Claude and
+ * Codex.
+ */
+export function agentModelsEngineOption(
+  option: CliRuntimeOption,
+  models: readonly ConversationWireModelOption[] | undefined,
+  known: ReadonlyArray<{ id: string; displayName?: string }> | undefined,
+): CliRuntimeOption {
+  if (!models) return option
+  const rows = known
+    ? known
+        .filter((model) => model.id !== 'default')
+        .map((model) => ({ id: model.id, ...(model.displayName ? { label: model.displayName } : {}) }))
+    : models
+  return {
+    ...option,
+    modelSelection: {
+      options: rows.map((model) => ({ id: model.id, ...(model.label ? { label: model.label } : {}) })),
+      allowCustomId: false,
+    },
+  }
 }

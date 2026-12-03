@@ -3,6 +3,7 @@ import {
   browseEnvironment,
   environmentAgentAvailability,
   environmentFolderIsRepository,
+  environmentProviderSource,
   environmentWorkspaceCheckout,
   type EnvironmentBrowse,
 } from '../../../studio/environmentDiscovery'
@@ -141,6 +142,7 @@ import {
   type MachineBrowseEntry,
 } from './newChatMachines'
 import { RemoteProjectPicker, type RemoteTargetState } from './RemoteProjectPicker'
+import { localAgentModelScope } from './agentReportedModels'
 import { remoteScheduleActionWords } from '../sidebar/useRemoteScheduledAgents'
 import { ComposerStrip } from './ComposerStrip'
 import { FrontTruncatedText } from '../../ui/FrontTruncatedText'
@@ -630,7 +632,37 @@ export default function NewAgentPanel({
     map: AgentCliAvailabilityMap
     status: 'loading' | 'ready' | 'error'
   } | null>(null)
+  const activeWorkspaceRoot = useWorkspaceStore(
+    (s) => s.workspaces.find((w) => w.id === workspaceId)?.folderPath ?? null,
+  )
+  // An explicit scope wins: skills, the worktree probe and the scope line all
+  // have to describe the folder the agent will actually run in.
+  const workspaceRoot = folderPath !== undefined ? folderPath : activeWorkspaceRoot
+  const [remoteTarget, setRemoteTarget] = React.useState<RemoteTargetState | null>(null)
+  // Where the chat would start, for an agent that names its own models: the
+  // machine picked (another environment's Studio, or a WSL one on this
+  // computer, by its route) and the folder there. New chat asks that machine,
+  // in that folder, and asks again when either changes.
+  const modelMachineRoute = remoteTarget?.target.route ?? (hostId !== LOCAL_HOST_ID ? hostId : null)
+  const modelMachineName =
+    remoteTarget?.target.name ??
+    hereEnvironments.find((entry) => environmentRouteOf(entry) === modelMachineRoute)?.displayName ??
+    modelMachineRoute ??
+    ''
+  const modelFolder = remoteTarget ? (remoteTarget.picked?.folderPath ?? null) : (workspaceRoot ?? null)
+  const modelScope = React.useMemo(
+    () =>
+      modelMachineRoute
+        ? {
+            key: modelMachineRoute,
+            source: () => environmentProviderSource({ route: modelMachineRoute, name: modelMachineName }),
+            ...(modelFolder ? { cwd: modelFolder } : {}),
+          }
+        : localAgentModelScope(modelFolder),
+    [modelMachineRoute, modelMachineName, modelFolder],
+  )
   const composer = useAgentComposer({
+    modelScope,
     ...(hostAvailability ? { availability: { map: hostAvailability.map, status: hostAvailability.status } } : {}),
     showTerminal: true,
     conversationAvailable: conversationModeEnabled,
@@ -671,12 +703,6 @@ export default function NewAgentPanel({
   const setLastNewChatAgent = useWorkspaceStore((s) => s.setLastNewChatAgent)
   const isChatLaunch = selection.kind === 'conversation'
 
-  const activeWorkspaceRoot = useWorkspaceStore(
-    (s) => s.workspaces.find((w) => w.id === workspaceId)?.folderPath ?? null,
-  )
-  // An explicit scope wins: skills, the worktree probe and the scope line all
-  // have to describe the folder the agent will actually run in.
-  const workspaceRoot = folderPath !== undefined ? folderPath : activeWorkspaceRoot
   const driveAdvisory = slowFolderHint(hostId, workspaceRoot)
   // Picks were installed and synced into ONE project; a change of project
   // after picking would launch the agent somewhere they are not.
@@ -717,7 +743,6 @@ export default function NewAgentPanel({
   // only. Picking a machine turns the launch into a chat; picking Agent or
   // Terminal after that returns it to This device rather than lying about
   // where it would run.
-  const [remoteTarget, setRemoteTarget] = React.useState<RemoteTargetState | null>(null)
   // The folder typed for the machine aimed at, when no project of its own is picked.
   const [typedFolder, setTypedFolder] = React.useState('')
   // What each paired machine holds, read once per machine per door open:

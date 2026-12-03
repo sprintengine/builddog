@@ -15,6 +15,14 @@
   `caller-limit` (`ceiling_exceeded`) and sends nothing: an older Studio
   would ignore it.
 
+### Added
+
+- `providers.models` takes an optional `cwd`, the folder a chat runs in, and
+  `probe`. A provider whose agent names its own models (an ACP agent)
+  answers with the list the agent reported for that folder; with `probe` it
+  asks the agent when it has not said, on a bare session of its own that
+  starts no chat. A Studio that predates them answers as before.
+
 ### Removed (no hand-over)
 
 - `environment.adopt` and its capability `environment-adopt`, with
