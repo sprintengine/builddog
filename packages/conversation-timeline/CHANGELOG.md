@@ -36,6 +36,12 @@
 
 ### Added
 
+- `chatPills.ts`: what the pills above a chat's composer say, read off what
+  the chat already knows. `deriveTaskList` is the agent's latest task list,
+  kept after the agent stops and after the next message until it writes a new
+  one; `runningPillOf` the servers up and the background work still running;
+  `pullRequestsForPill` the pull requests, open first; `liveAgentsForPill` and
+  `chatPillsSaying` for the Agents pill and the hidden row's count.
 - A compaction entry, and its row, say `askedByAgent` when its turn's message
   was Studio's `/compact` at the chat's agent's request (`origin.reason`
   `agent-compact`); the message is drawn by the divider alone, as an

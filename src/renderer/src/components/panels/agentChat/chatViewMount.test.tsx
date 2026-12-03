@@ -2796,7 +2796,7 @@ test('the composer row is the New chat’s: the "+" opens attach and skills, wit
   }
 })
 
-test('the "+" schedules the next message: Enter hands it to the chat\'s Studio for its time, and the tray says when it goes', async () => {
+test('the "+" schedules the next message: Enter hands it to the chat\'s Studio for its time, and the Scheduled pill says when it goes', async () => {
   const sendTurn = vi.fn<SendTurn>(async () => ({ ok: true }))
   const studio = heldStudio((command) => {
     if (command.kind === 'scheduleSend')
@@ -2827,6 +2827,10 @@ test('the "+" schedules the next message: Enter hands it to the chat\'s Studio f
     expect(chat.draft()).toBe('')
     expect(chat.host.querySelector('[data-send-time-tag="true"]'), 'the next message sends as usual').toBeNull()
 
+    // The Scheduled pill says it is kept, and its card offers it back.
+    const pill = chat.host.querySelector<HTMLButtonElement>('[data-chat-pill="scheduled"]')
+    expect(pill?.getAttribute('aria-label')).toBe('1 scheduled message')
+    await chat.act(async () => pill!.click())
     const tray = chat.host.querySelector<HTMLElement>('[role="group"][aria-label="Scheduled message"]')
     expect(tray?.textContent).toContain('Sends ')
     expect(tray?.textContent).toContain('Carry on with the migration.')
@@ -2837,6 +2841,7 @@ test('the "+" schedules the next message: Enter hands it to the chat\'s Studio f
     expect(chat.draft()).toBe('Carry on with the migration.')
     expect(chat.host.querySelector('[data-send-time-tag="true"]'), 'still set for its time').not.toBeNull()
     expect(chat.host.querySelector('[role="group"][aria-label="Scheduled message"]')).toBeNull()
+    expect(chat.host.querySelector('[data-chat-pill="scheduled"]')).toBeNull()
   } finally {
     await chat.unmount()
   }

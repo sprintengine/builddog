@@ -973,9 +973,60 @@ export const en = {
       agentNoticeRow: {
         itsStartWasCutTo: "Earlier text was truncated. Open the agent's chat to see the full reply.",
       },
-      // src/renderer/src/components/panels/agentChat/backgroundTasksRow.tsx
-      backgroundTasksRow: {
-        waitingOnBackgroundWork: 'Waiting on background work',
+      // src/renderer/src/components/panels/agentChat/chatPills.tsx
+      chatPills: {
+        rowLabel: 'What this chat has going on',
+        hide: 'Hide the pills',
+        close: 'Close',
+        showPills: 'Show the pills',
+        showPillsSaying: (count: number) => `Show the pills: ${count} with something to say`,
+        openInPanel: 'Open in panel',
+        agentsWord: (count: number) => (count === 1 ? 'agent' : 'agents'),
+        agentsWorking: (count: number) => (count === 1 ? '1 sub-agent working' : `${count} sub-agents working`),
+        agentsSub: 'started by this chat · live only',
+        tasks: 'Tasks',
+        tasksSub: "the agent's own list, as it updates it",
+        tasksPill: (completed: number, total: number) => `Tasks, ${completed} of ${total} done`,
+        ofDone: (completed: number, total: number) => `${completed} of ${total} done`,
+        taskList: (completed: number, total: number) => `Task list, ${completed} of ${total} done`,
+        now: (current: string) => `Now: ${current}`,
+        allDone: 'Every task done',
+        stepDone: 'Done',
+        stepInProgress: 'In progress',
+        stepPending: 'Pending',
+        goal: 'Goal',
+        goalPill: (status: string, objective: string) => `Goal, ${status.toLowerCase()}: ${objective}`,
+        workingTowardTheGoal: 'Working toward the goal',
+        pullRequests: 'Pull requests',
+        pullRequestsSub: 'opened by this chat',
+        pullRequestPill: (number: number, state: string, more: number) =>
+          more > 0 ? `Pull request #${number}, ${state}, and ${more} more` : `Pull request #${number}, ${state}`,
+        onGitHub: 'Open',
+        stopWatching: 'Stop watching',
+        running: 'Running',
+        runningSub: 'what this chat started and left running',
+        runningPill: (servers: number, tasks: number) =>
+          [
+            servers > 0 ? (servers === 1 ? '1 server' : `${servers} servers`) : null,
+            tasks > 0 ? (tasks === 1 ? '1 background task' : `${tasks} background tasks`) : null,
+          ]
+            .filter(Boolean)
+            .join(' and ') + ' running',
+        servers: 'Servers',
+        serverMenu: (title: string) => `${title}: open, copy or stop`,
+        backgroundWork: 'Shells and monitors',
+        wakesTheAgent: 'Wakes the agent',
+        taskKind: { command: 'Command', monitor: 'Monitor', task: 'Background task' } as Record<
+          'command' | 'monitor' | 'task',
+          string
+        >,
+        stop: 'Stop',
+        stopping: 'Stopping…',
+        scheduled: 'Scheduled',
+        scheduledMessages: 'Scheduled messages',
+        scheduledSub: 'sent into this chat later',
+        scheduledPill: (count: number) => (count === 1 ? '1 scheduled message' : `${count} scheduled messages`),
+        nextScheduled: (when: string, text: string) => `Next: ${when} · ${text}`,
       },
       // src/renderer/src/components/panels/agentChat/changedFilesCard.tsx
       changedFilesCard: {
@@ -1122,6 +1173,9 @@ export const en = {
         dismiss: 'Dismiss',
         activeNotices: 'Active warnings and errors',
         switchNotice: (current: number, total: number) => `Switch warning (${current} of ${total})`,
+        minimise: 'Minimise to one line',
+        show: 'Show',
+        thingsNeedYou: (count: number) => `${count} things need you:`,
       },
       // src/renderer/src/components/panels/agentChat/ContextBreakdown.tsx
       contextBreakdown: {
@@ -1247,12 +1301,6 @@ export const en = {
         findItUnderInThe: (machineName: unknown) => `Find it under ${machineName} in the sidebar`,
         forkedIntoOnBothShare: (name: unknown, machineName: unknown) =>
           `Forked into ${name} on ${machineName}. Both share the same files.`,
-      },
-      // src/renderer/src/components/panels/agentChat/goalTrayRow.tsx
-      goalTrayRow: {
-        goal: (toLowerCase: unknown, objective: unknown) => `Goal, ${toLowerCase}: ${objective}`,
-        workingTowardTheGoal: 'Working toward the goal',
-        goal2: 'Goal',
       },
       // src/renderer/src/components/panels/agentChat/LaneChatView.tsx
       laneChatView: {
@@ -1580,12 +1628,6 @@ export const en = {
         stoppingThisAgent: 'Stopping this agent…',
         stopThisAgent: 'Stop this agent',
         stoppingThisAgent2: 'Stopping this agent',
-      },
-      // src/renderer/src/components/panels/agentChat/todoProgressStrip.tsx
-      todoProgressStrip: {
-        tasksOfDoneCurrent: (completed: unknown, total: unknown, current: unknown) =>
-          `Tasks: ${completed} of ${total} done. Current: ${current}`,
-        taskListOfDone: (completed: unknown, total: unknown) => `Task list, ${completed} of ${total} done`,
       },
       toolRows: {
         // src/renderer/src/components/panels/agentChat/toolRows/ToolRow.tsx
@@ -2672,11 +2714,53 @@ export const en = {
         more: (join: unknown) => `More: ${join}`,
         more2: 'More',
       },
+      // mobile/src/features/conversations/ChatPills.tsx
+      chatPills: {
+        rowLabel: 'What this chat has going on',
+        hide: 'Hide the pills',
+        showPills: (count: number) => `Show the pills: ${count} with something to say`,
+        agentsWorking: (count: number) => (count === 1 ? '1 sub-agent working' : `${count} sub-agents working`),
+        working: 'Working',
+        waitingOnYou: 'Waiting on you',
+        tasks: 'Tasks',
+        tasksPill: (completed: number, total: number) => `Tasks, ${completed} of ${total} done`,
+        goal: 'Goal',
+        goalPill: (objective: string) => `Goal: ${objective}`,
+        step: { completed: 'Done', in_progress: 'In progress', pending: 'Pending' } as Record<
+          'completed' | 'in_progress' | 'pending',
+          string
+        >,
+        pullRequestPill: (number: number, more: number) =>
+          more > 0 ? `Pull request #${number} and ${more} more` : `Pull request #${number}`,
+        running: 'Running',
+        runningPill: (servers: number, tasks: number) =>
+          [
+            servers > 0 ? (servers === 1 ? '1 server' : `${servers} servers`) : null,
+            tasks > 0 ? (tasks === 1 ? '1 background task' : `${tasks} background tasks`) : null,
+          ]
+            .filter(Boolean)
+            .join(' and ') + ' running',
+        taskKind: { command: 'Command', monitor: 'Monitor', task: 'Background task' } as Record<
+          'command' | 'monitor' | 'task',
+          string
+        >,
+        stop: 'Stop',
+        scheduled: 'Scheduled',
+        scheduledPill: (count: number) => (count === 1 ? '1 scheduled message' : `${count} scheduled messages`),
+      },
       // mobile/src/features/conversations/ComposerTray.tsx
       composerTray: {
         dismiss: 'Dismiss',
         activeNotices: 'Active warnings and errors',
         switchNotice: (current: number, total: number) => `Switch warning (${current} of ${total})`,
+        minimise: 'Minimise to one line',
+        show: 'Show',
+        thingsNeedYou: (count: number, said: string | null) =>
+          said
+            ? count > 1
+              ? `${count} things need you: ${said}`
+              : said
+            : `${count} ${count === 1 ? 'thing needs' : 'things need'} you`,
       },
       // mobile/src/features/conversations/ConversationAgentScreen.tsx
       conversationAgentScreen: {
@@ -4306,6 +4390,7 @@ export const en = {
       solid: 'Solid',
       agentCharacters: 'Show working agents as characters in the Files tree',
       showSubscriptionUsageLimits: 'Show subscription usage limits',
+      chatPills: 'Show the pills above the message box',
       quietProjectIcons: 'Gray out project icons',
       fonts: 'Fonts',
       downloadUpdatesAutomatically: 'Download updates automatically',
