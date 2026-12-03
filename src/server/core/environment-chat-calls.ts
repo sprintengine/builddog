@@ -13,7 +13,11 @@ import {
   type StudioMethodResult,
 } from '../../../packages/studio-protocol/src/public'
 import type { ConversationCommand } from '../../../packages/conversation-protocol/src/public'
-import type { ConversationEvent, ConversationKey } from '../../shared/conversation-runtime'
+import type {
+  ConversationEvent,
+  ConversationKey,
+  ConversationPermissionPreset,
+} from '../../shared/conversation-runtime'
 import type { EnvironmentClients } from '../../shared/environment-clients'
 import type { ConversationGatewayCommandResult } from './conversation-host'
 import type { ConversationLaunchResult } from '../../main/conversation-launch-service'
@@ -40,13 +44,19 @@ const COMMAND_METHOD_OF = new Map<string, StudioCommandMethod>(
   ]),
 )
 
-/** One command carried out on the environment that holds the chat, answered as this core's host answers it. */
+/**
+ * One command carried out on the environment that holds the chat, answered as
+ * this core's host answers it. `limit` (the calling agent's ceiling) goes
+ * with it, and that Studio holds the command to it; one too old to
+ * (`caller-limit`) is not sent it at all, which the client runtime refuses.
+ */
 export async function environmentCommand(
   clients: EnvironmentClients | null,
   route: string,
   key: ConversationKey,
   commandId: string,
   command: ConversationCommand,
+  limit?: ConversationPermissionPreset,
 ): Promise<ConversationGatewayCommandResult> {
   const method = COMMAND_METHOD_OF.get(command.kind)
   if (!method)
@@ -60,6 +70,7 @@ export async function environmentCommand(
       key: { workspaceId: key.workspaceId, agentId: key.agentId, workspaceRoot: key.workspaceRoot },
       commandId,
       ...members,
+      ...(limit ? { limit } : {}),
     })) as { notice?: string } | null
     return { ok: true, ...(answer?.notice ? { notice: answer.notice } : {}) }
   } catch (error) {
@@ -252,6 +263,9 @@ export function chatEnvironments(deps: {
       ...(request.permissionPreset ? { permissionPreset: request.permissionPreset } : {}),
       ...(request.permissionMode ? { permissionMode: request.permissionMode } : {}),
       ...(request.allowedTools?.length ? { allowedTools: request.allowedTools } : {}),
+      // The calling agent's ceiling, which that Studio holds the chat to; a
+      // Studio too old to (`caller-limit`) is refused it by the client runtime.
+      ...(request.limit ? { limit: request.limit } : {}),
     })
     if (!created.ok) return created
     const chat = created.answer.conversation

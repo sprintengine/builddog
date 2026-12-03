@@ -21,7 +21,8 @@ import type { ConversationCommand } from '../../../packages/conversation-protoco
 import type { ConversationGatewayCommandResult } from '../../server/core/conversation-host'
 import { parseChatLink } from '../../../packages/studio-protocol/src/chat-link'
 import { parseChatAddress } from '../../../packages/studio-protocol/src/environment'
-import { launchPermissionCeiling, refuseDrivingLooserChat, type AgentPermissionResolver } from './launch-permission-cap'
+import { launchPermissionCeiling, type AgentPermissionResolver } from './launch-permission-cap'
+import { isMostPermissiveCliPermissionPreset } from '../../shared/cli-permission-preset'
 
 // One chat's agent driving another chat on this machine: sending it a message,
 // reading what was said in it, waiting on it, and stopping it. The person does
@@ -105,17 +106,18 @@ export type ConversationChatControl = {
   /** The chat's live (or resting) session, if it has one, asked of the environment that holds it. */
   session(target: ChatTarget): ConversationSessionSummary | undefined | Promise<ConversationSessionSummary | undefined>
   /**
-   * The preset the chat runs on now, or would resume on, as the Studio holding
-   * it stores it. Null when that cannot be established, which a ceiling
-   * treats as the loosest preset.
+   * Carry out one command as a paired device's would be: resuming, holding,
+   * steering. `limit` is the caller's ceiling: the Studio that holds the chat
+   * refuses a command that drives one running looser (`ceiling_exceeded`),
+   * as the command runs, and one too old to hold a call to it is never sent
+   * it.
    */
-  permissionOf(target: ChatTarget): ConversationPermissionPreset | null | Promise<ConversationPermissionPreset | null>
-  /** Carry out one command as a paired device's would be: resuming, holding, steering. */
   command(
     target: ChatTarget,
     clientId: string,
     commandId: string,
     command: ConversationCommand,
+    limit?: ConversationPermissionPreset,
   ): Promise<ConversationGatewayCommandResult>
   /** The newest `turns` turns, or the ones that end just before `before`. */
   readPage(
@@ -336,9 +338,10 @@ export function createConversationChatTools(deps: ConversationChatToolsDeps): Mc
         const { target } = resolved
         if (isCallersOwnChat(context, target))
           return toolError('own_chat', 'This is your own chat; a message to it would wait on the turn sending it.')
+        // Held there, where the chat is, as the message goes: read here first,
+        // a preset raised in between would pass.
         const ceiling = launchPermissionCeiling(context, deps.resolveAgentPermissionPreset)
-        const refused = refuseDrivingLooserChat(await chats.permissionOf(target), ceiling)
-        if (refused) return toolError(refused.code, refused.message)
+        const limit = ceiling && !isMostPermissiveCliPermissionPreset(ceiling) ? ceiling : undefined
         let message = headedMessage(chats, context, args.message)
         const hooked = deps.promptHook?.({
           workspaceId: target.workspaceId,
@@ -355,11 +358,17 @@ export function createConversationChatTools(deps: ConversationChatToolsDeps): Mc
         const steer = args.mode === 'steer'
         const sentAt = (chats.now ?? Date.now)()
         const send = (hold: boolean) =>
-          chats.command(target, clientIdOf(context), randomUUID(), {
-            kind: 'send',
-            message,
-            ...(steer ? { steer: true as const } : hold ? { queue: true as const } : {}),
-          })
+          chats.command(
+            target,
+            clientIdOf(context),
+            randomUUID(),
+            {
+              kind: 'send',
+              message,
+              ...(steer ? { steer: true as const } : hold ? { queue: true as const } : {}),
+            },
+            limit,
+          )
         // A chat free now takes the message at once, as the agent's own (the
         // held queue sends what it holds as the person's words). One in a turn
         // holds it for the turn's end; so does one whose turn began between
@@ -370,6 +379,14 @@ export function createConversationChatTools(deps: ConversationChatToolsDeps): Mc
           queued = true
           result = await send(true)
         }
+        // The chat runs looser than this agent, or its machine cannot hold the
+        // message to this agent's level: refused as a launch above it is.
+        if (!result.ok && result.code === 'ceiling_exceeded')
+          return toolError(
+            'permission_escalation',
+            `This agent runs on the "${ceiling}" permission preset, and an agent may only message chats that run at ` +
+              `its level or stricter. ${result.message ?? ''}`.trim(),
+          )
         if (!result.ok)
           return toolError(result.code ?? 'refused', result.message ?? 'The chat did not take the message.')
         // A steer whose CLI could not take it mid-turn is held, and the host says so.

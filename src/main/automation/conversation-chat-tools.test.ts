@@ -4,7 +4,7 @@ import { test } from 'vitest'
 import { exportChatEvents } from '../../../tests/fixtures/conversations/export-chat'
 import type { ConversationCommand } from '../../../packages/conversation-protocol/src/public'
 import type { ConversationPermissionPreset, ConversationSessionSummary } from '../../shared/conversation-runtime'
-import type { CliPermissionPreset } from '../../shared/cli-permission-preset'
+import { isLooserCliPermissionPreset, type CliPermissionPreset } from '../../shared/cli-permission-preset'
 import type { McpConnectionContext, McpToolResult } from '../../shared/modules/mcp-tools'
 import type { ConversationGatewayCommandResult } from '../../server/core/conversation-host'
 import { localOnlyGatewayToolReason } from './tailnet/tailnet-scopes'
@@ -27,6 +27,7 @@ type Sent = {
   agentId: string
   clientId: string
   command: ConversationCommand
+  limit?: ConversationPermissionPreset
 }
 
 function session(overrides: Partial<ConversationSessionSummary> = {}): ConversationSessionSummary {
@@ -78,9 +79,13 @@ function harness(
     },
     chatTitle: (workspaceId) => (workspaceId === 'ws-caller' ? 'Release plan' : 'Parser fix'),
     session: () => (options.summary ? options.summary() : session()),
-    permissionOf: () => options.preset ?? 'auto',
-    command: async ({ route, key }, clientId, _commandId, command) => {
-      sent.push({ route, workspaceId: key.workspaceId, agentId: key.agentId, clientId, command })
+    // As the Studio holding the chat answers: a command held to a limit the
+    // chat runs looser than is refused, as it runs.
+    command: async ({ route, key }, clientId, _commandId, command, limit) => {
+      sent.push({ route, workspaceId: key.workspaceId, agentId: key.agentId, clientId, command, limit })
+      const running = options.preset ?? 'auto'
+      if (limit && isLooserCliPermissionPreset(running, limit))
+        return { ok: false, code: 'ceiling_exceeded', message: `This conversation runs on "${running}".` }
       return answers.shift() ?? { ok: true }
     },
     readPage: async (_target, page) => {
@@ -161,19 +166,33 @@ test('a steer goes into the running turn, and says so when the CLI could only qu
   assert.match(body(queued).notice, /queued/u)
 })
 
-test('an agent may not message a chat that runs looser than it does', async () => {
+test("an agent's message carries its ceiling, and a chat that runs looser refuses it", async () => {
+  // Held where the chat is, as it runs: the agent's ceiling goes with the
+  // message, and the refusal comes back in the launch's words.
   const strict = harness({ callerPreset: 'manual', preset: 'bypass' })
   const refused = await strict.call('conversation.send', { workspaceId: 'ws-target', message: 'rm -rf build' })
   assert.equal(errorCode(refused), 'permission_escalation')
-  assert.equal(strict.sent.length, 0)
+  assert.match(body(refused).error.message, /"manual"/u)
+  assert.deepEqual(
+    strict.sent.map((each) => each.limit),
+    ['manual'],
+  )
 
   const equal = harness({ callerPreset: 'auto', preset: 'auto' })
   assert.equal((await equal.call('conversation.send', { workspaceId: 'ws-target', message: 'ok' })).isError, undefined)
+  assert.equal(equal.sent[0]?.limit, 'auto')
 
   // An agent whose own preset cannot be found is held to the strictest.
   const unknown = harness({ callerPreset: null, preset: 'auto' })
   const held = await unknown.call('conversation.send', { workspaceId: 'ws-target', message: 'ok' })
   assert.equal(errorCode(held), 'permission_escalation')
+  assert.equal(unknown.sent[0]?.limit, 'manual')
+
+  // An agent on `bypass` may drive any chat, so its message carries no limit,
+  // and reaches a Studio of any age.
+  const loose = harness({ callerPreset: 'bypass', preset: 'bypass' })
+  assert.equal((await loose.call('conversation.send', { workspaceId: 'ws-target', message: 'ok' })).isError, undefined)
+  assert.equal(loose.sent[0]?.limit, undefined)
 
   // The person's own scripts are not capped, as a launch from them is not.
   const own = harness({ callerPreset: 'manual', preset: 'bypass' })
@@ -181,6 +200,7 @@ test('an agent may not message a chat that runs looser than it does', async () =
     (await own.call('conversation.send', { workspaceId: 'ws-target', message: 'ok' }, script)).isError,
     undefined,
   )
+  assert.equal(own.sent[0]?.limit, undefined)
 })
 
 test('an agent cannot send to, wait on or stop its own chat', async () => {
