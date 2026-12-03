@@ -27,6 +27,7 @@ import { ScreenFrame, useListContentStyle, useRefreshControl } from "../../compo
 import { SheetOption } from "../../components/SheetOption";
 import { SwipeRow, type SwipeAction } from "../../components/SwipeRow";
 import { useNow } from "../../components/useNow";
+import { useSheetHandoff } from "../../components/useSheetHandoff";
 import { WorkingMark } from "../../components/WorkingMark";
 import { useTheme, useThemedStyles } from "../../theme/ThemeProvider";
 import { fontWeight, hitTargetMin, radius, space, typography, type Theme, withAlpha } from "../../theme/tokens";
@@ -155,8 +156,11 @@ export function ConversationsScreen({
   // before the list redraws for it.
   const deferredQuery = useDeferredValue(query);
   const search = useExpandingSearch(() => setQuery(""));
-  // The chat a long press asked about: its sheet offers Mark unread, Snooze and Settle.
+  // The chat a long press asked about: its sheet offers Mark unread, Snooze, Move to project and Settle.
   const [menuRow, setMenuRow] = useState<ChatListRow | null>(null);
+  // Snooze and Move to project open a sheet of their own from that one: on
+  // iOS it opens once the first has gone, or it never appears.
+  const sheetHandoff = useSheetHandoff();
   // The chat whose Snooze is choosing a wake time, from its swipe, its sheet or its screen-reader action.
   const [snoozeRow, setSnoozeRow] = useState<ChatListRow | null>(null);
   // The chat whose Move to project is choosing a project, and that desktop's
@@ -293,10 +297,16 @@ export function ConversationsScreen({
   );
   // Snooze asks when: the wake times sheet. Choosing one moves the row to the
   // shelf at once, and the toast that says so offers Undo.
-  const askSnooze = useCallback((row: ChatListRow) => {
-    setMenuRow(null);
-    setSnoozeRow(row);
-  }, []);
+  // From the chat's sheet, the wake times open once it has gone; a swipe or a
+  // screen-reader action, with no sheet open, opens them at once.
+  const askSnooze = useCallback(
+    (row: ChatListRow, fromSheet = false) => {
+      setMenuRow(null);
+      if (fromSheet) sheetHandoff.after(() => setSnoozeRow(row));
+      else setSnoozeRow(row);
+    },
+    [sheetHandoff],
+  );
   const snoozeUntil = useCallback(
     (row: ChatListRow, until: number) => {
       setSnoozeRow(null);
@@ -317,7 +327,7 @@ export function ConversationsScreen({
     (row: ChatListRow) => {
       setMenuRow(null);
       setMoveTo(null);
-      setMoveRow(row);
+      sheetHandoff.after(() => setMoveRow(row));
       const read = recentWorkspaces(row.deviceId);
       if (!read) {
         setMoveTo({ failed: appCopy.phone.conversations.chatsContext.theDesktopDidNotAnswer });
@@ -333,7 +343,7 @@ export function ConversationsScreen({
         )
         .catch(() => setMoveTo({ failed: appCopy.phone.conversations.chatsContext.theDesktopDidNotAnswer }));
     },
-    [recentWorkspaces],
+    [recentWorkspaces, sheetHandoff],
   );
   const moveInto = useCallback(
     (row: ChatListRow, project: PickableProject, current: boolean) => {
@@ -519,6 +529,7 @@ export function ConversationsScreen({
       ) : null}
       <BottomSheet
         onClose={() => setMenuRow(null)}
+        onDismiss={sheetHandoff.onDismiss}
         title={menuRow ? chatRowTitle(menuRow).title : appCopy.phone.conversations.conversationsScreen.chat}
         visible={menuRow !== null}
       >
@@ -531,7 +542,7 @@ export function ConversationsScreen({
         {menuRow && !isChatSnoozed(menuRow.thread, now) && snoozeOffered(menuRow) ? (
           <SheetOption
             label={appCopy.phone.conversations.conversationsScreen.snooze}
-            onPress={() => askSnooze(menuRow)}
+            onPress={() => askSnooze(menuRow, true)}
           />
         ) : null}
         {menuRow?.snoozable && isChatSnoozed(menuRow.thread, now) ? (

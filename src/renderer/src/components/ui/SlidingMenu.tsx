@@ -280,7 +280,12 @@ export function SlidingMenu({ root, page, initialPath }: SlidingMenuProps): Reac
       return
     }
     if (!ROVE_KEYS.has(event.key)) return
-    if (isTextField(event.target) && (event.key === 'Home' || event.key === 'End')) return
+    if (isTextField(event.target) && (event.key === 'Home' || event.key === 'End')) {
+      // The caret's, in a page's search: not the host menu's walk to its first
+      // or last row, which would take focus out of the field.
+      event.stopPropagation()
+      return
+    }
     const pageElement = activePageRef.current
     if (!pageElement) return
     const rows = rowsOf(pageElement)

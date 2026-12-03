@@ -86,6 +86,21 @@ export function useClampedMenuPosition(
   const flipXTo = options?.flipXTo
   const preferAbove = options?.preferAbove
   const [pos, setPos] = useState<{ left: number; top: number }>({ left: x, top: y })
+  // The menu's size, once it changes after it opened: a menu with pages takes
+  // each page's height, and a taller page near the window's edge is kept on
+  // screen as the first was.
+  const [resized, setResized] = useState(0)
+  useEffect(() => {
+    const el = ref.current
+    if (!el || typeof ResizeObserver === 'undefined') return
+    let first = true
+    const observer = new ResizeObserver(() => {
+      if (first) first = false
+      else setResized((count) => count + 1)
+    })
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [ref])
   useLayoutEffect(() => {
     const el = ref.current
     if (!el) return
@@ -107,7 +122,7 @@ export function useClampedMenuPosition(
       top = flipped >= margin ? flipped : Math.max(margin, vh - rect.height - margin)
     }
     setPos({ left, top })
-  }, [x, y, ref, flipXTo, preferAbove])
+  }, [x, y, ref, flipXTo, preferAbove, resized])
   return pos
 }
 
