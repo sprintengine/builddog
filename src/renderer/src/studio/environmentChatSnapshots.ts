@@ -376,7 +376,7 @@ export function indexedDbEnvironmentChatSnapshots(
           const mark = typeof key === 'string' ? drop(keyParts(key)) : ''
           if (mark !== null) {
             store.delete(key)
-            if (mark) marks.put({ at }, mark)
+            if (mark) marks.put({ at: markedAt ?? at }, mark)
           }
           cursor.continue()
         }
