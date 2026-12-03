@@ -3771,7 +3771,7 @@ export const en = {
       onADetachedHEADOn: ' on a detached HEAD, on no branch or remote',
       thisExistsOnlyInThe: 'These changes exist only in the container and will be deleted:',
       inItsRepositoriesInThe:
-        'No unpushed commits, uncommitted changes, or stashes were found in this container. Deleting it removes everything else inside.',
+        'No unpushed commits, uncommitted changes or stashes in its repositories (up to four folders deep in its home, outside hidden folders) or their worktrees. Deleting it removes everything else inside.',
       whatStaysIsOnThis:
         "What stays is on this machine's logins volume, which every container here shares: each agent's sign-in, history, sessions and settings, and git's and the GitHub CLI's configuration.",
       delete: (label: unknown) => `Delete ${label}?`,
