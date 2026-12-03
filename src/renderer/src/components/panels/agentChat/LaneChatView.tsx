@@ -14,6 +14,7 @@ import { ConversationRowFrame } from './conversationRowFrame'
 import { ConversationPendingDock, coversComposer } from './pendingDock'
 import { ComposerField, type ComposerFieldHandle } from './ComposerField'
 import { ComposerTray, ComposerTrayRow } from './composerTray'
+import { useLaneSendRefusal } from './laneSendRefusal'
 import { latestSessionOf, useAnswerSubagentRequest } from './chatSubagents'
 import { useChatSource, type ChatSource } from './chatSource'
 import { projectConversation, type TranscriptEntry, type TranscriptToolEntry } from './conversationProjection'
@@ -271,9 +272,6 @@ function LaneConversation({
     [entries, taskIds],
   )
   const { responding, refusal, respond } = useAnswerSubagentRequest(sessionId)
-  // What the box below said back when a message did not go: lifted here so it
-  // and an answer that did not go share the tray's one warning area.
-  const [sendRefusal, setSendRefusal] = useState<string | null>(null)
   const delivery = laneDelivery(lane, {
     operate: transport.capabilities.operate,
     providerRelays: relays,
@@ -282,6 +280,9 @@ function LaneConversation({
     ...(transport.environment.label ? { machineName: transport.environment.label } : {}),
   })
   const question = pending.some(coversComposer)
+  // What the box below said back when a message did not go: lifted here so it
+  // and an answer that did not go share the tray's one warning area.
+  const [sendRefusal, setSendRefusal] = useLaneSendRefusal(lane.id, question)
   const scroller = useFollowEnd(rows)
   const seen = useRef(new Set<string>())
   return (
@@ -314,12 +315,12 @@ function LaneConversation({
           <ComposerTray>
             {refusal ? (
               <ComposerTrayRow tone="error">
-                {copy.panels.agentChat.laneChatView.theAnswerDidNotGo} {refusal}
+                {withReason(copy.panels.agentChat.laneChatView.theAnswerDidNotGo, refusal)}
               </ComposerTrayRow>
             ) : null}
             {sendRefusal && delivery.kind === 'box' && !question ? (
               <ComposerTrayRow tone="error" onDismiss={() => setSendRefusal(null)}>
-                {copy.panels.agentChat.laneChatView.theMessageDidNotGo} {sendRefusal}
+                {withReason(copy.panels.agentChat.laneChatView.theMessageDidNotGo, sendRefusal)}
               </ComposerTrayRow>
             ) : null}
           </ComposerTray>
@@ -348,6 +349,11 @@ function LaneConversation({
       </div>
     </>
   )
+}
+
+// A refusal's sentence and its reason, without saying the same sentence twice.
+function withReason(sentence: string, reason: string): string {
+  return reason.trim() === sentence ? sentence : `${sentence} ${reason}`
 }
 
 // Whether `lane` sits anywhere under `ancestor`.
