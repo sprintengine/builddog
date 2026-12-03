@@ -175,7 +175,10 @@ test('a pill opens its card, and the card closes from its button, the pill again
   expect(card()).toBeNull()
 
   act(() => tasks.click())
-  act(() => document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })))
+  // Esc elsewhere (the composer's stops the turn) leaves the card alone.
+  act(() => document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })))
+  expect(card()).not.toBeNull()
+  act(() => tasks.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })))
   expect(card()).toBeNull()
 })
 

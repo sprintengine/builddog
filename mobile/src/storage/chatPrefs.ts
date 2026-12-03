@@ -13,10 +13,13 @@ const DEFAULTS: ChatPrefs = { pillsShown: true, trayMinimised: false };
 const file = () => new File(Paths.document, "chat-prefs.json");
 let prefs: ChatPrefs = DEFAULTS;
 let loaded = false;
+// A choice made before the file was read wins over what the file says.
+let chosen = false;
 const listeners = new Set<(value: ChatPrefs) => void>();
 
 function publish(next: ChatPrefs, write: boolean): void {
   prefs = next;
+  if (write) chosen = true;
   for (const listener of listeners) listener(next);
   if (!write) return;
   try {
@@ -34,6 +37,7 @@ function load(): void {
     if (!stored.exists) return;
     void stored.text().then(
       (text) => {
+        if (chosen) return;
         const parsed = JSON.parse(text) as Partial<Record<keyof ChatPrefs, unknown>>;
         publish(
           {

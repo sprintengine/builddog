@@ -1115,9 +1115,11 @@ export function ConversationScreen({
       phonePillFacts({
         entries: chat.pills.entries,
         activeTurn: chat.pills.activeTurn,
-        goal: chat.pills.goal,
-        // Only between turns, as the desktop shows them.
-        backgroundTasks: chat.pills.activeTurn ? [] : chat.pills.backgroundTasks,
+        // Only for a live session, as the desktop shows them: a transcript
+        // read back after a restart names a goal and a process that are gone.
+        // The shells and monitors only between turns.
+        goal: activeThread.sessionId ? chat.pills.goal : null,
+        backgroundTasks: activeThread.sessionId && !chat.pills.activeTurn ? chat.pills.backgroundTasks : [],
         lanes: chat.lanes,
         subagents: chat.subagents,
         providerId: activeThread.providerId ?? null,
@@ -1127,6 +1129,7 @@ export function ConversationScreen({
       }),
     [
       chat.pills,
+      activeThread.sessionId,
       chat.lanes,
       chat.subagents,
       activeThread.providerId,
@@ -1623,6 +1626,62 @@ export function ConversationScreen({
         ) : null}
       </View>
       <View style={[styles.dock, { paddingBottom: Math.max(inset, space.md) }]}>
+        {/* What the chat has going on, one pill each, above the tray: in a
+            read-only chat and beside a pending request too, as on the desktop. */}
+        {chat.state !== "revoked" && chat.state !== "blocked" && chat.state !== "unavailable" ? (
+          <ChatPills
+            facts={pillFacts}
+            shown={pillsShown}
+            onShownChange={setPillsShown}
+            onOpenAgent={(agent) => {
+              if (agent.subagent && openSubagent) openSubagent(agent.subagent);
+              else if (agent.lane && onOpenAgent) onOpenAgent(agent.lane.id);
+            }}
+            onOpenPullRequest={(pr) => (onOpenPullRequest ? onOpenPullRequest(pr.url) : openPullRequest(pr))}
+            {...(canAct ? { onStopBackground: () => void command({ kind: "interrupt" }) } : {})}
+            scheduledRows={
+              <View>
+                {chat.desktopScheduled.map((message) => {
+                  const failed = message.failure !== undefined;
+                  return (
+                    <ComposerTrayRow
+                      key={`scheduled-${message.id}`}
+                      group
+                      tone={failed ? "warn" : "neutral"}
+                      glyph={failed ? undefined : <ScheduleIcon size={iconSize.sm} tone="textSubtle" />}
+                      actions={
+                        message.sending ? null : (
+                          <>
+                            <ComposerTrayAction
+                              disabled={!canAct}
+                              label={failed ? appCopy.phone.conversations.conversationScreen.retry : appCopy.phone.conversations.conversationScreen.sendNow}
+                              onPress={() => actOnScheduled(chat.sendScheduledNow(message.id))}
+                            />
+                            <ComposerTrayAction
+                              disabled={!canAct}
+                              label={appCopy.phone.conversations.conversationScreen.edit}
+                              onPress={() => editScheduled(message.id, message.text, message.sendAt)}
+                            />
+                            <ComposerTrayAction
+                              disabled={!canAct}
+                              label={appCopy.phone.conversations.conversationScreen.delete}
+                              onPress={() => actOnScheduled(chat.cancelScheduled(message.id))}
+                            />
+                          </>
+                        )
+                      }
+                    >
+                      <Text accessibilityLabel={appCopy.phone.conversations.conversationScreen.scheduledMessage(scheduledMessageStatus(message, now), messageInline(message.text))} numberOfLines={3} style={styles.scheduledRow}>
+                        <Text style={styles.scheduledWhen}>{scheduledMessageStatus(message, now)}</Text>
+                        {`  ${messageInline(message.text)}`}
+                      </Text>
+                    </ComposerTrayRow>
+                  );
+                })}
+              </View>
+            }
+          />
+        ) : null}
         {chat.state === "revoked" || chat.state === "blocked" ? (
           <>
             <Text accessibilityRole="alert" style={styles.meta}>
@@ -1692,59 +1751,6 @@ export function ConversationScreen({
           </>
         ) : canOperate ? (
           <>
-            {/* What the chat has going on, one pill each, above the tray. */}
-            <ChatPills
-              facts={pillFacts}
-              shown={pillsShown}
-              onShownChange={setPillsShown}
-              onOpenAgent={(agent) => {
-                if (agent.subagent && openSubagent) openSubagent(agent.subagent);
-                else if (agent.lane && onOpenAgent) onOpenAgent(agent.lane.id);
-              }}
-              onOpenPullRequest={(pr) => (onOpenPullRequest ? onOpenPullRequest(pr.url) : openPullRequest(pr))}
-              {...(canAct ? { onStopBackground: () => void command({ kind: "interrupt" }) } : {})}
-              scheduledRows={
-                <ComposerTray>
-                  {chat.desktopScheduled.map((message) => {
-                    const failed = message.failure !== undefined;
-                    return (
-                      <ComposerTrayRow
-                        key={`scheduled-${message.id}`}
-                        group
-                        tone={failed ? "warn" : "neutral"}
-                        glyph={failed ? undefined : <ScheduleIcon size={iconSize.sm} tone="textSubtle" />}
-                        actions={
-                          message.sending ? null : (
-                            <>
-                              <ComposerTrayAction
-                                disabled={!canAct}
-                                label={failed ? appCopy.phone.conversations.conversationScreen.retry : appCopy.phone.conversations.conversationScreen.sendNow}
-                                onPress={() => actOnScheduled(chat.sendScheduledNow(message.id))}
-                              />
-                              <ComposerTrayAction
-                                disabled={!canAct}
-                                label={appCopy.phone.conversations.conversationScreen.edit}
-                                onPress={() => editScheduled(message.id, message.text, message.sendAt)}
-                              />
-                              <ComposerTrayAction
-                                disabled={!canAct}
-                                label={appCopy.phone.conversations.conversationScreen.delete}
-                                onPress={() => actOnScheduled(chat.cancelScheduled(message.id))}
-                              />
-                            </>
-                          )
-                        }
-                      >
-                        <Text accessibilityLabel={appCopy.phone.conversations.conversationScreen.scheduledMessage(scheduledMessageStatus(message, now), messageInline(message.text))} numberOfLines={3} style={styles.scheduledRow}>
-                          <Text style={styles.scheduledWhen}>{scheduledMessageStatus(message, now)}</Text>
-                          {`  ${messageInline(message.text)}`}
-                        </Text>
-                      </ComposerTrayRow>
-                    );
-                  })}
-                </ComposerTray>
-              }
-            />
             {/* One box, so the tray runs under the composer rather than
                 standing a gap above it. */}
             <View>

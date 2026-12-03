@@ -18,6 +18,7 @@ import React, { memo, useCallback, useEffect, useId, useMemo, useRef, useState, 
 
 import {
   CHAT_STATUS_PILLS,
+  chatPillsSaying,
   deriveTaskList,
   liveAgentsForPill,
   pullRequestsForPill,
@@ -172,7 +173,7 @@ export function useChatPillFacts(input: ChatPillsInput): ChatPillFacts {
       running,
       pullRequests: sortedPullRequests,
       shown,
-      saying: CHAT_STATUS_PILLS.filter((id) => shown[id]).length,
+      saying: chatPillsSaying(shown),
     }
   }, [input, agents, tasks, goal, running, sortedPullRequests, scheduledCount])
 }
@@ -615,21 +616,25 @@ export const ChatPillsRow = memo(function ChatPillsRow({
       if (target instanceof Element && target.closest('[role="menu"],[role="dialog"]')) return
       setOpenId(null)
     }
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') close(true)
-    }
     document.addEventListener('mousedown', onPointerDown)
-    document.addEventListener('keydown', onKey)
-    return () => {
-      document.removeEventListener('mousedown', onPointerDown)
-      document.removeEventListener('keydown', onKey)
-    }
-  }, [open, close])
+    return () => document.removeEventListener('mousedown', onPointerDown)
+  }, [open])
 
   if (shownIds.length === 0) return null
   const head = open ? cardHead(open, facts) : null
   return (
-    <div ref={rootRef} className="relative mb-2" data-chat-pills="">
+    <div
+      ref={rootRef}
+      className="relative mb-2"
+      data-chat-pills=""
+      // Esc closes the card from the card or a pill, and nowhere else: the
+      // composer's own Esc stops the turn.
+      onKeyDown={(event) => {
+        if (event.key !== 'Escape' || !open) return
+        event.stopPropagation()
+        close(true)
+      }}
+    >
       {open && head ? (
         <ChatPillCard
           id={cardId}
