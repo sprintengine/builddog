@@ -72,8 +72,10 @@ async function openWindow(shared: Shared) {
     hearMachineRemoved: (_route: EnvironmentRoute, environmentIds: string[], createdAt = Date.now()) =>
       owned.forgetRemovedMachine({ environmentIds, createdAt }),
     /** A snapshot of the registry reaches this window as it starts or reconnects: the removals it keeps. */
-    startWith: (removedEnvironments: { environmentId: string; removedAt: number }[]) =>
-      owned.reconcileRemovedEnvironments(removedEnvironments),
+    startWith: (
+      removedEnvironments: { environmentId: string; removedAt: number }[],
+      stores?: Parameters<typeof owned.reconcileRemovedEnvironments>[1],
+    ) => owned.reconcileRemovedEnvironments(removedEnvironments, stores),
     knowEnvironments: chats.knowEnvironments,
     drafts: drafts.composerDraftStore(),
     views,
@@ -393,4 +395,34 @@ test('a machine removed with no window open is let go of when a window next star
   later.startWith([{ environmentId: BOX, removedAt }])
   assert.equal(later.drafts.getState().read(chat(BOX), 'agent').text, 'after the re-pair')
   assert.ok(await later.lists.load(BOX))
+})
+
+test('a removal whose list could not be cleared is not counted as applied, and is tried again at the next start', async () => {
+  const window = await openWindow(shared)
+  const removedAt = Date.now()
+  let failures = 1
+  const cleared: string[] = []
+  const stores = {
+    cache: {
+      load: async () => null,
+      save: async () => undefined,
+      forget: async (environmentId: string) => {
+        if (failures-- > 0) throw new Error('The database is busy.')
+        cleared.push(environmentId)
+      },
+    },
+    snapshots: window.snapshots,
+  }
+  await window.startWith([{ environmentId: BOX, removedAt }], stores)
+  const { appliedRemovals, forgottenEnvironments } = await import('./forgottenEnvironments')
+  assert.equal(forgottenEnvironments()[BOX], removedAt, 'writes for it are refused at once')
+  assert.equal(appliedRemovals()[BOX], undefined, 'but it is not applied while a store still holds it')
+
+  // The next start reconciles the same kept removal: the list is cleared now, and it counts as applied.
+  await window.startWith([{ environmentId: BOX, removedAt }], stores)
+  assert.deepEqual(cleared, [BOX])
+  assert.equal(appliedRemovals()[BOX], removedAt)
+  // And a start after that does not clear it again.
+  await window.startWith([{ environmentId: BOX, removedAt }], stores)
+  assert.deepEqual(cleared, [BOX])
 })

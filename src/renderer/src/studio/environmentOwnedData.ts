@@ -68,26 +68,48 @@ function forgetWindowMemory(environmentIds: ReadonlySet<string>): void {
   settle("forks' pictures", () => forgetForkedAttachments(isGone))
 }
 
+/** A store kept on disk let go of: true once it has, false (and said) when it could not. */
+async function clearKept(what: string, clear: () => unknown): Promise<boolean> {
+  try {
+    await clear()
+    return true
+  } catch (error) {
+    console.warn(
+      `[environment-data] could not let go of a removed machine's ${what}; it is tried again at the next start:`,
+      error instanceof Error ? error.message : error,
+    )
+    return false
+  }
+}
+
 /**
  * Let go of everything this computer keeps of these removed environments'
- * chats, in every store, and refuse it from now on in every window.
+ * chats, in every store, and refuse it from now on in every window. The
+ * refusal is recorded at once; the removal counts as applied, for one
+ * environment, only once every store kept on disk has let go of it, so one
+ * that could not is tried again when the Studio's kept removals are next
+ * reconciled. Settles when that is known.
  */
 export function forgetEnvironmentOwnedData(
   environmentIds: Iterable<string>,
   stores: EnvironmentOwnedStores = windowStores(),
   /** When the removal happened: the Studio's record of it, so every window stamps the same time. */
   at: number = Date.now(),
-): void {
+): Promise<void> {
   const ids = new Set(environmentIds)
-  if (ids.size === 0) return
+  if (ids.size === 0) return Promise.resolve()
   // Recorded first, so a write racing the clear below is refused.
   markEnvironmentsForgotten(ids, at)
-  markRemovalsApplied(ids, at)
   forgetWindowMemory(ids)
-  for (const id of ids) {
-    settle('last-known list', () => stores.cache?.forget(id, at))
-    settle('snapshots', () => stores.snapshots?.forget(id, at))
-  }
+  return Promise.all(
+    [...ids].map(async (id) => {
+      const cleared = await Promise.all([
+        clearKept('last-known list', () => stores.cache?.forget(id, at)),
+        clearKept('snapshots', () => stores.snapshots?.forget(id, at)),
+      ])
+      if (cleared.every(Boolean)) markRemovalsApplied([id], at)
+    }),
+  ).then(() => undefined)
 }
 
 /**
@@ -100,9 +122,9 @@ export function forgetEnvironmentOwnedData(
 export function forgetRemovedMachine(
   removed: { environmentIds?: readonly string[]; createdAt: number },
   stores?: EnvironmentOwnedStores,
-): void {
+): Promise<void> {
   // The removal's time is the event's, the same in every window, not each window's clock.
-  forgetEnvironmentOwnedData(removed.environmentIds ?? [], stores, removed.createdAt)
+  return forgetEnvironmentOwnedData(removed.environmentIds ?? [], stores, removed.createdAt)
 }
 
 /**
@@ -115,12 +137,14 @@ export function forgetRemovedMachine(
 export function reconcileRemovedEnvironments(
   removals: readonly { environmentId: string; removedAt: number }[],
   stores?: EnvironmentOwnedStores,
-): void {
+): Promise<void> {
   const applied = appliedRemovals()
+  const pending: Promise<void>[] = []
   for (const { environmentId, removedAt } of removals) {
     if ((applied[environmentId] ?? -Infinity) >= removedAt) continue
-    forgetEnvironmentOwnedData([environmentId], stores, removedAt)
+    pending.push(forgetEnvironmentOwnedData([environmentId], stores, removedAt))
   }
+  return Promise.all(pending).then(() => undefined)
 }
 
 /**

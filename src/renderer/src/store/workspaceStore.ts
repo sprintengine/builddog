@@ -1384,7 +1384,7 @@ function initWorkspaceSyncClient(): void {
   configureWorkspaceSyncClient({
     applyRegistrySnapshot: (snapshot) => {
       // A machine removed while this window was not open to hear it: its chats go first.
-      reconcileRemovedEnvironments(snapshot.state.removedEnvironments ?? [])
+      void reconcileRemovedEnvironments(snapshot.state.removedEnvironments ?? [])
       applyImportedSyncEvent(() => adoptRegistrySnapshot(snapshot))
     },
     applyWorkspaceRenamed: (apply) =>
@@ -1468,7 +1468,7 @@ function initWorkspaceSyncClient(): void {
     applyChatViewsForgotten: (apply) => {
       // A machine removed: this window lets go of what it keeps of the chats of
       // the Studios whose last route went, as the shell named them (`environmentOwnedData.ts`).
-      forgetRemovedMachine(apply)
+      void forgetRemovedMachine(apply)
       applyImportedSyncEvent(() => useWorkspaceStore.getState().applyChatViewsForgottenEvent(apply))
     },
     // An open that took this detached window's last chat elsewhere closes it, as after a place.
