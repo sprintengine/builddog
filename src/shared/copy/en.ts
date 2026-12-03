@@ -790,6 +790,11 @@ export const en = {
     // src/renderer/src/lib/highlight/grammarHost.ts
     grammarHost: {
       noTokens: 'The highlighter returned no tokens.',
+      tookTooLong: (budgetMs: unknown) =>
+        `Its grammar took longer than ${budgetMs} ms, so its highlighting is off until the window reloads.`,
+      stoppedTheHighlighter:
+        'Its grammar stopped the highlighter, so its highlighting is off until the window reloads.',
+      couldNotBeUsed: (message: unknown) => `Its grammar could not be used: ${message}`,
     },
   },
   modules: {
@@ -4071,6 +4076,8 @@ export const en = {
     },
     // src/renderer/src/components/settings/ExtensionCatalogueBrowse.tsx
     extensionCatalogueBrowse: {
+      listsNoExtensionsYet: 'This catalogue lists no extensions yet.',
+      nothingMatches: 'Nothing here matches.',
       catalogue: 'Catalogue',
       official: 'Official',
       community: 'Community',
@@ -4574,6 +4581,8 @@ export const en = {
     },
     // src/renderer/src/components/settings/WorktreesSettingsTab.tsx
     worktreesSettingsTab: {
+      removedMissingWorktree: 'Removed the missing worktree from Git.',
+      thatDidNotWork: "That didn't work.",
       none: 'None',
       noLimit: 'No limit',
       gB: (gb: unknown) => `${gb} GB`,
@@ -5561,8 +5570,16 @@ export const en = {
         otherMachines: 'Other machines',
         thisDevice: 'This device',
       },
+      // src/renderer/src/components/workspace/agentComposer/newChatMachines.ts
+      newChatMachines: {
+        isOffline: (machine: unknown) => `${machine} is offline.`,
+        refusedThisComputer: (machine: unknown) =>
+          `${machine} refused this computer. Set it up again in Settings ▸ Machines.`,
+        noCopyOn: (project: unknown, machine: unknown) => `No copy of ${project} on ${machine}.`,
+      },
       // src/renderer/src/components/workspace/agentComposer/NewAgentPanel.tsx
       newAgentPanel: {
+        thatMachineIsOffline: 'That machine is offline.',
         couldNotReadThisAgent: 'Could not read this agent’s launch command.',
         chooseAProject: 'Choose a project',
         schedulesOnRunInA: (machineName: unknown) => `Schedules on ${machineName} run in a project.`,
