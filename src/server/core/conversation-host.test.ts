@@ -832,6 +832,34 @@ test("a remote model switch outside the chat's CLI catalog is refused before the
   }
 })
 
+test("an agent that names its own models offers those, not its CLI's catalog, and a switch takes them alone", async () => {
+  const { adapter: base, switched } = liveModelProvider()
+  const own = [{ id: 'agent-fast[fast=true]', label: 'agent-fast' }, { id: 'agent-deep' }]
+  const adapter: ConversationProviderAdapter = { ...base, capabilities: { ...base.capabilities!, models: own } }
+  const f = await fixture({ adapter, modelCatalog: mockCatalog })
+  try {
+    assert.ok((await f.start()).ok)
+    assert.deepEqual((await f.host.list())[0].models, {
+      cli: 'mock-cli',
+      cliLabel: 'Mock CLI',
+      liveModelSwitch: true,
+      options: own,
+    })
+    assert.deepEqual(
+      await f.host.command(f.key, 'phone', 'm-catalog', { kind: 'setModel', modelId: 'mock-large' }),
+      { ok: false, code: 'unsupported_model', message: 'Mock CLI does not offer that model.' },
+      "the CLI catalog's ids are not ones the agent takes",
+    )
+    assert.equal(
+      (await f.host.command(f.key, 'phone', 'm-own', { kind: 'setModel', modelId: 'agent-fast[fast=true]' })).ok,
+      true,
+    )
+    assert.deepEqual(switched, ['agent-fast[fast=true]'])
+  } finally {
+    await f.cleanup()
+  }
+})
+
 test('a provider that binds a session to its model refuses a remote switch without resuming anything', async () => {
   const f = await fixture({ modelCatalog: mockCatalog })
   try {

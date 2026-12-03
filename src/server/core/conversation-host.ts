@@ -1245,9 +1245,11 @@ export function createConversationGatewayHost(
     code: 'unknown_conversation' as const,
     message: 'No eligible conversation on this machine has that id.',
   }
-  // The models a chat can switch between: its CLI's catalog, and whether its
-  // provider takes a new model mid-conversation — as the live session
-  // declared, else as the provider declares for a session it would resume.
+  // The models a chat can switch between, and whether its provider takes a
+  // new model mid-conversation — as the live session declared, else as the
+  // provider declares for a session it would resume. An agent that names its
+  // own models (an ACP agent) offers those and only those, as this machine's
+  // picker does; any other chat offers its CLI's catalog.
   const modelsFor = async (
     providerId: string,
     summary: ConversationSessionSummary | undefined,
@@ -1259,9 +1261,16 @@ export function createConversationGatewayHost(
       catalogs.set(providerId, catalog)
     }
     const listed = await catalog
-    if (!listed) return null
     const capabilities = summary?.capabilities ?? runtime.getProviderCapabilities(providerId)
-    return { ...listed, liveModelSwitch: capabilities?.liveModelSwitch === true }
+    const liveModelSwitch = capabilities?.liveModelSwitch === true
+    const own = capabilities?.models
+    if (own) {
+      const cli = listed?.cli ?? cliForConversationProvider(providerId)
+      if (!cli) return null
+      return { cli, cliLabel: listed?.cliLabel ?? cli, liveModelSwitch, options: own }
+    }
+    if (!listed) return null
+    return { ...listed, liveModelSwitch }
   }
   const ensureSession = async (key: ConversationKey) => {
     const active = sessionFor(key)
