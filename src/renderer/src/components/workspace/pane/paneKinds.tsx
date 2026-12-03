@@ -213,7 +213,7 @@ export const STATIC_PANE_KINDS: readonly PaneKindDefinition[] = [
 const TAB_ONLY_PANE_KINDS: readonly PaneKindDefinition[] = [
   { kind: 'document', label: copy.workspace.pane.paneKinds.document, letter: '', Glyph: DocumentGlyph },
   // An extension's panel: its tab carries the panel's own title.
-  { kind: 'extension', label: 'Extension', letter: '', Glyph: ExtensionsGlyph },
+  { kind: 'extension', label: copy.workspace.pane.paneKinds.extension, letter: '', Glyph: ExtensionsGlyph },
 ]
 
 // The list one pane offers: the shell's own kinds, then the rows modules

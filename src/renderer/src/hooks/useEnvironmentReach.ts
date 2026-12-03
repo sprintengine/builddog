@@ -2,6 +2,7 @@ import { useMemo, useSyncExternalStore } from 'react'
 
 import { parseEnvironmentRoute } from '../../../../packages/studio-protocol/src/environment'
 import { environmentOfRoute, type EnvironmentEntry } from '../../../shared/environments'
+import { copy } from '../../../shared/copy'
 import { environmentChatSourceFor } from '../studio/environmentChats'
 import { environmentStudioAvailable } from '../studio/environmentStudio'
 import { useEnvironments } from './useEnvironments'
@@ -68,15 +69,15 @@ export function environmentReachWords(reach: EnvironmentReach | null, away: bool
   switch (reach?.kind ?? 'up') {
     case 'up':
     case 'connecting':
-      return `Connecting to ${called}… A message you send waits and goes once it answers.`
+      return copy.hooks.useEnvironmentReach.connecting(called)
     case 'offline':
-      return `${called} can't be reached. Messages you send will queue and send once it reconnects.`
+      return copy.hooks.useEnvironmentReach.offline(called)
     case 'not-connected':
-      return `${called} is not connected. A message you send waits until it is connected again in Settings › Machines.`
+      return copy.hooks.useEnvironmentReach.notConnected(called)
     case 'signed-out':
-      return `${called} turned this computer away. A message you send waits until it is let in again in Settings › Machines.`
+      return copy.hooks.useEnvironmentReach.signedOut(called)
     case 'forgotten':
-      return `${called} is no longer saved in Settings › Machines, so this chat cannot reach it.`
+      return copy.hooks.useEnvironmentReach.forgotten(called)
   }
 }
 

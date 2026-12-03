@@ -80,7 +80,7 @@ test("a chat the desktop compacts by itself is told so while its cache is about 
   const reading = { ttl: "1h", expiresAt: 3_600_000, recacheTokens: 310_000 };
   const expiring = promptCacheState(reading, 3_600_000 - 8 * 60_000);
   assert.equal(promptCacheCompactsByItself(expiring, reading, true), true);
-  assert.equal(promptCacheAutoCompactLine(expiring), "Compacts by itself before the cache goes cold · expires in 8m");
+  assert.equal(promptCacheAutoCompactLine(expiring), "Auto-compacts before prompt cache expires · expires in 8m");
   assert.equal(promptCacheCompactsByItself(expiring, reading, false), false, "Auto compact off: the warning, as before");
   const small = { ...reading, recacheTokens: 80_000 };
   assert.equal(promptCacheCompactsByItself(promptCacheState(small, 3_600_000 - 8 * 60_000), small, true), false);

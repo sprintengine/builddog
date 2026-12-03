@@ -1,6 +1,7 @@
 import { createHighlighterCore, type HighlighterCore } from 'shiki/core'
 import { createOnigurumaEngine } from 'shiki/engine/oniguruma'
 
+import { copy } from '../../../../shared/copy'
 import { CODE_THEME, CODE_THEME_REGISTRATION, codeRoleOfColor, type CodeRole } from './codeTheme'
 
 // What runs inside the grammar worker (grammarWorker.ts): an extension's
@@ -101,7 +102,8 @@ export function createGrammarTokenizer(
           return { type: 'loaded', id: request.id }
         }
         const highlighter = loaded.get(request.language)
-        if (!highlighter) return { type: 'failed', id: request.id, message: 'The grammar is not loaded.' }
+        if (!highlighter)
+          return { type: 'failed', id: request.id, message: copy.highlight.grammarTokenizer.grammarNotLoaded }
         const lines: TokenLines = []
         let state = request.resume && request.stateKey ? states.get(request.stateKey) : undefined
         for (const line of request.lines) {

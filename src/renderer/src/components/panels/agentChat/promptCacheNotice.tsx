@@ -39,12 +39,14 @@ function readingKey(reading: PromptCacheReading): string {
 
 /** "~221k tokens", or the words for a size the source has not said. */
 function tokensAtStake(recacheTokens: number | null): string {
-  return recacheTokens !== null ? `~${formatTokenCount(recacheTokens)} tokens` : 'the whole conversation'
+  return recacheTokens !== null
+    ? copy.panels.agentChat.promptCacheNotice.tokensEstimate(formatTokenCount(recacheTokens))
+    : copy.panels.agentChat.promptCacheNotice.wholeConversation
 }
 
 /** What Handoff does and keeps, for its tooltip. */
 export function handoffTooltip(recacheTokens: number | null): string {
-  return `Start a fresh agent session instead of re-reading ${tokensAtStake(recacheTokens)} uncached. BuildDog saves this chat’s messages (no tool calls) to a file and points the new session at it with your next message. Your history here stays; a divider marks the handoff.`
+  return copy.panels.agentChat.promptCacheNotice.handoffTooltip(tokensAtStake(recacheTokens))
 }
 
 export function PromptCacheComposerNotice({

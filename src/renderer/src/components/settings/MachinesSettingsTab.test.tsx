@@ -187,7 +187,7 @@ test('the machine detail holds the machine, and no list of CLIs', async () => {
 test('WSL that did not answer says so', async () => {
   listing = { hosts: [listing.hosts[0]], wsl: { available: false, reason: 'WSL is not installed on this PC.' } }
   await render()
-  expect(host.textContent).toContain('WSL did not answer.')
+  expect(host.textContent).toContain("WSL didn't respond.")
 })
 
 async function openUbuntuEnvironment(): Promise<HTMLTextAreaElement> {

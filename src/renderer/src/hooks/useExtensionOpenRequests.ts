@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react'
 
+import { copy } from '../../../shared/copy'
 import type { ExtensionOpenOutcome } from '../../../shared/extension-open'
 import type { ExtensionOpenWindowRequest } from '../../../shared/extension-open-ipc'
 import { chooseEditorView, extensionEditorViewId, extensionEditorsFor } from '../modules/extension-editors'
@@ -43,7 +44,7 @@ function performExtensionOpen(
       return {
         ok: false,
         code: 'not_found',
-        message: 'The workspace this BuildDog window shows has no room for another tab: close one and try again.',
+        message: copy.hooks.useExtensionOpenRequests.noRoomForAnotherTab,
       }
     }
     return { ok: true, workspaceId: plan.workspaceId }
@@ -76,7 +77,9 @@ export function useExtensionOpenRequests(activeWorkspaceId: string | null): void
         outcome = {
           ok: false,
           code: 'not_found',
-          message: `This BuildDog window could not open it: ${error instanceof Error ? error.message : String(error)}`,
+          message: copy.hooks.useExtensionOpenRequests.couldNotOpen(
+            error instanceof Error ? error.message : String(error),
+          ),
         }
       }
       window.api.ackExtensionOpen({ requestId: request.requestId, outcome })

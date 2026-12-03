@@ -163,7 +163,7 @@ test('a container Studio could not look inside says so before it is deleted', as
   await act(async () => button('Delete container')!.click())
   await flush()
   expect(document.body.textContent).toContain(
-    'BuildDog could not look inside it for work that exists only there: Docker is not running on build-box.',
+    "Couldn't check this container for unsaved work: Docker is not running on build-box.",
   )
   await act(async () => button('Cancel')?.click())
   await flush()
@@ -176,7 +176,7 @@ test('nothing found is said as what was looked at, not as everything pushed', as
   await act(async () => button('Delete container')!.click())
   await flush()
   expect(document.body.textContent).toContain(
-    'BuildDog found no commit on no remote, no uncommitted change and no stash',
+    'No unpushed commits, uncommitted changes, or stashes were found in this container',
   )
   expect(document.body.textContent).toContain('BuildDog could not ask its server whether a chat is running in it.')
   expect(document.body.textContent).not.toContain('Every branch')
@@ -274,7 +274,7 @@ test('a container on an older image offers Rebuild, and each of its agents and G
   await act(async () => button('Rebuild')!.click())
   await flush()
   // Asked first: its chats stop with the old container.
-  expect(document.body.textContent).toContain('2 chats are running in it now, and stop when it is made again.')
+  expect(document.body.textContent).toContain('2 chats are currently running and will stop during rebuild.')
   expect(calls).toEqual([['unpushed', '0123456789abcdef']])
   await act(async () =>
     [...document.querySelectorAll<HTMLButtonElement>('button')]

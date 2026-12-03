@@ -124,7 +124,7 @@ export function promptCacheCompactsByItself(
   return state.kind === "expiring" && autoCompact && autoCompactCoversReading(reading);
 }
 
-/** The tray's line for it: "Compacts by itself before the cache goes cold · expires in 8m". */
+/** The tray's line for it: "Auto-compacts before prompt cache expires · expires in 8m". */
 export function promptCacheAutoCompactLine(state: Extract<PromptCacheState, { kind: "expiring" }>): string {
   return copy.phone.conversations.promptCache.compactsByItselfLine(minutes(state.remainingMs));
 }

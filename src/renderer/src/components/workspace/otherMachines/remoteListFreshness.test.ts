@@ -68,18 +68,18 @@ test('a last-known row says why in words, and offers Pair again where a pairing 
   const signedOut = remoteLastKnownWords({ reason: 'signed-out', since: now - 2 * DAY }, 'mac-mini', now)
   assert.equal(signedOut.text, 'Signed out')
   assert.equal(signedOut.pairAgain, true)
-  assert.match(signedOut.detail, /mac-mini no longer accepts this device\. This is its list of chats from 2d ago\./)
+  assert.match(signedOut.detail, /mac-mini revoked this device's pairing\. Showing chats last synced 2d ago\./)
   assert.ok(!signedOut.spoken.includes('mac-mini'), 'what a screen reader hears on the row does not repeat the name')
 
   const quiet = remoteLastKnownWords({ reason: 'not-answering', since: now - 2 * DAY }, 'mac-mini', now)
-  assert.equal(quiet.text, 'Not answering · 2d')
+  assert.equal(quiet.text, 'Offline · 2d')
   assert.equal(quiet.pairAgain, false)
-  assert.equal(remoteLastKnownWords({ reason: 'not-answering', since: null }, 'mac-mini', now).text, 'Not answering')
+  assert.equal(remoteLastKnownWords({ reason: 'not-answering', since: null }, 'mac-mini', now).text, 'Offline')
   assert.equal(remoteLastKnownWords({ reason: 'outdated', since: null }, 'mac-mini', now).pairAgain, false)
 
   // A WSL distribution that is not running is not started to list its chats.
   const resting = remoteLastKnownWords({ reason: 'not-connected', since: now - DAY }, 'Ubuntu', now)
   assert.equal(resting.text, 'Not connected')
   assert.equal(resting.pairAgain, false)
-  assert.match(resting.detail, /Ubuntu is not running/)
+  assert.match(resting.detail, /Ubuntu is stopped\. Connect it to refresh its chat list\./)
 })

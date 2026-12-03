@@ -147,7 +147,7 @@ export function useThirdPartyExtensions(onSetEnabled: (moduleId: string, enabled
 
   const installFrom = useCallback(
     async (from: StudioExtensionInstallSource): Promise<InstallOutcome> => {
-      if (!catalogueLifecycle) return { ok: false, message: 'This window cannot install on its copy of BuildDog.' }
+      if (!catalogueLifecycle) return { ok: false, message: copy.settings.useThirdPartyExtensions.cannotInstallHere }
       setInstalling(true)
       setMessage(null)
       try {

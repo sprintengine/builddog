@@ -72,7 +72,7 @@ test('paired browsers are listed, and a request is let in by the digits it shows
     setter?.call(field, '12 34 56')
     field?.dispatchEvent(new Event('input', { bubbles: true }))
   })
-  const letIn = [...(host?.querySelectorAll('button') ?? [])].find((button) => button.textContent === 'Let in')
+  const letIn = [...(host?.querySelectorAll('button') ?? [])].find((button) => button.textContent === 'Allow')
   await act(async () => letIn?.click())
   expect(approve).toHaveBeenCalledWith('r1', '123456')
 })

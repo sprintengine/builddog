@@ -78,7 +78,10 @@ export function problemText(problem: ExtensionProblem): string {
     case 'error':
       return problem.message
     case 'killed':
-      return `BuildDog switched it off: its kill list removed this version. ${problem.reason}${problem.advisoryUrl ? ` (${problem.advisoryUrl})` : ''}`
+      return copy.settings.extensionsModel.blockedThisVersion(
+        problem.reason,
+        problem.advisoryUrl ? ` (${problem.advisoryUrl})` : '',
+      )
   }
 }
 

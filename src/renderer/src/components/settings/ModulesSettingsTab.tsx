@@ -125,16 +125,16 @@ function InstallMenu({
       ) : null}
       {onDevelopmentFolder ? (
         <MenuItem icon={<FolderPlusIcon className="icon-sm" />} onClick={pick(onDevelopmentFolder)} onKeyDown={rove}>
-          As a development folder
+          {appCopy.settings.modulesSettingsTab.asADevelopmentFolder}
         </MenuItem>
       ) : null}
       {onFromGit ? (
         <MenuItem icon={<FolderPlusIcon className="icon-sm" />} onClick={pick(onFromGit)} onKeyDown={rove}>
-          From a git URL
+          {appCopy.settings.modulesSettingsTab.fromAGitUrl}
         </MenuItem>
       ) : null}
       <MenuItem icon={<PluginsGlyph className="icon-sm" />} onClick={pick(onBrowse)} onKeyDown={rove}>
-        From a catalogue
+        {appCopy.settings.modulesSettingsTab.fromACatalogue}
       </MenuItem>
     </Popover>
   )
@@ -271,16 +271,21 @@ export function ModulesSettingsTab(): JSX.Element {
     async (url: string): Promise<string | null> => {
       if (!addCatalogue) return null
       const confirmed = await confirmDialog({
-        title: url === 'community' ? 'Add the community catalogue?' : `Add catalogue ${url}?`,
-        body:
-          'BuildDog reads the extensions it lists from then on and labels them with its name and owner. ' +
-          'Nothing is installed until you press Install on an extension’s page.',
-        confirmLabel: 'Add catalogue',
+        title:
+          url === 'community'
+            ? appCopy.settings.modulesSettingsTab.addTheCommunityCatalogue
+            : appCopy.settings.modulesSettingsTab.addCatalogueUrl(url),
+        body: appCopy.settings.modulesSettingsTab.catalogueReadsFromThenOn,
+        confirmLabel: appCopy.settings.modulesSettingsTab.addCatalogue,
       })
       if (!confirmed) return null
       const answer = await addCatalogue(url)
       if (!answer.ok) {
-        showToast({ tone: 'error', title: 'Couldn’t add the catalogue', description: answer.message })
+        showToast({
+          tone: 'error',
+          title: appCopy.settings.modulesSettingsTab.couldNotAddCatalogue,
+          description: answer.message,
+        })
         return null
       }
       return answer.id
@@ -513,11 +518,11 @@ export function ModulesSettingsTab(): JSX.Element {
                 catalogueState.add
                   ? () =>
                       void promptDialog({
-                        title: 'Add a catalogue',
-                        inputLabel: 'Git URL',
+                        title: appCopy.settings.modulesSettingsTab.addACatalogue,
+                        inputLabel: appCopy.settings.modulesSettingsTab.gitUrl,
                         placeholder: 'https://github.com/acme/studio-catalogue.git',
                         required: true,
-                        confirmLabel: 'Continue',
+                        confirmLabel: appCopy.settings.modulesSettingsTab.continue,
                       }).then(async (url) => {
                         if (!url) return
                         const added = await askToAddCatalogue(url.trim())
@@ -529,9 +534,12 @@ export function ModulesSettingsTab(): JSX.Element {
                 catalogueState.remove
                   ? (url) =>
                       void confirmDialog({
-                        title: url === 'community' ? 'Remove the community catalogue?' : `Remove catalogue ${url}?`,
-                        body: 'What you installed from it stays, and no longer updates.',
-                        confirmLabel: 'Remove',
+                        title:
+                          url === 'community'
+                            ? appCopy.settings.modulesSettingsTab.removeTheCommunityCatalogue
+                            : appCopy.settings.modulesSettingsTab.removeCatalogueUrl(url),
+                        body: appCopy.settings.modulesSettingsTab.installedStays,
+                        confirmLabel: appCopy.settings.modulesSettingsTab.remove,
                         tone: 'danger',
                       }).then((confirmed) => {
                         if (confirmed) {

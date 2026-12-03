@@ -1,5 +1,6 @@
 import React, { useId, useState, type JSX } from 'react'
 
+import { copy } from '../../../../shared/copy'
 import { ChipButton, Field, Input } from '../ui'
 import { Modal, ModalBody, ModalButton, ModalFooter, ModalHeader } from '../ui/Modal'
 
@@ -46,14 +47,13 @@ export function GitInstallDialog({
           if (canSubmit) onSubmit(gitInstallRequest(url, folder))
         }}
       >
-        <ModalHeader title="Install from a git URL" titleId={titleId} onClose={onCancel} />
+        <ModalHeader title={copy.settings.gitInstallDialog.title} titleId={titleId} onClose={onCancel} />
         <ModalBody className="space-y-3">
           <p className="text-body leading-5 text-[color:var(--text-default)]">
-            To install a particular version, add #&lt;branch, tag or commit&gt; to the URL. BuildDog labels an extension
-            installed this way Unverified.
+            {copy.settings.gitInstallDialog.versionHint}
           </p>
           {message ? <p className="text-meta text-[color:var(--tone-error)]">{message}</p> : null}
-          <Field label="Git URL" htmlFor={urlId}>
+          <Field label={copy.settings.gitInstallDialog.gitUrl} htmlFor={urlId}>
             <Input
               size="md"
               value={url}
@@ -62,16 +62,20 @@ export function GitInstallDialog({
               onChange={(event) => setUrl(event.currentTarget.value)}
             />
           </Field>
-          <Field label="Folder" htmlFor={folderId}>
+          <Field label={copy.settings.gitInstallDialog.folder} htmlFor={folderId}>
             <Input
               size="md"
               value={folder}
-              placeholder="Leave empty for the repository root"
+              placeholder={copy.settings.gitInstallDialog.repositoryRoot}
               onChange={(event) => setFolder(event.currentTarget.value)}
             />
           </Field>
           {folders.length > 0 ? (
-            <div role="group" aria-label="Plugin folders" className="flex flex-wrap gap-1.5">
+            <div
+              role="group"
+              aria-label={copy.settings.gitInstallDialog.pluginFolders}
+              className="flex flex-wrap gap-1.5"
+            >
               {folders.map((candidate) => (
                 <ChipButton key={candidate} pressed={folder === candidate} onClick={() => setFolder(candidate)}>
                   {candidate}
@@ -82,10 +86,10 @@ export function GitInstallDialog({
         </ModalBody>
         <ModalFooter>
           <ModalButton type="button" onClick={onCancel}>
-            Cancel
+            {copy.settings.gitInstallDialog.cancel}
           </ModalButton>
           <ModalButton type="submit" variant="primary" disabled={!canSubmit}>
-            Install
+            {copy.settings.gitInstallDialog.install}
           </ModalButton>
         </ModalFooter>
       </form>

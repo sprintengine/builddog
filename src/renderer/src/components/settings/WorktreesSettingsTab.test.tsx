@@ -303,7 +303,9 @@ test('Prune says what git did: a missing worktree locked by hand is kept, and th
   })
   await render()
   await click(button(rowNamed('gone-by-hand')!, 'Prune'))
-  expect(host.textContent).toContain('Git kept gone-by-hand: it is locked (on a USB drive)')
+  expect(host.textContent).toContain(
+    "Couldn't remove gone-by-hand because it is locked (on a USB drive). Unlock it in the Worktree manager.",
+  )
   expect(host.textContent).not.toContain('Git forgot')
 })
 
@@ -334,7 +336,7 @@ test('Prune counts only the other missing worktrees git actually forgot', async 
   })
   await render()
   await click(button(rowNamed('gone')!, 'Prune'))
-  expect(host.textContent).toContain('Git forgot gone.')
+  expect(host.textContent).toContain('Removed missing worktree gone from Git.')
   expect(host.textContent).not.toContain('other missing worktree')
 })
 
