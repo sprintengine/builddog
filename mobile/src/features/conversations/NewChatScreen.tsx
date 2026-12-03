@@ -28,6 +28,7 @@ import { ScheduleSheet, ScheduleTag } from "../scheduled/ScheduleSheet";
 import { localTimeZone } from "../scheduled/scheduleEditor";
 import { DEFAULT_SCHEDULE_CRON, readPickedSchedule, type PickedSchedule } from "../scheduled/schedulePick";
 import { defaultSendAt } from "../scheduled/sendTime";
+import type { PhoneScheduleMenu } from "../scheduled/schedulePage";
 import { useTheme, useThemedStyles } from "../../theme/ThemeProvider";
 import { monoFontFamily } from "../../theme/fonts";
 import { projectHueColor } from "../../theme/projectHue";
@@ -337,18 +338,29 @@ export function NewChatScreen({
     schedule: scheduleOffered ? { on: scheduled !== null, busy: picking } : null,
   });
 
-  // The "+"'s Schedule: on, it opens on a one-time run at the next whole hour
-  // where the desktop takes one (as the desktop's does), else on its default
-  // repeat, with the picker up; off, New starts a chat again.
-  const toggleSchedule = () => {
-    if (scheduled) {
-      setScheduled(null);
-      return;
-    }
-    setScheduled({ cron: DEFAULT_SCHEDULE_CRON, once: onceOffered ? defaultSendAt(Date.now()) : null });
+  // The "+"'s Schedule page, as the desktop's "+" menu has it: a quick time
+  // makes New a scheduled agent that runs once then; Custom… opens the
+  // schedule's own sheet, on what is set or a one-time run at the next whole
+  // hour (the desktop's default repeat where a desktop takes no one-time run);
+  // Don't schedule starts a chat again.
+  const openSchedule = () => {
+    if (!scheduled) setScheduled({ cron: DEFAULT_SCHEDULE_CRON, once: onceOffered ? defaultSendAt(Date.now()) : null });
     setSheet("schedule");
     if (state.status === "error") setState({ status: "editing" });
   };
+  const scheduleMenu: PhoneScheduleMenu | null =
+    scheduleOffered && onceOffered
+      ? {
+          target: "chat",
+          currentAt: scheduled?.once ?? null,
+          on: scheduled !== null,
+          onPick: (at) => {
+            setScheduled((current) => ({ cron: current?.cron ?? DEFAULT_SCHEDULE_CRON, once: at }));
+            if (state.status === "error") setState({ status: "editing" });
+          },
+          onClear: () => setScheduled(null),
+        }
+      : null;
 
   // Another machine may not take a one-time run, or let this phone schedule at all.
   useEffect(() => {
@@ -789,7 +801,8 @@ export function NewChatScreen({
               disabled: state.status === "pending" || picking,
               busy: picking,
               onAttach: (source) => void attach(source),
-              onSchedule: toggleSchedule,
+              onSchedule: openSchedule,
+              schedule: scheduleMenu,
             }}
             picker={{
               cli: selection.cli ?? "claude-code",

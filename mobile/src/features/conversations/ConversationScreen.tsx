@@ -126,6 +126,7 @@ import { ComposerTray, ComposerTrayAction, ComposerTrayRow } from "./ComposerTra
 import { SendTimeSheet, SendTimeTag } from "../scheduled/ScheduleSheet";
 import { scheduledMessageStatus } from "../scheduled/scheduledMessages";
 import { defaultSendAt } from "../scheduled/sendTime";
+import type { PhoneScheduleMenu } from "../scheduled/schedulePage";
 import { useDictation } from "../dictation/useDictation";
 import { usePublishConversation } from "./liveConversation";
 import { ComposerQuoteChips, QuotedWords, QuotePicker, QuoteReplyButton, QuoteSheet } from "./QuoteViews";
@@ -1013,14 +1014,16 @@ export function ConversationScreen({
   useEffect(() => {
     if (!chat.holdsScheduled && sendAt !== null) setSendAt(null);
   }, [chat.holdsScheduled, sendAt]);
-  const toggleSchedule = () => {
-    if (sendAt !== null) {
-      setSendAt(null);
-      return;
-    }
-    setSendAt(defaultSendAt(Date.now()));
+  // The "+"'s Schedule page: a quick time sets when the next message goes, as
+  // the desktop's "+" menu does; Custom… opens the time's own sheet, on the
+  // time already set or the next whole hour.
+  const openSendTime = () => {
+    if (sendAt === null) setSendAt(defaultSendAt(Date.now()));
     setSheet("sendAt");
   };
+  const scheduleMenu: PhoneScheduleMenu | null = chat.holdsScheduled
+    ? { target: "message", currentAt: sendAt, on: sendAt !== null, onPick: setSendAt, onClear: () => setSendAt(null) }
+    : null;
   // What the "+" holds: pictures, where the chat's agent reads them, and
   // files, where the desktop takes them (any agent reads a file by its
   // path). The phone starts conversations only, so "Start as" has no second
@@ -1867,7 +1870,8 @@ export function ConversationScreen({
                   disabled: !canAct || uploading,
                   busy: uploading,
                   onAttach: (source) => void attach(source),
-                  onSchedule: toggleSchedule,
+                  onSchedule: openSendTime,
+                  schedule: scheduleMenu,
                 }}
                 tags={
                   sendAt !== null ? (

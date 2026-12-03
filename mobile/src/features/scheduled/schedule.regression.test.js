@@ -101,3 +101,39 @@ test("a scheduled message's row says when it goes, as the desktop's does", () =>
   assert.equal(scheduledMessageStatus({ sendAt: at, failure: "The chat is archived." }, now), "Couldn't send: the chat is archived.");
   assert.equal(scheduledMessageStatus({ sendAt: at, failure: " " }, now), "Couldn't send: the chat refused it.");
 });
+
+test("the + sheet's Schedule page offers the desktop menu's quick times, then Custom…", () => {
+  const { laterSendTimes, laterTimeHint } = require(path.join(buildRoot, "src/features/scheduled/sendTime.js"));
+  const { schedulePageRows, schedulePageTitle } = require(path.join(buildRoot, "src/features/scheduled/schedulePage.js"));
+  // Friday 30 October 2026, 10:47.
+  const now = new Date(2026, 9, 30, 10, 47).getTime();
+  assert.deepEqual(
+    laterSendTimes(now).map((choice) => [choice.label, choice.at]),
+    [
+      ["In 30 minutes", new Date(2026, 9, 30, 11, 20).getTime()],
+      ["In 1 hour", new Date(2026, 9, 30, 11, 50).getTime()],
+      ["This evening", new Date(2026, 9, 30, 18, 0).getTime()],
+      ["Tomorrow morning", new Date(2026, 9, 31, 9, 0).getTime()],
+      ["Monday morning", new Date(2026, 10, 2, 9, 0).getTime()],
+    ],
+  );
+  assert.equal(laterTimeHint(new Date(2026, 9, 30, 18, 0).getTime(), now), "6:00 PM");
+  assert.equal(laterTimeHint(new Date(2026, 9, 31, 9, 0).getTime(), now), "Sat 9:00 AM");
+  // This evening goes once it is less than an hour off; Monday morning on a Sunday.
+  assert.ok(!laterSendTimes(new Date(2026, 9, 30, 17, 30).getTime()).some((choice) => choice.id === "evening"));
+  assert.ok(!laterSendTimes(new Date(2026, 10, 1, 10, 0).getTime()).some((choice) => choice.id === "monday"));
+
+  assert.equal(schedulePageTitle("message"), "Send this message later");
+  assert.equal(schedulePageTitle("chat"), "Start this chat later");
+  const off = schedulePageRows({ currentAt: null, on: false, onClear: () => {} }, now);
+  assert.deepEqual(
+    off.map((row) => row.label),
+    ["In 30 minutes", "In 1 hour", "This evening", "Tomorrow morning", "Monday morning", "Custom…"],
+  );
+  const evening = new Date(2026, 9, 30, 18, 0).getTime();
+  const on = schedulePageRows({ currentAt: evening, on: true, onClear: () => {} }, now);
+  assert.equal(on.find((row) => row.kind === "later" && row.selected)?.label, "This evening");
+  assert.equal(on.at(-1).label, "Don't schedule");
+  // A schedule being edited stays one: no way out from the page.
+  assert.equal(schedulePageRows({ currentAt: evening, on: true }, now).at(-1).label, "Custom…");
+});
