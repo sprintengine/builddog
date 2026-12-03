@@ -2370,7 +2370,9 @@ test('NewAgentPanel', async () => {
         await enter()
         assert.equal(remoteLaunches.length, 1, 'a second submit during an in-flight remote create is refused')
         assert.equal(
-          useToastStore.getState().toasts.find((toast) => toast.title === 'That chat cannot travel yet'),
+          useToastStore
+            .getState()
+            .toasts.find((toast) => toast.title === "Attached files aren't supported on remote machines"),
           undefined,
           'an attached image no longer stops a chat on a paired machine',
         )
@@ -2445,7 +2447,9 @@ test('NewAgentPanel', async () => {
         field.dispatchEvent(new dom.window.KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }))
       })
       assert.equal(remoteLaunches.length, 0, 'nothing launched with a file attached')
-      const refusal = useToastStore.getState().toasts.find((toast) => toast.title === 'That chat cannot travel yet')
+      const refusal = useToastStore
+        .getState()
+        .toasts.find((toast) => toast.title === "Attached files aren't supported on remote machines")
       assert.ok(
         refusal?.description?.includes('the attached files'),
         `it names the files; got: ${refusal?.description}`,
@@ -4497,7 +4501,7 @@ test('NewAgentPanel', async () => {
       await door.setValue(door.nameField()!, 'focus-timer')
       await door.settle()
       assert.ok(!door.view.text().includes('already has'))
-      assert.ok(door.view.text().includes('focus-timer already exists there'), 'carrying on is said')
+      assert.ok(door.view.text().includes('focus-timer already exists on this machine'), 'carrying on is said')
       await door.enter()
       assert.deepEqual(door.view.launches[0]?.extension, { id: 'focus-timer' })
       door.view.unmount()

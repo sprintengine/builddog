@@ -21,6 +21,7 @@
 // The frame is told apart by its window object alone, never by anything it
 // says about itself.
 
+import { copy } from '../../../shared/copy'
 import { extensionFrameMethod } from '../../../../packages/extension-sdk/src/services'
 import type { StudioExtensionCallAnswer } from '../../../../packages/studio-protocol/src/public'
 import { EXTENSION_EDITOR_TEXT_MAX_BYTES } from '../../../../packages/extension-sdk/src/custom-editors'
@@ -244,7 +245,7 @@ export function createExtensionFrameHost(options: ExtensionFrameHostOptions): Ex
     if (method === 'shell.openExternal' && !options.components?.takeGesture())
       return answer(id, {
         code: 'not_permitted',
-        message: 'Opening a URL needs a press on one of BuildDog’s controls, in a components panel.',
+        message: copy.modules.extensionFrameHost.openingNeedsAPress,
       })
     const answered = await options.call(method, params)
     if (!answered.ok) return answer(id, { code: answered.code, message: answered.message })
@@ -340,11 +341,11 @@ export function createExtensionFrameHost(options: ExtensionFrameHostOptions): Ex
             message:
               refused === 'too_large'
                 ? edit
-                  ? 'A document is at most 1 MiB of text or 768 KiB of bytes.'
+                  ? copy.modules.extensionFrameHost.documentTooLarge
                   : atoms
-                    ? `A persisted write is at most ${COMPONENT_ATOMS_LANE.maxBytes / 1024} KiB.`
-                    : 'A message from a frame is at most 64 KiB.'
-                : 'This frame sent too many messages; try again shortly.',
+                    ? copy.modules.extensionFrameHost.persistedWriteTooLarge(COMPONENT_ATOMS_LANE.maxBytes / 1024)
+                    : copy.modules.extensionFrameHost.messageTooLarge
+                : copy.modules.extensionFrameHost.tooManyMessages,
             ...(refused === 'rate_limited' && atoms ? { retryAfterMs: COMPONENT_LANE_RETRY_MS } : {}),
           })
         return
@@ -353,7 +354,7 @@ export function createExtensionFrameHost(options: ExtensionFrameHostOptions): Ex
         // Answered by the window's document session alone, at once.
         const answered = options.document
           ? options.document.applyEdit(message.params)
-          : { ok: false as const, code: 'unknown_method', message: 'Only a custom editor has a document.' }
+          : { ok: false as const, code: 'unknown_method', message: copy.modules.extensionFrameHost.onlyCustomEditor }
         answer(id, answered.ok ? { result: null } : answered)
       } else if (message.kind === 'req' && id !== null && typeof message.method === 'string') {
         waiting.add(id)

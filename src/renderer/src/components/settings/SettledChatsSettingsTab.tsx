@@ -320,10 +320,10 @@ const SettledChatRow = React.memo(function SettledChatRow({
             tone="danger"
             busy={busy}
             disabled={busy}
-            aria-label={`Delete ${chat.title}`}
+            aria-label={copy.settings.settledChatsSettingsTab.deleteChat(chat.title)}
             onClick={() => onDelete(chat)}
           >
-            Delete
+            {copy.settings.settledChatsSettingsTab.deleteOne}
           </GhostButton>
         </Tooltip>
       </div>

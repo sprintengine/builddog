@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactElement } from 'react'
 
+import { copy } from '../../../../shared/copy'
 import { THEME_TOKENS } from '../../../../../packages/extension-sdk/src/index'
 import { desktopExtensionFrameUrl, EXTENSION_FRAME_HOST_PATH_PREFIX } from '../../../../shared/extension-frames'
 import { extensionSurfaceId } from '../../../../shared/modules/extension-ids'
@@ -393,8 +394,8 @@ export function ExtensionSurfaceMount({
   if (!loaded) {
     return (
       <EmptyState
-        title="This extension is not available here"
-        body="It is off, not approved yet, or not installed on the copy of BuildDog this window is connected to."
+        title={copy.extensions.extensionSurfaceMount.notAvailableHere}
+        body={copy.extensions.extensionSurfaceMount.unavailableBody}
       />
     )
   }

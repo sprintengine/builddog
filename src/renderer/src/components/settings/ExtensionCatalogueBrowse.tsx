@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useMemo, useState, type JSX } from 'react'
 
+import { copy } from '../../../../shared/copy'
+
 import type {
   StudioCatalogueEntryView,
   StudioCatalogueImage,
@@ -163,30 +165,41 @@ export function ExtensionCatalogueBrowse({
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
         <SegmentedControl<string>
-          ariaLabel="Catalogue"
+          ariaLabel={copy.settings.extensionCatalogueBrowse.catalogue}
           value={current?.id ?? 'official'}
           onChange={onSelect}
           items={catalogues.map((catalogue) => ({
             value: catalogue.id,
             label:
               catalogue.kind === 'official'
-                ? 'Official'
+                ? copy.settings.extensionCatalogueBrowse.official
                 : catalogue.kind === 'community'
-                  ? 'Community'
+                  ? copy.settings.extensionCatalogueBrowse.community
                   : catalogue.name,
           }))}
         />
         <span className="flex-1" />
         <GhostButton busy={loading} onClick={onRefresh}>
-          Refresh
+          {copy.settings.extensionCatalogueBrowse.refresh}
         </GhostButton>
-        {onAddCatalogue ? <OutlineButton onClick={onAddCatalogue}>Add catalogue</OutlineButton> : null}
+        {onAddCatalogue ? (
+          <OutlineButton onClick={onAddCatalogue}>{copy.settings.extensionCatalogueBrowse.addCatalogue}</OutlineButton>
+        ) : null}
       </div>
 
       <div className="flex flex-wrap items-center gap-2">
-        <InboxSearchInput value={query} onChange={setQuery} ariaLabel="Search the catalogue" placeholder="Search" />
+        <InboxSearchInput
+          value={query}
+          onChange={setQuery}
+          ariaLabel={copy.settings.extensionCatalogueBrowse.searchTheCatalogue}
+          placeholder={copy.settings.extensionCatalogueBrowse.search}
+        />
         {categories.length > 0 ? (
-          <div role="group" aria-label="Categories" className="flex flex-wrap gap-1.5">
+          <div
+            role="group"
+            aria-label={copy.settings.extensionCatalogueBrowse.categories}
+            className="flex flex-wrap gap-1.5"
+          >
             {categories.map((slug) => (
               <ChipButton
                 key={slug}
@@ -210,29 +223,29 @@ export function ExtensionCatalogueBrowse({
       ) : null}
       {current?.kind === 'added' && current.url && onRemoveCatalogue ? (
         <p className="text-meta text-[color:var(--text-muted)]">
-          Read from {current.url}.{' '}
+          {copy.settings.extensionCatalogueBrowse.readFrom(current.url)}{' '}
           <LinkButton size="inherit" onClick={() => onRemoveCatalogue(current.url!)}>
-            Remove this catalogue
+            {copy.settings.extensionCatalogueBrowse.removeThisCatalogue}
           </LinkButton>
         </p>
       ) : current?.kind === 'community' && onRemoveCatalogue ? (
         <p className="text-meta text-[color:var(--text-muted)]">
           <LinkButton size="inherit" onClick={() => onRemoveCatalogue('community')}>
-            Remove the community catalogue
+            {copy.settings.extensionCatalogueBrowse.removeTheCommunityCatalogue}
           </LinkButton>
         </p>
       ) : null}
 
       {loading && entries.length === 0 ? (
         <div className="flex items-center gap-2 text-meta text-[color:var(--text-muted)]">
-          <Spinner /> Reading the catalogue…
+          <Spinner /> {copy.settings.extensionCatalogueBrowse.readingTheCatalogue}
         </div>
       ) : visible.length === 0 ? (
         <p className="text-body text-[color:var(--text-muted)]">
           {entries.length === 0 ? 'This catalogue lists no extensions yet.' : 'Nothing here matches.'}
         </p>
       ) : (
-        <SettingCard as="ul" ariaLabel={current?.name ?? 'Catalogue'}>
+        <SettingCard as="ul" ariaLabel={current?.name ?? copy.settings.extensionCatalogueBrowse.catalogue}>
           {visible.map((listing) => (
             <ListingRow
               key={listing.id}
@@ -281,7 +294,7 @@ export function ExtensionCataloguePage({
 
   const back = (
     <GhostButton size="xs" onClick={onBack}>
-      ← All extensions
+      {copy.settings.extensionCatalogueBrowse.backToAllExtensions}
     </GhostButton>
   )
   if (failure)
@@ -296,7 +309,7 @@ export function ExtensionCataloguePage({
       <div className="space-y-3">
         {back}
         <div className="flex items-center gap-2 text-meta text-[color:var(--text-muted)]">
-          <Spinner /> Reading its page…
+          <Spinner /> {copy.settings.extensionCatalogueBrowse.readingItsPage}
         </div>
       </div>
     )
@@ -344,14 +357,16 @@ export function ExtensionCataloguePage({
                 })
               }
             >
-              Install
+              {copy.settings.extensionCatalogueBrowse.install}
             </PrimaryButton>
           ) : state.kind === 'update' && onUpdate ? (
             <PrimaryButton busy={busy} onClick={() => onUpdate(entry.id, state.version)}>
-              Update to {state.version}
+              {copy.settings.extensionCatalogueBrowse.updateTo(state.version)}
             </PrimaryButton>
           ) : state.kind === 'installed' ? (
-            <span className="text-meta text-[color:var(--text-subtle)]">Installed</span>
+            <span className="text-meta text-[color:var(--text-subtle)]">
+              {copy.settings.extensionCatalogueBrowse.installed}
+            </span>
           ) : state.kind === 'blocked' ? (
             <span className="text-meta text-[color:var(--text-subtle)]">{state.words}</span>
           ) : null}
@@ -359,20 +374,21 @@ export function ExtensionCataloguePage({
       </header>
 
       {entry.killed ? (
-        <InlineNotice tone="error" title="BuildDog’s kill list removed this version">
+        <InlineNotice tone="error" title={copy.settings.extensionCatalogueBrowse.blockedVersion}>
           {entry.killed.reason}
           {entry.killed.advisoryUrl ? ` (${entry.killed.advisoryUrl})` : ''}
         </InlineNotice>
       ) : null}
       {state.kind === 'elsewhere' && entry.installedFrom ? (
         <InlineNotice tone="warn">
-          It is installed from {entry.installedFrom.label}, and updates only from there. To install it from{' '}
-          {entry.catalogueName}, uninstall it first.
+          {copy.settings.extensionCatalogueBrowse.installedElsewhere(entry.installedFrom.label, entry.catalogueName)}
         </InlineNotice>
       ) : null}
       {entry.alsoListedBy.length > 0 ? (
         <p className="text-meta text-[color:var(--text-muted)]">
-          Also listed by {entry.alsoListedBy.map((other) => other.name).join(', ')}.
+          {copy.settings.extensionCatalogueBrowse.alsoListedBy(
+            entry.alsoListedBy.map((other) => other.name).join(', '),
+          )}
         </p>
       ) : null}
 
@@ -393,20 +409,32 @@ export function ExtensionCataloguePage({
         </div>
       ) : null}
 
-      <section className="space-y-2" aria-label="What it asks for">
-        <h4 className="text-body font-medium text-[color:var(--text-strong)]">What it asks for</h4>
+      <section className="space-y-2" aria-label={copy.settings.extensionCatalogueBrowse.whatItAsksFor}>
+        <h4 className="text-body font-medium text-[color:var(--text-strong)]">
+          {copy.settings.extensionCatalogueBrowse.whatItAsksFor}
+        </h4>
         <p className="text-meta text-[color:var(--text-muted)]">{tierWords(entry.tier)}</p>
-        {access.care.length > 0 ? <AccessCareList items={access.care} ariaLabel="Access that needs care" /> : null}
-        {access.standard.length > 0 ? <AccessChips items={access.standard} ariaLabel="Other access" /> : null}
+        {access.care.length > 0 ? (
+          <AccessCareList items={access.care} ariaLabel={copy.settings.extensionCatalogueBrowse.permissionsToReview} />
+        ) : null}
+        {access.standard.length > 0 ? (
+          <AccessChips items={access.standard} ariaLabel={copy.settings.extensionCatalogueBrowse.otherAccess} />
+        ) : null}
         {entry.permissions.length === 0 ? (
-          <p className="text-meta text-[color:var(--text-muted)]">No permissions.</p>
+          <p className="text-meta text-[color:var(--text-muted)]">
+            {copy.settings.extensionCatalogueBrowse.noPermissions}
+          </p>
         ) : null}
       </section>
 
-      <section className="space-y-2" aria-label="What it adds">
-        <h4 className="text-body font-medium text-[color:var(--text-strong)]">What it adds</h4>
+      <section className="space-y-2" aria-label={copy.settings.extensionCatalogueBrowse.whatItAdds}>
+        <h4 className="text-body font-medium text-[color:var(--text-strong)]">
+          {copy.settings.extensionCatalogueBrowse.whatItAdds}
+        </h4>
         {entry.contributes.length === 0 ? (
-          <p className="text-meta text-[color:var(--text-muted)]">Nothing it lists.</p>
+          <p className="text-meta text-[color:var(--text-muted)]">
+            {copy.settings.extensionCatalogueBrowse.addsNothing}
+          </p>
         ) : (
           <ul className="space-y-0.5 text-meta text-[color:var(--text-default)]">
             {entry.contributes.map((item) => (
@@ -418,8 +446,10 @@ export function ExtensionCataloguePage({
         )}
       </section>
 
-      <section className="space-y-1" aria-label="Source">
-        <h4 className="text-body font-medium text-[color:var(--text-strong)]">Source</h4>
+      <section className="space-y-1" aria-label={copy.settings.extensionCatalogueBrowse.source}>
+        <h4 className="text-body font-medium text-[color:var(--text-strong)]">
+          {copy.settings.extensionCatalogueBrowse.source}
+        </h4>
         <p className="break-all font-mono text-meta text-[color:var(--text-muted)]">{source}</p>
         {entry.repository ? (
           <p className="break-all text-meta text-[color:var(--text-muted)]">{entry.repository}</p>
@@ -428,14 +458,18 @@ export function ExtensionCataloguePage({
       </section>
 
       {entry.changelog ? (
-        <section className="space-y-1" aria-label="What changed">
-          <h4 className="text-body font-medium text-[color:var(--text-strong)]">What changed in {entry.version}</h4>
+        <section className="space-y-1" aria-label={copy.settings.extensionCatalogueBrowse.whatChanged}>
+          <h4 className="text-body font-medium text-[color:var(--text-strong)]">
+            {copy.settings.extensionCatalogueBrowse.whatChangedIn(entry.version)}
+          </h4>
           <p className="whitespace-pre-line text-meta text-[color:var(--text-default)]">{entry.changelog}</p>
         </section>
       ) : null}
       {entry.releases.length > 1 ? (
         <p className="text-meta text-[color:var(--text-subtle)]">
-          Releases listed: {entry.releases.map((release) => release.version).join(', ')}.
+          {copy.settings.extensionCatalogueBrowse.releasesListed(
+            entry.releases.map((release) => release.version).join(', '),
+          )}
         </p>
       ) : null}
     </article>

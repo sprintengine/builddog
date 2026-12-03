@@ -1,3 +1,5 @@
+import { copy } from '../../../shared/copy'
+
 // The window's side of a custom editor: the file's document session.
 //
 // The frame only ever holds the document. This keeps everything else:
@@ -96,8 +98,7 @@ export type EditorSessionOptions = {
 }
 
 /** What a person is told when a frame kept edits back from a save. */
-export const FLUSH_FAILED =
-  'The editor did not hand over its latest changes in time, so nothing was saved. Your changes are still here.'
+export const FLUSH_FAILED = copy.modules.extensionEditorSession.changesNotSent
 
 export type EditorEditAnswer =
   { ok: true } | { ok: false; code: string; message: string; document?: EditorFrameDocument }
@@ -382,14 +383,15 @@ export function createEditorSession(options: EditorSessionOptions): EditorSessio
     applyEdit(params) {
       const edit = params as { baseVersion?: unknown; content?: unknown } | null
       if (current.status !== 'ready' || !attached || frameHolds === undefined)
-        return { ok: false, code: 'unavailable', message: 'The document is not open yet.' }
-      if (options.readOnly) return { ok: false, code: 'not_permitted', message: 'This document is read only.' }
+        return { ok: false, code: 'unavailable', message: copy.modules.extensionEditorSession.documentNotOpen }
+      if (options.readOnly)
+        return { ok: false, code: 'not_permitted', message: copy.modules.extensionEditorSession.readOnly }
       const content = fromFrame(edit?.content)
       if (typeof edit?.baseVersion !== 'number' || content === null)
         return {
           ok: false,
           code: 'invalid_params',
-          message: `An edit is { baseVersion, content } with ${options.contentKind} content.`,
+          message: copy.modules.extensionEditorSession.editShape(options.contentKind),
         }
       const tooLarge = editorContentTooLarge(content)
       if (tooLarge) return { ok: false, code: 'too_large', message: tooLarge }
@@ -397,7 +399,7 @@ export function createEditorSession(options: EditorSessionOptions): EditorSessio
         return {
           ok: false,
           code: 'conflict',
-          message: 'The file changed outside this editor; edit the latest document.',
+          message: copy.modules.extensionEditorSession.fileChanged,
           document: frameDocument(frameHolds),
         }
       frameHolds = content

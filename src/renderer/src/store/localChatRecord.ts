@@ -1,3 +1,4 @@
+import { copy } from '../../../shared/copy'
 import type { MeshConversationChange } from '../../../shared/tailnet-mesh'
 import type { Workspace } from '../../../shared/workspace'
 import type { WorkspaceLifecycleIntent } from '../../../shared/workspace-lifecycle'
@@ -24,7 +25,11 @@ const WINDOW_STUDIO: EnvironmentTarget = { route: WINDOW_STUDIO_ROUTE, name: 'Th
 /** What the window's own Studio said to a change: done, or why not. `unavailable` is a page with no Studio to ask. */
 export type LocalChatAnswer = { ok: true } | { ok: false; code: string; message: string }
 
-const NO_STUDIO: LocalChatAnswer = { ok: false, code: 'unavailable', message: "This window can't reach BuildDog." }
+const NO_STUDIO: LocalChatAnswer = {
+  ok: false,
+  code: 'unavailable',
+  message: copy.store.localChatRecord.thisWindowCantReachBuildDog,
+}
 
 const refusalOf = (error: unknown): LocalChatAnswer => ({
   ok: false,

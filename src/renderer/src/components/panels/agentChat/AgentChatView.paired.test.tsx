@@ -1515,7 +1515,7 @@ test('a message with a picture queued for a machine that holds it whole goes ove
     await chat.act(async () => chat.button('Edit')!.click())
     expect(chat.far['conversation.cancelQueued']).toHaveBeenCalledExactlyOnceWith({ key: ref, queuedId: 'sm-1' })
     expect(chat.draft()).toBe('And this one')
-    expect(chat.host.textContent).toContain('Its 1 picture did not come back from mac-mini')
+    expect(chat.host.textContent).toContain("Couldn't restore 1 picture from mac-mini. Attach them again to send.")
   } finally {
     await chat.unmount()
   }
@@ -1629,7 +1629,7 @@ test('a pairing that may only follow sees the conversation with every action clo
   const chat = await mountRemote({ access: 'read' })
   try {
     expect(chat.host.textContent).toContain('Let me run it.')
-    expect(chat.host.textContent).toContain("View only: this pairing can't drive chats on mac-mini.")
+    expect(chat.host.textContent).toContain("View only: this pairing can't send messages to chats on mac-mini.")
     expect(chat.composer().getAttribute('contenteditable')).toBe('false')
     expect(chat.button('Deny')?.disabled).toBe(true)
     expect(chat.button('Allow once')?.disabled).toBe(true)
@@ -1648,6 +1648,16 @@ const permissionsChip = async (chat: Awaited<ReturnType<typeof mountRemote>>) =>
     )
   if (!find()) await chat.act(async () => engineChip(chat.host)!.click())
   return find()
+}
+
+/** Wait, in the pane's own time, until the permissions read `label`: a pick
+ *  goes to the machine first, and the pill follows its answer. */
+async function permissionsSettleOn(chat: Awaited<ReturnType<typeof mountRemote>>, label: string) {
+  for (let tries = 0; tries < 200; tries++) {
+    if ((await permissionsChip(chat))?.getAttribute('aria-label') === label) return
+    await chat.act(async () => new Promise((resolve) => setTimeout(resolve, 20)))
+  }
+  expect((await permissionsChip(chat))?.getAttribute('aria-label')).toBe(label)
 }
 
 test('a chat on a machine that runs only two presets dims the other two, and a pick goes to that machine', async () => {
@@ -1669,7 +1679,7 @@ test('a chat on a machine that runs only two presets dims the other two, and a p
     expect(rows[0]!.textContent).toContain('mac-mini needs a newer version of BuildDog for this.')
     await chat.act(async () => rows[3]!.click())
     expect(chat.far['conversation.setPermissionPreset']).toHaveBeenCalledExactlyOnceWith({ key: ref, preset: 'none' })
-    expect((await permissionsChip(chat))?.getAttribute('aria-label')).toBe('Permissions: No flag')
+    await permissionsSettleOn(chat, 'Permissions: No flag')
   } finally {
     await chat.unmount()
   }
@@ -1684,7 +1694,7 @@ test('a chat on a machine that runs all four presets offers them, and Auto goes 
     expect(rows.map((row) => row.disabled)).toEqual([false, false, false, false])
     await chat.act(async () => rows[1]!.click())
     expect(chat.far['conversation.setPermissionPreset']).toHaveBeenCalledExactlyOnceWith({ key: ref, preset: 'auto' })
-    expect((await permissionsChip(chat))?.getAttribute('aria-label')).toBe('Permissions: Auto')
+    await permissionsSettleOn(chat, 'Permissions: Auto')
   } finally {
     await chat.unmount()
   }
@@ -1719,7 +1729,7 @@ test("a permission card's Allow and switch allows that request first, then moves
     })
     expect(chat.far['conversation.setPermissionPreset']).toHaveBeenCalledExactlyOnceWith({ key: ref, preset: 'bypass' })
     expect(order).toEqual(['allow', 'switch'])
-    expect((await permissionsChip(chat))?.getAttribute('aria-label')).toBe('Permissions: Bypass permissions')
+    await permissionsSettleOn(chat, 'Permissions: Bypass permissions')
   } finally {
     await chat.unmount()
   }
@@ -1960,7 +1970,7 @@ test("a chat on a machine that runs its CLI's own modes offers them, and Accept 
         preset: 'auto',
         permissionMode: 'acceptEdits',
       })
-      expect((await permissionsChip(chat))?.getAttribute('aria-label')).toBe('Permissions: Accept edits')
+      await permissionsSettleOn(chat, 'Permissions: Accept edits')
     } finally {
       await chat.unmount()
     }
@@ -2614,7 +2624,7 @@ test('a pairing that may only read has no box in a sub-agent over there, only th
     await chat.act(async () => chat.emit({ type: 'subagents', subagents: [farChild] }))
     await chat.act(async () => panelRow(chat.host, 'Reviewer')!.click())
     const bar = chat.host.querySelector('[data-subagent-blocked]')
-    expect(bar?.textContent).toContain('lets you read this chat on mac-mini but not send to it')
+    expect(bar?.textContent).toContain('lets you read this chat on mac-mini, but not send messages')
     await chat.act(async () => bar!.querySelector('button')!.click())
     expect(chat.host.querySelector('[data-subagent-header]')).toBeNull()
   } finally {

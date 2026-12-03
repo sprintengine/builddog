@@ -32,20 +32,25 @@ export function usageLimitResumeWords(
   notice: Pick<UsageLimitResumeNotice, 'provider' | 'limit' | 'resumeAt' | 'resetsAt'>,
   now: number,
 ): string {
+  const words = copy.panels.agentChat.usageLimitResume
   const limit =
-    notice.limit === 'session' ? 'session limit' : notice.limit === 'weekly' ? 'weekly limit' : 'usage limit'
-  const head = `${usageProviderLabel(notice.provider)}'s ${limit} is used up.`
+    notice.limit === 'session' ? words.sessionLimit : notice.limit === 'weekly' ? words.weeklyLimit : words.usageLimit
+  const head = words.limitUsedUp(usageProviderLabel(notice.provider), limit)
   if (notice.resumeAt !== null)
-    return `${head} Resumes at ${formatResumeClock(notice.resumeAt, now)} (in ${formatUsageResetIn(notice.resumeAt, now)}).`
+    return words.resumesAt(head, formatResumeClock(notice.resumeAt, now), formatUsageResetIn(notice.resumeAt, now))
   if (notice.resetsAt !== null)
-    return `${head} It resets at ${formatResumeClock(notice.resetsAt, now)} (in ${formatUsageResetIn(notice.resetsAt, now)}).`
-  return `${head} It did not say when it resets.`
+    return words.resetsAt(head, formatResumeClock(notice.resetsAt, now), formatUsageResetIn(notice.resetsAt, now))
+  return words.noResetTime(head)
 }
 
 /** A refused resume in words: "Couldn't resume: the chat has no folder on this machine." */
 export function usageLimitResumeFailureWords(failure: string): string {
   const reason = failure.trim().replace(/\.$/u, '')
-  return `Couldn't resume: ${reason ? reason.charAt(0).toLowerCase() + reason.slice(1) : 'the chat refused it'}.`
+  return copy.panels.agentChat.usageLimitResume.couldNotResume(
+    reason
+      ? reason.charAt(0).toLowerCase() + reason.slice(1)
+      : copy.panels.agentChat.usageLimitResume.chatCouldNotResume,
+  )
 }
 
 /**

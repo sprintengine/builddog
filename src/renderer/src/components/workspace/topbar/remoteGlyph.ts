@@ -3,6 +3,7 @@ import React from 'react'
 import type { TailnetPresence } from './useTailnetPresence'
 import { useWorkspaceStore } from '../../../store/workspaceStore'
 import { environmentOfRoute, type EnvironmentEntry } from '../../../../../shared/environments'
+import { copy } from '../../../../../shared/copy'
 import {
   environmentAnswering,
   environmentStatus,
@@ -73,15 +74,14 @@ export function remoteGlyphState(
  * or the error — since the popover's header no longer carries them.
  */
 export function remoteGlyphTooltip(state: ReturnType<typeof remoteGlyphState>): string {
-  if (state.requestCount > 0) return 'Remote — a pair request is waiting'
+  const words = copy.workspace.topbar.remoteGlyph
+  if (state.requestCount > 0) return words.pairRequestWaiting
   if (!state.serving) {
-    return state.listenerError
-      ? `Remote — not connected to Tailscale. ${state.listenerError}`
-      : 'Remote — not connected to Tailscale'
+    return state.listenerError ? words.notConnectedWithError(state.listenerError) : words.notConnected
   }
-  const machines = state.answering === 1 ? '1 machine answering' : `${state.answering} machines answering`
-  if (state.degraded) return `Remote — live · ${machines} · a machine revoked this pairing`
-  return `Remote — live · ${machines}`
+  const machines = state.answering === 1 ? words.oneMachineConnected : words.machinesConnected(state.answering)
+  if (state.degraded) return words.liveDegraded(machines)
+  return words.live(machines)
 }
 
 // Not a component so the store hook stays out of the popover proper: the

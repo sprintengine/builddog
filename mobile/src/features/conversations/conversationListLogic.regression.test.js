@@ -565,7 +565,7 @@ test("a desktop's chats as a last-known list: why, how old, and polled further a
   );
   assert.equal(
     chatListStaleWords({ deviceId: "d", desktopName: "mac-mini", kind: "not-answering", since: null }, now),
-    "mac-mini is not answering.",
+    "mac-mini is offline.",
     "with nothing kept, only why",
   );
 

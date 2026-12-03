@@ -64,7 +64,7 @@ type LaneViewProps = {
 
 export function LaneChatView(props: LaneViewProps): React.JSX.Element {
   const source = useChatSource(props.workspaceId, props.view.ownerAgentId)
-  if (!source) return <SubagentGone words="This subagent's chat is not here any more." onBack={props.onBack} />
+  if (!source) return <SubagentGone words={copy.panels.agentChat.laneChatView.subagentChatGone} onBack={props.onBack} />
   const body = <LaneBody {...props} source={source} />
   return source.transport ? (
     <ConversationTransportProvider value={source.transport}>{body}</ConversationTransportProvider>
@@ -198,10 +198,12 @@ function LaneBody({
                     disabled={session.loadingEarlier}
                     onClick={() => void session.loadEarlier().catch(() => undefined)}
                   >
-                    {session.loadingEarlier ? 'Loading earlier turns…' : 'Load earlier turns to find this subagent'}
+                    {session.loadingEarlier
+                      ? copy.panels.agentChat.laneChatView.loadingEarlierTurns
+                      : copy.panels.agentChat.laneChatView.loadEarlierTurnsToFind}
                   </GhostButton>
                 ) : (
-                  <SubagentGone words="This subagent is not in its chat any more." onBack={onBack} />
+                  <SubagentGone words={copy.panels.agentChat.laneChatView.subagentNotInChat} onBack={onBack} />
                 )}
               </div>
             )}
@@ -413,14 +415,14 @@ function LaneComposer({
       // and its hidden view is what starts one. A paired machine wakes its own.
       const session = (await mountedChatViewFor(workspaceId, owner)?.ensureSession?.()) ?? sessionId
       if (!session) {
-        setRefusal('The main chat could not be started.')
+        setRefusal(copy.panels.agentChat.laneChatView.mainChatCouldNotStart)
         return
       }
       const result = await transport.messageSubagent!({ sessionId: session, toolUseId: lane.id, message })
       if (result.ok) setDraft('')
       else setRefusal(result.message)
     } catch (error) {
-      setRefusal(error instanceof Error ? error.message : 'The message did not go.')
+      setRefusal(error instanceof Error ? error.message : copy.panels.agentChat.laneChatView.theMessageDidNotGo)
     } finally {
       setSending(false)
     }

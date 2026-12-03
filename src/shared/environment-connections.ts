@@ -56,7 +56,7 @@ export function meshConnection(reach: MeshMachineReachability | undefined): Envi
     return { state: 'connecting', detail: 'Checking…', lastReachedAt: null }
   if (reach.checkedAt === null) return { state: 'unknown', detail: 'Paired', lastReachedAt: null }
   if (reach.reachable) return { state: 'up', detail: null, lastReachedAt: null }
-  return { state: 'offline', detail: 'Not answering', lastReachedAt: reach.lastReachedAt }
+  return { state: 'offline', detail: 'Offline', lastReachedAt: reach.lastReachedAt }
 }
 
 /** A WSL distribution's connection, from its state on this PC. Only those turned on as machines are listed. */

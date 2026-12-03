@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 
+import { copy } from '../../../../shared/copy'
 import type { StudioCatalogueView } from '../../../../../packages/studio-protocol/src/public'
 import { extensionCatalogueApi } from '../../studio/extensionCatalogue'
 import { windowCatalogueLifecycle } from '../../studio/moduleLifecycle'
@@ -36,7 +37,7 @@ export function useExtensionCatalogues(active: boolean) {
 
   const add = useCallback(
     async (url: string): Promise<{ ok: true; id: string } | { ok: false; message: string }> => {
-      if (!lifecycle) return { ok: false, message: 'Only the owner of this copy of BuildDog adds catalogues.' }
+      if (!lifecycle) return { ok: false, message: copy.settings.useExtensionCatalogues.onlyTheOwner }
       const answer = await lifecycle.addCatalogue(url)
       if (!answer.ok) return answer
       await load(false)
