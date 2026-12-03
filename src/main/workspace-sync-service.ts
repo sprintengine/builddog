@@ -859,10 +859,10 @@ function validatePlace(payload: Record<string, unknown>): ValidationResult {
 function validateForget(payload: Record<string, unknown>): ValidationResult {
   const route = typeof payload.route === 'string' ? parseEnvironmentRoute(payload.route) : null
   if (!route) return reject('invalid_route', 'Forgetting views requires the route of the machine forgotten.')
-  const named = payload.environmentIds
-  if (named !== undefined && (!Array.isArray(named) || !named.every((id) => isEnvironmentId(id))))
-    return reject('invalid_environment_id', 'The environments a forgotten machine took are named by their ids.')
-  const environmentIds = [...new Set((named ?? []) as string[])]
+  // A name that is not an environment id is dropped, never the whole forget:
+  // the route still goes, with the Studios that are named properly.
+  const named = Array.isArray(payload.environmentIds) ? payload.environmentIds : []
+  const environmentIds = [...new Set(named.filter((id): id is string => isEnvironmentId(id)))]
   return {
     ok: true,
     command: {

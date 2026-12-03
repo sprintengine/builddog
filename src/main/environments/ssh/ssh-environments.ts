@@ -24,6 +24,7 @@ import {
   STUDIO_WINDOW_TICKETS_CAPABILITY,
 } from '../../../../packages/studio-protocol/src/handshake'
 import type { StudioCapability } from '../../../../packages/studio-protocol/src/handshake'
+import { isEnvironmentId } from '../../../../packages/studio-protocol/src/environment'
 import type { StudioClient } from '../../../../packages/client-runtime/src/public'
 import { createLoopbackRoute, type LoopbackRoute } from '../environment-route'
 import {
@@ -440,7 +441,9 @@ export class SshEnvironments {
       },
       onEnvironmentId: (environmentId) => {
         const entry = this.get(id)
-        if (!entry || entry.environmentId === environmentId) return
+        // Only an id a route can carry is written down: the record names the
+        // Studio a removal of this machine takes with it.
+        if (!entry || entry.environmentId === environmentId || !isEnvironmentId(environmentId)) return
         entry.environmentId = environmentId
         this.persist()
       },

@@ -624,10 +624,10 @@ test("a machine's owner records its removal, with the Studio it reached, even wi
   assert.equal(service.forgetChatViews(route, [box], 'system').ok, true)
   // Nothing of it named, and no view: still recorded, so no removal is lost.
   assert.equal(service.forgetChatViews(route, [], 'system').ok, true)
-  const unnamed = service.forgetChatViews(route, ['not an id'], 'system')
-  assert.equal(unnamed.ok, false)
-  assert.equal(unnamed.reason, 'invalid_environment_id')
-  assert.equal(heard.length, 3)
+  // A name that is not an id is dropped, and the rest of the forget stands.
+  assert.equal(service.forgetChatViews(route, ['not an id', box], 'system').ok, true)
+  assert.deepEqual(heard.at(-1), { route, environmentIds: [box] })
+  assert.equal(heard.length, 4)
 })
 
 test('a command naming a view by a key the registry has since changed reaches that view', () => {
