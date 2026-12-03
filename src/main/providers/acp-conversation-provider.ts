@@ -998,13 +998,17 @@ export function createAcpConversationProvider(profile: AcpProfile, options: Opti
     if (models.length) capabilities.models = models
   }
   // Tells the runtime the session's list when it differs from what it was
-  // last told: after a respawn or a reload, or an agent's update mid-turn.
+  // last told: after a respawn or a reload, or an agent's update. Inside a
+  // turn it goes with the turn; between turns, on the session's own channel,
+  // so a chat sitting idle shows the agent's new list at once.
   const reportModels = (state: State) => {
+    if (state.loading) return
     const models = state.capabilities.models ?? []
     const key = JSON.stringify(models)
     if (key === state.reportedModels) return
     state.reportedModels = key
-    emit(state, 'session_updated', { capabilities: { models } })
+    if (state.turn) emit(state, 'session_updated', { capabilities: { models } })
+    else state.input.onSessionEvent?.(event(state, 'session_updated', { capabilities: { models } }))
   }
   // A model applied to the live session, by whichever call the agent switches
   // with. The CLI's own default row maps back to the value the session opened on.
@@ -1034,14 +1038,13 @@ export function createAcpConversationProvider(profile: AcpProfile, options: Opti
     // replayed history or stray output and stays dropped.
     if (value.sessionUpdate === 'available_commands_update') return publishCommands(state, value.availableCommands)
     // The agent's options changed under the session (its list, or a model it
-    // switched to itself): the list is kept, and said now if a turn is open,
-    // else at the start of the next.
+    // switched to itself): the list is kept and said at once, in a turn or not.
     if (value.sessionUpdate === 'config_option_update') {
       const models = acpAgentModels({ configOptions: value.configOptions })
       if (!models) return
       state.modelSwitch = models.via
       noteModels(state, models.options)
-      if (state.turn && !state.loading) reportModels(state)
+      reportModels(state)
       return
     }
     if (state.loading || !state.turn) return

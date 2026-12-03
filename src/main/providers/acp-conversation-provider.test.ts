@@ -70,6 +70,8 @@ createInterface({input:process.stdin}).on('line',async line=>{
  if(m.method==='session/set_config_option'){if(p.configId==='model'&&p.value==='retired-model')return send({id:m.id,error:{code:-32602,message:'Invalid params'}});if(p.configId==='model')model=p.value;return result(m.id,{configOptions:[]})}
  if(m.method==='session/set_model'){if(!(process.env.LEGACY_MODELS||process.env.HANDSHAKE_MODELS)||p.modelId==='retired-model')return send({id:m.id,error:{code:-32602,message:'Invalid params'}});model=p.modelId;return result(m.id,{})}
  // 'new models': the agent's model option changes mid-turn, as a config_option_update.
+ // 'later models': the turn ends, and the agent's model option changes after it, while the chat sits idle.
+ if(m.method==='session/prompt'&&p.prompt[0].text==='later models'){result(m.id,{stopReason:'end_turn'});setTimeout(()=>update({sessionUpdate:'config_option_update',configOptions:[{id:'model',name:'Model',category:'model',type:'select',currentValue:'model-one',options:[{value:'model-four',name:'Model Four'}]}]}),50);return}
  if(m.method==='session/prompt'&&p.prompt[0].text==='new models'){update({sessionUpdate:'config_option_update',configOptions:[{id:'model',name:'Model',category:'model',type:'select',currentValue:'model-one',options:[{value:'model-one',name:'Model One'},{value:'model-three',name:'Model Three'}]}]});update({sessionUpdate:'agent_message_chunk',content:{type:'text',text:'ok'}});return result(m.id,{stopReason:'end_turn'})}
  if(m.method==='session/cancel'){if(process.env.IGNORE_CANCEL)return;if(prompt)result(prompt,{stopReason:'cancelled'});prompt=null;return}
  if(m.method!=='session/prompt')return result(m.id,{});
@@ -120,9 +122,11 @@ async function fixture(
   lostSessionId?: string,
   env: Record<string, string> = {},
   options: Parameters<typeof createAcpConversationProvider>[1] = {},
+  extra: { onSessionEvent?: (event: ConversationEvent) => void } = {},
 ) {
   const root = await mkdtemp(join(tmpdir(), 'acp-provider-'))
   const input = {
+    ...extra,
     sessionId: 'session',
     workspaceId: 'workspace',
     agentId: 'agent',
@@ -1339,6 +1343,22 @@ test('a model list the agent changes mid-turn is reported to the chat', async ()
     // Said once: the next turn does not say it again.
     const next = await turn(f, 'argv')
     expect(next.some((event) => event.type === 'session_updated' && event.payload?.capabilities)).toBe(false)
+  } finally {
+    await f.cleanup()
+  }
+})
+
+test('a model list the agent changes while the chat is idle is said at once, on the session channel', async () => {
+  const outside: ConversationEvent[] = []
+  const f = await fixture(false, undefined, {}, {}, { onSessionEvent: (event) => outside.push(event) })
+  try {
+    await turn(f, 'later models')
+    const deadline = Date.now() + 2000
+    while (!outside.length && Date.now() < deadline) await new Promise((resolve) => setTimeout(resolve, 20))
+    expect(outside.map((event) => [event.type, event.payload?.capabilities])).toEqual([
+      ['session_updated', { models: [{ id: 'model-four', label: 'Model Four' }] }],
+    ])
+    expect(outside[0]?.payload?.turnId, 'between turns').toBeUndefined()
   } finally {
     await f.cleanup()
   }
