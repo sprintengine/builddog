@@ -1680,6 +1680,8 @@ export const en = {
       yourLastMessageMayNot: 'Your last message may not have been sent',
       itSBackInThe: (lostPictures: unknown) => `It's back in the composer. Send it again.${lostPictures}`,
       theMessageDidNotReach: 'Could not deliver your message to the agent. Try again.',
+      queuedMessageKeptHere: (serverName: unknown) =>
+        `${serverName} did not hold a queued message; it waits in this window`,
       theSideQuestionWasCalled: 'Side question canceled.',
       theChatCouldNotBe: 'The chat could not be started to answer it.',
       theChatSSessionEnded: 'The chat’s session ended. Ask again to start it.',

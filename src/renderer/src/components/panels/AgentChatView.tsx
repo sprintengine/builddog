@@ -1998,7 +1998,7 @@ function ConversationChatBodyAt({
       publishDiagnosticSync({
         level: 'info',
         source: 'workspace',
-        title: `${serverName} did not hold a queued message; it waits in this window`,
+        title: appCopy.panels.agentChatView.queuedMessageKeptHere(serverName),
         message: result.message,
         workspaceId: chatKey.workspaceId,
         agentId: chatKey.agentId,
