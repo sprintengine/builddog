@@ -189,7 +189,7 @@ test('Restart to update shows the press at once, before main is asked, with the 
   // Synchronously, before main has been asked anything.
   assert.equal(installs, 0)
   assert.equal(toast()?.title, 'Installing update')
-  assert.equal(toast()?.description, 'BuildDog will restart in a moment…')
+  assert.equal(toast()?.description, 'Restarting in a moment…')
   assert.deepEqual(actions(), [{ id: 'restart', label: 'Restarting…', primary: true, busy: true }])
   // A second press on the busy button does nothing.
   press('restart')
@@ -207,7 +207,7 @@ test('a restart main refuses turns into a warning that says why, and can be pres
       message: 'Windows did not get administrator permission, so the update was not installed.',
     })
   void restartToUpdateFromToast({ installRequiresAdmin: true })
-  assert.equal(toast()?.description, 'Windows asks for admin permission, then BuildDog restarts.')
+  assert.equal(toast()?.description, 'Windows asks for admin permission, then the app restarts.')
   await settle()
   assert.equal(toast()?.tone, 'warn')
   assert.equal(toast()?.title, 'Update not installed')
