@@ -799,9 +799,12 @@ export class ConversationRuntime {
   }
   getNativeProviderModels(providerId: string) {
     const adapter = this.getAdapterForProviderId(providerId)
-    return adapter?.sessions === 'stateful'
-      ? adapter.listModels().map((id) => ({ id, displayName: id === 'default' ? 'CLI default' : id }))
-      : undefined
+    if (adapter?.sessions !== 'stateful') return undefined
+    // An agent that names its own models (an ACP agent's report) names them here too.
+    const labels = new Map((adapter.capabilities?.models ?? []).map((model) => [model.id, model.label]))
+    return adapter
+      .listModels()
+      .map((id) => ({ id, displayName: id === 'default' ? 'CLI default' : (labels.get(id) ?? id) }))
   }
 
   async startSession(input: ConversationStartSessionInput): Promise<ConversationStartSessionResult> {

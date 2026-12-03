@@ -55,6 +55,10 @@ import type {
   ConversationToolKind,
 } from '../../shared/conversation-runtime'
 import { turnUsageOf } from '../../shared/conversation/turn-usage'
+import {
+  CONVERSATION_MAX_MODEL_OPTIONS,
+  type ConversationWireModelOption,
+} from '../../../packages/conversation-protocol/src/public'
 import type {
   ConversationProviderAdapter,
   MockAdapterSessionInput,
@@ -344,6 +348,8 @@ const baseCapabilities = (profile: AcpProfile): ConversationCapabilities => ({
   cost: false,
   contextMeter: false,
   liveModelSwitch: true,
+  // Filled from the agent's own report once a session opens (acpAgentModels).
+  models: [],
   fork: true,
   forkFromLiveSession: true,
 })
@@ -646,6 +652,10 @@ function acpConnection(sdk: AcpSdk, handlers: AcpClientHandlers, stream: Stream)
     setSessionMode: (params: SetSessionModeRequest) => agent.request(methods.session.setMode, params),
     setSessionConfigOption: (params: SetSessionConfigOptionRequest) =>
       agent.request(methods.session.setConfigOption, params),
+    // The model call that came before config options. The SDK's schema no
+    // longer names it, but agents that report `models` (Cursor, Grok) take it.
+    setSessionModel: (params: { sessionId: string; modelId: string }) =>
+      agent.request<unknown>('session/set_model', params),
     prompt: (params: PromptRequest) => agent.request(methods.session.prompt, params),
     cancel: (params: CancelNotification) => agent.notify(methods.session.cancel, params),
   }
@@ -684,12 +694,16 @@ type State = {
   modes: string[]
   defaultMode?: string
   modeConfigId?: string
-  // The agent's model config option, the value it started on (what the CLI's
-  // own default row maps back to), and the model the live session is on — a
-  // switch is applied at the start of the next turn when these disagree.
-  modelConfigId?: string
+  // How the agent switches models (acpAgentModels), the value it started on
+  // (what the CLI's own default row maps back to), and the model the live
+  // session is on — a switch is applied at the start of the next turn when
+  // these disagree.
+  modelSwitch?: AcpModelSwitch
   defaultModelValue?: string
   appliedModelId?: string
+  // The model list last reported to the runtime, so a respawn or an update
+  // that changes it is reported again and one that does not is not.
+  reportedModels?: string
   history: Array<{ user: string; assistant: string }>
   replayHistory: boolean
   // A fork the agent could not branch: its first message carries the
@@ -872,7 +886,9 @@ export async function probeAcpConversationCommands(
 
 export function createAcpConversationProvider(profile: AcpProfile, options: Options = {}): ConversationProviderAdapter {
   const sessions = new Map<string, State>()
-  const modelIds = new Set<string>(['default'])
+  // The adapter's own capabilities, whose model list is the last one any of
+  // its sessions reported: what a chat with no live session lists.
+  const capabilities = baseCapabilities(profile)
   let requestSequence = 0
   const event = (
     state: State,
@@ -974,6 +990,35 @@ export function createAcpConversationProvider(profile: AcpProfile, options: Opti
   // The agent's command list, for the composer's `/` menu. ACP agents send it
   // on their own schedule — right after `session/new`, outside any turn — and
   // send it again whole when it changes, so each one replaces the last.
+  // The agent's model list, as a session opened or an update changed it: the
+  // session's own, and the adapter's for a chat with no live session. An
+  // empty report leaves the adapter's last list in place.
+  const noteModels = (state: State, models: ConversationWireModelOption[]) => {
+    state.capabilities = { ...state.capabilities, models }
+    if (models.length) capabilities.models = models
+  }
+  // Tells the runtime the session's list when it differs from what it was
+  // last told: after a respawn or a reload, or an agent's update mid-turn.
+  const reportModels = (state: State) => {
+    const models = state.capabilities.models ?? []
+    const key = JSON.stringify(models)
+    if (key === state.reportedModels) return
+    state.reportedModels = key
+    emit(state, 'session_updated', { capabilities: { models } })
+  }
+  // A model applied to the live session, by whichever call the agent switches
+  // with. The CLI's own default row maps back to the value the session opened on.
+  const switchModel = async (state: State, connection: AcpConnection, modelId: string) => {
+    const value = modelId === 'default' ? state.defaultModelValue : modelId
+    const via = state.modelSwitch
+    if (!via || !value) throw new Error('This ACP agent does not expose model selection. Choose the default model.')
+    const sessionId = state.nativeId!
+    await selectModel(profile.displayName, modelId, () =>
+      via === 'set_model'
+        ? connection.setSessionModel({ sessionId, modelId: value })
+        : connection.setSessionConfigOption({ sessionId, configId: via.configId, value }),
+    )
+  }
   const publishCommands = (state: State, available: unknown) =>
     publishConversationCommands({
       cli: profile.cli,
@@ -985,6 +1030,17 @@ export function createAcpConversationProvider(profile: AcpProfile, options: Opti
     // reply, so it touches no turn state. Everything else out of turn is
     // replayed history or stray output and stays dropped.
     if (value.sessionUpdate === 'available_commands_update') return publishCommands(state, value.availableCommands)
+    // The agent's options changed under the session (its list, or a model it
+    // switched to itself): the list is kept, and said now if a turn is open,
+    // else at the start of the next.
+    if (value.sessionUpdate === 'config_option_update') {
+      const models = acpAgentModels({ configOptions: value.configOptions })
+      if (!models) return
+      state.modelSwitch = models.via
+      noteModels(state, models.options)
+      if (state.turn && !state.loading) reportModels(state)
+      return
+    }
     if (state.loading || !state.turn) return
     if (value.sessionUpdate === 'agent_message_chunk' || value.sessionUpdate === 'agent_thought_chunk') {
       if (value.content.type === 'text')
@@ -1407,28 +1463,15 @@ export function createAcpConversationProvider(profile: AcpProfile, options: Opti
           state.defaultMode = modeConfig.currentValue
         }
         state.capabilities.planMode = state.modes.includes('plan')
-        const modelConfig = session.configOptions?.find((option) => option.category === 'model')
-        state.modelConfigId = modelConfig?.id
-        state.defaultModelValue =
-          modelConfig && 'currentValue' in modelConfig ? String(modelConfig.currentValue) : undefined
+        // The agent's models, and the chat's applied to it. Applied after a
+        // load too: Cursor reopens a session on its global default, not on the
+        // model the session last ran.
+        const models = acpAgentModels(session)
+        state.modelSwitch = models?.via
+        state.defaultModelValue = models?.current
         state.appliedModelId = state.input.modelId
-        if (modelConfig && 'options' in modelConfig) {
-          for (const option of modelConfig.options) {
-            for (const id of 'value' in option ? [option.value] : option.options.map((entry) => entry.value))
-              modelIds.add(id)
-          }
-        }
-        if (state.input.modelId !== 'default') {
-          if (modelConfig)
-            await selectModel(profile.displayName, state.input.modelId, () =>
-              connection.setSessionConfigOption({
-                sessionId: state.nativeId!,
-                configId: modelConfig.id,
-                value: state.input.modelId,
-              }),
-            )
-          else throw new Error('This ACP agent does not expose model selection. Choose the default model.')
-        }
+        noteModels(state, models?.options ?? [])
+        if (state.input.modelId !== 'default') await switchModel(state, connection, state.input.modelId)
       }
       let timer: ReturnType<typeof setTimeout> | undefined
       try {
@@ -1464,10 +1507,10 @@ export function createAcpConversationProvider(profile: AcpProfile, options: Opti
   return {
     id: profile.id,
     displayName: profile.displayName,
-    capabilities: baseCapabilities(profile),
+    capabilities,
     sessions: 'stateful',
     acceptsMcpServers: true,
-    listModels: () => Array.from(modelIds),
+    listModels: () => ['default', ...(capabilities.models ?? []).map((model) => model.id)],
     async startSession(input) {
       const refused = input.permissionPreset ? presetRefusal(profile, input.permissionPreset) : null
       // Marked, so the runtime knows this is the preset's refusal (Cursor's
@@ -1502,6 +1545,7 @@ export function createAcpConversationProvider(profile: AcpProfile, options: Opti
       }
       const notice = state.resumeNotice
       state.resumeNotice = undefined
+      state.reportedModels = JSON.stringify(state.capabilities.models ?? [])
       return [
         event(state, 'session_started', { providerSessionId: state.nativeId, capabilities: state.capabilities }),
         ...(notice ? [event(state, 'session_updated', { providerSessionId: state.nativeId, notice })] : []),
@@ -1550,14 +1594,9 @@ export function createAcpConversationProvider(profile: AcpProfile, options: Opti
           if (input.signal?.aborted || state.cancelled) throw new Error('interrupted')
           // A model switched since the session last ran lands here, before the
           // prompt, so this turn is the first on the new model.
+          reportModels(state)
           if (state.input.modelId !== state.appliedModelId) {
-            const value = state.input.modelId === 'default' ? state.defaultModelValue : state.input.modelId
-            if (!state.modelConfigId || !value)
-              throw new Error('This ACP agent does not expose model selection. Choose the default model.')
-            const configId = state.modelConfigId
-            await selectModel(profile.displayName, state.input.modelId, () =>
-              state.connection!.setSessionConfigOption({ sessionId: state.nativeId!, configId, value }),
-            )
+            await switchModel(state, state.connection!, state.input.modelId)
             state.appliedModelId = state.input.modelId
           }
           await applySessionMode(state, input.mode)
@@ -1853,6 +1892,76 @@ class AcpMcpServerUnsupportedError extends Error {}
 
 /** An agent refused the model the chat asked it for. */
 class AcpModelSelectionError extends Error {}
+
+/** How an agent switches its model: its model config option, or `session/set_model`. */
+type AcpModelSwitch = { configId: string } | 'set_model'
+
+// The wire's bounds on one row: a row past them is dropped rather than cut,
+// since a shortened id is a different model.
+const MAX_MODEL_ID_CHARS = 200
+const MAX_MODEL_LABEL_CHARS = 200
+
+/**
+ * The models an agent offers, from a session's setup (`session/new`,
+ * `session/load`) or a `config_option_update`: its first select option in the
+ * `model` category, which is what ACP switches with now, else the `models`
+ * state agents reported before config options, switched with
+ * `session/set_model`. Cursor reports both, with the same values. The payload
+ * comes from the agent process, so each row is checked rather than trusted.
+ */
+export function acpAgentModels(session: {
+  configOptions?: ReadonlyArray<unknown> | null
+  models?: unknown
+}): { options: ConversationWireModelOption[]; current?: string; via: AcpModelSwitch } | undefined {
+  const option = session.configOptions?.find(
+    (entry): entry is { id: string; type: 'select'; currentValue?: unknown; options: unknown[] } =>
+      isRecord(entry) &&
+      entry.category === 'model' &&
+      entry.type === 'select' &&
+      typeof entry.id === 'string' &&
+      entry.id.trim() !== '' &&
+      Array.isArray(entry.options),
+  )
+  if (option) {
+    // A select's options may come in groups, each with its own options.
+    const flat = option.options.flatMap((entry) =>
+      isRecord(entry) && Array.isArray(entry.options) ? entry.options : [entry],
+    )
+    return {
+      options: modelRows(flat.map((entry) => (isRecord(entry) ? { id: entry.value, label: entry.name } : {}))),
+      ...(typeof option.currentValue === 'string' ? { current: option.currentValue } : {}),
+      via: { configId: option.id },
+    }
+  }
+  const state = session.models
+  if (!isRecord(state) || !Array.isArray(state.availableModels)) return undefined
+  return {
+    options: modelRows(
+      state.availableModels.map((entry) => (isRecord(entry) ? { id: entry.modelId, label: entry.name } : {})),
+    ),
+    ...(typeof state.currentModelId === 'string' ? { current: state.currentModelId } : {}),
+    via: 'set_model',
+  }
+}
+
+function modelRows(rows: ReadonlyArray<{ id?: unknown; label?: unknown }>): ConversationWireModelOption[] {
+  const seen = new Set<string>()
+  const models: ConversationWireModelOption[] = []
+  for (const row of rows) {
+    if (typeof row.id !== 'string' || !row.id || row.id.length > MAX_MODEL_ID_CHARS || seen.has(row.id)) continue
+    // The CLI's own default is Studio's row for it, never one of the agent's.
+    if (row.id === 'default') continue
+    seen.add(row.id)
+    const label = typeof row.label === 'string' ? row.label.trim() : ''
+    models.push({ id: row.id, ...(label && label.length <= MAX_MODEL_LABEL_CHARS ? { label } : {}) })
+    if (models.length === CONVERSATION_MAX_MODEL_OPTIONS) break
+  }
+  return models
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
 
 // A model id the chat stored can stop being one the agent offers: retired,
 // renamed, or no longer on the account. The agent refuses it with JSON-RPC's
