@@ -1,6 +1,6 @@
 import React from 'react'
 
-import { ComposerPlusGlyph, IconButton, Popover, type PopoverPlacement } from '../../ui'
+import { ComposerPlusGlyph, IconButton, Popover, SlidingMenu, focusSlidingMenu, type PopoverPlacement } from '../../ui'
 import { MENU_LIST_CLASS } from '../../ui/menuClasses'
 import { ComposerOptions, type ComposerOptionsProps, type StartAs } from './ComposerOptionsMenu'
 import { SkillsAndMcpsPicker, type SkillsAndMcpsPickerProps } from './SkillsAndMcpsPicker'
@@ -16,6 +16,15 @@ import { copy } from '../../../../../shared/copy'
 //
 // Both popovers stand on one anchor, so the picker opens where the person was
 // looking rather than from a row that has already gone with its menu.
+//
+// The menu is the kit's sliding menu (owner ruling 2026-12-03, "one sliding
+// menu everywhere"): a row whose choice leads to another choice slides the menu
+// to a page of its own rather than opening a second menu beside it, and Escape
+// goes back a page before it closes the menu. Its rows are `ComposerOptions`,
+// the first page.
+
+/** The menu's pages, by id: none yet. */
+const noPage = (): null => null
 
 /** Only a conversation: the shape a running chat passes, where how it started is settled. */
 const CONVERSATION_ONLY: ReadonlySet<StartAs> = new Set<StartAs>(['conversation'])
@@ -56,15 +65,6 @@ export const ComposerPlusMenu = React.memo(function ComposerPlusMenu({
   // The "+" itself, so a pick from its menu hands focus back to it: the row
   // picked unmounts with the menu, and focus would otherwise fall to the page.
   const triggerRef = React.useRef<HTMLButtonElement | null>(null)
-  // Stable, because the popover runs it whenever it changes while open: an
-  // inline one re-ran on every render of the host and pulled focus back to the
-  // checked row from wherever the arrows had moved it.
-  const focusOnOpen = React.useCallback((surface: HTMLElement) => {
-    ;(
-      surface.querySelector<HTMLElement>('[data-menu-item="true"][aria-checked="true"]') ??
-      surface.querySelector<HTMLElement>('[data-menu-item="true"]:not([disabled])')
-    )?.focus()
-  }, [])
   const skillsCount = skills ? skills.skills.length + (skills.includeMcps === false ? 0 : skills.mcpServers.length) : 0
   return (
     <Popover
@@ -77,7 +77,10 @@ export const ComposerPlusMenu = React.memo(function ComposerPlusMenu({
       popupRole="menu"
       placement={placement}
       surfaceClassName={`w-[304px] ${MENU_LIST_CLASS}`}
-      onOpenAutoFocus={focusOnOpen}
+      // Module-level and so stable: the popover runs it whenever it changes
+      // while open, and an inline one pulled focus back to the checked row
+      // from wherever the arrows had moved it.
+      onOpenAutoFocus={focusSlidingMenu}
       renderTrigger={({ ref: optionsRef, triggerProps, togglePopover }) => {
         const plus = (anchor: (node: HTMLButtonElement | null) => void) => (
           <IconButton
@@ -114,19 +117,26 @@ export const ComposerPlusMenu = React.memo(function ComposerPlusMenu({
         )
       }}
     >
-      <ComposerOptions
-        startAs={startAs?.kind ?? 'conversation'}
-        offered={startAs?.offered ?? CONVERSATION_ONLY}
-        onStartAs={startAs?.onStartAs ?? (() => undefined)}
-        onAttach={onAttach}
-        onSkills={skills ? () => setSkillsOpen(true) : undefined}
-        skillsCount={skillsCount}
-        schedule={schedule}
-        sideQuestion={sideQuestion}
-        close={() => {
-          setOptionsOpen(false)
-          triggerRef.current?.focus()
-        }}
+      <SlidingMenu
+        root={
+          <ComposerOptions
+            startAs={startAs?.kind ?? 'conversation'}
+            offered={startAs?.offered ?? CONVERSATION_ONLY}
+            onStartAs={startAs?.onStartAs ?? (() => undefined)}
+            onAttach={onAttach}
+            onSkills={skills ? () => setSkillsOpen(true) : undefined}
+            skillsCount={skillsCount}
+            schedule={schedule}
+            sideQuestion={sideQuestion}
+            close={() => {
+              setOptionsOpen(false)
+              triggerRef.current?.focus()
+            }}
+          />
+        }
+        // No row of the first page slides yet; the pages arrive with the
+        // choices that lead to another choice (the knowledge base, a schedule).
+        page={noPage}
       />
     </Popover>
   )
