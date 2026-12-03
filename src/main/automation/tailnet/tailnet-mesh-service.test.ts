@@ -1,6 +1,6 @@
-import { testDatabaseAt } from '../../../../tests/studio-database'
+import { removeTestFolder, testDatabaseAt } from '../../../../tests/studio-database'
 import assert from 'node:assert/strict'
-import { mkdtempSync, rmSync } from 'node:fs'
+import { mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, test, vi } from 'vitest'
@@ -93,11 +93,11 @@ beforeEach(() => {
   wire.readRemoteIdentity.mockReset()
 })
 
-afterEach(() => {
+afterEach(async () => {
   harness?.mesh.shutdown()
   harness = null
   vi.useRealTimers()
-  rmSync(dir, { recursive: true, force: true })
+  await removeTestFolder(dir)
 })
 
 function startMesh(connections: StoredMeshConnection[] = [connection]): Harness {

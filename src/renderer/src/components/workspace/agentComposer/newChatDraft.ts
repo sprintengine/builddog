@@ -4,8 +4,8 @@ import type { AgentCli } from '../../../../../shared/workspace'
 import type { AgentComposerConnector, AgentComposerSelection } from './useAgentComposer'
 import { indexedDbImageVault, memoryImageVault, type PromptStashImageVault } from '../../panels/agentChat/promptStash'
 
-// The New chat door's drafts (new-chat-survives-back-and-forward,
-// 2026-09-04, and the Drafts list after it). The panel is component state,
+// The New chat door's drafts (2026-09-04, and the Drafts list after it).
+// The panel is component state,
 // and it unmounts whenever the person steps off it — Back, a sidebar click, a
 // door — so everything typed and pasted into it died with it. This is the
 // drafts' home outside the panel, written through by the panel as it changes

@@ -128,7 +128,7 @@ type WorkspaceLayoutUpdatedApply = {
 export type ChatViewsPlacedApply = ChatViewPlacement & { route: string; environmentId: string; createdAt: number }
 
 /** A machine was forgotten on purpose: its views go. */
-export type ChatViewsForgottenApply = { route: string; createdAt: number }
+export type ChatViewsForgottenApply = { route: string; environmentIds?: string[]; createdAt: number }
 
 /** A chat's view taken out of its window and the registry (`chat_view.closed`). */
 export type ChatViewClosedApply = { chat: ChatViewKey; createdAt: number }
@@ -270,8 +270,6 @@ export type WorkspaceSyncClient = {
    * place its waiting views at their addresses.
    */
   dispatchPlaceChatViews: (route: string, environmentId: string) => Promise<void>
-  /** A machine was forgotten on purpose (never a route leaving a list): its views go. */
-  dispatchForgetChatViews: (route: string) => Promise<void>
   /**
    * Open a chat in a window by its address (`chat_view.open`): the registry
    * makes its view when there is none. Settles once the answer is applied here.
@@ -360,10 +358,9 @@ const VIEW_KEY_REFUSALS: ReadonlySet<string> = new Set([
 /** A refusal that says the change is there after all: a create main already has. */
 function landedBefore(command: WorkspaceSyncCommand, reason: string): boolean {
   if (command.type === 'workspace.created') return reason === 'workspace_already_exists'
-  // Nothing waited on the route, or nothing was of it: another window's
-  // place or forget already did it, and there is nothing to say.
+  // Nothing waited on the route: another window's place already did it, and
+  // there is nothing to say.
   if (command.type === 'chat_view.place') return reason === 'nothing_to_place'
-  if (command.type === 'chat_view.forget') return reason === 'nothing_to_forget'
   return false
 }
 
@@ -579,7 +576,11 @@ export function createWorkspaceSyncClient(deps: WorkspaceSyncClientDependencies)
         })
         break
       case 'chat_view.forgotten':
-        deps.applyChatViewsForgotten({ route: event.payload.route, createdAt })
+        deps.applyChatViewsForgotten({
+          route: event.payload.route,
+          ...(event.payload.environmentIds ? { environmentIds: event.payload.environmentIds } : {}),
+          createdAt,
+        })
         break
       case 'chat_view.opened':
         deps.applyChatViewOpened({
@@ -951,9 +952,6 @@ export function createWorkspaceSyncClient(deps: WorkspaceSyncClientDependencies)
   const dispatchCloseChatView = (chat: ChatViewKey): Promise<void> =>
     dispatchCommand({ type: 'chat_view.close', payload: { chat } })
 
-  const dispatchForgetChatViews = (route: string): Promise<void> =>
-    dispatchCommand({ type: 'chat_view.forget', payload: { route } })
-
   const dispatchUpdateWorkspaceFields = (workspaceId: WorkspaceId, patch: WorkspaceFieldsPatch): Promise<void> =>
     dispatchCommand({
       type: 'workspace.update_fields',
@@ -1013,7 +1011,6 @@ export function createWorkspaceSyncClient(deps: WorkspaceSyncClientDependencies)
     dispatchUpdateTerminalLaunchState,
     dispatchUpdateChatLayout,
     dispatchPlaceChatViews,
-    dispatchForgetChatViews,
     dispatchOpenChatView,
     dispatchCloseChatView,
     dispatchUpdateWorkspaceFields,

@@ -73,9 +73,9 @@ test('NewAgentPanel launch paths', async () => {
     gaps: [],
   })
 
-  // Which repository a local folder is (one-project-across-machines); null = no remote.
+  // Which repository a local folder is; null = no remote.
   let localIdentityAnswer: (folderPath: string) => Record<string, unknown> | null = () => null
-  // The picked remote project's checkout facts (checkout-and-branch-on-remote-create).
+  // The picked remote project's checkout facts.
   let machineCheckout: (connectionId: string, workspaceId: string) => Record<string, unknown> = (_c, workspaceId) => ({
     ok: true,
     checkout: {

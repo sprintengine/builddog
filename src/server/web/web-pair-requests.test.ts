@@ -1,5 +1,5 @@
-import { testDatabaseAt } from '../../../tests/studio-database'
-import { mkdtempSync, rmSync } from 'node:fs'
+import { removeTestFolder, testDatabaseAt } from '../../../tests/studio-database'
+import { mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, expect, test } from 'vitest'
@@ -13,7 +13,7 @@ beforeEach(() => {
   dir = mkdtempSync(join(tmpdir(), 'pair-requests-'))
   now = Date.parse('2026-10-03T00:00:00Z')
 })
-afterEach(() => rmSync(dir, { recursive: true, force: true }))
+afterEach(() => removeTestFolder(dir))
 
 function setup() {
   const sessions = createWebSessionStore({

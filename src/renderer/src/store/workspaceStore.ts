@@ -153,8 +153,7 @@ import { configureTerminals, listTerminals } from '../studio/terminals'
 import { watchWindowStudio, windowStudioState } from '../studio/windowStudioClient'
 import { workspaceSyncApi, workspaceSyncReachable } from '../studio/workspaceSync'
 import { copy as appCopy } from '../../../shared/copy'
-import { environmentsRemovedWith, forgetEnvironmentOwnedData } from '../studio/environmentOwnedData'
-import { currentEnvironments } from '../hooks/useEnvironments'
+import { forgetRemovedMachine, reconcileRemovedEnvironments } from '../studio/environmentOwnedData'
 
 export interface WorkspaceStore
   extends
@@ -178,8 +177,8 @@ export interface WorkspaceStore
   authState: SprintEngineAuthState
   sidebarCollapsed: boolean
   setSidebarCollapsed: (collapsed: boolean) => void
-  // Which shape the chat rail lists conversations in by default
-  // (all-chats-view): the project tree, every chat by status, or one stream of
+  // Which shape the chat rail lists conversations in by default:
+  // the project tree, every chat by status, or one stream of
   // every chat newest-first. Persisted in the settings envelope beside
   // sidebarWidth. This window's own pick from the rail's grouping menu rides
   // over it, unpersisted (`selectChatListView`).
@@ -1383,7 +1382,11 @@ function initWorkspaceSyncClient(): void {
     }))
   }
   configureWorkspaceSyncClient({
-    applyRegistrySnapshot: (snapshot) => applyImportedSyncEvent(() => adoptRegistrySnapshot(snapshot)),
+    applyRegistrySnapshot: (snapshot) => {
+      // A machine removed while this window was not open to hear it: its chats go first.
+      void reconcileRemovedEnvironments(snapshot.state.removedEnvironments ?? [])
+      applyImportedSyncEvent(() => adoptRegistrySnapshot(snapshot))
+    },
     applyWorkspaceRenamed: (apply) =>
       applyImportedSyncEvent(() =>
         patchWorkspace(apply.workspaceId, (workspace) => ({
@@ -1463,11 +1466,9 @@ function initWorkspaceSyncClient(): void {
       if (heldChats) closeWindowIfLeftEmpty(windowId)
     },
     applyChatViewsForgotten: (apply) => {
-      // A machine removed: this window lets go of what it keeps of its chats,
-      // named by their views before they go (`environmentOwnedData.ts`).
-      forgetEnvironmentOwnedData(
-        environmentsRemovedWith(apply.route, useWorkspaceStore.getState().chatViews, currentEnvironments()),
-      )
+      // A machine removed: this window lets go of what it keeps of the chats of
+      // the Studios whose last route went, as the shell named them (`environmentOwnedData.ts`).
+      void forgetRemovedMachine(apply)
       applyImportedSyncEvent(() => useWorkspaceStore.getState().applyChatViewsForgottenEvent(apply))
     },
     // An open that took this detached window's last chat elsewhere closes it, as after a place.

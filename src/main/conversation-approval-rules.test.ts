@@ -1,8 +1,8 @@
 import { test, expect } from 'vitest'
-import { mkdtemp, mkdir, symlink, rm } from 'fs/promises'
+import { mkdtemp, mkdir, symlink } from 'fs/promises'
 import { tmpdir } from 'os'
 import { join } from 'path'
-import { openTestDatabase } from '../../tests/studio-database'
+import { openTestDatabase, removeTestFolder } from '../../tests/studio-database'
 import type { StudioDatabase } from '../server/db/database'
 import { ConversationApprovalRuleStore } from './conversation-approval-rules'
 
@@ -30,7 +30,7 @@ test('conversation grants expire; workspace grants persist and revoke without le
     await reloaded.revoke(rule.id)
     expect(await new ConversationApprovalRuleStore(db).list()).toEqual([])
   } finally {
-    await rm(dir, { recursive: true, force: true })
+    await removeTestFolder(dir)
   }
 })
 
@@ -52,7 +52,7 @@ test('symlink escapes and dangerous commands cannot create or use remembered gra
       store.remember(root, 'session', { action: 'Bash', input: { command: 'sudo ls' } }, 'conversation'),
     ).rejects.toThrow('only be allowed once')
   } finally {
-    await rm(dir, { recursive: true, force: true })
+    await removeTestFolder(dir)
   }
 })
 
@@ -80,7 +80,7 @@ test('a stored rule this build does not read grants nothing', async () => {
     expect(await store.match('/workspace/app', 'session', { action: 'Bash', input: { command: 'rg x' } })).toBeNull()
     expect(await store.list()).toEqual([])
   } finally {
-    await rm(dir, { recursive: true, force: true })
+    await removeTestFolder(dir)
   }
 })
 
@@ -96,7 +96,7 @@ test('a file grant does not follow a symlink into the git directory', async () =
     expect(await store.match(root, 'session', { action: 'Write', input: { path: '.git/hooks/pre-commit' } })).toBeNull()
     expect(await store.match(root, 'session', { action: 'Write', input: { path: 'src/b.ts' } })).not.toBeNull()
   } finally {
-    await rm(dir, { recursive: true, force: true })
+    await removeTestFolder(dir)
   }
 })
 
@@ -122,6 +122,6 @@ test('a revoked app’s tools lose every approval, in either spelling, saved or 
     expect(await store.match('/workspace/app', 'session', call('browser_open'))).not.toBeNull()
     expect((await saved(db)).map((rule) => rule.matcher.tool).sort()).toEqual(['browser_open', 'gamepad_press'])
   } finally {
-    await rm(dir, { recursive: true, force: true })
+    await removeTestFolder(dir)
   }
 })

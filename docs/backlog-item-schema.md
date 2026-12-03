@@ -59,9 +59,8 @@ updated: 2026-06-26T10:00:00.000Z   # precise UTC instant; drives the "recently 
   across re-type, rename, or re-triage — so anything keyed on it (a commit
   message, an external dashboard) stays valid. The human-facing identifier shown
   in the panel is `<KEY>-<id>` (e.g. `MC-240`), where `KEY` is the per-workspace
-  display key; the type is conveyed by a glyph, never encoded in the id (the
-  Jira/Linear convention). New files — whether authored by a human, an agent, or
-  Git — simply omit `id:`; the scan-time `ensureBacklogItemIds` pass allocates
+  display key; the type is conveyed by a glyph, never encoded in the id. New
+  files — whether authored by a human, an agent, or Git — simply omit `id:`; the scan-time `ensureBacklogItemIds` pass allocates
   and writes the number inside the per-project serialized mutation lane. Writers
   never allocate or edit ids; the app-assigned display id is resolved afterwards
   through `backlog.list` or the panel. The pure helpers live in

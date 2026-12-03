@@ -92,7 +92,7 @@ test('terminalColdLoad', async () => {
   assert.equal(
     resolveAgentColdLoadDecision({ ...coldLoaded, suspended: true, hasLaunchIntent: true }),
     'paused',
-    'suspended outranks intent: an idle-reaped agent repaints rather than respawning (freeze-the-view)',
+    'suspended outranks intent: an idle-reaped agent repaints rather than respawning',
   )
   assert.equal(
     resolveAgentColdLoadDecision({ ...coldLoaded, suspended: true, attachedSessionId: 'sess-attached' }),

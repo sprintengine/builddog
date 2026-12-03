@@ -52,6 +52,42 @@ export function markEnvironmentsForgotten(environmentIds: Iterable<string>, at: 
   write(forgotten)
 }
 
+// The removals this computer's windows have let go of, by Studio and when
+// the removal was. Unlike the record above it stays when the machine is let
+// back in, so a removal the Studio still keeps (`removedEnvironments` in its
+// snapshot) is applied once, never again over what came after it.
+export const APPLIED_REMOVALS_KEY = 'sprintengine-applied-removals'
+
+/** How long an applied removal is remembered: as long as the Studio keeps the removal itself. */
+const APPLIED_REMOVAL_TTL_MS = 30 * 24 * 60 * 60 * 1000
+
+/** When each Studio's latest removal this computer applied was; an unreadable record reads as none. */
+export function appliedRemovals(): Record<string, number> {
+  const raw = storage()?.getItem(APPLIED_REMOVALS_KEY)
+  if (!raw) return {}
+  try {
+    const parsed: unknown = JSON.parse(raw)
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {}
+    const applied: Record<string, number> = {}
+    for (const [id, at] of Object.entries(parsed)) if (typeof at === 'number') applied[id] = at
+    return applied
+  } catch {
+    return {}
+  }
+}
+
+/** Record removals as applied here, and let go of the ones past the bound. */
+export function markRemovalsApplied(environmentIds: Iterable<string>, at: number, now = Date.now()): void {
+  const applied = appliedRemovals()
+  for (const id of environmentIds) applied[id] = Math.max(applied[id] ?? 0, at)
+  for (const [id, when] of Object.entries(applied)) if (when < now - APPLIED_REMOVAL_TTL_MS) delete applied[id]
+  try {
+    storage()?.setItem(APPLIED_REMOVALS_KEY, JSON.stringify(applied))
+  } catch {
+    // A full store: the removal may be applied again, which clears nothing new.
+  }
+}
+
 /** Let an environment back in: a list of its chats asked for after its removal answered. */
 export function rememberEnvironment(environmentId: string, askedAt: number): void {
   const forgotten = forgottenEnvironments()

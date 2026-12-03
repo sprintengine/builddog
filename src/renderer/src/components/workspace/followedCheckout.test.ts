@@ -5,7 +5,7 @@ import { followedCheckoutOf, type FollowedCheckoutWorkspace } from './followedCh
 import { test } from 'vitest'
 
 test('followedCheckout', async () => {
-  // The branch chip's rule (sidebar-lists-every-terminal): follow the focused
+  // The branch chip's rule: follow the focused
   // agent, else the last focused, else the most recently active, else the
   // workspace's own checkout. DOM-free.
 

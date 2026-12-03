@@ -82,7 +82,10 @@ const localContainer = (id: string) =>
   })
 
 test('a container is not forgotten while Docker cannot say it is gone: its record stays, and the words say why', async () => {
-  const { machines } = setup('exit 1', [localContainer('0123456789abcdef')])
+  const removed: SavedSshEnvironment[] = []
+  const { machines } = setup('exit 1', [{ ...localContainer('0123456789abcdef'), environmentId: 'env-box-1' }], {
+    onRemoved: (saved: SavedSshEnvironment) => removed.push(saved),
+  })
   const forgotten = await machines.forget('0123456789abcdef')
   assert.equal(forgotten.ok, false)
   assert.match(
@@ -94,10 +97,16 @@ test('a container is not forgotten while Docker cannot say it is gone: its recor
     forgotten.ok ? '' : forgotten.message,
     /Delete it again once Docker answers there, or forget only its record/u,
   )
+  assert.equal(removed.length, 0, 'a container still there is not a machine removed')
   // Docker gone for good: the person forgets only the record, and nothing is asked of Docker.
   const dropped = await machines.forget('0123456789abcdef', { recordOnly: true })
   assert.equal(dropped.ok, true)
   assert.equal(machines.get('0123456789abcdef'), null)
+  assert.deepEqual(
+    removed.map((each) => [each.id, each.environmentId]),
+    [['0123456789abcdef', 'env-box-1']],
+    'its removal is said once, with the Studio its record named',
+  )
   machines.shutdown()
 })
 
@@ -117,7 +126,10 @@ test('an SSH machine with containers on it is not forgotten silently; its record
     image: 'sprintengine-studio-agent:0123456789ab',
     createdAt: 0,
   })
-  const { machines } = setup('exit 1', [ssh, onIt])
+  const removed: string[] = []
+  const { machines } = setup('exit 1', [ssh, onIt], {
+    onRemoved: (saved: SavedSshEnvironment) => removed.push(saved.id),
+  })
   const refused = await machines.forget('aaaaaaaaaaaaaaaa')
   assert.equal(refused.ok, false)
   assert.deepEqual(refused.containers, ['0123456789abcdef'])
@@ -130,6 +142,8 @@ test('an SSH machine with containers on it is not forgotten silently; its record
   assert.equal(dropped.ok, true)
   assert.equal(machines.get('aaaaaaaaaaaaaaaa'), null)
   assert.equal(machines.get('0123456789abcdef'), null)
+  // Each machine whose record went is said, the containers dropped with it too.
+  assert.deepEqual(removed, ['0123456789abcdef', 'aaaaaaaaaaaaaaaa'])
   machines.shutdown()
 })
 

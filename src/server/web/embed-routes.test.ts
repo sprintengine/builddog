@@ -1,5 +1,5 @@
-import { testDatabaseAt } from '../../../tests/studio-database'
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { removeTestFolder, testDatabaseAt } from '../../../tests/studio-database'
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
 import { request as httpRequest, type IncomingHttpHeaders } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -56,7 +56,7 @@ beforeEach(async () => {
 
 afterEach(async () => {
   await listener.stop()
-  rmSync(dir, { recursive: true, force: true })
+  await removeTestFolder(dir)
 })
 
 function ask(

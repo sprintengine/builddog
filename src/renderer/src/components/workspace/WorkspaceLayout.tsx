@@ -564,8 +564,8 @@ function WorkspaceLayoutBody({
   // that often would be a new `onModelChange` on every keystroke in a terminal.
   const terminalSessionsRef = useRef(terminalSessions)
   terminalSessionsRef.current = terminalSessions
-  // The agent tab the layout is on, recorded as the workspace's focused agent
-  // (sidebar-lists-every-terminal): the branch chip follows it. Read from the
+  // The agent tab the layout is on, recorded as the workspace's focused agent:
+  // the branch chip follows it. Read from the
   // model's active tabset rather than from `onAction`, because a tab is
   // selected programmatically as often as by a click — a fresh spawn, a
   // cross-workspace "Open agent", a reveal — and those go through the model
@@ -1553,8 +1553,8 @@ function WorkspaceLayoutBody({
           // a chat's tab: the CLI's mark before its name, the working mark or
           // how long since its last turn after, and the same card on hover
           // (owner, 2026-10-17). The one difference is the machine's own mark
-          // after the name (remote-sessions-in-the-sidebar, epic decision 4;
-          // owner ruling 2026-10-04): the same message means different things
+          // after the name (owner ruling 2026-10-04): the same message means
+          // different things
           // on two machines, and the tab's name alone is one truncation away
           // from not saying so. Until that machine's list has been read, the
           // tab wears the chat glyph and no clock.

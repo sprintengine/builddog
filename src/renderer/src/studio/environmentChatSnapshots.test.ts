@@ -268,6 +268,19 @@ test('forgetting a machine drops its chats, and a save for it is refused until a
   assert.deepEqual(await keys(), [`${ENV}:rw1/ada`, `${OTHER}:rw1/ada`])
 })
 
+test('a removal heard late is marked at the time it happened, though a snapshot of the machine was still kept', async () => {
+  const { snapshots, keys, clock } = store()
+  await snapshots.save({ ...chat('rw1'), events: turn('a') })
+  // Removed a minute ago; this window clears it only now.
+  const removedAt = clock.now - 60_000
+  await snapshots.forget(ENV, removedAt)
+  assert.deepEqual(await keys(), [])
+  // A list asked after the removal, though before this window heard of it, lets the machine back in.
+  await snapshots.admit(ENV, removedAt + 1)
+  await snapshots.save({ ...chat('rw1'), events: turn('b'), since: removedAt + 2 })
+  assert.deepEqual(await keys(), [`${ENV}:rw1/ada`])
+})
+
 test('the environment list never drops a snapshot, however it changes', async () => {
   const { snapshots, keys } = store()
   await snapshots.save({ ...chat('rw1'), events: turn('a') })

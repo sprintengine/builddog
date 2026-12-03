@@ -1,6 +1,6 @@
-import { testDatabaseAt } from '../../../../tests/studio-database'
+import { removeTestFolder, testDatabaseAt } from '../../../../tests/studio-database'
 import assert from 'node:assert/strict'
-import { mkdtempSync, rmSync } from 'node:fs'
+import { mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'vitest'
@@ -213,7 +213,7 @@ test('every tool, local-only or served, is judged for every set of scopes as bef
   assert.ok(compared > 64 * 2 * 100)
 })
 
-test('a device stored before permissions loads as it was and is judged by its scopes, without pairing again', () => {
+test('a device stored before permissions loads as it was and is judged by its scopes, without pairing again', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'tailnet-permissions-'))
   try {
     const seeded = prepareStudioDatabase(join(dir, STUDIO_DATABASE_FILENAME))
@@ -235,6 +235,6 @@ test('a device stored before permissions loads as it was and is judged by its sc
     assert.equal(authorizeStudioAccess(principal, tailnetToolAccess('workspace.list', false)).ok, false)
     assert.equal(authorizeStudioAccess(principal, tailnetToolAccess('terminal.read', false)).ok, false)
   } finally {
-    rmSync(dir, { recursive: true, force: true })
+    await removeTestFolder(dir)
   }
 })
