@@ -3096,6 +3096,38 @@ test('a slot found without a record that holds anything the default branch does 
   assert.equal(await git(unpushed.path, 'branch', '--show-current'), 'local-only')
 })
 
+test('a slot found leased without a record, to no chat, is returned by the next sweep once nothing in it is only there', async () => {
+  const harness = makeService()
+  const orphan = await lease(harness, 'orphan')
+  await writeFile(join(orphan.path, 'work.txt'), 'done\n')
+  await git(orphan.path, 'add', 'work.txt')
+  await git(orphan.path, 'commit', '-q', '-m', 'work')
+  await git(orphan.path, 'push', '-q', 'origin', 'agent/orphan')
+  const dirty = await lease(harness, 'dirty')
+  await writeFile(join(dirty.path, 'notes.txt'), 'wip\n')
+  await harness.service.shutdown()
+  await losePoolRecords()
+
+  const restarted = makeService({ chats: [] })
+  const first = await lease(restarted, 'first')
+  assert.equal((await slotAt(restarted, basename(orphan.path))).state, 'leased', 'adopted as leased, to nobody')
+  // The very next sweep, not an hour later: the lease is no new chat's that
+  // may not be recorded yet, but one from before the app started.
+  const swept = await restarted.service.returnUnused({
+    repoRoot: repo,
+    protectedPaths: [],
+    agentIds: new Set(),
+  })
+  const verdict = (path: string) => swept.find((entry) => entry.path === path)?.verdict
+  assert.equal(verdict(orphan.path), 'returned')
+  assert.equal((await slotAt(restarted, basename(orphan.path))).state, 'idle')
+  assert.ok(await git(repo, 'rev-parse', '--verify', 'agent/orphan'), 'its branch is kept')
+  // One with uncommitted work is held for a person, its work untouched.
+  assert.equal(verdict(dirty.path), 'held')
+  assert.equal(await readFile(join(dirty.path, 'notes.txt'), 'utf8'), 'wip\n')
+  assert.equal(verdict(first.path), 'unclaimed', 'a lease made in this run still waits to be recorded')
+})
+
 test('a clean slot on a detached HEAD whose agent’s chat is gone is taken back when a lease finds the pool full', async () => {
   const harness = makeService({ chats: [] })
   await harness.service.updateSettings({ maxSlots: 2 })

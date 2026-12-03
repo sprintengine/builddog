@@ -125,7 +125,8 @@ export async function recoverPool(ctx: PoolContext, pool: PoolRuntime): Promise<
   // Slot-named worktrees (`<project>-NN`, or `pool-NN` from before slots were
   // named after their project) in our container with no record: the record was
   // lost (a crash, or an older data folder set aside). A leased-looking one is
-  // adopted as leased (the next sweep decides). One nobody has locked, on a
+  // adopted as leased, to no one: the next sweep returns it unless a chat on
+  // record works in it. One nobody has locked, on a
   // detached HEAD or on a branch whose work is on a remote or the default
   // branch, is returned to the pool: the return holds it instead if anything
   // in it is someone's work (`slotWork`), keeps a commit only its HEAD has on
@@ -167,7 +168,11 @@ export async function recoverPool(ctx: PoolContext, pool: PoolRuntime): Promise<
             agentId: null,
             workspaceId: null,
             leasedAt: ctx.now(),
-            claimed: false,
+            // Leased before this run, not a new chat's that may not be
+            // recorded yet (`UNCLAIMED_LEASE_MS`): with nobody on record in
+            // it, the next sweep returns it as any unused lease, and a full
+            // pool gives it back once it is clean and pushed (`judgeIdle`).
+            claimed: true,
           }
         : null,
       held:
