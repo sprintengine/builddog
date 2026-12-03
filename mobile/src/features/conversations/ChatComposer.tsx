@@ -20,6 +20,7 @@ import { useSheetHandoff } from "../../components/useSheetHandoff";
 import { useTheme, useThemedStyles } from "../../theme/ThemeProvider";
 import { fontWeight, radius, space, touchSlop, typography, type Theme } from "../../theme/tokens";
 import { ComposerOptionsSheet } from "./ChatMarkViews";
+import type { PhoneThisChat } from "./ChatActionsSheet";
 import { attachedFileType, middleTruncateFileName } from "./attachedFiles";
 import { composerOptionsLabel, type AttachSource, type ComposerOption } from "./composerOptions";
 import { QueueGlyph, SendGlyph, SteerGlyph, StopGlyph } from "./toolGlyphs";
@@ -112,6 +113,8 @@ export function ChatComposer({
     busy: boolean;
     onAttach: (source: AttachSource) => void;
     onSchedule?: () => void;
+    /** An open chat's This chat group (compact, hand off, fork, rewind, all actions). */
+    thisChat?: PhoneThisChat | null;
   } | null;
   tags?: ReactNode;
   /** The CLI's mark and the model. `onPress` absent: read-only, no chevron. */
@@ -221,9 +224,15 @@ export function ChatComposer({
         ) : null}
 
         <View style={styles.controls}>
-          {rows.length && options ? (
+          {(rows.length || options?.thisChat) && options ? (
             <Pressable
-              accessibilityLabel={options.busy ? copy.phone.conversations.chatComposer.addingAPicture : composerOptionsLabel(rows)}
+              accessibilityLabel={
+                options.busy
+                  ? copy.phone.conversations.chatComposer.addingAPicture
+                  : options.thisChat
+                    ? copy.workspace.agentComposer.composerPlusMenu.options
+                    : composerOptionsLabel(rows)
+              }
               accessibilityRole="button"
               accessibilityState={{ disabled: options.disabled }}
               disabled={options.disabled}
@@ -297,6 +306,7 @@ export function ChatComposer({
           onClose={() => setOptionsOpen(false)}
           onDismiss={handoff.onDismiss}
           rows={rows}
+          thisChat={options.thisChat}
           visible={optionsOpen}
         />
       ) : null}

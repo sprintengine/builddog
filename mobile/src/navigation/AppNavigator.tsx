@@ -176,6 +176,10 @@ export function AppNavigator() {
               onOpenSubagent={({ thread, parent }) =>
                 navigation.push("Conversation", { deviceId: chat.deviceId, thread, parent })
               }
+              // A fork made here opens over the chat it came from, by its ids.
+              onOpenChat={({ workspaceId, agentId }) =>
+                navigation.push("ConversationLink", { deviceId: chat.deviceId, workspaceId, agentId })
+              }
               onOpenPlan={(requestId) => navigation.push("ConversationPlan", { ...chat, requestId })}
               onOpenChanges={(turnSeq) => navigation.push("ConversationChanges", { ...chat, turnSeq })}
               onOpenPullRequest={
@@ -297,6 +301,9 @@ export function AppNavigator() {
             }
             onOpenPlan={(requestId) => navigation.push("ConversationPlan", { ...route.params, requestId })}
             onOpenChanges={(turnSeq) => navigation.push("ConversationChanges", { ...route.params, turnSeq })}
+            onOpenChat={({ workspaceId, agentId }) =>
+              navigation.push("ConversationLink", { deviceId: route.params.deviceId, workspaceId, agentId })
+            }
           />
         )}
       </HomeStack.Screen>

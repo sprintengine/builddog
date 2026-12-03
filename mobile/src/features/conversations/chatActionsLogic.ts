@@ -1,0 +1,84 @@
+// What can be done to a chat as a whole from the phone's "+" sheet: its
+// "This chat" group (Compact, Hand off, Fork from…, Rewind to…) and the
+// "All actions for this chat…" page, as the desktop's "+" menu offers them.
+// The rule for which actions a chat has is the timeline package's
+// (`packages/conversation-timeline/src/chatActions.ts`), shared with the
+// desktop, so both offer the same for the same chat; what is the phone's own
+// is what it can carry: no side question and no terminal here. No
+// react-native import, so `node --test` can pin it.
+
+import {
+  CHAT_ACTIONS,
+  CHAT_MENU_ACTIONS,
+  chatActionMessages,
+  chatActionsOffered,
+  type ChatActionCapabilities,
+  type ChatActionId,
+  type ChatActionMessage,
+  type TranscriptEntry,
+} from "../../../../packages/conversation-timeline/src/public";
+
+export { CHAT_ACTIONS, CHAT_MENU_ACTIONS, type ChatActionId, type ChatActionMessage };
+
+/** What the desktop serves for a chat's actions, from its welcome and this pairing's grant (`chatOffers.ts`). */
+export type PhoneChatActionOffers = {
+  /** This pairing may drive the desktop's chats. */
+  operate: boolean;
+  /** `conversation.handoff`: the desktop hands a chat off to a fresh session. */
+  handoff: boolean;
+  /** `conversation.rewind`: the desktop takes a chat back to before one of its messages. */
+  rewind: boolean;
+  /** `conversation.fork`: the desktop forks a chat beside it. */
+  fork: boolean;
+};
+
+/**
+ * The actions the phone offers for a chat, in the order the sheet lists them.
+ * A chat with no reply yet has nothing to act on; a sub-agent's chat is
+ * driven by its parent.
+ */
+export function phoneChatActions(input: {
+  cli: string | null | undefined;
+  capabilities: ChatActionCapabilities | null | undefined;
+  offers: PhoneChatActionOffers;
+  hasReply: boolean;
+  subagent?: boolean;
+}): ChatActionId[] {
+  return chatActionsOffered({
+    cli: input.cli,
+    capabilities: input.capabilities,
+    operate: input.offers.operate && input.hasReply,
+    subagent: input.subagent,
+    carries: {
+      handoff: input.offers.handoff,
+      rewind: input.offers.rewind,
+      fork: input.offers.fork,
+      // Neither is the phone's: a side question is the desktop's drawer, and
+      // the phone opens no terminal.
+      sideQuestion: false,
+      terminal: false,
+    },
+  });
+}
+
+/** The actions on the "+" sheet's first page: the menu's four, as far as the chat has them. */
+export function phoneMenuActions(offered: readonly ChatActionId[]): ChatActionId[] {
+  return CHAT_MENU_ACTIONS.filter((id) => offered.includes(id));
+}
+
+/** The person's messages a fork or a rewind can cut at, newest first. */
+export function phoneActionMessages(entries: readonly TranscriptEntry[]): ChatActionMessage[] {
+  return chatActionMessages(entries, 30);
+}
+
+/** The id the phone names a fork by, as every client names one: its provider's, then a fresh suffix. */
+export function forkAgentId(providerId: string, suffix: string): string {
+  return `conversation-${providerId}-${suffix}`;
+}
+
+/** A message's text for its row: its first line, the whole of it read out. */
+export function messageRowText(text: string): string {
+  const trimmed = text.trim();
+  if (!trimmed) return "…";
+  return trimmed.split("\n", 1)[0]!;
+}

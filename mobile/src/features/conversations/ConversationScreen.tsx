@@ -1,5 +1,6 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
+  Alert,
   FlatList,
   Pressable,
   ScrollView,
@@ -180,6 +181,9 @@ import { ModelPickerSheet } from "./ModelPickerSheet";
 import type { ConversationRequestDecision } from "../../../../packages/conversation-protocol/src/public";
 import { chatProvider, MODEL_SET_ONCE_NOTE, readOnlyProvider } from "./modelPickerLogic";
 import { copy as appCopy } from "../../../../src/shared/copy";
+import * as Crypto from "expo-crypto";
+import type { PhoneThisChat } from "./ChatActionsSheet";
+import { forkAgentId, phoneActionMessages, phoneChatActions, type ChatActionMessage } from "./chatActionsLogic";
 
 /** No turn to open: one list, so what is worked out from it is not worked out again. */
 const NO_TURNS: (ChangedTurn & { turnSeq: number })[] = [];
@@ -215,7 +219,10 @@ export function ConversationScreen({
   parent,
   onOpenParent,
   onOpenSubagent,
+  onOpenChat,
 }: {
+  /** Another chat of the same desktop, by its ids there: a fork made from the "+" sheet opens in it. */
+  onOpenChat?: (target: { workspaceId: string; agentId: string }) => void;
   /** A chat this one started, opened as a chat of its own over this one. */
   onOpenSubagent?: (target: { thread: ConversationThread; parent: SubagentChatParent }) => void;
   /** The chat this one was started from, when it is a subagent: its screen links back up to it. */
@@ -1100,6 +1107,70 @@ export function ConversationScreen({
   const worktree = checkout?.worktree ?? null;
   const ring = contextRingValue(chat.context);
   const ringLabel = ring ? contextRingLabel(ring) : null;
+  // ── What can be done to the chat as a whole: the "+" sheet's This chat ──
+  // (ChatActionsSheet.tsx). The same actions the desktop's "+" offers for the
+  // chat, as far as this desktop serves them to this pairing; each runs there.
+  const actionEntries = chat.pills.entries;
+  const actionIds = phoneChatActions({
+    cli: chatCli,
+    capabilities: activeThread.capabilities,
+    offers: { operate: canAct, handoff: chat.offers.handoff, rewind: chat.offers.rewind, fork: chat.offers.fork },
+    hasReply: actionEntries.some((entry) => entry.kind === "assistant"),
+    subagent: !!parent,
+  });
+  const actionMessages = useMemo(() => phoneActionMessages(actionEntries), [actionEntries]);
+  const forkFrom = (message: ChatActionMessage) => {
+    const providerId = activeThread.providerId ?? chatCli ?? "conversation";
+    const newAgentId = forkAgentId(providerId, Crypto.randomUUID().replace(/-/gu, "").slice(0, 16));
+    void chat.chatAction({ kind: "fork", newAgentId, side: "user", turnSeq: message.seq }).then((result) => {
+      if (!mounted.current) return;
+      if (!result.ok) {
+        chat.setNotice(result.message);
+        return;
+      }
+      // The fork holds the chat up to before this message, which waits in
+      // its box to be sent again, changed or not, as the desktop's does.
+      const address = result.answer.address as { chatId?: unknown; agentId?: unknown } | undefined;
+      const workspaceId = typeof address?.chatId === "string" ? address.chatId : thread.workspaceId;
+      const agentId = typeof address?.agentId === "string" ? address.agentId : newAgentId;
+      saveComposerDraft(draftKey({ deviceId, workspaceId, agentId }), message.text);
+      const name = typeof result.answer.name === "string" ? result.answer.name : null;
+      if (onOpenChat) onOpenChat({ workspaceId, agentId });
+      else if (name) setControlNote({ text: appCopy.phone.conversations.chatActions.forked(name), alert: false });
+    });
+  };
+  const rewindTo = (message: ChatActionMessage) => {
+    const words = appCopy.phone.conversations.chatActions;
+    Alert.alert(words.rewindTitle, words.rewindBody, [
+      { text: words.cancel, style: "cancel" },
+      {
+        text: words.rewind,
+        style: "destructive",
+        onPress: () =>
+          void chat.chatAction({ kind: "rewind", turnSeq: message.seq }).then((result) => {
+            if (!mounted.current) return;
+            if (!result.ok) chat.setNotice(result.message);
+            // The message comes back to the box, as Edit from here leaves it.
+            else setText((typed) => (typed.trim() ? `${message.text}\n\n${typed}` : message.text));
+          }),
+      },
+    ]);
+  };
+  const thisChat: PhoneThisChat | null = actionIds.length
+    ? {
+        offered: actionIds,
+        messages: actionMessages,
+        running: chat.turnBusy,
+        contextPercent: ring?.percentage ?? null,
+        onCompact: compact,
+        onHandoff: () =>
+          void chat.chatAction({ kind: "handoff" }).then((result) => {
+            if (mounted.current && !result.ok) chat.setNotice(result.message);
+          }),
+        onFork: forkFrom,
+        onRewind: rewindTo,
+      }
+    : null;
   // The chat page's facts that are controls, as the desktop's panel lists
   // them: the branch, the pull request, the servers its agents linked, the
   // model, the permissions, the context and the usage. The chat screen keeps
@@ -1868,6 +1939,7 @@ export function ConversationScreen({
                   busy: uploading,
                   onAttach: (source) => void attach(source),
                   onSchedule: toggleSchedule,
+                  thisChat,
                 }}
                 tags={
                   sendAt !== null ? (
