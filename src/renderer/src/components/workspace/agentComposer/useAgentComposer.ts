@@ -18,7 +18,12 @@ import { useWorkspaceStore } from '../../../store/workspaceStore'
 import { clientSupports } from '../../../clientCapabilities'
 import { subscribeCliKeyChanges } from './cliKeyChanges'
 import { useCliModelManifest } from '../../../store/cliModelManifestStore'
-import { agentTakesModel, useAgentReportedModels, withAgentReportedModels } from './agentReportedModels'
+import {
+  agentTakesModel,
+  useAgentReportedModels,
+  withAgentReportedModels,
+  type AgentModelScope,
+} from './agentReportedModels'
 
 // The agent a composer surface picks. The engine (CLI/model) is bound to the
 // selection and read from the store's remembered defaults, so a confirm only
@@ -138,6 +143,11 @@ export function engineNames(
 type UseAgentComposerOptions = {
   // Whether the Terminal quick row is offered.
   showTerminal: boolean
+  /**
+   * The machine and folder a chat would start in, for an agent that names its
+   * own models (`useAgentReportedModels`). Absent: this window's machine.
+   */
+  modelScope?: AgentModelScope
   // Whether the Conversation quick row is offered (bound to the active standard
   // workspace's provider load).
   conversationAvailable: boolean
@@ -267,6 +277,7 @@ export function useAgentComposer({
   initialEngine,
   initialWorktreeName,
   availability,
+  modelScope,
 }: UseAgentComposerOptions) {
   const lastSelectedCli = useWorkspaceStore((s) => normalizeSelectedCli(s.appSettings.lastSelectedCli))
   const setLastSelectedCli = useWorkspaceStore((s) => s.setLastSelectedCli)
@@ -317,7 +328,7 @@ export function useAgentComposer({
   )
   // A chat on an agent that names its own models (an ACP agent) is offered
   // those, as its picker in the chat is, never its CLI's terminal catalog.
-  const agentModels = useAgentReportedModels(chatClis, selection.kind === 'conversation')
+  const agentModels = useAgentReportedModels(chatClis, selection.kind === 'conversation', modelScope)
   const chatCliOptions = React.useMemo(() => withAgentReportedModels(chatClis, agentModels), [chatClis, agentModels])
   const optionsFor = React.useCallback(
     (target: AgentComposerSelection): AgentCliCatalogOption[] =>

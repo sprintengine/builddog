@@ -50,24 +50,61 @@ export function agentTakesModel(reported: AgentReportedModels, cli: string, mode
   return (reported[cli] ?? []).some((entry) => entry.id === model)
 }
 
-const windowProviders = (): ChatProviderSource => windowChatServices().providers
+/** What a provider list and model ask go to: this window's Studio, or another machine's. */
+export type AgentModelSource = Pick<ChatProviderSource, 'list' | 'models'>
 
 /**
- * Asks, once per composer while `active`, which chat CLIs' agents name their
- * own models, and asks each of those agents for its list (a bare session of
- * its own where it has not said; the Studio keeps the answer).
+ * Where New chat would start the chat: the machine (`key` names it, and
+ * `source` asks it) and the folder there, which an agent's list can follow
+ * (OpenCode reads the project's configuration). No folder asks in a scratch
+ * one over there.
+ */
+export type AgentModelScope = { key: string; source: () => AgentModelSource; cwd?: string }
+
+const windowProviders = (): AgentModelSource => windowChatServices().providers
+
+/** This window's own machine, in `cwd` where one is chosen. */
+export function localAgentModelScope(cwd?: string | null): AgentModelScope {
+  return { key: 'local', source: windowProviders, ...(cwd ? { cwd } : {}) }
+}
+
+const LOCAL_SCOPE = localAgentModelScope()
+
+/**
+ * Asks, while `active`, which chat CLIs' agents name their own models on the
+ * scope's machine, and asks each of those agents for its list in the scope's
+ * folder (a bare session of its own where it has not said; that machine's
+ * Studio keeps the answer). Asked again when the machine or folder changes;
+ * until it answers, an agent's row offers its default alone.
  */
 export function useAgentReportedModels(
   options: readonly AgentCliCatalogOption[],
   active: boolean,
-  source: () => ChatProviderSource = windowProviders,
+  scope: AgentModelScope = LOCAL_SCOPE,
 ): AgentReportedModels {
-  const [reported, setReported] = React.useState<AgentReportedModels>({})
+  const scopeKey = `${scope.key}\u0000${scope.cwd ?? ''}`
+  const [held, setHeld] = React.useState<{ scope: string; reported: AgentReportedModels }>({
+    scope: scopeKey,
+    reported: {},
+  })
   const clis = options.map((option) => option.value).join('\u0000')
+  const scopeRef = React.useRef(scope)
+  scopeRef.current = scope
   React.useEffect(() => {
+    // Another machine or folder: what was said for the last is not this one's.
+    setHeld((current) =>
+      current.scope === scopeKey
+        ? current
+        : { scope: scopeKey, reported: Object.fromEntries(Object.keys(current.reported).map((cli) => [cli, null])) },
+    )
     if (!active || !clis) return
     let alive = true
+    const { source, cwd } = scopeRef.current
     const providers = source()
+    const tell = (update: (reported: AgentReportedModels) => AgentReportedModels) =>
+      setHeld((current) =>
+        current.scope === scopeKey ? { scope: scopeKey, reported: update(current.reported) } : current,
+      )
     void (async () => {
       const listed = await providers.list().catch(() => null)
       if (!alive || !listed?.ok) return
@@ -77,24 +114,23 @@ export function useAgentReportedModels(
         return provider && Array.isArray(provider.capabilities?.models) ? [{ cli, providerId: provider.id }] : []
       })
       if (!agentNamed.length) return
-      setReported((current) => ({
-        ...Object.fromEntries(agentNamed.map(({ cli }) => [cli, null])),
-        ...current,
-      }))
+      tell((current) => ({ ...Object.fromEntries(agentNamed.map(({ cli }) => [cli, null])), ...current }))
       await Promise.all(
         agentNamed.map(async ({ cli, providerId }) => {
-          const answer = await providers.models({ providerId, probe: true }).catch(() => null)
+          const answer = await providers.models({ providerId, probe: true, ...(cwd ? { cwd } : {}) }).catch(() => null)
           if (!alive || !answer?.ok) return
           const models = answer.models
             .filter((model) => model.id !== 'default')
             .map((model) => ({ id: model.id, ...(model.displayName ? { label: model.displayName } : {}) }))
-          setReported((current) => ({ ...current, [cli]: models }))
+          tell((current) => ({ ...current, [cli]: models }))
         }),
       )
     })()
     return () => {
       alive = false
     }
-  }, [active, clis, source])
-  return reported
+  }, [active, clis, scopeKey])
+  return held.scope === scopeKey
+    ? held.reported
+    : Object.fromEntries(Object.keys(held.reported).map((cli) => [cli, null]))
 }

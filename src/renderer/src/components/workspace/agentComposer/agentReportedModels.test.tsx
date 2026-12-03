@@ -2,14 +2,15 @@ import { JSDOM } from 'jsdom'
 import React from 'react'
 import { act } from 'react'
 import { createRoot } from 'react-dom/client'
-import { afterEach, expect, test, vi } from 'vitest'
+import { afterEach, expect, test } from 'vitest'
 
-import type { ChatProviderSource } from '../../panels/agentChat/chatServices'
 import type { AgentCliCatalogOption } from '../newWorkspace/cliRuntimeOptions'
 import {
   agentTakesModel,
   useAgentReportedModels,
   withAgentReportedModels,
+  type AgentModelScope,
+  type AgentModelSource,
   type AgentReportedModels,
 } from './agentReportedModels'
 
@@ -63,18 +64,12 @@ afterEach(() => {
   cleanup = null
 })
 
-test("the composer asks only the agents that name their own models, each once, on a session of the agent's own", async () => {
+test('the composer asks only the agents that name their own models, on the launch machine and in its folder', async () => {
   const dom = new JSDOM('<!doctype html><body></body>')
   const previous = { window: globalThis.window, document: globalThis.document }
   Object.assign(globalThis, { window: dom.window, document: dom.window.document, IS_REACT_ACT_ENVIRONMENT: true })
-  const models = vi.fn(async (input: { providerId: string; probe?: boolean }) => ({
-    ok: true as const,
-    models: [
-      { id: 'default', displayName: 'CLI default' },
-      { id: `${input.providerId}-model`, displayName: 'Agent model' },
-    ],
-  }))
-  const source = (): ChatProviderSource =>
+  const asked: Array<{ machine: string; input: Record<string, unknown> }> = []
+  const machine = (name: string): AgentModelSource =>
     ({
       list: async () => ({
         ok: true,
@@ -83,11 +78,22 @@ test("the composer asks only the agents that name their own models, each once, o
           { id: 'claude-agent', capabilities: {} },
         ],
       }),
-      models,
-    }) as unknown as ChatProviderSource
+      models: async (input: Record<string, unknown>) => {
+        asked.push({ machine: name, input })
+        return {
+          ok: true,
+          models: [
+            { id: 'default', displayName: 'CLI default' },
+            { id: `${name}:${String(input.cwd ?? 'scratch')}`, displayName: 'Agent model' },
+          ],
+        }
+      },
+    }) as unknown as AgentModelSource
+  const here = machine('here')
+  const there = machine('there')
   let seen: AgentReportedModels = {}
-  function Probe({ active }: { active: boolean }) {
-    seen = useAgentReportedModels([cursor, claude], active, source)
+  function Probe({ active, scope }: { active: boolean; scope: AgentModelScope }) {
+    seen = useAgentReportedModels([cursor, claude], active, scope)
     return null
   }
   const root = createRoot(dom.window.document.body)
@@ -95,10 +101,31 @@ test("the composer asks only the agents that name their own models, each once, o
     act(() => root.unmount())
     Object.assign(globalThis, previous)
   }
-  await act(async () => root.render(<Probe active={false} />))
-  expect(models).not.toHaveBeenCalled()
-  await act(async () => root.render(<Probe active />))
-  await act(async () => new Promise((resolve) => setTimeout(resolve, 0)))
-  expect(models.mock.calls.map(([input]) => input)).toEqual([{ providerId: 'cursor-agent', probe: true }])
-  expect(seen).toEqual({ cursor: [{ id: 'cursor-agent-model', label: 'Agent model' }] })
+  const settle = () => act(async () => new Promise((resolve) => setTimeout(resolve, 0)))
+  const local = (cwd: string): AgentModelScope => ({ key: 'local', source: () => here, cwd })
+  await act(async () => root.render(<Probe active={false} scope={local('/work/app')} />))
+  expect(asked).toEqual([])
+  await act(async () => root.render(<Probe active scope={local('/work/app')} />))
+  await settle()
+  expect(asked).toEqual([{ machine: 'here', input: { providerId: 'cursor-agent', probe: true, cwd: '/work/app' } }])
+  expect(seen).toEqual({ cursor: [{ id: 'here:/work/app', label: 'Agent model' }] })
+
+  // Another folder: asked again there, and offered that list.
+  await act(async () => root.render(<Probe active scope={local('/work/site')} />))
+  await settle()
+  expect(asked.at(-1)).toEqual({
+    machine: 'here',
+    input: { providerId: 'cursor-agent', probe: true, cwd: '/work/site' },
+  })
+  expect(seen).toEqual({ cursor: [{ id: 'here:/work/site', label: 'Agent model' }] })
+
+  // Another machine: asked over there, never here.
+  const far: AgentModelScope = { key: 'ssh://build-box', source: () => there, cwd: '/srv/app' }
+  await act(async () => root.render(<Probe active scope={far} />))
+  await settle()
+  expect(asked.at(-1)).toEqual({
+    machine: 'there',
+    input: { providerId: 'cursor-agent', probe: true, cwd: '/srv/app' },
+  })
+  expect(seen).toEqual({ cursor: [{ id: 'there:/srv/app', label: 'Agent model' }] })
 })
