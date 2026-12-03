@@ -100,6 +100,18 @@ are built, not edited. Change the `component.md` or the token source and rebuild
 with `node design-system/scripts/build-catalog.mjs`. A hand-edit survives review
 looking correct and is silently reverted by the next build.
 
+## Words live in one file
+
+Every word a person reads goes in `src/shared/copy/en.ts`: labels, tooltips,
+notices, toasts, errors a window or the phone shows, and refusals the server
+sends to a window. Code reads them from `copy`; it does not write them inline.
+`npm run lint` runs `scripts/report-copy.mjs --check`, which fails when a file
+holds more inline words than `scripts/report-copy-baseline.json` allows. The
+baseline only goes down: after moving a file's words into the catalog, run
+`npm run report:copy -- --write-baseline`. Never raise it to let a new string
+in. The agents' MCP tools (`src/main/automation`) are exempt: an agent reads
+them, not a person. So are log lines and the published packages.
+
 ## No status dots
 
 The app draws no status dots (owner ruling 2026-09-28). A small disc has no
