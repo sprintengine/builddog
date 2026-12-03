@@ -1,3 +1,4 @@
+import { copy } from '../../../../shared/copy'
 import type { StudioExtensionCallAnswer } from '../../../../../packages/studio-protocol/src/public'
 import type { ChoiceDialogOptions, DialogChoice } from '../ui/ConfirmDialog'
 
@@ -62,11 +63,11 @@ export function createExtensionOpener(options: ExtensionOpenerOptions): Extensio
       const dialog = options.dialog()
       if (!dialog || signal.aborted) return false
       const choice = await dialog.choose({
-        title: `${options.extensionName} wants to open ${target.host}`,
+        title: copy.extensions.extensionOpener.wantsToOpen(options.extensionName, target.host),
         body: url.length > 300 ? `${url.slice(0, 300)}…` : url,
-        confirmLabel: 'Open',
-        alternateLabel: `Always allow ${target.host}`,
-        cancelLabel: 'Cancel',
+        confirmLabel: copy.extensions.extensionOpener.open,
+        alternateLabel: copy.extensions.extensionOpener.alwaysAllow(target.host),
+        cancelLabel: copy.extensions.extensionOpener.cancel,
         signal,
       })
       if (choice === 'cancel') return false

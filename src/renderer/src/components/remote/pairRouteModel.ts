@@ -1,4 +1,5 @@
 import type { TailnetMachine } from '../../../../shared/tailnet-machines'
+import { copy } from '../../../../shared/copy'
 import { platformLabel } from './machineRowModel'
 
 // How a machine on the Machines list can be paired, and — when it cannot yet —
@@ -29,7 +30,7 @@ export function pairRoute(machine: TailnetMachine): PairRoute {
   // "Asleep", not "offline" — a machine that is switched off is not in an
   // error state, and the row is already dimmed to say so.
   if (!machine.online) return { route: 'unavailable', reason: 'Asleep' }
-  if (!machine.studio) return { route: 'unavailable', reason: "BuildDog isn't answering — turn on Remote there" }
+  if (!machine.studio) return { route: 'unavailable', reason: copy.remote.pairRouteModel.studioNotReachable }
   return { route: 'ask' }
 }
 

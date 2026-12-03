@@ -320,7 +320,7 @@ test('a side question called off is called off where it went, and is not answere
   let settle: (value: { ok: false; cancelled: true; message: string }) => void = () => undefined
   const asked = vi.spyOn(runtime, 'askSideQuestion').mockReturnValue(new Promise((resolve) => (settle = resolve)))
   const cancel = vi.spyOn(runtime, 'cancelSideQuestion').mockImplementation(async () => {
-    settle({ ok: false, cancelled: true, message: 'The side question was called off.' })
+    settle({ ok: false, cancelled: true, message: 'Side question canceled.' })
     return { ok: true }
   })
   try {

@@ -248,7 +248,7 @@ export function MachineRowGlyph({
 
 /**
  * A row whose machine's list is a last-known one says so, in words on its
- * title line: "Not answering · 2d", "Signed out · pair again". No dot (owner
+ * title line: "Offline · 2d", "Signed out · pair again". No dot (owner
  * ruling 2026-09-28): the words are the state, in the subtle ink a quiet
  * row's time is drawn in, and the sentence on hover says what the list is.
  * Where the remedy is a pairing, "pair again" opens Settings → Remote, where

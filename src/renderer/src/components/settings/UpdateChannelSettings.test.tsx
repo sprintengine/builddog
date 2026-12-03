@@ -98,7 +98,7 @@ test('shows the channel main resolved, with the warning nightly carries', async 
   assert.equal(radio('Nightly').getAttribute('aria-checked'), 'true')
   assert.equal(radio('Stable').getAttribute('aria-checked'), 'false')
   const help = container.querySelector(`#${group.getAttribute('aria-describedby')}`)!
-  assert.match(help.textContent ?? '', /^Switching back to Stable can install an older build/)
+  assert.match(help.textContent ?? '', /^Switching back to Stable may install an older build/)
 })
 
 test('picking a channel saves it through main and hands back the state its check produced', async () => {

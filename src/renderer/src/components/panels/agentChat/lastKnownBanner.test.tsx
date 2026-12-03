@@ -83,7 +83,7 @@ test('a machine being connected to says so, and offers nothing to press', async 
 test('a machine that turned this computer away says so', async () => {
   state = 'signed-out'
   try {
-    expect((await draw(Date.now())).textContent).toContain('build-box turned this computer away.')
+    expect((await draw(Date.now())).textContent).toContain('build-box rejected this device.')
   } finally {
     state = 'offline'
   }

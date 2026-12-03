@@ -26,7 +26,8 @@ export function deriveContributions(
   for (const door of contributes.doors) {
     adds.push({ kind: 'door', label: copy.settings.extensionContributions.door2(door.title) })
   }
-  for (const panel of contributes.panels) adds.push({ kind: 'panel', label: `${panel.title} panel` })
+  for (const panel of contributes.panels)
+    adds.push({ kind: 'panel', label: copy.settings.extensionContributions.panel(panel.title) })
   for (const section of contributes.settingsSections) {
     adds.push({ kind: 'settings', label: copy.settings.extensionContributions.settings(section.title) })
   }

@@ -35,7 +35,7 @@ test('ModuleAbsenceSurfaces', async () => {
     assert.match(html, /Reviews/)
     assert.match(html, /The Reviews extension isn’t installed\./)
     assert.match(html, /Find it in Plugins/, 'the single CTA is present')
-    assert.match(html, /aria-label="Door extension not installed"/)
+    assert.match(html, /aria-label="Extension not installed"/)
 
     const disabled = renderToStaticMarkup(
       <DoorModuleNotInstalledSurface label="Reviews" installed onOpenExtensions={() => {}} />,

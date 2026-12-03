@@ -182,7 +182,7 @@ function ProjectIconDialogBody({
           <div className="flex min-w-0 flex-1 flex-col gap-3">
             {mode === 'detected' && !detectedSrc ? (
               <p className="text-meta text-[color:var(--text-muted)]">
-                No logo was found in the project’s folder, so the folder icon is shown.
+                {copy.workspace.sidebar.projectIconDialog.noLogoFound}
               </p>
             ) : null}
 

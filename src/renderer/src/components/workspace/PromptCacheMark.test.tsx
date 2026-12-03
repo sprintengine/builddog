@@ -51,10 +51,10 @@ test('Auto compact on: blue, saying it compacts by itself and when the cache goe
   expect(drawn?.dataset.tone).toBe('auto')
   expect(drawn?.className).toContain('--tone-info')
   expect(drawn?.getAttribute('aria-label')).toBe(
-    'Compacts by itself before the cache goes cold. Cache expires in 8m. Auto compact is on for this chat.',
+    'Auto-compacts before prompt cache expires. Cache expires in 8m. Auto compact is on for this chat.',
   )
   expect(drawn?.getAttribute('title')).toBe(
-    'Compacts by itself before the cache goes cold\nCache expires in 8m. Auto compact is on for this chat.',
+    'Auto-compacts before prompt cache expires\nCache expires in 8m. Auto compact is on for this chat.',
   )
 })
 
