@@ -3,7 +3,6 @@ import { useCallback, useEffect, useState } from 'react'
 import { errorMessage } from '../../../../shared/errors'
 import type { ModuleManifestIssue, ThirdPartyModuleView } from '../../../../shared/modules/manifest'
 import { onThirdPartyRendererModulesLoaded, refreshThirdPartyRendererModules } from '../../modules'
-import { showToast } from '../../store/toastStore'
 import { studioModuleSwitchStore, useWorkspaceStore } from '../../store/workspaceStore'
 import { useConfirmDialog } from '../ui/ConfirmDialog'
 import type { ActionResult } from '../ui'
@@ -288,16 +287,11 @@ export function useThirdPartyExtensions(onSetEnabled: (moduleId: string, enabled
           forgetModules(result.removedModuleIds)
           // Its takeover switch, kept in this window's storage, goes with it.
           for (const key of result.removedModuleIds) forgetExtensionReplacementSwitch(key)
-          // Only an extension with a worker had one to stop.
-          if (module.launch.hasMainEntry && module.launch.mainLoaded) {
-            showToast({
-              tone: 'neutral',
-              title: copy.settings.useThirdPartyExtensions.uninstalled(name),
-              description: copy.settings.useThirdPartyExtensions.itsWorkerStopped,
-            })
-          }
         } else {
-          setMessage({ tone: 'error', text: result.message || `Couldn’t uninstall ${name}.` })
+          setMessage({
+            tone: 'error',
+            text: result.message || copy.settings.useThirdPartyExtensions.couldNotUninstall(name),
+          })
         }
         await load()
       } catch (error) {
