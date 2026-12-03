@@ -317,6 +317,19 @@ adapter and declare profile-specific capabilities. The user's installed CLI
 and native credentials remain authoritative; BuildDog does not bundle these ACP
 executables or copy credentials to a remote client.
 
+An ACP chat's model picker lists the models its agent reports over the
+protocol: the session's `model` config option, or the older `models` state,
+which is switched with `session/set_model`. The CLI's terminal catalog is never
+offered there, since its ids are not ones the agent takes over ACP (Cursor's
+`--list-models` ids are refused; its ACP ids carry parameters, such as
+`composer-2.5[fast=true]`). Until a session has reported, the picker offers the
+list the agent last gave this machine, and opening it with none starts the
+chat's session. A chosen model is applied when the session opens and again
+after a reload, since Cursor reopens a session on its global default. The
+commands an agent advertises (`available_commands_update`) are in the chat's
+`/` menu and are sent as the message's text. Studio's `/model` opens the picker,
+unless the agent advertises a `/model` of its own, which is then sent to it.
+
 Each mode reaches each chat runtime its own way. No flag sends none of these.
 
 | Runtime     | Bypass                                    | Auto                                                                                                                     | Manual                                                              | Mid-conversation change                                                                                            |
@@ -473,7 +486,8 @@ this machine's own windows do; nothing in it is specific to a phone.
 - **Switching a chat's model.** A desktop that advertises the
   `conversation-models` capability (owner ruling 2026-09-27) lists each chat's
   CLI and the models this machine's own picker offers for it — the CLI's
-  reported catalog and the ids added in Settings — and takes a `setModel` command naming one of them, or the CLI's
+  reported catalog and the ids added in Settings, or, for an ACP chat, the
+  models its agent itself reported — and takes a `setModel` command naming one of them, or the CLI's
   own default. The switch stays within the chat's CLI: an id outside the
   catalog is refused with `unsupported_model` before the runtime sees it, and
   a provider that binds a session to its model refuses it as well. The switch
