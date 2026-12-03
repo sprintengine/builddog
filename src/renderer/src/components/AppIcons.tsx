@@ -84,8 +84,8 @@ export function WorkspaceTypeIcon({
   return <Icon className={className} />
 }
 
-// A git branch, for the sidebar row's meta line (remote-sessions-ux /
-// two-line-session-rows). 16-grid: it renders at glyph scale inside a row.
+// A git branch, for the sidebar row's meta line.
+// 16-grid: it renders at glyph scale inside a row.
 // Mirrored framework-neutral as design-system/glyphs/git-branch.svg.
 export function GitBranchGlyph({ className }: IconProps) {
   return (
@@ -103,8 +103,8 @@ export function GitBranchGlyph({ className }: IconProps) {
   )
 }
 
-// The Beam — the ONE mark for "another machine" in general (remote-sessions-ux
-// decision 7; redrawn as the Beam, owner ruling 2026-10-04): a screen on its
+// The Beam — the ONE mark for "another machine" in general (redrawn as the
+// Beam, owner ruling 2026-10-04): a screen on its
 // stand with two arcs of signal off its corner, a machine reached over the air.
 // It marks anything that lives on another machine when the surface does not
 // say WHICH machine — the paired-devices list, the "Other machines" group of
@@ -329,7 +329,7 @@ export function MachineBoardGlyph({ className }: IconProps) {
   )
 }
 
-// The permission-preset vocabulary (remote-sessions-ux / selector-menus-premium),
+// The permission-preset vocabulary,
 // a set that reads at a glance and is drawn ONCE: a quiet dial for the CLI's
 // own default, a closed lock for Manual, a spark for Auto, an open lock for
 // Bypass. The chat composer's permission pill and the shared preset menu both

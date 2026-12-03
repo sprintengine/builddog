@@ -1,6 +1,6 @@
 // What the diff window's toolbar and header strip SAY, decided away from React
-// and Monaco so it can be read and tested on its own (git-commit-window T4,
-// mockup 2522 panel 4). `diffNavigation.ts` is the same idea for the cursor.
+// and Monaco so it can be read and tested on its own.
+// `diffNavigation.ts` is the same idea for the cursor.
 //
 // Four things live here:
 //
@@ -91,7 +91,7 @@ export function diffEditorOptions(
     automaticLayout: true,
     contextmenu: false,
     renderOverviewRuler: true,
-    // The lane the per-hunk include boxes hang in (T7). Always on rather than
+    // The lane the per-hunk include boxes hang in. Always on rather than
     // conditional: the gutter holds the include boxes, and a margin that
     // appeared and vanished with the file would shift the code sideways every
     // time the stepper crossed a binary file. It is a fixed option because it
@@ -99,7 +99,7 @@ export function diffEditorOptions(
     glyphMargin: true,
     // Monaco's own diff gutter — its revert arrows and their menu — is off:
     // this diff is read-only, and the ONE control between the two panes is the
-    // include box (T7). Two gutters offering two different verbs on the same
+    // include box. Two gutters offering two different verbs on the same
     // hunk is the confusion the mockup's single box was drawn to avoid.
     renderGutterMenu: false,
     renderMarginRevertIcon: false,

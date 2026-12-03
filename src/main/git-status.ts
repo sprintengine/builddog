@@ -89,8 +89,8 @@ export async function getGitOperationInProgress(repoRoot: string): Promise<GitRe
 }
 
 /**
- * The sidebar row's one-line git story (remote-sessions-ux /
- * two-line-session-rows): branch plus working-tree ±lines against HEAD.
+ * The sidebar row's one-line git story:
+ * branch plus working-tree ±lines against HEAD.
  *
  * Deliberately tiny — two git subprocesses, no file list — because the
  * sidebar polls it once per visible workspace on a slow cadence, where the

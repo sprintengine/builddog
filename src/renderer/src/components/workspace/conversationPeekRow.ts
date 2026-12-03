@@ -209,7 +209,7 @@ export function rowConversationPeekIdentities(input: {
           agentId: session.agentId ?? record?.id ?? null,
           cli: record?.cli ?? session.cli ?? null,
           model: record?.cliModel ?? null,
-          // What this conversation produced (epic pull-request-marks): main's
+          // What this conversation produced: main's
           // own union of the branch's pull requests and the ones this session
           // opened itself in any repository. Absent on an older snapshot, and
           // an absent answer draws exactly what an empty one draws.

@@ -20,9 +20,11 @@ import type { ConversationEvent } from '../../../shared/conversation-runtime'
 //
 // Nothing here is read across a change of what is stored, and nothing torn is
 // read: an entry of another version, of other ids, too large or not JSON is
-// deleted and read as none, never thrown. Forgetting a machine (it leaves the
-// environment list) drops its chats' snapshots with its list, and a chat its
-// machine no longer lists loses its own when the live list arrives. They stay
+// deleted and read as none, never thrown. Removing a machine (forgetting it,
+// unpairing it) drops its chats' snapshots with its list, and a chat its
+// machine no longer lists loses its own when the live list arrives. A machine
+// only missing from the environment list for a while (a slow start, a
+// distribution turned off) keeps them. They stay
 // on this computer: nothing sends them anywhere.
 
 /** Bump when what is stored changes shape: snapshots of any other version are dropped. */
@@ -58,12 +60,22 @@ export type ChatSnapshot = {
 export type EnvironmentChatSnapshots = {
   /** The chat's snapshot, or null for none (or one that could not be read, which is dropped). */
   load(address: { environmentId: string; chatId: string }, agentId: string): Promise<ChatSnapshot | null>
-  /** Keep the chat as it is now, bounded; one too large to keep drops its older copy. */
-  save(snapshot: Omit<ChatSnapshot, 'savedAt'>): Promise<void>
-  /** Drop the snapshots of every environment not named; a save for one is refused from now on. */
-  keepOnly(environmentIds: ReadonlySet<string>): Promise<void>
+  /**
+   * Keep the chat as it is now, bounded; one too large to keep drops its older
+   * copy. `since` is when the conversation it comes from was first read: one
+   * read before its machine was removed is refused, even once it is back.
+   */
+  save(snapshot: Omit<ChatSnapshot, 'savedAt'> & { since?: number }): Promise<void>
+  /** Drop a removed environment's snapshots; a save for it is refused until a list asked after this answers. */
+  forget(environmentId: string): Promise<void>
   /** Drop the snapshots of an environment's chats it no longer lists. */
   keepChats(environmentId: string, chatIds: ReadonlySet<string>): Promise<void>
+  /**
+   * A list of the environment's chats asked at `askedAt` answered: a removal
+   * before that is over, and saves read since are kept again. Any answered
+   * list says so, whether or not the machine could say what it holds whole.
+   */
+  admit(environmentId: string, askedAt: number): Promise<void>
 }
 
 /**
@@ -227,14 +239,28 @@ const SAVED_INDEX = 'saved'
  * and must not come back. A machine forgotten (`forgotten:<environmentId>`)
  * and a chat its machine stopped listing (`removed:<environmentId>:<chatId>`)
  * refuse every save until they are listed again, whichever window saves:
- * each window holds its own list, and a pane closing late in another must
- * not bring back what this one dropped. Each is written in the transaction
+ * a pane closing late in another window must not bring back what this one
+ * dropped. A machine forgotten is listed again only by a list of its chats
+ * asked for after it was forgotten. Each is written in the transaction
  * that drops the snapshots, and each save reads them in its own.
  */
 const MARK_STORE = 'marks'
 /** The count of saves since the caps were last walked. */
 const BATCH_KEY = 'batch'
 const forgottenKey = (environmentId: string) => `forgotten:${environmentId}`
+/** A machine's removal: when, and when a list asked after it said the machine was back. */
+type Removal = { at: number; backAt?: number }
+/**
+ * Whether a save may land over a removal: none, or the machine is back and
+ * the save's conversation was first read after the removal.
+ */
+function outlivesRemoval(mark: unknown, since: number | undefined): boolean {
+  if (mark === undefined || mark === null) return true
+  const removal = mark as Partial<Removal>
+  return (
+    typeof removal.at === 'number' && typeof removal.backAt === 'number' && since !== undefined && since > removal.at
+  )
+}
 const removedKey = (environmentId: string, chatId: string) => `removed:${environmentId}:${chatId}`
 /** The chats a machine's newest list named (`{ at, ids }`): one it names no more is marked removed, kept or not. */
 const listedKey = (environmentId: string) => `listed:${environmentId}`
@@ -295,9 +321,6 @@ export function indexedDbEnvironmentChatSnapshots(
 ): EnvironmentChatSnapshots {
   const database = openChatSnapshotsDatabase(factory, options.name ?? CHAT_SNAPSHOTS_DB)
   const now = options.now ?? Date.now
-  // The environments last kept: a save for any other (a pane closing after
-  // its machine was forgotten) would bring back what was just dropped.
-  let kept: ReadonlySet<string> | null = null
   const run = <T>(
     mode: IDBTransactionMode,
     work: (store: IDBObjectStore, marks: IDBObjectStore) => IDBRequest<T> | void,
@@ -369,9 +392,9 @@ export function indexedDbEnvironmentChatSnapshots(
         return null
       }
     },
-    save: async ({ environmentId, chatId, agentId, title, events }) => {
+    save: async ({ environmentId, chatId, agentId, title, events, since }) => {
       const address = { environmentId, chatId }
-      if (!isChatAddress(address) || (kept && !kept.has(environmentId))) return
+      if (!isChatAddress(address)) return
       const savedAt = now()
       const key = snapshotKey(address, agentId)
       const encoded = encodeChatSnapshot({
@@ -385,9 +408,9 @@ export function indexedDbEnvironmentChatSnapshots(
       await run('readwrite', (store, marks) => {
         // A machine forgotten, or a chat its machine stopped listing, is not
         // brought back by a save, from this window or another.
-        const forgotten = marks.count(forgottenKey(environmentId))
+        const forgotten = marks.get(forgottenKey(environmentId))
         forgotten.onsuccess = () => {
-          if (forgotten.result > 0) return
+          if (!outlivesRemoval(forgotten.result, since)) return
           const removed = marks.count(removedKey(environmentId, chatId))
           removed.onsuccess = () => {
             if (removed.result === 0) write(store, marks)
@@ -441,21 +464,28 @@ export function indexedDbEnvironmentChatSnapshots(
         }
       }
     },
-    keepOnly: async (environmentIds) => {
-      // Those this window knew and no longer does are marked even with no snapshot kept.
-      const gone = [...(kept ?? [])].filter((id) => !environmentIds.has(id)).map(forgottenKey)
-      kept = new Set(environmentIds)
+    forget: async (environmentId) => {
       await dropKeys(
-        (parts) => (environmentIds.has(parts.environmentId) ? null : forgottenKey(parts.environmentId)),
+        (parts) => (parts.environmentId === environmentId ? forgottenKey(environmentId) : null),
         (mark) => {
-          const [kind, environmentId = ''] = mark.split(':')
-          // Listed again: no longer forgotten. Forgotten: its chats' own marks
-          // and what its list named are not needed.
-          if (kind === 'forgotten') return environmentIds.has(environmentId)
-          return (kind === 'removed' || kind === 'listed') && !environmentIds.has(environmentId)
+          // Its chats' own marks and what its list named are not needed.
+          const [kind, markedEnvironment] = mark.split(':')
+          return (kind === 'removed' || kind === 'listed') && markedEnvironment === environmentId
         },
-        gone,
+        // Marked even with no snapshot kept: a first save on its way does not bring it in.
+        [forgottenKey(environmentId)],
       ).catch(() => undefined)
+    },
+    admit: async (environmentId, askedAt) => {
+      // The mark stays, with when: a save read before the removal is still refused.
+      await run('readwrite', (_store, marks) => {
+        const removal = marks.get(forgottenKey(environmentId))
+        removal.onsuccess = () => {
+          const mark = removal.result as Removal | undefined
+          if (mark && typeof mark.at === 'number' && mark.at < askedAt && mark.backAt === undefined)
+            marks.put({ ...mark, backAt: askedAt }, forgottenKey(environmentId))
+        }
+      }).catch(() => undefined)
     },
     keepChats: async (environmentId, chatIds) => {
       await dropKeys(

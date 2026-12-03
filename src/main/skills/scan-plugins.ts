@@ -1,5 +1,5 @@
 // The plugin scan rule: a repository tree becomes a list of plugins and the
-// MCP servers they declare (backlog/2026-09-05-plugin-sources.md).
+// MCP servers they declare.
 //
 // A plugin is Claude Code's bundle shape — `.claude-plugin/plugin.json` over
 // `skills/`, `commands/`, `agents/`, `hooks/hooks.json` and `.mcp.json`. A

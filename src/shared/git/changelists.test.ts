@@ -1,5 +1,5 @@
 /**
- * The changelist model (epic `git-commit-window`, T6). Every assertion here is
+ * The changelist model. Every assertion here is
  * one of the four rules the module's header states, and each is written as the
  * RACE that would break it rather than as a happy path — two lists both active,
  * a path in two lists after a move, the default deleted, a stale count.

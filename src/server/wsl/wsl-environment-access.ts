@@ -3,7 +3,7 @@ import { createLoopbackRoute, type LoopbackRoute } from '../../main/environments
 import type { WslEnvironmentManager, WslServerConnection } from './wsl-environment-manager'
 
 // How this desktop's windows reach a WSL distribution's
-// own Studio (design-wsl-ssh-direct PR 3), the twin of what main does for an
+// own Studio, the twin of what main does for an
 // SSH machine (`SshEnvironments`): a ticket minted by the distribution's own
 // window listener, asked for over the desktop's owner connection, and a
 // 127.0.0.1 route on this PC whose every socket is spliced onto a fresh `ws`

@@ -10,9 +10,8 @@ import { terminalsDouble } from '../../studio/terminals.double'
 vi.mock('../../studio/terminals', () => import('../../studio/terminals.double'))
 
 test('PullRequestMark', async () => {
-  // The pull request mark, in the one module both surfaces draw it from (epic
-  // `pull-request-marks`, items `sidebar-line-pull-request-mark` and
-  // `peek-head-pull-request`).
+  // The pull request mark, in the one module both surfaces draw it from: the
+  // sidebar's line and the conversation peek's head.
   //
   // Two halves here. The WORDS are pure functions and are asserted directly,
   // because a tooltip is portalled on hover and never appears in the markup the

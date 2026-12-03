@@ -312,7 +312,7 @@ export type NewAgentPanelProps = {
    */
   showCloseButton?: boolean
   /**
-   * Door-only (remote-sessions-ux / new-chat-on-a-remote-machine): start a
+   * Door-only: start a
    * chat agent on a paired machine instead of this one. Present = the panel
    * offers the machine dropdown (This device first, paired machines after —
    * one dropdown, no separate Local/Remote switch; owner ruling 2026-09-03) and
@@ -398,7 +398,7 @@ export type NewAgentPanelMode = 'chat' | 'scheduled' | 'extension'
  * followed from here; terminals do not cross the tailnet.
  */
 /**
- * A chat New chat starts on another environment (design-environments PR 2):
+ * A chat New chat starts on another environment:
  * by its route, whatever kind of machine it is, through that environment's
  * own `conversation.create`.
  */
@@ -576,8 +576,8 @@ export default function NewAgentPanel({
   const scheduledAgentsEnabled = useWorkspaceStore((s) =>
     selectModuleEnabled(s.appSettings.modules, 'scheduled-agents'),
   )
-  // Every machine this desktop knows, one list whatever kind each is
-  // (design-environments PR 2). Those on THIS computer (this one, and the WSL
+  // Every machine this desktop knows, one list whatever kind each is.
+  // Those on THIS computer (this one, and the WSL
   // distributions turned on in Settings ▸ Machines) are offered only where a
   // launch creates its workspace — the door — because a workspace's machine
   // is fixed once it exists. One entry on macOS and Linux, which draws exactly
@@ -661,7 +661,7 @@ export default function NewAgentPanel({
         : null,
     // The engine a parked draft was made on, when whoever made it stored none —
     // a card's `Go` picker, which must not move this door's remembered engine
-    // on its way past (item 2473). The panel opens standing on that row and
+    // on its way past. The panel opens standing on that row and
     // launches it; the first row picked here retires it.
     initialEngine: editing
       ? { cli: editing.cli, model: editing.cliModel, reasoning: null }
@@ -707,8 +707,7 @@ export default function NewAgentPanel({
   // below for why that inversion is the bug this replaces.
   const canChooseProject =
     Boolean(onBrowseProject) || Boolean(onSelectProject && projectOptions && projectOptions.length > 0)
-  // The machine dimension (remote-sessions-ux / new-chat-on-a-remote-machine,
-  // design-environments PR 2). One dropdown: This device is the default entry,
+  // The machine dimension. One dropdown: This device is the default entry,
   // every other environment follows, whatever its route. Another machine as
   // the target swaps the project choice for that machine's own projects
   // (asked of its Studio), or a folder typed for it, and routes the launch to

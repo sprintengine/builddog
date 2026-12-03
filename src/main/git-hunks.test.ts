@@ -9,7 +9,7 @@ import type { GitFileHunks, GitHunkRef } from '../shared/git/hunks'
 import { test } from 'vitest'
 
 test('git-hunks', async () => {
-  // Per-hunk staging against a real repository (git-commit-window T7). Everything
+  // Per-hunk staging against a real repository. Everything
   // asserted here is a claim about the INDEX after the call — `git diff --cached`
   // and `git show :path` — because "no throw" is not evidence that the right
   // lines went in.

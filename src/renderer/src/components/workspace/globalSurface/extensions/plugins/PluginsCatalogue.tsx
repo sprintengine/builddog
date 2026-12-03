@@ -549,8 +549,7 @@ export function PluginsCatalogue({
    * Through the same mapping the plugin install uses, and carrying the same
    * provenance: the source, the server's id in its scan, and the commit that
    * scan was taken at. Without it a Sync could not tell this entry from one
-   * typed by hand, which is the whole of
-   * backlog/2026-09-06-mcp-installs-carry-source-provenance.md.
+   * typed by hand: an MCP install carries where it came from.
    */
   const addScannedServer = useCallback(
     (source: SkillSource, scanned: ScanResult, server: ScannedMcpServer) => {
@@ -870,8 +869,7 @@ export function PluginsCatalogue({
       // A server whose command runs out of the plugin's own directory cannot be
       // added on its own: nothing would have copied that directory, so the
       // entry would land and never start. The row sends the person to the
-      // plugin, which is the thing that actually installs it
-      // (backlog/2026-09-06-a-plugins-own-files-must-land-before-its-server-can-start.md).
+      // plugin, which is the thing that actually installs it.
       const needsPlugin = referencesPluginRoot(server)
       return (
         <ConnectorRow

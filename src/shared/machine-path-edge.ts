@@ -1,8 +1,7 @@
 import type { MachineSpelling } from './machine-spelling'
 
 // Paths at the edge between this computer and another machine's Studio, an
-// SSH machine's or a WSL distribution's (phase 8, design-wsl-ssh-direct PR 1d,
-// PR 3c), each spelled as `machine-spelling.ts` says. This computer's records
+// SSH machine's or a WSL distribution's (phase 8), each spelled as `machine-spelling.ts` says. This computer's records
 // name a folder there as this computer spells it (`ssh://<id>/home/dev/repo`,
 // `\\wsl.localhost\Ubuntu\home\dev\repo`); the machine's Studio speaks
 // the plain path, `/home/dev/repo`. The client of that machine respells at its
@@ -107,7 +106,7 @@ export function machinePathsOut<T>(spelling: MachineSpelling, value: T, extra: R
   return out as T
 }
 
-// The Files and Git panes (design-wsl-ssh-direct PR 2) ask the machine's own
+// The Files and Git panes ask the machine's own
 // Studio `files.*` and `git.*` about the folders they show. Their answers name
 // files by path in more members than a chat's do, and what they send carries a
 // person's text (a file being saved, a commit message, a search): that text

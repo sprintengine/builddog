@@ -11,7 +11,7 @@ import type { MessagePortLike } from '../ipc/port-duplex'
 import { lineTransport, readTicket } from '../wsl/studio-door'
 
 // Another environment's Studio for the desktop's server when it runs as a
-// process of its own (design-wsl-ssh-direct PR 1d). Main holds each SSH
+// process of its own. Main holds each SSH
 // machine's session (its prompts are main's dialogs); asked, it opens a stream
 // on the machine's `studio` door and hands this process a message port spliced
 // onto it. On it this process is the machine's owner client, as main is on

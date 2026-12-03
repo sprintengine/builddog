@@ -162,6 +162,11 @@ export function createPairedChatTransport(input: {
   let said: { welcome: object | null; capabilities: ConversationTransportCapabilities } | null = null
   let where: ChatEnvironment | null = null
   const welcome = (): StudioWelcomeFrame | null => source.welcome()
+  // When the conversation this pane follows was first read over the current
+  // connection: a snapshot saved from one read before its machine was removed
+  // is refused (`environmentChatSnapshots.ts`).
+  let readOver = welcome()
+  let readSince = Date.now()
 
   // The chat as this window last saw it, by its address there: drawn only
   // while the machine is not live (a live machine's stream is the chat), and
@@ -181,8 +186,19 @@ export function createPairedChatTransport(input: {
           const environmentId = source.environmentId()
           if (!environmentId) return
           const title = input.title?.()
+          if (welcome() !== readOver) {
+            readOver = welcome()
+            readSince = Date.now()
+          }
           void snapshots
-            .save({ environmentId, chatId: ref.workspaceId, agentId: ref.agentId, events, ...(title ? { title } : {}) })
+            .save({
+              environmentId,
+              chatId: ref.workspaceId,
+              agentId: ref.agentId,
+              events,
+              since: readSince,
+              ...(title ? { title } : {}),
+            })
             .catch(() => undefined)
         },
       }

@@ -921,7 +921,7 @@ test('workspacesSlice', async () => {
     'forgetting a project also drops worktree paths under it from recents',
   )
 
-  // Creation activates too, so it must clear the door as well (item 1833: the
+  // Creation activates too, so it must clear the door as well (the
   // New-chat-behind-the-door lock-in) — including the reuse early-returns.
   useWorkspaceStore.getState().openGlobalSurface('roadmap')
   const doorChatId = useWorkspaceStore.getState().addWorkspace(standardTemplate, {

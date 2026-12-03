@@ -1,4 +1,8 @@
-import { formatChatAddress, isChatAddress } from '../../../../../../packages/studio-protocol/src/environment'
+import {
+  formatChatAddress,
+  isChatAddress,
+  parseChatAddress,
+} from '../../../../../../packages/studio-protocol/src/environment'
 
 // What this window remembers of a chat (its agents' drafts, pending sends and
 // how each conversation was left) is filed under the chat's address and the
@@ -19,6 +23,17 @@ export type WindowEnvironmentIds = { local: string | null; ofRoute(route: string
 export function chatAddressIn(environmentId: string | null, chatId: string): string | null {
   const address = { environmentId, chatId }
   return isChatAddress(address) ? formatChatAddress(address) : null
+}
+
+/** The environment of the chat a memory key (`chatMemoryKey`) files; null for a key that names no address. */
+export function chatMemoryEnvironmentOf(key: string): string | null {
+  let parsed: unknown
+  try {
+    parsed = JSON.parse(key)
+  } catch {
+    return null
+  }
+  return Array.isArray(parsed) ? (parseChatAddress(parsed[0])?.environmentId ?? null) : null
 }
 
 /** A chat's address on a route (null: the window's own Studio), or null while its environment's id is not known. */

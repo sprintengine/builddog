@@ -11,7 +11,7 @@ import { showToast, useToastStore } from '../../store/toastStore'
 import { test } from 'vitest'
 
 test('ToastRegion', async () => {
-  // The toast host (MC: remote-sessions-ux / toast-host-region): one region,
+  // The toast host: one region,
   // bottom-trailing, newest at the bottom, producers routed through one store.
   // Mounted for real (zustand v5 serves a store's INITIAL state to SSR, so a
   // static render can never see a shown toast); the primitive's own tone table

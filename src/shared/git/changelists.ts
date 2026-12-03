@@ -12,8 +12,8 @@ import type {
   HunkRange,
   Changelist,
 } from '../../../packages/studio-protocol/src/public'
-// Changelists — the app's own grouping of a repository's changed files (epic
-// `git-commit-window`, T6; mockup 2522 panel 2), and since agent changelists,
+// Changelists — the app's own grouping of a repository's changed files,
+// and since agent changelists,
 // of a file's individual HUNKS.
 //
 // A CHANGELIST IS OURS, NOT GIT'S. Git has an index and nothing else. A named

@@ -18,12 +18,12 @@ export type ExtensionsSurfaceHostPorts = {
   /** Spawn a fresh agent with this skill ensure-installed and prefilled. Closes the door. */
   onUseSkillInNewAgent: (skill: WorkspaceSkill) => void
   /**
-   * `Go` on a card on the Extensions home (item 2469): run the card's ordered
+   * `Go` on a card on the Extensions home: run the card's ordered
    * actions in the workspace the person is in, then land them where the card
    * said — a chat with the prompt SENT, or a door.
    *
-   * `launch` is the model row the person chose in the picker `Go` opens (item
-   * 2473, ruling R4b): choosing a row is what starts the run, so the run is
+   * `launch` is the model row the person chose in the picker `Go` opens:
+   * choosing a row is what starts the run, so the run is
    * never asked for without one. Its cli, model, reasoning and permission preset
    * are what the chat is spawned on.
    *

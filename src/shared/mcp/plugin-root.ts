@@ -1,6 +1,5 @@
 // `${CLAUDE_PLUGIN_ROOT}`: the one variable a plugin's own declarations may use
-// to reach the plugin's own files
-// (backlog/2026-09-06-a-plugins-own-files-must-land-before-its-server-can-start.md).
+// to reach the plugin's own files.
 //
 // Claude Code's plugin loader defines it, and nothing else does — not the
 // shell, not this app, not the CLI reading `.mcp.json`. So a server declared

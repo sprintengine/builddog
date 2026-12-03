@@ -8,8 +8,7 @@
 // both are marked below and say why the card feed cannot afford the looser
 // version.
 //
-// The five rules, as this file honours them
-// (backlog/2026-09-06-the-card-feed-is-a-hosted-file.md, item 2465):
+// The five rules, as this file honours them:
 //   - the feed URL must be HTTPS, the default and any override alike;
 //   - precedence is remote > disk cache > bundled seed, EXCEPT a seed whose
 //     `updatedAt` is newer than the cache wins, so a release can correct or
@@ -173,7 +172,7 @@ export class HostedCardFeedClient {
   // prevent.
   //
   // The escape has a price, and it is written down here because it only became
-  // reachable when something started fetching (the poller, item 2466): a
+  // reachable when something started fetching (the poller): a
   // `cachedOnly` read and a fetching read can now be inside the cache file at
   // the same moment.
   //

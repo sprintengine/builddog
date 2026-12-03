@@ -30,7 +30,6 @@ import {
   applyAgentLaunchSettingsPatch,
   emptyAgentLaunchSettings,
   nextAgentLaunchSettingsRecord,
-  normalizeAgentLaunchSettings,
   normalizeAgentLaunchSettingsPatch,
   parseAgentLaunchSettingsRecord,
   serializeAgentLaunchSettingsRecord,
@@ -50,12 +49,12 @@ export type AgentLaunchSettingsStoreDeps = {
 
 export type AgentLaunchSettingsWriteResult = {
   record: AgentLaunchSettingsRecord
-  /** False for an idempotent no-op: an update that changed nothing, or a refused migration. */
+  /** False for an idempotent no-op: an update that changed nothing. */
   changed: boolean
   /**
    * Resolves once the write has settled: true when `record` is on disk, false
-   * when it exists only in memory because a write failed. For a no-op or a
-   * refused migration it answers for the record already held.
+   * when it exists only in memory because a write failed. For a no-op it
+   * answers for the record already held.
    */
   persisted: Promise<boolean>
 }
@@ -65,11 +64,6 @@ export type AgentLaunchSettingsStore = ReturnType<typeof createAgentLaunchSettin
 export function createAgentLaunchSettingsStore(deps: AgentLaunchSettingsStoreDeps) {
   const now = deps.now ?? (() => Date.now())
   let current: AgentLaunchSettingsRecord | null = null
-  // The original file held bare settings with no revision. It is readable
-  // but not authoritative: reads use it so the first boot after upgrade still
-  // spawns with the user's runtimes, the first update is applied on top of it,
-  // and a migration offer replaces it with a real record.
-  let legacySettings: AgentLaunchSettings | null = null
   let loadedFromDisk = false
   // The newest revision known to be on disk: the one read at load, or the last
   // write that succeeded. A record above it lives only in memory.
@@ -81,9 +75,8 @@ export function createAgentLaunchSettingsStore(deps: AgentLaunchSettingsStoreDep
   }
 
   /**
-   * Synchronous read-through of the persisted record. Null means no
-   * authoritative record exists yet (absent, corrupt, or the legacy bare
-   * settings file), which is the only state a migration is accepted in.
+   * Synchronous read-through of the persisted record. Null means no record
+   * exists yet (absent, or not one this build reads).
    */
   function loadOnce(): AgentLaunchSettingsRecord | null {
     if (loadedFromDisk) return current
@@ -92,9 +85,6 @@ export function createAgentLaunchSettingsStore(deps: AgentLaunchSettingsStoreDep
       const raw: unknown = JSON.parse(readFileSync(filePath(), 'utf8'))
       current = parseAgentLaunchSettingsRecord(raw)
       durableRevision = current?.revision ?? 0
-      if (!current && raw && typeof raw === 'object' && !Array.isArray(raw)) {
-        legacySettings = normalizeAgentLaunchSettings(raw)
-      }
     } catch {
       current = null
     }
@@ -102,7 +92,7 @@ export function createAgentLaunchSettingsStore(deps: AgentLaunchSettingsStoreDep
   }
 
   function read(): AgentLaunchSettings {
-    return loadOnce()?.settings ?? legacySettings ?? emptyAgentLaunchSettings()
+    return loadOnce()?.settings ?? emptyAgentLaunchSettings()
   }
 
   // Writes serialize behind one another and each gets its own temp file: two
@@ -151,7 +141,6 @@ export function createAgentLaunchSettingsStore(deps: AgentLaunchSettingsStoreDep
       now: now(),
     })
     current = record
-    legacySettings = null
     const persisted = persist(record)
     for (const listener of listeners) {
       try {
@@ -186,9 +175,8 @@ export function createAgentLaunchSettingsStore(deps: AgentLaunchSettingsStoreDep
 
     /**
      * Apply a partial write (see `AgentLaunchSettingsPatch`). The patch is
-     * normalized fail-soft and applied to the settings in force, so the first
-     * update onto a legacy bare file carries the rest of that file forward. An
-     * update that changes nothing is a no-op: no revision bump, no write, no
+     * normalized fail-soft and applied to the settings in force. An update
+     * that changes nothing is a no-op: no revision bump, no write, no
      * broadcast.
      */
     update(rawPatch: unknown, actor: AgentLaunchSettingsActor): AgentLaunchSettingsWriteResult {

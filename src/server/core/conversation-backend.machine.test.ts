@@ -4,8 +4,8 @@ import { test } from 'vitest'
 import { refuseOtherEnvironments, type ConversationBackend } from './conversation-backend'
 
 // This process's runtime never runs a chat another environment holds: one
-// whose folder is on an SSH machine (`ssh://…`), or a WSL distribution's
-// (design-wsl-ssh-direct PR 3c), by its record here or, with none, its
+// whose folder is on an SSH machine (`ssh://…`), or a WSL distribution's,
+// by its record here or, with none, its
 // folder's share. Such a chat is refused in words instead of being read as a
 // folder of this computer, or run on Windows.
 

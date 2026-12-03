@@ -45,7 +45,7 @@ import type { TerminalLaunchPreparation } from '../terminals/terminal-launch-pre
 import { headlessTerminalViewer } from '../terminals/terminal-viewer'
 import type { ConversationBackend } from './conversation-backend'
 
-// The terminal agents, as the Studio core owns them (design-terminal-service):
+// The terminal agents, as the Studio core owns them:
 // the terminal runtime and its ptys, the agent-state reporter's listener that
 // moves their phases, the launch service every terminal launch goes through
 // (`agent.launch`, `backlog.work`, a schedule, Resume in terminal, a tour, a

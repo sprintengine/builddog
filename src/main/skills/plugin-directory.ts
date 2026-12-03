@@ -1,5 +1,4 @@
-// A plugin's OWN files, in the workspace, so the server it declares can start
-// (backlog/2026-09-06-a-plugins-own-files-must-land-before-its-server-can-start.md).
+// A plugin's OWN files, in the workspace, so the server it declares can start.
 //
 // The app already does exactly this for its own plugin: `studio-plugin.ts`
 // materialises the bundled tree into `<workspace>/.sprintengine/studio-plugin` and

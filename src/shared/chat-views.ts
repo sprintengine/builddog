@@ -3,7 +3,7 @@ import type { IJsonModel } from 'flexlayout-react'
 import { formatChatAddress, isChatAddress, isEnvironmentId } from '../../packages/studio-protocol/src/environment'
 import type { Workspace, WorkspaceModuleStateBag, WorkspacePaneState } from './workspace'
 
-// A window arranges chats by their address (design-environments PR 3c-4b).
+// A window arranges chats by their address.
 //
 // A view is how this desktop arranges one chat: its layout, and the pane tabs
 // and module state it was made with. It is kept at the chat's address,

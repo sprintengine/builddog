@@ -593,7 +593,7 @@ export type ModuleSurfaceOpener = {
 // Where a door's own rail goes while the door is open (Extensions drawer
 // ruling, 2026-09-05).
 //
-//   sidebar — the context-rail swap (item 1993): the door's rail REPLACES the
+//   sidebar — the context-rail swap: the door's rail REPLACES the
 //             app sidebar's column for the length of the visit: for a door
 //             whose rail is a list the person walks, and which is the
 //             navigation while it is open.

@@ -1,7 +1,7 @@
 // The tab row of a catalogue: Installed first, then one tab per source.
 //
-// Source-tabs ruling (2026-09-05), which supersedes the nested Sources rail of
-// backlog/2026-09-05-plugin-sources.md: the drawer and this row are the whole
+// Source-tabs ruling (2026-09-05), which supersedes an earlier nested Sources
+// rail: the drawer and this row are the whole
 // navigation, so the sources are peers across the top rather than a second
 // column. Two rules the rail already held, kept here:
 //

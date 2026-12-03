@@ -25,7 +25,7 @@ import type { StudioRequestContext } from './studio-rpc-types'
 // are held to the workspaces' own folders.
 //
 // A repository on an SSH machine (`ssh://…`) is that machine's own Studio's:
-// the window asks it there (design-wsl-ssh-direct PR 2), and here it is
+// the window asks it there, and here it is
 // refused as any path on another machine is.
 
 type Asking = StudioFileSystemAsking

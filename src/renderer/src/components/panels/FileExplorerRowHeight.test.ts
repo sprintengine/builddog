@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { test } from 'vitest'
 
 test('FileExplorerRowHeight', async () => {
-  // The File Explorer's rows at 24px (epic `git-commit-window`, T2). The tree
+  // The File Explorer's rows at 24px. The tree
   // sets the shared density, and the Commit window's changes list is
   // about to wear the same row, so the tree comes to `sem.size.hit-target-min`
   // first.

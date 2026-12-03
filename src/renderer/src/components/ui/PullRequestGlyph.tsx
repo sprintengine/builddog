@@ -1,6 +1,6 @@
 // The pull request marks — where a conversation's work went, in the three
-// shapes GitHub itself has taught people to read (epic `pull-request-marks`,
-// decision 1; design-system/components/glyphs/component.md → "Pull request").
+// shapes GitHub itself has taught people to read
+// (design-system/components/glyphs/component.md → "Pull request").
 //
 // Open is the branch beside main with an arrow that has not gone in, merged is
 // the branch gone into main, closed is the branch ending in a cross. All three
@@ -12,7 +12,7 @@
 // Three states and no more. A draft is an OPEN pull request and wears the open
 // mark; the word "draft" belongs in the tooltip. There is no "unknown" mark
 // either — nothing is drawn unless a pull request definitely exists, so a
-// lookup that could not be made draws what no pull request draws (decision 3).
+// lookup that could not be made draws what no pull request draws.
 //
 // 16-grid, stroke 1.4, `currentColor`. The caller owns the size (`icon-xs`
 // beside meta copy, `icon-sm` in a row's leading slot) and the ink; the glyph

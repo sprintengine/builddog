@@ -1,5 +1,5 @@
-// The renderer's view of a repository's changelists (epic `git-commit-window`,
-// T6). Same shape as `useGitStatus`: ONE shared subscription per repo root, so
+// The renderer's view of a repository's changelists.
+// Same shape as `useGitStatus`: ONE shared subscription per repo root, so
 // two panels looking at the same checkout read one answer and a mutation in
 // either is seen by both.
 //

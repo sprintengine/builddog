@@ -1,5 +1,5 @@
 // A workspace on an SSH machine, its files and git read and changed on that
-// machine by its own Studio (design-wsl-ssh-direct PR 2): a real
+// machine by its own Studio: a real
 // SshEnvironment (a plain `sh` standing in for ssh, the real server tree and
 // relay), a git repository in the machine's home, and the window's own files
 // and git modules, asked with paths spelled `ssh://<id>/…`. They reach the

@@ -12,8 +12,8 @@ import type { PullRequestDomainOptions } from '../pull-requests/pull-request-dom
 //
 // A chat is its agent in its workspace's record, and its wake goes to the
 // folder the record names. Every Studio holds a record of every chat it runs:
-// an SSH machine's and a WSL distribution's too, since their chats live there
-// (design-environments). The one gap is a chat this server runs before its
+// an SSH machine's and a WSL distribution's too, since their chats live there.
+// The one gap is a chat this server runs before its
 // record is there (the records still loading): its news waits for the record.
 // A workspace the registry removed is gone, whatever the runtime still holds.
 

@@ -1,8 +1,8 @@
 // The quiet "Default" mark a picker row wears when its option is the catalog's
 // (or the CLI's) own default — a fact about the option, not a status, so it is
 // a neutral bordered micro chip and never a tone. One drawing, shared by the
-// reasoning selector and the permission-preset menu (remote-sessions-ux /
-// selector-menus-premium), so the two menus cannot disagree about what
+// reasoning selector and the permission-preset menu,
+// so the two menus cannot disagree about what
 // "default" looks like. `rounded-xs` is `radius.chip`, the token step the
 // selector used to spell by hand as `rounded-[3px]`.
 //
@@ -17,7 +17,7 @@ const MICRO_CHIP_TONES = {
 } as const
 
 /** The one micro chip: `radius.chip`, hairline, micro type. Every bordered micro mark renders through it.
- *  Exported since T6 (git-commit-window): the Git panel's changelist band wears
+ *  Exported since T6: the Git panel's changelist band wears
  *  an "active" chip, which is the same fact-about-the-thing-beside-it this
  *  primitive exists for — and a second hand-rolled hairline rectangle is
  *  exactly what `design-system/components/micro-chip` was written to stop. */

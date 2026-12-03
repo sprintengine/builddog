@@ -190,8 +190,8 @@ export function useLocalChatBinding(workspaceId: string, agentId: string): ChatB
   }, [pendingWorktree, attemptRunning, workspaceId])
   // What the chat's own Studio holds and keeps for it, and what it knows of
   // its usage limits: the window's Studio's for its own chats, an SSH
-  // machine's or a WSL distribution's for theirs (design-wsl-ssh-direct PR 1d,
-  // PR 3c), read on the push topics its transport follows. A paired chat's
+  // machine's or a WSL distribution's for theirs,
+  // read on the push topics its transport follows. A paired chat's
   // come with its lane's frames.
   const transport = useConversationTransport()
   const followPush = transport.services.followPush ?? null

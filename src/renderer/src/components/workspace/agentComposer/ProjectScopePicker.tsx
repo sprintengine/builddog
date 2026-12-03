@@ -99,7 +99,7 @@ export function ProjectScopePicker({
   /**
    * The chosen project's hue, when the HOST already knows it.
    *
-   * A project is a repository (decision 3), and only the host holds the
+   * A project is a repository, and only the host holds the
    * repository identity behind `selectedPath` — New chat reads it for the
    * machine list anyway. Passing it here is therefore the accurate answer, and
    * `null` is a real one: an unseen project, or a person who chose "No colour".
@@ -110,7 +110,7 @@ export function ProjectScopePicker({
   color?: ProjectColor | null
   /**
    * No project is chosen, so the glyph is the dashed grey outline: no folder is
-   * not a project (decision 6). Defaults to "nothing is selected", which is what
+   * not a project. Defaults to "nothing is selected", which is what
    * it means on every host that passes `selectedPath` honestly.
    */
   unfiled?: boolean
@@ -325,7 +325,7 @@ export function ProjectScopePicker({
         </ChipButton>
       )}
     >
-      {/* Search + sources (remote-sessions-ux / project-selector-sources):
+      {/* Search + sources:
           the selector filters the projects, browses the disk, and steps in
           place into the shipped Git import — one surface, no second
           dialog stacked on the first. */}

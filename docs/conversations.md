@@ -382,8 +382,8 @@ sandbox against a malicious process repeatedly replacing directory ancestors.
 
 On Windows, every chat runtime runs on a WSL machine as well as on This PC
 (owner ruling 2026-10-01): Claude Code, Codex, Cursor, Grok, Kimi Code and OpenCode alike.
-A chat in a workspace on a WSL machine is that distribution's own BuildDog's
-(design-wsl-ssh-direct): its BuildDog starts the CLI there as a local child
+A chat in a workspace on a WSL machine is that distribution's own BuildDog's:
+its BuildDog starts the CLI there as a local child
 (`cli-host-child.ts`), the same way this PC's BuildDog starts one here, and the
 window reaches it on the BuildDog protocol. The chat is handed the command set
 for that machine in Settings (or the one its PATH finds), and no host id
@@ -1140,7 +1140,11 @@ each is reached only from the desktop that holds it.
   an edit, a restart, a model change) is sent from it, until the live
   conversation has replaced the copy whole. At most 256 chats and 32 MB are
   kept across every machine, none older than 30 days. Forgetting or unpairing
-  a machine drops its chats' copies with its last-known list, and a chat that
+  a machine drops its chats' copies with its last-known list, and with them
+  what the windows remember of its chats: their drafts, pending sends and how
+  each conversation was left. A machine only missing from the environment list
+  (a start before it has answered, a distribution turned off) keeps all of it.
+  A chat that
   is neither in the machine's chat list nor among its workspaces (a settled
   chat, a deleted one) loses its copy when the live list arrives; neither
   comes back from a late save in any window. This computer's own chats are

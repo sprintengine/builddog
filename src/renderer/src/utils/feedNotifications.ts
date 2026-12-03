@@ -83,7 +83,7 @@ export function cliUpdateNotice(
   return { title: machineLabel ? `${title} (${machineLabel})` : title }
 }
 
-// Plugin sources (backlog/2026-09-05-plugin-sources.md, "Update notifications"):
+// Plugin sources, update notifications:
 // one notice per check that DISCOVERED drift, naming up to three repositories
 // and then "and N more". Sources already known to be behind are not news
 // again; their rail row keeps the mark until they are synced.

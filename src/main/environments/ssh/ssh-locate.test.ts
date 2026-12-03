@@ -1,6 +1,6 @@
 // What a desktop does about the server an SSH machine's probe found: attach,
 // start, upgrade or refuse, decided from the protocol window
-// (design-server-update, 6) and a failed update's record (7). The probe and
+// and a failed update's record (7). The probe and
 // the script themselves run against a real shell in ssh-connect.test.ts.
 
 import assert from 'node:assert/strict'

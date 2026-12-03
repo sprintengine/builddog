@@ -3,8 +3,8 @@ import React from 'react'
 import { formatEnvironmentRoute } from '../../../../packages/studio-protocol/src/environment'
 import type { EnvironmentEntry } from '../../../shared/environments'
 
-// The machines this desktop knows, as every surface in this window draws them
-// (design-environments): one store per window however many components ask,
+// The machines this desktop knows, as every surface in this window draws them:
+// one store per window however many components ask,
 // started by its first subscriber and stopped with its last. The list is read
 // once and again on every push that says it reads differently; a read that
 // lands after a newer one is dropped.

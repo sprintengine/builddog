@@ -13,8 +13,8 @@ import {
 } from '../workspace/otherMachines/remoteSessionsModel'
 import type { ChatSearchPlace } from './conversationHistoryProvider'
 
-// The environments whose chats the palette searches (design-environments
-// PR 3): this computer's, through the window's own Studio, then every
+// The environments whose chats the palette searches:
+// this computer's, through the window's own Studio, then every
 // environment the window follows whose Studio takes a search from here, each
 // through its own. A match opens the chat as its sidebar row does.
 

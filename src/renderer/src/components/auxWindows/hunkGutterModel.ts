@@ -1,5 +1,5 @@
 // What the gutter's include boxes SAY, decided away from React and Monaco —
-// git-commit-window T7, the sibling of `diffToolbarModel` for the boxes down
+// the sibling of `diffToolbarModel` for the boxes down
 // the side rather than the words along the top.
 //
 // The whole optimistic-override dance lives here as a pair of pure functions,
@@ -38,7 +38,7 @@ export type HunkBox = {
   label: string
   /**
    * The name of the changelist that owns this hunk, when it is NOT the list the
-   * viewer is filtered to (agent changelists, Wave 4). Absent whenever there is
+   * viewer is filtered to. Absent whenever there is
    * no filter, which is every diff the window opened before agent changelists
    * existed — the gutter is then exactly the gutter T7 drew.
    *

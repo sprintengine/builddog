@@ -23,8 +23,8 @@ import type { EnvironmentEntry } from '../../../../../shared/environments'
 import { test } from 'vitest'
 
 test('RemotePopover', async () => {
-  // The Remote glyph's derivation and surface (remote-sessions-ux /
-  // remote-glyph-topbar + incoming-pair-request-prompt). The push plumbing is
+  // The Remote glyph's derivation and surface, with the incoming pair request
+  // prompt. The push plumbing is
   // pinned main-side
   // (tailnet-live-events, tailnet-mesh); what this file pins is what the
   // chrome SAYS and DOES — mounted for real, so busy states and answers can be

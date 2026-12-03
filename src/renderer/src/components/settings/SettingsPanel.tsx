@@ -737,7 +737,7 @@ export default function SettingsPanel({
   const visibleSettingsTabs = useMemo(
     (): SettingsTabDescriptor[] => [
       // Machines is on every platform: every machine this desktop knows is
-      // listed there, this one and the paired desktops included (design-environments).
+      // listed there, this one and the paired desktops included.
       ...settingsTabs,
       ...moduleSections.map((section) => ({
         id: moduleSectionTabId(section.id),

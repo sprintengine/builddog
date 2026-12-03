@@ -21,7 +21,7 @@ import { copy } from '../../../../../shared/copy'
 // card region as a page — so it carries no scrim and no focus trap.
 //
 // Both chrome slots LIFT into the app shell when the host offers a destination:
-// the bar into the top strip, and (item 1993) the rail into the app sidebar's own
+// the bar into the top strip, and the rail into the app sidebar's own
 // column, replacing the workspaces rail for as long as the surface is open. A
 // surface writes its bar and rail once and does not know which host it got.
 
@@ -174,7 +174,7 @@ export type GlobalSurfaceShellProps = {
    *
    * Rendered by BOTH hosts, inline and lifted. It used to be suppressed whenever
    * the host took the surface's rail, on the grounds that the rail's pinned
-   * `Back` row (item 1993) was the one way out — but every door in the product
+   * `Back` row was the one way out — but every door in the product
    * hands over a rail, so the suppression was total: the chevron never rendered
    * and the only exit sat at the bottom-left of a scrolling column, the last
    * place the eye goes and the furthest point from the title of the thing it
@@ -214,7 +214,7 @@ export function GlobalSurfaceShell({
   const hasRail = Boolean(rail)
   const onRailPresence = railSlot?.onRailPresence
   // Tell the host whether there is a rail to take. Every door DECLARES one in
-  // every load state (T19), so this is true for the whole of a door's visit; a
+  // every load state, so this is true for the whole of a door's visit; a
   // surface that genuinely brings none replaces nothing (the host keeps its own
   // rail) and therefore keeps its bar chevron — otherwise it would be a page
   // with no way out at all.
@@ -306,7 +306,7 @@ export function GlobalSurfaceShell({
             aria-label={copy.workspace.globalSurface.globalSurfaceShell.list(ariaLabel)}
             // The sidebar's DEFAULT width, deliberately — not the person's
             // current one. When the host lifts a surface's rail into the app
-            // sidebar (item 1993) the rail IS that column and wears whatever
+            // sidebar the rail IS that column and wears whatever
             // width it was dragged to. This aside is the other case: a second
             // column, inside the card region, standing BESIDE the sidebar
             // rather than replacing it (`railPlacement: 'inline'`). Tying it to

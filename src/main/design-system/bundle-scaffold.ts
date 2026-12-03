@@ -176,7 +176,7 @@ async function stampBundleInto(
 }
 
 /**
- * Create a new bundle SEEDED from one the user already has (item 2005).
+ * Create a new bundle SEEDED from one the user already has.
  *
  * "Start from one you have" copies a source bundle into a folder the user chose,
  * then restamps its identity so the copy is genuinely a new system rather than a

@@ -53,8 +53,8 @@ export { LinkButton } from './LinkButton'
 export type { LinkButtonProps, LinkInk, LinkLayout, LinkUnderline } from './LinkButton'
 export { RefreshIcon } from './RefreshIcon'
 export { FileTypeGlyph } from './FileTypeGlyph'
-// The Commit window's and diff window's action vocabulary (git-commit-window
-// T2). Fourteen concepts, mirrored in design-system/glyphs/ — import them,
+// The Commit window's and diff window's action vocabulary.
+// Fourteen concepts, mirrored in design-system/glyphs/ — import them,
 // never paste a path into a toolbar. The changelist four follow in their own
 // block below, for eighteen in all.
 export {
@@ -73,7 +73,7 @@ export {
   UnifiedGlyph,
   WriteCommitMessageGlyph,
 } from './GitActionGlyphs'
-// The changelist quartet (git-commit-window T6): new, delete, edit, and the
+// The changelist quartet: new, delete, edit, and the
 // patch a selection is written out as.
 export { CreatePatchGlyph, DeleteChangelistGlyph, EditChangelistGlyph, NewChangelistGlyph } from './GitActionGlyphs'
 // The diff tour's marks (design-system/components/tour-strip): the tour itself,

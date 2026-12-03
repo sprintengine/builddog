@@ -15,8 +15,8 @@ test('WorkspaceSidebar.remoteGroup', async () => {
   // and never "machine · project". What is remote about it is said in one mark:
   // the green machine glyph on the row, naming the device on hover.
   //
-  // The Air's chats are drawn from its own list, at their addresses
-  // (design-environments PR 3); whether a window here has one open changes
+  // The Air's chats are drawn from its own list, at their addresses;
+  // whether a window here has one open changes
   // nothing about where it files.
   //
   // This mounts the real sidebar because the grouping is what the ruling is

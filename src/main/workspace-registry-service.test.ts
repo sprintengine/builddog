@@ -3,7 +3,7 @@ import { test } from 'vitest'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { savedRegistry, seedRegistry, testDatabaseAt } from '../../tests/studio-database'
+import { savedRegistry, testDatabaseAt } from '../../tests/studio-database'
 import { createWorkspaceRegistryStore } from './workspace-registry-store'
 import { createWorkspaceRegistryService } from './workspace-registry-service'
 import { createWorkspaceSyncService } from './workspace-sync-service'
@@ -218,100 +218,36 @@ test('a failed write warns and leaves in-memory state usable', async () => {
   rmSync(dir, { recursive: true, force: true })
 })
 
-test('a retired-mode row is dropped on load and cannot be proposed back', async () => {
+test('a retired mode cannot be proposed, adopted or minted', async () => {
   const h = harness()
   try {
-    const kept = create(h, { name: 'Kept', folderPath: '/repo' })
-    const retired = create(h, { name: 'Old sprint', folderPath: '/repo' })
-    await h.registry.flush()
-
-    // An older build wrote the second row as a sprint-engine workspace, and
-    // left it the active one.
-    const raw = savedRegistry(h.dir) as unknown as {
-      workspaces: { id: string; mode: string }[]
-      activeChat: string | null
-      workspaceWindows: { chats: string[]; activeChat: string | null }[]
-    }
-    raw.workspaces.find((record) => record.id === retired.workspace.id)!.mode = 'sprintengine'
-    raw.activeChat = retired.view.key
-    raw.workspaceWindows[0]!.activeChat = retired.view.key
-    assert.equal(raw.workspaceWindows[0]!.chats.includes(retired.view.key), true)
-    seedRegistry(h.dir, raw)
-
-    const diagnostics: WorkspaceRegistryDiagnostic[] = []
-    const store = createWorkspaceRegistryStore({
-      database: testDatabaseAt(h.dir),
-      logDiagnostic: (diagnostic) => diagnostics.push(diagnostic),
-    })
-    const registry = createWorkspaceRegistryService({
-      addressing: testChatViewAddressing(),
-      store,
-      logDiagnostic: (diagnostic) => diagnostics.push(diagnostic),
-    })
-    const sync = createWorkspaceSyncService({ registry })
-
-    // Main's own consumers read these: the gateway's workspace_list and the
-    // phone snapshot never see the retired row.
-    assert.deepEqual(
-      registry.getRecords().map((record) => record.id),
-      [kept.workspace.id],
-    )
-    const snapshot = sync.getSnapshot().state
-    assert.deepEqual(
-      snapshot.workspaces.map((record) => record.id),
-      [kept.workspace.id],
-    )
-    assert.equal(snapshot.workspaceWindows[0]!.chats.includes(retired.view.key), false)
-    assert.equal(snapshot.workspaceWindows[0]!.activeChat, null)
-    assert.equal(snapshot.activeChat, null)
-    assert.equal(
-      snapshot.chatViews.some((view) => view.key === retired.view.key),
-      false,
-      'its view goes with it',
-    )
-    assert.equal(diagnostics.length, 0, 'a retired row is filtered quietly, not reported as a malformed record')
-
-    // A window that still holds the row cannot propose it back…
-    const reproposed = sync.dispatch({
+    const existing = create(h, { name: 'Old sprint', folderPath: '/repo' })
+    const sync = createWorkspaceSyncService({ registry: h.registry })
+    // An older client asks for a row in a mode nothing renders any more.
+    const proposed = sync.dispatch({
       sourceWindowId: 'primary',
       command: {
         type: 'workspace.created',
         payload: {
-          workspace: { ...retired.workspace, mode: 'sprintengine' },
+          workspace: { ...existing.workspace, id: 'ws-retired', mode: 'sprintengine' },
           windowId: 'primary',
           insert: { kind: 'folder_head', folderPath: '/repo' },
         },
       },
     })
-    assert.equal(reproposed.ok, false)
-    assert.equal(reproposed.ok ? '' : reproposed.reason, 'retired_workspace_mode')
-    // …nor adopt it, nor mint a fresh one…
-    const adopted = sync.adoptWorkspace({ ...retired.workspace, mode: 'sprintengine' }, 'primary', '/repo', 'module')
+    assert.equal(proposed.ok ? '' : proposed.reason, 'retired_workspace_mode')
+    const adopted = sync.adoptWorkspace(
+      { ...existing.workspace, id: 'ws-retired', mode: 'sprintengine' },
+      'primary',
+      '/repo',
+      'module',
+    )
     assert.equal(adopted.ok ? '' : adopted.reason, 'retired_workspace_mode')
     const minted = sync.createWorkspace({ folderPath: '/repo', mode: 'sprintengine' }, 'gateway')
     assert.equal(minted.ok ? '' : minted.reason, 'retired_workspace_mode')
-    // …and an edit naming it is refused as unknown.
-    const renamed = sync.dispatch({
-      sourceWindowId: 'primary',
-      command: {
-        type: 'workspace.rename',
-        payload: { workspaceId: retired.workspace.id, name: 'Back', editedAt: 9_999_999 },
-      },
-    })
-    assert.equal(renamed.ok ? '' : renamed.reason, 'unknown_workspace')
     assert.deepEqual(
-      registry.getRecords().map((record) => record.id),
-      [kept.workspace.id],
-    )
-
-    // The next accepted write persists the registry without the row.
-    const ok = sync.createWorkspace({ name: 'Fresh', folderPath: '/repo' }, 'gateway')
-    assert.ok(ok.ok)
-    await registry.flush()
-    const persisted = savedRegistry(h.dir) as unknown as { workspaces: { id: string }[] }
-    assert.equal(
-      persisted.workspaces.some((record) => record.id === retired.workspace.id),
-      false,
+      h.registry.getRecords().map((record) => record.id),
+      [existing.workspace.id],
     )
   } finally {
     h.cleanup()

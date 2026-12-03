@@ -23,7 +23,7 @@ import type { TailnetPushPayload } from '../../shared/tailnet'
 import { test } from 'vitest'
 
 test('tailnet-live-events', async () => {
-  // The live-state push (remote-sessions-ux / tailnet-live-state-push).
+  // The live-state push.
   //
   // Like every other tailnet test, this drives the REAL listener over a real
   // loopback socket: the thing under test is that socket lifecycle and wire

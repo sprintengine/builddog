@@ -9,8 +9,7 @@ import type { Changelist } from '../../../../../shared/git/changelists'
 import { test } from 'vitest'
 
 test('GitChangesToolbar', async () => {
-  // The Commit window's glyph band (epic `git-commit-window`, T5/T6; adversarial
-  // review). SSR: the band's arrow walk is `Toolbar`'s and is proved with a DOM
+  // The Commit window's glyph band (adversarial review). SSR: the band's arrow walk is `Toolbar`'s and is proved with a DOM
   // in `ui/Toolbar.test.tsx`; what is unproved is what THIS band hands it —
   // The nine controls in workflow order, one divider in the right place, and the
   // two attributes that decide whether the unavailable item stays reachable.

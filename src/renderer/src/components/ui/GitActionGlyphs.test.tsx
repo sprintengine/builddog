@@ -11,7 +11,7 @@ import { KebabGlyph } from './KebabGlyph'
 import { test } from 'vitest'
 
 test('GitActionGlyphs', async () => {
-  // The Commit-window action glyphs (epic `git-commit-window`, T2). Three
+  // The Commit-window action glyphs. Three
   // contracts the family cannot be trusted without, all read off the RENDERED
   // glyph rather than the source text — a convention that only holds in the file
   // that declares it is not a convention:

@@ -17,7 +17,7 @@ import type { BranchDiffItem } from './branchSteps'
 import { test } from 'vitest'
 
 test('hunkGutterModel', async () => {
-  // What the gutter's boxes say (git-commit-window T7). The assertions are aimed
+  // What the gutter's boxes say. The assertions are aimed
   // at the two things an optimistic control gets wrong: a prediction that outlives
   // the write it was predicting, and a prediction shown on the wrong file.
 

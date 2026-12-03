@@ -1,5 +1,5 @@
 // The pull request record: which pull requests a conversation opened, and what
-// state each is in (epic `pull-request-marks`, decisions 3, 5, 9, 10). This is
+// state each is in. This is
 // the OWNER of that fact — the sidebar mark, the peek's split control and the
 // tooltip all read what is written here, through the Studio protocol, and
 // nothing else may decide it. It is a server domain: the Studio server builds
@@ -29,7 +29,7 @@
 // it is recorded, on the watch below, and when a client asks. A pull request on
 // another forge is recorded with `forge` set and is shown as opened; nothing
 // is guessed about it. There is no ancestry inference anywhere in this file,
-// because a squash merge or a rebase would make it lie for ever (decision 8c).
+// because a squash merge or a rebase would make it lie for ever.
 //
 // WHAT MAY BE WRITTEN DOWN. Only a SETTLED read. "I could not ask" changes
 // nothing at all — a mark must never blink out because a laptop was offline
@@ -143,7 +143,7 @@ export const RATE_LIMIT_MIN_HOLD_MS = 30_000
 export const RATE_LIMIT_MAX_HOLD_MS = 65 * 60_000
 
 /**
- * How old a state reading may be before a refresh re-reads it (decision 9).
+ * How old a state reading may be before a refresh re-reads it.
  * Coalesced by the per-URL in-flight map, so a burst of refreshes buys one
  * `gh` call per pull request.
  */
@@ -440,7 +440,7 @@ export function createPullRequestRecord(options: PullRequestRecordOptions): Pull
   }
 
   // Every GitHub pull request still OPEN is watched, each stopping on its own
-  // when it lands, so a menu never shows a stale open one (decision 9).
+  // when it lands, so a menu never shows a stale open one.
   const watch = createPullRequestWatchPoller({
     isWatchable: (url) => {
       const entry = entries.get(url)

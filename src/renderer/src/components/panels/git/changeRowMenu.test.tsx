@@ -12,8 +12,7 @@ import type { GitChangeGroup, GitChangeRow } from './gitChangesModel'
 import { test } from 'vitest'
 
 test('changeRowMenu', async () => {
-  // The row menu and the band menu, as DATA (epic `git-commit-window`, T6;
-  // adversarial review). They are built as arrays precisely so they can be read
+  // The row menu and the band menu, as DATA (adversarial review). They are built as arrays precisely so they can be read
   // without a DOM, and until now nothing read them.
   //
   // What is asserted is what a person actually meets: the ORDER (a menu whose
@@ -106,7 +105,7 @@ test('changeRowMenu', async () => {
         'after-repo',
         'refresh',
       ],
-      'mockup 2522 panel 3, in order, with its three dividers',
+      'the accepted design, in order, with its three dividers',
     )
 
     // Every item renders the leading slot, filled or empty: a menu where only

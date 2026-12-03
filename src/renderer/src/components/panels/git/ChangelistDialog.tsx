@@ -1,4 +1,4 @@
-// New changelist… / Edit changelist… (epic `git-commit-window`, T6).
+// New changelist… / Edit changelist….
 //
 // A kit `Modal`, not the one-line ask `useConfirmDialog` offers: a changelist
 // has a NAME, an optional COMMENT, and — when it is being made — the question

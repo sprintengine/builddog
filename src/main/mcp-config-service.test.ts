@@ -821,8 +821,7 @@ test('mcp-config-service', async () => {
    * A server a source installed is written into the CLI's config like any other,
    * and comes back out of normalization still saying which source owns it — the
    * sync normalizes every server it is handed, and a `source` flattened to
-   * `bundled` there is a Sync that can no longer find what it installed
-   * (backlog/2026-09-06-mcp-installs-carry-source-provenance.md).
+   * `bundled` there is a Sync that can no longer find what it installed.
    */
   async function sourceInstalledServerSyncsAndKeepsItsProvenance(
     service: ReturnType<typeof createMcpConfigService>,
@@ -867,8 +866,7 @@ test('mcp-config-service', async () => {
    * config has to lose it too. A server is pruned only while the settings still
    * name it, so a caller that has already dropped one says so with
    * `forgetServerIds` — without which an uninstalled plugin's server stayed in
-   * `.mcp.json` for good
-   * (backlog/2026-09-06-a-github-marketplace-plugin-installs-nothing-for-claude-code.md).
+   * `.mcp.json` for good.
    */
   async function aForgottenServerLeavesTheConfig(
     service: ReturnType<typeof createMcpConfigService>,

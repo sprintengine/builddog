@@ -1,6 +1,5 @@
 // The change row's right-click menu, and the group band's, declared as DATA
-// rather than as JSX in the middle of the list (epic `git-commit-window`, T5;
-// completed in T6 — mockup 2522 panel 3).
+// rather than as JSX in the middle of the list.
 //
 // DATA, NOT JSX, for one reason: the menu is sixteen items long and half of
 // them are conditional on what the row IS (untracked or not) and on which

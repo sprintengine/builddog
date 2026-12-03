@@ -3,7 +3,7 @@
 A band of icon controls that acts on the region directly beneath it, and
 belongs to that region rather than to the pane around it.
 
-The Git panel's glyph band is what it was drawn for (mockup 2522): refresh,
+The Git panel's glyph band is what it was drawn for: refresh,
 discard, move to changelist, stash, write commit message, show diff | group by,
 expand all, collapse all — sitting between the pane's tabs and the changes
 list's first row.

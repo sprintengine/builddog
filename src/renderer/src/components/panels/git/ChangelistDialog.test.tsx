@@ -8,8 +8,7 @@ import { ChangelistDialog, type ChangelistDialogProps } from './ChangelistDialog
 import { test } from 'vitest'
 
 test('ChangelistDialog', async () => {
-  // New changelist… / Edit changelist… (epic `git-commit-window`, T6; adversarial
-  // review). SSR, because everything asserted here is in the first paint: which
+  // New changelist… / Edit changelist… (adversarial review). SSR, because everything asserted here is in the first paint: which
   // fields exist, what the dialog is called, and — the reason this file exists —
   // that the activate checkbox has ONE label rather than a kit `<label>` nested
   // inside a hand-written one.

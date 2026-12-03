@@ -333,8 +333,7 @@ test('installedInventoryUpdates', async () => {
   /**
    * The Installed tab, source-grouped: a server a source installed sits under
    * that source's heading, and one the source has stopped declaring keeps its row
-   * — still listed, still enabled — and says so
-   * (backlog/2026-09-06-mcp-installs-carry-source-provenance.md).
+   * — still listed, still enabled — and says so.
    */
   async function sourceOwnedServersNameTheirSourceAndSayWhenTheyLeaveIt(): Promise<void> {
     const React = await import('react')

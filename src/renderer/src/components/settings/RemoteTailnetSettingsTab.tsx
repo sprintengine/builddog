@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
-import { forgetMachineChatViews } from '../../store/chatViewPlacement'
+import { beginMachineRemoval } from '../../store/chatViewPlacement'
 import { encodeQrCode } from '../../../../shared/qr-code'
 import {
   type TailnetDevice,
@@ -94,7 +94,7 @@ export function RemoteTailnetSettingsTab() {
     })
   }, [refresh])
 
-  // Live updates (remote-sessions-ux): every pushed payload carries fresh
+  // Live updates: every pushed payload carries fresh
   // status, so a pair request arriving — or being answered from any other
   // surface — lands here without a refetch.
   useEffect(() => {
@@ -241,6 +241,9 @@ export function RemoteTailnetSettingsTab() {
   // the other direction live is how a "revoked" machine kept answering.
   const forgetMachine = (machine: TailnetMachine): Promise<void> =>
     run(`Revoking ${machine.name}.`, async () => {
+      const connectionId = machine.outbound?.connectionId
+      // Named before the revoke, while the window's list still holds the pairing.
+      const removal = connectionId ? beginMachineRemoval({ kind: 'tailnet', connection: connectionId }) : null
       const result = await tailnetApi.tailnetForgetMachine({
         deviceId: machine.inbound?.deviceId,
         connectionId: machine.outbound?.connectionId,
@@ -248,8 +251,7 @@ export function RemoteTailnetSettingsTab() {
       setStatus(result.status)
       // Its chats' views go from the windows with the pairing, once the
       // revoke says the pairing went (a failed revoke throws before here).
-      const route = revokedPairingRoute(result, machine.outbound?.connectionId)
-      if (route) forgetMachineChatViews(route)
+      if (revokedPairingRoute(result, connectionId)) removal?.removed()
     })
 
   const grantStandard = (machine: TailnetMachine): Promise<void> => {

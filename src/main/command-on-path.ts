@@ -3,8 +3,7 @@
 // One spelling, because two surfaces ask it and they must agree: the MCP config
 // service, which turns "command was not found" into a validation issue every
 // time it syncs, and the plugin install, which says the same thing on the row
-// the moment a plugin lands
-// (backlog/2026-09-06-a-plugins-own-files-must-land-before-its-server-can-start.md).
+// the moment a plugin lands.
 //
 // It answers about PATH as this process sees it. That is the honest scope: a
 // login shell may have more, and a person who installs `bun` after the app

@@ -1,6 +1,5 @@
 // `${CLAUDE_PLUGIN_ROOT}`: what counts as a reference to the plugin's own
-// directory, and what resolving one leaves behind
-// (backlog/2026-09-06-a-plugins-own-files-must-land-before-its-server-can-start.md).
+// directory, and what resolving one leaves behind.
 
 import assert from 'node:assert/strict'
 

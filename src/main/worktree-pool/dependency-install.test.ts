@@ -218,15 +218,22 @@ test('a failure after a good install clears the record, so a half-done node_modu
 
 test('a cancelled install ends as cancelled and is not recorded', async () => {
   const views: WorktreeDependencyInstallView[] = []
+  // The command is running once the runner is asked to run it: waited for,
+  // not slept on, since planning reads the disk first.
+  let commandStarted!: () => void
+  const started = new Promise<void>((resolve) => (commandStarted = resolve))
   const deps = installer(
     ({ signal }) =>
       new Promise((done) => {
-        signal.addEventListener('abort', () => done({ code: null, timedOut: false, cancelled: true }))
+        const stop = () => done({ code: null, timedOut: false, cancelled: true })
+        if (signal.aborted) stop()
+        else signal.addEventListener('abort', stop, { once: true })
+        commandStarted()
       }),
     views,
   )
   const pending = deps.prepare(lease())
-  await new Promise((resolve) => setTimeout(resolve, 20))
+  await started
   const [running] = deps.list()
   assert.equal(running?.state, 'running')
   assert.equal(deps.cancel(running!.id), true)

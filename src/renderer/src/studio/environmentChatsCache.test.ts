@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 
+import { IDBFactory } from 'fake-indexeddb'
 import { afterEach, beforeEach, test, vi } from 'vitest'
 
 import { StudioError } from '../../../../packages/client-runtime/src/public'
@@ -8,6 +9,7 @@ import { createEnvironmentChatSource, followEnvironmentChats, knowEnvironments }
 import {
   cachedRowsOf,
   ENVIRONMENT_CHATS_CACHE_VERSION,
+  indexedDbEnvironmentChatsCache,
   memoryEnvironmentChatsCache,
   type EnvironmentChatsCache,
 } from './environmentChatsCache'
@@ -83,9 +85,25 @@ test('a list of another version, or of another environment, is dropped rather th
   assert.equal(await older.load(ID), null, 'another version is not read')
   assert.equal(await older.load(OTHER), null, 'nor a list saved under another environment')
   assert.equal(lists.size, 0, 'and both are dropped')
+})
 
-  await cache.keepOnly(new Set([OTHER]))
-  assert.equal(await cache.load(ID), null, 'an environment no longer listed loses its list')
+test('a machine removed loses its list, and a save for it is refused until a list asked after answers', async () => {
+  // The IndexedDB double runs on real timers.
+  vi.useRealTimers()
+  for (const cache of [memoryEnvironmentChatsCache(), indexedDbEnvironmentChatsCache(new IDBFactory())]) {
+    await cache.save(ID, { browse: null, conversations: [chat], listedAt: 5, listAskedAt: 4 })
+    await cache.save(OTHER, { browse: null, conversations: [chat], listedAt: 5, listAskedAt: 4 })
+    const removedAt = Date.now()
+    await cache.forget(ID)
+    assert.equal(await cache.load(ID), null, 'its list goes')
+    assert.ok(await cache.load(OTHER), "another machine's stays")
+    // A read asked before the removal, saved late, does not bring it back.
+    await cache.save(ID, { browse: null, conversations: [chat], listedAt: removedAt + 5, listAskedAt: removedAt - 1 })
+    assert.equal(await cache.load(ID), null)
+    // One asked after it does: the machine is back.
+    await cache.save(ID, { browse: null, conversations: [chat], listedAt: removedAt + 9, listAskedAt: removedAt + 1 })
+    assert.ok(await cache.load(ID))
+  }
 })
 
 test('only what was read is kept: nothing before a read answers, and never how a read went', () => {
@@ -143,19 +161,19 @@ test('a window that starts while the environment is away draws its last-known ro
   assert.deepEqual((await cache.load('env-c1'))?.conversations, [], 'and is kept in its place')
 })
 
-test('the environment list says which environment each followed route is, and forgets the ones it drops', async () => {
+test('the environment list says which environment each followed route is, and drops nothing', async () => {
   const cache = memoryEnvironmentChatsCache()
   await cache.save(ID, { browse: null, conversations: [chat], listedAt: 5 })
   await cache.save(OTHER, { browse: null, conversations: [chat], listedAt: 5 })
   const box = machine(ID, () => new Promise(() => undefined))
   box.studio.refuse = () => new StudioError('unavailable', 'Not answering.')
   followEnvironmentChats([target], () => box.sourceOf(cache))
-  knowEnvironments([{ environmentId: ID, routes: [target.route] }], cache)
+  knowEnvironments([{ environmentId: ID, routes: [target.route] }])
   await vi.advanceTimersByTimeAsync(0)
   const [source] = (await import('./environmentChats')).followedEnvironmentChats()
   assert.equal(source?.snapshot().rows.conversations?.length, 1, 'the followed route draws its environment’s rows')
-  assert.equal(await cache.load(OTHER), null, 'an environment the list no longer holds is forgotten')
+  assert.ok(await cache.load(OTHER), 'an environment the list does not name keeps its list')
 
-  knowEnvironments([], cache)
-  assert.ok(await cache.load(ID), 'a list not read yet forgets nothing')
+  knowEnvironments([])
+  assert.ok(await cache.load(ID), 'nor does an empty list drop anything')
 })

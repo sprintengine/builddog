@@ -13,7 +13,7 @@ import { copy } from '../../../shared/copy'
 // IS eager, and is a store-free leaf.
 const DesignGlobalSurface = React.lazy(() => import('../components/workspace/globalSurface/design/DesignGlobalSurface'))
 
-// The `design` renderer module (epic `design-door`, item 2002).
+// The `design` renderer module.
 //
 // The Design Wizard — a separate feature that AUTHORED design systems through a
 // guided interview — was deleted 2026-09-08. This door was never part of it:
