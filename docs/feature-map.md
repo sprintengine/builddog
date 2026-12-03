@@ -50,6 +50,15 @@ messages, one card each; the tray's minimise): `src/renderer/src/components/pane
 `src/renderer/src/components/panels/agentChat/chatPills.test.tsx`, `composerTray.test.tsx`,
 `packages/conversation-timeline/test/chatPills.test.ts`, `mobile/src/features/conversations/chatPills.regression.test.js`.
 
+**Actions for a chat** (the "+" menu's This chat group: Compact, Hand off, Fork from…, Rewind to…, and the
+Actions card behind "All actions for this chat…"): `src/renderer/src/components/panels/agentChat/chatActions.tsx`,
+on the pills' card (`ChatPillCard`) and the "+" menu's `thisChat` section; each runs its older door's code
+(`editFromHere.tsx`, `forkFromHere.tsx`, and the chat view's compact and hand-off). Which actions a chat has is
+`packages/conversation-timeline/src/chatActions.ts`, which the phone reads too
+(`mobile/src/features/conversations/chatActionsLogic.ts`, `ChatActionsSheet.tsx`, pages of its "+" sheet). Tests:
+`src/renderer/src/components/panels/agentChat/chatActions.test.tsx`, `AgentChatView.paired.test.tsx`,
+`packages/conversation-timeline/test/chatActions.test.ts`, `mobile/src/features/conversations/chatActions.regression.test.js`.
+
 **New chat**: `src/renderer/src/components/workspace/agentComposer/NewAgentPanel.tsx`, its machine picker
 over the one environment list (`src/renderer/src/hooks/useEnvironments.ts`), and the start on another
 machine in `src/renderer/src/studio/environmentDiscovery.ts`; the launch in

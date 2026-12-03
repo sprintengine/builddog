@@ -242,6 +242,11 @@ The New chat composer's own marks (owner ruling 2026-10-04). Stroke 1.4,
 | `SteerGlyph`          | `glyphs/steer.svg`           | An arrow that turns up and to the right: the round send while the agent works, when it hands the message to the running turn                             |
 | `WorktreeGlyph`       | `glyphs/worktree.svg`        | A folder holding a commit node: the strip's Worktree switch, and the Git panel's Worktrees view                                                          |
 | `ContainerGlyph`      | `glyphs/container.svg`       | A cube in isometric outline, top face shaded .45 and right face .18: New chat's cube, where a chat runs. Still, never animated (owner ruling 2026-11-15) |
+| `CompactChatGlyph`    | `glyphs/compact.svg`         | Two arrows closing on a line: Compact, in the "+" menu's This chat group and the Actions card; the turn's own compaction mark is the same drawing        |
+| `HandOffGlyph`        | `glyphs/hand-off.svg`        | A chat's page with an arrow leaving it: Hand off to a new chat                                                                                           |
+| `ForkChatGlyph`       | `glyphs/fork-chat.svg`       | A line with a second leaving it, three nodes: Fork from…. Not `git-branch.svg`, so a fork of a chat never reads as a git branch                          |
+| `RewindChatGlyph`     | `glyphs/rewind-chat.svg`     | A circle turning back on itself: Rewind to…. No clock hands, so not `history.svg` (the past, the Git log)                                                |
+| `ActionsGlyph`        | `glyphs/actions.svg`         | A bolt: All actions for this chat…, and the head of the Actions card                                                                                     |
 
 ### Status (16-grid)
 
