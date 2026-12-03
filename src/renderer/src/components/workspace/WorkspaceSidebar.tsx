@@ -11,6 +11,7 @@ import type { ConversationSessionSummary } from '../../../../shared/conversation
 import type { BranchPullRequest } from '../../../../shared/git/pull-request'
 import { conversationSummaryPhase } from '../../../../shared/conversation/phase'
 import { isProjectlessChatsRoot, projectlessScopeOf } from '../../../../shared/projectless-chats'
+import { comparablePath } from '../../../../shared/host-paths'
 import { copyToClipboardWithToast } from '../../utils/copyToClipboardWithToast'
 import {
   conversationFinishedAt,
@@ -242,13 +243,17 @@ import {
   type RowMachine,
 } from './sidebar/rowParts'
 import { TerminalLineView } from './sidebar/TerminalLineView'
+import { chatMenuTooltips } from './sidebar/chatMenuTooltips'
 import {
   FolderContextMenu,
   EnvironmentChatContextMenu,
   autoCompactSwitchOf,
   canRegenerateTitleOf,
+  localChatMoveUnavailable,
   workspaceTypeRowActions,
   type ChatMarkChange,
+  type ChatMoveOffer,
+  type ChatMoveProject,
 } from './sidebar/contextMenus'
 import { cancelNextMiddleButtonRelease } from '../../utils/middleButtonRelease'
 import { isImeKey } from '../../utils/imeKey'
@@ -2058,6 +2063,64 @@ function WorkspaceSidebar({
       return project?.settled ? resolveProjectColor(projectColors, project.key) : null
     },
     [projectKeyByGroupKey, projectColors],
+  )
+
+  // Move to project's page: the projects of the chat's own machine, in the
+  // sidebar's order, each by its folder there and in its colour. This
+  // computer's are its project headers; another machine's, the projects its
+  // listed chats are in. A chat started without a project is not a project.
+  const localMoveProjects = useMemo(
+    (): ChatMoveProject[] =>
+      groups.flatMap((group) =>
+        group.remote || !group.fullPath || group.missing || isProjectlessChatsRoot(group.fullPath)
+          ? []
+          : [{ folder: group.fullPath, name: group.displayName, color: projectColorOf(group.key) }],
+      ),
+    [groups, projectColorOf],
+  )
+  const localMoveOffer = useCallback(
+    (workspace: Workspace): ChatMoveOffer => ({
+      projects: localMoveProjects,
+      current: groupByKey.get(keyOf(workspace))?.fullPath ?? null,
+      unavailable: localChatMoveUnavailable(workspace),
+    }),
+    [localMoveProjects, groupByKey, keyOf],
+  )
+  const remoteMoveOffer = useCallback(
+    (conversation: RemoteConversation): ChatMoveOffer | null => {
+      if (!conversation.manage.move) return null
+      const projects: ChatMoveProject[] = []
+      const seen = new Set<string>()
+      for (const other of drawnRemote) {
+        if (other.route !== conversation.route) continue
+        const folder = other.projectFolder ?? other.workspaceRoot
+        if (!folder || projectlessScopeOf(other.workspaceRoot) !== null || projectlessScopeOf(folder) !== null) continue
+        const comparable = comparablePath(folder)
+        if (seen.has(comparable)) continue
+        seen.add(comparable)
+        const groupKey = remoteGroupKeyOf(other)
+        projects.push({
+          folder,
+          name: groupByKey.get(groupKey)?.displayName ?? remoteProjectName(folder, other.machineName),
+          color: projectColorOf(groupKey),
+        })
+      }
+      const current = conversation.projectFolder ?? conversation.workspaceRoot
+      return {
+        projects,
+        current:
+          projects.find((project) => current && comparablePath(project.folder) === comparablePath(current))?.folder ??
+          null,
+        // A chat in a worktree there stays with it, as one here does.
+        unavailable: conversation.branch
+          ? {
+              hint: appCopy.workspace.sidebar.contextMenus.inAWorktree,
+              why: chatMenuTooltips.moveInWorktree(),
+            }
+          : null,
+      }
+    },
+    [drawnRemote, remoteGroupKeyOf, groupByKey, projectColorOf],
   )
 
   // A stream row's project line. The same header the tree would have filed the
@@ -4244,6 +4307,28 @@ function WorkspaceSidebar({
             }
           })()}
           machineName={WINDOW_STUDIO_TARGET.name}
+          move={(() => {
+            const workspace = railWorkspaceById.get(contextMenu.workspaceId)
+            return workspace ? localMoveOffer(workspace) : null
+          })()}
+          onMove={(folder) => {
+            const workspace = railWorkspaceById.get(contextMenu.workspaceId)
+            setContextMenu(null)
+            if (!workspace) return
+            // Asked of this computer's own Studio, as another machine's chat is
+            // of that machine's: the row files under its new project once the
+            // move is made and the list says so.
+            changeRemoteChat(
+              {
+                key: workspace.id,
+                route: WINDOW_STUDIO_TARGET.route,
+                machineName: WINDOW_STUDIO_TARGET.name,
+                workspaceId: workspace.id,
+                title: workspace.name,
+              },
+              { kind: 'move', folder },
+            )
+          }}
           canSettle
           marks
           isDetachedWindow={isDetachedWindow}
@@ -4436,6 +4521,11 @@ function WorkspaceSidebar({
                 autoSettle={conversation.autoSettle}
                 now={now}
                 working={conversation.activity === 'working'}
+                move={remoteMoveOffer(conversation)}
+                onMove={(folder) => {
+                  setRemoteMenu(null)
+                  changeRemoteChat(target, { kind: 'move', folder })
+                }}
                 onClose={() => setRemoteMenu(null)}
                 onSelect={(action) => {
                   // Star, Auto-settle and the swatches keep the menu open to
