@@ -10,11 +10,13 @@ import { shortMachineName } from '../remote/machineRowModel'
 import { tailnetApi } from '../../studio/tailnet'
 import { clientSupports } from '../../clientCapabilities'
 import { copy } from '../../../../shared/copy'
+import { useStudioServerToast } from '../studioServer/studioServerToast'
 
 // The main window's toast host: mounts the one region and runs the app-level
 // producers that have no pane of their own.
 // Pane-owned producers call `showToast` directly.
 //
+// The BuildDog server's state is one of them (`studioServer/studioServerToast.ts`).
 // First producers: remote connection lifecycle. Per the toast spec these
 // announce and never act — pairing state stays readable in Settings → Remote
 // and the top bar's Remote glyph, link state on the pane itself.
@@ -23,6 +25,7 @@ export function ToastHost() {
   usePairRequestToastBridge()
   useListenerToastBridge()
   useModuleToastSink()
+  useStudioServerToast()
   return <ToastRegion />
 }
 

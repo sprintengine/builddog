@@ -1,39 +1,4 @@
-import type { StudioServerStatus } from '../../../../shared/studio-server-status'
-import { copy } from '../../../../shared/copy'
-
-// The sentence a window shows about the Studio server, or none. Said in words,
-// never as a dot: "starting", "reconnecting" and "stopped" would read alike as
-// a coloured disc.
-
-export type StudioServerNotice = { tone: 'warn' | 'error'; message: string; recoverable: boolean } | null
-
-export function studioServerNotice(
-  status: StudioServerStatus | null,
-  options: { showStarting: boolean },
-): StudioServerNotice {
-  if (!status) return null
-  switch (status.phase) {
-    case 'starting':
-      // A server that is up within a moment needs no sentence at all.
-      return options.showStarting
-        ? { tone: 'warn', message: copy.studioServer.studioServerWords.startingStudioServer, recoverable: false }
-        : null
-    case 'reconnecting':
-      return {
-        tone: 'warn',
-        message: copy.studioServer.studioServerWords.reconnectingToStudioServer,
-        recoverable: false,
-      }
-    case 'stopped':
-      return {
-        tone: 'error',
-        message: copy.studioServer.studioServerWords.studioServerStopped(status.reason ? ` ${status.reason}` : ''),
-        recoverable: true,
-      }
-    default:
-      return null
-  }
-}
+// A running server's uptime, in words, for Settings › BuildDog server.
 
 /** How long a running server has been up, in words. */
 export function uptimeWords(ms: number): string {

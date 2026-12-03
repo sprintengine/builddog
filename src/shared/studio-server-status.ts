@@ -1,5 +1,5 @@
 // What a window is told about the Studio server, for the words it shows (a
-// banner while the server starts, reconnects or has stopped; the Settings
+// toast while it is restarting after a crash or has stopped; the Settings
 // section with its process and its actions). Never a status dot: a state is
 // said in a sentence.
 

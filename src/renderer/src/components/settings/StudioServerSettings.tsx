@@ -92,6 +92,7 @@ export function StudioServerSettings() {
   const [info, setInfo] = useState<StudioServerInfo | null>(null)
 
   const running = status?.phase === 'running'
+  const down = status?.phase === 'reconnecting' || status?.phase === 'stopped'
   useEffect(() => {
     if (!running) {
       setInfo(null)
@@ -127,9 +128,16 @@ export function StudioServerSettings() {
             <GhostButton onClick={() => void window.api.studioServerOpenLog()}>
               {copy.settings.studioServerSettings.openLog}
             </GhostButton>
-            <GhostButton onClick={() => void window.api.studioServerRestart()} disabled={!running}>
-              {copy.settings.studioServerSettings.restartServer}
-            </GhostButton>
+            {down ? (
+              // The same Retry the toast offers, so dismissing it loses nothing.
+              <GhostButton onClick={() => void window.api.studioServerRetry()}>
+                {copy.settings.studioServerSettings.retry}
+              </GhostButton>
+            ) : (
+              <GhostButton onClick={() => void window.api.studioServerRestart()} disabled={!running}>
+                {copy.settings.studioServerSettings.restartServer}
+              </GhostButton>
+            )}
           </span>
         </SettingsRow>
         <SshMachinesPreviewSwitch />

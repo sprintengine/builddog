@@ -18,7 +18,9 @@ import type { Tone } from '../components/ui/tokens'
 // A button on a toast. Every error toast carries one, Copy error, which the
 // toast itself draws, and may carry one fix action of its own beside it and a
 // Details section (owner ruling 2026-11-29, lifting the rule that only the
-// named producers below may have buttons). Beyond errors, SIX producers carry
+// named producers below may have buttons). One error has two: "BuildDog server
+// stopped", with Retry and Open log (studioServer/studioServerToast.ts, owner
+// ruling 2026-12-03). Beyond errors, SIX producers carry
 // these: the CLI-update toast (owner
 // ruling 2026-09-04 — "Update available: Codex 0.153.3" with Settings and
 // Update), the app-update toast (owner ruling 2026-09-23 — Later and Restart

@@ -826,10 +826,12 @@ back.
   why, once, in the window's banner and in Settings. Building the in-process
   services in the failing session instead would have made it the second
   writer the rule forbids.
-- **In words** (`src/renderer/src/components/studioServer/`): a strip across
-  the top of a workspace window says "Starting BuildDog server…" (only after
-  1.5 s), "Reconnecting to BuildDog server…", or "BuildDog server stopped." with
-  the reason, Retry and Restart in compatibility mode. Settings → Agents →
+- **In words** (`src/renderer/src/components/studioServer/studioServerToast.ts`):
+  starting says nothing. A crash being restarted, or a server that stopped,
+  shows one error toast, "BuildDog server stopped", with Retry and Open log and
+  the reason under Details; it stays until the server is ready and then goes by
+  itself. (It was a strip across the workspace until 2026-12; no notice strips
+  across the workspace, see `AGENTS.md`.) Settings → Agents →
   BuildDog server holds the Advanced toggle (restart required), the phase, the
   process's id, uptime and memory, Open log and Restart server. This is also
   the Diagnostics section of 10: it lives in Settings beside the gateway and

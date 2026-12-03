@@ -2,7 +2,6 @@ import React, { useCallback, useEffect, useMemo, useRef, useState, useSyncExtern
 import { createEnvironmentChat } from '../../studio/environmentDiscovery'
 import { WINDOW_STUDIO_ROUTE } from '../../studio/environmentStudio'
 import type { ChatLink } from '../../../../shared/deep-link'
-import { StudioServerBanner } from '../studioServer/StudioServerBanner'
 import { hostIdForFolder, isWslHostId, LOCAL_HOST_ID, type ExecutionHostId } from '../../../../shared/execution-host'
 import { isProjectlessChatsRoot, PROJECTLESS_CHATS_LABEL } from '../../../../shared/projectless-chats'
 import { nanoid } from 'nanoid'
@@ -5862,7 +5861,6 @@ export default function WorkspaceManager() {
                     over the window's top row is chrome, pushes the band down and
                     runs under the Windows caption buttons, and at the card's top
                     the band floats over it. */}
-                <StudioServerBanner />
               </div>
             </div>
             <WorkspaceBand
