@@ -12,6 +12,7 @@ import {
 import { MENU_LIST_CLASS } from '../../ui/menuClasses'
 import { ComposerOptions, type ComposerOptionsProps, type StartAs } from './ComposerOptionsMenu'
 import { SkillsAndMcpsPicker, type SkillsAndMcpsPickerProps } from './SkillsAndMcpsPicker'
+import { KnowledgeBaseRow, knowledgeBasePage, type KnowledgeBaseModel } from './KnowledgeBaseMenu'
 import { copy } from '../../../../../shared/copy'
 
 // The composer's "+" (owner ruling 2026-10-04): the round button at the start
@@ -72,10 +73,16 @@ export type ComposerPlusMenuProps = {
   sideQuestion?: ComposerOptionsProps['sideQuestion']
   /** The open chat's "This chat" group and its pages; absent in New chat. */
   thisChat?: ComposerPlusMenuSection | null
+  /**
+   * The project's knowledge base on the machine the chat runs on: a row that
+   * slides to its kinds, and each kind to its choices. Absent where there is
+   * no project folder to keep one for.
+   */
+  knowledge?: KnowledgeBaseModel | null
 }
 
 function ComposerPlusMenuView(
-  { placement, startAs, onAttach, schedule, skills, sideQuestion, thisChat }: ComposerPlusMenuProps,
+  { placement, startAs, onAttach, schedule, skills, sideQuestion, thisChat, knowledge }: ComposerPlusMenuProps,
   handle: React.ForwardedRef<ComposerPlusMenuHandle>,
 ) {
   const [optionsOpen, setOptionsOpen] = React.useState(false)
@@ -87,12 +94,13 @@ function ComposerPlusMenuView(
     () => ({
       openAt: (path) => {
         setSkillsOpen(false)
+        knowledge?.load()
         setOpenPath(path)
         setOptionsOpen(true)
       },
       focus: () => triggerRef.current?.focus(),
     }),
-    [],
+    [knowledge],
   )
   const [skillsOpen, setSkillsOpen] = React.useState(false)
   // The "+" itself, so a pick from its menu hands focus back to it: the row
@@ -108,7 +116,12 @@ function ComposerPlusMenuView(
     <Popover
       open={optionsOpen}
       onOpenChange={(next) => {
-        if (next) setSkillsOpen(false)
+        if (next) {
+          setSkillsOpen(false)
+          // Read where the knowledge base is as the menu opens, so its row
+          // says it and its pages offer what that machine has.
+          knowledge?.load()
+        }
         // Opened by the "+" itself: at the first page.
         else setOpenPath(undefined)
         setOptionsOpen(next)
@@ -169,11 +182,20 @@ function ComposerPlusMenuView(
             skillsCount={skillsCount}
             schedule={schedule}
             sideQuestion={sideQuestion}
+            knowledge={knowledge ? <KnowledgeBaseRow model={knowledge} /> : undefined}
             thisChat={thisChat ? thisChat.rows(close) : undefined}
             close={close}
           />
         }
-        page={(id) => (thisChat ? thisChat.page(id, close) : null)}
+        page={(id) =>
+          (thisChat ? thisChat.page(id, close) : null) ??
+          (knowledge
+            ? knowledgeBasePage(id, knowledge, {
+                close,
+                ...(skills ? { onAddServer: () => setSkillsOpen(true) } : {}),
+              })
+            : null)
+        }
       />
     </Popover>
   )

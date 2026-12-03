@@ -160,6 +160,7 @@ import type {
   ConversationDisposeOptions,
   ConversationProviderSideQuestionInput,
   ConversationToolHooks,
+  ConversationKnowledgeBaseInput,
 } from './conversation-provider-adapter'
 
 /** How long Claude Code waits on Studio's PreToolUse hook, in seconds: four times the hooks' whole budget. */
@@ -321,6 +322,9 @@ type SessionState = {
   // Folders outside the workspace the agent is handed files in, read without
   // asking (`readableDirectories`, the images sent with its turns).
   readableDirectories?: string[]
+  // The project's knowledge base: its line, appended to the system prompt,
+  // and its folder, an extra directory the agent reads without asking.
+  knowledgeBase?: ConversationKnowledgeBaseInput
   query: Query | null
   // The installed extensions' MCP servers the live child was handed, and
   // which of them ride its command line (claudeMcpLaunch), which only a new
@@ -1095,6 +1099,7 @@ export function createClaudeAgentProvider(options: ClaudeAgentProviderOptions = 
     const systemAppend = [
       leasesWorktrees ? worktreeLeaseInstruction(CLAUDE_WORKTREE_LEASE_TOOLS) : '',
       VISUALS_INSTRUCTION,
+      state.knowledgeBase?.instruction ?? '',
       instructions,
     ]
       .filter(Boolean)
@@ -1184,6 +1189,10 @@ export function createClaudeAgentProvider(options: ClaudeAgentProviderOptions = 
       allowDangerouslySkipPermissions: true,
       ...(allowedTools.length ? { allowedTools } : {}),
       systemPrompt: { type: 'preset', preset: 'claude_code', ...(systemAppend ? { append: systemAppend } : {}) },
+      // The knowledge base's folder, which is usually outside the project:
+      // a directory of the session's own, so the agent reads it as it reads
+      // the project, and Read allowed there (readableDirectoryRules).
+      ...(state.knowledgeBase?.folder ? { additionalDirectories: [state.knowledgeBase.folder] } : {}),
       // Never the repository's own settings. `.claude/settings.json` and
       // `settings.local.json` can carry allow rules, which would answer tool
       // permissions before canUseTool is asked and so skip the approvals a
@@ -1810,6 +1819,7 @@ export function createClaudeAgentProvider(options: ClaudeAgentProviderOptions = 
         resumeAt: (input.resumeSessionId?.trim() && input.resumeSessionAt?.trim()) || null,
         handoff: input.handoffPath?.trim() ? { path: input.handoffPath.trim(), owed: true } : null,
         ...(input.readableDirectories?.length ? { readableDirectories: input.readableDirectories } : {}),
+        ...(input.knowledgeBase ? { knowledgeBase: input.knowledgeBase } : {}),
         query: null,
         extensionServers: null,
         inputQueue: null,
@@ -4233,8 +4243,12 @@ function handoffReadRule(state: Pick<SessionState, 'handoff'>): string | null {
 }
 
 /** A `Read` allow rule for each folder the session may read outside its workspace, and everything in it. */
-function readableDirectoryRules(state: Pick<SessionState, 'readableDirectories'>): string[] {
-  return (state.readableDirectories ?? []).flatMap((directory) => {
+function readableDirectoryRules(state: Pick<SessionState, 'readableDirectories' | 'knowledgeBase'>): string[] {
+  const directories = [
+    ...(state.readableDirectories ?? []),
+    ...(state.knowledgeBase?.folder ? [state.knowledgeBase.folder] : []),
+  ]
+  return directories.flatMap((directory) => {
     const rule = absoluteReadRule(directory, '/**')
     return rule ? [rule] : []
   })

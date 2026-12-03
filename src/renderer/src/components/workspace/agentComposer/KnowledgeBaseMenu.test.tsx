@@ -1,0 +1,343 @@
+import assert from 'node:assert/strict'
+
+import { JSDOM } from 'jsdom'
+import { afterEach, beforeAll, expect, test, vi } from 'vitest'
+
+import type { KnowledgeBaseModel } from './KnowledgeBaseMenu'
+import type { KnowledgeBaseState } from '../../../studio/knowledgeBases'
+
+// "+" ▸ Knowledge base (owner ruling 2026-12-03): the row slides to the kinds,
+// a kind to its choices, and clicking one sets it with no Save and closes the
+// menu. New chat's chip opens the same pages at the kinds, with "Don't use a
+// knowledge base". The model behind them is the machine's Studio's; here a
+// stand-in, so the pages are what is tested.
+
+const studio = vi.hoisted(() => ({
+  read: vi.fn(),
+  set: vi.fn(),
+  list: vi.fn(),
+}))
+vi.mock('../../../studio/knowledgeBases', () => ({
+  readKnowledgeBase: studio.read,
+  setKnowledgeBase: studio.set,
+  listKnowledgeRepositories: studio.list,
+}))
+
+const dom = new JSDOM('<!doctype html><html><body></body></html>', {
+  url: 'http://localhost',
+  pretendToBeVisual: true,
+})
+
+let React: typeof import('react')
+let createRoot: typeof import('react-dom/client').createRoot
+let ComposerPlusMenu: typeof import('./ComposerPlusMenu').ComposerPlusMenu
+let KnowledgeBaseChip: typeof import('./KnowledgeBaseChip').KnowledgeBaseChip
+let useKnowledgeBase: typeof import('./KnowledgeBaseMenu').useKnowledgeBase
+
+beforeAll(async () => {
+  Object.assign(globalThis, {
+    window: dom.window,
+    document: dom.window.document,
+    navigator: dom.window.navigator,
+    HTMLElement: dom.window.HTMLElement,
+    HTMLInputElement: dom.window.HTMLInputElement,
+    Element: dom.window.Element,
+    Node: dom.window.Node,
+    MouseEvent: dom.window.MouseEvent,
+    KeyboardEvent: dom.window.KeyboardEvent,
+    MutationObserver: dom.window.MutationObserver,
+    getComputedStyle: dom.window.getComputedStyle.bind(dom.window),
+    requestAnimationFrame: dom.window.requestAnimationFrame.bind(dom.window),
+    cancelAnimationFrame: dom.window.cancelAnimationFrame.bind(dom.window),
+    IS_REACT_ACT_ENVIRONMENT: true,
+  })
+  React = await import('react')
+  ;({ createRoot } = await import('react-dom/client'))
+  ;({ ComposerPlusMenu } = await import('./ComposerPlusMenu'))
+  ;({ KnowledgeBaseChip } = await import('./KnowledgeBaseChip'))
+  ;({ useKnowledgeBase } = await import('./KnowledgeBaseMenu'))
+})
+
+const unmounts: Array<() => void> = []
+afterEach(() => {
+  while (unmounts.length) unmounts.pop()?.()
+  vi.clearAllMocks()
+})
+
+const STATE: KnowledgeBaseState = {
+  projectRoot: '/Users/dev/studio',
+  knowledgeBase: { kind: 'folder', path: '/Users/dev/notes/studio-knowledge' },
+  home: '/Users/dev',
+  choices: {
+    folders: ['/Users/dev/notes/studio-knowledge', '/Users/dev/Documents/research'],
+    mcpServers: [{ id: 'docs-search', name: 'docs-search' }],
+  },
+}
+
+function model(overrides: Partial<KnowledgeBaseModel> = {}, state: KnowledgeBaseState | null = STATE) {
+  const set = vi.fn(async () => undefined)
+  const load = vi.fn()
+  const loadRepositories = vi.fn()
+  const value: KnowledgeBaseModel = {
+    where: { target: { route: 'local', name: 'this computer' }, folder: '/Users/dev/studio' },
+    loaded: state ? { state: 'ready', value: state } : { state: 'idle' },
+    repositories: {
+      state: 'ready',
+      repositories: [{ repository: 'acme/studio-knowledge' }, { repository: 'acme/handbook' }],
+    },
+    load,
+    loadRepositories,
+    set,
+    chooseFolder: vi.fn(async () => '/Users/dev/picked'),
+    ...overrides,
+  }
+  return value
+}
+
+function render(node: React.ReactNode) {
+  const host = document.createElement('div')
+  document.body.appendChild(host)
+  const root = createRoot(host)
+  React.act(() => root.render(node))
+  unmounts.push(() => {
+    React.act(() => root.unmount())
+    host.remove()
+  })
+  return host
+}
+
+const rows = () =>
+  Array.from(
+    document.querySelectorAll<HTMLButtonElement>(
+      '[data-sliding-menu-page][data-active="true"] [data-menu-item="true"]',
+    ),
+  )
+const row = (text: string) => {
+  const found = rows().find((entry) => entry.textContent?.includes(text))
+  assert.ok(
+    found,
+    `a row "${text}" is in view (${rows()
+      .map((entry) => entry.textContent)
+      .join(' | ')})`,
+  )
+  return found
+}
+const activePage = () => document.querySelector<HTMLElement>('[data-sliding-menu-page][data-active="true"]')
+const key = (name: string) => {
+  const event = new dom.window.KeyboardEvent('keydown', { key: name, bubbles: true, cancelable: true })
+  React.act(() => {
+    ;(document.activeElement ?? document.body).dispatchEvent(event)
+  })
+}
+const type = (field: HTMLInputElement, text: string) => {
+  const setter = Object.getOwnPropertyDescriptor(dom.window.HTMLInputElement.prototype, 'value')!.set!
+  React.act(() => {
+    setter.call(field, text)
+    field.dispatchEvent(new dom.window.Event('input', { bubbles: true }))
+  })
+}
+
+function openPlus(knowledge: KnowledgeBaseModel) {
+  const host = render(<ComposerPlusMenu placement="top-start" knowledge={knowledge} />)
+  const plus = host.querySelector<HTMLButtonElement>('[data-composer-options="true"]')!
+  React.act(() => plus.click())
+  return plus
+}
+
+test('the "+" row says where the knowledge base is, and slides to the kinds', () => {
+  const knowledge = model()
+  openPlus(knowledge)
+  expect(knowledge.load).toHaveBeenCalled()
+  const knowledgeRow = row('Knowledge base')
+  assert.match(knowledgeRow.textContent ?? '', /~\/notes\/studio-knowledge/u)
+  React.act(() => knowledgeRow.click())
+  assert.equal(activePage()?.getAttribute('aria-label'), 'Knowledge base')
+  const labels = rows().map(
+    (entry) => entry.getAttribute('aria-label') ?? entry.textContent?.replace(/~.*$/u, '').trim(),
+  )
+  assert.deepEqual(labels, ['Back', 'Folder', 'GitHub repository', 'MCP server', "Don't use a knowledge base"])
+})
+
+test('a folder is set by clicking it, and the menu closes with no Save', () => {
+  const knowledge = model()
+  const plus = openPlus(knowledge)
+  React.act(() => row('Knowledge base').click())
+  React.act(() => row('Folder').click())
+  assert.equal(activePage()?.getAttribute('aria-label'), 'Folder')
+  // The value in force is the checked row, written from ~.
+  assert.equal(row('~/notes/studio-knowledge').getAttribute('aria-checked'), 'true')
+  React.act(() => row('~/Documents/research').click())
+  expect(knowledge.set).toHaveBeenCalledWith({ kind: 'folder', path: '/Users/dev/Documents/research' })
+  assert.equal(document.querySelector('[role="menu"][aria-label="Options"]'), null)
+  assert.equal(document.activeElement, plus)
+})
+
+test('"Choose a folder…" opens this computer’s dialog and sets what was picked', async () => {
+  const knowledge = model()
+  openPlus(knowledge)
+  React.act(() => row('Knowledge base').click())
+  React.act(() => row('Folder').click())
+  await React.act(async () => row('Choose a folder…').click())
+  expect(knowledge.chooseFolder).toHaveBeenCalled()
+  expect(knowledge.set).toHaveBeenCalledWith({ kind: 'folder', path: '/Users/dev/picked' })
+})
+
+test('another machine’s folder is typed, as it has no dialog here', () => {
+  const knowledge = model({
+    where: { target: { route: 'tailnet:mac-mini', name: 'mac-mini' }, folder: '/Users/dev/studio' },
+    chooseFolder: undefined,
+  })
+  openPlus(knowledge)
+  React.act(() => row('Knowledge base').click())
+  React.act(() => row('Folder').click())
+  const field = document.querySelector<HTMLInputElement>('input[aria-label="A folder on mac-mini"]')
+  assert.ok(field, 'a field for a folder there')
+  type(field, '/Users/dev/notes')
+  field.focus()
+  key('Enter')
+  expect(knowledge.set).toHaveBeenCalledWith({ kind: 'folder', path: '/Users/dev/notes' })
+})
+
+test('a repository is picked from the list, or typed as a link and taken with Enter', () => {
+  const knowledge = model()
+  openPlus(knowledge)
+  React.act(() => row('Knowledge base').click())
+  React.act(() => row('GitHub repository').click())
+  expect(knowledge.loadRepositories).toHaveBeenCalled()
+  const field = document.querySelector<HTMLInputElement>('input[aria-label="owner/name or a GitHub link"]')
+  assert.ok(field)
+  assert.equal(document.activeElement, field, 'the search takes focus as the page slides in')
+  type(field, 'https://github.com/acme/notes.git')
+  key('Enter')
+  expect(knowledge.set).toHaveBeenCalledWith({ kind: 'repository', repository: 'acme/notes' })
+})
+
+test('the search narrows the repositories, and one is set by clicking it', () => {
+  const knowledge = model()
+  openPlus(knowledge)
+  React.act(() => row('Knowledge base').click())
+  React.act(() => row('GitHub repository').click())
+  type(document.querySelector<HTMLInputElement>('input[aria-label="owner/name or a GitHub link"]')!, 'hand')
+  assert.deepEqual(
+    rows()
+      .filter((entry) => entry.dataset.knowledgeRepository)
+      .map((entry) => entry.dataset.knowledgeRepository),
+    ['acme/handbook'],
+  )
+  React.act(() => row('acme/handbook').click())
+  expect(knowledge.set).toHaveBeenCalledWith({ kind: 'repository', repository: 'acme/handbook' })
+})
+
+test('an MCP server installed there is set by clicking it', () => {
+  const knowledge = model()
+  openPlus(knowledge)
+  React.act(() => row('Knowledge base').click())
+  React.act(() => row('MCP server').click())
+  React.act(() => row('docs-search').click())
+  expect(knowledge.set).toHaveBeenCalledWith({ kind: 'mcp', serverId: 'docs-search' })
+})
+
+test('"Don\'t use a knowledge base" removes it', () => {
+  const knowledge = model()
+  openPlus(knowledge)
+  React.act(() => row('Knowledge base').click())
+  React.act(() => row("Don't use a knowledge base").click())
+  expect(knowledge.set).toHaveBeenCalledWith(null)
+})
+
+test('Escape goes back a page, then closes', () => {
+  const knowledge = model()
+  openPlus(knowledge)
+  React.act(() => row('Knowledge base').click())
+  React.act(() => row('Folder').click())
+  key('Escape')
+  assert.equal(activePage()?.getAttribute('aria-label'), 'Knowledge base')
+  key('Escape')
+  assert.equal(activePage()?.getAttribute('data-sliding-menu-page'), 'root')
+  key('Escape')
+  assert.equal(document.querySelector('[role="menu"][aria-label="Options"]'), null)
+})
+
+test('New chat’s chip shows only once one is set, and opens at the kinds with "Don\'t use a knowledge base"', () => {
+  const unset = render(<KnowledgeBaseChip model={model({}, { ...STATE, knowledgeBase: null })} />)
+  assert.equal(unset.querySelector('[data-knowledge-chip]'), null)
+  const knowledge = model()
+  const host = render(<KnowledgeBaseChip model={knowledge} />)
+  const chip = host.querySelector<HTMLButtonElement>('[data-knowledge-chip="true"]')
+  assert.ok(chip)
+  assert.equal(chip.textContent, '~/notes/studio-knowledge')
+  React.act(() => chip.click())
+  assert.equal(activePage()?.getAttribute('data-sliding-menu-page'), 'root')
+  assert.ok(row('Folder'))
+  React.act(() => row("Don't use a knowledge base").click())
+  expect(knowledge.set).toHaveBeenCalledWith(null)
+})
+
+test('a write answered after the menu moved to another machine is not shown there', async () => {
+  let finish!: (value: unknown) => void
+  studio.read.mockImplementation(async (target: { route: string }) => ({
+    ok: true,
+    value: { ...STATE, knowledgeBase: target.route === 'machine-b' ? null : STATE.knowledgeBase },
+  }))
+  studio.set.mockImplementation(() => new Promise((resolve) => (finish = resolve)))
+  let seen: KnowledgeBaseModel | null = null
+  function Probe({ route }: { route: string }) {
+    seen = useKnowledgeBase({ target: { route, name: route }, folder: '/Users/dev/studio' }, { eager: true })
+    return null
+  }
+  const host = document.createElement('div')
+  document.body.appendChild(host)
+  const root = createRoot(host)
+  unmounts.push(() => {
+    React.act(() => root.unmount())
+    host.remove()
+  })
+  await React.act(async () => root.render(<Probe route="machine-a" />))
+  let writing: Promise<void> | null = null
+  await React.act(async () => {
+    writing = seen!.set({ kind: 'mcp', serverId: 'docs-search' })
+  })
+  await React.act(async () => root.render(<Probe route="machine-b" />))
+  await React.act(async () => {
+    finish({
+      ok: true,
+      value: {
+        projectRoot: '/Users/dev/studio',
+        knowledgeBase: { kind: 'mcp', serverId: 'docs-search', name: 'docs-search' },
+      },
+    })
+    await writing
+  })
+  const loaded = seen!.loaded
+  assert.ok(loaded.state === 'ready' && loaded.value.knowledgeBase === null, 'machine B shows its own, not A’s write')
+})
+
+test('the model asks the machine the chat runs on, about its folder, and keeps what was set', async () => {
+  const server = { kind: 'mcp' as const, serverId: 'docs-search', name: 'docs-search' }
+  // Read as unset first; read again after the write, as the machine then has it.
+  studio.read
+    .mockResolvedValueOnce({ ok: true, value: { ...STATE, knowledgeBase: null } })
+    .mockResolvedValue({ ok: true, value: { ...STATE, knowledgeBase: server } })
+  studio.set.mockResolvedValue({ ok: true, value: { projectRoot: '/Users/dev/studio', knowledgeBase: server } })
+  let seen: KnowledgeBaseModel | null = null
+  function Probe() {
+    seen = useKnowledgeBase(
+      { target: { route: 'tailnet:mac-mini', name: 'mac-mini' }, folder: '/Users/dev/studio' },
+      { eager: true },
+    )
+    return null
+  }
+  await React.act(async () => {
+    render(<Probe />)
+  })
+  expect(studio.read).toHaveBeenCalledWith({ route: 'tailnet:mac-mini', name: 'mac-mini' }, '/Users/dev/studio')
+  assert.equal(seen!.loaded.state, 'ready')
+  assert.equal(seen!.chooseFolder, undefined, 'another machine has no folder dialog here')
+  await React.act(async () => seen!.set({ kind: 'mcp', serverId: 'docs-search' }))
+  expect(studio.set).toHaveBeenCalledWith({ route: 'tailnet:mac-mini', name: 'mac-mini' }, '/Users/dev/studio', {
+    kind: 'mcp',
+    serverId: 'docs-search',
+  })
+  const loaded = seen!.loaded
+  assert.ok(loaded.state === 'ready' && loaded.value.knowledgeBase?.kind === 'mcp')
+})

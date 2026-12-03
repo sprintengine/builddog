@@ -354,7 +354,10 @@ export interface WorkspaceStore
   setCommandKeybindingDisabled: (commandId: CommandId, disabled: boolean) => void
   resetCommandKeybindings: (commandId: CommandId) => void
   resetAllKeybindings: () => void
-  setProjectKnowledgeRoot: (projectRoot: string, relativeRoot: string | null) => void
+  setProjectKnowledgeRoot: (
+    projectRoot: string,
+    knowledge: import('../../../shared/knowledge-base').ProjectKnowledgeValue | null,
+  ) => void
   setTerminalIdleSuspendMinutes: (minutes: number) => void
   setTerminalKeepRecentAlive: (count: number) => void
   setSettleOnPullRequestMerge: (enabled: boolean) => void

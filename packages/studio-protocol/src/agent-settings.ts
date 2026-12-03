@@ -18,6 +18,7 @@ import type {
 } from './agents.js'
 import { STUDIO_AGENT_RUNTIMES_CAPABILITY, STUDIO_AGENT_SETTINGS_CAPABILITY } from './handshake.js'
 import type { AgentFailure } from './conversation.js'
+import type { ProjectKnowledgeValue } from './agent-setup.js'
 
 // How a Studio runs its agents' CLIs, and the settings every launch reads.
 //
@@ -405,7 +406,12 @@ export type AgentLaunchSettings = {
    */
   machineMarks: MachineMarkSettings
   mcp: McpSettings
-  projectKnowledgeRoots: Record<string, string | null>
+  /**
+   * Each project's knowledge base, keyed by the project's folder: a
+   * `KnowledgeBaseSetting`, or a path relative to the project as it was kept
+   * before the kinds (read as that folder).
+   */
+  projectKnowledgeRoots: Record<string, ProjectKnowledgeValue | null>
   /**
    * The CLI a spawn defaults to when the caller names none. `null` = never
    * chosen; the reader applies its own default rather than inventing one.
@@ -485,7 +491,7 @@ export type AgentLaunchSettingsRecord = {
  * - `machineMarks`: the same, per machine id.
  * - `mcp.syncEnabled` sets the switch; `mcp.servers` upserts per server id,
  *   `null` removing that server.
- * - `projectKnowledgeRoots`: per project root, a string sets it and `null`
+ * - `projectKnowledgeRoots`: per project root, a value sets it and `null`
  *   removes the entry.
  * - `lastSelectedCli` and `lastAgentSpawnPermissionPreset` replace the value;
  *   `null` returns it to "never chosen".
@@ -512,7 +518,7 @@ export type AgentLaunchSettingsPatch = {
     syncEnabled?: boolean
     servers?: Record<string, McpServerConfig | null>
   }
-  projectKnowledgeRoots?: Record<string, string | null>
+  projectKnowledgeRoots?: Record<string, ProjectKnowledgeValue | null>
   lastSelectedCli?: string | null
   lastAgentSpawnPermissionPreset?: CliPermissionPreset | null
   cliPermissionPresets?: Record<string, CliPermissionPreset | null>

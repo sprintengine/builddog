@@ -237,6 +237,8 @@ export {
   ForkChatGlyph,
   RewindChatGlyph,
   ActionsGlyph,
+  KnowledgeGlyph,
+  RepositoryGlyph,
 } from './ComposerGlyphs'
 export { GroupHeader, GroupHeaderAction } from './GroupHeader'
 export type { GroupHeaderProps } from './GroupHeader'

@@ -305,6 +305,8 @@ const DESKTOP_STUDIO_ENTRIES = new Set([
   'git-changelists',
   'handover-exports',
   'held-message-pictures',
+  // The local copies of projects' knowledge bases kept as GitHub repositories.
+  'knowledge-bases',
   'local-servers',
   'marketplace-plugin-staging',
   'migration-backup',

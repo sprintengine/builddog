@@ -8,7 +8,7 @@ import {
   type StudioTopicTable,
 } from './contract.js'
 import type { McpClientTarget, McpSettings, McpTransport } from './agents.js'
-import { STUDIO_AGENT_SETUP_CAPABILITY } from './handshake.js'
+import { STUDIO_AGENT_SETUP_CAPABILITY, STUDIO_KNOWLEDGE_BASE_CAPABILITY } from './handshake.js'
 
 // What a Studio's agents are set up with beyond their CLIs: the project's
 // knowledge folder, the one an agent is told about at launch
@@ -42,6 +42,92 @@ export type KnowledgeRootStatus =
       relativeRoot: string | null
       message: string
     }
+
+/**
+ * A project's knowledge base, as the launch settings keep it
+ * (`projectKnowledgeRoots`), on the machine whose chats use it: a folder there;
+ * a GitHub repository, kept as a local copy there (`path`) that is pulled
+ * before each chat and then read as a folder; or an MCP server installed there,
+ * which answers from its own index. Every chat in the project is told where it
+ * is in one line; its README, or the server's tools, say how to use it.
+ */
+export type KnowledgeBaseSetting =
+  | { kind: 'folder'; path: string }
+  | { kind: 'repository'; repository: string; path: string }
+  | { kind: 'mcp'; serverId: string; name: string }
+
+/**
+ * A value of `projectKnowledgeRoots`. A string is how a knowledge folder was
+ * kept before the kinds: a path relative to the project. It is still read
+ * (as a folder) and still written by a window from before the kinds.
+ */
+export type ProjectKnowledgeValue = string | KnowledgeBaseSetting
+
+/** What a person picks; the Studio fills in the rest (a repository's local copy, a server's name). */
+export type KnowledgeBaseChoice =
+  { kind: 'folder'; path: string } | { kind: 'repository'; repository: string } | { kind: 'mcp'; serverId: string }
+
+/** A project's knowledge base, as `knowledgeBase.get` and `.set` answer it. */
+export type KnowledgeBaseView = {
+  /** The project the setting belongs to, on that machine: the key it is kept under. */
+  projectRoot: string
+  /** Its knowledge base; a relative folder from before the kinds reads as the folder it names. */
+  knowledgeBase: KnowledgeBaseSetting | null
+  /** That machine's home folder, so a client can shorten a path to `~/…` as it shows it. */
+  home?: string
+}
+
+/** What `knowledgeBase.get` offers to pick from, on that machine. */
+export type KnowledgeBaseChoices = {
+  /** Folders already used as a knowledge base there, by any project. */
+  folders: string[]
+  /** The MCP servers installed there: their ids and names, nothing they run with. */
+  mcpServers: Array<{ id: string; name: string }>
+}
+
+/** One GitHub repository the machine's account reaches. */
+export type KnowledgeBaseRepository = {
+  /** `owner/name`. */
+  repository: string
+  /** When it was last pushed to, ms epoch, when GitHub said. */
+  updatedAt?: number
+}
+
+/**
+ * `owner/name` out of what a person typed: `owner/name` itself, or a link to
+ * the repository on GitHub (`https://github.com/owner/name`, with or without
+ * `.git` or a path after it, or `git@github.com:owner/name.git`). Null for
+ * anything else.
+ */
+export function parseGitHubRepository(text: string): string | null {
+  const value = text.trim()
+  const named = /^([A-Za-z0-9](?:[A-Za-z0-9-]{0,38}))\/([A-Za-z0-9._-]{1,100})$/u
+  const fromLink =
+    /^(?:https?:\/\/)?(?:www\.)?github\.com\/([^/\s]+)\/([^/\s#?]+)(?:[/#?].*)?$/iu.exec(value) ??
+    /^git@github\.com:([^/\s]+)\/([^/\s]+)$/iu.exec(value)
+  const candidate = fromLink ? `${fromLink[1]}/${fromLink[2]!.replace(/\.git$/iu, '')}` : value
+  const parts = named.exec(candidate)
+  if (!parts || parts[2] === '.' || parts[2] === '..') return null
+  return `${parts[1]}/${parts[2]}`
+}
+
+/** Where a knowledge base is, as a person reads it: the folder (from `~` under `home`), the repository's `owner/name`, or the server's name. */
+export function knowledgeBaseLocation(knowledge: KnowledgeBaseSetting, home?: string | null): string {
+  if (knowledge.kind === 'repository') return knowledge.repository
+  if (knowledge.kind === 'mcp') return knowledge.name
+  return shortenHome(knowledge.path, home)
+}
+
+/** A path under `home` written from `~`, by the path as written (either separator, any case). */
+export function shortenHome(path: string, home?: string | null): string {
+  const key = (value: string) => value.replace(/\\/gu, '/').replace(/\/+$/u, '').toLowerCase()
+  const root = (home ?? '').replace(/[\\/]+$/u, '')
+  if (!root) return path
+  const inside = key(path) === key(root) || key(path).startsWith(`${key(root)}/`)
+  if (!inside) return path
+  const rest = path.slice(root.length).replace(/^[\\/]+/u, '')
+  return rest ? `~/${rest.replace(/\\/gu, '/')}` : '~'
+}
 
 // ── MCP ───────────────────────────────────────────────────────────────────
 
@@ -279,6 +365,41 @@ export type StudioAgentSetupMethodMap = {
   }
   /** A surface's suggestion turned down; the skill stays a switch in Settings. */
   'areaSkills.dismiss': { params: Commanded<{ skillId: StudioAreaSkillId }>; result: StudioAreaSkillChoices }
+  /**
+   * The knowledge base of the project a folder there belongs to (a chat's
+   * folder, a worktree's, or a project's own), with what it may be set to.
+   * Refused `not_found` for a folder a client that is not an owner may not name.
+   */
+  'knowledgeBase.get': {
+    params: { folder: string }
+    result: KnowledgeBaseView & { choices: KnowledgeBaseChoices }
+    errors: 'not_found'
+  }
+  /**
+   * Set that project's knowledge base, or remove it with null. A repository is
+   * copied to the machine in the background; the next chat pulls it. Refused
+   * `not_found` for a folder (the project's, or a folder picked) a client that
+   * is not an owner may not name, or an MCP server that is not installed there.
+   * A repository or an MCP server is the machine's credentials at work (a
+   * clone with its GitHub account, a server with its keys started in every
+   * chat), so a client that is not an owner sets one only holding
+   * `settings:write`, and is refused `scope_required` otherwise.
+   */
+  'knowledgeBase.set': {
+    params: Commanded<{ folder: string; choice: KnowledgeBaseChoice | null }>
+    result: KnowledgeBaseView
+    errors: 'not_found'
+  }
+  /**
+   * The GitHub repositories the machine's GitHub account reaches, most recently
+   * pushed first, filtered by `query` when given. `note` says in words why
+   * there are none to list (no GitHub CLI there, not signed in). An owner's:
+   * any other client types `owner/name` instead.
+   */
+  'knowledgeBase.repositories': {
+    params: { query?: string }
+    result: { repositories: KnowledgeBaseRepository[]; note?: string }
+  }
 }
 
 export type StudioAgentSetupMethod = keyof StudioAgentSetupMethodMap
@@ -373,6 +494,18 @@ function mcpSync(value: Record<string, unknown>): StudioParsed<McpSyncInput> {
   })
 }
 
+function knowledgeChoice(value: unknown): KnowledgeBaseChoice | null | undefined {
+  if (value === null) return null
+  if (!record(value)) return undefined
+  if (value.kind === 'folder' && folder(value.path)) return { kind: 'folder', path: value.path }
+  if (value.kind === 'repository' && typeof value.repository === 'string') {
+    const repository = parseGitHubRepository(value.repository)
+    return repository ? { kind: 'repository', repository } : undefined
+  }
+  if (value.kind === 'mcp' && id(value.serverId)) return { kind: 'mcp', serverId: value.serverId }
+  return undefined
+}
+
 // ── The table ───────────────────────────────────────────────────────────────
 
 const WRITES_AGENT_PROGRAMS =
@@ -380,6 +513,12 @@ const WRITES_AGENT_PROGRAMS =
 
 const held = (scope: 'files:read' | 'providers:read' | 'settings:write', mutation = false) =>
   ({ scope, mutation, capability: STUDIO_AGENT_SETUP_CAPABILITY }) as const
+const LISTS_GITHUB_ACCOUNT = "It lists the repositories this machine's GitHub account reaches, private ones included."
+
+// A project's knowledge base is kept beside its workspaces, as its scheduled
+// agents are: read with the workspaces, set by a client that may operate them.
+const knowledge = (scope: 'workspaces:read' | 'workspaces:operate', mutation = false) =>
+  ({ scope, mutation, capability: STUDIO_KNOWLEDGE_BASE_CAPABILITY }) as const
 const owners = (scope: 'files:read' | 'settings:write') =>
   ({ ...held(scope, true), owner: WRITES_AGENT_PROGRAMS }) as const
 
@@ -439,6 +578,33 @@ export const STUDIO_AGENT_SETUP_METHODS: StudioMethodTable<StudioAgentSetupMetho
         ? studioParams({ skillId: value.skillId })
         : refuse('"skillId" names one of BuildDog\'s area skills.'),
     ),
+  },
+  'knowledgeBase.get': {
+    ...knowledge('workspaces:read'),
+    params: (value) =>
+      folder(value.folder) ? studioParams({ folder: value.folder }) : refuse('"folder" is a folder of the project.'),
+  },
+  'knowledgeBase.set': {
+    ...knowledge('workspaces:operate', true),
+    params: commanded((value) => {
+      if (!folder(value.folder)) return refuse('"folder" is a folder of the project.')
+      const choice = knowledgeChoice(value.choice)
+      if (choice === undefined)
+        return refuse(
+          '"choice" is { kind: "folder", path }, { kind: "repository", repository: "owner/name" }, { kind: "mcp", serverId }, or null.',
+        )
+      return studioParams({ folder: value.folder, choice })
+    }),
+  },
+  'knowledgeBase.repositories': {
+    ...knowledge('workspaces:read'),
+    owner: LISTS_GITHUB_ACCOUNT,
+    params: (value) => {
+      if (value.query === undefined) return studioParams({})
+      return typeof value.query === 'string' && value.query.length <= 200
+        ? studioParams({ query: value.query })
+        : refuse('"query" is up to 200 characters.')
+    },
   },
 }
 

@@ -2,6 +2,10 @@ import type { DesktopWorkspace, WorkspacesApi } from "../api/tailnetWorkspaces";
 import { readCliRuntimes } from "../features/conversations/launchLogic";
 import { workspaceProject } from "../features/projects/worktreeProjectLogic";
 import { verifySettledAt } from "./fakeConversations";
+import type { KnowledgeBaseSetting } from "../../../packages/studio-protocol/src/public";
+
+/** The fake desktop's one knowledge base, as the phone last set it. */
+let knowledge: KnowledgeBaseSetting | null = { kind: "folder", path: "/Users/dev/notes/studio-knowledge" };
 
 // A fake of the gateway's workspace and CLI reads for the screenshot harness,
 // in the shapes `workspace.list` and `cli.runtime.list` return, so the chat
@@ -146,5 +150,34 @@ export const fakeWorkspacesApi: WorkspacesApi = {
       return { ok: true as const, data: { branch: "agent/chat-7f3a", worktree: "pool-02", mainBranch: "main" } };
     }
     return { ok: true as const, data: { branch: "main", worktree: null, mainBranch: "main" } };
+  },
+  // Every project shares one knowledge base here, a folder in the home folder.
+  async readKnowledgeBase(folder) {
+    return {
+      ok: true as const,
+      data: {
+        projectRoot: folder,
+        knowledgeBase: knowledge,
+        home: "/Users/dev",
+        choices: {
+          folders: ["/Users/dev/notes/studio-knowledge", "/Users/dev/Documents/research"],
+          mcpServers: [{ id: "docs-search", name: "docs-search" }],
+        },
+      },
+    };
+  },
+  async setKnowledgeBase(folder, choice) {
+    knowledge =
+      choice === null
+        ? null
+        : choice.kind === "folder"
+          ? { kind: "folder", path: choice.path }
+          : choice.kind === "repository"
+            ? { kind: "repository", repository: choice.repository, path: `/Users/dev/.data/${choice.repository}` }
+            : { kind: "mcp", serverId: choice.serverId, name: choice.serverId };
+    return { ok: true as const, data: { projectRoot: folder, knowledgeBase: knowledge, home: "/Users/dev" } };
+  },
+  async listKnowledgeRepositories() {
+    return { ok: true as const, data: { repositories: [{ repository: "acme/studio-knowledge" }, { repository: "acme/handbook" }] } };
   },
 };

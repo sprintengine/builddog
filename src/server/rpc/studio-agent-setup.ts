@@ -7,6 +7,8 @@ import type {
 import { resolve } from 'node:path'
 import { isMachinePath } from '../../shared/machine-paths'
 import type { StudioAgentSetup } from '../agent-setup/agent-setup-domain'
+import type { StudioKnowledgeBases } from '../agent-setup/knowledge-bases'
+import { copy } from '../../shared/copy'
 import type { StudioPathPurpose, StudioRequestContext } from './studio-rpc-types'
 
 // The router's answers to `knowledge.resolveRoot`, `mcp.sync`,
@@ -76,6 +78,18 @@ export function createStudioAgentSetupHandlers(options: StudioAgentSetupHandlerO
     return ok(await answer(setup))
   }
 
+  /** Answer about the project a folder belongs to, where this Studio keeps knowledge bases and the asker may name it. */
+  function knowledge<T>(
+    method: StudioAgentSetupMethod,
+    folder: string,
+    asking: Asking,
+    answer: (bases: StudioKnowledgeBases) => Promise<T>,
+  ): Promise<{ ok: true; result: T } | Refused<'unavailable' | 'not_found'>> {
+    const bases = setup?.knowledgeBases
+    if (!bases) return Promise.resolve(unserved(method))
+    return about(method, folder, asking, 'read', () => answer(bases))
+  }
+
   return {
     'knowledge.resolveRoot': ({ workspaceFolder, relativeRoot }, asking) =>
       about(
@@ -103,5 +117,31 @@ export function createStudioAgentSetupHandlers(options: StudioAgentSetupHandlerO
       setup ? ok(await setup.setAreaSkillEnabled(skillId, enabled)) : unserved('areaSkills.setEnabled'),
     'areaSkills.dismiss': async ({ skillId }) =>
       setup ? ok(await setup.dismissAreaSkill(skillId)) : unserved('areaSkills.dismiss'),
+    'knowledgeBase.get': ({ folder }, asking) =>
+      knowledge('knowledgeBase.get', folder, asking, (bases) => bases.get(folder)),
+    'knowledgeBase.set': async ({ commandId: _commandId, folder, choice }, asking) => {
+      // A folder picked is one the asker may name, as the project's is: a
+      // paired device points the agents only at folders Studio knows.
+      if (choice?.kind === 'folder' && !(await options.mayName(choice.path, asking, 'read')))
+        return refuse('not_found', UNKNOWN_FOLDER)
+      // A clone with this machine's GitHub account, or a server started with
+      // its keys in every chat: what a settings change may do, not a workspace's.
+      if (
+        (choice?.kind === 'repository' || choice?.kind === 'mcp') &&
+        !asking.grant.owner &&
+        !asking.grant.scopes.includes('settings:write')
+      )
+        return {
+          ok: false as const,
+          error: { code: 'scope_required' as const, message: copy.server.knowledgeBases.needsSettingsWrite },
+        }
+      const answer = await knowledge('knowledgeBase.set', folder, asking, (bases) => bases.set(folder, choice))
+      if (!answer.ok) return answer
+      return answer.result.ok ? ok(answer.result.view) : refuse('not_found', answer.result.message)
+    },
+    'knowledgeBase.repositories': async ({ query }) =>
+      setup?.knowledgeBases
+        ? ok(await setup.knowledgeBases.repositories(query))
+        : unserved('knowledgeBase.repositories'),
   }
 }
