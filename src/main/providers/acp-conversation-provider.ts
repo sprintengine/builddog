@@ -1,7 +1,7 @@
 import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process'
 import { Readable, Writable } from 'node:stream'
 import { lstat, mkdtemp, rm } from 'node:fs/promises'
-import { join, resolve, sep } from 'node:path'
+import { isAbsolute, join, relative, resolve, sep } from 'node:path'
 import { tmpdir } from 'node:os'
 import {
   openConfinedExistingFile,
@@ -719,6 +719,8 @@ type State = {
   // A fork the agent could not branch: its first message carries the
   // conversation, whichever session it lands in.
   seedPending: boolean
+  // The knowledge base's line is still owed to the session's first message.
+  knowledgeOwed?: boolean
   // Set when a stored session could not be reopened; reported once, with the
   // replacement session's identity, so the person knows context was replayed.
   resumeNotice?: string
@@ -760,6 +762,16 @@ type Options = {
  * The agent was started in the workspace root as configured, so it names files
  * under that spelling or under the resolved one (a root below macOS `/var` is
  * really below `/private/var`); both are the workspace. */
+/**
+ * The folder a read the agent asks of the client is held to: the knowledge
+ * base's folder for an absolute path inside it, else the workspace.
+ */
+export function acpReadRoot(workspaceRoot: string, knowledgeFolder: string | undefined, requested: string): string {
+  if (!knowledgeFolder || !isAbsolute(requested)) return workspaceRoot
+  const inside = relative(resolve(knowledgeFolder), resolve(requested))
+  return inside && !inside.startsWith('..') && !isAbsolute(inside) ? knowledgeFolder : workspaceRoot
+}
+
 export async function confinedAcpPath(cwd: string, requested: string, writing = false): Promise<string> {
   const { root, target, suffix } = await resolveConversationPath(cwd, requested)
   const parts = suffix.split(sep)
@@ -1466,8 +1478,11 @@ export function createAcpConversationProvider(profile: AcpProfile, options: Opti
           },
           readTextFile: async (params) => {
             if (!state.turn || params.sessionId !== state.nativeId) throw new Error('No active conversation turn.')
-            const path = await confinedAcpPath(state.input.workspaceRoot!, params.path)
-            const file = await openConfinedExistingFile(state.input.workspaceRoot!, path)
+            // A read inside the knowledge base's folder is held to that
+            // folder, as any other is held to the workspace.
+            const root = acpReadRoot(state.input.workspaceRoot!, state.input.knowledgeBase?.folder, params.path)
+            const path = await confinedAcpPath(root, params.path)
+            const file = await openConfinedExistingFile(root, path)
             try {
               if ((await file.stat()).size > 2 * 1024 * 1024)
                 throw new Error('File exceeds the conversation read limit.')
@@ -1601,7 +1616,11 @@ export function createAcpConversationProvider(profile: AcpProfile, options: Opti
         const mcpServers = acpMcpServers(servers, state.mcpCapabilities, profile.displayName)
         const cwd = state.input.workspaceRoot!
         state.opened = { cwd, mcpServers }
-        const fresh = () => connection.newSession({ cwd, mcpServers })
+        let began = false
+        const fresh = () => {
+          began = true
+          return connection.newSession({ cwd, mcpServers })
+        }
         let session: Awaited<ReturnType<typeof fresh>> | Awaited<ReturnType<AcpConnection['loadSession']>>
         if (resumeId && state.loadSupported) {
           try {
@@ -1620,6 +1639,10 @@ export function createAcpConversationProvider(profile: AcpProfile, options: Opti
             state.resumeNotice = `${profile.displayName} could not reopen its previous session, so this conversation continues in a new one. The earlier messages were passed to it as context.`
           }
         } else session = await fresh()
+        // An agent with no channel for standing instructions is told where
+        // the knowledge base is at the top of the first message its session
+        // is sent; a session reopened was told when it began.
+        state.knowledgeOwed = Boolean(state.input.knowledgeBase) && began
         state.nativeId = 'sessionId' in session ? String(session.sessionId) : resumeId
         state.modes = session.modes?.availableModes.map((mode) => mode.id) ?? []
         state.defaultMode = session.modes?.currentModeId
@@ -1793,10 +1816,12 @@ export function createAcpConversationProvider(profile: AcpProfile, options: Opti
                   ...state.history.map((turn) => `User: ${turn.user}\nAssistant: ${turn.assistant}`),
                 ].join('\n\n')
               : ''
+          const told = state.knowledgeOwed && !command ? state.input.knowledgeBase?.instruction : undefined
+          const message = told ? `${told}\n\n${input.message}` : input.message
           const prompt: PromptRequest['prompt'] = [
             {
               type: 'text',
-              text: prior ? `Previous conversation:\n${prior}\n\nUser: ${input.message}` : input.message,
+              text: prior ? `Previous conversation:\n${prior}\n\nUser: ${message}` : message,
             },
           ]
           const seeding = Boolean(prior)
@@ -1819,6 +1844,7 @@ export function createAcpConversationProvider(profile: AcpProfile, options: Opti
           if (!command) {
             state.replayHistory = false
             state.seedPending = false
+            state.knowledgeOwed = false
           }
           if (seeding) emit(state, 'session_updated', { historySeeded: true })
           if (result.usage)

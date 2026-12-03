@@ -20,6 +20,7 @@ import {
   acpSubagentLaneFields,
   acpTodoTool,
   acpToolKind,
+  acpReadRoot,
   confinedAcpPath,
   createAcpConversationProvider,
   cursorTransportFailure,
@@ -125,7 +126,10 @@ async function fixture(
   lostSessionId?: string,
   env: Record<string, string> = {},
   options: Parameters<typeof createAcpConversationProvider>[1] = {},
-  extra: { onSessionEvent?: (event: ConversationEvent) => void } = {},
+  extra: {
+    onSessionEvent?: (event: ConversationEvent) => void
+    knowledgeBase?: { instruction: string; folder?: string }
+  } = {},
 ) {
   const root = await mkdtemp(join(tmpdir(), 'acp-provider-'))
   const input = {
@@ -539,6 +543,31 @@ test('ACP continues in a new session with replayed history when its stored sessi
   } finally {
     await f.cleanup()
   }
+})
+test("ACP tells a new session's agent where the knowledge base is, at the top of its first message only", async () => {
+  const f = await fixture(
+    false,
+    undefined,
+    {},
+    {},
+    {
+      knowledgeBase: { instruction: 'A knowledge base is configured at /Users/dev/notes.', folder: '/Users/dev/notes' },
+    },
+  )
+  try {
+    const first = (await turn(f, 'inspect history')).find((event) => event.type === 'content_delta')?.payload?.text
+    expect(first).toBe('A knowledge base is configured at /Users/dev/notes.\n\ninspect history')
+    const second = (await turn(f, 'inspect history')).find((event) => event.type === 'content_delta')?.payload?.text
+    expect(second).toBe('inspect history')
+  } finally {
+    await f.cleanup()
+  }
+})
+test("ACP holds a file read inside the knowledge base's folder to that folder, and any other to the workspace", () => {
+  expect(acpReadRoot('/Users/dev/app', '/Users/dev/notes', '/Users/dev/notes/README.md')).toBe('/Users/dev/notes')
+  expect(acpReadRoot('/Users/dev/app', '/Users/dev/notes', '/Users/dev/notes-other/a.md')).toBe('/Users/dev/app')
+  expect(acpReadRoot('/Users/dev/app', '/Users/dev/notes', 'src/a.ts')).toBe('/Users/dev/app')
+  expect(acpReadRoot('/Users/dev/app', undefined, '/Users/dev/notes/a.md')).toBe('/Users/dev/app')
 })
 test('ACP shutdown during executable discovery never spawns a late child', async () => {
   let finish!: (path: string) => void
