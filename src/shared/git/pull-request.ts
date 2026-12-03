@@ -1,12 +1,11 @@
-// A pull request as the app shows it on a conversation (backlog epic
-// pull-request-marks, decisions 1–6). Three states and nothing else: a draft is
+// A pull request as the app shows it on a conversation. Three states and nothing else: a draft is
 // an OPEN pull request with `isDraft` set, never a fourth state, and there is
 // no "unknown" — the app draws a pull request only when it definitely has one.
 //
 // State comes from GitHub (through `gh`) or stays as last read. It is NEVER
 // inferred from git ancestry: a rebase, a force push or a squash merge leaves
 // no ancestor of the branch tip on main, so `merge-base --is-ancestor` would
-// call a landed pull request open for ever (decision 8c). A pull request on
+// call a landed pull request open for ever. A pull request on
 // another forge has no state the app can read: it is shown as opened.
 
 import { classifyPullRequestUrl } from './pr-url'
@@ -18,7 +17,7 @@ export type { BranchPullRequest }
 export type PullRequestState = StudioPullRequestState
 
 /**
- * The tone a pull request's state inks with (decision 2): open takes the
+ * The tone a pull request's state inks with: open takes the
  * accent because it is the one you can still act on; merged takes the violet
  * the run glyph already wears once a branch lands; closed takes the danger
  * red GitHub itself uses for a pull request that ended without landing.
@@ -82,7 +81,7 @@ function newestFirst(a: BranchPullRequest, b: BranchPullRequest): number {
 }
 
 /**
- * The one pull request a conversation wears (decision 5): the most recent one
+ * The one pull request a conversation wears: the most recent one
  * that is still open, or the newest of all once every one has landed or
  * closed. `null` when there are none — and then nothing is drawn.
  */
@@ -93,7 +92,7 @@ export function primaryPullRequest(list: readonly BranchPullRequest[]): BranchPu
 }
 
 /**
- * The menu's groups (decision 6): open, merged, closed, newest first within
+ * The menu's groups: open, merged, closed, newest first within
  * each. Callers omit empty groups.
  */
 export function groupPullRequests(list: readonly BranchPullRequest[]): {

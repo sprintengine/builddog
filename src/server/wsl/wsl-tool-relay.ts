@@ -113,8 +113,7 @@ export const SSH_RELAYED_TOOLSETS = ['browser', 'canvas'] as const
 
 /**
  * An SSH machine's server as a relay target: alive while the owner connection
- * this computer holds to it is (design-wsl-ssh-direct PR 1a: that connection
- * ending is the server lost), offered the browser and the canvas only, on a
+ * this computer holds to it is (that connection ending is the server lost), offered the browser and the canvas only, on a
  * `studio` stream of its own.
  */
 export function sshRelayTarget(input: {
@@ -133,7 +132,7 @@ export function sshRelayTarget(input: {
   }
 }
 
-/** A server is up while the desktop's owner connection to it is (design-wsl-ssh-direct PR 1a and PR 3). */
+/** A server is up while the desktop's owner connection to it is. */
 function ownerLiveness(owner: Pick<StudioClient, 'state' | 'closed'>): RelayLiveness {
   return {
     isOpen: () => owner.state !== 'closed',

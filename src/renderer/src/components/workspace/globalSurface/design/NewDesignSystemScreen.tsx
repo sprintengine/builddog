@@ -6,7 +6,7 @@ import { CardButton, GhostButton, InlineNotice } from '../../../ui'
 import { PreviewFrame } from './PreviewFrame'
 import { copy as appCopy } from '../../../../../../shared/copy'
 
-// The create path behind the rail's New affordance (item 2005). Owner
+// The create path behind the rail's New affordance. Owner
 // (2026-07-29): "when you click on New Design System, maybe you can start from
 // previous designs that you've built."
 //

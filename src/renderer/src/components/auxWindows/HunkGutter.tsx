@@ -6,8 +6,7 @@ import { FOCUS_RING_CLASS } from '../ui/tokens'
 import type { HunkBox } from './hunkGutterModel'
 import { copy } from '../../../../shared/copy'
 
-// The per-hunk include boxes in Monaco's glyph margin — git-commit-window T7,
-// mockup 2522 panel 4.
+// The per-hunk include boxes in Monaco's glyph margin.
 //
 // **Glyph margin WIDGETS, not glyph margin decorations.** A decoration is a CSS
 // class Monaco hangs on a node it owns; there is nowhere on it to put a role,

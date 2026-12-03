@@ -31,8 +31,7 @@ export type ChatSearchPlace = {
 }
 
 /**
- * What was said in every environment's chats, one row per chat
- * (design-environments PR 3).
+ * What was said in every environment's chats, one row per chat.
  *
  * Each environment is asked once for the question, through its own Studio,
  * as its own palette would ask it: this computer first, then the others in

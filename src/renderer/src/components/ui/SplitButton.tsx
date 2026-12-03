@@ -233,7 +233,7 @@ export function SplitButton({
   // surface `visibility: hidden` until it has measured itself, and a
   // visibility-hidden element cannot take focus — focusing synchronously here
   // silently leaves focus on the trigger, which makes the arrow keys inert
-  // (verified in the built app, item 1990).
+  // (verified in the built app).
   const focusFirstItem = React.useCallback((surface: HTMLElement) => {
     surfaceRef.current = surface
     requestAnimationFrame(() => {

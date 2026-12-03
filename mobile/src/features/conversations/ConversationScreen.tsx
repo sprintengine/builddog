@@ -1690,6 +1690,7 @@ export function ConversationScreen({
                   return (
                     <ComposerTrayRow
                       key={`scheduled-${message.id}`}
+                      group
                       tone={failed ? "warn" : "neutral"}
                       glyph={failed ? undefined : <ScheduleIcon size={iconSize.sm} tone="textSubtle" />}
                       actions={

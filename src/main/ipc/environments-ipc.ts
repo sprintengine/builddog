@@ -7,7 +7,7 @@ import type { DesktopEnvironments } from '../environments/desktop-environments'
 import { assertAppSender } from './ipc-sender'
 import { createWindowDocuments } from './studio-window-ticket-ipc'
 
-// The window's way to the machines this desktop knows (design-environments):
+// The window's way to the machines this desktop knows:
 // the one list every surface draws, a push when it reads differently, Retry,
 // and a ticket for one connection to a machine's Studio. A shell channel: the
 // saved list is this client's own state, and the credentials that reach each

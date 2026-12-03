@@ -48,7 +48,7 @@ export function orderSessionsForFleet(sessions: MobileSession[]): MobileSession[
 
 // How this phone's link to a desktop stands, as the desktop's own lists say a
 // machine's: the one function every client reads its words from
-// (`environmentStatus`, design-environments PR 5). A pairing the desktop
+// (`environmentStatus`). A pairing the desktop
 // refused is fixed by pairing again.
 function desktopConnection(session: Pick<MobileSession, "status" | "lastSeenAt">): EnvironmentConnection {
   const lastSeen = session.lastSeenAt ? Date.parse(session.lastSeenAt) : Number.NaN;

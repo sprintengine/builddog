@@ -401,7 +401,7 @@ Notes:
 - **The GitHub token** is the server's; the shell's skills, cards and
   marketplace ask for it over the control channel. (A terminal launch's
   credential was `secrets.resolve-for-launch`; the terminals moved into the
-  server in design-terminal-service, which resolves it itself.)
+  server, which resolves it itself.)
 - **The boot's workspace pass** (the plugin home and the pass over every
   workspace) stays with the shell, which owns the integrations (decision
   R63): it waits for the server's first snapshot inside the boot budget, so
@@ -631,7 +631,7 @@ names). `terminal` is offered only to a server on the shell's own machine
 (parent 6.3).
 
 As built (2026-10-03, `src/server/desktop/shell-toolsets.ts`). Superseded
-for terminals on 2026-11-12 (design-terminal-service): the terminals, their
+for terminals on 2026-11-12: the terminals, their
 reporter and their launches are the server's (`studio-agent-terminals.ts`), so
 `terminal.*`, `agent.*` and `backlog.work` are the server's own tools, the
 shell sends no terminal list and ends no terminals for the server, and
@@ -904,9 +904,9 @@ message that names the file to remove, which is the safe side of a guess.
    show "Starting BuildDog server…" in words, never a status dot. Everything the
    shell owns works meanwhile: terminals, the git panel, the file explorer and
    Settings sections that do not read server state.
-7. **Deferred boot jobs** (WSL CLI detection, the checkpoint sweep, the plugin
-   source check) run where their data lives. The checkpoint sweep and model
-   discovery run in the server and start on `SERVING`.
+7. **Deferred boot jobs** (WSL CLI detection, the plugin source check) run
+   where their data lives. Model discovery runs in the server and starts on
+   `SERVING`.
 8. Module startup hooks run in the server after `COMPOSING`. The shell sends
    `integrationsReady` once `prepareStudioIntegrations` has written the
    launcher. Launches wait for it exactly as `whenAgentLaunchReady` does today.

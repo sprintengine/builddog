@@ -41,8 +41,8 @@ import { copy as appCopy } from '../../../../shared/copy'
 // module may gate it (renderer-host reserves the id; WorkspaceManager resolves
 // it from the app itself).
 //
-// **The body is the card feed, and the tiles are the foot of the page**
-// (2026-09-06, epic "Extensions opens on a home page", item 2468). The page's
+// **The body is the card feed, and the tiles are the foot of the page**.
+// The page's
 // first body was the drawer said again as tiles, and that answered *what
 // is the studio made of* — which is a question nobody arrives with. The cards
 // answer *what could I do*, which is the one they do. So the cards are the
@@ -73,13 +73,13 @@ import { copy as appCopy } from '../../../../shared/copy'
 // simply shorter.
 //
 // This overturns the ruling of 2026-09-05 that put the block here, and it is
-// recorded as an overturning because that is what it is: item 2468 removed the
-// block as a side effect and was reverted for exactly the reason that retiring
-// it was not that item's call to make. It is this one's, and the owner made it.
+// recorded as an overturning because that is what it is: an earlier change
+// removed the block as a side effect and was reverted for exactly the reason
+// that retiring it was not that change's call to make. The owner made it.
 //
 // **Building the browse is not refused — it is unscheduled.** If the registry
 // scan lands, the browse returns as its own work rather than as a promise kept
-// late (backlog/2026-09-06-the-home-pages-bottom-half.md).
+// late.
 //
 // What this page deliberately does NOT carry is the module list: module
 // switches live in Settings → Extensions, and having them here too put the same
@@ -383,8 +383,8 @@ export default function ExtensionsHomeSurface(): JSX.Element {
   const loading = cardFeedStatus === 'loading' && drawable === 0
   const hasCardRegion = loading || drawable > 0
 
-  // What `Go` does (item 2469, owner ruling R4: "Go goes"; item 2473, ruling
-  // R4b). Pressing it opens the model picker; CHOOSING A ROW is what arrives
+  // What `Go` does (owner rulings: "Go goes", and the picker's row rides the
+  // run). Pressing it opens the model picker; CHOOSING A ROW is what arrives
   // here, and the choice rides the run — the cli, model, reasoning effort and
   // permission preset of the row that was clicked (`CardPoster.tsx` holds the
   // trigger, `CardGoPicker.tsx` the surface). The run itself is the shell's —

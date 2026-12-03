@@ -15,8 +15,8 @@ import {
 import { test } from 'vitest'
 
 test('pull-request', async () => {
-  // The rules a conversation's mark is drawn from (epic `pull-request-marks`,
-  // decisions 1, 2, 5 and 6). Pure functions over a list — no gh, no clock.
+  // The rules a conversation's mark is drawn from.
+  // Pure functions over a list — no gh, no clock.
 
   function pr(overrides: Partial<BranchPullRequest> & { number: number }): BranchPullRequest {
     return {

@@ -1101,7 +1101,7 @@ test("the desktop's toolsets are offered to the WSL server, and a second connect
 
 /**
  * A chat in `home/repo` on the distribution's own Studio, as the desktop's
- * core drives it over its owner connection (design-wsl-ssh-direct PR 3c):
+ * core drives it over its owner connection:
  * the folder as Windows spells it, respelled at the client's edge, on the
  * mock provider, its events followed on each connection the core makes.
  */

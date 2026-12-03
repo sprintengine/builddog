@@ -10,7 +10,7 @@ import {
   isApprovalPathInGitDirectory,
   isPathWithinApprovalRoot,
   matchesApprovalRule,
-  migrateConversationApprovalRule,
+  isConversationApprovalRule,
   type ApprovalRuleRequest,
   type ConversationApprovalRule,
 } from '../shared/conversation/approvalRules'
@@ -37,11 +37,7 @@ export class ConversationApprovalRuleStore {
           return null
         }
       })
-      const rules = saved.map(migrateConversationApprovalRule)
-      this.persistent = rules.filter((rule) => rule !== null)
-      // Narrowed or dropped grants are written back at once, so nothing
-      // reading the rules later can revive the wider scope.
-      if (rules.some((rule, index) => rule !== saved[index])) await this.save(this.persistent)
+      this.persistent = saved.filter(isConversationApprovalRule)
     })()
     return this.loaded
   }

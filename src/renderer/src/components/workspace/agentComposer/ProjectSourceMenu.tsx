@@ -25,8 +25,8 @@ import { basename } from '../../../utils/paths'
 import { gitApi } from '../../../studio/git'
 import { copy } from '../../../../../shared/copy'
 
-// The New-chat project selector's body (remote-sessions-ux /
-// project-selector-sources): one surface that searches the projects, browses
+// The New-chat project selector's body:
+// one surface that searches the projects, browses
 // the disk, and imports from Git — the shipped clone machinery (git-clone)
 // resurfaced where the owner wants everything created, stepped in place rather
 // than stacking a second dialog on the first. The Git step asks for a URL, a

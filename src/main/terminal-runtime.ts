@@ -694,8 +694,8 @@ export function listLiveTerminalSessions(): TerminalSession[] {
 }
 
 /**
- * A pull request record changed: re-emit the sessions the change reaches (epic
- * `pull-request-marks`, decision 10). Which sessions those are is the record's
+ * A pull request record changed: re-emit the sessions the change reaches.
+ * Which sessions those are is the record's
  * question, not this module's — a session is reached either because it sits on
  * the repository and branch that changed or because it opened one of the pull
  * requests in it, possibly in another repository entirely — so the predicate

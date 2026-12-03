@@ -8,7 +8,7 @@ import { getGitRowSummary } from './git-status'
 import { test } from 'vitest'
 
 test('git-row-summary', async () => {
-  // The sidebar row's git summary (remote-sessions-ux / two-line-session-rows),
+  // The sidebar row's git summary,
   // against real repos: branch naming, ±line counting across staged and
   // unstaged edits, and the quiet shape for everything unreadable.
 

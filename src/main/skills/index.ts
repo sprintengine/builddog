@@ -852,8 +852,7 @@ export function createSkillsService(
     // The plugin's OWN files, listed only when a server it declares runs out of
     // its directory. The listing is a repository tree request, so asking the
     // question first is what keeps every other plugin's install at the cost it
-    // has always had
-    // (backlog/2026-09-06-a-plugins-own-files-must-land-before-its-server-can-start.md).
+    // has always had.
     let pluginFiles: PluginDirectoryFile[] = []
     let readPluginFile: ((file: PluginDirectoryFile) => Promise<Buffer>) | undefined
     if (pluginNeedsOwnFiles(toInstall)) {

@@ -52,8 +52,7 @@ export function FixedMachineLine({ machineName, machine }: { machineName: string
 }
 
 /**
- * The machine dropdown (remote-sessions-ux / new-chat-on-a-remote-machine,
- * design-environments PR 2): one list of environments, whatever kind of
+ * The machine dropdown: one list of environments, whatever kind of
  * machine each is. This computer leads it and is the default; its WSL
  * distributions follow it (owner decision 2026-09-24), then every other
  * machine under "Other machines", alphabetically, each wearing its own mark

@@ -1,5 +1,5 @@
 /**
- * What `Go` does, and what it refuses to do (item 2469).
+ * What `Go` does, and what it refuses to do.
  *
  * Every installer is injected, so this suite is about the EXECUTOR and not
  * about installing anything: there is no workspace on disk, no MCP catalogue,
@@ -22,7 +22,7 @@
  * holds, and a repository name is re-checked here rather than taken on the
  * parser's word.
  *
- * And, since item 2473, the pass-through: `Go` opens the model picker and
+ * And the pass-through: `Go` opens the model picker and
  * choosing a row is what runs the card, so the row's model, effort and
  * permission preset ride the request. The executor must hand all three back
  * untouched — it is an installer, and none of the three means anything to one.
@@ -613,8 +613,8 @@ test('run-card', async () => {
       assert.deepEqual(calls, [], 'and nothing was reached for without one')
     }
 
-    // ── The picker row rides through, untouched (item 2473) ─────────────────────
-    // `Go` opens the model picker and choosing a row is what runs the card (R4b),
+    // ── The picker row rides through, untouched ─────────────────────
+    // `Go` opens the model picker and choosing a row is what runs the card,
     // so the row's model, effort and permission preset travel with the request.
     // The executor reads none of them — they mean something to a launcher and
     // nothing to an installer — and hands all three back on the chat, beside the
@@ -653,7 +653,7 @@ test('run-card', async () => {
 
     // A card that requires no CLI hands back no CLI, and the row still travels:
     // the renderer then launches on the row it was given, which is the whole of
-    // "the last-used row leads" (R4b).
+    // "the last-used row leads".
     {
       const { deps } = recorder()
       const result = await runCard(

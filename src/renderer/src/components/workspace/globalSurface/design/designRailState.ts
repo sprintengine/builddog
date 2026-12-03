@@ -5,7 +5,7 @@ import type {
 import { designSystemRegistrationId } from '../../../../../../shared/design-system/library'
 import { copy as appCopy } from '../../../../../../shared/copy'
 
-// Pure rail model for the Design door (item 2002). Grouping, row identity, and
+// Pure rail model for the Design door. Grouping, row identity, and
 // search matching live here so the surface stays composition and the rules are
 // testable without a DOM.
 //

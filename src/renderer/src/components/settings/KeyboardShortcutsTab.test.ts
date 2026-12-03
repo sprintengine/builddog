@@ -242,7 +242,7 @@ test('KeyboardShortcutsTab', async () => {
     'the built-in row names the module command as the conflicting side',
   )
 
-  // --- Retired commands (item 1813) -------------------------------------------
+  // --- Retired commands -------------------------------------------
   // A profile that saved a binding for a command the shell has since retired must
   // not grow a dangling row, must not fire the old key, and must lose the stored
   // delta — the tab prunes what it lists as retired.

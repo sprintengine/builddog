@@ -96,7 +96,11 @@ moves to its address when that machine is listed with an id. Forgetting a
 machine in Settings (an SSH machine forgotten, a paired desktop revoked) takes
 its chats out of the windows; a machine that only drops out of the list keeps
 them, and so does a WSL distribution turned off, whose chats are there again
-when it is turned back on.
+when it is turned back on. What this computer keeps of a machine's chats (the
+windows' drafts, pending sends and how each conversation was left, the
+last-known list and the chats' snapshots) goes only with those gestures, in
+every window, and is not written again until the machine answers a list asked
+for after it was removed (`src/renderer/src/studio/environmentOwnedData.ts`).
 
 No record here stands for a chat another machine holds: an SSH machine's or a
 WSL distribution's chat is that machine's, read from its own BuildDog. A WSL

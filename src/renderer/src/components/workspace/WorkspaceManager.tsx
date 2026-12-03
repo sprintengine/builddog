@@ -159,6 +159,7 @@ import { setWorkspaceChatOpener } from '../../modules/chat-opener'
 import { composerDraftStore } from '../panels/agentChat/draftStore'
 import { layerChatAddress } from '../panels/agentChat/chatMemory'
 import { followChatViewPlacement } from '../../store/chatViewPlacement'
+import { followForgottenEnvironments } from '../../studio/environmentOwnedData'
 import { answerDiffToChat } from '../panels/agentChat/composerHandoff'
 import { setBuildExtensionOpener } from '../extensions/buildExtensionHost'
 import { extensionBriefMarkdown } from '../../../../shared/extension-scaffold'
@@ -412,7 +413,7 @@ const CORE_USAGE_MODAL_SURFACE = {
   Component: UsageDashboard,
 } as const
 // The Diff popout — the pane's Diff tab floated in a workbench modal — was a
-// third host for one viewer and is gone (git-commit-window T3, 2026-09-09). A
+// third host for one viewer and is gone. A
 // diff opens in its own OS window or in the pane's tab; the `diff` modal
 // surface id is unclaimed again.
 // The Extensions home (the app rail's Extensions glyph, 2026-09-05): the page
@@ -539,7 +540,7 @@ export default function WorkspaceManager() {
       focusOrAddFileTab(workspaceId, path, name)
     })
   }, [])
-  // The same hand-off for a diff (git-commit-window T3): the diff window's
+  // The same hand-off for a diff: the diff window's
   // "Show in the app" closes itself and broadcasts this. The window that holds
   // the workspace opens its Diff tab — in that tab's own window — on the
   // repository the window was reading, never a root re-derived from the
@@ -685,8 +686,7 @@ export default function WorkspaceManager() {
   const markAllNotificationsRead = useNotificationStore((s) => s.markAllRead)
   const clearNotifications = useNotificationStore((s) => s.clearAll)
 
-  // Resolve a notification's Open action(s). Two layers (see
-  // backlog/2026-06-14-notification-open-action-deep-link.md): the owning
+  // Resolve a notification's Open action(s). Two layers: the owning
   // module's registered provider can return a deep-focus action (e.g. open the
   // module's own record, or open the Automations screen at a run), and the shell
   // guarantees a generic workspace-reveal fallback for any notification that
@@ -1255,7 +1255,7 @@ export default function WorkspaceManager() {
   const [surfaceBarEl, setSurfaceBarEl] = useState<HTMLDivElement | null>(null)
   const surfaceBarSlot = useMemo(() => ({ el: surfaceBarEl }), [surfaceBarEl])
 
-  // Destination for the active surface's lifted RAIL (item 1993): the scrollport
+  // Destination for the active surface's lifted RAIL: the scrollport
   // inside the context-rail column, which renders in the app sidebar's own
   // column while a door is open. Same contract as the bar slot above — a fresh
   // object identity only on element change.
@@ -1264,7 +1264,7 @@ export default function WorkspaceManager() {
   // before the surface can portal into it, so the answer arrives one commit
   // after the question; until then (and for a surface with no rail at all) the
   // workspaces rail stays exactly where it is. Every door on the substrate
-  // DECLARES a rail in every load state (T19), so in the product this settles
+  // DECLARES a rail in every load state, so in the product this settles
   // true for the whole visit; the false branch is the one-commit settle and any
   // future canvas-only tenant, which nests no second navigation column and so
   // has nothing to replace.
@@ -1787,8 +1787,7 @@ export default function WorkspaceManager() {
   // so plugins installed or removed while the user was away show up without an
   // app reload. Background mode avoids a loading flicker; refreshPluginCatalog
   // dedups concurrent calls during rapid focus changes.
-  // Plugin sources: the hourly check (backlog/2026-09-05-plugin-sources.md,
-  // "Update notifications") says which repositories moved past the commit
+  // Plugin sources: the hourly check says which repositories moved past the commit
   // they were scanned at. Only drift the check DISCOVERED is news — a source
   // already marked stays marked on its rail row and is not announced again.
   // Button-free, like every toast but the CLI update; Sync lives on the source.
@@ -2846,7 +2845,7 @@ export default function WorkspaceManager() {
     placement?: AgentSpawnPlacement,
     // The rest of that same row. The composer always names the effort; a
     // card's `Go` is the other caller with a row that was never written to
-    // the defaults (item 2473).
+    // the defaults.
     //
     // Model and EFFORT only. The preset is not an axis a caller may hand over —
     // see the `cliPermissionPreset` note below.
@@ -3319,12 +3318,11 @@ export default function WorkspaceManager() {
   }, [newChatPanelFolderPath, workspaceWindowId])
 
   /**
-   * `Go` on a card on the Extensions home (item 2469, owner ruling R4: "Go
-   * goes"). One press installs what the card names and lands the person in the
+   * `Go` on a card on the Extensions home (owner ruling: "Go goes"). One press installs what the card names and lands the person in the
    * chat with the prompt SENT — no consent screen, no plan, no progress modal.
    *
-   * The one thing between the press and the work is the MODEL PICKER (ruling
-   * R4b, item 2473), and choosing a row in it is what calls this. `launch` is
+   * The one thing between the press and the work is the MODEL PICKER,
+   * and choosing a row in it is what calls this. `launch` is
    * that row: its cli, its model, its reasoning effort and the permission preset
    * remembered against it. All four are ONE answer and stay one — the chat is
    * spawned from `launch` and from nothing else, so no launch is ever assembled
@@ -3502,7 +3500,7 @@ export default function WorkspaceManager() {
         // R4, kept: a general agent with the skills attached and the prompt as its
         // startup prompt, which is the launch path that SENDS.
         //
-        // THE CHOSEN ROW WINS OUTRIGHT (R4b, item 2473). Its cli, its model and
+        // THE CHOSEN ROW WINS OUTRIGHT. Its cli, its model and
         // its effort are one answer and are handed over as one: nothing here takes
         // the runtime from one source and the model from another. The hand-off's
         // own `cli` — the one a card's `require.cli` named — is not consulted,
@@ -3565,7 +3563,7 @@ export default function WorkspaceManager() {
       // fresh install closed the door and did nothing whatsoever.
       //
       // The row the person picked RIDES THE DRAFT, because nothing else carries
-      // it: the picker writes no defaults (R4b, item 2473 — a card must not move
+      // it: the picker writes no defaults (owner ruling: a card must not move
       // the engine of the next New chat), and a draft already holding a selection
       // wins over the panel's own, so a person who had picked a row
       // before pressing Go would have come back to New chat standing on it and
@@ -3664,6 +3662,7 @@ export default function WorkspaceManager() {
   // A view waiting on a machine that had not said its id is placed at its
   // address once the environment list names it (`chatViewPlacement.ts`).
   useEffect(() => followChatViewPlacement(), [])
+  useEffect(() => followForgottenEnvironments(), [])
 
   useEffect(() => {
     setWorkspaceChatOpener(
@@ -3828,7 +3827,7 @@ export default function WorkspaceManager() {
     rescopeOpenDraft(dir)
   }
   // The New-chat selector's Import-from-Git clone lives HERE, not in the
-  // selector (remote-sessions-ux / project-selector-sources): a clone that
+  // selector: a clone that
   // finishes after the selector closed used to call `onSelect` into an
   // unmounted panel and the project was never adopted. The host outlives the
   // popover, so success always lands — the panel is reopened on that project
@@ -4170,9 +4169,8 @@ export default function WorkspaceManager() {
   // has no path to this opener, so it asks by a window event.
   useEffect(() => subscribeEnvironmentChatOpenRequest((spec) => void openRemoteSession(spec)), [openRemoteSession])
 
-  // A chat agent started on another environment (remote-sessions-ux /
-  // new-chat-on-a-remote-machine, design-environments PR 2), whatever kind of
-  // machine it is: it is created THERE, on that machine's Studio, by this
+  // A chat agent started on another environment, whatever kind of machine it
+  // is: it is created THERE, on that machine's Studio, by this
   // window's own client of it (`createEnvironmentChat`) — cli, prompt, model,
   // and preset forwarded verbatim, so the machine's own refusals (a scope, a
   // CLI it lacks, a folder it does not have) surface word for word — and runs
@@ -5328,7 +5326,7 @@ export default function WorkspaceManager() {
   const contextRailSurfaceKey = activeGlobalSurfaceEntry?.id ?? null
   const sidebarContextRail = useMemo(
     () =>
-      // Drill-in replaces the rail (item 1993): while a door with a rail is
+      // Drill-in replaces the rail: while a door with a rail is
       // open, that rail renders in this column and the workspaces rail steps
       // aside. The column carries navigation only — the way OUT is the door's
       // bar chevron, beside the door's name.
@@ -5740,7 +5738,7 @@ export default function WorkspaceManager() {
             workspace layers (they stay mounted and inert above, so terminals/tabs
             are intact on return) with an opaque canvas — no scrim and no focus
             trap: this is a page, not a dialog. You leave by the rail's pinned Back
-            row, by Escape (item 1993 — the two affordances agree, and neither is
+            row, by Escape (the two affordances agree, and neither is
             a dialog dismissal), by opening another door, or by selecting a
             project; all of them clear activeGlobalSurface. Gated on the surface's
             owning module: a stale flag after a module toggle resolves to null and
@@ -5748,7 +5746,7 @@ export default function WorkspaceManager() {
             doors again (Extensions drawer ruling, 2026-09-05); Settings and
             Reviews stay modals in the mount below. The Diff popout is not on
             that list any more: the diff opens in its own OS window or in the
-            pane's Diff tab, and the in-app modal went with the epic (T3). */}
+            pane's Diff tab, and the in-app modal went with the epic. */}
                   {/* Surface, not canvas: a door is a working page, so it paints
             the neutral surface ground — the themed canvas (sage in the green
             themes) stays the sidebar/chrome's identity only. */}

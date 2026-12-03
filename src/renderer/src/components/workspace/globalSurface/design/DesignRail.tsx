@@ -13,7 +13,7 @@ import {
 } from './designRailState'
 import { copy } from '../../../../../../shared/copy'
 
-// The Design door's rail (item 2002, mockup backlog/mockups/2026-07-30-design-door-shell.html).
+// The Design door's rail.
 // A thin adapter over the shared SurfaceRail, exactly like
 // Automations: list semantics, ↑/↓ + j/k navigation, the house New affordance,
 // and the search + filter head are all the substrate's. Nothing here invents a

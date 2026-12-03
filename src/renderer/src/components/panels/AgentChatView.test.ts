@@ -1224,7 +1224,7 @@ test('AgentChatView', async () => {
     'a mode the CLI does not have reads as the preset’s own',
   )
 
-  // The pill's rows (remote-sessions-ux / selector-menus-premium): roving
+  // The pill's rows: roving
   // tabIndex, one-line summaries, and the four glyphs drawn from AppIcons —
   // not a paragraph per row (owner request 2026-09-30 for four presets).
   const { PermissionPresetMenuRows } = await import('../workspace/agentComposer/agentSpawnShared')

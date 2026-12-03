@@ -26,7 +26,7 @@ vi.mock('../../store/workspaceStore', () => ({
 // The machines whose chats' views Settings forgets.
 const forgotten = vi.hoisted(() => [] as unknown[])
 vi.mock('../../store/chatViewPlacement', () => ({
-  forgetMachineChatViews: (route: unknown) => void forgotten.push(route),
+  beginMachineRemoval: (route: unknown) => ({ removed: () => void forgotten.push(route) }),
 }))
 
 const { ConfirmDialogProvider } = await import('../ui')

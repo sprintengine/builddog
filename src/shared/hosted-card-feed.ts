@@ -1,8 +1,7 @@
 // The hosted card feed: `cards-feed.json` at the root of the public
 // sprintengine/studio-releases repo, built by CI from the one-directory-per-card
 // repository, fetched raw by every running studio and rendered as the Extensions
-// home page. It is how a card reaches every install without an app release
-// (backlog/2026-09-06-the-card-feed-is-a-hosted-file.md, item 2465).
+// home page. It is how a card reaches every install without an app release.
 //
 // A card travels as data and never as code. It carries copy, the *name* of an
 // artwork this build already ships, and an ordered list of actions drawn from a
@@ -90,8 +89,8 @@ const CARD_SURFACE_VIEWS: readonly CardSurfaceView[] = ['home', 'plugins', 'skil
  * `scripts/check-card-feed-seed.mjs` has refused a non-`sprintengine` clone in
  * the bundled seed since it was written, and said in its own comment that "a
  * card can name any public repository once the feed is hosted". That asymmetry
- * is closed here rather than merely stated (2026-09-06,
- * backlog/2026-09-06-the-only-gate-is-our-own-ci.md), because the seed gate is
+ * is closed here rather than merely stated,
+ * because the seed gate is
  * CI and CI never reads the hosted file: `check-card-feed-seed.mjs` opens
  * `resources/cards-feed.json` and nothing else, so every rule it enforces stops
  * at the artefact that ships in the installer. This rule ships INSIDE the app,
@@ -223,7 +222,7 @@ function parseCard(raw: unknown): { ok: true; card: HostedCard } | { ok: false; 
  *
  * Exported because the feed is not the only place an action is read: `cards:run`
  * gets its list back from the renderer and puts it through this same function
- * again before the executor touches it (item 2469). One parser, two boundaries —
+ * again before the executor touches it. One parser, two boundaries —
  * a second hand-written check on the main side would be the thing that drifts.
  */
 export function parseCardAction(raw: unknown): { ok: true; action: CardAction } | { ok: false; message: string } {
@@ -255,8 +254,8 @@ export function parseCardAction(raw: unknown): { ok: true; action: CardAction } 
       // `--permission-mode=bypassPermissions` parsed as copy and rendered as a
       // flag. A card may say anything it likes to an agent; it may not say
       // anything to the launcher, and the cheapest true line between the two is
-      // the first character. (The `--` separator the manifests should also carry
-      // is backlog/2026-09-06-agent-cli-argv-ends-with-a-separator.md.)
+      // the first character. (The manifests should also end an agent CLI's
+      // arguments with a `--` separator.)
       if (prompt.startsWith('-')) {
         return {
           ok: false,

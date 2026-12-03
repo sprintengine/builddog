@@ -3859,8 +3859,8 @@ body:has([data-selection-pane]:focus-within)
 }
 
 /* ── Context rail swap ──────────────────────────────────────────────────────
- * Drilling into a surface REPLACES the app rail in place (item 1993,
- * design-system/patterns/context-rail.html). Replacement in the same column at
+ * Drilling into a surface REPLACES the app rail in place
+ * (design-system/patterns/context-rail.html). Replacement in the same column at
  * the same width is exactly the change a hard cut reads as a glitch: the
  * incoming rail slides the short distance from its leading edge so the eye is
  * told it arrived rather than left to work out that everything changed. One

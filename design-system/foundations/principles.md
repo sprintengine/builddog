@@ -183,7 +183,7 @@ holds itself to one chip and one revealed control for its own reasons
 (`components/group-header`).
 
 **The five-controls ceiling counts PANE CHROME, not a region's own header**
-(amended 2026-09-09, owner's ruling, mockup 2522). The Git panel's glyph band
+(amended 2026-09-09, owner's ruling). The Git panel's glyph band
 carries nine: refresh, discard, move to changelist, stash, write commit
 message, show diff | group by, expand all, collapse all. The owner accepted
 this arrangement because the band belongs to one region rather than the pane.

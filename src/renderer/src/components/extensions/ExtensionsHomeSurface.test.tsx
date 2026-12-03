@@ -186,7 +186,7 @@ test('ExtensionsHomeSurface', async () => {
   ]) {
     assert.ok(
       !home.host.textContent?.includes(apology),
-      `the page never reports on its own network (R6), and it does not say “${apology}”`,
+      `the page never reports on its own network, and it does not say “${apology}”`,
     )
   }
   // The Community "coming soon" block is GONE (owner, 2026-09-06), and this
@@ -375,10 +375,10 @@ test('ExtensionsHomeSurface', async () => {
   )
   assert.ok(
     !home.host.textContent?.includes('A card this build cannot draw'),
-    'a card from a later release is absent, and the page does not mention it (R5, R6)',
+    'a card from a later release is absent, and the page does not mention it',
   )
 
-  // Layout C (ruling R3): the title sits ON the picture, inside the plate, not in
+  // Layout C: the title sits ON the picture, inside the plate, not in
   // a caption under it. The plate is the element carrying the aspect ratio.
   for (const poster of cardsIn(home.host)) {
     const heading = poster.querySelector('h3')
@@ -435,7 +435,7 @@ test('ExtensionsHomeSurface', async () => {
   assert.equal(
     [...home.host.querySelectorAll('article ol, article ul')].length,
     0,
-    'a card is an advert, never a list of steps (ruling R2)',
+    'a card is an advert, never a list of steps',
   )
 
   // ── One control per card, named for what it does, and all of them accented ───
@@ -531,7 +531,7 @@ test('ExtensionsHomeSurface', async () => {
   // `run-card.test.ts` — the shape is the repo’s, not a special case.
   async function main(): Promise<void> {
     // ── `Go` opens the picker, and CHOOSING a row is what runs the card ─────────
-    // Owner ruling R4b (2026-09-06, item 2473): pressing Go shows the model
+    // Owner ruling R4b: pressing Go shows the model
     // picker's popover; nothing installs and nothing runs until a row is chosen.
     // This is the assertion that catches a Go that went back to running on its
     // own — and the one that catches a picker built beside the shipped one, since
@@ -625,7 +625,7 @@ test('ExtensionsHomeSurface', async () => {
         cardButtons()[0]?.click()
         cardButtons()[1]?.click()
       })
-      assert.equal(ran.length, 0, 'pressing Go installs nothing and runs nothing on its own (R4b)')
+      assert.equal(ran.length, 0, 'pressing Go installs nothing and runs nothing on its own')
       assert.equal(
         cardButtons()[0]?.getAttribute('aria-expanded'),
         'true',
@@ -1391,7 +1391,7 @@ test('ExtensionsHomeSurface', async () => {
     assert.ok(tilesIn(home.host).length > 0, 'the tiles do not wait on the network')
 
     // A read that fails behind cards that are already up keeps them: the feed going
-    // away must never empty the page (R6).
+    // away must never empty the page.
     act(() => {
       useWorkspaceStore.setState(() => ({
         cards: FEED,

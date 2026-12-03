@@ -277,8 +277,7 @@ export function describeInstallPlan(input: {
  * harness-independent: every CLI's MCP config points at the same directory.
  *
  * Null when nothing extra is copied, which is the common case and must stay
- * visibly so
- * (backlog/2026-09-06-a-plugins-own-files-must-land-before-its-server-can-start.md).
+ * visibly so.
  */
 export function describePluginFilesPlan(plugin: ScannedPlugin): string | null {
   if (!plugin.componentsKnown || !pluginNeedsOwnFiles(plugin)) return null

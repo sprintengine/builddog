@@ -26,6 +26,7 @@ import {
 } from './environmentChatsFreshness'
 import { windowEnvironmentChatSnapshots, type EnvironmentChatSnapshots } from './environmentChatSnapshots'
 import { cachedRowsOf, windowEnvironmentChatsCache, type EnvironmentChatsCache } from './environmentChatsCache'
+import { rememberEnvironment } from './forgottenEnvironments'
 import { browseEnvironmentThrough, type EnvironmentBrowse } from './environmentDiscovery'
 import {
   environmentRefusal,
@@ -476,6 +477,16 @@ export function createEnvironmentChatSource(
             ]),
           )
           .catch(() => undefined)
+      // A list asked after the machine was removed says it is back (re-paired,
+      // added again), whether or not the machine could say what it holds whole;
+      // but only over a route the window's list still names (none read yet: a
+      // web tab's), so a desktop just unpaired answering once more on a
+      // socket still open does not let itself back in.
+      const listedHere = directory.size === 0 || directory.has(target.route)
+      if (answered && listedId && isEnvironmentId(listedId) && listedHere) {
+        rememberEnvironment(listedId, askedAt)
+        void snapshots?.admit(listedId, askedAt).catch(() => undefined)
+      }
       if (result?.reachable || answered) {
         readLive = true
         keep()
@@ -783,6 +794,11 @@ const tellFollowed = (): void => {
 /** Each route's environment id, as the window's environment list last said it. */
 let directory: ReadonlyMap<string, string> = new Map()
 
+/** Forget the routes the window's list named, as a window that has read none. */
+export function resetEnvironmentDirectoryForTests(): void {
+  directory = new Map()
+}
+
 /** A source followed from now draws its environment's last-known rows, when the list knows its id. */
 function track(target: EnvironmentTarget, source: EnvironmentChatSource, resting: boolean): Followed {
   const stop = resting ? source.watch(tellFollowed) : source.subscribe(tellFollowed)
@@ -804,14 +820,13 @@ function wake(entry: Followed): void {
 /**
  * The environments this desktop knows, as the window's list says them (every
  * route of each, by its id): each followed source draws its environment's
- * last-known rows, and the cache drops the rows, and the snapshots of the
- * chats, of every environment no longer listed (a machine forgotten or
- * unpaired). An empty list is one not read yet, and forgets nothing.
+ * last-known rows. Nothing is let go of here: the list can be partial (a
+ * start before every machine has answered) or shrink for a while (a
+ * distribution turned off), so what the window keeps of a machine goes only
+ * when the person removes it (`environmentOwnedData.ts`).
  */
 export function knowEnvironments(
   entries: readonly { environmentId: string | null; routes: readonly string[] }[],
-  cache: EnvironmentChatsCache | null = windowEnvironmentChatsCache(),
-  snapshots: EnvironmentChatSnapshots | null = windowEnvironmentChatSnapshots(),
 ): void {
   if (entries.length === 0) return
   const next = new Map<string, string>()
@@ -822,9 +837,6 @@ export function knowEnvironments(
     const id = next.get(route)
     if (id) entry.source.loadCached(id)
   }
-  const known = new Set(next.values())
-  void cache?.keepOnly(known).catch(() => undefined)
-  void snapshots?.keepOnly(known).catch(() => undefined)
 }
 
 /**

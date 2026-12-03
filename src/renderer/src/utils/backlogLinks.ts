@@ -81,8 +81,7 @@ export async function openBacklogLink(
 // advances the roll-up, and only contributes to the "every child terminal"
 // auto-complete test. Corrected 2026-07-15 after external review: `idea`/`ready`
 // are NOT "active", so an untouched epic whose children are all `ready` reflects
-// `ready`, not `in_progress` (backlog/2026-07-15-backlog-epic-status-derives-
-// from-children.md).
+// `ready`, not `in_progress`.
 const EPIC_STATUS_PRECEDENCE: Record<BacklogItemStatus, number> = {
   needs_input: 5,
   in_progress: 4,
@@ -113,8 +112,7 @@ type StatusDrivingLink = Pick<BacklogItemLink, 'type' | 'status'> & Partial<Pick
 //    the epic's own run link. An epic handed to a run carries that run's
 //    execution link itself, so the type-blind link rule below auto-completed the
 //    whole epic the moment its run finished, even with children still open (live
-//    incident 2026-07-15, backlog/2026-07-15-backlog-epic-status-derives-from-
-//    children.md). Instead the epic reflects the highest-precedence status any
+//    incident 2026-07-15). Instead the epic reflects the highest-precedence status any
 //    child holds (EPIC_STATUS_PRECEDENCE), with the epic's own still-active run
 //    counting as one extra `in_progress` vote; it auto-completes only when every
 //    child — and the own run — is terminal (completed/archived). This is the
@@ -232,7 +230,7 @@ export async function syncBacklogItemLinks(input: {
   const itemStatus = nextBacklogItemStatusFromLinks(input.item.status, links, input.epicChildStatuses)
   // An epic's status is derived from its children at READ time and is never
   // written back to frontmatter — its stored `status:` stays meaningful only for
-  // archival (backlog/2026-07-15-backlog-epic-status-derives-from-children.md). So
+  // archival. So
   // the sync tick refreshes an epic's link-status chip but never carries a status
   // to the item. Leaf items keep persisting their link-driven status as before.
   const statusChanged = !input.item.isEpic && itemStatus !== input.item.status

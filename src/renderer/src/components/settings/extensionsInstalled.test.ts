@@ -138,8 +138,7 @@ test('extensionsInstalled', async () => {
 
   // A server a source installed carries that source on the row, which is what
   // groups it under the source's heading on the Installed tab; and a source that
-  // has stopped declaring it earns the one state a person can act on
-  // (backlog/2026-09-06-mcp-installs-carry-source-provenance.md).
+  // has stopped declaring it earns the one state a person can act on.
   {
     const ref = { sourceId: 'github:acme/plugins', itemId: 'context7', commitSha: 'b81f77a' }
     const [fromSource] = mcpToInstalled([mcp({ source: 'source', sourceRef: ref })])

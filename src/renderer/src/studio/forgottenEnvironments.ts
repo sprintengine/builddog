@@ -1,0 +1,83 @@
+import { parseChatAddress } from '../../../../packages/studio-protocol/src/environment'
+
+// The machines the person removed from this computer (an SSH machine
+// forgotten, a container deleted, a desktop unpaired), each with when. Kept in
+// the window's storage, which every window of this app shares, so a write in
+// one window is refused in all of them the moment the removal is recorded:
+// a pane of a forgotten machine's chat closing late, in any window, does not
+// write its draft back. A machine is let back in only by itself: a list of its
+// chats asked for after it was removed (`rememberEnvironment`), so a slow or
+// partial environment list never decides anything here.
+
+export const FORGOTTEN_ENVIRONMENTS_KEY = 'sprintengine-forgotten-environments'
+
+type Forgotten = Record<string, number>
+
+function storage(): Storage | null {
+  try {
+    return typeof window === 'undefined' ? null : (window.localStorage ?? null)
+  } catch {
+    // A sandboxed or storage-disabled context throws on the accessor itself.
+    return null
+  }
+}
+
+/** The environments removed, by when; an unreadable record reads as none. */
+export function forgottenEnvironments(): Forgotten {
+  const raw = storage()?.getItem(FORGOTTEN_ENVIRONMENTS_KEY)
+  if (!raw) return {}
+  try {
+    const parsed: unknown = JSON.parse(raw)
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {}
+    const forgotten: Forgotten = {}
+    for (const [id, at] of Object.entries(parsed)) if (typeof at === 'number') forgotten[id] = at
+    return forgotten
+  } catch {
+    return {}
+  }
+}
+
+function write(forgotten: Forgotten): void {
+  try {
+    storage()?.setItem(FORGOTTEN_ENVIRONMENTS_KEY, JSON.stringify(forgotten))
+  } catch {
+    // A full store cannot record the removal; what was cleared is still gone.
+  }
+}
+
+/** Record environments as removed, now. */
+export function markEnvironmentsForgotten(environmentIds: Iterable<string>, at: number): void {
+  const forgotten = forgottenEnvironments()
+  for (const id of environmentIds) forgotten[id] = at
+  write(forgotten)
+}
+
+/** Let an environment back in: a list of its chats asked for after its removal answered. */
+export function rememberEnvironment(environmentId: string, askedAt: number): void {
+  const forgotten = forgottenEnvironments()
+  const at = forgotten[environmentId]
+  if (at === undefined || at >= askedAt) return
+  delete forgotten[environmentId]
+  write(forgotten)
+}
+
+/**
+ * Whether a key a chat's memory is filed under (`chatMemoryKey`: its address,
+ * then its agent) is a removed machine's chat's.
+ */
+export function isForgottenChatKey(key: string, forgotten: Record<string, number> = forgottenEnvironments()): boolean {
+  let parsed: unknown
+  try {
+    parsed = JSON.parse(key)
+  } catch {
+    return false
+  }
+  const environmentId = Array.isArray(parsed) ? parseChatAddress(parsed[0])?.environmentId : undefined
+  return environmentId !== undefined && forgotten[environmentId] !== undefined
+}
+
+/** Whether a chat, by its address, is one of a removed machine's; nothing is written for one. */
+export function isForgottenChat(address: string): boolean {
+  const environmentId = parseChatAddress(address)?.environmentId
+  return environmentId !== undefined && forgottenEnvironments()[environmentId] !== undefined
+}

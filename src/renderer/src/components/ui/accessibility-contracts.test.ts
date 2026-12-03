@@ -149,8 +149,7 @@ test('accessibility-contracts', async () => {
   expectIncludes(contextMenu, "event.key === 'ArrowUp'", 'ContextMenu roves focus on ArrowUp')
   expectIncludes(contextMenu, "event.key === 'Home'", 'ContextMenu roves focus to the first item on Home')
   expectIncludes(contextMenu, "event.key === 'End'", 'ContextMenu roves focus to the last item on End')
-  // The shared permission-preset menu (remote-sessions-ux / selector-menus-
-  // premium) carries the same keyboard contract as ContextMenu — the launch
+  // The shared permission-preset menu carries the same keyboard contract as ContextMenu — the launch
   // panel's access pill and the chat composer's pill both host it, and both
   // hand focus to the checked row on open through the one shared helper.
   const presetMenu = read('src/renderer/src/components/workspace/agentComposer/agentSpawnShared.tsx')
@@ -539,8 +538,8 @@ test('accessibility-contracts', async () => {
     // can see while scanning source and does not evaluate template literals, so an
     // interpolated constant compiles to no CSS and its consumers render with no
     // indicator at all. `peer-focus-visible:` and `has-[input:focus]:` shipped
-    // exactly that way and were absent from the built stylesheet (T13,
-    // 2026-07-30); the other two survived only because many components also write
+    // exactly that way and were absent from the built stylesheet;
+    // the other two survived only because many components also write
     // them literally, which is luck, not a contract.
     for (const [name, literal] of [
       ['FOCUS_RING_CLASS', 'focus-visible:focus-ring'],

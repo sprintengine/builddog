@@ -14,8 +14,8 @@ import {
 import { pairedScheduledAgents, scheduledAgentsOf } from '../../../studio/pairedSchedules'
 import { environmentConversationTransport } from '../../panels/agentChat/environmentChat'
 
-// Each other machine's scheduled agents, for the sidebar's Scheduled section
-// (design-environments PR 4): every environment in the environment list that
+// Each other machine's scheduled agents, for the sidebar's Scheduled section:
+// every environment in the environment list that
 // is answering, whatever kind of machine it is. A schedule there runs on that
 // machine, by that machine's scheduler, so it is listed and
 // controlled from here on that machine's Studio (`schedules.*`), asked by this

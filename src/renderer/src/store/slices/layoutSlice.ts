@@ -93,12 +93,10 @@ export const RETIRED_MODULE_TAB_COMPONENTS: readonly string[] = [
   'switchboard-workspace',
   'switchboard-board',
   // The Design Wizard (`design-wizard` module) was deleted 2026-09-08. Its
-  // workspace layout was a single sticky 'guided-brief' tab, so the row itself
-  // is dropped by dropRetiredModeWorkspaces; this covers a profile where the
-  // tab was dragged into some other workspace's layout.
+  // workspace layout was a single sticky 'guided-brief' tab; this covers one
+  // dragged into some other workspace's layout.
   'guided-brief',
-  // The in-tree sprint engine was deleted 2026-09-16. Its workspace rows are
-  // dropped by dropRetiredModeWorkspaces; these cover a board or one of its
+  // The in-tree sprint engine was deleted 2026-09-16. These cover a board or one of its
   // pre-v48 segment tabs dragged into some other workspace's layout, plus the
   // survey tab that used to sit on the per-workspace nav rail, and the
   // Architect Plan reader the board opened beside itself.

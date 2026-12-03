@@ -1,4 +1,4 @@
-// The open file's hunks, kept in step with the index — git-commit-window T7.
+// The open file's hunks, kept in step with the index.
 //
 // One read (`git:get-file-hunks`) answers both things the window needs: EVERY
 // hunk of the file — both sides of the index, each carrying whether it is in

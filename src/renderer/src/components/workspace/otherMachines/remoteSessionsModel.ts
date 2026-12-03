@@ -39,8 +39,8 @@ import type { EnvironmentListFailure } from '../../../studio/environmentChatsFre
 import type { ChatView } from '../../../../../shared/chat-views'
 import { layerIdOfChatView } from '../../../store/windowChatViews'
 
-// The sidebar's rows of every other environment's chats (design-environments
-// PR 3): each followed environment's (a paired desktop, an SSH machine, a WSL
+// The sidebar's rows of every other environment's chats:
+// each followed environment's (a paired desktop, an SSH machine, a WSL
 // distribution) chats, by their address, as its own Studio lists them
 // (`environmentChats.ts`). DOM-free, so the rules (which chats are rows, what
 // each row wears, which layer of this desktop's windows shows one) are

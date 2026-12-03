@@ -1,5 +1,5 @@
 // The Changes view's model: git's status snapshot turned into the checklist the
-// panel renders (epic `git-commit-window`, T5). Pure — no React, no DOM, no
+// panel renders. Pure — no React, no DOM, no
 // `window.api` — because everything interesting about this view is arithmetic
 // on three booleans, and arithmetic that can only be proved by mounting a panel
 // is arithmetic nobody proves.

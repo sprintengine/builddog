@@ -5,8 +5,8 @@ import { wslRouteOfMachine } from './environment-clients'
 import { machinePanePathsIn, machinePathsIn, machinePathsOut } from './machine-path-edge'
 import { machineRouteOfPath, machineSpellingOf } from './machine-spelling'
 
-// How this computer spells another machine's paths, and that machine its own
-// (design-wsl-ssh-direct PR 3c): an SSH machine's `ssh://<id>/…`, a WSL
+// How this computer spells another machine's paths, and that machine its own:
+// an SSH machine's `ssh://<id>/…`, a WSL
 // distribution's share and the Windows drives it mounts.
 
 test("a WSL distribution's share and drives go there as its own paths, and come back as Windows opens them", () => {

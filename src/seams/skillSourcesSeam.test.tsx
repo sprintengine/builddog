@@ -81,8 +81,8 @@ test('skillSourcesSeam', async () => {
    * Read rather than spelled, twice over. The plugin at the front is the one the
    * app installs into every workspace and the workflow skills follow it
    * (studio-marketplace ruling, 2026-09-06) — but the marketplace also grows an
-   * entry every time an MCP server we ship becomes a plugin
-   * (backlog/2026-09-06-shipped-mcp-servers-are-plugins.md), and a seam that
+   * entry every time an MCP server we ship becomes a plugin,
+   * and a seam that
    * spelled the list would fail on each of those for a reason that has nothing to
    * do with what it is proving. What it proves is that the OFFLINE listing is the
    * manifest, in the manifest's order — so the manifest is what it compares to.

@@ -140,7 +140,7 @@ test('pipeline-roundtrip', async () => {
       assert.ok(catalog.includes('ds-embed-component-button'), 'catalog embeds the overlaid button component')
 
       // Point the library at the finished bundle WHERE IT IS — the library is a
-      // registry of paths now (item 2004), so nothing is copied — and read it back
+      // registry of paths now, so nothing is copied — and read it back
       // through the production reader.
       const libraryPaths: LibraryPaths = {
         registryPath: join(root, 'design-systems.json'),

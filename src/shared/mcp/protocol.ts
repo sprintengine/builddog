@@ -13,7 +13,7 @@
 
 /** Newest-first. The head is what we answer when the client's ask is not on the list. */
 export const SUPPORTED_MCP_PROTOCOL_VERSIONS: readonly string[] = [
-  // Earned by the socket gateway (item 2141): handshake-optional framing, the
+  // Earned by the socket gateway: handshake-optional framing, the
   // per-request `_meta.protocolVersion` declaration, and `ttlMs` on tools/list.
   '2026-07-28',
   '2025-06-18',

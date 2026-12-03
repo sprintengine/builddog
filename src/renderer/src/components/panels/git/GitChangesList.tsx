@@ -1,5 +1,4 @@
-// The Changes list: a commit checklist composed from the kit (epic
-// `git-commit-window`, T5; mockup 2522 panel 1).
+// The Changes list: a commit checklist composed from the kit.
 //
 // ONE KEYBOARD OWNER, ONE LISTBOX PER GROUP. The outer element is the walk: it
 // carries `tabIndex=0`, drives the cursor with `aria-activedescendant` across

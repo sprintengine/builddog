@@ -560,7 +560,7 @@ export function createConversationLaunchService(deps: ConversationLaunchServiceD
       }
     }
     // A folder on an SSH machine (`ssh://…`) is that machine's Studio's: its
-    // chats start there, as a client of it asks (design-wsl-ssh-direct PR 1d),
+    // chats start there, as a client of it asks,
     // never in this core's runtime.
     if (isMachinePath(workspaceRoot)) {
       return {

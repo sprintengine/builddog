@@ -6,7 +6,7 @@ import type { GitFileHunksResult, GitHunkRef, GitHunkView } from '../../../../..
 import { test } from 'vitest'
 
 test('changelistHunks', async () => {
-  // Staging a changelist's hunks (agent changelists, Wave 3).
+  // Staging a changelist's hunks.
   //
   // The one thing that must be true here: a guest list's tick never puts another
   // list's lines in the index. Everything below is a way of asking that — which

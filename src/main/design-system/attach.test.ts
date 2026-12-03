@@ -34,7 +34,7 @@ test('attach', async () => {
     return dir
   }
 
-  // A library entry is now a REGISTERED PATH (item 2004), so the fixture points a
+  // A library entry is now a REGISTERED PATH, so the fixture points a
   // registry at a bundle folder rather than copying one into a store. Registration
   // itself is covered by library-registry.test.ts.
   /**

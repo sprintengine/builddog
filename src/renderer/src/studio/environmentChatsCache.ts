@@ -7,8 +7,12 @@ import type { EnvironmentRows } from './environmentChats'
 // answers and its live list replaces them.
 //
 // The stored shape is versioned: a list of another version is dropped, never
-// read, so a change to what a row holds needs no migration of it. Forgetting
-// an environment (it leaves the environment list) drops its list.
+// read, so a change to what a row holds needs no migration of it. Removing a
+// machine (forgetting it, unpairing it) drops its list, and a save for it is
+// refused, from any window, unless its list was asked for after the removal:
+// the mark stays, so a save from before it is refused even once the machine
+// is back. A machine only missing from the environment list for a
+// while keeps its list.
 
 /** Bump when what is stored changes shape: lists of any other version are dropped. */
 export const ENVIRONMENT_CHATS_CACHE_VERSION = 1
@@ -17,6 +21,8 @@ export const ENVIRONMENT_CHATS_CACHE_VERSION = 1
 export type CachedEnvironmentRows = Pick<EnvironmentRows, 'browse' | 'conversations' | 'access' | 'chatRecord'> & {
   /** When its chats were last read whole; the rows say how old they are by it. */
   listedAt?: number
+  /** When that read was asked for: one asked after the machine was removed says it is back. */
+  listAskedAt?: number
 }
 
 type Stored = { version: number; environmentId: string; savedAt: number; rows: CachedEnvironmentRows }
@@ -24,8 +30,8 @@ type Stored = { version: number; environmentId: string; savedAt: number; rows: C
 export type EnvironmentChatsCache = {
   load(environmentId: string): Promise<CachedEnvironmentRows | null>
   save(environmentId: string, rows: CachedEnvironmentRows): Promise<void>
-  /** Drop the list of every environment not named. */
-  keepOnly(environmentIds: ReadonlySet<string>): Promise<void>
+  /** Drop a removed environment's list; a save of a list asked before this is refused from now on. */
+  forget(environmentId: string): Promise<void>
 }
 
 /** The rows a window keeps of an environment, from what it last read; null when it has read nothing worth keeping. */
@@ -37,6 +43,7 @@ export function cachedRowsOf(rows: EnvironmentRows): CachedEnvironmentRows | nul
     ...(rows.access !== undefined ? { access: rows.access } : {}),
     ...(rows.chatRecord ? { chatRecord: rows.chatRecord } : {}),
     ...(rows.listedAt !== undefined ? { listedAt: rows.listedAt } : {}),
+    ...(rows.listAskedAt !== undefined ? { listAskedAt: rows.listAskedAt } : {}),
   }
 }
 
@@ -51,6 +58,15 @@ function readStored(environmentId: string, value: unknown): CachedEnvironmentRow
   const browse = rows.browse ?? null
   if (browse !== null && (typeof browse !== 'object' || !Array.isArray(browse.workspaces))) return null
   return { ...rows, browse } as CachedEnvironmentRows
+}
+
+/** Where a removal is marked, beside the lists: an environment id carries no `:`. */
+const forgottenKey = (environmentId: string) => `forgotten:${environmentId}`
+
+/** Whether rows may be saved over a removal marked at `mark`: only rows of a list asked after it. */
+const outlivesRemoval = (rows: CachedEnvironmentRows, mark: unknown): boolean => {
+  const at = (mark as { at?: unknown } | null | undefined)?.at
+  return typeof at !== 'number' || (rows.listAskedAt !== undefined && rows.listAskedAt > at)
 }
 
 const stamp = (environmentId: string, rows: CachedEnvironmentRows): Stored => ({
@@ -69,10 +85,13 @@ export function memoryEnvironmentChatsCache(lists: Map<string, unknown> = new Ma
       return rows
     },
     save: async (environmentId, rows) => {
+      const mark = lists.get(forgottenKey(environmentId))
+      if (mark !== undefined && !outlivesRemoval(rows, mark)) return
       lists.set(environmentId, structuredClone(stamp(environmentId, rows)))
     },
-    keepOnly: async (environmentIds) => {
-      for (const id of [...lists.keys()]) if (!environmentIds.has(id)) lists.delete(id)
+    forget: async (environmentId) => {
+      lists.delete(environmentId)
+      lists.set(forgottenKey(environmentId), { at: Date.now() })
     },
   }
 }
@@ -114,16 +133,21 @@ export function indexedDbEnvironmentChatsCache(factory: IDBFactory, name: string
       if (!rows) await run('readwrite', (store) => store.delete(environmentId))
       return rows
     },
+    // The removal is read in the save's own transaction, so a save racing a
+    // removal in another window never lands after it.
     save: async (environmentId, rows) =>
-      void (await run('readwrite', (store) => store.put(stamp(environmentId, rows), environmentId))),
-    keepOnly: async (environmentIds) => {
-      const keys = (await run<IDBValidKey[]>('readonly', (store) => store.getAllKeys())) ?? []
-      const gone = keys.filter((key) => typeof key !== 'string' || !environmentIds.has(key))
-      if (gone.length === 0) return
-      await run('readwrite', (store) => {
-        for (const key of gone) store.delete(key)
-      })
-    },
+      void (await run('readwrite', (store) => {
+        const mark = store.get(forgottenKey(environmentId))
+        mark.onsuccess = () => {
+          if (mark.result !== undefined && !outlivesRemoval(rows, mark.result)) return
+          store.put(stamp(environmentId, rows), environmentId)
+        }
+      })),
+    forget: async (environmentId) =>
+      void (await run('readwrite', (store) => {
+        store.delete(environmentId)
+        store.put({ at: Date.now() }, forgottenKey(environmentId))
+      })),
   }
 }
 

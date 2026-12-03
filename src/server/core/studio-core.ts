@@ -244,14 +244,14 @@ export type StudioCoreOptions = {
   scheduledAgentsSwitch?: 'core' | 'modules'
   /**
    * Windows: the Studio servers inside this PC's WSL distributions (phase 7),
-   * each of which holds that distribution's chats (design-wsl-ssh-direct PR
-   * 3c). This core supervises them and reaches each over its owner connection.
+   * each of which holds that distribution's chats.
+   * This core supervises them and reaches each over its owner connection.
    */
   wslServers?: (deps: { readHostSettings: () => Partial<Record<ExecutionHostId, ExecutionHostSettings>> }) => WslServers
   /**
    * Other environments' Studios (an SSH machine's), as the desktop's own
    * callers reach a chat one holds: the gateway's tools and modules act on it
-   * there, as a client of that machine (design-wsl-ssh-direct PR 1d).
+   * there, as a client of that machine.
    */
   environmentClients?: EnvironmentClients | null
 }

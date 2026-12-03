@@ -11,7 +11,7 @@ import { PULL_REQUEST_TONE_VAR, pullRequestTone, type PullRequestState } from '.
 import { test } from 'vitest'
 
 test('PullRequestGlyph', async () => {
-  // The pull request marks (epic `pull-request-marks`, decisions 1–3). Four
+  // The pull request marks. Four
   // contracts, all read off the RENDERED glyph rather than the source text:
   //
   //   1. the 16-grid discipline the glyphs entry states for this family —

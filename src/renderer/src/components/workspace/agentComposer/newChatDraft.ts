@@ -29,8 +29,8 @@ export type NewChatDraftImage = ConversationImageAttachment & { path: string }
  * The engine a draft opens on, when the pick that made the draft happened
  * somewhere the remembered defaults were deliberately not written.
  *
- * That is exactly one caller today: a card's `Go` picker (item 2473, ruling
- * R4b). Choosing how to run ONE card must not move the engine of the person's
+ * That is exactly one caller today: a card's `Go` picker.
+ * Choosing how to run ONE card must not move the engine of the person's
  * next unrelated New chat, so the picker writes nothing — and then the row it
  * chose has nowhere else to live on the paths that land in the composer instead
  * of spawning. It rides here, is applied as the composer's opening engine, and

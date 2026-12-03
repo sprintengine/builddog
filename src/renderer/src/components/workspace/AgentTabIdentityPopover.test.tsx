@@ -57,8 +57,8 @@ test('AgentTabIdentityPopover', async () => {
     return renderToStaticMarkup(<ConversationPeekCard identity={identity} now={NOW} />)
   }
 
-  // Both anchors show the same head, because both are this one card (epic
-  // pull-request-marks): a pull request opened by the agent behind THIS tab is on
+  // Both anchors show the same head, because both are this one card:
+  // a pull request opened by the agent behind THIS tab is on
   // the tab's card exactly as it is on the sidebar row's.
   run('the tab’s card wears the same pull request mark the sidebar row does', () => {
     const markup = tabCard({

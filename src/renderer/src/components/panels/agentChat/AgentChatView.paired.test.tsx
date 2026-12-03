@@ -2126,7 +2126,7 @@ test('a link that drops does not list the machine; one that comes back live does
     // list it follows is read again in a later tick (on a slow runner it is),
     // so at least once rather than exactly once.
     expect(reads()).toBeGreaterThan(before)
-    expect(chat.host.textContent).not.toContain('mac-mini is not answering.')
+    expect(chat.host.textContent).not.toContain("mac-mini isn't responding.")
   } finally {
     await chat.unmount()
   }
@@ -2933,7 +2933,7 @@ test('a chat whose machine is not connected shows what it last said, read only, 
   await snapshots.save({ environmentId: 'env-connection', chatId: key.workspaceId, agentId: key.agentId, events: last })
   // The window's list of machines names it, as it does from the start.
   const { knowEnvironments } = await import('../../../studio/environmentChats')
-  knowEnvironments([{ environmentId: 'env-connection', routes: ['tailnet:connection'] }], null, snapshots)
+  knowEnvironments([{ environmentId: 'env-connection', routes: ['tailnet:connection'] }])
   const chat = await mountRemote({
     access: 'operate',
     refused: new StudioError('unavailable', 'mac-mini is not answering.'),
@@ -3008,7 +3008,7 @@ test('a chat over there is kept as last seen once it is at rest, never with its 
 test('a chat restored before the window knows its machine shows what it last said once the list names it', async () => {
   const { knowEnvironments } = await import('../../../studio/environmentChats')
   // The window's list of machines has not named this one yet.
-  knowEnvironments([{ environmentId: 'env-elsewhere', routes: ['ssh:build-box'] }], null, null)
+  knowEnvironments([{ environmentId: 'env-elsewhere', routes: ['ssh:build-box'] }])
   const snapshots = await keepChats()
   const last = [
     event('user_message', { turnId: 'kept', text: 'Bump the timeout' }),
@@ -3024,14 +3024,10 @@ test('a chat restored before the window knows its machine shows what it last sai
   try {
     await chat.settleReads()
     expect(chat.host.textContent).not.toContain('Raised it to ten seconds.')
-    knowEnvironments(
-      [
-        { environmentId: 'env-elsewhere', routes: ['ssh:build-box'] },
-        { environmentId: 'env-connection', routes: ['tailnet:connection'] },
-      ],
-      null,
-      snapshots,
-    )
+    knowEnvironments([
+      { environmentId: 'env-elsewhere', routes: ['ssh:build-box'] },
+      { environmentId: 'env-connection', routes: ['tailnet:connection'] },
+    ])
     await until(chat, () => chat.host.textContent?.includes('Raised it to ten seconds.') === true)
     expect(chat.host.textContent).toContain('mac-mini is not connected. Showing the conversation as of')
   } finally {
@@ -3050,7 +3046,7 @@ test('while what a chat last said is drawn and the link is back, nothing the vie
   ]
   await snapshots.save({ environmentId: 'env-connection', chatId: key.workspaceId, agentId: key.agentId, events: last })
   const { knowEnvironments } = await import('../../../studio/environmentChats')
-  knowEnvironments([{ environmentId: 'env-connection', routes: ['tailnet:connection'] }], null, snapshots)
+  knowEnvironments([{ environmentId: 'env-connection', routes: ['tailnet:connection'] }])
   const chat = await mountRemote({
     access: 'operate',
     refused: new StudioError('unavailable', 'mac-mini is not answering.'),
@@ -3119,7 +3115,7 @@ test('a live join that fails before its fence leaves what the chat last said dra
   ]
   await snapshots.save({ environmentId: 'env-connection', chatId: key.workspaceId, agentId: key.agentId, events: last })
   const { knowEnvironments } = await import('../../../studio/environmentChats')
-  knowEnvironments([{ environmentId: 'env-connection', routes: ['tailnet:connection'] }], null, snapshots)
+  knowEnvironments([{ environmentId: 'env-connection', routes: ['tailnet:connection'] }])
   const chat = await mountRemote({ access: 'operate', refused: new StudioError('unavailable', 'Not answering.') })
   try {
     await until(chat, () => chat.host.textContent?.includes('Raised it to ten seconds.') === true)
@@ -3167,7 +3163,7 @@ test('a sub-agent opened from what the chat last said takes no message while the
   ]
   await snapshots.save({ environmentId: 'env-connection', chatId: key.workspaceId, agentId: key.agentId, events: last })
   const { knowEnvironments } = await import('../../../studio/environmentChats')
-  knowEnvironments([{ environmentId: 'env-connection', routes: ['tailnet:connection'] }], null, snapshots)
+  knowEnvironments([{ environmentId: 'env-connection', routes: ['tailnet:connection'] }])
   const chat = await mountRemote({
     access: 'operate',
     refused: new StudioError('unavailable', 'Not answering.'),
@@ -3191,6 +3187,38 @@ test('a sub-agent opened from what the chat last said takes no message while the
   } finally {
     await chat.act(async () => resetSubagentViews())
     keptChats.current = null
+    await chat.unmount()
+  }
+})
+
+test('multiple active warnings in a paired chat unify into a single warning area with a dropdown switcher', async () => {
+  const chat = await mountRemote({ access: 'operate', usageLimits: true })
+  try {
+    // Emit a usage-limit warning while live, then drop the paired machine offline so the
+    // readiness warning also becomes active at the same time.
+    await chat.act(async () => chat.emit(sessionLimitReached()))
+    await chat.act(async () => chat.studio.setState(key.connectionId, 'reconnecting'))
+    await chat.act(async () => chat.studio.setState(key.connectionId, 'parked'))
+
+    const tray = chat.host.querySelector<HTMLElement>('[data-composer-tray]')!
+    // One warning row is drawn, not two stacked banners.
+    expect(tray.querySelectorAll('[data-tray-tone="warn"]')).toHaveLength(1)
+    const toggle = tray.querySelector<HTMLButtonElement>('[data-tray-warning-switcher]')!
+    expect(toggle).not.toBeNull()
+    expect(toggle.textContent).toContain('2/2')
+    expect(tray.textContent).toContain("mac-mini isn't responding. Showing the last synced messages.")
+
+    // Opening the dropdown exposes both active warnings and lets the user switch between them.
+    await chat.act(async () => toggle.click())
+    const items = Array.from(tray.querySelectorAll<HTMLButtonElement>('[role="option"]'))
+    expect(items).toHaveLength(2)
+    expect(items.some((item) => item.textContent?.includes("mac-mini isn't responding."))).toBe(true)
+    const limitItem = items.find((item) => item.textContent?.includes("Claude's session limit is used up."))!
+    await chat.act(async () => limitItem.click())
+    expect(tray.querySelectorAll('[data-tray-tone="warn"]')).toHaveLength(1)
+    expect(tray.textContent).toContain("Claude's session limit is used up.")
+    expect(tray.querySelector('[data-tray-warning-switcher]')?.textContent).toContain('1/2')
+  } finally {
     await chat.unmount()
   }
 })

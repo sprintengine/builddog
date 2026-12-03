@@ -17,7 +17,7 @@ import type { EnvironmentEntry, EnvironmentTicketResult } from '../src/shared/en
 import type { TailnetScope } from '../src/shared/tailnet'
 
 // A desktop window paired with another machine, for tests and the
-// cross-client gate (design-lane-on-protocol D1): this desktop's mesh pairs as
+// cross-client gate: this desktop's mesh pairs as
 // a person does and keeps the device token; the window's own client of that
 // machine's Studio (`src/renderer/src/studio/environmentStudio.ts`) is given each
 // connection's ticket by the mesh, for a window loaded from the app's files,
@@ -92,7 +92,7 @@ configureEnvironmentStudio(pairedWindowApi, { WebSocket: windowSocket('file://')
 let windowBefore: unknown
 
 /**
- * A desktop window paired with the rig's machine (design-lane-on-protocol D1):
+ * A desktop window paired with the rig's machine:
  * this desktop's mesh pairs as a person does, and the window's own client of
  * that machine's Studio (`src/renderer/src/studio/environmentStudio.ts`) is given
  * its tickets by the mesh, for a window loaded from the app's files, and opens

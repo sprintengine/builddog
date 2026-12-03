@@ -115,8 +115,8 @@ import { copy as appCopy } from '../../../../shared/copy'
 // Escape; the pane draws a panel-header band with an "Open in separate
 // window" action and scopes its arrow keys to itself.
 //
-// Those two band actions are also the sticky preference's only writers
-// (git-commit-window T3): opening a diff in the window says "this is where
+// Those two band actions are also the sticky preference's only writers:
+// opening a diff in the window says "this is where
 // diffs go", showing it in the app says the opposite, and the next Git row
 // obeys that remembered choice. There is no drag-a-tab-out gesture in
 // the pane strip for any kind, so the buttons ARE the gesture.
@@ -857,7 +857,7 @@ export function DiffViewer({
   contentRef.current = content
   const diffEditorRef = useRef<Monaco.editor.IStandaloneDiffEditor | null>(null)
   // The MODIFIED editor and the lane its glyph margin hangs widgets in — the
-  // two things the per-hunk include boxes need (T7). State rather than a ref
+  // two things the per-hunk include boxes need. State rather than a ref
   // because the boxes are React's to render and must appear when Monaco does.
   const [gutterHost, setGutterHost] = useState<{ editor: GlyphMarginHost; lane: number } | null>(null)
   // The editor and Monaco itself, for the tour layer — state, like the gutter

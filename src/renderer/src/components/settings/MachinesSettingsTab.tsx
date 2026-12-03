@@ -81,7 +81,7 @@ const MUTED = 'text-body leading-5 text-[color:var(--text-muted)]'
 
 /**
  * Settings ▸ Machines: every machine this desktop can run chats on, in one
- * list (design-environments): this computer, its WSL distributions turned on
+ * list: this computer, its WSL distributions turned on
  * as machines, the SSH machines a person added, and the desktops paired over
  * the tailnet. Each row says how the machine stands, in the same words every
  * other surface uses (`environmentStatus`), and offers the one thing to do

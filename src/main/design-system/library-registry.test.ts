@@ -17,8 +17,8 @@ import {
 import { test } from 'vitest'
 
 test('library-registry', async () => {
-  // The library is a REGISTRY OF PATHS the user pointed at, not a store of copies
-  // (item 2004). Two properties matter most and are easy to lose:
+  // The library is a REGISTRY OF PATHS the user pointed at, not a store of copies.
+  // Two properties matter most and are easy to lose:
   //
   //  1. Nothing is ever copied, and nothing is ever written inside a registered
   //     folder. That folder belongs to the user's repo.

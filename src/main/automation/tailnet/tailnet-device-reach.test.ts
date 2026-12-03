@@ -19,7 +19,7 @@ import { createTailnetDeviceAuthenticator, tailnetDeviceGrant } from './tailnet-
 // Everything a paired device (the phone, another desktop's window) reaches on
 // `/tailnet/v1/studio`, method by method and topic by topic, read from the
 // contract's own declarations through the device's real grant. The plan's
-// API-family table (design-lane-on-protocol) is what a device is given; this
+// API-family table is what a device is given; this
 // is that table as built. Every method and topic the contract defines is
 // either in it or refused below with a reason, so a new one fails here until
 // someone decides whether a device reaches it, and a widening is a change to

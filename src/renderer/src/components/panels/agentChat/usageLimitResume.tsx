@@ -121,6 +121,7 @@ export function UsageLimitNoticeRow({
   return (
     <ComposerTrayRow
       tone="warn"
+      summary={words}
       actions={
         act ? (
           <>

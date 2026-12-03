@@ -14,7 +14,7 @@ import type {
   GitHunkView,
   HunkInclusionSummary,
 } from '../../../packages/studio-protocol/src/public'
-// Unified diffs, read as hunks — git-commit-window T7, "include a hunk".
+// Unified diffs, read as hunks: "include a hunk".
 //
 // Everything in this file is pure text. The MAIN process produces the diffs
 // (`git diff -U0` and `git diff --cached -U0`) and applies the patches it

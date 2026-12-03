@@ -13,7 +13,7 @@ import { withEnvironmentStudio } from './environmentStudio'
 import { windowStudioClient } from './windowStudioClient'
 
 // Which Studio answers the window's files, git and worktrees about a folder:
-// the one on the folder's machine (design-wsl-ssh-direct PR 2, PR 3c). A folder on this
+// the one on the folder's machine. A folder on this
 // computer (a Windows drive included) is the window's own Studio's. A folder
 // on an SSH machine, spelled `ssh://<id>/…` here, or in a WSL distribution,
 // spelled by its share (`\\wsl.localhost\<distro>\…`), is asked of that
