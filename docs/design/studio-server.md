@@ -1045,7 +1045,10 @@ not part of v1.
   ceiling is the module service's: a preset asked for is lowered to it, none
   asked for is pinned to it, `allowedTools` needs `bypass`, and a chat already
   running looser than it is not driven by the app (a chat whose session runs
-  tools unasked counts as `bypass`). Allowing a request for the rest of a
+  tools unasked counts as `bypass`), judged as the command runs, in the chat's
+  own command order. A call may also name a `limit` (`caller-limit`), the
+  ceiling of the agent it is made for, which narrows the app's or the owner's
+  ceiling for that call alone. Allowing a request for the rest of a
   conversation needs a ceiling of at least `auto`. Revocation in Settings
   closes the app's connections at once, and a connection re-reads its grant
   before every frame it streams. One app holds at most eight connections.
