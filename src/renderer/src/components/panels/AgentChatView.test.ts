@@ -1721,7 +1721,8 @@ test('AgentChatView', async () => {
     'a picked file is taken as a drop of it is, and attaches through attachFiles where only images do',
   )
   assert.match(
-    chatViewSource.slice(chatViewSource.indexOf('<ComposerPlusMenu')),
+    // The element, not the handle's type (`useRef<ComposerPlusMenuHandle>`).
+    chatViewSource.slice(chatViewSource.search(/<ComposerPlusMenu\s/)),
     /^[\s\S]{0,200}?onAttach=\{imagesEnabled \|\| filesEnabled \? openFilePicker : undefined\}/,
     'the "+" offers Attach files where the chat reads images or takes files by path',
   )

@@ -588,11 +588,23 @@ function cardHead(
 export const ChatPillsRow = memo(function ChatPillsRow({
   facts,
   onHide,
+  otherCardOpen = false,
+  onCardOpen,
 }: {
   facts: ChatPillFacts
   onHide: () => void
+  /**
+   * Another card stands where a pill's would (the "+" menu's Actions card):
+   * one card at a time, so a pill's closes when it opens.
+   */
+  otherCardOpen?: boolean
+  /** A pill's card is opening: the other card closes. */
+  onCardOpen?: (focusBack: boolean) => void
 }): JSX.Element | null {
   const [openId, setOpenId] = useState<ChatStatusPillId | null>(null)
+  useEffect(() => {
+    if (otherCardOpen) setOpenId(null)
+  }, [otherCardOpen])
   const cardId = useId()
   const rootRef = useRef<HTMLDivElement>(null)
   const pillRefs = useRef(new Map<ChatStatusPillId, HTMLButtonElement>())
@@ -670,7 +682,10 @@ export const ChatPillsRow = memo(function ChatPillsRow({
                 glyph={face.glyph}
                 label={face.label}
                 count={face.count}
-                onClick={() => setOpenId((current) => (current === id ? null : id))}
+                onClick={() => {
+                  if (open !== id) onCardOpen?.(false)
+                  setOpenId((current) => (current === id ? null : id))
+                }}
               >
                 {face.body}
               </ChatPill>

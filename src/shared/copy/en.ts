@@ -1028,6 +1028,40 @@ export const en = {
         scheduledPill: (count: number) => (count === 1 ? '1 scheduled message' : `${count} scheduled messages`),
         nextScheduled: (when: string, text: string) => `Next: ${when} · ${text}`,
       },
+      // src/renderer/src/components/panels/agentChat/chatActions.tsx (the phone reads the names too)
+      chatActions: {
+        thisChat: 'This chat',
+        name: {
+          compact: 'Compact',
+          handoff: 'Hand off to a new session',
+          fork: 'Fork from…',
+          rewind: 'Rewind to…',
+          sideQuestion: 'Side question',
+          terminal: 'Continue in a terminal',
+        } as Record<'compact' | 'handoff' | 'fork' | 'rewind' | 'sideQuestion' | 'terminal', string>,
+        description: {
+          compact: 'Summarise the conversation so far to free up context.',
+          handoff:
+            'A fresh session carries on from a file of this conversation’s messages. Your history here stays, above a divider.',
+          fork: 'A second chat that holds this one up to one of your messages, with that message ready to send again.',
+          rewind:
+            'Take the conversation back to before one of your messages, and put that message back in the box. Files stay as they are unless you restore them.',
+          sideQuestion: 'Ask about the chat without adding to it or stopping the agent.',
+          terminal: 'Carry on in the agent’s own terminal, from where the chat is.',
+        } as Record<'compact' | 'handoff' | 'fork' | 'rewind' | 'sideQuestion' | 'terminal', string>,
+        contextUsed: (percent: number) => `${percent}% of context used`,
+        allActions: 'All actions for this chat…',
+        afterThisTurn: 'After this turn',
+        noMessagesYet: 'None of your messages to go back to yet',
+        forkFromTitle: 'Fork from',
+        rewindToTitle: 'Rewind to',
+        actions: 'Actions',
+        actionsSub: 'what this chat’s agent can do',
+        close: 'Close',
+        noActions: 'Nothing to do to this chat from here.',
+        rewindDialogTitle: 'Rewind to before this message?',
+        rewindConfirm: 'Rewind',
+      },
       // src/renderer/src/components/panels/agentChat/changedFilesCard.tsx
       changedFilesCard: {
         undoThisRevertAndReplace: 'Undo this revert and replace later changes?',
@@ -2755,6 +2789,21 @@ export const en = {
         stop: 'Stop',
         scheduled: 'Scheduled',
         scheduledPill: (count: number) => (count === 1 ? '1 scheduled message' : `${count} scheduled messages`),
+      },
+      // mobile/src/features/conversations/ChatActionsSheet.tsx (the action names are the desktop's)
+      chatActions: {
+        disconnectedBeforeAnswering:
+          'The desktop disconnected before answering. Check the chat before trying again: it may have been done.',
+        refused: 'The desktop did not do that.',
+        withPicturesOnDesktop: 'Has pictures or files: do this one on the desktop',
+
+        rewindTitle: 'Rewind to before this message?',
+        rewindBody:
+          'This message and everything after it leave the conversation, and the message comes back to the box. Files stay as they are.',
+        rewind: 'Rewind',
+        cancel: 'Cancel',
+        forked: (name: string) => `Forked as ${name}`,
+        back: 'Back',
       },
       // mobile/src/features/conversations/ComposerTray.tsx
       composerTray: {

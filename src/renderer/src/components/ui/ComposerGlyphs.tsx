@@ -130,3 +130,63 @@ export function ContainerGlyph({ className }: GlyphProps): React.JSX.Element {
     </svg>
   )
 }
+
+// The "+" menu's "This chat" rows and the Actions card (app-shell redesign,
+// owner 2026-12-03): what can be done to the chat as a whole.
+
+/** Two arrows closing on a line: compact the conversation. `glyphs/compact.svg`, the turn's own compaction mark. */
+export function CompactChatGlyph({ className }: GlyphProps): React.JSX.Element {
+  return <Stroke className={className} d="M2.5 8h11M8 2.5V6M6 4l2 2 2-2M8 13.5V10M6 12l2-2 2 2" />
+}
+
+/** A chat's page with an arrow leaving it: hand off to a new chat. `glyphs/hand-off.svg`. */
+export function HandOffGlyph({ className }: GlyphProps): React.JSX.Element {
+  return (
+    <svg viewBox="0 0 16 16" fill="none" aria-hidden="true" className={className}>
+      <rect x="2" y="3.2" width="6.2" height="9.6" rx="1.3" stroke="currentColor" strokeWidth="1.4" />
+      <path
+        d="M10.4 8h3.8M12.4 6.1 14.2 8l-1.8 1.9"
+        stroke="currentColor"
+        strokeWidth="1.4"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  )
+}
+
+/**
+ * A line with a second line leaving it: fork the chat. Its own drawing, not
+ * the git branch's, so a fork of a chat never reads as a git branch.
+ * `glyphs/fork-chat.svg`.
+ */
+export function ForkChatGlyph({ className }: GlyphProps): React.JSX.Element {
+  return (
+    <svg viewBox="0 0 16 16" fill="none" aria-hidden="true" className={className}>
+      <path
+        d="M4.2 5.2v5.6M11.8 6.8c0 2.8-4.4 2.4-7.1 4.3"
+        stroke="currentColor"
+        strokeWidth="1.4"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <circle cx="4.2" cy="3.7" r="1.5" stroke="currentColor" strokeWidth="1.4" />
+      <circle cx="4.2" cy="12.3" r="1.5" stroke="currentColor" strokeWidth="1.4" />
+      <circle cx="11.8" cy="5.3" r="1.5" stroke="currentColor" strokeWidth="1.4" />
+    </svg>
+  )
+}
+
+/**
+ * A circle turning back on itself: rewind the conversation. No clock hands,
+ * so it is not `glyphs/history.svg` (the past, the Git log).
+ * `glyphs/rewind-chat.svg`.
+ */
+export function RewindChatGlyph({ className }: GlyphProps): React.JSX.Element {
+  return <Stroke className={className} d="M2.8 8a5.2 5.2 0 1 0 1.6-3.8M2.8 2.6v2.9h2.9" />
+}
+
+/** A bolt: every action for this chat, the Actions card. `glyphs/actions.svg`. */
+export function ActionsGlyph({ className }: GlyphProps): React.JSX.Element {
+  return <Stroke className={className} d="M8.9 2 3.4 9h4.1l-.6 5 5.7-7.1H8.4z" />
+}
