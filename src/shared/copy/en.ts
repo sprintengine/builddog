@@ -7194,8 +7194,7 @@ export const en = {
       didNotRun: 'Did not run',
       scheduledAgentClosed: 'Scheduled agent closed',
       notClosed: 'Not closed',
-      itsMachineDoesNotTakeSettle: (machineName: unknown) =>
-        `${machineName} doesn't support settling chats remotely yet. Update BuildDog there.`,
+      itsMachineDoesNotTakeSettle: (machineName: unknown) => `${machineName} can't settle chats from here.`,
       wasNotSettled: (title: unknown) => `${title} was not settled`,
       notMarkedUnread: 'Not marked unread',
       wasNotSettled2: (name: unknown) => `${name} was not settled`,
