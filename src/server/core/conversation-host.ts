@@ -1289,7 +1289,10 @@ export function createConversationGatewayHost(
     if (!listed) return null
     return { ...listed, liveModelSwitch }
   }
-  const ensureSession = async (key: ConversationKey) => {
+  // `modelId` starts it on that model rather than the one the chat last ran:
+  // a switch made while it has no session, so a model its agent has since
+  // refused is never asked for again.
+  const ensureSession = async (key: ConversationKey, modelId?: string) => {
     const active = sessionFor(key)
     if (active) return { ok: true as const, session: active }
     const id = JSON.stringify([key.workspaceId, key.agentId])
@@ -1302,7 +1305,7 @@ export function createConversationGatewayHost(
         return runtime.startSession({
           ...key,
           providerId: thread.providerId,
-          modelId: thread.model,
+          modelId: modelId ?? thread.model,
           ...permissionFor(key, listed.ok ? listed.sessions : []),
         })
       })()
@@ -1410,8 +1413,9 @@ export function createConversationGatewayHost(
   // A switch within the chat's own CLI, to a model this machine's picker
   // offers for it. Checked here, before the runtime sees it: the id must be in
   // the catalog (or be the CLI's own default), and the provider must take a
-  // new model mid-conversation. A chat with no live session is resumed, as a
-  // send or a preset switch resumes it, and the switch applies to that session.
+  // new model mid-conversation. A chat with no live session is resumed on the
+  // model asked for, so one it last ran and its agent now refuses is never
+  // asked for again; the record then names the new one.
   const setModel = async (
     key: ConversationKey,
     commandId: string,
@@ -1429,7 +1433,7 @@ export function createConversationGatewayHost(
     if (!models.liveModelSwitch)
       return { ok: false, message: 'This conversation provider cannot change models mid-conversation.' }
     if (!session) {
-      const resumed = await ensureSession(key)
+      const resumed = await ensureSession(key, modelId)
       if (!resumed.ok) return resumed
       session = resumed.session
     }

@@ -913,6 +913,36 @@ test('a chat whose agent has not said its models asks it in the background, and 
   }
 })
 
+test('a paired device moves a chat off a model its agent now refuses', async () => {
+  const { adapter: base } = liveModelProvider()
+  let refusing = false
+  const own = [{ id: 'retired' }, { id: 'agent-ok' }]
+  const adapter: ConversationProviderAdapter = {
+    ...base,
+    capabilities: { ...base.capabilities!, models: own },
+    listModels: () => ['mock-model', 'retired', 'agent-ok'],
+    listAgentModels: async () => own,
+    startSession: async (input) => {
+      if (refusing && input.modelId === 'retired') throw new Error('Test agent did not accept the model "retired".')
+      return base.startSession(input)
+    },
+  }
+  const f = await fixture({ adapter, modelCatalog: mockCatalog })
+  try {
+    const started = await f.start()
+    assert.ok(started.ok)
+    assert.ok((await f.runtime.setModel({ sessionId: started.session.sessionId, modelId: 'retired' })).ok)
+    await f.runtime.sendTurn({ sessionId: started.session.sessionId, message: '/tools' })
+    await f.runtime.stopSession({ sessionId: started.session.sessionId })
+    refusing = true
+    const result = await f.host.command(f.key, 'phone', 'm', { kind: 'setModel', modelId: 'agent-ok' })
+    assert.equal(result.ok, true, result.message ?? '')
+    assert.equal((await f.host.list())[0].modelId, 'agent-ok')
+  } finally {
+    await f.cleanup()
+  }
+})
+
 test('a provider that binds a session to its model refuses a remote switch without resuming anything', async () => {
   const f = await fixture({ modelCatalog: mockCatalog })
   try {
@@ -932,7 +962,7 @@ test('a provider that binds a session to its model refuses a remote switch witho
   }
 })
 
-test('a remote model switch on a chat with no live session resumes it and switches that session', async () => {
+test('a remote model switch on a chat with no live session resumes it on the model asked for', async () => {
   const { adapter, switched } = liveModelProvider()
   const f = await fixture({ adapter, modelCatalog: mockCatalog })
   try {
@@ -940,9 +970,12 @@ test('a remote model switch on a chat with no live session resumes it and switch
     assert.ok(started.ok)
     await f.runtime.sendTurn({ sessionId: started.session.sessionId, message: '/tools' })
     await f.runtime.stopSession({ sessionId: started.session.sessionId })
+    const start = vi.spyOn(f.runtime, 'startSession')
     const result = await f.host.command(f.key, 'phone', 'm', { kind: 'setModel', modelId: 'mock-large' })
     assert.equal(result.ok, true, result.message ?? '')
-    assert.deepEqual(switched, ['mock-large'])
+    assert.equal(start.mock.calls[0]?.[0].modelId, 'mock-large', 'started on it, not on the model it last ran')
+    assert.deepEqual(switched, [], 'nothing left to switch')
+    assert.deepEqual(f.written, [{ conversation: { providerId: 'mock-provider', modelId: 'mock-large' } }])
     const live = (await f.host.list())[0]
     assert.ok(live.sessionId, 'the switch resumed a session')
     assert.equal(live.modelId, 'mock-large')
