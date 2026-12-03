@@ -46,7 +46,12 @@ export function SchedulePageView({
             sub={row.hint}
           />
         ) : row.kind === "custom" ? (
-          <SheetOption key="custom" label={row.label} onPress={onCustom} />
+          <SheetOption
+            icon={<ScheduleIcon size={iconSize.sm} tone="textMuted" />}
+            key="custom"
+            label={row.label}
+            onPress={onCustom}
+          />
         ) : (
           <SheetOption
             icon={<CloseIcon size={iconSize.sm} tone="textMuted" />}

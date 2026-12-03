@@ -117,7 +117,9 @@ export function ScheduleMenuRow({ model }: { model: ScheduleMenuModel }): React.
 /** The Schedule page and its Custom page, by id; null for any other id. */
 export function schedulePage(id: string, model: ScheduleMenuModel, close: () => void): SlidingMenuPage | null {
   if (model.disabled !== null) return null
-  const title = model.target === 'message' ? words.sendThisMessageLater : words.startThisChatLater
+  // A scheduled agent being edited (no way out) runs on a schedule already: its page is just Schedule.
+  const title =
+    model.target === 'message' ? words.sendThisMessageLater : model.onClear ? words.startThisChatLater : words.schedule
   if (id === SCHEDULE_PAGE)
     return {
       title,
@@ -138,8 +140,9 @@ function Check({ on }: { on: boolean }) {
 }
 
 function SchedulePageRows({ model, close }: { model: ScheduleMenuModel; close: () => void }) {
-  // Read as the page is drawn, so the hint beside a row is the time a press lands on.
-  const now = Date.now()
+  // The hints follow the clock while the page is open; a press reads it again,
+  // so a page left open still lands each row on the time its words say.
+  const now = useRelativeNow(30_000)
   const current = model.current
   const pick = (choice: SchedulePick) => {
     model.onPick(choice)
@@ -167,7 +170,12 @@ function SchedulePageRows({ model, close }: { model: ScheduleMenuModel; close: (
             hint={laterTimeHint(choice.at, now)}
             trailing={<Check on={on} />}
             data-schedule-later={choice.id}
-            onClick={() => pick({ kind: 'once', at: choice.at })}
+            onClick={() =>
+              pick({
+                kind: 'once',
+                at: laterSendTimes(Date.now()).find((fresh) => fresh.id === choice.id)?.at ?? choice.at,
+              })
+            }
           >
             {choice.label}
           </MenuItem>

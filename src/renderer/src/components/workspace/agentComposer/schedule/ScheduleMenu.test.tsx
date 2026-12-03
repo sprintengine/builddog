@@ -246,3 +246,25 @@ test('Custom… opens on the schedule in force where it can say it, else the nex
     'once',
   )
 })
+
+test('a page left open still lands a quick time on the clock at the press, not when it was drawn', () => {
+  const m = mount()
+  m.openSchedule()
+  const later = NOW + 40 * 60 * 1000
+  vi.setSystemTime(later)
+  m.press(m.activePage()?.querySelector('[data-schedule-later="half-hour"]'))
+  const fresh = sendTime.laterSendTimes(later).find((choice) => choice.id === 'half-hour')!.at
+  assert.deepEqual(m.picks, [{ kind: 'once', at: fresh }])
+  assert.ok(fresh > later, 'a time still ahead')
+})
+
+test('a scheduled agent being edited, which stays one, titles its page Schedule and offers no way out', () => {
+  const m = mount({
+    target: 'chat',
+    onClear: undefined,
+    current: { words: 'Weekdays at 9:00 AM', once: null, cron: '0 9 * * 1-5', limitReset: false },
+  })
+  m.openSchedule()
+  assert.equal(m.activePage()?.getAttribute('aria-label'), 'Schedule')
+  assert.equal(m.activePage()?.querySelector('[data-schedule-clear]'), null)
+})
