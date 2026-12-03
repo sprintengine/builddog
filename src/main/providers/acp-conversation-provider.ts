@@ -1135,7 +1135,12 @@ export function createAcpConversationProvider(profile: AcpProfile, options: Opti
           ...(options.spawnChild ? { spawnChild: options.spawnChild } : {}),
           ...(options.startupTimeoutMs ? { timeoutMs: options.startupTimeoutMs } : {}),
         })
-        if (!models) return null
+        // An agent that names no models it can switch between is asked again
+        // no sooner than one that failed: a list read is not a reason to.
+        if (!models) {
+          failedDiscovery.set(key, Date.now())
+          return null
+        }
         if (scratch === null) knownModels.set(key, models)
         latestModels = models
         failedDiscovery.delete(key)

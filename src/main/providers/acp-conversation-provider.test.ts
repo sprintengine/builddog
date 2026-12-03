@@ -59,7 +59,7 @@ createInterface({input:process.stdin}).on('line',async line=>{
    // KIMI_MODES: Kimi Code's four session modes, which its presets are told as. NO_MODES: an agent with none.
    // LEGACY_MODELS: the models as agents reported them before config options, switched with session/set_model.
    // HANDSHAKE_MODELS: the same state named only in the handshake's metadata, as Grok names it.
-   result(m.id,{...(m.method==='session/new'?{sessionId:'native'}:{}),modes:process.env.NO_MODES?undefined:process.env.KIMI_MODES?{currentModeId:'default',availableModes:['default','plan','auto','yolo'].filter(id=>!process.env.KIMI_MODES.includes('-'+id)).map(id=>({id,name:id}))}:{currentModeId:'agent',availableModes:[{id:'agent',name:'Agent'},{id:'plan',name:'Plan'},{id:'ask',name:'Ask'}]},...(process.env.HANDSHAKE_MODELS?{}:process.env.LEGACY_MODELS?{models:{currentModelId:'model-one',availableModels:[{modelId:'model-one',name:'Model One'},{modelId:'model-two',name:'Model Two'}]}}:{configOptions:[{id:'model',name:'Model',category:'model',type:'select',currentValue:'model-one',options:[{value:'model-one',name:'Model One'},{value:'model-two',name:'Model Two'}]}]})});
+   result(m.id,{...(m.method==='session/new'?{sessionId:'native'}:{}),modes:process.env.NO_MODES?undefined:process.env.KIMI_MODES?{currentModeId:'default',availableModes:['default','plan','auto','yolo'].filter(id=>!process.env.KIMI_MODES.includes('-'+id)).map(id=>({id,name:id}))}:{currentModeId:'agent',availableModes:[{id:'agent',name:'Agent'},{id:'plan',name:'Plan'},{id:'ask',name:'Ask'}]},...(process.env.HANDSHAKE_MODELS||process.env.NO_MODELS?{}:process.env.LEGACY_MODELS?{models:{currentModelId:'model-one',availableModels:[{modelId:'model-one',name:'Model One'},{modelId:'model-two',name:'Model Two'}]}}:{configOptions:[{id:'model',name:'Model',category:'model',type:'select',currentValue:'model-one',options:[{value:'model-one',name:'Model One'},{value:'model-two',name:'Model Two'}]}]})});
    // Like Cursor and OpenCode: the command list follows the new session, outside any turn. STRAY
    // text goes first, so a test that has seen the list knows the text was read too.
    if(m.method==='session/new'){if(process.env.STRAY)update({sessionUpdate:'agent_message_chunk',content:{type:'text',text:'STRAY OUTSIDE A TURN'}});update({sessionUpdate:'available_commands_update',availableCommands:[{name:'review',description:'Review changes',input:{hint:'[commit|branch]'}},{name:'triage',description:'Sort the open issues. (builtin skill)'},{name:'changelog',description:'Draft a changelog entry. (global)'},{name:'always-approve',description:'Toggle approvals',input:{hint:'on|off'}},{name:'exit',description:'Leave'}]})}
@@ -1411,6 +1411,35 @@ test('asking an agent for its models opens a bare session of its own, applies no
     expect(told).toBe(1)
     const log = (await readFile(join(root, 'sessions.log'), 'utf8')).trim().split('\n')
     expect(log, 'one bare session, deleted, and no model set on it').toEqual(['session/new', 'session/delete'])
+  } finally {
+    provider.disposeAll?.()
+    await rm(root, { recursive: true, force: true })
+  }
+})
+
+test('an agent that reports no models is not asked again on the next read', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'acp-discovery-'))
+  const provider = createAcpConversationProvider(
+    {
+      id: 'test-acp',
+      displayName: 'Test agent',
+      cli: 'test',
+      argv: ['-e', agent],
+      authHint: 'Configure test agent.',
+      images: true,
+      planMode: true,
+    },
+    {
+      detect: async () => process.execPath,
+      buildEnv: async () => ({ PATH: process.env.PATH, NO_MODELS: '1' }),
+      startupTimeoutMs: 5000,
+    },
+  )
+  try {
+    expect(await provider.listAgentModels?.({ cwd: root, probe: true })).toBeNull()
+    expect(await provider.listAgentModels?.({ cwd: root, probe: true })).toBeNull()
+    const log = (await readFile(join(root, 'sessions.log'), 'utf8')).trim().split('\n')
+    expect(log, 'one probe for two reads').toEqual(['session/new'])
   } finally {
     provider.disposeAll?.()
     await rm(root, { recursive: true, force: true })
