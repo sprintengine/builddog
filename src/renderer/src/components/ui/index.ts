@@ -232,6 +232,11 @@ export {
   TerminalAgentGlyph,
   WorktreeGlyph,
   ContainerGlyph,
+  CompactChatGlyph,
+  HandOffGlyph,
+  ForkChatGlyph,
+  RewindChatGlyph,
+  ActionsGlyph,
   KnowledgeGlyph,
   RepositoryGlyph,
 } from './ComposerGlyphs'

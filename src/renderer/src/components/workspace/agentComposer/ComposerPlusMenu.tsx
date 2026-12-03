@@ -1,6 +1,14 @@
 import React from 'react'
 
-import { ComposerPlusGlyph, IconButton, Popover, SlidingMenu, focusSlidingMenu, type PopoverPlacement } from '../../ui'
+import {
+  ComposerPlusGlyph,
+  IconButton,
+  Popover,
+  SlidingMenu,
+  focusSlidingMenu,
+  type PopoverPlacement,
+  type SlidingMenuPage,
+} from '../../ui'
 import { MENU_LIST_CLASS } from '../../ui/menuClasses'
 import { ComposerOptions, type ComposerOptionsProps, type StartAs } from './ComposerOptionsMenu'
 import { SkillsAndMcpsPicker, type SkillsAndMcpsPickerProps } from './SkillsAndMcpsPicker'
@@ -24,6 +32,23 @@ import { copy } from '../../../../../shared/copy'
 // goes back a page before it closes the menu. Its rows are `ComposerOptions`,
 // the first page.
 
+/**
+ * A group of rows the host adds at the foot of the menu's first page, and the
+ * pages they slide to: an open chat's "This chat". `close` shuts the menu and
+ * hands focus back to the "+".
+ */
+export type ComposerPlusMenuSection = {
+  rows: (close: () => void) => React.ReactNode
+  page: (id: string, close: () => void) => SlidingMenuPage | null
+}
+
+/** What the host may do to the menu from outside it: open it at one of its pages (the Actions card's Fork from…). */
+export type ComposerPlusMenuHandle = {
+  openAt: (path: readonly string[]) => void
+  /** Focus the "+", where a card the menu opened hands focus back as it closes. */
+  focus: () => void
+}
+
 /** Only a conversation: the shape a running chat passes, where how it started is settled. */
 const CONVERSATION_ONLY: ReadonlySet<StartAs> = new Set<StartAs>(['conversation'])
 
@@ -46,6 +71,8 @@ export type ComposerPlusMenuProps = {
   skills?: Omit<SkillsAndMcpsPickerProps, 'open' | 'onOpenChange' | 'renderTrigger' | 'placement'>
   /** The side question row; absent where the chat answers none (and in New chat, which has nothing to ask about). */
   sideQuestion?: ComposerOptionsProps['sideQuestion']
+  /** The open chat's "This chat" group and its pages; absent in New chat. */
+  thisChat?: ComposerPlusMenuSection | null
   /**
    * The project's knowledge base on the machine the chat runs on: a row that
    * slides to its kinds, and each kind to its choices. Absent where there is
@@ -54,27 +81,37 @@ export type ComposerPlusMenuProps = {
   knowledge?: KnowledgeBaseModel | null
 }
 
-// Memoized: an open chat re-renders its composer row on every streamed token,
-// and the "+" has nothing to redraw until one of its own props changes.
-export const ComposerPlusMenu = React.memo(function ComposerPlusMenu({
-  placement,
-  startAs,
-  onAttach,
-  schedule,
-  skills,
-  sideQuestion,
-  knowledge,
-}: ComposerPlusMenuProps) {
+function ComposerPlusMenuView(
+  { placement, startAs, onAttach, schedule, skills, sideQuestion, thisChat, knowledge }: ComposerPlusMenuProps,
+  handle: React.ForwardedRef<ComposerPlusMenuHandle>,
+) {
   const [optionsOpen, setOptionsOpen] = React.useState(false)
+  // The pages the menu opens at, read by the sliding menu as it mounts: the
+  // first page unless the host asked for a deeper one.
+  const [openPath, setOpenPath] = React.useState<readonly string[] | undefined>(undefined)
+  React.useImperativeHandle(
+    handle,
+    () => ({
+      openAt: (path) => {
+        setSkillsOpen(false)
+        knowledge?.load()
+        setOpenPath(path)
+        setOptionsOpen(true)
+      },
+      focus: () => triggerRef.current?.focus(),
+    }),
+    [knowledge],
+  )
   const [skillsOpen, setSkillsOpen] = React.useState(false)
   // The "+" itself, so a pick from its menu hands focus back to it: the row
   // picked unmounts with the menu, and focus would otherwise fall to the page.
   const triggerRef = React.useRef<HTMLButtonElement | null>(null)
-  const skillsCount = skills ? skills.skills.length + (skills.includeMcps === false ? 0 : skills.mcpServers.length) : 0
   const close = () => {
     setOptionsOpen(false)
+    setOpenPath(undefined)
     triggerRef.current?.focus()
   }
+  const skillsCount = skills ? skills.skills.length + (skills.includeMcps === false ? 0 : skills.mcpServers.length) : 0
   return (
     <Popover
       open={optionsOpen}
@@ -85,6 +122,8 @@ export const ComposerPlusMenu = React.memo(function ComposerPlusMenu({
           // says it and its pages offer what that machine has.
           knowledge?.load()
         }
+        // Opened by the "+" itself: at the first page.
+        else setOpenPath(undefined)
         setOptionsOpen(next)
       }}
       ariaLabel={copy.workspace.agentComposer.composerPlusMenu.options}
@@ -132,6 +171,7 @@ export const ComposerPlusMenu = React.memo(function ComposerPlusMenu({
       }}
     >
       <SlidingMenu
+        initialPath={openPath}
         root={
           <ComposerOptions
             startAs={startAs?.kind ?? 'conversation'}
@@ -143,18 +183,24 @@ export const ComposerPlusMenu = React.memo(function ComposerPlusMenu({
             schedule={schedule}
             sideQuestion={sideQuestion}
             knowledge={knowledge ? <KnowledgeBaseRow model={knowledge} /> : undefined}
+            thisChat={thisChat ? thisChat.rows(close) : undefined}
             close={close}
           />
         }
         page={(id) =>
-          knowledge
+          (thisChat ? thisChat.page(id, close) : null) ??
+          (knowledge
             ? knowledgeBasePage(id, knowledge, {
                 close,
                 ...(skills ? { onAddServer: () => setSkillsOpen(true) } : {}),
               })
-            : null
+            : null)
         }
       />
     </Popover>
   )
-})
+}
+
+// Memoized: an open chat re-renders its composer row on every streamed token,
+// and the "+" has nothing to redraw until one of its own props changes.
+export const ComposerPlusMenu = React.memo(React.forwardRef(ComposerPlusMenuView))

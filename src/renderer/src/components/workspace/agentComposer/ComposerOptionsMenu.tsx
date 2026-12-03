@@ -82,6 +82,12 @@ export type ComposerOptionsProps = {
   sideQuestion?: { onAsk: () => void; shortcut?: string | null }
   /** The Knowledge base row, which slides to its own pages; absent where there is no project to keep one for. */
   knowledge?: React.ReactNode
+  /**
+   * The open chat's own group, "This chat" (compact, hand off, fork, rewind,
+   * all actions), after a divider at the foot; absent in New chat, which has
+   * no chat yet to act on.
+   */
+  thisChat?: React.ReactNode
   close: () => void
 }
 
@@ -99,6 +105,7 @@ export function ComposerOptions({
   schedule,
   sideQuestion,
   knowledge,
+  thisChat,
   close,
 }: ComposerOptionsProps): React.JSX.Element {
   const plainShell = startAs === 'terminal'
@@ -219,6 +226,12 @@ export function ComposerOptions({
               <span className="block text-meta leading-snug text-[color:var(--text-subtle)]">{schedule.disabled}</span>
             ) : null}
           </MenuOption>
+        </>
+      ) : null}
+      {thisChat ? (
+        <>
+          <div className={MENU_DIVIDER_CLASS} role="separator" />
+          {thisChat}
         </>
       ) : null}
       {plainShell ? (

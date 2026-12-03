@@ -1,4 +1,4 @@
-import { Path, Rect } from "react-native-svg";
+import { Circle, Path, Rect } from "react-native-svg";
 
 import type { ConversationToolKind } from "../../../../packages/conversation-protocol/src/public";
 import { GlyphFrame, iconSize } from "../../components/glyphs/Glyph";
@@ -48,6 +48,38 @@ export function ThoughtGlyph(props: MarkProps) {
 /** Two arrows closing on a line: the conversation pressed into less context. */
 export function CompactGlyph(props: MarkProps) {
   return <Stroke d="M2.5 8h11M8 2.5V6M6 4l2 2 2-2M8 13.5V10M6 12l2-2 2 2" {...props} />;
+}
+/** A chat's page with an arrow leaving it: hand off to a fresh session. The desktop's `glyphs/hand-off`. */
+export function HandOffGlyph({ color, size = iconSize.xs, label }: MarkProps) {
+  return (
+    <GlyphFrame viewBox="0 0 16 16" color={color} size={size} label={label}>
+      <Rect x={2} y={3.2} width={6.2} height={9.6} rx={1.3} stroke="currentColor" strokeWidth={1.4} fill="none" />
+      <Path d="M10.4 8h3.8M12.4 6.1 14.2 8l-1.8 1.9" stroke="currentColor" strokeWidth={1.4} strokeLinecap="round" strokeLinejoin="round" />
+    </GlyphFrame>
+  );
+}
+/** A line with a second leaving it: fork the chat. The desktop's `glyphs/fork-chat`. */
+export function ForkChatGlyph({ color, size = iconSize.xs, label }: MarkProps) {
+  return (
+    <GlyphFrame viewBox="0 0 16 16" color={color} size={size} label={label}>
+      <Path d="M4.2 5.2v5.6M11.8 6.8c0 2.8-4.4 2.4-7.1 4.3" stroke="currentColor" strokeWidth={1.4} strokeLinecap="round" strokeLinejoin="round" />
+      <Circle cx={4.2} cy={3.7} r={1.5} stroke="currentColor" strokeWidth={1.4} fill="none" />
+      <Circle cx={4.2} cy={12.3} r={1.5} stroke="currentColor" strokeWidth={1.4} fill="none" />
+      <Circle cx={11.8} cy={5.3} r={1.5} stroke="currentColor" strokeWidth={1.4} fill="none" />
+    </GlyphFrame>
+  );
+}
+/** A circle turning back on itself: rewind the conversation. The desktop's `glyphs/rewind-chat`. */
+export function RewindChatGlyph(props: MarkProps) {
+  return <Stroke d="M2.8 8a5.2 5.2 0 1 0 1.6-3.8M2.8 2.6v2.9h2.9" {...props} />;
+}
+/** A chevron pointing back: a sheet's page goes back to the one before. */
+export function ChevronLeftGlyph(props: MarkProps) {
+  return <Stroke d="M10 3.5 5.5 8l4.5 4.5" {...props} />;
+}
+/** A bolt: every action for this chat. The desktop's `glyphs/actions`. */
+export function ActionsGlyph(props: MarkProps) {
+  return <Stroke d="M8.9 2 3.4 9h4.1l-.6 5 5.7-7.1H8.4z" {...props} />;
 }
 /** A speech bubble: a side question about the chat. The desktop's `ConversationGlyph`, its Side question glyph. */
 export function SideQuestionGlyph(props: MarkProps) {

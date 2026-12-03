@@ -14,15 +14,15 @@ the minimised tray's line ends in the same button pointing up.
 
 ## Anatomy
 
-| Part | Class | Required |
-|---|---|---|
-| Row | `.ds-chat-pill-row` | yes: one line of pills, then the minimise button |
-| Pill | `.ds-chat-pill` + a hue modifier (`--agents`, `--tasks`, `--pr`, `--running`, `--scheduled`, `--mcp`, `--skills`, `--knowledge`) | yes: a button |
-| Glyph | `.ds-chat-pill__glyph` | no: the pill's own glyph, in its hue; the Agents pill wears the harness logos instead |
-| Label | `.ds-chat-pill__label` | no: the words, dropped when the row is tight |
-| Count | `.ds-chat-pill__count` | no: a number or a fraction, in the hue |
-| Card | `.ds-chat-pill-card`, `__head`, `__sub`, `__body` | when a pill is open |
-| Minimise button | `.ds-minimise-button` | yes, at the end of the row and in the card's head |
+| Part            | Class                                                                                                                            | Required                                                                              |
+| --------------- | -------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| Row             | `.ds-chat-pill-row`                                                                                                              | yes: one line of pills, then the minimise button                                      |
+| Pill            | `.ds-chat-pill` + a hue modifier (`--agents`, `--tasks`, `--pr`, `--running`, `--scheduled`, `--mcp`, `--skills`, `--knowledge`) | yes: a button                                                                         |
+| Glyph           | `.ds-chat-pill__glyph`                                                                                                           | no: the pill's own glyph, in its hue; the Agents pill wears the harness logos instead |
+| Label           | `.ds-chat-pill__label`                                                                                                           | no: the words, dropped when the row is tight                                          |
+| Count           | `.ds-chat-pill__count`                                                                                                           | no: a number or a fraction, in the hue                                                |
+| Card            | `.ds-chat-pill-card`, `__head`, `__sub`, `__body`                                                                                | when a pill is open                                                                   |
+| Minimise button | `.ds-minimise-button`                                                                                                            | yes, at the end of the row and in the card's head                                     |
 
 ## Variants
 
@@ -37,12 +37,12 @@ the minimised tray's line ends in the same button pointing up.
 
 ## States
 
-| State | Treatment |
-|---|---|
-| Rest | The hue's 11% wash and 34% hairline |
-| Hover | A 19% wash. Nothing moves or grows (owner ruling 2026-11-30) |
-| Open (`aria-expanded="true"`) | A 26% wash and a 62% hairline, while its card is up |
-| Focus | The shared focus ring |
+| State                         | Treatment                                                    |
+| ----------------------------- | ------------------------------------------------------------ |
+| Rest                          | The hue's 11% wash and 34% hairline                          |
+| Hover                         | A 19% wash. Nothing moves or grows (owner ruling 2026-11-30) |
+| Open (`aria-expanded="true"`) | A 26% wash and a 62% hairline, while its card is up          |
+| Focus                         | The shared focus ring                                        |
 
 ## Usage
 
@@ -50,6 +50,12 @@ the minimised tray's line ends in the same button pointing up.
   nothing. No pill is a placeholder.
 - One card at a time. Clicking the open pill, the card's minimise button or
   Esc closes it.
+- The same card carries the Actions card the composer's "+" opens ("All
+  actions for this chat…"), in the same place: actions have no pill (owner,
+  2026-12-03), and opening either card closes the other. Its rows are the
+  chat's actions, each a glyph, a name and what it does; a choice of message
+  (Fork from…, Rewind to…) goes back to the "+" menu's page for it, since a
+  card never holds a sliding menu.
 - The pills, their cards and the composer share the conversation's left edge.
 - The card floats over the transcript and takes `shadow.popover`; the row is
   in the page flow and takes no shadow.
