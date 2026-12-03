@@ -30,6 +30,7 @@
     "src/features/conversations/quoteLogic.ts",
     "src/features/conversations/chatPanelLogic.ts",
     "src/features/conversations/chatPillsLogic.ts",
+    "src/features/scheduled/schedulePage.ts",
     "src/features/conversations/chatActionsLogic.ts",
     "src/features/conversations/photoPicks.ts",
     "src/api/tailnetTransport.ts",

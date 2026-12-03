@@ -170,7 +170,9 @@ import { type ScheduledMessageView } from './agentChat/scheduledMessages'
 import { WINDOW_STUDIO_NAME } from './agentChat/chatServerHeld'
 import { useShellReach } from './agentChat/shellReach'
 import { SendTimeTag, type SendAtLimitReset } from '../workspace/agentComposer/schedule/SendTimeEditor'
-import { defaultSendAt } from '../workspace/agentComposer/schedule/sendTime'
+import { defaultSendAt, sendTimeWords } from '../workspace/agentComposer/schedule/sendTime'
+import type { ScheduleMenuModel } from '../workspace/agentComposer/schedule/ScheduleMenu'
+import { localTimeZone } from '../workspace/agentComposer/schedule/scheduleEditor'
 import { selectUsageLimitSnapshot, usageLimitProviderOf } from '../../store/usageLimitsStore'
 import { agentOwnedCommandNames, studioAppCommands, useConversationCommands } from './agentChat/useConversationCommands'
 import { composerAppCommand } from './agentChat/composerAppCommands'
@@ -4391,8 +4393,9 @@ function ConversationChatBodyAt({
   // and its server has said when a window resets. The server keeps the
   // provider with the message and asks the limit again when its time comes.
   const scheduleLimitProvider = hostUsageLimits ? usageLimitProviderOf(conversation?.providerId) : null
+  // Read whether or not a time is picked: the "+" menu's Schedule page offers it.
   const scheduleLimitSnapshot =
-    sendAt !== null && hostUsageLimits ? selectUsageLimitSnapshot(hostUsageLimits.state, scheduleLimitProvider) : null
+    scheduleOffered && hostUsageLimits ? selectUsageLimitSnapshot(hostUsageLimits.state, scheduleLimitProvider) : null
   const [sendAtLimit, setSendAtLimit] = useState(false)
   const limitResetAt = limitResetSendAt(scheduleLimitSnapshot, Date.now())
   const sendAtLimitReset = useMemo<SendAtLimitReset | null>(
@@ -4416,16 +4419,35 @@ function ConversationChatBodyAt({
   useEffect(() => {
     if (sendAt === null) setSendAtLimit(false)
   }, [sendAt])
-  const scheduleOption = useMemo(
+  // The "+" menu's Schedule row and its pages: a time picked there is the
+  // tag's time, and the send then schedules, as the tag's own editor leaves it.
+  const scheduleOption = useMemo<ScheduleMenuModel | undefined>(
     () =>
       scheduleOffered
         ? {
-            on: sendAt !== null,
+            target: 'message',
             disabled: sendAt === null ? scheduleBlocked : null,
-            onToggle: () => setSendAt((current) => (current === null ? defaultSendAt(Date.now()) : null)),
+            current:
+              sendAt === null
+                ? null
+                : {
+                    words: sendAtLimit
+                      ? appCopy.workspace.agentComposer.schedule.scheduleMenu.whenTheLimitResets
+                      : sendTimeWords(sendAt, Date.now()),
+                    once: sendAt,
+                    cron: null,
+                    limitReset: sendAtLimit,
+                  },
+            limitResetAt,
+            timezone: localTimeZone(),
+            onPick: (pick) => {
+              if (pick.kind === 'limit-reset') sendAtLimitReset?.onPick()
+              else if (pick.kind === 'once') pickSendAt(pick.at)
+            },
+            onClear: () => setSendAt(null),
           }
         : undefined,
-    [scheduleOffered, sendAt, scheduleBlocked],
+    [scheduleOffered, sendAt, sendAtLimit, scheduleBlocked, limitResetAt, sendAtLimitReset, pickSendAt],
   )
   // A chat that stops offering it (moved to another machine) sends as usual.
   useEffect(() => {

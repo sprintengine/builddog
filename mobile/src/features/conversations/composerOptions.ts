@@ -11,10 +11,12 @@
 //     phone: a group holding the one fixed answer asks nothing.
 //   - Attach: a photo from the library, or one taken now, and a file of any
 //     type where the desktop takes one (`conversation-message-files`).
-//   - Schedule, on New only, as the desktop's "+" offers it: a switch that
-//     turns New into a scheduled agent, with the schedule as a tag beside the
-//     "+" and send saying Schedule. It is offered where the pairing may
-//     operate the desktop, and a schedule's runs start from words alone.
+//   - Schedule, as the desktop's "+" offers it: a row that pages the sheet to
+//     the quick times and Custom… (`scheduled/schedulePage.ts`). In New the
+//     pick makes a scheduled agent, where the pairing may operate the desktop;
+//     in a chat it sets when the next message goes, where the desktop keeps
+//     scheduled messages. The schedule is then a tag beside the "+" and send
+//     says Schedule. A scheduled run starts from words alone.
 //   - Plan mode and Goal are not offered: the conversation protocol the phone
 //     speaks does not carry them yet.
 
@@ -56,10 +58,11 @@ export const ATTACH_LABELS: Record<AttachSource, string> = {
  * are off: photos and files count toward the one limit, since a send carries
  * both as its uploads.
  *
- * `schedule` adds the Schedule switch last, where New may schedule on the
- * desktop; null or absent leaves it off (a chat, or a read-only pairing).
- * A schedule's runs start from its prompt alone: while anything is attached
- * the switch cannot be turned on, and while it is on nothing can be attached.
+ * `schedule` adds the Schedule row last, where New may schedule on the
+ * desktop or a chat's desktop keeps scheduled messages; null or absent leaves
+ * it off (a read-only pairing). A schedule's runs start from its prompt alone:
+ * while anything is attached the row cannot be opened, and while one is set
+ * nothing can be attached.
  */
 export function composerOptions(input: {
   startAs: { offered: readonly StartAs[]; selected: StartAs };

@@ -24,6 +24,7 @@ import type { PhoneThisChat } from "./ChatActionsSheet";
 import type { PhoneKnowledgeBase } from "./KnowledgeBaseSheet";
 import { attachedFileType, middleTruncateFileName } from "./attachedFiles";
 import { composerOptionsLabel, type AttachSource, type ComposerOption } from "./composerOptions";
+import type { PhoneScheduleMenu } from "../scheduled/schedulePage";
 import { QueueGlyph, SendGlyph, SteerGlyph, StopGlyph } from "./toolGlyphs";
 import { DictationButton } from "../dictation/DictationButton";
 import type { DictationState } from "../dictation/useDictation";
@@ -107,13 +108,15 @@ export function ChatComposer({
   attachmentsLocked?: boolean;
   /** The quotes the draft carries, as chips over the words (`QuoteViews.tsx`). */
   quotes?: ReactNode;
-  /** What the "+" holds; no rows, no "+". `onSchedule` answers a Schedule row. */
+  /** What the "+" holds; no rows, no "+". `onSchedule` opens the schedule's own sheet. */
   options?: {
     rows: readonly ComposerOption[];
     disabled: boolean;
     busy: boolean;
     onAttach: (source: AttachSource) => void;
     onSchedule?: () => void;
+    /** The Schedule row's page of quick times; `onSchedule` is then its Custom…. */
+    schedule?: PhoneScheduleMenu | null;
     /** An open chat's This chat group (compact, hand off, fork, rewind, all actions). */
     thisChat?: PhoneThisChat | null;
     /** The project's knowledge base on the desktop, set from the sheet's pages. */
@@ -310,6 +313,7 @@ export function ChatComposer({
           onDismiss={handoff.onDismiss}
           knowledge={options.knowledge}
           rows={rows}
+          schedule={options.schedule}
           thisChat={options.thisChat}
           visible={optionsOpen}
         />

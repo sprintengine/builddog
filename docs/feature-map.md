@@ -105,6 +105,13 @@ Tests: `src/main/automation/plugin-tools.test.ts`, `mobile/src/features/conversa
 **Scheduled messages and usage-limit resumes**: `src/main/scheduled-messages/scheduled-messages.ts`,
 `src/server/core/studio-scheduled-messages.ts`, `src/main/usage-limits/`.
 
+**Schedule on the composer's "+"** (quick times, recent repeats, Custom…; a message sent later in a chat, a New chat
+started later): `src/renderer/src/components/workspace/agentComposer/schedule/ScheduleMenu.tsx`, the times in
+`src/renderer/src/components/workspace/agentComposer/schedule/sendTime.ts`; the phone's page in
+`mobile/src/features/scheduled/schedulePage.ts` and `mobile/src/features/scheduled/SchedulePageView.tsx`.
+Tests: `src/renderer/src/components/workspace/agentComposer/schedule/ScheduleMenu.test.tsx`,
+`src/renderer/src/components/workspace/agentComposer/schedule/sendTime.test.ts`, `mobile/src/features/scheduled/schedule.regression.test.js`.
+
 **Importing CLI sessions**: `src/main/conversation-import/conversation-import-service.ts`,
 `src/renderer/src/components/onboarding/ConversationImportPicker.tsx`.
 Tests: `src/main/conversation-import/conversation-import-service.test.ts`.

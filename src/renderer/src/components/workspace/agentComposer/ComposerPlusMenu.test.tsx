@@ -60,7 +60,13 @@ function mount() {
         startAs={{ kind: 'conversation', offered: new Set(['conversation', 'general', 'terminal']), onStartAs }}
         onAttach={onAttach}
         sideQuestion={{ onAsk }}
-        schedule={{ on: false, disabled: null, onToggle: () => undefined }}
+        schedule={{
+          target: 'message',
+          disabled: null,
+          current: null,
+          timezone: 'UTC',
+          onPick: () => undefined,
+        }}
       />,
     )
   })

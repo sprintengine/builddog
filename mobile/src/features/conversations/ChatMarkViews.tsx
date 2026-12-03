@@ -19,6 +19,8 @@ import { useTheme, useThemedStyles } from "../../theme/ThemeProvider";
 import { radius, space, touchSlop, typography, type Theme } from "../../theme/tokens";
 import { desktopMachineMark, pullRequestUrl, type MachineMarkView, type PullRequestMarkView } from "./chatMarks";
 import { START_AS_LABELS, type AttachSource, type ComposerOption, type StartAs } from "./composerOptions";
+import { SchedulePageView } from "../scheduled/SchedulePageView";
+import { schedulePageTitle, type PhoneScheduleMenu } from "../scheduled/schedulePage";
 import {
   ChatActionsPageView,
   chatActionsPageTitle,
@@ -160,6 +162,7 @@ export function ComposerOptionsSheet({
   onAttach,
   onSchedule,
   onStartAs,
+  schedule,
   thisChat,
   knowledge,
 }: {
@@ -168,8 +171,11 @@ export function ComposerOptionsSheet({
   onClose: () => void;
   onDismiss?: () => void;
   onAttach: (source: AttachSource) => void;
+  /** The schedule's own sheet: the Schedule row without a page, or the page's Custom…. */
   onSchedule?: () => void;
   onStartAs?: (kind: StartAs) => void;
+  /** The Schedule row's page of quick times, as the desktop's "+" menu has it. */
+  schedule?: PhoneScheduleMenu | null;
   /** An open chat's This chat group, and the pages it leads to; absent on New. */
   thisChat?: PhoneThisChat | null;
   /** The project's knowledge base on the desktop: a row that pages the sheet to its kinds and choices. */
@@ -177,12 +183,15 @@ export function ComposerOptionsSheet({
 }) {
   const styles = useThemedStyles(createStyles);
   const { colors } = useTheme();
-  // The page past the first the sheet is on: This chat's actions, or the
-  // messages to fork from or rewind to. Back, and the system back, go back a
-  // page first; the sheet opens on its first page each time.
+  // The page past the first the sheet is on: the Schedule page, This chat's
+  // actions, or the messages to fork from or rewind to. Back, and the system
+  // back, go back a page first; the sheet opens on its first page each time.
+  const [schedulePage, setSchedulePage] = useState(false);
   const [pages, setPages] = useState<ChatActionsPage[]>([]);
   useEffect(() => {
-    if (!visible) setPages([]);
+    if (visible) return;
+    setSchedulePage(false);
+    setPages([]);
   }, [visible]);
   const page = thisChat ? (pages.at(-1) ?? null) : null;
   // The knowledge base's pages, kept apart from This chat's: its kinds, then
@@ -191,6 +200,24 @@ export function ComposerOptionsSheet({
   useEffect(() => {
     if (!visible) setKnowledgePages([]);
   }, [visible]);
+  // Every hook above, before any page returns early.
+  if (schedulePage && schedule)
+    return (
+      <BottomSheet
+        onBack={() => setSchedulePage(false)}
+        onClose={onClose}
+        onDismiss={onDismiss}
+        title={schedulePageTitle(schedule.target)}
+        visible={visible}
+      >
+        <SchedulePageView
+          model={schedule}
+          onBack={() => setSchedulePage(false)}
+          onCustom={() => onSchedule?.()}
+          onDone={onClose}
+        />
+      </BottomSheet>
+    );
   const knowledgePage = knowledge ? (knowledgePages.at(-1) ?? null) : null;
   const knowledgeBack = () => setKnowledgePages((current) => current.slice(0, -1));
   if (knowledgePage && knowledge)
@@ -258,7 +285,7 @@ export function ComposerOptionsSheet({
             icon={<ScheduleIcon size={iconSize.sm} tone="textMuted" />}
             key="schedule"
             label={row.label}
-            onPress={() => onSchedule?.()}
+            onPress={() => (schedule ? setSchedulePage(true) : onSchedule?.())}
             selected={row.on}
             sub={row.disabledReason ?? undefined}
           />
