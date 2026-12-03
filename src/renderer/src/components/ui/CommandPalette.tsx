@@ -103,6 +103,7 @@ import {
 import { scheduledAgentPaletteCommands } from '../palette/scheduledAgentsCommands'
 import { WorkingMark } from './WorkingMark'
 import { ExtensionIcon } from './ExtensionIcon'
+import { SkillMark } from './SkillMark'
 import { FileTypeGlyph } from './FileTypeGlyph'
 import { TruncatedText } from './index'
 import { FocusTrap } from './FocusTrap'
@@ -1236,10 +1237,9 @@ export default function CommandPalette({
         label: skill.name,
         description: skill.description,
         group: 'skills',
-        // No artwork of its own, so the empty props: `ExtensionIcon` draws the
-        // skill's monogram chip, the same letter chip the Skills aside and the
-        // composer picker wear for it.
-        icon: {},
+        // No logo of its own, so the glyph its name picks: the mark the
+        // Skills tab and the composer's pickers draw for it too.
+        icon: { skill: true },
         badge: 'Built in',
         installed: false,
         run: () => void useInstalledSkillRef.current(skill.id, skill.name),
@@ -1883,6 +1883,8 @@ export default function CommandPalette({
                             <FileTypeGlyph name={command.file} tone="kind" className="icon-sm shrink-0" />
                           ) : command.mark ? (
                             renderMark(command.mark)
+                          ) : command.icon?.skill ? (
+                            <SkillMark name={command.label} size={PALETTE_ROW_ICON_SIZE} logo={command.icon} />
                           ) : command.icon ? (
                             <ExtensionIcon name={command.label} size={PALETTE_ROW_ICON_SIZE} {...command.icon} />
                           ) : null}

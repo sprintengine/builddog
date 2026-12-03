@@ -298,7 +298,7 @@ function skillRow(
     name: skill.name,
     description: skill.description,
     keywords: matchText([skill.group, source.name, plugin?.name, plugin?.category, plugin?.author]),
-    icon: extensionIconProps(skillArtwork(skill, source, PALETTE_ROW_ICON_SIZE, plugin)),
+    icon: { ...extensionIconProps(skillArtwork(plugin)), skill: true },
     installed: installedDirNames.has(dirName),
   }
 }

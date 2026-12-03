@@ -54,6 +54,11 @@ export type PaletteRowIcon = {
   glyph?: string
   icon?: string
   iconPlated?: boolean
+  /**
+   * The row is a skill: with no logo above, it wears the glyph its name picks
+   * (`SkillMark`) rather than a monogram.
+   */
+  skill?: boolean
 }
 
 /**
