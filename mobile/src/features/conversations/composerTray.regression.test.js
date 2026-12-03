@@ -46,3 +46,20 @@ test("resolveActiveTrayAlertId surfaces newly arrived notices by severity and pr
   assert.equal(resolveActiveTrayAlertId([notice, cache, limit], "notice", new Set(["notice", "cache"])), "notice");
   assert.equal(resolveActiveTrayAlertId([cache], "notice", new Set(["notice", "cache"])), "cache");
 });
+
+test("three warnings and an error share one warning area: the error shows, and the switcher lists all four", () => {
+  const rows = [
+    { id: "cache", tone: "warn" },
+    { id: "limit", tone: "warn" },
+    { id: "away", tone: "warn" },
+    { id: "notice", tone: "error" },
+  ];
+  const alerts = rows.filter(isTrayAlertRow);
+  const ordered = orderTrayAlerts(alerts);
+  assert.equal(alerts.length, 4);
+  assert.equal(resolveActiveTrayAlertId(ordered, null, new Set()), "notice");
+  assert.deepEqual(
+    ordered.map((entry) => entry.id),
+    ["notice", "cache", "limit", "away"],
+  );
+});
