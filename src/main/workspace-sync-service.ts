@@ -242,8 +242,8 @@ export function createWorkspaceSyncService(options: WorkspaceSyncServiceOptions)
    * A machine removed by its route's owner (an SSH machine forgotten, a
    * container deleted, a pairing undone), whoever asked for it: its views go,
    * and every window lets go of what it keeps of the chats of
-   * `environmentIds`, named by the owner before the removal. Recorded even with
-   * no view of it, since a window may still hold its last-known list.
+   * `environmentIds`, named by the shell. Always recorded, with no view of it
+   * and nothing named too: a removal is never lost to "nothing to forget".
    */
   function forgetChatViews(
     route: string,
@@ -252,8 +252,6 @@ export function createWorkspaceSyncService(options: WorkspaceSyncServiceOptions)
   ): WorkspaceSyncCommandResult {
     const validation = validateForget({ route, environmentIds: [...environmentIds] })
     if (!validation.ok) return failure(validation.reason, validation.message)
-    const precheck = registry.precheckCommand(validation.command)
-    if (!precheck.ok) return failure(precheck.reason, precheck.message)
     return emit(validation.command, registry.getState().primaryWorkspaceWindowId, actor)
   }
 

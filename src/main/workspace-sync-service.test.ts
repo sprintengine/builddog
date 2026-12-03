@@ -622,14 +622,12 @@ test("a machine's owner records its removal, with the Studio it reached, even wi
   )
   // A window's list may still hold the machine's chats with no view of them left: still said.
   assert.equal(service.forgetChatViews(route, [box], 'system').ok, true)
-  // Nothing of it named, and no view: nothing to say.
-  const nothing = service.forgetChatViews(route, [], 'system')
-  assert.equal(nothing.ok, false)
-  assert.equal(nothing.reason, 'nothing_to_forget')
+  // Nothing of it named, and no view: still recorded, so no removal is lost.
+  assert.equal(service.forgetChatViews(route, [], 'system').ok, true)
   const unnamed = service.forgetChatViews(route, ['not an id'], 'system')
   assert.equal(unnamed.ok, false)
   assert.equal(unnamed.reason, 'invalid_environment_id')
-  assert.equal(heard.length, 2)
+  assert.equal(heard.length, 3)
 })
 
 test('a command naming a view by a key the registry has since changed reaches that view', () => {

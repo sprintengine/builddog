@@ -36,7 +36,7 @@ export type EnvironmentRemovals = {
 }
 
 export function createEnvironmentRemovals(deps: {
-  environments: Pick<EnvironmentRegistry, 'list'>
+  environments: Pick<EnvironmentRegistry, 'list' | 'rememberedEnvironmentOfRoute'>
   /** Hand the removal to the Studio's registry, which records it for every window. */
   deliver(removal: EnvironmentRemoval): Promise<unknown>
   log?(message: string): void
@@ -69,7 +69,12 @@ export function createEnvironmentRemovals(deps: {
       const removal: EnvironmentRemoval = {
         removalId: randomUUID(),
         route: key,
-        environmentIds: lastRouteGone(recorded ? [recorded] : []),
+        // The record's own word, else what the registry remembers the route answered as.
+        environmentIds: lastRouteGone(
+          [recorded, deps.environments.rememberedEnvironmentOfRoute(route)].filter(
+            (id): id is string => typeof id === 'string',
+          ),
+        ),
       }
       void deps.deliver(removal).catch((error: unknown) => {
         deps.log?.(

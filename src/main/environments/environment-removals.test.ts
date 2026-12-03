@@ -18,11 +18,21 @@ const desk: EnvironmentRoute = { kind: 'tailnet', connection: 'tnc_desk_b' }
 const known = (environmentId: string, ...routes: EnvironmentRoute[]) =>
   ({ environmentId, routes }) as unknown as KnownEnvironment
 
-function harness(listed: KnownEnvironment[]) {
+function harness(listed: KnownEnvironment[], remembered: Record<string, string> = {}) {
   const delivered: EnvironmentRemoval[] = []
   let list = listed
   const removals = createEnvironmentRemovals({
-    environments: { list: () => list },
+    environments: {
+      list: () => list,
+      rememberedEnvironmentOfRoute: (route) =>
+        (remembered[
+          route.kind === 'ssh'
+            ? `ssh:${route.machine}`
+            : route.kind === 'tailnet'
+              ? `tailnet:${route.connection}`
+              : route.kind
+        ] ?? null) as never,
+    },
     deliver: async (removal) => void delivered.push(removal),
   })
   return {
@@ -68,4 +78,10 @@ test('a route removed again after it came back is judged afresh', () => {
   h.setList([known(BOX, sshBox, tailnetBox)])
   h.removals.removed(tailnetBox, BOX)
   assert.deepEqual(h.named().at(-1), ['tailnet:tnc_box', []], 'the box is still reached over SSH')
+})
+
+test('a route whose record never said its Studio is named by what the registry remembers it answered as', () => {
+  const h = harness([], { 'ssh:build-box': BOX })
+  h.removals.removed(sshBox, null)
+  assert.deepEqual(h.named(), [['ssh:build-box', [BOX]]])
 })
