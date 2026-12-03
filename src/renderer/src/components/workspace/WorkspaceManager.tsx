@@ -5179,7 +5179,11 @@ export default function WorkspaceManager() {
     if (!clientSupports('deep-links') || typeof window.api.onExtensionLinkOpen !== 'function') return
     return window.api.onExtensionLinkOpen((link) => {
       if (!link.ok) {
-        showToast({ tone: 'error', title: 'Couldn’t open that extension link', description: link.message })
+        showToast({
+          tone: 'error',
+          title: appCopy.workspace.workspaceManager.couldNotOpenExtensionLink,
+          description: link.message,
+        })
         return
       }
       requestExtensionPage({ catalogue: link.catalogue, id: link.id })

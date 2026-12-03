@@ -38,7 +38,7 @@ test('a dropped connection is told in words after a moment, and the words go onc
   const host = document.createElement('div')
   const root = createRoot(host)
   const client = await windowStudioClient(win.api as never)
-  const parkedWords = 'This window lost its connection to BuildDog. It tries again the next time you use the chat.'
+  const parkedWords = 'Lost connection to BuildDog. It will reconnect the next time you use this chat.'
   try {
     await act(async () => root.render(createElement(StudioConnectionNotice, { graceMs: 150 })))
     expect(host.textContent).toBe('')
@@ -85,7 +85,7 @@ test('a page with no connection, or one that is open or still connecting, draws 
 test('a window that could not reach Studio says when it tries again, not that it is reconnecting', async () => {
   const { studioConnectionWords } = await import('./studioConnectionNotice')
   expect(studioConnectionWords('unavailable')).toBe(
-    'This window could not reach BuildDog. It tries again the next time you use the chat.',
+    "Can't reach BuildDog. It will reconnect the next time you use this chat.",
   )
 })
 
@@ -192,7 +192,9 @@ test("a machine's chat says the machine is away and that a message waits, and sa
       move('reconnecting')
     })
     await until(() => host.textContent !== '', 'the reconnecting row')
-    expect(host.textContent).toBe('Connecting to dev@build-box… A message you send waits and goes once it answers.')
+    expect(host.textContent).toBe(
+      'Connecting to dev@build-box… Messages you send will queue and send once it connects.',
+    )
     await act(async () => relist([local, machineEntry('offline')]))
     await until(() => host.textContent?.startsWith("dev@build-box can't") ?? false, 'the unreachable row')
     expect(host.textContent).toBe(
@@ -201,17 +203,15 @@ test("a machine's chat says the machine is away and that a message waits, and sa
 
     // Its server stopped by hand: it waits for a connect.
     await act(async () => relist([local, machineEntry('unknown')]))
-    await until(() => host.textContent?.includes('is not connected') ?? false, 'the not-connected row')
+    await until(() => host.textContent?.includes("isn't connected") ?? false, 'the not-connected row')
     expect(host.textContent).toBe(
-      'dev@build-box is not connected. A message you send waits until it is connected again in Settings › Machines.',
+      "dev@build-box isn't connected. Messages you send will wait until you connect it in Settings → Machines.",
     )
 
     // Forgotten: nothing waits for it any more.
     await act(async () => relist([local]))
-    await until(() => host.textContent?.includes('no longer saved') ?? false, 'the forgotten row')
-    expect(host.textContent).toBe(
-      'dev@build-box is no longer saved in Settings › Machines, so this chat cannot reach it.',
-    )
+    await until(() => host.textContent?.includes('was removed') ?? false, 'the forgotten row')
+    expect(host.textContent).toBe("dev@build-box was removed from Settings → Machines, so this chat can't reconnect.")
 
     // Back: the row goes.
     await act(async () => {
@@ -241,9 +241,9 @@ test('the words for each way a machine is away', async () => {
   ).toBeNull()
   expect(environmentReachWords({ kind: 'offline', name: 'box' }, false, 'box')).toBeNull()
   expect(environmentReachWords(null, true, 'box')).toBe(
-    'Connecting to box… A message you send waits and goes once it answers.',
+    'Connecting to box… Messages you send will queue and send once it connects.',
   )
   expect(environmentReachWords({ kind: 'signed-out', name: 'box' }, true, 'box')).toBe(
-    'box turned this computer away. A message you send waits until it is let in again in Settings › Machines.',
+    'box rejected this device. Reconnect or re-pair it in Settings → Machines.',
   )
 })

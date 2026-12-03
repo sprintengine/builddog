@@ -2277,26 +2277,29 @@ test('conversation-runtime', async () => {
   }
 
   async function waitForEvent(events: string[], type: string): Promise<void> {
-    for (let i = 0; i < 100; i += 1) {
+    const deadline = Date.now() + 2_000
+    while (Date.now() < deadline) {
       if (events.includes(type)) return
-      await new Promise((resolve) => setTimeout(resolve, 0))
+      await new Promise((resolve) => setTimeout(resolve, 10))
     }
     throw new Error(`Timed out waiting for ${type}`)
   }
 
   async function waitForEventType(events: ConversationEvent[], type: ConversationEventType): Promise<void> {
-    for (let i = 0; i < 100; i += 1) {
+    const deadline = Date.now() + 2_000
+    while (Date.now() < deadline) {
       if (events.some((event) => event.type === type)) return
-      await new Promise((resolve) => setTimeout(resolve, 0))
+      await new Promise((resolve) => setTimeout(resolve, 10))
     }
     throw new Error(`Timed out waiting for ${type}`)
   }
 
   async function waitForStatus(runtime: ConversationRuntime, workspaceId: string, status: string): Promise<void> {
-    for (let i = 0; i < 100; i += 1) {
+    const deadline = Date.now() + 2_000
+    while (Date.now() < deadline) {
       const listed = runtime.listSessions({ workspaceId })
       if (listed.ok && listed.sessions[0]?.status === status) return
-      await new Promise((resolve) => setTimeout(resolve, 0))
+      await new Promise((resolve) => setTimeout(resolve, 10))
     }
     throw new Error(`Timed out waiting for session status ${status}`)
   }

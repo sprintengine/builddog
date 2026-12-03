@@ -89,7 +89,7 @@ test('the tray says the worktree is installing while it runs, with its last line
   expect(shown.textContent).toBe('')
 
   await emit(view({ lastLine: 'added 12 packages' }))
-  expect(shown.textContent).toContain('Installing this worktree’s dependencies (npm ci)')
+  expect(shown.textContent).toContain('Installing worktree dependencies (npm ci)')
   expect(shown.textContent).toContain('added 12 packages')
 
   await emit(view({ state: 'succeeded', endedAt: 2 }))

@@ -2705,7 +2705,7 @@ test('the composer names the context reading, its tooltip the token counts', asy
     // A button: it opens what fills the window (ContextBreakdown.tsx).
     const ring = chat.host.querySelector<HTMLElement>('[data-composer-context]')
     const counts = `${(76_000).toLocaleString()} / ${(200_000).toLocaleString()} tokens`
-    expect(ring?.getAttribute('aria-label')).toBe(`Context 38% used, ${counts} — show what fills it`)
+    expect(ring?.getAttribute('aria-label')).toBe(`Context 38% used, ${counts} — view context breakdown`)
     await chat.act(async () => ring!.focus())
     expect(chat.dom.window.document.querySelector('[role="tooltip"]')?.textContent).toBe(counts)
     // The reading is the composer's ring; the old meter row above it is gone.
@@ -2767,7 +2767,7 @@ test('the ring opens what fills the window, read from the chat’s agent', async
     const note = () => chat.dom.window.document.querySelector('[data-context-breakdown-note]')?.textContent
     await chat.act(async () => ring().click())
     // Before a session is live there is no agent to ask, and the panel says so.
-    expect(note()).toBe("Claude Code isn't running. Send a message to see what fills the window.")
+    expect(note()).toBe("Claude Code isn't running. Send a message to view context usage.")
     await chat.act(async () => ring().click())
     expect(readContextBreakdown).not.toHaveBeenCalled()
     // A message starts the session; the ring then asks it.

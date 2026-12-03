@@ -444,7 +444,7 @@ test('the name opens the details: what it adds, its access with ids, and the fac
   expect(details).toBeTruthy()
   const adds = details.querySelector('section[aria-label="Adds"]')!
   expect([...adds.querySelectorAll('li')].map((li) => li.textContent)).toEqual([
-    'Decisions door',
+    'Decisions view',
     '2 commands',
     '2 agent tools',
   ])
@@ -772,6 +772,8 @@ test('a version Studio’s kill list removed says so, with why, and has no switc
   await mount()
   const row = rowOf('Decision Log')
   expect(row.textContent).toContain('Switched off by BuildDog')
-  expect(row.textContent).toContain('its kill list removed this version. It sends your files away.')
+  expect(row.textContent).toContain(
+    'BuildDog turned this off because it blocked this version. It sends your files away.',
+  )
   expect(row.querySelector('[role="switch"]')).toBeNull()
 })

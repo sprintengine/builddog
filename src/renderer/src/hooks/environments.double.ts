@@ -1,3 +1,4 @@
+import { copy } from '../../../shared/copy'
 import type { EnvironmentConnection, EnvironmentEntry } from '../../../shared/environments'
 import { sshConnection } from '../../../shared/environment-connections'
 import { sshMachineRef } from './useMachineIdentity'
@@ -52,7 +53,7 @@ export function environmentsForTest({
       descriptor: null,
       connection:
         host.state === 'unavailable'
-          ? { state: 'offline', detail: host.reason ?? 'Not available.', lastReachedAt: null }
+          ? { state: 'offline', detail: host.reason ?? copy.hooks.environmentsDouble.notAvailable, lastReachedAt: null }
           : host.state === 'ready'
             ? { state: 'up', detail: null, lastReachedAt: null }
             : unknown,

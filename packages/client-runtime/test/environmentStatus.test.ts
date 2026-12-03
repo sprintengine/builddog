@@ -43,11 +43,11 @@ test('every connection state reads as one status, with its words and its one act
   assert.deepEqual(read(entry({ state: 'offline', lastReachedAt: NOW - 2 * 3_600_000 })), [
     'offline',
     'neutral',
-    'Not answering · 2 h',
+    'Offline · 2 h',
     'retry',
     'Retry',
   ])
-  assert.equal(environmentStatus(entry({ state: 'offline' }), NOW).words, 'Not answering')
+  assert.equal(environmentStatus(entry({ state: 'offline' }), NOW).words, 'Offline')
   assert.deepEqual(read(entry({ state: 'signed-out', detail: 'Revoked this device', remedy: 'Pair again' })), [
     'signed-out',
     'danger',

@@ -160,7 +160,7 @@ test('each owner reports how its machines stand, and Retry asks the owner of the
   assert.deepEqual(states(), [
     ['local', 'up', 'Always available'],
     ['wsl:Ubuntu', 'unknown', 'Stopped — starts when a workspace on it needs it · WSL 2'],
-    ['tailnet:tnc_1', 'offline', 'Not answering'],
+    ['tailnet:tnc_1', 'offline', 'Offline'],
     ['ssh:m_box', 'connecting', 'Installing Studio server 0.4.0 (34 MB)'],
   ])
 

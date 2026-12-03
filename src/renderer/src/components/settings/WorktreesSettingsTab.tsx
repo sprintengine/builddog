@@ -578,7 +578,7 @@ export function WorktreesSettingsTab({
             : appCopy.settings.worktreesSettingsTab.gitForgot(row.name),
         }
       },
-      'Git forgot the missing worktree.',
+      'Remove this missing worktree from Git.',
     )
 
   const toggle = (set: React.Dispatch<React.SetStateAction<ReadonlySet<string>>>, key: string) =>

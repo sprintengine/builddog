@@ -4,6 +4,7 @@ import {
   type EnvironmentStatus,
 } from "../../../../packages/client-runtime/src/environments/environmentStatus";
 import type { DesktopSessionStatus, MobileSession } from "../../api/types";
+import { copy } from "../../../../src/shared/copy";
 
 export interface FleetSnapshotSummary {
   /** Backlog groups the desktop reports — one per repo it has open. */
@@ -57,9 +58,9 @@ function desktopConnection(session: Pick<MobileSession, "status" | "lastSeenAt">
     case "offline":
       return { state: "offline", detail: null, lastReachedAt: Number.isFinite(lastSeen) ? lastSeen : null };
     case "stale":
-      return { state: "signed-out", detail: "Session expired", lastReachedAt: null, remedy: "Pair again" };
+      return { state: "signed-out", detail: copy.phone.fleet.fleetLogic.sessionExpired, lastReachedAt: null, remedy: "Pair again" };
     case "revoked":
-      return { state: "signed-out", detail: "Revoked this device", lastReachedAt: null, remedy: "Pair again" };
+      return { state: "signed-out", detail: copy.phone.fleet.fleetLogic.revokedThisDevice, lastReachedAt: null, remedy: "Pair again" };
   }
 }
 

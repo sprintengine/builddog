@@ -13,6 +13,7 @@ import { Spinner } from '../../ui'
 import { watchWindowStudio, windowStudioState, type WindowStudioState } from '../../../studio/windowStudioClient'
 import { environmentReachWords, useEnvironmentAway, useEnvironmentReach } from '../../../hooks/useEnvironmentReach'
 import { ComposerTrayRow } from './composerTray'
+import { copy } from '../../../../../shared/copy'
 
 /** How long a dropped connection goes unmentioned, so a blip does not flicker a row. */
 export const STUDIO_RECONNECT_GRACE_MS = 1_500
@@ -36,12 +37,12 @@ export function useWindowStudioConnection(): WindowStudioState | null {
 export function studioConnectionWords(state: WindowStudioState | null): string | null {
   switch (state) {
     case 'reconnecting':
-      return 'Reconnecting to BuildDog…'
+      return copy.panels.agentChat.studioConnectionNotice.reconnecting
     // Neither tries again by itself: the window's next use of the chat does.
     case 'parked':
-      return 'This window lost its connection to BuildDog. It tries again the next time you use the chat.'
+      return copy.panels.agentChat.studioConnectionNotice.lostConnection
     case 'unavailable':
-      return 'This window could not reach BuildDog. It tries again the next time you use the chat.'
+      return copy.panels.agentChat.studioConnectionNotice.couldNotReach
     default:
       return null
   }
