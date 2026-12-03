@@ -806,10 +806,22 @@ export class ConversationRuntime {
   async listAgentModels(input: {
     providerId: string
     cwd?: string
+    /** Ask the agent when it has not said, on a bare session of its own; no chat's session is started. */
+    probe?: boolean
   }): Promise<ConversationWireModelOption[] | null | undefined> {
     const adapter = this.getAdapterForProviderId(input.providerId)
     if (!adapter?.listAgentModels) return undefined
-    return adapter.listAgentModels(input.cwd === undefined ? {} : { cwd: input.cwd })
+    return adapter.listAgentModels({
+      ...(input.cwd === undefined ? {} : { cwd: input.cwd }),
+      ...(input.probe ? { probe: true } : {}),
+    })
+  }
+  /** Hear that an agent's model list was learned by asking it (`listAgentModels` with `probe`). */
+  onAgentModelsChanged(listener: () => void): () => void {
+    const stops = Array.from(this.adapters.values(), (adapter) => adapter.onAgentModelsChanged?.(listener))
+    return () => {
+      for (const stop of stops) stop?.()
+    }
   }
   getNativeProviderModels(providerId: string) {
     const adapter = this.getAdapterForProviderId(providerId)

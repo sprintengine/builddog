@@ -1251,6 +1251,17 @@ export function createConversationGatewayHost(
   // own models (an ACP agent) offers those and only those, as this machine's
   // picker does: its live session's, else what it last said in the chat's
   // `folder`. Any other chat offers its CLI's catalog.
+  // What a chat's agent last said in its folder, for a chat with no live
+  // session. Not said yet, it is asked, on a bare session of its own that
+  // starts no chat; the list moves (`onAgentModelsChanged`) once it answers,
+  // and a device re-reads it. Nothing is waited on here.
+  const agentModelsIn = async (providerId: string, folder: string | undefined) => {
+    const cwd = folder ? { cwd: folder } : {}
+    const known = await runtime.listAgentModels({ providerId, ...cwd }).catch(() => null)
+    if (known) return known
+    void runtime.listAgentModels({ providerId, ...cwd, probe: true }).catch(() => null)
+    return []
+  }
   const modelsFor = async (
     providerId: string,
     summary: ConversationSessionSummary | undefined,
@@ -1269,7 +1280,7 @@ export function createConversationGatewayHost(
       ? undefined
       : summary?.capabilities?.models
         ? summary.capabilities.models
-        : ((await runtime.listAgentModels({ providerId, ...(folder ? { cwd: folder } : {}) }).catch(() => null)) ?? [])
+        : await agentModelsIn(providerId, folder)
     if (own) {
       const cli = listed?.cli ?? cliForConversationProvider(providerId)
       if (!cli) return null

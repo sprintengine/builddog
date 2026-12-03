@@ -1,7 +1,8 @@
 import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process'
 import { Readable, Writable } from 'node:stream'
-import { lstat } from 'node:fs/promises'
-import { resolve, sep } from 'node:path'
+import { lstat, mkdtemp, rm } from 'node:fs/promises'
+import { join, resolve, sep } from 'node:path'
+import { tmpdir } from 'node:os'
 import {
   openConfinedExistingFile,
   readBoundedConversationFile,
@@ -656,6 +657,9 @@ function acpConnection(sdk: AcpSdk, handlers: AcpClientHandlers, stream: Stream)
     // longer names it, but agents that report `models` (Cursor, Grok) take it.
     setSessionModel: (params: { sessionId: string; modelId: string }) =>
       agent.request<unknown>('session/set_model', params),
+    // A bare session opened to read the agent's models leaves nothing behind
+    // where the agent can delete one (OpenCode keeps every session it opens).
+    deleteSession: (params: { sessionId: string }) => agent.request<unknown>('session/delete', params),
     prompt: (params: PromptRequest) => agent.request(methods.session.prompt, params),
     cancel: (params: CancelNotification) => agent.notify(methods.session.cancel, params),
   }
@@ -887,6 +891,104 @@ export async function probeAcpConversationCommands(
   }
 }
 
+// How long a folder whose discovery failed (the agent signed out, or not
+// answering) waits before a list read asks again.
+const DISCOVERY_RETRY_MS = 5 * 60_000
+// How long a bare session waits for an agent that names its models only in an
+// update after the session opens.
+const MODEL_ADVERTISEMENT_GRACE_MS = 1500
+
+/**
+ * The models an agent offers in a folder, read off a bare session of its own:
+ * the handshake, a session opened on no particular model, and an update that
+ * follows it within a moment. Null when it names none it can switch between.
+ */
+export async function probeAcpModels(
+  profile: AcpProfile,
+  cwd: string,
+  options: {
+    detect: () => Promise<string>
+    buildEnv: () => Promise<NodeJS.ProcessEnv>
+    timeoutMs?: number
+    spawnChild?: typeof spawn
+  },
+): Promise<ConversationWireModelOption[] | null> {
+  const command = await options.detect()
+  // Nobody asked for this start, so it runs as a check does (cli-probe-env.ts).
+  const env = { ...(await options.buildEnv()), ...cliProbeEnv(profile.cli) }
+  const sdk = await import('@agentclientprotocol/sdk/unstable')
+  const target = cliHostSpawn({ command, args: profile.argv, cwd, env })
+  const child = (options.spawnChild ?? spawn)(target.file, target.args, target.options)
+  child.stderr.on('data', () => undefined)
+  child.stdin.on('error', () => undefined)
+  const failed = new Promise<never>((_, reject) => {
+    child.on('error', reject)
+    child.on('close', () => reject(new Error(`${profile.displayName} exited before answering.`)))
+  })
+  failed.catch(() => undefined)
+  const refuse = async (): Promise<never> => {
+    throw new Error('No conversation is open.')
+  }
+  let updated: ReturnType<typeof acpAgentModels>
+  let heard = () => {}
+  const connection = acpConnection(
+    sdk,
+    {
+      requestPermission: refuse,
+      sessionUpdate: async ({ update }) => {
+        if (update.sessionUpdate === 'available_commands_update')
+          publishConversationCommands({
+            cli: profile.cli,
+            cwd,
+            commands: acpConversationCommands(update.availableCommands),
+          })
+        if (update.sessionUpdate === 'config_option_update') {
+          updated = acpAgentModels({ configOptions: update.configOptions }) ?? updated
+          heard()
+        }
+      },
+      readTextFile: refuse,
+      writeTextFile: refuse,
+    },
+    sdk.ndJsonStream(Writable.toWeb(child.stdin), Readable.toWeb(child.stdout) as ReadableStream<Uint8Array>),
+  )
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const timeout = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new Error(`${profile.displayName} did not answer.`)), options.timeoutMs ?? 30_000)
+  })
+  timeout.catch(() => undefined)
+  const answer = <T>(request: Promise<T>) => Promise.race([request, failed, timeout])
+  try {
+    const hello = await answer(
+      connection.initialize({
+        protocolVersion: sdk.PROTOCOL_VERSION,
+        clientInfo: { name: 'sprintengine-studio', version: '1' },
+        clientCapabilities: { fs: { readTextFile: false, writeTextFile: false }, terminal: false },
+      }),
+    )
+    if (profile.authenticate && hello.authMethods?.some((method) => method.id === profile.authenticate))
+      await answer(connection.authenticate({ methodId: profile.authenticate }))
+    const session = await answer(connection.newSession({ cwd, mcpServers: [] }))
+    let models = acpAgentModels(session, hello._meta?.modelState)
+    if (!models) {
+      await Promise.race([
+        new Promise<void>((resolve) => {
+          heard = resolve
+        }),
+        new Promise((resolve) => setTimeout(resolve, MODEL_ADVERTISEMENT_GRACE_MS)),
+      ])
+      models = updated
+    } else if (updated) models = updated
+    if (hello.agentCapabilities?.sessionCapabilities?.delete)
+      await answer(connection.deleteSession({ sessionId: session.sessionId })).catch(() => undefined)
+    return models ? models.options : null
+  } finally {
+    if (timer) clearTimeout(timer)
+    child.stdin.end()
+    terminateCliChild(child)
+  }
+}
+
 export function createAcpConversationProvider(profile: AcpProfile, options: Options = {}): ConversationProviderAdapter {
   const sessions = new Map<string, State>()
   // The models the agent last reported for each folder (an agent's list can
@@ -895,6 +997,11 @@ export function createAcpConversationProvider(profile: AcpProfile, options: Opti
   // last report from any folder answers an ask that names none.
   const knownModels = new Map<string, ConversationWireModelOption[]>()
   let latestModels: ConversationWireModelOption[] | undefined
+  // Discoveries under way, by folder, so a second ask waits on the first; and
+  // when one last failed, so a list read again soon does not start another.
+  const discovering = new Map<string, Promise<ConversationWireModelOption[] | null>>()
+  const failedDiscovery = new Map<string, number>()
+  const modelListeners = new Set<() => void>()
   let requestSequence = 0
   const event = (
     state: State,
@@ -1000,6 +1107,49 @@ export function createAcpConversationProvider(profile: AcpProfile, options: Opti
     state.capabilities = { ...state.capabilities, models }
     knownModels.set(resolve(state.input.workspaceRoot!), models)
     latestModels = models
+  }
+  // Asks the agent which models it offers in a folder without opening the
+  // chat's session: a bare session of its own, as a check, on no model in
+  // particular (applying the chat's would change Cursor's global default),
+  // deleted where the agent can delete one and closed with its process. As
+  // the reference's provider probe asks. No folder asks in an empty one.
+  const discoverModels = (cwd: string | undefined): Promise<ConversationWireModelOption[] | null> => {
+    const key = cwd === undefined ? '' : resolve(cwd)
+    const running = discovering.get(key)
+    if (running) return running
+    const discovery = (async () => {
+      const scratch = cwd === undefined ? await mkdtemp(join(tmpdir(), 'acp-models-')) : null
+      try {
+        const folder = scratch ?? cwd!
+        const input: MockAdapterSessionInput = {
+          sessionId: 'model-discovery',
+          workspaceId: '',
+          agentId: '',
+          providerId: profile.id,
+          modelId: 'default',
+          workspaceRoot: folder,
+        }
+        const models = await probeAcpModels(profile, folder, {
+          detect: () => (options.detect ?? ((value) => detectAcpCommand(profile, value.cliRuntimes)))(input),
+          buildEnv: () => environment(input),
+          ...(options.spawnChild ? { spawnChild: options.spawnChild } : {}),
+          ...(options.startupTimeoutMs ? { timeoutMs: options.startupTimeoutMs } : {}),
+        })
+        if (!models) return null
+        if (scratch === null) knownModels.set(key, models)
+        latestModels = models
+        failedDiscovery.delete(key)
+        for (const listener of modelListeners) listener()
+        return models
+      } catch {
+        failedDiscovery.set(key, Date.now())
+        return null
+      } finally {
+        if (scratch) await rm(scratch, { recursive: true, force: true }).catch(() => undefined)
+      }
+    })().finally(() => discovering.delete(key))
+    discovering.set(key, discovery)
+    return discovery
   }
   // Tells the runtime the session's list when it differs from what it was
   // last told: after a respawn or a reload, or an agent's update. Inside a
@@ -1523,7 +1673,15 @@ export function createAcpConversationProvider(profile: AcpProfile, options: Opti
     acceptsMcpServers: true,
     listModels: () => ['default', ...(latestModels ?? []).map((model) => model.id)],
     async listAgentModels(input) {
-      return (input.cwd === undefined ? latestModels : knownModels.get(resolve(input.cwd))) ?? null
+      const known = input.cwd === undefined ? latestModels : knownModels.get(resolve(input.cwd))
+      if (known || !input.probe) return known ?? null
+      const failedAt = failedDiscovery.get(input.cwd === undefined ? '' : resolve(input.cwd))
+      if (failedAt !== undefined && Date.now() - failedAt < DISCOVERY_RETRY_MS) return null
+      return discoverModels(input.cwd)
+    },
+    onAgentModelsChanged(listener) {
+      modelListeners.add(listener)
+      return () => modelListeners.delete(listener)
     },
     async startSession(input) {
       const refused = input.permissionPreset ? presetRefusal(profile, input.permissionPreset) : null

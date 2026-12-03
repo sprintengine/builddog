@@ -28,6 +28,7 @@ export type ConversationBackendMember =
   | 'getProviderCapabilities'
   | 'getNativeProviderModels'
   | 'listAgentModels'
+  | 'onAgentModelsChanged'
   | 'startSession'
   | 'sendTurn'
   | 'commandReceipt'

@@ -884,6 +884,35 @@ test("a chat with no live session lists what its agent last said in the chat's f
   }
 })
 
+test('a chat whose agent has not said its models asks it in the background, and starts no session', async () => {
+  const { adapter: base } = liveModelProvider()
+  const asked: Array<{ cwd?: string; probe?: boolean }> = []
+  const adapter: ConversationProviderAdapter = {
+    ...base,
+    capabilities: { ...base.capabilities!, models: [] },
+    listAgentModels: async (input) => {
+      asked.push(input)
+      return null
+    },
+  }
+  const f = await fixture({ adapter, modelCatalog: mockCatalog })
+  try {
+    const started = await f.start()
+    assert.ok(started.ok)
+    await f.runtime.sendTurn({ sessionId: started.session.sessionId, message: '/tools' })
+    await f.runtime.stopSession({ sessionId: started.session.sessionId })
+    const start = vi.spyOn(f.runtime, 'startSession')
+    assert.deepEqual((await f.host.list())[0].models?.options, [], 'nothing to offer yet')
+    assert.ok(
+      asked.some((input) => input.probe && input.cwd === f.key.workspaceRoot),
+      'the agent is asked',
+    )
+    assert.equal(start.mock.calls.length, 0)
+  } finally {
+    await f.cleanup()
+  }
+})
+
 test('a provider that binds a session to its model refuses a remote switch without resuming anything', async () => {
   const f = await fixture({ modelCatalog: mockCatalog })
   try {

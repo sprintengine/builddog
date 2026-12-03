@@ -325,7 +325,11 @@ offered there, since its ids are not ones the agent takes over ACP (Cursor's
 `composer-2.5[fast=true]`). A chat with a live session offers what that
 session reported, even an empty list. One without offers what the agent last
 reported in the chat's folder; that memory lasts until the app quits, and an
-empty report replaces it. A chosen model is applied when the session opens and again
+empty report replaces it. When the agent has not said yet, opening the picker
+(or a paired device listing the chat) asks it on a bare session of its own,
+opened on no particular model and deleted where the agent can delete one. The
+chat's own session is never started for this: starting applies the chat's
+model, and Cursor keeps a model it is switched to as its global default. A chosen model is applied when the session opens and again
 after a reload, since Cursor reopens a session on its global default. The
 commands an agent advertises (`available_commands_update`) are in the chat's
 `/` menu and are sent as the message's text. Studio's `/model` opens the picker,

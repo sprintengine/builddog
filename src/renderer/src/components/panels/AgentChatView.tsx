@@ -1037,11 +1037,13 @@ function ConversationChatBodyAt({
   // filters to in the picker — never a blanket fan-out over every provider.
   // Failures are silent: the picker falls back to the manifest seed (unknown key
   // state) or its explicit empty state (known key state), never a stale list.
+  // `probe` asks an agent that names its own models when it has not said
+  // them in the chat's folder, on a bare session of its own (no chat's).
   const fetchProviderCatalog = useCallback(
-    (providerId: string) => {
+    (providerId: string, probe = false) => {
       if (!providerId) return
       void transport.services.providers
-        .models({ providerId, ...(workspaceRoot ? { cwd: workspaceRoot } : {}) })
+        .models({ providerId, ...(workspaceRoot ? { cwd: workspaceRoot } : {}), ...(probe ? { probe: true } : {}) })
         .then((result) => {
           if (result.ok) setCatalogByProvider((current) => ({ ...current, [providerId]: result.models }))
         })
@@ -1641,10 +1643,13 @@ function ConversationChatBodyAt({
     if (!started) return null
     if (!started.ok) {
       setActionError(started.message)
+      // A start the agent turned down (a model it no longer offers) still
+      // heard its list: read it again, so the picker offers what it takes.
+      if (conversation) fetchProviderCatalog(conversation.providerId)
       return null
     }
     return started.sessionId
-  }, [sessionId, startSession, workspaceId])
+  }, [sessionId, startSession, workspaceId, conversation, fetchProviderCatalog])
   const ensureSessionRef = useRef(ensureSession)
   ensureSessionRef.current = ensureSession
   // The session this view holds is gone where it ran: forget it, so the next
@@ -3084,17 +3089,16 @@ function ConversationChatBodyAt({
   const chatPickerOptions = chatCliOption
     ? [modelLocked ? lockedChatEngineOption(chatCliOption, chatModel) : chatCliOption]
     : []
-  // An agent that names its own models says them once a session is open.
-  // Opening its picker with none to offer asks again for the list this
-  // machine last heard, and starts the chat's session when it has none, so
-  // the agent reports its own.
+  // An agent that names its own models, with no session here and nothing
+  // said in the chat's folder yet: opening its picker asks the agent, on a
+  // bare session of its own. The chat's session is never started for it,
+  // since starting applies the chat's model (Cursor keeps it as its default).
   const agentModelsPending =
-    !hostEngine && Array.isArray(capabilities?.models) && !chatCliOption?.modelSelection?.options.length
+    !hostEngine && !sessionId && Array.isArray(capabilities?.models) && !chatCliOption?.modelSelection?.options.length
   useEffect(() => {
     if (!modelMenuOpen || !agentModelsPending) return
-    fetchProviderCatalog(conversation.providerId)
-    if (!sessionId) void ensureSessionRef.current()
-  }, [modelMenuOpen, agentModelsPending, conversation.providerId, fetchProviderCatalog, sessionId])
+    fetchProviderCatalog(conversation.providerId, true)
+  }, [modelMenuOpen, agentModelsPending, conversation.providerId, fetchProviderCatalog])
   const chatModelLabel = chatCliOption
     ? (chatCliOption.modelSelection?.options.find((option) => option.id === chatModel)?.label ??
       chatModel ??

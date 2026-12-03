@@ -325,7 +325,10 @@ export type StudioChatMethodMap = {
     params: { cliRuntimes?: Record<string, StudioCliRuntimeOverride | undefined> }
     result: StudioProviderListResult
   }
-  'providers.models': { params: { providerId: string; cwd?: string }; result: StudioProviderModelsResult }
+  'providers.models': {
+    params: { providerId: string; cwd?: string; probe?: boolean }
+    result: StudioProviderModelsResult
+  }
   'providers.secretStatus': { params: { providerId: string }; result: StudioSecretStatusResult }
   'files.search': {
     params: {
@@ -929,9 +932,12 @@ export const STUDIO_CHAT_METHODS: StudioMethodTable<StudioChatMethodMap> = {
     params: (value) => {
       if (!id(value.providerId)) return refuse('"providerId" names the provider.')
       if (!optional(value.cwd, isStudioPath)) return refuse('"cwd" is the folder the chat runs in.')
+      if (!optional(value.probe, (v): v is boolean => typeof v === 'boolean'))
+        return refuse('"probe" is true or false.')
       return studioParams({
         providerId: value.providerId,
         ...(value.cwd === undefined ? {} : { cwd: value.cwd as string }),
+        ...(value.probe === true ? { probe: true } : {}),
       })
     },
   },

@@ -1265,6 +1265,60 @@ test("an ACP chat's picker lists exactly the models its agent reported, and a pi
   }
 })
 
+test('an ACP chat with no session asks its agent for its models when the picker opens, and starts no session', async () => {
+  const asked: Array<Record<string, unknown>> = []
+  const providerModels = vi.fn(async (input: Record<string, unknown>) => {
+    asked.push(input)
+    return {
+      ok: true,
+      models: input.probe
+        ? [
+            { id: 'default', displayName: 'CLI default' },
+            { id: 'composer-2.5[fast=true]', displayName: 'Composer 2.5' },
+          ]
+        : [{ id: 'default', displayName: 'CLI default' }],
+    }
+  })
+  const start = vi.fn(async () => ({ ok: false, message: 'Not expected.' }))
+  const chat = await mountChat({
+    providerId: 'cursor-agent',
+    modelId: 'default',
+    capabilities: { liveModelSwitch: true, models: [] },
+    plugins: [
+      {
+        id: 'cursor',
+        displayName: 'Cursor',
+        source: 'bundled',
+        version: 1,
+        binary: 'cursor-agent',
+        modelSelection: { allowCustomId: false },
+      },
+    ],
+    api: { conversationProviderModels: providerModels, conversationSessionStart: start },
+  })
+  try {
+    const doc = chat.dom.window.document
+    const chip = () =>
+      Array.from(doc.querySelectorAll('button')).find((item) => item.getAttribute('aria-label')?.startsWith('Engine:'))!
+    expect(
+      asked.some((input) => input.probe),
+      'nothing asked of the agent before the picker opens',
+    ).toBe(false)
+    await chat.act(async () => chip().click())
+    await chat.act(async () => new Promise((resolve) => setTimeout(resolve, 50)))
+    expect(asked.find((input) => input.probe)).toEqual({
+      providerId: 'cursor-agent',
+      cwd: '/Users/dev/project',
+      probe: true,
+    })
+    const rows = Array.from(doc.querySelectorAll('[role="listbox"][aria-label="Agent runtime"] [role="option"]'))
+    expect(rows.some((row) => row.textContent?.includes('Composer 2.5'))).toBe(true)
+    expect(start).not.toHaveBeenCalled()
+  } finally {
+    await chat.unmount()
+  }
+})
+
 test("a switch made from a paired device moves this chat's record, while one replayed from history does not", async () => {
   const replayed = event('session_updated', { modelId: 'replayed-model' })
   const chat = await mountChat({

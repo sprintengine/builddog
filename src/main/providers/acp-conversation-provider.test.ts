@@ -48,12 +48,12 @@ const request=(method,params)=>new Promise(resolve=>{const id=++serial;pending.s
 createInterface({input:process.stdin}).on('line',async line=>{
  const m=JSON.parse(line),p=m.params||{};
  if(!m.method){pending.get(m.id)?.(m.result||{error:m.error});pending.delete(m.id);return}
- if(m.method==='initialize')return result(m.id,{protocolVersion:1,agentCapabilities:{loadSession:!process.env.NO_LOAD,promptCapabilities:{image:!process.env.NO_IMAGES},mcpCapabilities:{http:!!process.env.MCP_HTTP},sessionCapabilities:process.env.FORK?{fork:{}}:{}},authMethods:[],_meta:{availableCommands:[{name:'handshake',description:'Listed before any session'}],...(process.env.HANDSHAKE_MODELS?{modelState:{currentModelId:'model-one',availableModels:[{modelId:'model-one',name:'Model One'},{modelId:'model-two',name:'Model Two'}]}}:{})}});
+ if(m.method==='initialize')return result(m.id,{protocolVersion:1,agentCapabilities:{loadSession:!process.env.NO_LOAD,promptCapabilities:{image:!process.env.NO_IMAGES},mcpCapabilities:{http:!!process.env.MCP_HTTP},sessionCapabilities:{...(process.env.FORK?{fork:{}}:{}),...(process.env.DELETES?{delete:{}}:{})}},authMethods:[],_meta:{availableCommands:[{name:'handshake',description:'Listed before any session'}],...(process.env.HANDSHAKE_MODELS?{modelState:{currentModelId:'model-one',availableModels:[{modelId:'model-one',name:'Model One'},{modelId:'model-two',name:'Model Two'}]}}:{})}});
  if(m.method==='session/load'&&p.sessionId==='gone')return send({id:m.id,error:{code:-32002,message:'Resource not found'}});
  if(m.method==='session/load'&&require('node:fs').existsSync('busy-session'))return send({id:m.id,error:{code:-32603,message:'Internal error',data:{details:'rate limit reached'}}});
  if((m.method==='session/new'||m.method==='session/load')&&require('node:fs').existsSync('fail-session'))return send({id:m.id,error:{code:-32603,message:'session store unavailable'}});
  if(m.method==='session/new'||m.method==='session/load'){
-   opened=m.method;
+   opened=m.method;require('node:fs').appendFileSync('sessions.log',m.method+'\\n');
    if(p.mcpServers?.length)require('node:fs').writeFileSync('mcp-servers.json',JSON.stringify(p.mcpServers));
    if(m.method==='session/load')update({sessionUpdate:'agent_message_chunk',content:{type:'text',text:'REPLAY SHOULD BE SUPPRESSED'}});
    // KIMI_MODES: Kimi Code's four session modes, which its presets are told as. NO_MODES: an agent with none.
@@ -67,7 +67,8 @@ createInterface({input:process.stdin}).on('line',async line=>{
  }
  if(m.method==='session/fork'){require('node:fs').writeFileSync('forked.json',JSON.stringify(p));return result(m.id,{sessionId:'branch-of-'+p.sessionId})}
  if(m.method==='session/set_mode'){mode=p.modeId;return result(m.id,{})}
- if(m.method==='session/set_config_option'){if(p.configId==='model'&&p.value==='retired-model')return send({id:m.id,error:{code:-32602,message:'Invalid params'}});if(p.configId==='model')model=p.value;return result(m.id,{configOptions:[]})}
+ if(m.method==='session/delete'){require('node:fs').appendFileSync('sessions.log','session/delete\\n');return result(m.id,{})}
+ if(m.method==='session/set_config_option'){require('node:fs').appendFileSync('sessions.log','set_config_option '+p.value+'\\n');if(p.configId==='model'&&p.value==='retired-model')return send({id:m.id,error:{code:-32602,message:'Invalid params'}});if(p.configId==='model')model=p.value;return result(m.id,{configOptions:[]})}
  if(m.method==='session/set_model'){if(!(process.env.LEGACY_MODELS||process.env.HANDSHAKE_MODELS)||p.modelId==='retired-model')return send({id:m.id,error:{code:-32602,message:'Invalid params'}});model=p.modelId;return result(m.id,{})}
  // 'new models': the agent's model option changes mid-turn, as a config_option_update.
  // 'no models': the agent's model option is left with no choices, an explicit empty report.
@@ -1372,6 +1373,47 @@ test('a model list the agent changes while the chat is idle is said at once, on 
     expect(outside[0]?.payload?.turnId, 'between turns').toBeUndefined()
   } finally {
     await f.cleanup()
+  }
+})
+
+test('asking an agent for its models opens a bare session of its own, applies no model, and asks once per folder', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'acp-discovery-'))
+  const provider = createAcpConversationProvider(
+    {
+      id: 'test-acp',
+      displayName: 'Test agent',
+      cli: 'test',
+      argv: ['-e', agent],
+      authHint: 'Configure test agent.',
+      images: true,
+      planMode: true,
+    },
+    {
+      detect: async () => process.execPath,
+      buildEnv: async () => ({ PATH: process.env.PATH, DELETES: '1' }),
+      startupTimeoutMs: 5000,
+    },
+  )
+  let told = 0
+  provider.onAgentModelsChanged?.(() => told++)
+  try {
+    expect(await provider.listAgentModels?.({ cwd: root }), 'not said, and not asked').toBeNull()
+    const asked = await Promise.all([
+      provider.listAgentModels?.({ cwd: root, probe: true }),
+      provider.listAgentModels?.({ cwd: root, probe: true }),
+    ])
+    expect(asked[0]).toEqual([
+      { id: 'model-one', label: 'Model One' },
+      { id: 'model-two', label: 'Model Two' },
+    ])
+    expect(asked[1]).toEqual(asked[0])
+    expect(await provider.listAgentModels?.({ cwd: root, probe: true }), 'known now: nothing asked').toEqual(asked[0])
+    expect(told).toBe(1)
+    const log = (await readFile(join(root, 'sessions.log'), 'utf8')).trim().split('\n')
+    expect(log, 'one bare session, deleted, and no model set on it').toEqual(['session/new', 'session/delete'])
+  } finally {
+    provider.disposeAll?.()
+    await rm(root, { recursive: true, force: true })
   }
 })
 

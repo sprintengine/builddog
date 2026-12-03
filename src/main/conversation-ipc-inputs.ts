@@ -57,7 +57,8 @@ export function parseProviderModelsInput(
   const cwd = isRecord(input) ? input.cwd : undefined
   if (cwd !== undefined && (typeof cwd !== 'string' || !isAbsolute(cwd)))
     return { ok: false, message: 'cwd is the absolute folder a chat runs in.' }
-  return { ok: true, input: { ...parsed.input, ...(cwd ? { cwd } : {}) } }
+  const probe = isRecord(input) && input.probe === true
+  return { ok: true, input: { ...parsed.input, ...(cwd ? { cwd } : {}), ...(probe ? { probe: true } : {}) } }
 }
 
 export function parseSecretSetInput(

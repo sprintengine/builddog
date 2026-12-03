@@ -140,6 +140,8 @@ export type ConversationService = {
   listApprovalRules?(): Promise<ConversationApprovalRulesResult>
   revokeApprovalRule?(ruleId: string): Promise<ConversationApprovalRuleRevokeResult>
   onEvent(listener: (event: ConversationEvent) => void): () => void
+  /** Hear that an agent's model list was learned by asking it, outside any chat. */
+  onAgentModelsChanged?(listener: () => void): () => void
   /** Every chat's lifecycle and status events, each without its payload (`isConversationBroadcastEvent`). */
   onLifecycleEvent(listener: (event: ConversationEvent) => void): () => void
 }
@@ -322,6 +324,7 @@ export function createConversationService(
       const own = await runtime.listAgentModels({
         providerId: input.providerId,
         ...(input.cwd ? { cwd: input.cwd } : {}),
+        ...(input.probe ? { probe: true } : {}),
       })
       if (own !== undefined)
         return {
@@ -437,6 +440,7 @@ export function createConversationService(
     onEvent(listener: (event: ConversationEvent) => void): () => void {
       return runtime.onEvent(listener)
     },
+    onAgentModelsChanged: (listener) => runtime.onAgentModelsChanged(listener),
     onLifecycleEvent: conversationLifecycleEvents((listener) => runtime.onEvent(listener)),
   }
 }
