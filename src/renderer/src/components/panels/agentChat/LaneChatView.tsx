@@ -13,6 +13,7 @@ import { ConversationLinkProvider } from './conversationLinks'
 import { ConversationRowFrame } from './conversationRowFrame'
 import { ConversationPendingDock, coversComposer } from './pendingDock'
 import { ComposerField, type ComposerFieldHandle } from './ComposerField'
+import { ComposerTray, ComposerTrayRow } from './composerTray'
 import { latestSessionOf, useAnswerSubagentRequest } from './chatSubagents'
 import { useChatSource, type ChatSource } from './chatSource'
 import { projectConversation, type TranscriptEntry, type TranscriptToolEntry } from './conversationProjection'
@@ -270,6 +271,9 @@ function LaneConversation({
     [entries, taskIds],
   )
   const { responding, refusal, respond } = useAnswerSubagentRequest(sessionId)
+  // What the box below said back when a message did not go: lifted here so it
+  // and an answer that did not go share the tray's one warning area.
+  const [sendRefusal, setSendRefusal] = useState<string | null>(null)
   const delivery = laneDelivery(lane, {
     operate: transport.capabilities.operate,
     providerRelays: relays,
@@ -306,13 +310,19 @@ function LaneConversation({
           onApprove={respond}
           busy={responding || !transport.capabilities.operate}
         />
-        {refusal ? (
-          <InlineNotice
-            tone="error"
-            title={copy.panels.agentChat.laneChatView.theAnswerDidNotGo}
-            detail={refusal}
-            className="mb-2"
-          />
+        {refusal || (sendRefusal && delivery.kind === 'box' && !question) ? (
+          <ComposerTray>
+            {refusal ? (
+              <ComposerTrayRow tone="error">
+                {copy.panels.agentChat.laneChatView.theAnswerDidNotGo} {refusal}
+              </ComposerTrayRow>
+            ) : null}
+            {sendRefusal && delivery.kind === 'box' && !question ? (
+              <ComposerTrayRow tone="error" onDismiss={() => setSendRefusal(null)}>
+                {copy.panels.agentChat.laneChatView.theMessageDidNotGo} {sendRefusal}
+              </ComposerTrayRow>
+            ) : null}
+          </ComposerTray>
         ) : null}
         {question ? (
           <div className={`relative overflow-hidden ${COMPOSER_SURFACE_CLASS} border-[color:var(--border-default)]`}>
@@ -324,7 +334,14 @@ function LaneConversation({
             />
           </div>
         ) : delivery.kind === 'box' ? (
-          <LaneComposer lane={lane} name={name} workspaceId={workspaceId} owner={owner} sessionId={sessionId} />
+          <LaneComposer
+            lane={lane}
+            name={name}
+            workspaceId={workspaceId}
+            owner={owner}
+            sessionId={sessionId}
+            onRefusal={setSendRefusal}
+          />
         ) : (
           <SubagentBlockedBar why={delivery.why} parentName={parentName} onGoToParent={onBack} />
         )}
@@ -389,18 +406,20 @@ function LaneComposer({
   workspaceId,
   owner,
   sessionId,
+  onRefusal: setRefusal,
 }: {
   lane: TranscriptToolEntry
   name: string
   workspaceId: string
   owner: string
   sessionId: string | undefined
+  /** Why a message did not go, or null when one is on its way: said in the tray above the box. */
+  onRefusal: (why: string | null) => void
 }): React.JSX.Element {
   const transport = useConversationTransport()
   const key = `${workspaceId}\0${owner}\0${lane.id}`
   const [draft, setDraft] = useState(() => laneDrafts.get(key) ?? '')
   const [sending, setSending] = useState(false)
-  const [refusal, setRefusal] = useState<string | null>(null)
   const fieldRef = useRef<ComposerFieldHandle | null>(null)
   useEffect(() => {
     laneDrafts.set(key, draft)
@@ -429,14 +448,6 @@ function LaneComposer({
   }
   return (
     <>
-      {refusal ? (
-        <InlineNotice
-          tone="error"
-          title={copy.panels.agentChat.laneChatView.theMessageDidNotGo}
-          detail={refusal}
-          className="mb-2"
-        />
-      ) : null}
       <div
         data-chat-composer=""
         data-lane-composer=""
