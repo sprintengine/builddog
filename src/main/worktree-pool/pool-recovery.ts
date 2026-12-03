@@ -16,6 +16,7 @@ import { type PoolContext, type PoolRuntime, tail, messageOf } from './pool-cont
 import { forgetRegistration } from './pool-slot-steps'
 import { returnSlot } from './pool-return'
 import { evictSlot } from './pool-eviction'
+import { workIsElsewhere } from './pool-idle'
 
 /** Crash recovery (worktree-pool-service.ts): finishing or holding what a previous run left mid-step. */
 
@@ -122,9 +123,14 @@ export async function recoverPool(ctx: PoolContext, pool: PoolRuntime): Promise<
   for (const path of goneFromDisk) await forgetRegistration(ctx, pool, path)
 
   // Slot-named worktrees (`<project>-NN`, or `pool-NN` from before slots were
-  // named after their project) in our container with no record: the record was lost.
-  // A leased-looking one is adopted as leased (the next sweep decides), and
-  // anything else as held. None is ever reset on this evidence alone.
+  // named after their project) in our container with no record: the record was
+  // lost (a crash, or an older data folder set aside). A leased-looking one is
+  // adopted as leased (the next sweep decides). One nobody has locked, on a
+  // detached HEAD or on a branch whose work is on a remote or the default
+  // branch, is returned to the pool: the return holds it instead if anything
+  // in it is someone's work (`slotWork`), keeps a commit only its HEAD has on
+  // a branch, and leaves the reset to the next lease, which checks it all
+  // again. Anything else is held. None is ever reset on this evidence alone.
   const known = new Set(survivors.map((slot) => comparablePath(slot.path)))
   const released = new Set(record.releasedPaths.map(comparablePath))
   for (const [key, entry] of registered) {
@@ -140,10 +146,16 @@ export async function recoverPool(ctx: PoolContext, pool: PoolRuntime): Promise<
     // a worktree a chat of that profile is working in.
     if (entry.agentLock === 'other-profile') continue
     const leased = entry.branch !== null && entry.locked && !(entry.lockedReason ?? '').startsWith('held: ')
-    survivors.push({
+    // Locked only by the pool's own hold, or not at all: an agent's lock or a
+    // person's says someone took it to work in, whatever HEAD it is on.
+    const unclaimed = !entry.locked || (entry.lockedReason ?? '').startsWith('held: ')
+    const free =
+      unclaimed &&
+      (entry.branch === null || (entry.head !== null && (await workIsElsewhere(ctx, pool, entry.path, entry.head))))
+    const adopted: SlotRecord = {
       id: name,
       path: entry.path,
-      state: leased ? 'leased' : 'held',
+      state: leased ? 'leased' : free ? 'returning' : 'held',
       baseRef: null,
       baseSha: null,
       error: null,
@@ -158,15 +170,16 @@ export async function recoverPool(ctx: PoolContext, pool: PoolRuntime): Promise<
             claimed: false,
           }
         : null,
-      held: leased
-        ? null
-        : {
-            reason: 'recovery',
-            detail: 'found in the pool container without a record',
-            changedPaths: null,
-            branch: entry.branch,
-            since: ctx.now(),
-          },
+      held:
+        leased || free
+          ? null
+          : {
+              reason: 'recovery',
+              detail: 'found in the pool container without a record',
+              changedPaths: null,
+              branch: entry.branch,
+              since: ctx.now(),
+            },
       lastUsedAt: null,
       createdAt: ctx.now(),
       op: null,
@@ -175,8 +188,10 @@ export async function recoverPool(ctx: PoolContext, pool: PoolRuntime): Promise<
       size: null,
       kept: null,
       parked: null,
-    })
-    ctx.log(`${entry.path}: adopted into the pool (${leased ? 'leased' : 'held'})`)
+    }
+    survivors.push(adopted)
+    if (free) toReturn.push(adopted)
+    ctx.log(`${entry.path}: adopted into the pool (${leased ? 'leased' : free ? 'returning' : 'held'})`)
   }
   await ctx.withPool(pool, async () => {
     record.slots = survivors

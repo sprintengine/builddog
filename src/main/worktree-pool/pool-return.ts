@@ -187,8 +187,9 @@ async function returnHolding(
     // The MCP config every agent launch writes into its worktree is the
     // app's, not the agent's work, and is removed below; nothing else counts
     // as clean.
-    // So is build output left in a folder the default branch does not have
-    // (`slotWork`), which is removed below too.
+    // So are build output the default branch has no place for, and copies
+    // of files the default branch tracks (`slotWork`), which are removed
+    // below too.
     const work = await slotWork(ctx, pool, slot.path, status.status)
     const agentChanges = work.changes
     if (agentChanges > 0) {
@@ -237,7 +238,7 @@ async function returnHolding(
     if (cleared.length > 0) ctx.log(`${slot.path}: removed the last agent's ${cleared.join(', ')}`)
     const swept = await removeBuildLeftovers(slot.path, work.leftovers)
     if (swept.length > 0)
-      ctx.log(`${slot.path}: removed build output left outside the default branch: ${swept.join(', ')}`)
+      ctx.log(`${slot.path}: removed untracked files the default branch accounts for: ${swept.join(', ')}`)
     await ctx.git(pool.record.repoRoot, ['worktree', 'unlock', slot.path])
     await ctx.withPool(pool, async () => {
       slot.state = 'idle'

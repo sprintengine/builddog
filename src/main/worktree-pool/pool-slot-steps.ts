@@ -6,7 +6,7 @@ import { parseGitWorktreePorcelain, runGitWorktreeListPorcelain } from '../git-w
 import { withWorktreeRegistryLock } from '../worktree-registry-lock'
 import { RESERVED_PATHS_MAX, type ReservedPath, type SlotRecord } from './pool-store'
 import { type PoolContext, type PoolRuntime, messageOf } from './pool-context'
-import { buildLeftovers, isPerAgentFile, resolvePoolBaseRef, type SlotStatus } from './slot-git'
+import { buildLeftovers, copiesOfBase, isPerAgentFile, resolvePoolBaseRef, type SlotStatus } from './slot-git'
 
 /**
  * Steps on one slot that leasing, returning, evicting and recovery all take:
@@ -17,13 +17,16 @@ import { buildLeftovers, isPerAgentFile, resolvePoolBaseRef, type SlotStatus } f
 
 /**
  * The changes in a slot that are someone's work, by its status: every
- * tracked change, and every untracked file but two kinds the app or a build
- * leaves. The files each agent launch writes (`isPerAgentFile`) are the
- * app's; build output in a folder the default branch does not have
- * (`buildLeftovers`) is a build's, made again by running it. `leftovers` are
- * the second kind, which a clean return removes so the next lease does not
- * meet them. Every return, every give-back and every recheck of a held slot
- * counts the same way.
+ * tracked change, and every untracked file but three kinds the app, a build
+ * or the default branch accounts for. The files each agent launch writes
+ * (`isPerAgentFile`) are the app's; build output the default branch has no
+ * place for (`buildLeftovers`: in a folder it lacks, or where its own ignore
+ * rules ignore it) is a build's, made again by running it; and a file the
+ * default branch tracks with the same content (`copiesOfBase`) is written
+ * back exactly as it is by the reset to it. `leftovers` are the last two
+ * kinds, which a clean return removes so the next lease does not meet them.
+ * Every return, every give-back and every recheck of a held slot counts the
+ * same way.
  */
 export async function slotWork(
   ctx: PoolContext,
@@ -35,7 +38,14 @@ export async function slotWork(
   const rest = status.untrackedPaths.filter((path) => !isPerAgentFile(path))
   const base =
     rest.length > 0 ? ((await resolvePoolBaseRef(ctx.git, pool.record.repoRoot)) ?? pool.record.defaultRef) : null
-  const leftovers = await buildLeftovers(ctx.git, slotPath, rest, base)
+  const built = await buildLeftovers(ctx.git, slotPath, rest, base)
+  const copies = await copiesOfBase(
+    ctx.git,
+    slotPath,
+    rest.filter((path) => !built.includes(path)),
+    base,
+  )
+  const leftovers = [...built, ...copies]
   return { changes: status.changedPaths - own.length - leftovers.length, leftovers }
 }
 

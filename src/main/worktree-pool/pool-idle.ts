@@ -148,8 +148,13 @@ function span(ms: number): string {
  * (merging it in would change nothing); or patch by patch, for commits
  * cherry-picked or rebased onto it whose lines it has edited again since.
  */
-async function workIsElsewhere(ctx: PoolContext, pool: PoolRuntime, slot: SlotRecord, oid: string): Promise<boolean> {
-  const remote = await ctx.git(slot.path, [
+export async function workIsElsewhere(
+  ctx: PoolContext,
+  pool: PoolRuntime,
+  slotPath: string,
+  oid: string,
+): Promise<boolean> {
+  const remote = await ctx.git(slotPath, [
     'for-each-ref',
     '--count=1',
     '--format=%(refname)',
@@ -159,10 +164,10 @@ async function workIsElsewhere(ctx: PoolContext, pool: PoolRuntime, slot: SlotRe
   if (remote.ok && remote.stdout.trim()) return true
   const base = (await resolvePoolBaseRef(ctx.git, pool.record.repoRoot)) ?? pool.record.defaultRef
   if (!base) return false
-  const ancestor = await ctx.git(slot.path, ['merge-base', '--is-ancestor', oid, base])
+  const ancestor = await ctx.git(slotPath, ['merge-base', '--is-ancestor', oid, base])
   if (ancestor.ok) return true
-  if (await changesAlreadyIn(slot.path, base, oid, ctx.git)) return true
-  return patchesAlreadyIn(ctx.git, slot.path, base, oid)
+  if (await changesAlreadyIn(slotPath, base, oid, ctx.git)) return true
+  return patchesAlreadyIn(ctx.git, slotPath, base, oid)
 }
 
 /**
@@ -258,7 +263,7 @@ export async function judgeIdle(
     return no(`it is on a detached HEAD, not ${lease.branch}`)
   }
   const oid = status.status.oid
-  if (!oid || !(await workIsElsewhere(ctx, pool, slot, oid))) return no('it has commits not pushed')
+  if (!oid || !(await workIsElsewhere(ctx, pool, slot.path, oid))) return no('it has commits not pushed')
   const hidden = await hiddenEditPaths(slot.path, ctx.git)
   if (!hidden.ok) return no(hidden.message)
   if (hidden.paths.length > 0) return no(`edits hidden from git status: ${hidden.paths.slice(0, 3).join(', ')}`)

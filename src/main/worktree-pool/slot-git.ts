@@ -1,5 +1,6 @@
-import { lstat, readFile, rm, stat, writeFile } from 'fs/promises'
-import { join } from 'path'
+import { lstat, mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'fs/promises'
+import { tmpdir } from 'os'
+import { dirname, join, resolve } from 'path'
 import type { GitCommandResult } from '../git'
 import { runGitCommand, type GitRunOptions } from '../git-run'
 import { branchNamespaceParents, isReservedFirstComponent, remoteShadowedBy } from '../../shared/worktree-branch'
@@ -545,17 +546,24 @@ export function isBuildOutputPath(path: string): boolean {
 
 /**
  * The untracked paths of a slot that are left over from a build, not work:
- * build output by name ({@link isBuildOutputPath}), in a folder the default
- * branch (`base`) does not have at all. The case it is for: an agent built a
- * package that lives only on another branch, and switched back, leaving the
- * package's folder behind with nothing in it but its `dist`, its
- * `node_modules` and a packed `.tgz`. Git tracks none of it on the default
- * branch, so each lease of the slot met it as an uncommitted change and held
- * the slot for a person, for good.
+ * build output by name ({@link isBuildOutputPath}) that the default branch
+ * (`base`) has no place for, in either of two ways.
+ *
+ * - In a folder the base does not have at all. An agent built a package that
+ *   lives only on another branch, and switched back, leaving the package's
+ *   folder behind with nothing in it but its `dist`, its `node_modules` and a
+ *   packed `.tgz`.
+ * - At a path the base's own ignore rules ignore ({@link ignoredOnBase}). The
+ *   slot sits at an older commit, from before the base added the package and
+ *   the `.gitignore` that ignores its build (`test-fixtures/*.tgz`): the tree
+ *   it has now does not ignore that output, and the base does.
+ *
+ * Git tracks none of it on the default branch, so each lease of the slot met
+ * it as an uncommitted change and held the slot for a person, for good.
  *
  * Anything else untracked is a real change: a file outside a build folder, or
- * build output in a folder the default branch has (where a `dist/` that is
- * not ignored may be committed on purpose). Unreadable, nothing is a leftover.
+ * build output the base neither lacks a folder for nor ignores (where a
+ * `dist/` may be committed on purpose). Unreadable, nothing is a leftover.
  */
 export async function buildLeftovers(
   run: SlotGitRunner,
@@ -572,22 +580,133 @@ export async function buildLeftovers(
   if (!resolved.ok || !resolved.stdout.trim()) return []
   const known = new Map<string, boolean>()
   const leftovers: string[] = []
+  const inFoldersOnBase: string[] = []
   for (const path of candidates) {
     const folder = path.includes('/') ? path.slice(0, path.lastIndexOf('/')) : ''
     // The repository's root is on every branch.
-    if (!folder) continue
-    let onBase = known.get(folder)
+    let onBase = folder ? known.get(folder) : true
     if (onBase === undefined) {
       // Anything the base has at that path (a folder, or a file of the name) is not a folder it lacks.
       onBase = (await run(slotPath, ['cat-file', '-e', `${base}:${folder}`])).ok
       known.set(folder, onBase)
     }
-    if (!onBase) leftovers.push(path)
+    if (onBase) inFoldersOnBase.push(path)
+    else leftovers.push(path)
   }
-  return leftovers
+  const ignored = await ignoredOnBase(run, slotPath, inFoldersOnBase, base)
+  return [...leftovers, ...inFoldersOnBase.filter((path) => ignored.has(path))]
 }
 
-/** Remove the build leftovers a clean return found ({@link buildLeftovers}): files only, each inside the slot. */
+/**
+ * Which of `paths` (files, relative to the slot) the default branch's ignore
+ * rules ignore, whatever the slot has checked out. Its `.gitignore` files
+ * along each path are read from `base` and put, alone, in a scratch
+ * repository, which `check-ignore` is asked; the repository's own
+ * `info/exclude` goes with them, and the person's global excludes apply as
+ * they do everywhere. Nothing is checked out or built. Unreadable, none is.
+ */
+export async function ignoredOnBase(
+  run: SlotGitRunner,
+  slotPath: string,
+  paths: readonly string[],
+  base: string,
+): Promise<Set<string>> {
+  const ignored = new Set<string>()
+  if (paths.length === 0) return ignored
+  const rules = new Set<string>()
+  for (const path of paths) {
+    const parts = path.split('/')
+    for (let depth = 0; depth < parts.length; depth += 1) {
+      rules.add([...parts.slice(0, depth), '.gitignore'].join('/'))
+    }
+  }
+  const records: string[] = []
+  const wanted = [...rules]
+  for (let start = 0; start < wanted.length; start += 200) {
+    const chunk = wanted.slice(start, start + 200).map((path) => `:(literal)${path}`)
+    const listed = await run(slotPath, ['ls-tree', '-z', '--full-tree', base, '--', ...chunk])
+    if (!listed.ok) return ignored
+    records.push(...listed.stdout.split('\0'))
+  }
+  const scratch = await mkdtemp(join(tmpdir(), 'pool-ignore-'))
+  try {
+    if (!(await run(scratch, ['init', '--quiet'])).ok) return ignored
+    for (const record of records) {
+      // `<mode> blob <oid>\t<path>`
+      const match = /^\d+ blob ([0-9a-f]+)\t(.+)$/su.exec(record)
+      if (!match) continue
+      const blob = await run(slotPath, ['cat-file', 'blob', match[1]!])
+      if (!blob.ok) return ignored
+      const target = join(scratch, ...match[2]!.split('/'))
+      await mkdir(dirname(target), { recursive: true })
+      await writeFile(target, blob.stdout)
+    }
+    const common = await run(slotPath, ['rev-parse', '--git-common-dir'])
+    const exclude =
+      common.ok && common.stdout.trim() ? resolve(slotPath, common.stdout.trim(), 'info', 'exclude') : null
+    const own = exclude ? await readFile(exclude, 'utf8').catch(() => '') : ''
+    if (own) await writeFile(join(scratch, '.git', 'info', 'exclude'), own)
+    // Exit 1 is "none ignored"; anything worse leaves the set empty too.
+    const checked = await run(scratch, ['check-ignore', '--no-index', '-z', '--stdin'], {
+      stdin: paths.map((path) => `${path}\0`).join(''),
+    })
+    if (checked.ok) for (const path of checked.stdout.split('\0')) if (path) ignored.add(path)
+    return ignored
+  } finally {
+    await rm(scratch, { recursive: true, force: true })
+  }
+}
+
+/**
+ * The untracked files of a slot the default branch (`base`) tracks at the
+ * same path with the same content: the reset to it writes each of them back
+ * exactly as it is, so nothing in them exists only here. The slot sits at a
+ * commit from before the base added them. Unreadable, none is.
+ */
+export async function copiesOfBase(
+  run: SlotGitRunner,
+  slotPath: string,
+  untrackedPaths: readonly string[],
+  base: string | null,
+): Promise<string[]> {
+  if (!base || untrackedPaths.length === 0) return []
+  const copies: string[] = []
+  for (let start = 0; start < untrackedPaths.length; start += 200) {
+    const chunk = untrackedPaths.slice(start, start + 200)
+    const listed = await run(slotPath, [
+      'ls-tree',
+      '-z',
+      '--full-tree',
+      base,
+      '--',
+      ...chunk.map((path) => `:(literal)${path}`),
+    ])
+    if (!listed.ok) return []
+    const onBase = new Map<string, string>()
+    for (const record of listed.stdout.split('\0')) {
+      // Regular files only: a link's blob is its target's name, not what hashing the path reads.
+      const match = /^100(?:644|755) blob ([0-9a-f]+)\t(.+)$/su.exec(record)
+      if (match) onBase.set(match[2]!, match[1]!)
+    }
+    const files: string[] = []
+    for (const path of chunk) {
+      if (!onBase.has(path)) continue
+      const info = await lstat(join(slotPath, ...path.split('/'))).catch(() => null)
+      if (info?.isFile()) files.push(path)
+    }
+    if (files.length === 0) continue
+    const hashed = await run(slotPath, ['hash-object', '--', ...files])
+    if (!hashed.ok) return []
+    const oids = hashed.stdout.split(/\r?\n/u).filter(Boolean)
+    if (oids.length !== files.length) return []
+    files.forEach((path, index) => {
+      if (oids[index] === onBase.get(path)) copies.push(path)
+    })
+  }
+  return copies
+}
+
+/** Remove the leftovers a clean return found (`slotWork`): files only, each inside the slot. */
 export async function removeBuildLeftovers(slotPath: string, paths: readonly string[]): Promise<string[]> {
   const removed: string[] = []
   for (const relative of paths) {

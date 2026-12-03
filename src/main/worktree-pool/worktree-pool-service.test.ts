@@ -3008,6 +3008,94 @@ test('untracked files that are not build output, or build output where the defau
   assert.equal(await exists(join(tracked.path, 'packages', 'app', 'app-1.0.0.tgz')), true)
 })
 
+/** Forget every pool record of the case's repository, as setting an older data folder aside does. */
+async function losePoolRecords(): Promise<void> {
+  await testDatabaseAt(userData).run('DELETE FROM pool_records WHERE pool_id = ?', [
+    poolIdFor(join(repo, '.git'), 'local'),
+  ])
+}
+
+/** Wait until no slot is still being returned in the background (recovery's returns). */
+async function untilReturned(harness: Harness): Promise<void> {
+  for (let tries = 0; tries < 200; tries += 1) {
+    if (!(await snapshot(harness)).slots.some((slot) => slot.state === 'returning')) return
+    await new Promise((resolveDelay) => setTimeout(resolveDelay, 20))
+  }
+  assert.fail('a return started by recovery never finished')
+}
+
+test('a slot found without a record, holding only files the default branch accounts for, comes back to the pool', async () => {
+  const harness = makeService()
+  const old = await lease(harness, 'old')
+  await returnAll(harness)
+  // Since the slot was left, the default branch gained a package: its source,
+  // and a `.gitignore` of its own that ignores the archive its tests pack.
+  await pushToOrigin('packages/sdk/.gitignore', 'test-fixtures/*.tgz\n')
+  await pushToOrigin('packages/sdk/test-fixtures/README.md', 'fixtures\n')
+  await pushToOrigin('packages/sdk/index.ts', 'export {}\n')
+  await git(repo, 'fetch', '-q', 'origin')
+  // The slot, still at the older commit, holds the archive (which its own tree
+  // does not ignore) and a copy of the package's source as the branch has it.
+  const sdk = join(old.path, 'packages', 'sdk')
+  await mkdir(join(sdk, 'test-fixtures'), { recursive: true })
+  await writeFile(join(sdk, 'test-fixtures', 'sdk-1.0.0.tgz'), 'archive\n')
+  await writeFile(join(sdk, 'index.ts'), 'export {}\n')
+  await git(repo, 'worktree', 'lock', '--reason', 'held: dirty', old.path)
+  await harness.service.shutdown()
+  await losePoolRecords()
+
+  const restarted = makeService()
+  // The first lease recovers the pool; the slot found without a record is
+  // returned in the background, so this lease makes a slot of its own.
+  const first = await lease(restarted, 'first')
+  assert.notEqual(first.path, old.path)
+  await untilReturned(restarted)
+  const slot = await slotAt(restarted, basename(old.path))
+  assert.equal(slot.state, 'idle', slot.held?.detail ?? slot.held?.reason ?? '')
+  assert.equal(await lockReason(old.path), null, 'unlocked')
+  assert.equal(await exists(join(sdk, 'test-fixtures', 'sdk-1.0.0.tgz')), false, 'the archive is removed')
+
+  const next = await lease(restarted, 'next')
+  assert.equal(next.path, old.path, 'leased again, not held for a person')
+  assert.equal(await readFile(join(next.path, 'packages', 'sdk', 'index.ts'), 'utf8'), 'export {}\n')
+  assert.equal(await git(next.path, 'status', '--porcelain'), '')
+})
+
+test('a slot found without a record that holds anything the default branch does not account for stays held, untouched', async () => {
+  const harness = makeService()
+  const edited = await lease(harness, 'edited')
+  const notIgnored = await lease(harness, 'not-ignored')
+  const unpushed = await lease(harness, 'unpushed')
+  await returnAll(harness)
+  // The default branch gains a package the slots, at the older commit, lack.
+  await pushToOrigin('packages/sdk/index.ts', 'export {}\n')
+  await git(repo, 'fetch', '-q', 'origin')
+  // A file the default branch tracks, with other content: work.
+  await mkdir(join(edited.path, 'packages', 'sdk'), { recursive: true })
+  await writeFile(join(edited.path, 'packages', 'sdk', 'index.ts'), 'export const mine = 1\n')
+  // An archive where the default branch has the folder and does not ignore it: work.
+  await mkdir(join(notIgnored.path, 'packages', 'sdk'), { recursive: true })
+  await writeFile(join(notIgnored.path, 'packages', 'sdk', 'sdk-1.0.0.tgz'), 'archive\n')
+  // A branch with a commit no remote has.
+  await git(unpushed.path, 'switch', '-q', '-c', 'local-only')
+  await writeFile(join(unpushed.path, 'local.txt'), 'local\n')
+  await git(unpushed.path, 'add', 'local.txt')
+  await git(unpushed.path, 'commit', '-q', '-m', 'local')
+  await harness.service.shutdown()
+  await losePoolRecords()
+
+  const restarted = makeService()
+  await lease(restarted, 'first')
+  await untilReturned(restarted)
+  for (const leased of [edited, notIgnored, unpushed]) {
+    const slot = await slotAt(restarted, basename(leased.path))
+    assert.equal(slot.state, 'held', basename(leased.path))
+  }
+  assert.equal(await readFile(join(edited.path, 'packages', 'sdk', 'index.ts'), 'utf8'), 'export const mine = 1\n')
+  assert.equal(await exists(join(notIgnored.path, 'packages', 'sdk', 'sdk-1.0.0.tgz')), true)
+  assert.equal(await git(unpushed.path, 'branch', '--show-current'), 'local-only')
+})
+
 test('a clean slot on a detached HEAD whose agent’s chat is gone is taken back when a lease finds the pool full', async () => {
   const harness = makeService({ chats: [] })
   await harness.service.updateSettings({ maxSlots: 2 })
