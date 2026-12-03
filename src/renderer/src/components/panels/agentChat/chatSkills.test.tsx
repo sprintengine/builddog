@@ -69,6 +69,21 @@ test('the card lists the CLI’s skills, labelled where the app installed them, 
   ])
 })
 
+test('a plugin skill the app knows by its bare name is listed once, as the CLI lists it', () => {
+  const entries = chatSkillEntries(
+    [{ name: 'github:file-pr', source: 'skill' }],
+    [
+      inventorySkill({ id: 'file-pr', name: 'file-pr', source: 'plugin', sourceId: 'github:acme/plugins' }),
+      inventorySkill({ id: 'run', name: 'run', source: 'custom' }),
+    ],
+  )
+  expect(entries.map((entry) => entry.name)).toEqual(['github:file-pr', 'run'])
+})
+
+test('dotted folders a CLI lists beside its skills are left out', () => {
+  expect(chatSkillEntries([{ name: '.system', source: 'skill' }], []).map((entry) => entry.name)).toEqual([])
+})
+
 test('a skill’s source is named off the skill alone', () => {
   expect(skillSourceName({ source: 'plugin', sourceId: STUDIO_SKILL_SOURCE_ID })).toBe('BuildDog')
   expect(skillSourceName({ source: 'plugin', sourceRepo: 'acme/skills' })).toBe('acme/skills')

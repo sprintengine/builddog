@@ -23,6 +23,11 @@ test("a draft that opens with quoted passages keeps them first, and the skill fo
   assert.ok(next.endsWith("why does it run twice? the run skill "), next);
 });
 
+test("a draft that already opens with a skill keeps it first, and the next follows as words", () => {
+  assert.equal(skillIntoDraft("/run fix it", { name: "dataviz" }), "/run fix it the dataviz skill ");
+  assert.equal(skillIntoDraft("$deploy now", { name: "run" }), "$deploy now the run skill ");
+});
+
 test("the pill counts the skills only once the sheet has read them", () => {
   assert.equal(skillsPillCount({ state: "idle" }), null);
   assert.equal(skillsPillCount({ state: "loading" }), null);

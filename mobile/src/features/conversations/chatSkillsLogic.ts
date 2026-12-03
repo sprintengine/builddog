@@ -9,12 +9,15 @@ import { splitQuoteDraft } from "./quoteLogic";
  * The draft with a picked skill in it, as the desktop's card puts one in. The
  * phone's box does not say where its caret is, so a skill goes at the start of
  * the message as `/name `, where the CLI runs it with what was typed after it.
- * A draft that opens with quoted passages keeps them first: the skill then
- * goes in after them as words the agent follows.
+ * A draft that opens with quoted passages, or with a skill already, keeps
+ * them first: the skill then goes in at the end as words the agent follows.
  */
 export function skillIntoDraft(text: string, skill: ChatSkillInsert): string {
   const quoted = splitQuoteDraft(text).quotes.length > 0;
-  return insertChatSkill(text, quoted ? text.length : 0, skill).draft;
+  // A message that already opens with a skill keeps it there: the CLI runs
+  // only the first, so another one goes after it as words.
+  const opensWithSkill = /^\s*[/$]\S/u.test(text);
+  return insertChatSkill(text, quoted || opensWithSkill ? text.length : 0, skill).draft;
 }
 
 /** What the Skills sheet shows while it reads, once it has, or when it could not. */

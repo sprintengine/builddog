@@ -62,8 +62,7 @@ export function ChatSkillsSheet({
       <SearchField value={query} onChangeText={setQuery} placeholder={words.search(skills.length)} />
       {card.recent.length > 0 ? (
         <View style={styles.section}>
-          <Text style={styles.heading}>{words.recent}</Text>
-          <View style={styles.chips}>
+          <View style={styles.chips} accessibilityLabel={words.recent}>
             {card.recent.map((skill) => (
               <Pressable
                 key={skill.name}

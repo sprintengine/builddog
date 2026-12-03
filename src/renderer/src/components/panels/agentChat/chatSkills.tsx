@@ -19,6 +19,7 @@ import React, { useEffect, useId, useMemo, useRef, useState, useSyncExternalStor
 
 import {
   chatSkillOffered,
+  chatSkillPlugin,
   chatSkillShortName,
   chatSkillsCard,
   readChatSkillUses,
@@ -104,9 +105,21 @@ export function chatSkillEntries(
       ...(from ? { from } : {}),
     })
   }
+  // The bare names of what plugins bring (`plugin:name` as `name`), for a
+  // skill the app's records name without its plugin.
+  const pluginShort = new Set(
+    commands
+      .filter((command) => command.source === 'skill' && chatSkillPlugin(command.name))
+      .map((command) => chatSkillShortName(command.name).toLowerCase()),
+  )
   for (const skill of installed) {
     if (!chatSkillOffered(skill.name)) continue
     if (listed.has(skill.id.toLowerCase()) || listed.has(skill.name.toLowerCase())) continue
+    if (
+      skill.source === 'plugin' &&
+      (pluginShort.has(skill.id.toLowerCase()) || pluginShort.has(skill.name.toLowerCase()))
+    )
+      continue
     listed.add(skill.id.toLowerCase())
     listed.add(skill.name.toLowerCase())
     const from = skillSourceName(skill)
@@ -317,8 +330,7 @@ export function ChatSkillsCard({
       >
         <div ref={listRef} className="flex flex-col" data-chat-skills-card="">
           {card.recent.length > 0 ? (
-            <section aria-label={words.recent} className="pb-1">
-              <div className="px-2 pb-1 pt-1.5 text-micro text-[color:var(--text-subtle)]">{words.recent}</div>
+            <section aria-label={words.recent} className="pb-1 pt-1.5">
               <div className="flex flex-wrap gap-1.5 px-2">
                 {card.recent.map((skill) => (
                   <Tooltip key={skill.key} content={skill.description ?? skill.name}>

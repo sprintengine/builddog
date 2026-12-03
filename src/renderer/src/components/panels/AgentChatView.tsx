@@ -4778,13 +4778,23 @@ function ConversationChatBodyAt({
     null,
     skillsCardOpen && skillsOffered,
   )
+  // While the CLI's list is still on its way, the app's own skills wait too:
+  // one the CLI is about to list would otherwise be attached rather than typed.
+  const commandsPending = commandMenuAvailable && conversationCommands.loading
   const chatSkills = useMemo(
     () =>
       chatSkillEntries(
         conversationCommands.commands,
-        supportsSkills ? (pairedSkills ? pairedSkillInventory.skills : skillInventory.skills) : [],
+        supportsSkills && !commandsPending ? (pairedSkills ? pairedSkillInventory.skills : skillInventory.skills) : [],
       ),
-    [conversationCommands.commands, supportsSkills, pairedSkills, pairedSkillInventory.skills, skillInventory.skills],
+    [
+      conversationCommands.commands,
+      supportsSkills,
+      commandsPending,
+      pairedSkills,
+      pairedSkillInventory.skills,
+      skillInventory.skills,
+    ],
   )
   // Unknown until the CLI has answered for the chat's folder: a chat on a
   // paired machine asks only once the card opens, since asking may start the

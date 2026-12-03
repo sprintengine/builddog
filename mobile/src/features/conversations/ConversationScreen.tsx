@@ -1238,7 +1238,13 @@ export function ConversationScreen({
       );
     });
   };
-  const skillsPill = canOperate && chat.api ? { count: skillsPillCount(skillsRead), onOpen: openSkills } : null;
+  // Behind the desktop's command list (`conversation.listCommands`), as the
+  // desktop's pill is; gone once a read says the chat has none, as there.
+  const skillsCount = skillsPillCount(skillsRead);
+  const skillsPill =
+    canOperate && chat.api && chat.offers.commandList && (skillsCount === null || skillsCount > 0 || skillsOpen)
+      ? { count: skillsCount, onOpen: openSkills }
+      : null;
   const servers = serverWords(activeThread.localServers ?? listedThread.localServers);
   // A reset later today reads as its time; one further off names its day too.
   const clock = (at: number) =>

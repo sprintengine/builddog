@@ -1162,6 +1162,7 @@ function fakeListed(): ConversationThread[] {
     verifyFilesConversation,
   ];
 }
+
 // The skills a fixture chat's CLI lists: the person's own, and a plugin's.
 const FAKE_SKILLS = [
   { name: "run", description: "Launch the app and see the change working" },
@@ -1390,7 +1391,6 @@ export const fakeConversationsApi: ConversationApi = {
     return { ok: true, skills: FAKE_SKILLS };
   },
 };
-
 
 const ESC = "\u001b";
 // What the settled turn's failing test run printed, colours and all: long
