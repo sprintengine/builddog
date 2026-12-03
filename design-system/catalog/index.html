@@ -16426,6 +16426,7 @@ button.ds-inbox-row:not(.ds-inbox-row--selected):hover {
 </div>
 </div>
 <div class="catalog-doc">
+<p><strong>Retired (owner ruling 2026-12-03).</strong> No notice strip runs across the workspace or a panel any more, and the product has no <code>Banner</code> primitive: a condition a person must not miss is a toast, one scoped to a section is an <code>inline-notice</code> where it applies, and the rest goes to the diagnostics log (<code>foundations/principles.md</code>, &quot;Warnings have three places&quot;). What follows is kept for the record.</p>
 <p>The panel-spanning notice: one line at the top of a panel's content region saying that the panel's own data is failing or degraded, with the recovery beside it. Extracted from the source product's <code>Banner</code> (<code>src/renderer/src/components/ui/Banner.tsx</code>).</p>
 <p>A banner is about <strong>this panel's content</strong> — the feed did not load, posting is paused, the connection dropped. A problem scoped to one section, row, or operation belongs to an <code>inline-notice</code> inside that scope; a transient confirmation belongs to a toast. And a banner is not chrome: it is a notice *about* the content, so it keeps its own band below the panel's chrome row without violating the one-chrome-band rule.</p>
 <p>Tone vocabulary — the same two tones as <code>inline-notice</code>, and the same meanings:</p>

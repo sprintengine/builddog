@@ -3,7 +3,7 @@ import React from 'react'
 import { AttachmentChip } from '../../../ui/AttachmentChip'
 import { ChipButton, GhostButton, Input, LinkButton, PauseGlyph, Popover, SegmentedControl } from '../../../ui'
 import { ScheduleGlyph } from '../../../AppIcons'
-import { ComposerTray, ComposerTrayRow } from '../../../panels/agentChat/composerTray'
+import { ComposerTrayRow } from '../../../panels/agentChat/composerTray'
 import { CRON_FIELD_NAMES, describeCronSchedule, parseCronSchedule } from '../../../../../../shared/cron'
 import { nextScheduledAgentRuns, type ScheduledAgentsPause } from '../../../../../../shared/scheduled-agents'
 import { pausedSinceWords, scheduledAgentsPauseWords } from '../../../../utils/scheduledAgentsPause'
@@ -159,15 +159,16 @@ export function ScheduleTag({
   )
 }
 
-/** Why the last run of a scheduled agent did not start, said until the person has seen it. */
-export function ScheduleFailureTray({ failure, onDismiss }: { failure: string; onDismiss: () => void }) {
+/**
+ * Why the last run of a scheduled agent did not start, said until the person
+ * has seen it. A row of New chat's one tray, so it shares the warning area.
+ */
+export function ScheduleFailureRow({ failure, onDismiss }: { failure: string; onDismiss: () => void }) {
   return (
-    <ComposerTray>
-      <ComposerTrayRow tone="error" onDismiss={onDismiss}>
-        {copy.workspace.agentComposer.schedule.schedulePicker.theLastRunDidNot}
-        {failure}
-      </ComposerTrayRow>
-    </ComposerTray>
+    <ComposerTrayRow tone="error" onDismiss={onDismiss}>
+      {copy.workspace.agentComposer.schedule.schedulePicker.theLastRunDidNot}
+      {failure}
+    </ComposerTrayRow>
   )
 }
 
@@ -177,7 +178,7 @@ export function ScheduleFailureTray({ failure, onDismiss }: { failure: string; o
  * the one this editor's Resume ends; a pause of them all is ended from the
  * Scheduled section, so here it is only said.
  */
-export function SchedulePausedTray({
+export function SchedulePausedRow({
   pausedAt,
   pausedAll,
   now,
@@ -196,21 +197,20 @@ export function SchedulePausedTray({
         : null
   if (!sentence) return null
   return (
-    <ComposerTray>
-      <ComposerTrayRow
-        tone="warn"
-        glyph={<PauseGlyph className="icon-sm text-[color:var(--tone-warn)]" />}
-        actions={
-          pausedAt !== undefined ? (
-            <GhostButton size="xs" onClick={onResume}>
-              {copy.workspace.agentComposer.schedule.schedulePicker.resume}
-            </GhostButton>
-          ) : undefined
-        }
-      >
-        <span data-schedule-paused-tray="">{sentence}</span>
-      </ComposerTrayRow>
-    </ComposerTray>
+    <ComposerTrayRow
+      tone="warn"
+      glyph={<PauseGlyph className="icon-sm text-[color:var(--tone-warn)]" />}
+      summary={sentence}
+      actions={
+        pausedAt !== undefined ? (
+          <GhostButton size="xs" onClick={onResume}>
+            {copy.workspace.agentComposer.schedule.schedulePicker.resume}
+          </GhostButton>
+        ) : undefined
+      }
+    >
+      <span data-schedule-paused-tray="">{sentence}</span>
+    </ComposerTrayRow>
   )
 }
 

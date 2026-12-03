@@ -1067,6 +1067,34 @@ test('an agent in a chat over there opens in the chat’s place, and its box goe
   }
 })
 
+test('a message an agent over there did not take is said in the warning area above its box, not as a card of its own', async () => {
+  const { resetSubagentViews } = await import('./subagentViewStack')
+  const chat = await openFinishedAgent({
+    access: 'operate',
+    messageSubagents: true,
+    capabilities: { ...thread.capabilities!, messageSubagent: true },
+  })
+  try {
+    chat.far['conversation.messageSubagent'].mockImplementationOnce(() => {
+      throw new StudioError('unavailable', 'mac-mini is offline.')
+    })
+    await chat.sendInTopBox('Use the shorter name')
+    await until(chat, () => chat.host.querySelector('[data-tray-warning-area]') !== null)
+    const area = chat.host.querySelector('[data-tray-warning-area]')!
+    expect(area.closest('[data-composer-tray]')).not.toBeNull()
+    expect(area.textContent).toContain('Could not send your message. Try again.')
+    expect(area.textContent).toContain('mac-mini is offline.')
+    // One warning area, and no notice card of its own beside the box.
+    expect(chat.host.querySelectorAll('[data-tray-warning-area]')).toHaveLength(1)
+    expect(chat.host.querySelector('[data-lane-composer]')?.previousElementSibling?.matches('[role="alert"]')).not.toBe(
+      true,
+    )
+  } finally {
+    await chat.act(async () => resetSubagentViews())
+    await chat.unmount()
+  }
+})
+
 test.each([
   ['a machine without the capability', { messageSubagents: false }, 'needs updating'],
   ['a chat whose provider cannot', { messageSubagents: true, messageSubagent: false }, 'no way to pass a message'],

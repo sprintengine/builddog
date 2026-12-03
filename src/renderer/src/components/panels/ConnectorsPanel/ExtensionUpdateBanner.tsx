@@ -49,7 +49,7 @@ export function ModuleUpdateBanner({
     line = <div className="text-meta leading-4 text-[color:var(--text-muted)]">{COULDNT_CHECK_COPY}</div>
   } else if (banner.kind === 'updates') {
     // Ruling: this row stays its own accent-soft line rather than
-    // becoming `ui/Banner`. The kit's banner is the two-tone notice — a failure
+    // becoming a notice. The kit's notice is two-tone — a failure
     // or a degraded state, dot-led, with a recovery. "There is a newer version"
     // is neither: it is an offer, and painting it error or warn would say the
     // module is broken. What DID belong to the kit was its control, below.

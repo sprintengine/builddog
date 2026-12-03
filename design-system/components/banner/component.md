@@ -1,5 +1,12 @@
 # Banner
 
+**Retired (owner ruling 2026-12-03).** No notice strip runs across the
+workspace or a panel any more, and the product has no `Banner` primitive: a
+condition a person must not miss is a toast, one scoped to a section is an
+`inline-notice` where it applies, and the rest goes to the diagnostics log
+(`foundations/principles.md`, "Warnings have three places"). What follows is
+kept for the record.
+
 The panel-spanning notice: one line at the top of a panel's content region
 saying that the panel's own data is failing or degraded, with the recovery
 beside it. Extracted from the source product's `Banner`

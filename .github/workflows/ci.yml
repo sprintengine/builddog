@@ -129,6 +129,13 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      # The copy gate (`report-copy --check`, in lint) compares its baseline
+      # with the pull request's base branch, which a shallow checkout does not
+      # have. With the base named and missing, the gate fails rather than skip.
+      - name: Fetch the base branch for the copy gate
+        if: ${{ github.base_ref != '' }}
+        run: git fetch --no-tags --depth=1 origin "+refs/heads/${GITHUB_BASE_REF}:refs/remotes/origin/${GITHUB_BASE_REF}"
+
       - name: Verify app (lint + JS test suite)
         run: npm run verify:app
 

@@ -2,7 +2,6 @@ import { useEffect, useState, useSyncExternalStore, type ReactElement } from 're
 
 import { copy } from '../../../../../shared/copy'
 import { Badge } from '../../ui/Badge'
-import { Banner } from '../../ui/Banner'
 import { EmptyState } from '../../ui/EmptyState'
 import { GhostButton } from '../../ui/Buttons'
 import { InlineNotice } from '../../ui/InlineNotice'
@@ -67,14 +66,18 @@ export function ComponentsPanelHost({
   return (
     <div className="relative flex h-full min-h-0 flex-col" data-components-panel="">
       {state.errors.length > 0 ? (
-        <Banner
+        // A card where the panel failed, like the load error below it: never a
+        // strip across the panel (AGENTS.md, "Warnings").
+        <InlineNotice
           tone="error"
-          message={`${extensionName}: ${state.errors[state.errors.length - 1]}`}
+          title={copy.extensions.components.componentsPanelHost.hitAnError(extensionName)}
+          detail={state.errors[state.errors.length - 1]}
           action={
             <GhostButton size="sm" onClick={() => session.dismissError()}>
               {copy.extensions.components.componentsPanelHost.dismiss}
             </GhostButton>
           }
+          className="m-[var(--sem-space-sm)]"
         />
       ) : null}
       {loadErrorLines ? (

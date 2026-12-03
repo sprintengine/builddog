@@ -114,6 +114,27 @@ workspace card (owner ruling 2026-12-03).
   (`utils/diagnostics.ts` in the renderer, the main process's diagnostics log).
   A normal state, or a thing nobody can act on, is not a warning.
 
+## Words live in one file
+
+Every word a person reads goes in `src/shared/copy/en.ts`: labels, tooltips,
+notices, toasts, errors a window or the phone shows, and refusals the server
+sends to a window. Code reads them from `copy`; it does not write them inline.
+`npm run lint` runs `scripts/report-copy.mjs --check`, which holds each file to
+its count in `scripts/report-copy-baseline.json`, exactly:
+- more inline words than the count fails, and so does a new file with any;
+- fewer fails too, until you run `npm run report:copy -- --write-baseline`, so
+  every move shows in review;
+- the baseline never rises against the base branch's (the PR's base, else
+  `origin/main`). A renamed file carries its
+  count: rename it, run `--write-baseline`, and the old key's count moves to
+  the new one, as long as the total does not rise.
+
+Agent tool definitions (a tool's `description` in a `*-tools.ts` or
+`mcp-dispatch` file, and any `inputSchema`) are exempt: an agent reads them,
+not a person. So are log lines, tests and the published packages. The gate
+catches the usual shapes; a sentence kept in a local variable before it is
+shown slips past it, and review catches that.
+
 ## No status dots
 
 The app draws no status dots (owner ruling 2026-09-28). A small disc has no

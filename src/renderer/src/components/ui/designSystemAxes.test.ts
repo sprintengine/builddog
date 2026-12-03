@@ -740,8 +740,8 @@ test('designSystemAxes', async () => {
     assert.deepEqual(
       offenders,
       [],
-      'a tone-coloured left bar is the rejected-on-sight notice. Use `ui/InlineNotice` (scoped) or ' +
-        '`ui/Banner` (panel-spanning); if the bar is genuinely not a notice, rule on it in LEFT_BAR_RULED',
+      'a tone-coloured left bar is the rejected-on-sight notice. Use `ui/InlineNotice`; ' +
+        'if the bar is genuinely not a notice, rule on it in LEFT_BAR_RULED',
     )
   })
 

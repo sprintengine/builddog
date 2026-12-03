@@ -501,4 +501,4 @@ list in `src/renderer/src/components/settings/CliModelList.tsx`. Wire: `cliModel
 `component.md` per component), the app's tokens in `src/renderer/src/assets/index.css`, primitives in
 `src/renderer/src/components/ui/`. Lints: `scripts/lint-design-tokens.mjs` and the others `npm run lint` runs.
 
-**Words the app shows**: `src/shared/copy/en.ts` (`npm run report:copy`).
+**Words the app shows**: `src/shared/copy/en.ts` (`npm run report:copy`; `--check` in `npm run lint` holds each file to `scripts/report-copy-baseline.json`).
