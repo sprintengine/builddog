@@ -3029,7 +3029,7 @@ async function untilReturned(harness: Harness): Promise<void> {
   assert.fail('a return started by recovery never finished')
 }
 
-test('a slot found without a record, holding only files the default branch accounts for, comes back to the pool', async () => {
+test('a slot found without a record, holding only build output the default branch ignores, comes back to the pool', async () => {
   const harness = makeService()
   const old = await lease(harness, 'old')
   await returnAll(harness)
@@ -3039,12 +3039,11 @@ test('a slot found without a record, holding only files the default branch accou
   await pushToOrigin('packages/sdk/test-fixtures/README.md', 'fixtures\n')
   await pushToOrigin('packages/sdk/index.ts', 'export {}\n')
   await git(repo, 'fetch', '-q', 'origin')
-  // The slot, still at the older commit, holds the archive (which its own tree
-  // does not ignore) and a copy of the package's source as the branch has it.
+  // The slot, still at the older commit, holds the archive, which its own
+  // tree does not ignore.
   const sdk = join(old.path, 'packages', 'sdk')
   await mkdir(join(sdk, 'test-fixtures'), { recursive: true })
   await writeFile(join(sdk, 'test-fixtures', 'sdk-1.0.0.tgz'), 'archive\n')
-  await writeFile(join(sdk, 'index.ts'), 'export {}\n')
   await git(repo, 'worktree', 'lock', '--reason', 'held: dirty', old.path)
   await harness.service.shutdown()
   await losePoolRecords()
@@ -3063,7 +3062,6 @@ test('a slot found without a record, holding only files the default branch accou
 
   const next = first.path === old.path ? first : await lease(restarted, 'next')
   assert.equal(next.path, old.path, 'leased again, not held for a person')
-  assert.equal(await readFile(join(next.path, 'packages', 'sdk', 'index.ts'), 'utf8'), 'export {}\n')
   assert.equal(await git(next.path, 'status', '--porcelain'), '')
 })
 
@@ -3132,6 +3130,112 @@ test('a slot found leased without a record, to no chat, is returned by the next 
   assert.equal(verdict(dirty.path), 'held')
   assert.equal(await readFile(join(dirty.path, 'notes.txt'), 'utf8'), 'wip\n')
   assert.equal(verdict(first.path), 'unclaimed', 'a lease made in this run still waits to be recorded')
+})
+
+/**
+ * A leased slot moved to a detached HEAD at the commit it was leased on, with
+ * the default branch moved on since to add `packages/sdk`, whose own
+ * `.gitignore` (or whatever `rules` says) ignores its packed test archives.
+ */
+async function detachedBehindSdk(
+  harness: Harness,
+  name: string,
+  rules: (seed: string) => Promise<void> = async (seed) => {
+    await writeFile(join(seed, 'packages', 'sdk', '.gitignore'), 'test-fixtures/*.tgz\n')
+  },
+) {
+  const leased = await lease(harness, name)
+  await git(leased.path, 'switch', '-q', '--detach')
+  const seed = join(caseDir, 'pusher')
+  if (!(await exists(seed))) await git(caseDir, 'clone', '-q', origin, seed)
+  await git(seed, 'pull', '-q', 'origin', 'main')
+  await mkdir(join(seed, 'packages', 'sdk', 'test-fixtures'), { recursive: true })
+  await writeFile(join(seed, 'packages', 'sdk', 'test-fixtures', 'README.md'), 'fixtures\n')
+  await rules(seed)
+  await git(seed, 'add', '-A')
+  await git(seed, 'commit', '-q', '-m', 'add the sdk')
+  await git(seed, 'push', '-q', 'origin', 'HEAD:main')
+  await git(repo, 'fetch', '-q', 'origin')
+  const archive = join(leased.path, 'packages', 'sdk', 'test-fixtures', 'sdk-1.0.0.tgz')
+  await mkdir(dirname(archive), { recursive: true })
+  await writeFile(archive, 'archive\n')
+  return { leased, archive }
+}
+
+test('build output the default branch ignores, in a slot detached at an older commit of it, is no work', async () => {
+  const harness = makeService()
+  const { leased, archive } = await detachedBehindSdk(harness, 'behind')
+  const swept = await returnAll(harness)
+  assert.equal(swept[0]?.verdict, 'returned', swept[0]?.detail ?? '')
+  assert.equal(await exists(archive), false)
+  assert.equal((await lease(harness, 'next')).path, leased.path)
+})
+
+test('an archive the default branch tracks in spite of its ignore rule is work', async () => {
+  const harness = makeService()
+  const { archive } = await detachedBehindSdk(harness, 'tracked', async (seed) => {
+    await writeFile(join(seed, 'packages', 'sdk', '.gitignore'), 'test-fixtures/*.tgz\n')
+    await writeFile(join(seed, 'packages', 'sdk', 'test-fixtures', 'sdk-1.0.0.tgz'), 'pinned\n')
+    await git(seed, 'add', '-f', 'packages/sdk/test-fixtures/sdk-1.0.0.tgz')
+  })
+  assert.equal((await returnAll(harness))[0]?.verdict, 'held')
+  assert.equal(await readFile(archive, 'utf8'), 'archive\n')
+})
+
+test('a .gitignore the default branch has as a link is no rule of its', async () => {
+  const harness = makeService()
+  const { archive } = await detachedBehindSdk(harness, 'linked', async (seed) => {
+    // Git reads no rule through a link; the link's text would read as one.
+    await symlink('test-fixtures/*.tgz', join(seed, 'packages', 'sdk', '.gitignore'))
+  })
+  assert.equal((await returnAll(harness))[0]?.verdict, 'held')
+  assert.equal(await exists(archive), true)
+})
+
+test('only the default branch’s rules decide: the person’s global excludes do not, where the repository turns them off', async () => {
+  const globalConfig = join(caseDir, 'global-gitconfig')
+  const globalExcludes = join(caseDir, 'global-excludes')
+  await writeFile(globalExcludes, '*.tgz\n')
+  await writeFile(globalConfig, `[core]\n\texcludesFile = ${globalExcludes}\n`)
+  await git(repo, 'config', 'core.excludesFile', '/dev/null')
+  const before = process.env.GIT_CONFIG_GLOBAL
+  process.env.GIT_CONFIG_GLOBAL = globalConfig
+  try {
+    const harness = makeService()
+    // The default branch has the folder and no rule for the archive.
+    const { archive } = await detachedBehindSdk(harness, 'global', async () => {})
+    assert.equal((await returnAll(harness))[0]?.verdict, 'held')
+    assert.equal(await exists(archive), true)
+  } finally {
+    process.env.GIT_CONFIG_GLOBAL = before
+  }
+})
+
+test('build output the default branch ignores is work in a slot whose HEAD the default branch does not have', async () => {
+  const harness = makeService()
+  const { leased, archive } = await detachedBehindSdk(harness, 'ahead')
+  await writeFile(join(leased.path, 'mine.txt'), 'mine\n')
+  await git(leased.path, 'add', 'mine.txt')
+  await git(leased.path, 'commit', '-q', '-m', 'mine')
+  assert.equal((await returnAll(harness))[0]?.verdict, 'held')
+  assert.equal(await exists(archive), true)
+})
+
+test('build output the default branch ignores is work in a slot kept for its chat', async () => {
+  const harness = makeService({ chats: [] })
+  const leased = await lease(harness, 'chat')
+  await git(leased.path, 'push', '-q', 'origin', 'agent/chat')
+  await pushToOrigin('packages/sdk/.gitignore', 'test-fixtures/*.tgz\n')
+  await pushToOrigin('packages/sdk/test-fixtures/README.md', 'fixtures\n')
+  await git(repo, 'fetch', '-q', 'origin')
+  const archive = join(leased.path, 'packages', 'sdk', 'test-fixtures', 'sdk-1.0.0.tgz')
+  await mkdir(dirname(archive), { recursive: true })
+  await writeFile(archive, 'archive\n')
+  harness.chats!.push(chatOn(leased, 'ws-1'))
+  const swept = await sweep(harness, [leased.path], 2)
+  assert.equal(swept[0]?.verdict, 'in-use', swept[0]?.detail ?? '')
+  assert.equal((await slotAt(harness, leased.slotId)).state, 'leased')
+  assert.equal(await exists(archive), true)
 })
 
 test('a clean slot on a detached HEAD whose agent’s chat is gone is taken back when a lease finds the pool full', async () => {

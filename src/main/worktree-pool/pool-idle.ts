@@ -248,7 +248,7 @@ export async function judgeIdle(
   if (operation) return no(`a ${operation} is in progress`)
   const status = await readSlotStatus(ctx.git, slot.path)
   if (!status.ok) return no(`git status failed: ${status.message}`)
-  const { changes } = await slotWork(ctx, pool, slot.path, status.status)
+  const { changes } = await slotWork(ctx, pool, slot.path, status.status, { keeping: !nobody })
   if (changes > 0) return no(`${changes} uncommitted change${changes === 1 ? '' : 's'}`)
   // On another branch than the lease's, it is given back on that one: the
   // branch its agent moved to is where the work is, and where the chat comes
