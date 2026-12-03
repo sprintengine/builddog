@@ -1332,7 +1332,13 @@ test('acpAgentModels reads the model option before the older models state, and c
   expect(
     acpAgentModels({
       configOptions: [
-        { id: 'mode', category: 'mode', type: 'select', currentValue: 'agent', options: [{ value: 'agent', name: 'Agent' }] },
+        {
+          id: 'mode',
+          category: 'mode',
+          type: 'select',
+          currentValue: 'agent',
+          options: [{ value: 'agent', name: 'Agent' }],
+        },
         {
           id: 'model',
           category: 'model',
