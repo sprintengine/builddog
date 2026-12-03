@@ -1,34 +1,24 @@
-import { normalizeProjectRootKey } from '../../utils/projectKnowledge'
 import { launchSettingsClient } from '../launchSettingsClient'
 import type { AppSettings } from '../../../../shared/workspace'
+import {
+  normalizeProjectKnowledgeRoots as normalizeRoots,
+  normalizeProjectKnowledgeValue,
+  normalizeProjectRootKey,
+  type ProjectKnowledgeValue,
+} from '../../../../shared/knowledge-base'
 
-// Each project's knowledge folder (Settings ▸ Knowledge): the folder an agent
-// launched in the project is told about, as a path relative to the project.
+// Each project's knowledge base (Settings ▸ Knowledge): what a chat or an
+// agent launched in the project is told about. This window's copy of this
+// machine's setting; the "+" menu and Settings set it through the Studio's
+// `knowledgeBase.set`, which fills in what a kind needs (a repository's local
+// copy, a server's name). This setter remains for a value already whole.
 
-export function isAbsolutePath(value: string): boolean {
-  return /^[A-Za-z]:[\\/]/.test(value) || value.startsWith('/') || value.startsWith('\\\\')
-}
-
-export function normalizeKnowledgeRelativeRoot(value: unknown): string | null {
-  if (typeof value !== 'string') return null
-  const normalized = value.trim().replace(/\\/g, '/').replace(/\/+$/u, '')
-  if (!normalized || normalized === '.' || isAbsolutePath(normalized)) return null
-  return normalized
-}
-
-export function normalizeProjectKnowledgeRoots(roots: unknown): Record<string, string | null> {
-  const normalized: Record<string, string | null> = {}
-  if (!roots || typeof roots !== 'object') return normalized
-  for (const [projectRoot, relativeRoot] of Object.entries(roots as Record<string, unknown>)) {
-    const key = normalizeProjectRootKey(projectRoot)
-    const root = normalizeKnowledgeRelativeRoot(relativeRoot)
-    if (key && root) normalized[key] = root
-  }
-  return normalized
+export function normalizeProjectKnowledgeRoots(roots: unknown): Record<string, ProjectKnowledgeValue | null> {
+  return normalizeRoots(roots)
 }
 
 export type KnowledgeSlice = {
-  setProjectKnowledgeRoot: (projectRoot: string, relativeRoot: string | null) => void
+  setProjectKnowledgeRoot: (projectRoot: string, knowledge: ProjectKnowledgeValue | null) => void
 }
 
 type KnowledgeSliceCarrier = { appSettings: AppSettings }
@@ -39,21 +29,19 @@ export function createKnowledgeSlice(set: KnowledgeSliceSet): KnowledgeSlice {
     // Knowledge roots are one of main's launch settings: the change applies
     // here at once and goes to main as a one-key patch (null removes it);
     // main's answer replaces this window's copy (launchSettingsClient).
-    setProjectKnowledgeRoot: (projectRoot, relativeRoot) => {
+    setProjectKnowledgeRoot: (projectRoot, knowledge) => {
       const key = normalizeProjectRootKey(projectRoot)
       if (!key) return
-      const normalizedRoot = normalizeKnowledgeRelativeRoot(relativeRoot)
+      const normalized = normalizeProjectKnowledgeValue(knowledge)
       set((state) => {
-        state.appSettings.projectKnowledgeRoots = normalizeProjectKnowledgeRoots(
-          state.appSettings.projectKnowledgeRoots,
-        )
-        if (normalizedRoot) {
-          state.appSettings.projectKnowledgeRoots[key] = normalizedRoot
+        state.appSettings.projectKnowledgeRoots = normalizeRoots(state.appSettings.projectKnowledgeRoots)
+        if (normalized) {
+          state.appSettings.projectKnowledgeRoots[key] = normalized
         } else {
           delete state.appSettings.projectKnowledgeRoots[key]
         }
       })
-      launchSettingsClient.update({ projectKnowledgeRoots: { [key]: normalizedRoot } })
+      launchSettingsClient.update({ projectKnowledgeRoots: { [key]: normalized } })
     },
   }
 }

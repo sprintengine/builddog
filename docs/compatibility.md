@@ -1009,6 +1009,16 @@ the one a launch points its agent at), `mcp.sync`,
 is not an owner (one it writes into to the folders such a client may change,
 never the BuildDog's own stores), and one on an SSH machine is refused in words
 for now.
+`knowledge-base` (2026-12-03) adds `knowledgeBase.get`, `.set` and
+`.repositories`: a project's knowledge base on that BuildDog's machine, read on
+`workspaces:read` and set on `workspaces:operate`, a folder picked held to the
+folders the BuildDog knows for a client that is not an owner. The launch
+settings' `projectKnowledgeRoots` values grew from a relative folder (a
+string, still read and still written by an older window) to a
+`KnowledgeBaseSetting` object. A build before it drops an object value when it
+reads the settings, so its terminal launches and its Settings see no knowledge
+base rather than a wrong one; a client that sees no `knowledge-base` on a
+machine says in words that the machine needs an update, and offers no kind.
 `mcp.sync` and `agentConfig.adopt` are an owner's: they write what the agent
 CLIs run. Every BuildDog advertises
 `agent-setup` too, about its own machine; the first builds with it did so only

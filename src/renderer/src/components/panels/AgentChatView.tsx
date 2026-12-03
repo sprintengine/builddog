@@ -154,6 +154,8 @@ import { ComposerContextChips, SkillContextChip, useComposerContextPicker } from
 import { useRemoteExtensions } from '../workspace/agentComposer/SkillsAndMcpsPicker'
 import { EXTENSIONS_DRAWER_VIEWS } from '../workspace/globalSurface/extensions/extensionsSurfaceTarget'
 import { ComposerPlusMenu, type ComposerPlusMenuHandle } from '../workspace/agentComposer/ComposerPlusMenu'
+import { useKnowledgeBase } from '../workspace/agentComposer/KnowledgeBaseMenu'
+import { WINDOW_STUDIO_ROUTE } from '../../studio/environmentStudio'
 import {
   CreatePullRequestDialogHost,
   useCreatePullRequestFlow,
@@ -3708,6 +3710,21 @@ function ConversationChatBodyAt({
     [updateBinding, setDraftMetadata],
   )
   const runMcpServerAction = transport.mcpServerAction
+  // The project's knowledge base, on the machine that holds this chat: the
+  // "+" menu sets it there, for the project's next chats (owner ruling
+  // 2026-12-03). Read when the menu opens.
+  const knowledgeFolder = chatFolder ?? workspaceRoot ?? null
+  const knowledge = useKnowledgeBase(
+    knowledgeFolder
+      ? {
+          target: {
+            route: environment.route || WINDOW_STUDIO_ROUTE,
+            name: environment.label ?? appCopy.workspace.agentComposer.knowledgeBaseMenu.thisComputer,
+          },
+          folder: knowledgeFolder,
+        }
+      : null,
+  )
   const plusMenuSkills = useMemo(
     () =>
       supportsSkills
@@ -5637,7 +5654,8 @@ function ConversationChatBodyAt({
                   supportsSkills ||
                   scheduleOption ||
                   sideQuestionOffered ||
-                  chatActionsSection ? (
+                  chatActionsSection ||
+                  knowledge ? (
                     <ComposerPlusMenu
                       ref={plusMenuRef}
                       placement="top-start"
@@ -5647,6 +5665,7 @@ function ConversationChatBodyAt({
                       onOpenSkillsCard={skillsOffered ? openSkillsCardFromPlus : undefined}
                       sideQuestion={sideQuestionOffered ? sideQuestionMenuRow : undefined}
                       thisChat={chatActionsSection}
+                      knowledge={knowledge}
                     />
                   ) : null}
                   {pillsShown ? null : <ChatPillsShowButton facts={pillFacts} onShow={showPills} />}

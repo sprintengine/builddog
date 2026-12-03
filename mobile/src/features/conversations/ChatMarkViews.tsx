@@ -13,6 +13,8 @@ import {
   ScheduleIcon,
 } from "../../components/glyphs";
 import { SheetOption } from "../../components/SheetOption";
+import { KnowledgeBaseOption, KnowledgeBasePageView, type PhoneKnowledgeBase } from "./KnowledgeBaseSheet";
+import { knowledgePageTitle, type KnowledgeBasePage } from "./knowledgeBaseLogic";
 import { useTheme, useThemedStyles } from "../../theme/ThemeProvider";
 import { radius, space, touchSlop, typography, type Theme } from "../../theme/tokens";
 import { desktopMachineMark, pullRequestUrl, type MachineMarkView, type PullRequestMarkView } from "./chatMarks";
@@ -159,6 +161,7 @@ export function ComposerOptionsSheet({
   onSchedule,
   onStartAs,
   thisChat,
+  knowledge,
 }: {
   visible: boolean;
   rows: readonly ComposerOption[];
@@ -169,6 +172,8 @@ export function ComposerOptionsSheet({
   onStartAs?: (kind: StartAs) => void;
   /** An open chat's This chat group, and the pages it leads to; absent on New. */
   thisChat?: PhoneThisChat | null;
+  /** The project's knowledge base on the desktop: a row that pages the sheet to its kinds and choices. */
+  knowledge?: PhoneKnowledgeBase | null;
 }) {
   const styles = useThemedStyles(createStyles);
   const { colors } = useTheme();
@@ -180,6 +185,32 @@ export function ComposerOptionsSheet({
     if (!visible) setPages([]);
   }, [visible]);
   const page = thisChat ? (pages.at(-1) ?? null) : null;
+  // The knowledge base's pages, kept apart from This chat's: its kinds, then
+  // one kind's choices.
+  const [knowledgePages, setKnowledgePages] = useState<KnowledgeBasePage[]>([]);
+  useEffect(() => {
+    if (!visible) setKnowledgePages([]);
+  }, [visible]);
+  const knowledgePage = knowledge ? (knowledgePages.at(-1) ?? null) : null;
+  const knowledgeBack = () => setKnowledgePages((current) => current.slice(0, -1));
+  if (knowledgePage && knowledge)
+    return (
+      <BottomSheet
+        onBack={knowledgeBack}
+        onClose={onClose}
+        onDismiss={onDismiss}
+        title={knowledgePageTitle(knowledgePage)}
+        visible={visible}
+      >
+        <KnowledgeBasePageView
+          model={knowledge}
+          onBack={knowledgeBack}
+          onDone={onClose}
+          onPage={(next) => setKnowledgePages((current) => [...current, next])}
+          page={knowledgePage}
+        />
+      </BottomSheet>
+    );
   const toPage = (next: ChatActionsPage) => setPages((current) => [...current, next]);
   const back = () => setPages((current) => current.slice(0, -1));
   if (page && thisChat)
@@ -194,9 +225,18 @@ export function ComposerOptionsSheet({
         <ChatActionsPageView model={thisChat} onBack={back} onDone={onClose} onPage={toPage} page={page} />
       </BottomSheet>
     );
-  const title = rows.some((row) => row.kind !== "attach") || thisChat ? "Options" : "Attach";
+  const title = rows.some((row) => row.kind !== "attach") || thisChat || knowledge ? "Options" : "Attach";
   return (
     <BottomSheet onClose={onClose} onDismiss={onDismiss} title={title} visible={visible}>
+      {knowledge ? (
+        <KnowledgeBaseOption
+          model={knowledge}
+          onOpen={() => {
+            knowledge.load();
+            setKnowledgePages(["kinds"]);
+          }}
+        />
+      ) : null}
       {rows.map((row) =>
         row.kind === "start-as" ? (
           <View accessibilityLabel={row.label} accessibilityRole="radiogroup" key="start-as" style={styles.group}>

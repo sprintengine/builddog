@@ -42,6 +42,7 @@ import {
 } from '../../utils/terminalDrop'
 import { recordBacklogAgentHandoff } from '../../utils/backlogAgentHandoff'
 import { resolveProjectKnowledgeConfig } from '../../utils/projectKnowledge'
+import { workspaceProjectRootOf } from '../../../../shared/worktree-paths'
 import { knowledgeLaunchContext, type KnowledgeLaunchContext } from '../../../../shared/project-knowledge'
 import { resolveAgentCliPermissionPreset } from '../../utils/agentCliPermissions'
 import { agentCliSupportsConversationResume, agentCliUsesStableSessionIdForResume } from '../../utils/agentCliResume'
@@ -283,9 +284,14 @@ function TerminalViewOnThisComputer({
   } = useWorkspaceFolderStatus(workspaceId)
   const workspaceFolderPath = useWorkspaceStore((s) => s.workspaces.find((w) => w.id === workspaceId)?.folderPath)
   const projectKnowledgeRoots = useWorkspaceStore((s) => s.appSettings.projectKnowledgeRoots)
+  // A worktree's knowledge base is its repository's.
+  const workspaceProjectRoot = useWorkspaceStore((s) => {
+    const workspace = s.workspaces.find((w) => w.id === workspaceId)
+    return workspace ? workspaceProjectRootOf(workspace) : null
+  })
   const knowledgeConfig = useMemo(
-    () => resolveProjectKnowledgeConfig(workspaceFolderPath, projectKnowledgeRoots),
-    [workspaceFolderPath, projectKnowledgeRoots],
+    () => resolveProjectKnowledgeConfig(workspaceProjectRoot ?? workspaceFolderPath, projectKnowledgeRoots),
+    [workspaceProjectRoot, workspaceFolderPath, projectKnowledgeRoots],
   )
   const cliPermissionPreset = useWorkspaceStore((s) => {
     const workspace = s.workspaces.find((w) => w.id === workspaceId)

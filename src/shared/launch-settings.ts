@@ -30,6 +30,7 @@ import {
   type ExecutionHostSettings,
 } from './execution-host'
 import { normalizeProjectUsageMap, withProjectUse } from './project-frecency'
+import { normalizeProjectKnowledgeValue, type ProjectKnowledgeValue } from './knowledge-base'
 import { effectiveWorktreeBranchPrefix, sanitizeWorktreeBranchPrefix } from './worktree-branch'
 import {
   AGENT_LAUNCH_SETTINGS_SCHEMA_VERSION,
@@ -253,10 +254,16 @@ export function normalizeAgentLaunchSettings(raw: unknown): AgentLaunchSettings 
     }
   }
   const mcp = isPlainObject(raw.mcp) ? (raw.mcp as McpSettings) : empty.mcp
-  const projectKnowledgeRoots: Record<string, string | null> = {}
+  // A folder kept relative to the project (before the kinds) is read as it
+  // was; a knowledge base of a kind this build does not know is dropped.
+  const projectKnowledgeRoots: Record<string, ProjectKnowledgeValue | null> = {}
   if (isPlainObject(raw.projectKnowledgeRoots)) {
     for (const [key, value] of Object.entries(raw.projectKnowledgeRoots)) {
-      if (typeof value === 'string' || value === null) projectKnowledgeRoots[key] = value
+      if (value === null) projectKnowledgeRoots[key] = null
+      else {
+        const knowledge = normalizeProjectKnowledgeValue(value)
+        if (knowledge) projectKnowledgeRoots[key] = knowledge
+      }
     }
   }
   return {
@@ -334,9 +341,14 @@ export function normalizeAgentLaunchSettingsPatch(raw: unknown): AgentLaunchSett
     patch.mcp = mcp
   }
   if (isPlainObject(raw.projectKnowledgeRoots)) {
-    const roots: Record<string, string | null> = {}
+    const roots: Record<string, ProjectKnowledgeValue | null> = {}
     for (const [key, value] of Object.entries(raw.projectKnowledgeRoots)) {
-      if (key && (typeof value === 'string' || value === null)) roots[key] = value
+      if (!key) continue
+      if (value === null) roots[key] = null
+      else {
+        const knowledge = normalizeProjectKnowledgeValue(value)
+        if (knowledge) roots[key] = knowledge
+      }
     }
     patch.projectKnowledgeRoots = roots
   }

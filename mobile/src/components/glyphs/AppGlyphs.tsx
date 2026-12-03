@@ -417,3 +417,25 @@ export function LibraryGlyph({ tone, size = iconSize.xs, label, ink }: AppGlyphP
     </GlyphFrame>
   );
 }
+
+/**
+ * A node joined to four around it: a knowledge base. The "+" sheet's
+ * Knowledge base row. Desktop `KnowledgeGlyph`, coordinate for coordinate.
+ */
+export function KnowledgeGlyph({ tone, size = iconSize.sm, label, ink }: AppGlyphProps) {
+  return (
+    <GlyphFrame viewBox="0 0 16 16" color={useInk(tone, ink)} size={size} label={label}>
+      <Circle cx="8" cy="8" r="1.9" stroke="currentColor" strokeWidth={1.3} />
+      <Circle cx="3.2" cy="3.9" r="1.3" stroke="currentColor" strokeWidth={1.3} />
+      <Circle cx="12.8" cy="3.9" r="1.3" stroke="currentColor" strokeWidth={1.3} />
+      <Circle cx="3.2" cy="12.1" r="1.3" stroke="currentColor" strokeWidth={1.3} />
+      <Circle cx="12.8" cy="12.1" r="1.3" stroke="currentColor" strokeWidth={1.3} />
+      <Path
+        d="M6.6 6.8 4.2 4.7M9.4 6.8l2.4-2.1M6.6 9.2l-2.4 2.1M9.4 9.2l2.4 2.1"
+        stroke="currentColor"
+        strokeWidth={1.3}
+        strokeLinecap="round"
+      />
+    </GlyphFrame>
+  );
+}

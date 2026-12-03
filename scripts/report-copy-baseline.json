@@ -478,7 +478,6 @@
   "src/renderer/src/components/settings/MachinesSettingsTab.tsx": 2,
   "src/renderer/src/components/settings/McpHttpSettings.tsx": 5,
   "src/renderer/src/components/settings/ModulesSettingsTab.tsx": 3,
-  "src/renderer/src/components/settings/ProjectKnowledgeList.tsx": 4,
   "src/renderer/src/components/settings/ProviderSettingsTab.tsx": 7,
   "src/renderer/src/components/settings/RemoteMcpSection.tsx": 4,
   "src/renderer/src/components/settings/RemoteTailnetSettingsTab.tsx": 1,
