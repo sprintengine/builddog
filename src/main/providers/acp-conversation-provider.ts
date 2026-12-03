@@ -9,6 +9,7 @@ import {
   resolveConversationPath,
 } from '../conversation-file-access'
 import { terminateCliChild } from './cli-child-process'
+import { copy } from '../../shared/copy'
 import { cliProbeEnv } from '../cli-probe-env'
 import { mergeJsonEnvValue } from '../json-env-value'
 import { cliHostSpawn, localLaunchToken, spawnCliHostChild, type CliChannelToken } from './cli-host-child'
@@ -853,7 +854,7 @@ export async function probeAcpConversationCommands(
   failed.catch(() => undefined)
   // Nothing is asked of this client before a session exists; refuse anything that is.
   const refuse = async (): Promise<never> => {
-    throw new Error('No conversation is open.')
+    throw new Error(copy.server.acpConversationProvider.noConversationOpen)
   }
   const connection = acpConnection(
     sdk,
@@ -929,7 +930,7 @@ export async function probeAcpModels(
   })
   failed.catch(() => undefined)
   const refuse = async (): Promise<never> => {
-    throw new Error('No conversation is open.')
+    throw new Error(copy.server.acpConversationProvider.noConversationOpen)
   }
   let updated: ReturnType<typeof acpAgentModels>
   let heard = () => {}
@@ -1176,7 +1177,7 @@ export function createAcpConversationProvider(profile: AcpProfile, options: Opti
   const switchModel = async (state: State, connection: AcpConnection, modelId: string) => {
     const value = modelId === 'default' ? state.defaultModelValue : modelId
     const via = state.modelSwitch
-    if (!via || !value) throw new Error('This ACP agent does not expose model selection. Choose the default model.')
+    if (!via || !value) throw new Error(copy.server.acpConversationProvider.noModelSelection)
     const sessionId = state.nativeId!
     await selectModel(profile.displayName, modelId, () =>
       via === 'set_model'

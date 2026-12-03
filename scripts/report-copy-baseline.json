@@ -295,7 +295,7 @@
   "src/main/plugin-registry.ts": 3,
   "src/main/plugin-render.ts": 1,
   "src/main/projectless-chat-folders.ts": 1,
-  "src/main/providers/acp-conversation-provider.ts": 39,
+  "src/main/providers/acp-conversation-provider.ts": 38,
   "src/main/providers/claude-agent-provider.ts": 42,
   "src/main/providers/cli-child-process.ts": 1,
   "src/main/providers/codex-config-failure.ts": 1,

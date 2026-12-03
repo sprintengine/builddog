@@ -33,6 +33,7 @@ import {
 import { isRecord } from '../shared/records'
 import { parseConversationMentions } from '../shared/conversation/mentions'
 import { parseConversationAttachedFiles } from '../shared/conversation/attachedFiles'
+import { copy } from '../shared/copy'
 
 // What the conversation boundary accepts from a chat view, checked where it
 // arrives: the IPC from Studio's windows, and the Studio RPC's chat surface,
@@ -56,7 +57,7 @@ export function parseProviderModelsInput(
   if (!parsed.ok) return parsed
   const cwd = isRecord(input) ? input.cwd : undefined
   if (cwd !== undefined && (typeof cwd !== 'string' || !isAbsolute(cwd)))
-    return { ok: false, message: 'cwd is the absolute folder a chat runs in.' }
+    return { ok: false, message: copy.server.conversationIpcInputs.cwdMustBeAbsolute }
   const probe = isRecord(input) && input.probe === true
   return { ok: true, input: { ...parsed.input, ...(cwd ? { cwd } : {}), ...(probe ? { probe: true } : {}) } }
 }

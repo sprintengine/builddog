@@ -4874,6 +4874,15 @@ export const en = {
       chatRunsLooserThanApp: (ceiling: string) =>
         `This conversation runs looser than the "${ceiling}" this app is allowed. Lower its preset first, or pair the app again with a looser ceiling.`,
     },
+    // src/main/providers/acp-conversation-provider.ts
+    acpConversationProvider: {
+      noConversationOpen: 'No conversation is open.',
+      noModelSelection: 'This ACP agent does not expose model selection. Choose the default model.',
+    },
+    // src/main/conversation-ipc-inputs.ts
+    conversationIpcInputs: {
+      cwdMustBeAbsolute: 'cwd is the absolute folder a chat runs in.',
+    },
     // src/main/automation/conversation-chat-tools.ts
     conversationChatTools: {
       agentMayNotDriveLooserChat: (ceiling: string, detail: string) =>
