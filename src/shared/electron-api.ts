@@ -507,8 +507,6 @@ export type ElectronApi = {
   studioServerRetry: () => Promise<void>
   studioServerRestart: () => Promise<void>
   studioServerOpenLog: () => Promise<boolean>
-  /** Where this start set aside a data folder an older build wrote; told to the first window that asks, then null. */
-  dataFolderSetAside: () => Promise<string | null>
   onStudioServerStatus: (cb: (status: StudioServerStatus) => void) => () => void
   updateGetChannel: () => Promise<AppUpdateChannelSetting>
   /** Save a channel choice, re-point the updater at it and check that channel. */

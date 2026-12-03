@@ -1,5 +1,5 @@
 // What a window is told about the Studio server, for the words it shows (a
-// banner while the server starts, reconnects or has stopped; the Settings
+// toast while it is restarting after a crash or has stopped; the Settings
 // section with its process and its actions). Never a status dot: a state is
 // said in a sentence.
 
@@ -10,7 +10,6 @@ export const STUDIO_SERVER_CHANNELS = {
   restart: 'studio-server:restart',
   openLog: 'studio-server:open-log',
   info: 'studio-server:info',
-  dataFolderSetAside: 'studio-server:data-folder-set-aside',
 } as const
 
 /** Where the server is in its life, in the words the window uses. */
@@ -21,6 +20,7 @@ export type StudioServerPhase =
   | 'reconnecting'
   /** It kept failing, or refused to start: a person has to act. */
   | 'stopped'
+  /** Stopping, or stopped, on purpose: a quit, or Restart to update. Nothing to act on. */
   | 'stopping'
 
 export type StudioServerStatus = {

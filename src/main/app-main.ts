@@ -21,7 +21,6 @@ import { SERVER_EVENTS, SERVER_METHODS } from '../server/desktop/server-methods'
 import type { AgentPhaseEvent } from '../shared/agent-runtime'
 import { readSshPreview, registerSshPreviewIpc, setSessionSshPreview } from './environments/ssh/ssh-preview'
 import { registerStudioServerIpc } from './ipc/studio-server-ipc'
-import { takeDataFolderSetAside } from './data-folder-set-aside'
 import { broadcastToAllWindows } from './window-broadcast'
 import { STUDIO_SERVER_CHANNELS } from '../shared/studio-server-status'
 import { createDesktopServerHost } from './server-supervisor/desktop-server-host'
@@ -111,7 +110,6 @@ registerStudioServerIpc(ipcMain, {
   supervisor: serverHost.supervisor,
   openLog: async () => (await shell.openPath(serverHost.log.currentPath() ?? app.getPath('logs'))) === '',
   publish: (status) => broadcastToAllWindows(STUDIO_SERVER_CHANNELS.changed, status),
-  takeDataFolderSetAside,
 })
 
 // What the server asks of the shell: the keychain, notices, terminal

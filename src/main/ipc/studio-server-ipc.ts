@@ -19,8 +19,6 @@ export type StudioServerIpcDeps = {
   openLog: () => Promise<boolean>
   /** Every window, told the status changed. */
   publish: (status: StudioServerStatus) => void
-  /** Where this start set an older data folder aside, told once (`data-folder-set-aside.ts`). */
-  takeDataFolderSetAside: () => string | null
 }
 
 export function studioServerPhase(state: SupervisorState): StudioServerPhase {
@@ -33,9 +31,11 @@ export function studioServerPhase(state: SupervisorState): StudioServerPhase {
     case 'backoff':
       return 'reconnecting'
     case 'failed':
-    case 'stopped':
       return 'stopped'
+    // Stopped on purpose (a quit, Restart to update): nothing a person has to
+    // act on, so not the `stopped` a failure is.
     case 'stopping':
+    case 'stopped':
       return 'stopping'
   }
 }
@@ -71,5 +71,4 @@ export function registerStudioServerIpc(ipcMain: IpcMain, deps: StudioServerIpcD
   ipcMain.handle(STUDIO_SERVER_CHANNELS.retry, () => supervisor.retry())
   ipcMain.handle(STUDIO_SERVER_CHANNELS.restart, () => supervisor.restart('Restart server, asked for in Settings'))
   ipcMain.handle(STUDIO_SERVER_CHANNELS.openLog, () => deps.openLog())
-  ipcMain.handle(STUDIO_SERVER_CHANNELS.dataFolderSetAside, () => deps.takeDataFolderSetAside())
 }

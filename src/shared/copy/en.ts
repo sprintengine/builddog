@@ -4415,6 +4415,7 @@ export const en = {
       studioServer: 'BuildDog server',
       openLog: 'Open log',
       restartServer: 'Restart server',
+      retry: 'Retry',
     },
     // src/renderer/src/components/settings/StudioSkillsSettings.tsx
     studioSkillsSettings: {
@@ -4880,21 +4881,13 @@ export const en = {
     },
   },
   studioServer: {
-    // src/renderer/src/components/studioServer/DataFolderSetAsideBanner.tsx
-    dataFolderSetAsideBanner: {
-      message: (path: unknown) =>
-        `BuildDog started fresh. The data an older version left was moved, not deleted, to ${path}.`,
-      dismiss: 'Dismiss',
-    },
-    // src/renderer/src/components/studioServer/StudioServerBanner.tsx
-    studioServerBanner: {
+    // src/renderer/src/components/studioServer/studioServerToast.ts
+    studioServerToast: {
+      stopped: 'BuildDog server stopped',
+      restarting: "Restarting it. Chats can't run until it's back.",
+      didNotRestart: "It couldn't restart on its own. Chats can't run until it does.",
+      retry: 'Retry',
       openLog: 'Open log',
-    },
-    // src/renderer/src/components/studioServer/studioServerWords.ts
-    studioServerWords: {
-      startingStudioServer: 'Starting BuildDog server…',
-      reconnectingToStudioServer: 'Reconnecting to BuildDog server…',
-      studioServerStopped: (value: unknown) => `BuildDog server stopped.${value}`,
     },
   },
   studioSkills: {
