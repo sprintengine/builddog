@@ -223,10 +223,17 @@ const BUSY_RETRY_MS = 1_000;
 /** Away for this long, the app back in front asks the connection whether it is still there. */
 const FOREGROUND_WAKE_MS = 10_000;
 
-/** The method each command kind is carried by. */
-const COMMAND_METHOD = Object.fromEntries(
-  Object.entries(STUDIO_COMMAND_METHODS).map(([method, kind]) => [kind, method]),
-) as Record<ConversationCommand["kind"], StudioCommandMethod | undefined>;
+/**
+ * The method each command kind is carried by: the protocol's commands, and
+ * the chat's own actions from the "+" sheet (hand off, rewind, fork), whose
+ * methods take the same key and command id and answer once.
+ */
+const COMMAND_METHOD = {
+  ...Object.fromEntries(Object.entries(STUDIO_COMMAND_METHODS).map(([method, kind]) => [kind, method])),
+  handoff: "conversation.handoff",
+  rewind: "conversation.rewind",
+  fork: "conversation.fork",
+} as Record<ConversationCommand["kind"], StudioCommandMethod | "conversation.handoff" | "conversation.rewind" | "conversation.fork" | undefined>;
 
 function identifier(): string {
   return globalThis.crypto?.randomUUID?.() ?? `phone-${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;

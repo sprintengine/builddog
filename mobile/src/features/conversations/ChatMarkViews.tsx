@@ -19,6 +19,13 @@ import { desktopMachineMark, pullRequestUrl, type MachineMarkView, type PullRequ
 import { START_AS_LABELS, type AttachSource, type ComposerOption, type StartAs } from "./composerOptions";
 import { SchedulePageView } from "../scheduled/SchedulePageView";
 import { schedulePageTitle, type PhoneScheduleMenu } from "../scheduled/schedulePage";
+import {
+  ChatActionsPageView,
+  chatActionsPageTitle,
+  ThisChatGroup,
+  type ChatActionsPage,
+  type PhoneThisChat,
+} from "./ChatActionsSheet";
 
 /** A machine's glyph in its colour, then its name in the caller's text ink. */
 export function MachineMarkLabel({
@@ -154,6 +161,7 @@ export function ComposerOptionsSheet({
   onSchedule,
   onStartAs,
   schedule,
+  thisChat,
 }: {
   visible: boolean;
   rows: readonly ComposerOption[];
@@ -165,14 +173,20 @@ export function ComposerOptionsSheet({
   onStartAs?: (kind: StartAs) => void;
   /** The Schedule row's page of quick times, as the desktop's "+" menu has it. */
   schedule?: PhoneScheduleMenu | null;
+  /** An open chat's This chat group, and the pages it leads to; absent on New. */
+  thisChat?: PhoneThisChat | null;
 }) {
   const styles = useThemedStyles(createStyles);
   const { colors } = useTheme();
-  // On the Schedule page rather than the first; the sheet opens on its first
-  // page each time. Back, and the system back, go back a page.
+  // The page past the first the sheet is on: the Schedule page, This chat's
+  // actions, or the messages to fork from or rewind to. Back, and the system
+  // back, go back a page first; the sheet opens on its first page each time.
   const [schedulePage, setSchedulePage] = useState(false);
+  const [pages, setPages] = useState<ChatActionsPage[]>([]);
   useEffect(() => {
-    if (!visible) setSchedulePage(false);
+    if (visible) return;
+    setSchedulePage(false);
+    setPages([]);
   }, [visible]);
   if (schedulePage && schedule)
     return (
@@ -191,7 +205,22 @@ export function ComposerOptionsSheet({
         />
       </BottomSheet>
     );
-  const title = rows.some((row) => row.kind !== "attach") ? "Options" : "Attach";
+  const page = thisChat ? (pages.at(-1) ?? null) : null;
+  const toPage = (next: ChatActionsPage) => setPages((current) => [...current, next]);
+  const back = () => setPages((current) => current.slice(0, -1));
+  if (page && thisChat)
+    return (
+      <BottomSheet
+        onBack={back}
+        onClose={onClose}
+        onDismiss={onDismiss}
+        title={chatActionsPageTitle(page)}
+        visible={visible}
+      >
+        <ChatActionsPageView model={thisChat} onBack={back} onDone={onClose} onPage={toPage} page={page} />
+      </BottomSheet>
+    );
+  const title = rows.some((row) => row.kind !== "attach") || thisChat ? "Options" : "Attach";
   return (
     <BottomSheet onClose={onClose} onDismiss={onDismiss} title={title} visible={visible}>
       {rows.map((row) =>
@@ -238,6 +267,7 @@ export function ComposerOptionsSheet({
           />
         ),
       )}
+      {thisChat ? <ThisChatGroup model={thisChat} onDone={onClose} onPage={toPage} /> : null}
     </BottomSheet>
   );
 }

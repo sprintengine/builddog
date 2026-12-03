@@ -151,7 +151,7 @@ import { chatMemoryKey } from './agentChat/chatMemoryKeys'
 import { useComposerRecall } from './agentChat/composerRecall'
 import { ComposerField, type ComposerFieldHandle, type ComposerKeyEvent } from './agentChat/ComposerField'
 import { ComposerContextChips, SkillContextChip, useComposerContextPicker } from './agentChat/composerContextPicker'
-import { ComposerPlusMenu } from '../workspace/agentComposer/ComposerPlusMenu'
+import { ComposerPlusMenu, type ComposerPlusMenuHandle } from '../workspace/agentComposer/ComposerPlusMenu'
 import {
   CreatePullRequestDialogHost,
   useCreatePullRequestFlow,
@@ -273,6 +273,12 @@ import {
   useChatPillsShown,
   type ChatPillScheduled,
 } from './agentChat/chatPills'
+import { ChatActionsCard, chatActionsMenuSection, type ChatActionsModel } from './agentChat/chatActions'
+import {
+  chatActionsOffered,
+  chatCompacts,
+  contextUsedPercent,
+} from '../../../../../packages/conversation-timeline/src/public'
 import { useRemoteChat } from './agentChat/remoteChatRegistry'
 import { WorktreeInstallTrayRow } from './agentChat/worktreeInstallRow'
 import { StudioConnectionNotice } from './agentChat/studioConnectionNotice'
@@ -4690,6 +4696,77 @@ function ConversationChatBodyAt({
   const [pillsShown, setPillsShown] = useChatPillsShown()
   const hidePills = useCallback(() => setPillsShown(false), [setPillsShown])
   const showPills = useCallback(() => setPillsShown(true), [setPillsShown])
+  // ── What can be done to the chat as a whole ──────────────────────────────
+  // The "+" menu's "This chat" group and the Actions card it opens
+  // (chatActions.tsx): the actions the chat's agent CLI has, as its
+  // capabilities and this view's transport say, each the same code its older
+  // door runs. The callbacks go through refs so the "+" (memoized) redraws
+  // only when what it lists changes, never on a token.
+  // A chat with no reply yet has nothing to compact, hand off, fork or rewind.
+  const chatActionIds = chatActionsOffered({
+    cli: chatCli,
+    capabilities,
+    operate: operate && latestTurnId !== undefined,
+    subagent: isSubagent,
+    carries: {
+      compact: chatCompacts(chatCli),
+      handoff: handoffEnabled,
+      fork: onFork !== undefined,
+      rewind: rewindEnabled,
+      sideQuestion: sideQuestionOffered,
+      terminal: resumesInTerminal,
+    },
+  })
+  const chatActionIdsKey = chatActionIds.join(',')
+  const chatContextPercent = contextReading ? contextUsedPercent(contextReading.used, contextReading.total) : null
+  const chatActionsLive = useRef({
+    compact: () => {},
+    handoff: () => {},
+    fork: forkFromHere,
+    canRestoreFiles: (_seq: number): boolean => false,
+    sideQuestion: () => {},
+    terminal: () => {},
+  })
+  chatActionsLive.current = {
+    compact: () => void sendTurnRef.current('/compact'),
+    handoff: () => void handoff(),
+    fork: forkFromHere,
+    canRestoreFiles: (seq) => capabilities?.checkpoints === true && !isSubagent && checkpointSeqs.has(seq),
+    sideQuestion: () => void openSideQuestionRef.current(),
+    terminal: () => resumeInTerminalRef.current(),
+  }
+  const [actionsCardOpen, setActionsCardOpen] = useState(false)
+  const plusMenuRef = useRef<ComposerPlusMenuHandle>(null)
+  const chatActionsModel = useMemo<ChatActionsModel | null>(
+    () =>
+      chatActionIdsKey
+        ? {
+            offered: chatActionIdsKey.split(',') as ChatActionsModel['offered'],
+            entries: shapeEntries,
+            running: projection.activeTurn,
+            contextPercent: chatContextPercent,
+            compactDisabled: composerDisabled,
+            onCompact: () => chatActionsLive.current.compact(),
+            onHandoff: () => chatActionsLive.current.handoff(),
+            onFork: (target) => chatActionsLive.current.fork(target),
+            canRestoreFiles: (seq) => chatActionsLive.current.canRestoreFiles(seq),
+            onRestoreDraft: restoreDraft,
+            onSideQuestion: () => chatActionsLive.current.sideQuestion(),
+            onTerminal: () => chatActionsLive.current.terminal(),
+            onAllActions: () => setActionsCardOpen(true),
+          }
+        : null,
+    [chatActionIdsKey, shapeEntries, projection.activeTurn, chatContextPercent, composerDisabled, restoreDraft],
+  )
+  const chatActionsSection = useMemo(() => chatActionsMenuSection(chatActionsModel), [chatActionsModel])
+  // A chat that loses its actions (the pairing drops to following) takes the
+  // card with it, and it does not come back by itself when they return.
+  if (actionsCardOpen && chatActionsModel === null) setActionsCardOpen(false)
+  const closeActionsCard = useCallback((focusBack: boolean) => {
+    setActionsCardOpen(false)
+    if (focusBack) plusMenuRef.current?.focus()
+  }, [])
+  const openPlusMenuAt = useCallback((page: string) => plusMenuRef.current?.openAt([page]), [])
   const trayMinimised = useWorkspaceStore((state) => state.appSettings.appearance.composerTrayMinimised)
   const setTrayMinimised = useWorkspaceStore((state) => state.setAppearanceComposerTrayMinimised)
   const trayMinimise = useMemo(
@@ -4974,7 +5051,17 @@ function ConversationChatBodyAt({
               {/* What the chat has going on, one pill each, above the tray and
               the box: hidden by the round button at the row's end, shown
               again from the small pill beside the "+". */}
-              {pillsShown ? <ChatPillsRow facts={pillFacts} onHide={hidePills} /> : null}
+              {actionsCardOpen && chatActionsModel ? (
+                <ChatActionsCard model={chatActionsModel} onClose={closeActionsCard} onOpenMenuAt={openPlusMenuAt} />
+              ) : null}
+              {pillsShown ? (
+                <ChatPillsRow
+                  facts={pillFacts}
+                  onHide={hidePills}
+                  otherCardOpen={actionsCardOpen && chatActionsModel !== null}
+                  onCardOpen={closeActionsCard}
+                />
+              ) : null}
               <ComposerTray
                 minimise={trayMinimise}
                 // In full even while the tray is minimised: a request the agent
@@ -5067,11 +5154,7 @@ function ConversationChatBodyAt({
                       <ContextWindowNotice
                         used={contextReading.used}
                         total={contextReading.total}
-                        onCompact={
-                          operate && (chatCli === 'claude-code' || chatCli === 'codex')
-                            ? () => void sendTurn('/compact')
-                            : undefined
-                        }
+                        onCompact={operate && chatCompacts(chatCli) ? () => void sendTurn('/compact') : undefined}
                         compactDisabled={composerDisabled}
                       />
                     ) : null}
@@ -5432,13 +5515,20 @@ function ConversationChatBodyAt({
                       onFiles={onPickedFiles}
                     />
                   ) : null}
-                  {imagesEnabled || filesEnabled || supportsSkills || scheduleOption || sideQuestionOffered ? (
+                  {imagesEnabled ||
+                  filesEnabled ||
+                  supportsSkills ||
+                  scheduleOption ||
+                  sideQuestionOffered ||
+                  chatActionsSection ? (
                     <ComposerPlusMenu
+                      ref={plusMenuRef}
                       placement="top-start"
                       onAttach={imagesEnabled || filesEnabled ? openFilePicker : undefined}
                       schedule={scheduleOption}
                       skills={plusMenuSkills}
                       sideQuestion={sideQuestionOffered ? sideQuestionMenuRow : undefined}
+                      thisChat={chatActionsSection}
                     />
                   ) : null}
                   {pillsShown ? null : <ChatPillsShowButton facts={pillFacts} onShow={showPills} />}

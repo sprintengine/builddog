@@ -20,6 +20,7 @@ import { useSheetHandoff } from "../../components/useSheetHandoff";
 import { useTheme, useThemedStyles } from "../../theme/ThemeProvider";
 import { fontWeight, radius, space, touchSlop, typography, type Theme } from "../../theme/tokens";
 import { ComposerOptionsSheet } from "./ChatMarkViews";
+import type { PhoneThisChat } from "./ChatActionsSheet";
 import { attachedFileType, middleTruncateFileName } from "./attachedFiles";
 import { composerOptionsLabel, type AttachSource, type ComposerOption } from "./composerOptions";
 import type { PhoneScheduleMenu } from "../scheduled/schedulePage";
@@ -115,6 +116,8 @@ export function ChatComposer({
     onSchedule?: () => void;
     /** The Schedule row's page of quick times; `onSchedule` is then its Custom…. */
     schedule?: PhoneScheduleMenu | null;
+    /** An open chat's This chat group (compact, hand off, fork, rewind, all actions). */
+    thisChat?: PhoneThisChat | null;
   } | null;
   tags?: ReactNode;
   /** The CLI's mark and the model. `onPress` absent: read-only, no chevron. */
@@ -224,9 +227,15 @@ export function ChatComposer({
         ) : null}
 
         <View style={styles.controls}>
-          {rows.length && options ? (
+          {(rows.length || options?.thisChat) && options ? (
             <Pressable
-              accessibilityLabel={options.busy ? copy.phone.conversations.chatComposer.addingAPicture : composerOptionsLabel(rows)}
+              accessibilityLabel={
+                options.busy
+                  ? copy.phone.conversations.chatComposer.addingAPicture
+                  : options.thisChat
+                    ? copy.workspace.agentComposer.composerPlusMenu.options
+                    : composerOptionsLabel(rows)
+              }
               accessibilityRole="button"
               accessibilityState={{ disabled: options.disabled }}
               disabled={options.disabled}
@@ -301,6 +310,7 @@ export function ChatComposer({
           onDismiss={handoff.onDismiss}
           rows={rows}
           schedule={options.schedule}
+          thisChat={options.thisChat}
           visible={optionsOpen}
         />
       ) : null}

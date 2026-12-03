@@ -1339,6 +1339,104 @@ async function settle(chat: Awaited<ReturnType<typeof mountRemote>>) {
   for (let i = 0; i < 5; i++) await chat.act(async () => new Promise((resolve) => setTimeout(resolve, 0)))
 }
 
+/** The rows of the "+" menu, opened and closed again; none where there is no "+". */
+async function plusRows(chat: Awaited<ReturnType<typeof mountRemote>>): Promise<string[]> {
+  const plus = chat.host.querySelector<HTMLButtonElement>('[data-composer-options]')
+  if (!plus) return []
+  await chat.act(async () => plus.click())
+  const rows = Array.from(chat.document.querySelectorAll<HTMLElement>('[role="menu"] [data-menu-item="true"]')).map(
+    (row) => row.textContent?.trim() ?? '',
+  )
+  await chat.act(async () => plus.click())
+  return rows
+}
+
+const chatAction = (chat: Awaited<ReturnType<typeof mountRemote>>, id: string) =>
+  chat.document.querySelector<HTMLButtonElement>(`[data-chat-actions-menu] [data-chat-action="${id}"]`)
+
+test('the "+" of a chat over there has its This chat group, and each action runs on that machine', async () => {
+  const chat = await mountRemote({
+    access: 'operate',
+    handoff: true,
+    rewind: true,
+    agentReads: allAgentReads,
+    capabilities: { ...ableChat, handoff: true, rewind: true },
+  })
+  try {
+    await settleTurn(chat)
+    const plus = chat.host.querySelector<HTMLButtonElement>('[data-composer-options]')!
+    await chat.act(async () => plus.click())
+    const group = Array.from(
+      chat.document.querySelectorAll<HTMLElement>('[data-chat-actions-menu] [data-chat-action]'),
+    ).map((row) => row.dataset.chatAction)
+    expect(group).toEqual(['compact', 'handoff', 'fork', 'rewind', 'all'])
+    // Hand off is one click, carried out over there.
+    await chat.act(async () => chatAction(chat, 'handoff')!.click())
+    expect(chat.far['conversation.handoff']).toHaveBeenCalledExactlyOnceWith({ key: ref })
+    // Fork from… slides to the person's messages; one forks before it, over there.
+    await chat.act(async () => plus.click())
+    await chat.act(async () => chatAction(chat, 'fork')!.click())
+    const messages = chat.document.querySelectorAll<HTMLElement>(
+      '[data-chat-action-page="fork"] [data-chat-action-message]',
+    )
+    expect(messages.length).toBeGreaterThan(0)
+    const seq = Number(messages[0]!.dataset.chatActionMessage)
+    await chat.act(async () => messages[0]!.click())
+    await settle(chat)
+    expect(chat.far['conversation.fork']).toHaveBeenCalledOnce()
+    expect(chat.far['conversation.fork'].mock.calls[0]![0]).toMatchObject({ key: ref, side: 'user', turnSeq: seq })
+    // Rewind to… asks, then takes the chat back over there.
+    await chat.act(async () => plus.click())
+    await chat.act(async () => chatAction(chat, 'rewind')!.click())
+    const rewindTo = chat.document.querySelector<HTMLElement>(
+      '[data-chat-action-page="rewind"] [data-chat-action-message]',
+    )!
+    await chat.act(async () => rewindTo.click())
+    await settle(chat)
+    await chat.act(async () => dialogButton(chat, 'Rewind')!.click())
+    await settle(chat)
+    expect(chat.far['conversation.rewind']).toHaveBeenCalledExactlyOnceWith({
+      key: ref,
+      turnSeq: Number(rewindTo.dataset.chatActionMessage),
+    })
+    // The message is back in the box, as Edit from here leaves it. Cleared, so
+    // the chat's kept draft does not carry into the next test.
+    expect(chat.draft()).toBe('Why does the upload test flake?')
+    await chat.act(async () => chat.type(''))
+  } finally {
+    await chat.unmount()
+  }
+})
+
+test('the Actions card of a chat over there lists what its agent has there', async () => {
+  const chat = await mountRemote({ access: 'operate', agentReads: allAgentReads, capabilities: ableChat })
+  try {
+    await settleTurn(chat)
+    const plus = chat.host.querySelector<HTMLButtonElement>('[data-composer-options]')!
+    await chat.act(async () => plus.click())
+    await chat.act(async () => chatAction(chat, 'all')!.click())
+    const rows = Array.from(chat.host.querySelectorAll<HTMLElement>('[data-chat-action-row]')).map(
+      (row) => row.dataset.chatActionRow,
+    )
+    // The machine forks and answers side questions, but neither hands off nor rewinds this chat.
+    expect(rows).toEqual(['compact', 'fork', 'sideQuestion'])
+  } finally {
+    await chat.unmount()
+  }
+})
+
+test('a chat over there that this pairing may only follow has no This chat group', async () => {
+  const chat = await mountRemote({ access: 'read', agentReads: allAgentReads, capabilities: ableChat })
+  try {
+    await settleTurn(chat)
+    expect(chat.document.querySelector('[data-chat-actions-menu]')).toBeNull()
+    const rows = await plusRows(chat)
+    expect(rows.some((row) => row.startsWith('Compact') || row.startsWith('Fork from'))).toBe(false)
+  } finally {
+    await chat.unmount()
+  }
+})
+
 test('Edit from here on a chat over there takes it back over there, and restores its files there when asked', async () => {
   const chat = await mountRemote({
     access: 'operate',
@@ -1650,8 +1748,8 @@ test('a chat over there that does not take images offers none, and a dropped ima
   const chat = await mountRemote({ access: 'operate', capabilities: { ...thread.capabilities!, images: false } })
   try {
     await settleTurn(chat)
-    // Nothing else goes in the "+" for a chat over there, so with no images it is not drawn.
-    expect(chat.host.querySelector('[data-composer-options]')).toBeNull()
+    // The "+" holds the chat's own actions (it compacts), but no way to attach.
+    expect(await plusRows(chat)).not.toContain('Attach files')
     await chat.act(async () => {
       dropFiles(chat, [{ name: 'shot.png', type: 'image/png', path: '/Users/dev/Desktop/shot.png' }])
     })
@@ -1666,10 +1764,7 @@ test('a chat at rest over there is read again once its first message is answered
   const chat = await mountRemote({ access: 'operate', capabilities: null })
   try {
     await settleTurn(chat)
-    expect(
-      chat.host.querySelector('[data-composer-options]'),
-      'a chat listed without a session offers no images',
-    ).toBeNull()
+    expect(await plusRows(chat), 'a chat listed without a session offers no images').not.toContain('Attach files')
     const reads = chat.far['conversation.list'].mock.calls.length
     await chat.act(async () => chat.type('Wake up'))
     await chat.act(async () => chat.enter())

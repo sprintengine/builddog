@@ -232,6 +232,11 @@ export {
   TerminalAgentGlyph,
   WorktreeGlyph,
   ContainerGlyph,
+  CompactChatGlyph,
+  HandOffGlyph,
+  ForkChatGlyph,
+  RewindChatGlyph,
+  ActionsGlyph,
 } from './ComposerGlyphs'
 export { GroupHeader, GroupHeaderAction } from './GroupHeader'
 export type { GroupHeaderProps } from './GroupHeader'

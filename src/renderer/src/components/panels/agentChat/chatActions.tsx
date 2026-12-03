@@ -1,0 +1,394 @@
+// What can be done to a chat as a whole (app-shell redesign, owner
+// 2026-12-03): the composer's "+" menu gains a "This chat" group, and its
+// last row opens the Actions card. Actions live in "+" and only there; there
+// is no Actions pill.
+//
+//   - Compact and Hand off are one click (owner, round 11: Hand off "is just
+//     a button").
+//   - Fork from… and Rewind to… slide to the person's past messages, each
+//     with its time and nothing more.
+//   - "All actions for this chat…" opens the Actions card on the pills' card
+//     component: every action the app already has for this chat's agent CLI,
+//     and nothing it does not (no "new" tags, owner 2026-12-03).
+//
+// Which actions a chat has is the timeline package's rule (`chatActions.ts`),
+// shared with the phone, read off the chat's declared capabilities and what
+// this view's transport carries, so a chat on a paired machine offers the
+// same. Every action is one the app already did from somewhere else (the
+// context notice's Compact, the cache notice's Hand off, each message's Fork
+// from here and Edit from here, the "+" menu's Side question, `/terminal`),
+// and it runs the same code.
+
+import React, { useMemo, type JSX } from 'react'
+
+import {
+  chatActionMessages,
+  type ChatActionId,
+  type ChatActionMessage,
+  type TranscriptEntry,
+} from '../../../../../../packages/conversation-timeline/src/public'
+import { copy } from '../../../../../shared/copy'
+import {
+  ActionsGlyph,
+  ChatPillCard,
+  CompactChatGlyph,
+  ConversationGlyph,
+  ForkChatGlyph,
+  HandOffGlyph,
+  MenuItem,
+  RewindChatGlyph,
+  RowButton,
+  SlidingMenuRow,
+  type SlidingMenuPage,
+} from '../../ui'
+import { TerminalPromptGlyph } from '../../ui/CodeBlockGlyphs'
+import { MENU_GROUP_LABEL_CLASS } from '../../ui/menuClasses'
+import { showToast } from '../../../store/toastStore'
+import type { ComposerPlusMenuSection } from '../../workspace/agentComposer/ComposerPlusMenu'
+import { useEditFromHere, type EditFromHereDraft } from './editFromHere'
+import { forkTargetAtMessage, type ForkFromHereTarget } from './forkFromHere'
+import { formatMessageDateTime, formatMessageTime } from './liveElapsed'
+import { useConversationTransport } from './conversationTransport'
+
+const words = copy.panels.agentChat.chatActions
+
+/** What the "+" menu's "This chat" group and the Actions card read and do. */
+export type ChatActionsModel = {
+  /** The actions this chat has here, in the order they are listed. */
+  offered: readonly ChatActionId[]
+  /** The transcript's shape, for the pages' messages: it moves when a step lands, never on a token. */
+  entries: readonly TranscriptEntry[]
+  /** A turn is running: a fork or a rewind waits for it to end. */
+  running: boolean
+  /** How full the context window is, for Compact's hint; null where the chat has not said. */
+  contextPercent: number | null
+  /** Compact cannot be sent now (the box is off). */
+  compactDisabled: boolean
+  onCompact: () => void
+  onHandoff: () => void
+  onFork: (target: ForkFromHereTarget) => Promise<void>
+  /** Whether the turn at `seq` has a checkpoint its files can be restored from. */
+  canRestoreFiles: (seq: number) => boolean
+  onRestoreDraft: (draft: EditFromHereDraft) => void
+  onSideQuestion: () => void
+  onTerminal: () => void
+  /** Open the Actions card. */
+  onAllActions: () => void
+}
+
+const GLYPH: Readonly<Record<ChatActionId, (className: string) => React.ReactNode>> = {
+  compact: (className) => <CompactChatGlyph className={className} />,
+  handoff: (className) => <HandOffGlyph className={className} />,
+  fork: (className) => <ForkChatGlyph className={className} />,
+  rewind: (className) => <RewindChatGlyph className={className} />,
+  sideQuestion: (className) => <ConversationGlyph className={className} />,
+  terminal: (className) => <TerminalPromptGlyph className={className} />,
+}
+
+const ROW_GLYPH = 'icon-sm shrink-0 text-[color:var(--text-muted)]'
+
+/** The ids of the "+" menu's pages this group slides to. */
+export const CHAT_ACTION_PAGES = { fork: 'chat-actions:fork', rewind: 'chat-actions:rewind' } as const
+
+/** The "This chat" group for the "+" menu, and the pages its rows slide to; null where the chat has none. */
+export function chatActionsMenuSection(model: ChatActionsModel | null): ComposerPlusMenuSection | null {
+  if (!model || model.offered.length === 0) return null
+  return {
+    rows: (close) => <ThisChatRows model={model} close={close} />,
+    page: (id, close) => {
+      if (id === CHAT_ACTION_PAGES.fork && model.offered.includes('fork'))
+        return {
+          title: words.forkFromTitle,
+          icon: GLYPH.fork(ROW_GLYPH),
+          content: <MessagePage model={model} verb="fork" close={close} />,
+        } satisfies SlidingMenuPage
+      if (id === CHAT_ACTION_PAGES.rewind && model.offered.includes('rewind'))
+        return {
+          title: words.rewindToTitle,
+          icon: GLYPH.rewind(ROW_GLYPH),
+          content: <MessagePage model={model} verb="rewind" close={close} />,
+        } satisfies SlidingMenuPage
+      return null
+    },
+  }
+}
+
+function ThisChatRows({ model, close }: { model: ChatActionsModel; close: () => void }): JSX.Element {
+  const has = (id: ChatActionId) => model.offered.includes(id)
+  const waiting = model.running ? words.afterThisTurn : undefined
+  return (
+    <div role="group" aria-label={words.thisChat} data-chat-actions-menu="">
+      <div className={`${MENU_GROUP_LABEL_CLASS} pb-1 pt-1.5`}>{words.thisChat}</div>
+      {has('compact') ? (
+        <MenuItem
+          icon={GLYPH.compact(ROW_GLYPH)}
+          // Said quietly after the name, in words, not in a shortcut's type.
+          // A compaction is a turn of its own, so it waits for the running one.
+          trailing={
+            model.running || model.contextPercent !== null ? (
+              <span className="shrink-0 text-micro tabular-nums text-[color:var(--text-subtle)]">
+                {model.running ? words.afterThisTurn : words.contextUsed(model.contextPercent!)}
+              </span>
+            ) : undefined
+          }
+          disabled={model.compactDisabled || model.running}
+          data-chat-action="compact"
+          onClick={() => {
+            close()
+            model.onCompact()
+          }}
+        >
+          {words.name.compact}
+        </MenuItem>
+      ) : null}
+      {has('handoff') ? (
+        <MenuItem
+          icon={GLYPH.handoff(ROW_GLYPH)}
+          data-chat-action="handoff"
+          onClick={() => {
+            close()
+            model.onHandoff()
+          }}
+        >
+          {words.name.handoff}
+        </MenuItem>
+      ) : null}
+      {has('fork') ? (
+        <SlidingMenuRow
+          to={CHAT_ACTION_PAGES.fork}
+          icon={GLYPH.fork(ROW_GLYPH)}
+          hint={waiting}
+          disabled={model.running}
+          data-chat-action="fork"
+        >
+          {words.name.fork}
+        </SlidingMenuRow>
+      ) : null}
+      {has('rewind') ? (
+        <SlidingMenuRow
+          to={CHAT_ACTION_PAGES.rewind}
+          icon={GLYPH.rewind(ROW_GLYPH)}
+          hint={waiting}
+          disabled={model.running}
+          data-chat-action="rewind"
+        >
+          {words.name.rewind}
+        </SlidingMenuRow>
+      ) : null}
+      <MenuItem
+        icon={<ActionsGlyph className={ROW_GLYPH} />}
+        data-chat-action="all"
+        onClick={() => {
+          close()
+          model.onAllActions()
+        }}
+      >
+        {words.allActions}
+      </MenuItem>
+    </div>
+  )
+}
+
+/**
+ * Fork from… or Rewind to…: the person's messages, newest first, each with its
+ * time and nothing more (owner, round 11). Choosing one closes the menu and
+ * runs the message's own Fork from here or Edit from here, dialog and all.
+ */
+function MessagePage({
+  model,
+  verb,
+  close,
+}: {
+  model: ChatActionsModel
+  verb: 'fork' | 'rewind'
+  close: () => void
+}): JSX.Element {
+  const messages = useMemo(() => chatActionMessages(model.entries), [model.entries])
+  const transport = useConversationTransport()
+  const edit = useEditFromHere()
+  if (messages.length === 0)
+    return <p className="px-2.5 pb-1.5 pt-1 text-meta text-[color:var(--text-muted)]">{words.noMessagesYet}</p>
+  const choose = (message: ChatActionMessage) => {
+    close()
+    if (verb === 'rewind') {
+      void edit.run(message.entry, {
+        running: model.running,
+        canRestoreFiles: model.canRestoreFiles(message.seq),
+        onRestoreDraft: model.onRestoreDraft,
+        asRewind: true,
+      })
+      return
+    }
+    void forkTargetAtMessage(message.entry, message.seq, transport)
+      .then(model.onFork)
+      .catch((error: unknown) =>
+        showToast({
+          tone: 'error',
+          title: copy.panels.agentChat.forkFromHere.couldnTFork(error instanceof Error ? error.message : String(error)),
+        }),
+      )
+  }
+  return (
+    // Its own scroll, so a long chat's page stays a menu's height; the sliding
+    // menu reveals the row the arrows move to inside it.
+    <div className="max-h-[min(320px,50vh)] overflow-y-auto" data-chat-action-page={verb}>
+      {messages.map((message) => (
+        <MessageRow key={message.id} message={message} disabled={model.running} onChoose={choose} />
+      ))}
+    </div>
+  )
+}
+
+function MessageRow({
+  message,
+  disabled,
+  onChoose,
+}: {
+  message: ChatActionMessage
+  disabled: boolean
+  onChoose: (message: ChatActionMessage) => void
+}): JSX.Element {
+  const at = message.createdAt
+  const text = message.text.trim() || '…'
+  return (
+    <MenuItem
+      data-chat-action-message={message.seq}
+      disabled={disabled}
+      aria-label={at !== undefined ? `${formatMessageDateTime(at)}: ${text}` : text}
+      icon={
+        <span className="min-w-10 shrink-0 whitespace-nowrap text-micro tabular-nums text-[color:var(--text-subtle)]">
+          {at !== undefined ? formatMessageTime(at) : ''}
+        </span>
+      }
+      onClick={() => onChoose(message)}
+    >
+      {text}
+    </MenuItem>
+  )
+}
+
+/**
+ * The Actions card: every action the app has for this chat's agent CLI, each
+ * a row that does it. Fork from… and Rewind to… open the "+" menu at their
+ * page, since choosing a message is a menu's job, never a card's. It floats
+ * above the pill row on the conversation's left edge, as a pill's card does,
+ * and closes from its round button, Esc, or a press outside.
+ */
+export function ChatActionsCard({
+  model,
+  onClose,
+  onOpenMenuAt,
+}: {
+  model: ChatActionsModel
+  onClose: (focusBack: boolean) => void
+  /** Open the "+" menu at a page of its "This chat" group. */
+  onOpenMenuAt: (page: string) => void
+}): JSX.Element {
+  const rootRef = React.useRef<HTMLDivElement>(null)
+  React.useEffect(() => {
+    // Focus moves into the card as it opens, so Esc and the arrows reach it.
+    rootRef.current?.querySelector<HTMLElement>('[data-chat-action-row]:not([disabled])')?.focus()
+    const onPointerDown = (event: MouseEvent) => {
+      const target = event.target as Node
+      if (rootRef.current?.contains(target)) return
+      if (target instanceof Element && target.closest('[role="dialog"]')) return
+      onClose(false)
+    }
+    document.addEventListener('mousedown', onPointerDown)
+    return () => document.removeEventListener('mousedown', onPointerDown)
+  }, [onClose])
+  const run = (id: ChatActionId) => {
+    onClose(false)
+    switch (id) {
+      case 'compact':
+        model.onCompact()
+        return
+      case 'handoff':
+        model.onHandoff()
+        return
+      case 'fork':
+        onOpenMenuAt(CHAT_ACTION_PAGES.fork)
+        return
+      case 'rewind':
+        onOpenMenuAt(CHAT_ACTION_PAGES.rewind)
+        return
+      case 'sideQuestion':
+        model.onSideQuestion()
+        return
+      case 'terminal':
+        model.onTerminal()
+    }
+  }
+  return (
+    <div ref={rootRef} className="relative" data-chat-actions-card="">
+      <ChatPillCard
+        ariaLabel={words.actions}
+        title={
+          <span className="inline-flex items-center gap-1.5">
+            <ActionsGlyph className="icon-sm text-[color:var(--text-muted)]" />
+            {words.actions}
+          </span>
+        }
+        sub={words.actionsSub}
+        closeLabel={words.close}
+        onClose={() => onClose(true)}
+        className="absolute inset-x-0 bottom-full z-[var(--z-float)] mb-2"
+      >
+        {model.offered.length === 0 ? (
+          <p className="px-2 py-1.5 text-meta text-[color:var(--text-muted)]">{words.noActions}</p>
+        ) : (
+          <ul className="flex flex-col">
+            {model.offered.map((id) => {
+              // Compact is a turn of its own; a fork or a rewind cuts at a point.
+              const waits = (id === 'compact' || id === 'fork' || id === 'rewind') && model.running
+              const disabled = waits || (id === 'compact' && model.compactDisabled)
+              return (
+                <li key={id}>
+                  <RowButton
+                    density="row"
+                    data-chat-action-row={id}
+                    disabled={disabled}
+                    className="items-start"
+                    onClick={() => run(id)}
+                    onKeyDown={(event) => {
+                      if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return
+                      event.preventDefault()
+                      const rows = Array.from(
+                        rootRef.current?.querySelectorAll<HTMLElement>('[data-chat-action-row]:not([disabled])') ?? [],
+                      )
+                      const at = rows.indexOf(event.currentTarget)
+                      const next = rows[(at + (event.key === 'ArrowDown' ? 1 : -1) + rows.length) % rows.length]
+                      next?.focus()
+                    }}
+                  >
+                    <span className="mt-0.5 flex shrink-0 text-[color:var(--text-muted)]">{GLYPH[id]('icon-sm')}</span>
+                    <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                      <span className="flex items-baseline gap-2">
+                        <span className="min-w-0 flex-1 truncate text-[color:var(--text-strong)]">
+                          {words.name[id]}
+                        </span>
+                        {id === 'compact' && model.contextPercent !== null && !waits ? (
+                          <span className="shrink-0 text-meta tabular-nums text-[color:var(--text-subtle)]">
+                            {words.contextUsed(model.contextPercent)}
+                          </span>
+                        ) : null}
+                        {waits ? (
+                          <span className="shrink-0 text-meta text-[color:var(--text-subtle)]">
+                            {words.afterThisTurn}
+                          </span>
+                        ) : null}
+                      </span>
+                      <span className="text-meta leading-snug text-[color:var(--text-muted)]">
+                        {words.description[id]}
+                      </span>
+                    </span>
+                  </RowButton>
+                </li>
+              )
+            })}
+          </ul>
+        )}
+      </ChatPillCard>
+    </div>
+  )
+}

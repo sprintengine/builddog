@@ -1,0 +1,312 @@
+import { afterEach, expect, test, vi } from 'vitest'
+import { JSDOM } from 'jsdom'
+import React from 'react'
+
+import {
+  chatActionsOffered,
+  type ChatActionCapabilities,
+} from '../../../../../../packages/conversation-timeline/src/public'
+import type { ConversationRewindInput } from '../../../../../shared/conversation-runtime'
+import type { TranscriptEntry } from './conversationProjection'
+import type { ChatActionsModel } from './chatActions'
+import type { ConversationTransport } from './conversationTransport'
+import type { ForkFromHereTarget } from './forkFromHere'
+import { installStudioLoopback } from '../../../../../../tests/studio-chat-loopback'
+
+// The "+" menu's "This chat" group and the Actions card, per runtime: each
+// shows only what the chat's agent CLI has in the app (the capabilities its
+// provider declares today), Compact and Hand off are one click, Fork from…
+// and Rewind to… slide to the person's messages and run the messages' own
+// Fork from here and Edit from here, and the card's Fork opens the "+" at
+// its page.
+
+/** What each runtime's provider declares, as far as the actions read it. */
+const RUNTIMES: Record<string, { cli: string; capabilities: ChatActionCapabilities }> = {
+  'Claude Code': { cli: 'claude-code', capabilities: { handoff: true, fork: true, rewind: true, sideQuestion: true } },
+  Codex: { cli: 'codex', capabilities: { fork: true } },
+  'an ACP agent': { cli: 'opencode', capabilities: { fork: true } },
+}
+
+const entries: TranscriptEntry[] = [
+  { kind: 'user', id: 'u1', seq: 1, text: 'Rename the product everywhere', createdAt: Date.now() - 60_000 },
+  { kind: 'assistant', turnId: 't1', text: 'Done.', reasoning: '', status: 'complete' },
+  { kind: 'user', id: 'u2', seq: 3, text: 'Open the PR when the tests pass', createdAt: Date.now() },
+  { kind: 'assistant', turnId: 't2', text: 'Opened.', reasoning: '', status: 'complete' },
+]
+
+const cleanups: Array<() => Promise<void>> = []
+afterEach(async () => {
+  while (cleanups.length) await cleanups.pop()!()
+})
+
+type Calls = {
+  compact: number
+  handoff: number
+  forks: ForkFromHereTarget[]
+  rewinds: ConversationRewindInput[]
+  allActions: number
+  menuAt: string[]
+}
+
+async function mount(runtime: keyof typeof RUNTIMES, options: { running?: boolean; terminal?: boolean } = {}) {
+  const dom = new JSDOM('<!doctype html><body></body>', { url: 'http://localhost', pretendToBeVisual: true })
+  const previous = Object.getOwnPropertyDescriptors(globalThis)
+  const globals = {
+    window: dom.window,
+    document: dom.window.document,
+    navigator: dom.window.navigator,
+    HTMLElement: dom.window.HTMLElement,
+    HTMLInputElement: dom.window.HTMLInputElement,
+    Element: dom.window.Element,
+    Node: dom.window.Node,
+    MouseEvent: dom.window.MouseEvent,
+    KeyboardEvent: dom.window.KeyboardEvent,
+    MutationObserver: dom.window.MutationObserver,
+    getComputedStyle: dom.window.getComputedStyle.bind(dom.window),
+    requestAnimationFrame: dom.window.requestAnimationFrame.bind(dom.window),
+    cancelAnimationFrame: dom.window.cancelAnimationFrame.bind(dom.window),
+    IS_REACT_ACT_ENVIRONMENT: true,
+  }
+  Object.assign(globalThis, globals)
+  Object.assign(dom.window, { api: { platform: 'darwin' } })
+  await installStudioLoopback(dom.window as unknown as { api: Record<string, unknown> }).welcomed()
+  const { act } = await import('react')
+  const { createRoot } = await import('react-dom/client')
+  const { ChatActionsCard, chatActionsMenuSection } = await import('./chatActions')
+  const { ComposerPlusMenu } = await import('../../workspace/agentComposer/ComposerPlusMenu')
+  const { ConversationLinkProvider } = await import('./conversationLinks')
+  const { ConversationTransportProvider, useConversationTransport } = await import('./conversationTransport')
+  const { ConfirmDialogProvider } = await import('../../ui/ConfirmDialog')
+
+  const calls: Calls = { compact: 0, handoff: 0, forks: [], rewinds: [], allActions: 0, menuAt: [] }
+  const { cli, capabilities } = RUNTIMES[runtime]
+  const model: ChatActionsModel = {
+    offered: chatActionsOffered({
+      cli,
+      capabilities,
+      operate: true,
+      carries: { terminal: options.terminal ?? false },
+    }),
+    entries,
+    running: options.running ?? false,
+    contextPercent: 68,
+    compactDisabled: false,
+    onCompact: () => void calls.compact++,
+    onHandoff: () => void calls.handoff++,
+    onFork: async (target) => void calls.forks.push(target),
+    canRestoreFiles: () => false,
+    onRestoreDraft: vi.fn(),
+    onSideQuestion: vi.fn(),
+    onTerminal: vi.fn(),
+    onAllActions: () => void calls.allActions++,
+  }
+  function WithRewind({ children }: { children: React.ReactNode }) {
+    const local = useConversationTransport()
+    const transport: ConversationTransport = {
+      ...local,
+      rewind: async (input) => {
+        calls.rewinds.push(input)
+        return { ok: true }
+      },
+    }
+    return <ConversationTransportProvider value={transport}>{children}</ConversationTransportProvider>
+  }
+  const section = chatActionsMenuSection(model)
+  const host = dom.window.document.createElement('div')
+  dom.window.document.body.appendChild(host)
+  const root = createRoot(host)
+  const menuRef = React.createRef<import('../../workspace/agentComposer/ComposerPlusMenu').ComposerPlusMenuHandle>()
+  let cardOpen = false
+  const render = () =>
+    root.render(
+      <ConfirmDialogProvider>
+        <ConversationLinkProvider
+          viewKey="view"
+          workspaceId="actions-test"
+          workspaceRoot="/workspace/app"
+          cwd="/workspace/app"
+          agentId="agent"
+        >
+          <WithRewind>
+            {cardOpen ? (
+              <ChatActionsCard
+                model={model}
+                onClose={() => {
+                  cardOpen = false
+                  render()
+                }}
+                onOpenMenuAt={(page) => {
+                  calls.menuAt.push(page)
+                  menuRef.current?.openAt([page])
+                }}
+              />
+            ) : null}
+            <ComposerPlusMenu ref={menuRef} placement="top-start" thisChat={section} />
+          </WithRewind>
+        </ConversationLinkProvider>
+      </ConfirmDialogProvider>,
+    )
+  await act(async () => render())
+  const doc = dom.window.document
+  const click = async (element: Element | null | undefined) => {
+    expect(element, 'the element is there').toBeTruthy()
+    await act(async () => (element as HTMLElement).click())
+  }
+  const settle = async () => act(async () => new Promise((resolve) => setTimeout(resolve, 0)))
+  const plus = () => doc.querySelector<HTMLButtonElement>('[data-composer-options="true"]')
+  const menu = () => doc.querySelector<HTMLElement>('[role="menu"]')
+  const rows = () =>
+    Array.from(doc.querySelectorAll<HTMLElement>('[data-chat-actions-menu] [data-chat-action]')).map(
+      (row) => row.dataset.chatAction,
+    )
+  const openCard = async () => {
+    cardOpen = true
+    await act(async () => render())
+  }
+  const cardRows = () =>
+    Array.from(doc.querySelectorAll<HTMLElement>('[data-chat-action-row]')).map((row) => row.dataset.chatActionRow)
+  cleanups.push(async () => {
+    await act(async () => root.unmount())
+    dom.window.close()
+    for (const key of Object.keys(globals)) {
+      if (previous[key]) Object.defineProperty(globalThis, key, previous[key])
+      else Reflect.deleteProperty(globalThis, key)
+    }
+  })
+  return { doc, calls, click, settle, plus, menu, rows, openCard, cardRows, section, model }
+}
+
+test('a Claude Code chat’s "+" has the whole This chat group, Compact saying how full the context is', async () => {
+  const view = await mount('Claude Code')
+  await view.click(view.plus())
+  expect(view.rows()).toEqual(['compact', 'handoff', 'fork', 'rewind', 'all'])
+  const compact = view.doc.querySelector('[data-chat-action="compact"]')!
+  expect(compact.textContent).toContain('68% of context used')
+  // Fork and Rewind slide; Compact and Hand off are one click.
+  expect(view.doc.querySelector('[data-chat-action="fork"]')!.getAttribute('aria-haspopup')).toBe('menu')
+  expect(view.doc.querySelector('[data-chat-action="handoff"]')!.getAttribute('aria-haspopup')).toBeNull()
+})
+
+test('a Codex chat compacts and forks; it has no Hand off or Rewind here', async () => {
+  const view = await mount('Codex')
+  await view.click(view.plus())
+  expect(view.rows()).toEqual(['compact', 'fork', 'all'])
+})
+
+test('an ACP agent’s chat forks only: no compaction the app can run', async () => {
+  const view = await mount('an ACP agent')
+  await view.click(view.plus())
+  expect(view.rows()).toEqual(['fork', 'all'])
+})
+
+test('a chat with no actions draws no This chat group', async () => {
+  const { chatActionsMenuSection } = await import('./chatActions')
+  expect(chatActionsMenuSection(null)).toBeNull()
+  expect(chatActionsMenuSection({ offered: [] } as unknown as ChatActionsModel)).toBeNull()
+})
+
+test('Compact and Hand off run at once and close the menu', async () => {
+  const view = await mount('Claude Code')
+  await view.click(view.plus())
+  await view.click(view.doc.querySelector('[data-chat-action="compact"]'))
+  expect(view.calls.compact).toBe(1)
+  expect(view.menu()).toBeNull()
+  await view.click(view.plus())
+  await view.click(view.doc.querySelector('[data-chat-action="handoff"]'))
+  expect(view.calls.handoff).toBe(1)
+  expect(view.menu()).toBeNull()
+})
+
+test('Fork from… lists the person’s messages, newest first, and forks before the one picked', async () => {
+  const view = await mount('Codex')
+  await view.click(view.plus())
+  await view.click(view.doc.querySelector('[data-chat-action="fork"]'))
+  const page = view.doc.querySelector('[data-chat-action-page="fork"]')!
+  const listed = Array.from(page.querySelectorAll<HTMLElement>('[data-chat-action-message]')).map(
+    (row) => row.textContent,
+  )
+  expect(listed[0]).toContain('Open the PR when the tests pass')
+  expect(listed[1]).toContain('Rename the product everywhere')
+  await view.click(page.querySelector('[data-chat-action-message="1"]'))
+  await view.settle()
+  expect(view.menu()).toBeNull()
+  expect(view.calls.forks).toHaveLength(1)
+  expect(view.calls.forks[0]).toMatchObject({
+    side: 'user',
+    turnSeq: 1,
+    draft: { text: 'Rename the product everywhere' },
+  })
+})
+
+test('Rewind to… asks first, then rewinds the conversation to before the message picked', async () => {
+  const view = await mount('Claude Code')
+  await view.click(view.plus())
+  await view.click(view.doc.querySelector('[data-chat-action="rewind"]'))
+  await view.click(view.doc.querySelector('[data-chat-action-page="rewind"] [data-chat-action-message="3"]'))
+  await view.settle()
+  // The message's own Edit from here dialog: nothing moves until it is accepted.
+  expect(view.calls.rewinds).toEqual([])
+  // Worded as the rewind the person chose.
+  expect(view.doc.body.textContent).toContain('Rewind to before this message?')
+  const confirm = Array.from(view.doc.querySelectorAll('button')).filter((button) => button.textContent === 'Rewind')
+  await view.click(confirm.at(-1))
+  await view.settle()
+  expect(view.calls.rewinds).toEqual([
+    { key: { workspaceRoot: '/workspace/app', workspaceId: 'actions-test', agentId: 'agent' }, turnSeq: 3 },
+  ])
+  expect(view.model.onRestoreDraft).toHaveBeenCalledWith(
+    expect.objectContaining({ text: 'Open the PR when the tests pass' }),
+  )
+})
+
+test('while a turn runs, Compact, Fork from… and Rewind to… wait for it', async () => {
+  const view = await mount('Claude Code', { running: true })
+  await view.click(view.plus())
+  const fork = view.doc.querySelector<HTMLButtonElement>('[data-chat-action="fork"]')!
+  expect(fork.disabled).toBe(true)
+  expect(fork.textContent).toContain('After this turn')
+  // A compaction is a turn of its own: it waits too, rather than being refused as busy.
+  const compact = view.doc.querySelector<HTMLButtonElement>('[data-chat-action="compact"]')!
+  expect(compact.disabled).toBe(true)
+  expect(compact.textContent).toContain('After this turn')
+})
+
+test('All actions for this chat… opens the card', async () => {
+  const view = await mount('Codex')
+  await view.click(view.plus())
+  await view.click(view.doc.querySelector('[data-chat-action="all"]'))
+  expect(view.calls.allActions).toBe(1)
+  expect(view.menu()).toBeNull()
+})
+
+test('the Actions card lists only what the chat’s runtime has, per runtime', async () => {
+  const claude = await mount('Claude Code', { terminal: true })
+  await claude.openCard()
+  expect(claude.cardRows()).toEqual(['compact', 'handoff', 'fork', 'rewind', 'sideQuestion', 'terminal'])
+  const codex = await mount('Codex')
+  await codex.openCard()
+  expect(codex.cardRows()).toEqual(['compact', 'fork'])
+  const acp = await mount('an ACP agent', { terminal: true })
+  await acp.openCard()
+  expect(acp.cardRows()).toEqual(['fork', 'terminal'])
+  // Nothing an agent CLI might offer that the app does not have.
+  expect(acp.doc.body.textContent).not.toMatch(/\bnew\b/i)
+})
+
+test('the card’s Fork opens the "+" at its Fork from… page', async () => {
+  const view = await mount('Claude Code')
+  await view.openCard()
+  await view.click(view.doc.querySelector('[data-chat-action-row="fork"]'))
+  expect(view.calls.menuAt).toEqual(['chat-actions:fork'])
+  expect(view.doc.querySelector('[data-chat-actions-card]')).toBeNull()
+  const active = view.doc.querySelector('[data-sliding-menu-page][data-active="true"]')
+  expect(active?.getAttribute('data-sliding-menu-page')).toBe('chat-actions:fork')
+})
+
+test('the card’s Compact runs it and closes the card', async () => {
+  const view = await mount('Codex')
+  await view.openCard()
+  await view.click(view.doc.querySelector('[data-chat-action-row="compact"]'))
+  expect(view.calls.compact).toBe(1)
+  expect(view.doc.querySelector('[data-chat-actions-card]')).toBeNull()
+})

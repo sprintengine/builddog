@@ -14,7 +14,10 @@ export function ConversationLinkScreen({
   onBack,
   onPairAgain,
   ...navigation
-}: Pick<Parameters<typeof ConversationScreen>[0], "onOpenAgents" | "onOpenAgent" | "onOpenSubagent" | "onOpenPlan" | "onOpenChanges"> & {
+}: Pick<
+  Parameters<typeof ConversationScreen>[0],
+  "onOpenAgents" | "onOpenAgent" | "onOpenSubagent" | "onOpenPlan" | "onOpenChanges" | "onOpenChat"
+> & {
   target: ConversationLink;
   onBack: () => void;
   onPairAgain?: () => void;
