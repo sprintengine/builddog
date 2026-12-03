@@ -161,7 +161,7 @@ taken over (`server/core/data-dir.ts`).
 ## Deleting one
 
 **Delete container** in Settings › Machines first says what exists only in
-the container, and asks: in each repository in its home (four folders deep)
+the container, and asks: in each repository in its home (up to three folders below it)
 and every worktree of it, branches with commits no remote has, uncommitted or
 untracked changes, commits on a detached HEAD on no branch or remote, and
 stashes; and whether a chat is running in it. It says only what it looked
