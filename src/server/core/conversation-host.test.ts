@@ -913,6 +913,18 @@ test('a chat whose agent has not said its models asks it in the background, and 
   }
 })
 
+test('a listed chat says whether its agent runs its own advertised commands', async () => {
+  const { adapter: base } = liveModelProvider()
+  const adapter: ConversationProviderAdapter = { ...base, capabilities: { ...base.capabilities!, agentCommands: true } }
+  const f = await fixture({ adapter, modelCatalog: mockCatalog })
+  try {
+    assert.ok((await f.start()).ok)
+    assert.equal((await f.host.list())[0].capabilities?.agentCommands, true)
+  } finally {
+    await f.cleanup()
+  }
+})
+
 test("an agent's own list from a CLI with no catalog is named after the provider", async () => {
   const { adapter: base } = liveModelProvider()
   const adapter: ConversationProviderAdapter = {

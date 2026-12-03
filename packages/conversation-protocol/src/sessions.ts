@@ -218,6 +218,10 @@ export type ConversationCapabilities = {
   // the chat's model picker lists these and nothing else; empty, the agent
   // has not said yet. Absent, the picker lists the CLI's catalog.
   models?: ConversationWireModelOption[]
+  // The agent runs the commands it advertises as prompt text (an ACP agent's
+  // available commands), its own `/model` among them, which then takes the
+  // place of Studio's. Without it Studio's `/model` is the chat's.
+  agentCommands?: boolean
   // What the composer may do to the chat's MCP servers while it runs.
   mcpServerActions?: ConversationMcpServerAction[]
   checkpoints?: boolean

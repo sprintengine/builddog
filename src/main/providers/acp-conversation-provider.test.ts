@@ -1299,6 +1299,7 @@ test('an ACP session reports the models the agent offers, by the ids it switches
     ).toBeNull()
     expect(await f.provider.listAgentModels?.({}), 'no folder: the last said anywhere').toHaveLength(2)
     expect(f.provider.capabilities?.models, "the provider's own marks the agent as naming its models").toEqual([])
+    expect(f.provider.capabilities?.agentCommands, 'it runs the commands it advertises').toBe(true)
     expect(f.provider.listModels()).toEqual(['default', 'model-one', 'model-two'])
   } finally {
     await f.cleanup()

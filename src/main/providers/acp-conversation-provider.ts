@@ -351,6 +351,8 @@ const baseCapabilities = (profile: AcpProfile): ConversationCapabilities => ({
   liveModelSwitch: true,
   // Filled from the agent's own report once a session opens (acpAgentModels).
   models: [],
+  // ACP defines an advertised command as prompt text the agent runs.
+  agentCommands: true,
   fork: true,
   forkFromLiveSession: true,
 })

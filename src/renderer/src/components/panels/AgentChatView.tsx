@@ -787,9 +787,9 @@ function ConversationChatBodyAt({
   const sessionId = session?.sessionId ?? null
   const providerEntry = providers.find((entry) => entry.id === conversation?.providerId)
   const capabilities = session?.capabilities ?? providerEntry?.capabilities
-  // An agent that names its own models is an ACP agent, which runs the
-  // commands it advertises as prompt text: its own `/model` is its to run.
-  const agentRunsItsCommands = Array.isArray(capabilities?.models)
+  // The agent runs the commands it advertises as prompt text (an ACP agent,
+  // here or on a paired machine): its own `/model` is its to run.
+  const agentRunsItsCommands = capabilities?.agentCommands === true
   const permissionPreset = resolvePermissionPreset(session, agent?.cliPermissionPreset)
   const permissionMode = resolvePermissionMode(session, agent)
   const mcpServerActions = capabilities?.mcpServerActions

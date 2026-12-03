@@ -322,6 +322,9 @@ function remoteConversationSession(
       fork: agentReads.fork && capabilities?.fork === true,
       sideQuestion: agentReads.sideQuestions && capabilities?.sideQuestion === true,
       contextBreakdown: agentReads.contextBreakdown && capabilities?.contextBreakdown === true,
+      // Whether its agent runs its own advertised commands, `/model` among
+      // them, as the machine lists it: a `/model` of the agent's is sent there.
+      agentCommands: capabilities?.agentCommands === true,
       // The presets the chat's provider over there can run, where its list names them.
       ...(capabilities?.permissionPresets ? { permissionPresets: capabilities.permissionPresets } : {}),
       // What the "+" menu's server rows may do to the chat's servers over

@@ -147,6 +147,9 @@ const wireCapabilities = (capabilities: ConversationSessionSummary['capabilities
         fork: capabilities.fork === true,
         sideQuestion: capabilities.sideQuestion === true,
         contextBreakdown: capabilities.contextBreakdown === true,
+        // Whether the chat's agent runs its own advertised commands, `/model`
+        // among them, which a client then sends rather than answering itself.
+        agentCommands: capabilities.agentCommands === true,
         // The effort levels the chat's provider runs, none for one that runs
         // none (`conversation-reasoning-effort`); a client offers its effort
         // control only where there are some.
