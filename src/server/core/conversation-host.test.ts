@@ -770,7 +770,7 @@ test("a preset raised while a send is prepared is refused where the turn is hand
     const failed = transcript.events.find((entry) => entry.type === 'turn_failed')
     assert.equal(failed?.payload?.refused, true, 'the turn ends refused, never handed to the agent')
     assert.equal(
-      transcript.events.some((entry) => entry.type === 'assistant_delta' || entry.type === 'turn_completed'),
+      transcript.events.some((entry) => entry.type === 'content_delta' || entry.type === 'turn_completed'),
       false,
     )
   } finally {
