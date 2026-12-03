@@ -1284,7 +1284,9 @@ export function createConversationGatewayHost(
     if (own) {
       const cli = listed?.cli ?? cliForConversationProvider(providerId)
       if (!cli) return null
-      return { cli, cliLabel: listed?.cliLabel ?? cli, liveModelSwitch, options: own }
+      // The CLI's default row is named after the provider (Cursor), never its CLI id.
+      const cliLabel = listed?.cliLabel ?? runtime.getProviderDisplayName(providerId) ?? cli
+      return { cli, cliLabel, liveModelSwitch, options: own }
     }
     if (!listed) return null
     return { ...listed, liveModelSwitch }

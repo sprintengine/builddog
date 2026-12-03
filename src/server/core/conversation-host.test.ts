@@ -913,6 +913,25 @@ test('a chat whose agent has not said its models asks it in the background, and 
   }
 })
 
+test("an agent's own list from a CLI with no catalog is named after the provider", async () => {
+  const { adapter: base } = liveModelProvider()
+  const adapter: ConversationProviderAdapter = {
+    ...base,
+    // An ACP agent's provider, whose CLI (kimi-code) has no catalog here.
+    id: 'kimi-code-agent',
+    displayName: 'Agent Provider',
+    capabilities: { ...base.capabilities!, models: [{ id: 'agent-deep' }] },
+  }
+  const f = await fixture({ adapter, modelCatalog: async () => null })
+  try {
+    assert.ok((await f.start()).ok)
+    const models = (await f.host.list())[0].models
+    assert.equal(models?.cliLabel, 'Agent Provider')
+  } finally {
+    await f.cleanup()
+  }
+})
+
 test('a paired device moves a chat off a model its agent now refuses', async () => {
   const { adapter: base } = liveModelProvider()
   let refusing = false

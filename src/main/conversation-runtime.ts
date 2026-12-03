@@ -795,6 +795,10 @@ export class ConversationRuntime {
     const since = workingStretchSince(stretch)
     return since === undefined ? {} : { workingSince: since }
   }
+  /** What the provider calls itself (`Cursor`), for a row named after it. */
+  getProviderDisplayName(providerId: string): string | undefined {
+    return this.getAdapterForProviderId(providerId)?.displayName
+  }
   getProviderCapabilities(providerId: string) {
     return this.getAdapterForProviderId(providerId)?.capabilities
   }

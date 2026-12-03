@@ -26,6 +26,7 @@ export type ConversationBackendMember =
   | 'listLiveConversationRoots'
   | 'liveConversationWorkspaceRoots'
   | 'getProviderCapabilities'
+  | 'getProviderDisplayName'
   | 'getNativeProviderModels'
   | 'listAgentModels'
   | 'onAgentModelsChanged'
