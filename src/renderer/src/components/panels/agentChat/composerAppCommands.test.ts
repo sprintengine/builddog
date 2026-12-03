@@ -29,7 +29,7 @@ test("/model in an ACP chat picks among the agent's own models, unless the agent
       { id: 'grok-4.7[context=256k]', label: 'grok-4.7' },
     ],
     efforts: [],
-    agentCommands: ['simplify', 'loop'],
+    agentCommands: new Set<string>(),
   }
   expect(composerAppCommand('/model', cursor)).toEqual({ kind: 'model' })
   expect(composerAppCommand('/model composer-2.5', cursor)).toEqual({
@@ -37,8 +37,8 @@ test("/model in an ACP chat picks among the agent's own models, unless the agent
     model: 'composer-2.5[fast=true]',
   })
   // A command the agent advertises is the agent's to run: sent, not answered here.
-  expect(composerAppCommand('/model', { ...cursor, agentCommands: ['model'] })).toBeNull()
-  expect(composerAppCommand('/model fast', { ...cursor, agentCommands: ['/model'] })).toBeNull()
+  expect(composerAppCommand('/model', { ...cursor, agentCommands: new Set(['model']) })).toBeNull()
+  expect(composerAppCommand('/model fast', { ...cursor, agentCommands: new Set(['model']) })).toBeNull()
 })
 
 test('/effort steps, sets a named level, or says which levels there are', () => {

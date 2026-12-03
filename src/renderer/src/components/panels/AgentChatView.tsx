@@ -166,7 +166,7 @@ import { useShellReach } from './agentChat/shellReach'
 import { SendTimeTag, type SendAtLimitReset } from '../workspace/agentComposer/schedule/SendTimeEditor'
 import { defaultSendAt } from '../workspace/agentComposer/schedule/sendTime'
 import { selectUsageLimitSnapshot, usageLimitProviderOf } from '../../store/usageLimitsStore'
-import { studioAppCommands, useConversationCommands } from './agentChat/useConversationCommands'
+import { agentOwnedCommandNames, studioAppCommands, useConversationCommands } from './agentChat/useConversationCommands'
 import { composerAppCommand } from './agentChat/composerAppCommands'
 import { commandInsertText } from './agentChat/slashCommandMenu'
 import { CHAT_COMPOSER_PLACEHOLDER } from '../workspace/agentComposer/composerPlaceholder'
@@ -784,6 +784,9 @@ function ConversationChatBodyAt({
   const sessionId = session?.sessionId ?? null
   const providerEntry = providers.find((entry) => entry.id === conversation?.providerId)
   const capabilities = session?.capabilities ?? providerEntry?.capabilities
+  // An agent that names its own models is an ACP agent, which runs the
+  // commands it advertises as prompt text: its own `/model` is its to run.
+  const agentRunsItsCommands = Array.isArray(capabilities?.models)
   const permissionPreset = resolvePermissionPreset(session, agent?.cliPermissionPreset)
   const permissionMode = resolvePermissionMode(session, agent)
   const mcpServerActions = capabilities?.mcpServerActions
@@ -3541,7 +3544,7 @@ function ConversationChatBodyAt({
       efforts: capabilities?.reasoningEfforts ?? [],
       attachments: attachmentCount,
       sideQuestion: sideQuestionApi !== null,
-      agentCommands: commandCatalog?.commands.map((command) => command.name) ?? [],
+      agentCommands: agentOwnedCommandNames(commandCatalog?.commands ?? [], agentRunsItsCommands),
     })
     if (!action) return false
     if (action.kind === 'refuse') {
@@ -3776,6 +3779,7 @@ function ConversationChatBodyAt({
       appCommands,
       discover: localCommands || Boolean(commandSource),
       ...(commandSource ? { source: commandSource } : {}),
+      agentCommands: agentRunsItsCommands,
     },
   )
   const commandCatalog = conversationCommands.catalog

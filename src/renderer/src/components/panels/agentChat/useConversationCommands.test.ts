@@ -1,7 +1,7 @@
 import { JSDOM } from 'jsdom'
 import { afterEach, expect, test, vi } from 'vitest'
 import type { ConversationCommand, ConversationCommandCatalog } from '../../../../../shared/conversation/commands'
-import { mergeConversationCommands, studioAppCommands } from './useConversationCommands'
+import { agentOwnedCommandNames, mergeConversationCommands, studioAppCommands } from './useConversationCommands'
 import { installStudioLoopback } from '../../../../../../tests/studio-chat-loopback'
 
 const CWD = '/Users/dev/project'
@@ -32,17 +32,35 @@ test('Studio’s commands come first and win a name the CLI also reports', () =>
   ])
 })
 
-test('an agent that advertises its own /model keeps it: Studio’s gives way to it alone', () => {
+test('an ACP agent that advertises its own /model keeps it: Studio’s gives way to it alone', () => {
   const app = studioAppCommands({ model: true, effort: true, sideQuestion: true })
-  const merged = mergeConversationCommands(app, [
-    { name: '/model', description: 'Switch the agent’s model', source: 'cli' },
-    { name: 'btw', description: 'The CLI’s own', source: 'cli' },
+  const reported = [
+    { name: 'model', description: 'A command file the person named model', source: 'custom' as const },
+    { name: '/model', description: 'Switch the agent’s model', source: 'cli' as const },
+    { name: 'btw', description: 'The CLI’s own', source: 'cli' as const },
+  ]
+  expect(
+    mergeConversationCommands(app, reported, { agentCommands: true }).map((entry) => [
+      entry.name,
+      entry.source,
+      entry.description,
+    ]),
+  ).toEqual([
+    ['effort', 'app', expect.any(String)],
+    ['btw', 'app', expect.any(String)],
+    ['model', 'cli', 'Switch the agent’s model'],
   ])
-  expect(merged.map((entry) => [entry.name, entry.source])).toEqual([
-    ['effort', 'app'],
-    ['btw', 'app'],
-    ['model', 'cli'],
-  ])
+})
+
+test('Studio’s /model stays in a Claude or Codex chat, and over a person’s own command named model', () => {
+  const app = studioAppCommands({ model: true, effort: false })
+  const agents = [{ name: 'model', description: 'Reported', source: 'cli' as const }]
+  expect(mergeConversationCommands(app, agents).map((entry) => entry.source)).toEqual(['app'])
+  const files = [{ name: 'model', description: 'A command file', source: 'custom' as const }]
+  expect(mergeConversationCommands(app, files, { agentCommands: true }).map((entry) => entry.source)).toEqual(['app'])
+  expect([...agentOwnedCommandNames(files, true)]).toEqual([])
+  expect([...agentOwnedCommandNames(agents, false)]).toEqual([])
+  expect([...agentOwnedCommandNames(agents, true)]).toEqual(['model'])
 })
 
 test('a chat with no effort control is not offered /effort', () => {

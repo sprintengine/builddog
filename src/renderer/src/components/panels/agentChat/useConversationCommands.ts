@@ -169,31 +169,48 @@ export function studioAppCommands(input: {
 }
 
 /**
- * Studio's own commands that give way to a command of the same name the CLI
- * reports. Only `/model`: an agent that advertises one (over ACP, which
- * defines advertised commands as prompt text the agent runs) is asked for it
- * as it offers. Claude Code's list drops its `/model` for the picker's, so
- * there Studio's stays. Studio's `/btw`, `/effort` and `/terminal` answer
- * what a headless CLI cannot, and keep winning.
+ * Studio's own commands that give way to the agent's command of the same
+ * name. Only `/model`, and only the agent's own (`source: 'cli'`) in a chat
+ * whose agent runs its advertised commands as prompt text (an ACP agent,
+ * `agentCommands`): such an agent is asked for it as it offers. A command
+ * file or skill the person named `model` never takes it over, and Claude and
+ * Codex chats keep Studio's. Studio's `/btw`, `/effort` and `/terminal`
+ * answer what a headless CLI cannot, and keep winning.
  */
 export const AGENT_OWNED_COMMANDS: ReadonlySet<string> = new Set(['model'])
 
+const bareName = (command: ConversationCommand) => command.name.replace(/^\//u, '').trim().toLowerCase()
+
+/**
+ * The names of AGENT_OWNED_COMMANDS the agent itself offers, in a chat whose
+ * agent runs its advertised commands (`agentCommands`); none in any other.
+ */
+export function agentOwnedCommandNames(
+  reported: readonly ConversationCommand[],
+  agentCommands: boolean,
+): ReadonlySet<string> {
+  if (!agentCommands) return new Set()
+  return new Set(
+    reported.filter((command) => command.source === 'cli' && AGENT_OWNED_COMMANDS.has(bareName(command))).map(bareName),
+  )
+}
+
 /**
  * Studio's commands first, then the CLI's, one row per name. Studio's win a
- * clash, but for a command in AGENT_OWNED_COMMANDS the CLI reports.
+ * clash, but for one the agent owns (`agentOwnedCommandNames`).
  */
 export function mergeConversationCommands(
   app: readonly ConversationCommand[],
   reported: readonly ConversationCommand[],
+  options: { agentCommands?: boolean } = {},
 ): ConversationCommand[] {
   const seen = new Set<string>()
   const merged: ConversationCommand[] = []
-  const reportedNames = new Set(reported.map((command) => command.name.replace(/^\//u, '').trim().toLowerCase()))
-  const yielded = app.filter((command) => {
-    const key = command.name.replace(/^\//u, '').trim().toLowerCase()
-    return !(AGENT_OWNED_COMMANDS.has(key) && reportedNames.has(key))
-  })
-  for (const command of [...yielded, ...reported]) {
+  const owned = agentOwnedCommandNames(reported, options.agentCommands === true)
+  const yielded = app.filter((command) => !owned.has(bareName(command)))
+  // One row per name: where the agent owns the name, its own row is the one.
+  const ordered = reported.filter((command) => !owned.has(bareName(command)) || command.source === 'cli')
+  for (const command of [...yielded, ...ordered]) {
     const name = command.name.replace(/^\//u, '').trim()
     const key = name.toLowerCase()
     if (!name || seen.has(key)) continue
@@ -227,9 +244,15 @@ export type ConversationCommandsState = {
 export function useConversationCommands(
   cli: string | null,
   cwd: string | null,
-  options: { appCommands?: readonly ConversationCommand[]; discover?: boolean; source?: ChatCommandSource } = {},
+  options: {
+    appCommands?: readonly ConversationCommand[]
+    discover?: boolean
+    source?: ChatCommandSource
+    /** The agent runs the commands it advertises as prompt text (an ACP agent): see AGENT_OWNED_COMMANDS. */
+    agentCommands?: boolean
+  } = {},
 ): ConversationCommandsState {
-  const { appCommands, discover = true, source } = options
+  const { appCommands, discover = true, source, agentCommands = false } = options
   const key = cli && cwd ? keyOf(cli, cwd) : null
   const [, setVersion] = useState(0)
   useEffect(() => {
@@ -252,7 +275,10 @@ export function useConversationCommands(
   const catalog = key ? (catalogCache.get(key) ?? null) : null
   const loading = Boolean(key && inFlight.has(key) && !catalog?.fetchedAt)
   const reported = catalog?.commands
-  const commands = useMemo(() => mergeConversationCommands(appCommands ?? [], reported ?? []), [appCommands, reported])
+  const commands = useMemo(
+    () => mergeConversationCommands(appCommands ?? [], reported ?? [], { agentCommands }),
+    [appCommands, reported, agentCommands],
+  )
   const latest = useRef({ cli, cwd, discover, source })
   latest.current = { cli, cwd, discover, source }
   const refreshIfStale = useCallback(() => {
