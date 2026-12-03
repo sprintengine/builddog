@@ -1374,7 +1374,7 @@ export const en = {
         wholeConversation: 'the whole conversation',
         tokensEstimate: (count: unknown) => `~${count} tokens`,
         handoffTooltip: (tokens: unknown) =>
-          `Start a fresh session instead of re-sending ${tokens} uncached. BuildDog saves a summary of your messages (excluding tool calls) for the new session, while keeping your history above a divider.`,
+          `Start a fresh session instead of re-sending ${tokens} uncached. The conversation's text (your messages and its replies, without tool calls) is saved to a file the new session reads; if it's too long, the oldest messages are left out. Your history here stays, above a divider.`,
       },
       // src/renderer/src/components/panels/agentChat/promptStashPicker.tsx
       promptStashPicker: {
