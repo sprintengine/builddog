@@ -1,4 +1,4 @@
-// The row surface classes a list row wears (door-rails-premium): the selected
+// The row surface classes a list row wears: the selected
 // edge, the gold wash of a row that wants a person, and the green wash of one
 // that finished unseen. The global surfaces' rails compose them through
 // `globalSurface/surfaceSubstrate.tsx`.

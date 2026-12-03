@@ -100,6 +100,20 @@ are built, not edited. Change the `component.md` or the token source and rebuild
 with `node design-system/scripts/build-catalog.mjs`. A hand-edit survives review
 looking correct and is silently reverted by the next build.
 
+## Warnings: a toast, a chat's own warning row, or the log
+
+No notice strip runs across the workspace or over where people work with
+their agents: no banner pushing a pane's content up, no bar at the foot of the
+workspace card (owner ruling 2026-12-03).
+- A warning or error a person needs is a toast (`showToast`,
+  `store/toastStore.ts`), kept for important things.
+- A condition about one chat may show in that chat's own warning area above
+  its composer (`ComposerTrayRow` with `tone="warn"` or `"error"`), which shows
+  one at a time.
+- Everything else goes to the diagnostics log only
+  (`utils/diagnostics.ts` in the renderer, the main process's diagnostics log).
+  A normal state, or a thing nobody can act on, is not a warning.
+
 ## Words live in one file
 
 Every word a person reads goes in `src/shared/copy/en.ts`: labels, tooltips,
@@ -110,7 +124,8 @@ its count in `scripts/report-copy-baseline.json`, exactly:
 - more inline words than the count fails, and so does a new file with any;
 - fewer fails too, until you run `npm run report:copy -- --write-baseline`, so
   every move shows in review;
-- the baseline never rises against `origin/main`'s. A renamed file carries its
+- the baseline never rises against the base branch's (the PR's base, else
+  `origin/main`). A renamed file carries its
   count: rename it, run `--write-baseline`, and the old key's count moves to
   the new one, as long as the total does not rise.
 

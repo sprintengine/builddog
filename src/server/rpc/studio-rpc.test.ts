@@ -359,6 +359,74 @@ test('each method and stream is held to its scope, and a refused mutation is aud
   assert.equal(!reverted.ok && reverted.error.code, 'scope_required')
 })
 
+test("a call's limit and the connection's ceiling ride with the command as the tighter of the two", async () => {
+  const { path, auth, backend } = await serve()
+  const app = await open(path, pairFakeClient(auth, 'app', ['conversation:operate', 'conversation:create'], 'auto'))
+  const owner = await open(path, OWNER_TOKEN)
+  backend.presets.set('agent-1', 'manual')
+  // A paired app's ceiling goes down with its command, where the chat's own
+  // order holds it, rather than being read here first.
+  assert.equal((await request(app, 's1', 'conversation.send', { key, commandId: 'send-1', message: 'go' })).ok, true)
+  assert.equal(backend.limits.at(-1), 'auto')
+  // A limit narrows the ceiling, and never widens it.
+  await request(app, 's2', 'conversation.send', { key, commandId: 'send-2', message: 'go', limit: 'manual' })
+  assert.equal(backend.limits.at(-1), 'manual')
+  await request(app, 's3', 'conversation.send', { key, commandId: 'send-3', message: 'go', limit: 'bypass' })
+  assert.equal(backend.limits.at(-1), 'auto')
+  // The owner's connection drives any chat, unless the call names a limit:
+  // an agent's message from another machine rides on it with its own.
+  await request(owner, 'o1', 'conversation.send', { key, commandId: 'send-4', message: 'go' })
+  assert.equal(backend.limits.at(-1), undefined)
+  backend.presets.set('agent-1', 'bypass')
+  const held = await request(owner, 'o2', 'conversation.send', {
+    key,
+    commandId: 'send-5',
+    message: 'go',
+    limit: 'auto',
+  })
+  assert.equal(!held.ok && held.error.code, 'ceiling_exceeded')
+  // A call that named its limit hears the conversation host's own words.
+  assert.equal(!held.ok && held.error.message, 'This conversation runs on "bypass".')
+  // A paired app held to its own ceiling hears it in an app's words.
+  const app2 = await request(app, 's7', 'conversation.send', { key, commandId: 'send-7', message: 'go' })
+  assert.equal(!app2.ok && app2.error.code, 'ceiling_exceeded')
+  assert.match(!app2.ok ? app2.error.message : '', /"auto" this app is allowed.*pair the app again/u)
+  // The limit is no member of the command the chat is given.
+  assert.deepEqual(backend.commands.at(-1)?.command, { kind: 'send', message: 'go' })
+  // It lowers a preset and a create as the ceiling does.
+  const switched = await request(owner, 'o3', 'conversation.setPermissionPreset', {
+    key,
+    commandId: 'preset-1',
+    preset: 'bypass',
+    limit: 'manual',
+  })
+  assert.deepEqual(switched.ok && switched.result, { permissionPreset: 'manual' })
+  const created = await request(owner, 'o4', 'conversation.create', {
+    workspaceId: 'ws-1',
+    commandId: 'create-1',
+    permissionPreset: 'bypass',
+    limit: 'auto',
+  })
+  assert.equal(created.ok, true)
+  assert.equal(backend.creates.at(-1)?.request.permissionPreset, 'auto')
+  assert.equal('limit' in (backend.creates.at(-1)?.request ?? {}), false)
+  const tools = await request(owner, 'o5', 'conversation.create', {
+    workspaceId: 'ws-1',
+    commandId: 'create-2',
+    allowedTools: ['Bash'],
+    limit: 'auto',
+  })
+  assert.equal(!tools.ok && tools.error.code, 'ceiling_exceeded')
+  // A limit that names no preset is refused as a malformed request.
+  const malformed = await request(owner, 'o6', 'conversation.send', {
+    key,
+    commandId: 'send-6',
+    message: 'go',
+    limit: 'everything',
+  })
+  assert.equal(!malformed.ok && malformed.error.code, 'invalid_params')
+})
+
 test('the ceiling lowers presets, pins a missing one, guards allowed tools and looser chats', async () => {
   const { path, auth, backend } = await serve()
   const app = await open(path, pairFakeClient(auth, 'app', ['conversation:operate', 'conversation:create'], 'auto'))

@@ -28,7 +28,7 @@ import type {
   WorkspaceCreateResult,
   WorkspaceRegistryService,
 } from './workspace-registry-service'
-import type { WorkspaceRegistryActor } from '../shared/workspace-registry'
+import { isRemovalRecorded, type WorkspaceRegistryActor } from '../shared/workspace-registry'
 import type { AgentState, Workspace, WorkspaceId } from '../shared/workspace'
 import { isRecord } from '../shared/records'
 import { isConversationHighlightColor } from '../../packages/conversation-protocol/src/public'
@@ -103,6 +103,10 @@ export function createWorkspaceSyncService(options: WorkspaceSyncServiceOptions)
       return cachedSnapshot.snapshot
     }
     const snapshot = stateToSnapshot(current)
+    // What machines' removals took, for a window that was not open to hear them.
+    snapshot.state.removedEnvironments = registry
+      .getRemovedEnvironments()
+      .map(({ environmentId, removedAt }) => ({ environmentId, removedAt }))
     cachedSnapshot = { state: current, revision, snapshot }
     return snapshot
   }
@@ -239,6 +243,27 @@ export function createWorkspaceSyncService(options: WorkspaceSyncServiceOptions)
   }
 
   /**
+   * A machine removed by its route's owner (an SSH machine forgotten, a
+   * container deleted, a pairing undone), whoever asked for it: its views go,
+   * and every window lets go of what it keeps of the chats of
+   * `environmentIds`, named by the shell. Always recorded, with no view of it
+   * and nothing named too: a removal is never lost to "nothing to forget".
+   */
+  function forgetChatViews(
+    route: string,
+    environmentIds: readonly string[],
+    actor: WorkspaceMutationActor,
+    /** Names the removal: one delivered again is recorded once. */
+    removalId?: string,
+  ): WorkspaceSyncCommandResult {
+    if (removalId && isRemovalRecorded(registry.getRemovedEnvironments(), removalId))
+      return failure('already_recorded', `The removal "${removalId}" is recorded already.`)
+    const validation = validateForget({ route, environmentIds: [...environmentIds], removalId })
+    if (!validation.ok) return failure(validation.reason, validation.message)
+    return emit(validation.command, registry.getState().primaryWorkspaceWindowId, actor)
+  }
+
+  /**
    * Record a main-originated field change (folder resolution, archive, the
    * scheduler's own bookkeeping). Not last-write-wins: main's subsystems write
    * through the service and carry no user gesture to stamp.
@@ -353,6 +378,7 @@ export function createWorkspaceSyncService(options: WorkspaceSyncServiceOptions)
     adoptWorkspace,
     createWorkspace,
     dispatch,
+    forgetChatViews,
     flush: () => registry.flush(),
     whenWritten: () => registry.whenWritten(),
     getEventsAfter,
@@ -453,7 +479,8 @@ function validateCommand(
     case 'chat_view.place':
       return validatePlace(input.payload)
     case 'chat_view.forget':
-      return validateForget(input.payload)
+      // A window forgets views; which Studios' data goes is the shell's to say.
+      return validateForget({ route: input.payload.route })
     case 'chat_view.open':
       return validateOpen(input.payload, state, addressing)
     case 'chat_view.close':
@@ -841,7 +868,22 @@ function validatePlace(payload: Record<string, unknown>): ValidationResult {
 function validateForget(payload: Record<string, unknown>): ValidationResult {
   const route = typeof payload.route === 'string' ? parseEnvironmentRoute(payload.route) : null
   if (!route) return reject('invalid_route', 'Forgetting views requires the route of the machine forgotten.')
-  return { ok: true, command: { type: 'chat_view.forget', payload: { route: formatEnvironmentRoute(route) } } }
+  // A name that is not an environment id is dropped, never the whole forget:
+  // the route still goes, with the Studios that are named properly.
+  const named = Array.isArray(payload.environmentIds) ? payload.environmentIds : []
+  const environmentIds = [...new Set(named.filter((id): id is string => isEnvironmentId(id)))]
+  const removalId = typeof payload.removalId === 'string' && payload.removalId ? payload.removalId : null
+  return {
+    ok: true,
+    command: {
+      type: 'chat_view.forget',
+      payload: {
+        route: formatEnvironmentRoute(route),
+        ...(environmentIds.length > 0 ? { environmentIds } : {}),
+        ...(removalId ? { removalId } : {}),
+      },
+    },
+  }
 }
 
 function validateOpen(

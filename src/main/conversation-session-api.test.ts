@@ -14,7 +14,7 @@ import type {
   ConversationSessionSummary,
 } from '../shared/conversation-runtime'
 import { workspaceStorePath } from './workspace-store'
-import { openTestDatabase, testChatDatabase, testDatabaseAt } from '../../tests/studio-database'
+import { openTestDatabase, removeTestFolder, testChatDatabase, testDatabaseAt } from '../../tests/studio-database'
 import { seedChatLog } from '../../tests/chat-log-seed'
 import { chatLogKey, createChatLogs } from '../server/db/chat-logs'
 import { ConversationApprovalRuleStore } from './conversation-approval-rules'
@@ -510,7 +510,7 @@ test('a start closes every turn the last run left open, without anyone opening t
     await restarted.shutdown()
     await first.shutdown()
     await rm(workspaceRoot, { recursive: true, force: true })
-    await rm(dataDir, { recursive: true, force: true })
+    await removeTestFolder(dataDir)
   }
 })
 
@@ -535,7 +535,7 @@ test('a send goes when the list of open turns cannot be written: it is an aid, n
   } finally {
     await runtime.shutdown()
     await rm(workspaceRoot, { recursive: true, force: true })
-    await rm(dataDir, { recursive: true, force: true })
+    await removeTestFolder(dataDir)
   }
 })
 

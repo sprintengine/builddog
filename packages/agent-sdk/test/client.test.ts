@@ -489,16 +489,8 @@ test('a create is retried under one command id and makes one chat', async () => 
   assert.equal(created.ref.agentId, created.info.agentId)
 })
 
-test('a create in a mode goes only to a Studio that takes one; an older one is refused it, never sent it', async () => {
-  const target = await studio()
-  const token = pairFakeClient(target.auth, 'planner', ['conversation:create', 'conversation:operate'])
-  const current = await client(target, token)
-  assert.equal(current.supports('new-chat-mode'), true)
-  await current.rpc['conversation.create']({ workspaceId: 'ws-1', mode: 'plan', commandId: 'plan-1' })
-  assert.equal(target.backend.creates.at(-1)?.request.mode, 'plan')
-
-  // A Studio from before the member: its welcome does not say `new-chat-mode`,
-  // and it would read the create without the mode and start the chat writable.
+/** A client of `target` as a Studio from before `capability` would welcome it: the same Studio, its welcome without it. */
+async function studioWithout(target: Awaited<ReturnType<typeof studio>>, token: string, capability: string) {
   const plain = socketTransport({ dataDir: target.dataDir })
   const older = await connect({
     transport: async () => {
@@ -515,7 +507,7 @@ test('a create in a mode goes only to a Studio that takes one; an older one is r
             listener(
               JSON.stringify({
                 ...parsed,
-                capabilities: parsed.capabilities?.filter((name) => name !== 'new-chat-mode'),
+                capabilities: parsed.capabilities?.filter((name) => name !== capability),
               }),
             )
           }),
@@ -526,6 +518,61 @@ test('a create in a mode goes only to a Studio that takes one; an older one is r
     reconnect: { initialDelayMs: 10, maxDelayMs: 50 },
   })
   cleanups.push(() => older.close())
+  return older
+}
+
+test("a call held to its caller's limit goes only to a Studio that holds one; an older one is never sent it", async () => {
+  const target = await studio()
+  const token = pairFakeClient(target.auth, 'relay', ['conversation:create', 'conversation:operate'])
+  const current = await client(target, token)
+  assert.equal(current.supports('caller-limit'), true)
+  await current.rpc['conversation.send']({ key: ref, commandId: 'held-1', message: 'hi', limit: 'auto' })
+  assert.deepEqual(target.backend.commands.at(-1)?.command, { kind: 'send', message: 'hi' })
+
+  // A Studio from before the member: it would read the call without the
+  // limit and carry it out under the connection's ceiling alone.
+  const older = await studioWithout(target, token, 'caller-limit')
+  assert.equal(older.supports('caller-limit'), false)
+  const commands = target.backend.commands.length
+  const creates = target.backend.creates.length
+  await assert.rejects(
+    older.rpc['conversation.send']({ key: ref, commandId: 'held-2', message: 'hi', limit: 'auto' }),
+    (error: StudioError) => error.code === 'ceiling_exceeded' && /older than this app/u.test(error.message),
+  )
+  await assert.rejects(
+    older.rpc['conversation.create']({ workspaceId: 'ws-1', commandId: 'held-3', limit: 'manual' }),
+    (error: StudioError) => error.code === 'ceiling_exceeded',
+  )
+  assert.equal(target.backend.commands.length, commands)
+  assert.equal(target.backend.creates.length, creates)
+  // Without a limit, the call is the one it always was.
+  await older.rpc['conversation.send']({ key: ref, commandId: 'held-4', message: 'hi' })
+  assert.equal(target.backend.commands.length, commands + 1)
+})
+
+test("a search's `limit` is a count, sent to a Studio of any age", async () => {
+  const target = await studio()
+  const token = pairFakeClient(target.auth, 'searcher', ['conversation:read'])
+  const older = await studioWithout(target, token, 'caller-limit')
+  // Sent, and answered by the Studio (this one serves no chat folder to
+  // search), never refused here as a limit it cannot hold.
+  await assert.rejects(
+    older.rpc['conversation.searchFiles']({ key: ref, query: 'src', limit: 50 }),
+    (error: StudioError) => error.code !== 'ceiling_exceeded',
+  )
+})
+
+test('a create in a mode goes only to a Studio that takes one; an older one is refused it, never sent it', async () => {
+  const target = await studio()
+  const token = pairFakeClient(target.auth, 'planner', ['conversation:create', 'conversation:operate'])
+  const current = await client(target, token)
+  assert.equal(current.supports('new-chat-mode'), true)
+  await current.rpc['conversation.create']({ workspaceId: 'ws-1', mode: 'plan', commandId: 'plan-1' })
+  assert.equal(target.backend.creates.at(-1)?.request.mode, 'plan')
+
+  // A Studio from before the member: its welcome does not say `new-chat-mode`,
+  // and it would read the create without the mode and start the chat writable.
+  const older = await studioWithout(target, token, 'new-chat-mode')
   assert.equal(older.supports('new-chat-mode'), false)
   const creates = target.backend.creates.length
   for (const mode of ['plan', 'ask'] as const)

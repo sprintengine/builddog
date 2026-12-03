@@ -79,6 +79,8 @@ export type PoolChat = {
   lastActiveAt: number | null
   /** What the sidebar calls it, so a refusal can say whose a slot is. */
   name?: string | null
+  /** The ids of its agents; left out, unknown. */
+  agentIds?: readonly string[]
 }
 
 /** What the slots of one pass are weighed against: read once, spelled every way a path can be. */
@@ -148,8 +150,13 @@ function span(ms: number): string {
  * (merging it in would change nothing); or patch by patch, for commits
  * cherry-picked or rebased onto it whose lines it has edited again since.
  */
-async function workIsElsewhere(ctx: PoolContext, pool: PoolRuntime, slot: SlotRecord, oid: string): Promise<boolean> {
-  const remote = await ctx.git(slot.path, [
+export async function workIsElsewhere(
+  ctx: PoolContext,
+  pool: PoolRuntime,
+  slotPath: string,
+  oid: string,
+): Promise<boolean> {
+  const remote = await ctx.git(slotPath, [
     'for-each-ref',
     '--count=1',
     '--format=%(refname)',
@@ -159,10 +166,28 @@ async function workIsElsewhere(ctx: PoolContext, pool: PoolRuntime, slot: SlotRe
   if (remote.ok && remote.stdout.trim()) return true
   const base = (await resolvePoolBaseRef(ctx.git, pool.record.repoRoot)) ?? pool.record.defaultRef
   if (!base) return false
-  const ancestor = await ctx.git(slot.path, ['merge-base', '--is-ancestor', oid, base])
+  const ancestor = await ctx.git(slotPath, ['merge-base', '--is-ancestor', oid, base])
   if (ancestor.ok) return true
-  if (await changesAlreadyIn(slot.path, base, oid, ctx.git)) return true
-  return patchesAlreadyIn(ctx.git, slot.path, base, oid)
+  if (await changesAlreadyIn(slotPath, base, oid, ctx.git)) return true
+  return patchesAlreadyIn(ctx.git, slotPath, base, oid)
+}
+
+/**
+ * Whether a slot the pool has no record of its own for may go back to it
+ * (recovery, and a recheck of what recovery held): nothing but the pool's own
+ * hold locks it, and it is on a detached HEAD, or on a branch whose work is on
+ * a remote or the default branch. `lock` is the reason of its lock, null when
+ * it has none.
+ */
+export async function freeWithoutRecord(
+  ctx: PoolContext,
+  pool: PoolRuntime,
+  slotPath: string,
+  state: { lock: string | null; branch: string | null; oid: string | null },
+): Promise<boolean> {
+  if (state.lock !== null && !state.lock.startsWith('held: ')) return false
+  if (state.branch === null) return true
+  return state.oid !== null && (await workIsElsewhere(ctx, pool, slotPath, state.oid))
 }
 
 /**
@@ -195,8 +220,16 @@ export async function judgeIdle(
     lease.agentId !== null && lease.workspaceId !== null
       ? facts.chats.find(({ chat }) => chat.workspaceId === lease.workspaceId)
       : undefined
-  if (lease.agentId !== null && lease.workspaceId === null) {
-    return no('leased by an agent whose chat was not recorded')
+  // An agent named without its chat: a lease recovery adopted, whose lock
+  // names the agent and nothing else (pool-recovery.ts). Kept while some chat
+  // on record has that agent; with none, nobody can come back to it, and it
+  // is weighed as a lease of no one's. Unknown when a chat's agents are.
+  let agentId = lease.agentId
+  if (agentId !== null && lease.workspaceId === null) {
+    const agents = facts.chats.map(({ chat }) => chat.agentIds)
+    const gone = agents.every((ids) => ids !== undefined && !ids.includes(agentId!))
+    if (!gone) return no('leased by an agent whose chat was not recorded')
+    agentId = null
   }
   for (const { chat, folder } of chats) {
     // Brought back only as a worktree chat is: its folder, on its branch.
@@ -243,7 +276,7 @@ export async function judgeIdle(
   if (operation) return no(`a ${operation} is in progress`)
   const status = await readSlotStatus(ctx.git, slot.path)
   if (!status.ok) return no(`git status failed: ${status.message}`)
-  const { changes } = await slotWork(ctx, pool, slot.path, status.status)
+  const { changes } = await slotWork(ctx, pool, slot.path, status.status, { keeping: !nobody })
   if (changes > 0) return no(`${changes} uncommitted change${changes === 1 ? '' : 's'}`)
   // On another branch than the lease's, it is given back on that one: the
   // branch its agent moved to is where the work is, and where the chat comes
@@ -258,7 +291,7 @@ export async function judgeIdle(
     return no(`it is on a detached HEAD, not ${lease.branch}`)
   }
   const oid = status.status.oid
-  if (!oid || !(await workIsElsewhere(ctx, pool, slot, oid))) return no('it has commits not pushed')
+  if (!oid || !(await workIsElsewhere(ctx, pool, slot.path, oid))) return no('it has commits not pushed')
   const hidden = await hiddenEditPaths(slot.path, ctx.git)
   if (!hidden.ok) return no(hidden.message)
   if (hidden.paths.length > 0) return no(`edits hidden from git status: ${hidden.paths.slice(0, 3).join(', ')}`)
@@ -272,7 +305,7 @@ export async function judgeIdle(
   if (ignored.paths.some(isChatTranscriptPath)) return no('it holds the history of a chat that is not settled')
   return {
     ok: true,
-    keeper: { branch, agentId: lease.agentId, workspaceId: lease.workspaceId, since: now },
+    keeper: { branch, agentId, workspaceId: lease.workspaceId, since: now },
   }
 }
 

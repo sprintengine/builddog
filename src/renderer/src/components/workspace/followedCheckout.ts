@@ -4,7 +4,7 @@ import type { AgentId, Workspace } from '../../../../shared/workspace'
 import { resolveWorkspaceWorktree } from '../../utils/workspaceWorktree'
 import { agentCheckoutOf, agentCheckoutProbePath } from './agentCheckout'
 
-// The checkout the branch chip describes (sidebar-lists-every-terminal): the
+// The checkout the branch chip describes: the
 // focused agent's — with no tab focused, the last one that was — and only for
 // a workspace that never focused an agent, the workspace's own. Pure, so the
 // chip's rule is testable without the title bar, and so the Git panel

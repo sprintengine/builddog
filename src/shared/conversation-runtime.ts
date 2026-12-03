@@ -256,6 +256,12 @@ export type ConversationSendTurnInput = Omit<ConversationSendRequest<Conversatio
   // What the person wrote to one of the chat's agents, for a message asking the
   // chat to pass it on: recorded on the `user_message`, for the agent's lane.
   subagentMessage?: ConversationSubagentMessage
+  // The loosest preset the chat may run on for this command to be carried
+  // out: the permission ceiling of whoever it is carried out for (an agent
+  // driving another chat, a paired app). Checked as the command runs, once
+  // any preset change on its way to the agent has landed, and refused
+  // `ceiling_exceeded` with nothing recorded. Absent, none.
+  limit?: ConversationPermissionPreset
 }
 
 export type ConversationInterruptInput = {
@@ -286,6 +292,12 @@ export type ConversationRespondToRequestInput = {
   // a plan approved by a client that meant to answer a tool permission is not
   // the same decision. Absent, any kind is answered, as before.
   requestKind?: ConversationApprovalKind
+  // The loosest preset the chat may run on for this command to be carried
+  // out: the permission ceiling of whoever it is carried out for (an agent
+  // driving another chat, a paired app). Checked as the command runs, once
+  // any preset change on its way to the agent has landed, and refused
+  // `ceiling_exceeded` with nothing recorded. Absent, none.
+  limit?: ConversationPermissionPreset
 }
 
 // Change how tool permissions behave on a session that is already running. The
@@ -314,6 +326,12 @@ export type ConversationSetModelInput = {
   commandId?: string
   sessionId: string
   modelId: string
+  // The loosest preset the chat may run on for this command to be carried
+  // out: the permission ceiling of whoever it is carried out for (an agent
+  // driving another chat, a paired app). Checked as the command runs, once
+  // any preset change on its way to the agent has landed, and refused
+  // `ceiling_exceeded` with nothing recorded. Absent, none.
+  limit?: ConversationPermissionPreset
 }
 
 export type ConversationMcpServerActionInput = {

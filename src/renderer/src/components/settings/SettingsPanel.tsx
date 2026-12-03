@@ -1194,7 +1194,7 @@ export default function SettingsPanel({
           <SettingsPageHeader title={appCopy.settings.settingsPanel.appearance} />
           <AppThemePicker value={appearanceTheme} onChange={setAppearanceTheme} />
           <SystemThemeRows />
-          {/* How the chat rail lists conversations by default (all-chats-view).
+          {/* How the chat rail lists conversations by default.
               The default lives here (owner, 2026-09-07): it is how this person
               reads their work — set once, lived with. The grouping menu beside
               New chat changes it for one window (owner request 2026-11-02).

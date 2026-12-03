@@ -1208,7 +1208,11 @@ each is reached only from the desktop that holds it.
   tooltip and the line after Edit say. Send now on a held message carrying
   pictures or files stops the turn instead of taking it back to steer, so it
   goes whole from there. A machine that holds words only is handed words only:
-  a message carrying more waits in this pane, as before.
+  a message carrying more waits in this pane, as before. A chat on this
+  computer's own Studio is held the same way, its pictures and files sent up
+  first (2026-12-03). A message a machine does not hold waits in this pane
+  with nothing said above the composer: its Queued row shows it waiting, and
+  why it stayed goes to the diagnostics log.
 - **A message can steer the turn over there** (2026-10-14). Where the machine
   advertises `conversation-steer-sends` and lists the chat's provider as taking
   a message mid-turn (`capabilities.steer`), the composer's Steer, chosen in

@@ -278,7 +278,9 @@ export const STUDIO_ERROR_CODES = [
   'busy',
   // A request, a command or a response over its size limit.
   'too_large',
-  // The chat runs, or would run, looser than the client's ceiling.
+  // The chat runs, or would run, looser than the client's ceiling or the
+  // call's `limit`; or a call with a `limit` to a Studio too old to hold it
+  // (`caller-limit`), never sent.
   'ceiling_exceeded',
   'unsafe_remote_decision',
   'unsupported_model',

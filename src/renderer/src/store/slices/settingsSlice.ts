@@ -918,8 +918,8 @@ export interface SettingsSliceState {
   // and the glyph that reads current stays whichever one was showing. Selecting
   // a workspace or starting a chat flips it to `home`.
   sidebarSection: SidebarSection
-  // How the chat rail lists conversations by default (all-chats-view,
-  // 2026-09-07): `projects` is the folder tree — a header per project over its
+  // How the chat rail lists conversations by default (2026-09-07): `projects`
+  // is the folder tree — a header per project over its
   // chats; `all` is one stream of every chat, newest activity first, with each
   // row naming the project it belongs to; `status` is that stream with every
   // chat whose agent is at work folded into a closed Working shelf at its

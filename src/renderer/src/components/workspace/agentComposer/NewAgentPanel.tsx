@@ -333,7 +333,7 @@ export type NewAgentPanelProps = {
    */
   onCloneProject?: (request: ProjectCloneRequest) => Promise<ProjectCloneResult>
   /**
-   * Door-only (new-chat-survives-back-and-forward): the window's parked-draft
+   * Door-only: the window's parked-draft
    * key. Present, the surface seeds its prompt, images, engine row, skills and
    * MCP picks from the draft parked under it and writes every change back, so
    * stepping off the door and back (Back/Forward, a sidebar click) loses
@@ -438,7 +438,7 @@ export type RemoteNewChatLaunch = {
    * cut for it there, or one the project already has. Absent, the checkout.
    */
   worktree?: MeshNewChatWorktree
-  /** Which repository the remote workspace is, as its machine served it (one-project-across-machines). */
+  /** Which repository the remote workspace is, as its machine served it. */
   remoteRepository: RepositoryIdentity | null
   /** That machine's skill ids, attached as the chat's chips and installed over there. */
   skills?: string[]
@@ -720,8 +720,8 @@ export default function NewAgentPanel({
   const [remoteTarget, setRemoteTarget] = React.useState<RemoteTargetState | null>(null)
   // The folder typed for the machine aimed at, when no project of its own is picked.
   const [typedFolder, setTypedFolder] = React.useState('')
-  // What each paired machine holds, read once per machine per door open
-  // (one-project-across-machines): the machine dropdown says which machines
+  // What each paired machine holds, read once per machine per door open:
+  // the machine dropdown says which machines
   // have the project in hand, and a pick that keeps the project reads its
   // workspace off this rather than asking the machine again.
   const [machineBrowses, setMachineBrowses] = React.useState<Map<string, MachineBrowseEntry>>(() => new Map())
@@ -973,7 +973,7 @@ export default function NewAgentPanel({
         // order is a launch into the wrong repo waiting to happen. Two
         // exceptions: a machine with exactly one project, where there is
         // nothing to choose, and the machine's copy of the project already
-        // in hand (one-project-across-machines) — switching the machine
+        // in hand — switching the machine
         // keeps the project.
         const copy = machineCopyOf(browse, keep ?? activeIdentityRef.current)
         const kept = copy ? remoteProjectOfWorkspace(projects, browse.workspaces, copy.id) : null
@@ -1033,7 +1033,7 @@ export default function NewAgentPanel({
     seededFolderRef.current = far
     pickRemoteMachineRef.current({ route: far.route, name: entry.displayName }, undefined, false)
   }, [scopeFolder, remoteSelectable, chatOnly, remoteSchedulable, environments])
-  // The picked project's checkout facts (checkout-and-branch-on-remote-create),
+  // The picked project's checkout facts,
   // read over `workspace.checkout` the moment a project is chosen — keyed on
   // the machine and the project, so a re-pick re-reads and a browse settling
   // does not. A refusal (a read-only pairing, a machine gone quiet) leaves the

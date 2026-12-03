@@ -1435,7 +1435,42 @@ test('a message queued in words on a chat here is held by its Studio, so a reloa
   }
 })
 
-test('a message its Studio could not hold waits in the view, whole, and says why', async () => {
+test('a message with a picture for a Studio that holds words only is kept in the view from the start, with no error', async () => {
+  const turn = runningTurnSend()
+  const studio = heldStudio(() => ({ ok: true }))
+  const chat = await mountChat({ capabilities: { images: true }, sendTurn: turn.sendTurn, api: studio.api })
+  ;(chat.dom.window as unknown as { api: Record<string, unknown> }).api.readImageDataUrl = async () =>
+    'data:image/png;base64,iVBORw0KGgo='
+  try {
+    await chat.act(async () => chat.type('Investigate the flaky test'))
+    await chat.act(async () => chat.enter())
+    const localTurnId = turn.calls[0]?.localTurnId
+    await chat.act(async () => {
+      chat.emit({ type: 'event', event: event('user_message', { turnId: 't1', text: 'x', localTurnId }) })
+      chat.emit({ type: 'event', event: event('turn_started', { turnId: 't1' }) })
+    })
+    const paste = new chat.dom.window.Event('paste', { bubbles: true, cancelable: true })
+    Object.defineProperty(paste, 'clipboardData', {
+      value: { items: [], files: [], types: ['text/plain'], getData: () => '/Users/dev/Desktop/shot.png' },
+    })
+    await chat.act(async () => {
+      chat.field().dispatchEvent(paste)
+    })
+    expect(chat.host.querySelector('[aria-label="Remove shot.png"]'), 'the picture is on the message').not.toBeNull()
+    await chat.act(async () => chat.type('Look at this'))
+    await chat.act(async () => chat.enter())
+    await settleStudio(chat.act)
+    // This Studio does not say it holds what a message carries: nothing is handed to it.
+    expect(studio.commands).toEqual([])
+    expect(chat.host.querySelector('[aria-label="Queued message"]')?.textContent).toContain('Look at this')
+    expect(chat.host.textContent).not.toContain('could not hold the message')
+  } finally {
+    turn.release()
+    await chat.unmount()
+  }
+})
+
+test('a message its Studio could not hold waits in the view, whole, with no error drawn for it', async () => {
   const turn = runningTurnSend()
   const studio = heldStudio(() => ({ ok: false, message: 'Too many messages are waiting in this chat.' }))
   const chat = await mountChat({ sendTurn: turn.sendTurn, api: studio.api })
@@ -1451,7 +1486,9 @@ test('a message its Studio could not hold waits in the view, whole, and says why
     await chat.act(async () => chat.enter())
     await settleStudio(chat.act)
     expect(chat.host.querySelector('[aria-label="Queued message"]')?.textContent).toContain('Use the staging config')
-    expect(chat.host.textContent).toContain('could not hold the message')
+    // The Queued row is all it needs: nothing was lost, so nothing is said.
+    expect(chat.host.textContent).not.toContain('could not hold the message')
+    expect(chat.host.textContent).not.toContain('Too many messages are waiting')
   } finally {
     turn.release()
     await chat.unmount()

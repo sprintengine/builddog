@@ -152,10 +152,12 @@ export type ConversationSessionActionResult =
   // but does not apply yet (switching to Bypass while a turn is still
   // streaming). The action succeeded; this is not an error.
   | { ok: true; session: ConversationSessionSummary; notice?: string }
-  // `code` names a refusal a caller acts on by itself. The runtime gives three:
+  // `code` names a refusal a caller acts on by itself. The runtime gives four:
   // `command_id_conflict`, a command id already used for a different command,
-  // `session_not_found` (CONVERSATION_SESSION_NOT_FOUND), and `busy`, a send
-  // that arrived while a turn runs, to send again after `retryAfterMs`.
+  // `session_not_found` (CONVERSATION_SESSION_NOT_FOUND), `busy`, a send
+  // that arrived while a turn runs, to send again after `retryAfterMs`, and
+  // `ceiling_exceeded`, a command held to a `limit` for a chat that runs
+  // looser than it.
   | { ok: false; message: string; event?: ConversationEvent; code?: string; retryAfterMs?: number }
 
 /**

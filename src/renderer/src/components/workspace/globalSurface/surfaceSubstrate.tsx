@@ -201,7 +201,7 @@ export interface SurfaceRailRow {
   mark?: React.ReactNode
 
   // ── The rich row ────────────────────────────────────────────────────────
-  // A row in the app sidebar's own shape (door-rails-premium): a line above the
+  // A row in the app sidebar's own shape: a line above the
   // title saying where the thing lives with a clock at its trailing edge, the
   // title, and a line under it of marks and chips. The run doors wear it so a
   // run reads exactly like a chat in the column next to it — same clock in

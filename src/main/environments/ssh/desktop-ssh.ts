@@ -16,6 +16,7 @@ import { readStudioEnv } from '../../../shared/studio-env'
 import type { ShellServerLink } from '../../server-supervisor/remote-core'
 import { splicePort } from '../../../server/ipc/port-duplex'
 import { SERVER_EVENTS, SHELL_METHODS } from '../../../server/desktop/server-methods'
+import type { SavedSshEnvironment } from '../../../shared/ssh-environments'
 import { PanePartitions, sshMachineOfRoute } from './pane-partitions'
 import { SshEnvironments } from './ssh-environments'
 import { broadcastToAllWindows } from '../../window-broadcast'
@@ -37,6 +38,8 @@ export function createDesktopSsh(deps: {
   version: string
   /** The desktop's server, when it runs as a process of its own: its chats on SSH machines go through ports. */
   server?: ShellServerLink | null
+  /** A machine's record went, whoever asked (environment-removals.ts decides what goes with it). */
+  onMachineRemoved?(saved: SavedSshEnvironment): void
 }): DesktopSsh {
   // The first containers kept a sealed agent token and per-request receipts
   // here (one nightly only); neither is read any more, so neither is kept.
@@ -65,6 +68,10 @@ export function createDesktopSsh(deps: {
         clearBrowsingData: options.clearBrowsingData,
         environmentId: saved.environmentId,
       }),
+    // Whoever asked for it, a machine removed takes its chats' views from the
+    // windows, and what each window keeps of them when this was its Studio's
+    // last route: the shell decides (environment-removals.ts).
+    onRemoved: (saved) => deps.onMachineRemoved?.(saved),
     log: (message) => {
       void writeDiagnosticLog({ level: 'info', title: 'SSH machine', message, source: 'workspace' })
     },

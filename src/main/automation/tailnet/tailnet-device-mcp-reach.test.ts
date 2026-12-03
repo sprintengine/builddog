@@ -1,8 +1,8 @@
-import { testDatabaseAt } from '../../../../tests/studio-database'
+import { removeTestFolder, testDatabaseAt } from '../../../../tests/studio-database'
 import { createStudioWorkspaceList } from '../../../server/workspaces/studio-workspace-list'
 import { createStudioWorkspaceReads } from '../../../server/workspaces/studio-workspace-reads'
 import assert from 'node:assert/strict'
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, realpathSync, symlinkSync, writeFileSync } from 'node:fs'
 import { request as httpRequest } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -257,8 +257,8 @@ test('each tool is reached by exactly the scopes its row names, and a local-only
 // ── The listener itself, over /mcp and /stream ──────────────────────────────
 
 const dirs: string[] = []
-afterEach(() => {
-  for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true })
+afterEach(async () => {
+  for (const dir of dirs.splice(0)) await removeTestFolder(dir)
 })
 
 function scratch(): string {

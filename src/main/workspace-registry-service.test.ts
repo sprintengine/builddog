@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict'
 import { test } from 'vitest'
-import { mkdtempSync, rmSync } from 'node:fs'
+import { mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { savedRegistry, testDatabaseAt } from '../../tests/studio-database'
+import { removeTestFolder, savedRegistry, testDatabaseAt } from '../../tests/studio-database'
 import { createWorkspaceRegistryStore } from './workspace-registry-store'
 import { createWorkspaceRegistryService } from './workspace-registry-service'
 import { createWorkspaceSyncService } from './workspace-sync-service'
@@ -41,7 +41,7 @@ function harness() {
       clock += ms
     },
     readFile: () => parseWorkspaceRegistryFile(savedRegistry(dir)),
-    cleanup: () => rmSync(dir, { recursive: true, force: true }),
+    cleanup: () => removeTestFolder(dir),
   }
 }
 
@@ -56,7 +56,7 @@ function create(h: Harness, input: Parameters<Harness['sync']['createWorkspace']
   return outcome.result
 }
 
-test('a headless create is readable from the registry in the same tick', () => {
+test('a headless create is readable from the registry in the same tick', async () => {
   const h = harness()
   try {
     // The property that retires `createWorkspaceConfirmed`'s 7s bus poll: the
@@ -77,11 +77,11 @@ test('a headless create is readable from the registry in the same tick', () => {
     assert.equal(result.windowId, 'primary', 'membership is main’s, not a window’s to claim later')
     assert.equal(h.sync.getSnapshot().state.workspaceWindows[0]?.chats.includes(result.view.key), true)
   } finally {
-    h.cleanup()
+    await h.cleanup()
   }
 })
 
-test('a headless create gives each template agent an id of its own, and its tab follows', () => {
+test('a headless create gives each template agent an id of its own, and its tab follows', async () => {
   const h = harness()
   try {
     // Two workspaces from one template: the template's `agent-1` … `agent-9`
@@ -109,11 +109,11 @@ test('a headless create gives each template agent an id of its own, and its tab 
     assert.deepEqual(layoutAgentIds(assigned.view.layoutModel), ['agent-claude-code-minted'])
     assert.deepEqual(Object.keys(assigned.workspace.agents), ['agent-claude-code-minted'])
   } finally {
-    h.cleanup()
+    await h.cleanup()
   }
 })
 
-test('an explicitly named workspace locks its title at creation', () => {
+test('an explicitly named workspace locks its title at creation', async () => {
   const h = harness()
   try {
     assert.equal(create(h, { name: 'Named' }).workspace.titleLocked, true)
@@ -124,11 +124,11 @@ test('an explicitly named workspace locks its title at creation', () => {
       'an app-minted "Chat N" name passed explicitly is still a default name',
     )
   } finally {
-    h.cleanup()
+    await h.cleanup()
   }
 })
 
-test('a workspace records This PC only for a folder inside a distribution', () => {
+test('a workspace records This PC only for a folder inside a distribution', async () => {
   const h = harness()
   try {
     const unc = '\\\\wsl.localhost\\Ubuntu\\home\\dev\\repo'
@@ -137,7 +137,7 @@ test('a workspace records This PC only for a folder inside a distribution', () =
     assert.equal(create(h, { folderPath: unc }).workspace.hostId, undefined, 'nothing picked: the folder decides')
     assert.equal(create(h, { folderPath: 'C:\\Users\\dev\\repo', hostId: 'wsl:Ubuntu' }).workspace.hostId, 'wsl:Ubuntu')
   } finally {
-    h.cleanup()
+    await h.cleanup()
   }
 })
 
@@ -156,7 +156,7 @@ test('two mutations in one tick land in revision order and persist', async () =>
     assert.equal(persisted.file.revision, h.registry.getRevision())
     assert.deepEqual(persisted.file.workspaces.map((record) => record.name).sort(), ['One', 'Two'])
   } finally {
-    h.cleanup()
+    await h.cleanup()
   }
 })
 
@@ -181,7 +181,7 @@ test('a restart reloads a complete registry — no placeholders, every layout re
     assert.notDeepEqual(view.layoutModel, { global: {}, borders: [], layout: { type: 'row', children: [] } })
     assert.equal(reloaded.knowsEveryRecord(), true, 'a loaded registry is every record there is')
   } finally {
-    h.cleanup()
+    await h.cleanup()
   }
 })
 
@@ -215,7 +215,7 @@ test('a failed write warns and leaves in-memory state usable', async () => {
     true,
     'a failed write is a named warning, never a silent success',
   )
-  rmSync(dir, { recursive: true, force: true })
+  await removeTestFolder(dir)
 })
 
 test('a retired mode cannot be proposed, adopted or minted', async () => {
@@ -250,7 +250,7 @@ test('a retired mode cannot be proposed, adopted or minted', async () => {
       [existing.workspace.id],
     )
   } finally {
-    h.cleanup()
+    await h.cleanup()
   }
 })
 
@@ -273,7 +273,7 @@ test('an imported chat is dated by the session it came from, and stays in the li
       200,
     )
   } finally {
-    h.cleanup()
+    await h.cleanup()
   }
 })
 

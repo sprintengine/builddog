@@ -68,7 +68,7 @@ test('WorkspaceSidebar.remoteGroup', async () => {
       detected.push(folderPath)
       return null
     },
-    // one-project-across-machines: /projA is a clone of acme/sprintengine; the
+    // One project across machines: /projA is a clone of acme/sprintengine; the
     // remote row Foxtrot below is that repository on the Air.
     getGitRepositoryIdentity: async (folderPath: string) => {
       identityReads.push(folderPath)
@@ -90,8 +90,8 @@ test('WorkspaceSidebar.remoteGroup', async () => {
   }
   const hour = 60 * 60_000
   const airChats = [
-    // The Air's clone of acme/sprintengine, the same repository as /projA
-    // (one-project-across-machines): both file under projA's header.
+    // The Air's clone of acme/sprintengine, the same repository as /projA:
+    // both file under projA's header.
     { id: 'rw3', name: 'Zulu', folderPath: '/Users/dev/sprintengine', repository: SPRINTENGINE },
     { id: 'rw2', name: 'Foxtrot', folderPath: '/Users/dev/sprintengine', repository: SPRINTENGINE },
     // Working on a worktree the create minted there, cut from /Users/me/relay.
@@ -229,8 +229,8 @@ test('WorkspaceSidebar.remoteGroup', async () => {
     const rowsOf = (name: string) => [...sectionOf(name).querySelectorAll('[role="treeitem"]')]
     const textOf = (name: string) => rowsOf(name).map((row) => row.textContent ?? '')
 
-    // projA is a clone of acme/sprintengine, and so are Zulu and Foxtrot on the Air
-    // (one-project-across-machines): four rows, one project, one header.
+    // projA is a clone of acme/sprintengine, and so are Zulu and Foxtrot on the Air:
+    // four rows, one project, one header.
     const localRows = textOf('projA')
     assert.equal(localRows.length, 4, 'the two local chats and the Air’s two chats in the same repository')
     for (const name of ['Alpha', 'Bravo', 'Zulu', 'Foxtrot']) {

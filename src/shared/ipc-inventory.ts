@@ -210,7 +210,6 @@ export const IPC_INVENTORY: Readonly<Record<string, IpcInventoryRow>> = {
   'attached-files:preview': ATTACHED('invoke'),
   'attached-files:read': ATTACHED('invoke'),
   'attached-files:register': ATTACHED('invoke'),
-  'studio-server:data-folder-set-aside': SERVER_PROCESS('invoke'),
   'studio-server:info': SERVER_PROCESS('invoke'),
   'studio-server:open-log': SERVER_PROCESS('invoke'),
   'studio-server:restart': SERVER_PROCESS('invoke'),

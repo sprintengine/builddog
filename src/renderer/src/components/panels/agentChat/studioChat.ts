@@ -176,12 +176,19 @@ export async function upload(
   })
   const quanta = Math.max(1, Math.floor(begun.chunkBytes / 3))
   const step = quanta * 4
-  for (let at = 0, offset = 0; at < attachment.dataBase64.length; at += step, offset += quanta * 3) {
-    await ask(client, 'uploads.append', {
-      uploadId: begun.uploadId,
-      offset,
-      dataBase64: attachment.dataBase64.slice(at, at + step),
-    })
+  try {
+    for (let at = 0, offset = 0; at < attachment.dataBase64.length; at += step, offset += quanta * 3) {
+      await ask(client, 'uploads.append', {
+        uploadId: begun.uploadId,
+        offset,
+        dataBase64: attachment.dataBase64.slice(at, at + step),
+      })
+    }
+  } catch (error) {
+    // Begun but not finished: given back, or the Studio holds it against
+    // this window's budget until it expires.
+    void ask(client, 'uploads.discard', { uploadIds: [begun.uploadId] }).catch(() => undefined)
+    throw error
   }
   return begun.uploadId
 }
@@ -680,24 +687,58 @@ export function createStudioConversationParts(
         ask(client, 'conversation.rewind', { key: refOf(input.key), turnSeq: input.turnSeq, commandId: commandId() }),
       ),
     // The chat's queue, scheduled messages and usage-limit resume, kept by
-    // the Studio that runs it. A held message goes as words: this connection
-    // does not carry a keyed send's pictures or files
-    // (`conversation-queued-attachments` is not served), and the view hands
-    // over only what the Studio holds.
+    // the Studio that runs it. A held message goes whole: its pictures and
+    // files are sent up first (`uploads.*`; a file read off this disk, as
+    // `purpose: 'attachment'`), and the keyed send names them by their
+    // uploads, so the Studio keeps them with the words from the moment it
+    // holds the message (`conversation-queued-attachments`).
     queue: (input) =>
       commanded(async () => {
-        if (input.attachments?.length || input.files?.length)
-          throw new Error('This copy of BuildDog holds a queued message as words only.')
         // One command id for every try: a hold whose answer was lost is held
         // there once, not once there and again here when the view keeps it.
-        return askUntilAnswered(client, 'conversation.send', {
-          key: refOf(input.key),
-          message: input.message,
-          ...(input.skills?.length ? { skills: input.skills.map((skill) => skill.id) } : {}),
-          ...(input.mentions?.length ? { mentions: input.mentions } : {}),
-          queue: true,
-          commandId: commandId(),
-        })
+        const id = commandId()
+        const stagedIds: string[] = []
+        // Once the hold has failed, an upload still finishing is given back as it does.
+        let abandoned = false
+        const giveBack = (uploadIds: string[]) => {
+          if (uploadIds.length) void ask(client, 'uploads.discard', { uploadIds }).catch(() => undefined)
+        }
+        const kept = (uploadId: string) => {
+          if (abandoned) giveBack([uploadId])
+          else stagedIds.push(uploadId)
+          return uploadId
+        }
+        try {
+          const pictures = await mapWithLimit(input.attachments ?? [], UPLOADS_AT_ONCE, async (attachment) =>
+            kept(await upload(client, attachment)),
+          )
+          const files = await mapWithLimit(input.files ?? [], UPLOADS_AT_ONCE, async (file) => {
+            const read = await readFile(file.path)
+            if (!read.ok) throw new Error(read.message)
+            return kept(
+              await upload(
+                client,
+                { mediaType: 'application/octet-stream', dataBase64: read.dataBase64, name: read.name },
+                'attachment',
+              ),
+            )
+          })
+          const uploadIds = [...pictures, ...files]
+          return await askUntilAnswered(client, 'conversation.send', {
+            key: refOf(input.key),
+            message: input.message,
+            ...(uploadIds.length ? { uploadIds } : {}),
+            ...(input.skills?.length ? { skills: input.skills.map((skill) => skill.id) } : {}),
+            ...(input.mentions?.length ? { mentions: input.mentions } : {}),
+            queue: true,
+            commandId: id,
+          })
+        } catch (error) {
+          // Not held: what went up is given back rather than kept against this window.
+          abandoned = true
+          giveBack(stagedIds.splice(0))
+          throw error
+        }
       }),
     cancelQueued: (input) =>
       commanded(() =>

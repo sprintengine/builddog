@@ -1686,6 +1686,8 @@ export const en = {
       yourLastMessageMayNot: 'Your last message may not have been sent',
       itSBackInThe: (lostPictures: unknown) => `It's back in the composer. Send it again.${lostPictures}`,
       theMessageDidNotReach: 'Could not deliver your message to the agent. Try again.',
+      queuedMessageKeptHere: (serverName: unknown) =>
+        `${serverName} did not hold a queued message; it waits in this window`,
       theSideQuestionWasCalled: 'Side question canceled.',
       theChatCouldNotBe: 'The chat could not be started to answer it.',
       theChatSSessionEnded: 'The chat’s session ended. Ask again to start it.',
@@ -4414,6 +4416,7 @@ export const en = {
       studioServer: 'BuildDog server',
       openLog: 'Open log',
       restartServer: 'Restart server',
+      retry: 'Retry',
     },
     // src/renderer/src/components/settings/StudioSkillsSettings.tsx
     studioSkillsSettings: {
@@ -4859,22 +4862,32 @@ export const en = {
       noTerminalsHere: 'No terminals here.',
     },
   },
+  // What the server and its agents' tools tell a caller held to a permission limit.
+  server: {
+    // src/main/conversation-runtime.ts and src/server/core/conversation-host.ts
+    callerLimit: {
+      chatRunsLooserThanLimit: (running: string, limit: string) =>
+        `This conversation runs on "${running}", looser than the "${limit}" this command may drive it at. Lower its preset first.`,
+    },
+    // src/server/rpc/studio-rpc-router.ts
+    studioRpcRouter: {
+      chatRunsLooserThanApp: (ceiling: string) =>
+        `This conversation runs looser than the "${ceiling}" this app is allowed. Lower its preset first, or pair the app again with a looser ceiling.`,
+    },
+    // src/main/automation/conversation-chat-tools.ts
+    conversationChatTools: {
+      agentMayNotDriveLooserChat: (ceiling: string, detail: string) =>
+        `This agent runs on the "${ceiling}" permission preset, and an agent may only message chats that run at its level or stricter. ${detail}`.trim(),
+    },
+  },
   studioServer: {
-    // src/renderer/src/components/studioServer/DataFolderSetAsideBanner.tsx
-    dataFolderSetAsideBanner: {
-      message: (path: unknown) =>
-        `BuildDog started fresh. The data an older version left was moved, not deleted, to ${path}.`,
-      dismiss: 'Dismiss',
-    },
-    // src/renderer/src/components/studioServer/StudioServerBanner.tsx
-    studioServerBanner: {
+    // src/renderer/src/components/studioServer/studioServerToast.ts
+    studioServerToast: {
+      stopped: 'BuildDog server stopped',
+      restarting: "Restarting it. Chats can't run until it's back.",
+      didNotRestart: "It couldn't restart on its own. Chats can't run until it does.",
+      retry: 'Retry',
       openLog: 'Open log',
-    },
-    // src/renderer/src/components/studioServer/studioServerWords.ts
-    studioServerWords: {
-      startingStudioServer: 'Starting BuildDog server…',
-      reconnectingToStudioServer: 'Reconnecting to BuildDog server…',
-      studioServerStopped: (value: unknown) => `BuildDog server stopped.${value}`,
     },
   },
   studioSkills: {
