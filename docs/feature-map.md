@@ -108,13 +108,27 @@ Tests: `src/main/conversation-import/conversation-import-service.test.ts`.
 the view `src/renderer/src/components/panels/TerminalView.tsx`. Wire: `terminals.*` (owners only,
 `packages/studio-protocol/src/terminals.ts`). Tests: `src/main/agent-launch-service.test.ts`.
 
-**Project knowledge folder** (Settings ▸ Knowledge; the folder a launch points its agent at): the setting
-`projectKnowledgeRoots` in `src/renderer/src/store/slices/knowledgeSlice.ts` and
-`src/renderer/src/components/settings/ProjectKnowledgeList.tsx`; resolved by `src/main/knowledge-root.ts`
-and `src/shared/project-knowledge.ts`, and named to the agent in the host-context document's knowledge
-section (`src/shared/host-context/document.ts`). Wire: `knowledge.resolveRoot` (`agent-setup`,
-`packages/studio-protocol/src/agent-setup.ts`). Tests: `src/shared/host-context/document.test.ts`,
-`src/renderer/src/store/slices/knowledgeSlice.test.ts`.
+**Project knowledge base** (Settings ▸ Knowledge, "+" ▸ Knowledge base in New chat and in a chat, and
+New chat's knowledge chip): a folder, a GitHub repository kept as a local copy, or an MCP server, per
+project, on the machine that runs the chat. The setting is `projectKnowledgeRoots`; its kinds, the
+one line a chat's agent is told and how a folder kept before the kinds is read are
+`src/shared/knowledge-base.ts`. The server's side is `src/server/agent-setup/knowledge-bases.ts` (read,
+set, the repository's copy and pull in `src/main/knowledge-repositories.ts`, and what each starting
+chat is given), asked by `src/main/conversation-runtime.ts` (`knowledgeBaseFor`) and handed to the
+providers as `knowledgeBase`: Claude's system-prompt append and an extra directory, Codex's developer
+instructions, an ACP agent's first message and reads. The pages are
+`src/renderer/src/components/workspace/agentComposer/KnowledgeBaseMenu.tsx` and `KnowledgeBaseChip.tsx`
+over `src/renderer/src/studio/knowledgeBases.ts`; Settings is
+`src/renderer/src/components/settings/ProjectKnowledgeList.tsx`; the phone's "+" sheet pages are
+`mobile/src/features/conversations/KnowledgeBaseSheet.tsx`. A terminal launch still names a folder kind
+in the host-context document's knowledge section (`src/shared/project-knowledge.ts`,
+`src/shared/host-context/document.ts`). Wire: `knowledgeBase.get`, `.set` and `.repositories`
+(`knowledge-base`) and `knowledge.resolveRoot` (`agent-setup`), both in
+`packages/studio-protocol/src/agent-setup.ts`. Tests: `src/shared/knowledge-base.test.ts`,
+`src/server/agent-setup/knowledge-bases.test.ts`, `src/main/conversation-runtime-knowledge.test.ts`,
+`src/server/rpc/studio-agent-setup.test.ts`,
+`src/renderer/src/components/workspace/agentComposer/KnowledgeBaseMenu.test.tsx`,
+`src/renderer/src/components/panels/agentChat/AgentChatView.paired.test.tsx`.
 
 ## The MCP gateway (agents' tools)
 

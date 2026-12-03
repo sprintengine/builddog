@@ -130,3 +130,39 @@ export function ContainerGlyph({ className }: GlyphProps): React.JSX.Element {
     </svg>
   )
 }
+
+/**
+ * A node joined to four around it: a knowledge base. The "+" menu's Knowledge
+ * base row and New chat's knowledge chip, in the knowledge pill's purple
+ * where it stands for one that is set. `glyphs/knowledge.svg`.
+ */
+export function KnowledgeGlyph({ className }: GlyphProps): React.JSX.Element {
+  return (
+    <svg viewBox="0 0 16 16" fill="none" aria-hidden="true" className={className}>
+      <circle cx="8" cy="8" r="1.9" stroke="currentColor" strokeWidth="1.3" />
+      <circle cx="3.2" cy="3.9" r="1.3" stroke="currentColor" strokeWidth="1.3" />
+      <circle cx="12.8" cy="3.9" r="1.3" stroke="currentColor" strokeWidth="1.3" />
+      <circle cx="3.2" cy="12.1" r="1.3" stroke="currentColor" strokeWidth="1.3" />
+      <circle cx="12.8" cy="12.1" r="1.3" stroke="currentColor" strokeWidth="1.3" />
+      <path
+        d="M6.6 6.8 4.2 4.7M9.4 6.8l2.4-2.1M6.6 9.2l-2.4 2.1M9.4 9.2l2.4 2.1"
+        stroke="currentColor"
+        strokeWidth="1.3"
+        strokeLinecap="round"
+      />
+    </svg>
+  )
+}
+
+/**
+ * A bound book with a bookmark: a repository. A knowledge base kept as a
+ * GitHub repository. `glyphs/repository.svg`.
+ */
+export function RepositoryGlyph({ className }: GlyphProps): React.JSX.Element {
+  return (
+    <Stroke
+      className={className}
+      d="M4.6 12.4h8V2.6H4.6c-.9 0-1.6.7-1.6 1.6v8.6c0 .9.7 1.6 1.6 1.6h1.8M3 12.4c0-.9.7-1.6 1.6-1.6h8M8 13.2v1.4l1-.7 1 .7v-1.4"
+    />
+  )
+}

@@ -232,6 +232,8 @@ export {
   TerminalAgentGlyph,
   WorktreeGlyph,
   ContainerGlyph,
+  KnowledgeGlyph,
+  RepositoryGlyph,
 } from './ComposerGlyphs'
 export { GroupHeader, GroupHeaderAction } from './GroupHeader'
 export type { GroupHeaderProps } from './GroupHeader'

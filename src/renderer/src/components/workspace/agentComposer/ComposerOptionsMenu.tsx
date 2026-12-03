@@ -80,6 +80,8 @@ export type ComposerOptionsProps = {
    * answers none. `shortcut` is the chord that does the same, said on the row.
    */
   sideQuestion?: { onAsk: () => void; shortcut?: string | null }
+  /** The Knowledge base row, which slides to its own pages; absent where there is no project to keep one for. */
+  knowledge?: React.ReactNode
   close: () => void
 }
 
@@ -96,6 +98,7 @@ export function ComposerOptions({
   skillsCount,
   schedule,
   sideQuestion,
+  knowledge,
   close,
 }: ComposerOptionsProps): React.JSX.Element {
   const plainShell = startAs === 'terminal'
@@ -151,6 +154,7 @@ export function ComposerOptions({
           {copy.workspace.agentComposer.composerOptionsMenu.attachFiles}
         </MenuItem>
       ) : null}
+      {knowledge ?? null}
       {onSkills ? (
         <MenuItem
           icon={<PluginsGlyph className="icon-sm shrink-0 text-[color:var(--text-muted)]" />}

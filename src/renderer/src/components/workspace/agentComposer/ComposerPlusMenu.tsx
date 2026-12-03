@@ -4,6 +4,7 @@ import { ComposerPlusGlyph, IconButton, Popover, SlidingMenu, focusSlidingMenu, 
 import { MENU_LIST_CLASS } from '../../ui/menuClasses'
 import { ComposerOptions, type ComposerOptionsProps, type StartAs } from './ComposerOptionsMenu'
 import { SkillsAndMcpsPicker, type SkillsAndMcpsPickerProps } from './SkillsAndMcpsPicker'
+import { KnowledgeBaseRow, knowledgeBasePage, type KnowledgeBaseModel } from './KnowledgeBaseMenu'
 import { copy } from '../../../../../shared/copy'
 
 // The composer's "+" (owner ruling 2026-10-04): the round button at the start
@@ -22,9 +23,6 @@ import { copy } from '../../../../../shared/copy'
 // to a page of its own rather than opening a second menu beside it, and Escape
 // goes back a page before it closes the menu. Its rows are `ComposerOptions`,
 // the first page.
-
-/** The menu's pages, by id: none yet. */
-const noPage = (): null => null
 
 /** Only a conversation: the shape a running chat passes, where how it started is settled. */
 const CONVERSATION_ONLY: ReadonlySet<StartAs> = new Set<StartAs>(['conversation'])
@@ -48,6 +46,12 @@ export type ComposerPlusMenuProps = {
   skills?: Omit<SkillsAndMcpsPickerProps, 'open' | 'onOpenChange' | 'renderTrigger' | 'placement'>
   /** The side question row; absent where the chat answers none (and in New chat, which has nothing to ask about). */
   sideQuestion?: ComposerOptionsProps['sideQuestion']
+  /**
+   * The project's knowledge base on the machine the chat runs on: a row that
+   * slides to its kinds, and each kind to its choices. Absent where there is
+   * no project folder to keep one for.
+   */
+  knowledge?: KnowledgeBaseModel | null
 }
 
 // Memoized: an open chat re-renders its composer row on every streamed token,
@@ -59,6 +63,7 @@ export const ComposerPlusMenu = React.memo(function ComposerPlusMenu({
   schedule,
   skills,
   sideQuestion,
+  knowledge,
 }: ComposerPlusMenuProps) {
   const [optionsOpen, setOptionsOpen] = React.useState(false)
   const [skillsOpen, setSkillsOpen] = React.useState(false)
@@ -66,11 +71,20 @@ export const ComposerPlusMenu = React.memo(function ComposerPlusMenu({
   // picked unmounts with the menu, and focus would otherwise fall to the page.
   const triggerRef = React.useRef<HTMLButtonElement | null>(null)
   const skillsCount = skills ? skills.skills.length + (skills.includeMcps === false ? 0 : skills.mcpServers.length) : 0
+  const close = () => {
+    setOptionsOpen(false)
+    triggerRef.current?.focus()
+  }
   return (
     <Popover
       open={optionsOpen}
       onOpenChange={(next) => {
-        if (next) setSkillsOpen(false)
+        if (next) {
+          setSkillsOpen(false)
+          // Read where the knowledge base is as the menu opens, so its row
+          // says it and its pages offer what that machine has.
+          knowledge?.load()
+        }
         setOptionsOpen(next)
       }}
       ariaLabel={copy.workspace.agentComposer.composerPlusMenu.options}
@@ -128,15 +142,18 @@ export const ComposerPlusMenu = React.memo(function ComposerPlusMenu({
             skillsCount={skillsCount}
             schedule={schedule}
             sideQuestion={sideQuestion}
-            close={() => {
-              setOptionsOpen(false)
-              triggerRef.current?.focus()
-            }}
+            knowledge={knowledge ? <KnowledgeBaseRow model={knowledge} /> : undefined}
+            close={close}
           />
         }
-        // No row of the first page slides yet; the pages arrive with the
-        // choices that lead to another choice (the knowledge base, a schedule).
-        page={noPage}
+        page={(id) =>
+          knowledge
+            ? knowledgeBasePage(id, knowledge, {
+                close,
+                ...(skills ? { onAddServer: () => setSkillsOpen(true) } : {}),
+              })
+            : null
+        }
       />
     </Popover>
   )

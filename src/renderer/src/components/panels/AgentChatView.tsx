@@ -152,6 +152,8 @@ import { useComposerRecall } from './agentChat/composerRecall'
 import { ComposerField, type ComposerFieldHandle, type ComposerKeyEvent } from './agentChat/ComposerField'
 import { ComposerContextChips, SkillContextChip, useComposerContextPicker } from './agentChat/composerContextPicker'
 import { ComposerPlusMenu } from '../workspace/agentComposer/ComposerPlusMenu'
+import { useKnowledgeBase } from '../workspace/agentComposer/KnowledgeBaseMenu'
+import { WINDOW_STUDIO_ROUTE } from '../../studio/environmentStudio'
 import {
   CreatePullRequestDialogHost,
   useCreatePullRequestFlow,
@@ -3691,6 +3693,21 @@ function ConversationChatBodyAt({
     [updateBinding, setDraftMetadata],
   )
   const runMcpServerAction = transport.mcpServerAction
+  // The project's knowledge base, on the machine that holds this chat: the
+  // "+" menu sets it there, for the project's next chats (owner ruling
+  // 2026-12-03). Read when the menu opens.
+  const knowledgeFolder = chatFolder ?? workspaceRoot ?? null
+  const knowledge = useKnowledgeBase(
+    knowledgeFolder
+      ? {
+          target: {
+            route: environment.route || WINDOW_STUDIO_ROUTE,
+            name: environment.label ?? appCopy.workspace.agentComposer.knowledgeBaseMenu.thisComputer,
+          },
+          folder: knowledgeFolder,
+        }
+      : null,
+  )
   const plusMenuSkills = useMemo(
     () =>
       supportsSkills
@@ -5410,13 +5427,19 @@ function ConversationChatBodyAt({
                       onFiles={onPickedFiles}
                     />
                   ) : null}
-                  {imagesEnabled || filesEnabled || supportsSkills || scheduleOption || sideQuestionOffered ? (
+                  {imagesEnabled ||
+                  filesEnabled ||
+                  supportsSkills ||
+                  scheduleOption ||
+                  sideQuestionOffered ||
+                  knowledge ? (
                     <ComposerPlusMenu
                       placement="top-start"
                       onAttach={imagesEnabled || filesEnabled ? openFilePicker : undefined}
                       schedule={scheduleOption}
                       skills={plusMenuSkills}
                       sideQuestion={sideQuestionOffered ? sideQuestionMenuRow : undefined}
+                      knowledge={knowledge}
                     />
                   ) : null}
                   {pillsShown ? null : <ChatPillsShowButton facts={pillFacts} onShow={showPills} />}
