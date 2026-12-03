@@ -4,6 +4,7 @@ import { basename, dirname } from 'path'
 import { comparablePath } from '../../shared/host-paths'
 import { pathInside } from '../agent-worktree-keep-checks'
 import type { GitWorktreeEntry } from '../git'
+import { agentWorktreeLockName } from '../agent-worktree-lock'
 import { pathExists } from '../git-utils'
 import { parseGitWorktreePorcelain, runGitWorktreeListPorcelain } from '../git-worktree-list'
 import { removeWorktreeLeftovers } from '../worktree-leftovers'
@@ -125,8 +126,8 @@ export async function recoverPool(ctx: PoolContext, pool: PoolRuntime): Promise<
   // Slot-named worktrees (`<project>-NN`, or `pool-NN` from before slots were
   // named after their project) in our container with no record: the record was
   // lost (a crash, or an older data folder set aside). A leased-looking one is
-  // adopted as leased, to no one: the next sweep returns it unless a chat on
-  // record works in it. One nobody has locked, on a
+  // adopted as leased, to the agent its lock names if any: the next sweep
+  // returns it unless that agent, or a chat on record, still works in it. One nobody has locked, on a
   // detached HEAD or on a branch whose work is on a remote or the default
   // branch, is returned to the pool: the return holds it instead if anything
   // in it is someone's work (`slotWork`), keeps a commit only its HEAD has on
@@ -156,6 +157,11 @@ export async function recoverPool(ctx: PoolContext, pool: PoolRuntime): Promise<
         branch: entry.branch,
         oid: entry.head,
       }))
+    // Whom its lock names: an agent that leased it through MCP is named by its
+    // id, which keeps the slot while that agent is on record
+    // (`agentStillHeld`); a chat's own worktree is named by its branch.
+    const lockName = leased ? agentWorktreeLockName(entry.lockedReason) : null
+    const agentId = lockName !== null && lockName !== entry.branch ? lockName : null
     const adopted: SlotRecord = {
       id: name,
       path: entry.path,
@@ -167,8 +173,8 @@ export async function recoverPool(ctx: PoolContext, pool: PoolRuntime): Promise<
         ? {
             leaseId: randomUUID(),
             branch: entry.branch!,
-            owner: entry.branch!,
-            agentId: null,
+            owner: lockName ?? entry.branch!,
+            agentId,
             workspaceId: null,
             leasedAt: ctx.now(),
             // Leased before this run, not a new chat's that may not be

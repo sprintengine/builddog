@@ -3249,6 +3249,26 @@ test('build output the default branch ignores is work in a slot kept for its cha
   assert.equal(await exists(archive), true)
 })
 
+test('a slot found leased without a record keeps the agent its lock names while that agent is on record', async () => {
+  const harness = makeService()
+  const leased = await harness.service.lease({ repoRoot: repo, name: 'mcp', owner: 'agent-7', agentId: 'agent-7' })
+  assert.ok(leased.ok)
+  await harness.service.shutdown()
+  await losePoolRecords()
+
+  const restarted = makeService({ chats: [] })
+  await lease(restarted, 'first')
+  const slot = await slotAt(restarted, basename(leased.path))
+  assert.equal(slot.state, 'leased')
+  const sweepWith = (agentIds: Set<string>) =>
+    restarted.service.returnUnused({ repoRoot: repo, protectedPaths: [], agentIds })
+  const kept = await sweepWith(new Set(['agent-7']))
+  assert.notEqual(kept.find((entry) => entry.path === leased.path)?.verdict, 'returned', 'its agent still exists')
+  assert.equal((await slotAt(restarted, basename(leased.path))).state, 'leased')
+  const gone = await sweepWith(new Set())
+  assert.equal(gone.find((entry) => entry.path === leased.path)?.verdict, 'returned', 'its agent is gone')
+})
+
 test('a clean slot on a detached HEAD whose agent’s chat is gone is taken back when a lease finds the pool full', async () => {
   const harness = makeService({ chats: [] })
   await harness.service.updateSettings({ maxSlots: 2 })

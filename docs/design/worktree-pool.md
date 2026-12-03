@@ -262,9 +262,10 @@ were settled:
     the ordinary return, which holds it if anything in it is work; any other
     is held, as before, and a recheck of it asks the same, not only whether
     its tree reads clean. One on a branch under this profile's agent lock is
-    adopted as leased to no chat, and counts as leased before this run, not
-    as a new chat's lease that may not be recorded yet: the next sweep
-    returns it unless a chat on record works in it, rather than an hour
+    adopted as leased, to the agent the lock names when it is not a chat's
+    branch, and counts as leased before this run, not as a new chat's lease
+    that may not be recorded yet: the next sweep returns it unless that
+    agent, or a chat on record, still works in it, rather than an hour
     later.
   - _An agent's own leases end with its work._ The slots an agent leased
     (`worktree.lease`) go back a few seconds after its chat settles or is
