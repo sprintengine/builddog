@@ -1,5 +1,6 @@
 import { useEffect, useId, useState, type ReactElement } from 'react'
 
+import { copy } from '../../../../shared/copy'
 import type {
   ExtensionSettingContribution,
   ExtensionSettingValue,
@@ -62,21 +63,26 @@ export function ExtensionSettingsForm({
     }
   }, [extensionKey, settings])
 
-  if (state.status === 'failed') return <EmptyState title="These settings could not be read" body={state.message} />
+  if (state.status === 'failed')
+    return <EmptyState title={copy.extensions.extensionSettingsForm.couldNotRead} body={state.message} />
   if (state.status === 'loading') return <SettingCard aria-busy="true">{null}</SettingCard>
 
   const save = async (setting: ExtensionSettingContribution, value: ExtensionSettingValue | null): Promise<boolean> => {
     const answer = await extensionsApi.setExtensionSetting({ moduleId: extensionKey, key: setting.key, value })
     if (answer.ok) setState({ status: 'ready', values: answer.values, writable: true })
-    else showToast({ tone: 'warn', title: `${setting.title} was not changed`, description: answer.message })
+    else
+      showToast({
+        tone: 'warn',
+        title: copy.extensions.extensionSettingsForm.wasNotChanged(setting.title),
+        description: answer.message,
+      })
     return answer.ok
   }
   return (
     <SettingCard>
       {state.writable ? null : (
         <p className="px-4 pt-3 text-meta text-[color:var(--text-muted)]">
-          This connection isn’t allowed to read or change BuildDog’s settings, so each setting shows its default and
-          can’t be changed here.
+          {copy.extensions.extensionSettingsForm.readOnly}
         </p>
       )}
       {settings.map((setting) => (
@@ -113,8 +119,12 @@ function SettingField({
       <div className="flex items-center gap-2">
         {control}
         {resettable ? (
-          <GhostButton size="sm" aria-label={`Reset ${setting.title} to default`} onClick={() => void onSave(null)}>
-            Reset to default
+          <GhostButton
+            size="sm"
+            aria-label={copy.extensions.extensionSettingsForm.resetToDefault(setting.title)}
+            onClick={() => void onSave(null)}
+          >
+            {copy.extensions.extensionSettingsForm.resetToDefaultLabel}
           </GhostButton>
         ) : null}
       </div>

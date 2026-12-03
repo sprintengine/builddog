@@ -1,3 +1,4 @@
+import { copy } from '../../../shared/copy'
 import { StudioError, type StudioClient, type StudioClientState } from '../../../../packages/client-runtime/src/public'
 import {
   STUDIO_CONVERSATIONS_CAPABILITY,
@@ -410,7 +411,9 @@ export function createEnvironmentChatSource(
       ? setTimeout(() => {
           if (landed) return
           publishRows((rows) =>
-            rows.listFailure ? rows : { ...rows, listFailure: { kind: 'unavailable', message: 'Not answering.' } },
+            rows.listFailure
+              ? rows
+              : { ...rows, listFailure: { kind: 'unavailable', message: copy.studio.environmentChats.offline } },
           )
         }, ANSWER_GRACE_MS)
       : undefined
@@ -427,12 +430,12 @@ export function createEnvironmentChatSource(
         result && !result.reachable
           ? {
               kind: result.unauthorized ? 'unauthorized' : 'unavailable',
-              message: result.unreachableReason ?? 'Not answering.',
+              message: result.unreachableReason ?? copy.studio.environmentChats.offline,
             }
           : !wantList
             ? undefined
             : listed === null
-              ? { kind: 'unavailable', message: 'Not answering.' }
+              ? { kind: 'unavailable', message: copy.studio.environmentChats.offline }
               : listed.ok
                 ? null
                 : listFailureOf(listed.code, listed.message)
@@ -444,7 +447,7 @@ export function createEnvironmentChatSource(
           // One that did not answer keeps its last rows; only an answer replaces them.
           if (result.reachable) next.browse = result
           next.loading = false
-          next.error = result.reachable ? null : (result.unreachableReason ?? 'Not answering.')
+          next.error = result.reachable ? null : (result.unreachableReason ?? copy.studio.environmentChats.offline)
           if (result.chatRecord) next.chatRecord = result.chatRecord
         }
         if (answered) {

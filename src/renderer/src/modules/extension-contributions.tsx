@@ -1,3 +1,4 @@
+import { copy } from '../../../shared/copy'
 import type { ExtensionCommandContext } from '../../../../packages/extension-sdk/src/index'
 import type { CapabilityManifest, ExtensionContributionsResult } from '../../../shared/modules/manifest'
 import { sanitizeEntryMessage } from '../../../shared/modules/entry-messages'
@@ -160,11 +161,17 @@ async function runExtensionCommand(
   // an extension switched off, uninstalled or no longer trusted runs nothing.
   if (!live()) return
   if (command.action) {
-    if (!runAppCommand(command.action)) host.toast({ tone: 'warn', message: `${command.title} is not available here.` })
+    if (!runAppCommand(command.action))
+      host.toast({ tone: 'warn', message: copy.modules.extensionContributions.notAvailableHere(command.title) })
     return
   }
   const answer = await host.methods().operate(command.id, context)
-  if (!answer.ok) host.toast({ tone: 'error', message: `${command.title} did not run.`, detail: answer.message })
+  if (!answer.ok)
+    host.toast({
+      tone: 'error',
+      message: copy.modules.extensionContributions.didNotRun(command.title),
+      detail: answer.message,
+    })
 }
 
 // Chords Studio's own shortcuts use: an extension's binding on one would
@@ -227,7 +234,8 @@ export function planKeybindings(
 /** Run one of Studio's own commands for an extension that bound it, while the extension is live. */
 function runStudioAction(host: InternalRendererHost, live: () => boolean, action: string, title: string): void {
   if (!live()) return
-  if (!runAppCommand(action)) host.toast({ tone: 'warn', message: `${title} is not available here.` })
+  if (!runAppCommand(action))
+    host.toast({ tone: 'warn', message: copy.modules.extensionContributions.notAvailableHere(title) })
 }
 
 function relativeTo(root: string, path: string): string {

@@ -136,6 +136,7 @@ export const en = {
       noChangesIn: (value: unknown) => `No changes in ${value}`,
       itsChangesWereCommittedMoved: 'Its changes were committed, moved or discarded.',
       showAllChanges: 'Show all changes',
+      viewedOf: (viewed: unknown, total: unknown) => `${viewed} of ${total} viewed`,
     },
     // src/renderer/src/components/auxWindows/diffViewerSource.ts
     diffViewerSource: {
@@ -669,7 +670,47 @@ export const en = {
         yes: 'Yes',
         no: 'No',
         loadingMore: 'Loading more…',
+        loading: 'Loading',
       },
+      // src/renderer/src/components/extensions/components/componentsTree.tsx
+      componentsTree: {
+        loading: 'Loading',
+      },
+      // src/renderer/src/components/extensions/components/ComponentsPanelHost.tsx
+      componentsPanelHost: {
+        couldNotLoad: 'This panel could not load',
+        loadingThePanel: 'Loading the panel',
+        dismiss: 'Dismiss',
+        saveDidNotLoad: 'This save did not load; the last version that did is shown',
+        panelStopped: 'This panel stopped; the last view it drew is shown',
+        reloaded: 'Reloaded',
+      },
+      // src/renderer/src/components/extensions/components/ComponentsShotApp.tsx
+      componentsShotApp: {
+        couldNotLoad: 'This panel could not load',
+      },
+    },
+    // src/renderer/src/components/extensions/ExtensionSettingsForm.tsx
+    extensionSettingsForm: {
+      couldNotRead: 'These settings could not be read',
+      wasNotChanged: (title: unknown) => `${title} was not changed`,
+      readOnly:
+        'This connection isn’t allowed to read or change BuildDog’s settings, so each setting shows its default and can’t be changed here.',
+      resetToDefault: (title: unknown) => `Reset ${title} to default`,
+      resetToDefaultLabel: 'Reset to default',
+    },
+    // src/renderer/src/components/extensions/ExtensionSurfaceMount.tsx
+    extensionSurfaceMount: {
+      notAvailableHere: 'This extension is not available here',
+      unavailableBody:
+        'It is off, not approved yet, or not installed on the copy of BuildDog this window is connected to.',
+    },
+    // src/renderer/src/components/extensions/extensionOpener.ts
+    extensionOpener: {
+      wantsToOpen: (name: unknown, host: unknown) => `${name} wants to open ${host}`,
+      open: 'Open',
+      alwaysAllow: (host: unknown) => `Always allow ${host}`,
+      cancel: 'Cancel',
     },
   },
   find: {
@@ -697,6 +738,16 @@ export const en = {
         `${called} isn't connected. Messages you send will wait until you connect it in Settings → Machines.`,
       signedOut: (called: unknown) => `${called} rejected this device. Reconnect or re-pair it in Settings → Machines.`,
       forgotten: (called: unknown) => `${called} was removed from Settings → Machines, so this chat can't reconnect.`,
+    },
+    // src/renderer/src/hooks/useExtensionOpenRequests.ts
+    useExtensionOpenRequests: {
+      noRoomForAnotherTab:
+        'The workspace this BuildDog window shows has no room for another tab: close one and try again.',
+      couldNotOpen: (detail: unknown) => `This BuildDog window could not open it: ${detail}`,
+    },
+    // src/renderer/src/hooks/environments.double.ts
+    environmentsDouble: {
+      notAvailable: 'Not available.',
     },
     // src/renderer/src/hooks/useWorkspaceFolderStatus.ts
     useWorkspaceFolderStatus: {
@@ -727,7 +778,50 @@ export const en = {
       loadingPreview: 'Loading preview…',
     },
   },
+  highlight: {
+    // src/renderer/src/lib/highlight/contributedHighlight.ts
+    contributedHighlight: {
+      stopped: (name: unknown) => `${name}’s highlighting stopped`,
+    },
+    // src/renderer/src/lib/highlight/grammarTokenizer.ts
+    grammarTokenizer: {
+      grammarNotLoaded: 'The grammar is not loaded.',
+    },
+    // src/renderer/src/lib/highlight/grammarHost.ts
+    grammarHost: {
+      noTokens: 'The highlighter returned no tokens.',
+    },
+  },
   modules: {
+    // src/renderer/src/modules/extension-frame-host.ts
+    extensionFrameHost: {
+      openingNeedsAPress: 'Opening a URL needs a press on one of BuildDog’s controls, in a components panel.',
+      documentTooLarge: 'A document is at most 1 MiB of text or 768 KiB of bytes.',
+      persistedWriteTooLarge: (kib: unknown) => `A persisted write is at most ${kib} KiB.`,
+      messageTooLarge: 'A message from a frame is at most 64 KiB.',
+      tooManyMessages: 'This frame sent too many messages; try again shortly.',
+      onlyCustomEditor: 'Only a custom editor has a document.',
+    },
+    // src/renderer/src/modules/extension-editor-session.ts
+    extensionEditorSession: {
+      documentNotOpen: 'The document is not open yet.',
+      readOnly: 'This document is read only.',
+      editShape: (kind: unknown) => `An edit needs a base version and ${kind} content.`,
+      fileChanged: 'The file changed outside this editor. Edit the latest version.',
+      changesNotSent:
+        "The editor didn't send its latest changes in time, so nothing was saved. Your changes are still here.",
+    },
+    // src/renderer/src/modules/extension-editor-controller.ts
+    extensionEditorController: {
+      notDrawn: 'The editor is not drawn yet.',
+      notDrawnNothingSaved: 'The editor is not drawn, so nothing was saved.',
+      changesNotSent: "The editor didn't send its latest changes in time, so it stays open. Try again in a moment.",
+    },
+    // src/renderer/src/modules/extension-contributions.tsx
+    extensionContributions: {
+      notAvailableHere: (title: unknown) => `${title} is not available here.`,
+      didNotRun: (title: unknown) => `${title} did not run.`,
+    },
     // src/renderer/src/modules/agent-runtime-module.ts
     agentRuntimeModule: {
       open: 'Open',
@@ -3001,6 +3095,11 @@ export const en = {
         removeFromThisPhone: (desktopName: unknown) => `Remove ${desktopName} from this phone`,
         removeFromPhone: 'Remove from phone',
       },
+      // mobile/src/features/fleet/fleetLogic.ts
+      fleetLogic: {
+        sessionExpired: 'Session expired',
+        revokedThisDevice: 'Revoked this device',
+      },
     },
     navigation: {
       // mobile/src/navigation/SessionDataProvider.tsx
@@ -3411,6 +3510,7 @@ export const en = {
     addThirdPartyModuleFromFolder: {
       canTInstallExtensionsIn: "Can't install extensions in this build.",
       couldnTInstallTheExtension: "Couldn't install the extension.",
+      cannotLoadDevelopmentFolders: 'This copy of BuildDog cannot load development folders.',
     },
     // src/renderer/src/components/settings/AgentBrowserSettings.tsx
     agentBrowserSettings: {
@@ -3749,6 +3849,7 @@ export const en = {
       door2: (value: unknown) => `${value} view`,
       workspace: (label: unknown) => `${label} workspace`,
       settings: (label: unknown) => `${label} settings`,
+      panel: (title: unknown) => `${title} panel`,
     },
     // src/renderer/src/components/settings/ExtensionRow.tsx
     extensionRow: {
@@ -3780,6 +3881,10 @@ export const en = {
     extensionsModel: {
       itsMainEntryFailedAt: 'Extension failed to start on the last launch.',
       itsWindowCodeCouldNot: "Could not load the extension's UI code.",
+      blockedThisVersion: (reason: unknown, advisory: unknown) =>
+        `BuildDog turned this off because it blocked this version. ${reason}${advisory}`,
+      blockedVersionOf: (moduleId: unknown, reason: unknown) =>
+        `BuildDog blocked this version of "${moduleId}": ${reason}`,
     },
     // src/renderer/src/components/settings/FollowUpBehaviorSetting.tsx
     followUpBehaviorSetting: {
@@ -3960,10 +4065,67 @@ export const en = {
       tryAgain: 'Try again',
       loading: (label: unknown) => `Loading ${label}`,
     },
+    // src/renderer/src/components/settings/ExtensionCatalogueBrowse.tsx
+    extensionCatalogueBrowse: {
+      catalogue: 'Catalogue',
+      official: 'Official',
+      community: 'Community',
+      refresh: 'Refresh',
+      addCatalogue: 'Add catalogue',
+      searchTheCatalogue: 'Search the catalogue',
+      search: 'Search',
+      categories: 'Categories',
+      readFrom: (url: unknown) => `Read from ${url}.`,
+      removeThisCatalogue: 'Remove this catalogue',
+      removeTheCommunityCatalogue: 'Remove the community catalogue',
+      readingTheCatalogue: 'Reading the catalogue…',
+      backToAllExtensions: 'Back to all extensions',
+      readingItsPage: 'Reading its page…',
+      install: 'Install',
+      updateTo: (version: unknown) => `Update to ${version}`,
+      installed: 'Installed',
+      blockedVersion: 'BuildDog blocked this version.',
+      installedElsewhere: (from: unknown, catalogue: unknown) =>
+        `It is installed from ${from}, and updates only from there. To install it from ${catalogue}, uninstall it first.`,
+      alsoListedBy: (names: unknown) => `Also listed by ${names}.`,
+      whatItAsksFor: 'What it asks for',
+      permissionsToReview: 'Permissions to review',
+      otherAccess: 'Other access',
+      noPermissions: 'No permissions.',
+      whatItAdds: 'What it adds',
+      addsNothing: "It doesn't add anything.",
+      source: 'Source',
+      whatChanged: 'What changed',
+      whatChangedIn: (version: unknown) => `What changed in ${version}`,
+      releasesListed: (versions: unknown) => `Releases listed: ${versions}.`,
+    },
+    // src/renderer/src/components/settings/GitInstallDialog.tsx
+    gitInstallDialog: {
+      title: 'Install from a git URL',
+      versionHint:
+        'To install a particular version, add #<branch, tag or commit> to the URL. BuildDog marks an extension installed this way as unverified.',
+      gitUrl: 'Git URL',
+      folder: 'Folder',
+      repositoryRoot: 'Leave empty for the repository root',
+      pluginFolders: 'Plugin folders',
+      cancel: 'Cancel',
+      install: 'Install',
+    },
+    // src/renderer/src/components/settings/DevFolderApprovalHost.tsx
+    devFolderApprovalHost: {
+      couldNotApprove: (name: unknown) => `Couldn’t approve ${name}. Review it in Settings > Extensions.`,
+    },
+    // src/renderer/src/components/settings/useExtensionCatalogues.ts
+    useExtensionCatalogues: {
+      onlyTheOwner: 'Only the owner of this copy of BuildDog adds catalogues.',
+    },
     // src/renderer/src/components/settings/ModulesSettingsTab.tsx
     modulesSettingsTab: {
       install: 'Install',
       fromAFolder: 'From a folder',
+      asADevelopmentFolder: 'As a development folder',
+      fromAGitUrl: 'From a git URL',
+      fromACatalogue: 'From a catalogue',
       browseMarketplace: 'Browse marketplace',
       comingSoon: 'Coming soon',
       alwaysOn: 'Always on',
@@ -3984,6 +4146,19 @@ export const en = {
       updateToV: (displayName: unknown, latestVersion: unknown) => `Update ${displayName} to v${latestVersion}?`,
       cancel: 'Cancel',
       trustAndUpdate: 'Trust and update',
+      addTheCommunityCatalogue: 'Add the community catalogue?',
+      addCatalogueUrl: (url: unknown) => `Add catalogue ${url}?`,
+      catalogueReadsFromThenOn:
+        'BuildDog reads the extensions it lists from then on and labels them with its name and owner. Nothing is installed until you press Install on an extension’s page.',
+      addCatalogue: 'Add catalogue',
+      couldNotAddCatalogue: 'Couldn’t add the catalogue',
+      addACatalogue: 'Add a catalogue',
+      gitUrl: 'Git URL',
+      continue: 'Continue',
+      removeTheCommunityCatalogue: 'Remove the community catalogue?',
+      removeCatalogueUrl: (url: unknown) => `Remove catalogue ${url}?`,
+      installedStays: 'What you installed from it stays, and no longer updates.',
+      remove: 'Remove',
     },
     // src/renderer/src/components/settings/ProjectKnowledgeList.tsx
     projectKnowledgeList: {
@@ -4162,12 +4337,14 @@ export const en = {
       clearSelection: 'Clear selection',
       deleteTheSelectedChatsAnd: 'Delete the selected chats and their history for good',
       delete: 'Delete ',
+      deleteOne: 'Delete',
       select: (title: unknown) => `Select ${title}`,
       settled: ' · Settled ',
       unSettle: (title: unknown) => `Un-settle ${title}`,
       unSettle2: 'Un-settle',
       open: (title: unknown) => `Open ${title}`,
       open2: 'Open',
+      deleteChat: (title: unknown) => `Delete ${title}`,
     },
     // src/renderer/src/components/settings/SshMachinesSection.tsx
     sshMachinesSection: {
@@ -4287,6 +4464,8 @@ export const en = {
       uninstall: 'Uninstall',
       notApproved: 'Not approved',
       noExtensionsInstalled: 'No extensions installed',
+      removeDevelopmentFolder: 'Remove development folder',
+      originAt: (url: unknown, path: unknown, commit: unknown) => `${url}${path}${commit ? ` at ${commit}` : ''}`,
     },
     // src/renderer/src/components/settings/TicketTrackerSection.tsx
     ticketTrackerSection: {
@@ -4349,6 +4528,7 @@ export const en = {
       uninstall2: 'Uninstall',
       uninstalled: (name: unknown) => `Uninstalled ${name}`,
       itsWorkerStopped: 'Extension background process stopped.',
+      cannotInstallHere: 'This window cannot install on its copy of BuildDog.',
     },
     // src/renderer/src/components/settings/versionControlProviders.ts
     versionControlProviders: {
@@ -5957,6 +6137,7 @@ export const en = {
             starsOnlyAddAGitHub:
               'This list is sorted by stars only. Add a GitHub token to include plugin repositories.',
             nothingWasReturnedForThis: 'No skills found.',
+            pluginReposFirst: 'Plugin repositories, then stars',
             searchInsideSkillFilesE: 'Search inside skill files, e.g. “extract text from PDFs”',
             typeAtLeastCharacters: (minLength: unknown) => `Type at least ${minLength} characters.`,
             searchingGitHub: 'Searching GitHub…',
@@ -6407,6 +6588,7 @@ export const en = {
         canvas: 'Canvas',
         library: 'Library',
         document: 'Document',
+        extension: 'Extension',
       },
       // src/renderer/src/components/workspace/pane/paneTabItem.tsx
       paneTabItem: {
@@ -6648,6 +6830,7 @@ export const en = {
         sVGPNGJPEGGIFWebP: 'Use an SVG, PNG, JPEG, GIF, WebP, ICO or ICNS file of up to 1 MB.',
         letters: 'Letters',
         monogramColor: 'Monogram color',
+        noLogoFound: 'No logo was found in the project’s folder, so the folder icon is shown.',
         cancel: 'Cancel',
         save: 'Save',
       },
@@ -6941,6 +7124,7 @@ export const en = {
       theSoloLayoutTemplateIs: "Couldn't create the chat because the default layout failed to load. Reload the window.",
       signInFailed: 'Sign-in failed',
       moveToNewWindowFailed: 'Move to new window failed',
+      couldNotOpenExtensionLink: 'Couldn’t open that extension link',
       stoppedWithAnError: (name: unknown) => `${name} stopped with an error`,
       aChatYouStartedStopped: 'A chat you started stopped with an error',
       itIsInTheSidebar: 'Open it from the sidebar to see the error.',

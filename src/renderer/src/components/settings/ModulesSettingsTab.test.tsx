@@ -772,6 +772,8 @@ test('a version Studio’s kill list removed says so, with why, and has no switc
   await mount()
   const row = rowOf('Decision Log')
   expect(row.textContent).toContain('Switched off by BuildDog')
-  expect(row.textContent).toContain('its kill list removed this version. It sends your files away.')
+  expect(row.textContent).toContain(
+    'BuildDog turned this off because it blocked this version. It sends your files away.',
+  )
   expect(row.querySelector('[role="switch"]')).toBeNull()
 })

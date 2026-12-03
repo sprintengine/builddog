@@ -1,3 +1,4 @@
+import { copy } from '../../../../shared/copy'
 import type { GrammarRequest, GrammarResponse, TokenLines } from './grammarTokenizer'
 
 export type { TokenLines } from './grammarTokenizer'
@@ -231,7 +232,7 @@ export function createGrammarHost(options: GrammarHostOptions): GrammarHost {
           source,
           answer === 'timeout' || answer === 'crashed'
             ? answer
-            : { message: answer.type === 'failed' ? answer.message : 'no tokens' },
+            : { message: answer.type === 'failed' ? answer.message : copy.highlight.grammarHost.noTokens },
           job.options.sliceDeadlineMs,
         )
         return null

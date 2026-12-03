@@ -191,7 +191,9 @@ export function ExtensionListRow({
       ? [
           {
             id: 'uninstall',
-            label: module.development ? 'Remove development folder' : appCopy.settings.thirdPartyModuleList.uninstall,
+            label: module.development
+              ? appCopy.settings.thirdPartyModuleList.removeDevelopmentFolder
+              : appCopy.settings.thirdPartyModuleList.uninstall,
             destructive: true,
             disabled: pending,
             onSelect: () => actions.onUninstall?.(module),
@@ -220,7 +222,11 @@ export function ExtensionListRow({
       ? [
           {
             term: 'From',
-            description: `${origin.url}${origin.path ? ` (${origin.path})` : ''}${module.origin?.commit ? ` at ${module.origin.commit.slice(0, 12)}` : ''}`,
+            description: appCopy.settings.thirdPartyModuleList.originAt(
+              origin.url,
+              origin.path ? ` (${origin.path})` : '',
+              module.origin?.commit ? module.origin.commit.slice(0, 12) : '',
+            ),
           },
         ]
       : []),
@@ -281,7 +287,9 @@ export function ExtensionListRow({
               ) : null}
               {actions.onUninstall ? (
                 <GhostButton size="xs" tone="danger" disabled={pending} onClick={() => actions.onUninstall?.(module)}>
-                  {module.development ? 'Remove development folder' : appCopy.settings.thirdPartyModuleList.uninstall}
+                  {module.development
+                    ? appCopy.settings.thirdPartyModuleList.removeDevelopmentFolder
+                    : appCopy.settings.thirdPartyModuleList.uninstall}
                 </GhostButton>
               ) : null}
             </>

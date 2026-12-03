@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState, type JSX } from 'react'
 
+import { copy } from '../../../../shared/copy'
 import type { ThirdPartyModuleView } from '../../../../shared/modules/manifest'
 import { showToast } from '../../store/toastStore'
 import { studioModuleSwitchStore, useWorkspaceStore } from '../../store/workspaceStore'
@@ -79,7 +80,7 @@ function DevFolderApprovalQuestion(): JSX.Element | null {
           if (!ok) {
             showToast({
               tone: 'error',
-              title: `Couldn’t approve ${asking.manifest.displayName}. Review it in Settings > Extensions.`,
+              title: copy.settings.devFolderApprovalHost.couldNotApprove(asking.manifest.displayName),
             })
             dismissed.current.add(questionKey(asking))
             setDismissals((count) => count + 1)
