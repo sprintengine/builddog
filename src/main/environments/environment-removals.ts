@@ -39,8 +39,31 @@ export function createEnvironmentRemovals(deps: {
   environments: Pick<EnvironmentRegistry, 'list' | 'rememberedEnvironmentOfRoute'>
   /** Hand the removal to the Studio's registry, which records it for every window. */
   deliver(removal: EnvironmentRemoval): Promise<unknown>
+  /**
+   * Hear the Studio start serving (its first start, and each restart): a
+   * removal it could not take while it was away is handed over then.
+   */
+  onServing?(listener: () => void): () => void
   log?(message: string): void
 }): EnvironmentRemovals {
+  // Removals not yet taken, by id: kept until the Studio answers, and handed
+  // over again each time it starts serving. The id makes a second delivery
+  // of one it did take a no-op there.
+  const pending = new Map<string, EnvironmentRemoval>()
+  const attempt = (removal: EnvironmentRemoval): void => {
+    void deps.deliver(removal).then(
+      () => void pending.delete(removal.removalId),
+      (error: unknown) => {
+        deps.log?.(
+          `Could not record that ${removal.route} was removed yet; it is handed over when the Studio is back: ${error instanceof Error ? error.message : String(error)}`,
+        )
+      },
+    )
+  }
+  deps.onServing?.(() => {
+    for (const removal of [...pending.values()]) attempt(removal)
+  })
+
   // Routes removed that the list may still name: an owner's list is read
   // again on its own beat, so a second removal can come before the first is
   // gone from it. Dropped once the list no longer names them.
@@ -76,11 +99,8 @@ export function createEnvironmentRemovals(deps: {
           ),
         ),
       }
-      void deps.deliver(removal).catch((error: unknown) => {
-        deps.log?.(
-          `Could not record that ${key} was removed: ${error instanceof Error ? error.message : String(error)}`,
-        )
-      })
+      pending.set(removal.removalId, removal)
+      attempt(removal)
     },
   }
 }

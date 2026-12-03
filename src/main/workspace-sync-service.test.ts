@@ -1331,3 +1331,20 @@ test('a removal is kept for windows that were not open, across a restart, and la
     await removeTestFolder(dir)
   }
 })
+
+test('a removal handed over twice under one id is recorded once', () => {
+  const registry = createWorkspaceRegistryService({
+    addressing: testChatViewAddressing(),
+    store: createInMemoryWorkspaceRegistryStore({ ...emptyWorkspaceRegistryFile(1), revision: 1 }),
+    now: () => 1234,
+  })
+  const service = createWorkspaceSyncService({ registry, now: () => 1234 })
+  const heard: unknown[] = []
+  service.subscribeEvents((event) => heard.push(event.payload))
+  const box = 'env-build-box-0000000001'
+  assert.equal(service.forgetChatViews('ssh:build-box', [box], 'system', 'removal-1').ok, true)
+  const again = service.forgetChatViews('ssh:build-box', [box], 'system', 'removal-1')
+  assert.equal(again.ok, false)
+  assert.equal(again.reason, 'already_recorded')
+  assert.deepEqual(heard, [{ route: 'ssh:build-box', environmentIds: [box], removalId: 'removal-1' }])
+})

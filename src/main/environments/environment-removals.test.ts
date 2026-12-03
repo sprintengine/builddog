@@ -85,3 +85,34 @@ test('a route whose record never said its Studio is named by what the registry r
   h.removals.removed(sshBox, null)
   assert.deepEqual(h.named(), [['ssh:build-box', [BOX]]])
 })
+
+test('a removal made while the Studio is restarting is handed over once it serves again, under the same id', async () => {
+  const listeners: Array<() => void> = []
+  const delivered: EnvironmentRemoval[] = []
+  let serving = false
+  const removals = createEnvironmentRemovals({
+    environments: { list: () => [], rememberedEnvironmentOfRoute: () => null },
+    deliver: async (removal) => {
+      if (!serving) throw new Error('The server is restarting.')
+      delivered.push(removal)
+    },
+    onServing: (listener) => {
+      listeners.push(listener)
+      return () => undefined
+    },
+  })
+  removals.removed(sshBox, BOX)
+  await new Promise((resolve) => setImmediate(resolve))
+  assert.equal(delivered.length, 0, 'not taken while the Studio is away')
+  serving = true
+  for (const listener of listeners) listener()
+  await new Promise((resolve) => setImmediate(resolve))
+  assert.deepEqual(
+    delivered.map((each) => [each.route, each.environmentIds]),
+    [['ssh:build-box', [BOX]]],
+  )
+  // Taken: a later restart hands nothing over again.
+  for (const listener of listeners) listener()
+  await new Promise((resolve) => setImmediate(resolve))
+  assert.equal(delivered.length, 1)
+})

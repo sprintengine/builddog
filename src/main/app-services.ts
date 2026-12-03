@@ -1248,6 +1248,7 @@ export function createAppServices(
   environmentRemovals = createEnvironmentRemovals({
     environments,
     deliver: (removal) => server.rpc.call(SERVER_METHODS.forgetMachineChats, removal),
+    onServing: (listener) => server.onServing(listener),
     log: (message) => {
       void writeDiagnosticLog({ level: 'warning', title: 'Environments', message, source: 'workspace' })
     },
