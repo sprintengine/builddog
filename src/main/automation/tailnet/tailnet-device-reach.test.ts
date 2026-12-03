@@ -175,6 +175,11 @@ const DEVICE_METHODS: Readonly<Record<string, readonly TailnetScope[]>> = {
   'schedules.pauseAll': WORKSPACE_OPERATE,
   'schedules.resumeAll': WORKSPACE_OPERATE,
   'usage.rows': WORKSPACE,
+  // A project's knowledge base there, kept beside its workspaces as its
+  // schedules are: read with them, set where the device may operate them.
+  'knowledgeBase.get': WORKSPACE,
+  'knowledgeBase.repositories': WORKSPACE,
+  'knowledgeBase.set': WORKSPACE_OPERATE,
   // The phone's Backlog and Web: the projects' backlogs on the pairing's own
   // backlog scopes, the machine's shares on a workspace read, and a pull
   // request read in full where the old command lane allowed it (operate).
