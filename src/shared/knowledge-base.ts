@@ -19,7 +19,13 @@ export type {
   KnowledgeBaseSetting,
   ProjectKnowledgeValue,
 } from '../../packages/studio-protocol/src/agent-setup'
-export { parseGitHubRepository } from '../../packages/studio-protocol/src/agent-setup'
+// Where it is as a person reads it, shared with the phone, which reads the
+// protocol package and not this tree.
+export {
+  knowledgeBaseLocation,
+  parseGitHubRepository,
+  shortenHome,
+} from '../../packages/studio-protocol/src/agent-setup'
 
 export type KnowledgeBaseKind = KnowledgeBaseSetting['kind']
 
@@ -149,22 +155,6 @@ function resolveRelative(base: string, relative: string): string {
 export function knowledgeFolderOf(knowledge: KnowledgeBaseSetting | null): string | null {
   if (!knowledge || knowledge.kind === 'mcp') return null
   return knowledge.path
-}
-
-/** Where it is, as a person reads it: the folder, the repository's `owner/name`, or the server's name. */
-export function knowledgeBaseLocation(knowledge: KnowledgeBaseSetting, home?: string | null): string {
-  if (knowledge.kind === 'repository') return knowledge.repository
-  if (knowledge.kind === 'mcp') return knowledge.name
-  return shortenHome(knowledge.path, home)
-}
-
-/** A path under `home` written from `~`, as a person reads it. */
-export function shortenHome(path: string, home?: string | null): string {
-  if (!home) return path
-  const root = trimPath(home)
-  if (!root || !isKnowledgePathInside(root, path)) return path
-  const rest = path.slice(root.length).replace(/^[\\/]+/u, '')
-  return rest ? `~/${rest.replace(/\\/g, '/')}` : '~'
 }
 
 /**

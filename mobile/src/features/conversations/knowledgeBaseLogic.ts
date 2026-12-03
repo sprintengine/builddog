@@ -14,7 +14,11 @@ import type {
   KnowledgeBaseRepository,
   KnowledgeBaseView,
 } from "../../../../packages/studio-protocol/src/public";
-import { knowledgeBaseLocation, parseGitHubRepository, shortenHome } from "../../../../src/shared/knowledge-base";
+import {
+  knowledgeBaseLocation,
+  parseGitHubRepository,
+  shortenHome,
+} from "../../../../packages/studio-protocol/src/public";
 import { copy } from "../../../../src/shared/copy";
 
 export type KnowledgeBasePage = "kinds" | "folder" | "repository" | "mcp";

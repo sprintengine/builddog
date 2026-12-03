@@ -111,6 +111,24 @@ export function parseGitHubRepository(text: string): string | null {
   return `${parts[1]}/${parts[2]}`
 }
 
+/** Where a knowledge base is, as a person reads it: the folder (from `~` under `home`), the repository's `owner/name`, or the server's name. */
+export function knowledgeBaseLocation(knowledge: KnowledgeBaseSetting, home?: string | null): string {
+  if (knowledge.kind === 'repository') return knowledge.repository
+  if (knowledge.kind === 'mcp') return knowledge.name
+  return shortenHome(knowledge.path, home)
+}
+
+/** A path under `home` written from `~`, by the path as written (either separator, any case). */
+export function shortenHome(path: string, home?: string | null): string {
+  const key = (value: string) => value.replace(/\\/gu, '/').replace(/\/+$/u, '').toLowerCase()
+  const root = (home ?? '').replace(/[\\/]+$/u, '')
+  if (!root) return path
+  const inside = key(path) === key(root) || key(path).startsWith(`${key(root)}/`)
+  if (!inside) return path
+  const rest = path.slice(root.length).replace(/^[\\/]+/u, '')
+  return rest ? `~/${rest.replace(/\\/gu, '/')}` : '~'
+}
+
 // ── MCP ───────────────────────────────────────────────────────────────────
 
 export type McpValidationIssue = {
