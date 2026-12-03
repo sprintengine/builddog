@@ -790,6 +790,11 @@ export const en = {
     // src/renderer/src/lib/highlight/grammarHost.ts
     grammarHost: {
       noTokens: 'The highlighter returned no tokens.',
+      tookTooLong: (budgetMs: unknown) =>
+        `Its grammar took longer than ${budgetMs} ms, so its highlighting is off until the window reloads.`,
+      stoppedTheHighlighter:
+        'Its grammar stopped the highlighter, so its highlighting is off until the window reloads.',
+      couldNotBeUsed: (message: unknown) => `Its grammar could not be used: ${message}`,
     },
   },
   modules: {
@@ -806,7 +811,7 @@ export const en = {
     extensionEditorSession: {
       documentNotOpen: 'The document is not open yet.',
       readOnly: 'This document is read only.',
-      editShape: (kind: unknown) => `An edit needs a base version and ${kind} content.`,
+      editShape: (kind: unknown) => `An edit is { baseVersion, content } with ${kind} content.`,
       fileChanged: 'The file changed outside this editor. Edit the latest version.',
       changesNotSent:
         "The editor didn't send its latest changes in time, so nothing was saved. Your changes are still here.",
@@ -965,7 +970,7 @@ export const en = {
     agentChat: {
       // src/renderer/src/components/panels/agentChat/agentNoticeRow.tsx
       agentNoticeRow: {
-        itsStartWasCutTo: "Earlier text was truncated. Open the subagent's chat to see the full reply.",
+        itsStartWasCutTo: "Earlier text was truncated. Open the agent's chat to see the full reply.",
       },
       // src/renderer/src/components/panels/agentChat/backgroundTasksRow.tsx
       backgroundTasksRow: {
@@ -1374,7 +1379,7 @@ export const en = {
         wholeConversation: 'the whole conversation',
         tokensEstimate: (count: unknown) => `~${count} tokens`,
         handoffTooltip: (tokens: unknown) =>
-          `Start a fresh session instead of re-sending ${tokens} uncached. BuildDog saves a summary of your messages (excluding tool calls) for the new session, while keeping your history above a divider.`,
+          `Start a fresh session instead of re-sending ${tokens} uncached. The conversation's text (your messages and the agent's replies, without tool calls) is saved to a file the new session reads; if it's too long, the oldest messages are left out. Your history here stays, above a divider.`,
       },
       // src/renderer/src/components/panels/agentChat/promptStashPicker.tsx
       promptStashPicker: {
@@ -2338,7 +2343,7 @@ export const en = {
       // mobile/src/api/desktopConversations.ts
       desktopConversations: {
         theDesktopCouldNotAnswer: "Couldn't reach the desktop.",
-        thisDesktopDoesNotTake: "This desktop doesn't support this action. Update BuildDog on your desktop.",
+        thisDesktopDoesNotTake: "This version of the app can't do that yet.",
       },
       // mobile/src/api/pullRequests.ts
       pullRequests: {
@@ -2358,7 +2363,7 @@ export const en = {
         codeRefusedCodesAreSingle: 'Code refused. Codes are single-use and expire — make a new one on the desktop.',
         theDesktopReturnedAnInvalid: 'The desktop returned an invalid pairing response.',
         theDesktopDidNotAnswer: "The desktop didn't respond.",
-        theDesktopAnswered: (status: unknown) => `The desktop returned an unexpected error (HTTP ${status}).`,
+        theDesktopAnswered: (status: unknown) => `The desktop sent an unexpected response (HTTP ${status}).`,
         thisDeviceIsNoLonger: 'This device is no longer paired with the desktop.',
       },
     },
@@ -2752,7 +2757,7 @@ export const en = {
         sideQuestion2: 'Side question',
         answerTooLongToKeep: 'Response truncated; showing the beginning.',
         itsReply: (title: unknown) => `${title}. Its reply`,
-        itsStartWasCutTo: "Earlier text was truncated. Open the subagent's chat to see the full reply.",
+        itsStartWasCutTo: "Earlier text was truncated. Open the agent's chat to see the full reply.",
         failureDetails: 'Details',
         failureDetailsOf: (title: unknown) => `${title}. Details`,
       },
@@ -3773,7 +3778,7 @@ export const en = {
       onADetachedHEADOn: ' on a detached HEAD, on no branch or remote',
       thisExistsOnlyInThe: 'These changes exist only in the container and will be deleted:',
       inItsRepositoriesInThe:
-        'No unpushed commits, uncommitted changes, or stashes were found in this container. Deleting it removes everything else inside.',
+        'No unpushed commits, uncommitted changes or stashes found in its repositories (up to three folders deep in its home, outside hidden folders) or their worktrees. Deleting it removes everything else inside.',
       whatStaysIsOnThis:
         "What stays is on this machine's logins volume, which every container here shares: each agent's sign-in, history, sessions and settings, and git's and the GitHub CLI's configuration.",
       delete: (label: unknown) => `Delete ${label}?`,
@@ -4073,6 +4078,8 @@ export const en = {
     },
     // src/renderer/src/components/settings/ExtensionCatalogueBrowse.tsx
     extensionCatalogueBrowse: {
+      listsNoExtensionsYet: 'This catalogue lists no extensions yet.',
+      nothingMatches: 'Nothing here matches.',
       catalogue: 'Catalogue',
       official: 'Official',
       community: 'Community',
@@ -4576,6 +4583,8 @@ export const en = {
     },
     // src/renderer/src/components/settings/WorktreesSettingsTab.tsx
     worktreesSettingsTab: {
+      removedMissingWorktree: 'Removed the missing worktree from Git.',
+      thatDidNotWork: "That didn't work.",
       none: 'None',
       noLimit: 'No limit',
       gB: (gb: unknown) => `${gb} GB`,
@@ -4717,7 +4726,7 @@ export const en = {
       studioDidnTAnswer: (value: unknown) => `BuildDog didn't respond: ${value}.`,
       failedToReplayMissedWorkspace: 'Failed to replay missed workspace sync events after a sequence gap.',
       workspaceSyncReplayAfterSequence: (previousSequence: unknown, sequence: unknown) =>
-        `Lost workspace sync between updates ${previousSequence} and ${sequence}. Reload the window.`,
+        `Lost workspace sync between updates ${previousSequence} and ${sequence}.`,
       failedToReadTheWorkspace: 'Failed to read the workspace sync snapshot after replay recovery.',
       workspaceSyncAPIIsUnavailable: 'Workspace sync API is unavailable; skipped noncontiguous workspace sync event.',
       failedToReadTheWorkspace2: 'Failed to read the workspace sync snapshot after a reconnect.',
@@ -5563,8 +5572,16 @@ export const en = {
         otherMachines: 'Other machines',
         thisDevice: 'This device',
       },
+      // src/renderer/src/components/workspace/agentComposer/newChatMachines.ts
+      newChatMachines: {
+        isOffline: (machine: unknown) => `${machine} is offline.`,
+        refusedThisComputer: (machine: unknown) =>
+          `${machine} refused this computer. Set it up again in Settings ▸ Machines.`,
+        noCopyOn: (project: unknown, machine: unknown) => `No copy of ${project} on ${machine}.`,
+      },
       // src/renderer/src/components/workspace/agentComposer/NewAgentPanel.tsx
       newAgentPanel: {
+        thatMachineIsOffline: 'That machine is offline.',
         couldNotReadThisAgent: 'Could not read this agent’s launch command.',
         chooseAProject: 'Choose a project',
         schedulesOnRunInA: (machineName: unknown) => `Schedules on ${machineName} run in a project.`,
@@ -7138,8 +7155,9 @@ export const en = {
       terminalsOnlyRunOnThis: 'Terminals only run on this computer. Pick a chat engine instead.',
       didnTFinish: "didn't finish",
       didnTRun: "didn't run",
-      laterDidnTRun: (said: unknown, notRun: unknown, value: unknown) =>
-        `${said} ${notRun} remaining ${value} were skipped.`,
+      laterDidnTRun: (said: unknown, notRun: number) =>
+        `${said} ${notRun} remaining ${notRun === 1 ? 'step' : 'steps'} didn't run.`,
+      somethingWentWrong: 'Something went wrong.',
       itsOriginalProject: 'its original project',
       startedIn: (title: unknown, value: unknown) => `${title} started in ${value}`,
       youSwitchedProjectsDuringSetup: 'You switched projects during setup, so it opened there.',
@@ -7196,8 +7214,7 @@ export const en = {
       didNotRun: 'Did not run',
       scheduledAgentClosed: 'Scheduled agent closed',
       notClosed: 'Not closed',
-      itsMachineDoesNotTakeSettle: (machineName: unknown) =>
-        `${machineName} doesn't support settling chats remotely yet. Update BuildDog there.`,
+      itsMachineDoesNotTakeSettle: (machineName: unknown) => `${machineName} can't settle chats from here.`,
       wasNotSettled: (title: unknown) => `${title} was not settled`,
       notMarkedUnread: 'Not marked unread',
       wasNotSettled2: (name: unknown) => `${name} was not settled`,

@@ -944,7 +944,7 @@ export default function NewAgentPanel({
             ...current,
             workspaces: [],
             projects: [],
-            error: `${target.name} refused this computer. Set it up again in Settings ▸ Machines.`,
+            error: appCopy.workspace.agentComposer.newChatMachines.refusedThisComputer(target.name),
           }
         }
         if (!browse.reachable) {
@@ -952,7 +952,7 @@ export default function NewAgentPanel({
             ...current,
             workspaces: [],
             projects: [],
-            error: browse.unreachableReason ?? 'That machine is not answering.',
+            error: browse.unreachableReason ?? appCopy.workspace.agentComposer.newAgentPanel.thatMachineIsOffline,
           }
         }
         // A gap is a DIFFERENT statement from an empty list: a pairing

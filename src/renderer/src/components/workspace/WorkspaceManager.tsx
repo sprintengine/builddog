@@ -3412,16 +3412,13 @@ export default function WorkspaceManager() {
         // saying when something did happen first.
         const ran = result.outcomes.some((outcome) => outcome.status !== 'skipped')
         const notRun = result.outcomes.filter((outcome) => outcome.status === 'skipped').length
-        const said = result.message ?? 'Something went wrong.'
+        const said = result.message ?? appCopy.workspace.workspaceManager.somethingWentWrong
         // A toast, not a modal and not a stack trace: it names what failed and,
         // when there was more to do, how much of it did not run.
         showToast({
           tone: 'warn',
           title: `${card.title} ${ran ? appCopy.workspace.workspaceManager.didnTFinish : appCopy.workspace.workspaceManager.didnTRun}`,
-          description:
-            ran && notRun > 0
-              ? appCopy.workspace.workspaceManager.laterDidnTRun(said, notRun, notRun === 1 ? 'step' : 'steps')
-              : said,
+          description: ran && notRun > 0 ? appCopy.workspace.workspaceManager.laterDidnTRun(said, notRun) : said,
         })
         return
       }
