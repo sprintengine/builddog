@@ -3449,11 +3449,13 @@ export class ConversationRuntime {
    * on the chat as it is then.
    *
    * A command held to a `limit` (the ceiling of whoever it is carried out
-   * for) is checked against the chat as it stands once every preset change
-   * asked of it before has landed, after the receipts and just before it
-   * runs, with nothing in between: a preset raised after a caller looked is
-   * refused here, never run past. A refusal writes nothing, so the same id
-   * runs once the chat is lowered.
+   * for) is checked here against the chat as it stands once every preset
+   * change asked of it before has landed, after the receipts and before it
+   * runs. A refusal here writes nothing, so the same id runs once the chat
+   * is lowered. The command is checked again where the agent is handed it
+   * (`handOff`, `turnWithoutFlagOnFailure`, a steer's hand-over), since it
+   * awaits on its way there. A send refused that late has its message in
+   * the chat already: its turn ends refused, and that answer is kept.
    */
   private runCommand(
     sessionId: string,
