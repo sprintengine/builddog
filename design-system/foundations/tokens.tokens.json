@@ -1593,9 +1593,9 @@
           "$extensions": {
             "com.sprintengine": {
               "role": "identity",
-              "use": "The skills pill above a chat's composer and its card: the glyph and count ink, and, mixed toward transparent, the pill's wash and hairline. Nothing else.",
-              "doNotUse": "Status (that is status.*), the accent, selection, body text, or any surface outside a chat's pills and their cards. Never a category code on a row or section elsewhere, and never on a glyph that answers a lifecycle or status question.",
-              "components": ["chat-pill"],
+              "use": "The skills pill above a chat's composer and its card: the glyph and count ink, and, mixed toward transparent, the pill's wash and hairline. And every skill's mark (skill-mark): the glyph's ink and, mixed toward transparent, its tile. Nothing else.",
+              "doNotUse": "Status (that is status.*), the accent, selection, body text, or any surface outside a chat's pills, their cards and a skill's mark. Never a category code on a row or section elsewhere, and never on a glyph that answers a lifecycle or status question.",
+              "components": ["chat-pill", "skill-mark"],
               "modes": {
                 "light": "#c23b7e",
                 "dark": "#ec7fb2"

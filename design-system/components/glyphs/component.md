@@ -22,7 +22,10 @@ database) are
 the framework-neutral assets; the shipped vocabulary lives in React —
 `src/renderer/src/components/AppIcons.tsx` and the `ui/` glyph primitives
 beside it. This entry documents that vocabulary so a consumer can pick, size,
-and color a glyph without reading the React source.
+and color a glyph without reading the React source. The eighty-nine skill
+drawings beside them (`skill-*`, `skill-shape-*`) are not picked by a person:
+a skill's name picks one, and they are documented with the
+[skill mark](../skill-mark/component.md) that draws them.
 
 A glyph is not decoration and not a status pill. It answers exactly one
 question — _which thing is this_ (identity), _where is it in its pipeline_
@@ -543,6 +546,16 @@ triangle), `DesignSystemSettingsIcon` (disc, square and triangle),
 prompt; Windows only), `MobileSettingsIcon` (phone),
 `RemoteSettingsIcon` (two linked machines).
 All at `iconStroke` so the rail reads as one set.
+
+### Skill marks (24-grid — `ui/SkillMark.tsx`)
+
+Fifty glyphs a word in a skill's name picks, and thirty-nine shapes its name
+hashes to when no word matches, drawn on the 24 grid at `iconStroke` 1.7 and
+always set on the Skills pink tile. The picking, the word lists and the
+drawings are data in `packages/conversation-timeline/src/skillGlyphs.ts`, so
+the desktop and the phone draw the same one; the assets mirror that data, one
+file each, and `ui/SkillMark.test.tsx` holds the two together. See
+[skill mark](../skill-mark/component.md) for the rules.
 
 ### Conversation actions (16-grid — `ui/QuoteGlyph.tsx`)
 

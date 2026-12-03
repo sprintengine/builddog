@@ -42,6 +42,12 @@
   one; `runningPillOf` the servers up and the background work still running;
   `pullRequestsForPill` the pull requests, open first; `liveAgentsForPill` and
   `chatPillsSaying` for the Agents pill and the hidden row's count.
+- `skillGlyph(name)`: the mark a skill with no logo wears, read off its name
+  alone so every client draws the same one. Fifty glyphs carry words, ordered
+  specific to generic; a name none of them matches is hashed (`fnv1a`) to one
+  of thirty-nine shapes that mean nothing. The drawings are
+  `SKILL_WORD_GLYPHS` and `SKILL_SHAPE_GLYPHS`, on the 24 grid
+  (`SKILL_GLYPH_VIEWBOX`, `SKILL_GLYPH_STROKE`).
 - A compaction entry, and its row, say `askedByAgent` when its turn's message
   was Studio's `/compact` at the chat's agent's request (`origin.reason`
   `agent-compact`); the message is drawn by the divider alone, as an

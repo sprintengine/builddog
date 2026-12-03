@@ -24,7 +24,7 @@ import {
   type SkillSource,
 } from '../../../../../../../shared/skills'
 import { GhostButton, InlineNotice, Spinner, StatusDot, Tooltip, TruncatedText } from '../../../../ui'
-import { ExtensionIcon } from '../../../../ui/ExtensionIcon'
+import { SkillMark } from '../../../../ui/SkillMark'
 import { ConnectorRow } from '../../../../panels/ConnectorsPanel/ConnectorRow'
 import { InstalledExtensionsInventory } from '../../../../panels/ConnectorsPanel/InstalledExtensionsInventory'
 import { useWorkspaceStore } from '../../../../../store/workspaceStore'
@@ -61,6 +61,7 @@ import {
   deriveInstallAvailability,
   deriveSkillCatalogueGroups,
   findSkill,
+  skillPluginFolder,
   sourceDisplayName,
   summarizeInstallRun,
   summarizeSyncRun,
@@ -343,7 +344,8 @@ export function SkillsCatalogue({
   // A skill wears its plugin's mark when it ships inside one, so the plugins
   // are indexed by the folder name `skillPluginFolder()` reads off a skill's
   // id — once per scan, not once per row, and per source because under a
-  // search the rows come from every scan at once.
+  // search the rows come from every scan at once. Not the row's `plugin`: that
+  // only labels rows, and is blank when a source holds one plugin.
   const pluginsBySource = useMemo(() => {
     const bySource = new Map<string, Map<string, ScannedPlugin>>()
     for (const source of sources.sources) {
@@ -364,11 +366,11 @@ export function SkillsCatalogue({
         <ConnectorRow
           surface="card"
           icon={
-            <ExtensionIcon
+            <SkillMark
               name={item.name}
               size={ROW_ICON_SIZE}
-              {...extensionIconProps(
-                skillArtwork(item, rowSource, ROW_ICON_SIZE, pluginsBySource.get(row.sourceId)?.get(item.plugin)),
+              logo={extensionIconProps(
+                skillArtwork(pluginsBySource.get(row.sourceId)?.get(skillPluginFolder(item.skillId))),
               )}
             />
           }
@@ -614,6 +616,7 @@ export function SkillsCatalogue({
         key={`${openSource.id}::${opened.id}`}
         source={openSource}
         skill={opened}
+        plugin={pluginsBySource.get(openSource.id)?.get(skillPluginFolder(opened.id))}
         installed={sources.installedDirNames.has(skillDirName(opened.id))}
         installing={installing !== null}
         availability={deriveInstallAvailability(1)}

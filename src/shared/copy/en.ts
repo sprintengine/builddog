@@ -2610,6 +2610,8 @@ export const en = {
             search: 'Search',
             sizeRamp: 'Size ramp',
             xs14Sm16Md: 'xs 14 · sm 16 · md 18 · lg 22',
+            skillMarks: 'Skill marks',
+            aWordInTheName: 'A word in the name picks a glyph; a name no word matches is hashed to a quieter shape.',
           },
         },
         // mobile/src/components/glyphs/Triage.tsx
