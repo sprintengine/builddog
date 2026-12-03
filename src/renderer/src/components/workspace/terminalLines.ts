@@ -18,7 +18,7 @@ import {
 } from '../../../../../packages/conversation-protocol/src/public'
 import { copy } from '../../../../shared/copy'
 
-// The sidebar row's terminal lines (sidebar-lists-every-terminal): one line
+// The sidebar row's terminal lines: one line
 // per live terminal under the row's title — its CLI mark (whose tooltip
 // names the terminal), the branch it is on (a worktree of its own drawn at
 // full strength), the ± FILES that checkout carries, and how long it has

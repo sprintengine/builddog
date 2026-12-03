@@ -1,7 +1,7 @@
 import type { TerminalSessionSnapshot } from '../../../../shared/electron-api'
 import type { AgentId, WorkspaceId } from '../../../../shared/workspace'
 
-// Which agent a workspace is "on" (sidebar-lists-every-terminal): the agent
+// Which agent a workspace is "on": the agent
 // whose tab was selected last. The branch chip follows it, and later the Git
 // panel reads the same answer rather than inventing a second one.
 //

@@ -129,7 +129,7 @@ export function outstandingPairingNote(pairing: { scopes: string[]; expiresAt: s
 }
 
 // `deviceOriginText` and `deviceSummary` went with the device list they were
-// the second line of (remote-settings-rebuild). The machine row says platform,
+// the second line of. The machine row says platform,
 // scope count and last-seen; where a pairing came from — "paired by approval
 // from …", "created by an agent" — turned out to be a fact nobody ever acted
 // on, and the row it padded is now one line shorter for it.

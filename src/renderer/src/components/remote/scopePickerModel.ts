@@ -1,8 +1,7 @@
 import { TAILNET_SCOPES, type TailnetScope } from '../../../../shared/tailnet'
 import { copy as appCopy } from '../../../../shared/copy'
 
-// The permission vocabulary a person actually chooses from, DOM-free
-// (remote-settings-rebuild).
+// The permission vocabulary a person actually chooses from, DOM-free.
 //
 // One list, in `TAILNET_SCOPES` order, with a title in the reader's language, the
 // identifier in the system's, and one line of consequence. It lives apart from

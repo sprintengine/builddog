@@ -81,7 +81,7 @@ export function MachineScopePicker({
   onSelect: (environment: EnvironmentEntry) => void
   /** Why a machine cannot be picked right now, or null. */
   reasonOf?: (environment: EnvironmentEntry) => string | null
-  /** Whether each machine holds the project in hand (one-project-across-machines); `none` lists it plainly. */
+  /** Whether each machine holds the project in hand; `none` lists it plainly. */
   availability?: (environment: EnvironmentEntry) => MachineAvailability
   onOpen?: () => void
   /** The project in hand, named in the rows' lines. */

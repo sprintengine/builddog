@@ -183,7 +183,7 @@ test('WorkspaceSidebar.projectColour', async () => {
       // No folder is not a project (decision 6).
       workspace('w4', 'Echo', null),
       // The paired machine's chat in its clone of acme/sprintengine (above) is
-      // a row of projA like Alpha and Bravo (one-project-across-machines),
+      // a row of projA like Alpha and Bravo,
       // wearing that project's hue plus the green machine glyph.
     ] as SidebarProps['workspaces']
 

@@ -390,7 +390,7 @@ type WorkspaceSidebarProps = {
   onSetSidebarWidth: (width: number) => void
 }
 
-// The flat stream's single Snoozed shelf (all-chats-view). It shares the fold
+// The flat stream's single Snoozed shelf. It shares the fold
 // map with the folders' shelves — one place remembers what is open — under a
 // key no folder can produce.
 const ALL_CHATS_SNOOZE_SHELF_KEY = '__all_chats_snoozed__'
@@ -633,7 +633,7 @@ function WorkspaceSidebar({
       workspaces.filter((workspace) => rowHasOpenTerminals(workspace, sessionsByWorkspaceId, meshPanesByWorkspaceId)),
     [workspaces, sessionsByWorkspaceId, meshPanesByWorkspaceId],
   )
-  // The poll asks about CHECKOUTS (sidebar-lists-every-terminal): the distinct
+  // The poll asks about CHECKOUTS: the distinct
   // ones a live row's sessions sit on, keyed by path — two agents on one
   // checkout ask once, an agent in a worktree of its own asks for it, and a
   // move between them re-runs the sweep at once through the membership.
@@ -1527,7 +1527,7 @@ function WorkspaceSidebar({
     [localRailWorkspaces],
   )
 
-  // Repository identity per open local folder (one-project-across-machines),
+  // Repository identity per open local folder,
   // read once per folder. This is what lets a chat running on the Mini sit
   // under the same header as this disk's clone of the same repository, and what
   // New chat's "Run on" keys on.
@@ -1917,7 +1917,7 @@ function WorkspaceSidebar({
   )
 
   // Which shape this rail lists chats in — the project tree, every chat by
-  // status, or one stream of all of them (all-chats-view, 2026-09-07). Read
+  // status, or one stream of all of them (2026-09-07). Read
   // from the store rather than drilled through props: the default is a
   // persisted app-level preference, set in Settings ▸ Appearance, and every
   // window opens in it.
@@ -1993,7 +1993,7 @@ function WorkspaceSidebar({
   // KEYED BY REPOSITORY, not by folder. A project is a repository, so this
   // disk's clone and a paired machine's copy of it are one project and wear one
   // hue — the machine is a glyph on the row, never a second colour, which keeps
-  // the one-project-across-machines ruling intact. `folderIdentities` is
+  // one project across machines intact. `folderIdentities` is
   // already read for every open folder, so the key costs nothing new; a folder
   // with no remote falls back to its normalised path.
   const projectColors = useProjectColors()
@@ -2088,7 +2088,7 @@ function WorkspaceSidebar({
   // The same line for a conversation on a paired machine. It resolves through
   // the SAME group the tree files it under, so a remote chat of a project open
   // here reads with that project's name and that project's hue — which is the
-  // whole point of `one-project-across-machines`: the Mini's copy of sprintengine
+  // whole point of one project across machines: the Mini's copy of sprintengine
   // is sprintengine, not "the Mini".
   //
   // Never unfiled: a remote conversation has a folder, it is simply on another
@@ -3331,7 +3331,7 @@ function WorkspaceSidebar({
     )
   }
 
-  // The flat stream (all-chats-view, 2026-09-07): every local chat in one list,
+  // The flat stream (2026-09-07): every local chat in one list,
   // ordered by when you last messaged each (owner, 2026-09-07 — this list used
   // to count the agent's turn too, and a chat finishing then jumped ahead of
   // the row you were reaching for), except the ones that have moved to Starred
@@ -4619,7 +4619,7 @@ type WorkspaceRowOptions = {
   /** A row in its folder's Snoozed shelf: the same compact row, wearing the countdown to its wake. */
   snoozed?: boolean
   /**
-   * The row is in the flat stream (all-chats-view), where there is no
+   * The row is in the flat stream, where there is no
    * folder header above it: it grows a line for the project it belongs to,
    * and that line takes the row's clock and its hover actions. Null in the
    * tree, where the header says the project once for all its chats.
@@ -4921,7 +4921,7 @@ const WorkspaceRow = React.memo(function WorkspaceRow({
   })
   const highlighted = hasHighlightOverride(workspace.highlight)
   const rowKey = `${options?.keyPrefix ?? ''}${workspace.id}`
-  // The row's lines (sidebar-lists-every-terminal): one per open terminal —
+  // The row's lines: one per open terminal —
   // the local live sessions AND the mesh panes the layout mounts from
   // other machines.
   // Owner ruling 2026-09-04 (the-diff-an-agent-made, decision 9): a row with
@@ -5457,7 +5457,7 @@ const WorkspaceRow = React.memo(function WorkspaceRow({
       aria-selected={bulkSelected}
       data-settle-flourish={settleFlourish ? '' : undefined}
     >
-      {/* The flat stream's top line (all-chats-view): the project this chat
+      {/* The flat stream's top line: the project this chat
           belongs to, and the clock — or what the agent is doing — at the
           trailing edge. It is the one line that is the same shape on every
           row, which is what lets the eye find the clock without reading the

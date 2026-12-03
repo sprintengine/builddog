@@ -12,7 +12,7 @@ import { terminalsDouble } from '../../studio/terminals.double'
 vi.mock('../../studio/terminals', () => import('../../studio/terminals.double'))
 
 test('WorkspaceSidebar.allChats', async () => {
-  // The flat stream (all-chats-view, 2026-09-07). "All chats" drops the folder
+  // The flat stream (2026-09-07). "All chats" drops the folder
   // headers and lists every chat in one list, most recently active first with an
   // agent's turn counted as activity, each row naming the project it files
   // under. Which shape it draws is a persisted setting (Settings → Appearance),

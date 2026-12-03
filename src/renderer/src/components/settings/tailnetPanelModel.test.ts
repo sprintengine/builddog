@@ -116,7 +116,7 @@ test('tailnetPanelModel', async () => {
     // credential nobody can cancel; pretending none exists would put a fresh
     // "Pair a device" over a code someone is carrying to the other machine.
     //
-    // ONE clause now (remote-settings-rebuild): the card it sits in draws the
+    // ONE clause now: the card it sits in draws the
     // expiry and the granted scopes as pills, so the note only has to say that a
     // code exists and what to do about it.
     const now = Date.parse('2026-08-07T12:00:00Z')

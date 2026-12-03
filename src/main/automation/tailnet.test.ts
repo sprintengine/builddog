@@ -790,7 +790,7 @@ test('tailnet', async () => {
     // The catch-all family, including a tool this mapping has never seen.
     assert.equal(requiredScopeForTool('review_submit_brief', true), 'workspace:operate')
     assert.equal(requiredScopeForTool('some.future.tool', true), 'workspace:operate')
-    // checkout-and-branch-on-remote-create: the checkout facts are a plain read.
+    // The checkout facts are a plain read.
     assert.equal(
       requiredScopeForTool('workspace.checkout', isStudioGatewayMutation('workspace.checkout')),
       'workspace:read',
@@ -827,7 +827,7 @@ test('tailnet', async () => {
       assert.equal(audited[0].outcome, 'failure')
       assert.equal(audited[0].errorCode, 'tailnet_scope_required')
 
-      // checkout-and-branch-on-remote-create: the checkout facts a remote chat
+      // The checkout facts a remote chat
       // reads before it starts are served on a read grant, and not audited.
       const checkoutReader = await pairDevice(harness, { scopes: ['workspace:read'], name: 'air' })
       const checkout = await call(harness.port, 'POST', TAILNET_MCP_PATH, {
@@ -1657,7 +1657,7 @@ test('tailnet', async () => {
   }
 
   /**
-   * Widening a pairing from this keyboard (remote-settings-rebuild).
+   * Widening a pairing from this keyboard.
    *
    * The one direction the store never had: scopes could be granted at pairing and
    * refreshed from the far end, but never widened here, so a device paired with a

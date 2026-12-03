@@ -677,7 +677,7 @@ test('automation', async () => {
       listed.workspaces.map((entry) => entry.detail),
       ['full', 'full'],
     )
-    // one-project-across-machines: each folder's repository rides the listing,
+    // One project across machines: each folder's repository rides the listing,
     // null where the reader has nothing, so a paired Studio can match clones.
     assert.deepEqual(identityReads, ['/repo/old'], 'read once per folder; a folderless workspace is not asked about')
     assert.equal(
@@ -1005,7 +1005,7 @@ test('automation', async () => {
       'the branch the worktree was minted on is reported, for the row that will name it',
     )
 
-    // worktree.baseRef (checkout-and-branch-on-remote-create) is the ref the
+    // worktree.baseRef is the ref the
     // worktree forks from — a branch the caller read off workspace.checkout —
     // and reaches the git helper as such; absent, the helper forks HEAD.
     const forked = launchHarness()
@@ -1296,7 +1296,7 @@ test('automation', async () => {
     assert.match(JSON.stringify(ambiguous.structuredContent), /ws-right/)
   }
 
-  // workspace.checkout (checkout-and-branch-on-remote-create): the read a
+  // workspace.checkout: the read a
   // paired Studio makes before choosing where a remote chat runs. It projects
   // the backend's facts under the workspace id, and answers a folderless or
   // unknown workspace with the same failures every workspace tool gives.

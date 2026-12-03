@@ -16,7 +16,7 @@ import { formatDiffCount } from '../../../utils/diffCount'
 import { copy } from '../../../../../shared/copy'
 
 /**
- * One terminal's line under a row's title (sidebar-lists-every-terminal):
+ * One terminal's line under a row's title:
  * mark · branch · ±lines · seat. The row shows one per live terminal in
  * place of the head pile and the single row-level branch it used to carry:
  * the lines are the count, and each says where IT is — an agent in a
@@ -56,7 +56,7 @@ export function TerminalLineView({
   /**
    * The ROW is saying the status somewhere else — the flat stream's project
    * line, where the clock and the working mark sit at the top-right of every
-   * row (all-chats-view). The line then says nothing about time or work: one
+   * row. The line then says nothing about time or work: one
    * terminal's dots beside the row's own dots is the same fact twice, six
    * pixels apart (owner, 2026-09-07).
    *

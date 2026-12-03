@@ -456,7 +456,7 @@ test('RemotePopover', async () => {
       assert.match(markup, /Enter the code shown on sam-macbook-air/)
       assert.ok(codeInput(mounted), 'a numeric code input')
       assert.ok(buttonNamed(mounted, /^Allow/)?.disabled, 'Allow is dead until six digits are typed')
-      // The scope rows are the shared `ScopePicker` now (remote-settings-rebuild):
+      // The scope rows are the shared `ScopePicker` now:
       // one row per scope, each naming exactly what it grants.
       assert.match(markup, /View conversations/)
       assert.match(markup, /Operate conversations/)

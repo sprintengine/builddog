@@ -79,7 +79,7 @@ test("a partial clone's remote, whose fetch line ends with its filter, is read",
 })
 
 test('repository-identity', async () => {
-  // one-project-across-machines: every spelling of one remote is one
+  // One project across machines: every spelling of one remote is one
   // key, so a clone on this disk and a clone on a paired machine group as one
   // project. The shapes are the ones `git remote -v` actually prints.
 

@@ -3101,7 +3101,7 @@ export default function WorkspaceManager() {
   // opens the composer with that connector attached (the connector "New chat"
   // entry points). Nothing is created here — the panel's confirm does that.
   //
-  // A parked draft resumes (new-chat-survives-back-and-forward): with no
+  // A parked draft resumes: with no
   // explicit folder, the door reopens on the project the draft was scoped to,
   // and the panel seeds itself from the draft under `workspaceWindowId`. An
   // explicit folder (a context-menu "New chat in project") wins for the
@@ -4377,7 +4377,7 @@ export default function WorkspaceManager() {
               const surface = getRendererHost().getGlobalSurface(entry.id)
               return surface !== undefined && selectModuleEnabled(moduleEnablement, surface.moduleId)
             }
-            // The New chat door is a place (new-chat-survives-back-and-forward):
+            // The New chat door is a place:
             // reachable while it is not the one showing AND something is parked
             // there — after × or a launch there is nothing to return to, and an
             // empty New chat is not a place worth a Back. It needs no workspace;
@@ -5050,7 +5050,7 @@ export default function WorkspaceManager() {
     setTerminalSessions((sessions) => sessions.filter((session) => session.sessionId !== item.sessionId))
   }
 
-  // Pause = freeze-the-view suspend: kill the agent PTY to free memory but keep
+  // Pause = suspend: kill the agent PTY to free memory but keep
   // the painted scrollback and the resume flags, so reopening relaunches the CLI
   // with --resume. Unlike stopSession we do NOT reset launch flags or prune the
   // session — the suspend broadcast (terminal.sessions) flips it to

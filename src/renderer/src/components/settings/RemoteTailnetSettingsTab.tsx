@@ -39,7 +39,7 @@ import { isImeKey } from '../../utils/imeKey'
 import { tailnetApi } from '../../studio/tailnet'
 import { copy as appCopy } from '../../../../shared/copy'
 
-// Settings → Remote (remote-settings-rebuild): one switch and one list of
+// Settings → Remote: one switch and one list of
 // machines.
 //
 // What this replaced was four sections that were really one question. "This

@@ -7,7 +7,7 @@ import { remoteLastKnownOf, remoteLastKnownWords } from './remoteListFreshness'
 import type { RemoteBrowseEntry } from './remoteSessionsModel'
 
 // Whether an environment's rows are a last-known list, and what a row from
-// one says (remote-list-freshness): the window's own newest read decides
+// one says: the window's own newest read decides
 // first, then how the environment stands.
 
 const MINUTE = 60_000

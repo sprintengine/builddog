@@ -147,7 +147,7 @@ export type TailnetMeshService = {
   }): MeshConnection | null
   forget(connectionId: unknown): MeshConnection[]
   /**
-   * End a pairing in both directions (remote-settings-rebuild).
+   * End a pairing in both directions.
    *
    * A person looking at a machine in Settings sees one relationship, not two
    * credentials; Revoke there must not leave the other half live. Either id may

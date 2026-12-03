@@ -154,8 +154,8 @@ export function createWorkspaceTools(deps: WorkspaceToolsDeps): McpToolRegistrat
     },
   }
 
-  // The checkout facts behind a remote launch's checkout · branch segments
-  // (checkout-and-branch-on-remote-create). A read, on `workspace:read`, so a
+  // The checkout facts behind a remote launch's checkout · branch segments.
+  // A read, on `workspace:read`, so a
   // paired Studio can show where a chat would run before asking for it; the
   // worktree itself is minted by `agent.launch` (workspace:operate), never
   // here — scopes stay a function of the tool's NAME (tailnet-scopes.ts).

@@ -12,7 +12,7 @@ import { copy } from '../../../../shared/copy'
 // wrong code does.
 
 // The scope VOCABULARY moved to `scopePickerModel.ts` and the rows to
-// `ScopePicker.tsx` (remote-settings-rebuild). What used to live here was four
+// `ScopePicker.tsx`. What used to live here was four
 // combined family rows, plus a
 // `DEFAULT_PAIR_SCOPES` constant for the surfaces that showed no rows at all —
 // the toast's Allow and the peer picker's reverse grant. Both are gone:

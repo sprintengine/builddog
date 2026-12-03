@@ -244,7 +244,7 @@ export type TerminalRuntimeOptions = {
       launchCarriesHook?: boolean
     },
   ): Promise<void>
-  // Durable freeze-the-view: per-terminal snapshot sidecars on disk, so a
+  // Durable suspend: per-terminal snapshot sidecars on disk, so a
   // suspended terminal reopens painted-and-paused after an app restart. Absent
   // when unwired (tests): suspend/quit skip persistence and rehydration never
   // finds anything — in-process behavior is unchanged.
@@ -1030,7 +1030,7 @@ export function suspendTerminal(sessionId: string): void {
         // failed render leaves the raw replay as the painted view's fallback.
         releaseTerminalOutput(session)
       }
-      // Durable freeze-the-view: give the snapshot a disk lifecycle so this
+      // Durable suspend: give the snapshot a disk lifecycle so this
       // terminal reopens painted-and-paused after an app restart too. A failed
       // render (timeout, serialize error) persists the raw stream instead so
       // the sidecar is never silently skipped; rehydration re-renders it.
@@ -1157,7 +1157,7 @@ function writeTerminalSnapshotSidecar(
   })
 }
 
-// Durable freeze-the-view, read side: no live session for this id, but a
+// Durable suspend, read side: no live session for this id, but a
 // snapshot sidecar survives from a previous app run — materialize a suspended
 // placeholder so the renderer's existing pause-instead-of-launch flow fires:
 // status reports suspended, reveal replays the painted screen, and resume
@@ -1471,7 +1471,7 @@ function startStaleTerminalSweep(): void {
     const tick = reapSweepTick(isAppFocused?.() ?? true, skipped)
     skipped = tick.skipped
     // 24h coarse backstop (catches anything ancient), then the recency policy
-    // sweep that suspends idle agent terminals (hook-state-driven) within a
+    // sweep that suspends idle agent terminals, judged by their hooks, within a
     // session. Guarded: sessions whose pty subtree holds live work (background
     // shells, dev servers, busy builds) or whose agent has a pending
     // self-scheduled wakeup are held — killing the CLI would abort that work.
@@ -1564,8 +1564,8 @@ export function reapStaleTerminals(
 // (lastInputAt), visibility, and run-state — so revealing a workspace (which
 // makes its TUIs repaint) can't reset the idle clock or look like activity. The
 // decision lives in the pure policy (terminal-reap-policy); this maps live
-// sessions to candidates and SUSPENDS what it clears via `suspendTerminal`
-// (freeze-the-view): the pty is killed to reclaim its RAM but the session and
+// sessions to candidates and SUSPENDS what it clears via `suspendTerminal`:
+// the pty is killed to reclaim its RAM but the session and
 // its painted scrollback are retained with `suspended = true`. Reopening the
 // workspace then replays the frozen history and resumes the agent (`--resume`
 // where the cli supports it) only on the first keystroke, pane click, or the paused footer —
@@ -1910,7 +1910,7 @@ async function disposeAllTerminals(): Promise<void> {
     terminalDiagnostics.clear(session.sessionId)
     clearTerminalIdleTimer(session)
     clearAgentStallTimer(session)
-    // Durable freeze-the-view, quit path: persist each agent terminal's painted
+    // Durable suspend, quit path: persist each agent terminal's painted
     // content before its process dies, so reopening the workspace after relaunch
     // shows it painted-and-paused instead of black. A suspended session's
     // already-built snapshot is preferred; live sessions get the cheap raw byte
@@ -3000,7 +3000,7 @@ function attachTerminalSession(
     discardHostLaunchFiles(terminalSession)
     terminalOutput.flush(sessionId, 'exit')
     if (terminals.get(sessionId) === terminalSession) terminalOutput.forgetSession(sessionId)
-    // Durable freeze-the-view, self-exit path: an agent whose pty ends on its own
+    // Durable suspend, self-exit path: an agent whose pty ends on its own
     // (an automation run finishing, a CLI crashing) was never suspended and never
     // saw app quit, so before this it wrote NO sidecar at all — the common case,
     // not an edge one. With no painted screen on disk the tab has nothing to show
