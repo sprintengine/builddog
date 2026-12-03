@@ -84,6 +84,7 @@
     "src/features/conversations/snoozeLogic.ts",
     "src/components/swipeRowLogic.ts",
     "src/features/conversations/composerOptions.ts",
+    "src/features/conversations/knowledgeBaseLogic.ts",
     "src/features/conversations/composerStripLogic.ts",
     "src/features/conversations/composerTrayLogic.ts",
     "src/features/conversations/contextUsage.ts",

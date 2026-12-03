@@ -20,6 +20,7 @@ import { useSheetHandoff } from "../../components/useSheetHandoff";
 import { useTheme, useThemedStyles } from "../../theme/ThemeProvider";
 import { fontWeight, radius, space, touchSlop, typography, type Theme } from "../../theme/tokens";
 import { ComposerOptionsSheet } from "./ChatMarkViews";
+import type { PhoneKnowledgeBase } from "./KnowledgeBaseSheet";
 import { attachedFileType, middleTruncateFileName } from "./attachedFiles";
 import { composerOptionsLabel, type AttachSource, type ComposerOption } from "./composerOptions";
 import { QueueGlyph, SendGlyph, SteerGlyph, StopGlyph } from "./toolGlyphs";
@@ -112,6 +113,8 @@ export function ChatComposer({
     busy: boolean;
     onAttach: (source: AttachSource) => void;
     onSchedule?: () => void;
+    /** The project's knowledge base on the desktop, set from the sheet's pages. */
+    knowledge?: PhoneKnowledgeBase | null;
   } | null;
   tags?: ReactNode;
   /** The CLI's mark and the model. `onPress` absent: read-only, no chevron. */
@@ -221,9 +224,15 @@ export function ChatComposer({
         ) : null}
 
         <View style={styles.controls}>
-          {rows.length && options ? (
+          {(rows.length || options?.knowledge) && options ? (
             <Pressable
-              accessibilityLabel={options.busy ? copy.phone.conversations.chatComposer.addingAPicture : composerOptionsLabel(rows)}
+              accessibilityLabel={
+                options.busy
+                  ? copy.phone.conversations.chatComposer.addingAPicture
+                  : options.knowledge
+                    ? copy.workspace.agentComposer.composerPlusMenu.options
+                    : composerOptionsLabel(rows)
+              }
               accessibilityRole="button"
               accessibilityState={{ disabled: options.disabled }}
               disabled={options.disabled}
@@ -296,6 +305,7 @@ export function ChatComposer({
           }}
           onClose={() => setOptionsOpen(false)}
           onDismiss={handoff.onDismiss}
+          knowledge={options.knowledge}
           rows={rows}
           visible={optionsOpen}
         />

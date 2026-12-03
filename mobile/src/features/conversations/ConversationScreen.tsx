@@ -58,6 +58,7 @@ import { ChatPills } from "./ChatPills";
 import { phonePillFacts } from "./chatPillsLogic";
 import { useChatPref } from "../../storage/chatPrefs";
 import { ChatComposer } from "./ChatComposer";
+import { usePhoneKnowledgeBase } from "./KnowledgeBaseSheet";
 import { conversationChanges } from "./composerStripLogic";
 import { contextRingLabel, contextRingValue } from "./contextUsage";
 import {
@@ -502,6 +503,10 @@ export function ConversationScreen({
   // never waits on it.
   const [checkout, setCheckout] = useState<WorkspaceCheckout | null>(null);
   const workspacesApi = apiFor(deviceId);
+  // The chat's folder on the desktop, which names its project there: the
+  // knowledge base the "+" sets is that project's.
+  const [chatFolder, setChatFolder] = useState<string | null>(null);
+  const knowledge = usePhoneKnowledgeBase(workspacesApi ?? null, chatFolder);
   useEffect(() => {
     let current = true;
     // The list it was opened from has usually just read this; that answer
@@ -511,6 +516,7 @@ export function ConversationScreen({
         if (!current || !result.ok || !workspacesApi) return;
         const workspace = result.data?.find((entry) => entry.workspaceId === thread.workspaceId);
         setProject(workspace?.projectName ?? null);
+        setChatFolder(workspace?.folderPath ?? null);
         setWorkspaceTitle(workspace?.name?.trim() || null);
         const read = await workspacesApi.readCheckout({
           workspaceId: thread.workspaceId,
@@ -1868,6 +1874,7 @@ export function ConversationScreen({
                   busy: uploading,
                   onAttach: (source) => void attach(source),
                   onSchedule: toggleSchedule,
+                  knowledge: canAct ? knowledge : null,
                 }}
                 tags={
                   sendAt !== null ? (

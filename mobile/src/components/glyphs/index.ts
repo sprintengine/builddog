@@ -69,6 +69,7 @@ export {
   DiffIcon,
   FilesIcon,
   FolderGlyph,
+  KnowledgeGlyph,
   NoProjectGlyph,
   GitBranchGlyph,
   MoreIcon,

@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import { Linking, Pressable, StyleSheet, Text, View, type StyleProp, type TextStyle } from "react-native";
 import { Path, Rect, Circle } from "react-native-svg";
 
@@ -12,6 +13,8 @@ import {
   ScheduleIcon,
 } from "../../components/glyphs";
 import { SheetOption } from "../../components/SheetOption";
+import { KnowledgeBaseOption, KnowledgeBasePageView, type PhoneKnowledgeBase } from "./KnowledgeBaseSheet";
+import { knowledgePageTitle, type KnowledgeBasePage } from "./knowledgeBaseLogic";
 import { useTheme, useThemedStyles } from "../../theme/ThemeProvider";
 import { radius, space, touchSlop, typography, type Theme } from "../../theme/tokens";
 import { desktopMachineMark, pullRequestUrl, type MachineMarkView, type PullRequestMarkView } from "./chatMarks";
@@ -150,6 +153,7 @@ export function ComposerOptionsSheet({
   onAttach,
   onSchedule,
   onStartAs,
+  knowledge,
 }: {
   visible: boolean;
   rows: readonly ComposerOption[];
@@ -158,12 +162,47 @@ export function ComposerOptionsSheet({
   onAttach: (source: AttachSource) => void;
   onSchedule?: () => void;
   onStartAs?: (kind: StartAs) => void;
+  /** The project's knowledge base on the desktop: a row that pages the sheet to its kinds and choices. */
+  knowledge?: PhoneKnowledgeBase | null;
 }) {
   const styles = useThemedStyles(createStyles);
   const { colors } = useTheme();
-  const title = rows.some((row) => row.kind !== "attach") ? "Options" : "Attach";
+  // The page the sheet is on, past its first: the knowledge base's kinds, or
+  // one kind's choices. Back, and the system back, go back a page first.
+  const [pages, setPages] = useState<KnowledgeBasePage[]>([]);
+  const page = pages.at(-1) ?? null;
+  useEffect(() => {
+    if (!visible) setPages([]);
+  }, [visible]);
+  const back = () => setPages((current) => current.slice(0, -1));
+  const title = page
+    ? knowledgePageTitle(page)
+    : rows.some((row) => row.kind !== "attach") || knowledge
+      ? "Options"
+      : "Attach";
+  if (page && knowledge)
+    return (
+      <BottomSheet onClose={back} onDismiss={onDismiss} title={title} visible={visible}>
+        <KnowledgeBasePageView
+          model={knowledge}
+          onBack={back}
+          onDone={onClose}
+          onPage={(next) => setPages((current) => [...current, next])}
+          page={page}
+        />
+      </BottomSheet>
+    );
   return (
     <BottomSheet onClose={onClose} onDismiss={onDismiss} title={title} visible={visible}>
+      {knowledge ? (
+        <KnowledgeBaseOption
+          model={knowledge}
+          onOpen={() => {
+            knowledge.load();
+            setPages(["kinds"]);
+          }}
+        />
+      ) : null}
       {rows.map((row) =>
         row.kind === "start-as" ? (
           <View accessibilityLabel={row.label} accessibilityRole="radiogroup" key="start-as" style={styles.group}>
