@@ -70,7 +70,7 @@ export function environmentReachWords(reach: EnvironmentReach | null, away: bool
     case 'connecting':
       return `Connecting to ${called}… A message you send waits and goes once it answers.`
     case 'offline':
-      return `${called} cannot be reached. A message you send waits and goes once it is back.`
+      return `${called} can't be reached. Messages you send will queue and send once it reconnects.`
     case 'not-connected':
       return `${called} is not connected. A message you send waits until it is connected again in Settings › Machines.`
     case 'signed-out':

@@ -194,8 +194,10 @@ test("a machine's chat says the machine is away and that a message waits, and sa
     await until(() => host.textContent !== '', 'the reconnecting row')
     expect(host.textContent).toBe('Connecting to dev@build-box… A message you send waits and goes once it answers.')
     await act(async () => relist([local, machineEntry('offline')]))
-    await until(() => host.textContent?.startsWith('dev@build-box cannot') ?? false, 'the unreachable row')
-    expect(host.textContent).toBe('dev@build-box cannot be reached. A message you send waits and goes once it is back.')
+    await until(() => host.textContent?.startsWith("dev@build-box can't") ?? false, 'the unreachable row')
+    expect(host.textContent).toBe(
+      "dev@build-box can't be reached. Messages you send will queue and send once it reconnects.",
+    )
 
     // Its server stopped by hand: it waits for a connect.
     await act(async () => relist([local, machineEntry('unknown')]))

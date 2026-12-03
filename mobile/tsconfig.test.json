@@ -84,6 +84,7 @@
     "src/components/swipeRowLogic.ts",
     "src/features/conversations/composerOptions.ts",
     "src/features/conversations/composerStripLogic.ts",
+    "src/features/conversations/composerTrayLogic.ts",
     "src/features/conversations/contextUsage.ts",
     "src/features/conversations/photoLaunch.ts",
     "src/features/conversations/recentRead.ts",

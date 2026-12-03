@@ -1009,6 +1009,8 @@ export const en = {
       // src/renderer/src/components/panels/agentChat/composerTray.tsx
       composerTray: {
         dismiss: 'Dismiss',
+        activeNotices: 'Active warnings and errors',
+        switchNotice: (current: number, total: number) => `Switch warning (${current} of ${total})`,
       },
       // src/renderer/src/components/panels/agentChat/ContextBreakdown.tsx
       contextBreakdown: {
@@ -1301,7 +1303,7 @@ export const en = {
         updateStudioOnToDrive: (machineName: unknown) => `Update BuildDog on ${machineName} to drive its chats.`,
         connectingTo: (machineName: unknown) => `Connecting to ${machineName}.`,
         isnTAnsweringShowingWhat: (machineName: unknown) =>
-          `${machineName} isn't answering. Showing what it last said.`,
+          `${machineName} isn't responding. Showing the last synced messages.`,
         viewOnlyThisPairingCan: (machineName: unknown) =>
           `View only: this pairing can't drive chats on ${machineName}.`,
       },
@@ -2520,6 +2522,8 @@ export const en = {
       // mobile/src/features/conversations/ComposerTray.tsx
       composerTray: {
         dismiss: 'Dismiss',
+        activeNotices: 'Active warnings and errors',
+        switchNotice: (current: number, total: number) => `Switch warning (${current} of ${total})`,
       },
       // mobile/src/features/conversations/ConversationAgentScreen.tsx
       conversationAgentScreen: {
