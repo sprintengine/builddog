@@ -86,11 +86,15 @@ export function skillGlyphName(name: string): string {
 
 /** The words of a skill's name, lower-cased, in order. */
 export function skillNameWords(name: string): string[] {
-  return skillGlyphName(name)
-    .replace(/([a-z0-9])([A-Z])/gu, '$1 $2')
-    .toLowerCase()
-    .split(/[^a-z0-9]+/u)
-    .filter(Boolean)
+  return (
+    skillGlyphName(name)
+      .replace(/([a-z0-9])([A-Z])/gu, '$1 $2')
+      // A run of capitals ends where the next word starts: `APIReview` is `API Review`.
+      .replace(/([A-Z]+)([A-Z][a-z])/gu, '$1 $2')
+      .toLowerCase()
+      .split(/[^a-z0-9]+/u)
+      .filter(Boolean)
+  )
 }
 
 // A word of the name matches a glyph's word when they are equal, when the

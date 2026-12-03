@@ -1249,7 +1249,7 @@ export default function CommandPalette({
         label: skill.name,
         description: skill.description,
         group: 'skills',
-        icon: {},
+        icon: { skill: true },
         badge: 'Installed',
         installed: true,
         run: () => void useInstalledSkillRef.current(skill.id, skill.name),

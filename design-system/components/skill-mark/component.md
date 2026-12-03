@@ -27,13 +27,14 @@ React component takes it as `size`.
 The order is fixed, and the first that answers wins:
 
 1. **The plugin's logo.** A skill shipped inside a plugin that has a logo or
-   an icon of its own wears it, drawn by the extension icon. The app's own
-   skills wear the app's mark. A repository owner's avatar is not a plugin's
-   logo and does not count.
+   an icon of its own wears it, drawn by the extension icon. A repository
+   owner's avatar is not a plugin's logo and does not count, and the app's
+   own built-in skills wear their glyph like any other skill.
 2. **A glyph a word picked.** Fifty glyphs carry words, about 600 in all, in a
    list ordered from specific to generic; each word belongs to one glyph. The
    name is read after its last `:`, split at `-`, `_`, spaces, dots and
-   capitals, and lower-cased. A trailing `s` is ignored, and a word of five or
+   capitals (a run of capitals ends where the next word starts, so
+   `APIReview` is `api review`), and lower-cased. A trailing `s` is ignored, and a word of five or
    more letters also matches the longer words it starts
    (`container` matches `containerize`). When several words match, the glyph
    higher in the list wins: `security-review` wears the shield,

@@ -49,6 +49,9 @@ test('the name is split at dashes, underscores, spaces, dots and capitals', () =
   expect(skillNameWords('myGitHelper')).toEqual(['my', 'git', 'helper'])
   expect(skillNameWords('release_notes v2.deploy-now')).toEqual(['release', 'notes', 'v2', 'deploy', 'now'])
   expect(wears('myGitHelper')).toBe('pull-request <- git')
+  expect(skillNameWords('APIReview')).toEqual(['api', 'review'])
+  expect(skillNameWords('PDFReader')).toEqual(['pdf', 'reader'])
+  expect(wears('APIReview')).toBe('eye <- review')
   expect(wears('release_notes')).toBe('rocket <- release')
 })
 
