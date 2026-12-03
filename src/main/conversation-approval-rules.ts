@@ -84,6 +84,18 @@ export class ConversationApprovalRuleStore {
     }
     return rule
   }
+  /** Take back a rule `remember` just saved: the session's own, or one kept for the folder. */
+  async forget(sessionId: string, rule: ConversationApprovalRule): Promise<void> {
+    const kept = this.sessions.get(sessionId)
+    if (kept?.some((entry) => entry.id === rule.id)) {
+      this.sessions.set(
+        sessionId,
+        kept.filter((entry) => entry.id !== rule.id),
+      )
+      return
+    }
+    await this.revoke(rule.id)
+  }
   async revoke(id: string): Promise<void> {
     await this.load()
     await this.mutate((rules) => rules.filter((rule) => rule.id !== id))

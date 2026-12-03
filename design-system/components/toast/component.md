@@ -184,6 +184,14 @@ description holding the raw words (a command's output, a provider's message),
 so the title and the description stay one plain line each. A second fix is
 a sign the error belongs on the surface that failed, not in the corner.
 
+One error has two (owner ruling 2026-12-03): **BuildDog server stopped**,
+which replaced the strip that used to run across the foot of the workspace.
+The server is behind every chat, so there is no one surface that failed; the
+corner is its place. It carries **Retry** (primary) and **Open log** (ghost),
+the reason under Details, and stays until the server is ready, when it goes by
+itself. Starting says nothing. Settings › BuildDog server offers the same two
+actions, so dismissing it loses nothing.
+
 **In a browser tab (2026-10-03).** A web tab has no installer: the server it
 talks to is updated, and the tab is a reload away from the new version. So the
 app-update toast there has one step, shown when the tab finds the server

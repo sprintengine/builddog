@@ -175,7 +175,15 @@ same as none) on `conversation.create` and holds it on the chat for every
 turn. A BuildDog before it reads the create without the member and would start
 the chat writable, so the client runtime refuses a create with a mode to it
 (`unsupported_mode`) before anything is sent, judged on each connection's
-welcome. Every `conversation-`
+welcome. A BuildDog that serves `caller-limit` (2026-12-03) takes `limit` on
+every command method and on `conversation.create`: the loosest preset the
+caller may drive a chat at (an agent another machine calls for over its owner
+connection), which it holds the call to beside the connection's own ceiling,
+and checks again as the command runs. A BuildDog before it reads the call
+without the member and would carry it out under the connection's ceiling
+alone, so the client runtime refuses a call with a limit to it
+(`ceiling_exceeded`) before anything is sent; an agent here asked to drive
+a chat on such a machine is told to update it. Every `conversation-`
 capability a BuildDog advertises
 is one `@sprintengine/conversation-protocol` names, since its welcome lists
 them from the package (`studioRpcConversationCapabilities`).

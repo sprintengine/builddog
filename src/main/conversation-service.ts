@@ -140,6 +140,8 @@ export type ConversationService = {
   listApprovalRules?(): Promise<ConversationApprovalRulesResult>
   revokeApprovalRule?(ruleId: string): Promise<ConversationApprovalRuleRevokeResult>
   onEvent(listener: (event: ConversationEvent) => void): () => void
+  /** Hear that an agent's model list was learned by asking it, outside any chat. */
+  onAgentModelsChanged?(listener: () => void): () => void
   /** Every chat's lifecycle and status events, each without its payload (`isConversationBroadcastEvent`). */
   onLifecycleEvent(listener: (event: ConversationEvent) => void): () => void
 }
@@ -316,9 +318,24 @@ export function createConversationService(
         return { ok: false, message: formatError(err) }
       }
     },
-    listProviderModels(input: ConversationProviderModelsInput): Promise<ConversationProviderModelsResult> {
+    async listProviderModels(input: ConversationProviderModelsInput): Promise<ConversationProviderModelsResult> {
+      // An agent that names its own models answers with what it said in the
+      // chat's folder; the CLI's own default always heads the list.
+      const own = await runtime.listAgentModels({
+        providerId: input.providerId,
+        ...(input.cwd ? { cwd: input.cwd } : {}),
+        ...(input.probe ? { probe: true } : {}),
+      })
+      if (own !== undefined)
+        return {
+          ok: true,
+          models: [
+            { id: 'default', displayName: 'CLI default' },
+            ...(own ?? []).map((model) => ({ id: model.id, displayName: model.label ?? model.id })),
+          ],
+        }
       const nativeModels = runtime.getNativeProviderModels(input.providerId)
-      if (nativeModels) return Promise.resolve({ ok: true, models: nativeModels })
+      if (nativeModels) return { ok: true, models: nativeModels }
       return listOpenAiCompatibleModels({
         providerId: input.providerId,
         getProviderById: getConversationProviderById,
@@ -423,6 +440,7 @@ export function createConversationService(
     onEvent(listener: (event: ConversationEvent) => void): () => void {
       return runtime.onEvent(listener)
     },
+    onAgentModelsChanged: (listener) => runtime.onAgentModelsChanged(listener),
     onLifecycleEvent: conversationLifecycleEvents((listener) => runtime.onEvent(listener)),
   }
 }

@@ -3,6 +3,7 @@ import {
   browseEnvironment,
   environmentAgentAvailability,
   environmentFolderIsRepository,
+  environmentProviderSource,
   environmentWorkspaceCheckout,
   type EnvironmentBrowse,
 } from '../../../studio/environmentDiscovery'
@@ -120,7 +121,7 @@ import { drawSuggestions, newSuggestionSeed } from './suggestionBank'
 import { WorktreeChip } from './WorktreeChip'
 import { ContainerChip } from './ContainerChip'
 import { useNewChatWorktreeReservation } from './useNewChatWorktreeReservation'
-import { ScheduleFailureTray, SchedulePausedTray, ScheduleTag } from './schedule/SchedulePicker'
+import { ScheduleFailureRow, SchedulePausedRow, ScheduleTag } from './schedule/SchedulePicker'
 import { useScheduledAgentsPause } from '../../../store/scheduledAgentsStore'
 import { setScheduledAgentPaused } from '../../../utils/scheduledAgentsPause'
 import { ComposerTray } from '../../panels/agentChat/composerTray'
@@ -141,6 +142,7 @@ import {
   type MachineBrowseEntry,
 } from './newChatMachines'
 import { RemoteProjectPicker, type RemoteTargetState } from './RemoteProjectPicker'
+import { localAgentModelScope } from './agentReportedModels'
 import { remoteScheduleActionWords } from '../sidebar/useRemoteScheduledAgents'
 import { ComposerStrip } from './ComposerStrip'
 import { FrontTruncatedText } from '../../ui/FrontTruncatedText'
@@ -630,7 +632,37 @@ export default function NewAgentPanel({
     map: AgentCliAvailabilityMap
     status: 'loading' | 'ready' | 'error'
   } | null>(null)
+  const activeWorkspaceRoot = useWorkspaceStore(
+    (s) => s.workspaces.find((w) => w.id === workspaceId)?.folderPath ?? null,
+  )
+  // An explicit scope wins: skills, the worktree probe and the scope line all
+  // have to describe the folder the agent will actually run in.
+  const workspaceRoot = folderPath !== undefined ? folderPath : activeWorkspaceRoot
+  const [remoteTarget, setRemoteTarget] = React.useState<RemoteTargetState | null>(null)
+  // Where the chat would start, for an agent that names its own models: the
+  // machine picked (another environment's Studio, or a WSL one on this
+  // computer, by its route) and the folder there. New chat asks that machine,
+  // in that folder, and asks again when either changes.
+  const modelMachineRoute = remoteTarget?.target.route ?? (hostId !== LOCAL_HOST_ID ? hostId : null)
+  const modelMachineName =
+    remoteTarget?.target.name ??
+    hereEnvironments.find((entry) => environmentRouteOf(entry) === modelMachineRoute)?.displayName ??
+    modelMachineRoute ??
+    ''
+  const modelFolder = remoteTarget ? (remoteTarget.picked?.folderPath ?? null) : (workspaceRoot ?? null)
+  const modelScope = React.useMemo(
+    () =>
+      modelMachineRoute
+        ? {
+            key: modelMachineRoute,
+            source: () => environmentProviderSource({ route: modelMachineRoute, name: modelMachineName }),
+            ...(modelFolder ? { cwd: modelFolder } : {}),
+          }
+        : localAgentModelScope(modelFolder),
+    [modelMachineRoute, modelMachineName, modelFolder],
+  )
   const composer = useAgentComposer({
+    modelScope,
     ...(hostAvailability ? { availability: { map: hostAvailability.map, status: hostAvailability.status } } : {}),
     showTerminal: true,
     conversationAvailable: conversationModeEnabled,
@@ -671,12 +703,6 @@ export default function NewAgentPanel({
   const setLastNewChatAgent = useWorkspaceStore((s) => s.setLastNewChatAgent)
   const isChatLaunch = selection.kind === 'conversation'
 
-  const activeWorkspaceRoot = useWorkspaceStore(
-    (s) => s.workspaces.find((w) => w.id === workspaceId)?.folderPath ?? null,
-  )
-  // An explicit scope wins: skills, the worktree probe and the scope line all
-  // have to describe the folder the agent will actually run in.
-  const workspaceRoot = folderPath !== undefined ? folderPath : activeWorkspaceRoot
   const driveAdvisory = slowFolderHint(hostId, workspaceRoot)
   // Picks were installed and synced into ONE project; a change of project
   // after picking would launch the agent somewhere they are not.
@@ -717,7 +743,6 @@ export default function NewAgentPanel({
   // only. Picking a machine turns the launch into a chat; picking Agent or
   // Terminal after that returns it to This device rather than lying about
   // where it would run.
-  const [remoteTarget, setRemoteTarget] = React.useState<RemoteTargetState | null>(null)
   // The folder typed for the machine aimed at, when no project of its own is picked.
   const [typedFolder, setTypedFolder] = React.useState('')
   // What each paired machine holds, read once per machine per door open:
@@ -2818,22 +2843,27 @@ export default function NewAgentPanel({
             action={<CliInstallCta />}
           />
         ) : null}
-        {/* Why the last run of the scheduled agent being edited did not
-            start, in the tray behind the box, until the person has seen it. */}
-        {scheduled && lastRunFailure && !terminalUnavailable ? (
-          <ScheduleFailureTray failure={lastRunFailure} onDismiss={() => setLastRunFailure(null)} />
+        {/* One tray behind the box, so a warning and an error share its one
+            warning area rather than stacking: why the last run of the
+            scheduled agent being edited did not start, until the person has
+            seen it; a paused schedule's editor saying so while it is; and the
+            stash ⌘S opened on an empty box. */}
+        {!terminalUnavailable && ((scheduled && (lastRunFailure || editing)) || stashPicker.picker) ? (
+          <ComposerTray>
+            {scheduled && lastRunFailure ? (
+              <ScheduleFailureRow failure={lastRunFailure} onDismiss={() => setLastRunFailure(null)} />
+            ) : null}
+            {scheduled && editing ? (
+              <SchedulePausedRow
+                pausedAt={editing.pausedAt}
+                pausedAll={editingRemote ? editingRemote.pausedAll : scheduledPausedAll}
+                now={Date.now()}
+                onResume={() => void setEditingPaused(editing, false)}
+              />
+            ) : null}
+            {stashPicker.picker}
+          </ComposerTray>
         ) : null}
-        {/* A paused schedule's editor says so, behind the box, while it is. */}
-        {scheduled && editing && !terminalUnavailable ? (
-          <SchedulePausedTray
-            pausedAt={editing.pausedAt}
-            pausedAll={editingRemote ? editingRemote.pausedAll : scheduledPausedAll}
-            now={Date.now()}
-            onResume={() => void setEditingPaused(editing, false)}
-          />
-        ) : null}
-        {/* The stash ⌘S opened on an empty box, behind the box it restores into. */}
-        {stashPicker.picker && !terminalUnavailable ? <ComposerTray>{stashPicker.picker}</ComposerTray> : null}
         <div
           // The box owns the visible border while the field inside it is the
           // tab stop, so the product's one focus ring lands on the box keyed to

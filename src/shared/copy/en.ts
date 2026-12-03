@@ -678,6 +678,7 @@ export const en = {
       },
       // src/renderer/src/components/extensions/components/ComponentsPanelHost.tsx
       componentsPanelHost: {
+        hitAnError: (name: unknown) => `${name} hit an error`,
         couldNotLoad: 'This panel could not load',
         loadingThePanel: 'Loading the panel',
         dismiss: 'Dismiss',
@@ -1360,7 +1361,7 @@ export const en = {
         unsaved: 'Not saved yet',
         readOnly: 'Read only',
         readOnlyHere: 'This view cannot change the chat, so the file is read only here.',
-        cannotSaveHere: 'This copy of BuildDog cannot save files shown in a chat. Update it to edit them here.',
+        cannotSaveHere: "Files shown in a chat can't be saved from this window.",
         changedOnDisk: 'This file changed on disk since you opened it. Your edits are not saved.',
         goneOnDisk: 'This file is gone from disk. Your edits are not saved.',
         reload: 'Load the file from disk',
@@ -1907,14 +1908,14 @@ export const en = {
       // src/renderer/src/components/panels/ConnectorsPanel/InstalledExtensionsInventory.tsx
       installedExtensionsInventory: {
         couldNotListInstalledModules: 'Could not list installed extensions.',
-        updateTheAppAndRestart: 'Update the app and restart to update extensions.',
+        updateTheAppAndRestart: "This window can't update extensions.",
         thisUpdateIsnTIn: "This update isn't in the marketplace right now.",
         checking: (name: unknown) => `Checking ${name}…`,
         updating: (name: unknown) => `Updating ${name}…`,
         theUpdateCouldNotBe: 'The update could not be completed.',
         updatedToV: (name: unknown, version: unknown) => `${name} updated to v${version}.`,
         loadingInstalledExtensions: 'Loading installed extensions…',
-        updateTheAppAndRestart2: 'Update the app and restart to see installed extensions.',
+        updateTheAppAndRestart2: "Installed extensions can't be listed in this window.",
         nothingInstalledMatches: (value: unknown) => `Nothing installed matches “${value}”.`,
         nothingInstalledYet: 'Nothing installed yet.',
         mCPServersSkillsAndPlugins: 'When you add an MCP server, skill or plugin, it will be listed here.',
@@ -4415,6 +4416,7 @@ export const en = {
       studioServer: 'BuildDog server',
       openLog: 'Open log',
       restartServer: 'Restart server',
+      retry: 'Retry',
     },
     // src/renderer/src/components/settings/StudioSkillsSettings.tsx
     studioSkillsSettings: {
@@ -4539,8 +4541,7 @@ export const en = {
       uninstallingPluginsNeedsANewer: 'Uninstalling plugins needs a newer build.',
       uninstall: (name: unknown) => `Uninstall ${name}?`,
       uninstall2: 'Uninstall',
-      uninstalled: (name: unknown) => `Uninstalled ${name}`,
-      itsWorkerStopped: 'Extension background process stopped.',
+      couldNotUninstall: (name: unknown) => `Couldn’t uninstall ${name}.`,
       cannotInstallHere: 'This window cannot install on its copy of BuildDog.',
     },
     // src/renderer/src/components/settings/versionControlProviders.ts
@@ -4861,22 +4862,41 @@ export const en = {
       noTerminalsHere: 'No terminals here.',
     },
   },
+  // What the server and its agents' tools tell a caller held to a permission limit.
+  server: {
+    // src/main/conversation-runtime.ts and src/server/core/conversation-host.ts
+    callerLimit: {
+      chatRunsLooserThanLimit: (running: string, limit: string) =>
+        `This conversation runs on "${running}", looser than the "${limit}" this command may drive it at. Lower its preset first.`,
+    },
+    // src/server/rpc/studio-rpc-router.ts
+    studioRpcRouter: {
+      chatRunsLooserThanApp: (ceiling: string) =>
+        `This conversation runs looser than the "${ceiling}" this app is allowed. Lower its preset first, or pair the app again with a looser ceiling.`,
+    },
+    // src/main/providers/acp-conversation-provider.ts
+    acpConversationProvider: {
+      noConversationOpen: 'No conversation is open.',
+      noModelSelection: 'This ACP agent does not expose model selection. Choose the default model.',
+    },
+    // src/main/conversation-ipc-inputs.ts
+    conversationIpcInputs: {
+      cwdMustBeAbsolute: 'cwd is the absolute folder a chat runs in.',
+    },
+    // src/main/automation/conversation-chat-tools.ts
+    conversationChatTools: {
+      agentMayNotDriveLooserChat: (ceiling: string, detail: string) =>
+        `This agent runs on the "${ceiling}" permission preset, and an agent may only message chats that run at its level or stricter. ${detail}`.trim(),
+    },
+  },
   studioServer: {
-    // src/renderer/src/components/studioServer/DataFolderSetAsideBanner.tsx
-    dataFolderSetAsideBanner: {
-      message: (path: unknown) =>
-        `BuildDog started fresh. The data an older version left was moved, not deleted, to ${path}.`,
-      dismiss: 'Dismiss',
-    },
-    // src/renderer/src/components/studioServer/StudioServerBanner.tsx
-    studioServerBanner: {
+    // src/renderer/src/components/studioServer/studioServerToast.ts
+    studioServerToast: {
+      stopped: 'BuildDog server stopped',
+      restarting: "Restarting it. Chats can't run until it's back.",
+      didNotRestart: "It couldn't restart on its own. Chats can't run until it does.",
+      retry: 'Retry',
       openLog: 'Open log',
-    },
-    // src/renderer/src/components/studioServer/studioServerWords.ts
-    studioServerWords: {
-      startingStudioServer: 'Starting BuildDog server…',
-      reconnectingToStudioServer: 'Reconnecting to BuildDog server…',
-      studioServerStopped: (value: unknown) => `BuildDog server stopped.${value}`,
     },
   },
   studioSkills: {
@@ -6231,7 +6251,7 @@ export const en = {
       sharedOnYourTailnetLink: 'Shared on your tailnet — link copied',
       couldNotShareThisServer: 'Could not share this server',
       tailscaleDidNotSayWhere: "Tailscale didn't return a URL for this shared server.",
-      studioCouldNotReachTailscale: 'BuildDog could not reach Tailscale on this machine.',
+      studioCouldNotReachTailscale: "Tailscale isn't reachable on this machine.",
       couldNotAskBeforeRunning: "Couldn't show the confirmation dialog",
       runItAgainFromThe: 'Run this command from the BuildDog window.',
       on: 'On ',
@@ -6249,8 +6269,8 @@ export const en = {
         restartFromTheUpdateButton: 'Restart from the update button on the rail.',
         releaseNotes: 'Release notes',
         installingUpdate: 'Installing update',
-        windowsAsksForAdminPermission: 'Windows asks for admin permission, then BuildDog restarts.',
-        studioWillRestartInA: 'BuildDog will restart in a moment…',
+        windowsAsksForAdminPermission: 'Windows asks for admin permission, then the app restarts.',
+        studioWillRestartInA: 'Restarting in a moment…',
         updateNotInstalled: 'Update not installed',
       },
       // src/renderer/src/components/workspace/manager/cliUpdateToast.ts
@@ -6470,7 +6490,7 @@ export const en = {
         },
         // src/renderer/src/components/workspace/pane/browser/useTailnetShares.ts
         useTailnetShares: {
-          studioCouldNotReachTailscale: 'BuildDog could not reach Tailscale on this machine.',
+          studioCouldNotReachTailscale: "Tailscale isn't reachable on this machine.",
         },
       },
       canvas: {

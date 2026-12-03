@@ -88,7 +88,11 @@ import { CONVERSATION_DEFAULT_MODEL_ID, cliForConversationProvider } from '../..
 import { isLooserCliPermissionPreset, parseCliPermissionPreset } from '../../../../shared/cli-permission-preset'
 import { parseCliPermissionModeId } from '../../../../shared/cli-permission-mode'
 import { pickRandomAgentName } from '../../../../shared/agent-names'
-import { lockedChatEngineOption, isModelDerivedChatName } from './agentChat/chatEngine'
+import { agentModelsEngineOption, lockedChatEngineOption, isModelDerivedChatName } from './agentChat/chatEngine'
+import {
+  parseConversationWireModelOptions,
+  type ConversationWireModelOption,
+} from '../../../../../packages/conversation-protocol/src/public'
 import { EnginePickerChip } from '../workspace/agentComposer/enginePicker'
 import type { CliRuntimeOption } from '../ui/CliModelPicker'
 import { PermissionFooter, usePermissionModeOptions } from '../workspace/agentComposer/spawnFooter'
@@ -165,7 +169,7 @@ import { useShellReach } from './agentChat/shellReach'
 import { SendTimeTag, type SendAtLimitReset } from '../workspace/agentComposer/schedule/SendTimeEditor'
 import { defaultSendAt } from '../workspace/agentComposer/schedule/sendTime'
 import { selectUsageLimitSnapshot, usageLimitProviderOf } from '../../store/usageLimitsStore'
-import { studioAppCommands, useConversationCommands } from './agentChat/useConversationCommands'
+import { agentOwnedCommandNames, studioAppCommands, useConversationCommands } from './agentChat/useConversationCommands'
 import { composerAppCommand } from './agentChat/composerAppCommands'
 import { commandInsertText } from './agentChat/slashCommandMenu'
 import { CHAT_COMPOSER_PLACEHOLDER } from '../workspace/agentComposer/composerPlaceholder'
@@ -783,6 +787,9 @@ function ConversationChatBodyAt({
   const sessionId = session?.sessionId ?? null
   const providerEntry = providers.find((entry) => entry.id === conversation?.providerId)
   const capabilities = session?.capabilities ?? providerEntry?.capabilities
+  // The agent runs the commands it advertises as prompt text (an ACP agent,
+  // here or on a paired machine): its own `/model` is its to run.
+  const agentRunsItsCommands = capabilities?.agentCommands === true
   const permissionPreset = resolvePermissionPreset(session, agent?.cliPermissionPreset)
   const permissionMode = resolvePermissionMode(session, agent)
   const mcpServerActions = capabilities?.mcpServerActions
@@ -1036,11 +1043,13 @@ function ConversationChatBodyAt({
   // filters to in the picker — never a blanket fan-out over every provider.
   // Failures are silent: the picker falls back to the manifest seed (unknown key
   // state) or its explicit empty state (known key state), never a stale list.
+  // `probe` asks an agent that names its own models when it has not said
+  // them in the chat's folder, on a bare session of its own (no chat's).
   const fetchProviderCatalog = useCallback(
-    (providerId: string) => {
+    (providerId: string, probe = false) => {
       if (!providerId) return
       void transport.services.providers
-        .models({ providerId })
+        .models({ providerId, ...(workspaceRoot ? { cwd: workspaceRoot } : {}), ...(probe ? { probe: true } : {}) })
         .then((result) => {
           if (result.ok) setCatalogByProvider((current) => ({ ...current, [providerId]: result.models }))
         })
@@ -1052,7 +1061,7 @@ function ConversationChatBodyAt({
         })
         .catch(() => undefined)
     },
-    [transport],
+    [transport, workspaceRoot],
   )
 
   // Fetch the active provider up front so the current model's display label,
@@ -1204,16 +1213,26 @@ function ConversationChatBodyAt({
     through: number
     found: { id: string; modelId: string } | null
     preset: { id: string; sessionId: string; permissionPreset: CliPermissionPreset; permissionMode?: string } | null
+    // The agent's own model list, as the session last reported it (a respawn
+    // or the agent's own update), for the picker.
+    models: { id: string; sessionId: string; models: ConversationWireModelOption[] } | null
   }
-  const modelScanRef = useRef<LiveSessionScan>({ replay: -1, through: 0, found: null, preset: null })
+  const modelScanRef = useRef<LiveSessionScan>({ replay: -1, through: 0, found: null, preset: null, models: null })
   const liveSessionScan = useMemo(() => {
     if (!hydrated) return null
     const scan = modelScanRef.current
     if (scan.replay !== replayThroughSeq)
-      modelScanRef.current = { replay: replayThroughSeq, through: replayThroughSeq, found: null, preset: null }
+      modelScanRef.current = {
+        replay: replayThroughSeq,
+        through: replayThroughSeq,
+        found: null,
+        preset: null,
+        models: null,
+      }
     const { through } = modelScanRef.current
     let found: LiveSessionScan['found'] = null
     let preset: LiveSessionScan['preset'] = null
+    let models: LiveSessionScan['models'] = null
     let newest = through
     for (let index = events.length - 1; index >= 0; index--) {
       const event = events[index]!
@@ -1227,17 +1246,34 @@ function ConversationChatBodyAt({
       const permissionMode = parseCliPermissionModeId(event.payload?.permissionMode) ?? undefined
       if (!preset && permissionPreset)
         preset = { id: event.id, sessionId: event.sessionId, permissionPreset, permissionMode }
+      // From another process: each row is held to the wire's bounds.
+      const reported = parseConversationWireModelOptions(
+        (event.payload?.capabilities as { models?: unknown } | undefined)?.models,
+      )
+      if (!models && reported) models = { id: event.id, sessionId: event.sessionId, models: reported }
     }
     modelScanRef.current = {
       ...modelScanRef.current,
       through: newest,
       found: found ?? modelScanRef.current.found,
       preset: preset ?? modelScanRef.current.preset,
+      models: models ?? modelScanRef.current.models,
     }
     return modelScanRef.current
   }, [events, hydrated, replayThroughSeq])
   const liveModelEvent = liveSessionScan?.found ?? null
   const livePresetEvent = liveSessionScan?.preset ?? null
+  const liveModelsEvent = liveSessionScan?.models ?? null
+  const appliedModelsEventRef = useRef<string | null>(null)
+  useEffect(() => {
+    if (!liveModelsEvent || appliedModelsEventRef.current === liveModelsEvent.id) return
+    appliedModelsEventRef.current = liveModelsEvent.id
+    setSession((current) =>
+      current && current.sessionId === liveModelsEvent.sessionId && current.capabilities
+        ? { ...current, capabilities: { ...current.capabilities, models: liveModelsEvent.models } }
+        : current,
+    )
+  }, [liveModelsEvent])
   const appliedPresetEventRef = useRef<string | null>(null)
   useEffect(() => {
     if (!livePresetEvent || appliedPresetEventRef.current === livePresetEvent.id) return
@@ -1615,10 +1651,13 @@ function ConversationChatBodyAt({
     if (!started) return null
     if (!started.ok) {
       setActionError(started.message)
+      // A start the agent turned down (a model it no longer offers) still
+      // heard its list: read it again, so the picker offers what it takes.
+      if (conversation) fetchProviderCatalog(conversation.providerId)
       return null
     }
     return started.sessionId
-  }, [sessionId, startSession, workspaceId])
+  }, [sessionId, startSession, workspaceId, conversation, fetchProviderCatalog])
   const ensureSessionRef = useRef(ensureSession)
   ensureSessionRef.current = ensureSession
   // The session this view holds is gone where it ran: forget it, so the next
@@ -3048,16 +3087,33 @@ function ConversationChatBodyAt({
   // cache notice says it will rather than asking for a compaction.
   const compactsByItself = useChatCompactsByItself(workspaceId, conversation.providerId)
   const chatModel = conversation.modelId === CONVERSATION_DEFAULT_MODEL_ID ? undefined : conversation.modelId
+  // An agent that names its own models (an ACP agent) offers those instead
+  // of its CLI's catalog; a chat on another machine brings that machine's list.
   const chatCliOption: CliRuntimeOption | null = chatCli
     ? (hostEngine ??
-      cliCatalogOptions.find((option) => option.value === chatCli) ?? {
-        value: chatCli,
-        label: providerEntry?.displayName ?? chatCli,
-      })
+      agentModelsEngineOption(
+        cliCatalogOptions.find((option) => option.value === chatCli) ?? {
+          value: chatCli,
+          label: providerEntry?.displayName ?? chatCli,
+        },
+        capabilities?.models,
+        // Once a session has said, its list is the list, even an empty one.
+        session ? undefined : liveModels,
+      ))
     : null
   const chatPickerOptions = chatCliOption
     ? [modelLocked ? lockedChatEngineOption(chatCliOption, chatModel) : chatCliOption]
     : []
+  // An agent that names its own models, with no session here and nothing
+  // said in the chat's folder yet: opening its picker asks the agent, on a
+  // bare session of its own. The chat's session is never started for it,
+  // since starting applies the chat's model (Cursor keeps it as its default).
+  const agentModelsPending =
+    !hostEngine && !sessionId && Array.isArray(capabilities?.models) && !chatCliOption?.modelSelection?.options.length
+  useEffect(() => {
+    if (!modelMenuOpen || !agentModelsPending) return
+    fetchProviderCatalog(conversation.providerId, true)
+  }, [modelMenuOpen, agentModelsPending, conversation.providerId, fetchProviderCatalog])
   const chatModelLabel = chatCliOption
     ? (chatCliOption.modelSelection?.options.find((option) => option.id === chatModel)?.label ??
       chatModel ??
@@ -3500,6 +3556,7 @@ function ConversationChatBodyAt({
       efforts: capabilities?.reasoningEfforts ?? [],
       attachments: attachmentCount,
       sideQuestion: sideQuestionApi !== null,
+      agentCommands: agentOwnedCommandNames(commandCatalog?.commands ?? [], agentRunsItsCommands),
     })
     if (!action) return false
     if (action.kind === 'refuse') {
@@ -3734,6 +3791,7 @@ function ConversationChatBodyAt({
       appCommands,
       discover: localCommands || Boolean(commandSource),
       ...(commandSource ? { source: commandSource } : {}),
+      agentCommands: agentRunsItsCommands,
     },
   )
   const commandCatalog = conversationCommands.catalog

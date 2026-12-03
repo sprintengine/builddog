@@ -143,6 +143,32 @@ test('multiple warnings unify into one warning area with a dropdown switcher ins
   expect(dismissFirst).not.toHaveBeenCalled()
 })
 
+test('three warnings and an error show as one row, the error, with all four in the switcher', () => {
+  act(() =>
+    root.render(
+      <ComposerTray>
+        <ComposerTrayRow tone="warn">mac-mini can't be reached.</ComposerTrayRow>
+        <ComposerTrayRow tone="warn">Context 92% full.</ComposerTrayRow>
+        <ComposerTrayRow tone="warn">The usage limit resets at 14:00.</ComposerTrayRow>
+        <ComposerTrayRow tone="error">The turn stopped with an error.</ComposerTrayRow>
+      </ComposerTray>,
+    ),
+  )
+  expect(host.querySelectorAll('[data-tray-warning-area]')).toHaveLength(1)
+  expect(host.querySelectorAll('[data-tray-tone]')).toHaveLength(1)
+  expect(host.querySelector('[data-tray-tone]')?.getAttribute('data-tray-tone')).toBe('error')
+  expect(host.textContent).toContain('The turn stopped with an error.')
+  const toggle = switcher()!
+  expect(toggle.textContent).toContain('1/4')
+  act(() => toggle.click())
+  expect(options().map((option) => option.getAttribute('data-tray-warning-option'))).toEqual([
+    'error',
+    'warn',
+    'warn',
+    'warn',
+  ])
+})
+
 test('an error surfaces ahead of a warning and newly arriving errors take focus until switched', () => {
   function Harness() {
     const [showError, setShowError] = useState(false)

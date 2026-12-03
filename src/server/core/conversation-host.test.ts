@@ -604,6 +604,221 @@ test('a remote send reaches a chat in bypass, as a send from this machine does',
   }
 })
 
+test("a command held to its caller's limit is refused by a chat that runs looser, and nothing of it runs", async () => {
+  const f = await fixture({ preset: 'bypass' })
+  try {
+    const started = await f.start()
+    assert.ok(started.ok)
+    const sends = vi.spyOn(f.runtime, 'sendTurn')
+    const refused = await f.host.command(f.key, 'agent', 'send-1', { kind: 'send', message: 'go' }, undefined, {
+      limit: 'auto',
+    })
+    assert.equal(refused.ok, false)
+    assert.equal(refused.code, 'ceiling_exceeded')
+    assert.match(refused.message ?? '', /"bypass".*"auto"/u)
+    assert.equal(sends.mock.calls.length, 0, 'refused before the runtime was asked')
+    // A queued message is refused too, rather than held to go later.
+    const held = await f.host.command(
+      f.key,
+      'agent',
+      'send-2',
+      { kind: 'send', message: 'later', queue: true },
+      undefined,
+      { limit: 'auto' },
+    )
+    assert.equal(held.code, 'ceiling_exceeded')
+    // Holding the chat back is never refused for its preset (this one has no
+    // turn to stop, which is said in its own words).
+    const interrupted = await f.host.command(f.key, 'agent', 'stop-1', { kind: 'interrupt' }, undefined, {
+      limit: 'auto',
+    })
+    assert.notEqual(interrupted.code, 'ceiling_exceeded')
+    assert.match(interrupted.message ?? '', /no active turn/u)
+    // At the caller's level, it goes.
+    const lowered = await f.host.command(f.key, 'phone', 'lower', { kind: 'setPermissionPreset', preset: 'auto' })
+    assert.equal(lowered.ok, true, lowered.message ?? '')
+    const sent = await f.host.command(f.key, 'agent', 'send-3', { kind: 'send', message: 'go' }, undefined, {
+      limit: 'auto',
+    })
+    assert.equal(sent.ok, true, sent.message ?? '')
+  } finally {
+    await f.cleanup()
+  }
+})
+
+test("a chat at rest that would resume looser than a caller's limit is not resumed to be refused", async () => {
+  const f = await fixture({ preset: 'bypass' })
+  try {
+    const started = await f.start()
+    assert.ok(started.ok)
+    await f.runtime.stopSession({ sessionId: started.session.sessionId })
+    const starts = vi.spyOn(f.runtime, 'startSession')
+    const refused = await f.host.command(f.key, 'agent', 'send-1', { kind: 'send', message: 'go' }, undefined, {
+      limit: 'manual',
+    })
+    assert.equal(refused.code, 'ceiling_exceeded')
+    assert.equal(starts.mock.calls.length, 0)
+  } finally {
+    await f.cleanup()
+  }
+})
+
+test("a chat allowed tools unasked counts as bypass for a caller's limit", async () => {
+  const f = await fixture({ preset: 'manual' })
+  try {
+    const mock = createMockConversationProvider()
+    const started = await f.runtime.startSession({
+      ...f.key,
+      providerId: mock.id,
+      modelId: mock.listModels()[0],
+      permissionPreset: 'manual',
+      allowedTools: ['Bash'],
+    })
+    assert.ok(started.ok, started.ok ? '' : started.message)
+    const refused = await f.host.command(f.key, 'agent', 'send-1', { kind: 'send', message: 'go' }, undefined, {
+      limit: 'auto',
+    })
+    assert.equal(refused.code, 'ceiling_exceeded')
+  } finally {
+    await f.cleanup()
+  }
+})
+
+test("a preset raised after the caller's limit was first checked is refused as the command runs", async () => {
+  // The raise is on its way to the agent when the host looks (the session
+  // still reads `auto`), and lands before the send runs: the runtime checks
+  // again once it has, and refuses the send rather than run it on `bypass`.
+  let release!: () => void
+  const held = new Promise<void>((resolve) => (release = resolve))
+  const adapter = {
+    ...createMockConversationProvider(),
+    setPermissionPreset: async () => {
+      await held
+      return { ok: true as const }
+    },
+  }
+  const f = await fixture({ preset: 'auto', adapter })
+  try {
+    const started = await f.start()
+    assert.ok(started.ok)
+    const raised = f.runtime.setPermission({
+      sessionId: started.session.sessionId,
+      commandId: 'raise',
+      permissionPreset: 'bypass',
+    })
+    const sending = f.host.command(f.key, 'agent', 'send-1', { kind: 'send', message: 'go' }, undefined, {
+      limit: 'auto',
+    })
+    release()
+    assert.equal((await raised).ok, true)
+    const refused = await sending
+    assert.equal(refused.ok, false)
+    assert.equal(refused.code, 'ceiling_exceeded')
+    const transcript = await f.runtime.readTranscript(f.key)
+    assert.ok(transcript.ok)
+    assert.equal(
+      transcript.events.some((entry) => entry.type === 'user_message'),
+      false,
+      'the message never reached the chat',
+    )
+    // Refused, nothing recorded: the same command runs once the chat is lowered.
+    const lowered = await f.host.command(f.key, 'phone', 'lower', { kind: 'setPermissionPreset', preset: 'auto' })
+    assert.equal(lowered.ok, true, lowered.message ?? '')
+    const again = await f.host.command(f.key, 'agent', 'send-1', { kind: 'send', message: 'go' }, undefined, {
+      limit: 'auto',
+    })
+    assert.equal(again.ok, true, again.message ?? '')
+  } finally {
+    await f.cleanup()
+  }
+})
+
+test('a preset raised while a send is prepared is refused where the turn is handed to the agent', async () => {
+  const f = await fixture({ preset: 'auto' })
+  try {
+    const started = await f.start()
+    assert.ok(started.ok)
+    // The send is held mid-preparation, after its checks, before the agent
+    // is handed the turn; the raise completes meanwhile.
+    let resume!: () => void
+    const paused = new Promise<void>((resolve) => (resume = resolve))
+    let reached!: () => void
+    const preparing = new Promise<void>((resolve) => (reached = resolve))
+    const runtime = f.runtime as unknown as { enableCheckpointsIfRepository: (session: unknown) => Promise<void> }
+    const prepare = runtime.enableCheckpointsIfRepository.bind(f.runtime)
+    vi.spyOn(runtime, 'enableCheckpointsIfRepository').mockImplementation(async (session) => {
+      reached()
+      await paused
+      return prepare(session)
+    })
+    const sending = f.host.command(f.key, 'agent', 'send-1', { kind: 'send', message: 'go' }, undefined, {
+      limit: 'auto',
+    })
+    await preparing
+    const raised = await f.runtime.setPermission({
+      sessionId: started.session.sessionId,
+      commandId: 'raise',
+      permissionPreset: 'bypass',
+    })
+    assert.equal(raised.ok, true, raised.ok ? '' : raised.message)
+    resume()
+    const refused = await sending
+    assert.equal(refused.ok, false)
+    assert.equal(refused.code, 'ceiling_exceeded')
+    const transcript = await f.runtime.readTranscript(f.key)
+    assert.ok(transcript.ok)
+    const failed = transcript.events.find((entry) => entry.type === 'turn_failed')
+    assert.equal(failed?.payload?.refused, true, 'the turn ends refused, never handed to the agent')
+    assert.equal(
+      transcript.events.some((entry) => entry.type === 'content_delta' || entry.type === 'turn_completed'),
+      false,
+    )
+  } finally {
+    await f.cleanup()
+  }
+})
+
+test('a preset raised after the turn is prepared, before its events are read, is refused as the agent is handed it', async () => {
+  const f = await fixture({ preset: 'auto' })
+  try {
+    const started = await f.start()
+    assert.ok(started.ok)
+    // The turn's events are read only once the runtime asks for them; the
+    // raise lands just before it does.
+    const runtime = f.runtime as unknown as {
+      emitAll: (session: unknown, events: unknown, options?: unknown) => Promise<unknown>
+    }
+    const emitAll = runtime.emitAll.bind(f.runtime)
+    let raisedOnce = false
+    vi.spyOn(runtime, 'emitAll').mockImplementation(async (session, events, options) => {
+      if (!raisedOnce) {
+        raisedOnce = true
+        const raised = await f.runtime.setPermission({
+          sessionId: started.session.sessionId,
+          commandId: 'raise',
+          permissionPreset: 'bypass',
+        })
+        assert.equal(raised.ok, true)
+      }
+      return emitAll(session, events, options)
+    })
+    const refused = await f.host.command(f.key, 'agent', 'send-1', { kind: 'send', message: 'go' }, undefined, {
+      limit: 'auto',
+    })
+    assert.equal(refused.ok, false)
+    assert.equal(refused.code, 'ceiling_exceeded')
+    const transcript = await f.runtime.readTranscript(f.key)
+    assert.ok(transcript.ok)
+    assert.equal(transcript.events.find((entry) => entry.type === 'turn_failed')?.payload?.refused, true)
+    assert.equal(
+      transcript.events.some((entry) => entry.type === 'content_delta' || entry.type === 'turn_completed'),
+      false,
+    )
+  } finally {
+    await f.cleanup()
+  }
+})
+
 test('the list names the live preset of each conversation, and a remote switch moves it both ways', async () => {
   const f = await fixture({ preset: 'bypass' })
   try {
@@ -832,6 +1047,148 @@ test("a remote model switch outside the chat's CLI catalog is refused before the
   }
 })
 
+test("an agent that names its own models offers those, not its CLI's catalog, and a switch takes them alone", async () => {
+  const { adapter: base, switched } = liveModelProvider()
+  const own = [{ id: 'agent-fast[fast=true]', label: 'agent-fast' }, { id: 'agent-deep' }]
+  const adapter: ConversationProviderAdapter = { ...base, capabilities: { ...base.capabilities!, models: own } }
+  const f = await fixture({ adapter, modelCatalog: mockCatalog })
+  try {
+    assert.ok((await f.start()).ok)
+    assert.deepEqual((await f.host.list())[0].models, {
+      cli: 'mock-cli',
+      cliLabel: 'Mock CLI',
+      liveModelSwitch: true,
+      options: own,
+    })
+    assert.deepEqual(
+      await f.host.command(f.key, 'phone', 'm-catalog', { kind: 'setModel', modelId: 'mock-large' }),
+      { ok: false, code: 'unsupported_model', message: 'Mock CLI does not offer that model.' },
+      "the CLI catalog's ids are not ones the agent takes",
+    )
+    assert.equal(
+      (await f.host.command(f.key, 'phone', 'm-own', { kind: 'setModel', modelId: 'agent-fast[fast=true]' })).ok,
+      true,
+    )
+    assert.deepEqual(switched, ['agent-fast[fast=true]'])
+  } finally {
+    await f.cleanup()
+  }
+})
+
+test("a chat with no live session lists what its agent last said in the chat's folder", async () => {
+  const { adapter: base } = liveModelProvider()
+  const asked: Array<string | undefined> = []
+  const adapter: ConversationProviderAdapter = {
+    ...base,
+    capabilities: { ...base.capabilities!, models: [] },
+    listAgentModels: async (input) => {
+      asked.push(input.cwd)
+      return [{ id: 'agent-deep', label: 'Deep' }]
+    },
+  }
+  const f = await fixture({ adapter, modelCatalog: mockCatalog })
+  try {
+    const started = await f.start()
+    assert.ok(started.ok)
+    await f.runtime.sendTurn({ sessionId: started.session.sessionId, message: '/tools' })
+    await f.runtime.stopSession({ sessionId: started.session.sessionId })
+    assert.deepEqual((await f.host.list())[0].models?.options, [{ id: 'agent-deep', label: 'Deep' }])
+    assert.ok(asked.includes(f.key.workspaceRoot), "asked for the chat's folder")
+  } finally {
+    await f.cleanup()
+  }
+})
+
+test('a chat whose agent has not said its models asks it in the background, and starts no session', async () => {
+  const { adapter: base } = liveModelProvider()
+  const asked: Array<{ cwd?: string; probe?: boolean }> = []
+  const adapter: ConversationProviderAdapter = {
+    ...base,
+    capabilities: { ...base.capabilities!, models: [] },
+    listAgentModels: async (input) => {
+      asked.push(input)
+      return null
+    },
+  }
+  const f = await fixture({ adapter, modelCatalog: mockCatalog })
+  try {
+    const started = await f.start()
+    assert.ok(started.ok)
+    await f.runtime.sendTurn({ sessionId: started.session.sessionId, message: '/tools' })
+    await f.runtime.stopSession({ sessionId: started.session.sessionId })
+    const start = vi.spyOn(f.runtime, 'startSession')
+    assert.deepEqual((await f.host.list())[0].models?.options, [], 'nothing to offer yet')
+    assert.ok(
+      asked.some((input) => input.probe && input.cwd === f.key.workspaceRoot),
+      'the agent is asked',
+    )
+    assert.equal(start.mock.calls.length, 0)
+  } finally {
+    await f.cleanup()
+  }
+})
+
+test('a listed chat says whether its agent runs its own advertised commands', async () => {
+  const { adapter: base } = liveModelProvider()
+  const adapter: ConversationProviderAdapter = { ...base, capabilities: { ...base.capabilities!, agentCommands: true } }
+  const f = await fixture({ adapter, modelCatalog: mockCatalog })
+  try {
+    assert.ok((await f.start()).ok)
+    assert.equal((await f.host.list())[0].capabilities?.agentCommands, true)
+  } finally {
+    await f.cleanup()
+  }
+})
+
+test("an agent's own list from a CLI with no catalog is named after the provider", async () => {
+  const { adapter: base } = liveModelProvider()
+  const adapter: ConversationProviderAdapter = {
+    ...base,
+    // An ACP agent's provider, whose CLI (kimi-code) has no catalog here.
+    id: 'kimi-code-agent',
+    displayName: 'Agent Provider',
+    capabilities: { ...base.capabilities!, models: [{ id: 'agent-deep' }] },
+  }
+  const f = await fixture({ adapter, modelCatalog: async () => null })
+  try {
+    assert.ok((await f.start()).ok)
+    const models = (await f.host.list())[0].models
+    assert.equal(models?.cliLabel, 'Agent Provider')
+  } finally {
+    await f.cleanup()
+  }
+})
+
+test('a paired device moves a chat off a model its agent now refuses', async () => {
+  const { adapter: base } = liveModelProvider()
+  let refusing = false
+  const own = [{ id: 'retired' }, { id: 'agent-ok' }]
+  const adapter: ConversationProviderAdapter = {
+    ...base,
+    capabilities: { ...base.capabilities!, models: own },
+    listModels: () => ['mock-model', 'retired', 'agent-ok'],
+    listAgentModels: async () => own,
+    startSession: async (input) => {
+      if (refusing && input.modelId === 'retired') throw new Error('Test agent did not accept the model "retired".')
+      return base.startSession(input)
+    },
+  }
+  const f = await fixture({ adapter, modelCatalog: mockCatalog })
+  try {
+    const started = await f.start()
+    assert.ok(started.ok)
+    assert.ok((await f.runtime.setModel({ sessionId: started.session.sessionId, modelId: 'retired' })).ok)
+    await f.runtime.sendTurn({ sessionId: started.session.sessionId, message: '/tools' })
+    await f.runtime.stopSession({ sessionId: started.session.sessionId })
+    refusing = true
+    const result = await f.host.command(f.key, 'phone', 'm', { kind: 'setModel', modelId: 'agent-ok' })
+    assert.equal(result.ok, true, result.message ?? '')
+    assert.equal((await f.host.list())[0].modelId, 'agent-ok')
+  } finally {
+    await f.cleanup()
+  }
+})
+
 test('a provider that binds a session to its model refuses a remote switch without resuming anything', async () => {
   const f = await fixture({ modelCatalog: mockCatalog })
   try {
@@ -851,7 +1208,7 @@ test('a provider that binds a session to its model refuses a remote switch witho
   }
 })
 
-test('a remote model switch on a chat with no live session resumes it and switches that session', async () => {
+test('a remote model switch on a chat with no live session resumes it on the model asked for', async () => {
   const { adapter, switched } = liveModelProvider()
   const f = await fixture({ adapter, modelCatalog: mockCatalog })
   try {
@@ -859,9 +1216,12 @@ test('a remote model switch on a chat with no live session resumes it and switch
     assert.ok(started.ok)
     await f.runtime.sendTurn({ sessionId: started.session.sessionId, message: '/tools' })
     await f.runtime.stopSession({ sessionId: started.session.sessionId })
+    const start = vi.spyOn(f.runtime, 'startSession')
     const result = await f.host.command(f.key, 'phone', 'm', { kind: 'setModel', modelId: 'mock-large' })
     assert.equal(result.ok, true, result.message ?? '')
-    assert.deepEqual(switched, ['mock-large'])
+    assert.equal(start.mock.calls[0]?.[0].modelId, 'mock-large', 'started on it, not on the model it last ran')
+    assert.deepEqual(switched, [], 'nothing left to switch')
+    assert.deepEqual(f.written, [{ conversation: { providerId: 'mock-provider', modelId: 'mock-large' } }])
     const live = (await f.host.list())[0]
     assert.ok(live.sessionId, 'the switch resumed a session')
     assert.equal(live.modelId, 'mock-large')

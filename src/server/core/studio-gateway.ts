@@ -1,6 +1,6 @@
 import type { McpToolRegistration } from '../../shared/modules/mcp-tools'
 import type { AgentStarter } from '../../shared/agent-state'
-import type { ConversationEventType } from '../../shared/conversation-runtime'
+import type { ConversationEvent, ConversationEventType } from '../../shared/conversation-runtime'
 import { createAutomationService } from '../../main/automation/automation-service'
 import { createConversationTools, type ConversationToolsDeps } from '../../main/automation/conversation-tools'
 import {
@@ -47,7 +47,7 @@ import { createWorkspaceWithHooks } from '../extensions/hooks/workspace-hooks'
 import { createCliRuntimeTools } from './cli-runtime-tools'
 import type { StudioCore } from './studio-core'
 import { studioBridgeScriptPath } from '../platform/studio-paths'
-import type { ConversationPermissionPreset, ConversationSessionSummary } from '../../shared/conversation-runtime'
+import type { ConversationSessionSummary } from '../../shared/conversation-runtime'
 import type { StudioWorkspace } from '../../../packages/studio-protocol/src/workspaces'
 import { readStudioEnvironmentId } from '../environment/environment-id'
 import { workspaceFolders } from '../files/known-folders'
@@ -73,6 +73,22 @@ const CONVERSATION_LIST_EVENTS = new Set<ConversationEventType>([
   'approval_requested',
   'approval_resolved',
 ])
+
+/**
+ * Whether a conversation event changes what a paired device's list says: one
+ * of CONVERSATION_LIST_EVENTS, or a session telling its agent's new model
+ * list, which a device's model picker reads from the list.
+ */
+export function conversationEventMovesList(event: Pick<ConversationEvent, 'type' | 'payload'>): boolean {
+  if (CONVERSATION_LIST_EVENTS.has(event.type)) return true
+  const capabilities = event.payload?.capabilities
+  return (
+    event.type === 'session_updated' &&
+    typeof capabilities === 'object' &&
+    capabilities !== null &&
+    'models' in capabilities
+  )
+}
 
 // The module host's contribution type, read off the tool set rather than
 // imported from the host, whose file also names Electron's IPC types.
@@ -433,8 +449,11 @@ export function createStudioGateway(core: StudioCore, options: StudioGatewayOpti
   // The list names each chat's local servers too, and a server starting or
   // stopping moves none of the above: it is a push of its own.
   core.localServers.onChanged(() => conversationsChanged())
+  // An agent's models, learned by asking it for a chat that had no session,
+  // are on the list's rows for a device's model picker.
+  conversations.onAgentModelsChanged?.(() => conversationsChanged())
   conversations.onEvent((event) => {
-    if (CONVERSATION_LIST_EVENTS.has(event.type)) conversationsChanged()
+    if (conversationEventMovesList(event)) conversationsChanged()
     // An interrupted turn stops what it was waiting on in a client too.
     cancelClientCallsAtTurnEnd(clientTools, event)
   })
@@ -531,28 +550,6 @@ function studioChatControl(core: StudioCore, environments: ConversationEnvironme
     if (!listed?.ok) return undefined
     return latestSession(listed.sessions)
   }
-  // The preset another environment's chat resumes on, as that Studio judges
-  // it (conversation-host.ts `permissionFor`): its newest session's, and with
-  // none (its server restarted), the one its chat list reads from the agent
-  // record. Null when neither answers.
-  const remotePermission = async (
-    route: string,
-    workspaceId: string,
-    agentId: string,
-  ): Promise<ConversationPermissionPreset | null> => {
-    const reached = await core.environmentClients?.clientFor(route)
-    if (!reached?.ok) return null
-    const listed = await reached.client.request('session.list', { workspaceId, agentId }).catch(() => null)
-    if (!listed?.ok) return null
-    const session = latestSession(
-      listed.sessions.filter((each) => each.workspaceId === workspaceId && each.agentId === agentId),
-    )
-    if (session?.allowsUnaskedTools) return 'bypass'
-    if (session?.permissionPreset) return session.permissionPreset
-    const threads = await reached.client.request('conversation.list', {}).catch(() => null)
-    const thread = threads?.conversations.find((each) => each.workspaceId === workspaceId && each.agentId === agentId)
-    return thread?.permissionPreset ?? null
-  }
   const unknownChat = (chatId: string, where: string) => ({
     ok: false as const,
     code: 'unknown_workspace',
@@ -610,21 +607,12 @@ function studioChatControl(core: StudioCore, environments: ConversationEnvironme
     chatTitle: (workspaceId) => core.workspaceRegistry.getRecord(workspaceId)?.name,
     session: ({ route, key }) =>
       route ? remoteSession(route, key.workspaceId, key.agentId) : localSession(key.workspaceId, key.agentId),
-    // How loose the chat would run the next message, for a caller's ceiling,
-    // as the Studio holding it would resume it: its newest session's preset,
-    // else the one its agent record saved. A session started with tools it
-    // may use unasked counts as `bypass`. Null when that cannot be told (the
-    // machine is unreachable, or names no preset), which a ceiling refuses.
-    permissionOf: async ({ route, key }) => {
-      if (!route) {
-        if (localSession(key.workspaceId, key.agentId)?.allowsUnaskedTools) return 'bypass'
-        return hostOf().permissionOf?.(key) ?? null
-      }
-      return remotePermission(route, key.workspaceId, key.agentId)
-    },
-    command: async ({ route, key }, clientId, commandId, command) => {
-      if (!route) return hostOf().command(key, clientId, commandId, command)
-      return environmentCommand(core.environmentClients, route, key, commandId, command)
+    // Held to the caller's limit where the chat is: by this core's host, or by
+    // the Studio on the machine that holds it, which is sent the limit only if
+    // it says it holds a call to one (`caller-limit`).
+    command: async ({ route, key }, clientId, commandId, command, limit) => {
+      if (!route) return hostOf().command(key, clientId, commandId, command, undefined, limit ? { limit } : undefined)
+      return environmentCommand(core.environmentClients, route, key, commandId, command, limit)
     },
     readPage: async ({ route, key }, page) => {
       if (route) return environmentPage(core.environmentClients, route, key, page)

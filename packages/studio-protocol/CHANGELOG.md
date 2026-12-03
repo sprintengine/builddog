@@ -2,6 +2,27 @@
 
 ## Unreleased
 
+### Added (a call held to its caller's limit)
+
+- `STUDIO_CALLER_LIMIT_CAPABILITY` (`caller-limit`) and `StudioCallerLimit`:
+  every command method and `conversation.create` take an optional `limit`, a
+  permission preset beside `key` and `commandId` (never a member of the
+  command). The Studio holds the call to the tighter of its connection's
+  ceiling and the limit, and judges whether the chat runs looser as the
+  command runs, so a preset raised after the client looked is refused
+  (`ceiling_exceeded`). `StudioParsedCommand` carries the limit read. The
+  client runtime refuses a call with a limit to a Studio that does not say
+  `caller-limit` (`ceiling_exceeded`) and sends nothing: an older Studio
+  would ignore it.
+
+### Added
+
+- `providers.models` takes an optional `cwd`, the folder a chat runs in, and
+  `probe`. A provider whose agent names its own models (an ACP agent)
+  answers with the list the agent reported for that folder; with `probe` it
+  asks the agent when it has not said, on a bare session of its own that
+  starts no chat. A Studio that predates them answers as before.
+
 ### Removed (no hand-over)
 
 - `environment.adopt` and its capability `environment-adopt`, with

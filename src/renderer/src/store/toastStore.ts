@@ -18,7 +18,9 @@ import type { Tone } from '../components/ui/tokens'
 // A button on a toast. Every error toast carries one, Copy error, which the
 // toast itself draws, and may carry one fix action of its own beside it and a
 // Details section (owner ruling 2026-11-29, lifting the rule that only the
-// named producers below may have buttons). Beyond errors, SIX producers carry
+// named producers below may have buttons). One error has two: "BuildDog server
+// stopped", with Retry and Open log (studioServer/studioServerToast.ts, owner
+// ruling 2026-12-03). Beyond errors, SIX producers carry
 // these: the CLI-update toast (owner
 // ruling 2026-09-04 — "Update available: Codex 0.153.3" with Settings and
 // Update), the app-update toast (owner ruling 2026-09-23 — Later and Restart
@@ -116,7 +118,9 @@ let nextToastId = 0
  * toast did — and the region holds at most this many,
  * shedding the OLDEST polite toast first. Warn and error are only ever shed
  * by another of their kind arriving, so an error cannot be pushed out by a
- * parade of successes before its own clock runs.
+ * parade of successes before its own clock runs. A toast that asked to stay
+ * (`autoDismissMs: false`: the server stopped, an update's question) goes
+ * only when every toast showing asked the same.
  */
 const MAX_TOASTS = 6
 const PROTECTED_TONES: ReadonlySet<AppToast['tone']> = new Set(['warn', 'error'])
@@ -143,7 +147,9 @@ export const useToastStore = create<ToastStore>()((set) => ({
         ? state.toasts.map((toast) => (toast === replaced ? { ...input, id, stableId } : toast))
         : [...state.toasts, { ...input, id, stableId }]
       if (toasts.length > MAX_TOASTS) {
-        const shed = toasts.find((toast) => !PROTECTED_TONES.has(toast.tone)) ?? toasts[0]
+        // A toast that asked to stay (`autoDismissMs: false`) is shed last of all.
+        const sheddable = toasts.filter((toast) => toast.autoDismissMs !== false)
+        const shed = sheddable.find((toast) => !PROTECTED_TONES.has(toast.tone)) ?? sheddable[0] ?? toasts[0]
         toasts = toasts.filter((toast) => toast !== shed)
       }
       return { toasts }

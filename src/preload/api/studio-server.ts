@@ -16,7 +16,6 @@ export const studioServerApi = {
   studioServerRetry: (): Promise<void> => ipcRenderer.invoke(STUDIO_SERVER_CHANNELS.retry),
   studioServerRestart: (): Promise<void> => ipcRenderer.invoke(STUDIO_SERVER_CHANNELS.restart),
   studioServerOpenLog: (): Promise<boolean> => ipcRenderer.invoke(STUDIO_SERVER_CHANNELS.openLog),
-  dataFolderSetAside: (): Promise<string | null> => ipcRenderer.invoke(STUDIO_SERVER_CHANNELS.dataFolderSetAside),
   onStudioServerStatus: (cb: (status: StudioServerStatus) => void): (() => void) => {
     const handler = (_: IpcRendererEvent, status: StudioServerStatus) => cb(status)
     ipcRenderer.on(STUDIO_SERVER_CHANNELS.changed, handler)
@@ -29,6 +28,5 @@ export const studioServerApi = {
   | 'studioServerRetry'
   | 'studioServerRestart'
   | 'studioServerOpenLog'
-  | 'dataFolderSetAside'
   | 'onStudioServerStatus'
 >

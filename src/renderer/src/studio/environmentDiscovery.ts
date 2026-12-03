@@ -25,7 +25,7 @@ import type {
   MeshWorkspaceExtensionsResult,
 } from '../../../shared/tailnet-mesh'
 import type { WorkspaceExtensions } from '../../../shared/workspace-extensions'
-import { createStudioConversationParts } from '../components/panels/agentChat/studioChat'
+import { createStudioChatServices, createStudioConversationParts } from '../components/panels/agentChat/studioChat'
 import {
   askEnvironment,
   environmentCommandId,
@@ -533,4 +533,23 @@ function readWorkspaceExtensions(value: Record<string, unknown>): WorkspaceExten
     },
   )
   return { skills, servers }
+}
+
+/**
+ * Another environment's provider list and model asks, for a chat New chat
+ * would start there: each over that machine's own Studio, so an agent's
+ * models are the ones it reports over there, in the folder there.
+ */
+export function environmentProviderSource(
+  target: EnvironmentTarget,
+): Pick<ReturnType<typeof createStudioChatServices>['providers'], 'list' | 'models'> {
+  const providers = <T>(work: (source: ReturnType<typeof createStudioChatServices>['providers']) => Promise<T>) =>
+    withEnvironmentStudio(target, (client) => work(createStudioChatServices(async () => client).providers), {
+      // Asking an agent opens a bare session of its own over there.
+      timeoutMs: 60_000,
+    })
+  return {
+    list: (input) => providers((source) => source.list(input)),
+    models: (input) => providers((source) => source.models(input)),
+  }
 }

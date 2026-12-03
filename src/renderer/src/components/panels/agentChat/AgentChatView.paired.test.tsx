@@ -151,7 +151,13 @@ const typed = <M extends StudioMethod>(_method: M, answer: (asked: Asked) => Stu
   vi.fn<(asked: Asked) => StudioMethodResult<M> | Promise<StudioMethodResult<M>>>(answer)
 
 /** The methods of that machine's Studio a chat over there is driven and read by, each answering as it would. */
-function farMethods(listed: () => MeshConversation, recordPullRequest: () => void) {
+function farMethods(
+  listed: () => MeshConversation,
+  recordPullRequest: () => void,
+  commands: Array<{ name: string; description: string; source: 'cli' | 'custom' }> = [
+    { name: 'review-pr', description: 'Review a pull request over there', source: 'custom' },
+  ],
+) {
   let uploads = 0
   const far = {
     // As the machine lists the chat: its row's phase is one this build knows.
@@ -235,7 +241,7 @@ function farMethods(listed: () => MeshConversation, recordPullRequest: () => voi
     'conversation.listCommands': typed('conversation.listCommands', () => ({
       cli: 'claude-code',
       fetchedAt: 1_700_000_000_000,
-      commands: [{ name: 'review-pr', description: 'Review a pull request over there', source: 'custom' }],
+      commands,
     })),
     // What a send carries beside its words goes up first, on the same connection.
     'uploads.begin': typed('uploads.begin', () => ({ uploadId: `upload-${++uploads}`, chunkBytes: 65_536 })),
@@ -318,6 +324,7 @@ async function mountRemote({
   scheduledSends = false,
   usageLimits = false,
   restartSession = false,
+  commands,
   refused,
 }: {
   /** What the pairing's grant there reaches: driving the chat, or following it only. */
@@ -381,6 +388,8 @@ async function mountRemote({
   restartSession?: boolean
   /** Why this window's connection to that machine is refused, where it is: it then follows nothing. */
   refused?: StudioError
+  /** What the machine lists as the chat's CLI commands. */
+  commands?: Parameters<typeof farMethods>[2]
 }) {
   const dom = new JSDOM('<!doctype html><body></body>', { url: 'http://localhost', pretendToBeVisual: true })
   const previous = Object.getOwnPropertyDescriptors(globalThis)
@@ -426,6 +435,7 @@ async function mountRemote({
         },
       ]
     },
+    commands,
   )
   far['conversation.setModel'].mockImplementation((asked) => {
     listedModel = asked.modelId
@@ -1061,6 +1071,34 @@ test('an agent in a chat over there opens in the chat’s place, and its box goe
     expect(chat.host.querySelector('[data-subagent-header]')?.textContent).toContain('Restyle the boxes')
     expect(chat.host.querySelector('[data-subagent-blocked]')).toBeNull()
     expect(chat.host.querySelector('[data-lane-composer]')).not.toBeNull()
+  } finally {
+    await chat.act(async () => resetSubagentViews())
+    await chat.unmount()
+  }
+})
+
+test('a message an agent over there did not take is said in the warning area above its box, not as a card of its own', async () => {
+  const { resetSubagentViews } = await import('./subagentViewStack')
+  const chat = await openFinishedAgent({
+    access: 'operate',
+    messageSubagents: true,
+    capabilities: { ...thread.capabilities!, messageSubagent: true },
+  })
+  try {
+    chat.far['conversation.messageSubagent'].mockImplementationOnce(() => {
+      throw new StudioError('unavailable', 'mac-mini is offline.')
+    })
+    await chat.sendInTopBox('Use the shorter name')
+    await until(chat, () => chat.host.querySelector('[data-tray-warning-area]') !== null)
+    const area = chat.host.querySelector('[data-tray-warning-area]')!
+    expect(area.closest('[data-composer-tray]')).not.toBeNull()
+    expect(area.textContent).toContain('Could not send your message. Try again.')
+    expect(area.textContent).toContain('mac-mini is offline.')
+    // One warning area, and no notice card of its own beside the box.
+    expect(chat.host.querySelectorAll('[data-tray-warning-area]')).toHaveLength(1)
+    expect(chat.host.querySelector('[data-lane-composer]')?.previousElementSibling?.matches('[role="alert"]')).not.toBe(
+      true,
+    )
   } finally {
     await chat.act(async () => resetSubagentViews())
     await chat.unmount()
@@ -2722,6 +2760,40 @@ test('the `/` menu of a chat over there lists what its CLI runs there, asked onc
     await settleSearch(chat)
     expect(chat.far['conversation.listCommands']).toHaveBeenCalledWith({ key: ref })
     expect(chat.document.body.textContent).toContain('review-pr')
+  } finally {
+    await chat.unmount()
+  }
+})
+
+test('an agent over there that runs its own /model has it in the menu, and a typed /model goes to it', async () => {
+  const chat = await mountRemote({
+    access: 'operate',
+    capabilities: { ...thread.capabilities!, agentCommands: true },
+    commands: [{ name: 'model', description: 'Switch the agent over there', source: 'cli' }],
+  })
+  try {
+    await settleTurn(chat)
+    await chat.act(async () => chat.type('/mod'))
+    await settleSearch(chat)
+    const rows = [...chat.document.querySelectorAll('[role="option"]')].map((row) => row.textContent ?? '')
+    expect(rows.some((row) => row.includes('Switch the agent over there'))).toBe(true)
+    expect(
+      rows.some((row) => row.includes('Choose the model')),
+      "Studio's own /model gives way",
+    ).toBe(false)
+    // Typed whole and sent, past the menu.
+    await chat.act(async () => chat.type('/model'))
+    await chat.act(async () =>
+      chat
+        .composer()
+        .dispatchEvent(
+          new chat.document.defaultView!.KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }),
+        ),
+    )
+    await chat.act(async () => chat.enter())
+    await chat.act(async () => new Promise((resolve) => setTimeout(resolve, 0)))
+    expect(chat.far['conversation.send']).toHaveBeenCalledOnce()
+    expect(chat.far['conversation.send'].mock.calls[0]![0]).toMatchObject({ message: '/model' })
   } finally {
     await chat.unmount()
   }

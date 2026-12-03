@@ -4,6 +4,7 @@ import type { SshPreviewStatus } from '../../../../shared/ssh-preview'
 import type { StudioServerInfo, StudioServerStatus } from '../../../../shared/studio-server-status'
 import { useStudioServerStatus } from '../studioServer/useStudioServerStatus'
 import { uptimeWords } from '../studioServer/studioServerWords'
+import { offersRetry } from '../studioServer/studioServerToast'
 import { GhostButton, InlineNotice, Switch } from '../ui'
 import { SettingCard, SettingsRow, SettingsSectionTitle } from './SettingsAtoms'
 import { copy } from '../../../../shared/copy'
@@ -92,6 +93,7 @@ export function StudioServerSettings() {
   const [info, setInfo] = useState<StudioServerInfo | null>(null)
 
   const running = status?.phase === 'running'
+  const down = offersRetry(status)
   useEffect(() => {
     if (!running) {
       setInfo(null)
@@ -127,9 +129,16 @@ export function StudioServerSettings() {
             <GhostButton onClick={() => void window.api.studioServerOpenLog()}>
               {copy.settings.studioServerSettings.openLog}
             </GhostButton>
-            <GhostButton onClick={() => void window.api.studioServerRestart()} disabled={!running}>
-              {copy.settings.studioServerSettings.restartServer}
-            </GhostButton>
+            {down ? (
+              // The same Retry the toast offers, so dismissing it loses nothing.
+              <GhostButton onClick={() => void window.api.studioServerRetry()}>
+                {copy.settings.studioServerSettings.retry}
+              </GhostButton>
+            ) : (
+              <GhostButton onClick={() => void window.api.studioServerRestart()} disabled={!running}>
+                {copy.settings.studioServerSettings.restartServer}
+              </GhostButton>
+            )}
           </span>
         </SettingsRow>
         <SshMachinesPreviewSwitch />

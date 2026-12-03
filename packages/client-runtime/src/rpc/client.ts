@@ -11,6 +11,7 @@ import {
 } from './conversations.js'
 import { StudioError, byeError, isTerminalStudioCode } from './errors.js'
 import {
+  STUDIO_CALLER_LIMIT_CAPABILITY,
   STUDIO_METHODS,
   STUDIO_NEW_CHAT_MODE_CAPABILITY,
   STUDIO_PROTOCOL_MIN_SUPPORTED,
@@ -18,6 +19,7 @@ import {
   checkStudioProtocolVersion,
   createStudioRpcClient,
   studioResendableAfterRestart,
+  studioTakesCallerLimit,
   createStudioChunkAssembler,
   isKnownStudioServerFrameType,
   parseStudioServerFrame,
@@ -544,10 +546,22 @@ export async function connect(options: ConnectOptions): Promise<StudioClient> {
   /**
    * Why this Studio must not be sent a request, read off its members: a create
    * in a mode to a Studio before `new-chat-mode`, which would drop the mode and
-   * start the chat writable. Asked of the Studio each time the request goes
-   * out, so one reached again after an update or a downgrade is judged anew.
+   * start the chat writable; a call held to a caller's `limit` to a Studio
+   * before `caller-limit`, which would drop the limit and carry it out under
+   * the connection's ceiling alone. Asked of the Studio each time the request
+   * goes out, so one reached again after an update or a downgrade is judged
+   * anew.
    */
   function refusedByWelcome(pending: Pending): StudioError | null {
+    if (
+      studioTakesCallerLimit(pending.method) &&
+      (pending.params as { limit?: unknown } | null)?.limit !== undefined &&
+      !studioPeerSupports(welcome?.capabilities, STUDIO_CALLER_LIMIT_CAPABILITY)
+    )
+      return new StudioError(
+        'ceiling_exceeded',
+        "This copy of BuildDog is older than this app and cannot hold a call to its caller's permission limit, so nothing was sent. Update it.",
+      )
     if (
       pending.method === 'conversation.create' &&
       // `default` is the same as naming none, to a Studio of any age.

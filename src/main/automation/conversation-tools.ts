@@ -12,7 +12,11 @@ import { parseChatLink } from '../../../packages/studio-protocol/src/chat-link'
 import { isEnvironmentId, parseChatAddress } from '../../../packages/studio-protocol/src/environment'
 import type { ConversationMove } from './conversation-move'
 import type { ConversationSelfCompact } from './conversation-self-compact'
-import { parseCliPermissionPreset } from '../../shared/cli-permission-preset'
+import {
+  isMostPermissiveCliPermissionPreset,
+  parseCliPermissionPreset,
+  type CliPermissionPreset,
+} from '../../shared/cli-permission-preset'
 import type { CliPermissionModeSpec } from '../../shared/cli-permission-mode'
 import { conversationPermissionModes } from '../../shared/conversation-harness'
 import {
@@ -87,8 +91,14 @@ export type ChatPlace =
 export type EnvironmentLaunchRequest = Omit<
   ConversationLaunchRequest,
   'workspaceId' | 'newChatIn' | 'subagentOf' | 'attachments' | 'scheduledAgentId' | 'ownerModuleId'
-> &
-  ({ workspaceId: string; noProject?: undefined } | { noProject: true; workspaceId?: undefined })
+> & {
+  /**
+   * The calling agent's ceiling, which the Studio there holds the new chat to
+   * (`caller-limit`): its preset lowered to it, and no tools named unasked
+   * below `bypass`. Absent for a caller with none.
+   */
+  limit?: CliPermissionPreset
+} & ({ workspaceId: string; noProject?: undefined } | { noProject: true; workspaceId?: undefined })
 
 /** The other environments this computer reaches, as the conversation tools ask them (environment-chat-calls.ts). */
 export type ConversationEnvironments = {
@@ -475,10 +485,8 @@ export function createConversationTools(deps: ConversationToolsDeps): McpToolReg
           )
           if (!namedMode.ok) return toolError(namedMode.code, namedMode.message)
         }
-        const capped = capLaunchPermissionPreset(
-          namedMode?.ok ? namedMode.permissionPreset : permissionPreset,
-          launchPermissionCeiling(context, deps.resolveAgentPermissionPreset),
-        )
+        const ceiling = launchPermissionCeiling(context, deps.resolveAgentPermissionPreset)
+        const capped = capLaunchPermissionPreset(namedMode?.ok ? namedMode.permissionPreset : permissionPreset, ceiling)
         if ('refused' in capped) return toolError(capped.refused.code, capped.refused.message)
         // Where the chat starts: this core, or the machine the environment (or,
         // until the copies go, a copy's record) says holds the project.
@@ -514,6 +522,7 @@ export function createConversationTools(deps: ConversationToolsDeps): McpToolReg
           const launchedThere = await deps.environments.launch(place.route, {
             ...request,
             ...(noProject ? { noProject: true as const } : project),
+            ...(ceiling && !isMostPermissiveCliPermissionPreset(ceiling) ? { limit: ceiling } : {}),
           })
           return launchedAnswer(launchedThere, args.notifyParent !== false, context)
         }

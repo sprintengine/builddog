@@ -4,6 +4,18 @@
 
 ### Added
 
+- **`models` on `ConversationCapabilities`**: the models a chat's agent
+  itself offers (an ACP agent's model option), by the id it switches to, as
+  its session last reported them. Present, a picker lists these and nothing
+  else. A session reports a new list as `session_updated` with
+  `capabilities.models`. A reader built before it ignores the member and
+  lists the CLI's catalog.
+- **`agentCommands` on `ConversationCapabilities` and a listed thread's
+  capabilities**: the chat's agent runs the commands it advertises as prompt
+  text (an ACP agent), so its own `/model` is sent to it rather than answered
+  by the client. A reader built before it keeps its own `/model`.
+- **`parseConversationWireModelOptions`**: the row checks of
+  `parseConversationWireModels`, for a model list read on its own.
 - **`agent-compact`**, a `ConversationStudioMessageReason`: the `/compact`
   Studio sends once a chat's own agent asked for its chat to be compacted at
   the end of its turn. `isStudioCompactionReason` reads it and `auto-compact`

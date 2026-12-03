@@ -1,5 +1,12 @@
 # Banner
 
+**Retired (owner ruling 2026-12-03).** No notice strip runs across the
+workspace or a panel any more, and the product has no `Banner` primitive: a
+condition a person must not miss is a toast, one scoped to a section is an
+`inline-notice` where it applies, and the rest goes to the diagnostics log
+(`foundations/principles.md`, "Warnings have three places"). What follows is
+kept for the record.
+
 The panel-spanning notice: one line at the top of a panel's content region
 saying that the panel's own data is failing or degraded, with the recovery
 beside it. Extracted from the source product's `Banner`
@@ -69,11 +76,10 @@ interactive part.
 - Never above the window's band, the 36px top row. That row is the window's
   chrome, the drag region and the home of the caption buttons. A strip over it
   pushes the band down and reads as an error printed on the title bar.
-- A condition about the whole window rather than one panel (the BuildDog server
-  starting, reconnecting or stopped) sits at the **foot of the workspace
-  card**, full width of the card, inside its rounded bottom corners. The
-  card's top is not free: the band floats over the layout's top row of tab
-  strips there. (Owner ruling 2026-11-27.)
+- Never across the workspace. A condition about the whole window rather than
+  one panel is a toast, kept for what matters (the BuildDog server stopped);
+  anything less goes to the diagnostics log. The strip that used to sit at the
+  foot of the workspace card is gone (owner ruling 2026-12-03).
 - One line. The message states the condition ("Feed unavailable"), not the
   exception; detail belongs behind the action or in an `inline-notice` at the
   failure site. A banner that needs to wrap is carrying a paragraph that

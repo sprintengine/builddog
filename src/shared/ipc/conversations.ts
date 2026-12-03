@@ -12,6 +12,11 @@ export type {
 
 export type ConversationProviderModelsInput = {
   providerId: string
+  // The folder a chat runs in: an agent that names its own models answers
+  // with the list it reported there.
+  cwd?: string
+  // Ask the agent when it has not said there, on a bare session of its own.
+  probe?: boolean
 }
 
 export type ConversationSecretStatusInput = {

@@ -67,6 +67,12 @@ export function agentWorktreeLockOwner(reason: string | null | undefined): Agent
   return profileTag !== null && match[2] === profileTag ? 'this-profile' : 'other-profile'
 }
 
+/** Who an agent lock names (its `<owner>`: an agent's id, or a chat worktree's branch); null for any other lock. */
+export function agentWorktreeLockName(reason: string | null | undefined): string | null {
+  const match = reason ? LOCK_REASON.exec(reason.trim()) : null
+  return match ? match[1]! : null
+}
+
 type RunGit = (cwd: string, args: string[]) => Promise<GitCommandResult>
 
 const defaultRunGit: RunGit = (cwd, args) => runGitCommand(cwd, args)

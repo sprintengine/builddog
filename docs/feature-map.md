@@ -182,8 +182,7 @@ the layout in `src/server/db/migrations.ts`. Doc: `docs/data-folder.md`. Tests: 
 name, and the start goes on with an empty one; a newer build's folder is refused. The rule in
 `src/server/environment/data-format.ts`, taken by a server in `src/server/core/take-data-dir.ts` and by the desktop's shell
 before any of its services reads `userData` in `src/server/core/desktop-data-folder.ts` and
-`src/main/data-folder-set-aside.ts`, said once in the first window by
-`src/renderer/src/components/studioServer/DataFolderSetAsideBanner.tsx`. Doc: `docs/data-folder.md`. Tests:
+`src/main/data-folder-set-aside.ts`, and said in the diagnostics log. Doc: `docs/data-folder.md`. Tests:
 `src/server/environment/data-format.test.ts`, `src/server/core/take-data-dir.test.ts`,
 `src/main/data-folder-set-aside.test.ts`.
 
@@ -502,4 +501,4 @@ list in `src/renderer/src/components/settings/CliModelList.tsx`. Wire: `cliModel
 `component.md` per component), the app's tokens in `src/renderer/src/assets/index.css`, primitives in
 `src/renderer/src/components/ui/`. Lints: `scripts/lint-design-tokens.mjs` and the others `npm run lint` runs.
 
-**Words the app shows**: `src/shared/copy/en.ts` (`npm run report:copy`).
+**Words the app shows**: `src/shared/copy/en.ts` (`npm run report:copy`; `--check` in `npm run lint` holds each file to `scripts/report-copy-baseline.json`).

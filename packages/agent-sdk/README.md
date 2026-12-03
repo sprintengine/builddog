@@ -56,6 +56,9 @@ ceiling. A chat the person already runs looser than the ceiling can be read,
 interrupted, stopped and denied by the app, but not driven; a chat started with
 `allowedTools` counts as `bypass` for that. Answering a request `conversation`
 (allow its kind for the rest of the chat) needs a ceiling of at least `auto`.
+A command or create can also name a `limit` of its own, for the agent or
+person it is made for; it only narrows the ceiling for that call, and goes
+only to a BuildDog that says `caller-limit`.
 
 Scopes and the ceiling are not a sandbox. A paired app runs as you, so it can
 do anything you can on this machine, including editing BuildDog's own files to
