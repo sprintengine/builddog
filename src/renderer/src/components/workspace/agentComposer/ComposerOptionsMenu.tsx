@@ -13,7 +13,6 @@ import {
 } from '../../ui'
 import { MENU_GROUP_LABEL_CLASS } from '../../ui/menuClasses'
 import { TerminalPromptGlyph } from '../../ui/CodeBlockGlyphs'
-import { roveMenuFocus } from '../../ui/ContextMenu'
 import type { AgentComposerSelection } from './useAgentComposer'
 import { copy } from '../../../../../shared/copy'
 
@@ -84,7 +83,10 @@ export type ComposerOptionsProps = {
   close: () => void
 }
 
-/** The menu's rows. The host's Popover is the surface (role="menu") and carries the list class. */
+/**
+ * The menu's rows: the first page of the host's sliding menu. The host's
+ * Popover is the surface (role="menu") and carries the list class.
+ */
 export function ComposerOptions({
   startAs,
   offered,
@@ -99,9 +101,9 @@ export function ComposerOptions({
   const plainShell = startAs === 'terminal'
   const choices = START_AS.filter((entry) => offered.has(entry.kind))
   return (
-    // Arrow keys rove every row and tile of this level, the way the kit's menus
-    // answer them; Tab leaves.
-    <div onKeyDown={(event) => roveMenuFocus(event, event.currentTarget.closest('[role="menu"]'))}>
+    // The arrow keys rove every row and tile of this page: the sliding menu
+    // that hosts it answers them, for the page in view only. Tab leaves.
+    <>
       {choices.length > 1 ? (
         <div role="group" aria-label={copy.workspace.agentComposer.composerOptionsMenu.startAs}>
           <div className={`${MENU_GROUP_LABEL_CLASS} pb-1 pt-1.5`}>
@@ -220,6 +222,6 @@ export function ComposerOptions({
           {copy.workspace.agentComposer.composerOptionsMenu.aPlainShellTakesNo}
         </p>
       ) : null}
-    </div>
+    </>
   )
 }

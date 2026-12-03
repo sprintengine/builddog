@@ -1,0 +1,200 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Sliding menu</title>
+    <link rel="stylesheet" href="../../foundations/tokens.css" />
+    <link rel="stylesheet" href="../popover/component.css" />
+    <link rel="stylesheet" href="../menu/component.css" />
+    <link rel="stylesheet" href="component.css" />
+    <style>
+      body {
+        margin: 0;
+        font-family: var(--sem-font-family-ui);
+      }
+      .demo-stage {
+        padding: var(--sem-space-3xl);
+        background: var(--sem-color-bg-app);
+        color: var(--sem-color-text-default);
+      }
+      .demo-label {
+        margin: 0 0 var(--sem-space-sm);
+        font-size: var(--sem-font-size-meta);
+        color: var(--sem-color-text-subtle);
+      }
+      .demo-row {
+        display: flex;
+        gap: var(--sem-space-3xl);
+        align-items: flex-start;
+        flex-wrap: wrap;
+      }
+      /* The surface is `position: fixed` in the product; pinned in flow here so the
+     spec renders as a static page. Each surface shows one page of the same
+     menu, the way it looks once the slide has finished. */
+      .demo-surface {
+        position: static;
+        width: 280px;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="demo-stage">
+      <p class="demo-label">Sliding menu — the first page, a page it slides to, and a page from that page</p>
+      <div class="demo-row">
+        <!-- The first page: no head. A row whose choice leads to another choice
+           carries a chevron and the value in force; the rest act at once. -->
+        <div class="ds-popover demo-surface" role="menu" aria-label="Options">
+          <div class="ds-menu">
+            <div class="ds-sliding-menu">
+              <div class="ds-sliding-menu-track">
+                <div class="ds-sliding-menu-page">
+                  <button type="button" class="ds-menu-item" role="menuitem">
+                    <span class="ds-menu-item-glyph" aria-hidden="true">
+                      <svg viewBox="0 0 16 16" width="16" height="16" fill="none">
+                        <path
+                          d="M13 7.5 8 12.5a3.2 3.2 0 0 1-4.5-4.5L9 2.5a2.1 2.1 0 0 1 3 3L6.6 11a1 1 0 0 1-1.5-1.5L10 4.6"
+                          stroke="currentColor"
+                          stroke-width="1.2"
+                          stroke-linecap="round"
+                          stroke-linejoin="round"
+                        />
+                      </svg>
+                    </span>
+                    Attach files
+                  </button>
+                  <button type="button" class="ds-menu-item" role="menuitem" aria-haspopup="menu" aria-expanded="false">
+                    <span class="ds-menu-item-glyph" aria-hidden="true">
+                      <svg viewBox="0 0 16 16" width="16" height="16" fill="none">
+                        <circle cx="4" cy="4" r="1.6" stroke="currentColor" stroke-width="1.2" />
+                        <circle cx="12" cy="4" r="1.6" stroke="currentColor" stroke-width="1.2" />
+                        <circle cx="8" cy="12" r="1.6" stroke="currentColor" stroke-width="1.2" />
+                        <path d="M5.4 5 7 10.5M10.6 5 9 10.5M5.6 4h4.8" stroke="currentColor" stroke-width="1.2" />
+                      </svg>
+                    </span>
+                    Knowledge base
+                    <span class="ds-menu-item-hint">notes</span>
+                    <svg viewBox="0 0 16 16" width="13" height="13" fill="none" aria-hidden="true">
+                      <path
+                        d="M6 4L10 8L6 12"
+                        stroke="currentColor"
+                        stroke-width="1.6"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                      />
+                    </svg>
+                  </button>
+                  <button type="button" class="ds-menu-item" role="menuitem">
+                    <span class="ds-menu-item-glyph" aria-hidden="true"></span>
+                    Side question
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- A page beyond the first: the back arrow at the top left, the page's
+           glyph and title, then its rows. The page is a group named by its
+           title, so focus moving into it announces it. -->
+        <div class="ds-popover demo-surface" role="menu" aria-label="Options">
+          <div class="ds-menu">
+            <div class="ds-sliding-menu">
+              <div class="ds-sliding-menu-track">
+                <div class="ds-sliding-menu-page" role="group" aria-label="Knowledge base">
+                  <div class="ds-sliding-menu-head">
+                    <button type="button" class="ds-sliding-menu-back" role="menuitem" aria-label="Back">
+                      <svg viewBox="0 0 16 16" width="14" height="14" fill="none" aria-hidden="true">
+                        <path
+                          d="M10 3.5 5.5 8l4.5 4.5"
+                          stroke="currentColor"
+                          stroke-width="1.5"
+                          stroke-linecap="round"
+                          stroke-linejoin="round"
+                        />
+                      </svg>
+                    </button>
+                    <span class="ds-sliding-menu-title">Knowledge base</span>
+                  </div>
+                  <button type="button" class="ds-menu-item" role="menuitem" aria-haspopup="menu" aria-expanded="true">
+                    <span class="ds-menu-item-glyph" aria-hidden="true"></span>
+                    Folder
+                    <span class="ds-menu-item-hint">notes</span>
+                    <svg viewBox="0 0 16 16" width="13" height="13" fill="none" aria-hidden="true">
+                      <path
+                        d="M6 4L10 8L6 12"
+                        stroke="currentColor"
+                        stroke-width="1.6"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                      />
+                    </svg>
+                  </button>
+                  <button type="button" class="ds-menu-item" role="menuitem" aria-haspopup="menu" aria-expanded="false">
+                    <span class="ds-menu-item-glyph" aria-hidden="true"></span>
+                    GitHub repository
+                    <svg viewBox="0 0 16 16" width="13" height="13" fill="none" aria-hidden="true">
+                      <path
+                        d="M6 4L10 8L6 12"
+                        stroke="currentColor"
+                        stroke-width="1.6"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                      />
+                    </svg>
+                  </button>
+                  <div class="ds-menu-separator" role="separator"></div>
+                  <button type="button" class="ds-menu-item" role="menuitem">
+                    <span class="ds-menu-item-glyph" aria-hidden="true"></span>
+                    Don't use a knowledge base
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- The third level, the deepest there is: final choices. Picking one
+           applies it and closes the menu; there is no Save. -->
+        <div class="ds-popover demo-surface" role="menu" aria-label="Options">
+          <div class="ds-menu">
+            <div class="ds-sliding-menu">
+              <div class="ds-sliding-menu-track">
+                <div class="ds-sliding-menu-page" role="group" aria-label="Folder">
+                  <div class="ds-sliding-menu-head">
+                    <button type="button" class="ds-sliding-menu-back" role="menuitem" aria-label="Back">
+                      <svg viewBox="0 0 16 16" width="14" height="14" fill="none" aria-hidden="true">
+                        <path
+                          d="M10 3.5 5.5 8l4.5 4.5"
+                          stroke="currentColor"
+                          stroke-width="1.5"
+                          stroke-linecap="round"
+                          stroke-linejoin="round"
+                        />
+                      </svg>
+                    </button>
+                    <span class="ds-sliding-menu-title">Folder</span>
+                  </div>
+                  <div class="ds-menu-group-label">Recent</div>
+                  <button type="button" class="ds-menu-item" role="menuitemradio" aria-checked="true">
+                    <span class="ds-menu-item-glyph" aria-hidden="true"></span>
+                    /Users/dev/notes
+                  </button>
+                  <button type="button" class="ds-menu-item" role="menuitemradio" aria-checked="false">
+                    <span class="ds-menu-item-glyph" aria-hidden="true"></span>
+                    /Users/dev/research
+                  </button>
+                  <div class="ds-menu-separator" role="separator"></div>
+                  <button type="button" class="ds-menu-item" role="menuitem">
+                    <span class="ds-menu-item-glyph" aria-hidden="true"></span>
+                    Choose a folder…
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </body>
+</html>

@@ -280,11 +280,17 @@ export function Popover({
     onOpenChange(!open)
   }, [onOpenChange, open])
 
+  // Once the surface is placed, not before: until then it is drawn
+  // `visibility: hidden` (so it never flashes at 0,0), and a browser refuses
+  // focus to anything inside a hidden box. Run on the open itself, the focus
+  // was silently dropped and stayed on the trigger, so the arrow keys a menu
+  // answers never reached it.
+  const placed = position !== null
   useEffect(() => {
-    if (!open) return
+    if (!open || !placed) return
     const surface = surfaceRef.current
     if (surface) onOpenAutoFocus?.(surface)
-  }, [open, onOpenAutoFocus])
+  }, [open, placed, onOpenAutoFocus])
 
   // Measure the trigger and surface once open, then anchor the surface with fixed
   // coordinates. Reposition on viewport resize and on scroll anywhere in the tree
