@@ -40,6 +40,15 @@ export type ChatSkillUse = { name: string; at: number }
 export const CHAT_SKILL_USES_KEPT = 30
 export const CHAT_SKILLS_RECENT_SHOWN = 6
 
+/**
+ * Whether a name the CLI lists is a skill to offer. A name that starts with a
+ * dot is a folder the CLI keeps beside its skills (a `.system` or `.trash`
+ * folder some CLIs list), never a skill someone would pick.
+ */
+export function chatSkillOffered(name: string): boolean {
+  return name.length > 0 && !name.startsWith('.') && !chatSkillShortName(name).startsWith('.')
+}
+
 /** The plugin a `plugin:name` skill comes from, or null for a name without one. */
 export function chatSkillPlugin(name: string): string | null {
   const at = name.lastIndexOf(':')

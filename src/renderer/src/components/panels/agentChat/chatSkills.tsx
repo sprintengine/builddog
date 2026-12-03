@@ -18,6 +18,7 @@
 import React, { useEffect, useId, useMemo, useRef, useState, useSyncExternalStore, type JSX } from 'react'
 
 import {
+  chatSkillOffered,
   chatSkillShortName,
   chatSkillsCard,
   readChatSkillUses,
@@ -89,7 +90,7 @@ export function chatSkillEntries(
   const entries: ChatSkillEntry[] = []
   const listed = new Set<string>()
   for (const command of commands) {
-    if (command.source !== 'skill') continue
+    if (command.source !== 'skill' || !chatSkillOffered(command.name)) continue
     const key = command.name.toLowerCase()
     if (listed.has(key)) continue
     listed.add(key)
@@ -104,6 +105,7 @@ export function chatSkillEntries(
     })
   }
   for (const skill of installed) {
+    if (!chatSkillOffered(skill.name)) continue
     if (listed.has(skill.id.toLowerCase()) || listed.has(skill.name.toLowerCase())) continue
     listed.add(skill.id.toLowerCase())
     listed.add(skill.name.toLowerCase())
@@ -228,12 +230,15 @@ export function ChatSkillsCard({
   onCloseRef.current = onClose
   const [query, setQuery] = useState('')
   const [highlight, setHighlight] = useState(0)
+  // The highlight shows once the person types or moves with the arrows: until
+  // then nothing is singled out, and a click is the way in.
+  const [keyed, setKeyed] = useState(false)
   const inputRef = useRef<HTMLInputElement>(null)
   const listRef = useRef<HTMLDivElement>(null)
   const listId = useId()
   const card = useMemo(() => chatSkillsCard(skills, uses, query), [skills, uses, query])
   const flat = useMemo(() => card.groups.flatMap((group) => group.skills), [card.groups])
-  const active = flat.length ? Math.min(highlight, flat.length - 1) : -1
+  const active = flat.length && (keyed || query.trim()) ? Math.min(highlight, flat.length - 1) : -1
   const optionId = (index: number) => `${listId}-skill-${index}`
   useEffect(() => setHighlight(0), [query])
   const rootRef = useRef<HTMLDivElement>(null)
@@ -282,7 +287,10 @@ export function ChatSkillsCard({
               if ((event.key === 'ArrowDown' || event.key === 'ArrowUp') && flat.length) {
                 event.preventDefault()
                 const delta = event.key === 'ArrowDown' ? 1 : -1
-                setHighlight((active + delta + flat.length) % flat.length)
+                setKeyed(true)
+                setHighlight(
+                  active < 0 ? (delta > 0 ? 0 : flat.length - 1) : (active + delta + flat.length) % flat.length,
+                )
               } else if (event.key === 'Enter' && active >= 0) {
                 event.preventDefault()
                 onPick(flat[active])

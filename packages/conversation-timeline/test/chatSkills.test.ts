@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'vitest'
 import {
   CHAT_SKILL_USES_KEPT,
+  chatSkillOffered,
   chatSkillPlugin,
   chatSkillShortName,
   chatSkillsCard,
@@ -34,6 +35,13 @@ describe('names', () => {
     expect(chatSkillShortName('run')).toBe('run')
     expect(chatSkillShortName('trailing:')).toBe('trailing:')
   })
+})
+
+test('a dotted folder a CLI lists beside its skills is not offered', () => {
+  expect(chatSkillOffered('run')).toBe(true)
+  expect(chatSkillOffered('.system')).toBe(false)
+  expect(chatSkillOffered('plugin:.trash')).toBe(false)
+  expect(chatSkillOffered('')).toBe(false)
 })
 
 describe('grouping', () => {

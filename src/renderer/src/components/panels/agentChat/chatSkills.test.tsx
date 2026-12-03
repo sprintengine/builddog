@@ -124,6 +124,10 @@ test('every skill shows grouped by where it comes from, the person’s own first
   expect(host.querySelector('[data-chat-skill="github:file-pr"]')?.textContent).toContain('file-pr')
   expect(host.querySelector('[data-chat-skill="github:file-pr"]')?.textContent).not.toContain('github:')
   expect(document.activeElement).toBe(search())
+  // Nothing is singled out until the person types or uses the arrows.
+  expect(host.querySelector('[aria-selected="true"]')).toBeNull()
+  key('ArrowDown')
+  expect(host.querySelector('[aria-selected="true"]')?.getAttribute('data-chat-skill')).toBe('run')
 })
 
 test('the skills used lately on this machine lead, as chips, and drop away while searching', () => {

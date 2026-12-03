@@ -1,6 +1,7 @@
 import * as LegacyFileSystem from "expo-file-system/legacy";
 
 import { StudioError, isStudioVersionFailure, presentStudioFailure, type StudioClient } from "../../../packages/client-runtime/src/public";
+import { chatSkillOffered } from "../../../packages/conversation-timeline/src/chatSkills";
 import type {
   ConversationCommand,
   ConversationListedThread,
@@ -294,7 +295,7 @@ async function skills(
       key: { workspaceId: key.workspaceId, agentId: key.agentId },
     });
     const found = listed.commands
-      .filter((command) => command.source === "skill")
+      .filter((command) => command.source === "skill" && chatSkillOffered(command.name))
       .map((command) => ({
         name: command.name,
         ...(command.description ? { description: command.description } : {}),
