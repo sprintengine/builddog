@@ -46,6 +46,8 @@ export type PhoneChatOffers = ChatCapabilities & {
   fileViews: boolean;
   /** Settle, Mark unread, Snooze and visit stamps: the Studio keeps its chats' rest (`chat-lifecycle`) and the grant reaches it. */
   manage: boolean;
+  /** Move to project: the Studio moves its chats to another of its projects (`chat-move`) and the grant reaches it. */
+  move: boolean;
 };
 
 /** The phone's chat flags from a desktop's welcome; everything off before there is one. */
@@ -68,6 +70,7 @@ export function phoneChatOffers(welcome: Pick<StudioWelcomeFrame, "capabilities"
     subagents: follow && serves(CONVERSATION_SUBAGENTS_CAPABILITY),
     fileViews: follow && studioOffers(welcome!, "fileViews.read"),
     manage: !!welcome && studioOffers(welcome, "conversation.markUnread"),
+    move: !!welcome && studioOffers(welcome, "conversation.move"),
   };
 }
 

@@ -268,9 +268,17 @@ test('focus lands on the value in force, or on a field the page marks', () => {
   m.key('Escape')
   m.click(m.row('GitHub repository'))
   assert.equal(document.activeElement?.getAttribute('aria-label'), 'Find a repository')
-  // Typing in the field keeps Home, End and ArrowLeft for the text.
+  // Typing in the field keeps Home, End and ArrowLeft for the text, and the
+  // host menu around it does not take Home and End for its own walk.
+  const hostKeys: string[] = []
+  const hearHost = (event: Event) => hostKeys.push((event as KeyboardEvent).key)
+  m.surface.parentElement!.addEventListener('keydown', hearHost)
   const home = m.key('Home')
   assert.equal(home.defaultPrevented, false)
+  const end = m.key('End')
+  assert.equal(end.defaultPrevented, false)
+  assert.deepEqual(hostKeys, [], 'Home and End stay the field’s')
+  m.surface.parentElement!.removeEventListener('keydown', hearHost)
   m.key('ArrowLeft')
   assert.equal(m.active().dataset.slidingMenuPage, 'repository')
   // The walk goes on from where the field sits: down to the first result, up to

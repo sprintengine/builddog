@@ -160,6 +160,14 @@ export interface ChatsValue {
    */
   markUnreadChat: (row: ChatListRow) => Promise<boolean>;
   /**
+   * Moves the chat to another of its desktop's projects (`conversation.move`),
+   * by that project's folder there: its agent works there from the next turn,
+   * and the list files it under that project once read again. A refusal (an
+   * agent at work, a chat in a worktree) says why in a toast. Only for a row
+   * that is `movable`.
+   */
+  moveChat: (row: ChatListRow, project: { folderPath: string; projectName: string }) => Promise<boolean>;
+  /**
    * Tells the chat's desktop the chat is on screen, when a stamp is due
    * (`visitStampDue`): `turnEndedAt` is when this phone last saw a turn end
    * in it, if it has. Silent: a stamp that fails is logged and nothing else.
@@ -371,6 +379,7 @@ export function ChatsProvider({
             threads: threads ?? [],
             workspaces: workspaces?.ok ? (workspaces.data ?? []) : null,
             manage: offers.manage,
+            move: offers.move,
           }),
           markUnread: offers.manage,
           failed: threads === null,
@@ -740,6 +749,26 @@ export function ChatsProvider({
     },
     [lifecycleFor, noteRewind, refresh],
   );
+  const moveChat = useCallback(
+    async (row: ChatListRow, project: { folderPath: string; projectName: string }) => {
+      const api = lifecycleFor(row.deviceId);
+      if (!api || !row.movable) return false;
+      const title = chatRowTitle(row).title;
+      const result = await api.move(row.thread.workspaceId, project.folderPath).catch(() => null);
+      if (result?.ok) {
+        void refresh();
+        toastRef.current.show({ title: copy.phone.conversations.chatsContext.movedTo(title, project.projectName) });
+        return true;
+      }
+      toastRef.current.show({
+        title: copy.phone.conversations.chatsContext.couldnTMove(title),
+        message: result?.message ?? copy.phone.conversations.chatsContext.theDesktopDidNotAnswer,
+        tone: "error",
+      });
+      return false;
+    },
+    [lifecycleFor, refresh],
+  );
   const visitChat = useCallback(
     (chat: { deviceId: string; workspaceId: string }, trigger: VisitTrigger, turnEndedAt: number | null = null) => {
       const key = chatWorkspaceKey({ deviceId: chat.deviceId, thread: { workspaceId: chat.workspaceId } });
@@ -871,6 +900,7 @@ export function ChatsProvider({
       settleChat,
       snoozeChat,
       markUnreadChat,
+      moveChat,
       visitChat,
       chatGrouping,
       setChatGrouping,
@@ -897,6 +927,7 @@ export function ChatsProvider({
       settleChat,
       snoozeChat,
       markUnreadChat,
+      moveChat,
       visitChat,
       chatGrouping,
       setChatGrouping,

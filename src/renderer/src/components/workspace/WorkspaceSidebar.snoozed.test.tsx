@@ -321,8 +321,8 @@ test('WorkspaceSidebar.snoozed', async () => {
       )
       assert.equal(sleepingMenu.includes('Snooze'), false, 'and not a second Snooze')
 
-      // The presets are a flyout under Snooze, and every one of them names both
-      // the choice and the time it lands on.
+      // The presets are a page Snooze slides to, and every one of them names
+      // both the choice and the time it lands on.
       const alphaRow = rowFor('Alpha')
       act(() => {
         alphaRow!.dispatchEvent(
@@ -334,17 +334,15 @@ test('WorkspaceSidebar.snoozed', async () => {
         ...dom.window.document.querySelectorAll<HTMLElement>('[role="menu"] [data-menu-item="true"]'),
       ].find((el) => el.getAttribute('aria-haspopup') === 'menu' && el.textContent?.trim().startsWith('Snooze'))
       assert.ok(snoozeItem, 'Snooze is a menu item')
-      assert.equal(snoozeItem.getAttribute('aria-haspopup'), 'menu', 'and it opens a submenu of wake times')
-      // Opened by click; hover opens it too, but a raw non-bubbling `mouseenter`
-      // is not what React synthesises onMouseEnter from.
+      assert.equal(snoozeItem.getAttribute('aria-haspopup'), 'menu', 'and it opens a page of wake times')
       act(() => {
         snoozeItem.click()
       })
       await settle()
       const presetLabels = [
-        ...dom.window.document.querySelectorAll('[role="menu"][aria-label="Snooze chat"] [data-menu-item="true"]'),
+        ...dom.window.document.querySelectorAll('[role="group"][aria-label="Snooze until"] [data-menu-item="true"]'),
       ].map((el) => el.textContent?.trim() ?? '')
-      assert.ok(presetLabels.length >= 3, `the flyout offers wake times (got ${presetLabels.join(' | ')})`)
+      assert.ok(presetLabels.length >= 3, `the page offers wake times (got ${presetLabels.join(' | ')})`)
       assert.ok(
         presetLabels.some((label) => label.startsWith('In 1 hour')),
         `the nearest choice is first (got ${presetLabels.join(' | ')})`,
@@ -360,7 +358,7 @@ test('WorkspaceSidebar.snoozed', async () => {
       assert.deepEqual(suspended, [], 'nothing is suspended before the choice is made')
       const anHour = [
         ...dom.window.document.querySelectorAll<HTMLElement>(
-          '[role="menu"][aria-label="Snooze chat"] [data-menu-item="true"]',
+          '[role="group"][aria-label="Snooze until"] [data-menu-item="true"]',
         ),
       ].find((el) => el.textContent?.trim().startsWith('In 1 hour'))
       assert.ok(anHour, 'the 1-hour preset is clickable')

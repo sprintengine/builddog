@@ -57,6 +57,12 @@ export interface ChatListRow {
    * Where Snooze is offered is `snoozeOffered`'s to say.
    */
   snoozable?: boolean;
+  /**
+   * Whether this phone may move the chat to another of its desktop's
+   * projects (`chat-move`), as `settleable`. A chat in a worktree stays with
+   * it, which `worktree` says.
+   */
+  movable?: boolean;
   thread: ConversationThread;
 }
 
@@ -211,6 +217,8 @@ export function buildChatRows(input: {
    * change them (`chat-lifecycle`, read from its welcome and grant).
    */
   manage: boolean;
+  /** The desktop moves its chats to another of its projects, and this pairing may ask it to (`chat-move`). */
+  move?: boolean;
 }): ChatListRow[] {
   const byId = new Map((input.workspaces ?? []).map((workspace) => [workspace.workspaceId, workspace]));
   const listed: ChatListRow[] = [];
@@ -230,6 +238,7 @@ export function buildChatRows(input: {
       settleable: input.manage,
       canMarkUnread: input.manage,
       snoozable: input.manage,
+      ...(input.move && input.manage ? { movable: true } : {}),
       thread,
     });
   }
@@ -362,6 +371,23 @@ export function pickableProjects(
   }
   if (!picks) return alphabetical;
   return alphabetical.sort((a, b) => (picks[b.key] ?? 0) - (picks[a.key] ?? 0));
+}
+
+/**
+ * Where Move to project may take a chat: its desktop's projects, as New lists
+ * them (`pickableProjects`), and which of them the chat is in now, by its
+ * workspace's project folder. A chat started without a project is in none of
+ * them, and may move into one.
+ */
+export function moveTargets(
+  workspaces: readonly DesktopWorkspace[],
+  workspaceId: string,
+): { projects: PickableProject[]; current: string | null } {
+  const projects = pickableProjects(workspaces);
+  const own = workspaces.find((workspace) => workspace.workspaceId === workspaceId);
+  const folder = own && !own.projectless ? own.projectFolder?.trim() || own.folderPath?.trim() : null;
+  const current = folder ? projectFolderKey(folder) : null;
+  return { projects, current: projects.some((project) => project.key === current) ? current : null };
 }
 
 /** The folder key New's projects are folded and remembered by: forward slashes, no trailing slash, lower case. */

@@ -133,13 +133,16 @@ test('every item of a chat’s menu, here or on a paired machine, has a tooltip'
       })
       const surface = dom.window.document.querySelector<HTMLElement>('[role="menu"]')
       assert.ok(surface, `${shape}: a menu`)
-      // Open the Snooze flyout, where there is one, so its rows are held too.
+      // Slide to the Snooze page, where there is one, so its rows are held too.
       const flyout = surface.querySelector<HTMLButtonElement>('[aria-haspopup="menu"]:not([disabled])')
       if (flyout)
         await act(async () => {
           flyout.click()
         })
-      const items = [...dom.window.document.querySelectorAll<HTMLElement>('[role="menu"] [data-menu-item="true"]')]
+      // The page's back arrow is the sliding menu's own, the same on every menu.
+      const items = [
+        ...dom.window.document.querySelectorAll<HTMLElement>('[role="menu"] [data-menu-item="true"]'),
+      ].filter((item) => item.dataset.slidingMenuBack !== 'true')
       assert.ok(items.length > 4, `${shape}: rows drawn`)
       for (const item of items)
         assert.equal(
@@ -149,7 +152,8 @@ test('every item of a chat’s menu, here or on a paired machine, has a tooltip'
         )
       if (flyout)
         assert.ok(
-          dom.window.document.querySelectorAll('[aria-label="Snooze chat"] [data-menu-tooltip="true"]').length >= 3,
+          dom.window.document.querySelectorAll('[role="group"][aria-label="Snooze until"] [data-menu-tooltip="true"]')
+            .length >= 3,
           `${shape}: the snooze times say when`,
         )
     }
@@ -195,7 +199,7 @@ test('every item of a chat’s menu, here or on a paired machine, has a tooltip'
     walkTo('Auto-settle')
     assert.match(dom.window.document.querySelector('[role="tooltip"]')?.textContent ?? '', /after 3 days/)
 
-    // The Snooze row's tooltip gives way to its flyout, which opens where it stands.
+    // The Snooze row's tooltip gives way to its page, which slides in where the menu stands.
     const snooze = surface.querySelector<HTMLButtonElement>('[aria-haspopup="menu"]')!
     act(() => {
       snooze.focus()
@@ -205,9 +209,9 @@ test('every item of a chat’s menu, here or on a paired machine, has a tooltip'
     await act(async () => {
       snooze.dispatchEvent(new dom.window.KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }))
     })
-    assert.ok(dom.window.document.querySelector('[aria-label="Snooze chat"]'), 'the flyout opens')
+    assert.ok(dom.window.document.querySelector('[role="group"][aria-label="Snooze until"]'), 'the page slides in')
     const shown = [...dom.window.document.querySelectorAll('[role="tooltip"]')].map((node) => node.textContent ?? '')
-    assert.ok(!shown.some((text) => text.includes('Hide this chat')), `the row's tooltip is gone: ${shown.join(' | ')}`)
+    assert.ok(!shown.some((text) => text.includes('Hide until')), `the row's tooltip is gone: ${shown.join(' | ')}`)
   } finally {
     act(() => {
       root.unmount()

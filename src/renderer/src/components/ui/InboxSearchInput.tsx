@@ -25,6 +25,12 @@ type InboxSearchInputProps = {
    * cursor — and reach for `ui/Combobox` where it is not.
    */
   controlsId?: string
+  /**
+   * The field is a sliding menu page's search: the page focuses it when it
+   * slides in (`data-sliding-menu-autofocus`), rather than `autoFocus`, which
+   * would scroll the sliding track as it moves.
+   */
+  slidingMenuAutofocus?: boolean
 }
 
 export function InboxSearchInput({
@@ -35,6 +41,7 @@ export function InboxSearchInput({
   clearAriaLabel = 'Clear search',
   autoFocus = false,
   controlsId,
+  slidingMenuAutofocus = false,
 }: InboxSearchInputProps) {
   return (
     <div
@@ -73,6 +80,7 @@ export function InboxSearchInput({
           onChange('')
         }}
         data-menu-autofocus={autoFocus ? 'true' : undefined}
+        data-sliding-menu-autofocus={slidingMenuAutofocus ? 'true' : undefined}
         // Suppress Chromium's native search clear button so it doesn't double
         // up with the styled clear affordance below (two X's in the field).
         className="min-w-0 flex-1 bg-transparent text-[color:var(--text-default)] outline-none [&::-webkit-search-cancel-button]:hidden"

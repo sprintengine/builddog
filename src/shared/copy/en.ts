@@ -2369,6 +2369,10 @@ export const en = {
   },
   phone: {
     api: {
+      // mobile/src/api/chatLifecycle.ts
+      chatLifecycle: {
+        desktopCannotMove: "This desktop can't move chats yet. Update BuildDog there first.",
+      },
       // mobile/src/api/conversationLaunch.ts
       conversationLaunch: {
         thisPhoneIsNoLonger: (machine: unknown) => `This phone is no longer paired with ${machine}.`,
@@ -2695,6 +2699,8 @@ export const en = {
         couldnTWake: (title: unknown) => `Couldn't wake “${title}”.`,
         couldnTSnooze: (title: unknown) => `Couldn't snooze “${title}”.`,
         couldnTMarkUnread: (title: unknown) => `Couldn't mark “${title}” unread.`,
+        couldnTMove: (title: unknown) => `Couldn't move “${title}”.`,
+        movedTo: (title: unknown, project: unknown) => `Moved “${title}” to ${project}.`,
       },
       // mobile/src/features/conversations/ChooseProjectScreen.tsx
       chooseProjectScreen: {
@@ -2971,6 +2977,12 @@ export const en = {
         wakeNow: 'Wake now',
         settle: 'Settle',
         snooze2: (title: unknown) => `Snooze “${title}”`,
+        moveToProject: 'Move to project',
+        moveTitle: (title: unknown) => `Move “${title}” to`,
+        inAWorktree: 'In a worktree of its project, where it stays',
+        readingProjects: 'Reading the desktop’s projects',
+        noOtherProject: 'No other project is open on this desktop.',
+        current: 'It is here now',
         openPullRequest: (text: unknown) => `Open pull request ${text}`,
         wake: 'Wake',
         snoozed2: (count: unknown, value: unknown) => `Snoozed, ${count} ${value}`,
@@ -6921,7 +6933,13 @@ export const en = {
         settle: 'Settle',
         wakeNow: 'Wake now',
         snooze: 'Snooze',
-        snoozeChat: 'Snooze chat',
+        snoozeUntil: 'Snooze until',
+        moveToProject: 'Move to project',
+        findAProject: 'Find a project',
+        noProjectMatches: 'No project matches',
+        noOtherProject: 'No other project',
+        inAWorktree: 'In a worktree',
+        elsewhere: 'Not here',
         autoSettle: 'Auto-settle',
         claudeOnly: 'Claude only',
         autoCompact: 'Auto compact',

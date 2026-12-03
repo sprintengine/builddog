@@ -354,6 +354,9 @@ export const fakeLifecycleApi: ChatLifecycleApi = {
     else snoozedUntil.set(workspaceId, until);
     return { ok: true, data: { workspaceId, snoozedUntil: until } };
   },
+  async move(workspaceId, folder) {
+    return { ok: true, data: { workspaceId, folderPath: folder, project: folder } };
+  },
 };
 
 let sequence = 0;

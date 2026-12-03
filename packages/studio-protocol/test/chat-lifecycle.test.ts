@@ -14,8 +14,10 @@ const chat = { workspaceId: 'ws-1' }
 
 test('every change names its chat by its workspace and carries a command id; the plan and the search are reads', () => {
   assert.ok(STUDIO_CAPABILITIES.includes('chat-lifecycle'))
+  assert.ok(STUDIO_CAPABILITIES.includes('chat-move'))
   for (const [method, spec] of Object.entries(STUDIO_CHAT_LIFECYCLE_METHODS)) {
-    assert.equal(spec.capability, 'chat-lifecycle', method)
+    // A move is its own capability: a Studio may keep its chats' records before it can move them.
+    assert.equal(spec.capability, method === 'conversation.move' ? 'chat-move' : 'chat-lifecycle', method)
     if (!spec.mutation) continue
     assert.equal(spec.scope, 'conversation:operate', method)
     assert.ok(refused(parseStudioMethodParams(method as never, chat)), `${method} refuses no commandId`)
@@ -54,6 +56,13 @@ test('a name is trimmed and bounded; a search is two to two hundred characters',
   )
   assert.ok(refused(parseStudioMethodParams('conversation.rename', { ...chat, commandId: 'c', name: '   ' })))
   assert.ok(refused(parseStudioMethodParams('conversation.rename', { ...chat, commandId: 'c', name: 'x'.repeat(501) })))
+  assert.deepEqual(
+    ok(parseStudioMethodParams('conversation.move', { ...chat, commandId: 'c', folder: ' /Users/dev/site ' })),
+    { ...chat, commandId: 'c', folder: '/Users/dev/site' },
+  )
+  assert.ok(refused(parseStudioMethodParams('conversation.move', { ...chat, commandId: 'c' })))
+  assert.ok(refused(parseStudioMethodParams('conversation.move', { ...chat, commandId: 'c', folder: '  ' })))
+  assert.ok(refused(parseStudioMethodParams('conversation.move', { ...chat, folder: '/Users/dev/site' })))
   assert.deepEqual(ok(parseStudioMethodParams('conversation.searchChats', { query: ' login ' })), { query: 'login' })
   assert.ok(refused(parseStudioMethodParams('conversation.searchChats', { query: 'a' })))
   assert.ok(refused(parseStudioMethodParams('conversation.searchChats', { query: 'a'.repeat(201) })))
@@ -65,6 +74,8 @@ test('reading a chat may search and plan; only driving it may change it', () => 
   assert.equal(studioGrantAllows(reader, 'conversation.searchChats'), true)
   assert.equal(studioGrantAllows(reader, 'conversation.deletePlan'), true)
   assert.equal(studioGrantAllows(reader, 'conversation.rename'), false)
+  assert.equal(studioGrantAllows(reader, 'conversation.move'), false)
+  assert.equal(studioGrantAllows(driver, 'conversation.move'), true)
   assert.equal(studioGrantAllows(driver, 'conversation.delete'), true)
   assert.equal(STUDIO_METHOD_ACCESS['conversation.delete'] !== undefined, true)
 })

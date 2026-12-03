@@ -252,6 +252,8 @@ export type MeshConversationManageChange =
   | { kind: 'unwatch-pull-request'; agentId: string; url: string }
   /** A settled chat deleted there for good (`chat-lifecycle`), after its plan was said. */
   | { kind: 'delete' }
+  /** The chat moved to another folder there, and so to that folder's project (`chat-move`). */
+  | { kind: 'move'; folder: string }
 
 /**
  * Which of a chat's management a paired machine takes from here. `rename`,
@@ -263,6 +265,8 @@ export type MeshConversationManageChange =
  * found from here (`searchEnvironmentChats`). `unwatchPullRequest`:
  * `pull-request-watch`, a watch of the chat's pull request ended there
  * (`pullRequests.unwatch`), where its listed pull request says it is watched.
+ * `move`: `chat-move`, the chat moved to another of that machine's projects
+ * (`conversation.move`); absent where it does not say.
  */
 export type MeshConversationManage = {
   rename: boolean
@@ -270,6 +274,7 @@ export type MeshConversationManage = {
   unwatchPullRequest: boolean
   deleteSettled: boolean
   search: boolean
+  move?: boolean
 }
 
 /**
