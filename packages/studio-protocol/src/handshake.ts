@@ -471,6 +471,19 @@ export const STUDIO_NEW_CHAT_MODE_CAPABILITY = 'new-chat-mode' as const
 export const STUDIO_CHAT_REST_SEEN_CAPABILITY = 'chat-rest-seen' as const
 
 /**
+ * A command method that drives a chat (`conversation.send` and the rest
+ * `STUDIO_COMMAND_METHODS` names) and `conversation.create` take `limit`: the
+ * loosest permission preset the caller may drive a chat at, such as the
+ * preset of the agent another machine calls for. The Studio holds the call to
+ * the narrower of that and the connection's own ceiling, and checks it again
+ * as the command runs, so a preset raised in between is refused. A Studio
+ * before it reads the call without the member and would carry it out under
+ * the connection's ceiling alone, so a client sends `limit` only to a Studio
+ * that says this, and refuses the call (`ceiling_exceeded`) otherwise.
+ */
+export const STUDIO_CALLER_LIMIT_CAPABILITY = 'caller-limit' as const
+
+/**
  * Every Studio capability this version of the package knows, in the order
  * they shipped. A Studio advertises the ones it serves; a client reads a name
  * it does not know as a feature it does not use.
@@ -545,6 +558,7 @@ export const STUDIO_CAPABILITIES = [
   STUDIO_WEB_TAB_CAPABILITY,
   STUDIO_NEW_CHAT_MODE_CAPABILITY,
   STUDIO_CHAT_REST_SEEN_CAPABILITY,
+  STUDIO_CALLER_LIMIT_CAPABILITY,
 ] as const
 
 /**
