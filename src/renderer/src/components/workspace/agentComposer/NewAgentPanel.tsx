@@ -120,7 +120,7 @@ import { drawSuggestions, newSuggestionSeed } from './suggestionBank'
 import { WorktreeChip } from './WorktreeChip'
 import { ContainerChip } from './ContainerChip'
 import { useNewChatWorktreeReservation } from './useNewChatWorktreeReservation'
-import { ScheduleFailureTray, SchedulePausedTray, ScheduleTag } from './schedule/SchedulePicker'
+import { ScheduleFailureRow, SchedulePausedRow, ScheduleTag } from './schedule/SchedulePicker'
 import { useScheduledAgentsPause } from '../../../store/scheduledAgentsStore'
 import { setScheduledAgentPaused } from '../../../utils/scheduledAgentsPause'
 import { ComposerTray } from '../../panels/agentChat/composerTray'
@@ -2818,22 +2818,27 @@ export default function NewAgentPanel({
             action={<CliInstallCta />}
           />
         ) : null}
-        {/* Why the last run of the scheduled agent being edited did not
-            start, in the tray behind the box, until the person has seen it. */}
-        {scheduled && lastRunFailure && !terminalUnavailable ? (
-          <ScheduleFailureTray failure={lastRunFailure} onDismiss={() => setLastRunFailure(null)} />
+        {/* One tray behind the box, so a warning and an error share its one
+            warning area rather than stacking: why the last run of the
+            scheduled agent being edited did not start, until the person has
+            seen it; a paused schedule's editor saying so while it is; and the
+            stash ⌘S opened on an empty box. */}
+        {!terminalUnavailable && ((scheduled && (lastRunFailure || editing)) || stashPicker.picker) ? (
+          <ComposerTray>
+            {scheduled && lastRunFailure ? (
+              <ScheduleFailureRow failure={lastRunFailure} onDismiss={() => setLastRunFailure(null)} />
+            ) : null}
+            {scheduled && editing ? (
+              <SchedulePausedRow
+                pausedAt={editing.pausedAt}
+                pausedAll={editingRemote ? editingRemote.pausedAll : scheduledPausedAll}
+                now={Date.now()}
+                onResume={() => void setEditingPaused(editing, false)}
+              />
+            ) : null}
+            {stashPicker.picker}
+          </ComposerTray>
         ) : null}
-        {/* A paused schedule's editor says so, behind the box, while it is. */}
-        {scheduled && editing && !terminalUnavailable ? (
-          <SchedulePausedTray
-            pausedAt={editing.pausedAt}
-            pausedAll={editingRemote ? editingRemote.pausedAll : scheduledPausedAll}
-            now={Date.now()}
-            onResume={() => void setEditingPaused(editing, false)}
-          />
-        ) : null}
-        {/* The stash ⌘S opened on an empty box, behind the box it restores into. */}
-        {stashPicker.picker && !terminalUnavailable ? <ComposerTray>{stashPicker.picker}</ComposerTray> : null}
         <div
           // The box owns the visible border while the field inside it is the
           // tab stop, so the product's one focus ring lands on the box keyed to

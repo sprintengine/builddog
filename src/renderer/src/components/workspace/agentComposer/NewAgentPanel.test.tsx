@@ -4316,6 +4316,51 @@ test('NewAgentPanel', async () => {
       door.view.unmount()
     })
 
+    await check('a paused schedule whose last run failed says both in one warning area above the box', async () => {
+      seedStore()
+      const api = (dom.window as unknown as { api: Record<string, unknown> }).api
+      api.markScheduledAgentFailureSeen = async () => ({ ok: true })
+      const door = await scheduleDoor({
+        editingScheduledAgent: {
+          id: 'sa-10',
+          prompt: 'Refresh the forecast.',
+          schedule: { cron: '0 21 * * 0', timezone: 'UTC' },
+          folderPath: '/proj',
+          hostId: null,
+          cli: 'claude-code',
+          cliModel: null,
+          permissionPreset: null,
+          skills: [],
+          mcpServers: [],
+          worktree: null,
+          ownerModuleId: null,
+          createdAt: 0,
+          updatedAt: 0,
+          lastRun: { ok: false, at: Date.now() - 120_000, message: 'The folder is gone.' },
+          lastFailureSeenAt: null,
+          nextRunAt: null,
+          pausedAt: Date.now() - 60_000,
+        },
+      })
+      const container = door.view.container
+      assert.equal(container.querySelectorAll('[data-composer-tray]').length, 1, 'one tray behind the box')
+      assert.equal(container.querySelectorAll('[data-tray-warning-area]').length, 1)
+      assert.equal(container.querySelectorAll('[data-tray-tone]').length, 1, 'one warning row shows')
+      assert.equal(container.querySelector('[data-tray-tone]')?.getAttribute('data-tray-tone'), 'error')
+      assert.match(container.querySelector('[data-tray-warning-area]')?.textContent ?? '', /The folder is gone\./u)
+      const toggle = container.querySelector<HTMLElement>('[data-tray-warning-switcher]')
+      assert.match(toggle?.textContent ?? '', /1\/2/u)
+      await act(async () => {
+        toggle!.dispatchEvent(new dom.window.MouseEvent('click', { bubbles: true }))
+      })
+      const options = Array.from(container.querySelectorAll('[data-tray-warning-option]'))
+      assert.deepEqual(
+        options.map((option) => option.getAttribute('data-tray-warning-option')),
+        ['error', 'warn'],
+      )
+      door.view.unmount()
+    })
+
     await check('a paused scheduled agent’s editor says so, and its Pause button resumes it', async () => {
       seedStore()
       const api = (dom.window as unknown as { api: Record<string, unknown> }).api
