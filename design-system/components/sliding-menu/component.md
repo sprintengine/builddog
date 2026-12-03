@@ -24,7 +24,9 @@ do one thing straight away stay one click, on whatever page they are.
   custom time, a new container). Everywhere else the row is the commit.
 
 **Three levels at most:** the menu, a page, and a page from that page. A
-choice deeper than that is a card. `SLIDING_MENU_MAX_DEPTH` refuses a fourth.
+choice deeper than that is a card. `SLIDING_MENU_MAX_DEPTH` refuses a fourth. A
+row that would open a fourth level, or a page that is not there, is drawn
+disabled without its ›, rather than promising a page that never opens.
 
 ### Why it slides rather than flies out
 

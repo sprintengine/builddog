@@ -273,6 +273,14 @@ test('focus lands on the value in force, or on a field the page marks', () => {
   assert.equal(home.defaultPrevented, false)
   m.key('ArrowLeft')
   assert.equal(m.active().dataset.slidingMenuPage, 'repository')
+  // The walk goes on from where the field sits: down to the first result, up to
+  // the back arrow.
+  m.key('ArrowDown')
+  assert.equal(document.activeElement?.textContent, 'acme/handbook')
+  React.act(() => m.active().querySelector<HTMLElement>('input')!.focus())
+  m.key('ArrowUp')
+  assert.equal(document.activeElement?.getAttribute('aria-label'), 'Back')
+  React.act(() => m.active().querySelector<HTMLElement>('input')!.focus())
   // Escape still goes back from the field.
   m.key('Escape')
   assert.equal(m.active().dataset.slidingMenuPage, 'knowledge')
@@ -281,11 +289,18 @@ test('focus lands on the value in force, or on a field the page marks', () => {
 test('three levels at most, and a page that does not exist is never opened', () => {
   assert.equal(menu.SLIDING_MENU_MAX_DEPTH, 3)
   const m = mount()
-  m.click(m.row('Nowhere'))
+  // A row whose page is not there says it is off, and promises no page.
+  const nowhere = m.row('Nowhere')
+  assert.equal(nowhere.disabled, true)
+  assert.equal(nowhere.hasAttribute('aria-haspopup'), false)
+  m.click(nowhere)
   assert.equal(m.active().dataset.slidingMenuPage, 'root')
   m.click(m.row('Knowledge base'))
   m.click(m.row('Folder'))
-  m.click(m.row('Deeper'))
+  const deeper = m.row('Deeper')
+  assert.equal(deeper.disabled, true, 'a row on the third level offers no fourth')
+  assert.equal(deeper.hasAttribute('aria-haspopup'), false)
+  m.click(deeper)
   assert.equal(m.active().dataset.slidingMenuPage, 'folder')
   assert.equal(m.surface.querySelector<HTMLElement>('[data-sliding-menu]')?.dataset.depth, '3')
 })
@@ -357,5 +372,26 @@ test('a key from a surface a page opened (a portal) is that surface’s, not the
   assert.equal(
     surface.querySelector<HTMLElement>('[data-sliding-menu-page][data-active="true"]')?.dataset.slidingMenuPage,
     'custom',
+  )
+})
+
+test('two quick backs keep both pages on the track until each slide is over', async () => {
+  const m = mount()
+  m.click(m.row('Knowledge base'))
+  m.click(m.row('Folder'))
+  m.key('Escape')
+  m.key('Escape')
+  assert.deepEqual(
+    pageIds(m).map((page) => [page.id, page.inert]),
+    [
+      ['root', false],
+      ['knowledge', true],
+      ['folder', true],
+    ],
+  )
+  await React.act(() => new Promise((resolve) => setTimeout(resolve, 400)))
+  assert.deepEqual(
+    pageIds(m).map((page) => page.id),
+    ['root'],
   )
 })

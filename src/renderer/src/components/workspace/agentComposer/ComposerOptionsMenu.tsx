@@ -103,7 +103,7 @@ export function ComposerOptions({
   return (
     // The arrow keys rove every row and tile of this page: the sliding menu
     // that hosts it answers them, for the page in view only. Tab leaves.
-    <div>
+    <>
       {choices.length > 1 ? (
         <div role="group" aria-label={copy.workspace.agentComposer.composerOptionsMenu.startAs}>
           <div className={`${MENU_GROUP_LABEL_CLASS} pb-1 pt-1.5`}>
@@ -222,6 +222,6 @@ export function ComposerOptions({
           {copy.workspace.agentComposer.composerOptionsMenu.aPlainShellTakesNo}
         </p>
       ) : null}
-    </div>
+    </>
   )
 }

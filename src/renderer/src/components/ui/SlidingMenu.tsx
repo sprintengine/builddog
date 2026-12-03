@@ -52,6 +52,11 @@ type SlidingMenuApi = {
   depth: number
   /** Whether page `id` is on the stack (the row that opened it is then expanded). */
   isOpen: (id: string) => boolean
+  /**
+   * Whether a row on page `fromIndex` (0 for the first) can slide to page `id`:
+   * the page exists, and it would not be a fourth level.
+   */
+  canOpen: (id: string, fromIndex: number) => boolean
 }
 
 // Outside a sliding menu there is one page and nowhere to slide: a row that
@@ -61,7 +66,11 @@ const SlidingMenuContext = React.createContext<SlidingMenuApi>({
   back: () => undefined,
   depth: 1,
   isOpen: () => false,
+  canOpen: () => false,
 })
+
+// Which page a row is on, so a row on the last level does not offer a page.
+const SlidingMenuPageIndex = React.createContext(0)
 
 /** The enclosing sliding menu, for a row that slides or a page that goes back by itself. */
 export function useSlidingMenu(): SlidingMenuApi {
@@ -82,6 +91,7 @@ export type SlidingMenuProps = {
 }
 
 type StackEntry = { id: string; key: number; opener: HTMLElement | null }
+type LeavingEntry = StackEntry & { position: number }
 
 // Long enough for the slide to finish before the page it left is unmounted.
 // The slide reads `--motion-deliberate` (260ms); a reduced-motion setting
@@ -108,8 +118,22 @@ function rowsOf(page: HTMLElement): HTMLElement[] {
 function focusQuietly(target: HTMLElement): void {
   // Without `preventScroll` the browser scrolls the clipped viewport sideways to
   // bring a row on a page still sliding in into view, and the track then sits
-  // half a page off.
+  // half a page off. The surface's own scroll, when the window is too short for
+  // the menu, is still owed the row: that one is vertical, and done here.
   target.focus({ preventScroll: true })
+  revealVertically(target)
+}
+
+function revealVertically(target: HTMLElement): void {
+  for (let box = target.parentElement; box; box = box.parentElement) {
+    const overflow = getComputedStyle(box).overflowY
+    if ((overflow !== 'auto' && overflow !== 'scroll') || box.scrollHeight <= box.clientHeight) continue
+    const row = target.getBoundingClientRect()
+    const frame = box.getBoundingClientRect()
+    if (row.top < frame.top) box.scrollTop -= frame.top - row.top
+    else if (row.bottom > frame.bottom) box.scrollTop += row.bottom - frame.bottom
+    return
+  }
 }
 
 /**
@@ -152,8 +176,9 @@ export function SlidingMenu({ root, page, initialPath }: SlidingMenuProps): Reac
       .slice(0, SLIDING_MENU_MAX_DEPTH - 1)
       .map((id) => makeEntry(id, null)),
   ])
-  // The page that just slid out, kept on the track until the slide is over.
-  const [leaving, setLeaving] = React.useState<StackEntry | null>(null)
+  // The pages that just slid out, kept on the track until their slide is over.
+  const [leaving, setLeaving] = React.useState<LeavingEntry[]>([])
+  const leavingTimers = React.useRef(new Set<number>())
   const [height, setHeight] = React.useState<number | null>(null)
   // No slide on the first paint, including one that opens at a deeper page.
   const [animated, setAnimated] = React.useState(false)
@@ -167,7 +192,7 @@ export function SlidingMenu({ root, page, initialPath }: SlidingMenuProps): Reac
     const current = stackRef.current
     if (current.length >= SLIDING_MENU_MAX_DEPTH || pageRef.current(id) === null) return
     pendingFocus.current = 'page'
-    setLeaving(null)
+    setLeaving([])
     setStack([...current, { id, key: nextKey.current++, opener: opener ?? null }])
   }, [])
 
@@ -176,8 +201,22 @@ export function SlidingMenu({ root, page, initialPath }: SlidingMenuProps): Reac
     if (current.length < 2) return
     const top = current[current.length - 1]
     pendingFocus.current = top.opener ?? 'page'
-    setLeaving(top)
+    setLeaving((pages) => [...pages, { ...top, position: current.length - 1 }])
+    // Each page that slid out goes on its own clock, so a second back during the
+    // first slide does not pull the first page off the track half way.
+    const timer = window.setTimeout(() => {
+      leavingTimers.current.delete(timer)
+      setLeaving((pages) => pages.filter((entry) => entry.key !== top.key))
+    }, LEAVING_PAGE_MS)
+    leavingTimers.current.add(timer)
     setStack(current.slice(0, -1))
+  }, [])
+
+  React.useEffect(() => {
+    const timers = leavingTimers.current
+    return () => {
+      for (const timer of timers) window.clearTimeout(timer)
+    }
   }, [])
 
   const api = React.useMemo<SlidingMenuApi>(
@@ -186,6 +225,7 @@ export function SlidingMenu({ root, page, initialPath }: SlidingMenuProps): Reac
       back,
       depth: stack.length,
       isOpen: (id) => stack.some((entry, index) => index > 0 && entry.id === id),
+      canOpen: (id, fromIndex) => fromIndex + 1 < SLIDING_MENU_MAX_DEPTH && pageRef.current(id) !== null,
     }),
     [open, back, stack],
   )
@@ -194,12 +234,6 @@ export function SlidingMenu({ root, page, initialPath }: SlidingMenuProps): Reac
     const frame = requestAnimationFrame(() => setAnimated(true))
     return () => cancelAnimationFrame(frame)
   }, [])
-
-  React.useEffect(() => {
-    if (!leaving) return
-    const timer = window.setTimeout(() => setLeaving(null), LEAVING_PAGE_MS)
-    return () => window.clearTimeout(timer)
-  }, [leaving])
 
   const activeKey = stack[stack.length - 1].key
 
@@ -248,19 +282,28 @@ export function SlidingMenu({ root, page, initialPath }: SlidingMenuProps): Reac
     if (rows.length === 0) return
     event.preventDefault()
     event.stopPropagation()
-    const index = rows.indexOf(document.activeElement as HTMLElement)
+    const focused = document.activeElement instanceof HTMLElement ? document.activeElement : null
+    let index = focused ? rows.indexOf(focused) : -1
+    if (index < 0 && focused && pageElement.contains(focused)) {
+      // Focus is on the page but not on a row (its search field): the walk goes
+      // on from where the field sits, so ArrowDown reaches the first result
+      // below it rather than the back arrow above it.
+      const below = rows.findIndex((row) => focused.compareDocumentPosition(row) & Node.DOCUMENT_POSITION_FOLLOWING)
+      const nextIndex = below < 0 ? rows.length : below
+      index = event.key === 'ArrowDown' ? nextIndex - 1 : nextIndex
+    }
     const next =
       event.key === 'Home'
         ? rows[0]
         : event.key === 'End'
           ? rows[rows.length - 1]
           : event.key === 'ArrowDown'
-            ? rows[index < 0 ? 0 : (index + 1) % rows.length]
-            : rows[index < 0 ? rows.length - 1 : (index - 1 + rows.length) % rows.length]
+            ? rows[(index + 1 + rows.length) % rows.length]
+            : rows[(index - 1 + rows.length) % rows.length]
     focusQuietly(next)
   }
 
-  const shown = leaving ? [...stack, leaving] : stack
+  const shown = [...stack, ...leaving.slice().sort((a, b) => a.position - b.position)]
   const activeIndex = stack.length - 1
   return (
     <SlidingMenuContext.Provider value={api}>
@@ -305,7 +348,9 @@ export function SlidingMenu({ root, page, initialPath }: SlidingMenuProps): Reac
                 inert={!active}
                 className="w-full min-w-0 shrink-0"
               >
-                {first ? root : resolved ? <SlidingMenuPageView page={resolved} /> : null}
+                <SlidingMenuPageIndex.Provider value={index}>
+                  {first ? root : resolved ? <SlidingMenuPageView page={resolved} /> : null}
+                </SlidingMenuPageIndex.Provider>
               </div>
             )
           })}
@@ -319,7 +364,8 @@ function SlidingMenuPageView({ page }: { page: SlidingMenuPage }): React.JSX.Ele
   const menu = useSlidingMenu()
   return (
     <>
-      <div className="flex items-center gap-1.5 pb-1 pl-1 pr-2.5" data-sliding-menu-head="true">
+      {/* Air above the back arrow, so the viewport's clip does not cut its focus ring. */}
+      <div className="flex items-center gap-1.5 pb-1 pl-1 pr-2.5 pt-1" data-sliding-menu-head="true">
         <IconButton
           // design-tokens-allow: 2026-12-03 — the page head's back arrow, not a
           // menu row: a menuitem only so the arrows walk to it.
@@ -369,6 +415,16 @@ export type SlidingMenuRowProps = {
 /** A row with ›: choosing it leads to another choice, so it slides to that page. */
 export function SlidingMenuRow({ to, children, icon, hint, disabled, ...rest }: SlidingMenuRowProps) {
   const menu = useSlidingMenu()
+  const pageIndex = React.useContext(SlidingMenuPageIndex)
+  if (!menu.canOpen(to, pageIndex)) {
+    // A page that is not there, or would be a fourth level: a row that promised
+    // a page and did nothing would be worse than a row that says it is off.
+    return (
+      <MenuItem {...rest} icon={icon} hint={hint} disabled onClick={() => undefined}>
+        {children}
+      </MenuItem>
+    )
+  }
   return (
     <MenuItem
       {...rest}

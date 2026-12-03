@@ -8790,8 +8790,9 @@ button.ds-inbox-row:not(.ds-inbox-row--selected):hover {
   align-items: center;
   gap: var(--sem-space-xs);
   /* The back arrow sits close to the surface's edge, the title on the rows'
-   * own inset once the arrow is past. */
-  padding: 0 var(--sem-space-md) var(--sem-space-2xs) var(--sem-space-2xs);
+   * own inset once the arrow is past. The air above it keeps the viewport's
+   * clip off the arrow's focus ring. */
+  padding: var(--sem-space-2xs) var(--sem-space-md) var(--sem-space-2xs) var(--sem-space-2xs);
 }
 
 .ds-sliding-menu-back {
@@ -44372,7 +44373,7 @@ document.querySelectorAll('.ds-segmented-control').forEach((group) =&gt; {
 <h4>When to use it</h4>
 <p><strong>The rule: a row slides when choosing it leads to another choice.</strong> Rows that do one thing straight away stay one click, on whatever page they are.</p>
 <ul><li>Use it for a short chain of choices: a kind, then one of that kind.</li><li>Use a [menu](../menu/component.md) when every row acts at once.</li><li>Use a card (a [popover](../popover/component.md) with <code>role=&quot;dialog&quot;</code>) for anything you browse or search through at length, such as the skills, plugins and MCP servers picker. <strong>Never a sliding menu inside a card.</strong></li><li>A page may hold a button only where it needs several values at once (a custom time, a new container). Everywhere else the row is the commit.</li></ul>
-<p><strong>Three levels at most:</strong> the menu, a page, and a page from that page. A choice deeper than that is a card. <code>SLIDING_MENU_MAX_DEPTH</code> refuses a fourth.</p>
+<p><strong>Three levels at most:</strong> the menu, a page, and a page from that page. A choice deeper than that is a card. <code>SLIDING_MENU_MAX_DEPTH</code> refuses a fourth. A row that would open a fourth level, or a page that is not there, is drawn disabled without its ›, rather than promising a page that never opens.</p>
 <h5>Why it slides rather than flies out</h5>
 <p>The kit's flyout ([menu](../menu/component.md) → Submenu) opens a second menu beside the first. At phone width there is nowhere beside it to go, and two menus side by side read as two menus. A sliding menu stays one surface the width of its first page: the same on a desktop, in a narrow window and on the phone.</p>
 <h4>Anatomy</h4>
@@ -44431,8 +44432,9 @@ document.querySelectorAll('.ds-segmented-control').forEach((group) =&gt; {
   align-items: center;
   gap: var(--sem-space-xs);
   /* The back arrow sits close to the surface's edge, the title on the rows'
-   * own inset once the arrow is past. */
-  padding: 0 var(--sem-space-md) var(--sem-space-2xs) var(--sem-space-2xs);
+   * own inset once the arrow is past. The air above it keeps the viewport's
+   * clip off the arrow's focus ring. */
+  padding: var(--sem-space-2xs) var(--sem-space-md) var(--sem-space-2xs) var(--sem-space-2xs);
 }
 
 .ds-sliding-menu-back {
