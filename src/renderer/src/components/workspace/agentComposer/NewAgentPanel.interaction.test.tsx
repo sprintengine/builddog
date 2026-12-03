@@ -89,8 +89,8 @@ test('NewAgentPanel interaction', async () => {
   const registered: string[] = []
   const PREVIEW_DISPLAY = 'claude --model claude-opus-5'
 
-  // The mesh the remote-machine tests drive (remote-sessions-ux /
-  // new-chat-on-a-remote-machine). Reassigned per check.
+  // The mesh the remote-machine tests drive.
+  // Reassigned per check.
   let meshConnections: Array<Record<string, unknown>> = []
   let machineBrowse: (connectionId: string) => Record<string, unknown> = () => ({
     connectionId: 'c',

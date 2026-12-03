@@ -18,8 +18,8 @@ import type { ElectronApi } from '../../../shared/electron-api'
 import type { EnvironmentEntry } from '../../../shared/environments'
 import { watchWindowStudio, windowHasStudio, windowStudioClient, windowStudioState } from './windowStudioClient'
 
-// This window's own client of each other environment's Studio
-// (design-lane-on-protocol D1, design-wsl-ssh-direct PR 1d): the protocol every
+// This window's own client of each other environment's Studio:
+// the protocol every
 // client speaks, through the shared client runtime, one connection per route
 // (`tailnet:<pairing>` for a paired desktop, `ssh:<machine>` for an SSH
 // machine's server). Opened on the first ask and closed once it has sat idle,

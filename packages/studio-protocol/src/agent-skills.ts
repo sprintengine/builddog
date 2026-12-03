@@ -242,8 +242,8 @@ export type SkillSyncSourceInput = {
   /**
    * The MCP servers this machine has configured. Sent in because MCP settings
    * live in the renderer's store, not on disk in main: the sync rewrites the
-   * ones this source installed and hands them back for the surface to apply
-   * (backlog/2026-09-06-mcp-installs-carry-source-provenance.md). Omitted by a
+   * ones this source installed and hands them back for the surface to apply.
+   * Omitted by a
    * caller that has none, which refreshes skills and nothing else.
    */
   mcpServers?: McpServerConfig[]
@@ -469,8 +469,7 @@ export type SkillSource = {
   scannedAt: string
   /**
    * The repository's head the last update check resolved, when it ran. A head
-   * that differs from `commitSha` is an update the person can apply with Sync
-   * (backlog/2026-09-05-plugin-sources.md, "Update notifications").
+   * that differs from `commitSha` is an update the person can apply with Sync.
    */
   headSha?: string
   headCheckedAt?: string
@@ -527,7 +526,7 @@ export type ScanResult = {
   skippedNoDescription?: number
   /**
    * What the repository turned out to be, and the plugins and MCP servers it
-   * declares (backlog/2026-09-05-plugin-sources.md). Optional because scans
+   * declares. Optional because scans
    * cached before plugins existed carry none; read them through
    * `scanPlugins()` / `scanMcpServers()` / `scanShape()`, never directly.
    */
@@ -902,7 +901,7 @@ export type AgentCapabilitiesResult =
 
 // ── From shared/ipc/cards.ts ──
 // Running a card's actions — `cards:run`, the one press the Extensions home
-// offers (backlog/2026-09-06-go-runs-a-cards-actions.md, item 2469). The
+// offers. The
 // executor is `src/main/cards/run-card.ts`; these are the envelopes.
 //
 // Nothing in the request comes from the feed except `actions` and `slug`. The
@@ -928,8 +927,8 @@ export type CardRunInput = {
    */
   mcpSyncEnabled: boolean
   /**
-   * The model row the person chose in the picker `Go` opens (owner ruling R4b,
-   * 2026-09-06, item 2473). Choosing a row is what starts the run, so the row's
+   * The model row the person chose in the picker `Go` opens.
+   * Choosing a row is what starts the run, so the row's
    * own axes travel with it: the model id (null is the runtime's own default
    * model), the reasoning effort where the CLI declares one, and the permission
    * preset stored against that row (`modelFavouriteKey`, falling back to
@@ -986,7 +985,7 @@ export type CardChatHandoff = {
    */
   cli: string | null
   /**
-   * The rest of the row the person chose in the picker (item 2473), echoed back
+   * The rest of the row the person chose in the picker, echoed back
    * beside the cli so the hand-off describes the WHOLE launch rather than half
    * of it. `model` is null for the runtime's own default model, `reasoning` is
    * null where the CLI declares no effort axis, and `permissionPreset` is null
@@ -1103,8 +1102,7 @@ export type CardAction =
   // its prompt in the composer for somebody to approve.
   //
   // **`mcpServers` is an assertion, not an attachment** — read this before you
-  // write one (2026-09-06,
-  // backlog/2026-09-06-the-seams-that-lead-nowhere.md §2). Listing a server here
+  // write one (2026-09-06). Listing a server here
   // does not put it on the chat: the executor's `openChat`
   // (src/main/cards/run-card.ts) deliberately carries nothing across, because
   // the card's servers reach the chat by already being in the workspace's

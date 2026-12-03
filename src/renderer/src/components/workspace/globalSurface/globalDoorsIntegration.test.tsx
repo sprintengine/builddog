@@ -79,7 +79,7 @@ test('globalDoorsIntegration', async () => {
   const multiauth = '/work/multiauth'
   const mobile = '/work/sprintengine-mobile'
 
-  // The Design door's world (item 2002): an empty library first, then one real
+  // The Design door's world: an empty library first, then one real
   // bundle, so the door can be driven through both its first-run empty state and
   // its populated rail.
   let designLibrary: Array<{
@@ -327,7 +327,7 @@ test('globalDoorsIntegration', async () => {
     // Two things only a real mount can prove. First, the double-mount trap: the door
     // must mount exactly ONE rail — Extensions grew a second nested SurfaceRail
     // after the context-rail move, and a door with two navigation columns is the
-    // shape item 1993 forbids outright. Second, an empty library must offer the
+    // shape the context rail forbids outright. Second, an empty library must offer the
     // create path rather than leaving a bare column.
     const { default: DesignGlobalSurface } = await import('./design/DesignGlobalSurface')
     useWorkspaceStore.setState({ activeGlobalSurface: 'design' } as never)

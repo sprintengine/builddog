@@ -114,7 +114,7 @@ in WSL and on a minimal Linux box.
   (`src/server/core/studio-agent-terminals.ts`), so the ptys run in the server
   in every mode: in Electron main in process, in the desktop's server out of
   process, under plain Node standalone. A server that cannot load the pty
-  module (a WSL or SSH machine's tree, until design-wsl-ssh-direct) does not
+  module (a WSL or SSH machine's tree, before their chats ran on their own server) does not
   advertise `terminals`, and the chat features that open a terminal (CLI
   sign-in, running a code block, Resume in terminal) are hidden there. The
   shell keeps only its part of a launch (its plugin copy, MCP sync, skills
@@ -143,7 +143,7 @@ calls.
 | Conversation runtime | `conversation-runtime.ts`, `conversation-session-api.ts` (the transport-independent replay/subscribe/command boundary IPC and the tailnet both wrap), `conversation-event-log.ts`, `conversation-transcript-reader.ts`, `conversation-*-store.ts`, `conversation-commands/` | none directly                                                                                            |
 | Providers            | `providers/claude-agent-provider.ts`, `codex-conversation-provider.ts`, `acp-conversation-provider.ts`, `openai-compatible-provider.ts`, `cli-host-child.ts`, `cli-child-process.ts`                                                                                        | none                                                                                                     |
 | Launch               | `conversation-launch-service.ts`, `agent-launch-service.ts`                                                                                                                                                                                                                 | none                                                                                                     |
-| Checkpoints          | `conversation-checkpoints.ts` (git refs under `refs/sprintengine/checkpoints/`), `checkpoint-sweep.ts`                                                                                                                                                                      | none                                                                                                     |
+| Checkpoints          | `conversation-checkpoints.ts` (git refs under `refs/sprintengine/checkpoints/`)                                                                                                                                                                                             | none                                                                                                     |
 | Thread index         | `conversation-index.ts` (per-workspace `index.json` in the workspace sidecar)                                                                                                                                                                                               | none                                                                                                     |
 | Git                  | `git-run.ts` (the one place git processes start), `git*.ts`                                                                                                                                                                                                                 | none                                                                                                     |
 | MCP gateway          | `automation/automation-service.ts`, `mcp-socket-server.ts`, `mcp-dispatch.ts`, `studio-gateway-tools.ts`, `gateway-audit.ts`, the tool files                                                                                                                                | none; wired in `app-services.ts`                                                                         |
@@ -623,7 +623,7 @@ has the frames, names, limits, routing, approval, and what happens to a call
 whose client disconnects.
 
 `terminal.*`, `agent.launch` and `backlog.work` need a terminal. Since the
-terminals moved into the server (design-terminal-service), they are the
+terminals moved into the server, they are the
 gateway's own tools wherever the server runs terminals, in process and out;
 before that they were the shell's `terminal` and `agent` toolsets out of
 process. A WSL distribution's agents still reach the desktop's through the
@@ -1285,7 +1285,7 @@ The window reads the registry over three shell channels (`environments:list`,
 Each entry carries how its connection stands, reported by the owner of each
 route today (the SSH machines' states, the paired desktops' reachability, the
 WSL distributions' states) and by its connection supervisor once the machines
-are direct environments, and a compatibility slot that `design-server-update`
+are direct environments, and a compatibility slot that the server's update
 fills. `environmentStatus` (`packages/client-runtime/src/environments/environmentStatus.ts`) turns that into
 the words, tone and one action every surface shows: Settings ▸ Machines lists
 every environment in one card, and the Remote popover, the Remote glyph's count
@@ -1311,7 +1311,7 @@ and a paired machine's rows in the sidebar read the same status.
 - Not in it: `electron`, `electron-updater`, Monaco's main-side pieces, and
   `node-pty`, which the terminal runtime loads on first use: the WSL and SSH
   tree carries no native code, so its server starts without it and serves no
-  terminals (until design-wsl-ssh-direct). The desktop's server loads it from
+  terminals (before WSL and SSH chats ran on their machine's own server). The desktop's server loads it from
   the app's `node_modules`, where electron-builder unpacks its native files.
 - One archive per target (`studio-server-<version>-<os>-<arch>.tar.gz`) with a
   manifest of SHA-256s. The desktop package carries its own platform's bundle

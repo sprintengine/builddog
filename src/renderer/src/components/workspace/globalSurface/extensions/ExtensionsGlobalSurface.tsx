@@ -180,8 +180,7 @@ export default function ExtensionsGlobalSurface(): JSX.Element {
    * server from a CLI's config only while the settings still name it, so the
    * automatic sync that follows this change sees nothing to remove and the
    * entry sits in `.mcp.json` after the plugin that declared it is gone. The
-   * explicit sync says which ids to forget, which is what actually deletes them
-   * (backlog/2026-09-06-a-github-marketplace-plugin-installs-nothing-for-claude-code.md).
+   * explicit sync says which ids to forget, which is what actually deletes them.
    */
   const removeMcpServers = useCallback(
     (serverIds: string[]) => {

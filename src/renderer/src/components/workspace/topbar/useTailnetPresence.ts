@@ -5,8 +5,8 @@ import type { MeshConnection, MeshMachineReachability, MeshPairRequestView } fro
 import { clientSupports } from '../../../clientCapabilities'
 import { tailnetApi } from '../../../studio/tailnet'
 
-// The Remote glyph's one data source (remote-sessions-ux /
-// remote-glyph-topbar): the pushed tailnet payloads plus the mesh's
+// The Remote glyph's one data source:
+// the pushed tailnet payloads plus the mesh's
 // broadcast lifecycle, folded into render-ready presence. No polling — the
 // initial reads seed it and every later change arrives as an event.
 //

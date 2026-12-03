@@ -26,7 +26,7 @@ import {
 
 // Every followed environment's chats, as rows by address, read now from what
 // each environment's source holds (`environmentChats.ts`), the environment
-// list and this window's records (design-environments PR 3). The sidebar draws
+// list and this window's records. The sidebar draws
 // them; a chat link and the palette find a chat in the same rows, whether or
 // not the sidebar is drawn.
 

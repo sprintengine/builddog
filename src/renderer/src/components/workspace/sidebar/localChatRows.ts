@@ -4,7 +4,7 @@ import { WINDOW_STUDIO_ROUTE } from '../../../studio/environmentStudio'
 import type { RemoteConversation } from '../otherMachines/remoteSessionsModel'
 
 /**
- * This computer's chats as the sidebar draws them (design-environments PR 3):
+ * This computer's chats as the sidebar draws them:
  * the chats the window's own Studio lists (`environmentChats.ts`, the `local`
  * route), as any other machine's are, each wearing the changes asked of it and
  * not read back yet (`pendingChatChanges.ts`).

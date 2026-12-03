@@ -1,5 +1,5 @@
 // Staging a CHANGELIST's hunks — the half of agent changelists that touches the
-// index (epic `git-commit-window`, agent-changelists Wave 3).
+// index.
 //
 // A guest row in the panel says "this list owns some of this file's lines". Its
 // tick therefore cannot be `git add <file>`: that would put another agent's

@@ -1,4 +1,4 @@
-// The changelist store (epic `git-commit-window`, T6). The model lives in
+// The changelist store. The model lives in
 // `src/shared/git/changelists.ts`; this is the half that owns the disk and the
 // half that asks git what is actually changed.
 //

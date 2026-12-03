@@ -141,8 +141,8 @@ export function isExtensionsDrawerSurface(surfaceId: string): boolean {
 }
 
 /**
- * Whether this door's rail REPLACES the sidebar column (the context-rail swap,
- * item 1993) or renders beside its own canvas.
+ * Whether this door's rail REPLACES the sidebar column (the context-rail swap)
+ * or renders beside its own canvas.
  *
  * Default `sidebar`, which is what every door did before the drawer ruling. A
  * door that is itself a row of the drawer declares `inline`: the drawer is the

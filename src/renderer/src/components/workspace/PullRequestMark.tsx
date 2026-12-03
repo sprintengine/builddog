@@ -23,9 +23,7 @@ import { copy as appCopy } from '../../../../shared/copy'
 import { refreshTerminalPullRequests } from '../../studio/terminals'
 
 // The pull request mark a conversation wears, in the two places it is drawn:
-// the sidebar's agent line and the conversation peek's head line (epic
-// `pull-request-marks`, decisions 4–7; mockup
-// `backlog/mockups/2026-09-09-pull-request-marks.html`, frames 2–4).
+// the sidebar's agent line and the conversation peek's head line.
 //
 // ONE module for both, because the two surfaces have to agree about four things
 // a reader would otherwise catch them disagreeing on: which pull request the
@@ -36,7 +34,7 @@ import { refreshTerminalPullRequests } from '../../studio/terminals'
 // else to say about it — but the words come from here either way, so the two
 // cannot drift.
 //
-// NOTHING IS DRAWN FOR AN EMPTY LIST (decision 3). There is no "unknown" mark
+// NOTHING IS DRAWN FOR AN EMPTY LIST. There is no "unknown" mark
 // and no placeholder: a conversation that opened no pull request, and a record
 // that has not been read yet, draw exactly what a plain terminal draws.
 //
@@ -202,7 +200,7 @@ export type PullRequestMenuGroup = {
 }
 
 /**
- * The menu behind the chevron (decision 6): every pull request the conversation
+ * The menu behind the chevron: every pull request the conversation
  * has made, grouped Open / Merged / Closed, newest first within each, with the
  * empty groups omitted rather than shown as a heading over nothing.
  *
@@ -506,8 +504,8 @@ export function PullRequestWatchWords({
  * filing, not a place to enumerate; the count says how many and the
  * conversations underneath say which.
  *
- * Nothing at all is drawn for zero — the same rule the row mark keeps
- * (decision 3). There is no "no pull requests here" state, because a project
+ * Nothing at all is drawn for zero — the same rule the row mark keeps.
+ * There is no "no pull requests here" state, because a project
  * with none should look exactly like a project in a tree with no GitHub at all.
  *
  * Not a button. A row mark opens its one pull request; a count of three has no
@@ -718,7 +716,7 @@ export function stripPullRequestCopy(
 
 /**
  * The open chat's pull request, on the panel's Pull request row. Nothing is
- * drawn when the conversation opened no pull request (decision 3).
+ * drawn when the conversation opened no pull request.
  *
  * The same split control the peek wears: the button opens the pull request in
  * the browser, through the app's one external-open path, and with more than

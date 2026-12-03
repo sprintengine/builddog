@@ -203,7 +203,7 @@ const SORT_ITEMS: SelectItem<BacklogSort>[] = [
 ]
 
 // Grouping is orthogonal to view/sort: None is today's flat list, By epic nests
-// items under collapsible epic headers (T9).
+// items under collapsible epic headers.
 const GROUP_ITEMS: SelectItem<BacklogGroup>[] = [
   { value: 'none', label: appCopy.panels.backlogPanel.none },
   { value: 'by_epic', label: appCopy.panels.backlogPanel.byEpic },
@@ -363,8 +363,7 @@ export default function BacklogPanel({ workspaceId }: WorkspacePanelProps): JSX.
 
   // An epic's status is derived UP from its children at READ time, never read from
   // its own frontmatter `status:` (which stays meaningful only for archival) and
-  // never written back by the link sync (backlog/2026-07-15-backlog-epic-
-  // status-derives-from-children.md). Deriving it here, once over the full scan,
+  // never written back by the link sync. Deriving it here, once over the full scan,
   // means every downstream surface — rows, detail, lens filtering, the dependency
   // graph and sort order — reads the corrected status with no
   // special-casing. Leaf items pass through untouched, so their behavior is
@@ -394,7 +393,7 @@ export default function BacklogPanel({ workspaceId }: WorkspacePanelProps): JSX.
     })
   }, [scan])
 
-  // The dependency graph (T2) is derived once over the FULL item set — never the
+  // The dependency graph is derived once over the FULL item set — never the
   // filtered view — so prerequisite resolution and the waiting signal stay
   // accurate regardless of the active lens (a prerequisite hidden by a filter
   // still resolves to its real status). Recomputed only when the scan changes,
@@ -470,7 +469,7 @@ export default function BacklogPanel({ workspaceId }: WorkspacePanelProps): JSX.
   // A group's collapse state = its default flipped by any explicit user toggle.
   // Default: expanded — except an epic group in a terminal lens (Completed or
   // Archived), which defaults collapsed so a finished epic reads as one
-  // rolled-up unit, not N loose child rows (T11). `collapsedGroups` records the
+  // rolled-up unit, not N loose child rows. `collapsedGroups` records the
   // groups the user flipped away from their default, so the chevron toggle works
   // the same in every lens.
   const isGroupCollapsed = useCallback(
@@ -523,7 +522,7 @@ export default function BacklogPanel({ workspaceId }: WorkspacePanelProps): JSX.
   // Assignable epics for the "Move to epic" affordances: every epic concept file
   // with its slug + title, drawn from the full scan (not the filtered view) so
   // assignment is possible regardless of the active lens. Ordered like the epic
-  // groups (epic `order:` then title). Reuses the T7 grouping, not a re-scan.
+  // groups (epic `order:` then title). Reuses the epic grouping, not a re-scan.
   const epicChoices = useMemo<BacklogEpicChoice[]>(
     () =>
       groupItemsByEpic(items)
@@ -2350,7 +2349,7 @@ export function BacklogDetail({
   // detail can resolve its parent epic for the crumb (both derived, never stored).
   items: BacklogItem[]
   epicMetaBySlug: ReadonlyMap<string, BacklogEpicMeta>
-  // The selected item's derived dependency record (T2), or null for an epic /
+  // The selected item's derived dependency record, or null for an epic /
   // no selection. Drives the Prerequisites/Blocks section + cycle warning.
   dependencyNode: BacklogDependencyNode | null
   // The selected item's derived dependency marker: 'blocked' overrides the

@@ -56,34 +56,29 @@ test('symlink escapes and dangerous commands cannot create or use remembered gra
   }
 })
 
-test('saved program-wide command grants are narrowed on load and written back', async () => {
-  const dir = await mkdtemp(join(tmpdir(), 'conversation-grant-migrate-'))
+test('a stored rule this build does not read grants nothing', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'conversation-grant-unread-'))
   try {
-    const legacy = (program: string) => ({
-      id: program,
+    // A program-wide grant, a shape this build never writes.
+    const unread = {
+      id: 'rg',
       workspaceRoot: '/workspace/app',
       toolKind: 'command',
       toolName: 'Bash',
-      matcher: { type: 'program', program },
-      label: `Bash: ${program}`,
+      matcher: { type: 'program', program: 'rg' },
+      label: 'Bash: rg',
       createdAt: 1,
-    })
+    }
     const db = openTestDatabase(dir)
-    await db.batch(
-      [legacy('git'), legacy('rg')].map((rule) => ({
+    await db.batch([
+      {
         sql: 'INSERT INTO approval_rules (id, workspace_root, body) VALUES (?, ?, ?)',
-        params: [rule.id, rule.workspaceRoot, JSON.stringify(rule)],
-      })),
-    )
-    const store = new ConversationApprovalRuleStore(db)
-    const status = { action: 'Bash', input: { command: 'git rebase --exec=./evil.sh HEAD~1' } }
-    expect(await store.match('/workspace/app', 'session', status)).toBeNull()
-    expect(
-      await store.match('/workspace/app', 'session', { action: 'Bash', input: { command: 'rg x' } }),
-    ).not.toBeNull()
-    expect((await saved(db)).map((rule) => [rule.id, rule.matcher])).toEqual([
-      ['rg', { type: 'command', program: 'rg' }],
+        params: [unread.id, unread.workspaceRoot, JSON.stringify(unread)],
+      },
     ])
+    const store = new ConversationApprovalRuleStore(db)
+    expect(await store.match('/workspace/app', 'session', { action: 'Bash', input: { command: 'rg x' } })).toBeNull()
+    expect(await store.list()).toEqual([])
   } finally {
     await rm(dir, { recursive: true, force: true })
   }

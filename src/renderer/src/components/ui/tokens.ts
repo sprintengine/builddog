@@ -244,8 +244,8 @@ export const OVERLAY_CHROME_CLASS =
   'app-no-drag rounded-md border border-[color:var(--border-strong)] shadow-[var(--shadow-popover)]'
 
 /**
- * The chat composer's material (remote-sessions-ux /
- * composer-surface-premium), shared by the launch composer and the session
+ * The chat composer's material,
+ * shared by the launch composer and the session
  * composer so the most-looked-at surface in the product is ONE surface:
  *
  * - `radius.composer` (16px) — the one named exception to the radius ceiling

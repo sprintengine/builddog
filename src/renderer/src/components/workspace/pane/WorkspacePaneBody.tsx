@@ -194,7 +194,7 @@ function PairedDiffTab({
 
 /**
  * The pane's Diff tab, and the one place the DEFAULT changelist filter is
- * chosen (agent changelists, Wave 4).
+ * chosen.
  *
  * It lives here rather than in the pane's "+" menu because every way of opening
  * an unaddressed Diff tab ends here: the "+ Diff" item, the letter accelerator,

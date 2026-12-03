@@ -4,8 +4,8 @@ import { test } from 'vitest'
 import type { ExecutionHostId, ExecutionHostSettings } from '../../shared/execution-host'
 import { createDesktopWslServers } from './desktop-wsl-servers'
 
-// A distribution's Studio server holds its chats (design-wsl-ssh-direct PR
-// 3c), whichever process owns the core. Building the supervisor starts
+// A distribution's Studio server holds its chats,
+// whichever process owns the core. Building the supervisor starts
 // nothing: a server starts when a chat or a window needs it.
 
 function servers(hosts: Partial<Record<ExecutionHostId, Partial<ExecutionHostSettings>>>) {

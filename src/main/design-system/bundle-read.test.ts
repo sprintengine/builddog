@@ -18,7 +18,7 @@ import { readDesignSystemBundle } from './bundle-read'
 import { test } from 'vitest'
 
 test('bundle-read', async () => {
-  // The Design door's reader (item 2002). Two contracts matter here:
+  // The Design door's reader. Two contracts matter here:
   //
   //  1. Every way a folder can fail is its OWN typed reason carrying the path — a
   //     folder we cannot read must never look like a system with no components.

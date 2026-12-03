@@ -39,8 +39,8 @@ import { copy } from '../../../shared/copy'
 
 // What this window reads of another environment before it starts a chat
 // there, and the start itself, asked of that environment's Studio on the
-// window's own connection to it, whatever its route (design-environments PR
-// 2): its projects (`workspaces.list`), a project's checkout and what a chat
+// window's own connection to it, whatever its route:
+// its projects (`workspaces.list`), a project's checkout and what a chat
 // there can use (`workspaces.checkout`, `workspaces.extensions`), whether a
 // folder there is a repository, which agent CLIs it has, and
 // `conversation.create`. A Studio from before the protocol is told to update.

@@ -7,7 +7,7 @@
 // render time from that number plus a per-workspace key, exactly like Jira
 // (`PROJ-123`) and Linear (`ENG-123`): the prefix is the project/workspace, the
 // number is permanent, and the item's *type* is conveyed by a glyph, never by
-// the id. See backlog/2026-06-28-backlog-stable-display-identifiers.md.
+// the id.
 //
 // This module is pure and shared by both processes and (in spirit) the /backlog
 // skill, so it must stay free of renderer-only or main-only imports — the same

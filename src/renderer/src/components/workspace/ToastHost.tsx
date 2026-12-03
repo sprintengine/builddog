@@ -12,8 +12,8 @@ import { clientSupports } from '../../clientCapabilities'
 import { copy } from '../../../../shared/copy'
 
 // The main window's toast host: mounts the one region and runs the app-level
-// producers that have no pane of their own (MC: remote-sessions-ux /
-// toast-host-region). Pane-owned producers call `showToast` directly.
+// producers that have no pane of their own.
+// Pane-owned producers call `showToast` directly.
 //
 // First producers: remote connection lifecycle. Per the toast spec these
 // announce and never act — pairing state stays readable in Settings → Remote

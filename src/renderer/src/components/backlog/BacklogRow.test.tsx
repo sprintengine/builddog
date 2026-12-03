@@ -129,7 +129,7 @@ test('BacklogRow', async () => {
     }
   })
 
-  // ---- Waiting badge + detail dependencies (T4) ------------------------------
+  // ---- Waiting badge + detail dependencies ------------------------------
 
   run('a waiting row renders the non-color-only "Waiting" badge with one accessible name', () => {
     const markup = renderToStaticMarkup(<BacklogRowContent item={itemWith()} now={NOW} dependencyState="waiting" />)
@@ -1075,7 +1075,7 @@ test('BacklogRow', async () => {
     assert.ok(!markup.includes('Missing mockup'), 'no placeholder warning on a clean row')
   })
 
-  // T25 / review I1 + R3: selection on a Backlog row is two channels, fill and
+  // Selection on a Backlog row is two channels, fill and
   // ink, and both have to rest together when the row's pane is not the one
   // holding focus. The fill is measured live on the door; these pin the ink and
   // the wiring the two surfaces share, which is the half a live pass on one door

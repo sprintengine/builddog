@@ -11,7 +11,7 @@ import { test } from 'vitest'
 
 test('useTailnetPresence', async () => {
   // The Remote glyph's data source folds two IPC channels by `revision`
-  // (remote-sessions-ux / tailnet-live-state-push, reviewed 2026-09-04): a push
+  // (the live-state push, reviewed 2026-09-04): a push
   // that lands before an initial read resolves must win, the status read must
   // yield only to a PUSH (never to its sibling live-state read), and an older
   // pushed revision is dropped. Mounted under jsdom with a deferred bridge so

@@ -243,7 +243,7 @@ test('tailnet-mesh', async () => {
     assert.equal(parseTailnetEndpoint('100.64.0.5:70000'), null)
   })
 
-  // The whole-app broadcast (remote-sessions-ux / tailnet-live-state-push):
+  // The whole-app broadcast:
   // machine paired and forgotten, and a snapshot read that agrees with the
   // events — every one stamped with a revision that only goes up.
   test('the mesh broadcasts machine paired/forgotten with a matching snapshot and rising revisions', async () => {

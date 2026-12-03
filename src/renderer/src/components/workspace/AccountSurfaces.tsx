@@ -46,7 +46,7 @@ export function useAccountSurfaces({
   setSessionsOpen: React.Dispatch<React.SetStateAction<boolean>>
   setNotificationsOpen: React.Dispatch<React.SetStateAction<boolean>>
 }) {
-  // Remote presence (remote-sessions-ux / remote-glyph-topbar): pushed, never polled.
+  // Remote presence: pushed, never polled.
   const presence = useTailnetPresence()
   const environments = useEnvironments()
   const remoteState = remoteGlyphState(presence, environments)

@@ -17,7 +17,7 @@ import { retryEnvironment } from '../../../hooks/useEnvironments'
 import { tailnetApi } from '../../../studio/tailnet'
 import { copy } from '../../../../../shared/copy'
 
-// The Remote glyph's surface (remote-sessions-ux / remote-glyph-topbar):
+// The Remote glyph's surface:
 // ONE list of the other machines — the devices holding a socket here and the
 // machines this Studio drives, each a name, a state, and the one action it
 // earns. `popupRole="dialog"`, like the notifications popover — the rows
@@ -195,8 +195,8 @@ export function deviceLivenessText(
 }
 
 /**
- * One paired machine: how it stands, as the environment list says
- * (design-environments), the one action that earns (Retry for a machine that
+ * One paired machine: how it stands, as the environment list says,
+ * the one action that earns (Retry for a machine that
  * stopped answering, Pair again for one that revoked us), and Disconnect, which is always available
  * (owner ruling 2026-09-05: a machine you can add here is a machine you can
  * drop here).

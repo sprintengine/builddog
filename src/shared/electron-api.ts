@@ -519,8 +519,8 @@ export type ElectronApi = {
   updateDismissInstallOutcome: () => Promise<AppUpdateState>
   onUpdateStateChanged: (cb: (state: AppUpdateState) => void) => () => void
   /**
-   * Every machine this desktop knows, this one first, with how each stands
-   * (design-environments): the one list every surface draws machines from.
+   * Every machine this desktop knows, this one first, with how each stands:
+   * the one list every surface draws machines from.
    */
   environmentsList: () => Promise<EnvironmentEntry[]>
   /** Ask the owner of a route (`formatEnvironmentRoute`) to try it again now. */

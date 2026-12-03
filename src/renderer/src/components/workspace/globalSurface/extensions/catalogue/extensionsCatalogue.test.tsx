@@ -449,7 +449,7 @@ test('extensionsCatalogue', async () => {
           : { ok: true, source: ACME_SOURCE, scan: ACME_SCAN }
     ),
     // The plugin the app installs into every workspace it opens, as the built-in
-    // row reads it (backlog/2026-09-06-sprintengine-studio-ships-as-a-plugin.md).
+    // row reads it.
     studioPluginStatus: async () => ({
       ok: true,
       bundledVersion: '1.0.0',

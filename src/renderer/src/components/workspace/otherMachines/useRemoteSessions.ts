@@ -6,8 +6,8 @@ import { useTailnetPresence, type TailnetPresence } from '../topbar/useTailnetPr
 import { environmentChatSourceViews } from './environmentChatsNow'
 import { remoteLinkStateOf, type EnvironmentChatSourceView, type RemoteLinkState } from './remoteSessionsModel'
 
-// Every followed environment's rows behind the sidebar (design-environments
-// PR 3), as the window's chat source of each reads them
+// Every followed environment's rows behind the sidebar,
+// as the window's chat source of each reads them
 // (`environmentChats.ts`): what it holds and its chats, kept fresh there by
 // its pushes, its reconnects, a slow clock and focus, and kept as a
 // last-known list when a read fails or the environment rests. This hook only

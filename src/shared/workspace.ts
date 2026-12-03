@@ -922,8 +922,8 @@ export type Workspace = {
   // on workspaces created before the field existed, which reads as unlocked —
   // correct, since those are sitting on a default "Chat 44" name.
   titleLocked?: boolean
-  // The agent whose terminal was last selected in this workspace's layout
-  // (agent changelists, Wave 4). It is the DEFAULT the Diff surfaces open on:
+  // The agent whose terminal was last selected in this workspace's layout.
+  // It is the DEFAULT the Diff surfaces open on:
   // a Diff tab asked for with no file and no changelist shows that agent's
   // changelist, because "show me the diff" in a workspace where an agent has
   // been working means that agent's diff far more often than it means the

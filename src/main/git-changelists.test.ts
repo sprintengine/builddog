@@ -1,6 +1,6 @@
 /**
- * The changelist store against a temp user-data dir and a real repository
- * (epic `git-commit-window`, T6). The model's own rules are proved in
+ * The changelist store against a temp user-data dir and a real repository.
+ * The model's own rules are proved in
  * `src/shared/git/changelists.test.ts`; what is proved HERE is the half that
  * touches the world — that two lists survive a restart, that a mutation lands
  * on the file the next read opens, that a committed file leaves the list it was

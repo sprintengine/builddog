@@ -1,5 +1,4 @@
-// The Commit window's glyph band, under the panel's view strip (epic
-// `git-commit-window`, T5; mockup 2522 panel 1).
+// The Commit window's glyph band, under the panel's view strip.
 //
 // Nine controls are grouped by what they act on: six that act on the files
 // — refresh, discard, move to changelist, stash, write the message, show the

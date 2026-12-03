@@ -33,8 +33,7 @@ interface HostedCardFeedSliceActions {
   applyHostedCardFeedResult: (result: HostedCardFeedReadResult) => void
 }
 
-// **There is deliberately no `refreshCards` here** (decided 2026-09-06,
-// backlog/2026-09-06-the-seams-that-lead-nowhere.md §1). This slice carried one
+// **There is deliberately no `refreshCards` here** (decided 2026-09-06). This slice carried one
 // — `refreshCards({ force })`, modelled on a Settings "Check now" action — and
 // unlike that action it had no caller anywhere in the app. The card feed has
 // no such button, so what shipped was a

@@ -134,7 +134,7 @@ test('host settings normalize fail-soft', () => {
     { enabled: true, cliCommands: { codex: '/home/dev/bin/codex' }, env: { OK_NAME: 'v' } },
   )
   assert.equal(normalizeExecutionHostSettings({ shell: 'zsh ' }).shell, 'zsh ', 'kept as typed')
-  // The per-distribution chat server switch is gone (design-wsl-ssh-direct PR 3c): one saved is dropped.
+  // The per-distribution chat server switch is gone: one saved is dropped.
   const server = normalizeExecutionHostSettings({ chatServer: 'on', serverTransport: 'stdio' })
   assert.equal('chatServer' in server, false)
   assert.equal(server.serverTransport, 'stdio')

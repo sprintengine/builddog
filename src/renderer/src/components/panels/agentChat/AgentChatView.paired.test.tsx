@@ -2929,7 +2929,7 @@ test('a chat whose machine is not connected shows what it last said, read only, 
   await snapshots.save({ environmentId: 'env-connection', chatId: key.workspaceId, agentId: key.agentId, events: last })
   // The window's list of machines names it, as it does from the start.
   const { knowEnvironments } = await import('../../../studio/environmentChats')
-  knowEnvironments([{ environmentId: 'env-connection', routes: ['tailnet:connection'] }], null, snapshots)
+  knowEnvironments([{ environmentId: 'env-connection', routes: ['tailnet:connection'] }])
   const chat = await mountRemote({
     access: 'operate',
     refused: new StudioError('unavailable', 'mac-mini is not answering.'),
@@ -3004,7 +3004,7 @@ test('a chat over there is kept as last seen once it is at rest, never with its 
 test('a chat restored before the window knows its machine shows what it last said once the list names it', async () => {
   const { knowEnvironments } = await import('../../../studio/environmentChats')
   // The window's list of machines has not named this one yet.
-  knowEnvironments([{ environmentId: 'env-elsewhere', routes: ['ssh:build-box'] }], null, null)
+  knowEnvironments([{ environmentId: 'env-elsewhere', routes: ['ssh:build-box'] }])
   const snapshots = await keepChats()
   const last = [
     event('user_message', { turnId: 'kept', text: 'Bump the timeout' }),
@@ -3020,14 +3020,10 @@ test('a chat restored before the window knows its machine shows what it last sai
   try {
     await chat.settleReads()
     expect(chat.host.textContent).not.toContain('Raised it to ten seconds.')
-    knowEnvironments(
-      [
-        { environmentId: 'env-elsewhere', routes: ['ssh:build-box'] },
-        { environmentId: 'env-connection', routes: ['tailnet:connection'] },
-      ],
-      null,
-      snapshots,
-    )
+    knowEnvironments([
+      { environmentId: 'env-elsewhere', routes: ['ssh:build-box'] },
+      { environmentId: 'env-connection', routes: ['tailnet:connection'] },
+    ])
     await until(chat, () => chat.host.textContent?.includes('Raised it to ten seconds.') === true)
     expect(chat.host.textContent).toContain('mac-mini is not connected. Showing the conversation as of')
   } finally {
@@ -3046,7 +3042,7 @@ test('while what a chat last said is drawn and the link is back, nothing the vie
   ]
   await snapshots.save({ environmentId: 'env-connection', chatId: key.workspaceId, agentId: key.agentId, events: last })
   const { knowEnvironments } = await import('../../../studio/environmentChats')
-  knowEnvironments([{ environmentId: 'env-connection', routes: ['tailnet:connection'] }], null, snapshots)
+  knowEnvironments([{ environmentId: 'env-connection', routes: ['tailnet:connection'] }])
   const chat = await mountRemote({
     access: 'operate',
     refused: new StudioError('unavailable', 'mac-mini is not answering.'),
@@ -3115,7 +3111,7 @@ test('a live join that fails before its fence leaves what the chat last said dra
   ]
   await snapshots.save({ environmentId: 'env-connection', chatId: key.workspaceId, agentId: key.agentId, events: last })
   const { knowEnvironments } = await import('../../../studio/environmentChats')
-  knowEnvironments([{ environmentId: 'env-connection', routes: ['tailnet:connection'] }], null, snapshots)
+  knowEnvironments([{ environmentId: 'env-connection', routes: ['tailnet:connection'] }])
   const chat = await mountRemote({ access: 'operate', refused: new StudioError('unavailable', 'Not answering.') })
   try {
     await until(chat, () => chat.host.textContent?.includes('Raised it to ten seconds.') === true)
@@ -3163,7 +3159,7 @@ test('a sub-agent opened from what the chat last said takes no message while the
   ]
   await snapshots.save({ environmentId: 'env-connection', chatId: key.workspaceId, agentId: key.agentId, events: last })
   const { knowEnvironments } = await import('../../../studio/environmentChats')
-  knowEnvironments([{ environmentId: 'env-connection', routes: ['tailnet:connection'] }], null, snapshots)
+  knowEnvironments([{ environmentId: 'env-connection', routes: ['tailnet:connection'] }])
   const chat = await mountRemote({
     access: 'operate',
     refused: new StudioError('unavailable', 'Not answering.'),

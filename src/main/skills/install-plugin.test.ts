@@ -1,8 +1,7 @@
 // Installing a plugin into a workspace: EVERY harness gets the skills copied,
 // Claude Code included; the two Claude settings keys ride along as an extra
 // nothing depends on; and uninstall takes back exactly what install wrote and
-// nothing else
-// (backlog/2026-09-06-a-github-marketplace-plugin-installs-nothing-for-claude-code.md).
+// nothing else.
 
 import assert from 'node:assert/strict'
 import { existsSync } from 'node:fs'
@@ -357,8 +356,7 @@ test('install-plugin', async () => {
 
   /**
    * The servers an install hands back name the source that installed them, so a
-   * later Sync of that source can refresh exactly these entries
-   * (backlog/2026-09-06-mcp-installs-carry-source-provenance.md).
+   * later Sync of that source can refresh exactly these entries.
    */
   async function installedServersCarryTheirSource(): Promise<void> {
     const workspace = await mkdtemp(join(tmpdir(), 'sprintengine-plugin-mcp-'))

@@ -655,8 +655,8 @@ export class SshEnvironments {
   }
 
   /**
-   * A ticket for one connection of a window to the machine's Studio
-   * (design-wsl-ssh-direct): minted by that server's own window listener,
+   * A ticket for one connection of a window to the machine's Studio:
+   * minted by that server's own window listener,
    * asked for over main's owner connection, and answered with this computer's
    * loopback route to it in place of the machine's own port. The window's key
    * is kept, so the machine is told when that document goes (`revokeWindow`).

@@ -273,21 +273,23 @@ test('saves through a link and through the file it names take one turn: one is w
 test('an editor’s save waits for an extension’s write to the same file to finish', async () => {
   const { scope, root } = world()
   const order: string[] = []
+  let editor: Promise<unknown> | undefined
   const paused = {
     ...scope,
+    // Runs inside the extension's write turn: the editor asks to save while
+    // the extension holds the file, however long the checks before took.
     beforeCommit: async () => {
       order.push('extension checked')
+      editor = writeConfinedFile(join(realpathSync(root), 'docs', 'notes.md'), 'from the editor').then(() =>
+        order.push('editor wrote'),
+      )
+      // Long enough that an editor's save that skipped the turn would land first.
       await new Promise<void>((resolve) => setTimeout(resolve, 30))
     },
   }
-  const extension = writeExtensionFile(paused, 'docs/notes.md', 'from the extension').then(() =>
-    order.push('extension wrote'),
-  )
-  await new Promise((resolve) => setTimeout(resolve, 5))
-  const editor = writeConfinedFile(join(realpathSync(root), 'docs', 'notes.md'), 'from the editor').then(() =>
-    order.push('editor wrote'),
-  )
-  await Promise.all([extension, editor])
+  await writeExtensionFile(paused, 'docs/notes.md', 'from the extension').then(() => order.push('extension wrote'))
+  assert.ok(editor, 'the extension reached its commit')
+  await editor
   assert.deepEqual(order, ['extension checked', 'extension wrote', 'editor wrote'])
   assert.equal(readFileSync(join(root, 'docs', 'notes.md'), 'utf8'), 'from the editor')
 })

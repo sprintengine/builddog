@@ -1,4 +1,4 @@
-// What every list of machines says about one (design-environments): the
+// What every list of machines says about one: the
 // state in words, its tone, and the one thing a person can do about it.
 // Every surface that names a machine's state reads it here, so a machine
 // reads the same in the desktop's Settings, its Remote popover and sidebar,

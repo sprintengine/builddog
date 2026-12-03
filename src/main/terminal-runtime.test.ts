@@ -570,7 +570,7 @@ test('terminal-runtime', async () => {
       }
 
       // A pull request record change re-emits the sessions the record says it
-      // reaches, and only those (epic `pull-request-marks`, decision 10). Which
+      // reaches, and only those. Which
       // sessions those are is the record's question — by repository and branch, or
       // by which session opened the pull request — so what the runtime owes is the
       // filter and the broadcast.

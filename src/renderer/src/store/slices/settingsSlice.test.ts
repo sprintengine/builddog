@@ -383,7 +383,7 @@ test('settingsSlice', async () => {
     'closing clears it with the rest of the request',
   )
 
-  // Where a diff opens (git-commit-window T3). The window is the out-of-the-box
+  // Where a diff opens. The window is the out-of-the-box
   // answer, and the flip is a
   // plain setter, because the two band buttons that write it are the whole UI.
   assert.equal(DEFAULT_DIFF_OPENS_IN_WINDOW, true, 'a diff opens in its own window until the person says otherwise')
@@ -393,7 +393,7 @@ test('settingsSlice', async () => {
   slice.setDiffOpensInWindow(true)
   assert.equal(carrier.diffOpensInWindow, true, 'and "Open in separate window" flips it back')
 
-  // How a diff is DRAWN (git-commit-window T4). Two panes is the default; the diff window's icon-only toggle is the only writer, and it is
+  // How a diff is DRAWN. Two panes is the default; the diff window's icon-only toggle is the only writer, and it is
   // app-wide because it is how this person reads a diff rather than a property of
   // one file.
   assert.equal(DEFAULT_DIFF_VIEW, 'side-by-side', 'a diff opens side by side until the person says otherwise')
@@ -1058,8 +1058,7 @@ test('settingsSlice', async () => {
   // Sync's own writer. Adding a server is a person wiring something up, and
   // `upsertMcpServer` turns MCP config sync on for them; refreshing a server they
   // already have is not, so pressing Sync on a source must not re-enable a
-  // setting they deliberately turned off
-  // (backlog/2026-09-06-mcp-installs-carry-source-provenance.md).
+  // setting they deliberately turned off.
   {
     const server = {
       id: 'context7',

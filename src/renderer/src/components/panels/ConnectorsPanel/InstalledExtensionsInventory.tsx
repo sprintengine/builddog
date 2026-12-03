@@ -1,5 +1,5 @@
 // The installed-extensions inventory, relocated from the (removed) Settings →
-// Extensions tab into the Connectors surface (T3). It is the aggregated roll-up
+// Extensions tab into the Connectors surface. It is the aggregated roll-up
 // of everything installed across the extension primitives — MCP servers,
 // skills and capability modules — so the Connectors "Installed" view has one
 // honest "what do I have" surface. Agent CLIs are not among them: they live in
@@ -694,8 +694,8 @@ function RowStatus({ item }: { item: InstalledExtension }) {
         {item.enabled ? 'Active' : 'Not active'}
         {/* A server its source has stopped declaring keeps working, so the
             active state still leads; the sentence after it is why Sync will not
-            be refreshing it any more
-            (backlog/2026-09-06-mcp-installs-carry-source-provenance.md). */}
+            be refreshing it any more.
+           */}
         {item.missingFromSource ? ` · ${NO_LONGER_IN_SOURCE}` : null}
       </>
     )

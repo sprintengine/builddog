@@ -11,7 +11,7 @@ import { changeRowKey, groupToggleAction, type GitChangeGroup, type GitChangeRow
 import { test } from 'vitest'
 
 test('GitChangesList', async () => {
-  // The Changes list, rendered (epic `git-commit-window`, adversarial review).
+  // The Changes list, rendered (adversarial review).
   //
   // SSR rather than a mounted tree: this list is composed of kit primitives that
   // each have their own suite, and what has never been checked is the SHAPE it

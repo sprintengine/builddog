@@ -136,7 +136,7 @@ export type BacklogItem = {
   // Prerequisite item slugs from the frontmatter `dependsOn:` comma-separated
   // scalar — trimmed, deduped, with this item's own slug dropped. `undefined`
   // when the field is absent or names nothing but self. Stored up on the
-  // dependent; reverse "blocks" edges and the waiting signal are derived (T2),
+  // dependent; reverse "blocks" edges and the waiting signal are derived,
   // never persisted to items.json (mirrors the epic axis).
   dependsOn?: string[]
   // The epic's `dependenciesPlanned:` mark: its author declaring the
@@ -696,7 +696,7 @@ function parseBacklogRisk(value: string | undefined): BacklogRisk | undefined {
 // slugs, cleaned (trim/dedupe) by the shared helper, with this item's own slug
 // dropped so a self-reference can never make an item block itself. Tolerant on
 // read like an unknown `type:` — dangling or malformed slugs are preserved here
-// and surfaced as "unknown prerequisite" during derivation (T2), not filtered
+// and surfaced as "unknown prerequisite" during derivation, not filtered
 // out silently. Returns undefined when the field is absent or names only self,
 // so dependsOn is always either a non-empty list or undefined.
 function parseBacklogDependsOn(value: string | undefined, selfSlug: string): string[] | undefined {

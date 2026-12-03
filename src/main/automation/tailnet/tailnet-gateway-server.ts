@@ -190,7 +190,7 @@ export type TailnetGatewayServerOptions = {
    */
   onReverseGrant?: (input: { grant: TailnetReverseGrant; askerName: string; peerNode: string | null }) => void
   /**
-   * Device activity, for the live-state push (remote-sessions-ux): a device's
+   * Device activity, for the live-state push: a device's
    * RPC stream opening or closing — fired exactly once per transition, so the
    * service above derives "connected" without holding a socket reference of
    * its own — and every

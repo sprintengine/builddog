@@ -169,8 +169,7 @@ test('designSystemAxes', async () => {
     // left as headroom, which is what lets the next regression show up as one.
     radius: {
       // 42 → 40: the launch panel's MenuRow and MenuValueRow gave up their
-      // inset `rounded` fills for the full-bleed menu item classes
-      // (remote-sessions-ux / selector-menus-premium).
+      // inset `rounded` fills for the full-bleed menu item classes.
       // 40 → 37, re-measured 2026-09-06: NewAgentPanel dropped two bare
       // `rounded`s — the scope line's dropdown took `rounded-sm`, the ramp
       // spelling (7a5ee9ef8), and the Backlog hand-off chip went with the row it
@@ -242,7 +241,7 @@ test('designSystemAxes', async () => {
       // one, on the ladder.
       'components/workspace': 4,
       // 10 → 9: FileExplorer's in-flow error toast (and its z-10) moved to the
-      // app's one toast region (remote-sessions-ux / toast-host-region).
+      // app's one toast region.
       // 9 → 8, 2026-09-06: the retired plan door's backlog source was deleted
       // with its door (a70ba0931).
       // 6 → 5, 2026-09-28: the chat's Jump to latest moved onto the ladder
@@ -255,7 +254,7 @@ test('designSystemAxes', async () => {
     },
     type: {
       // 10 → 9: the session composer's raw `text-sm` became the `text-body`
-      // token step (remote-sessions-ux / composer-surface-premium).
+      // token step.
       'components/panels': 0, // 2026-09-16: the in-tree Sprint Engine surfaces left the tree with their off-ramps
       utils: 6,
       'components/diagnostics': 2,

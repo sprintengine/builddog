@@ -1,5 +1,4 @@
-// "Create patch from changes…" and "Copy as patch" (epic `git-commit-window`,
-// T6; mockup 2522 panel 3).
+// "Create patch from changes…" and "Copy as patch", in the Commit window.
 //
 // THE PATCH COMES FROM GIT, NOT FROM THE PANEL. The renderer knows which rows
 // are selected and nothing else — it has no hunks, no blob contents, and no way

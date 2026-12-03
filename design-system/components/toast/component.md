@@ -302,8 +302,7 @@ Remote glyph and started taking the code. Its `content` slot is one rendered
 body between the description and the action row; the shipped kit's store
 documents the same single-consumer rule the action row carries.
 
-_2026-09-04:_ the corner region is consumed. The remote-sessions-ux epic's
-`toast-host-region` child shipped `.ds-toast-region`'s product counterpart —
+_2026-09-04:_ the corner region is consumed. The app shipped `.ds-toast-region`'s product counterpart —
 one bottom-trailing stack at `z.toast`, newest at the bottom, `space.sm`
 apart — and every producer (pair requests, remote-create failures, stranded
 attachments) routes through it. The older in-flow toast host at the top of a

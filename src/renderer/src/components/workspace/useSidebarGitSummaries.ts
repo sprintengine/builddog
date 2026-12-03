@@ -6,7 +6,7 @@ import type { WorkspaceChangeSummary } from '../../../../shared/electron-api'
 import type { Workspace } from '../../../../shared/workspace'
 import { gitApi } from '../../studio/git'
 
-// Git facts for the sidebar's rows (remote-sessions-ux / two-line-session-rows):
+// Git facts for the sidebar's rows:
 // branch + working-tree ±lines, keyed by whatever the caller keys its entries
 // on — a workspace id for a row, a checkout path for the per-terminal lines
 // (sidebar-lists-every-terminal), where every line on one checkout reads one

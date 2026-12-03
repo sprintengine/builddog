@@ -4,8 +4,7 @@
 // the plugin install (main, `skills/install-plugin.ts`) and the Add button on a
 // source's MCP row (renderer). They wrote the same object twice and drifted —
 // the row's copy claimed `source: 'custom'`, which is what a hand-typed server
-// is, so Sync could not tell them apart
-// (backlog/2026-09-06-mcp-installs-carry-source-provenance.md).
+// is, so Sync could not tell them apart.
 //
 // Pure and node-free: main, renderer and tests all import this file.
 

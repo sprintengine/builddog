@@ -184,10 +184,10 @@ export function TerminalLineView({
       ) : null}
       {/* Immediately after the branch and before the ±lines, because it belongs
           to the branch: "this branch, this much changed, and here is where it
-          went" (epic pull-request-marks, decision 4). It draws nothing at all
+          went". It draws nothing at all
           when the conversation has no pull request, and the ±lines then slide
           left exactly as they always did — there is no "unknown" mark and no
-          placeholder (decision 3). */}
+          placeholder. */}
       <PullRequestMark pullRequests={line.pullRequests} dim={dim} workspaceId={workspaceId} />
       {hasDiff ? (
         // Beside the branch, not at the far edge: the two are one fact —

@@ -4,8 +4,8 @@ import { machineSpellingOf, type MachineSpelling } from '../../shared/machine-sp
 import { machineStudioClient } from '../../shared/machine-studio-client'
 import type { WslEnvironmentManager, WslServerConnection } from './wsl-environment-manager'
 
-// The desktop core's clients of its WSL distributions' own Studios
-// (design-wsl-ssh-direct PR 3c), for every caller here that acts on a chat a
+// The desktop core's clients of its WSL distributions' own Studios,
+// for every caller here that acts on a chat a
 // distribution holds: the gateway's conversation tools. Each is the core's owner connection to that server
 // (`WslServerConnection.owner`), its paths spelled as Windows spells them:
 // the distribution's share, or a drive under its own mount root. Asking for

@@ -1,5 +1,5 @@
-// The card, assembled. The splash primitives beside this file are the pieces
-// (item 2467); this is the object the Extensions home actually draws.
+// The card, assembled. The splash primitives beside this file are the pieces;
+// this is the object the Extensions home actually draws.
 //
 // It is an advert and it is allowed to behave like one (epic ruling R2,
 // `2026-09-06-extensions-home.html` Frame 2): the picture does most of the
@@ -34,8 +34,8 @@
 // paragraphs above is about a card that ACTS, and the reasoning for the other
 // kind is beside `acts` in `CardPoster`.
 //
-// **`Go` opens the model picker, and choosing a row is what runs the card**
-// (owner ruling R4b, 2026-09-06, item 2473). The button is the picker's
+// **`Go` opens the model picker, and choosing a row is what runs the card**.
+// The button is the picker's
 // trigger: nothing installs and nothing runs until a row is chosen, and the row
 // that is chosen carries the cli, model, reasoning and permission preset the
 // run launches on. What that is NOT is the consent screen R4 removed — the
@@ -264,7 +264,7 @@ function CardGoDirect({
 
 /**
  * `Go` on a card that spawns: the picker's trigger, and choosing a row is the
- * press that runs the card (R4b).
+ * press that runs the card.
  */
 function CardGo({
   card,
@@ -321,7 +321,7 @@ function CardGo({
       {/* Rendered only while open, which is what keeps the composer hook — the
           plugin catalogue, the remembered engine defaults — off a page drawing
           seven cards. Choosing a row closes this and starts the run: one
-          action, and nothing to agree to afterwards (R4b). */}
+          action, and nothing to agree to afterwards. */}
       <CardGoPicker
         card={card}
         onChoose={(choice) => {

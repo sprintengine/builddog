@@ -198,7 +198,7 @@ As built (2026-10-03):
 - A workspace on an SSH machine is recorded with
   `environment: { kind: 'ssh', id, label }` and the folder as that machine
   spells it; `hostId` stays absent (this computer's `local`), as change 1 in
-  section 12 asks. Since design-wsl-ssh-direct PR 1d such a workspace's
+  section 12 asks. Since SSH chats run on the machine's own server, such a workspace's
   chats are the machine's BuildDog's, its record here a copy the machine feeds
   (see "The machine's own chats" below); the core's router no longer sends
   them anywhere. _Superseded (data format 10): no record here names an SSH
@@ -562,7 +562,7 @@ As built (2026-10-03), `src/main/environments/ssh/ssh-environment.ts`:
   `needs-sign-in`, "build-box needs you to sign in.", and no background
   attempt runs until the person connects. A changed host key stops at
   `failed` with the `ssh-keygen -R` line.
-- The window is the BuildDog protocol's (2026-11, design-server-update): the
+- The window is the BuildDog protocol's (2026-11): the
   server's record carries its `protocolVersion` and `minProtocolVersion`, and
   `locateServer` reads `studioCompatibility` from them. A server whose window
   meets this app's is attached whatever its version, except an older managed
@@ -570,7 +570,7 @@ As built (2026-10-03), `src/main/environments/ssh/ssh-environment.ts`:
   this app"; an older external one: an Update button that asks first, R31). A
   record without a window reads as `unknown`, and is decided by version
   order alone. The private backend wire is no input: since the machine's
-  chats are its own BuildDog's (design-wsl-ssh-direct), main opens no backend
+  chats are its own BuildDog's, main opens no backend
   on an SSH machine, and the relay opens only `studio` and `ws`.
 - A failed upgrade is recovered: when the new server does not start after the
   old one drained, `start --detach --replace` writes `run/update-failed.json`
@@ -1335,7 +1335,7 @@ read once at launch like the server's own process switch. With it off no SSH
 code runs: main builds no machines, no askpass broker, no pane partitions
 and no IPC for them, and the core gets no SSH servers. (The Machines tab
 was Windows-only then; it now shows on every platform, listing every machine
-this desktop knows, design-environments.) Two guards run either way, and change nothing for a
+this desktop knows.) Two guards run either way, and change nothing for a
 folder on this computer: the file, git and folder channels refuse a path
 argument spelled `ssh://` in words (text such as a file's contents, a
 search or a commit message is never read as one), and this process's
@@ -1357,7 +1357,7 @@ Files and git for a workspace on an SSH machine (the owner's ruling: the
 server holds raw access to its machine, clients build the views). Such a
 workspace keeps its folder spelled `ssh://<saved id>/home/dev/repo`
 (`shared/machine-paths.ts`), so nothing on this computer can mistake it for
-one of its own folders. Since design-wsl-ssh-direct PR 2 the window's Files
+one of its own folders. The window's Files
 and Git panes, the editor, the diff view, the previews and @-mentions ask the
 machine's own BuildDog for them, with the same `files.*` and `git.*` methods
 every BuildDog serves for its own disk, on the window's client of that machine
@@ -1405,7 +1405,7 @@ stream of their own while that owner connection lasts (`sshRelayTarget` in
 `src/server/wsl/wsl-tool-relay.ts`; in process, on main's owner connection).
 Main tells the server when a machine connects or reconnects (`ssh.connected`).
 
-**The machine's own chats** (design-wsl-ssh-direct PR 1d). The machine's
+**The machine's own chats**. The machine's
 BuildDog owns its chats' records and runs their background work. The desktop
 hands over what it kept for them once, on the first connect after upgrading
 (`environment.adopt`, journal `environment-migration.json`): the workspace
@@ -1480,7 +1480,7 @@ Not built yet:
   with the preview on in both server modes (`smoke-server-mode.mjs`), but was
   not driven through them.
 - **Files**: no watch on a machine's folder (the views refresh when asked
-  again). Since design-wsl-ssh-direct PR 2 the Files and Git panes ask the
+  again). The Files and Git panes ask the
   machine's own BuildDog with the full `files.*` and `git.*` methods, and a
   chat's worktree is that BuildDog's `worktrees.*`; agent skills and agent setup
   on a machine still answer "Not available for SSH machines yet", and

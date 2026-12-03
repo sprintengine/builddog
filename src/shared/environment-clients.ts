@@ -4,8 +4,7 @@ import { formatEnvironmentRoute } from '../../packages/studio-protocol/src/envir
 import { distroOfHostId, workspaceHostIdOf } from './execution-host'
 
 // The desktop's own client of another environment's Studio, as the callers on
-// this computer that act on a chat there ask for it (orchestrator ruling 1,
-// design-wsl-ssh-direct PR 1d): the gateway's conversation tools, modules'
+// this computer that act on a chat there ask for it: the gateway's conversation tools, modules'
 // conversation service. An SSH machine's is built in main over
 // its owner connection (main/environments/environment-client.ts), and in the
 // desktop's own server process over a stream main opens for it

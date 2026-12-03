@@ -20,8 +20,7 @@ import type {
 } from '../../../shared/workspace'
 import { currentEnvironments } from '../hooks/useEnvironments'
 
-// A window arranges chats by view (design-environments PR 3c-4b,
-// `shared/chat-views.ts`): its windows list view keys, its active chat is a
+// A window arranges chats by view (`shared/chat-views.ts`): its windows list view keys, its active chat is a
 // view key, and each view keeps the chat's layout, pane tabs and module state.
 // The records (a chat's name, folder, agents) stay records. What is here is how
 // the window's store reads one from the other.

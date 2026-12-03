@@ -83,7 +83,7 @@ test('diffFileList', async () => {
     assert.equal(findDiffFocusIndex([], '/repo/a.ts', null), -1)
   }
 
-  // --- The changelist filter (agent changelists, Wave 4) ----------------------
+  // --- The changelist filter ----------------------
 
   function list(input: Partial<Changelist> & { id: string }): Changelist {
     return { name: input.id, paths: [], active: false, ...input }

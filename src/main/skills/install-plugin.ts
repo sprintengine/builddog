@@ -1,6 +1,6 @@
-// Installing a plugin into a workspace (backlog/2026-09-05-plugin-sources.md,
-// "What install means, per kind and per harness"), corrected by
-// backlog/2026-09-06-a-github-marketplace-plugin-installs-nothing-for-claude-code.md.
+// Installing a plugin into a workspace: what install means, per kind and per
+// harness, as corrected once a GitHub marketplace plugin was found to install
+// nothing for Claude Code.
 //
 // A plugin is a catalogue. `skillIds` / `mcpServerIds` pick the items this
 // call copies; omitting both is the remaining all-in path (a single-skill
@@ -405,8 +405,7 @@ export async function installPlugin(options: PluginInstallOptions): Promise<Plug
  * may install `bun` in a minute — an entry that had been quietly dropped would
  * then have to be noticed and installed again. What is not acceptable is
  * silence: before this, `telegram` landed looking exactly like a server that
- * works and failed at launch with nothing on screen to explain it
- * (backlog/2026-09-06-a-plugins-own-files-must-land-before-its-server-can-start.md).
+ * works and failed at launch with nothing on screen to explain it.
  *
  * This also catches the shapes plugin-root resolution deliberately does NOT
  * rewrite — a relative command like `./server`, or a runtime like `uvx` or
@@ -643,8 +642,7 @@ function unsupportedComponents(plugin: ScannedPlugin, harness: SkillHarness): st
   if (parts === '') return ''
   // "No equivalent here" is true of every harness but Claude Code, which has
   // all three — this app simply does not write them. Saying it has none would
-  // be the same false implication, pointed the other way
-  // (backlog/2026-09-06-a-github-marketplace-plugin-installs-nothing-for-claude-code.md).
+  // be the same false implication, pointed the other way.
   return harness === 'claude'
     ? `Its ${parts} are not installed: Claude Code loads those only from a plugin \`claude plugin install\` put in its own cache.`
     : `Its ${parts} have no equivalent here.`

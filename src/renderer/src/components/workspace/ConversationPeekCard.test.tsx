@@ -233,7 +233,7 @@ test('ConversationPeekCard', async () => {
     )
   })
 
-  // --- The pull request on the head line (pull-request-marks, frame 3) -------
+  // --- The pull request on the head line -------
   //
   // What the words say is held in `PullRequestMark.test.tsx`; what is held here
   // is that the head carries it, in the right place, in the right shape.

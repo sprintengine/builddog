@@ -21,8 +21,8 @@ import {
   type RemoteBrowseEntry,
 } from './remoteSessionsModel'
 
-// Every other environment's chats as the sidebar's rows (design-environments
-// PR 3): by address, from each environment's own lists, whatever kind of
+// Every other environment's chats as the sidebar's rows:
+// by address, from each environment's own lists, whatever kind of
 // machine it is.
 
 const MINI_ID = '3c2b1a09-8f7e-4d6c-9b5a-4f3e2d1c0b9a'

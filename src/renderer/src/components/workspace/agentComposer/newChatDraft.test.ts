@@ -47,7 +47,7 @@ test('newChatDraft', async () => {
       files: [],
       selection: null,
       // The parked engine an ordinary draft has none of: it is written only by a
-      // picker that stored nothing (a card's `Go`, item 2473).
+      // picker that stored nothing (a card's `Go`).
       engine: null,
       skills: [],
       mcpServers: [],

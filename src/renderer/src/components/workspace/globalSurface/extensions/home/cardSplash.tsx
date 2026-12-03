@@ -16,7 +16,7 @@
 // page stops showing it.
 //
 // The pieces are separate components rather than slots on one, because the
-// card composes them and the card is item 2468's business. They carry no
+// card composes them and the card is the card's business. They carry no
 // z-index: every one of them is absolutely positioned inside the splash, so
 // painting order IS DOM order, and the order the card must use is artwork,
 // then scrim, then title, then stamp. The one exception is the stamp, which

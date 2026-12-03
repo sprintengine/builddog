@@ -1,5 +1,5 @@
 // SprintEngine Studio's own plugin: the bundle the app installs into every
-// workspace it opens (backlog/2026-09-06-sprintengine-studio-ships-as-a-plugin.md).
+// workspace it opens.
 //
 // The bundled bytes under `resources/studio-plugin` are a TEMPLATE, not the
 // thing that gets loaded. Three values in it can only be known on this machine

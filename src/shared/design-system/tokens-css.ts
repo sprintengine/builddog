@@ -1,7 +1,7 @@
 // Reading a bundle's DTCG token document (`foundations/tokens.tokens.json`) —
 // the declared source of truth — rather than its generated `foundations/tokens.css`.
 //
-// Why not the generated file: the Design door is read-only (item 2003). It never
+// Why not the generated file: the Design door is read-only. It never
 // forks a bundle's `scripts/build-tokens.mjs`, so if an author edited the token
 // JSON without regenerating, reading `tokens.css` would draw stale values and the
 // staleness would look like ours. Reading the source means a stale generated file

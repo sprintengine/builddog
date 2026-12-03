@@ -156,8 +156,7 @@ export function mcpToInstalled(servers: McpServerConfig[]): InstalledExtension[]
     // chip (`source` stays on the record for the icon lookup). A sync having
     // found the server gone from its source IS a state — the entry still works,
     // and saying nothing would leave a person believing Sync still maintains it
-    // — but it rides the state line, not a chip
-    // (backlog/2026-09-06-mcp-installs-carry-source-provenance.md).
+    // — but it rides the state line, not a chip.
     chips: [EXTENSION_KIND_LABEL.mcp],
   }))
 }

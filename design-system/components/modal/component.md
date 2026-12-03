@@ -52,8 +52,8 @@ third signal for the same fact.
 That ruling holds only if `shadow.modal` actually separates in both modes,
 and in dark it did not: a black drop shadow over a scrimmed near-black
 ground draws nothing, and the `border.subtle` hairline is 6% white — so a
-dark-mode shell read as painted on the scrim rather than above it
-(remote-sessions-ux, 2026-09-03). The fix lives in the TOKEN, not on any
+dark-mode shell read as painted on the scrim rather than above it.
+The fix lives in the TOKEN, not on any
 surface: `shadow.modal`'s dark value now leads with an inset top highlight —
 the lit edge, the same trick `shadow.control-raised` already encodes — so
 every consumer separates again and the two-signal reasoning above stays

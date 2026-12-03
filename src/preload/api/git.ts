@@ -5,7 +5,7 @@ import type { ElectronApi, GitPatchSaveResult } from '../../shared/electron-api'
 // protocol's (renderer/src/studio/git.ts), as are the agents' worktrees
 // (renderer/src/studio/worktrees.ts).
 export const gitApi = {
-  // Changelists and patches (git-commit-window T6). Every changelist call
+  // Changelists and patches. Every changelist call
   // answers with the whole reconciled set, so the panel re-renders from one
   // value instead of patching its own copy.
   // Main's own writes to a repository's lists (an agent launching, editing or

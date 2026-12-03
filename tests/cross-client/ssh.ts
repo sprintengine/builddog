@@ -33,8 +33,8 @@ import { agentDiscoveredThere, discoveredThere, type AgentToolCall } from './dis
 // An SSH machine, for real: the dockerized sshd the SSH machine suites use,
 // the desktop's SSH environment (ssh-environment.ts) installing the server tree
 // and the pinned Node there and starting it, and a chat on the fake provider.
-// The chat is driven the way a desktop window drives one now
-// (design-wsl-ssh-direct PR 1d): the window's own Studio client of the
+// The chat is driven the way a desktop window drives one now:
+// the window's own Studio client of the
 // machine, over main's loopback route through the front door (`ws`), with a
 // ticket the machine's window listener minted for the window's origin, and the
 // chat view's calls over it (`createStudioConversationParts`). Its paths are

@@ -1,9 +1,9 @@
 // The missing primitive: the pull requests on a branch, and a pull request's
-// state (epic `pull-request-marks`, decisions 3, 8a, 8c, 9). Nothing else in the
+// state. Nothing else in the
 // app could resolve a branch to a pull request number — the whole review system
 // is URL-keyed — and nothing read `isDraft` or `mergedAt` at all.
 //
-// THROUGH `gh`, NEVER REST (decision 11). One runner, `main/github/gh.ts`: gh's
+// THROUGH `gh`, NEVER REST. One runner, `main/github/gh.ts`: gh's
 // own credential store is the single auth source, and GitHub Enterprise Server
 // comes free because the checkout's remote decides which host is asked.
 //
@@ -14,7 +14,7 @@
 // this precedent for repository remotes; a mark that flickered off because a
 // laptop was offline for one probe would be worse than no mark at all.
 //
-// NO GIT-ANCESTRY FALLBACK, EVER (decision 8c). It is tempting to answer "is it
+// NO GIT-ANCESTRY FALLBACK, EVER. It is tempting to answer "is it
 // merged?" with `git merge-base --is-ancestor`, and it is wrong: a rebase, a
 // force push or a squash merge leaves none of the branch's commits on main, so
 // the check would call a landed pull request open for ever. State comes from
@@ -59,7 +59,7 @@ export type BranchPullRequestsRead =
  * What a state re-read learned. `stateAt` is the moment GitHub was asked, and
  * `headRefName` is the branch the pull request is FROM — the only way a pull
  * request the record knows by its URL alone (an agent opened it, and the
- * record heard the URL) learns which branch it belongs to (decision 10). Null
+ * record heard the URL) learns which branch it belongs to. Null
  * when GitHub did not say.
  */
 export type PullRequestStateRead =
@@ -72,7 +72,7 @@ export type PullRequestStateRead =
       /**
        * The pull request's title and the moment GitHub says it was opened. A
        * pull request recorded from the URL an agent's call printed knows
-       * neither, and this read is what names it (decision 10). Null when
+       * neither, and this read is what names it. Null when
        * GitHub did not say.
        */
       title?: string | null
@@ -103,7 +103,7 @@ export type BranchPullRequestDeps = {
 const LIST_FIELDS = 'number,url,title,state,isDraft,createdAt,mergedAt,closedAt,headRefOid'
 // `title` and `createdAt` are here for a pull request the record knows by its
 // URL alone (an agent's call printed it): every menu row, the peek's bold
-// title line and the spoken label would read empty without them (decision 10).
+// title line and the spoken label would read empty without them.
 const VIEW_FIELDS = 'number,title,state,isDraft,createdAt,mergedAt,closedAt,headRefName'
 
 /**
@@ -148,7 +148,7 @@ export async function listBranchPullRequests(
 /**
  * One pull request's state, by URL. The refresh path: the watch calls it on its
  * backoff, hover calls it when the reading has gone stale. Unsettled leaves the
- * caller's last reading standing (decision 3).
+ * caller's last reading standing.
  */
 export async function readPullRequestState(
   url: string,
@@ -349,7 +349,7 @@ function matchingBracket(text: string, start: number): number {
 
 /**
  * `gh`'s row → the app's shape. `state` is GitHub's own word; a draft is an OPEN
- * pull request with `isDraft` set and never a fourth state (decision 1).
+ * pull request with `isDraft` set and never a fourth state.
  * `mergedAt` wins over the state word: a merged pull request is closed too, and
  * some GitHub payloads say so in that order.
  */

@@ -82,7 +82,7 @@ export type DockFileToWorkspaceInput = {
   name: string
 }
 
-// The diff window handing its diff back to the app (git-commit-window T3).
+// The diff window handing its diff back to the app.
 // Broadcast like a docked file: the window that owns the workspace opens the
 // pane's Diff tab on this repository and flips the sticky preference home.
 export type DockDiffToWorkspaceInput = {

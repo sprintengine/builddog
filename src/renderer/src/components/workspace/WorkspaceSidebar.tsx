@@ -306,7 +306,7 @@ type WorkspaceSidebarProps = {
   // top of the full-height sidebar. Rendered as the first child inside the aside
   // so it shares the column's exact width and resize behavior.
   chromeSlot?: React.ReactNode
-  // The drilled-in surface's rail (item 1993). When a door or another drilled-in
+  // The drilled-in surface's rail. When a door or another drilled-in
   // surface is open its rail REPLACES this column's own content — one rail, ever,
   // never a second navigation column beside the first. The chrome strip above
   // does not participate in the swap. The workspaces rail stays mounted and
@@ -577,7 +577,7 @@ function WorkspaceSidebar({
   // Passed to WorkspaceTypeIcon so a disabled-module workspace row degrades to
   // the generic glyph (AC4) instead of its tool icon.
   const moduleOverrides = useWorkspaceStore((s) => s.appSettings.modules)
-  // The two-line row's second line (remote-sessions-ux / two-line-session-rows):
+  // The two-line row's second line:
   // live terminals grouped per workspace for the agent-head stack, and the slow
   // per-workspace git poll for branch + ±lines.
   const terminalSessions = useTerminalSessions()
@@ -1258,7 +1258,7 @@ function WorkspaceSidebar({
     return onWorkspaceSettledElsewhere(drain)
   }, [settledElsewhere, snoozedElsewhere])
 
-  // Drilling into a surface hides this rail (item 1993), and hiding a scrollport
+  // Drilling into a surface hides this rail, and hiding a scrollport
   // drops its offset to zero — so Back would return the workspaces rail scrolled
   // to the top instead of returning the rail the surface replaced. The offset is
   // recorded as the user scrolls (a ref write, never a re-render) and put back
@@ -1413,7 +1413,7 @@ function WorkspaceSidebar({
     { kind: 'new' } | { kind: 'workspace'; id: WorkspaceId } | { kind: 'folder'; key: string } | null
   >(null)
 
-  // Every environment's chats (design-environments PR 3), this computer's
+  // Every environment's chats, this computer's
   // included: each paired desktop's, SSH machine's and WSL distribution's, and
   // the window's own Studio's, as each Studio lists them, by address, wearing
   // the changes asked of them that their lists do not say yet
@@ -1423,7 +1423,7 @@ function WorkspaceSidebar({
   //
   // Read HERE, above the grouping, because the grouping depends on it.
   const remoteSessions = useRemoteSessions()
-  // How each machine stands (design-environments), for whether its rows are a last read.
+  // How each machine stands, for whether its rows are a last read.
   const environments = useEnvironments()
   const { sources: environmentSources, link: remoteLink, refresh: refreshRemote } = remoteSessions
   const listedRows = useEnvironmentChatRows(moduleOverrides)
@@ -2011,7 +2011,7 @@ function WorkspaceSidebar({
   const projectKeyOfGroup = useCallback(
     (group: FolderGroup): { key: string | null; settled: boolean } => {
       // A project that lives only on paired machines keys on its REPOSITORY,
-      // so this disk's clone and that machine's wear one hue (decision 3) —
+      // so this disk's clone and that machine's wear one hue —
       // and on nothing at all when the machine could not say which repository
       // it is, since a path over there would key a colour that could disagree
       // with the local clone's. Settled either way: the machine has answered,
@@ -2073,7 +2073,7 @@ function WorkspaceSidebar({
         name: group?.displayName ?? 'No folder',
         folderPath,
         color: projectColorOf(groupKey),
-        // No folder is not a project (decision 6): the dashed grey outline, so
+        // No folder is not a project: the dashed grey outline, so
         // "unfiled" reads as its own thing rather than as a project of its own.
         // Narrower than "has no colour" on purpose — a project whose read has
         // not landed, whose person chose "No colour", or that lives on another
@@ -2093,7 +2093,7 @@ function WorkspaceSidebar({
   //
   // Never unfiled: a remote conversation has a folder, it is simply on another
   // disk. The dashed outline means "no folder at all", which is a different
-  // thing (decision 6).
+  // thing.
   const flatProjectOfRemote = useCallback(
     (conversation: RemoteConversation): FlatProjectLine => {
       const groupKey = remoteGroupKeyOf(conversation)
@@ -3989,15 +3989,15 @@ function WorkspaceSidebar({
           measure the same. It is padding rather than this card's margin so the
           column can paint the left side's ground up to it and no further. */}
       <div className="sidebar-card relative flex min-h-0 flex-1 flex-col overflow-hidden rounded-[var(--shell-card-radius)] bg-[color:var(--bg-surface)] mb-[var(--shell-card-gap)]">
-        {/* Drill-in REPLACES the rail (item 1993,
-         * `design-system/patterns/context-rail.html`): while a surface is open its
+        {/* Drill-in REPLACES the rail
+         * (`design-system/patterns/context-rail.html`): while a surface is open its
          * rail renders here, in this column, at this width — never as a second
          * navigation column beside it. `hidden` rather than unmounted, because the
          * door row that opened the surface has to still be here for Back to hand
          * focus back to it, and the tree's folds/reveals belong to the operator,
          * not to whether they visited a door in between.
          *
-         * Every door declares a rail in every load state (T19), so this column is
+         * Every door declares a rail in every load state, so this column is
          * active for the whole of a door's visit rather than only once the door has
          * content in it. A surface that brought no rail leaves this inactive: it
          * nests no second navigation column, so it has nothing to replace, and
@@ -4081,7 +4081,7 @@ function WorkspaceSidebar({
         {/* Tree: Starred first, then folder groups directly — no "Projects"
           umbrella header; the folder headers are the top level.
           Projects and human workspaces only: a module's own background
-          workspace is not a row here (item 1767, mockup §1) — its door lists
+          workspace is not a row here — its door lists
           its work across every project and jumps into the terminals from
           there.
 
@@ -5434,7 +5434,7 @@ const WorkspaceRow = React.memo(function WorkspaceRow({
         rowContextMenu(workspace.id, event.clientX, event.clientY)
       }}
       // design-tokens-allow: alignment — 26px inset after the 4px highlight rail puts the row title on the sidebar's 36px content column (see the layout note below); the flat stream has no folder header to sit under, so its rows give the indent back and start on the column's own 16px edge, where New chat starts
-      // Two-line row (remote-sessions-ux): a column now — line 1 is the title
+      // Two-line row: a column now — line 1 is the title
       // + status cluster, line 2 the meta (heads · provenance · branch ·
       // diff). min-h keeps a metaless row exactly the height it always was.
       className={`interactive group relative mx-1.5 my-0.5 flex min-h-control-sm cursor-pointer select-none flex-col justify-center gap-0.5 rounded-md border-l-[4px] border-l-transparent py-1 pr-1.5 text-heading ${

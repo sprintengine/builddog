@@ -149,7 +149,7 @@ type UseAgentComposerOptions = {
   initialSkills?: WorkspaceSkill[] | null
   /**
    * The engine this surface OPENS on, when the pick that chose it was never
-   * written to the remembered defaults (a card's `Go` picker, item 2473:
+   * written to the remembered defaults (a card's `Go` picker:
    * choosing how to run one card must not move the engine of the next New
    * chat). Absent everywhere else, and the defaults answer exactly as before.
    *

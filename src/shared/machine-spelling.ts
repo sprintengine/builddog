@@ -3,7 +3,7 @@ import { distroOfUncPath, toWslPath, wslToWindowsPath } from './host-paths'
 import { isMachinePath, machinePath, parseMachinePath } from './machine-paths'
 
 // How this computer spells the paths of another environment's machine, and
-// how that machine spells them (design-wsl-ssh-direct PR 1d, PR 3c). A chat
+// how that machine spells them. A chat
 // there keeps its folder in this computer's records as this computer spells
 // it; its own Studio speaks plain Linux paths.
 //

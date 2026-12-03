@@ -7,7 +7,7 @@ import { test } from 'vitest'
 import { readSourceWithCopy } from '../../../../../tests/source-with-copy'
 
 test('designSystemConformance', async () => {
-  // Seam test for the design-system conformance epic (T15).
+  // Seam test for the design-system conformance epic.
   //
   // The twelve fix tasks each emptied their own baseline in isolation. The guard
   // proves no rule fires anywhere; it cannot prove the fixes still hold when the
@@ -449,7 +449,7 @@ test('designSystemConformance', async () => {
               model: 'claude-fable-5-1',
               // Two, so the head's pull request mark renders its SPLIT shape —
               // the one with a menu behind it — under the same rules as the rest
-              // of the card (epic pull-request-marks).
+              // of the card.
               pullRequests: [
                 {
                   url: 'https://github.com/acme/sprintengine/pull/418',
@@ -562,7 +562,7 @@ test('designSystemConformance', async () => {
     })
     peekContainer.remove()
 
-    // --- item 2003: the Design door's canvas ---------------------------------
+    // --- The Design door's canvas ---------------------------------------------
     // The canvas renders THIRD-PARTY design systems, so it is the surface most
     // likely to drift into borrowing the previewed system's idioms. Mounted with a
     // fixture view and read as markup, like everything else here.
@@ -820,7 +820,7 @@ test('designSystemConformance', async () => {
       designRoot.unmount()
     })
 
-    // --- item 2005: the create screen ----------------------------------------
+    // --- The create screen ----------------------------------------------------
     // The screen most at risk of growing affordances the epic explicitly cut:
     // clone-from-GitHub, a DTCG token-file import, a marketplace shelf. Each was
     // rejected for its own reason, and each would be easy to re-add by accident.
@@ -1330,7 +1330,7 @@ test('designSystemConformance', async () => {
         // Modal. Plugins, Automations and Design were modals here from
         // 2026-09-01 until the Extensions drawer ruling (2026-09-05) made them
         // card-region surfaces again; the Diff popout was here too until the
-        // diff got its own OS window (git-commit-window T3, 2026-09-09).
+        // diff got its own OS window.
         'components/workspace/WorkspaceManager.tsx': /<Modal\b/,
       }
       for (const [file, pattern] of Object.entries(shells)) {

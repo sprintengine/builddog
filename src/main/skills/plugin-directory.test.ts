@@ -1,5 +1,4 @@
-// A plugin's own directory, copied into a workspace and taken back out
-// (backlog/2026-09-06-a-plugins-own-files-must-land-before-its-server-can-start.md).
+// A plugin's own directory, copied into a workspace and taken back out.
 
 import assert from 'node:assert/strict'
 import { existsSync } from 'node:fs'

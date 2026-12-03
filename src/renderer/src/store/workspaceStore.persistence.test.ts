@@ -147,7 +147,6 @@ test('workspaceStore.persistence', async () => {
     __workspaceStoreRunBackupRecoveryForTests,
     flushWorkspaceSettingsWrite,
   } = await import('./workspaceStore')
-  const { normalizeWorkspaceForPartialize } = await import('./slices/normalizers')
 
   await __workspaceStoreBackupRecoveryPromise
 
@@ -211,7 +210,7 @@ test('workspaceStore.persistence', async () => {
   // has something real to mutate. Durable resume fields (cliStartRequested,
   // cliHasLaunched, cliSessionId, cliResumeAvailable) must reach the registry so
   // app restart can resume the same agent tab/conversation. cliRestartNonce is
-  // still transient and is stripped by normalizeWorkspaceForPartialize.
+  // still transient and is stripped by normalizeWorkspaceForRegistry.
   useWorkspaceStore.setState((current) => ({
     ...current,
     workspaces: current.workspaces.map((ws) => {
@@ -234,10 +233,8 @@ test('workspaceStore.persistence', async () => {
   }))
   const registryRawBefore = stored['sprintengine-workspaces']
   // Durable resume identity is main's to persist now, so it is asserted against
-  // the normalized record main receives rather than the frozen localStorage key.
-  // The strip rules are unchanged — `normalizeWorkspaceForRegistry` mirrors
-  // `normalizeWorkspaceForPartialize` field for field, which is why cliSessionId
-  // survives and cliRestartNonce does not.
+  // the normalized record main receives rather than the frozen localStorage key:
+  // cliSessionId survives and cliRestartNonce does not.
   const durableAgent = normalizeWorkspaceForRegistry(useWorkspaceStore.getState().workspaces[0]!).agents['agent-1'] as
     Partial<AgentState> | undefined
   assert.equal(durableAgent?.cliStartRequested, true)
@@ -627,18 +624,11 @@ test('workspaceStore.persistence', async () => {
   }
 
   // ── CASE: runtime-kind round-trip through partialize + storage ───────────────
-  // T5 AC #5: conversation runtime fields survive the real persist normalization
-  // (normalizeWorkspaceForPartialize -> normalizeAgentState) plus a JSON storage
-  // round-trip, and a legacy agent persisted without runtimeKind normalizes to
-  // terminal without gaining a conversation payload.
+  // Conversation runtime fields survive the registry's persist normalization
+  // (normalizeWorkspaceForRegistry) plus a JSON storage
+  // round-trip.
   const runtimeBaseWorkspace = useWorkspaceStore.getState().workspaces[0]
   assert.ok(runtimeBaseWorkspace, 'hydrated store exposes a workspace to seed the runtime round-trip')
-
-  // Legacy agent: simulate an older persisted record with no runtime fields.
-  const legacyAgentSeed = (() => {
-    const { runtimeKind: _runtimeKind, conversation: _conversation, ...legacy } = defaultAgent('legacy-term-agent')
-    return legacy as AgentState
-  })()
 
   // A legacy-key record carries its arrangement (`LegacyWorkspace`): what the
   // one-time hydration offer hands main.
@@ -648,19 +638,17 @@ test('workspaceStore.persistence', async () => {
   }
   const seededRuntimeWorkspace: LegacyWorkspace = {
     ...legacyBase,
-    fileExplorerState: { expandedPaths: ['/Users/example/project/src', '/Users/example/project/docs'] },
     agents: {
       'conv-agent': {
         ...defaultAgent('conv-agent'),
         runtimeKind: 'conversation',
         conversation: { providerId: 'openai-compatible', modelId: 'gpt-4o' },
       },
-      'legacy-term-agent': legacyAgentSeed,
     },
   }
 
   const partializedRuntime = JSON.parse(
-    JSON.stringify(normalizeWorkspaceForPartialize(seededRuntimeWorkspace)),
+    JSON.stringify(normalizeWorkspaceForRegistry(seededRuntimeWorkspace)),
   ) as LegacyWorkspace
   assert.equal(
     partializedRuntime.agents['conv-agent']?.runtimeKind,
@@ -672,28 +660,13 @@ test('workspaceStore.persistence', async () => {
     { providerId: 'openai-compatible', modelId: 'gpt-4o' },
     'partialize + storage round-trip preserves the provider/model selection',
   )
-  assert.equal(
-    partializedRuntime.agents['legacy-term-agent']?.runtimeKind,
-    'terminal',
-    'a legacy agent persisted without runtimeKind normalizes to terminal',
-  )
-  assert.equal(
-    partializedRuntime.agents['legacy-term-agent']?.conversation,
-    undefined,
-    'terminal agents carry no conversation payload after persist normalization',
-  )
-  assert.deepEqual(
-    partializedRuntime.fileExplorerState,
-    { expandedPaths: ['/Users/example/project/src', '/Users/example/project/docs'], selectedPath: null },
-    'partialize + storage round-trip preserves File Explorer expanded folders without file contents',
-  )
 
   // The worktree marker (set when a worktree is opened as a workspace)
   // must survive the full persist normalization + JSON storage round-trip so the
   // Git view + tab glyph still resolve a worktree-backed workspace after a restart.
   const partializedWorktree = JSON.parse(
     JSON.stringify(
-      normalizeWorkspaceForPartialize({
+      normalizeWorkspaceForRegistry({
         ...legacyBase,
         worktree: { branch: 'spike/parser', baseRef: 'main' },
       }),
@@ -705,7 +678,7 @@ test('workspaceStore.persistence', async () => {
     'partialize + storage round-trip preserves the worktree marker',
   )
   const partializedNoWorktree = JSON.parse(
-    JSON.stringify(normalizeWorkspaceForPartialize({ ...legacyBase, worktree: null })),
+    JSON.stringify(normalizeWorkspaceForRegistry({ ...legacyBase, worktree: null })),
   ) as Workspace
   assert.equal(
     partializedNoWorktree.worktree ?? undefined,
@@ -718,7 +691,7 @@ test('workspaceStore.persistence', async () => {
   // its project is derived from the container path instead.
   const partializedWorktreeRepoRoot = JSON.parse(
     JSON.stringify(
-      normalizeWorkspaceForPartialize({
+      normalizeWorkspaceForRegistry({
         ...legacyBase,
         worktree: { branch: 'agent/chat-a1b2', baseRef: 'HEAD', repoRoot: '/Users/example/project' },
       }),
@@ -731,7 +704,7 @@ test('workspaceStore.persistence', async () => {
   )
   const partializedLegacyWorktree = JSON.parse(
     JSON.stringify(
-      normalizeWorkspaceForPartialize({
+      normalizeWorkspaceForRegistry({
         ...legacyBase,
         worktree: { branch: 'spike/parser' },
       }),

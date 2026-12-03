@@ -168,7 +168,7 @@ export type TailnetRemoteServiceOptions = {
   /** This machine's Studio server, for a device's Studio socket; see the gateway's own option. */
   studio?: TailnetGatewayServerOptions['studio']
   /**
-   * The live-state push (remote-sessions-ux): fired on every observable change
+   * The live-state push: fired on every observable change
    * — listener up/down, a pair request arriving or resolving, a device's
    * socket opening or closing. Each
    * payload carries a fresh status + live snapshot beside the event, so a
@@ -273,7 +273,7 @@ export function createTailnetRemoteService(options: TailnetRemoteServiceOptions)
   // The foreground `tailscale serve` while HTTPS is on: stopping it ends the mapping.
   let httpsSession: GatewayHttps | null = null
 
-  // ── live-connection accounting (remote-sessions-ux) ────────────────────────
+  // ── live-connection accounting ────────────────────────
   // A count, not a boolean: one device may hold several streams (two clients
   // under one pairing), and "connected" must only fall when the LAST one closes.
   type LiveEntry = {

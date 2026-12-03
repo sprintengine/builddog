@@ -368,7 +368,7 @@ process (a seam test in each mode).
 
 **P2 — The shell forwards terminal edits; the Git panel reads the record.**
 The agent-state socket is the server's, beside the terminals
-(studio-agent-terminals.ts, since design-terminal-service), so each
+(studio-agent-terminals.ts, since the terminals moved into the server), so each
 `fileChange` reaches the server's record where it is heard; until then the
 shell's changelist feed hears terminal edits in process only. The Git
 panel's per-agent lists become a view over the record, and existing

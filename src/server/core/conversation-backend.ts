@@ -85,8 +85,8 @@ export function localConversationBackend(runtime: ConversationRuntime): Conversa
  * folder is on an SSH machine (`ssh://…`, shared/machine-paths.ts), or in a
  * WSL distribution, or whose record here runs in a distribution
  * (`wslRouteOfMachine`: a WSL terminal chat of this computer, whose chat
- * agents would be the distribution's). It is that environment's Studio's to run
- * (design-wsl-ssh-direct PR 1d, PR 3c): a path in that spelling handed to
+ * agents would be the distribution's). It is that environment's Studio's to run:
+ * a path in that spelling handed to
  * this computer's runtime would be read as a folder here, and a WSL chat run
  * here would run on Windows. Every member answers such a call as it fails,
  * in words.

@@ -10,12 +10,8 @@ export type WorkspaceMode = 'standard' | (string & {})
 
 // Workspace-mode strings whose features were retired. Kept as plain literals
 // rather than live `WorkspaceMode` constants precisely because nothing may mint
-// them again: they are legacy values with no producer left, named here only so
-// persisted state written by an older build can be filtered. One list for both
-// processes: main drops these rows when it loads its registry (so its own
-// consumers — the gateway's `workspace_list`, the phone snapshot — never see
-// them) and refuses to adopt one, and the renderer drops them on every
-// list-entry path (`dropRetiredModeWorkspaces`) and on registry adoption.
+// them again: main's registry refuses to create a record in one, so a client
+// from an older build cannot bring a row back that nothing can render.
 //
 //   `roadmap`   — store v65: the per-project Roadmap workspace became an
 //                 instance-global sidebar surface, and that surface was itself

@@ -1,4 +1,4 @@
-// An upgrade whose new server does not start (design-server-update, 7): the
+// An upgrade whose new server does not start: the
 // previous tree is started again and the failure recorded, so a machine is
 // never left with nothing running and the same update is not tried again on
 // its own. The forks are stood in for; the real tree's start is in

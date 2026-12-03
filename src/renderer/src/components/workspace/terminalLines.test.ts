@@ -74,8 +74,8 @@ test('terminalLines', async () => {
     lastEditedAt: 1_000,
   })
 
-  // A pull request as main resolves it onto the session snapshot (epic
-  // pull-request-marks): only its state and number matter to the line.
+  // A pull request as main resolves it onto the session snapshot:
+  // only its state and number matter to the line.
   const pr = (over: Partial<BranchPullRequest> = {}): BranchPullRequest => ({
     url: 'https://github.com/acme/sprintengine/pull/418',
     repoKey: 'github.com/acme/sprintengine',
@@ -622,8 +622,8 @@ test('terminalLines', async () => {
       'branch',
       'an open primary keeps the span',
     )
-    // A merged pull request the agent opened in ANOTHER repository (union,
-    // pull-request-marks decision 10) says nothing about this branch: main did
+    // A merged pull request the agent opened in ANOTHER repository (the union)
+    // says nothing about this branch: main did
     // not stamp it on the session's branch, so the line keeps the span.
     assert.deepEqual(
       lineDiffOf(withUncommitted, [
@@ -719,8 +719,8 @@ test('terminalLines', async () => {
     assert.deepEqual([open.lines[0].additions, open.lines[0].diffScope], [202, 'branch'])
   }
 
-  // The pull requests a line wears come straight off the session snapshot (epic
-  // pull-request-marks, decision 10): main owns the union, the line only carries
+  // The pull requests a line wears come straight off the session snapshot:
+  // main owns the union, the line only carries
   // it. An older snapshot that carries none reads as none — an absent answer and
   // an empty one draw the same thing, which is nothing.
   {

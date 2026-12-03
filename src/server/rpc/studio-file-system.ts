@@ -31,8 +31,8 @@ import type { StudioRequestContext } from './studio-rpc-types'
 // client.
 //
 // A path on an SSH machine (`ssh://<id>/…`) is never this machine's: that
-// machine's own Studio answers for it, and the window asks it there
-// (design-wsl-ssh-direct PR 2). Here it is refused, in words to an owner and
+// machine's own Studio answers for it, and the window asks it there.
+// Here it is refused, in words to an owner and
 // as unknown to anyone else, never resolved on this disk.
 
 export type StudioFileSystemAsking = {

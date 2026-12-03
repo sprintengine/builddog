@@ -274,8 +274,8 @@ export type GitStatusSnapshot = {
 }
 
 /**
- * The sidebar row's one-line git story (remote-sessions-ux /
- * two-line-session-rows): branch + working-tree ±lines against HEAD. Quiet on
+ * The sidebar row's one-line git story:
+ * branch + working-tree ±lines against HEAD. Quiet on
  * anything unreadable — a row simply shows no git facts.
  */
 export type GitRowSummary = {
@@ -323,7 +323,7 @@ export type WorkspaceChangeSummary = {
    *  rather than a zero, exactly as for `uncommitted`. */
   files?: ChangedFileCounts
   /** The checkout's UNCOMMITTED changes alone — index + worktree vs HEAD, untracked files counted as additions.
-   *  What the line shows once its branch has landed by squash (decision 2). Absent when unreadable. */
+   *  What the line shows once its branch has landed by squash. Absent when unreadable. */
   uncommitted?: {
     additions: number
     deletions: number
