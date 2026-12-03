@@ -593,6 +593,27 @@ test('a waiting view is placed when its route answers, and goes only when its ma
   assert.equal(service.getSnapshot().sequence, sequence + 1)
 })
 
+test("a window's forget takes views only: which Studios' data goes is never a window's to say", () => {
+  const route = 'tailnet:desk-b'
+  const deskB = 'env-desk-b-00000000000001'
+  const registry = createWorkspaceRegistryService({
+    addressing: testChatViewAddressing(),
+    store: createInMemoryWorkspaceRegistryStore({
+      ...emptyWorkspaceRegistryFile(1),
+      revision: 1,
+      chatViews: [ownView('ws-one'), { ...ownView('chat-b'), key: `${deskB}:chat-b`, route, environmentId: deskB }],
+    }),
+    now: () => 1234,
+  })
+  const service = createWorkspaceSyncService({ registry, now: () => 1234 })
+  const forgotten = service.dispatch({
+    sourceWindowId: 'primary',
+    command: { type: 'chat_view.forget', payload: { route, environmentIds: [deskB] } },
+  })
+  assert.equal(forgotten.ok, true)
+  assert.deepEqual(forgotten.ok && forgotten.event.payload, { route })
+})
+
 test("a machine's owner records its removal, with the Studio it reached, even with no view of it left", () => {
   const route = 'ssh:build-box'
   const box = 'env-build-box-0000000001'

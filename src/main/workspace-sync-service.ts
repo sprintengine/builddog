@@ -471,7 +471,8 @@ function validateCommand(
     case 'chat_view.place':
       return validatePlace(input.payload)
     case 'chat_view.forget':
-      return validateForget(input.payload)
+      // A window forgets views; which Studios' data goes is the shell's to say.
+      return validateForget({ route: input.payload.route })
     case 'chat_view.open':
       return validateOpen(input.payload, state, addressing)
     case 'chat_view.close':
