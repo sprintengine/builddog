@@ -1650,6 +1650,16 @@ const permissionsChip = async (chat: Awaited<ReturnType<typeof mountRemote>>) =>
   return find()
 }
 
+/** Wait, in the pane's own time, until the permissions read `label`: a pick
+ *  goes to the machine first, and the pill follows its answer. */
+async function permissionsSettleOn(chat: Awaited<ReturnType<typeof mountRemote>>, label: string) {
+  for (let tries = 0; tries < 200; tries++) {
+    if ((await permissionsChip(chat))?.getAttribute('aria-label') === label) return
+    await chat.act(async () => new Promise((resolve) => setTimeout(resolve, 20)))
+  }
+  expect((await permissionsChip(chat))?.getAttribute('aria-label')).toBe(label)
+}
+
 test('a chat on a machine that runs only two presets dims the other two, and a pick goes to that machine', async () => {
   const chat = await mountRemote({ access: 'operate', permissionPreset: 'bypass' })
   try {
@@ -1669,8 +1679,7 @@ test('a chat on a machine that runs only two presets dims the other two, and a p
     expect(rows[0]!.textContent).toContain('mac-mini needs a newer version of BuildDog for this.')
     await chat.act(async () => rows[3]!.click())
     expect(chat.far['conversation.setPermissionPreset']).toHaveBeenCalledExactlyOnceWith({ key: ref, preset: 'none' })
-    await chat.settleReads()
-    expect((await permissionsChip(chat))?.getAttribute('aria-label')).toBe('Permissions: No flag')
+    await permissionsSettleOn(chat, 'Permissions: No flag')
   } finally {
     await chat.unmount()
   }
@@ -1685,8 +1694,7 @@ test('a chat on a machine that runs all four presets offers them, and Auto goes 
     expect(rows.map((row) => row.disabled)).toEqual([false, false, false, false])
     await chat.act(async () => rows[1]!.click())
     expect(chat.far['conversation.setPermissionPreset']).toHaveBeenCalledExactlyOnceWith({ key: ref, preset: 'auto' })
-    await chat.settleReads()
-    expect((await permissionsChip(chat))?.getAttribute('aria-label')).toBe('Permissions: Auto')
+    await permissionsSettleOn(chat, 'Permissions: Auto')
   } finally {
     await chat.unmount()
   }
@@ -1721,8 +1729,7 @@ test("a permission card's Allow and switch allows that request first, then moves
     })
     expect(chat.far['conversation.setPermissionPreset']).toHaveBeenCalledExactlyOnceWith({ key: ref, preset: 'bypass' })
     expect(order).toEqual(['allow', 'switch'])
-    await chat.settleReads()
-    expect((await permissionsChip(chat))?.getAttribute('aria-label')).toBe('Permissions: Bypass permissions')
+    await permissionsSettleOn(chat, 'Permissions: Bypass permissions')
   } finally {
     await chat.unmount()
   }
@@ -1963,8 +1970,7 @@ test("a chat on a machine that runs its CLI's own modes offers them, and Accept 
         preset: 'auto',
         permissionMode: 'acceptEdits',
       })
-      await chat.settleReads()
-      expect((await permissionsChip(chat))?.getAttribute('aria-label')).toBe('Permissions: Accept edits')
+      await permissionsSettleOn(chat, 'Permissions: Accept edits')
     } finally {
       await chat.unmount()
     }
