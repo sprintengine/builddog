@@ -1,4 +1,4 @@
-import { savedRecordRows, seedRecordRows, testDatabaseAt } from '../../../tests/studio-database'
+import { removeTestFolder, savedRecordRows, seedRecordRows, testDatabaseAt } from '../../../tests/studio-database'
 import assert from 'node:assert/strict'
 import { execFileSync, spawn, type ChildProcessWithoutNullStreams } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
@@ -138,7 +138,7 @@ test('tailnet', async () => {
       },
       async close() {
         await server.stop()
-        rmSync(userDataDir, { recursive: true, force: true })
+        await removeTestFolder(userDataDir)
       },
     }
   }
@@ -462,7 +462,7 @@ test('tailnet', async () => {
       await assert.rejects(() => call(port, 'GET', TAILNET_HEALTH_PATH), /ECONNREFUSED/u)
       await service.shutdown()
     } finally {
-      rmSync(userDataDir, { recursive: true, force: true })
+      await removeTestFolder(userDataDir)
     }
   }
 
@@ -486,7 +486,7 @@ test('tailnet', async () => {
       assert.match(status.lastError ?? '', /no Tailscale interface was found/u)
       await service.shutdown()
     } finally {
-      rmSync(userDataDir, { recursive: true, force: true })
+      await removeTestFolder(userDataDir)
     }
   }
 
@@ -534,7 +534,7 @@ test('tailnet', async () => {
 
       await service.shutdown()
     } finally {
-      rmSync(userDataDir, { recursive: true, force: true })
+      await removeTestFolder(userDataDir)
     }
   }
 
@@ -591,7 +591,7 @@ test('tailnet', async () => {
 
       await service.shutdown()
     } finally {
-      rmSync(userDataDir, { recursive: true, force: true })
+      await removeTestFolder(userDataDir)
     }
   }
 
@@ -636,7 +636,7 @@ test('tailnet', async () => {
       assert.equal(looks, afterOff, 'the watch kept polling after remote control was turned off')
       await service.shutdown()
     } finally {
-      rmSync(userDataDir, { recursive: true, force: true })
+      await removeTestFolder(userDataDir)
     }
   }
 
@@ -1705,7 +1705,7 @@ test('tailnet', async () => {
       // And the throw changed nothing.
       assert.equal(reloaded.listDevices().length, 1)
     } finally {
-      rmSync(dir, { recursive: true, force: true })
+      await removeTestFolder(dir)
     }
   }
 
@@ -1737,7 +1737,7 @@ test('tailnet', async () => {
       assert.deepEqual(loaded.scopes, ['workspace:read', 'conversation:operate'])
       assert.deepEqual(store.authenticate(deviceToken)?.scopes, ['workspace:read', 'conversation:operate'])
     } finally {
-      rmSync(dir, { recursive: true, force: true })
+      await removeTestFolder(dir)
     }
   }
 

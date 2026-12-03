@@ -1,8 +1,8 @@
-import { testDatabaseAt } from '../../../tests/studio-database'
+import { removeTestFolder, testDatabaseAt } from '../../../tests/studio-database'
 import assert from 'node:assert/strict'
 import { once } from 'node:events'
 import { request as httpRequest } from 'node:http'
-import { mkdtempSync, rmSync } from 'node:fs'
+import { mkdtempSync } from 'node:fs'
 import { createServer } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -164,7 +164,7 @@ test('tailnet-pairing-roundtrip', async () => {
       port,
       async close() {
         await service.shutdown()
-        rmSync(userDataDir, { recursive: true, force: true })
+        await removeTestFolder(userDataDir)
       },
     }
   }

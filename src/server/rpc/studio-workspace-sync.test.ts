@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict'
-import { mkdtempSync, rmSync } from 'node:fs'
+import { mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
 import { afterEach, test } from 'vitest'
 
-import { savedRegistry, testDatabaseAt } from '../../../tests/studio-database'
+import { removeTestFolder, savedRegistry, testDatabaseAt } from '../../../tests/studio-database'
 
 import { STUDIO_SCOPES, type StudioGrant } from '../../../packages/studio-protocol/src/public'
 import { createWorkspaceRegistryService } from '../../main/workspace-registry-service'
@@ -39,7 +39,7 @@ afterEach(async () => {
 
 function registry(options: { inDatabase?: boolean } = {}) {
   const dataDir = mkdtempSync(join(tmpdir(), 'studio-workspace-sync-'))
-  cleanups.push(() => rmSync(dataDir, { recursive: true, force: true }))
+  cleanups.push(() => removeTestFolder(dataDir))
   // In the database where a case reads what a kill would leave; in memory otherwise.
   const store = options.inDatabase
     ? createWorkspaceRegistryStore({ database: testDatabaseAt(dataDir) })

@@ -1,6 +1,6 @@
-import { savedRecordRows, testDatabaseAt } from '../../../tests/studio-database'
+import { removeTestFolder, savedRecordRows, testDatabaseAt } from '../../../tests/studio-database'
 import assert from 'node:assert/strict'
-import { mkdtempSync, rmSync, statSync } from 'node:fs'
+import { mkdtempSync, statSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
@@ -106,8 +106,8 @@ test('tailnet-mesh', async () => {
       async close(): Promise<void> {
         mesh.shutdown()
         await server.stop().catch(() => {})
-        rmSync(remoteDir, { recursive: true, force: true })
-        rmSync(localDir, { recursive: true, force: true })
+        await removeTestFolder(remoteDir)
+        await removeTestFolder(localDir)
       },
     }
   }

@@ -2,8 +2,9 @@
 // (or the one given), with one reader, and closed when the test that opened
 // it ends, or with the file when it was opened outside a test.
 import { mkdtempSync } from 'node:fs'
+import { rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { dirname, join, resolve } from 'node:path'
+import { dirname, join, resolve, sep } from 'node:path'
 import { afterAll, onTestFinished } from 'vitest'
 
 import { keepExtensionApprovalsIn } from '../src/main/modules/extension-approvals'
@@ -15,20 +16,46 @@ import {
 } from '../src/server/db/database'
 import type { RecordTableName } from '../src/server/db/record-table'
 import { createSnapshotStorage, type SnapshotStorage, type SnapshotStoreName } from '../src/server/db/snapshot-storage'
+import { TEMP_REMOVAL } from './temp-folders'
 
 const outsideTests: StudioDatabase[] = []
 afterAll(async () => {
   await Promise.all(outsideTests.splice(0).map((database) => database.close()))
 })
 
+/** Every test database still open, by the folder it was opened in. */
+const openIn = new Map<StudioDatabase, string>()
+
 export function openTestDatabase(dataDir: string = mkdtempSync(join(tmpdir(), 'se-db-'))): StudioDatabase {
   const database = openStudioDatabase(dataDir, { readers: 1 })
+  openIn.set(database, resolve(dataDir))
+  const close = database.close.bind(database)
+  database.close = () => {
+    openIn.delete(database)
+    return close()
+  }
   try {
     onTestFinished(() => database.close())
   } catch {
     outsideTests.push(database)
   }
   return database
+}
+
+/**
+ * Remove a scratch folder a test kept a database in, before the test is over
+ * (in its body or an `afterEach`): every test database opened in it or under
+ * it is closed first, and only then is the folder removed, with the shared
+ * retries. A test's database otherwise closes once the test has finished,
+ * after every `afterEach`, so its writer (a write still landing, or the WAL
+ * it checkpoints and removes as it closes) would be putting files back into
+ * the folder being removed: `ENOTEMPTY` on rmdir.
+ */
+export async function removeTestFolder(folder: string): Promise<void> {
+  const root = resolve(folder)
+  const inside = [...openIn].filter(([, dir]) => dir === root || dir.startsWith(`${root}${sep}`))
+  await Promise.all(inside.map(([database]) => database.close()))
+  await rm(folder, TEMP_REMOVAL)
 }
 
 const byFolder = new Map<string, StudioDatabase>()

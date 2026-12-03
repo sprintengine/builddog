@@ -1,4 +1,4 @@
-import { testDatabaseAt } from '../../../tests/studio-database'
+import { removeTestFolder, testDatabaseAt } from '../../../tests/studio-database'
 import assert from 'node:assert/strict'
 import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process'
 import { existsSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
@@ -290,7 +290,7 @@ test('automation', async () => {
       assert.equal(malformed.settings.enabled, true, 'malformed legacy settings cannot disable the Studio MCP')
       assert.match(malformed.error ?? '', /not valid JSON/)
     } finally {
-      rmSync(dir, { recursive: true, force: true })
+      await removeTestFolder(dir)
     }
   }
 
@@ -325,7 +325,7 @@ test('automation', async () => {
       assert.equal(existsSync(join(dir, STUDIO_MCP_SERVER_INFO_FILENAME)), false)
       assert.equal(existsSync(join(dir, AUTOMATION_SERVER_INFO_FILENAME)), false)
     } finally {
-      rmSync(dir, { recursive: true, force: true })
+      await removeTestFolder(dir)
     }
   }
 
@@ -1614,7 +1614,7 @@ test('automation', async () => {
       socket.destroy()
     } finally {
       await server.stop()
-      rmSync(dir, { recursive: true, force: true })
+      await removeTestFolder(dir)
     }
   }
 
@@ -1671,7 +1671,7 @@ test('automation', async () => {
       close: async () => {
         socket.destroy()
         await server.stop()
-        rmSync(dir, { recursive: true, force: true })
+        await removeTestFolder(dir)
       },
     }
   }
@@ -1776,7 +1776,7 @@ test('automation', async () => {
     await server.start()
     assert.equal(server.isRunning(), true, 'stale socket file does not block startup')
     await server.stop()
-    rmSync(dir, { recursive: true, force: true })
+    await removeTestFolder(dir)
   }
 
   // The stdio bridge is a standalone script (never bundled with the app), so
@@ -1873,7 +1873,7 @@ test('automation', async () => {
     bridge.child.stdin.end()
     const exit = await bridge.exited
     assert.equal(exit.code, 0, `bridge exits 0 once its client is gone (stderr: ${exit.stderr})`)
-    rmSync(dir, { recursive: true, force: true })
+    await removeTestFolder(dir)
   }
 
   async function testConcurrentBridgesKeepResponsesAndAttributionIsolated(): Promise<void> {
@@ -1932,7 +1932,7 @@ test('automation', async () => {
     const [firstExit, secondExit] = await Promise.all([first.exited, second.exited])
     assert.equal(firstExit.code, 0)
     assert.equal(secondExit.code, 0)
-    rmSync(dir, { recursive: true, force: true })
+    await removeTestFolder(dir)
   }
 
   async function testBridgeFailsClearlyWithoutDiscoveryFile(): Promise<void> {
@@ -1941,7 +1941,7 @@ test('automation', async () => {
     const exit = await bridge.exited
     assert.equal(exit.code, 1, 'missing discovery file is a hard failure')
     assert.match(exit.stderr, /not running|disabled/i)
-    rmSync(dir, { recursive: true, force: true })
+    await removeTestFolder(dir)
   }
 
   async function testBridgeReportsStaleDiscoveryFile(): Promise<void> {
@@ -1957,7 +1957,7 @@ test('automation', async () => {
     const exit = await bridge.exited
     assert.equal(exit.code, 1)
     assert.match(exit.stderr, /stale/i)
-    rmSync(dir, { recursive: true, force: true })
+    await removeTestFolder(dir)
   }
 
   async function testReadToolsResolveWorkspaceRootThroughSnapshot(): Promise<void> {
@@ -3283,7 +3283,7 @@ test('automation', async () => {
       assert.match(combined, /"workspaceId":"ws-1"/)
       assert.match(combined, /"tool":"backlog.create"/)
     } finally {
-      rmSync(dir, { recursive: true, force: true })
+      await removeTestFolder(dir)
     }
   }
 
