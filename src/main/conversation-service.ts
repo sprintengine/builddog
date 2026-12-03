@@ -316,9 +316,23 @@ export function createConversationService(
         return { ok: false, message: formatError(err) }
       }
     },
-    listProviderModels(input: ConversationProviderModelsInput): Promise<ConversationProviderModelsResult> {
+    async listProviderModels(input: ConversationProviderModelsInput): Promise<ConversationProviderModelsResult> {
+      // An agent that names its own models answers with what it said in the
+      // chat's folder; the CLI's own default always heads the list.
+      const own = await runtime.listAgentModels({
+        providerId: input.providerId,
+        ...(input.cwd ? { cwd: input.cwd } : {}),
+      })
+      if (own !== undefined)
+        return {
+          ok: true,
+          models: [
+            { id: 'default', displayName: 'CLI default' },
+            ...(own ?? []).map((model) => ({ id: model.id, displayName: model.label ?? model.id })),
+          ],
+        }
       const nativeModels = runtime.getNativeProviderModels(input.providerId)
-      if (nativeModels) return Promise.resolve({ ok: true, models: nativeModels })
+      if (nativeModels) return { ok: true, models: nativeModels }
       return listOpenAiCompatibleModels({
         providerId: input.providerId,
         getProviderById: getConversationProviderById,

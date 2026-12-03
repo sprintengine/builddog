@@ -1041,7 +1041,7 @@ function ConversationChatBodyAt({
     (providerId: string) => {
       if (!providerId) return
       void transport.services.providers
-        .models({ providerId })
+        .models({ providerId, ...(workspaceRoot ? { cwd: workspaceRoot } : {}) })
         .then((result) => {
           if (result.ok) setCatalogByProvider((current) => ({ ...current, [providerId]: result.models }))
         })
@@ -1053,7 +1053,7 @@ function ConversationChatBodyAt({
         })
         .catch(() => undefined)
     },
-    [transport],
+    [transport, workspaceRoot],
   )
 
   // Fetch the active provider up front so the current model's display label,
@@ -3077,7 +3077,8 @@ function ConversationChatBodyAt({
           label: providerEntry?.displayName ?? chatCli,
         },
         capabilities?.models,
-        liveModels,
+        // Once a session has said, its list is the list, even an empty one.
+        session ? undefined : liveModels,
       ))
     : null
   const chatPickerOptions = chatCliOption

@@ -27,6 +27,7 @@ export type ConversationBackendMember =
   | 'liveConversationWorkspaceRoots'
   | 'getProviderCapabilities'
   | 'getNativeProviderModels'
+  | 'listAgentModels'
   | 'startSession'
   | 'sendTurn'
   | 'commandReceipt'

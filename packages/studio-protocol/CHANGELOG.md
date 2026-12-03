@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+### Added
+
+- `providers.models` takes an optional `cwd`, the folder a chat runs in. A
+  provider whose agent names its own models (an ACP agent) answers with the
+  list the agent reported for that folder, after asking it when it has not
+  said. A Studio that predates it refuses the member as an unknown parameter
+  only if it checks for them; it otherwise answers as before.
+
 ### Removed (no hand-over)
 
 - `environment.adopt` and its capability `environment-adopt`, with

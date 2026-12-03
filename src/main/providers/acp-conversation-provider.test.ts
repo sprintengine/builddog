@@ -70,6 +70,8 @@ createInterface({input:process.stdin}).on('line',async line=>{
  if(m.method==='session/set_config_option'){if(p.configId==='model'&&p.value==='retired-model')return send({id:m.id,error:{code:-32602,message:'Invalid params'}});if(p.configId==='model')model=p.value;return result(m.id,{configOptions:[]})}
  if(m.method==='session/set_model'){if(!(process.env.LEGACY_MODELS||process.env.HANDSHAKE_MODELS)||p.modelId==='retired-model')return send({id:m.id,error:{code:-32602,message:'Invalid params'}});model=p.modelId;return result(m.id,{})}
  // 'new models': the agent's model option changes mid-turn, as a config_option_update.
+ // 'no models': the agent's model option is left with no choices, an explicit empty report.
+ if(m.method==='session/prompt'&&p.prompt[0].text==='no models'){update({sessionUpdate:'config_option_update',configOptions:[{id:'model',name:'Model',category:'model',type:'select',currentValue:'',options:[]}]});return result(m.id,{stopReason:'end_turn'})}
  // 'later models': the turn ends, and the agent's model option changes after it, while the chat sits idle.
  if(m.method==='session/prompt'&&p.prompt[0].text==='later models'){result(m.id,{stopReason:'end_turn'});setTimeout(()=>update({sessionUpdate:'config_option_update',configOptions:[{id:'model',name:'Model',category:'model',type:'select',currentValue:'model-one',options:[{value:'model-four',name:'Model Four'}]}]}),50);return}
  if(m.method==='session/prompt'&&p.prompt[0].text==='new models'){update({sessionUpdate:'config_option_update',configOptions:[{id:'model',name:'Model',category:'model',type:'select',currentValue:'model-one',options:[{value:'model-one',name:'Model One'},{value:'model-three',name:'Model Three'}]}]});update({sessionUpdate:'agent_message_chunk',content:{type:'text',text:'ok'}});return result(m.id,{stopReason:'end_turn'})}
@@ -1285,11 +1287,17 @@ test('an ACP session reports the models the agent offers, by the ids it switches
       { id: 'model-one', label: 'Model One' },
       { id: 'model-two', label: 'Model Two' },
     ])
-    // A chat with no live session lists what the agent last said.
-    expect(f.provider.capabilities?.models).toEqual([
+    // A chat with no live session lists what the agent last said in its folder.
+    expect(await f.provider.listAgentModels?.({ cwd: f.root })).toEqual([
       { id: 'model-one', label: 'Model One' },
       { id: 'model-two', label: 'Model Two' },
     ])
+    expect(
+      await f.provider.listAgentModels?.({ cwd: join(f.root, 'elsewhere') }),
+      'another folder: not said',
+    ).toBeNull()
+    expect(await f.provider.listAgentModels?.({}), 'no folder: the last said anywhere').toHaveLength(2)
+    expect(f.provider.capabilities?.models, "the provider's own marks the agent as naming its models").toEqual([])
     expect(f.provider.listModels()).toEqual(['default', 'model-one', 'model-two'])
   } finally {
     await f.cleanup()
@@ -1339,7 +1347,10 @@ test('a model list the agent changes mid-turn is reported to the chat', async ()
       { id: 'model-one', label: 'Model One' },
       { id: 'model-three', label: 'Model Three' },
     ])
-    expect(f.provider.capabilities?.models?.map((model) => model.id)).toEqual(['model-one', 'model-three'])
+    expect((await f.provider.listAgentModels?.({ cwd: f.root }))?.map((model) => model.id)).toEqual([
+      'model-one',
+      'model-three',
+    ])
     // Said once: the next turn does not say it again.
     const next = await turn(f, 'argv')
     expect(next.some((event) => event.type === 'session_updated' && event.payload?.capabilities)).toBe(false)
@@ -1359,6 +1370,16 @@ test('a model list the agent changes while the chat is idle is said at once, on 
       ['session_updated', { models: [{ id: 'model-four', label: 'Model Four' }] }],
     ])
     expect(outside[0]?.payload?.turnId, 'between turns').toBeUndefined()
+  } finally {
+    await f.cleanup()
+  }
+})
+
+test("an agent's explicit empty model list replaces the folder's last one", async () => {
+  const f = await fixture()
+  try {
+    await turn(f, 'no models')
+    expect(await f.provider.listAgentModels?.({ cwd: f.root })).toEqual([])
   } finally {
     await f.cleanup()
   }

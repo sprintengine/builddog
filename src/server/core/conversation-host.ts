@@ -1249,11 +1249,13 @@ export function createConversationGatewayHost(
   // new model mid-conversation — as the live session declared, else as the
   // provider declares for a session it would resume. An agent that names its
   // own models (an ACP agent) offers those and only those, as this machine's
-  // picker does; any other chat offers its CLI's catalog.
+  // picker does: its live session's, else what it last said in the chat's
+  // `folder`. Any other chat offers its CLI's catalog.
   const modelsFor = async (
     providerId: string,
     summary: ConversationSessionSummary | undefined,
     catalogs: Map<string, Promise<ConversationModelCatalog | null>> = new Map(),
+    folder?: string,
   ): Promise<ConversationWireModels | null> => {
     let catalog = catalogs.get(providerId)
     if (!catalog) {
@@ -1263,7 +1265,11 @@ export function createConversationGatewayHost(
     const listed = await catalog
     const capabilities = summary?.capabilities ?? runtime.getProviderCapabilities(providerId)
     const liveModelSwitch = capabilities?.liveModelSwitch === true
-    const own = capabilities?.models
+    const own = !capabilities?.models
+      ? undefined
+      : summary?.capabilities?.models
+        ? summary.capabilities.models
+        : ((await runtime.listAgentModels({ providerId, ...(folder ? { cwd: folder } : {}) }).catch(() => null)) ?? [])
     if (own) {
       const cli = listed?.cli ?? cliForConversationProvider(providerId)
       if (!cli) return null
@@ -1404,7 +1410,7 @@ export function createConversationGatewayHost(
     let session = sessionFor(key)
     const providerId = session?.providerId ?? (await threadFor(key))?.providerId
     if (!providerId) return { ok: false, message: 'Conversation is unavailable.' }
-    const models = await modelsFor(providerId, session)
+    const models = await modelsFor(providerId, session, undefined, (await chatFolderOf(key))?.folder)
     if (!models)
       return { ok: false, code: 'unsupported_model', message: "This chat's model cannot be changed from here." }
     if (modelId !== CONVERSATION_DEFAULT_MODEL_ID && !models.options.some((option) => option.id === modelId))
@@ -1595,7 +1601,7 @@ export function createConversationGatewayHost(
           const key = { workspaceId: workspace.workspaceId, agentId: thread.agentId }
           const sessions = sessionsOf.get(chatId(key)) ?? NO_SESSIONS
           const summary = liveOf.get(chatId(key))
-          const models = await modelsFor(thread.providerId, summary, catalogs)
+          const models = await modelsFor(thread.providerId, summary, catalogs, workspace.workspaceRoot)
           byId.set(chatId(key), {
             workspaceId: workspace.workspaceId,
             agentId: thread.agentId,

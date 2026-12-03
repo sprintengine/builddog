@@ -889,9 +889,12 @@ export async function probeAcpConversationCommands(
 
 export function createAcpConversationProvider(profile: AcpProfile, options: Options = {}): ConversationProviderAdapter {
   const sessions = new Map<string, State>()
-  // The adapter's own capabilities, whose model list is the last one any of
-  // its sessions reported: what a chat with no live session lists.
-  const capabilities = baseCapabilities(profile)
+  // The models the agent last reported for each folder (an agent's list can
+  // follow the project: OpenCode reads the project's configuration), kept
+  // until the app quits: what a chat with no live session there lists. The
+  // last report from any folder answers an ask that names none.
+  const knownModels = new Map<string, ConversationWireModelOption[]>()
+  let latestModels: ConversationWireModelOption[] | undefined
   let requestSequence = 0
   const event = (
     state: State,
@@ -991,11 +994,12 @@ export function createAcpConversationProvider(profile: AcpProfile, options: Opti
     return result
   }
   // The agent's model list, as a session opened or an update changed it: the
-  // session's own, and the adapter's for a chat with no live session. An
-  // empty report leaves the adapter's last list in place.
+  // session's own, and the folder's for a chat there with no live session.
+  // An empty report is the agent offering none, and replaces the last list.
   const noteModels = (state: State, models: ConversationWireModelOption[]) => {
     state.capabilities = { ...state.capabilities, models }
-    if (models.length) capabilities.models = models
+    knownModels.set(resolve(state.input.workspaceRoot!), models)
+    latestModels = models
   }
   // Tells the runtime the session's list when it differs from what it was
   // last told: after a respawn or a reload, or an agent's update. Inside a
@@ -1514,10 +1518,13 @@ export function createAcpConversationProvider(profile: AcpProfile, options: Opti
   return {
     id: profile.id,
     displayName: profile.displayName,
-    capabilities,
+    capabilities: baseCapabilities(profile),
     sessions: 'stateful',
     acceptsMcpServers: true,
-    listModels: () => ['default', ...(capabilities.models ?? []).map((model) => model.id)],
+    listModels: () => ['default', ...(latestModels ?? []).map((model) => model.id)],
+    async listAgentModels(input) {
+      return (input.cwd === undefined ? latestModels : knownModels.get(resolve(input.cwd))) ?? null
+    },
     async startSession(input) {
       const refused = input.permissionPreset ? presetRefusal(profile, input.permissionPreset) : null
       // Marked, so the runtime knows this is the preset's refusal (Cursor's

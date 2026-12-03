@@ -13,6 +13,7 @@ import {
   parseMcpServerActionInput,
   parseMessageSubagentInput,
   parseProviderInput,
+  parseProviderModelsInput,
   parseSecretSetInput,
   parseSideQuestionInput,
   parseStopSubagentInput,
@@ -218,7 +219,7 @@ export function createStudioChatBackend(deps: StudioChatBackendDeps): StudioChat
       }
     },
     async providerModels(input) {
-      const parsed = parseProviderInput(input)
+      const parsed = parseProviderModelsInput(input)
       if (!parsed.ok) return parsed
       try {
         return await handlers.listProviderModels(parsed.input)

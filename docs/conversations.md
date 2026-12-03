@@ -322,9 +322,10 @@ protocol: the session's `model` config option, or the older `models` state,
 which is switched with `session/set_model`. The CLI's terminal catalog is never
 offered there, since its ids are not ones the agent takes over ACP (Cursor's
 `--list-models` ids are refused; its ACP ids carry parameters, such as
-`composer-2.5[fast=true]`). Until a session has reported, the picker offers the
-list the agent last gave this machine, and opening it with none starts the
-chat's session. A chosen model is applied when the session opens and again
+`composer-2.5[fast=true]`). A chat with a live session offers what that
+session reported, even an empty list. One without offers what the agent last
+reported in the chat's folder; that memory lasts until the app quits, and an
+empty report replaces it. A chosen model is applied when the session opens and again
 after a reload, since Cursor reopens a session on its global default. The
 commands an agent advertises (`available_commands_update`) are in the chat's
 `/` menu and are sent as the message's text. Studio's `/model` opens the picker,

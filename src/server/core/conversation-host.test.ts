@@ -860,6 +860,30 @@ test("an agent that names its own models offers those, not its CLI's catalog, an
   }
 })
 
+test("a chat with no live session lists what its agent last said in the chat's folder", async () => {
+  const { adapter: base } = liveModelProvider()
+  const asked: Array<string | undefined> = []
+  const adapter: ConversationProviderAdapter = {
+    ...base,
+    capabilities: { ...base.capabilities!, models: [] },
+    listAgentModels: async (input) => {
+      asked.push(input.cwd)
+      return [{ id: 'agent-deep', label: 'Deep' }]
+    },
+  }
+  const f = await fixture({ adapter, modelCatalog: mockCatalog })
+  try {
+    const started = await f.start()
+    assert.ok(started.ok)
+    await f.runtime.sendTurn({ sessionId: started.session.sessionId, message: '/tools' })
+    await f.runtime.stopSession({ sessionId: started.session.sessionId })
+    assert.deepEqual((await f.host.list())[0].models?.options, [{ id: 'agent-deep', label: 'Deep' }])
+    assert.ok(asked.includes(f.key.workspaceRoot), "asked for the chat's folder")
+  } finally {
+    await f.cleanup()
+  }
+})
+
 test('a provider that binds a session to its model refuses a remote switch without resuming anything', async () => {
   const f = await fixture({ modelCatalog: mockCatalog })
   try {

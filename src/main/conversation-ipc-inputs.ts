@@ -1,4 +1,9 @@
-import type { ConversationSecretSetInput, ConversationSecretStatusInput } from '../shared/electron-api'
+import { isAbsolute } from 'node:path'
+import type {
+  ConversationProviderModelsInput,
+  ConversationSecretSetInput,
+  ConversationSecretStatusInput,
+} from '../shared/electron-api'
 import type {
   ConversationCliRuntimeOverrides,
   ConversationImageAttachment,
@@ -42,6 +47,17 @@ export function parseProviderInput(
     return { ok: false, message: 'providerId is required.' }
   }
   return { ok: true, input: { providerId: input.providerId } }
+}
+
+export function parseProviderModelsInput(
+  input: unknown,
+): { ok: true; input: ConversationProviderModelsInput } | { ok: false; message: string } {
+  const parsed = parseProviderInput(input)
+  if (!parsed.ok) return parsed
+  const cwd = isRecord(input) ? input.cwd : undefined
+  if (cwd !== undefined && (typeof cwd !== 'string' || !isAbsolute(cwd)))
+    return { ok: false, message: 'cwd is the absolute folder a chat runs in.' }
+  return { ok: true, input: { ...parsed.input, ...(cwd ? { cwd } : {}) } }
 }
 
 export function parseSecretSetInput(

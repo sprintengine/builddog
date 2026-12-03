@@ -314,6 +314,7 @@ export function createStudioChatServices(
           async () =>
             await ask(client, 'providers.models', {
               providerId: input.providerId,
+              ...(input.cwd ? { cwd: input.cwd } : {}),
             }),
         ),
       secretStatus: (input) =>

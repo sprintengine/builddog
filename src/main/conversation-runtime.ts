@@ -1,3 +1,4 @@
+import type { ConversationWireModelOption } from '../../packages/conversation-protocol/src/public'
 import { failurePayload } from './providers/agent-failure-error'
 import { randomUUID } from 'node:crypto'
 import { readdir, stat } from 'fs/promises'
@@ -797,14 +798,24 @@ export class ConversationRuntime {
   getProviderCapabilities(providerId: string) {
     return this.getAdapterForProviderId(providerId)?.capabilities
   }
+  /**
+   * The models a provider's agent itself offers in a folder, as it last said
+   * there (`capabilities.models`): null when it has not said, undefined for a
+   * provider whose models are its CLI's catalog.
+   */
+  async listAgentModels(input: {
+    providerId: string
+    cwd?: string
+  }): Promise<ConversationWireModelOption[] | null | undefined> {
+    const adapter = this.getAdapterForProviderId(input.providerId)
+    if (!adapter?.listAgentModels) return undefined
+    return adapter.listAgentModels(input.cwd === undefined ? {} : { cwd: input.cwd })
+  }
   getNativeProviderModels(providerId: string) {
     const adapter = this.getAdapterForProviderId(providerId)
-    if (adapter?.sessions !== 'stateful') return undefined
-    // An agent that names its own models (an ACP agent's report) names them here too.
-    const labels = new Map((adapter.capabilities?.models ?? []).map((model) => [model.id, model.label]))
-    return adapter
-      .listModels()
-      .map((id) => ({ id, displayName: id === 'default' ? 'CLI default' : (labels.get(id) ?? id) }))
+    return adapter?.sessions === 'stateful'
+      ? adapter.listModels().map((id) => ({ id, displayName: id === 'default' ? 'CLI default' : id }))
+      : undefined
   }
 
   async startSession(input: ConversationStartSessionInput): Promise<ConversationStartSessionResult> {

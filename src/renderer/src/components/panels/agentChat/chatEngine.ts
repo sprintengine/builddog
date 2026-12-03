@@ -43,10 +43,11 @@ export function isModelDerivedChatName(
  * (`capabilities.models`, an ACP agent's report): those models and nothing
  * else, since they are the ids the agent switches to and the CLI's catalog
  * lists ids for its terminal (Cursor's `--list-models` are not ones it takes
- * over ACP). A session that has not reported yet offers the list the agent
- * last gave this machine (`known`, the provider's models), without the CLI's
- * own default, which is the row's own. Without `models` the CLI's row is the
- * chat's, as for Claude and Codex.
+ * over ACP). A chat with a live session offers what that session said, even
+ * when it said none; one without (`known` given) offers what the agent last
+ * said in the chat's folder, without the CLI's own default, which is the
+ * row's own. Without `models` the CLI's row is the chat's, as for Claude and
+ * Codex.
  */
 export function agentModelsEngineOption(
   option: CliRuntimeOption,
@@ -54,11 +55,11 @@ export function agentModelsEngineOption(
   known: ReadonlyArray<{ id: string; displayName?: string }> | undefined,
 ): CliRuntimeOption {
   if (!models) return option
-  const rows = models.length
-    ? models
-    : (known ?? [])
+  const rows = known
+    ? known
         .filter((model) => model.id !== 'default')
         .map((model) => ({ id: model.id, ...(model.displayName ? { label: model.displayName } : {}) }))
+    : models
   return {
     ...option,
     modelSelection: {
