@@ -79,6 +79,8 @@ export type PoolChat = {
   lastActiveAt: number | null
   /** What the sidebar calls it, so a refusal can say whose a slot is. */
   name?: string | null
+  /** The ids of its agents; left out, unknown. */
+  agentIds?: readonly string[]
 }
 
 /** What the slots of one pass are weighed against: read once, spelled every way a path can be. */
@@ -218,8 +220,16 @@ export async function judgeIdle(
     lease.agentId !== null && lease.workspaceId !== null
       ? facts.chats.find(({ chat }) => chat.workspaceId === lease.workspaceId)
       : undefined
-  if (lease.agentId !== null && lease.workspaceId === null) {
-    return no('leased by an agent whose chat was not recorded')
+  // An agent named without its chat: a lease recovery adopted, whose lock
+  // names the agent and nothing else (pool-recovery.ts). Kept while some chat
+  // on record has that agent; with none, nobody can come back to it, and it
+  // is weighed as a lease of no one's. Unknown when a chat's agents are.
+  let agentId = lease.agentId
+  if (agentId !== null && lease.workspaceId === null) {
+    const agents = facts.chats.map(({ chat }) => chat.agentIds)
+    const gone = agents.every((ids) => ids !== undefined && !ids.includes(agentId!))
+    if (!gone) return no('leased by an agent whose chat was not recorded')
+    agentId = null
   }
   for (const { chat, folder } of chats) {
     // Brought back only as a worktree chat is: its folder, on its branch.
@@ -295,7 +305,7 @@ export async function judgeIdle(
   if (ignored.paths.some(isChatTranscriptPath)) return no('it holds the history of a chat that is not settled')
   return {
     ok: true,
-    keeper: { branch, agentId: lease.agentId, workspaceId: lease.workspaceId, since: now },
+    keeper: { branch, agentId, workspaceId: lease.workspaceId, since: now },
   }
 }
 

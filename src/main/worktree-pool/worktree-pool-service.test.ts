@@ -3271,7 +3271,17 @@ test('a slot found leased without a record keeps the agent its lock names while 
   await harness.service.shutdown()
   await losePoolRecords()
 
-  const restarted = makeService({ chats: [] })
+  // The agent's chat, elsewhere, as the registry lists it.
+  const chat: PoolChat = {
+    workspaceId: 'ws-7',
+    folderPath: join(caseDir, 'elsewhere'),
+    branch: null,
+    otherPaths: [],
+    open: false,
+    lastActiveAt: null,
+    agentIds: ['agent-7'],
+  }
+  const restarted = makeService({ chats: [chat] })
   await lease(restarted, 'first')
   const slot = await slotAt(restarted, basename(leased.path))
   assert.equal(slot.state, 'leased')
@@ -3280,8 +3290,42 @@ test('a slot found leased without a record keeps the agent its lock names while 
   const kept = await sweepWith(new Set(['agent-7']))
   assert.notEqual(kept.find((entry) => entry.path === leased.path)?.verdict, 'returned', 'its agent still exists')
   assert.equal((await slotAt(restarted, basename(leased.path))).state, 'leased')
+  chat.agentIds = []
   const gone = await sweepWith(new Set())
   assert.equal(gone.find((entry) => entry.path === leased.path)?.verdict, 'returned', 'its agent is gone')
+})
+
+test('a full pool takes back a slot recovery adopted to an agent once no chat on record has that agent', async () => {
+  const harness = makeService()
+  const leased = await harness.service.lease({ repoRoot: repo, name: 'mcp', owner: 'agent-7', agentId: 'agent-7' })
+  assert.ok(leased.ok)
+  await git(leased.path, 'push', '-q', 'origin', leased.branch)
+  await harness.service.shutdown()
+  await losePoolRecords()
+
+  // A chat elsewhere still has the agent.
+  const chat: PoolChat = {
+    workspaceId: 'ws-7',
+    folderPath: join(caseDir, 'elsewhere'),
+    branch: null,
+    otherPaths: [],
+    open: false,
+    lastActiveAt: null,
+    agentIds: ['agent-7'],
+  }
+  const restarted = makeService({ chats: [chat] })
+  await restarted.service.updateSettings({ maxSlots: 2 })
+  restarted.live.push((await lease(restarted, 'busy')).path)
+  const refused = await restarted.service.lease({ repoRoot: repo, name: 'refused' })
+  assert.equal(refused.ok ? null : refused.reason, 'full')
+  assert.match(refused.ok ? '' : refused.message, /leased by an agent whose chat was not recorded/)
+
+  // The agent is gone from it: the slot is weighed as anyone's unused lease.
+  chat.agentIds = []
+  const next = await restarted.service.lease({ repoRoot: repo, name: 'next' })
+  assert.ok(next.ok, next.ok ? '' : next.message)
+  assert.equal(await exists(leased.path), false, 'given back and removed to make room')
+  assert.ok(await git(repo, 'rev-parse', '--verify', leased.branch), 'its branch is kept')
 })
 
 test('a clean slot on a detached HEAD whose agent’s chat is gone is taken back when a lease finds the pool full', async () => {

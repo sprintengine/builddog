@@ -73,6 +73,7 @@ export function poolChatsOf(
       open: onScreen,
       lastActiveAt: times.length > 0 ? Math.max(...times) : null,
       name: workspace.name ?? null,
+      agentIds: Object.keys(workspace.agents ?? {}),
     })
   }
   return chats
