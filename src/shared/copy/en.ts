@@ -2341,7 +2341,7 @@ export const en = {
       // mobile/src/api/desktopConversations.ts
       desktopConversations: {
         theDesktopCouldNotAnswer: "Couldn't reach the desktop.",
-        thisDesktopDoesNotTake: "This desktop doesn't support this action. Update BuildDog on your desktop.",
+        thisDesktopDoesNotTake: "This version of the app can't do that yet.",
       },
       // mobile/src/api/pullRequests.ts
       pullRequests: {
