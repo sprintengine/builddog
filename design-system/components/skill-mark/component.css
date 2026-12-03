@@ -1,0 +1,41 @@
+/* Skill mark — the mark a skill wears when its plugin has no logo of its own:
+ * a glyph a word in its name picked, or a shape its name hashed to, on the
+ * Skills pink. Shipped as SkillMark (src/renderer/src/components/ui/SkillMark.tsx)
+ * and the phone's twin (mobile/src/components/glyphs/SkillMark.tsx); which
+ * glyph is `skillGlyph(name)` in packages/conversation-timeline, so every
+ * client draws the same one.
+ *
+ * One hue for every skill: colour does not tell skills apart, the drawing
+ * does. A hashed shape sits a shade quieter than a glyph a word picked, so a
+ * glyph that means something reads as meaning something.
+ *
+ * Everything scales from one number, --ds-skill-mark-size; the drawing is 66%
+ * of the box. The tile's corner is the extension icon's, so a plugin's logo
+ * and a glyph in one list share a silhouette. */
+
+.ds-skill-mark {
+  display: grid;
+  place-items: center;
+  flex: none;
+  box-sizing: border-box;
+  width: var(--ds-skill-mark-size, 24px);
+  height: var(--ds-skill-mark-size, 24px);
+  border-radius: var(--sem-radius-shell);
+  color: var(--sem-color-pill-skills);
+  /* ds-lint-allow: the Skills pink token at a fixed strength, as the Skills pill mixes its wash */
+  background: color-mix(in srgb, var(--sem-color-pill-skills) 14%, transparent);
+}
+
+.ds-skill-mark > svg {
+  width: 66%;
+  height: 66%;
+  pointer-events: none;
+}
+
+/* A shape the hash picked: it means nothing, so it says so by being quieter. */
+.ds-skill-mark--shape {
+  /* ds-lint-allow: the Skills pink token drawn a quarter toward the muted text token */
+  color: color-mix(in srgb, var(--sem-color-pill-skills) 75%, var(--sem-color-text-muted));
+  /* ds-lint-allow: the Skills pink token at half the glyph tile's strength */
+  background: color-mix(in srgb, var(--sem-color-pill-skills) 7%, transparent);
+}

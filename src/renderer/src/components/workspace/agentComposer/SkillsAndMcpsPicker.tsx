@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from 
 import { environmentWorkspaceExtensions } from '../../../studio/environmentDiscovery'
 
 import type { AgentCli, McpServerConfig, WorkspaceSkill } from '../../../../../shared/electron-api'
-import type { AgentMcpServer, AgentMcpServerStatus, SkillSource } from '../../../../../shared/skills'
+import type { AgentMcpServer, AgentMcpServerStatus } from '../../../../../shared/skills'
 import type {
   ConversationMcpServerAction,
   ConversationMcpServerActionResult,
@@ -12,11 +12,11 @@ import { useWorkspaceStore } from '../../../store/workspaceStore'
 import { ensureSkillForAgent } from '../../../utils/skillInvocation'
 import { CheckIcon } from '../../AppIcons'
 import BuildDogMark from '../../brand/BuildDogMark'
-import { sourceAvatarUrl } from '../globalSurface/extensions/catalogue/SourceAvatar'
 import { EXTENSIONS_BROWSE_DEEPLINK } from '../../settings/extensionsRoute'
 import { EXTENSIONS_DRAWER_VIEWS } from '../globalSurface/extensions/extensionsSurfaceTarget'
 import type { MarketplacePluginEntry } from '../../../../../shared/marketplace/manifest'
 import { ExtensionIcon } from '../../ui/ExtensionIcon'
+import { SkillMark } from '../../ui/SkillMark'
 import { mcpIconSlug } from '../../ui/mcpIconSlug'
 import {
   ChipButton,
@@ -335,7 +335,6 @@ export function SkillsAndMcpsPicker({
   const remoteExtensions = useRemoteExtensions(remote ?? null, serversCli, open, serversRead)
   const skillInventory = remote ? remoteExtensions : localInventory
   const reportedServers = remote ? remoteExtensions.servers : localServers
-  const sources = useSkillSourcesById(open)
   const installedServers = useWorkspaceStore((s) => s.appSettings.mcp?.servers)
   const upsertMcpServer = useWorkspaceStore((s) => s.upsertMcpServer)
   const removeMcpServer = useWorkspaceStore((s) => s.removeMcpServer)
@@ -683,15 +682,6 @@ export function SkillsAndMcpsPicker({
                     action={row.kind === 'mcp' ? serverActionFor(row, mcpActions?.available) : null}
                     onAction={(action) => row.kind === 'mcp' && void runServerAction(row, action)}
                     note={serverNotes[row.key] ?? null}
-                    sourceRepo={
-                      row.kind !== 'skill'
-                        ? undefined
-                        : row.skill.sourceRepo
-                          ? { kind: 'github', repo: row.skill.sourceRepo }
-                          : row.skill.sourceId
-                            ? sources.get(row.skill.sourceId)
-                            : undefined
-                    }
                     highlighted={highlighted?.key === row.key}
                     busy={busyKey === row.key}
                     error={rowErrors[row.key] ?? null}
@@ -757,7 +747,6 @@ function PickerRowView({
   action,
   onAction,
   note,
-  sourceRepo,
   highlighted,
   busy,
   error,
@@ -771,7 +760,6 @@ function PickerRowView({
   action: ConversationMcpServerAction | null
   onAction: (action: ConversationMcpServerAction) => void
   note: string | null
-  sourceRepo?: Pick<SkillSource, 'kind' | 'repo'>
   highlighted: boolean
   busy: boolean
   error: string | null
@@ -824,7 +812,7 @@ function PickerRowView({
       }`}
     >
       <span className="mt-0.5 flex shrink-0 items-center justify-center">
-        <RowIcon row={row} sourceRepo={sourceRepo} />
+        <RowIcon row={row} />
       </span>
       <span className="min-w-0 flex-1">
         <span className="flex min-w-0 items-center gap-1.5">
@@ -854,21 +842,16 @@ function PickerRowView({
 
 const ROW_ICON_SIZE = 20
 
-// Where the row came from, by its face: the app's own dog on what the app
-// ships, the source owner's avatar on a skill installed from a source, the
-// service's logo on an MCP server, and its letters when there is nothing else.
-function RowIcon({ row, sourceRepo }: { row: PickerRow; sourceRepo?: Pick<SkillSource, 'kind' | 'repo'> }) {
+// A server wears its service's logo (the app's own dog on what the app ships,
+// its letters when there is nothing else); a skill wears the glyph its name
+// picks, the mark it has on every surface and every client (`SkillMark`).
+function RowIcon({ row }: { row: PickerRow }) {
   if (row.kind === 'mcp') {
     if (row.state === 'included')
       return <ExtensionIcon name={row.name} size={ROW_ICON_SIZE} mark={<BuildDogMark className="icon-sm" />} />
     return <ExtensionIcon slug={mcpIconSlug(row.id)} name={row.name} icon={row.icon} size={ROW_ICON_SIZE} />
   }
-  if (row.skill.source === 'builtin')
-    return <ExtensionIcon name={row.skill.name} size={ROW_ICON_SIZE} mark={<BuildDogMark className="icon-sm" />} />
-  const avatar = sourceRepo ? sourceAvatarUrl(sourceRepo, ROW_ICON_SIZE) : null
-  return (
-    <ExtensionIcon name={row.skill.name} size={ROW_ICON_SIZE} {...(avatar ? { icon: avatar, iconPlated: true } : {})} />
-  )
+  return <SkillMark name={row.skill.name} size={ROW_ICON_SIZE} />
 }
 
 /**
@@ -1059,22 +1042,4 @@ function MarketplaceList({ query, onOpen }: { query: string; onOpen: () => void 
       })}
     </div>
   )
-}
-
-/** The skill sources by id, for the owner's face on a skill one installed. */
-function useSkillSourcesById(active: boolean): ReadonlyMap<string, SkillSource> {
-  const [sources, setSources] = useState<ReadonlyMap<string, SkillSource>>(() => new Map())
-  useEffect(() => {
-    if (!active) return
-    let cancelled = false
-    Promise.resolve(agentSkillsApi.skillsListSources?.())
-      .then((answer) => {
-        if (!cancelled && answer?.ok) setSources(new Map(answer.sources.map((source) => [source.id, source])))
-      })
-      .catch(() => undefined)
-    return () => {
-      cancelled = true
-    }
-  }, [active])
-  return sources
 }

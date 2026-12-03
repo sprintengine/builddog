@@ -27,8 +27,8 @@ import {
   type DefinitionItem,
 } from '../../../../ui'
 import { Modal, ModalFooter, ModalHeader } from '../../../../ui/Modal'
-import { ExtensionIcon } from '../../../../ui/ExtensionIcon'
-import { extensionIconProps, skillArtwork } from '../catalogue/pluginArtwork'
+import { SkillMark } from '../../../../ui/SkillMark'
+import { extensionIconProps, skillArtwork, type PluginArtworkSubject } from '../catalogue/pluginArtwork'
 import { SkillReader } from './SkillReader'
 import { UseSkillInAgentAction } from '../UseSkillInAgentAction'
 import { sourceDisplayName, skillPluginFolder, type SkillInstallAvailability } from './skillsSurfaceModel'
@@ -42,6 +42,7 @@ const HEADER_ICON_SIZE = 40
 export function SkillPage({
   source,
   skill,
+  plugin,
   installed,
   installing,
   availability,
@@ -54,6 +55,8 @@ export function SkillPage({
 }: {
   source: SkillSource
   skill: ScannedSkill
+  /** The plugin it ships inside, when there is one: its logo is the skill's. */
+  plugin?: PluginArtworkSubject | null
   installed: boolean
   installing: boolean
   availability: SkillInstallAvailability
@@ -74,10 +77,10 @@ export function SkillPage({
   onClose: () => void
 }): JSX.Element {
   const fileCount = skill.files.length
-  const plugin = skillPluginFolder(skill.id)
+  const pluginFolder = skillPluginFolder(skill.id)
   // Where it comes from, in one line: the source, the plugin inside it when
   // there is one, and how much it is. The rows said the same three things.
-  const subtitle = [sourceDisplayName(source), plugin, `${fileCount} file${fileCount === 1 ? '' : 's'}`]
+  const subtitle = [sourceDisplayName(source), pluginFolder, `${fileCount} file${fileCount === 1 ? '' : 's'}`]
     .filter(Boolean)
     .join(' · ')
 
@@ -89,11 +92,7 @@ export function SkillPage({
         titleId={TITLE_ID}
         onClose={onClose}
         leading={
-          <ExtensionIcon
-            name={skill.name}
-            size={HEADER_ICON_SIZE}
-            {...extensionIconProps(skillArtwork(skill, source, HEADER_ICON_SIZE))}
-          />
+          <SkillMark name={skill.name} size={HEADER_ICON_SIZE} logo={extensionIconProps(skillArtwork(plugin))} />
         }
       />
       {/* Header, reader and footer separated by space, as every dialog is:
