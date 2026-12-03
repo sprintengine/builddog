@@ -778,6 +778,23 @@ title, none above the buttons. See *Hairlines carry the structure*.
 - The accent green (forest) and the success green (bright emerald) are held
   apart by brightness and saturation. Never retune one toward the other.
 
+## Warnings have three places
+
+(Owner ruling 2026-12-03.) A warning or error goes to exactly one of these:
+
+- **A toast**, for what a person must not miss: an action they took failed,
+  or something they rely on stopped (the BuildDog server). Kept for important
+  things; a corner of stale cards is furniture.
+- **The chat's own warning area** above its composer, for a condition about
+  that one chat (its machine is away, a usage limit). One warning shows at a
+  time; the rest wait behind its count.
+- **The diagnostics log**, for everything else: worth recording, not worth
+  interrupting for. A normal state is not a warning, and neither is something
+  nobody can act on.
+
+Never a notice strip across the workspace or over where people work: no
+banner pushing a pane's content up, no bar at the foot of the workspace card.
+
 ## Chart colour
 
 A chart that tells series apart by colour takes `color.chart.1` … `color.chart.8`
