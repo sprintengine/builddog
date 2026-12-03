@@ -733,6 +733,51 @@ test("a preset raised after the caller's limit was first checked is refused as t
   }
 })
 
+test("a preset raised while a send is prepared is refused where the turn is handed to the agent", async () => {
+  const f = await fixture({ preset: 'auto' })
+  try {
+    const started = await f.start()
+    assert.ok(started.ok)
+    // The send is held mid-preparation, after its checks, before the agent
+    // is handed the turn; the raise completes meanwhile.
+    let resume!: () => void
+    const paused = new Promise<void>((resolve) => (resume = resolve))
+    let reached!: () => void
+    const preparing = new Promise<void>((resolve) => (reached = resolve))
+    const runtime = f.runtime as unknown as { enableCheckpointsIfRepository: (session: unknown) => Promise<void> }
+    const prepare = runtime.enableCheckpointsIfRepository.bind(f.runtime)
+    vi.spyOn(runtime, 'enableCheckpointsIfRepository').mockImplementation(async (session) => {
+      reached()
+      await paused
+      return prepare(session)
+    })
+    const sending = f.host.command(f.key, 'agent', 'send-1', { kind: 'send', message: 'go' }, undefined, {
+      limit: 'auto',
+    })
+    await preparing
+    const raised = await f.runtime.setPermission({
+      sessionId: started.session.sessionId,
+      commandId: 'raise',
+      permissionPreset: 'bypass',
+    })
+    assert.equal(raised.ok, true, raised.ok ? '' : raised.message)
+    resume()
+    const refused = await sending
+    assert.equal(refused.ok, false)
+    assert.equal(refused.code, 'ceiling_exceeded')
+    const transcript = await f.runtime.readTranscript(f.key)
+    assert.ok(transcript.ok)
+    const failed = transcript.events.find((entry) => entry.type === 'turn_failed')
+    assert.equal(failed?.payload?.refused, true, 'the turn ends refused, never handed to the agent')
+    assert.equal(
+      transcript.events.some((entry) => entry.type === 'assistant_delta' || entry.type === 'turn_completed'),
+      false,
+    )
+  } finally {
+    await f.cleanup()
+  }
+})
+
 test('the list names the live preset of each conversation, and a remote switch moves it both ways', async () => {
   const f = await fixture({ preset: 'bypass' })
   try {

@@ -551,7 +551,7 @@ function sessionNotFound(): ConversationSessionActionResult {
 function beyondLimit(
   session: RuntimeSession,
   limit: ConversationPermissionPreset,
-): ConversationSessionActionResult | null {
+): Extract<ConversationSessionActionResult, { ok: false }> | null {
   const running: ConversationPermissionPreset = session.allowedTools?.length
     ? 'bypass'
     : (session.permissionPreset ?? 'none')
@@ -561,6 +561,11 @@ function beyondLimit(
     code: 'ceiling_exceeded',
     message: `This conversation runs on "${running}", looser than the "${limit}" this command may drive it at. Lower its preset first.`,
   }
+}
+
+/** A turn that ends at once, refused: what the agent is handed in place of one it may not run. */
+async function* refusedTurn(failed: ConversationEvent): AsyncIterable<ConversationEvent> {
+  yield failed
 }
 
 export class ConversationRuntime {
@@ -1564,26 +1569,35 @@ export class ConversationRuntime {
                 content: [agentMessage, mentions.context, filesContext, imagesContext].filter(Boolean).join('\n\n'),
               },
             ]
+        // Checked again where the turn is handed to the agent, with nothing
+        // awaited in between: a preset raised while the turn was prepared is
+        // refused here, not run past. Its message is in the chat already, so
+        // the turn ends refused, saying why.
+        const beyond = input.limit ? beyondLimit(session, input.limit) : null
         // From here a steer can join this turn: the provider is being handed it.
-        if (session.activeTurnId === turnId) session.providerTurn = providerTurn
+        if (!beyond && session.activeTurnId === turnId) session.providerTurn = providerTurn
         // Attachments are carried live into the turn call; only vision-capable
         // adapters read them. The model's history stays text-only: a later turn
         // does not re-send earlier images, and the transcript keeps references
         // for the bubbles, not the bytes.
         const emitted = await this.emitAll(
           session,
-          this.turnWithoutFlagOnFailure(session, adapter, {
-            ...session,
-            turnId,
-            requestId,
-            message: [providerMessage, imagesContext].filter(Boolean).join('\n\n'),
-            skills: skills.ids,
-            reasoningEffort: input.reasoningEffort,
-            mode,
-            ...(attachments.length > 0 ? { attachments } : {}),
-            messages,
-            signal: turnAbort.signal,
-          }),
+          beyond
+            ? refusedTurn(
+                this.eventForSession(session, 'turn_failed', { turnId, message: beyond.message, refused: true }),
+              )
+            : this.turnWithoutFlagOnFailure(session, adapter, {
+                ...session,
+                turnId,
+                requestId,
+                message: [providerMessage, imagesContext].filter(Boolean).join('\n\n'),
+                skills: skills.ids,
+                reasoningEffort: input.reasoningEffort,
+                mode,
+                ...(attachments.length > 0 ? { attachments } : {}),
+                messages,
+                signal: turnAbort.signal,
+              }),
           { turnId, collectText: !session.stateful },
         )
         // A steer may have moved the stream on to a later turn; the stream's
@@ -1632,7 +1646,7 @@ export class ConversationRuntime {
             if (emitted.text) currentSession.history?.push({ role: 'assistant', content: emitted.text })
           }
         }
-        return { ok: true, session: this.toSummary(currentSession ?? session) }
+        return beyond ?? { ok: true, session: this.toSummary(currentSession ?? session) }
       } catch (error) {
         return this.failTurn(session, error)
       }
@@ -2006,6 +2020,13 @@ export class ConversationRuntime {
       }
     }
 
+    // Checked again where the answer is handed to the agent: a preset raised
+    // while a rule was being saved is refused here.
+    const beyond = input.limit ? beyondLimit(session, input.limit) : null
+    if (beyond) {
+      session.answeredApprovals.delete(input.requestId)
+      return beyond
+    }
     let emitted: EmittedSummary
     try {
       emitted = await this.emitAll(
@@ -2190,6 +2211,10 @@ export class ConversationRuntime {
     if (!adapter.setModel || session.capabilities?.liveModelSwitch !== true) {
       return { ok: false, message: 'This conversation provider cannot change models mid-conversation.' }
     }
+    // Checked again where the switch is handed to the agent, after the model
+    // changes queued before it.
+    const beyond = input.limit ? beyondLimit(session, input.limit) : null
+    if (beyond) return beyond
     const applied = await adapter.setModel({ ...session, nextModelId: modelId })
     if (!applied.ok) return { ok: false, message: applied.message }
     session.modelId = modelId
