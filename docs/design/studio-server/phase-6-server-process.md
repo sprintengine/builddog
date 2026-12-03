@@ -795,7 +795,7 @@ back.
               │       │  └──timer──► STARTING ┘───────────────┘
               │       │ 5 crashes in 120 s, or 3 failed boots
               ▼       ▼
-            FAILED  (banner: Retry · Open logs · Restart in compatibility mode)
+            FAILED  (toast: Retry · Open log)
                        │ Retry → STARTING (counters reset)
 
  any of STARTING, READY, BACKOFF ──quit / update──► STOPPING ──exit──► STOPPED
@@ -823,11 +823,12 @@ back.
   note of the reason and relaunches with `--studio-server-fallback`, which
   runs that launch in process without touching `server-mode.json`; the next
   ordinary launch tries the separate process again. The fallback launch says
-  why, once, in the window's banner and in Settings. Building the in-process
+  why, once, in the window and in Settings. Building the in-process
   services in the failing session instead would have made it the second
   writer the rule forbids.
 - **In words** (`src/renderer/src/components/studioServer/studioServerToast.ts`):
-  starting says nothing. A crash being restarted, or a server that stopped,
+  starting says nothing, and neither does a stop on purpose (a quit, Restart to
+  update: the `stopping` phase). A crash being restarted, or a server that gave up,
   shows one error toast, "BuildDog server stopped", with Retry and Open log and
   the reason under Details; it stays until the server is ready and then goes by
   itself. (It was a strip across the workspace until 2026-12; no notice strips
@@ -902,8 +903,8 @@ message that names the file to remove, which is the safe side of a guess.
    followed by `call('workspaces.prepareAtBoot')`, inside the existing 4 s
    budget. The cli, editors and updates legs are unchanged.
 6. **Reveal is as today.** If the server is not ready by the 10 s reveal
-   timeout, the window reveals anyway. Chat and other server-backed panes then
-   show "Starting BuildDog server…" in words, never a status dot. Everything the
+   timeout, the window reveals anyway. Chat and other server-backed panes wait
+   without a notice; a server that fails shows the error toast. Everything the
    shell owns works meanwhile: terminals, the git panel, the file explorer and
    Settings sections that do not read server state.
 7. **Deferred boot jobs** (WSL CLI detection, the plugin source check) run
@@ -969,7 +970,7 @@ t1  both done (or server SIGKILLed at its budget)
 
 | Scenario                                                            | Behaviour                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
 | ------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Server crashes while the UI is up**                               | The ports close, and every window shows "Reconnecting to BuildDog server" (words). The supervisor restarts with backoff. On `ready`, new ports are brokered, and chat views resubscribe from their cursors (phase 4). In-flight IPC invokes reject; idempotent reads retry once. Agent CLIs that were children of the server lose their stdin and exit, and their turns read as interrupted. Composer drafts live in the renderer and survive. Pending permission prompts are lost with their turn. Terminal agents keep running in the shell; their MCP bridges reconnect (6.5). |
+| **Server crashes while the UI is up**                               | The ports close, and every window shows the "BuildDog server stopped" toast, which says it is restarting. The supervisor restarts with backoff. On `ready`, new ports are brokered, and chat views resubscribe from their cursors (phase 4). In-flight IPC invokes reject; idempotent reads retry once. Agent CLIs that were children of the server lose their stdin and exit, and their turns read as interrupted. Composer drafts live in the renderer and survive. Pending permission prompts are lost with their turn. Terminal agents keep running in the shell; their MCP bridges reconnect (6.5). |
 | **Server hangs** (a synchronous loop, a deadlock on a sync fs call) | The shell stays responsive, which is an improvement on today, where the same hang freezes every window. After 15 s the watchdog kills the server, restarts it, and records a diagnostic with the last event-loop lag.                                                                                                                                                                                                                                                                                                                                                           |
 | **A renderer crashes or reloads**                                   | `render-process-gone` or `did-start-navigation` makes main send `detachClient` for that window. The server releases that client's subscriptions. On `did-finish-load` main brokers a new port. Nothing else is affected.                                                                                                                                                                                                                                                                                                                                                        |
 | **Main crashes or is force-quit**                                   | The utility process dies with it (E3). Server-side transcript buffers not yet flushed are lost, as they are today when main dies. The next launch recovers: the run lock is stale, the socket is unlinked by the new lock holder, and open turns are closed as interrupted.                                                                                                                                                                                                                                                                                                     |
@@ -1072,7 +1073,7 @@ decision O4 and is not part of phase 6.
   writes stdout and stderr, line-buffered with timestamps, to
   `<logs>/server-YYYY-MM-DD.log`. Each file is capped at 10 MB, and 14 days
   are kept. This is also the first rotation the logs directory has had. The
-  last 200 lines stay in memory for the `FAILED` banner and Diagnostics.
+  last 200 lines stay in memory for the `FAILED` reason and Diagnostics.
 - **Diagnostic entries.** `writeDiagnosticLog` in the server writes its own
   `diagnostics-server-YYYY-MM-DD.jsonl`, so two processes never append to one
   file. The Diagnostics window merges both files by timestamp.
