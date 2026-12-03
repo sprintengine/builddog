@@ -3098,6 +3098,17 @@ test('a slot found without a record that holds anything the default branch does 
   assert.equal(await readFile(join(edited.path, 'packages', 'sdk', 'index.ts'), 'utf8'), 'export const mine = 1\n')
   assert.equal(await exists(join(notIgnored.path, 'packages', 'sdk', 'sdk-1.0.0.tgz')), true)
   assert.equal(await git(unpushed.path, 'branch', '--show-current'), 'local-only')
+
+  // Nor does a sweep let them go: what recovery held is rechecked by
+  // recovery's own test, not only by whether the tree reads clean.
+  const swept = await restarted.service.returnUnused({ repoRoot: repo, protectedPaths: [], agentIds: new Set() })
+  assert.equal(
+    swept.some((entry) => [edited.path, notIgnored.path, unpushed.path].includes(entry.path)),
+    false,
+    JSON.stringify(swept),
+  )
+  assert.equal((await slotAt(restarted, basename(unpushed.path))).state, 'held')
+  assert.equal(await git(unpushed.path, 'branch', '--show-current'), 'local-only')
 })
 
 test('a slot found leased without a record, to no chat, is returned by the next sweep once nothing in it is only there', async () => {

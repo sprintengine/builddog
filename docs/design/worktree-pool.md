@@ -260,7 +260,8 @@ were settled:
     its slots by their marker. One nobody has locked, on a detached HEAD or on
     a branch whose work is on a remote or the default branch, goes through
     the ordinary return, which holds it if anything in it is work; any other
-    is held, as before. One on a branch under this profile's agent lock is
+    is held, as before, and a recheck of it asks the same, not only whether
+    its tree reads clean. One on a branch under this profile's agent lock is
     adopted as leased to no chat, and counts as leased before this run, not
     as a new chat's lease that may not be recorded yet: the next sweep
     returns it unless a chat on record works in it, rather than an hour

@@ -16,7 +16,7 @@ import { type PoolContext, type PoolRuntime, tail, messageOf } from './pool-cont
 import { forgetRegistration } from './pool-slot-steps'
 import { returnSlot } from './pool-return'
 import { evictSlot } from './pool-eviction'
-import { workIsElsewhere } from './pool-idle'
+import { freeWithoutRecord } from './pool-idle'
 
 /** Crash recovery (worktree-pool-service.ts): finishing or holding what a previous run left mid-step. */
 
@@ -149,10 +149,13 @@ export async function recoverPool(ctx: PoolContext, pool: PoolRuntime): Promise<
     const leased = entry.branch !== null && entry.locked && !(entry.lockedReason ?? '').startsWith('held: ')
     // Locked only by the pool's own hold, or not at all: an agent's lock or a
     // person's says someone took it to work in, whatever HEAD it is on.
-    const unclaimed = !entry.locked || (entry.lockedReason ?? '').startsWith('held: ')
     const free =
-      unclaimed &&
-      (entry.branch === null || (entry.head !== null && (await workIsElsewhere(ctx, pool, entry.path, entry.head))))
+      !leased &&
+      (await freeWithoutRecord(ctx, pool, entry.path, {
+        lock: entry.locked ? (entry.lockedReason ?? '') : null,
+        branch: entry.branch,
+        oid: entry.head,
+      }))
     const adopted: SlotRecord = {
       id: name,
       path: entry.path,

@@ -171,6 +171,24 @@ export async function workIsElsewhere(
 }
 
 /**
+ * Whether a slot the pool has no record of its own for may go back to it
+ * (recovery, and a recheck of what recovery held): nothing but the pool's own
+ * hold locks it, and it is on a detached HEAD, or on a branch whose work is on
+ * a remote or the default branch. `lock` is the reason of its lock, null when
+ * it has none.
+ */
+export async function freeWithoutRecord(
+  ctx: PoolContext,
+  pool: PoolRuntime,
+  slotPath: string,
+  state: { lock: string | null; branch: string | null; oid: string | null },
+): Promise<boolean> {
+  if (state.lock !== null && !state.lock.startsWith('held: ')) return false
+  if (state.branch === null) return true
+  return state.oid !== null && (await workIsElsewhere(ctx, pool, slotPath, state.oid))
+}
+
+/**
  * Whether a leased slot can be given back now, and to whom it is then kept;
  * otherwise the first reason it stays, worded to follow the slot's name in a
  * list ("app-03 (agent/fix-login): 2 uncommitted changes"). The cheap
