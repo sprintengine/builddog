@@ -778,6 +778,47 @@ test('a preset raised while a send is prepared is refused where the turn is hand
   }
 })
 
+test('a preset raised after the turn is prepared, before its events are read, is refused as the agent is handed it', async () => {
+  const f = await fixture({ preset: 'auto' })
+  try {
+    const started = await f.start()
+    assert.ok(started.ok)
+    // The turn's events are read only once the runtime asks for them; the
+    // raise lands just before it does.
+    const runtime = f.runtime as unknown as {
+      emitAll: (session: unknown, events: unknown, options?: unknown) => Promise<unknown>
+    }
+    const emitAll = runtime.emitAll.bind(f.runtime)
+    let raisedOnce = false
+    vi.spyOn(runtime, 'emitAll').mockImplementation(async (session, events, options) => {
+      if (!raisedOnce) {
+        raisedOnce = true
+        const raised = await f.runtime.setPermission({
+          sessionId: started.session.sessionId,
+          commandId: 'raise',
+          permissionPreset: 'bypass',
+        })
+        assert.equal(raised.ok, true)
+      }
+      return emitAll(session, events, options)
+    })
+    const refused = await f.host.command(f.key, 'agent', 'send-1', { kind: 'send', message: 'go' }, undefined, {
+      limit: 'auto',
+    })
+    assert.equal(refused.ok, false)
+    assert.equal(refused.code, 'ceiling_exceeded')
+    const transcript = await f.runtime.readTranscript(f.key)
+    assert.ok(transcript.ok)
+    assert.equal(transcript.events.find((entry) => entry.type === 'turn_failed')?.payload?.refused, true)
+    assert.equal(
+      transcript.events.some((entry) => entry.type === 'content_delta' || entry.type === 'turn_completed'),
+      false,
+    )
+  } finally {
+    await f.cleanup()
+  }
+})
+
 test('the list names the live preset of each conversation, and a remote switch moves it both ways', async () => {
   const f = await fixture({ preset: 'bypass' })
   try {

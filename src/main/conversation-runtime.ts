@@ -564,9 +564,10 @@ function beyondLimit(
   }
 }
 
-/** A turn that ends at once, refused: what the agent is handed in place of one it may not run. */
-async function* refusedTurn(failed: ConversationEvent): AsyncIterable<ConversationEvent> {
-  yield failed
+/** A turn held to a caller's limit, and what the hand-off to the agent refused it with, if it did. */
+type HeldToLimit = {
+  limit: ConversationPermissionPreset
+  refused: Extract<ConversationSessionActionResult, { ok: false }> | null
 }
 
 export class ConversationRuntime {
@@ -1457,6 +1458,7 @@ export class ConversationRuntime {
         ...(input.origin ? { origin: input.origin } : {}),
         ...(input.subagentMessage ? { subagentMessage: input.subagentMessage } : {}),
         ...composedAtOf(input),
+        ...(input.limit ? { limit: input.limit } : {}),
       })
 
     const turnId = `turn_${this.randomId()}`
@@ -1570,40 +1572,34 @@ export class ConversationRuntime {
                 content: [agentMessage, mentions.context, filesContext, imagesContext].filter(Boolean).join('\n\n'),
               },
             ]
-        // Checked again where the turn is handed to the agent, with nothing
-        // awaited in between: a preset raised while the turn was prepared is
-        // refused here, not run past. Its message is in the chat already, so
-        // the turn ends refused, saying why.
-        const beyond = input.limit ? beyondLimit(session, input.limit) : null
+        // Held to the caller's limit where the turn is handed to the agent
+        // (`turnWithoutFlagOnFailure`), which says here what it refused it with.
+        const held: HeldToLimit | undefined = input.limit ? { limit: input.limit, refused: null } : undefined
         // From here a steer can join this turn: the provider is being handed it.
-        if (!beyond && session.activeTurnId === turnId) session.providerTurn = providerTurn
+        if (session.activeTurnId === turnId) session.providerTurn = providerTurn
         // Attachments are carried live into the turn call; only vision-capable
         // adapters read them. The model's history stays text-only: a later turn
         // does not re-send earlier images, and the transcript keeps references
         // for the bubbles, not the bytes.
         const emitted = await this.emitAll(
           session,
-          beyond
-            ? refusedTurn(
-                this.eventForSession(session, 'turn_failed', { turnId, message: beyond.message, refused: true }),
-              )
-            : this.turnWithoutFlagOnFailure(
-                session,
-                adapter,
-                {
-                  ...session,
-                  turnId,
-                  requestId,
-                  message: [providerMessage, imagesContext].filter(Boolean).join('\n\n'),
-                  skills: skills.ids,
-                  reasoningEffort: input.reasoningEffort,
-                  mode,
-                  ...(attachments.length > 0 ? { attachments } : {}),
-                  messages,
-                  signal: turnAbort.signal,
-                },
-                input.limit,
-              ),
+          this.turnWithoutFlagOnFailure(
+            session,
+            adapter,
+            {
+              ...session,
+              turnId,
+              requestId,
+              message: [providerMessage, imagesContext].filter(Boolean).join('\n\n'),
+              skills: skills.ids,
+              reasoningEffort: input.reasoningEffort,
+              mode,
+              ...(attachments.length > 0 ? { attachments } : {}),
+              messages,
+              signal: turnAbort.signal,
+            },
+            held,
+          ),
           { turnId, collectText: !session.stateful },
         )
         // A steer may have moved the stream on to a later turn; the stream's
@@ -1652,7 +1648,7 @@ export class ConversationRuntime {
             if (emitted.text) currentSession.history?.push({ role: 'assistant', content: emitted.text })
           }
         }
-        return beyond ?? { ok: true, session: this.toSummary(currentSession ?? session) }
+        return held?.refused ?? { ok: true, session: this.toSummary(currentSession ?? session) }
       } catch (error) {
         return this.failTurn(session, error)
       }
@@ -1678,11 +1674,26 @@ export class ConversationRuntime {
     session: RuntimeSession,
     adapter: ConversationProviderAdapter,
     input: MockAdapterTurnInput,
-    /** The caller's limit the turn is held to: no retry runs looser than it. */
-    limit?: ConversationPermissionPreset,
+    /** The caller's limit the turn is held to, and what it was refused with here, if it was. */
+    held?: HeldToLimit,
   ): AsyncIterable<ConversationEvent> {
     const preset = session.permissionPreset
     const mode = session.permissionMode
+    // Checked where the turn is handed to the agent, with nothing awaited in
+    // between: this generator starts only once the turn's events are asked
+    // for, so a preset raised while the turn was prepared, or after, is
+    // refused here, never run past. The message is in the chat already, so
+    // the turn ends refused, saying why.
+    const beyond = held ? beyondLimit(session, held.limit) : null
+    if (held && beyond) {
+      held.refused = beyond
+      yield this.eventForSession(session, 'turn_failed', {
+        turnId: input.turnId,
+        message: beyond.message,
+        refused: true,
+      })
+      return
+    }
     const first = eventIterator(await adapter.sendTurn(input))
     if (!preset || preset === 'none' || !adapter.setPermissionPreset) {
       for (let next = await first.next(); !next.done; next = await first.next()) yield next.value
@@ -1719,7 +1730,7 @@ export class ConversationRuntime {
     if (
       session.permissionPreset !== preset ||
       session.permissionMode !== mode ||
-      (limit !== undefined && isLooserCliPermissionPreset('none', limit))
+      (held !== undefined && isLooserCliPermissionPreset('none', held.limit))
     ) {
       yield failure
       return
@@ -1794,6 +1805,7 @@ export class ConversationRuntime {
       origin?: ConversationSendTurnInput['origin']
       subagentMessage?: ConversationSendTurnInput['subagentMessage']
       composedAt?: number
+      limit?: ConversationPermissionPreset
     },
   ): Promise<ConversationSessionActionResult> {
     const path = this.transcriptPath(session.workspaceRoot, session.workspaceId, session.agentId)
@@ -1809,6 +1821,14 @@ export class ConversationRuntime {
           return { ok: false, message: 'Conversation is no longer available.' }
         const refused = steerRefusal(session, adapter)
         if (refused) return steerBusy(refused)
+        // Checked again where the steer is handed to the agent, with nothing
+        // awaited in between. Refused, nothing of it was written, so the same
+        // command runs once the chat is lowered.
+        const beyond = input.limit ? beyondLimit(session, input.limit) : null
+        if (beyond) {
+          if (input.command) input.command.unrecorded = true
+          return beyond
+        }
         const running = session.providerTurn!
         const delivered = await adapter.steer!({
           ...session,

@@ -545,3 +545,31 @@ test('a steer whose turn ends while it is read goes as an ordinary send: after t
   assert.equal((await steer).ok, true)
   assert.deepEqual(chat.provider.steers, [], 'nothing was steered')
 })
+
+test('a preset raised while a steer waits its turn is refused where the steer is handed to the agent', async () => {
+  // The steer passes the first look at the chat, then waits on its skills;
+  // the chat is raised past the caller's limit meanwhile.
+  const hold = { gate: null as Promise<void> | null }
+  const chat = await setup({
+    resolveSkills: async () => {
+      await hold.gate
+      return { ids: [], context: '' }
+    },
+  })
+  chat.provider.adapter.setPermissionPreset = async () => ({ ok: true })
+  assert.equal((await chat.runtime.setPermission({ sessionId: chat.sessionId, permissionPreset: 'auto' })).ok, true)
+  const first = await chat.sendRunning('investigate')
+  let release: () => void = () => undefined
+  hold.gate = new Promise<void>((resolve) => (release = resolve))
+  const steer = chat.runtime.sendTurn({ sessionId: chat.sessionId, message: 'and lint', steer: true, limit: 'auto' })
+  await tick()
+  assert.equal((await chat.runtime.setPermission({ sessionId: chat.sessionId, permissionPreset: 'bypass' })).ok, true)
+  release()
+  const refused = await steer
+  assert.equal(refused.ok, false)
+  assert.equal(!refused.ok && refused.code, 'ceiling_exceeded')
+  assert.deepEqual(chat.provider.steers, [], 'the agent was never handed it')
+  assert.equal(chat.events.filter((next) => next.type === 'user_message').length, 1, 'nothing was written')
+  chat.provider.finish(first.turnId)
+  assert.equal((await first.settled).ok, true)
+})
