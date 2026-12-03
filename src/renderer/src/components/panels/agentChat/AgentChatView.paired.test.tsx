@@ -1218,6 +1218,8 @@ test("a chat over there has the Skills pill: its card lists that machine's skill
     expect(chat.host.querySelector('[data-chat-pills] [data-chat-pill="skills"]')!.getAttribute('aria-label')).toBe(
       'Skills, 2 this chat can use',
     )
+    // Adding installs on this machine, so a chat over there is not offered it.
+    expect(chat.host.querySelector('[data-chat-pill-card]')?.textContent).not.toContain('Add skills')
     await chat.act(async () => chat.host.querySelector<HTMLElement>('[data-chat-skill="github:file-pr"]')!.click())
     expect(chat.host.querySelector('[data-chat-skills-card]'), 'a pick closes the card').toBeNull()
     expect(chat.composer().textContent).toBe('/github:file-pr ')

@@ -215,8 +215,8 @@ export type ChatSkillsCardProps = {
   onPick: (skill: ChatSkillEntry) => void
   /** Closes the card; `focusBack` hands focus to what opened it. */
   onClose: (focusBack: boolean) => void
-  /** Opens the Extensions page at its skills, where more are added. */
-  onAddSkills: () => void
+  /** Opens the Extensions page at its skills, where more are added. Absent for a chat on another machine. */
+  onAddSkills?: () => void
   /** Opens the chat's MCP servers, where the "+" menu's row used to lead. Absent where it lists none. */
   onMcpServers?: () => void
   className?: string
@@ -319,9 +319,11 @@ export function ChatSkillsCard({
                 {words.mcpServers}
               </LinkButton>
             ) : null}
-            <LinkButton ink="quiet" onClick={onAddSkills} className="shrink-0 text-meta">
-              {words.addSkills}
-            </LinkButton>
+            {onAddSkills ? (
+              <LinkButton ink="quiet" onClick={onAddSkills} className="shrink-0 text-meta">
+                {words.addSkills}
+              </LinkButton>
+            ) : null}
           </>
         }
         closeLabel={words.close}

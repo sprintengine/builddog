@@ -4795,23 +4795,20 @@ function ConversationChatBodyAt({
     null,
     skillsCardOpen && skillsOffered,
   )
+  // The app's own inventory is read again each time the card opens, so a
+  // skill added since (from Add skills, say) is there on the next open.
+  const cardSkillInventory = useWorkspaceSkills(workspaceRoot, null, skillsCardOpen && supportsSkills && !pairedSkills)
+  const ownSkills = pairedSkills
+    ? pairedSkillInventory.skills
+    : skillsCardOpen && !cardSkillInventory.loading
+      ? cardSkillInventory.skills
+      : skillInventory.skills
   // While the CLI's list is still on its way, the app's own skills wait too:
   // one the CLI is about to list would otherwise be attached rather than typed.
   const commandsPending = commandMenuAvailable && conversationCommands.loading
   const chatSkills = useMemo(
-    () =>
-      chatSkillEntries(
-        conversationCommands.commands,
-        supportsSkills && !commandsPending ? (pairedSkills ? pairedSkillInventory.skills : skillInventory.skills) : [],
-      ),
-    [
-      conversationCommands.commands,
-      supportsSkills,
-      commandsPending,
-      pairedSkills,
-      pairedSkillInventory.skills,
-      skillInventory.skills,
-    ],
+    () => chatSkillEntries(conversationCommands.commands, supportsSkills && !commandsPending ? ownSkills : []),
+    [conversationCommands.commands, supportsSkills, commandsPending, ownSkills],
   )
   // Unknown until the CLI has answered for the chat's folder: a chat on a
   // paired machine asks only once the card opens, since asking may start the
@@ -5172,10 +5169,16 @@ function ConversationChatBodyAt({
                   error={chatSkills.length === 0 ? (commandCatalog?.error ?? null) : null}
                   onPick={pickChatSkill}
                   onClose={closeSkillsCard}
-                  onAddSkills={() => {
-                    setSkillsCardOpen(false)
-                    openExtensionsSurface({ view: EXTENSIONS_DRAWER_VIEWS.skills })
-                  }}
+                  // Adding installs on this machine, so a chat listed by
+                  // another one is not offered it, as the picker's Browse.
+                  {...(pairedSkills
+                    ? {}
+                    : {
+                        onAddSkills: () => {
+                          setSkillsCardOpen(false)
+                          openExtensionsSurface({ view: EXTENSIONS_DRAWER_VIEWS.skills })
+                        },
+                      })}
                   {...(plusMenuSkills
                     ? {
                         onMcpServers: () => {
