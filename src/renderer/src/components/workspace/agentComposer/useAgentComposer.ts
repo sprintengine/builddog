@@ -18,6 +18,7 @@ import { useWorkspaceStore } from '../../../store/workspaceStore'
 import { clientSupports } from '../../../clientCapabilities'
 import { subscribeCliKeyChanges } from './cliKeyChanges'
 import { useCliModelManifest } from '../../../store/cliModelManifestStore'
+import { agentTakesModel, useAgentReportedModels, withAgentReportedModels } from './agentReportedModels'
 
 // The agent a composer surface picks. The engine (CLI/model) is bound to the
 // selection and read from the store's remembered defaults, so a confirm only
@@ -289,14 +290,9 @@ export function useAgentComposer({
   // The CLIs a chat agent can run on: the installed ones with a conversation
   // runtime. The picker's rail offers only these while Chat agent is chosen,
   // because a chat on any other CLI would have nothing to drive it.
-  const chatCliOptions = React.useMemo(
+  const chatClis = React.useMemo(
     () => agentCliOptions.filter((option) => conversationProviderForCli(option.value) !== null),
     [agentCliOptions],
-  )
-  const optionsFor = React.useCallback(
-    (target: AgentComposerSelection): AgentCliCatalogOption[] =>
-      target.kind === 'conversation' ? chatCliOptions : agentCliOptions,
-    [agentCliOptions, chatCliOptions],
   )
   // This machine has no agent CLI. The catalog is availability-
   // filtered, so an empty one on a READY registry is the honest answer — a
@@ -318,6 +314,15 @@ export function useAgentComposer({
 
   const [selection, setSelection] = React.useState<AgentComposerSelection>(() =>
     resolveInitialSelection(allRows, initialSelection),
+  )
+  // A chat on an agent that names its own models (an ACP agent) is offered
+  // those, as its picker in the chat is, never its CLI's terminal catalog.
+  const agentModels = useAgentReportedModels(chatClis, selection.kind === 'conversation')
+  const chatCliOptions = React.useMemo(() => withAgentReportedModels(chatClis, agentModels), [chatClis, agentModels])
+  const optionsFor = React.useCallback(
+    (target: AgentComposerSelection): AgentCliCatalogOption[] =>
+      target.kind === 'conversation' ? chatCliOptions : agentCliOptions,
+    [agentCliOptions, chatCliOptions],
   )
   // The Skills & MCPs picks, carried onto the confirm in pick order; state
   // dies with the composer when the surface closes.
@@ -362,10 +367,16 @@ export function useAgentComposer({
       // The opening engine answers for ITS OWN runtime only, exactly as a
       // stored pair does: a model chosen for one CLI must never surface on
       // another.
-      if (openingEngine?.cli === cli) return openingEngine.model ?? undefined
-      return resolveSurfaceModel(cli, lastSelectedAgentModel ?? undefined)
+      const model =
+        openingEngine?.cli === cli
+          ? (openingEngine.model ?? undefined)
+          : resolveSurfaceModel(cli, lastSelectedAgentModel ?? undefined)
+      // A chat starts only on a model its agent takes: a terminal pick
+      // remembered for the same CLI is left for the agent's own default.
+      if (target.kind === 'conversation' && !agentTakesModel(agentModels, cli, model)) return undefined
+      return model
     },
-    [lastSelectedAgentModel, openingEngine],
+    [lastSelectedAgentModel, openingEngine, agentModels],
   )
 
   // Display names for a selection's remembered engine. Resolved from the
