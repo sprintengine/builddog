@@ -3193,6 +3193,21 @@ test('an archive the default branch tracks in spite of its ignore rule is work',
   assert.equal(await readFile(archive, 'utf8'), 'archive\n')
 })
 
+test('where the repository ignores case, an archive the default branch tracks in another case is work', async () => {
+  // As on a Mac's file system; set here so the case is the same everywhere.
+  await git(repo, 'config', 'core.ignoreCase', 'true')
+  const harness = makeService()
+  const { leased } = await detachedBehindSdk(harness, 'cased', async (seed) => {
+    await writeFile(join(seed, 'packages', 'sdk', '.gitignore'), 'test-fixtures/*.tgz\n')
+    await writeFile(join(seed, 'packages', 'sdk', 'test-fixtures', 'input.tgz'), 'pinned\n')
+    await git(seed, 'add', '-f', 'packages/sdk/test-fixtures/input.tgz')
+  })
+  const mine = join(leased.path, 'packages', 'sdk', 'test-fixtures', 'INPUT.tgz')
+  await writeFile(mine, 'mine\n')
+  assert.equal((await returnAll(harness))[0]?.verdict, 'held')
+  assert.equal(await readFile(mine, 'utf8'), 'mine\n')
+})
+
 test('a .gitignore the default branch has as a link is no rule of its', async () => {
   const harness = makeService()
   const { archive } = await detachedBehindSdk(harness, 'linked', async (seed) => {

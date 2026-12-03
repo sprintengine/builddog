@@ -601,7 +601,7 @@ export async function buildLeftovers(
  *
  * - it is build output by its name ({@link isBuildOutputPath});
  * - the base does not track it (a file committed in spite of a rule is the
- *   base's, not a build's);
+ *   base's, not a build's), in any case where the repository ignores case;
  * - the base's own `.gitignore` files ignore it, and nothing else does. They
  *   are read from the base (regular files only: a link is not a rule file),
  *   put alone in a scratch repository with no `info/exclude`, and asked of
@@ -628,10 +628,22 @@ export async function ignoredBuildOutput(
     }
     return records
   }
-  const tracked = await listTree(candidates)
-  if (tracked === null) return []
-  const onBase = new Set(tracked.map((record) => record.slice(record.indexOf('\t') + 1)))
-  const untracked = candidates.filter((path) => !onBase.has(path))
+  const ignoreCase = (await run(slotPath, ['config', '--bool', 'core.ignoreCase'])).stdout.trim() === 'true'
+  let untracked: string[]
+  if (ignoreCase) {
+    // A file system that ignores case puts the base's `input.tgz` where this
+    // `INPUT.tgz` is: the reset would write over it. Every path the base
+    // tracks is read once, and matched in any case.
+    const listed = await run(slotPath, ['ls-tree', '-r', '-z', '--name-only', '--full-tree', base])
+    if (!listed.ok) return []
+    const onBase = new Set(listed.stdout.split('\0').map((path) => path.toLowerCase()))
+    untracked = candidates.filter((path) => !onBase.has(path.toLowerCase()))
+  } else {
+    const tracked = await listTree(candidates)
+    if (tracked === null) return []
+    const onBase = new Set(tracked.map((record) => record.slice(record.indexOf('\t') + 1)))
+    untracked = candidates.filter((path) => !onBase.has(path))
+  }
   if (untracked.length === 0) return []
   const rules = new Set<string>()
   for (const path of untracked) {
@@ -642,7 +654,6 @@ export async function ignoredBuildOutput(
   }
   const ruleRecords = await listTree([...rules])
   if (ruleRecords === null) return []
-  const ignoreCase = (await run(slotPath, ['config', '--bool', 'core.ignoreCase'])).stdout.trim() === 'true'
   const scratch = await mkdtemp(join(tmpdir(), 'pool-ignore-'))
   try {
     // No template: no `info/exclude` of its own.
