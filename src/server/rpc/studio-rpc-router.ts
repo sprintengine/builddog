@@ -46,7 +46,7 @@ import { posix, win32 } from 'node:path'
 import { isLooserCliPermissionPreset, isMostPermissiveCliPermissionPreset } from '../../shared/cli-permission-preset'
 import { copy } from '../../shared/copy'
 import { sanitizeEntryMessage } from '../../shared/modules/entry-messages'
-import { ceilingAllowsUnaskedTools, clampPresetToCeiling, tighterCeiling } from '../../shared/permission-ceiling'
+import { ceilingAllowsUnaskedTools, clampPresetToCeiling } from '../../shared/permission-ceiling'
 import type { ConversationEvent, ConversationImageAttachment, ConversationKey } from '../../shared/conversation-runtime'
 import { createStudioUploads, type StudioUploads } from './studio-uploads'
 import { BROWSER_NO_TERMINALS, refusedOutsideWindow, refusedToBrowser, WINDOW_ONLY } from './studio-browser-reach'
@@ -711,7 +711,8 @@ export function createStudioRpcRouter(options: StudioRpcRouterOptions): StudioRp
     const { grant, voice, fingerprint } = asking
     const key = resolve(params.key, grant)
     if (!key) return notFound(params.key)
-    const ceiling = tighterCeiling(grant.ceiling, params.limit) ?? grant.ceiling
+    // A limit narrows the ceiling, never widens it.
+    const ceiling = clampPresetToCeiling(params.limit, grant.ceiling) ?? grant.ceiling
     let carried = command
     if (command.kind === 'setPermissionPreset') {
       // Lowered, never refused: the answer names the preset in force. A mode
@@ -774,7 +775,7 @@ export function createStudioRpcRouter(options: StudioRpcRouterOptions): StudioRp
     { grant, voice, context }: Asking,
   ): Promise<StudioRpcAnswer<'conversation.create'>> {
     const { commandId, limit, ...asked } = params
-    const ceiling = tighterCeiling(grant.ceiling, limit) ?? grant.ceiling
+    const ceiling = clampPresetToCeiling(limit, grant.ceiling) ?? grant.ceiling
     // A folder no workspace names yet, as one path (`a//b/./c/..` is `a/b`),
     // judged where it lands: any for the owner's own connection; for a
     // connection held to the folders Studio knows, only one it may change
