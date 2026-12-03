@@ -393,7 +393,7 @@ export function WorktreesSettingsTab({
       setResult(
         outcome.ok
           ? { tone: 'info', text: outcome.message || done }
-          : { tone: 'error', text: outcome.message || 'That did not work.' },
+          : { tone: 'error', text: outcome.message || appCopy.settings.worktreesSettingsTab.thatDidNotWork },
       )
       return outcome.ok
     } catch (error) {
@@ -578,7 +578,7 @@ export function WorktreesSettingsTab({
             : appCopy.settings.worktreesSettingsTab.gitForgot(row.name),
         }
       },
-      'Remove this missing worktree from Git.',
+      appCopy.settings.worktreesSettingsTab.removedMissingWorktree,
     )
 
   const toggle = (set: React.Dispatch<React.SetStateAction<ReadonlySet<string>>>, key: string) =>

@@ -1,6 +1,6 @@
-import { testDatabaseAt } from '../../../../tests/studio-database'
+import { removeTestFolder, testDatabaseAt } from '../../../../tests/studio-database'
 import assert from 'node:assert/strict'
-import { mkdtempSync, rmSync } from 'node:fs'
+import { mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, test } from 'vitest'
@@ -689,8 +689,8 @@ const NOT_FOR_DEVICES: Readonly<Record<string, string>> = Object.fromEntries(
 )
 
 const dirs: string[] = []
-afterEach(() => {
-  for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true })
+afterEach(async () => {
+  for (const dir of dirs.splice(0)) await removeTestFolder(dir)
 })
 
 function deviceStore() {

@@ -1989,13 +1989,20 @@ function ConversationChatBodyAt({
       setHandingOff((current) => current.filter((entry) => entry !== turn))
       if (result.ok) return true
       // Not held there: it waits here, whole, as every queued message did
-      // before, ahead of anything queued since — never lost.
+      // before, ahead of anything queued since — never lost. Nothing is said
+      // above the composer: the Queued row already shows it waiting. Why it
+      // stayed is for the diagnostics log.
       setQueuedTurn((current) =>
         current ? queueComposerDraft(turn, current.text, current.attachments, current.metadata).turn : turn,
       )
-      setActionError(
-        `${serverName} could not hold the message (${result.message.replace(/\.$/u, '')}). It waits here, and goes when the turn ends while this window is open.`,
-      )
+      publishDiagnosticSync({
+        level: 'info',
+        source: 'workspace',
+        title: appCopy.panels.agentChatView.queuedMessageKeptHere(serverName),
+        message: result.message,
+        workspaceId: chatKey.workspaceId,
+        agentId: chatKey.agentId,
+      })
       return false
     },
     [transport, chatKey, serverName],

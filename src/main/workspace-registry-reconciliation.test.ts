@@ -9,8 +9,8 @@
  */
 import assert from 'node:assert/strict'
 import { test } from 'vitest'
-import { testDatabaseAt } from '../../tests/studio-database'
-import { mkdtempSync, rmSync } from 'node:fs'
+import { removeTestFolder, testDatabaseAt } from '../../tests/studio-database'
+import { mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { createWorkspaceRegistryStore } from './workspace-registry-store'
@@ -44,7 +44,7 @@ function harness() {
     registry,
     sync,
     dispatch: (command: WorkspaceSyncCommand, sourceWindowId: string) => sync.dispatch({ command, sourceWindowId }),
-    cleanup: () => rmSync(dir, { recursive: true, force: true }),
+    cleanup: () => removeTestFolder(dir),
   }
 }
 
@@ -66,7 +66,7 @@ function seed(h: Harness): { workspaceId: string; chat: string } {
   return { workspaceId: created.result.workspace.id, chat: created.result.view.key }
 }
 
-test('case 1: a rename in B and a layout drag in A, the window holding the chat, both land', () => {
+test('case 1: a rename in B and a layout drag in A, the window holding the chat, both land', async () => {
   const h = harness()
   try {
     const { workspaceId, chat } = seed(h)
@@ -108,11 +108,11 @@ test('case 1: a rename in B and a layout drag in A, the window holding the chat,
     )
     assert.equal(h.announced.length, 1, 'only the headless create announced; two window commands, no extra fan-out')
   } finally {
-    h.cleanup()
+    await h.cleanup()
   }
 })
 
-test('case 2: two renames resolve by stamp regardless of arrival order', () => {
+test('case 2: two renames resolve by stamp regardless of arrival order', async () => {
   const h = harness()
   try {
     const { workspaceId } = seed(h)
@@ -139,11 +139,11 @@ test('case 2: two renames resolve by stamp regardless of arrival order', () => {
     assert.equal(record.name, 'Typed later in B')
     assert.equal(record.titleLocked, true, 'titleLocked travels with the winning name')
   } finally {
-    h.cleanup()
+    await h.cleanup()
   }
 })
 
-test('case 4: two windows editing one agent resolve by configEditedAt', () => {
+test('case 4: two windows editing one agent resolve by configEditedAt', async () => {
   const h = harness()
   try {
     const { workspaceId } = seed(h)
@@ -176,11 +176,11 @@ test('case 4: two windows editing one agent resolve by configEditedAt', () => {
     assert.equal(removal.ok, true)
     assert.equal(h.registry.getRecord(workspaceId)!.agents['agent-1'], undefined)
   } finally {
-    h.cleanup()
+    await h.cleanup()
   }
 })
 
-test('case 6: an edit against a workspace another window removed is rejected, not resurrected', () => {
+test('case 6: an edit against a workspace another window removed is rejected, not resurrected', async () => {
   const h = harness()
   try {
     const { workspaceId } = seed(h)
@@ -200,11 +200,11 @@ test('case 6: an edit against a workspace another window removed is rejected, no
       true,
     )
   } finally {
-    h.cleanup()
+    await h.cleanup()
   }
 })
 
-test('case 9: the second drag of one workspace to a different window is refused', () => {
+test('case 9: the second drag of one workspace to a different window is refused', async () => {
   const h = harness()
   try {
     const { chat } = seed(h)
@@ -232,11 +232,11 @@ test('case 9: the second drag of one workspace to a different window is refused'
       'the first accepted move stands; the second changed nothing',
     )
   } finally {
-    h.cleanup()
+    await h.cleanup()
   }
 })
 
-test('case 10: a headless create lands while a window is mid-edit, touching nothing it touches', () => {
+test('case 10: a headless create lands while a window is mid-edit, touching nothing it touches', async () => {
   const h = harness()
   try {
     const { workspaceId } = seed(h)
@@ -259,11 +259,11 @@ test('case 10: a headless create lands while a window is mid-edit, touching noth
     // Exactly one broadcast per headless create — the fan-out a window learns from.
     assert.equal(h.announced.filter((event) => event.type === 'workspace.created').length, 2)
   } finally {
-    h.cleanup()
+    await h.cleanup()
   }
 })
 
-test('every accepted command produces exactly one event and one sequence step', () => {
+test('every accepted command produces exactly one event and one sequence step', async () => {
   const h = harness()
   try {
     const { workspaceId } = seed(h)
@@ -283,11 +283,11 @@ test('every accepted command produces exactly one event and one sequence step', 
     assert.equal(rejected.ok, false)
     assert.equal(h.sync.getSnapshot().sequence, before + 1, 'a rejected command mints no event at all')
   } finally {
-    h.cleanup()
+    await h.cleanup()
   }
 })
 
-test('a field patch honours absent-means-no-opinion and null-means-cleared', () => {
+test('a field patch honours absent-means-no-opinion and null-means-cleared', async () => {
   const h = harness()
   try {
     const { workspaceId } = seed(h)
@@ -360,7 +360,7 @@ test('a field patch honours absent-means-no-opinion and null-means-cleared', () 
     assert.equal(notEditable.ok, false, 'a field outside the editable set is refused, never silently dropped')
     assert.equal(notEditable.ok === false && notEditable.reason, 'field_not_editable')
   } finally {
-    h.cleanup()
+    await h.cleanup()
   }
 })
 

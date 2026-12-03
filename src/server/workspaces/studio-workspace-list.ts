@@ -35,7 +35,7 @@ export type StudioWorkspaceList = {
 
 export type StudioWorkspaceListDeps = {
   snapshot(): WorkspaceSyncSnapshot
-  /** The repository a folder is a clone of (one-project-across-machines); cached by the reader, never throws. */
+  /** The repository a folder is a clone of; cached by the reader, never throws. */
   readRepositoryIdentity(folderPath: string): Promise<RepositoryIdentity | null>
   /** Where chats were started, by project folder; absent, the rows go without the project's use. */
   projectUsage?(): ProjectUsageMap
@@ -151,8 +151,8 @@ export function createStudioWorkspaceList(deps: StudioWorkspaceListDeps): Studio
       const listed = ownOnly ? state.workspaces.filter(isThisMachinesChat) : state.workspaces
       const workspaces = await Promise.all(
         listed.map(async (workspace): Promise<StudioWorkspace> => {
-          // The repository each folder is a clone of rides the listing
-          // (one-project-across-machines): it is how a paired Studio
+          // The repository each folder is a clone of rides the listing:
+          // it is how a paired Studio
           // recognises its own project on this machine.
           const repository = workspace.folderPath ? await deps.readRepositoryIdentity(workspace.folderPath) : null
           const colorKey = projectColorKey({ folderPath: workspace.folderPath ?? null, repository })

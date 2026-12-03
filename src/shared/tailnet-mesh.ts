@@ -57,7 +57,7 @@ export type MeshWorkspace = {
   folderPath: string | null
   /**
    * Which repository the folder is a clone of, as the remote read it off its
-   * own `git remote` (one-project-across-machines). Null when the remote is
+   * own `git remote`. Null when the remote is
    * an older build, the folder is not a repository, or it has no remote —
    * three different facts with one consequence: no grouping across machines.
    */
@@ -95,7 +95,7 @@ export type MeshWorkspaceRow = {
 
 /**
  * A workspace's checkout facts on the remote machine, as `workspace.checkout`
- * reports them (checkout-and-branch-on-remote-create). `git: false` is a real
+ * reports them. `git: false` is a real
  * answer — the folder is not a repository, so there is no branch to show and
  * no worktree to make — and is distinct from a gap, which is "this pairing
  * may not ask".

@@ -74,6 +74,11 @@ export type EnvironmentRegistry = {
    * heard from yet, and for one no owner lists any more (a forgotten pairing).
    */
   environmentOfRoute(route: EnvironmentRoute): EnvironmentId | null
+  /**
+   * The environment a route reaches or last answered as, listed now or not:
+   * what a route just removed was, when its own record never said.
+   */
+  rememberedEnvironmentOfRoute(route: EnvironmentRoute): EnvironmentId | null
   /** The machines one owner knows, whole: the sources of that kind before are replaced. */
   observe(kind: EnvironmentSourceKind, sources: readonly EnvironmentSource[]): void
   /** What a route answered: the Studio's id, or its whole descriptor. True when that was news. */
@@ -275,6 +280,8 @@ export function createEnvironmentRegistry(options: {
       const found = current.find((entry) => entry.environmentId === environmentId)
       return found ? copy(found) : null
     },
+    rememberedEnvironmentOfRoute: (route) =>
+      isEnvironmentRoute(route) ? idOfRoute(formatEnvironmentRoute(route)) : null,
     environmentOfRoute: (route) => {
       if (!isEnvironmentRoute(route)) return null
       const key = formatEnvironmentRoute(route)

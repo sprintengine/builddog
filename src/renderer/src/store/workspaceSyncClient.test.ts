@@ -72,8 +72,11 @@ test('workspaceSyncClient', async () => {
       state.workspaceWindows.push(created)
       return created
     }
+    /** The machines' removals this window heard, as it was handed them. */
+    const removals: ChatViewsForgottenApply[] = []
     return {
       state,
+      removals,
       windowActive(windowId: string): string | null {
         return idOf(findWindow(windowId)?.activeChat)
       },
@@ -179,8 +182,9 @@ test('workspaceSyncClient', async () => {
       applyPlaced({ environmentId, becomes, views, createdAt }: ChatViewsPlacedApply): void {
         applyChatViewPlacement(state, { environmentId, becomes, views }, createdAt)
       },
-      applyForgotten({ route, createdAt }: ChatViewsForgottenApply): void {
-        forgetChatViews(state, route, createdAt)
+      applyForgotten(apply: ChatViewsForgottenApply): void {
+        removals.push(apply)
+        forgetChatViews(state, apply.route, apply.createdAt)
       },
       applyTerminalSession({
         workspaceId,
@@ -379,6 +383,12 @@ test('workspaceSyncClient', async () => {
 
     return {
       makeApi,
+      /** The route's owner removed a machine (main's own mutation): every window hears it. */
+      forgetMachine: (route: string, environmentIds: string[]) => {
+        const result = wire(service.forgetChatViews(route, environmentIds, 'system'))
+        if (result.ok) for (const set of listeners.values()) for (const cb of set) cb(result.event)
+        return result
+      },
       snapshot: () => wire(service.getSnapshot()),
       listenerCount: (windowId: string) => listeners.get(windowId)?.size ?? 0,
       get dispatchCount() {
@@ -686,11 +696,9 @@ test('workspaceSyncClient', async () => {
 
     await client.dispatchSetActiveChat('A', K('wsA1'))
     await client.dispatchSetActiveChat('A', K('wsA1'))
-    // A place or forget that found nothing to do is said by nobody.
+    // A place that found nothing to do is said by nobody.
     reason = 'nothing_to_place'
     await client.dispatchPlaceChatViews('tailnet:desk-b', 'env-desk-b-00000000000001')
-    reason = 'nothing_to_forget'
-    await client.dispatchForgetChatViews('tailnet:desk-b')
 
     assert.equal(diagnostics.length, 1, 'repeated identical rejections are deduped to one diagnostic')
     assert.equal(diagnostics[0].phase, 'dispatch')
@@ -1143,7 +1151,7 @@ test('workspaceSyncClient', async () => {
     await flush()
     assert.equal(JSON.stringify(storeB.state), before, 'a second place changes nothing')
 
-    await clientA.dispatchForgetChatViews(route)
+    assert.equal(bus.forgetMachine(route, [deskB]).ok, true, 'the owner records the removal')
     await flush()
     for (const [label, store] of [
       ['A', storeA],
@@ -1160,6 +1168,11 @@ test('workspaceSyncClient', async () => {
         `store ${label}: no view of the route is left`,
       )
       assert.notEqual(store.windowActive('A'), placedKey, `store ${label}: the window shows another chat`)
+      assert.deepEqual(
+        store.removals.map(({ route: removed, environmentIds }) => ({ removed, environmentIds })),
+        [{ removed: route, environmentIds: [deskB] }],
+        `store ${label}: hears which Studio the machine took, to let go of what it keeps of its chats`,
+      )
     }
     assert.equal(
       bus.snapshot().state.chatViews.some((view) => view.route === route),

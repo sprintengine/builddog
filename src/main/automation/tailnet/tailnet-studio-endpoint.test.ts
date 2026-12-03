@@ -1,6 +1,6 @@
-import { testDatabaseAt } from '../../../../tests/studio-database'
+import { removeTestFolder, testDatabaseAt } from '../../../../tests/studio-database'
 import assert from 'node:assert/strict'
-import { mkdtempSync, rmSync } from 'node:fs'
+import { mkdtempSync } from 'node:fs'
 import { connect as connectTcp } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -121,7 +121,7 @@ async function rig(clock: { now: number } | null = null, tools: McpToolRegistrat
   cleanups.push(async () => {
     await gateway.stop()
     await studio.dispose()
-    rmSync(dir, { recursive: true, force: true })
+    await removeTestFolder(dir)
   })
   return state as Rig
 }
@@ -504,7 +504,7 @@ test('a stream evicted past its budget is served nothing more, and let go of, th
   await gateway.start()
   cleanups.push(async () => {
     await gateway.stop()
-    rmSync(dir, { recursive: true, force: true })
+    await removeTestFolder(dir)
   })
   const { deviceToken } = devices.mintDevice({
     name: 'mac-mini',
@@ -581,7 +581,7 @@ test('a tool stream that sends faster than it is answered is closed, not queued 
   await gateway.start()
   cleanups.push(async () => {
     await gateway.stop()
-    rmSync(dir, { recursive: true, force: true })
+    await removeTestFolder(dir)
   })
   const minted = devices.mintDevice({
     name: 'android-phone',

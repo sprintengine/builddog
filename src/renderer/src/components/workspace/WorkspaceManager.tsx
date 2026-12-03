@@ -3099,7 +3099,7 @@ export default function WorkspaceManager() {
   // opens the composer with that connector attached (the connector "New chat"
   // entry points). Nothing is created here — the panel's confirm does that.
   //
-  // A parked draft resumes (new-chat-survives-back-and-forward): with no
+  // A parked draft resumes: with no
   // explicit folder, the door reopens on the project the draft was scoped to,
   // and the panel seeds itself from the draft under `workspaceWindowId`. An
   // explicit folder (a context-menu "New chat in project") wins for the
@@ -3410,16 +3410,13 @@ export default function WorkspaceManager() {
         // saying when something did happen first.
         const ran = result.outcomes.some((outcome) => outcome.status !== 'skipped')
         const notRun = result.outcomes.filter((outcome) => outcome.status === 'skipped').length
-        const said = result.message ?? 'Something went wrong.'
+        const said = result.message ?? appCopy.workspace.workspaceManager.somethingWentWrong
         // A toast, not a modal and not a stack trace: it names what failed and,
         // when there was more to do, how much of it did not run.
         showToast({
           tone: 'warn',
           title: `${card.title} ${ran ? appCopy.workspace.workspaceManager.didnTFinish : appCopy.workspace.workspaceManager.didnTRun}`,
-          description:
-            ran && notRun > 0
-              ? appCopy.workspace.workspaceManager.laterDidnTRun(said, notRun, notRun === 1 ? 'step' : 'steps')
-              : said,
+          description: ran && notRun > 0 ? appCopy.workspace.workspaceManager.laterDidnTRun(said, notRun) : said,
         })
         return
       }
@@ -4375,7 +4372,7 @@ export default function WorkspaceManager() {
               const surface = getRendererHost().getGlobalSurface(entry.id)
               return surface !== undefined && selectModuleEnabled(moduleEnablement, surface.moduleId)
             }
-            // The New chat door is a place (new-chat-survives-back-and-forward):
+            // The New chat door is a place:
             // reachable while it is not the one showing AND something is parked
             // there — after × or a launch there is nothing to return to, and an
             // empty New chat is not a place worth a Back. It needs no workspace;
@@ -5048,7 +5045,7 @@ export default function WorkspaceManager() {
     setTerminalSessions((sessions) => sessions.filter((session) => session.sessionId !== item.sessionId))
   }
 
-  // Pause = freeze-the-view suspend: kill the agent PTY to free memory but keep
+  // Pause = suspend: kill the agent PTY to free memory but keep
   // the painted scrollback and the resume flags, so reopening relaunches the CLI
   // with --resume. Unlike stopSession we do NOT reset launch flags or prune the
   // session — the suspend broadcast (terminal.sessions) flips it to

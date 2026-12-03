@@ -12,7 +12,7 @@ import {
 import { test } from 'vitest'
 
 test('newChatDraft', async () => {
-  // The parked New chat draft (new-chat-survives-back-and-forward): what the
+  // The parked New chat draft: what the
   // panel writes through survives the panel, per window, until the chat starts
   // or the person closes the panel on purpose.
 

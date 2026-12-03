@@ -121,7 +121,7 @@ test('conversationPeekRow', async () => {
       session({ sessionId: 'other', lastOutputAt: NOW - 900_000 }),
     ])
     const frozen = identities.find((identity) => identity.agent.sessionId === 'frozen')
-    assert.ok(frozen, 'freeze-the-view killed the process, not the conversation')
+    assert.ok(frozen, 'suspending killed the process, not the conversation')
     assert.deepEqual(frozen.status, { kind: 'attention', label: 'Paused' }, 'and its corner says so')
   })
 

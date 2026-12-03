@@ -8,6 +8,7 @@ import {
 import { sameRepository, type RepositoryIdentity } from '../../../../../shared/repository-identity'
 import type { MeshWorkspace } from '../../../../../shared/tailnet-mesh'
 import type { EnvironmentBrowse } from '../../../studio/environmentDiscovery'
+import { copy as appCopy } from '../../../../../shared/copy'
 
 // New chat's machine dimension, apart from the panel that draws it: which
 // environment holds the project in hand, which machine on this computer a
@@ -55,6 +56,8 @@ export function machineCopyOf(
   )
 }
 
+const words = appCopy.workspace.agentComposer.newChatMachines
+
 export function machineAvailabilityOf(
   machine: { displayName: string },
   browse: EnvironmentBrowse | 'loading' | undefined,
@@ -63,18 +66,18 @@ export function machineAvailabilityOf(
   if (!identity) return { state: 'none' }
   if (browse === undefined || browse === 'loading') return { state: 'loading' }
   if (!browse.reachable) {
-    return { state: 'unreachable', reason: browse.unreachableReason ?? `${machine.displayName} is not answering.` }
+    return { state: 'unreachable', reason: browse.unreachableReason ?? words.isOffline(machine.displayName) }
   }
   if (browse.unauthorized)
     return {
       state: 'unreachable',
-      reason: `${machine.displayName} refused this computer. Set it up again in Settings ▸ Machines.`,
+      reason: words.refusedThisComputer(machine.displayName),
     }
   const copy = machineCopyOf(browse, identity)
   if (copy) return { state: 'has', workspace: copy }
   const gap = browse.gaps.find((entry) => entry.part === 'workspaces')
   if (gap) return { state: 'lacks', reason: gap.message }
-  return { state: 'lacks', reason: `No copy of ${identity.name} on ${machine.displayName}.` }
+  return { state: 'lacks', reason: words.noCopyOn(identity.name, machine.displayName) }
 }
 
 // The machine picked last, for THIS session only (never persisted), held in

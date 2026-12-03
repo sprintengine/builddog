@@ -10,7 +10,7 @@ import { RemoteTailnetSettingsTab } from './RemoteTailnetSettingsTab'
 import { test } from 'vitest'
 
 test('RemoteTailnetSettingsTab', async () => {
-  // Settings → Remote, mounted (remote-settings-rebuild).
+  // Settings → Remote, mounted.
   //
   // What this pins is the shape of the rebuilt tab, because the rebuild was
   // mostly SUBTRACTION and a subtraction has no other test: the notifications

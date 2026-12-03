@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
-import { beginMachineRemoval } from '../../store/chatViewPlacement'
 import { encodeQrCode } from '../../../../shared/qr-code'
 import {
   type TailnetDevice,
@@ -24,7 +23,7 @@ import {
   StatusDot,
 } from '../ui'
 import { SettingCard, SettingsPageHeader, SettingsSectionTitle, SettingToggle } from './SettingsAtoms'
-import { outstandingPairingNote, pairingExpiry, revokedPairingRoute, tailnetReadiness } from './tailnetPanelModel'
+import { outstandingPairingNote, pairingExpiry, tailnetReadiness } from './tailnetPanelModel'
 import { MachineList, MachineRow } from '../remote/MachineRow'
 import { PairDeviceModal, type PairDeviceTarget } from '../remote/PairDeviceModal'
 import { pairRoute } from '../remote/pairRouteModel'
@@ -39,7 +38,7 @@ import { isImeKey } from '../../utils/imeKey'
 import { tailnetApi } from '../../studio/tailnet'
 import { copy as appCopy } from '../../../../shared/copy'
 
-// Settings → Remote (remote-settings-rebuild): one switch and one list of
+// Settings → Remote: one switch and one list of
 // machines.
 //
 // What this replaced was four sections that were really one question. "This
@@ -238,20 +237,16 @@ export function RemoteTailnetSettingsTab() {
 
   // Revoke ends BOTH halves: the device that machine holds here and the
   // credential this machine holds there. A row offering one Revoke that left
-  // the other direction live is how a "revoked" machine kept answering.
+  // the other direction live is how a "revoked" machine kept answering. The
+  // pairing's chats' views, and what every window keeps of them, go once the
+  // pairing does: the Studio records it, whoever asked.
   const forgetMachine = (machine: TailnetMachine): Promise<void> =>
     run(`Revoking ${machine.name}.`, async () => {
-      const connectionId = machine.outbound?.connectionId
-      // Named before the revoke, while the window's list still holds the pairing.
-      const removal = connectionId ? beginMachineRemoval({ kind: 'tailnet', connection: connectionId }) : null
       const result = await tailnetApi.tailnetForgetMachine({
         deviceId: machine.inbound?.deviceId,
         connectionId: machine.outbound?.connectionId,
       })
       setStatus(result.status)
-      // Its chats' views go from the windows with the pairing, once the
-      // revoke says the pairing went (a failed revoke throws before here).
-      if (revokedPairingRoute(result, connectionId)) removal?.removed()
     })
 
   const grantStandard = (machine: TailnetMachine): Promise<void> => {

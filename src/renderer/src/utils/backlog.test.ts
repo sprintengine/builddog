@@ -220,7 +220,7 @@ test('backlog', async () => {
       stats: { modifiedAtMs: 20, sizeBytes: 64 },
       object: {
         objectId: 'obj_1',
-        metadata: { jira: { key: 'P-1' } },
+        metadata: { tracker: { key: 'P-1' } },
         links: [],
         highlight: { starred: true, color: 'amber' },
       },
@@ -228,7 +228,7 @@ test('backlog', async () => {
 
     // App churn rides along from the sidecar object.
     assert.equal(item.objectId, 'obj_1')
-    assert.deepEqual(item.metadata, { jira: { key: 'P-1' } })
+    assert.deepEqual(item.metadata, { tracker: { key: 'P-1' } })
     assert.deepEqual(item.highlight, { starred: true, color: 'amber' })
     // Triage is frontmatter-sourced; the sidecar cannot supply or shadow it.
     assert.equal(item.type, 'feature')

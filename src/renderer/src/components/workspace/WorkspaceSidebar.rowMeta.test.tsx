@@ -9,7 +9,7 @@ import type { TerminalLine } from './terminalLines'
 import type { BranchPullRequest } from '../../../../shared/git/pull-request'
 import { afterAll, beforeAll, test, vi } from 'vitest'
 
-// A row's terminal lines (sidebar-lists-every-terminal): one per live
+// A row's terminal lines: one per live
 // terminal — mark · branch · ±lines · seat — in place of the head pile and
 // the single row-level branch of two-line-session-rows. The terminal's name
 // rides on the mark, not the line. Pure props in, markup out — the sidebar's
@@ -112,7 +112,7 @@ test("a background row's line recedes with its title — nothing on it outshines
 
 test('when the row owns the status, the line stops saying it — once per row, not twice', () => {
   // The flat stream puts the clock and the working mark on the row's project
-  // line (all-chats-view). The line under it used to say both again six pixels
+  // line. The line under it used to say both again six pixels
   // away, so a working chat read "••• 2m" twice.
   const working = view({ working: true, workingSince: NOW - 120_000 }, { rowOwnsStatus: true })
   assert.doesNotMatch(working, /Agent working/, 'no second working mark')

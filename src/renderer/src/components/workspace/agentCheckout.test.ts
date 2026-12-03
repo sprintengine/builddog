@@ -5,7 +5,7 @@ import { agentCheckoutOf, agentCheckoutProbePath } from './agentCheckout'
 import { test } from 'vitest'
 
 test('agentCheckout', async () => {
-  // One resolution of "where does this agent run" (sidebar-lists-every-terminal),
+  // One resolution of "where does this agent run",
   // DOM-free. The tab, the sidebar line and the branch chip all read it.
 
   const observed = (over: Partial<ObservedCheckout>): ObservedCheckout => ({

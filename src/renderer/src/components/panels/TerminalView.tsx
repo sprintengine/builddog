@@ -1239,7 +1239,7 @@ function TerminalViewOnThisComputer({
           }
 
       // Capture how to relaunch THIS agent under the same session id with
-      // --resume (freeze-the-view resume-on-keystroke). Mirrors the spawn payload
+      // --resume (a suspended agent resumes on a keystroke). Mirrors the spawn payload
       // below but forces resume and sends no fresh prompt; reads the live term
       // size at call time.
       resumeThunkRef.current = () =>
@@ -1295,7 +1295,7 @@ function TerminalViewOnThisComputer({
         )
 
       if (pauseInsteadOfLaunch) {
-        // Arm the freeze-the-view resume path (resumeThunkRef is set above) so
+        // Arm the suspended agent's resume path (resumeThunkRef is set above) so
         // the paused footer / pane click / type-to-resume relaunches it, and
         // route the next keystroke through it. Reveal the session so main replays
         // the retained scrollback into this fresh xterm — the painted history is

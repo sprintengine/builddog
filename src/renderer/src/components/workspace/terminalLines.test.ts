@@ -23,7 +23,7 @@ import {
 import { test } from 'vitest'
 
 test('terminalLines', async () => {
-  // The sidebar row's terminal lines (sidebar-lists-every-terminal), DOM-free:
+  // The sidebar row's terminal lines, DOM-free:
   // one per live terminal, each on ITS checkout, working first, capped.
 
   const session = (over: Partial<TerminalSessionSnapshot>): TerminalSessionSnapshot =>
@@ -64,7 +64,7 @@ test('terminalLines', async () => {
     ...over,
   })
 
-  // One entry of a session's own hook ledger (hook-file-ledger): what the agent
+  // One entry of a session's own hook ledger: what the agent
   // edited, as its PostToolUse hooks reported it.
   const edited = (path: string, additions: number, deletions: number, edits = 1): SessionFileChange => ({
     path,

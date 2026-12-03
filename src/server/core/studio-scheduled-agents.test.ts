@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict'
-import { mkdtempSync, rmSync } from 'node:fs'
+import { mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
 import { afterEach, test } from 'vitest'
-import { testDatabaseAt } from '../../../tests/studio-database'
+import { removeTestFolder, testDatabaseAt } from '../../../tests/studio-database'
 
 import { scheduledAgentsSwitchModule } from '../../main/modules/scheduled-agents-switch'
 import type { StudioPlatform } from '../platform/platform'
@@ -14,8 +14,8 @@ import { createStudioScheduledAgents } from './studio-scheduled-agents'
 // no arguments: it runs once the store is read.
 
 const folders: string[] = []
-afterEach(() => {
-  for (const folder of folders.splice(0)) rmSync(folder, { recursive: true, force: true })
+afterEach(async () => {
+  for (const folder of folders.splice(0)) await removeTestFolder(folder)
 })
 
 function scheduledAgents() {

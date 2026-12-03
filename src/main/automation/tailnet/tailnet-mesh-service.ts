@@ -147,7 +147,15 @@ export type TailnetMeshService = {
   }): MeshConnection | null
   forget(connectionId: unknown): MeshConnection[]
   /**
-   * End a pairing in both directions (remote-settings-rebuild).
+   * Hear each paired machine this Studio stops driving on purpose (`forget`,
+   * the outbound half of `forgetMachine`), once its record is gone, with the
+   * Studio it reached as the record named it before. Not a reverse pairing
+   * replaced by a fresh one to the same machine: that machine is still
+   * driven. Returns the unsubscriber.
+   */
+  onConnectionRemoved(listener: (removed: MeshConnectionRemoved) => void): () => void
+  /**
+   * End a pairing in both directions.
    *
    * A person looking at a machine in Settings sees one relationship, not two
    * credentials; Revoke there must not leave the other half live. Either id may
@@ -184,6 +192,9 @@ export type TailnetMeshService = {
   }): Promise<MeshUsageResult>
   shutdown(): void
 }
+
+/** A paired machine this Studio no longer drives: its connection, and the Studio it reached (null while it never said). */
+export type MeshConnectionRemoved = { connectionId: string; environmentId: string | null }
 
 /** What one machine answered `usage.report`, or why it did not: away, on an older Studio, refused, or failing. */
 export type MeshUsageResult =
@@ -274,6 +285,7 @@ export function createTailnetMeshService(options: TailnetMeshServiceOptions): Ta
   // Stamped on every broadcast and every snapshot; only ever goes up, so a
   // subscriber can order a late initial read against events already applied.
   let revision = 0
+  const removedListeners = new Set<(removed: MeshConnectionRemoved) => void>()
   const broadcast = (event: MeshEventBody): void => {
     revision += 1
     options.onEvent?.({ ...event, revision })
@@ -867,7 +879,17 @@ export function createTailnetMeshService(options: TailnetMeshServiceOptions): Ta
     peerStudios.forget(connectionId)
     store.forget(connectionId)
     syncReachabilityTimer()
-    if (forgotten) broadcast({ kind: 'machine-forgotten', connectionId, machineName: forgotten.machineName })
+    if (forgotten) {
+      broadcast({ kind: 'machine-forgotten', connectionId, machineName: forgotten.machineName })
+      const removed: MeshConnectionRemoved = { connectionId, environmentId: forgotten.environmentId ?? null }
+      for (const listener of [...removedListeners]) {
+        try {
+          listener(removed)
+        } catch (error) {
+          options.log?.(`A listener to a forgotten pairing failed: ${message(error)}`)
+        }
+      }
+    }
     // Never the stored record itself: it carries the device token, and nothing
     // above this line is allowed to hold one.
     return forgotten ? { id: forgotten.id, machineName: forgotten.machineName } : null
@@ -926,6 +948,10 @@ export function createTailnetMeshService(options: TailnetMeshServiceOptions): Ta
     forget(connectionId): MeshConnection[] {
       if (typeof connectionId === 'string') forgetConnection(connectionId)
       return store.list()
+    },
+    onConnectionRemoved(listener) {
+      removedListeners.add(listener)
+      return () => void removedListeners.delete(listener)
     },
     windowTicket,
     readUsage,

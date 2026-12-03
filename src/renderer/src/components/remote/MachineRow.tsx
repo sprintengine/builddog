@@ -9,7 +9,7 @@ import { platformLabel } from './machineRowModel'
 import { pairRoute } from './pairRouteModel'
 import { copy as appCopy } from '../../../../shared/copy'
 
-// One machine in Settings → Remote (remote-settings-rebuild), whichever
+// One machine in Settings → Remote, whichever
 // directions it is known from.
 //
 // The row says four things and no more: which machine, what kind, what it may
