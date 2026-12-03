@@ -139,7 +139,7 @@ export function environmentAnswering(entry: Omit<EnvironmentStatusInput, 'displa
 
 /**
  * How long something has been true, without the "ago": "8 min", "2 h". A row
- * that already says what the state is ("Not answering") wants the duration of
+ * that already says what the state is ("Offline") wants the duration of
  * that state, not a second sentence about when it last was not (owner ruling
  * 2026-09-05).
  */

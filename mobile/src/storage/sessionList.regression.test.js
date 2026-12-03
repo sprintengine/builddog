@@ -480,7 +480,7 @@ test("a desktop's state reads in the words every machine list uses, with its one
   const at = (overrides) => desktopStatus(makeSession(overrides), now);
   assert.deepEqual([at({ status: "online" }).kind, at({ status: "online" }).words], ["ready", "Connected"]);
   const away = at({ status: "offline", lastSeenAt: "2026-06-11T00:56:00.000Z" });
-  assert.deepEqual([away.kind, away.words, away.actionLabel], ["offline", "Not answering · 4 min", "Retry"]);
+  assert.deepEqual([away.kind, away.words, away.actionLabel], ["offline", "Offline · 4 min", "Retry"]);
   const revoked = at({ status: "revoked" });
   assert.deepEqual([revoked.kind, revoked.tone, revoked.words, revoked.actionLabel], [
     "signed-out",

@@ -59,7 +59,7 @@ export function remoteLastKnownOf(
 
 /** What a row from a last-known list says: its words, whether Pair again is offered, and the sentence on hover. */
 export type RemoteLastKnownWords = {
-  /** "Signed out", "Not answering · 2d". */
+  /** "Signed out", "Offline · 2d". */
   text: string
   /** The machine no longer takes this pairing, or it is gone from here: Pair again is the remedy. */
   pairAgain: boolean
