@@ -129,6 +129,7 @@ import type {
 } from '../shared/conversation-index'
 import { presentToolItem } from '../shared/conversation/presentation'
 import { isLooserCliPermissionPreset, type CliPermissionPreset } from '../shared/cli-permission-preset'
+import { copy } from '../shared/copy'
 import { plainLineBreaks } from '../shared/conversation/lineBreaks'
 import { STUDIO_NOTICE_PREFIX } from '../shared/studio-notice'
 import { expandQuotesForAgent, quotesToInlineText } from '../shared/chat-quotes'
@@ -559,7 +560,7 @@ function beyondLimit(
   return {
     ok: false,
     code: 'ceiling_exceeded',
-    message: `This conversation runs on "${running}", looser than the "${limit}" this command may drive it at. Lower its preset first.`,
+    message: copy.server.conversationRuntime.chatRunsLooserThanLimit(running, limit),
   }
 }
 

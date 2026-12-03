@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto'
 import { StudioError } from '../../../packages/client-runtime/src/public'
 import {
   parseEnvironmentRoute,
+  STUDIO_CALLER_LIMIT_CAPABILITY,
   STUDIO_CHAT_LIFECYCLE_CAPABILITY,
   STUDIO_COMMAND_METHODS,
   STUDIO_CONVERSATION_CREATE_CAPABILITY,
@@ -61,7 +62,9 @@ export async function environmentCommand(
   const method = COMMAND_METHOD_OF.get(command.kind)
   if (!method)
     return { ok: false, code: 'invalid_frame', message: `A chat on another machine cannot ${command.kind} from here.` }
-  const reached = await clients?.clientFor(route)
+  // A machine too old to hold the limit is said so as it is, as an update
+  // to make, never as a chat running looser than the caller.
+  const reached = await clients?.clientFor(route, limit ? STUDIO_CALLER_LIMIT_CAPABILITY : null)
   if (!reached) return { ok: false, code: 'unavailable', message: 'That machine cannot be reached from this computer.' }
   if (!reached.ok) return { ok: false, code: 'unavailable', message: reached.message }
   const { kind: _kind, ...members } = command
@@ -244,6 +247,12 @@ export function chatEnvironments(deps: {
   })
 
   const launch = async (route: string, request: EnvironmentLaunchRequest): Promise<ConversationLaunchResult> => {
+    // A machine too old to hold the caller's limit is told to update first.
+    if (request.limit) {
+      const reached = await deps.clients?.clientFor(route, STUDIO_CALLER_LIMIT_CAPABILITY)
+      if (!reached) return { ok: false, code: 'unavailable', message: UNREACHABLE }
+      if (!reached.ok) return { ok: false, code: 'unavailable', message: reached.message }
+    }
     const created = await ask(route, STUDIO_CONVERSATION_CREATE_CAPABILITY, 'conversation.create', {
       commandId: request.launchCommandId ?? randomUUID(),
       ...(request.noProject ? { noProject: true as const } : { workspaceId: request.workspaceId }),

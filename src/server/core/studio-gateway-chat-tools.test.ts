@@ -167,6 +167,14 @@ function sshMachine() {
   const clients: EnvironmentClients = {
     clientFor: async (route, capability) => {
       capabilities.push(capability ?? null)
+      // As the desktop's client of the machine answers for a capability its
+      // welcome lacks.
+      if (route === SSH_ROUTE && capability === 'caller-limit' && !studio.takesLimit)
+        return {
+          ok: false,
+          code: 'outdated',
+          message: 'The BuildDog server on build-box is older than this app. Update it in Settings › Machines.',
+        }
       return route === SSH_ROUTE
         ? { ok: true, client, name: 'build-box' }
         : { ok: false, code: 'unavailable', message: 'That machine cannot be reached from this computer.' }
@@ -312,8 +320,10 @@ test("an agent's message to a machine's chat carries its ceiling, which that mac
     machine.studio.takesLimit = false
     const before = sent().length
     const old = await send('Once more.')
-    assert.equal(body(old).error.code, 'permission_escalation')
+    // Said as an update to make, not as a chat running looser than the agent.
+    assert.equal(body(old).error.code, 'unavailable')
     assert.match(body(old).error.message, /older than this app/u)
+    assert.doesNotMatch(body(old).error.message, /its level or stricter/u)
     assert.equal(sent().length, before)
   } finally {
     stopLater(async () => {

@@ -66,6 +66,7 @@ import { randomUUID } from 'node:crypto'
 import { DEFAULT_AGENT_SPAWN_PERMISSION_PRESET } from '../../shared/launch-settings'
 import { parseCliPermissionModeId } from '../../shared/cli-permission-mode'
 import { isLooserCliPermissionPreset } from '../../shared/cli-permission-preset'
+import { copy } from '../../shared/copy'
 import { basename, dirname, isAbsolute, relative, resolve, sep, win32 } from 'node:path'
 import { stat } from 'node:fs/promises'
 import type { ConversationAttachedFile } from '../../shared/conversation/attachedFiles'
@@ -1976,7 +1977,7 @@ export function createConversationGatewayHost(
           return Promise.resolve({
             ok: false,
             code: 'ceiling_exceeded',
-            message: `This conversation runs on "${running}", looser than the "${limit}" this command may drive it at. Lower its preset first.`,
+            message: copy.server.conversationRuntime.chatRunsLooserThanLimit(running, limit),
           })
       }
       const bound = limit ? { limit } : {}

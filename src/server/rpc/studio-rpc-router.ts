@@ -44,6 +44,7 @@ import { createHash, randomBytes } from 'node:crypto'
 import { posix, win32 } from 'node:path'
 
 import { isLooserCliPermissionPreset, isMostPermissiveCliPermissionPreset } from '../../shared/cli-permission-preset'
+import { copy } from '../../shared/copy'
 import { sanitizeEntryMessage } from '../../shared/modules/entry-messages'
 import { ceilingAllowsUnaskedTools, clampPresetToCeiling, tighterCeiling } from '../../shared/permission-ceiling'
 import type { ConversationEvent, ConversationImageAttachment, ConversationKey } from '../../shared/conversation-runtime'
@@ -744,12 +745,14 @@ export function createStudioRpcRouter(options: StudioRpcRouterOptions): StudioRp
       // None to hold it to at the loosest: a call that may drive any chat.
       isMostPermissiveCliPermissionPreset(ceiling) ? undefined : ceiling,
     )
-    // In the router's words, as its other ceiling refusals are: the chat runs
-    // looser than this call may drive.
+    // The chat runs looser than this call may drive: in the host's words for
+    // a call that named its limit, and in the app's own for its ceiling.
     if (!outcome.ok && outcome.code === 'ceiling_exceeded')
       return refuse(
         'ceiling_exceeded',
-        `This conversation runs looser than the "${ceiling}" this call may drive it at. Lower its preset first, or ask with a looser ceiling.`,
+        params.limit !== undefined && outcome.message
+          ? outcome.message
+          : copy.server.studioRpcRouter.chatRunsLooserThanApp(ceiling),
       )
     if (!outcome.ok)
       return voice.failedFrom(outcome.code, outcome.message, `conversation.${carried.kind}`, outcome.retryAfterMs)

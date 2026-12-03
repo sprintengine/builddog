@@ -23,6 +23,7 @@ import { parseChatLink } from '../../../packages/studio-protocol/src/chat-link'
 import { parseChatAddress } from '../../../packages/studio-protocol/src/environment'
 import { launchPermissionCeiling, type AgentPermissionResolver } from './launch-permission-cap'
 import { isMostPermissiveCliPermissionPreset } from '../../shared/cli-permission-preset'
+import { copy } from '../../shared/copy'
 
 // One chat's agent driving another chat on this machine: sending it a message,
 // reading what was said in it, waiting on it, and stopping it. The person does
@@ -379,13 +380,11 @@ export function createConversationChatTools(deps: ConversationChatToolsDeps): Mc
           queued = true
           result = await send(true)
         }
-        // The chat runs looser than this agent, or its machine cannot hold the
-        // message to this agent's level: refused as a launch above it is.
-        if (!result.ok && result.code === 'ceiling_exceeded')
+        // The chat runs looser than this agent: refused as a launch above it is.
+        if (!result.ok && result.code === 'ceiling_exceeded' && ceiling)
           return toolError(
             'permission_escalation',
-            `This agent runs on the "${ceiling}" permission preset, and an agent may only message chats that run at ` +
-              `its level or stricter. ${result.message ?? ''}`.trim(),
+            copy.server.conversationChatTools.agentMayNotDriveLooserChat(ceiling, result.message ?? ''),
           )
         if (!result.ok)
           return toolError(result.code ?? 'refused', result.message ?? 'The chat did not take the message.')

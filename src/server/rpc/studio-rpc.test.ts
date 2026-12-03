@@ -385,7 +385,12 @@ test("a call's limit and the connection's ceiling ride with the command as the t
     limit: 'auto',
   })
   assert.equal(!held.ok && held.error.code, 'ceiling_exceeded')
-  assert.match(!held.ok ? held.error.message : '', /"auto"/u)
+  // A call that named its limit hears the conversation host's own words.
+  assert.equal(!held.ok && held.error.message, 'This conversation runs on "bypass".')
+  // A paired app held to its own ceiling hears it in an app's words.
+  const app2 = await request(app, 's7', 'conversation.send', { key, commandId: 'send-7', message: 'go' })
+  assert.equal(!app2.ok && app2.error.code, 'ceiling_exceeded')
+  assert.match(!app2.ok ? app2.error.message : '', /"auto" this app is allowed.*pair the app again/u)
   // The limit is no member of the command the chat is given.
   assert.deepEqual(backend.commands.at(-1)?.command, { kind: 'send', message: 'go' })
   // It lowers a preset and a create as the ceiling does.
