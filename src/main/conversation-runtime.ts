@@ -1586,18 +1586,23 @@ export class ConversationRuntime {
             ? refusedTurn(
                 this.eventForSession(session, 'turn_failed', { turnId, message: beyond.message, refused: true }),
               )
-            : this.turnWithoutFlagOnFailure(session, adapter, {
-                ...session,
-                turnId,
-                requestId,
-                message: [providerMessage, imagesContext].filter(Boolean).join('\n\n'),
-                skills: skills.ids,
-                reasoningEffort: input.reasoningEffort,
-                mode,
-                ...(attachments.length > 0 ? { attachments } : {}),
-                messages,
-                signal: turnAbort.signal,
-              }),
+            : this.turnWithoutFlagOnFailure(
+                session,
+                adapter,
+                {
+                  ...session,
+                  turnId,
+                  requestId,
+                  message: [providerMessage, imagesContext].filter(Boolean).join('\n\n'),
+                  skills: skills.ids,
+                  reasoningEffort: input.reasoningEffort,
+                  mode,
+                  ...(attachments.length > 0 ? { attachments } : {}),
+                  messages,
+                  signal: turnAbort.signal,
+                },
+                input.limit,
+              ),
           { turnId, collectText: !session.stateful },
         )
         // A steer may have moved the stream on to a later turn; the stream's
@@ -1672,6 +1677,8 @@ export class ConversationRuntime {
     session: RuntimeSession,
     adapter: ConversationProviderAdapter,
     input: MockAdapterTurnInput,
+    /** The caller's limit the turn is held to: no retry runs looser than it. */
+    limit?: ConversationPermissionPreset,
   ): AsyncIterable<ConversationEvent> {
     const preset = session.permissionPreset
     const mode = session.permissionMode
@@ -1706,8 +1713,13 @@ export class ConversationRuntime {
     await first.return?.()
     // A mode the person picked while the turn was starting is theirs: the
     // failure was under the old one, and neither No flag nor the old mode put
-    // back after a failed retry may replace it.
-    if (session.permissionPreset !== preset || session.permissionMode !== mode) {
+    // back after a failed retry may replace it. Nor is a turn held to a limit
+    // stricter than No flag handed to the agent again under it.
+    if (
+      session.permissionPreset !== preset ||
+      session.permissionMode !== mode ||
+      (limit !== undefined && isLooserCliPermissionPreset('none', limit))
+    ) {
       yield failure
       return
     }
