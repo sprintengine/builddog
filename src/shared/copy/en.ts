@@ -7136,8 +7136,9 @@ export const en = {
       terminalsOnlyRunOnThis: 'Terminals only run on this computer. Pick a chat engine instead.',
       didnTFinish: "didn't finish",
       didnTRun: "didn't run",
-      laterDidnTRun: (said: unknown, notRun: unknown, value: unknown) =>
-        `${said} ${notRun} remaining ${value} were skipped.`,
+      laterDidnTRun: (said: unknown, notRun: number) =>
+        `${said} ${notRun} remaining ${notRun === 1 ? 'step' : 'steps'} didn't run.`,
+      somethingWentWrong: 'Something went wrong.',
       itsOriginalProject: 'its original project',
       startedIn: (title: unknown, value: unknown) => `${title} started in ${value}`,
       youSwitchedProjectsDuringSetup: 'You switched projects during setup, so it opened there.',
