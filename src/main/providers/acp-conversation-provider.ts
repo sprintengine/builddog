@@ -987,9 +987,6 @@ export function createAcpConversationProvider(profile: AcpProfile, options: Opti
     })
     return result
   }
-  // The agent's command list, for the composer's `/` menu. ACP agents send it
-  // on their own schedule — right after `session/new`, outside any turn — and
-  // send it again whole when it changes, so each one replaces the last.
   // The agent's model list, as a session opened or an update changed it: the
   // session's own, and the adapter's for a chat with no live session. An
   // empty report leaves the adapter's last list in place.
@@ -1019,6 +1016,9 @@ export function createAcpConversationProvider(profile: AcpProfile, options: Opti
         : connection.setSessionConfigOption({ sessionId, configId: via.configId, value }),
     )
   }
+  // The agent's command list, for the composer's `/` menu. ACP agents send it
+  // on their own schedule — right after `session/new`, outside any turn — and
+  // send it again whole when it changes, so each one replaces the last.
   const publishCommands = (state: State, available: unknown) =>
     publishConversationCommands({
       cli: profile.cli,
