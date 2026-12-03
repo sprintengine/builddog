@@ -7,7 +7,7 @@ import { ScopePicker } from './ScopePicker'
 import { STANDARD_SCOPES } from './scopePickerModel'
 import { copy } from '../../../../shared/copy'
 
-// "Pair a device" (remote-settings-rebuild §6): choose which machine, choose
+// "Pair a device": choose which machine, choose
 // what it may do here, then ask it or create the link.
 //
 // The dialog exists because the choice did not. Every pairing path — the button

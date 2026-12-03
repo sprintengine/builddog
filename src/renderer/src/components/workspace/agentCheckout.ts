@@ -20,8 +20,8 @@ export type AgentTabCheckout =
   | { kind: 'unverified'; cwd: string; observed: true }
 
 /**
- * Where an agent runs — ONE answer, shared by every surface that says so
- * (sidebar-lists-every-terminal): the tab glyph and identity card, the
+ * Where an agent runs — ONE answer, shared by every surface that says so:
+ * the tab glyph and identity card, the
  * sidebar row's per-terminal line, and the branch chip that follows the
  * focused agent. Three surfaces reading three resolutions would disagree the
  * moment an agent moved; they read this one.

@@ -4,7 +4,7 @@ import { createFocusedAgentSlice, resolveFocusedAgentId, type FocusFallbackSessi
 import { test } from 'vitest'
 
 test('focusedAgentSlice', async () => {
-  // The focused agent (sidebar-lists-every-terminal): written on selection,
+  // The focused agent: written on selection,
   // never cleared on blur, forgotten only when the agent is gone. DOM-free.
 
   function harness() {

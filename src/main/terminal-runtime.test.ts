@@ -1123,7 +1123,7 @@ test('terminal-runtime', async () => {
     }
   }
 
-  // The in-session memory reaper must SUSPEND idle agents (freeze-the-view), not
+  // The in-session memory reaper must SUSPEND idle agents, not
   // dispose them: a disposed session loses its painted scrollback and falls
   // through to the renderer's resume-spawn on reopen, silently relaunching the
   // agent. Suspending keeps the session with `suspended = true` so reopening
@@ -1755,7 +1755,7 @@ test('terminal-runtime', async () => {
     }
   }
 
-  // Durable freeze-the-view: a suspended agent's painted screen must survive an
+  // Durable suspend: a suspended agent's painted screen must survive an
   // app restart. Suspend writes a snapshot sidecar; quit (runtime shutdown) dumps
   // each live agent's raw retained stream; a fresh runtime — the terminals map is
   // empty after shutdown, exactly like a relaunch — rehydrates a suspended

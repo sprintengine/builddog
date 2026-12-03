@@ -562,6 +562,131 @@ test('a queued message whose answer was lost with the connection is asked again 
   expect(asked).toHaveLength(1)
 }, 20_000)
 
+test('a queued message is held by its Studio whole: its picture and its file go up first, and the hold names them', async () => {
+  const { createStudioConversationParts } = await import('./studioChat')
+  // A Studio that keeps each finished upload, and holds a queued message with
+  // the uploads it names, as its own hold does.
+  const kept = new Map<string, { name?: string; purpose?: string; data: string }>()
+  const held: Array<{ message: string; carried: Array<{ name?: string; purpose?: string; data: string }> }> = []
+  const discarded: string[] = []
+  let uploads = 0
+  const client = {
+    request: async (method: string, params: Record<string, unknown>) => {
+      if (method === 'uploads.begin') {
+        const uploadId = `up-${++uploads}`
+        kept.set(uploadId, {
+          ...(params.name ? { name: params.name as string } : {}),
+          ...(params.purpose ? { purpose: params.purpose as string } : {}),
+          data: '',
+        })
+        return { uploadId, chunkBytes: 512 * 1024 }
+      }
+      if (method === 'uploads.append') {
+        kept.get(params.uploadId as string)!.data += params.dataBase64 as string
+        return { received: 0 }
+      }
+      if (method === 'uploads.discard') {
+        discarded.push(...(params.uploadIds as string[]))
+        return { discarded: 0 }
+      }
+      expect(method).toBe('conversation.send')
+      expect(params.queue).toBe(true)
+      if (params.message === 'refuse me') throw new Error('This chat already holds as many queued messages as it can.')
+      held.push({
+        message: params.message as string,
+        carried: ((params.uploadIds as string[] | undefined) ?? []).map((id) => kept.get(id)!),
+      })
+      return {}
+    },
+  }
+  const parts = createStudioConversationParts(async () => client as never, {
+    readFile: async () => ({ ok: true, name: 'notes.txt', dataBase64: Buffer.from('the notes').toString('base64') }),
+  })
+  const key = { workspaceId: 'workspace', agentId: 'agent', workspaceRoot: '/Users/dev/app' }
+  const picture = { id: 'p1', mediaType: 'image/png', dataBase64: 'iVBORw0KGgo=', byteLength: 8, name: 'shot.png' }
+  expect(
+    await parts.queue!({
+      key,
+      message: 'And this one',
+      attachments: [picture],
+      files: [{ path: '/Users/dev/notes.txt' }],
+    }),
+  ).toEqual({ ok: true })
+  expect(held).toEqual([
+    {
+      message: 'And this one',
+      carried: [
+        { name: 'shot.png', data: 'iVBORw0KGgo=' },
+        { name: 'notes.txt', purpose: 'attachment', data: Buffer.from('the notes').toString('base64') },
+      ],
+    },
+  ])
+  // One the Studio will not hold gives back what went up for it.
+  const refused = await parts.queue!({ key, message: 'refuse me', attachments: [picture] })
+  expect(refused.ok).toBe(false)
+  expect(discarded).toEqual(['up-3'])
+})
+
+test('where the chat says its Studio holds a queued message whole, its transport carries the pictures; where not, the view is told so', async () => {
+  const { createStudioConversationParts } = await import('./studioChat')
+  const { negotiateChatCapabilities } = await import('../../../../../../packages/client-runtime/src/public')
+  const { chatWelcome } = await import('../../../../../../tests/chat-welcome')
+  const asked: string[] = []
+  const client = {
+    request: async (method: string) => {
+      asked.push(method)
+      if (method === 'uploads.begin') return { uploadId: 'up-1', chunkBytes: 512 * 1024 }
+      if (method === 'uploads.append') return { received: 0 }
+      return {}
+    },
+  }
+  const key = { workspaceId: 'workspace', agentId: 'agent', workspaceRoot: '/Users/dev/app' }
+  const picture = { id: 'p1', mediaType: 'image/png', dataBase64: 'iVBORw0KGgo=', byteLength: 8 }
+  // The capability the view hands a message over on, and the transport it hands it to, agree.
+  expect(negotiateChatCapabilities({ via: 'studio', welcome: chatWelcome() }).hostQueueAttachments).toBe(true)
+  const parts = createStudioConversationParts(async () => client as never)
+  expect(await parts.queue!({ key, message: 'with a picture', attachments: [picture] })).toEqual({ ok: true })
+  expect(asked).toEqual(['uploads.begin', 'uploads.append', 'conversation.send'])
+  // A Studio that holds words only says so, and the view keeps such a message itself.
+  const wordsOnly = chatWelcome({ without: ['conversation-queued-attachments'] })
+  expect(negotiateChatCapabilities({ via: 'studio', welcome: wordsOnly })).toMatchObject({
+    hostQueue: true,
+    hostQueueAttachments: false,
+  })
+})
+
+test('a queued message whose upload fails gives back every upload it began, one that finishes after the failure too', async () => {
+  const { createStudioConversationParts } = await import('./studioChat')
+  const discarded: string[] = []
+  let uploads = 0
+  let finishLate!: () => void
+  const late = new Promise<void>((resolve) => (finishLate = resolve))
+  const client = {
+    request: async (method: string, params: Record<string, unknown>) => {
+      if (method === 'uploads.begin') return { uploadId: `up-${++uploads}`, chunkBytes: 512 * 1024 }
+      if (method === 'uploads.append') {
+        // The first picture's piece is refused; the second's lands only after the hold has failed.
+        if (params.uploadId === 'up-1') throw new Error('The upload was refused.')
+        await late
+        return { received: 0 }
+      }
+      if (method === 'uploads.discard') {
+        discarded.push(...(params.uploadIds as string[]))
+        return { discarded: 0 }
+      }
+      throw new Error(`not expected: ${method}`)
+    },
+  }
+  const parts = createStudioConversationParts(async () => client as never)
+  const key = { workspaceId: 'workspace', agentId: 'agent', workspaceRoot: '/Users/dev/app' }
+  const picture = (id: string) => ({ id, mediaType: 'image/png', dataBase64: 'iVBORw0KGgo=', byteLength: 8 })
+  const held = await parts.queue!({ key, message: 'two pictures', attachments: [picture('a'), picture('b')] })
+  expect(held.ok).toBe(false)
+  finishLate()
+  await until(() => discarded.length === 2, 'both uploads given back')
+  expect(discarded.sort()).toEqual(['up-1', 'up-2'])
+})
+
 test('a push stream that cannot be followed waits longer each time, and a minute at once for an older Studio, however it failed', async () => {
   vi.useFakeTimers()
   try {

@@ -1,4 +1,4 @@
-import { testDatabaseAt } from '../../../tests/studio-database'
+import { removeTestFolder, testDatabaseAt } from '../../../tests/studio-database'
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { mkdir, mkdtemp, readFile, realpath, rm, stat, symlink, chmod, writeFile } from 'node:fs/promises'
@@ -48,7 +48,7 @@ test('a file is shown by its real path, relative to the chat’s folder or the h
   )
   assert.deepEqual(shown.shown[1]!.highlights, [{ from: 2, to: 2, note: 'this one' }])
   assert.equal((await stat(join(f.home, '.claude', 'CLAUDE.md'))).mtimeMs, before.mtimeMs, 'showing writes nothing')
-  await rm(f.root, { recursive: true, force: true })
+  await removeTestFolder(f.root)
 })
 
 test('a missing, binary or oversized file is named with why, and the rest are shown', async () => {
@@ -69,7 +69,7 @@ test('a missing, binary or oversized file is named with why, and the rest are sh
   assert.match(shown.failed[0]!.reason, /There is no file at/)
   assert.match(shown.failed[1]!.reason, /not text/)
   assert.match(shown.failed[2]!.reason, /up to 2 MB/)
-  await rm(f.root, { recursive: true, force: true })
+  await removeTestFolder(f.root)
 })
 
 test('a save lands on a file the chat showed, conditional on what was read, and keeps its mode', async () => {
@@ -85,7 +85,7 @@ test('a save lands on a file the chat showed, conditional on what was read, and 
   assert.equal(written.written.hash, sha('# Rules\n\nBe very brief.\n'))
   assert.equal(await readFile(path, 'utf8'), '# Rules\n\nBe very brief.\n')
   assert.equal((await stat(path)).mode & 0o777, 0o640)
-  await rm(f.root, { recursive: true, force: true })
+  await removeTestFolder(f.root)
 })
 
 test('a file changed on disk since it was read is a conflict, and is left as it is', async () => {
@@ -105,7 +105,7 @@ test('a file changed on disk since it was read is a conflict, and is left as it 
   assert.ok(gone.ok)
   assert.deepEqual(gone.written, { ok: false, code: 'conflict', currentHash: null })
   await assert.rejects(stat(path))
-  await rm(f.root, { recursive: true, force: true })
+  await removeTestFolder(f.root)
 })
 
 test('only the chat that showed a file reads or saves it; any other path is not there', async () => {
@@ -125,7 +125,7 @@ test('only the chat that showed a file reads or saves it; any other path is not 
     assert.equal(written.ok ? null : written.code, 'not_found')
   }
   assert.equal(await readFile(shown, 'utf8'), 'export const a = 1\nexport const b = 2\n')
-  await rm(f.root, { recursive: true, force: true })
+  await removeTestFolder(f.root)
 })
 
 test('a link put where a shown file was is not that file', async () => {
@@ -140,7 +140,7 @@ test('a link put where a shown file was is not that file', async () => {
   const written = await f.views.write(CHAT, path, 'x', sha('# Rules\n\nBe brief.\n'))
   assert.equal(written.ok ? null : written.code, 'not_found')
   assert.equal(await readFile(join(f.home, '.claude', 'CLAUDE.md'), 'utf8'), '# Rules\n\nBe brief.\n')
-  await rm(f.root, { recursive: true, force: true })
+  await removeTestFolder(f.root)
 })
 
 test('what a chat showed is remembered across a restart', async () => {
@@ -149,7 +149,7 @@ test('what a chat showed is remembered across a restart', async () => {
   await f.views.show(CHAT, [{ path }])
   const again = f.make()
   assert.equal((await again.read(CHAT, path)).ok, true)
-  await rm(f.root, { recursive: true, force: true })
+  await removeTestFolder(f.root)
 })
 
 test('highlights are read into whole, ordered ranges within the file', () => {
@@ -189,5 +189,5 @@ test('file.view answers the files shown by their real paths, names the rest, and
   assert.equal((stranger.structuredContent as { error?: { code: string } }).error?.code, 'not_an_agent')
   const tooMany = await tool!.handler({ files: Array.from({ length: 9 }, () => ({ path: 'src/app.ts' })) }, agent)
   assert.equal((tooMany.structuredContent as { error?: { code: string } }).error?.code, 'invalid_arguments')
-  await rm(f.root, { recursive: true, force: true })
+  await removeTestFolder(f.root)
 })

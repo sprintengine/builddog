@@ -634,6 +634,11 @@ export const startDesktopServer: ServerStart = async ({ envelope, rpc, log, requ
   })
   workspaceRegistry.subscribe(() => rpc.emit(SERVER_EVENTS.mirrorRegistry, registryView()))
   workspaceSyncService.subscribeEvents((event) => rpc.emit(SERVER_EVENTS.mirrorWorkspaceEvent, event))
+  // A paired desktop this Studio stops driving, whoever asked (Settings, the
+  // account menu, another client on the protocol): the shell, which knows
+  // every route, decides what goes with it and records it here
+  // (`SERVER_METHODS.forgetMachineChats`).
+  gateway?.mesh().onConnectionRemoved((removed) => rpc.emit(SERVER_EVENTS.meshConnectionRemoved, removed))
   agentLaunchSettings.subscribe(() => rpc.emit(SERVER_EVENTS.mirrorLaunchSettings, launchSettingsView()))
   const handlers = serveShellRequests({
     rpc,
@@ -901,6 +906,16 @@ function serveShellRequests(deps: {
       input.patch as never,
       (input.actor ?? 'system') as never,
       ...(typeof input.stamp === 'number' ? [input.stamp] : []),
+    )
+  })
+  rpc.handle(SERVER_METHODS.forgetMachineChats, (params) => {
+    const input = params as { route?: unknown; environmentIds?: unknown; removalId?: unknown } | null
+    const environmentIds = Array.isArray(input?.environmentIds) ? input.environmentIds : []
+    return core.workspaceSyncService.forgetChatViews(
+      typeof input?.route === 'string' ? input.route : '',
+      environmentIds.filter((id): id is string => typeof id === 'string'),
+      'system',
+      typeof input?.removalId === 'string' ? input.removalId : undefined,
     )
   })
   rpc.handle(SERVER_METHODS.githubToken, (params) => {

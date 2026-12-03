@@ -1,6 +1,6 @@
-import { testDatabaseAt } from '../../../tests/studio-database'
+import { removeTestFolder, testDatabaseAt } from '../../../tests/studio-database'
 import assert from 'node:assert/strict'
-import { mkdtempSync, rmSync } from 'node:fs'
+import { mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
@@ -126,7 +126,7 @@ test('tailnet-mesh-reachability', async () => {
       async close() {
         mesh.shutdown()
         await server.stop().catch(() => {})
-        rmSync(dir, { recursive: true, force: true })
+        await removeTestFolder(dir)
       },
     }
   }

@@ -1,8 +1,13 @@
 import assert from 'node:assert/strict'
+import { mkdtempSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+
+import { removeTestFolder, testDatabaseAt } from '../../tests/studio-database'
 
 import { createWorkspaceSyncService } from './workspace-sync-service'
 import { createWorkspaceRegistryService } from './workspace-registry-service'
-import { createInMemoryWorkspaceRegistryStore } from './workspace-registry-store'
+import { createInMemoryWorkspaceRegistryStore, createWorkspaceRegistryStore } from './workspace-registry-store'
 import { emptyWorkspaceRegistryFile, toWorkspaceRegistryRecord } from '../shared/workspace-registry'
 import type { Workspace } from '../shared/workspace'
 import { applyAgentPatch, type WorkspaceSyncCommand, type WorkspaceSyncSnapshot } from '../shared/workspace-sync'
@@ -591,6 +596,64 @@ test('a waiting view is placed when its route answers, and goes only when its ma
   assert.equal(forgottenAgain.ok, false)
   assert.equal(forgottenAgain.reason, 'nothing_to_forget')
   assert.equal(service.getSnapshot().sequence, sequence + 1)
+})
+
+test("a window's forget takes views only: which Studios' data goes is never a window's to say", () => {
+  const route = 'tailnet:desk-b'
+  const deskB = 'env-desk-b-00000000000001'
+  const registry = createWorkspaceRegistryService({
+    addressing: testChatViewAddressing(),
+    store: createInMemoryWorkspaceRegistryStore({
+      ...emptyWorkspaceRegistryFile(1),
+      revision: 1,
+      chatViews: [ownView('ws-one'), { ...ownView('chat-b'), key: `${deskB}:chat-b`, route, environmentId: deskB }],
+    }),
+    now: () => 1234,
+  })
+  const service = createWorkspaceSyncService({ registry, now: () => 1234 })
+  const forgotten = service.dispatch({
+    sourceWindowId: 'primary',
+    command: { type: 'chat_view.forget', payload: { route, environmentIds: [deskB] } },
+  })
+  assert.equal(forgotten.ok, true)
+  assert.deepEqual(forgotten.ok && forgotten.event.payload, { route })
+})
+
+test("a machine's owner records its removal, with the Studio it reached, even with no view of it left", () => {
+  const route = 'ssh:build-box'
+  const box = 'env-build-box-0000000001'
+  const registry = createWorkspaceRegistryService({
+    addressing: testChatViewAddressing(),
+    store: createInMemoryWorkspaceRegistryStore({
+      ...emptyWorkspaceRegistryFile(1),
+      revision: 1,
+      chatViews: [ownView('ws-one'), { ...ownView('chat-b'), key: `${box}:chat-b`, route, environmentId: box }],
+      workspaceWindows: [
+        { ...emptyWorkspaceRegistryFile(1).workspaceWindows[0]!, chats: [k('ws-one'), `${box}:chat-b`] },
+      ],
+    }),
+    now: () => 1234,
+  })
+  const service = createWorkspaceSyncService({ registry, now: () => 1234 })
+  const heard: unknown[] = []
+  service.subscribeEvents((event) => heard.push(event.payload))
+
+  // No window asked: the machine's owner (main) records it once the removal went.
+  const removed = service.forgetChatViews(route, [box, box], 'system')
+  assert.equal(removed.ok, true)
+  assert.deepEqual(heard, [{ route, environmentIds: [box] }], 'every window hears which Studio went')
+  assert.deepEqual(
+    registry.getState().chatViews.map((view) => view.key),
+    [k('ws-one')],
+  )
+  // A window's list may still hold the machine's chats with no view of them left: still said.
+  assert.equal(service.forgetChatViews(route, [box], 'system').ok, true)
+  // Nothing of it named, and no view: still recorded, so no removal is lost.
+  assert.equal(service.forgetChatViews(route, [], 'system').ok, true)
+  // A name that is not an id is dropped, and the rest of the forget stands.
+  assert.equal(service.forgetChatViews(route, ['not an id', box], 'system').ok, true)
+  assert.deepEqual(heard.at(-1), { route, environmentIds: [box] })
+  assert.equal(heard.length, 4)
 })
 
 test('a command naming a view by a key the registry has since changed reaches that view', () => {
@@ -1233,4 +1296,55 @@ test('a removal ends what the chat held, whatever a caller adds to it: no flag k
   })
   assert.ok(removed.ok)
   assert.equal((removed.event.payload as Record<string, unknown>).recordOnly, undefined)
+})
+
+test('a removal is kept for windows that were not open, across a restart, and lapses after its bound', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'removed-environments-'))
+  try {
+    const box = 'env-build-box-0000000001'
+    let clock = 1_000_000
+    const open = () => {
+      const registry = createWorkspaceRegistryService({
+        addressing: testChatViewAddressing(),
+        store: createWorkspaceRegistryStore({ database: testDatabaseAt(dir) }),
+        now: () => clock,
+      })
+      return { registry, service: createWorkspaceSyncService({ registry, now: () => clock }) }
+    }
+    const first = open()
+    assert.equal(first.service.forgetChatViews('ssh:build-box', [box], 'system').ok, true)
+    assert.deepEqual(first.service.getSnapshot().state.removedEnvironments, [
+      { environmentId: box, removedAt: 1_000_000 },
+    ])
+    await first.registry.flush()
+
+    // The app restarts: a window that starts now is still told.
+    const again = open()
+    assert.deepEqual(again.service.getSnapshot().state.removedEnvironments, [
+      { environmentId: box, removedAt: 1_000_000 },
+    ])
+    // Thirty days on, the next change lets it go.
+    clock += 31 * 24 * 60 * 60 * 1000
+    again.service.forgetChatViews('ssh:other', [], 'system')
+    assert.deepEqual(again.service.getSnapshot().state.removedEnvironments, [])
+  } finally {
+    await removeTestFolder(dir)
+  }
+})
+
+test('a removal handed over twice under one id is recorded once', () => {
+  const registry = createWorkspaceRegistryService({
+    addressing: testChatViewAddressing(),
+    store: createInMemoryWorkspaceRegistryStore({ ...emptyWorkspaceRegistryFile(1), revision: 1 }),
+    now: () => 1234,
+  })
+  const service = createWorkspaceSyncService({ registry, now: () => 1234 })
+  const heard: unknown[] = []
+  service.subscribeEvents((event) => heard.push(event.payload))
+  const box = 'env-build-box-0000000001'
+  assert.equal(service.forgetChatViews('ssh:build-box', [box], 'system', 'removal-1').ok, true)
+  const again = service.forgetChatViews('ssh:build-box', [box], 'system', 'removal-1')
+  assert.equal(again.ok, false)
+  assert.equal(again.reason, 'already_recorded')
+  assert.deepEqual(heard, [{ route: 'ssh:build-box', environmentIds: [box], removalId: 'removal-1' }])
 })

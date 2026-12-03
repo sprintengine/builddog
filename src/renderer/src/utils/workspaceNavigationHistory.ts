@@ -8,7 +8,7 @@
 // (Design/Automations), or the New chat door. All share the stack so
 // Back returns to the previously-visited door, not just the workspace
 // underneath it — and so New chat is a place Forward can come back to
-// (new-chat-survives-back-and-forward, 2026-09-04): before it was an entry,
+// (2026-09-04): before it was an entry,
 // Back stepped off the panel to the workspace before it and Forward had
 // nowhere to go, and the draft the panel held went with it.
 

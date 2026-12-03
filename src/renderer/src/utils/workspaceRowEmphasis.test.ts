@@ -4,7 +4,7 @@ import { workspaceRowEmphasis, type WorkspaceRowEmphasis } from './workspaceRowE
 import { test } from 'vitest'
 
 test('workspaceRowEmphasis', async () => {
-  // The contrast rule for a sidebar row (contrast-for-quiet-chats, 2026-09-07;
+  // The contrast rule for a sidebar row (2026-09-07;
   // the clock struck out and residency put in its place, 2026-09-09). Two tiers
   // and no clock: bold for the chats with an agent in them, dim ink for the
   // records. The sidebar owns how a tier is drawn; this owns which tier a row is.

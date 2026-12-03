@@ -105,7 +105,7 @@ export interface AgentColdLoadInput {
  * Order is the contract:
  *
  * 1. attached → `spawn`: an attached session reattaches, exactly as before.
- * 2. suspended → `paused`: freeze-the-view. Unchanged behavior, and it stays
+ * 2. suspended → `paused`: the suspended agent's frozen view. Unchanged behavior, and it stays
  *    ahead of intent so an idle-reaped agent still repaints instead of
  *    respawning (what `pauseInsteadOfLaunch` did).
  * 3. alive → `spawn`: reattach the running pty.
