@@ -758,6 +758,8 @@ export default function SettingsPanel({
   const setAppearanceUsageLimits = useWorkspaceStore((s) => s.setAppearanceUsageLimits)
   const quietProjectIcons = useWorkspaceStore((s) => s.appSettings.appearance.quietProjectIcons)
   const setAppearanceQuietProjectIcons = useWorkspaceStore((s) => s.setAppearanceQuietProjectIcons)
+  const chatPills = useWorkspaceStore((s) => s.appSettings.appearance.chatPills)
+  const setAppearanceChatPills = useWorkspaceStore((s) => s.setAppearanceChatPills)
   const isMac = window.api.platform === 'darwin'
   const chatListView = useWorkspaceStore((s) => s.chatListView)
   const sidebarWorkingSection = useWorkspaceStore((s) => s.appSettings.sidebarWorkingSection)
@@ -1278,6 +1280,11 @@ export default function SettingsPanel({
                 label={appCopy.settings.settingsPanel.showSubscriptionUsageLimits}
                 enabled={usageLimits}
                 onChange={setAppearanceUsageLimits}
+              />
+              <SettingToggle
+                label={appCopy.settings.settingsPanel.chatPills}
+                enabled={chatPills}
+                onChange={setAppearanceChatPills}
               />
               <SettingToggle
                 label={appCopy.settings.settingsPanel.quietProjectIcons}

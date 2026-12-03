@@ -125,6 +125,8 @@ export function defaultAppearanceSettings(): AppearanceSettings {
     replyStreaming: DEFAULT_REPLY_STREAMING,
     agentCharacters: true,
     usageLimits: true,
+    chatPills: true,
+    composerTrayMinimised: false,
     quietProjectIcons: false,
     interfaceFont: '',
     codeFont: '',
@@ -152,6 +154,11 @@ export function normalizeAppearanceSettings(value: unknown): AppearanceSettings 
     agentCharacters:
       typeof candidate.agentCharacters === 'boolean' ? candidate.agentCharacters : defaults.agentCharacters,
     usageLimits: typeof candidate.usageLimits === 'boolean' ? candidate.usageLimits : defaults.usageLimits,
+    chatPills: typeof candidate.chatPills === 'boolean' ? candidate.chatPills : defaults.chatPills,
+    composerTrayMinimised:
+      typeof candidate.composerTrayMinimised === 'boolean'
+        ? candidate.composerTrayMinimised
+        : defaults.composerTrayMinimised,
     // A new name rather than the old `projectIconColors` turned over: that one
     // was written false into every profile, which would have kept the rows gray.
     quietProjectIcons:
@@ -1193,6 +1200,8 @@ export interface SettingsSliceActions {
   setAppearanceReplyStreaming: (mode: ReplyStreaming) => void
   setAppearanceAgentCharacters: (enabled: boolean) => void
   setAppearanceUsageLimits: (enabled: boolean) => void
+  setAppearanceChatPills: (shown: boolean) => void
+  setAppearanceComposerTrayMinimised: (minimised: boolean) => void
   setAppearanceQuietProjectIcons: (enabled: boolean) => void
   /** A family name (or comma-separated list); empty restores the bundled face. */
   setAppearanceInterfaceFont: (family: string) => void
@@ -1999,6 +2008,22 @@ export function createSettingsSlice(set: SettingsSliceSet): SettingsSlice {
         state.appSettings.appearance = normalizeAppearanceSettings({
           ...state.appSettings.appearance,
           usageLimits: enabled,
+        })
+      }),
+
+    setAppearanceChatPills: (shown) =>
+      set((state) => {
+        state.appSettings.appearance = normalizeAppearanceSettings({
+          ...state.appSettings.appearance,
+          chatPills: shown,
+        })
+      }),
+
+    setAppearanceComposerTrayMinimised: (minimised) =>
+      set((state) => {
+        state.appSettings.appearance = normalizeAppearanceSettings({
+          ...state.appSettings.appearance,
+          composerTrayMinimised: minimised,
         })
       }),
 

@@ -4961,6 +4961,21 @@ body:has([data-selection-pane]:focus-within)
   }
 }
 
+/* The tray's rows and the requests pinned in full sit in wrappers that take no
+ * box of their own (display: contents), so the minimised tray can fold the rows
+ * away in one place. The hairline between rows is drawn across those wrappers
+ * here, and the tray is not drawn while neither holds a row. */
+.composer-tray > * + *,
+.composer-tray > [data-tray-rows] > * + *,
+.composer-tray > [data-tray-pinned] > * + *,
+.composer-tray:has(> [data-tray-rows] > *) > [data-tray-pinned] > :first-child {
+  border-top: 1px solid var(--border-subtle);
+}
+
+.composer-tray:not(:has(> [data-tray-rows] > *, > [data-tray-pinned] > *)) {
+  display: none;
+}
+
 /* Contrast re-tones the chat pane's inks and nothing else — the transcript,
  * the composer, everything inside [data-chat-pane]; the rail, menus and the
  * rest of the app keep the theme's. The pane computes its inks from the
