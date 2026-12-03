@@ -2114,7 +2114,7 @@ test('a link that drops does not list the machine; one that comes back live does
     await chat.act(async () => chat.studio.setState(key.connectionId, 'parked'))
     expect(reads()).toBe(before)
     // What it last said stays on screen, and says so.
-    expect(chat.host.textContent).toContain("mac-mini isn't answering. Showing what it last said.")
+    expect(chat.host.textContent).toContain("mac-mini isn't responding. Showing the last synced messages.")
     expect(chat.host.textContent).toContain('Let me run it.')
     await chat.act(async () => chat.studio.setState(key.connectionId, 'open'))
     await chat.settleReads()
@@ -2122,7 +2122,7 @@ test('a link that drops does not list the machine; one that comes back live does
     // list it follows is read again in a later tick (on a slow runner it is),
     // so at least once rather than exactly once.
     expect(reads()).toBeGreaterThan(before)
-    expect(chat.host.textContent).not.toContain('mac-mini is not answering.')
+    expect(chat.host.textContent).not.toContain("mac-mini isn't responding.")
   } finally {
     await chat.unmount()
   }
@@ -3187,6 +3187,38 @@ test('a sub-agent opened from what the chat last said takes no message while the
   } finally {
     await chat.act(async () => resetSubagentViews())
     keptChats.current = null
+    await chat.unmount()
+  }
+})
+
+test('multiple active warnings in a paired chat unify into a single warning area with a dropdown switcher', async () => {
+  const chat = await mountRemote({ access: 'operate', usageLimits: true })
+  try {
+    // Emit a usage-limit warning while live, then drop the paired machine offline so the
+    // readiness warning also becomes active at the same time.
+    await chat.act(async () => chat.emit(sessionLimitReached()))
+    await chat.act(async () => chat.studio.setState(key.connectionId, 'reconnecting'))
+    await chat.act(async () => chat.studio.setState(key.connectionId, 'parked'))
+
+    const tray = chat.host.querySelector<HTMLElement>('[data-composer-tray]')!
+    // One warning row is drawn, not two stacked banners.
+    expect(tray.querySelectorAll('[data-tray-tone="warn"]')).toHaveLength(1)
+    const toggle = tray.querySelector<HTMLButtonElement>('[data-tray-warning-switcher]')!
+    expect(toggle).not.toBeNull()
+    expect(toggle.textContent).toContain('2/2')
+    expect(tray.textContent).toContain("mac-mini isn't responding. Showing the last synced messages.")
+
+    // Opening the dropdown exposes both active warnings and lets the user switch between them.
+    await chat.act(async () => toggle.click())
+    const items = Array.from(tray.querySelectorAll<HTMLButtonElement>('[role="option"]'))
+    expect(items).toHaveLength(2)
+    expect(items.some((item) => item.textContent?.includes("mac-mini isn't responding."))).toBe(true)
+    const limitItem = items.find((item) => item.textContent?.includes("Claude's session limit is used up."))!
+    await chat.act(async () => limitItem.click())
+    expect(tray.querySelectorAll('[data-tray-tone="warn"]')).toHaveLength(1)
+    expect(tray.textContent).toContain("Claude's session limit is used up.")
+    expect(tray.querySelector('[data-tray-warning-switcher]')?.textContent).toContain('1/2')
+  } finally {
     await chat.unmount()
   }
 })
