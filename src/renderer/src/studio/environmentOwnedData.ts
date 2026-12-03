@@ -4,7 +4,13 @@ import { composerDraftStore } from '../components/panels/agentChat/draftStore'
 import { forgetForkedAttachments } from '../components/panels/agentChat/forkedAttachments'
 import { windowEnvironmentChatSnapshots, type EnvironmentChatSnapshots } from './environmentChatSnapshots'
 import { windowEnvironmentChatsCache, type EnvironmentChatsCache } from './environmentChatsCache'
-import { FORGOTTEN_ENVIRONMENTS_KEY, forgottenEnvironments, markEnvironmentsForgotten } from './forgottenEnvironments'
+import {
+  appliedRemovals,
+  FORGOTTEN_ENVIRONMENTS_KEY,
+  forgottenEnvironments,
+  markEnvironmentsForgotten,
+  markRemovalsApplied,
+} from './forgottenEnvironments'
 
 // What this computer keeps of a machine's chats, and lets go of only when the
 // machine is removed: an SSH machine forgotten, a container deleted, a desktop
@@ -76,6 +82,7 @@ export function forgetEnvironmentOwnedData(
   if (ids.size === 0) return
   // Recorded first, so a write racing the clear below is refused.
   markEnvironmentsForgotten(ids, at)
+  markRemovalsApplied(ids, at)
   forgetWindowMemory(ids)
   for (const id of ids) {
     settle('last-known list', () => stores.cache?.forget(id, at))
@@ -96,6 +103,24 @@ export function forgetRemovedMachine(
 ): void {
   // The removal's time is the event's, the same in every window, not each window's clock.
   forgetEnvironmentOwnedData(removed.environmentIds ?? [], stores, removed.createdAt)
+}
+
+/**
+ * The removals the Studio keeps (its snapshot's `removedEnvironments`), as a
+ * window starts or reconnects: one no window of this computer applied yet (a
+ * machine removed while none was open) lets go of that Studio's chats now, at
+ * the removal's time. One applied already is never applied again, so a
+ * machine paired again since keeps what came after.
+ */
+export function reconcileRemovedEnvironments(
+  removals: readonly { environmentId: string; removedAt: number }[],
+  stores?: EnvironmentOwnedStores,
+): void {
+  const applied = appliedRemovals()
+  for (const { environmentId, removedAt } of removals) {
+    if ((applied[environmentId] ?? -Infinity) >= removedAt) continue
+    forgetEnvironmentOwnedData([environmentId], stores, removedAt)
+  }
 }
 
 /**

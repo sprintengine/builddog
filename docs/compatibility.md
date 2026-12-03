@@ -1264,10 +1264,12 @@ arranges a chat (its layout, pane tabs, module state) is kept at the chat's
 address in `chatViews`, a window lists `chats` and its `activeChat`, records
 carry no arrangement, and `chat_view.place` and `chat_view.forget` give a
 waiting view its address and take a forgotten machine's views out. Since
-2026-12-03 the machine's owner records `chat_view.forget` once the removal
-went, whoever asked for it, naming the Studios it took (`environmentIds`);
-every window lets go of what it keeps of their chats, and an older window,
-reading no `environmentIds`, names them by its own views and list.
+2026-12-03 the desktop records `chat_view.forget` once a machine's route is
+removed, whoever asked for it, naming the Studios whose last route it was
+(`environmentIds`), decided against every route it knows; every window lets go
+of what it keeps of their chats, and the snapshot keeps each removal for 30
+days (`removedEnvironments`) for a window that was not open to hear it. An
+older window, reading neither, names them by its own views and list.
 `chat_view.open` opens a chat in a window by its address (or, for a machine
 that has not said its id, its route and chat id): the registry makes its view,
 with an empty layout, when there is none, and moves it otherwise. It is the one

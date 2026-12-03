@@ -71,6 +71,9 @@ async function openWindow(shared: Shared) {
      */
     hearMachineRemoved: (_route: EnvironmentRoute, environmentIds: string[], createdAt = Date.now()) =>
       owned.forgetRemovedMachine({ environmentIds, createdAt }),
+    /** A snapshot of the registry reaches this window as it starts or reconnects: the removals it keeps. */
+    startWith: (removedEnvironments: { environmentId: string; removedAt: number }[]) =>
+      owned.reconcileRemovedEnvironments(removedEnvironments),
     knowEnvironments: chats.knowEnvironments,
     drafts: drafts.composerDraftStore(),
     views,
@@ -359,4 +362,35 @@ test("a removal is stamped with the Studio's time for it, not the moment each wi
   // A list asked after the removal, though before this window heard of it, is the machine back.
   await window.lists.save(BOX, { browse: null, conversations: [], listedAt: removedAt + 2, listAskedAt: removedAt + 1 })
   assert.ok(await window.lists.load(BOX))
+})
+
+test('a machine removed with no window open is let go of when a window next starts, and a re-pair after starts clean', async () => {
+  const before = await openWindow(shared)
+  await keepAll(before, BOX)
+  await keepAll(before, DESK)
+  before.drafts.flushDrafts()
+  before.page.dispatchEvent(new Event('pagehide'))
+
+  // Every window closes; the box is removed (by an agent, or another device)
+  // and the Studio keeps the removal. Then a window starts.
+  const removedAt = Date.now()
+  const window = await openWindow(shared)
+  window.startWith([{ environmentId: BOX, removedAt }])
+  await vi.waitFor(async () => assert.deepEqual(await heldOf(window, BOX), none))
+  assert.deepEqual(await heldOf(window, DESK), all, 'the desk keeps its own')
+
+  // The box is paired again, and what is kept of it now is new.
+  const { rememberEnvironment } = await import('./forgottenEnvironments')
+  const back = removedAt + 10
+  rememberEnvironment(BOX, back)
+  await window.snapshots.admit(BOX, back)
+  await window.lists.save(BOX, { browse: null, conversations: [], listedAt: back + 1, listAskedAt: back })
+  window.drafts.getState().put(chat(BOX), 'agent', words('after the re-pair'))
+  window.drafts.flushDrafts()
+
+  // A window started later is told of the same removal: applied once, never over what came after it.
+  const later = await openWindow(shared)
+  later.startWith([{ environmentId: BOX, removedAt }])
+  assert.equal(later.drafts.getState().read(chat(BOX), 'agent').text, 'after the re-pair')
+  assert.ok(await later.lists.load(BOX))
 })

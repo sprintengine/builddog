@@ -153,7 +153,7 @@ import { configureTerminals, listTerminals } from '../studio/terminals'
 import { watchWindowStudio, windowStudioState } from '../studio/windowStudioClient'
 import { workspaceSyncApi, workspaceSyncReachable } from '../studio/workspaceSync'
 import { copy as appCopy } from '../../../shared/copy'
-import { forgetRemovedMachine } from '../studio/environmentOwnedData'
+import { forgetRemovedMachine, reconcileRemovedEnvironments } from '../studio/environmentOwnedData'
 
 export interface WorkspaceStore
   extends
@@ -1382,7 +1382,11 @@ function initWorkspaceSyncClient(): void {
     }))
   }
   configureWorkspaceSyncClient({
-    applyRegistrySnapshot: (snapshot) => applyImportedSyncEvent(() => adoptRegistrySnapshot(snapshot)),
+    applyRegistrySnapshot: (snapshot) => {
+      // A machine removed while this window was not open to hear it: its chats go first.
+      reconcileRemovedEnvironments(snapshot.state.removedEnvironments ?? [])
+      applyImportedSyncEvent(() => adoptRegistrySnapshot(snapshot))
+    },
     applyWorkspaceRenamed: (apply) =>
       applyImportedSyncEvent(() =>
         patchWorkspace(apply.workspaceId, (workspace) => ({

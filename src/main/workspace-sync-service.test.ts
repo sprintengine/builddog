@@ -1,8 +1,13 @@
 import assert from 'node:assert/strict'
+import { mkdtempSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+
+import { removeTestFolder, testDatabaseAt } from '../../tests/studio-database'
 
 import { createWorkspaceSyncService } from './workspace-sync-service'
 import { createWorkspaceRegistryService } from './workspace-registry-service'
-import { createInMemoryWorkspaceRegistryStore } from './workspace-registry-store'
+import { createInMemoryWorkspaceRegistryStore, createWorkspaceRegistryStore } from './workspace-registry-store'
 import { emptyWorkspaceRegistryFile, toWorkspaceRegistryRecord } from '../shared/workspace-registry'
 import type { Workspace } from '../shared/workspace'
 import { applyAgentPatch, type WorkspaceSyncCommand, type WorkspaceSyncSnapshot } from '../shared/workspace-sync'
@@ -1291,4 +1296,38 @@ test('a removal ends what the chat held, whatever a caller adds to it: no flag k
   })
   assert.ok(removed.ok)
   assert.equal((removed.event.payload as Record<string, unknown>).recordOnly, undefined)
+})
+
+test('a removal is kept for windows that were not open, across a restart, and lapses after its bound', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'removed-environments-'))
+  try {
+    const box = 'env-build-box-0000000001'
+    let clock = 1_000_000
+    const open = () => {
+      const registry = createWorkspaceRegistryService({
+        addressing: testChatViewAddressing(),
+        store: createWorkspaceRegistryStore({ database: testDatabaseAt(dir) }),
+        now: () => clock,
+      })
+      return { registry, service: createWorkspaceSyncService({ registry, now: () => clock }) }
+    }
+    const first = open()
+    assert.equal(first.service.forgetChatViews('ssh:build-box', [box], 'system').ok, true)
+    assert.deepEqual(first.service.getSnapshot().state.removedEnvironments, [
+      { environmentId: box, removedAt: 1_000_000 },
+    ])
+    await first.registry.flush()
+
+    // The app restarts: a window that starts now is still told.
+    const again = open()
+    assert.deepEqual(again.service.getSnapshot().state.removedEnvironments, [
+      { environmentId: box, removedAt: 1_000_000 },
+    ])
+    // Thirty days on, the next change lets it go.
+    clock += 31 * 24 * 60 * 60 * 1000
+    again.service.forgetChatViews('ssh:other', [], 'system')
+    assert.deepEqual(again.service.getSnapshot().state.removedEnvironments, [])
+  } finally {
+    await removeTestFolder(dir)
+  }
 })

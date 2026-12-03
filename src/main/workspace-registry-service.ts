@@ -20,6 +20,7 @@
  */
 import { randomUUID } from 'crypto'
 import {
+  addRemovedEnvironments,
   addWorkspaceRegistryTombstone,
   emptyWorkspaceRegistryFieldStamps,
   emptyWorkspaceRegistryFile,
@@ -34,6 +35,7 @@ import {
   type WorkspaceRegistryFile,
   type WorkspaceRegistryRecord,
   type WorkspaceRegistryStampedField,
+  type WorkspaceRegistryRemovedEnvironment,
   type WorkspaceRegistryTombstone,
 } from '../shared/workspace-registry'
 import { instantiateTemplateAgentIds } from '../shared/agent-ids'
@@ -194,6 +196,11 @@ export function createWorkspaceRegistryService(options: WorkspaceRegistryService
     return file.tombstones
   }
 
+  /** The Studios machines' removals took, kept for windows that were not open to hear them. */
+  function getRemovedEnvironments(): WorkspaceRegistryRemovedEnvironment[] {
+    return file.removedEnvironments.map((entry) => ({ ...entry }))
+  }
+
   // -------------------------------------------------------------------------
   // Mutation — every accepted change arrives as an applied bus event
   // -------------------------------------------------------------------------
@@ -240,6 +247,20 @@ export function createWorkspaceRegistryService(options: WorkspaceRegistryService
       )
     }
 
+    // What a removal took is kept for windows that were not open to hear it;
+    // every change lets go of what is past the bound.
+    const removedEnvironments = addRemovedEnvironments(
+      file.removedEnvironments,
+      event.type === 'chat_view.forgotten'
+        ? {
+            environmentIds: event.payload.environmentIds ?? [],
+            removedAt: event.createdAt,
+            removalId: event.payload.removalId ?? null,
+          }
+        : { environmentIds: [], removedAt: at, removalId: null },
+      at,
+    )
+
     file = {
       schemaVersion: WORKSPACE_REGISTRY_SCHEMA_VERSION,
       revision,
@@ -256,6 +277,7 @@ export function createWorkspaceRegistryService(options: WorkspaceRegistryService
           ? (file.registryEmptyState ?? { reason: 'user_removed_all', updatedAt: new Date(at).toISOString() })
           : null,
       tombstones,
+      removedEnvironments,
     }
     recordsKnown = true
     options.store.write(persistableFile(file))
@@ -515,6 +537,7 @@ export function createWorkspaceRegistryService(options: WorkspaceRegistryService
      */
     newWorkspaceId,
     getTombstones,
+    getRemovedEnvironments,
     applyEvent,
     precheckCommand,
     precheckWorkspaceMode,
@@ -565,6 +588,7 @@ export function createWorkspaceRegistryService(options: WorkspaceRegistryService
         bounds: windowState.bounds ? { ...windowState.bounds } : null,
       })),
       tombstones: source.tombstones.map((entry) => ({ ...entry })),
+      removedEnvironments: source.removedEnvironments.map((entry) => ({ ...entry })),
     }
   }
 }

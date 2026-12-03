@@ -99,16 +99,21 @@
 ### Added (a removed machine names the Studios it took)
 
 - `chat_view.forget` and its `chat_view.forgotten` event take
-  `environmentIds`: the Studios the forgotten route reached, as the route's
-  owner named them before the removal. The owner (the desktop that keeps the
-  SSH machine, the container or the pairing) records it once the removal
-  went, whoever asked for it, and every window lets go of what it keeps of
-  those Studios' chats (drafts, pending sends, views' memory, last-known
-  lists, snapshots) unless another route still reaches them. With
-  `environmentIds`, a forget is an event even when no view is of that route.
-  A window no longer sends `chat_view.forget` itself. An older window reads
-  the field as absent and names the Studios by its own views and list, as
-  before.
+  `environmentIds` and `removalId`, set by the desktop alone (a window's
+  forget takes views only; ids it sends are dropped). When a machine's route
+  is removed, whoever asked for it, the desktop decides against every route
+  it knows which Studios' last route that was, and names exactly those;
+  every window lets go of what it keeps of their chats (drafts, pending
+  sends, views' memory, last-known lists, snapshots), stamped with the
+  event's `createdAt`. Such a forget is always an event, with no view of the
+  route too. An id that is not an environment id is dropped, not the forget.
+- `workspaceSync.snapshot`'s state carries `removedEnvironments`
+  (`{ environmentId, removedAt }[]`), each removal kept for 30 days, so a
+  window that was not open to hear one lets go of that Studio's chats as it
+  starts or reconnects; a window applies each removal once. A removal
+  delivered twice (`removalId`) is recorded once.
+- An older window reads the new fields as absent and names the Studios by
+  its own views and list, as before.
 
 ### Added (a new chat's mode)
 

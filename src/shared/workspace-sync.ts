@@ -173,7 +173,7 @@ export type WorkspaceSyncCommand =
   // would do.
   | {
       type: 'chat_view.forget'
-      payload: { route: string; environmentIds?: string[] }
+      payload: { route: string; environmentIds?: string[]; removalId?: string }
     }
 
 /**
@@ -423,7 +423,14 @@ export type ViewArrangementState = Pick<
 
 export type WorkspaceSyncSnapshot = {
   sequence: number
-  state: Omit<WorkspaceSyncState, 'lastAppliedWorkspaceSyncSequence'>
+  state: Omit<WorkspaceSyncState, 'lastAppliedWorkspaceSyncSequence'> & {
+    /**
+     * The Studios machines' removals took, with when (`chat_view.forget`): a
+     * window starting or reconnecting lets go of what it keeps of their chats
+     * if it has not yet.
+     */
+    removedEnvironments?: Array<{ environmentId: string; removedAt: number }>
+  }
 }
 
 export type WorkspaceSyncCommandResult =

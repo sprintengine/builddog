@@ -28,7 +28,7 @@ import type {
   WorkspaceCreateResult,
   WorkspaceRegistryService,
 } from './workspace-registry-service'
-import type { WorkspaceRegistryActor } from '../shared/workspace-registry'
+import { isRemovalRecorded, type WorkspaceRegistryActor } from '../shared/workspace-registry'
 import type { AgentState, Workspace, WorkspaceId } from '../shared/workspace'
 import { isRecord } from '../shared/records'
 import { isConversationHighlightColor } from '../../packages/conversation-protocol/src/public'
@@ -103,6 +103,10 @@ export function createWorkspaceSyncService(options: WorkspaceSyncServiceOptions)
       return cachedSnapshot.snapshot
     }
     const snapshot = stateToSnapshot(current)
+    // What machines' removals took, for a window that was not open to hear them.
+    snapshot.state.removedEnvironments = registry
+      .getRemovedEnvironments()
+      .map(({ environmentId, removedAt }) => ({ environmentId, removedAt }))
     cachedSnapshot = { state: current, revision, snapshot }
     return snapshot
   }
@@ -249,8 +253,12 @@ export function createWorkspaceSyncService(options: WorkspaceSyncServiceOptions)
     route: string,
     environmentIds: readonly string[],
     actor: WorkspaceMutationActor,
+    /** Names the removal: one delivered again is recorded once. */
+    removalId?: string,
   ): WorkspaceSyncCommandResult {
-    const validation = validateForget({ route, environmentIds: [...environmentIds] })
+    if (removalId && isRemovalRecorded(registry.getRemovedEnvironments(), removalId))
+      return failure('already_recorded', `The removal "${removalId}" is recorded already.`)
+    const validation = validateForget({ route, environmentIds: [...environmentIds], removalId })
     if (!validation.ok) return failure(validation.reason, validation.message)
     return emit(validation.command, registry.getState().primaryWorkspaceWindowId, actor)
   }
@@ -864,11 +872,16 @@ function validateForget(payload: Record<string, unknown>): ValidationResult {
   // the route still goes, with the Studios that are named properly.
   const named = Array.isArray(payload.environmentIds) ? payload.environmentIds : []
   const environmentIds = [...new Set(named.filter((id): id is string => isEnvironmentId(id)))]
+  const removalId = typeof payload.removalId === 'string' && payload.removalId ? payload.removalId : null
   return {
     ok: true,
     command: {
       type: 'chat_view.forget',
-      payload: { route: formatEnvironmentRoute(route), ...(environmentIds.length > 0 ? { environmentIds } : {}) },
+      payload: {
+        route: formatEnvironmentRoute(route),
+        ...(environmentIds.length > 0 ? { environmentIds } : {}),
+        ...(removalId ? { removalId } : {}),
+      },
     },
   }
 }

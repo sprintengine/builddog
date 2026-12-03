@@ -909,12 +909,13 @@ function serveShellRequests(deps: {
     )
   })
   rpc.handle(SERVER_METHODS.forgetMachineChats, (params) => {
-    const input = params as { route?: unknown; environmentIds?: unknown } | null
+    const input = params as { route?: unknown; environmentIds?: unknown; removalId?: unknown } | null
     const environmentIds = Array.isArray(input?.environmentIds) ? input.environmentIds : []
     return core.workspaceSyncService.forgetChatViews(
       typeof input?.route === 'string' ? input.route : '',
       environmentIds.filter((id): id is string => typeof id === 'string'),
       'system',
+      typeof input?.removalId === 'string' ? input.removalId : undefined,
     )
   })
   rpc.handle(SERVER_METHODS.githubToken, (params) => {
