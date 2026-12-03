@@ -11,8 +11,16 @@
 // (2026-09-04): before it was an entry,
 // Back stepped off the panel to the workspace before it and Forward had
 // nowhere to go, and the draft the panel held went with it.
+//
+// Every entry also holds what the sidebar showed (owner, 2026-12-03: "one
+// history entry holds the sidebar and the page together, so Back always
+// restores both"). An entry that named only the page brought the chat back
+// with Back after Extensions but left the sidebar on the Extensions drawer,
+// and the person had to click Home to see their chats again.
 
-export type NavHistoryEntry =
+import type { SidebarSection } from '../store/slices/settingsSlice'
+
+export type NavHistoryEntry = (
   | { readonly kind: 'workspace'; readonly id: string }
   | {
       readonly kind: 'surface'
@@ -28,9 +36,24 @@ export type NavHistoryEntry =
       readonly view?: string
     }
   | { readonly kind: 'new-chat'; readonly id: 'new-chat' }
+) & {
+  /**
+   * What the sidebar showed there when the person left it: the chats, or the
+   * Extensions drawer. Stepping to the entry restores it with the page. It is
+   * the entry's state, not its identity: a change of sidebar alone updates the
+   * entry it happened on rather than adding a stop where Back would change
+   * only the sidebar (leaving a door keeps the drawer, so that stop would be
+   * the chat beside the drawer, the very state this fixes). A section with a
+   * list of its own (Settings, once it is a page) adds itself to
+   * `SidebarSection`; which of its rows is selected is the page's `view`.
+   */
+  readonly sidebar: SidebarSection
+}
 
-/** The one New chat location: a window has at most one New chat door. */
-export const NEW_CHAT_NAV_ENTRY: NavHistoryEntry = { kind: 'new-chat', id: 'new-chat' }
+/** The one New chat location (a window has at most one New chat door), beside `sidebar`. */
+export function newChatNavEntry(sidebar: SidebarSection): NavHistoryEntry {
+  return { kind: 'new-chat', id: 'new-chat', sidebar }
+}
 
 export interface WorkspaceNavigationHistory {
   readonly entries: readonly NavHistoryEntry[]
@@ -44,26 +67,35 @@ export const EMPTY_WORKSPACE_NAVIGATION_HISTORY: WorkspaceNavigationHistory = {
 
 export const WORKSPACE_NAVIGATION_HISTORY_CAP = 50
 
-function sameEntry(a: NavHistoryEntry | undefined, b: NavHistoryEntry): boolean {
-  if (a === undefined || a.kind !== b.kind || a.id !== b.id) return false
+/** Whether two entries are the same place: the same page and view, whatever the sidebar beside it. */
+export function sameNavLocation(a: NavHistoryEntry | null | undefined, b: NavHistoryEntry): boolean {
+  if (!a || a.kind !== b.kind || a.id !== b.id) return false
   // Two views of one door are two places; a door with no views compares as it
   // always did (both sides carry `undefined`).
   return a.kind !== 'surface' || a.view === (b as { view?: string }).view
 }
 
 /**
- * Record that a location (a workspace or a door surface) became active.
- * Re-recording the entry at the cursor is a no-op, which is what makes
+ * Record that a location (a workspace or a door surface, beside a sidebar) became active.
+ * Re-recording the place at the cursor is not a visit, which is what makes
  * back/forward navigation itself safe to feed back through this function:
  * stepping moves the cursor onto the visited entry first, so the activation
- * effect sees it already current and does not push. Any other activation
- * truncates the forward branch (browser semantics) and appends.
+ * effect sees it already current and does not push. The same place beside
+ * another sidebar updates the entry at the cursor in place and keeps the
+ * forward branch. Any other activation truncates the forward branch (browser
+ * semantics) and appends.
  */
 export function recordNavigationVisit(
   history: WorkspaceNavigationHistory,
   entry: NavHistoryEntry,
 ): WorkspaceNavigationHistory {
-  if (sameEntry(history.entries[history.index], entry)) return history
+  const current = history.entries[history.index]
+  if (sameNavLocation(current, entry)) {
+    if (current.sidebar === entry.sidebar) return history
+    const entries = [...history.entries]
+    entries[history.index] = entry
+    return { entries, index: history.index }
+  }
   const entries = [...history.entries.slice(0, history.index + 1), entry]
   const overflow = entries.length - WORKSPACE_NAVIGATION_HISTORY_CAP
   const bounded = overflow > 0 ? entries.slice(overflow) : entries
