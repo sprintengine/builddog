@@ -1977,7 +1977,7 @@ export function createConversationGatewayHost(
           return Promise.resolve({
             ok: false,
             code: 'ceiling_exceeded',
-            message: copy.server.conversationRuntime.chatRunsLooserThanLimit(running, limit),
+            message: copy.server.callerLimit.chatRunsLooserThanLimit(running, limit),
           })
       }
       const bound = limit ? { limit } : {}

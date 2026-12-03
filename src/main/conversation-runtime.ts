@@ -560,7 +560,7 @@ function beyondLimit(
   return {
     ok: false,
     code: 'ceiling_exceeded',
-    message: copy.server.conversationRuntime.chatRunsLooserThanLimit(running, limit),
+    message: copy.server.callerLimit.chatRunsLooserThanLimit(running, limit),
   }
 }
 

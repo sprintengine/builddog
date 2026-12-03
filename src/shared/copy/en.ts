@@ -4605,8 +4605,8 @@ export const en = {
   },
   // What the server and its agents' tools tell a caller held to a permission limit.
   server: {
-    // src/main/conversation-runtime.ts (and the conversation host's first look)
-    conversationRuntime: {
+    // src/main/conversation-runtime.ts and src/server/core/conversation-host.ts
+    callerLimit: {
       chatRunsLooserThanLimit: (running: string, limit: string) =>
         `This conversation runs on "${running}", looser than the "${limit}" this command may drive it at. Lower its preset first.`,
     },
