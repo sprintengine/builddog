@@ -2300,6 +2300,9 @@ export function createConversationGatewayHost(
               // as a refusal, a client would send the same words again.
               if (landed)
                 return { ok: true, notice: `It reached the agent, and then: ${sent.message.replace(/\.$/u, '')}.` }
+              // Refused for its caller's limit: never held, since a held
+              // message goes later without the limit.
+              if (sent.code === 'ceiling_exceeded') return sent
               // The turn could not take it (one awaiting an answer, one that
               // ended on the way): it waits for the turn's end instead.
               return holdInstead(sent.message)
