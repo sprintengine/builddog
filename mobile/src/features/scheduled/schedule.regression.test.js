@@ -134,6 +134,12 @@ test("the + sheet's Schedule page offers the desktop menu's quick times, then Cu
   const on = schedulePageRows({ currentAt: evening, on: true, onClear: () => {} }, now);
   assert.equal(on.find((row) => row.kind === "later" && row.selected)?.label, "This evening");
   assert.equal(on.at(-1).label, "Don't schedule");
+  // A press reads the clock again: a page left open 40 minutes still lands ahead.
+  const { laterTimeAtPress } = require(path.join(buildRoot, "src/features/scheduled/schedulePage.js"));
+  const drawn = off[0].at;
+  const pressed = laterTimeAtPress("half-hour", drawn, now + 40 * 60 * 1000);
+  assert.ok(pressed > now + 40 * 60 * 1000);
+  assert.equal(laterTimeAtPress("evening", evening, new Date(2026, 9, 30, 17, 30).getTime()), evening, "a row the clock no longer offers keeps its time");
   // A schedule being edited stays one: no way out from the page.
   assert.equal(schedulePageRows({ currentAt: evening, on: true }, now).at(-1).label, "Custom…");
 });

@@ -2,7 +2,7 @@ import { View } from "react-native";
 
 import { ChevronIcon, CloseIcon, iconSize, ScheduleIcon } from "../../components/glyphs";
 import { SheetOption } from "../../components/SheetOption";
-import { schedulePageRows, type PhoneScheduleMenu } from "./schedulePage";
+import { laterTimeAtPress, schedulePageRows, type PhoneScheduleMenu } from "./schedulePage";
 import { copy } from "../../../../src/shared/copy";
 
 /**
@@ -39,7 +39,7 @@ export function SchedulePageView({
             key={row.id}
             label={row.label}
             onPress={() => {
-              model.onPick(row.at);
+              model.onPick(laterTimeAtPress(row.id, row.at, Date.now()));
               onDone();
             }}
             selected={row.selected}

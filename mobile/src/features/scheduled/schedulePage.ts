@@ -51,3 +51,12 @@ export function schedulePageRows(model: Pick<PhoneScheduleMenu, "currentAt" | "o
   if (model.on && model.onClear) rows.push({ kind: "clear", label: words.dontSchedule });
   return rows;
 }
+
+/**
+ * Where a quick time lands when it is pressed: the clock is read again then,
+ * so a page left open does not schedule the time it was drawn for, which may
+ * have passed. `drawn` stands in for a row the clock no longer offers.
+ */
+export function laterTimeAtPress(id: LaterTimeId, drawn: number, now: number): number {
+  return laterSendTimes(now).find((choice) => choice.id === id)?.at ?? drawn;
+}
