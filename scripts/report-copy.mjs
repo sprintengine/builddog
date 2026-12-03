@@ -19,21 +19,27 @@
 //   npm run report:copy -- --write-baseline # record today's counts, after moving words into the catalog
 //
 // What counts as inline words: an attribute or property a person reads
-// (`title`, `label`, `message`, `reason`, `error`, …), JSX text, a string
-// inside a JSX expression, and a string handed to a function that shows text
-// (a toast, a dialog, a setter for a shown error or message). Not counted:
-// what goes only to a log (`console.*`, `log(…)`, diagnostics), ids and class
-// lists, test files, and the published packages under `packages/`, which
-// cannot import the catalog. `src/main/automation` is left out whole: it is
-// the agents' MCP tools, whose descriptions and answers an agent reads, not a
-// person.
+// (`title`, `label`, `text`, `message`, `reason`, `error`, …), JSX text, a
+// string inside a JSX expression, a string or object handed to a function
+// that shows text (a toast, a dialog, a setter for a shown error), an error's
+// message (`new …Error(…, '…')`, the `errorMessage(e, '…')` fallback). Not
+// counted: what goes only to a log (`console.*`, `logger.*`, `deps.log(…)`,
+// diagnostics), ids and class lists, test files, the published packages under
+// `packages/` (which cannot import the catalog), and the definitions of the
+// agents' tools (a tool's `description` in a `*-tools.ts` or `mcp-dispatch`
+// file, and any `inputSchema`): an agent reads those, not a person.
 //
-// The gate is a ratchet. `scripts/report-copy-baseline.json` holds how many
-// inline strings each file had when the gate came in; a file may only go down.
-// A new file, or a file with more than its count, fails the check.
+// The gate is a strict ratchet. `scripts/report-copy-baseline.json` holds how
+// many inline strings each file has, exactly: `--check` fails when a file has
+// more, or fewer (run `--write-baseline` to lock a move in), or when the
+// baseline rises against `origin/main`'s. A renamed file carries its count
+// under its new name, as long as the total does not rise. The gate catches the
+// usual shapes; a string kept in a local variable first is left to review.
 
-import { readdirSync, readFileSync, writeFileSync } from 'node:fs'
-import { extname, join, relative, resolve } from 'node:path'
+import { execFileSync } from 'node:child_process'
+import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { basename, extname, join, relative, resolve } from 'node:path'
+import { pathToFileURL } from 'node:url'
 import { parseSync } from 'oxc-parser'
 
 const repoRoot = resolve(import.meta.dirname, '..')
@@ -50,8 +56,6 @@ const ROOTS = [
 // The catalog itself, and what only builds it.
 const EXCLUDED_FILES = new Set([CATALOG, 'src/shared/copy/index.ts'])
 const EXCLUDED_DIRS = new Set(['node_modules', 'dist', 'out', '__fixtures__', '__mocks__', '__verify__'])
-// Read by agents, not people (see the header).
-const EXCLUDED_PATHS = ['src/main/automation/']
 const BASELINE = 'scripts/report-copy-baseline.json'
 const LONG = 50
 
@@ -76,33 +80,106 @@ const COPY_KEYS = new Set([
   'reason',
   'error',
   'summary',
+  'text',
 ])
 const COPY_SUFFIX = /(Label|Title|Description|Hint|Tooltip|Placeholder|Message|Caption|Text)$/
+// Where a single lowercase word is still a word a person reads, not an id.
+const PLAIN_WORDS = new Set(['text', 'aria-label', 'aria-description', 'title', 'alt', 'placeholder'])
 
-// Functions whose string arguments a person reads.
+// Functions whose arguments a person reads.
 const SHOWS_TEXT =
-  /^(alert|confirm|prompt|showToast|showErrorBox|setError|setMessage|setNotice|setStatus|setRefusal|setProblem|setWarning|setHint|setResult|notify)$/
+  /^(alert|confirm|prompt|showToast|showErrorBox|showMessageBox|setError|setMessage|setNotice|setStatus|setRefusal|setProblem|setWarning|setHint|setResult|notify|errorMessage)$/
+// A toast's or notice's own methods: `toast.show(…)`, `toast.error(…)`.
+const SHOWING_RECEIVER = /toast|notice|notif/i
 
-// Calls whose arguments only reach a log, however they are worded.
-const LOG_ONLY =
-  /^(log|warn|debug|info|trace|error|logLine|logEvent|writeDiagnosticLog|publishDiagnostic|publishDiagnosticSync|recordDiagnostic|diagnostic)$/
+// Calls whose arguments only reach a log.
+const LOG_FUNCTIONS =
+  /^(log|logLine|logEvent|writeDiagnosticLog|publishDiagnostic|publishDiagnosticSync|recordDiagnostic)$/
+const LOG_RECEIVERS = /^(console|logger|log|diagnostics)$/
+
+// An agent tool's definition: its description is read by an agent.
+const TOOL_DEFINITION_FILE = /(-tools|mcp-dispatch)\.tsx?$/
+const TOOL_SCHEMA_KEYS = new Set(['inputSchema', 'input_schema', 'outputSchema'])
+// A shown call's options that are never words.
+const NOT_WORDS = new Set([
+  'id',
+  'key',
+  'tone',
+  'kind',
+  'type',
+  'variant',
+  'icon',
+  'glyph',
+  'cli',
+  'className',
+  'level',
+  'source',
+  'code',
+])
+
+/** A path as the baseline keys it, on every platform. */
+export function toPosix(path) {
+  return path.replace(/\\/g, '/')
+}
+
+function propertyName(node) {
+  if (!node) return null
+  if (node.type === 'Identifier') return node.name
+  if (node.type === 'Literal') return String(node.value)
+  return null
+}
 
 function calleeName(callee) {
   if (!callee) return null
   if (callee.type === 'Identifier') return callee.name
   if (callee.type === 'MemberExpression' || callee.type === 'StaticMemberExpression')
-    return callee.property?.name ?? null
+    return propertyName(callee.property)
   return null
+}
+
+// The name a member call is made on: `toast` in `toast.error`, `current` in `toastRef.current.show`.
+function receiverName(callee) {
+  if (callee?.type !== 'MemberExpression' && callee?.type !== 'StaticMemberExpression') return null
+  const object = callee.object
+  if (object?.type === 'Identifier') return object.name
+  if (object?.type === 'ThisExpression') return 'this'
+  return calleeName(object)
 }
 
 function isLogCall(node) {
   if (node.type !== 'CallExpression') return false
   const callee = node.callee
-  const object = callee?.object
-  // console.*, logger.*, this.log.*, deps.log(…)
-  if (object?.type === 'Identifier' && /^(console|logger|log|diagnostics)$/.test(object.name)) return true
+  if (callee?.type === 'Identifier') return LOG_FUNCTIONS.test(callee.name)
   const name = calleeName(callee)
-  return name !== null && LOG_ONLY.test(name) && !(object?.type === 'Identifier' && object.name === 'window')
+  const receiver = receiverName(callee)
+  // deps.log(…), this.log(…)
+  if (name === 'log' || name === 'logger') return true
+  // console.warn(…), logger.error(…), this.logger.info(…), deps.log.warn(…)
+  return receiver !== null && LOG_RECEIVERS.test(receiver)
+}
+
+// Every name along a member call's receiver: `toastRef`, `current` in `toastRef.current.show`.
+function receiverChain(callee) {
+  const names = []
+  let object = callee?.type === 'MemberExpression' || callee?.type === 'StaticMemberExpression' ? callee.object : null
+  while (object) {
+    if (object.type === 'Identifier') {
+      names.push(object.name)
+      break
+    }
+    if (object.type !== 'MemberExpression' && object.type !== 'StaticMemberExpression') break
+    const name = propertyName(object.property)
+    if (name) names.push(name)
+    object = object.object
+  }
+  return names
+}
+
+function isShowCall(node) {
+  if (node.type !== 'CallExpression') return false
+  const name = calleeName(node.callee)
+  if (name !== null && SHOWS_TEXT.test(name)) return true
+  return receiverChain(node.callee).some((receiver) => SHOWING_RECEIVER.test(receiver))
 }
 
 function argValue(name) {
@@ -114,27 +191,31 @@ function isCopyKey(name) {
   return COPY_KEYS.has(name) || COPY_SUFFIX.test(name)
 }
 
+/** Whether a repository path is left out of the scan. */
+export function isExcludedFile(path) {
+  const file = toPosix(path)
+  const name = basename(file)
+  if (!['.ts', '.tsx'].includes(extname(name))) return true
+  if (/\.(test|spec|stories|double)\.tsx?$/.test(name) || name.endsWith('.d.ts')) return true
+  if (EXCLUDED_FILES.has(file)) return true
+  return file.split('/').some((part) => EXCLUDED_DIRS.has(part))
+}
+
 function walkFiles(path) {
   const abs = join(repoRoot, path)
   let entries
   try {
     entries = readdirSync(abs, { withFileTypes: true })
   } catch {
-    return [path]
+    return isExcludedFile(path) ? [] : [toPosix(path)]
   }
   const out = []
   for (const entry of entries) {
+    const child = toPosix(join(path, entry.name))
     if (entry.isDirectory()) {
-      const dir = join(path, entry.name)
-      if (!EXCLUDED_DIRS.has(entry.name) && !EXCLUDED_PATHS.some((excluded) => `${dir}/`.startsWith(excluded)))
-        out.push(...walkFiles(dir))
-    } else if (
-      ['.ts', '.tsx'].includes(extname(entry.name)) &&
-      !/\.(test|spec|stories|double)\.tsx?$/.test(entry.name) &&
-      !entry.name.endsWith('.d.ts') &&
-      !EXCLUDED_FILES.has(join(path, entry.name))
-    ) {
-      out.push(join(path, entry.name))
+      if (!EXCLUDED_DIRS.has(entry.name)) out.push(...walkFiles(child))
+    } else if (!isExcludedFile(child)) {
+      out.push(child)
     }
   }
   return out
@@ -176,16 +257,26 @@ function literals(node, source) {
   }
 }
 
-// Words, not identifiers, class lists, paths or keys.
-function looksLikeCopy(text) {
+function isClassList(t) {
+  return /^[\w-]+(\s+[\w:[\]/.-]+)+$/.test(t) && /\b(flex|px-|py-|text-|bg-|rounded|w-|h-)/.test(t)
+}
+
+// Words, not identifiers, class lists, paths or keys. Where a person reads
+// the value whatever it is (JSX text, an accessible name), one lowercase word
+// is a word too.
+function looksLikeCopy(text, plain = false) {
   const t = text.trim()
   if (!/[A-Za-z]{2}/.test(t)) return false
-  if (/^[a-z][\w.:/-]*$/.test(t) && !t.includes(' ')) return false
-  if (/^[\w-]+(\s+[\w:[\]/.-]+)+$/.test(t) && /\b(flex|px-|py-|text-|bg-|rounded|w-|h-)/.test(t)) return false
+  if (isClassList(t)) return false
+  // A CSS value.
+  if (/^(var|url|rgba?|hsla?|calc)\(/.test(t)) return false
+  if (plain) return !/^[\w-]+\.[\w.-]+$/.test(t) && !/^[\w./-]+\/[\w./-]*$/.test(t)
+  // An identifier, a path, or an id built from parts (`chat-waiting:${key}`).
+  if (/^[a-z][\w.:/-]*$/.test(t.replace(/\$\{[^}]*\}/g, 'x')) && !t.includes(' ')) return false
   return true
 }
 
-// Depth first; `fn` returning false skips the node's subtree (a log call).
+// Depth first; `fn` returning false skips the node's subtree (a log call, a tool schema).
 function visit(node, fn, parent = null) {
   if (!node || typeof node !== 'object') return
   if (Array.isArray(node)) {
@@ -200,34 +291,94 @@ function visit(node, fn, parent = null) {
   }
 }
 
-function inlineCopy(file) {
-  const source = readFileSync(join(repoRoot, file), 'utf8')
+/** The inline words in one file's source. */
+export function scanSource(path, source) {
+  const file = toPosix(path)
   const { program } = parseSync(file, source)
+  const toolDefinitions = TOOL_DEFINITION_FILE.test(file)
   const found = []
-  const add = (kind, hit) => {
+  const add = (kind, hit, plain = false) => {
     const text = hit.text.replace(/\s+/g, ' ').trim()
-    if (looksLikeCopy(text)) found.push({ file, line: lineOf(source, hit.start), kind, text })
+    if (looksLikeCopy(text, plain)) found.push({ file, line: lineOf(source, hit.start), kind, text })
   }
   visit(program, (node, parent) => {
     if (isLogCall(node)) return false
+    if (node.type === 'Property' && !node.computed && TOOL_SCHEMA_KEYS.has(propertyName(node.key))) return false
     if (node.type === 'JSXExpressionContainer' && (parent?.type === 'JSXElement' || parent?.type === 'JSXFragment')) {
-      for (const hit of literals(node.expression, source)) add('jsx', hit)
-    } else if (node.type === 'CallExpression' && SHOWS_TEXT.test(calleeName(node.callee) ?? '')) {
-      for (const argument of node.arguments) for (const hit of literals(argument, source)) add('shown', hit)
+      for (const hit of literals(node.expression, source)) add('jsx', hit, true)
+    } else if (isShowCall(node)) {
+      for (const argument of node.arguments) {
+        if (argument.type === 'ObjectExpression') {
+          // Copy keys inside are counted as properties below; the rest here.
+          for (const prop of argument.properties) {
+            const key = prop.type === 'Property' && !prop.computed ? propertyName(prop.key) : null
+            if (prop.type === 'Property' && !(key !== null && (isCopyKey(key) || NOT_WORDS.has(key))))
+              for (const hit of literals(prop.value, source)) add('shown', hit)
+          }
+        } else {
+          for (const hit of literals(argument, source)) add('shown', hit)
+        }
+      }
+    } else if (node.type === 'NewExpression' && /Error$/.test(calleeName(node.callee) ?? '')) {
+      for (const argument of node.arguments) for (const hit of literals(argument, source)) add('error', hit)
     }
     if (node.type === 'JSXAttribute' && node.name?.type === 'JSXIdentifier' && isCopyKey(node.name.name)) {
-      for (const hit of literals(node.value, source)) add(node.name.name, hit)
+      for (const hit of literals(node.value, source)) add(node.name.name, hit, PLAIN_WORDS.has(node.name.name))
     } else if (node.type === 'JSXText') {
       // An entity's name is not a word: `&rdquo;.` is two marks.
-      add('text', { text: node.value.replace(/&[a-zA-Z]+;/g, '\u2026'), start: node.start })
+      add('text', { text: node.value.replace(/&[a-zA-Z]+;/g, '…'), start: node.start }, true)
     } else if (node.type === 'Property' && !node.computed) {
-      const key = node.key?.type === 'Identifier' ? node.key.name : node.key?.value
-      if (typeof key === 'string' && isCopyKey(key)) {
-        for (const hit of literals(node.value, source)) add(key, hit)
+      const key = propertyName(node.key)
+      if (typeof key === 'string' && isCopyKey(key) && !(toolDefinitions && key === 'description')) {
+        for (const hit of literals(node.value, source)) add(key, hit, key === 'text')
       }
     }
   })
   return found
+}
+
+function inlineCopy(file) {
+  return scanSource(file, readFileSync(join(repoRoot, file), 'utf8'))
+}
+
+const total = (counts) => Object.values(counts).reduce((sum, n) => sum + n, 0)
+
+/**
+ * What is wrong with the counts against the baseline, and the baseline
+ * against `origin/main`'s (null when that ref is not there). Empty when the
+ * check passes.
+ */
+export function compareBaseline(counts, baseline, mainBaseline = null) {
+  const problems = []
+  for (const [file, count] of Object.entries(counts))
+    if (count > (baseline[file] ?? 0)) problems.push({ kind: 'over', file, count, allowed: baseline[file] ?? 0 })
+  for (const [file, allowed] of Object.entries(baseline))
+    if ((counts[file] ?? 0) < allowed) problems.push({ kind: 'under', file, count: counts[file] ?? 0, allowed })
+  if (mainBaseline) {
+    for (const [file, allowed] of Object.entries(baseline))
+      if (file in mainBaseline && allowed > mainBaseline[file])
+        problems.push({ kind: 'risen', file, count: allowed, allowed: mainBaseline[file] })
+    // A renamed file carries its count under its new name; nothing else is added.
+    const added = Object.keys(baseline).filter((file) => !(file in mainBaseline))
+    const removed = Object.keys(mainBaseline).filter((file) => !(file in baseline))
+    const addedCount = added.reduce((sum, file) => sum + baseline[file], 0)
+    const removedCount = removed.reduce((sum, file) => sum + mainBaseline[file], 0)
+    if (addedCount > removedCount || total(baseline) > total(mainBaseline))
+      for (const file of added) problems.push({ kind: 'added', file, count: baseline[file], allowed: 0 })
+  }
+  return problems
+}
+
+function mainBaselineOrNull() {
+  try {
+    const text = execFileSync('git', ['show', `origin/main:${BASELINE}`], {
+      cwd: repoRoot,
+      stdio: ['ignore', 'pipe', 'ignore'],
+    })
+    return JSON.parse(text.toString())
+  } catch {
+    return null
+  }
 }
 
 function catalogCopy() {
@@ -288,26 +439,34 @@ function main() {
     } catch {
       baseline = {}
     }
-    const over = Object.entries(counts).filter(([file, count]) => count > (baseline[file] ?? 0))
-    const under = Object.entries(baseline).filter(([file, allowed]) => (counts[file] ?? 0) < allowed)
-    if (over.length === 0) {
-      const left = Object.values(baseline).reduce((sum, n) => sum + n, 0)
-      console.log(`report-copy: no new inline words (${inline.length} left to move, of ${left} at the baseline).`)
-      if (under.length > 0)
-        console.log(
-          `report-copy: ${under.length} file(s) are under their baseline; run --write-baseline to lock that in.`,
-        )
+    const problems = compareBaseline(counts, baseline, mainBaselineOrNull())
+    if (problems.length === 0) {
+      console.log(`report-copy: no new inline words (${inline.length} left to move into ${CATALOG}).`)
       return
     }
-    for (const [file] of over) {
-      for (const e of inline.filter((entry) => entry.file === file).sort((a, b) => a.line - b.line))
-        console.error(`${e.file}:${e.line}  ${e.kind}  ${e.text}`)
-      console.error(`  ${file}: ${counts[file]} inline, baseline ${baseline[file] ?? 0}\n`)
+    for (const problem of problems) {
+      if (problem.kind === 'over') {
+        for (const e of inline.filter((entry) => entry.file === problem.file).sort((x, y) => x.line - y.line))
+          console.error(`${e.file}:${e.line}  ${e.kind}  ${e.text}`)
+        console.error(
+          `  ${problem.file}: ${problem.count} inline, baseline ${problem.allowed}. Put the new words in ${CATALOG}.\n`,
+        )
+      } else if (problem.kind === 'under') {
+        const gone = existsSync(join(repoRoot, problem.file)) ? '' : ' (the file is gone)'
+        console.error(
+          `  ${problem.file}: ${problem.count} inline, baseline ${problem.allowed}${gone}. Run --write-baseline to lock the move in.`,
+        )
+      } else if (problem.kind === 'risen') {
+        console.error(
+          `  ${problem.file}: the baseline says ${problem.count}, origin/main says ${problem.allowed}. The baseline only goes down.`,
+        )
+      } else {
+        console.error(
+          `  ${problem.file}: added to the baseline (${problem.count}). Only a renamed file carries its count.`,
+        )
+      }
     }
-    console.error(
-      `report-copy: user-facing words written inline in ${over.length} file(s). Put them in ${CATALOG} ` +
-        '(AGENTS.md, "Words live in one file").',
-    )
+    console.error('\nreport-copy: see AGENTS.md, "Words live in one file".')
     process.exitCode = 1
     return
   }
@@ -353,4 +512,4 @@ function emit(text) {
   }
 }
 
-main()
+if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) main()
