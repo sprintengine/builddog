@@ -31,9 +31,11 @@ export function studioServerPhase(state: SupervisorState): StudioServerPhase {
     case 'backoff':
       return 'reconnecting'
     case 'failed':
-    case 'stopped':
       return 'stopped'
+    // Stopped on purpose (a quit, Restart to update): nothing a person has to
+    // act on, so not the `stopped` a failure is.
     case 'stopping':
+    case 'stopped':
       return 'stopping'
   }
 }

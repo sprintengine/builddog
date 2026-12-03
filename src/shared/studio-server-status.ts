@@ -20,6 +20,7 @@ export type StudioServerPhase =
   | 'reconnecting'
   /** It kept failing, or refused to start: a person has to act. */
   | 'stopped'
+  /** Stopping, or stopped, on purpose: a quit, or Restart to update. Nothing to act on. */
   | 'stopping'
 
 export type StudioServerStatus = {

@@ -22,7 +22,7 @@ test('each supervisor state is one phase in words', () => {
     [{ kind: 'backoff', attempt: 2, delayMs: 1_000, exit: { code: 70, signal: null } }, 'reconnecting'],
     [{ kind: 'failed', reason: 'x', exit: null }, 'stopped'],
     [{ kind: 'stopping' }, 'stopping'],
-    [{ kind: 'stopped' }, 'stopped'],
+    [{ kind: 'stopped' }, 'stopping'],
   ]
   for (const [state, phase] of phases) assert.equal(studioServerPhase(state), phase, state.kind)
 })
