@@ -115,7 +115,9 @@ export function ChatPills({
 }: ChatPillsProps) {
   const styles = useThemedStyles(createStyles);
   const { colors } = useTheme();
-  const [open, setOpen] = useState<ChatStatusPillId | null>(null);
+  const [openId, setOpen] = useState<ChatStatusPillId | null>(null);
+  // A pill whose facts went away takes its sheet with it: the sheet reads them.
+  const open = openId !== null && facts.shown[openId] ? openId : null;
   if (facts.order.length === 0) return null;
 
   if (!shown)
