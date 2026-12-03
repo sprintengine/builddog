@@ -1,4 +1,7 @@
-import { STUDIO_CHAT_ROWS_CAPABILITY } from '../../../../packages/studio-protocol/src/public'
+import {
+  STUDIO_CHAT_MOVE_CAPABILITY,
+  STUDIO_CHAT_ROWS_CAPABILITY,
+} from '../../../../packages/studio-protocol/src/public'
 import type { Workspace } from '../../../shared/workspace'
 import {
   followedEnvironmentChats,
@@ -18,7 +21,7 @@ import { WINDOW_STUDIO_ROUTE } from './environmentStudio'
 // (`environmentChats.ts`, the `local` route), for tests of what draws this
 // computer's chats (the sidebar). It lists the records it is given as its
 // chats, with their row facts, and takes their changes (Settle, Snooze, Star,
-// rename, Auto-settle) as the Studio would: the next list says them.
+// rename, Auto-settle, Move to project) as the Studio would: the next list says them.
 //
 //   const windowStudio = serveWindowChats(window.api, props.workspaces)
 //   root.render(React.createElement(WorkspaceSidebar, props))
@@ -28,7 +31,9 @@ import { WINDOW_STUDIO_ROUTE } from './environmentStudio'
 // installs one with no paired machine, and follows the window's own Studio
 // beside whatever the window follows already.
 
-type Facts = Partial<Pick<Workspace, 'name' | 'highlight' | 'snoozedUntil' | 'settledAt' | 'autoSettleEnabled'>>
+type Facts = Partial<
+  Pick<Workspace, 'name' | 'highlight' | 'snoozedUntil' | 'settledAt' | 'autoSettleEnabled' | 'folderPath'>
+>
 
 export type WindowChatsDouble = {
   /** List these records as the window's own Studio's chats from now, and read them again. */
@@ -79,7 +84,7 @@ function install(api: object): WindowChatsDouble {
     }
   }
   studio.served.set(WINDOW_STUDIO_ROUTE, {
-    capabilities: new Set([...PAIRED_STUDIO_CAPABILITIES, STUDIO_CHAT_ROWS_CAPABILITY]),
+    capabilities: new Set([...PAIRED_STUDIO_CAPABILITIES, STUDIO_CHAT_ROWS_CAPABILITY, STUDIO_CHAT_MOVE_CAPABILITY]),
     answers: {
       'workspaces.list': () => ({ workspaces: served.map(wire) }),
       'conversation.list': () => ({ conversations: [] }),
@@ -106,6 +111,10 @@ function install(api: object): WindowChatsDouble {
       'conversation.setAutoSettle': (params) => {
         write(params, { autoSettleEnabled: params.enabled === true ? true : null })
         return {}
+      },
+      'conversation.move': (params) => {
+        write(params, { folderPath: String(params.folder) })
+        return { folderPath: String(params.folder), project: String(params.folder) }
       },
       'conversation.markUnread': () => ({}),
       'conversation.visit': () => ({ lastVisitedAt: Date.now() }),

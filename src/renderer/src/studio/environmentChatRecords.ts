@@ -3,6 +3,8 @@ import { isConversationHighlightColor } from '../../../../packages/conversation-
 import {
   STUDIO_APPROVAL_RULES_CAPABILITY,
   STUDIO_CHAT_LIFECYCLE_CAPABILITY,
+  STUDIO_CHAT_MOVE_ANSWER_MS,
+  STUDIO_CHAT_MOVE_CAPABILITY,
   STUDIO_CHAT_REST_SEEN_CAPABILITY,
   STUDIO_CONVERSATIONS_CAPABILITY,
   studioGrantAllows,
@@ -144,7 +146,7 @@ export async function visitEnvironmentChat(
 
 /**
  * A row menu or management change to a chat there: Star, Highlight color,
- * Snooze, Auto-settle, Mark unread, Rename, Auto compact, Delete, each its own
+ * Snooze, Auto-settle, Mark unread, Rename, Auto compact, Delete, Move to project, each its own
  * method under a command id; Stop watching is the pull request's
  * (`pullRequests.unwatch`).
  */
@@ -171,12 +173,15 @@ export async function changeEnvironmentChat(
   if (!call) return { ok: false, code: 'invalid_arguments', message: copy.studio.pairedChats.thatIsNotAChange }
   const answer = await askEnvironment(
     target,
-    STUDIO_CHAT_LIFECYCLE_CAPABILITY,
+    // A move is its own capability: a Studio that keeps its chats' records may
+    // still be one from before it could move them.
+    change.kind === 'move' ? STUDIO_CHAT_MOVE_CAPABILITY : STUDIO_CHAT_LIFECYCLE_CAPABILITY,
     (machineName) => ({
       code: 'row_menu_unsupported',
       message: copy.studio.pairedChats.canTFromHereYet2(machineName, call.ask),
     }),
     (client) => call.send(client, { workspaceId, commandId: environmentCommandId() }),
+    change.kind === 'move' ? { timeoutMs: STUDIO_CHAT_MOVE_ANSWER_MS } : {},
   )
   return answer.ok ? { ok: true, workspaceId } : answer
 }
@@ -346,6 +351,14 @@ function chatChangeOf(change: unknown): ChatChange | null {
     }
     case 'delete':
       return { send: (client, chat) => client.rpc['conversation.delete'](chat), ask: 'delete its chats' }
+    case 'move': {
+      const folder = typeof value.folder === 'string' ? value.folder.trim() : ''
+      if (!folder) return null
+      return {
+        send: (client, chat) => client.rpc['conversation.move']({ ...chat, folder }),
+        ask: 'move its chats to another project',
+      }
+    }
     default:
       return null
   }

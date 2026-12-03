@@ -6,7 +6,7 @@ import { afterEach, test } from 'vitest'
 
 import { confineToRoots } from '../../main/studio-rpc/studio-file-confinement'
 import { projectlessChatsRootIn } from '../../shared/projectless-chats'
-import { knownFolders, workspaceFolders } from './known-folders'
+import { knownFolders, projectFolders, workspaceFolders } from './known-folders'
 
 const made: string[] = []
 afterEach(() => {
@@ -61,4 +61,22 @@ test('a connection held to known folders may name a worktree chat’s project, a
   assert.equal(await known(slot), true, 'the chat’s own worktree, as before')
   assert.equal(await known(elsewhere), false, 'a folder no chat or project here names')
   assert.equal(await known(root), false, 'nor the folder the projects sit in')
+})
+
+test('a move is held to the projects alone: never another chat’s worktree or a projectless chat’s folder', () => {
+  const projectless = join(projectlessChatsRootIn('/Users/dev'), 'fix-the-build-k2')
+  const registry = {
+    getRecords: () => [
+      { folderPath: '/srv/app' },
+      { folderPath: '/srv/.sprintengine-worktrees/app/pool-01', worktree: { repoRoot: '/srv/app' } },
+      { folderPath: '/srv/site/docs' },
+      { folderPath: projectless },
+      { folderPath: 'ssh://build-box/home/dev/proj' },
+    ],
+  }
+  const projects = projectFolders(registry)
+  assert.ok(projects.includes('/srv/app'))
+  assert.ok(!projects.includes('/srv/.sprintengine-worktrees/app/pool-01'))
+  assert.ok(!projects.includes(projectless))
+  assert.ok(!projects.some((folder) => folder.startsWith('ssh://')))
 })

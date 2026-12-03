@@ -377,9 +377,15 @@ function name(value: unknown): value is string {
   return typeof value === 'string' && value.trim().length > 0 && value.length <= 120
 }
 const CAPABILITY = /^[a-z][a-z0-9.-]{0,63}$/
+// Far more than the protocol names (`STUDIO_CAPABILITIES`), which passed 64 and
+// grows by one a feature: a cap at the list's own size read a Studio's newest
+// capabilities as not served.
+const MAX_CAPABILITIES = 256
 function capabilities(value: unknown): string[] {
   return Array.isArray(value)
-    ? value.filter((entry): entry is string => typeof entry === 'string' && CAPABILITY.test(entry)).slice(0, 64)
+    ? value
+        .filter((entry): entry is string => typeof entry === 'string' && CAPABILITY.test(entry))
+        .slice(0, MAX_CAPABILITIES)
     : []
 }
 // A secret is printable ASCII without spaces: anything else is not one Studio minted.

@@ -55,6 +55,8 @@ export type PhoneChatOffers = ChatCapabilities & {
   rewind: boolean;
   /** A chat is forked beside it there (`conversation.fork`): Fork from…. */
   fork: boolean;
+  /** Move to project: the Studio moves its chats to another of its projects (`chat-move`) and the grant reaches it. */
+  move: boolean;
 };
 
 /** The phone's chat flags from a desktop's welcome; everything off before there is one. */
@@ -80,6 +82,7 @@ export function phoneChatOffers(welcome: Pick<StudioWelcomeFrame, "capabilities"
     handoff: chat.operate && serves(CONVERSATION_HANDOFF_CAPABILITY) && studioOffers(welcome!, "conversation.handoff"),
     rewind: chat.operate && serves(CONVERSATION_REWIND_CAPABILITY) && studioOffers(welcome!, "conversation.rewind"),
     fork: chat.operate && serves(CONVERSATION_FORK_CAPABILITY) && studioOffers(welcome!, "conversation.fork"),
+    move: !!welcome && studioOffers(welcome, "conversation.move"),
   };
 }
 

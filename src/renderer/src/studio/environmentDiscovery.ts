@@ -2,6 +2,7 @@ import type { StudioClient } from '../../../../packages/client-runtime/src/publi
 import {
   STUDIO_AGENT_SETTINGS_CAPABILITY,
   STUDIO_CHAT_LIFECYCLE_CAPABILITY,
+  STUDIO_CHAT_MOVE_CAPABILITY,
   STUDIO_CHAT_ROWS_CAPABILITY,
   STUDIO_FILES_CAPABILITY,
   STUDIO_NEW_CHAT_FOLDER_CAPABILITY,
@@ -137,9 +138,9 @@ export type EnvironmentBrowse = {
   /**
    * What of its chats' records its Studio keeps for this one, as its welcome
    * says: `lifecycle` (`chat-lifecycle`), `unwatchPullRequest`
-   * (`pull-request-watch`). Absent from a browse that did not reach it.
+   * (`pull-request-watch`), `move` (`chat-move`). Absent from a browse that did not reach it.
    */
-  chatRecord?: { lifecycle: boolean; unwatchPullRequest: boolean }
+  chatRecord?: { lifecycle: boolean; unwatchPullRequest: boolean; move?: boolean }
   /** It starts a chat in a folder no workspace there names yet (`new-chat-folder`). */
   takesFolder: boolean
   /** What this desktop may do there, as its grant says now; empty from one not reached. */
@@ -228,6 +229,7 @@ function chatRecordOf(client: StudioClient): NonNullable<EnvironmentBrowse['chat
   return {
     lifecycle: client.supports(STUDIO_CHAT_LIFECYCLE_CAPABILITY),
     unwatchPullRequest: client.supports(STUDIO_PULL_REQUEST_WATCH_CAPABILITY),
+    move: client.supports(STUDIO_CHAT_LIFECYCLE_CAPABILITY) && client.supports(STUDIO_CHAT_MOVE_CAPABILITY),
   }
 }
 

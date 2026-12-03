@@ -132,6 +132,13 @@ test('a welcome is read whole, with the conversation hello answer nested unchang
   assert.equal(parseStudioServerFrame({ ...welcome, pairing: { token: TOKEN } })?.t === 'welcome', true)
 })
 
+test('a welcome keeps every capability the protocol names, the newest included', () => {
+  // The list passed 64 names; a parser capped there read a Studio's newest
+  // capabilities (the caller's limit, a chat's move) as not served.
+  const parsed = parseStudioServerFrame({ ...welcome, capabilities: [...STUDIO_CAPABILITIES] })
+  assert.deepEqual(parsed?.t === 'welcome' ? parsed.capabilities : null, [...STUDIO_CAPABILITIES])
+})
+
 test('a welcome’s boot id is kept; one in the wrong shape, or none from an older server, reads as absent', () => {
   const bootOf = (frame: unknown) => {
     const parsed = parseStudioServerFrame(frame)
