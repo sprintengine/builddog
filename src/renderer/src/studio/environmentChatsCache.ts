@@ -30,8 +30,11 @@ type Stored = { version: number; environmentId: string; savedAt: number; rows: C
 export type EnvironmentChatsCache = {
   load(environmentId: string): Promise<CachedEnvironmentRows | null>
   save(environmentId: string, rows: CachedEnvironmentRows): Promise<void>
-  /** Drop a removed environment's list; a save of a list asked before this is refused from now on. */
-  forget(environmentId: string): Promise<void>
+  /**
+   * Drop a removed environment's list; a save of a list asked before `at`
+   * (when it was removed, now by default) is refused from now on.
+   */
+  forget(environmentId: string, at?: number): Promise<void>
 }
 
 /** The rows a window keeps of an environment, from what it last read; null when it has read nothing worth keeping. */
@@ -89,9 +92,9 @@ export function memoryEnvironmentChatsCache(lists: Map<string, unknown> = new Ma
       if (mark !== undefined && !outlivesRemoval(rows, mark)) return
       lists.set(environmentId, structuredClone(stamp(environmentId, rows)))
     },
-    forget: async (environmentId) => {
+    forget: async (environmentId, at = Date.now()) => {
       lists.delete(environmentId)
-      lists.set(forgottenKey(environmentId), { at: Date.now() })
+      lists.set(forgottenKey(environmentId), { at })
     },
   }
 }
@@ -143,10 +146,10 @@ export function indexedDbEnvironmentChatsCache(factory: IDBFactory, name: string
           store.put(stamp(environmentId, rows), environmentId)
         }
       })),
-    forget: async (environmentId) =>
+    forget: async (environmentId, at = Date.now()) =>
       void (await run('readwrite', (store) => {
         store.delete(environmentId)
-        store.put({ at: Date.now() }, forgottenKey(environmentId))
+        store.put({ at }, forgottenKey(environmentId))
       })),
   }
 }

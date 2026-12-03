@@ -69,8 +69,8 @@ async function openWindow(shared: Shared) {
      * A machine's removal reaches this window: as the Studio recorded it,
      * naming the Studios whose last route went, as the shell decided.
      */
-    hearMachineRemoved: (_route: EnvironmentRoute, environmentIds: string[]) =>
-      owned.forgetRemovedMachine({ environmentIds }),
+    hearMachineRemoved: (_route: EnvironmentRoute, environmentIds: string[], createdAt = Date.now()) =>
+      owned.forgetRemovedMachine({ environmentIds, createdAt }),
     knowEnvironments: chats.knowEnvironments,
     drafts: drafts.composerDraftStore(),
     views,
@@ -345,4 +345,18 @@ test("a window's own list decides nothing: empty or behind, it clears exactly th
   state.environments = [entry(BOX, boxRoute)]
   window.hearMachineRemoved(boxRoute, [])
   assert.deepEqual(await heldOf(window, BOX), all)
+})
+
+test("a removal is stamped with the Studio's time for it, not the moment each window heard it", async () => {
+  const window = await openWindow(shared)
+  await keepAll(window, BOX)
+  // Recorded a minute ago, heard only now (a window that was busy, or reconnecting).
+  const removedAt = Date.now() - 60_000
+  window.hearMachineRemoved(boxRoute, [BOX], removedAt)
+  await vi.waitFor(async () => assert.deepEqual(await heldOf(window, BOX), none))
+  const { forgottenEnvironments } = await import('./forgottenEnvironments')
+  assert.equal(forgottenEnvironments()[BOX], removedAt)
+  // A list asked after the removal, though before this window heard of it, is the machine back.
+  await window.lists.save(BOX, { browse: null, conversations: [], listedAt: removedAt + 2, listAskedAt: removedAt + 1 })
+  assert.ok(await window.lists.load(BOX))
 })

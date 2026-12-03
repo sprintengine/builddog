@@ -66,8 +66,11 @@ export type EnvironmentChatSnapshots = {
    * read before its machine was removed is refused, even once it is back.
    */
   save(snapshot: Omit<ChatSnapshot, 'savedAt'> & { since?: number }): Promise<void>
-  /** Drop a removed environment's snapshots; a save for it is refused until a list asked after this answers. */
-  forget(environmentId: string): Promise<void>
+  /**
+   * Drop a removed environment's snapshots; a save for it is refused until a
+   * list asked after this answers. `at` is when it was removed (now by default).
+   */
+  forget(environmentId: string, at?: number): Promise<void>
   /** Drop the snapshots of an environment's chats it no longer lists. */
   keepChats(environmentId: string, chatIds: ReadonlySet<string>): Promise<void>
   /**
@@ -346,10 +349,12 @@ export function indexedDbEnvironmentChatSnapshots(
     unmark: (mark: string) => boolean,
     alsoMark: readonly string[] = [],
     prepare: (marks: IDBObjectStore, at: number, then: () => void) => void = (_marks, _at, then) => then(),
+    /** When `alsoMark`'s marks say it happened: now, unless the caller knows better. */
+    markedAt?: number,
   ) =>
     run('readwrite', (store, marks) => {
       const at = now()
-      for (const mark of alsoMark) marks.put({ at }, mark)
+      for (const mark of alsoMark) marks.put({ at: markedAt ?? at }, mark)
       const walkMarks = () => {
         const walk = marks.openCursor()
         walk.onsuccess = () => {
@@ -464,7 +469,7 @@ export function indexedDbEnvironmentChatSnapshots(
         }
       }
     },
-    forget: async (environmentId) => {
+    forget: async (environmentId, at) => {
       await dropKeys(
         (parts) => (parts.environmentId === environmentId ? forgottenKey(environmentId) : null),
         (mark) => {
@@ -474,6 +479,8 @@ export function indexedDbEnvironmentChatSnapshots(
         },
         // Marked even with no snapshot kept: a first save on its way does not bring it in.
         [forgottenKey(environmentId)],
+        undefined,
+        at,
       ).catch(() => undefined)
     },
     admit: async (environmentId, askedAt) => {

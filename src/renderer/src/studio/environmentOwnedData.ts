@@ -69,15 +69,17 @@ function forgetWindowMemory(environmentIds: ReadonlySet<string>): void {
 export function forgetEnvironmentOwnedData(
   environmentIds: Iterable<string>,
   stores: EnvironmentOwnedStores = windowStores(),
+  /** When the removal happened: the Studio's record of it, so every window stamps the same time. */
+  at: number = Date.now(),
 ): void {
   const ids = new Set(environmentIds)
   if (ids.size === 0) return
   // Recorded first, so a write racing the clear below is refused.
-  markEnvironmentsForgotten(ids, Date.now())
+  markEnvironmentsForgotten(ids, at)
   forgetWindowMemory(ids)
   for (const id of ids) {
-    settle('last-known list', () => stores.cache?.forget(id))
-    settle('snapshots', () => stores.snapshots?.forget(id))
+    settle('last-known list', () => stores.cache?.forget(id, at))
+    settle('snapshots', () => stores.snapshots?.forget(id, at))
   }
 }
 
@@ -89,10 +91,11 @@ export function forgetEnvironmentOwnedData(
  * removals) decides nothing.
  */
 export function forgetRemovedMachine(
-  removed: { environmentIds?: readonly string[] },
+  removed: { environmentIds?: readonly string[]; createdAt: number },
   stores?: EnvironmentOwnedStores,
 ): void {
-  forgetEnvironmentOwnedData(removed.environmentIds ?? [], stores)
+  // The removal's time is the event's, the same in every window, not each window's clock.
+  forgetEnvironmentOwnedData(removed.environmentIds ?? [], stores, removed.createdAt)
 }
 
 /**
