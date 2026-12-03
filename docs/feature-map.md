@@ -182,8 +182,7 @@ the layout in `src/server/db/migrations.ts`. Doc: `docs/data-folder.md`. Tests: 
 name, and the start goes on with an empty one; a newer build's folder is refused. The rule in
 `src/server/environment/data-format.ts`, taken by a server in `src/server/core/take-data-dir.ts` and by the desktop's shell
 before any of its services reads `userData` in `src/server/core/desktop-data-folder.ts` and
-`src/main/data-folder-set-aside.ts`, said once in the first window by
-`src/renderer/src/components/studioServer/DataFolderSetAsideBanner.tsx`. Doc: `docs/data-folder.md`. Tests:
+`src/main/data-folder-set-aside.ts`, and said in the diagnostics log. Doc: `docs/data-folder.md`. Tests:
 `src/server/environment/data-format.test.ts`, `src/server/core/take-data-dir.test.ts`,
 `src/main/data-folder-set-aside.test.ts`.
 

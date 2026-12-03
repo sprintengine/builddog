@@ -152,7 +152,7 @@ a folder from one format to the next. At start:
   whole, moved to a folder beside it named for the day,
   `<data>-set-aside-YYYY-MM-DD` (`-2`, `-3` when that day's is taken), and
   BuildDog starts with an empty one. Nothing is deleted. The diagnostics log
-  says where it went, and on the desktop the first window says so once.
+  says where it went; no window shows a notice about it.
 - **A format file that cannot be read** (no permission, a disk error): the
   start is refused, naming the file, and nothing moves.
 - **No format:** a fresh folder, or one a person or a harness put settings in
