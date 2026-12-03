@@ -7,6 +7,7 @@ import { afterAll, beforeAll, test } from 'vitest'
 import { StudioError, type StudioClient } from '../../../packages/client-runtime/src/public'
 import type { McpConnectionContext, McpToolResult } from '../../shared/modules/mcp-tools'
 import type { EnvironmentClients } from '../../shared/environment-clients'
+import { isLooserCliPermissionPreset, type CliPermissionPreset } from '../../shared/cli-permission-preset'
 import { createNodeStudioPlatform, resetStudioPlatform } from '../platform/platform'
 import { readStudioEnvironmentId } from '../environment/environment-id'
 import { createStudioCore } from './studio-core'
@@ -50,12 +51,13 @@ function sshMachine() {
   const asked: Array<{ method: string; params: Record<string, unknown> }> = []
   const capabilities: Array<string | null> = []
   const record: Record<string, unknown> = { settledAt: null, lastVisitedAt: 0, starred: false, color: null }
-  // Whether its Studio takes a create's mode (`new-chat-mode`); refused before
-  // it is sent otherwise, as the client runtime refuses it.
-  const studio = { takesMode: true }
-  // What the machine says of its chat's preset: its sessions (none once its
-  // server restarted, or a read that fails), and its chat list, which reads
-  // the agent record's saved preset.
+  // Whether its Studio takes a create's mode (`new-chat-mode`) and holds a
+  // call to its caller's limit (`caller-limit`); refused before it is sent
+  // otherwise, as the client runtime refuses it. `chatRuns` is how loose its
+  // chat runs, which it holds a call with a limit to.
+  const studio = { takesMode: true, takesLimit: true, chatRuns: 'auto' as CliPermissionPreset }
+  // What the machine says of its chat's sessions: none once its server
+  // restarted, or a read that fails.
   const chatPreset: {
     sessions: 'fail' | Array<Record<string, unknown>>
     listed: string | null
@@ -70,7 +72,18 @@ function sshMachine() {
           'unsupported_mode',
           'This copy of BuildDog is older than this app and cannot start a chat in a mode.',
         )
+      if (params.limit !== undefined && !studio.takesLimit)
+        throw new StudioError(
+          'ceiling_exceeded',
+          "This copy of BuildDog is older than this app and cannot hold a call to its caller's permission limit, so nothing was sent. Update it.",
+        )
       asked.push({ method, params })
+      if (
+        method === 'conversation.send' &&
+        typeof params.limit === 'string' &&
+        isLooserCliPermissionPreset(studio.chatRuns, params.limit as CliPermissionPreset)
+      )
+        throw new StudioError('ceiling_exceeded', 'This conversation runs looser than the call may drive it at.')
       if (method.startsWith('conversation.') && 'workspaceId' in params && params.workspaceId !== 'ws-deploy')
         throw new StudioError('not_found', `No chat "${String(params.workspaceId)}".`)
       if (method === 'conversation.settle') {
@@ -229,7 +242,7 @@ test("a tool given a link to an SSH machine's chat drives it there; a paired des
   }
 })
 
-test("an agent capped below a machine's chat may not message it when the machine cannot say how loose it runs", async () => {
+test("an agent's message to a machine's chat carries its ceiling, which that machine holds the chat to", async () => {
   const dataDir = join(scratch, 'data-ceiling')
   const machine = sshMachine()
   const core = createStudioCore(createNodeStudioPlatform({ dataDir, packaged: false, version: '0.0.0-test' }), {
@@ -277,47 +290,31 @@ test("an agent capped below a machine's chat may not message it when the machine
         .ownTools()
         .find((each) => each.name === 'conversation.send')!
         .handler({ chat: 'env-ssh:ws-deploy', message }, capped) as Promise<McpToolResult>
-    const sends = () => machine.asked.filter((entry) => entry.method === 'conversation.send').length
+    const sent = () => machine.asked.filter((entry) => entry.method === 'conversation.send')
 
-    // Saved on `bypass`, and its server restarted: no session says so, but the
-    // record the machine's chat list reads does.
-    machine.chatPreset.sessions = []
-    machine.chatPreset.listed = 'bypass'
-    const saved = await send('Ship it.')
-    assert.equal(body(saved).error.code, 'permission_escalation')
-    assert.match(body(saved).error.message, /"bypass"/u)
-    assert.equal(sends(), 0)
+    // The machine's chat runs on `bypass`: the message reaches it with the
+    // agent's ceiling, and the machine refuses it as the command runs.
+    machine.studio.chatRuns = 'bypass'
+    const looser = await send('Ship it.')
+    assert.equal(body(looser).error.code, 'permission_escalation')
+    assert.match(body(looser).error.message, /"manual"/u)
+    assert.equal(sent().at(-1)?.params.limit, 'manual')
+    // Nothing on this side read the chat's preset first.
+    assert.equal(machine.asked.filter((entry) => entry.method === 'conversation.list').length, 0)
 
-    // Neither a session nor the list names a preset: treated as the loosest.
-    machine.chatPreset.listed = null
-    const unknown = await send('Ship it.')
-    assert.equal(body(unknown).error.code, 'permission_escalation')
-    assert.match(body(unknown).error.message, /could not be read/u)
-
-    // The machine's session read fails: refused, never let through.
-    machine.chatPreset.sessions = 'fail'
-    const failed = await send('Ship it.')
-    assert.equal(body(failed).error.code, 'permission_escalation')
-    assert.match(body(failed).error.message, /could not be read/u)
-
-    // A live session started with tools it may use unasked runs them as `bypass` would.
-    machine.chatPreset.sessions = [{ permissionPreset: 'manual', allowsUnaskedTools: true }]
-    const unasked = await send('Ship it.')
-    assert.equal(body(unasked).error.code, 'permission_escalation')
-    assert.equal(sends(), 0)
-
-    // A chat on `manual` with a live session is the caller's level: sent.
-    machine.chatPreset.sessions = [{ permissionPreset: 'manual' }]
-    const allowed = await send('Ship it.')
+    // A chat at the agent's level takes it, held to the same limit.
+    machine.studio.chatRuns = 'manual'
+    const allowed = await send('Again.')
     assert.equal(allowed.isError, undefined, JSON.stringify(body(allowed)))
-    assert.equal(sends(), 1)
+    assert.equal(sent().at(-1)?.params.limit, 'manual')
 
-    // And one resting on `manual` with no session, by its saved record.
-    machine.chatPreset.sessions = []
-    machine.chatPreset.listed = 'manual'
-    const resting = await send('Again.')
-    assert.equal(resting.isError, undefined, JSON.stringify(body(resting)))
-    assert.equal(sends(), 2)
+    // A machine too old to hold a call to a limit is never sent it.
+    machine.studio.takesLimit = false
+    const before = sent().length
+    const old = await send('Once more.')
+    assert.equal(body(old).error.code, 'permission_escalation')
+    assert.match(body(old).error.message, /older than this app/u)
+    assert.equal(sent().length, before)
   } finally {
     stopLater(async () => {
       await gateway.shutdown()

@@ -486,10 +486,7 @@ export function createConversationTools(deps: ConversationToolsDeps): McpToolReg
           if (!namedMode.ok) return toolError(namedMode.code, namedMode.message)
         }
         const ceiling = launchPermissionCeiling(context, deps.resolveAgentPermissionPreset)
-        const capped = capLaunchPermissionPreset(
-          namedMode?.ok ? namedMode.permissionPreset : permissionPreset,
-          ceiling,
-        )
+        const capped = capLaunchPermissionPreset(namedMode?.ok ? namedMode.permissionPreset : permissionPreset, ceiling)
         if ('refused' in capped) return toolError(capped.refused.code, capped.refused.message)
         // Where the chat starts: this core, or the machine the environment (or,
         // until the copies go, a copy's record) says holds the project.
