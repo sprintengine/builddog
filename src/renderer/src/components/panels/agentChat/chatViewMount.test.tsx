@@ -1192,6 +1192,79 @@ test('a started chat switches models within its CLI from the full catalog, appli
   }
 })
 
+test("an ACP chat's picker lists exactly the models its agent reported, and a pick switches the live session", async () => {
+  const agentModels = [
+    { id: 'composer-2.5[fast=true]', label: 'Composer 2.5' },
+    { id: 'grok-4.7[context=256k,fast=true]', label: 'Grok 4.7' },
+  ]
+  const capabilities = { liveModelSwitch: true, models: agentModels }
+  const setModel = vi.fn(async (input: { sessionId: string; modelId: string }) => ({
+    ok: true,
+    session: {
+      sessionId: input.sessionId,
+      workspaceId: 'workspace',
+      agentId: 'agent',
+      providerId: 'cursor-agent',
+      modelId: input.modelId,
+      status: 'ready',
+      createdAt: 1,
+      updatedAt: 2,
+      capabilities,
+    },
+  }))
+  const chat = await mountChat({
+    providerId: 'cursor-agent',
+    modelId: 'default',
+    capabilities,
+    sendTurn: async () => ({ ok: true }),
+    setModel,
+    plugins: [
+      {
+        id: 'cursor',
+        displayName: 'Cursor',
+        source: 'bundled',
+        version: 1,
+        binary: 'cursor-agent',
+        modelSelection: { allowCustomId: false },
+      },
+    ],
+    // The terminal's catalog, whose ids the agent refuses over ACP.
+    cliModelCatalog: {
+      cursor: {
+        models: [
+          { id: 'gpt-5.3-codex-high', displayName: 'Codex 5.3 High' },
+          { id: 'composer-2.5', displayName: 'Composer 2.5 Terminal' },
+        ],
+        fetchedAt: '2026-01-01T00:00:00Z',
+        source: 'argv-probe',
+      },
+    },
+  })
+  try {
+    await chat.act(async () => chat.type('hello'))
+    await chat.act(async () => chat.enter())
+    const doc = chat.dom.window.document
+    const chip = () =>
+      Array.from(doc.querySelectorAll('button')).find((item) => item.getAttribute('aria-label')?.startsWith('Engine:'))!
+    await chat.act(async () => chip().click())
+    const rows = Array.from(doc.querySelectorAll('[role="listbox"][aria-label="Agent runtime"] [role="option"]'))
+    const names = rows.map((row) => row.textContent ?? '')
+    expect(names.some((name) => name.includes('Composer 2.5'))).toBe(true)
+    expect(names.some((name) => name.includes('Grok 4.7'))).toBe(true)
+    expect(
+      names.some((name) => name.includes('Codex 5.3 High') || name.includes('Terminal')),
+      'never the CLI catalog',
+    ).toBe(false)
+    const composer = rows.find((row) => row.textContent?.includes('Composer 2.5')) as HTMLElement
+    await chat.act(async () => composer.click())
+    expect(setModel).toHaveBeenCalledWith({ sessionId: 'session', modelId: 'composer-2.5[fast=true]' })
+    expect(chat.agent().conversation?.modelId).toBe('composer-2.5[fast=true]')
+    expect(chip().getAttribute('aria-label')).toBe('Engine: Composer 2.5')
+  } finally {
+    await chat.unmount()
+  }
+})
+
 test("a switch made from a paired device moves this chat's record, while one replayed from history does not", async () => {
   const replayed = event('session_updated', { modelId: 'replayed-model' })
   const chat = await mountChat({

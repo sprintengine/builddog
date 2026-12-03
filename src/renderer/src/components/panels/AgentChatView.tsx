@@ -88,7 +88,8 @@ import { CONVERSATION_DEFAULT_MODEL_ID, cliForConversationProvider } from '../..
 import { isLooserCliPermissionPreset, parseCliPermissionPreset } from '../../../../shared/cli-permission-preset'
 import { parseCliPermissionModeId } from '../../../../shared/cli-permission-mode'
 import { pickRandomAgentName } from '../../../../shared/agent-names'
-import { lockedChatEngineOption, isModelDerivedChatName } from './agentChat/chatEngine'
+import { agentModelsEngineOption, lockedChatEngineOption, isModelDerivedChatName } from './agentChat/chatEngine'
+import type { ConversationWireModelOption } from '../../../../../packages/conversation-protocol/src/public'
 import { EnginePickerChip } from '../workspace/agentComposer/enginePicker'
 import type { CliRuntimeOption } from '../ui/CliModelPicker'
 import { PermissionFooter, usePermissionModeOptions } from '../workspace/agentComposer/spawnFooter'
@@ -1204,16 +1205,26 @@ function ConversationChatBodyAt({
     through: number
     found: { id: string; modelId: string } | null
     preset: { id: string; sessionId: string; permissionPreset: CliPermissionPreset; permissionMode?: string } | null
+    // The agent's own model list, as the session last reported it (a respawn
+    // or the agent's own update), for the picker.
+    models: { id: string; sessionId: string; models: ConversationWireModelOption[] } | null
   }
-  const modelScanRef = useRef<LiveSessionScan>({ replay: -1, through: 0, found: null, preset: null })
+  const modelScanRef = useRef<LiveSessionScan>({ replay: -1, through: 0, found: null, preset: null, models: null })
   const liveSessionScan = useMemo(() => {
     if (!hydrated) return null
     const scan = modelScanRef.current
     if (scan.replay !== replayThroughSeq)
-      modelScanRef.current = { replay: replayThroughSeq, through: replayThroughSeq, found: null, preset: null }
+      modelScanRef.current = {
+        replay: replayThroughSeq,
+        through: replayThroughSeq,
+        found: null,
+        preset: null,
+        models: null,
+      }
     const { through } = modelScanRef.current
     let found: LiveSessionScan['found'] = null
     let preset: LiveSessionScan['preset'] = null
+    let models: LiveSessionScan['models'] = null
     let newest = through
     for (let index = events.length - 1; index >= 0; index--) {
       const event = events[index]!
@@ -1227,17 +1238,32 @@ function ConversationChatBodyAt({
       const permissionMode = parseCliPermissionModeId(event.payload?.permissionMode) ?? undefined
       if (!preset && permissionPreset)
         preset = { id: event.id, sessionId: event.sessionId, permissionPreset, permissionMode }
+      const reported = (event.payload?.capabilities as { models?: unknown } | undefined)?.models
+      if (!models && Array.isArray(reported))
+        models = { id: event.id, sessionId: event.sessionId, models: reported as ConversationWireModelOption[] }
     }
     modelScanRef.current = {
       ...modelScanRef.current,
       through: newest,
       found: found ?? modelScanRef.current.found,
       preset: preset ?? modelScanRef.current.preset,
+      models: models ?? modelScanRef.current.models,
     }
     return modelScanRef.current
   }, [events, hydrated, replayThroughSeq])
   const liveModelEvent = liveSessionScan?.found ?? null
   const livePresetEvent = liveSessionScan?.preset ?? null
+  const liveModelsEvent = liveSessionScan?.models ?? null
+  const appliedModelsEventRef = useRef<string | null>(null)
+  useEffect(() => {
+    if (!liveModelsEvent || appliedModelsEventRef.current === liveModelsEvent.id) return
+    appliedModelsEventRef.current = liveModelsEvent.id
+    setSession((current) =>
+      current && current.sessionId === liveModelsEvent.sessionId && current.capabilities
+        ? { ...current, capabilities: { ...current.capabilities, models: liveModelsEvent.models } }
+        : current,
+    )
+  }, [liveModelsEvent])
   const appliedPresetEventRef = useRef<string | null>(null)
   useEffect(() => {
     if (!livePresetEvent || appliedPresetEventRef.current === livePresetEvent.id) return
@@ -3038,16 +3064,33 @@ function ConversationChatBodyAt({
   // cache notice says it will rather than asking for a compaction.
   const compactsByItself = useChatCompactsByItself(workspaceId, conversation.providerId)
   const chatModel = conversation.modelId === CONVERSATION_DEFAULT_MODEL_ID ? undefined : conversation.modelId
+  // An agent that names its own models (an ACP agent) offers those instead
+  // of its CLI's catalog; a chat on another machine brings that machine's list.
   const chatCliOption: CliRuntimeOption | null = chatCli
     ? (hostEngine ??
-      cliCatalogOptions.find((option) => option.value === chatCli) ?? {
-        value: chatCli,
-        label: providerEntry?.displayName ?? chatCli,
-      })
+      agentModelsEngineOption(
+        cliCatalogOptions.find((option) => option.value === chatCli) ?? {
+          value: chatCli,
+          label: providerEntry?.displayName ?? chatCli,
+        },
+        capabilities?.models,
+        liveModels,
+      ))
     : null
   const chatPickerOptions = chatCliOption
     ? [modelLocked ? lockedChatEngineOption(chatCliOption, chatModel) : chatCliOption]
     : []
+  // An agent that names its own models says them once a session is open.
+  // Opening its picker with none to offer asks again for the list this
+  // machine last heard, and starts the chat's session when it has none, so
+  // the agent reports its own.
+  const agentModelsPending =
+    !hostEngine && Array.isArray(capabilities?.models) && !chatCliOption?.modelSelection?.options.length
+  useEffect(() => {
+    if (!modelMenuOpen || !agentModelsPending) return
+    fetchProviderCatalog(conversation.providerId)
+    if (!sessionId) void ensureSessionRef.current()
+  }, [modelMenuOpen, agentModelsPending, conversation.providerId, fetchProviderCatalog, sessionId])
   const chatModelLabel = chatCliOption
     ? (chatCliOption.modelSelection?.options.find((option) => option.id === chatModel)?.label ??
       chatModel ??
