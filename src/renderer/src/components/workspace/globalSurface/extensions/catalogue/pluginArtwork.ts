@@ -16,6 +16,9 @@
 //   4. the MONOGRAM — two letters, which is what a row wears when nothing
 //      above it answered.
 //
+// A skill climbs only the first two rungs, its plugin's: below them it wears
+// the glyph its name picks (`skillArtwork`, `ui/SkillMark`).
+//
 // Pure, and component-free: the palette (a different component graph) and the
 // door render the same answer, and the ladder is testable without a DOM.
 
@@ -23,7 +26,6 @@ import {
   pluginIconGlyph,
   pluginLogoUrl,
   type ScannedPlugin,
-  type ScannedSkill,
   type SkillSource,
 } from '../../../../../../../shared/skills'
 import { mcpMonogram } from '../../../../ui/mcpMonogram'
@@ -79,27 +81,26 @@ export function pluginArtwork(
 }
 
 /**
- * A skill's mark: its plugin's, when it ships inside one and that plugin has
- * artwork of its own, and the source's owner otherwise.
+ * A skill's logo: its plugin's own glyph or picture, when it ships inside a
+ * plugin that has one. Null otherwise, and the skill wears the glyph its name
+ * picks (`SkillMark`, owner ruling 2026-12-03).
  *
- * A `ScannedSkill` does not know its plugin — the scan files a skill by its
- * source-relative directory, and `skillPluginFolder()` is what reads the
- * plugin's folder back out of it — so the plugin is passed in. Only the rungs
- * ABOVE the monogram are borrowed: a plugin's two letters are the plugin's
- * name, and printing `AC` beside a skill called `telegram` would be worse than
- * printing nothing.
+ * Only the plugin's own artwork counts. The repository owner's avatar is not
+ * a plugin's logo: on a skill it would give every skill one account publishes
+ * the same face, which is what the glyphs are there to avoid. Nor are the
+ * plugin's letters, which spell the plugin's name rather than the skill's.
+ *
+ * A `ScannedSkill` does not know its plugin (the scan files a skill by its
+ * source-relative directory, and `skillPluginFolder()` reads the plugin's
+ * folder back out of it), so the plugin is passed in.
  */
-export function skillArtwork(
-  skill: Pick<ScannedSkill, 'name'>,
-  source: ArtworkSource | undefined,
-  size: number,
-  plugin?: PluginArtworkSubject | null,
-): ExtensionArtwork {
-  if (plugin) {
-    const artwork = pluginArtwork(plugin, source, size)
-    if (artwork.kind !== 'monogram') return artwork
-  }
-  return sourceArtwork(source, skill.name, size)
+export function skillArtwork(plugin?: Pick<PluginArtworkSubject, 'icon' | 'logo'> | null): ExtensionArtwork | null {
+  if (!plugin) return null
+  const glyph = pluginIconGlyph(plugin.icon)
+  if (glyph !== '') return { kind: 'glyph', glyph }
+  const logo = pluginLogoUrl(plugin.logo)
+  if (logo !== '') return { kind: 'image', url: logo }
+  return null
 }
 
 /**
@@ -120,7 +121,7 @@ export function sourceArtwork(source: ArtworkSource | undefined, name: string, s
  * `iconPlated` says the picture brings its own ground — an avatar and a logo
  * both do — so it fills the slot instead of sitting inset in the neutral chip.
  */
-export function extensionIconProps(artwork: ExtensionArtwork | undefined): {
+export function extensionIconProps(artwork: ExtensionArtwork | null | undefined): {
   glyph?: string
   icon?: string
   iconPlated?: boolean
