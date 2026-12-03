@@ -48,7 +48,7 @@ const request=(method,params)=>new Promise(resolve=>{const id=++serial;pending.s
 createInterface({input:process.stdin}).on('line',async line=>{
  const m=JSON.parse(line),p=m.params||{};
  if(!m.method){pending.get(m.id)?.(m.result||{error:m.error});pending.delete(m.id);return}
- if(m.method==='initialize')return result(m.id,{protocolVersion:1,agentCapabilities:{loadSession:!process.env.NO_LOAD,promptCapabilities:{image:!process.env.NO_IMAGES},mcpCapabilities:{http:!!process.env.MCP_HTTP},sessionCapabilities:process.env.FORK?{fork:{}}:{}},authMethods:[],_meta:{availableCommands:[{name:'handshake',description:'Listed before any session'}]}});
+ if(m.method==='initialize')return result(m.id,{protocolVersion:1,agentCapabilities:{loadSession:!process.env.NO_LOAD,promptCapabilities:{image:!process.env.NO_IMAGES},mcpCapabilities:{http:!!process.env.MCP_HTTP},sessionCapabilities:process.env.FORK?{fork:{}}:{}},authMethods:[],_meta:{availableCommands:[{name:'handshake',description:'Listed before any session'}],...(process.env.HANDSHAKE_MODELS?{modelState:{currentModelId:'model-one',availableModels:[{modelId:'model-one',name:'Model One'},{modelId:'model-two',name:'Model Two'}]}}:{})}});
  if(m.method==='session/load'&&p.sessionId==='gone')return send({id:m.id,error:{code:-32002,message:'Resource not found'}});
  if(m.method==='session/load'&&require('node:fs').existsSync('busy-session'))return send({id:m.id,error:{code:-32603,message:'Internal error',data:{details:'rate limit reached'}}});
  if((m.method==='session/new'||m.method==='session/load')&&require('node:fs').existsSync('fail-session'))return send({id:m.id,error:{code:-32603,message:'session store unavailable'}});
@@ -58,7 +58,8 @@ createInterface({input:process.stdin}).on('line',async line=>{
    if(m.method==='session/load')update({sessionUpdate:'agent_message_chunk',content:{type:'text',text:'REPLAY SHOULD BE SUPPRESSED'}});
    // KIMI_MODES: Kimi Code's four session modes, which its presets are told as. NO_MODES: an agent with none.
    // LEGACY_MODELS: the models as agents reported them before config options, switched with session/set_model.
-   result(m.id,{...(m.method==='session/new'?{sessionId:'native'}:{}),modes:process.env.NO_MODES?undefined:process.env.KIMI_MODES?{currentModeId:'default',availableModes:['default','plan','auto','yolo'].filter(id=>!process.env.KIMI_MODES.includes('-'+id)).map(id=>({id,name:id}))}:{currentModeId:'agent',availableModes:[{id:'agent',name:'Agent'},{id:'plan',name:'Plan'},{id:'ask',name:'Ask'}]},...(process.env.LEGACY_MODELS?{models:{currentModelId:'model-one',availableModels:[{modelId:'model-one',name:'Model One'},{modelId:'model-two',name:'Model Two'}]}}:{configOptions:[{id:'model',name:'Model',category:'model',type:'select',currentValue:'model-one',options:[{value:'model-one',name:'Model One'},{value:'model-two',name:'Model Two'}]}]})});
+   // HANDSHAKE_MODELS: the same state named only in the handshake's metadata, as Grok names it.
+   result(m.id,{...(m.method==='session/new'?{sessionId:'native'}:{}),modes:process.env.NO_MODES?undefined:process.env.KIMI_MODES?{currentModeId:'default',availableModes:['default','plan','auto','yolo'].filter(id=>!process.env.KIMI_MODES.includes('-'+id)).map(id=>({id,name:id}))}:{currentModeId:'agent',availableModes:[{id:'agent',name:'Agent'},{id:'plan',name:'Plan'},{id:'ask',name:'Ask'}]},...(process.env.HANDSHAKE_MODELS?{}:process.env.LEGACY_MODELS?{models:{currentModelId:'model-one',availableModels:[{modelId:'model-one',name:'Model One'},{modelId:'model-two',name:'Model Two'}]}}:{configOptions:[{id:'model',name:'Model',category:'model',type:'select',currentValue:'model-one',options:[{value:'model-one',name:'Model One'},{value:'model-two',name:'Model Two'}]}]})});
    // Like Cursor and OpenCode: the command list follows the new session, outside any turn. STRAY
    // text goes first, so a test that has seen the list knows the text was read too.
    if(m.method==='session/new'){if(process.env.STRAY)update({sessionUpdate:'agent_message_chunk',content:{type:'text',text:'STRAY OUTSIDE A TURN'}});update({sessionUpdate:'available_commands_update',availableCommands:[{name:'review',description:'Review changes',input:{hint:'[commit|branch]'}},{name:'triage',description:'Sort the open issues. (builtin skill)'},{name:'changelog',description:'Draft a changelog entry. (global)'},{name:'always-approve',description:'Toggle approvals',input:{hint:'on|off'}},{name:'exit',description:'Leave'}]})}
@@ -67,7 +68,7 @@ createInterface({input:process.stdin}).on('line',async line=>{
  if(m.method==='session/fork'){require('node:fs').writeFileSync('forked.json',JSON.stringify(p));return result(m.id,{sessionId:'branch-of-'+p.sessionId})}
  if(m.method==='session/set_mode'){mode=p.modeId;return result(m.id,{})}
  if(m.method==='session/set_config_option'){if(p.configId==='model'&&p.value==='retired-model')return send({id:m.id,error:{code:-32602,message:'Invalid params'}});if(p.configId==='model')model=p.value;return result(m.id,{configOptions:[]})}
- if(m.method==='session/set_model'){if(!process.env.LEGACY_MODELS||p.modelId==='retired-model')return send({id:m.id,error:{code:-32602,message:'Invalid params'}});model=p.modelId;return result(m.id,{})}
+ if(m.method==='session/set_model'){if(!(process.env.LEGACY_MODELS||process.env.HANDSHAKE_MODELS)||p.modelId==='retired-model')return send({id:m.id,error:{code:-32602,message:'Invalid params'}});model=p.modelId;return result(m.id,{})}
  // 'new models': the agent's model option changes mid-turn, as a config_option_update.
  if(m.method==='session/prompt'&&p.prompt[0].text==='new models'){update({sessionUpdate:'config_option_update',configOptions:[{id:'model',name:'Model',category:'model',type:'select',currentValue:'model-one',options:[{value:'model-one',name:'Model One'},{value:'model-three',name:'Model Three'}]}]});update({sessionUpdate:'agent_message_chunk',content:{type:'text',text:'ok'}});return result(m.id,{stopReason:'end_turn'})}
  if(m.method==='session/cancel'){if(process.env.IGNORE_CANCEL)return;if(prompt)result(prompt,{stopReason:'cancelled'});prompt=null;return}
@@ -1303,6 +1304,21 @@ test('an agent that reports models the older way is switched with session/set_mo
     expect((await launched(f)).model, 'the next turn runs on the new model').toBe('model-two')
     expect(await f.provider.setModel?.({ ...f.input, nextModelId: 'default' })).toEqual({ ok: true })
     expect((await launched(f)).model, 'the CLI default row maps back to the model it started on').toBe('model-one')
+  } finally {
+    await f.cleanup()
+  }
+})
+
+test('an agent that names its models only in its handshake fills the picker and is switched with session/set_model', async () => {
+  const f = await fixture(false, undefined, { HANDSHAKE_MODELS: '1' })
+  try {
+    const started = f.started.find((event) => event.type === 'session_started')
+    expect((started?.payload?.capabilities as { models?: unknown }).models).toEqual([
+      { id: 'model-one', label: 'Model One' },
+      { id: 'model-two', label: 'Model Two' },
+    ])
+    expect(await f.provider.setModel?.({ ...f.input, nextModelId: 'model-two' })).toEqual({ ok: true })
+    expect((await launched(f)).model, 'the switch went through session/set_model').toBe('model-two')
   } finally {
     await f.cleanup()
   }

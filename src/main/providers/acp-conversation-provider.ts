@@ -704,6 +704,9 @@ type State = {
   // The model list last reported to the runtime, so a respawn or an update
   // that changes it is reported again and one that does not is not.
   reportedModels?: string
+  // The models the agent named in its handshake (Grok's `_meta.modelState`),
+  // read when its session names none.
+  handshakeModels?: unknown
   history: Array<{ user: string; assistant: string }>
   replayHistory: boolean
   // A fork the agent could not branch: its first message carries the
@@ -1386,6 +1389,7 @@ export function createAcpConversationProvider(profile: AcpProfile, options: Opti
         // Grok lists its commands in the handshake, before any session.
         const advertised = hello._meta?.availableCommands
         if (Array.isArray(advertised)) publishCommands(state, advertised)
+        state.handshakeModels = hello._meta?.modelState
         state.loadSupported = hello.agentCapabilities?.loadSession === true
         state.forkSupported = Boolean(hello.agentCapabilities?.sessionCapabilities?.fork)
         state.mcpCapabilities = hello.agentCapabilities?.mcpCapabilities ?? undefined
@@ -1466,7 +1470,7 @@ export function createAcpConversationProvider(profile: AcpProfile, options: Opti
         // The agent's models, and the chat's applied to it. Applied after a
         // load too: Cursor reopens a session on its global default, not on the
         // model the session last ran.
-        const models = acpAgentModels(session)
+        const models = acpAgentModels(session, state.handshakeModels)
         state.modelSwitch = models?.via
         state.defaultModelValue = models?.current
         state.appliedModelId = state.input.modelId
@@ -1905,14 +1909,19 @@ const MAX_MODEL_LABEL_CHARS = 200
  * The models an agent offers, from a session's setup (`session/new`,
  * `session/load`) or a `config_option_update`: its first select option in the
  * `model` category, which is what ACP switches with now, else the `models`
- * state agents reported before config options, switched with
- * `session/set_model`. Cursor reports both, with the same values. The payload
- * comes from the agent process, so each row is checked rather than trusted.
+ * state agents reported before config options, else the same state in the
+ * handshake's metadata (`handshake`, Grok's `initialize._meta.modelState`),
+ * both switched with `session/set_model`. Cursor reports both of the first
+ * two, with the same values. The payload comes from the agent process, so
+ * each row is checked rather than trusted.
  */
-export function acpAgentModels(session: {
-  configOptions?: ReadonlyArray<unknown> | null
-  models?: unknown
-}): { options: ConversationWireModelOption[]; current?: string; via: AcpModelSwitch } | undefined {
+export function acpAgentModels(
+  session: {
+    configOptions?: ReadonlyArray<unknown> | null
+    models?: unknown
+  },
+  handshake?: unknown,
+): { options: ConversationWireModelOption[]; current?: string; via: AcpModelSwitch } | undefined {
   const option = session.configOptions?.find(
     (entry): entry is { id: string; type: 'select'; currentValue?: unknown; options: unknown[] } =>
       isRecord(entry) &&
@@ -1933,8 +1942,8 @@ export function acpAgentModels(session: {
       via: { configId: option.id },
     }
   }
-  const state = session.models
-  if (!isRecord(state) || !Array.isArray(state.availableModels)) return undefined
+  const state = isModelState(session.models) ? session.models : isModelState(handshake) ? handshake : undefined
+  if (!state) return undefined
   return {
     options: modelRows(
       state.availableModels.map((entry) => (isRecord(entry) ? { id: entry.modelId, label: entry.name } : {})),
@@ -1957,6 +1966,10 @@ function modelRows(rows: ReadonlyArray<{ id?: unknown; label?: unknown }>): Conv
     if (models.length === CONVERSATION_MAX_MODEL_OPTIONS) break
   }
   return models
+}
+
+function isModelState(value: unknown): value is { availableModels: unknown[]; currentModelId?: unknown } {
+  return isRecord(value) && Array.isArray(value.availableModels)
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
