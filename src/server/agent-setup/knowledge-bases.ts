@@ -193,12 +193,15 @@ export function createStudioKnowledgeBases(deps: StudioKnowledgeBasesDeps): Stud
       return { instruction: knowledgeBaseInstruction(knowledge), mcpServer: deps.mcpServer(config) }
     }
     if (knowledge.kind === 'repository') {
-      const synced = await ensureRepository(knowledge.repository, knowledge.path)
-      if (!synced.ready || !(await isFolder(knowledge.path)))
+      // Always the copy under this Studio's data folder, never a path a
+      // setting carries: the copy is made, pulled and replaced there alone.
+      const copied = { ...knowledge, path: repositoryCopyPath(deps.dataDir(), knowledge.repository) }
+      const synced = await ensureRepository(copied.repository, copied.path)
+      if (!synced.ready || !(await isFolder(copied.path)))
         return { ...(synced.notice ? { notice: synced.notice } : {}) }
       return {
-        instruction: knowledgeBaseInstruction(knowledge),
-        folder: knowledge.path,
+        instruction: knowledgeBaseInstruction(copied),
+        folder: copied.path,
         ...(synced.notice ? { notice: synced.notice } : {}),
       }
     }

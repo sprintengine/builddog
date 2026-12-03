@@ -362,6 +362,10 @@ export type StudioAgentSetupMethodMap = {
    * copied to the machine in the background; the next chat pulls it. Refused
    * `not_found` for a folder (the project's, or a folder picked) a client that
    * is not an owner may not name, or an MCP server that is not installed there.
+   * A repository or an MCP server is the machine's credentials at work (a
+   * clone with its GitHub account, a server with its keys started in every
+   * chat), so a client that is not an owner sets one only holding
+   * `settings:write`, and is refused `scope_required` otherwise.
    */
   'knowledgeBase.set': {
     params: Commanded<{ folder: string; choice: KnowledgeBaseChoice | null }>
@@ -371,7 +375,8 @@ export type StudioAgentSetupMethodMap = {
   /**
    * The GitHub repositories the machine's GitHub account reaches, most recently
    * pushed first, filtered by `query` when given. `note` says in words why
-   * there are none to list (no GitHub CLI there, not signed in).
+   * there are none to list (no GitHub CLI there, not signed in). An owner's:
+   * any other client types `owner/name` instead.
    */
   'knowledgeBase.repositories': {
     params: { query?: string }
@@ -490,6 +495,8 @@ const WRITES_AGENT_PROGRAMS =
 
 const held = (scope: 'files:read' | 'providers:read' | 'settings:write', mutation = false) =>
   ({ scope, mutation, capability: STUDIO_AGENT_SETUP_CAPABILITY }) as const
+const LISTS_GITHUB_ACCOUNT = "It lists the repositories this machine's GitHub account reaches, private ones included."
+
 // A project's knowledge base is kept beside its workspaces, as its scheduled
 // agents are: read with the workspaces, set by a client that may operate them.
 const knowledge = (scope: 'workspaces:read' | 'workspaces:operate', mutation = false) =>
@@ -573,6 +580,7 @@ export const STUDIO_AGENT_SETUP_METHODS: StudioMethodTable<StudioAgentSetupMetho
   },
   'knowledgeBase.repositories': {
     ...knowledge('workspaces:read'),
+    owner: LISTS_GITHUB_ACCOUNT,
     params: (value) => {
       if (value.query === undefined) return studioParams({})
       return typeof value.query === 'string' && value.query.length <= 200

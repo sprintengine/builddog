@@ -127,6 +127,23 @@ test('a knowledge base that is not on this machine is said in the chat, and the 
   expect(String(chat.notices()[0]?.payload?.notice)).toMatch(/isn't on this machine/)
 })
 
+test('a notice is said once to a chat, however often it starts again', async () => {
+  const chat = await start({ notice: "The knowledge base at /Users/dev/notes isn't on this machine." })
+  expect(chat.started.ok).toBe(true)
+  const runtime = [...runtimes].at(-1)!
+  if (chat.started.ok) await runtime.stopSession({ sessionId: chat.started.session.sessionId })
+  const again = await runtime.startSession({
+    workspaceRoot: chat.workspaceRoot,
+    workspaceId: 'workspace',
+    agentId: 'agent',
+    providerId: 'agent-cli',
+    modelId: 'model',
+  })
+  expect(again.ok).toBe(true)
+  expect(chat.starts).toHaveLength(2)
+  expect(chat.notices()).toHaveLength(1)
+})
+
 test('a knowledge base that cannot be read never fails the start', async () => {
   const chat = await start(new Error('settings unreadable'))
   expect(chat.started.ok).toBe(true)

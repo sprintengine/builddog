@@ -262,16 +262,25 @@ test('a paired device that may operate the workspaces sets a knowledge base, poi
     choice: { kind: 'repository', repository: 'https://github.com/acme/handbook' },
   }
   const removed = { commandId: 'k4', folder: HERE, choice: null }
+  const server = { commandId: 'k6', folder: HERE, choice: { kind: 'mcp', serverId: 'docs-search' } }
   assert.equal(codeOf(await phone.request('knowledgeBase.set', inside)), null)
   assert.equal(codeOf(await phone.request('knowledgeBase.set', outside)), 'not_found')
-  assert.equal(codeOf(await phone.request('knowledgeBase.set', repository)), null)
+  // A clone with the machine's GitHub account, or a server with its keys, is a settings change.
+  assert.equal(codeOf(await phone.request('knowledgeBase.set', repository)), 'scope_required')
+  assert.equal(codeOf(await phone.request('knowledgeBase.set', server)), 'scope_required')
+  assert.equal(codeOf(await phone.request('knowledgeBase.repositories', {})), 'owner_required')
   assert.equal(codeOf(await phone.request('knowledgeBase.set', removed)), null)
+  const trusted = await client(
+    started.path,
+    pairFakeClient(started.auth, 'trusted', ['workspaces:operate', 'settings:write']),
+  )
+  assert.equal(codeOf(await trusted.request('knowledgeBase.set', { ...repository, commandId: 'k7' })), null)
   assert.equal(
     codeOf(await phone.request('knowledgeBase.set', { commandId: 'k5', folder: HERE, choice: { kind: 'index' } })),
     'invalid_params',
   )
   assert.deepEqual(
     asked.filter(([kind]) => kind === 'kbSet').map(([, args]) => (args as unknown[])[1]),
-    [{ kind: 'folder', path: `${HERE}/docs` }, { kind: 'repository', repository: 'acme/handbook' }, null],
+    [{ kind: 'folder', path: `${HERE}/docs` }, null, { kind: 'repository', repository: 'acme/handbook' }],
   )
 })

@@ -535,8 +535,10 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
     settings: agentLaunchSettings,
     dataDir: () => platform.paths.dataDir(),
     projectRootOf: (folder) => {
+      // A folder no record names (a pooled worktree's slot) is filed by the
+      // worktree convention, as a record without its repository would be.
       const record = workspaceRegistry.getRecords().find((entry) => samePath(entry.folderPath, folder))
-      return record ? workspaceProjectRootOf(record) : null
+      return workspaceProjectRootOf(record ?? { folderPath: folder })
     },
     projectRootOfChat: (workspaceId) => {
       const record = workspaceRegistry.getRecord(workspaceId)

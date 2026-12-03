@@ -25,8 +25,11 @@ export function KnowledgeBasePicker({
   model,
   placement,
   renderTrigger,
+  offerNone = true,
 }: {
   model: KnowledgeBaseModel
+  /** "Don't use a knowledge base" among the kinds; off where a Remove sits beside the trigger. */
+  offerNone?: boolean
   placement: Extract<PopoverPlacement, 'bottom-start' | 'top-start' | 'bottom-end'>
   renderTrigger: (trigger: PopoverTriggerArgs) => React.ReactElement
 }): React.JSX.Element {
@@ -59,7 +62,7 @@ export function KnowledgeBasePicker({
               <KnowledgeGlyph className="icon-sm shrink-0 text-[color:var(--sem-color-pill-knowledge)]" />
               {words.knowledgeBase}
             </div>
-            <KnowledgeBaseKinds model={model} close={close} offerNone />
+            <KnowledgeBaseKinds model={model} close={close} offerNone={offerNone} />
           </>
         }
         page={(id) => knowledgeBasePage(id, model, { close, withKinds: false })}

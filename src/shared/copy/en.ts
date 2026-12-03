@@ -5005,6 +5005,8 @@ export const en = {
         `A ${agent} chat can't run MCP servers of its own, so it starts without the knowledge base ${name}.`,
       noSuchFolder: (path: string) => `There's no folder at ${path} on this machine.`,
       noSuchServer: "That MCP server isn't installed on this machine.",
+      needsSettingsWrite:
+        "A repository or an MCP server runs with this machine's own credentials, so this device needs to be allowed to change settings to pick one.",
       noGitHubCli: "The GitHub CLI isn't installed on this machine. Type owner/name or a GitHub link instead.",
       gitHubSignedOut: "The GitHub CLI on this machine isn't signed in. Type owner/name or a GitHub link instead.",
       gitHubUnreadable: "GitHub didn't list your repositories. Type owner/name or a GitHub link instead.",

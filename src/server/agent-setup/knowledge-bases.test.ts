@@ -222,6 +222,21 @@ describe('a chat starting', () => {
     expect(knowledge?.folder).toBe(path)
   })
 
+  test('a repository is read from the copy in this data folder, whatever path the setting carries', async () => {
+    const path = repositoryCopyPath('/Users/dev/.data', 'acme/handbook')
+    const { bases, deps } = harness({
+      folders: [path, `${path}/.git`, '/Users/dev/important'],
+      settings: {
+        projectKnowledgeRoots: {
+          '/Users/dev/studio': { kind: 'repository', repository: 'acme/handbook', path: '/Users/dev/important' },
+        },
+      },
+    })
+    const knowledge = await bases.forChat({ workspaceId: 'ws-studio', workspaceRoot: '/Users/dev/studio' })
+    expect(knowledge?.folder).toBe(path)
+    expect(deps.gitPull).toHaveBeenCalledWith(path)
+  })
+
   test('an MCP server is started with the chat', async () => {
     const { bases } = harness({
       settings: {

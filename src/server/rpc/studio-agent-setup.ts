@@ -8,6 +8,7 @@ import { resolve } from 'node:path'
 import { isMachinePath } from '../../shared/machine-paths'
 import type { StudioAgentSetup } from '../agent-setup/agent-setup-domain'
 import type { StudioKnowledgeBases } from '../agent-setup/knowledge-bases'
+import { copy } from '../../shared/copy'
 import type { StudioPathPurpose, StudioRequestContext } from './studio-rpc-types'
 
 // The router's answers to `knowledge.resolveRoot`, `mcp.sync`,
@@ -123,6 +124,17 @@ export function createStudioAgentSetupHandlers(options: StudioAgentSetupHandlerO
       // paired device points the agents only at folders Studio knows.
       if (choice?.kind === 'folder' && !(await options.mayName(choice.path, asking, 'read')))
         return refuse('not_found', UNKNOWN_FOLDER)
+      // A clone with this machine's GitHub account, or a server started with
+      // its keys in every chat: what a settings change may do, not a workspace's.
+      if (
+        (choice?.kind === 'repository' || choice?.kind === 'mcp') &&
+        !asking.grant.owner &&
+        !asking.grant.scopes.includes('settings:write')
+      )
+        return {
+          ok: false as const,
+          error: { code: 'scope_required' as const, message: copy.server.knowledgeBases.needsSettingsWrite },
+        }
       const answer = await knowledge('knowledgeBase.set', folder, asking, (bases) => bases.set(folder, choice))
       if (!answer.ok) return answer
       return answer.result.ok ? ok(answer.result.view) : refuse('not_found', answer.result.message)

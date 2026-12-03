@@ -10,7 +10,7 @@ import {
   parseGitHubRepository,
   shortenHome,
 } from './knowledge-base'
-import { resolveProjectKnowledgeConfig } from './project-knowledge'
+import { listOpenProjectKnowledge, resolveProjectKnowledgeConfig } from './project-knowledge'
 
 describe('a knowledge base setting', () => {
   test('a folder kept relative to the project, as before the kinds, is still read as that folder', () => {
@@ -89,6 +89,19 @@ describe('as a person reads it', () => {
     expect(parseGitHubRepository('acme')).toBeNull()
     expect(parseGitHubRepository('https://example.com/acme/handbook')).toBeNull()
     expect(parseGitHubRepository('acme/..')).toBeNull()
+  })
+})
+
+describe('a worktree', () => {
+  test('files under the repository it was cut from, in Settings and for a terminal launch', () => {
+    const roots = { '/Users/dev/studio': { kind: 'folder' as const, path: '/Users/dev/notes' } }
+    const entries = listOpenProjectKnowledge(
+      [{ folderPath: '/Users/dev/.worktrees/studio-ab12', worktree: { repoRoot: '/Users/dev/studio' } }],
+      roots,
+    )
+    expect(entries.map((entry) => [entry.projectRoot, entry.knowledgeBase])).toEqual([
+      ['/Users/dev/studio', { kind: 'folder', path: '/Users/dev/notes' }],
+    ])
   })
 })
 

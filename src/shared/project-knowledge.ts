@@ -18,6 +18,7 @@ import {
   type ProjectKnowledgeValue,
 } from './knowledge-base'
 import { basename } from './paths'
+import { workspaceProjectRootOf } from './worktree-paths'
 
 /**
  * What a launch needs from the resolved knowledge folder: where it is, and the
@@ -94,7 +95,11 @@ export function resolveProjectKnowledgeConfig(
   workspaceRoot: string | null | undefined,
   projectKnowledgeRoots: Record<string, ProjectKnowledgeValue | null> | null | undefined,
 ): ProjectKnowledgeConfig | null {
-  const found = findProjectKnowledge(workspaceRoot, projectKnowledgeRoots)
+  // A worktree's folder is not inside its repository, whose root the setting
+  // is kept under: looked up by the folder, then by the project it belongs to.
+  const found =
+    findProjectKnowledge(workspaceRoot, projectKnowledgeRoots) ??
+    findProjectKnowledge(workspaceProjectRootOf({ folderPath: workspaceRoot ?? null }), projectKnowledgeRoots)
   const workspaceKey = normalizeProjectRootKey(workspaceRoot)
   if (!found || !workspaceKey) return null
   const relativeRoot = knowledgeRelativeFolder(found.projectRoot, found.value)
@@ -113,14 +118,16 @@ export function resolveProjectKnowledgeConfig(
  * display name.
  */
 export function listOpenProjectKnowledge(
-  workspaces: ReadonlyArray<{ folderPath: string | null }>,
+  workspaces: ReadonlyArray<{ folderPath: string | null; worktree?: { repoRoot?: string } | null }>,
   projectKnowledgeRoots: Record<string, ProjectKnowledgeValue | null> | null | undefined,
 ): ProjectKnowledgeEntry[] {
   const byKey = new Map<string, ProjectKnowledgeEntry>()
 
   for (const workspace of workspaces) {
-    const found = findProjectKnowledge(workspace.folderPath, projectKnowledgeRoots)
-    const projectRoot = found?.projectRoot ?? normalizeProjectRootKey(workspace.folderPath)
+    // A worktree files under the repository it was cut from, as the setting does.
+    const folder = workspaceProjectRootOf(workspace) ?? workspace.folderPath
+    const found = findProjectKnowledge(folder, projectKnowledgeRoots)
+    const projectRoot = found?.projectRoot ?? normalizeProjectRootKey(folder)
     if (!projectRoot) continue
     const knowledgeBase = found ? knowledgeBaseOf(found.projectRoot, found.value) : null
 

@@ -597,6 +597,8 @@ export class ConversationRuntime {
   private readonly resolveSkills: ConversationSkillsResolver
   private readonly prepareChatFolder: NonNullable<ConversationRuntimeOptions['prepareChatFolder']>
   private readonly knowledgeBaseFor: ConversationRuntimeOptions['knowledgeBaseFor']
+  // The knowledge-base notices each chat has been told, by its transcript.
+  private readonly knowledgeNoticesSaid = new Set<string>()
   private readonly heldChatMode: ConversationRuntimeOptions['heldChatMode']
   private readonly subagentPresetCeiling: ConversationRuntimeOptions['subagentPresetCeiling']
   private readonly extensionHooks: ExtensionHooks | undefined
@@ -1122,6 +1124,12 @@ export class ConversationRuntime {
       else if (!ADAPTERS_WITHOUT_FALLBACK_HISTORY.has(validation.adapter.id))
         fallbackHistory = completedHistory(previousTranscript)
     }
+    // The project's knowledge base: one line in the agent's standing
+    // instructions, its folder readable, its MCP server started with the
+    // chat. Made ready (a repository pulled) before the session is listed, so
+    // nothing adopts a session still waiting on it. One that is not there, or
+    // not reachable, never fails the start; the chat says so instead.
+    const knowledge = await this.chatKnowledge(session, validation.adapter)
     if (this.revertingScopes.has(fileScope)) return { ok: false, message: 'Workspace files are being reverted.' }
     this.sessions.set(sessionId, session)
 
@@ -1130,11 +1138,6 @@ export class ConversationRuntime {
     const resume = stateful
       ? await this.readResumeCursor(session.workspaceRoot, session.workspaceId, session.agentId, session.providerId)
       : undefined
-    // The project's knowledge base: one line in the agent's standing
-    // instructions, its folder readable, its MCP server started with the
-    // chat. One that is not there, or not reachable, never fails the start;
-    // the chat says so instead.
-    const knowledge = await this.chatKnowledge(session, validation.adapter)
     const start = () =>
       this.emitAll(
         session,
@@ -1201,8 +1204,15 @@ export class ConversationRuntime {
           this.eventForSession(session, 'session_updated', { permissionPreset: 'none', notice: fellBack }),
           {},
         )
-      if (knowledge.notice)
+      // Said once a run of the app per chat: a chat that wakes from idle again
+      // and again, on a laptop that is offline, is not told it each time.
+      const noticeKey = knowledge.notice
+        ? `${this.transcriptPath(session.workspaceRoot, session.workspaceId, session.agentId)}\0${knowledge.notice}`
+        : null
+      if (knowledge.notice && noticeKey && !this.knowledgeNoticesSaid.has(noticeKey)) {
+        this.knowledgeNoticesSaid.add(noticeKey)
         await this.emit(session, this.eventForSession(session, 'session_updated', { notice: knowledge.notice }), {})
+      }
       // Shells and monitors the transcript left running belonged to a process
       // that is gone, and so did its agents.
       if (session.backgroundTasks)

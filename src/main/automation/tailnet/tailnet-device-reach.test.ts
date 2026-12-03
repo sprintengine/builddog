@@ -178,7 +178,6 @@ const DEVICE_METHODS: Readonly<Record<string, readonly TailnetScope[]>> = {
   // A project's knowledge base there, kept beside its workspaces as its
   // schedules are: read with them, set where the device may operate them.
   'knowledgeBase.get': WORKSPACE,
-  'knowledgeBase.repositories': WORKSPACE,
   'knowledgeBase.set': WORKSPACE_OPERATE,
   // The phone's Backlog and Web: the projects' backlogs on the pairing's own
   // backlog scopes, the machine's shares on a workspace read, and a pull
@@ -604,6 +603,10 @@ const NOT_FOR_DEVICES: Readonly<Record<string, string>> = Object.fromEntries(
           'git.changelistsChanged',
           'github.cloneProgress',
         ],
+      ],
+      [
+        "the repositories this machine's GitHub account reaches, as a knowledge base is picked: an owner's",
+        ['knowledgeBase.repositories'],
       ],
       [
         'the pool of worktrees the agents here run in, and the agents’ worktrees: an owner’s',

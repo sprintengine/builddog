@@ -80,6 +80,7 @@ function ProjectKnowledgeRow({ entry, current }: { entry: ProjectKnowledgeEntry;
           <KnowledgeBasePicker
             model={model}
             placement="bottom-end"
+            offerNone={false}
             renderTrigger={({ ref, triggerProps, togglePopover }) => (
               <GhostButton
                 ref={(node: HTMLButtonElement | null) => {
