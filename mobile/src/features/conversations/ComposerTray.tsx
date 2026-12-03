@@ -140,12 +140,14 @@ export function ComposerTray({
 
   if (minimise?.minimised) {
     const count = alerts.length + others.length;
-    const urgent = active?.element ?? (others[0] as ReactElement<ComposerTrayRowProps>);
+    // The most urgent row, whichever notice was last picked open: errors first.
+    const first = alerts[0];
+    const urgent = first?.element ?? (others[0] as ReactElement<ComposerTrayRowProps>);
     const said = rowWords(urgent);
     return (
       <View style={styles.tray}>
         <ComposerTrayRow
-          tone={active?.tone ?? urgent.props.tone ?? "neutral"}
+          tone={first?.tone ?? urgent.props.tone ?? "neutral"}
           glyph={urgent.props.glyph}
           actions={
             <MinimiseButton
@@ -155,7 +157,9 @@ export function ComposerTray({
             />
           }
         >
-          {copy.phone.conversations.composerTray.thingsNeedYou(count, said)}
+          <Text numberOfLines={1} style={styles.text}>
+            {copy.phone.conversations.composerTray.thingsNeedYou(count, said)}
+          </Text>
         </ComposerTrayRow>
       </View>
     );

@@ -108,3 +108,10 @@ test('only live agents, and the count of pills saying something', () => {
   ).toEqual(['a'])
   expect(chatPillsSaying({ agents: true, tasks: false, pr: true })).toBe(2)
 })
+
+test('a list the agent cleared or cancelled is gone, and the one before it does not come back', () => {
+  const first = [user('u1'), assistant('t1', 'complete'), todoWrite('a', 't1', LIST)]
+  expect(deriveTaskList([...first, user('u2'), assistant('t2'), todoWrite('b', 't2', [])], true)).toBeNull()
+  const cancelled = [{ content: 'Drop it', status: 'cancelled' }]
+  expect(deriveTaskList([...first, user('u2'), assistant('t2'), todoWrite('b', 't2', cancelled)], true)).toBeNull()
+})

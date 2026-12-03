@@ -31,7 +31,10 @@ export function deriveTaskList(entries: readonly TranscriptEntry[], activeTurn: 
   for (; index >= 0; index--) {
     const entry = entries[index]
     if (entry.kind !== 'tool' || (entry.toolKind !== 'todo' && entry.name !== 'TodoWrite')) continue
-    if (readTodoSteps(entry.input).length === 0) continue
+    // The latest write is the list, even an empty one: a list the agent
+    // cleared, or whose steps it cancelled, has nothing left to show, and an
+    // older list must not come back in its place.
+    if (readTodoSteps(entry.input).length === 0) return null
     latest = entry
     break
   }
