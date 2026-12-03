@@ -468,8 +468,7 @@ export const COMMAND_REGISTRY = [
     handlerPath: {
       kind: 'context-bound',
       owner: 'WorkspaceManager',
-      action:
-        'stepNavigationHistory(..., -1) -> setActiveWorkspaceForWindow | openGlobalSurface (per visited entry kind)',
+      action: 'stepNavigation(-1) -> showNavLocation: the page and its sidebar (windowNavigationHistory.ts)',
     },
   }),
   command({
@@ -481,8 +480,7 @@ export const COMMAND_REGISTRY = [
     handlerPath: {
       kind: 'context-bound',
       owner: 'WorkspaceManager',
-      action:
-        'stepNavigationHistory(..., 1) -> setActiveWorkspaceForWindow | openGlobalSurface (per visited entry kind)',
+      action: 'stepNavigation(1) -> showNavLocation: the page and its sidebar (windowNavigationHistory.ts)',
     },
   }),
   ...Array.from({ length: 9 }, (_, index) => {

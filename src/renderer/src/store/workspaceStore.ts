@@ -63,6 +63,7 @@ import {
   type SettingsOverlayOptions,
   type SettingsOverlayState,
   type SidebarSection,
+  type SidebarTarget,
 } from './slices/settingsSlice'
 import { clampSidebarWidth } from '../components/workspace/sidebarWidth'
 import { clampWorkspaceAsideWidth } from '../components/workspace/workspaceAsideWidth'
@@ -220,7 +221,7 @@ export interface WorkspaceStore
   // it; activating any workspace clears it — the sidebar's one-selected-thing
   // invariant.
   activeGlobalSurface: string | null
-  openGlobalSurface: (surfaceId: string) => void
+  openGlobalSurface: (surfaceId: string, target?: SidebarTarget) => void
   closeGlobalSurface: () => void
   // The modal surface floating over this window (doors→modals, 2026-09-01): a
   // registered modal-surface id or null. Transient/unsynced like
@@ -250,7 +251,7 @@ export interface WorkspaceStore
     /** The target is a window being made now (Move to New Window): the registry may make it for an open. */
     options?: { newWindow?: true },
   ) => void
-  setActiveWorkspaceForWindow: (windowId: WorkspaceWindowId, workspaceId: WorkspaceId) => void
+  setActiveWorkspaceForWindow: (windowId: WorkspaceWindowId, workspaceId: WorkspaceId, target?: SidebarTarget) => void
   applyWorkspaceActiveChangedEvent: (apply: WorkspaceActiveChangedApply) => void
   applyWorkspaceMovedEvent: (apply: WorkspaceMovedApply) => void
   applyWorkspaceClosedEvent: (apply: WorkspaceClosedApply) => void
