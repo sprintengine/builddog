@@ -11,6 +11,7 @@
 
 import { useCallback, useEffect, useRef } from 'react'
 import { getRendererHost } from '../../modules'
+import type { SidebarSection } from '../../store/slices/settingsSlice'
 import { useWorkspaceStore } from '../../store/workspaceStore'
 import {
   EMPTY_WORKSPACE_NAVIGATION_HISTORY,
@@ -19,7 +20,6 @@ import {
   sameNavLocation,
   stepNavigationHistory,
   type NavHistoryEntry,
-  type NavSidebar,
   type WorkspaceNavigationHistory,
 } from '../../utils/workspaceNavigationHistory'
 
@@ -31,7 +31,7 @@ export interface WindowNavLocationInput {
   readonly newChatOpen: boolean
   /** The window's chat, under any door or New chat. */
   readonly workspaceId: string | null
-  readonly sidebar: NavSidebar
+  readonly sidebar: SidebarSection
 }
 
 /**
@@ -97,10 +97,11 @@ export interface ShowNavLocationDeps {
 }
 
 /**
- * Put the window back where `entry` was: the page and the sidebar together.
- * The sidebar is written in the same store change as the page (the actions'
- * `sidebarSection` target), so no render shows the restored page beside the
- * sidebar being left, and the recorder never sees that mix as a visit of its own.
+ * Put the window back where `entry` was: the page and the sidebar together,
+ * in one render, so none shows the restored page beside the sidebar being
+ * left. For a chat or a door the sidebar is written in the same store change
+ * as the page (the actions' `sidebarSection` target); New chat's own state is
+ * the component's, so there the two writes are batched into the one render.
  */
 export function showNavLocation(entry: NavHistoryEntry, deps: ShowNavLocationDeps): void {
   const store = useWorkspaceStore.getState()

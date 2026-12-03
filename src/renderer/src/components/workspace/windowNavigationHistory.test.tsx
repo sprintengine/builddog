@@ -235,6 +235,26 @@ test('windowNavigationHistory: Back restores the sidebar along with the page', a
     await press(1)
     await press(1)
     assert.deepEqual(where(), chat('w2'), 'Forward retraces the same places, sidebars and all')
+
+    // Leaving a door (Escape, its back chevron) keeps the drawer beside the
+    // chat; Home then shows the chats. That second change is the same place
+    // with another sidebar, so it is no Back stop of its own: Back goes
+    // straight to Extensions, and once more to the chat with the chats.
+    act(() => {
+      store().setSidebarSection('extensions')
+      store().openGlobalSurface(EXTENSIONS_HOME_SURFACE_ID)
+    })
+    await settle()
+    act(() => store().closeGlobalSurface())
+    await settle()
+    assert.deepEqual(where(), { page: 'w2', sidebar: 'extensions', chats: false }, 'leaving the door keeps the drawer')
+    act(() => store().setSidebarSection('home'))
+    await settle()
+    assert.deepEqual(where(), chat('w2'), 'Home shows the chats')
+    await press(-1)
+    assert.deepEqual(where(), extensions, 'Back skips no sidebar-only stop: it is Extensions')
+    await press(-1)
+    assert.deepEqual(where(), chat('w2'), 'and Back again is Bravo beside the chats')
   } finally {
     act(() => root.unmount())
   }

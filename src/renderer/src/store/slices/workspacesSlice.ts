@@ -306,7 +306,8 @@ interface WorkspacesSliceActions {
     options?: { newWindow?: true },
   ) => void
   // `target.sidebarSection`: the sidebar to show beside the chat, written in
-  // the same state change (a history step restoring its entry).
+  // the same state change (a history step restoring its entry); for a chat
+  // this window has no view of yet, the chat itself follows when it opens.
   setActiveWorkspaceForWindow: (windowId: WorkspaceWindowId, workspaceId: WorkspaceId, target?: SidebarTarget) => void
   applyWorkspaceActiveChangedEvent: (apply: WorkspaceActiveChangedApply) => void
   applyWorkspaceMovedEvent: (apply: WorkspaceMovedApply) => void
@@ -1009,6 +1010,8 @@ export function createWorkspacesSlice(
         noteWorkspaceOpening(before, workspaceId)
         set((state) => {
           clearRoutedSurfaces(state)
+          // The one case where page and sidebar do not land together: the
+          // chat arrives later, when the registry has opened it here.
           if (target?.sidebarSection) state.sidebarSection = target.sidebarSection
           wake = spendSnoozeOnOpening(state, workspaceId)
         })

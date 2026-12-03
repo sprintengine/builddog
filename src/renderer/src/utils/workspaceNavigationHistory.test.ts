@@ -7,9 +7,9 @@ import {
   sameNavLocation,
   stepNavigationHistory,
   type NavHistoryEntry,
-  type NavSidebar,
   type WorkspaceNavigationHistory,
 } from './workspaceNavigationHistory'
+import type { SidebarSection } from '../store/slices/settingsSlice'
 import { test } from 'vitest'
 
 test('workspaceNavigationHistory', async () => {
@@ -23,8 +23,8 @@ test('workspaceNavigationHistory', async () => {
     }
   }
 
-  const ws = (id: string, sidebar: NavSidebar = 'home'): NavHistoryEntry => ({ kind: 'workspace', id, sidebar })
-  const surf = (id: string, sidebar: NavSidebar = 'home'): NavHistoryEntry => ({ kind: 'surface', id, sidebar })
+  const ws = (id: string, sidebar: SidebarSection = 'home'): NavHistoryEntry => ({ kind: 'workspace', id, sidebar })
+  const surf = (id: string, sidebar: SidebarSection = 'home'): NavHistoryEntry => ({ kind: 'surface', id, sidebar })
   const NEW_CHAT = newChatNavEntry('home')
 
   function visits(...workspaceIds: string[]): WorkspaceNavigationHistory {
@@ -167,17 +167,29 @@ test('workspaceNavigationHistory', async () => {
     assert.deepEqual(stepNavigationHistory(history, -1, (entry) => entry.kind !== 'new-chat')?.entry, ws('b'))
   })
 
-  run('the sidebar is part of an entry: the same page beside another sidebar is another visit', () => {
-    // A chat beside the chats, then the same chat beside the Extensions drawer.
-    const history = recordNavigationVisit(visits('a'), ws('a', 'extensions'))
-    assert.deepEqual(history.entries, [ws('a'), ws('a', 'extensions')])
-    // Re-recording the page AND sidebar at the cursor is still a no-op.
-    assert.equal(recordNavigationVisit(history, ws('a', 'extensions')), history)
+  run('a change of sidebar alone updates the entry it happened on, keeping Forward', () => {
+    // A chat beside the drawer (a door left with Escape keeps the drawer),
+    // then Home: the same place, now beside the chats. No new stop, so Back
+    // never lands on a step that changes only the sidebar.
+    let history = visits('a')
+    history = recordNavigationVisit(history, surf('extensions-home', 'extensions'))
+    history = recordNavigationVisit(history, ws('a', 'extensions'))
+    history = recordNavigationVisit(history, ws('a'))
+    assert.deepEqual(history.entries, [ws('a'), surf('extensions-home', 'extensions'), ws('a')])
+    assert.equal(history.index, 2)
+    // Re-recording the same place beside the same sidebar is a no-op.
+    assert.equal(recordNavigationVisit(history, ws('a')), history)
+    // Amending an entry behind the cursor's forward branch keeps that branch.
+    const back = stepNavigationHistory(visits('a', 'b'), -1, () => true)!
+    const amended = recordNavigationVisit(back.history, ws('a', 'extensions'))
+    assert.deepEqual(amended.entries, [ws('a', 'extensions'), ws('b')])
+    assert.equal(amended.index, 0)
   })
 
-  run('sameNavLocation compares the page, its view and the sidebar', () => {
+  run('sameNavLocation compares the page and its view, not the sidebar', () => {
     assert.equal(sameNavLocation(ws('a'), ws('a')), true)
-    assert.equal(sameNavLocation(ws('a'), ws('a', 'extensions')), false)
+    assert.equal(sameNavLocation(ws('a'), ws('a', 'extensions')), true)
+    assert.equal(sameNavLocation(ws('a'), ws('b')), false)
     assert.equal(sameNavLocation(null, ws('a')), false)
     const view = (id: string): NavHistoryEntry => ({ kind: 'surface', id: 'door', view: id, sidebar: 'extensions' })
     assert.equal(sameNavLocation(view('plugins'), view('plugins')), true)
