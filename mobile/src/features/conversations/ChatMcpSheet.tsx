@@ -8,7 +8,6 @@ import { useTheme, useThemedStyles } from "../../theme/ThemeProvider";
 import { radius, space, typography, type Theme } from "../../theme/tokens";
 import { monoFontFamily } from "../../theme/fonts";
 import { copy } from "../../../../src/shared/copy";
-import { STUDIO_MCP_SERVER_ID, STUDIO_MCP_SERVER_NAME } from "../../../../src/shared/product-identity";
 import {
   chatSkillShortName,
   mcpPillOf,
@@ -22,6 +21,7 @@ import {
   type ChatMcpTool,
 } from "../../../../packages/conversation-timeline/src/public";
 import { ToolKindGlyph } from "./toolGlyphs";
+import { STUDIO_SERVER } from "./chatActivity";
 import { nextMcpRead, type McpRead } from "./chatMcpLogic";
 import type { WorkspacesApi } from "../../api/tailnetWorkspaces";
 
@@ -38,7 +38,7 @@ const words = copy.panels.agentChat.chatMcp;
 type Skill = { name: string; description?: string; insertText?: string };
 
 /** The name a server is shown by, as on the desktop: the app's own by the app's name, a plugin's without its plugin. */
-const shownName = (id: string) => (id === STUDIO_MCP_SERVER_ID ? STUDIO_MCP_SERVER_NAME : mcpServerName(id));
+const shownName = (id: string) => (id === STUDIO_SERVER ? words.appServer : mcpServerName(id));
 
 /** The hue at a strength, as the pills mix their wash: `#rrggbb` plus alpha. */
 function wash(hex: string, alpha: number): string {

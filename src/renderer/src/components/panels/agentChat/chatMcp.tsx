@@ -33,7 +33,7 @@ import type {
   ConversationMcpServerActionResult,
 } from '../../../../../shared/conversation-runtime'
 import type { AgentMcpServer } from '../../../../../shared/skills'
-import { STUDIO_MCP_SERVER_ID, STUDIO_MCP_SERVER_NAME } from '../../../../../shared/product-identity'
+import { STUDIO_MCP_SERVER_ID } from '../../../../../shared/product-identity'
 import { copy } from '../../../../../shared/copy'
 import { agentSkillsApi } from '../../../studio/agentSkills'
 import { environmentWorkspaceExtensions } from '../../../studio/environmentDiscovery'
@@ -142,7 +142,7 @@ export function useChatMcpServers(place: ChatMcpPlace, refreshKey: unknown): Cha
 
 /** The name a server is shown by: the app's own by the app's name, a plugin's without its plugin. */
 export function mcpServerShownName(id: string): string {
-  return id === STUDIO_MCP_SERVER_ID ? STUDIO_MCP_SERVER_NAME : mcpServerName(id)
+  return id === STUDIO_MCP_SERVER_ID ? words.appServer : mcpServerName(id)
 }
 
 /** A server's logo, as the picker draws it: the dog on the app's own, the brand's mark, else its letters. */

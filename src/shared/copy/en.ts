@@ -1058,6 +1058,8 @@ export const en = {
       // src/renderer/src/components/panels/agentChat/chatMcp.tsx (the phone reads these too)
       chatMcp: {
         mcp: 'MCP',
+        /** The app's own server, by the name people know it by. */
+        appServer: 'BuildDog MCP',
         cardLabel: 'MCP servers this chat can use',
         pill: (connected: number, total: number) =>
           connected === 0
