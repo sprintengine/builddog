@@ -348,7 +348,7 @@ expectType<IsExact<Parameters<SdkExtensionMount>[0], HTMLElement>>()
 
 // ── Notifications ───────────────────────────────────────────────────────────
 
-// A module's notify reaches the bell: the target it may name, on the input
+// A module's notify reaches the log: the target it may name, on the input
 // and on the published notification.
 expectType<IsExact<appNotifications.ModuleNotificationTarget, sdk.ModuleNotificationTarget>>()
 expectType<IsExact<AppMainHost['notify'], SdkMainHost['notify']>>()

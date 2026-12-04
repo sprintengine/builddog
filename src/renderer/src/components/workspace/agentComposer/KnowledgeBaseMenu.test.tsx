@@ -237,6 +237,27 @@ test('an MCP server installed there is set by clicking it', () => {
   expect(knowledge.set).toHaveBeenCalledWith({ kind: 'mcp', serverId: 'docs-search' })
 })
 
+test('"Add an MCP server" is offered where the host gives a way to add one, and calls it', () => {
+  // Every "Add a server" goes to one place, the Extensions page on its MCP
+  // servers filter, which the host opens. A chat on another machine passes
+  // none, so the row is not drawn there.
+  const knowledge = model()
+  const onAddServer = vi.fn()
+  const host = render(<ComposerPlusMenu placement="top-start" knowledge={knowledge} onAddServer={onAddServer} />)
+  React.act(() => host.querySelector<HTMLButtonElement>('[data-composer-options="true"]')!.click())
+  React.act(() => row('Knowledge base').click())
+  React.act(() => row('MCP server').click())
+  React.act(() => row('Add an MCP server').click())
+  expect(onAddServer).toHaveBeenCalledTimes(1)
+})
+
+test('with no way to add a server, the MCP page offers none', () => {
+  openPlus(model())
+  React.act(() => row('Knowledge base').click())
+  React.act(() => row('MCP server').click())
+  assert.ok(!rows().some((entry) => entry.textContent?.includes('Add an MCP server')))
+})
+
 test('"Don\'t use a knowledge base" removes it', () => {
   const knowledge = model()
   openPlus(knowledge)

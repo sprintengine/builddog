@@ -11,10 +11,10 @@
 // view showed.
 
 import type { CardSurfaceView } from '../../../../../shared/hosted-card-feed'
-import { EXTENSIONS_DRAWER_VIEWS, type ExtensionsDrawerView } from '../globalSurface/extensions/extensionsSurfaceTarget'
+import { CATALOGUE_VIEWS, type CatalogueView } from '../globalSurface/extensions/extensionsSurfaceTarget'
 
 export type CardSurfaceRoute =
-  { kind: 'extensions-page' } | { kind: 'settings-agents' } | { kind: 'extensions'; view: ExtensionsDrawerView }
+  { kind: 'extensions-page' } | { kind: 'settings-agents' } | { kind: 'extensions'; view: CatalogueView }
 
 export function cardSurfaceRoute(view: CardSurfaceView): CardSurfaceRoute {
   switch (view) {
@@ -23,8 +23,8 @@ export function cardSurfaceRoute(view: CardSurfaceView): CardSurfaceRoute {
     case 'agent-clis':
       return { kind: 'settings-agents' }
     case 'plugins':
-      return { kind: 'extensions', view: EXTENSIONS_DRAWER_VIEWS.plugins }
+      return { kind: 'extensions', view: CATALOGUE_VIEWS.plugins }
     case 'skills':
-      return { kind: 'extensions', view: EXTENSIONS_DRAWER_VIEWS.skills }
+      return { kind: 'extensions', view: CATALOGUE_VIEWS.skills }
   }
 }

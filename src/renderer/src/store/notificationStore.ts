@@ -90,7 +90,8 @@ interface NotificationStore {
   /** File one report. Null when its level does not reach the log (`reachesLog`). */
   addNotification: (entry: DiagnosticLogEntry) => AppNotification | null
   /**
-   * Opening a drawer row reads the rows it was counting. The caller says which
+   * Opening a part of Extensions (Design, or a catalogue view) reads the rows
+   * it was counting. The caller says which
    * — the store does not know how news is attributed to rows, only that reading
    * is a flag flip over the ones the predicate picks.
    */

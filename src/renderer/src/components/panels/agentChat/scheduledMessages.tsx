@@ -5,7 +5,7 @@
 // them and sends them; the rows draw what it says it keeps for the chat
 // (`scheduled` frames, `conversation.scheduled`), and each button asks it.
 
-import { memo, type JSX } from 'react'
+import { type JSX } from 'react'
 
 import { useRelativeNow } from '../../../hooks/useRelativeNow'
 import type { ScheduledMessage, ScheduledMessageCarries } from '../../../../../shared/scheduled-messages'
@@ -134,7 +134,3 @@ export function ScheduledMessageRowList<Message extends ScheduledMessageView>({
     </>
   )
 }
-
-// Memoised: the chat body commits on every streamed token, and these rows
-// change only when the chat's server says so, in a `scheduled` frame.
-export const HostScheduledMessageRows = memo(ScheduledMessageRowList) as typeof ScheduledMessageRowList

@@ -123,8 +123,7 @@ test('SidebarAccountBar.accountMenu', async () => {
 
   // The cluster is the account control and the gear, nothing else (app
   // shell, 2026-09-05): the modal-surface trigger glyphs that used to render
-  // before the gear are rows of the sidebar's Extensions section now — see
-  // ExtensionsRail.test.tsx for that contract.
+  // before the gear left for the Extensions page.
   render(state())
   assert.ok(dom.window.document.querySelector('button[aria-label="Settings"]'), 'the gear keeps its slot')
   assert.deepEqual(

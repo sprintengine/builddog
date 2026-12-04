@@ -31,19 +31,15 @@ import { copy } from '../../../../shared/copy'
 // With the sidebar hidden, the rail stays and its first square shows the
 // sidebar again.
 //
-// THREE glyphs, top to bottom (Extensions drawer ruling, 2026-09-05, revising
-// the four-glyph cut of the same day):
+// TWO glyphs at the top, and three at the foot:
 //   Home        — the chat (or New chat) in the main area, beside the chats.
-//   Automations — the Automations surface takes the card region, with its own
-//                 list of automations in the sidebar column beside it.
 //   Extensions  — the Extensions page takes the main area, and the sidebar
 //                 keeps the chats (owner, 2026-12-04).
-// Plugins left the rail: it is one of the things UNDER Extensions, and a
-// glyph of its own said it stood beside them. Automations stays because it is
-// what the product does rather than something added to it — and it is still
-// the automations module's own registered surface, glyph and label taken from
-// the registry and gated on the module's enablement, so a disabled module's
-// glyph is simply not there.
+//   The foot    — the update glyph (while an update waits, or failed),
+//                 Settings, and the account button, in that order.
+// Plugins left the rail because it is one of the things under Extensions.
+// Automations stood on it until scheduled agents replaced it (2026-09-30), and
+// `RAIL_SURFACE_IDS` below, where a module's surface would stand, is empty.
 //
 // This is window chrome, not a rail in the context-rail sense
 // (`design-system/patterns/context-rail.html`, "one rail, ever"). That ruling is
@@ -119,8 +115,8 @@ export function trafficLightOverhang({
 // here rather than be hand-placed in the JSX.
 export const RAIL_SURFACE_IDS: readonly string[] = []
 
-// A rail square needs a name and a glyph, and a door declares both optionally
-// (a door may name itself through its own nav-entry row instead). Narrowing here
+// A rail square needs a name and a glyph, and a door declares both
+// optionally. Narrowing here
 // rather than at the call site keeps the rail from ever having to render a
 // nameless square.
 export type RailSurface = RegisteredGlobalSurface & { label: string; Icon: SurfaceIconComponent }

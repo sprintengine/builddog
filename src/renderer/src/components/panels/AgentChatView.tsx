@@ -154,7 +154,7 @@ import { useComposerRecall } from './agentChat/composerRecall'
 import { ComposerField, type ComposerFieldHandle, type ComposerKeyEvent } from './agentChat/ComposerField'
 import { ComposerContextChips, SkillContextChip, useComposerContextPicker } from './agentChat/composerContextPicker'
 import { useRemoteExtensions } from '../workspace/agentComposer/SkillsAndMcpsPicker'
-import { EXTENSIONS_DRAWER_VIEWS } from '../workspace/globalSurface/extensions/extensionsSurfaceTarget'
+import { CATALOGUE_VIEWS } from '../workspace/globalSurface/extensions/extensionsSurfaceTarget'
 import { ComposerPlusMenu, type ComposerPlusMenuHandle } from '../workspace/agentComposer/ComposerPlusMenu'
 import { useKnowledgeBase } from '../workspace/agentComposer/KnowledgeBaseMenu'
 import { WINDOW_STUDIO_ROUTE } from '../../studio/environmentStudio'
@@ -5007,6 +5007,11 @@ function ConversationChatBodyAt({
     [operate, runMcpServerAction, sessionId, mcpServerActions],
   )
   const openExtensionsSurface = useWorkspaceStore((state) => state.openExtensionsSurface)
+  // Every "Add a server" (the MCP card's, and the knowledge base's MCP page in
+  // the "+") goes to one place: the Extensions page on its MCP servers filter,
+  // which lists the servers and leads to the form for one of your own.
+  const openExtensionsPage = useWorkspaceStore((state) => state.openExtensionsPage)
+  const addMcpServer = useCallback(() => openExtensionsPage({ filter: 'mcp' }), [openExtensionsPage])
   const trayMinimised = useWorkspaceStore((state) => state.appSettings.appearance.composerTrayMinimised)
   const setTrayMinimised = useWorkspaceStore((state) => state.setAppearanceComposerTrayMinimised)
   const trayMinimise = useMemo(
@@ -5309,7 +5314,7 @@ function ConversationChatBodyAt({
                     : {
                         onAddSkills: () => {
                           setSkillsCardOpen(false)
-                          openExtensionsSurface({ view: EXTENSIONS_DRAWER_VIEWS.skills })
+                          openExtensionsSurface({ view: CATALOGUE_VIEWS.skills })
                         },
                       })}
                   {...(mcpOffered ? { onMcpServers: () => openMcpCard('skills') } : {})}
@@ -5341,7 +5346,7 @@ function ConversationChatBodyAt({
                     : {
                         onAddServer: () => {
                           setMcpCardOpen(false)
-                          openExtensionsSurface({ view: EXTENSIONS_DRAWER_VIEWS.plugins })
+                          addMcpServer()
                         },
                       })}
                   onClose={closeMcpCard}
@@ -5829,6 +5834,7 @@ function ConversationChatBodyAt({
                       sideQuestion={sideQuestionOffered ? sideQuestionMenuRow : undefined}
                       thisChat={chatActionsSection}
                       knowledge={knowledge}
+                      {...(pairedSkills ? {} : { onAddServer: addMcpServer })}
                     />
                   ) : null}
                   {pillsShown ? null : <ChatPillsShowButton facts={pillFacts} onShow={showPills} />}

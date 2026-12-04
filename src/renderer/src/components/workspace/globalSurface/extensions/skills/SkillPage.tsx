@@ -28,7 +28,6 @@ import {
 } from '../../../../ui'
 import { Modal, ModalFooter, ModalHeader } from '../../../../ui/Modal'
 import { SkillMark } from '../../../../ui/SkillMark'
-import { extensionIconProps, skillArtwork, type PluginArtworkSubject } from '../catalogue/pluginArtwork'
 import { SkillReader } from './SkillReader'
 import { UseSkillInAgentAction } from '../UseSkillInAgentAction'
 import { sourceDisplayName, skillPluginFolder, type SkillInstallAvailability } from './skillsSurfaceModel'
@@ -42,7 +41,6 @@ const HEADER_ICON_SIZE = 40
 export function SkillPage({
   source,
   skill,
-  plugin,
   installed,
   installing,
   availability,
@@ -55,8 +53,6 @@ export function SkillPage({
 }: {
   source: SkillSource
   skill: ScannedSkill
-  /** The plugin it ships inside, when there is one: its logo is the skill's. */
-  plugin?: PluginArtworkSubject | null
   installed: boolean
   installing: boolean
   availability: SkillInstallAvailability
@@ -91,9 +87,7 @@ export function SkillPage({
         subtitle={subtitle}
         titleId={TITLE_ID}
         onClose={onClose}
-        leading={
-          <SkillMark name={skill.name} size={HEADER_ICON_SIZE} logo={extensionIconProps(skillArtwork(plugin))} />
-        }
+        leading={<SkillMark name={skill.name} size={HEADER_ICON_SIZE} />}
       />
       {/* Header, reader and footer separated by space, as every dialog is:
           the reader's columns fade at their scroll edges instead of a rule

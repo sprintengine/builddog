@@ -6,7 +6,6 @@ import {
   type AgentSkillWriteResult,
   type CardRunInput,
   type CardRunResult,
-  type DesignSystemArrivalsResult,
   type DesignSystemAttachResult,
   type DesignSystemAttachSource,
   type DesignSystemBundleLintRunResult,
@@ -98,7 +97,6 @@ export type AgentSkillsApi = {
   lintDesignSystemBundle(bundleDir: string): Promise<DesignSystemBundleLintRunResult>
   readDesignSystemBundle(bundleDir: string): Promise<DesignSystemBundleReadResult>
   listDesignSystemLibrary(): Promise<DesignSystemLibraryListResult>
-  listDesignSystemArrivals(): Promise<DesignSystemArrivalsResult>
   registerDesignSystemFolder(folderPath: string): Promise<DesignSystemRegisterResult>
   forgetDesignSystemFolder(id: string): Promise<{ ok: true; forgotten: boolean }>
   attachDesignSystemBundle(source: DesignSystemAttachSource, workspaceRoot: string): Promise<DesignSystemAttachResult>
@@ -185,7 +183,6 @@ export const agentSkillsApi: AgentSkillsApi = {
   lintDesignSystemBundle: (bundleDir) => call('designSystem.lint', { bundleFolder: bundleDir, ...commandId() }),
   readDesignSystemBundle: (bundleDir) => call('designSystem.read', { bundleFolder: bundleDir }),
   listDesignSystemLibrary: () => call('designSystem.library', {}),
-  listDesignSystemArrivals: () => call('designSystem.arrivals', {}),
   registerDesignSystemFolder: (folderPath) => call('designSystem.register', { folder: folderPath, ...commandId() }),
   forgetDesignSystemFolder: (id) => call('designSystem.forget', { id, ...commandId() }),
   attachDesignSystemBundle: (source, workspaceRoot) =>

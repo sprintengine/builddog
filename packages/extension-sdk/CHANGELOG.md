@@ -2,6 +2,12 @@
 
 ## 4.0.0-beta.1
 
+### The Extensions drawer is gone
+
+- Extensions is one page, which draws every door's row itself.
+  `registerSidebarNavEntry` is kept so that a module that calls it keeps
+  loading, but it does nothing.
+
 ### Notifications go to the log
 
 - The notification bell is gone. A `notify` row is filed in Settings ▸ Log of

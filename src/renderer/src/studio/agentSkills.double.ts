@@ -61,7 +61,6 @@ function blank(): Api {
         message: copy.studio.agentSkillsDouble.nothingHere,
       }) as Awaited<ReturnType<Api['readDesignSystemBundle']>>,
     listDesignSystemLibrary: async () => ({ entries: [] }),
-    listDesignSystemArrivals: async () => ({ bundles: [] }),
     registerDesignSystemFolder: async () => none,
     forgetDesignSystemFolder: async () => ({ ok: true, forgotten: false }),
     attachDesignSystemBundle: async () =>

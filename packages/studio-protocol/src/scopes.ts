@@ -34,7 +34,7 @@
 // given it.
 //
 // `extensions:read` hears what this Studio's extensions say: their events and
-// the bell rows they raise, and calls the methods they declare `read`
+// the log rows they raise, and calls the methods they declare `read`
 // (`extension.*`). `extensions:operate` calls the ones they declare `operate`
 // too, and carries `extensions:read`. Neither is held to an owner's connection.
 //

@@ -333,7 +333,7 @@ GitHub settings.
 Every update is asked for: a check that finds one offers it, and nothing
 downloads until Download is pressed, unless Settings -> General -> Download
 updates automatically is on (it is off by default). The diagnostics log
-(the Logs button in the bell's list) has a line for each step below: the
+(Settings ▸ Log) has a line for each step below: the
 check, the download at 25/50/75%, "Update downloaded" (after the file's sha512
 and, on Windows, its signature were checked), "Restart to update", each
 shutdown leg with its time, the installer's full command line, and the

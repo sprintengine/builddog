@@ -1,8 +1,8 @@
-// What the Extensions home DOES with the card feed: which cards it shows, in
-// which order, which one leads, and what a search over them means.
+// What the catalogue's cards DO with the card feed: which cards it shows, in
+// which order, which one leads, and what a search over them means. They stood
+// on the Extensions home, which is gone; the catalogue shows them now.
 //
-// A leaf beside `extensionsHomeTiles.ts`, and for the same reason: no React, no
-// store, no IPC. The page reads `cards` off the store and hands them here, and
+// A leaf: no React, no store, no IPC. The page reads `cards` off the store and hands them here, and
 // what comes back is the grid it draws — so the ordering, the hero rule and the
 // filter are all testable without mounting a page or standing up a feed.
 //

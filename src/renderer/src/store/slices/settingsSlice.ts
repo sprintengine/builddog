@@ -30,10 +30,11 @@ import { normalizeFolderKey } from '../../../../shared/project-hue'
 import { isConnectorsFoldedSettingsTab, SKILLS_SETTINGS_TAB } from '../../components/settings/extensionsRoute'
 import {
   dispatchExtensionsSurfaceTarget,
-  EXTENSIONS_DRAWER_VIEWS,
-  type ExtensionsDrawerView,
+  CATALOGUE_VIEWS,
+  type CatalogueView,
 } from '../../components/workspace/globalSurface/extensions/extensionsSurfaceTarget'
-import { EXTENSIONS_CATALOGUE_SURFACE_ID } from '../../components/workspace/extensionsPage'
+import { EXTENSIONS_CATALOGUE_SURFACE_ID, EXTENSIONS_PAGE_SURFACE_ID } from '../../components/workspace/extensionsPage'
+import { EXTENSIONS_FILTERS, type ExtensionsFilter } from '../../components/extensions/extensionsPageModel'
 import type {
   AgentCli,
   AgentCliModelSelection,
@@ -107,6 +108,13 @@ export type SettingsOverlayState = {
    * showing another machine still moves. Absent for a plain open.
    */
   agentsMachineRequest?: { hostId: ExecutionHostId; requestId: number }
+  /**
+   * The section was reached with the arrow keys, where the selection follows
+   * focus. History then moves its Settings entry to that section instead of
+   * adding one, so arrowing past a dozen sections leaves one Back stop and
+   * does not push the chats out of the history. A click or Enter clears it.
+   */
+  sectionMovedInPlace?: boolean
 }
 
 /** Options for `openSettingsOverlay`. */
@@ -899,9 +907,28 @@ export type DiffViewMode = 'side-by-side' | 'unified'
 export const DEFAULT_DIFF_VIEW: DiffViewMode = 'side-by-side'
 export const DEFAULT_CHECK_CLI_VERSIONS = true
 
+/**
+ * What the Extensions page shows: its filter and its search. The store holds
+ * them, as it holds the Settings page's section, because the page unmounts
+ * whenever another page opens (the catalogue, say). Back and the catalogue's
+ * back chevron then return to the filter and the search that the person left.
+ * The filter is also the page's history view, so each filter is a stop of its
+ * own. The search is not: a stop for every letter typed would push the chats
+ * out of the history.
+ */
+export interface ExtensionsPageState {
+  filter: ExtensionsFilter
+  query: string
+}
+
+export function isExtensionsFilter(value: unknown): value is ExtensionsFilter {
+  return typeof value === 'string' && (EXTENSIONS_FILTERS as readonly string[]).includes(value)
+}
+
 export interface SettingsSliceState {
   appSettings: AppSettings
   settingsOverlay: SettingsOverlayState
+  extensionsPage: ExtensionsPageState
   // The active door-routed full-page surface for this window (global-surfaces
   // epic 1704): a registered surface id (e.g. 'design') or null when a
   // workspace — not a door — owns the card region. Per-window and transient
@@ -1011,14 +1038,25 @@ export interface SettingsSliceActions {
   setCheckCliVersions: (enabled: boolean) => void
   // Opens the Settings page (the name is older than the page).
   openSettingsOverlay: (opts?: SettingsOverlayOptions) => void
-  /** The person picked another section on the Settings page. */
-  setSettingsSection: (section: string) => void
+  /**
+   * The person picked another section on the Settings page. `inPlace` says it
+   * was by the arrow keys (see `sectionMovedInPlace`).
+   */
+  setSettingsSection: (section: string, opts?: { inPlace?: boolean }) => void
   closeSettingsOverlay: () => void
   // Opens the plugins and skills catalogue on the requested view, in the main
   // area: every caller (the command palette, Settings ▸ Extensions, the agent
   // "Manage skills" footers, a notification's Open) lands on it with its
   // deep link latched.
-  openExtensionsSurface: (opts?: { view?: ExtensionsDrawerView; installed?: boolean }) => void
+  openExtensionsSurface: (opts?: { view?: CatalogueView; installed?: boolean }) => void
+  // Opens the Extensions page. A caller that names a filter lands on it with
+  // the search cleared, so the rows it means are all in view. A plain open
+  // (the rail's glyph) starts on All, unless the page is already showing.
+  openExtensionsPage: (opts?: { filter?: ExtensionsFilter }) => void
+  /** The person picked another filter on the Extensions page. */
+  setExtensionsPageFilter: (filter: ExtensionsFilter) => void
+  /** The person typed in the Extensions page's search. */
+  setExtensionsPageQuery: (query: string) => void
   // Open/close the door-routed full-page surface (global-surfaces epic 1704).
   // `openGlobalSurface` is the generic entry a module's door calls with its own
   // registered surface id; `closeGlobalSurface` returns the card region to the
@@ -1224,6 +1262,7 @@ function clearSettingsRequest(state: SettingsSliceCarrier): void {
   state.settingsOverlay.initialTab = null
   state.settingsOverlay.checkForUpdatesRequestId = null
   delete state.settingsOverlay.agentsMachineRequest
+  delete state.settingsOverlay.sectionMovedInPlace
 }
 
 export function createSettingsSlice(set: SettingsSliceSet): SettingsSlice {
@@ -1251,6 +1290,7 @@ export function createSettingsSlice(set: SettingsSliceSet): SettingsSlice {
   return {
     appSettings: defaultAppSettings(),
     settingsOverlay: { initialTab: null, checkForUpdatesRequestId: null },
+    extensionsPage: { filter: 'all', query: '' },
     activeGlobalSurface: null,
     activeModalSurface: null,
     activeModalSurfaceWorkspaceId: null,
@@ -1330,8 +1370,7 @@ export function createSettingsSlice(set: SettingsSliceSet): SettingsSlice {
       // and must never observe a mid-update store.
       if (isConnectorsFoldedSettingsTab(opts?.initialTab)) {
         dispatchExtensionsSurfaceTarget({
-          view:
-            opts?.initialTab === SKILLS_SETTINGS_TAB ? EXTENSIONS_DRAWER_VIEWS.skills : EXTENSIONS_DRAWER_VIEWS.plugins,
+          view: opts?.initialTab === SKILLS_SETTINGS_TAB ? CATALOGUE_VIEWS.skills : CATALOGUE_VIEWS.plugins,
         })
         // Through the one opener, not a second copy of it.
         openGlobalSurface(EXTENSIONS_CATALOGUE_SURFACE_ID)
@@ -1348,6 +1387,7 @@ export function createSettingsSlice(set: SettingsSliceSet): SettingsSlice {
         showGlobalSurface(state, SETTINGS_SURFACE_ID)
         state.settingsOverlay.initialTab = opts?.initialTab ?? keptSection
         state.settingsOverlay.checkForUpdatesRequestId = opts?.checkForUpdates ? Date.now() : null
+        delete state.settingsOverlay.sectionMovedInPlace
         if (opts?.agentsMachine) {
           lastAgentsMachineRequestId = Math.max(lastAgentsMachineRequestId + 1, Date.now())
           state.settingsOverlay.agentsMachineRequest = {
@@ -1360,9 +1400,11 @@ export function createSettingsSlice(set: SettingsSliceSet): SettingsSlice {
       })
     },
 
-    setSettingsSection: (section) =>
+    setSettingsSection: (section, opts) =>
       set((state) => {
         state.settingsOverlay.initialTab = section
+        if (opts?.inPlace) state.settingsOverlay.sectionMovedInPlace = true
+        else delete state.settingsOverlay.sectionMovedInPlace
       }),
 
     closeSettingsOverlay: () =>
@@ -1379,7 +1421,7 @@ export function createSettingsSlice(set: SettingsSliceSet): SettingsSlice {
       // The dispatch stays outside the producer so its synchronous listeners
       // never observe a mid-update store.
       dispatchExtensionsSurfaceTarget({
-        view: opts?.view ?? EXTENSIONS_DRAWER_VIEWS.plugins,
+        view: opts?.view ?? CATALOGUE_VIEWS.plugins,
         installed: opts?.installed,
       })
       // Through `openGlobalSurface`, the one opener every page uses. A caller
@@ -1387,6 +1429,26 @@ export function createSettingsSlice(set: SettingsSliceSet): SettingsSlice {
       // its section behind as a history entry, so Back returns to it.
       openGlobalSurface(EXTENSIONS_CATALOGUE_SURFACE_ID)
     },
+
+    openExtensionsPage: (opts) =>
+      set((state) => {
+        if (opts?.filter) {
+          state.extensionsPage = { filter: opts.filter, query: '' }
+        } else if (state.activeGlobalSurface !== EXTENSIONS_PAGE_SURFACE_ID) {
+          state.extensionsPage = { filter: 'all', query: '' }
+        }
+        showGlobalSurface(state, EXTENSIONS_PAGE_SURFACE_ID)
+      }),
+
+    setExtensionsPageFilter: (filter) =>
+      set((state) => {
+        state.extensionsPage.filter = filter
+      }),
+
+    setExtensionsPageQuery: (query) =>
+      set((state) => {
+        state.extensionsPage.query = query
+      }),
 
     openGlobalSurface,
 

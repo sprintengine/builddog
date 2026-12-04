@@ -104,6 +104,8 @@ beforeEach(() => {
     workspaceWindows: [windowState],
     activeGlobalSurface: 'extensions-home',
     activeModalSurface: null,
+    // The store holds the page's filter and search, so each test starts clean.
+    extensionsPage: { filter: 'all', query: '' },
     appSettings: {
       ...appSettings,
       mcp: {

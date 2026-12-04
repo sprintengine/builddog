@@ -1,6 +1,6 @@
 import React from 'react'
 
-import type { ExtensionsDrawerView } from '../extensionsSurfaceTarget'
+import type { CatalogueView } from '../extensionsSurfaceTarget'
 
 // Which of the two catalogues the catalogue page shows, and the way to the
 // other one (owner ruling 2026-11-03). The page holds both, so the switch sits
@@ -8,8 +8,8 @@ import type { ExtensionsDrawerView } from '../extensionsSurfaceTarget'
 // catalogues down from the surface that owns the view. A context, so neither
 // catalogue has to carry a prop it only passes on.
 export type CatalogueViewSwitch = {
-  view: ExtensionsDrawerView
-  onChange: (view: ExtensionsDrawerView) => void
+  view: CatalogueView
+  onChange: (view: CatalogueView) => void
 }
 
 export const CatalogueViewSwitchContext = React.createContext<CatalogueViewSwitch | null>(null)

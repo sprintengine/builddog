@@ -92,9 +92,8 @@ function GearIcon({ className }: { className?: string }) {
 // row of lifted glyphs would read as a row of tiles.
 
 // The modal-surface trigger glyphs that used to sit here beside the gear
-// (doors→modals, 2026-09-01) are rows of the sidebar's Extensions section now
-// (ExtensionsRail, app shell 2026-09-05): one home for every surface a
-// person can open, whether it mounts as a door or as a modal.
+// (doors→modals, 2026-09-01) left for Extensions, which is one page now
+// (owner, 2026-12-04): one home for every surface a person can open.
 
 /** A row the account menu slides from: what it says before its ›, and the page it slides to. */
 export type AccountMenuRow = {

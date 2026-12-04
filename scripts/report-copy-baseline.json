@@ -563,7 +563,7 @@
   "src/renderer/src/modules/dev-tools-module.ts": 1,
   "src/renderer/src/modules/extension-frame-host.ts": 4,
   "src/renderer/src/modules/git-module.ts": 1,
-  "src/renderer/src/modules/renderer-host.ts": 57,
+  "src/renderer/src/modules/renderer-host.ts": 55,
   "src/renderer/src/modules/scheduled-agents-module.ts": 1,
   "src/renderer/src/modules/workspace-file-watch.ts": 1,
   "src/renderer/src/modules/workspace-opener.ts": 2,

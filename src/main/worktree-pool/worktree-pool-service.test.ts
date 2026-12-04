@@ -627,6 +627,19 @@ function held(result: WorktreeHold | WorktreeBusy): WorktreeHold {
 }
 
 /** Whether `pending` has settled once everything already queued has run. */
+/**
+ * Resolves once an acquire with `reason` is waiting at `path`. An acquire
+ * first resolves the path on disk, so it is not waiting the moment it is
+ * asked: under load that took longer than any fixed pause, and a test that
+ * looked after one found nothing waiting yet. This waits for the state itself,
+ * yielding to I/O between looks, with no clock.
+ */
+async function waitingAt(leases: WorktreeLeases, path: string, reason: string): Promise<void> {
+  while (!(await leases.holders(path)).some((holder) => holder.waiting && holder.reason === reason)) {
+    await new Promise((resolve) => setImmediate(resolve))
+  }
+}
+
 async function settled(pending: Promise<unknown>): Promise<boolean> {
   let done = false
   void pending.then(() => (done = true))
@@ -723,6 +736,7 @@ test('a catch-up waits for a removal under way, then runs', async () => {
   const leased = await lease(harness, 'catching')
   const removing = exclusive(await leases.tryExclusive(leased.path, 'this worktree is being removed'))
   const catching = harness.service.catchUp(leased.leaseId)
+  await waitingAt(leases, leased.path, 'the pool is catching this worktree up')
   assert.equal(await settled(catching), false, 'waits')
   assert.deepEqual(
     (await leases.holders(leased.path)).map(({ reason, waiting }) => ({ reason, waiting })),
@@ -849,6 +863,7 @@ test('a turn or terminal starting while its slot is returned or removed waits fo
   const returning = harness.service.release(leased.leaseId)
   await paused.reached
   const turn = leases.acquireShared(leased.path, { reason: 'a turn is starting in it' })
+  await waitingAt(leases, leased.path, 'a turn is starting in it')
   assert.equal(await settled(turn), false, 'the turn waits while the return is in git')
   assert.ok('blockedBy' in (await leases.tryExclusive(leased.path, 'the cleanup is removing this worktree')))
   paused.resume()
@@ -862,6 +877,7 @@ test('a turn or terminal starting while its slot is returned or removed waits fo
   const evicting = harness.service.action({ kind: 'evict', repoRoot: repo, slotId: 'app-01' })
   await paused.reached
   const terminal = leases.acquireShared(join(leased.path, 'src'), { reason: 'a terminal is starting in it' })
+  await waitingAt(leases, join(leased.path, 'src'), 'a terminal is starting in it')
   assert.equal(await settled(terminal), false, 'the terminal waits while the slot is removed')
   paused.resume()
   assert.equal((await evicting).ok, true)

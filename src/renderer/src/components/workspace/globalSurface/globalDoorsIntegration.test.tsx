@@ -230,8 +230,6 @@ test('globalDoorsIntegration', async () => {
     // its OWN bundled `design` module.
     {
       const host = getRendererHost()
-      const doorOrder = host.getSidebarNavEntries().map((entry) => [entry.id, entry.order] as const)
-      assert.deepEqual(doorOrder, [], 'no bundled module draws its own sidebar row in a stock build')
       // The door registry, with the user-facing labels the drawer and the rail
       // read: the `extensions` id keeps its name (it is a persisted surface id
       // and a deep-link target) while every string a person sees says Plugins.

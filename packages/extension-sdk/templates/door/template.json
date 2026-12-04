@@ -1,7 +1,7 @@
 {
   "id": "door",
   "title": "Door",
-  "summary": "A full-window surface with its own row in the Extensions drawer, listing the open workspaces.",
+  "summary": "A full-window surface with its own row on the Extensions page, listing the open workspaces.",
   "permissions": [
     "workspace:read"
   ],

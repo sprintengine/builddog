@@ -12,7 +12,6 @@ import { createAgentSkillInstaller, type AgentSkillInstaller } from '../../main/
 import { createCapabilityWatcher } from '../../main/capability-watcher'
 import { runCard, type CardRunDeps } from '../../main/cards/run-card'
 import { detectCli } from '../../main/cli-runtime-install'
-import { listDesignSystemArrivals } from '../../main/design-system/arrivals'
 import { attachDesignSystemBundle, detachDesignSystemBundle } from '../../main/design-system/attach'
 import { runDesignSystemBundleLint } from '../../main/design-system/bundle-lint-run'
 import { readDesignSystemBundle } from '../../main/design-system/bundle-read'
@@ -92,7 +91,6 @@ export type StudioAgentSkills = {
   installedSkills: ReturnType<typeof createInstalledSkillsService>
   designSystem: {
     library(): ReturnType<typeof listDesignSystemLibrary>
-    arrivals(): ReturnType<typeof listDesignSystemArrivals>
     register(folder: string): ReturnType<typeof registerDesignSystemFolder>
     forget(id: string): ReturnType<typeof forgetDesignSystemFolder>
     read(bundleFolder: string): ReturnType<typeof readDesignSystemBundle>
@@ -177,14 +175,6 @@ export function createStudioAgentSkills(platform: StudioPlatform, deps: StudioAg
     registryPath: defaultDesignSystemRegistryPath(),
     legacyRoot: defaultDesignSystemLibraryRoot(),
   })
-  // One arrivals listing serves every client that asks within ten minutes,
-  // and concurrent askers share one read: each is a `git log` per registered
-  // bundle. A library change drops it.
-  let arrivalsMemo: { at: number; result: ReturnType<typeof listDesignSystemArrivals> } | null = null
-  const ARRIVALS_MEMO_MS = 10 * 60 * 1000
-  const forgetArrivals = () => {
-    arrivalsMemo = null
-  }
 
   const cardDeps: CardRunDeps = {
     syncMcp: (input) => deps.mcpConfig.sync(input),
@@ -229,23 +219,8 @@ export function createStudioAgentSkills(platform: StudioPlatform, deps: StudioAg
     installedSkills,
     designSystem: {
       library: () => listDesignSystemLibrary(libraryPaths()),
-      arrivals: () => {
-        if (arrivalsMemo && Date.now() - arrivalsMemo.at < ARRIVALS_MEMO_MS) return arrivalsMemo.result
-        const result = listDesignSystemArrivals(libraryPaths()).catch((error: unknown) => {
-          forgetArrivals()
-          throw error
-        })
-        arrivalsMemo = { at: Date.now(), result }
-        return result
-      },
-      register: (folder) => {
-        forgetArrivals()
-        return registerDesignSystemFolder(libraryPaths(), folder)
-      },
-      forget: (id) => {
-        forgetArrivals()
-        return forgetDesignSystemFolder(libraryPaths(), id)
-      },
+      register: (folder) => registerDesignSystemFolder(libraryPaths(), folder),
+      forget: (id) => forgetDesignSystemFolder(libraryPaths(), id),
       read: (bundleFolder) => readDesignSystemBundle(bundleFolder),
       // The one place the design surface writes a bundle, and only into the
       // folder the person picked; it never overwrites an existing one.

@@ -97,7 +97,7 @@ export type ModuleNotifyInput = {
   /**
    * Make the row open your door: clicking its Open lands the person on
    * `surfaceId` (and `viewId`, given). The row is also counted on that door's
-   * Extensions drawer row and read when the door is opened.
+   * row on the Extensions page, and read when the door is opened.
    */
   target?: ModuleNotificationTarget
 }

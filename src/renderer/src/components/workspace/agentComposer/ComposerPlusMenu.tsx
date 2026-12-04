@@ -90,6 +90,13 @@ export type ComposerPlusMenuProps = {
    */
   knowledge?: KnowledgeBaseModel | null
   /**
+   * The knowledge base's MCP servers page offers "Add a server", which goes
+   * where every "Add a server" goes: the Extensions page on its MCP servers
+   * filter. Absent where the chat runs on another machine, since a server
+   * added on this one would not reach it.
+   */
+  onAddServer?: () => void
+  /**
    * Where a new chat runs, in or out of a container: a row that slides to the
    * machine outside a container, each container, and New container…. New
    * chat only, since a chat cannot change machine once it has started.
@@ -108,6 +115,7 @@ function ComposerPlusMenuView(
     sideQuestion,
     thisChat,
     knowledge,
+    onAddServer,
     container,
   }: ComposerPlusMenuProps,
   handle: React.ForwardedRef<ComposerPlusMenuHandle>,
@@ -240,7 +248,7 @@ function ComposerPlusMenuView(
           (knowledge
             ? knowledgeBasePage(id, knowledge, {
                 close,
-                ...(skills ? { onAddServer: () => setSkillsOpen(true) } : {}),
+                ...(onAddServer ? { onAddServer } : {}),
               })
             : null) ??
           (container ? containerPage(id, container, close) : null)

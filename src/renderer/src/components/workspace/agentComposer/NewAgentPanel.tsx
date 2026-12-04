@@ -671,6 +671,8 @@ export default function NewAgentPanel({
   // The machine the chat will run on, as the project's memory and its
   // knowledge base are asked of it: this computer's own Studio, else the one
   // picked (a paired desktop, an SSH machine, a WSL distribution).
+  const openExtensionsPage = useWorkspaceStore((state) => state.openExtensionsPage)
+  const addMcpServer = React.useCallback(() => openExtensionsPage({ filter: 'mcp' }), [openExtensionsPage])
   const chatMachineTarget = React.useMemo(
     () => ({
       route: modelMachineRoute ?? WINDOW_STUDIO_ROUTE,
@@ -2673,9 +2675,16 @@ export default function NewAgentPanel({
   )
   // The project's knowledge base on the machine the chat will run on: its
   // chip shows it once set, and the "+" menu sets it there. Picking one here
-  // is what the project's next chats are told (owner ruling 2026-12-03).
+  // is what the project's next chats are told (owner ruling 2026-12-03). A
+  // folder typed for another machine counts once the typing pauses and that
+  // machine has answered for it, as it does for the Worktree switch's memory.
+  // Unlike the worktree, a knowledge base needs no repository, so a folder
+  // that is not one has its knowledge base too; that machine resolves the
+  // folder to its project.
+  const typedFolderPaused = typedFolderKey !== null && typedFolderGit?.key === typedFolderKey ? typedFolderSent : null
+  const knowledgeFolder = modelFolder || typedFolderPaused
   const knowledge = useKnowledgeBase(
-    modelFolder && !extensionMode ? { target: chatMachineTarget, folder: modelFolder } : null,
+    knowledgeFolder && !extensionMode ? { target: chatMachineTarget, folder: knowledgeFolder } : null,
     { eager: true },
   )
   // "+" ▸ Container, and the cube that takes the machine chip's place once a
@@ -3149,6 +3158,10 @@ export default function NewAgentPanel({
               schedule={scheduleOption}
               skills={plusSkills}
               knowledge={knowledge}
+              // "Add a server" goes to the Extensions page on its MCP servers
+              // filter, where servers on this computer are added; a chat that
+              // starts on another machine is not offered it.
+              {...(modelMachineRoute ? {} : { onAddServer: addMcpServer })}
               container={containerMenu}
             />
 

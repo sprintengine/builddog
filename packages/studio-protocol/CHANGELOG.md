@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### Retired (the Design count's arrival dates)
+
+- `designSystem.arrivals` answers `{ bundles: [] }` and reads nothing. Only
+  the Extensions drawer's Design count asked for it, and the drawer is gone.
+  The method and its types stay so that an older client still gets an answer.
+
 ### Added (a chat's own folder for what it can use)
 
 - `workspaces.extensions` takes an optional `agentId`. With it, the Studio

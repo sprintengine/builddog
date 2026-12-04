@@ -352,8 +352,8 @@ export type MainHost = {
    */
   registerSidecar(spec: SidecarSpec, lifecycle?: SidecarLifecycle): SidecarHandle
   /**
-   * Surface a user-visible status notification: a row in the bell of every
-   * open window, under this module's display name. The source module id is
+   * Surface a user-visible status notification: a row in Settings ▸ Log of
+   * every open window (and a toast for an error), under this module's display name. The source module id is
    * stamped from this host's scope; invalid payloads throw. Emission is
    * flood-bounded per module (identical repeats and rate overruns are dropped).
    * `target` names one of this module's own global surfaces for the row to
@@ -511,7 +511,7 @@ export type MainKernelOptions = {
   /** Sends one module event to every client following `extension.events`. Absent in tests. */
   deliverModuleEvent?: (event: ModuleEventEnvelope) => void
   /**
-   * Sends one bell row to every attached client (shared/modules/notifications.ts).
+   * Sends one log row to every attached client (shared/modules/notifications.ts).
    * Absent, notifications are only buffered, and `supports('notifications')`
    * answers false: a module must be able to tell that nobody will see them.
    */
@@ -661,7 +661,7 @@ export function createMainKernel(options: MainKernelOptions = {}): MainKernel {
   const recent: ModuleNotificationDelivery[] = []
   // Ids are unique per kernel: a window reading the recent backlog after a live
   // delivery dedupes on them. The prefix keeps two runs of the app apart, since
-  // a window's bell persists across them.
+  // a window's log persists across them.
   const notificationIdPrefix = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`
   let notificationSeq = 0
   const floodStateByModule = new Map<string, ModuleNotificationFloodState>()
@@ -1271,7 +1271,7 @@ export function createMainKernel(options: MainKernelOptions = {}): MainKernel {
     return {
       moduleId,
       supports: (capability) => {
-        // A bell row needs a client to reach: true only where delivery is wired.
+        // A log row needs a client to reach: true only where delivery is wired.
         if (capability === 'notifications') return options.deliverModuleNotification !== undefined
         return hostSupports(capability)
       },

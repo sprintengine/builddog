@@ -138,7 +138,7 @@ interface Props {
    * The person moved to another section. The page writes it back to the store,
    * so the window's history names the section and Back returns to it.
    */
-  onTabChange?: (tabId: string) => void
+  onTabChange?: (tabId: string, how?: { inPlace?: boolean }) => void
   /**
    * Select this machine on the Agents tab — the opener's news is about it (a
    * CLI update is This PC's). A new `requestId` is a new request, so a panel
@@ -806,9 +806,12 @@ export default function SettingsPanel({
   // `initialTab` is not said back: the host already holds it.
   const onTabChangeRef = useRef(onTabChange)
   onTabChangeRef.current = onTabChange
-  const showSettingsTab = useCallback((tabId: string) => {
+  // `inPlace` is for the arrow keys, where the selection follows focus: the
+  // host moves its history entry rather than adding a stop for each section
+  // passed. A click or Enter is a choice, and adds one.
+  const showSettingsTab = useCallback((tabId: string, how?: { inPlace?: boolean }) => {
     setActiveSettingsTab(tabId)
-    onTabChangeRef.current?.(tabId)
+    onTabChangeRef.current?.(tabId, how)
   }, [])
 
   useEffect(() => {
@@ -1108,7 +1111,7 @@ export default function SettingsPanel({
       if (nextIndex === undefined) return
       event.preventDefault()
       const nextTab = visibleSettingsTabs[nextIndex]
-      showSettingsTab(nextTab.id)
+      showSettingsTab(nextTab.id, { inPlace: true })
       window.requestAnimationFrame(() => tabRefs.current[nextTab.id]?.focus())
     },
     [visibleSettingsTabs, showSettingsTab],

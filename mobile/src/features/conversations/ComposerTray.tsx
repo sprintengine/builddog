@@ -4,6 +4,7 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 import Svg, { Circle, Path } from "react-native-svg";
 
 import { CheckIcon, ChevronIcon, CloseIcon, iconSize, LifecycleGlyph } from "../../components/glyphs";
+import { MinimiseButton, MINIMISE_BUTTON_SIZE } from "../../components/MinimiseButton";
 import { useTheme, useThemedStyles } from "../../theme/ThemeProvider";
 import { radius, space, typography, type Theme } from "../../theme/tokens";
 import { copy } from "../../../../src/shared/copy";
@@ -60,22 +61,6 @@ function sameIdSet(a: ReadonlySet<string>, entries: readonly { id: string }[]): 
 /** What a row says in words, for the minimised tray's one line; null for a row of controls. */
 function rowWords(element: ReactElement<ComposerTrayRowProps>): string | null {
   return typeof element.props.children === "string" ? element.props.children : null;
-}
-
-/** The round minimise button, the desktop's one minimise control: down minimises, up opens. */
-function MinimiseButton({ direction, label, onPress }: { direction: "up" | "down"; label: string; onPress: () => void }) {
-  const styles = useThemedStyles(createStyles);
-  return (
-    <Pressable
-      accessibilityLabel={label}
-      accessibilityRole="button"
-      hitSlop={space.sm}
-      onPress={onPress}
-      style={({ pressed }) => [styles.minimise, pressed ? styles.pressed : null]}
-    >
-      <ChevronIcon direction={direction} size={iconSize.xs} tone="textMuted" />
-    </Pressable>
-  );
 }
 
 /**
@@ -344,17 +329,8 @@ const createStyles = ({ colors }: Theme) =>
       backgroundColor: colors.bgSurface,
     },
     // Room on the right for the round minimise button over the first row.
-    trayMinimisable: { paddingRight: space["4xl"] },
+    trayMinimisable: { paddingRight: MINIMISE_BUTTON_SIZE + space.sm },
     minimiseSlot: { position: "absolute", top: space["2xs"], right: space["2xs"], zIndex: 1 },
-    minimise: {
-      width: 28,
-      height: 28,
-      borderRadius: radius.chip,
-      borderWidth: 1,
-      borderColor: colors.borderDefault,
-      alignItems: "center",
-      justifyContent: "center",
-    },
     divided: {
       borderTopWidth: StyleSheet.hairlineWidth,
       borderTopColor: colors.borderSubtle,

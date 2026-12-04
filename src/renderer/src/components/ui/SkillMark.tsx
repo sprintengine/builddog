@@ -1,7 +1,13 @@
 // The mark every skill wears beside its name. A skill from a plugin with a logo
-// wears that logo (through ExtensionIcon); every other skill wears a glyph read
-// off its name, on the Skills pink: one a word in the name picked, or a shape
-// the name hashed to, a shade quieter (owner ruling 2026-12-03).
+// is to wear that logo (through ExtensionIcon), and `logo` is how it is drawn;
+// every other skill wears a glyph read off its name, on the Skills pink: one a
+// word in the name picked, or a shape the name hashed to, a shade quieter
+// (owner ruling 2026-12-03).
+//
+// For now no place passes a logo, so a skill wears its glyph everywhere. Only
+// some places knew a skill's plugin, and the same skill wore a logo in one
+// and a glyph in the next. The logo comes back once every client, the phone
+// included, knows which plugin a skill came from (`skillArtwork`).
 //
 // Which glyph is `skillGlyph` in the shared timeline package, the same code
 // the phone runs, so a skill looks the same on every client with nothing

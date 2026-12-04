@@ -11,7 +11,7 @@
 
 import { useCallback, useEffect, useRef } from 'react'
 import { getRendererHost } from '../../modules'
-import { SETTINGS_SURFACE_ID, USAGE_SURFACE_ID } from '../../store/slices/settingsSlice'
+import { isExtensionsFilter, SETTINGS_SURFACE_ID, USAGE_SURFACE_ID } from '../../store/slices/settingsSlice'
 import { EXTENSIONS_PAGE_SURFACE_ID } from './extensionsPage'
 import { useWorkspaceStore } from '../../store/workspaceStore'
 import { settingsPageView } from '../settings/settingsSections'
@@ -62,17 +62,35 @@ export function windowNavLocation(input: WindowNavLocationInput): NavHistoryEntr
 
 /**
  * The view of the open door, as history names it. Settings' view is its
- * section, which the store holds (the page writes it back as the person moves
- * between sections), so the location and the page change in one render; every
- * other door publishes its own view (`surfaceView.ts`).
+ * section, and the Extensions page's view is its filter. The store holds both
+ * (each page writes it back as the person moves), so the location and the page
+ * change in one render. Every other door publishes its own view
+ * (`surfaceView.ts`).
  */
 export function navSurfaceView(input: {
   readonly surfaceId: string | null
   readonly publishedView: string | null
   readonly settingsSection: string | null
+  readonly extensionsFilter?: string | null
 }): string | null {
   if (input.surfaceId === SETTINGS_SURFACE_ID) return settingsPageView(input.settingsSection)
+  if (input.surfaceId === EXTENSIONS_PAGE_SURFACE_ID) return input.extensionsFilter ?? 'all'
   return input.publishedView
+}
+
+/**
+ * Whether the window's latest move stays in its history entry rather than
+ * adding one: a Settings section reached with the arrow keys
+ * (`sectionMovedInPlace`). Only while Settings is the page showing. The flag
+ * is left set when the person leaves Settings, and read on any other page it
+ * would fold that page's next move (a filter on the Extensions page, say)
+ * into the entry before it.
+ */
+export function navMovesInPlace(state: {
+  readonly activeGlobalSurface: string | null
+  readonly settingsOverlay: { readonly sectionMovedInPlace?: boolean }
+}): boolean {
+  return state.activeGlobalSurface === SETTINGS_SURFACE_ID && state.settingsOverlay.sectionMovedInPlace === true
 }
 
 /**
@@ -106,14 +124,25 @@ export function surfaceEntryReachable(
  */
 export function useWindowNavigationHistory(
   location: NavHistoryEntry | null,
+  opts?: {
+    /**
+     * The change to `location` moves within the door showing rather than
+     * being a stop of its own (Settings' sections walked with the arrow keys).
+     */
+    readonly inPlace?: boolean
+  },
 ): (direction: -1 | 1, isReachable: (entry: NavHistoryEntry) => boolean) => NavHistoryEntry | null {
   const historyRef = useRef<WorkspaceNavigationHistory>(EMPTY_WORKSPACE_NAVIGATION_HISTORY)
   const locationRef = useRef(location)
   locationRef.current = location
+  // Read when the location changes, in the same render that the store wrote
+  // both in, so the flag always belongs to the change it describes.
+  const inPlaceRef = useRef(opts?.inPlace === true)
+  inPlaceRef.current = opts?.inPlace === true
 
   useEffect(() => {
     if (!location) return
-    historyRef.current = recordNavigationVisit(historyRef.current, location)
+    historyRef.current = recordNavigationVisit(historyRef.current, location, { inPlace: inPlaceRef.current })
   }, [location])
 
   return useCallback((direction, isReachable) => {
@@ -163,6 +192,13 @@ export function showNavLocation(entry: NavHistoryEntry, deps: ShowNavLocationDep
     // The Settings page's view is its section, held in the store: the page and
     // the section it was on come back in one change.
     store.openSettingsOverlay({ initialTab: entry.view ?? null })
+    return
+  }
+  if (entry.id === EXTENSIONS_PAGE_SURFACE_ID) {
+    // The Extensions page's view is its filter, held in the store. The search
+    // is not part of the entry, so the one that the person last typed stays.
+    if (isExtensionsFilter(entry.view)) store.setExtensionsPageFilter(entry.view)
+    store.openGlobalSurface(entry.id)
     return
   }
   const surface = getRendererHost().getGlobalSurface(entry.id)

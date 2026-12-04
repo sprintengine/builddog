@@ -26,14 +26,14 @@ import type {
 
 // What a Studio's modules say to its clients. A module is a capability its
 // server runs (a bundled one, or an extension the person installed and
-// approved); its main half emits events for its own client half and raises bell
+// approved); its main half emits events for its own client half and raises log
 // rows, and both reach every client following these streams.
 //
 // - `extension.events`: what the modules emit, every module's or one's
 //   (`{ moduleId }`). FIFO per module; nothing is replayed to a client that
 //   subscribes later, so a client half reads the durable answer from its
 //   module and treats an event as a signal.
-// - `extension.notifications`: the bell. The rows the server still keeps come
+// - `extension.notifications`: rows for Settings ▸ Log. The rows the server still keeps come
 //   first (a module's launch failure is raised before any client listens),
 //   then each new one; a row's `id` is unique per server run, so a client
 //   that hears the kept rows again after a reconnect files each once.
@@ -115,13 +115,13 @@ export type StudioModuleEvent = {
 
 export type StudioModuleNotificationSeverity = 'info' | 'warning' | 'error'
 
-/** The module door a bell row opens: one of the module's own surfaces, and a view in it. */
+/** The module door a log row opens: one of the module's own surfaces, and a view in it. */
 export type StudioModuleNotificationTarget = {
   surfaceId: string
   viewId?: string
 }
 
-/** A bell row a module raised. */
+/** A log row a module raised. */
 export type StudioModuleNotification = {
   /** Unique per server run: what keeps a row heard twice from being filed twice. */
   id: string

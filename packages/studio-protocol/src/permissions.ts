@@ -36,7 +36,7 @@ export const STUDIO_PERMISSIONS = [
   'filesystem:write',
   // Give Studio's agents tools of the client's own.
   'tools:offer',
-  // Hear this machine's modules: their events and the bell rows they raise.
+  // Hear this machine's modules: their events and the log rows they raise.
   'extension:read',
   // Call what this machine's modules declare as changing something.
   'extension:operate',

@@ -1,8 +1,7 @@
 import assert from 'node:assert/strict'
 
-// What the Extensions home does with the feed, asserted without a renderer —
-// the shape `extensionsHomeTiles.test.ts` beside it already has, and for the
-// same reason: the ordering, the hero rule and the search are decisions, and a
+// What the catalogue's cards do with the feed, asserted without a renderer,
+// because the ordering, the hero rule and the search are decisions, and a
 // decision proved by reading pixels out of a mounted page is a decision proved
 // twice as slowly and half as clearly.
 //

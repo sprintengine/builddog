@@ -584,7 +584,7 @@ const CONTRIBUTES: ObjectNode = {
         unique: byId,
         items: surfaceObject('DoorContribution', 'What the door draws when it is open.'),
       },
-      doc: 'Full-window surfaces, opened from the Extensions drawer.',
+      doc: 'Full-window surfaces, opened from the Extensions page.',
       since: V1,
       tier: 'ui',
     },

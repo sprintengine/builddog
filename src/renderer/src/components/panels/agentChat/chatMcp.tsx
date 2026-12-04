@@ -268,7 +268,10 @@ export type ChatMcpCardProps = {
   }
   /** Read the servers again, after an action. */
   onChanged?: () => void
-  /** Opens the Extensions page, where servers arrive inside plugins. Absent for a chat on another machine. */
+  /**
+   * Opens the Extensions page on its MCP servers filter, where every "Add a
+   * server" goes. Absent for a chat on another machine.
+   */
   onAddServer?: () => void
   onClose: (focusBack: boolean) => void
   className?: string

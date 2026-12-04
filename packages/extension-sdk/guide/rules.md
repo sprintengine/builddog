@@ -144,8 +144,8 @@ its working mark. A little coloured circle is not one of them.
 **The top bar is dense.** One button, which runs a command or opens a door. A
 cluster belongs in the door.
 
-**A door's way in is its row.** Each door in extension.json has a row in the
-Extensions drawer. A top bar item, a log row's `target` or
+**A door's way in is its row.** Each door in extension.json has a row on the
+Extensions page. A top bar item, a log row's `target` or
 `studio.openGlobalSurface(id)` opens it too.
 
 **Toast or log?** A toast answers "did it work?" and leaves on its own; the

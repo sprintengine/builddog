@@ -63,7 +63,7 @@ Templates combine. `--with` adds parts on top of the one you start from, and
 | `main` | The worker: `src/main.ts` exporting `activate`, its methods' contract in `src/methods.ts`, `main` in extension.json and its `build:main` script |
 | `mcp` | MCP tools declared in `contributes.mcpTools` and served from `activate` (`tools:contribute`); brings `main` when missing |
 | `settings` | A settings section (`settings:own`) |
-| `door` | A door with a row in the Extensions drawer |
+| `door` | A door with a row on the Extensions page |
 
 A part copies its files and its test, merges its contributions and permissions
 into `extension/extension.json`, raises `tier` when it needs to, adds its

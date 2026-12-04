@@ -29,7 +29,8 @@ The order is fixed, and the first that answers wins:
 1. **The plugin's logo.** A skill shipped inside a plugin that has a logo or
    an icon of its own wears it, drawn by the extension icon. A repository
    owner's avatar is not a plugin's logo and does not count, and the app's
-   own built-in skills wear their glyph like any other skill.
+   own built-in skills wear their glyph like any other skill. No place draws
+   this rung yet (see Known drift).
 2. **A glyph a word picked.** Fifty glyphs carry words, about 600 in all, in a
    list ordered from specific to generic; each word belongs to one glyph. The
    name is read after its last `:`, split at `-`, `_`, spaces, dots and
@@ -82,12 +83,15 @@ request, the calendar, the bell, the server) because the pink tile says
 
 ## Known drift
 
-- **The composer's pickers draw the glyph even for a plugin's skill.** The
-  installed-skill inventory they read (`WorkspaceSkill`) does not say which
-  plugin a skill came from, so a skill whose plugin has a logo wears the logo
-  on the Extensions page and in the palette but its glyph in the composer.
-  Carrying the plugin's artwork on the inventory, across the wire for a paired
-  machine, closes it.
+- **No skill wears its plugin's logo yet.** Only the catalogue, a skill's
+  page and the palette could tell which plugin a skill came from. The
+  Extensions page, the Skills and MCP cards, the composer's pickers and the
+  phone could not, because the installed-skill inventory (`WorkspaceSkill`)
+  and a chat's skill list do not say. So the same skill wore its plugin's
+  logo in one place and its glyph one click later. Until the plugin travels
+  with the skill, across the wire for a paired machine and the phone too,
+  every place draws the glyph. `skillArtwork` is the lookup that the logo
+  will come back through.
 
 ## Shipped implementation
 

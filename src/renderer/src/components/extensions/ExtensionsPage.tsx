@@ -36,7 +36,7 @@ import { useSurfaceBackNav } from '../workspace/globalSurface/surfaceBackNav'
 import { catalogueHoldingsLine, catalogueTabLabel } from '../workspace/globalSurface/extensions/catalogue/catalogueTabs'
 import {
   dispatchExtensionsSurfaceTarget,
-  EXTENSIONS_DRAWER_VIEWS,
+  CATALOGUE_VIEWS,
 } from '../workspace/globalSurface/extensions/extensionsSurfaceTarget'
 import { useSkillSources } from '../workspace/globalSurface/extensions/skills/useSkillSources'
 import { useExtensionsBadges } from '../workspace/useExtensionsBadges'
@@ -99,8 +99,12 @@ function openCatalogueAt(
 
 export default function ExtensionsPage(): JSX.Element {
   const back = useSurfaceBackNav()
-  const [filter, setFilter] = useState<ExtensionsFilter>('all')
-  const [query, setQuery] = useState('')
+  // The store holds the filter and the search, so that they are still there
+  // when the person comes back from the catalogue, by Back or by its chevron.
+  const filter = useWorkspaceStore((s) => s.extensionsPage.filter)
+  const query = useWorkspaceStore((s) => s.extensionsPage.query)
+  const setFilter = useWorkspaceStore((s) => s.setExtensionsPageFilter)
+  const setQuery = useWorkspaceStore((s) => s.setExtensionsPageQuery)
   const openGlobalSurface = useWorkspaceStore((s) => s.openGlobalSurface)
   const openExtensionsSurface = useWorkspaceStore((s) => s.openExtensionsSurface)
   // The project on this machine that the plugins and skills are read in: the
@@ -128,7 +132,7 @@ export default function ExtensionsPage(): JSX.Element {
   // both, or none, the catalogue opens on its usual view.
   const browseCatalogue = (): void => {
     if (skillNews > 0 && pluginNews === 0) {
-      openCatalogueAt({ view: EXTENSIONS_DRAWER_VIEWS.skills }, openGlobalSurface)
+      openCatalogueAt({ view: CATALOGUE_VIEWS.skills }, openGlobalSurface)
       return
     }
     openGlobalSurface(EXTENSIONS_CATALOGUE_SURFACE_ID)
@@ -141,9 +145,12 @@ export default function ExtensionsPage(): JSX.Element {
       return <LinkButton onClick={() => void openBuildExtension()}>{copy.buildOne}</LinkButton>
     }
     if (kind === 'mcp') {
-      // The form for a server of your own lives on the catalogue's Installed tab.
+      // Every other "Add a server" (the chat's MCP card, the knowledge base's
+      // MCP page in the "+") lands here, on the MCP servers filter. This one
+      // goes on to the form for a server of your own, which lives on the
+      // catalogue's Installed tab.
       return (
-        <LinkButton onClick={() => openExtensionsSurface({ view: EXTENSIONS_DRAWER_VIEWS.plugins, installed: true })}>
+        <LinkButton onClick={() => openExtensionsSurface({ view: CATALOGUE_VIEWS.plugins, installed: true })}>
           {copy.addAServer}
         </LinkButton>
       )
@@ -309,7 +316,7 @@ function usePluginRows(openGlobalSurface: (id: string) => void): PageRow[] {
               summary={holds || undefined}
               onOpen={() =>
                 openCatalogueAt(
-                  { view: EXTENSIONS_DRAWER_VIEWS.plugins, sourceId: record.sourceId, pluginId: record.pluginId },
+                  { view: CATALOGUE_VIEWS.plugins, sourceId: record.sourceId, pluginId: record.pluginId },
                   openGlobalSurface,
                 )
               }
@@ -462,9 +469,7 @@ function useSkillRows(openGlobalSurface: (id: string) => void): PageRow[] {
               // or removed. An installed skill is named by its folder, and a
               // source names its skills by their path in the repository, so a
               // link to its page there could miss it.
-              onOpen={() =>
-                openCatalogueAt({ view: EXTENSIONS_DRAWER_VIEWS.skills, installed: true }, openGlobalSurface)
-              }
+              onOpen={() => openCatalogueAt({ view: CATALOGUE_VIEWS.skills, installed: true }, openGlobalSurface)}
             />
           ),
         })),

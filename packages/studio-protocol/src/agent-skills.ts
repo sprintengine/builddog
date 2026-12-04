@@ -1039,7 +1039,7 @@ export type CardRunResult = {
 
 // ── From shared/hosted-card-feed.ts ──
 // The doors a card may open. `plugins` and `skills` are VIEWS OF THE EXTENSIONS
-// DOOR — exactly `EXTENSIONS_DRAWER_VIEWS` in the renderer's
+// DOOR — exactly `CATALOGUE_VIEWS` in the renderer's
 // extensionsSurfaceTarget.ts — and `home` is the card feed's own page beside
 // them. The renderer latches the view and then opens the door.
 //
@@ -1213,16 +1213,19 @@ export interface DesignSystemScaffoldResult {
   message?: string
 }
 
-// ── From shared/design-system/arrivals.ts ──
-/** One bundle's arrival dates: its registration id, its folder, and entry key → ISO date. */
+// ── Retired: the Design count's arrival dates ──
+/**
+ * One bundle's arrival dates. Retired with the Extensions drawer's Design
+ * count: `designSystem.arrivals` stays so that an older client that asks still
+ * gets an answer, and it is always empty now.
+ */
 export type DesignSystemBundleArrivals = {
-  /** `designSystemRegistrationId(path)` — the key `appSettings.designSystemSeen` stamps. */
   bundleId: string
   path: string
   addedAt: Record<string, string>
 }
 
-/** What the arrivals IPC returns: one row per readable registered bundle. */
+/** What `designSystem.arrivals` answers: no bundles, since nothing reads it any more. */
 export type DesignSystemArrivalsResult = { bundles: DesignSystemBundleArrivals[] }
 
 // ── From shared/design-system/bundle-view.ts ──
@@ -1645,6 +1648,7 @@ export type StudioAgentSkillsMethodMap = {
     errors: 'not_found'
   }
   'designSystem.library': { params: Record<string, never>; result: DesignSystemLibraryListResult }
+  /** Retired: always `{ bundles: [] }`, kept for older clients (see `DesignSystemBundleArrivals`). */
   'designSystem.arrivals': { params: Record<string, never>; result: DesignSystemArrivalsResult }
   'designSystem.register': {
     params: Commanded<{ folder: string }>

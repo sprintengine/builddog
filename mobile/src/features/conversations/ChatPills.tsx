@@ -3,6 +3,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import Svg, { Circle, Path } from "react-native-svg";
 
 import { BottomSheet } from "../../components/BottomSheet";
+import { MinimiseButton } from "../../components/MinimiseButton";
 import { PrimaryButton } from "../../components/PrimaryButton";
 import {
   AgentsGlyph,
@@ -373,15 +374,7 @@ export function ChatPills({
             ) : null}
           </Pressable>
         ) : null}
-        <Pressable
-          accessibilityLabel={words.hide}
-          accessibilityRole="button"
-          hitSlop={space.sm}
-          onPress={() => onShownChange(false)}
-          style={({ pressed }) => [styles.minimise, pressed ? styles.pressed : null]}
-        >
-          <ChevronIcon direction="down" size={iconSize.xs} tone="textMuted" />
-        </Pressable>
+        <MinimiseButton label={words.hide} onPress={() => onShownChange(false)} />
       </ScrollView>
       <BottomSheet visible={open !== null} onClose={() => setOpen(null)} title={sheetTitle}>
         {open === "agents"
@@ -535,15 +528,6 @@ function createStyles(theme: Theme) {
     count: { ...typography.meta, fontWeight: fontWeight.emphasis, fontVariant: ["tabular-nums"] },
     logos: { flexDirection: "row", alignItems: "center" },
     logoOverlap: { marginLeft: -space.xs },
-    minimise: {
-      width: 32,
-      height: 32,
-      borderRadius: radius.chip,
-      borderWidth: StyleSheet.hairlineWidth * 2,
-      borderColor: colors.borderDefault,
-      alignItems: "center",
-      justifyContent: "center",
-    },
     pressed: { opacity: 0.7 },
     sheetBody: { gap: space.xs },
     sheetRow: { flexDirection: "row", alignItems: "center", gap: space.md, paddingVertical: space.sm },
