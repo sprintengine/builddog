@@ -9,7 +9,8 @@ change.
 
 A container is a machine. It is exactly like an SSH machine, except that
 BuildDog reaches it with `docker exec` rather than `ssh`. A person makes one
-with **New container**, on this computer or on any SSH machine that has
+with **New container** (in Settings › Machines, or New chat's "+" ▸
+Container), on this computer or on any SSH machine that has
 Docker (Colima on a Mac is just a Docker host). It is listed in Settings ›
 Machines and in New chat's machine picker. Repositories are cloned inside it,
 chats there use worktrees, and a chat there has everything a chat on an SSH
@@ -20,21 +21,43 @@ A container lives until the person deletes it.
 There is one way to run a chat in a container: pick the container as the
 chat's machine.
 
-## New chat: the cube
+## New chat: "+" ▸ Container, and the cube
 
-The cube chip sits beside Worktree in New chat, wearing the still isometric
-cube (`ContainerGlyph`, `design-system/glyphs/container.svg`; it never
-animates). It reads the picked container's name, or "No container". It opens
-a card, "Where this chat runs":
+The way in is New chat's "+" menu (one sliding menu everywhere, owner ruling
+2026-12-03). Its **Container** row slides to a page, "Where this chat runs":
 
-- this computer;
+- the machine the chat is on outside a container: this computer (or the WSL
+  distribution picked), or the SSH or paired machine picked, with the folder
+  picked there;
 - each container, with the machine it runs on ("on this Mac", "on
-  build-box");
-- **New container…**, which makes one there and then picks it.
+  build-box"); one still being made says its step and is picked once it is
+  made;
+- **New container…**, which slides to the three questions below on a page
+  of its own and picks the container it made.
 
-Picking a container is the same as picking it in the machine picker: the
-folder is typed as for an SSH machine (`/home/node/work/<repo>`), and
-Worktree is offered when that folder is a git repository.
+A row picks and closes the menu. Only New chat has the row: a chat cannot
+change machine once it has started (owner, 2026-12-03).
+
+The cube chip, wearing the still isometric cube (`ContainerGlyph`,
+`design-system/glyphs/container.svg`; it never animates), is on the strip
+only once a container is picked, and in the machine chip's place, since a
+container is the machine the chat runs on. It reads the container's name and
+where it runs, and opens the same rows. With no container picked, New chat
+shows the machine chip and no cube: there is no "No container" chip to read
+past on every new chat. The container design of 2026-11-15 had the cube
+beside Worktree on every new chat; this replaced it on 2026-12-04. It was
+decided while the app shell was built, as the design note recommended, and
+the owner may still overrule it.
+
+Leaving a container from its first row goes back to where the chat was aimed
+before the container was picked, folder and all, rather than to this
+computer.
+
+Picking a container is the same as picking it in the machine chip, which
+lists containers among the other machines: the folder is typed as for an SSH
+machine (`/home/node/work/<repo>`), and Worktree is offered when that folder
+is a git repository. Code: `agentComposer/ContainerMenu.tsx` (the row, the
+pages and their state) and `agentComposer/ContainerChip.tsx` (the cube).
 
 ## Making one
 

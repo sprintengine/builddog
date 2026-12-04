@@ -128,6 +128,7 @@ import { newChatWorktreePlaceKey, useNewChatWorktreeMemory } from './useNewChatW
 import { KnowledgeBaseChip } from './KnowledgeBaseChip'
 import { knowledgeBaseShown, useKnowledgeBase } from './KnowledgeBaseMenu'
 import { ContainerChip } from './ContainerChip'
+import { useContainerMenu } from './ContainerMenu'
 import { useNewChatWorktreeReservation } from './useNewChatWorktreeReservation'
 import { readPickedSchedule, ScheduleFailureRow, SchedulePausedRow, ScheduleTag } from './schedule/SchedulePicker'
 import type { ScheduleMenuModel } from './schedule/ScheduleMenu'
@@ -938,8 +939,8 @@ export default function NewAgentPanel({
     if (seeded) pickRemoteMachineRef.current(targetOf(seeded), undefined, false)
     else if (remembered) pickRemoteMachineRef.current(targetOf(remembered))
   }, [remoteCapable, chatAvailable, remoteSelectable, chatOnly, remoteSchedulable, environments])
-  // The cube (docs/design/container-chats.md): beside Worktree, another way
-  // to pick the machine, offered where SSH machines (and so containers) are.
+  // "+" ▸ Container (docs/design/container-chats.md): another way to pick the
+  // machine, offered where SSH machines (and so containers) are.
   const containerOffered = Boolean(window.api?.sshMachinesEnabled) && hostChoosable && !editing && !chatOnly
   // The project in hand, as an identity the next machine can be searched for:
   // the local folder's repository, or the remote project's as its machine
@@ -2677,6 +2678,51 @@ export default function NewAgentPanel({
     modelFolder && !extensionMode ? { target: chatMachineTarget, folder: modelFolder } : null,
     { eager: true },
   )
+  // "+" ▸ Container, and the cube that takes the machine chip's place once a
+  // container is picked (docs/design/container-chats.md). A container is a
+  // machine: picking one is picking it as the machine, by its route.
+  const hereHost =
+    hostId !== LOCAL_HOST_ID ? hereEnvironments.find((entry) => environmentRouteOf(entry) === hostId) : null
+  const containerMenu = useContainerMenu({
+    api: containerOffered ? window.api : null,
+    aimed: remoteTarget ? { target: remoteTarget.target, picked: remoteTarget.picked, folder: typedFolder } : null,
+    home: hereHost
+      ? { name: hereHost.displayName, machine: hereHost.machine }
+      : {
+          // Named as the machine chip names it, so the two never disagree.
+          name:
+            hereEnvironments.length > 1
+              ? (hereEnvironments.find((entry) => environmentRouteOf(entry) === LOCAL_HOST_ID)?.displayName ??
+                appCopy.workspace.agentComposer.machineScopePicker.thisDevice)
+              : appCopy.workspace.agentComposer.machineScopePicker.thisDevice,
+          machine: { kind: 'local' },
+        },
+    describe: (route) => {
+      const listed = environments.find((entry) => environmentRouteOf(entry) === route)
+      return listed ? { name: listed.displayName, machine: listed.machine } : null
+    },
+    onPick: (target) => pickRemoteMachine(target),
+    // Back to the machine the chat was on, in the folder picked there.
+    onLeave: (back) => {
+      if (!back) {
+        pickRemoteMachine(null)
+        return
+      }
+      if (!back.picked && back.folder) seededFolderRef.current = { route: back.target.route, folder: back.folder }
+      pickRemoteMachine(
+        back.target,
+        activeIdentity,
+        true,
+        back.picked ? { picked: back.picked, ...(back.folder ? { folder: back.folder } : {}) } : null,
+      )
+    },
+    onMade: ({ container, folder }) => {
+      if (folder) seededFolderRef.current = { route: container.route, folder }
+      const listed = environments.find((entry) => environmentRouteOf(entry) === container.route)
+      pickRemoteMachine(listed ? { route: container.route, name: listed.displayName } : container)
+    },
+  })
+  const containerPicked = containerMenu?.selected ? containerMenu : null
   const plusSkills = React.useMemo(
     () =>
       skillsOffered
@@ -3091,6 +3137,7 @@ export default function NewAgentPanel({
               schedule={scheduleOption}
               skills={plusSkills}
               knowledge={knowledge}
+              container={containerMenu}
             />
 
             {/* The tags: each choice the "+" made that is not the default. */}
@@ -3319,7 +3366,10 @@ export default function NewAgentPanel({
                 }
               />
             ) : null}
-            {machinePickerShown ? (
+            {/* A container picked is the machine: the cube stands in the
+                machine chip's place, and opens where this chat runs. */}
+            {containerPicked ? <ContainerChip model={containerPicked} /> : null}
+            {machinePickerShown && !containerPicked ? (
               <MachineScopePicker
                 // A new scheduled agent may run on another machine, by that
                 // machine's scheduler; an extension is made on this computer.
@@ -3396,28 +3446,6 @@ export default function NewAgentPanel({
                 spacing alone, with no rule between. */}
             {worktreeOffered ? <WorktreeChip name={composer.worktreeName} onChange={changeWorktree} /> : null}
             {knowledge ? <KnowledgeBaseChip model={knowledge} /> : null}
-            {containerOffered ? (
-              <ContainerChip
-                elsewhere={
-                  remoteTarget
-                    ? remoteTarget.target.name
-                    : hostId !== LOCAL_HOST_ID
-                      ? (hereEnvironments.find((entry) => environmentRouteOf(entry) === hostId)?.displayName ?? null)
-                      : null
-                }
-                selectedRoute={remoteTarget?.target.route ?? null}
-                onSelect={(container) => {
-                  if (container) pickRemoteMachine(container)
-                  else pickRemoteMachine(null)
-                }}
-                onMade={({ container, folder }) => {
-                  if (folder) seededFolderRef.current = { route: container.route, folder }
-                  const listed = environments.find((entry) => environmentRouteOf(entry) === container.route)
-                  pickRemoteMachine(listed ? { route: container.route, name: listed.displayName } : container)
-                }}
-                api={window.api}
-              />
-            ) : null}
             {stripBranch ? (
               // The one item on the strip that may shrink: it gives its front
               // away first, so the end of the name — the part that says what

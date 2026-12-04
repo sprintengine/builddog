@@ -82,6 +82,8 @@ export type ComposerOptionsProps = {
   sideQuestion?: { onAsk: () => void; shortcut?: string | null }
   /** The Knowledge base row, which slides to its own pages; absent where there is no project to keep one for. */
   knowledge?: React.ReactNode
+  /** New chat's Container row, which slides to where the chat runs; absent everywhere else. */
+  container?: React.ReactNode
   /**
    * The open chat's own group, "This chat" (compact, hand off, fork, rewind,
    * all actions), after a divider at the foot; absent in New chat, which has
@@ -105,6 +107,7 @@ export function ComposerOptions({
   schedule,
   sideQuestion,
   knowledge,
+  container,
   thisChat,
   close,
 }: ComposerOptionsProps): React.JSX.Element {
@@ -162,6 +165,7 @@ export function ComposerOptions({
         </MenuItem>
       ) : null}
       {knowledge ?? null}
+      {container ?? null}
       {onSkills ? (
         <MenuItem
           icon={<PluginsGlyph className="icon-sm shrink-0 text-[color:var(--text-muted)]" />}

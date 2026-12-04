@@ -1050,7 +1050,7 @@ test('NewAgentPanel launch paths', async () => {
     })
 
     await check(
-      'The cube: a container is a machine, picked from its card or the machine picker, and New container picks the one it made',
+      '"+" ▸ Container: a container is a machine, picked from its page or the machine chip, the cube takes the machine chip\'s place, and New container picks the one it made',
       async () => {
         seedStore()
         const api = (dom.window as unknown as { api: Record<string, unknown> }).api
@@ -1098,29 +1098,58 @@ test('NewAgentPanel launch paths', async () => {
           return { ok: true, id: 'fedcba9876543210', folder: '/home/node/work/app' }
         }
         try {
+          // The Container page of the "+" menu, opened from a fresh menu.
+          const containerPage = async (view: Harness): Promise<Element> => {
+            const menu = await openOptions(view)
+            const row = menu?.querySelector('[data-composer-container="true"]')
+            assert.ok(row, 'the "+" has a Container row')
+            await click(row!)
+            await settle()
+            const page = dom.window.document.querySelector('[data-sliding-menu-page="container"][data-active="true"]')
+            assert.ok(page, 'the row slides to where this chat runs')
+            return page!
+          }
+          const cube = (view: Harness) => view.container.querySelector<HTMLElement>('[data-container-trigger="true"]')
+          const machineChip = (view: Harness) => view.container.querySelector('[data-machine-trigger="true"]')
+
           const view = await render(scheduleProps())
           await settle()
-          const chip = () => view.container.querySelector<HTMLElement>('[data-container-trigger="true"]')
-          assert.ok(chip(), 'the cube is in the strip')
-          assert.equal(chip()!.textContent, 'No container')
-          // A container is a machine: the machine picker lists it too.
-          await click(view.container.querySelector('[data-machine-trigger="true"]')!)
+          // No container: the machine chip, and no "No container" chip beside it.
+          assert.equal(cube(view), null, 'no cube until a container is picked')
+          assert.ok(machineChip(view), 'the machine chip is on the strip')
+          assert.doesNotMatch(view.container.textContent ?? '', /No container/u)
+          // A container is a machine: the machine chip lists it too.
+          await click(machineChip(view)!)
           assert.ok(
             dom.window.document.querySelector('[data-machine-route="ssh:0123456789abcdef"]'),
             'listed as a machine',
           )
-          await click(view.container.querySelector('[data-machine-trigger="true"]')!)
-          // Its card: this computer, each container with where it runs, and New container….
-          await click(chip()!)
+          await click(machineChip(view)!)
+          // The page: the machine outside a container, ticked, each container
+          // with where it runs, and New container….
+          const page = await containerPage(view)
+          const none = page.querySelector('[data-container-option="none"]')!
+          assert.equal(none.textContent, 'This device')
+          assert.equal(none.getAttribute('aria-checked'), 'true')
+          assert.match(page.textContent ?? '', /sandboxon this /u)
+          assert.match(page.textContent ?? '', /scratchon build-box/u)
+          assert.ok(page.querySelector('[data-container-new="true"]'), 'New container… slides from the page')
+          await click(page.querySelector('[data-container-option="0123456789abcdef"]')!)
           await settle()
-          const card = dom.window.document.querySelector('[data-container-card="true"]')!
-          assert.match(card.textContent ?? '', /Where this chat runs/u)
-          assert.match(card.textContent ?? '', /sandboxon this /u)
-          assert.match(card.textContent ?? '', /scratchon build-box/u)
-          assert.match(card.textContent ?? '', /New container…/u)
-          await click(card.querySelector('[data-container-option="0123456789abcdef"]')!)
-          await settle()
-          assert.equal(chip()!.textContent, 'sandbox', 'the chip names the container picked')
+          assert.equal(
+            dom.window.document.querySelector('[aria-label="Options"][role="menu"]'),
+            null,
+            'a pick closes the menu',
+          )
+          // The cube stands in the machine chip's place, naming the container and where it runs.
+          assert.ok(cube(view), 'the cube is on the strip once a container is picked')
+          assert.equal(cube(view)!.querySelector('[data-container-name="true"]')?.textContent, 'sandbox')
+          assert.match(cube(view)!.textContent ?? '', /on this /u)
+          assert.equal(machineChip(view), null, "in the machine chip's place")
+          // The "+" row says the container picked.
+          const reopened = await openOptions(view)
+          assert.match(reopened?.querySelector('[data-composer-container="true"]')?.textContent ?? '', /sandbox/u)
+          await click(view.container.querySelector('button[aria-label="Options"]')!)
           // The folder is typed as for any machine.
           await typeFolderOnChip(view, '/home/node/work/proj')
           assert.equal(typedFolderOf(view), '/home/node/work/proj')
@@ -1132,33 +1161,61 @@ test('NewAgentPanel launch paths', async () => {
           assert.equal(remoteLaunches.at(-1)?.folder, '/home/node/work/proj')
           view.unmount()
 
-          // With an SSH machine picked, the card's first row is that machine, ticked, not this computer.
+          // A new chat opens on the machine picked last, which was the
+          // container; each case below starts from this computer.
+          resetRememberedMachineForTests()
+          // From an SSH machine: the page's first row is that machine, and
+          // leaving the container goes back to it, in its folder.
           const onSsh = await render(scheduleProps())
           await settle()
           await pickMachineFolder(onSsh, 'ssh:ssh-1', '/home/dev/app')
-          await click(onSsh.container.querySelector('[data-container-trigger="true"]')!)
-          await settle()
-          const first = dom.window.document.querySelector('[data-container-option="none"]')!
+          const sshPage = await containerPage(onSsh)
+          const first = sshPage.querySelector('[data-container-option="none"]')!
           assert.equal(first.textContent, 'build-box')
           assert.equal(first.getAttribute('aria-checked'), 'true')
-          await click(first)
+          await click(sshPage.querySelector('[data-container-option="fedcba9876543210"]')!)
           await settle()
-          assert.equal(typedFolderOf(onSsh), '/home/dev/app', 'still on build-box, in its folder')
+          assert.equal(cube(onSsh)?.querySelector('[data-container-name="true"]')?.textContent, 'scratch')
+          assert.match(cube(onSsh)?.textContent ?? '', /on build-box/u)
+          // The cube opens the same rows, and its first row is still build-box.
+          await click(cube(onSsh)!)
+          await settle()
+          const back = dom.window.document.querySelector('[data-container-option="none"]')!
+          assert.equal(back.textContent, 'build-box')
+          assert.equal(back.getAttribute('aria-checked'), 'false')
+          await click(back)
+          await settle()
+          await settle()
+          assert.equal(cube(onSsh), null, 'out of the container, the cube goes')
+          assert.ok(machineChip(onSsh), 'and the machine chip is back')
+          assert.equal(typedFolderOf(onSsh), '/home/dev/app', 'on build-box again, in its folder')
           onSsh.unmount()
 
-          // New container… makes one from the card and picks it, with the folder its clone landed in.
+          // Picked from the machine chip, a container takes its place too.
+          resetRememberedMachineForTests()
+          const fromMachines = await render(scheduleProps())
+          await settle()
+          await pickMachineFolder(fromMachines, 'ssh:0123456789abcdef', '/home/node/work/app')
+          assert.equal(cube(fromMachines)?.querySelector('[data-container-name="true"]')?.textContent, 'sandbox')
+          assert.equal(machineChip(fromMachines), null)
+          fromMachines.unmount()
+
+          // New container… slides to the three questions, makes one and picks
+          // it, with the folder its clone landed in.
+          resetRememberedMachineForTests()
           const again = await render(scheduleProps())
           await settle()
-          await click(again.container.querySelector('[data-container-trigger="true"]')!)
+          const newPage = await containerPage(again)
+          await click(newPage.querySelector('[data-container-new="true"]')!)
           await settle()
-          const newButton = [...dom.window.document.querySelectorAll('[data-container-card="true"] button')].find(
-            (button) => button.textContent === 'New container…',
-          )!
-          await click(newButton)
-          await settle()
-          const form = dom.window.document.querySelector('[data-new-container="true"]')!
+          const formPage = dom.window.document.querySelector(
+            '[data-sliding-menu-page="container:new"][data-active="true"]',
+          )
+          assert.ok(formPage, 'New container… slides to its own page')
+          const form = formPage!.querySelector('[data-new-container="true"]')!
           assert.match(form.textContent ?? '', /Docker 29\.2\.1 is running on this Mac \(Colima\)\./u)
           const inputs = [...form.querySelectorAll<HTMLInputElement>('input')]
+          assert.equal(dom.window.document.activeElement, inputs[0], 'typing starts at the name')
           await act(async () => {
             const setter = Object.getOwnPropertyDescriptor(dom.window.HTMLInputElement.prototype, 'value')!.set!
             setter.call(inputs[0], 'scratch2')
@@ -1170,7 +1227,12 @@ test('NewAgentPanel launch paths', async () => {
           await click(make)
           await settle()
           assert.deepEqual(created, [{ host: { kind: 'local' }, label: 'scratch2', clone: 'acme/app' }])
-          assert.equal(again.container.querySelector('[data-container-trigger="true"]')?.textContent, 'scratch')
+          assert.equal(
+            dom.window.document.querySelector('[aria-label="Options"][role="menu"]'),
+            null,
+            'made, the menu closes',
+          )
+          assert.equal(cube(again)?.querySelector('[data-container-name="true"]')?.textContent, 'scratch')
           assert.equal(typedFolderOf(again), '/home/node/work/app')
           again.unmount()
         } finally {
