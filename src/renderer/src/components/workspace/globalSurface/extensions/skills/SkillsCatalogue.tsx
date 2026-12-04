@@ -16,7 +16,13 @@
 
 import React, { useCallback, useEffect, useMemo, useState, type JSX } from 'react'
 
-import { skillDirName, type ScanResult, type SkillSource } from '../../../../../../../shared/skills'
+import {
+  scanPlugins,
+  skillDirName,
+  type ScanResult,
+  type ScannedPlugin,
+  type SkillSource,
+} from '../../../../../../../shared/skills'
 import { GhostButton, InlineNotice, Spinner, StatusDot, Tooltip, TruncatedText } from '../../../../ui'
 import { SkillMark } from '../../../../ui/SkillMark'
 import { ConnectorRow } from '../../../../panels/ConnectorsPanel/ConnectorRow'
@@ -39,6 +45,7 @@ import {
 } from '../catalogue/catalogueTabs'
 import { RecommendedSources } from '../catalogue/RecommendedSources'
 import { SourceAvatar } from '../catalogue/SourceAvatar'
+import { extensionIconProps, pluginsByFolder, skillArtwork } from '../catalogue/pluginArtwork'
 import { SourceTabActions } from '../catalogue/SourceTabActions'
 import { resolveCatalogueLanding, type CatalogueLanding } from '../catalogue/catalogueLanding'
 import {
@@ -54,6 +61,7 @@ import {
   deriveInstallAvailability,
   deriveSkillCatalogueGroups,
   findSkill,
+  skillPluginFolder,
   sourceDisplayName,
   summarizeInstallRun,
   summarizeSyncRun,
@@ -333,6 +341,20 @@ export function SkillsCatalogue({
     }))
   }, [activeSource, crossSearch, query, scan, sources.installedDirNames])
 
+  // A skill wears its plugin's mark when it ships inside one, so the plugins
+  // are indexed by the folder name `skillPluginFolder()` reads off a skill's
+  // id — once per scan, not once per row, and per source because under a
+  // search the rows come from every scan at once. Not the row's `plugin`: that
+  // only labels rows, and is blank when a source holds one plugin.
+  const pluginsBySource = useMemo(() => {
+    const bySource = new Map<string, Map<string, ScannedPlugin>>()
+    for (const source of sources.sources) {
+      const load = sources.scans[source.id]
+      if (load && load.status === 'ready') bySource.set(source.id, pluginsByFolder(scanPlugins(load.scan)))
+    }
+    return bySource
+  }, [sources.scans, sources.sources])
+
   const renderRow = useCallback(
     (row: SkillRow): React.ReactNode => {
       const { item } = row
@@ -344,9 +366,13 @@ export function SkillsCatalogue({
         <ConnectorRow
           surface="card"
           icon={
-            // The glyph its name picks, as every other place that shows a
-            // skill draws it (see ui/SkillMark).
-            <SkillMark name={item.name} size={ROW_ICON_SIZE} />
+            <SkillMark
+              name={item.name}
+              size={ROW_ICON_SIZE}
+              logo={extensionIconProps(
+                skillArtwork(pluginsBySource.get(row.sourceId)?.get(skillPluginFolder(item.skillId))),
+              )}
+            />
           }
           name={item.name}
           // The plugin it ships inside, when that is what tells it apart from
@@ -408,7 +434,7 @@ export function SkillsCatalogue({
         />
       )
     },
-    [installSkill, installing, openSkill, sourceById],
+    [installSkill, installing, openSkill, pluginsBySource, sourceById],
   )
 
   // A report belongs to the source it happened on. Under a search the rows of
@@ -590,6 +616,7 @@ export function SkillsCatalogue({
         key={`${openSource.id}::${opened.id}`}
         source={openSource}
         skill={opened}
+        plugin={pluginsBySource.get(openSource.id)?.get(skillPluginFolder(opened.id))}
         installed={sources.installedDirNames.has(skillDirName(opened.id))}
         installing={installing !== null}
         availability={deriveInstallAvailability(1)}

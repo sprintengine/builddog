@@ -302,7 +302,7 @@ function SkillRow({
           : 'text-[color:var(--text-default)] hover:text-[color:var(--text-strong)]'
       }`}
     >
-      <SkillMark name={skill.name} size={SKILL_ROW_MARK_SIZE} />
+      <SkillMark name={skill.name} pluginArtwork={skill.pluginArtwork} size={SKILL_ROW_MARK_SIZE} />
       <span className="flex min-w-0 flex-1 items-baseline gap-2">
         <TruncatedText
           as="span"

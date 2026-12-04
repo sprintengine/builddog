@@ -178,6 +178,13 @@ test('the skills a server’s plugin brings are offered, and picking one hands i
   expect(onPickSkill).toHaveBeenCalledWith(SKILLS[0])
 })
 
+test("a plugin's skill on its server wears its plugin's mark", () => {
+  card({ skills: [{ ...SKILLS[0], pluginArtwork: { logo: 'https://example.com/github.png' } }, SKILLS[1]] })
+  const chip = host.querySelector<HTMLButtonElement>('[data-chat-mcp-skill="github:file-pr"]')!
+  expect(chip.querySelector('[data-skill-glyph]')).toBeNull()
+  expect(chip.querySelector('img')?.getAttribute('src')).toBe('https://example.com/github.png')
+})
+
 test('clicking another server shows its tools, and the search keeps the servers and tools that match', () => {
   card()
   act(() => host.querySelector<HTMLElement>('[data-chat-mcp-server="playwright"]')!.click())

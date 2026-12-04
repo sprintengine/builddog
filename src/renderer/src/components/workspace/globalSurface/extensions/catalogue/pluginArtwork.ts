@@ -16,9 +16,12 @@
 //   4. the MONOGRAM — two letters, which is what a row wears when nothing
 //      above it answered.
 //
-// A skill wears the glyph its name picks (`ui/SkillMark`) in every place for
-// now. `skillArtwork` is the lookup that will give a plugin's skills its
-// logo once every client knows which plugin a skill came from (see its doc).
+// A skill climbs only the first two rungs, its plugin's: below them it wears
+// the glyph its name picks (`skillArtwork`, `ui/SkillMark`). Every place that
+// lists a skill climbs them the same way. The catalogue reads the plugin off
+// the source's scan; every other place, a paired machine and the phone
+// included, reads the `pluginArtwork` that the skill's machine put on the
+// installed skill and on the CLI's command (`shared/skill-plugin-artwork`).
 //
 // Pure, and component-free: the palette (a different component graph) and the
 // door render the same answer, and the ladder is testable without a DOM.
@@ -29,6 +32,8 @@ import {
   type ScannedPlugin,
   type SkillSource,
 } from '../../../../../../../shared/skills'
+import { pickConversationSkillArtwork } from '../../../../../../../../packages/conversation-protocol/src/skillArtwork'
+import { pluginsByFolder } from '../../../../../../../shared/skill-plugin-artwork'
 import { mcpMonogram } from '../../../../ui/mcpMonogram'
 import { sourceAvatarUrl } from './SourceAvatar'
 
@@ -86,13 +91,6 @@ export function pluginArtwork(
  * plugin that has one. Null otherwise, and the skill wears the glyph its name
  * picks (`SkillMark`, owner ruling 2026-12-03).
  *
- * No place passes it to `SkillMark` yet. Only the catalogue, the skill's page
- * and the palette knew a skill's plugin, while the Extensions page, the
- * Skills and MCP cards and the phone did not, so the same skill wore two
- * marks (integration review, F3). Every place wears the glyph until an
- * installed skill and a chat's skill carry their plugin, over the paired and
- * phone wire too. This lookup is kept for that change.
- *
  * Only the plugin's own artwork counts. The repository owner's avatar is not
  * a plugin's logo: on a skill it would give every skill one account publishes
  * the same face, which is what the glyphs are there to avoid. Nor are the
@@ -100,15 +98,12 @@ export function pluginArtwork(
  *
  * A `ScannedSkill` does not know its plugin (the scan files a skill by its
  * source-relative directory, and `skillPluginFolder()` reads the plugin's
- * folder back out of it), so the plugin is passed in.
+ * folder back out of it), so the plugin is passed in: the scanned plugin in
+ * the catalogue, or the `pluginArtwork` that an installed skill or a CLI's
+ * command carries everywhere else.
  */
 export function skillArtwork(plugin?: Pick<PluginArtworkSubject, 'icon' | 'logo'> | null): ExtensionArtwork | null {
-  if (!plugin) return null
-  const glyph = pluginIconGlyph(plugin.icon)
-  if (glyph !== '') return { kind: 'glyph', glyph }
-  const logo = pluginLogoUrl(plugin.logo)
-  if (logo !== '') return { kind: 'image', url: logo }
-  return null
+  return pickConversationSkillArtwork(plugin)
 }
 
 /**
@@ -140,23 +135,6 @@ export function extensionIconProps(artwork: ExtensionArtwork | null | undefined)
   return {}
 }
 
-/**
- * Scanned plugins by every name a skill's directory could name them with: the
- * plugin's id, and the last segment of its in-tree directory. They are usually
- * the same string and are not required to be — a marketplace names the entry,
- * the repository names the folder — and a lookup that only knew one of them
- * would silently give half the plugin's skills the plain owner avatar.
- */
-export function pluginsByFolder<T extends Pick<ScannedPlugin, 'id' | 'origin'>>(plugins: readonly T[]): Map<string, T> {
-  const byFolder = new Map<string, T>()
-  for (const plugin of plugins) {
-    if (plugin.origin.kind === 'in-tree' && plugin.origin.path !== '') {
-      const path = plugin.origin.path
-      byFolder.set(path.slice(path.lastIndexOf('/') + 1), plugin)
-    }
-    // The id last, so it wins a collision: it is the name the marketplace and
-    // every install receipt use.
-    if (plugin.id !== '') byFolder.set(plugin.id, plugin)
-  }
-  return byFolder
-}
+// Scanned plugins by every name a skill's directory could name them with, in
+// the shared module, which the server's lookups run too.
+export { pluginsByFolder }

@@ -850,15 +850,16 @@ function PickerRowView({
 const ROW_ICON_SIZE = 20
 
 // A server wears its service's logo (the app's own dog on what the app ships,
-// its letters when there is nothing else); a skill wears the glyph its name
-// picks, the mark it has on every surface and every client (`SkillMark`).
+// its letters when there is nothing else); a skill wears its plugin's artwork
+// or the glyph its name picks, the mark it has on every surface and every
+// client (`SkillMark`).
 function RowIcon({ row }: { row: PickerRow }) {
   if (row.kind === 'mcp') {
     if (row.state === 'included')
       return <ExtensionIcon name={row.name} size={ROW_ICON_SIZE} mark={<BuildDogMark className="icon-sm" />} />
     return <ExtensionIcon slug={mcpIconSlug(row.id)} name={row.name} icon={row.icon} size={ROW_ICON_SIZE} />
   }
-  return <SkillMark name={row.skill.name} size={ROW_ICON_SIZE} />
+  return <SkillMark name={row.skill.name} pluginArtwork={row.skill.pluginArtwork} size={ROW_ICON_SIZE} />
 }
 
 /**

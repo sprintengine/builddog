@@ -81,6 +81,20 @@ test('a plugin logo wins over the glyph', () => {
   assert.ok(render('security-review', {}).querySelector('[data-skill-glyph]'), 'empty artwork is no logo')
 })
 
+test("a plugin's artwork from the skill's machine draws its glyph first, then its picture, and only what passes", () => {
+  const mark = (pluginArtwork: React.ComponentProps<typeof SkillMark>['pluginArtwork']) =>
+    parse(renderToStaticMarkup(<SkillMark name="security-review" pluginArtwork={pluginArtwork} size={24} />))
+  const glyph = mark({ icon: '🛰️', logo: 'https://example.com/logo.png' })
+  assert.equal(glyph.querySelector('[data-skill-glyph]'), null)
+  assert.equal(glyph.querySelector('img'), null)
+  assert.ok(glyph.textContent?.includes('🛰️'))
+  const picture = mark({ logo: 'https://example.com/logo.png' })
+  assert.equal(picture.querySelector('img')?.getAttribute('src'), 'https://example.com/logo.png')
+  // Another machine's word is checked again: an http picture is not drawn.
+  assert.ok(mark({ logo: 'http://example.com/logo.png' }).querySelector('[data-skill-glyph]'))
+  assert.ok(mark(undefined).querySelector('[data-skill-glyph]'))
+})
+
 test('each skill glyph and its design-system asset are one drawing', () => {
   const all = [
     ...SKILL_WORD_GLYPHS.map((glyph) => ({ kind: 'word' as const, glyph, file: `skill-${glyph.id}.svg` })),
