@@ -76,7 +76,6 @@ import {
   COMPOSER_SURFACE_CLASS,
   FOCUS_RING_WITHIN_EDITOR_CLASS,
   HiddenFileInput,
-  Input,
   EmptyState,
   CardScroller,
   GhostButton,
@@ -104,7 +103,7 @@ import {
   remoteProjectMoved,
   remoteProjectOfFolder,
   remoteProjectOfWorkspace,
-  remoteProjectsOf,
+  type RemoteProject,
 } from './remoteProjects'
 import { type ProjectCloneRequest, type ProjectCloneResult } from './ProjectSourceMenu'
 import {
@@ -149,9 +148,11 @@ import {
   machineBrowseStale,
   machineCopyOf,
   rememberedEnvironment,
+  remoteListingOf,
+  typedFolderProblem,
   type MachineBrowseEntry,
 } from './newChatMachines'
-import { RemoteProjectPicker, type RemoteTargetState } from './RemoteProjectPicker'
+import { MachineFolders, RemoteProjectPicker, type RemoteTargetState } from './RemoteProjectPicker'
 import { localAgentModelScope } from './agentReportedModels'
 import { remoteScheduleActionWords } from '../sidebar/useRemoteScheduledAgents'
 import { ComposerStrip } from './ComposerStrip'
@@ -498,16 +499,6 @@ function farFolderOf(folder: string | null): { route: string; folder: string } |
   if (!folder || !route || isWslHostId(route)) return null
   const spelled = machineSpellingOf(route)?.toMachine(folder) ?? null
   return spelled ? { route, folder: spelled } : null
-}
-
-/** A folder a person might type for a machine. */
-const MACHINE_FOLDER_EXAMPLE = '/home/dev/repo'
-
-/** Whether a folder typed for another machine is a full path there (`/…`, or a Windows desktop's `C:\…`). */
-function typedFolderProblem(folder: string, machineName: string): string | null {
-  return /^(\/[^\0\n]*|[A-Za-z]:[\\/][^\0\n]*)$/u.test(folder.trim())
-    ? null
-    : `Type the folder's full path on ${machineName}, such as ${MACHINE_FOLDER_EXAMPLE}.`
 }
 
 // `/schedule` at the end of the prompt, and whatever follows it on that line.
@@ -1009,6 +1000,9 @@ export default function NewAgentPanel({
     keep: RepositoryIdentity | null = activeIdentity,
     // Opening a schedule on its machine is not choosing where the next chat goes.
     remember = true,
+    // A project or a typed folder chosen on the machine's page of the machine
+    // chip: the machine and where on it, in one pick.
+    choice: { picked: RemoteProject; folder?: string } | null = null,
   ): void => {
     if (remember) rememberedEnvironment.route = target?.route ?? null
     if (!target) {
@@ -1040,55 +1034,40 @@ export default function NewAgentPanel({
     if (!chatAvailable) return
     if (composer.selection.kind !== 'conversation') composer.setSelection({ kind: 'conversation' })
     setTypedFolder(
-      seededFolderRef.current?.route === target.route
-        ? seededFolderRef.current.folder
-        : (lastTypedFolders.get(target.route) ?? ''),
+      choice?.folder ??
+        (seededFolderRef.current?.route === target.route
+          ? seededFolderRef.current.folder
+          : (lastTypedFolders.get(target.route) ?? '')),
     )
+    // A pick made on the machine's page was made from its answer just read:
+    // the line starts from that answer, and the browse below refreshes it.
+    const cached = choice ? browseOf(machineBrowses.get(target.route)) : undefined
+    const answered = cached && cached !== 'loading' ? cached : null
+    const listing = answered ? remoteListingOf(answered, target.name) : null
+    const ready = answered && listing && listing.error === null ? { browse: answered, listing } : null
     setRemoteTarget({
       target,
-      workspaces: null,
-      projects: null,
+      workspaces: ready ? ready.browse.workspaces : null,
+      projects: ready ? ready.listing.projects : null,
       error: null,
-      picked: null,
+      picked: choice?.picked ?? null,
       checkout: null,
-      reached: false,
-      takesFolder: false,
+      reached: ready !== null,
+      takesFolder: ready ? ready.listing.takesFolder : false,
     })
     void browseMachine(target).then((browse) => {
       setRemoteTarget((current) => {
         if (current?.target.route !== target.route) return current
-        // A refused pairing does not answer either; it is said as itself, the
-        // one failure pairing again fixes.
-        if (browse.unauthorized) {
-          return {
-            ...current,
-            workspaces: [],
-            projects: [],
-            error: appCopy.workspace.agentComposer.newChatMachines.refusedThisComputer(target.name),
-          }
-        }
-        if (!browse.reachable) {
-          return {
-            ...current,
-            workspaces: [],
-            projects: [],
-            error: browse.unreachableReason ?? appCopy.workspace.agentComposer.newAgentPanel.thatMachineIsOffline,
-          }
-        }
-        // A gap is a DIFFERENT statement from an empty list: a pairing
-        // without workspace:read genuinely cannot list workspaces, and
-        // "no workspaces on that machine" would be false (the MeshGap
-        // contract). Say the real reason instead.
-        const workspaceGap = browse.gaps.find((gap) => gap.part === 'workspaces')
-        if (browse.workspaces.length === 0 && workspaceGap) {
-          return { ...current, workspaces: [], projects: [], error: workspaceGap.message }
-        }
-        const takesFolder = browse.takesFolder
+        // A machine that offers nothing says why (`remoteListingOf`): not
+        // answering, refusing this computer, or a pairing that cannot list.
+        const listing = remoteListingOf(browse, target.name)
+        if (listing.error !== null) return { ...current, workspaces: [], projects: [], error: listing.error }
+        const takesFolder = listing.takesFolder
         // The machine's chats folded into the folders they stand in
         // (`remoteProjects`). What `workspace.list` serves is one entry per
         // open CONVERSATION over there, and this chip is choosing a project
         // — so three chats in one checkout are one row, not three.
-        const projects = remoteProjectsOf(browse.workspaces)
+        const projects = listing.projects
         // An explicit choice, not the first row: a project picked by list
         // order is a launch into the wrong repo waiting to happen. Two
         // exceptions: a machine with exactly one project, where there is
@@ -1131,6 +1110,18 @@ export default function NewAgentPanel({
   }
   const pickRemoteMachineRef = React.useRef(pickRemoteMachine)
   pickRemoteMachineRef.current = pickRemoteMachine
+  // Where on another machine the chat runs, picked on that machine's page of
+  // the machine chip or in the project chip while it is the machine aimed at:
+  // one of its projects, no project, or a folder typed for it. The machine
+  // already aimed at keeps its answer and changes only where on it.
+  const chooseMachineFolder = (target: EnvironmentTarget, picked: RemoteProject, folder?: string): void => {
+    if (remoteTarget?.target.route !== target.route) {
+      pickRemoteMachine(target, activeIdentity, true, { picked, folder })
+      return
+    }
+    if (folder !== undefined) setTypedFolder(folder)
+    setRemoteTarget((current) => (current ? { ...current, picked, checkout: null } : current))
+  }
   // A project carries the machine it is on. One of another machine's picked
   // after the door opened (its row in the project list here) moves the chat to
   // that machine, in that folder, as the door opened on one does above; the
@@ -2808,32 +2799,14 @@ export default function NewAgentPanel({
       <span className="min-w-0 truncate">{remoteProjectOfFolder([], editing.folderPath)?.name ?? 'Project'}</span>
     </span>
   ) : remoteTarget ? (
-    <>
-      <RemoteProjectPicker
-        target={remoteTarget}
-        color={scopeProjectColor}
-        // A scheduled agent's runs start in a project over there, by its scheduler.
-        noProjectOffered={!scheduled && remoteTarget.reached}
-        onPick={(project) => {
-          setRemoteTarget((current) => (current ? { ...current, picked: project, checkout: null } : current))
-        }}
-      />
-      {typingFolder ? (
-        <Input
-          aria-label={appCopy.workspace.agentComposer.newAgentPanel.folderOn(remoteMachineName)}
-          value={typedFolder}
-          onChange={(event) => setTypedFolder(event.target.value)}
-          placeholder={appCopy.workspace.agentComposer.newAgentPanel.folderOnSuchAs(
-            remoteMachineName,
-            MACHINE_FOLDER_EXAMPLE,
-          )}
-          size="sm"
-          variant="well"
-          fullWidth={false}
-          className="w-72 max-w-full font-mono"
-        />
-      ) : null}
-    </>
+    <RemoteProjectPicker
+      target={remoteTarget}
+      color={scopeProjectColor}
+      typedFolder={typedFolder}
+      // A scheduled agent's runs start in a project over there, by its scheduler.
+      noProjectOffered={!scheduled && remoteTarget.reached}
+      onPick={(project, folder) => chooseMachineFolder(remoteTarget.target, project, folder)}
+    />
   ) : canChooseProject ? (
     <>
       <ProjectScopePicker
@@ -3384,6 +3357,34 @@ export default function NewAgentPanel({
                   }
                 }}
                 projectName={activeIdentity?.name ?? null}
+                // Another machine slides to the folders on it: its projects,
+                // no project, and a field that takes a folder's full path.
+                folders={(entry, close) => {
+                  const target = { route: environmentRouteOf(entry), name: entry.displayName }
+                  const answered = browseOf(machineBrowses.get(target.route))
+                  const aimed = remoteTarget?.target.route === target.route ? remoteTarget : null
+                  return (
+                    <MachineFolders
+                      machineName={entry.displayName}
+                      listing={answered && answered !== 'loading' ? remoteListingOf(answered, entry.displayName) : null}
+                      pickedKey={aimed?.picked?.key ?? null}
+                      typedFolder={aimed ? typedFolder : (lastTypedFolders.get(target.route) ?? '')}
+                      noProjectOffered={!scheduled}
+                      inHandFolder={
+                        answered && answered !== 'loading'
+                          ? (machineCopyOf(answered, activeIdentity)?.folderPath ?? null)
+                          : null
+                      }
+                      onShow={() => {
+                        if (machineBrowseStale(machineBrowses.get(target.route))) void browseMachine(target)
+                      }}
+                      onPick={(project, folder) => {
+                        close()
+                        chooseMachineFolder(target, project, folder)
+                      }}
+                    />
+                  )
+                }}
               />
             ) : null}
             {projectControl}

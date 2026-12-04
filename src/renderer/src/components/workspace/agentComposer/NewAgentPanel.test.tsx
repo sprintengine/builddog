@@ -1729,9 +1729,43 @@ test('NewAgentPanel', async () => {
       assert.ok(menu, 'the machine menu opens on the popover surface')
       return menu!
     }
-    const pickMachine = async (view: Harness, name: string) => {
+    // Another machine slides to the folders on it, so the machine and where on
+    // it are one pick: `where` is a project's name there or a folder's full
+    // path, and with neither the machine's lone project is the one picked.
+    const pickMachine = async (view: Harness, name: string, where?: string) => {
       const menu = await openMachineMenu(view)
-      await click(buttonWithText(menu, name))
+      const row = buttonWithText(menu, name)
+      await click(row)
+      await settle()
+      if (row?.getAttribute('aria-haspopup') !== 'menu') return
+      await settle()
+      await pickOnMachinePage(menu, where)
+    }
+    const pickOnMachinePage = async (menu: Element, where?: string) => {
+      const page = menu.querySelector('[data-sliding-menu-page][data-active="true"]')
+      assert.ok(page, 'another machine slides to its folders')
+      if (where?.startsWith('/')) {
+        const field = page!.querySelector<HTMLInputElement>('[data-machine-folder-field="true"]')
+        assert.ok(field, 'the page takes a folder typed for the machine')
+        await act(async () => {
+          Object.getOwnPropertyDescriptor(dom.window.HTMLInputElement.prototype, 'value')!.set!.call(field, where)
+          field!.dispatchEvent(new dom.window.Event('input', { bubbles: true }))
+        })
+        await act(async () => {
+          field!.dispatchEvent(
+            new dom.window.KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }),
+          )
+        })
+      } else {
+        const rows = [...page!.querySelectorAll<HTMLButtonElement>('[data-remote-project]')]
+        const target = where
+          ? rows.find((candidate) => (candidate.textContent ?? '').trim().startsWith(where))
+          : rows.length === 1
+            ? rows[0]
+            : undefined
+        assert.ok(target, `the machine's page lists ${where ?? 'its one project'}`)
+        await click(target)
+      }
       await settle()
     }
     const remoteRender = async (props: Record<string, unknown> = {}) =>
@@ -1791,26 +1825,29 @@ test('NewAgentPanel', async () => {
         })
         const view = await remoteRender()
         await settle()
-        await pickMachine(view, 'Air')
+        // The machine and where on it, in one pick from the machine's page.
+        await pickMachine(view, 'Air', 'beta')
         const trigger = machineTrigger(view)
         assert.ok(trigger?.textContent?.includes('Air'), 'the trigger names the machine')
         assert.ok(trigger?.querySelector('svg'), 'and wears the shared machine glyph only when remote')
-        assert.ok(view.text().includes('Choose a project'), 'two projects → nobody picks for you')
-        const projectTrigger = buttonWithText(view.container, 'Choose a project')
-        await click(projectTrigger)
+        assert.ok(buttonWithText(view.container, 'beta'), 'the project picked on its page is the one shown')
+        // The project chip lists the same folders, and changes only where on the machine.
+        await click(buttonWithText(view.container, 'beta'))
         const projects = dom.window.document.querySelector('[role="menu"][aria-label="Project on Air"]')
         assert.ok(projects, 'the remote project list opens')
         assert.equal(projects!.querySelectorAll('[role="menu"]').length, 0, 'no nested menu role')
-        await click(buttonWithText(projects!, 'beta'))
-        assert.ok(buttonWithText(view.container, 'beta'), 'an explicit pick is shown')
+        await click(buttonWithText(projects!, 'alpha'))
+        assert.ok(buttonWithText(view.container, 'alpha'), 'an explicit pick is shown')
+        assert.ok(machineTrigger(view)?.textContent?.includes('Air'), 'on the same machine')
         view.unmount()
 
-        // One project on the Mini: it is the only possible answer, so it is picked.
+        // Reopened on the session's machine, two projects there: nobody picks for you.
         const again = await remoteRender()
         await settle()
         assert.ok(machineTrigger(again)?.textContent?.includes('Air'), 'reopening keeps the session’s last machine')
+        assert.ok(again.text().includes('Choose a project'), 'two projects → nobody picks for you')
         await pickMachine(again, 'Mini')
-        assert.ok(buttonWithText(again.container, 'solo'), 'a lone project is chosen without a click')
+        assert.ok(buttonWithText(again.container, 'solo'), 'the Mini’s one project, picked on its page')
         await pickMachine(again, 'This device')
         again.unmount()
         const fresh = await remoteRender()
@@ -1872,7 +1909,7 @@ test('NewAgentPanel', async () => {
     }
     const FAR_PROJECT = 'ssh://m1/home/dev/proj'
     const folderThere = (view: Harness) =>
-      view.container.querySelector<HTMLInputElement>('input[aria-label^="Folder on"]')?.value
+      view.container.querySelector('[data-project-trigger][data-typed-folder]')?.getAttribute('data-typed-folder')
 
     await check(
       "an SSH machine's project picked in This device's list moves the chat to that machine, every time",
@@ -2114,21 +2151,25 @@ test('NewAgentPanel', async () => {
         })
         const view = await remoteRender()
         await settle()
-        await pickMachine(view, 'Air')
-        await click(buttonWithText(view.container, 'Choose a project'))
-        const projects = dom.window.document.querySelector('[role="menu"][aria-label="Project on Air"]')
-        assert.ok(projects, 'the remote project list opens')
-        const rows = [...projects!.querySelectorAll('[role="menuitemradio"]')].map((row) =>
+        // The machine's page: the folders on it, the list the project chip opens too.
+        const menu = await openMachineMenu(view)
+        await click(buttonWithText(menu, 'Air'))
+        await settle()
+        const page = menu.querySelector('[data-sliding-menu-page="machine:tailnet:m1"]')
+        assert.equal(page?.getAttribute('data-active'), 'true', 'Air slides to its folders')
+        assert.equal(page?.getAttribute('aria-label'), 'Air', 'its page is named by the machine')
+        // A folder there none of its chats stands in yet, typed by its path.
+        assert.ok(page!.querySelector('input[aria-label="A folder on Air"]'), 'a field takes a folder there')
+        const rows = [...page!.querySelectorAll('[role="menuitemradio"]')].map((row) =>
           [...row.querySelectorAll('span.block')].map((span) => span.textContent?.trim()),
         )
         assert.deepEqual(rows, [
-          // A chat under no project, which every machine on the protocol takes.
-          ['No project'],
           ['alpha', '/Users/dev/alpha'],
           ['beta', '/Users/dev/beta'],
-          // A folder there none of its chats stands in yet, typed by its path.
-          ['Another folder…', 'Type its path on Air'],
+          // A chat under no project, which every machine on the protocol takes.
+          [],
         ])
+        assert.match(page!.textContent ?? '', /No project/)
         view.unmount()
       },
     )
@@ -2464,14 +2505,14 @@ test('NewAgentPanel', async () => {
       })
       const view = await remoteRender()
       await settle()
+      // Said on the machine's page, where its folders would be.
       const reasonFor = async (name: string) => {
-        await pickMachine(view, name)
-        await click(buttonWithText(view.container, 'Unavailable'))
-        const menu = dom.window.document.querySelector(`[role="menu"][aria-label="Project on ${name}"]`)
-        const text = menu?.textContent ?? ''
-        await act(async () => {
-          dom.window.document.dispatchEvent(new dom.window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
-        })
+        const menu = await openMachineMenu(view)
+        await click(buttonWithText(menu, name))
+        await settle()
+        const text = menu.querySelector('[data-sliding-menu-page][data-active="true"]')?.textContent ?? ''
+        await click(machineTrigger(view))
+        await settle()
         return text
       }
       assert.ok((await reasonFor('Down')).includes('Down is asleep.'), 'unreachable carries the machine’s reason')
@@ -2757,11 +2798,13 @@ test('NewAgentPanel', async () => {
           },
         })
         await settle()
-        await pickMachine(view, 'Air')
+        // On the machine's page, with its folders.
+        const menu = await openMachineMenu(view)
+        await click(buttonWithText(menu, 'Air'))
         await settle()
-        await click(view.container.querySelector<HTMLButtonElement>('[data-project-trigger="true"]'))
-        await settle()
-        const row = [...dom.window.document.querySelectorAll<HTMLElement>('[role="menuitemradio"]')].find((option) =>
+        const page = menu.querySelector('[data-sliding-menu-page][data-active="true"]')
+        assert.ok(page?.querySelector('input[aria-label="A folder on Air"]'), 'with a field for a folder there')
+        const row = [...page!.querySelectorAll<HTMLElement>('[role="menuitemradio"]')].find((option) =>
           (option.textContent ?? '').startsWith('No project'),
         )
         assert.ok(row, 'it is offered')
@@ -3346,7 +3389,8 @@ test('NewAgentPanel', async () => {
         assert.equal(air.disabled, false)
         assert.ok(air.textContent?.includes('Has sprintengine'), `the row names the copy; got: ${air.textContent}`)
         assert.equal(mini.getAttribute('data-machine-availability'), 'lacks')
-        assert.equal(mini.disabled, true, 'a machine without the project is dimmed, not removed')
+        // Its folders are still a page away: a folder picked there is the answer.
+        assert.equal(mini.disabled, false, 'a machine without the project still slides to its folders')
         assert.ok(
           mini.textContent?.includes('No copy of sprintengine on Mini'),
           `with the reason; got: ${mini.textContent}`,
@@ -3357,6 +3401,11 @@ test('NewAgentPanel', async () => {
 
         await click(air)
         await settle()
+        // The copy of the project in hand leads the machine's folders.
+        const airPage = menu.querySelector('[data-sliding-menu-page][data-active="true"]')!
+        const first = airPage.querySelector<HTMLButtonElement>('[data-remote-project]')
+        assert.equal(first?.getAttribute('data-remote-project'), '/srv/sprintengine', 'its copy is first')
+        await click(first)
         await settle()
         // The chip names the FOLDER, not the chat standing in it: `w2` is a
         // conversation called "sprintengine-air" open in /srv/sprintengine, and the
@@ -3364,7 +3413,7 @@ test('NewAgentPanel', async () => {
         assert.equal(
           view.container.querySelector('[data-project-trigger="true"]')?.textContent?.trim(),
           'sprintengine',
-          'picking the machine keeps the project: its copy is chosen, not the first row',
+          'picking its copy keeps the project',
         )
         assert.equal(browsed.filter((id) => id === 'm1').length, 2, 'the pick re-reads the machine for freshness')
 
@@ -3386,18 +3435,9 @@ test('NewAgentPanel', async () => {
           onSelectProject: (path: string) => selected.push(path),
         })
         await settle()
-        await pickMachine(elsewhere, 'Air')
-        await settle()
-        // Two projects on the Air and none in hand (/other has no identity): an explicit pick.
-        await click(buttonWithText(elsewhere.container, 'Choose a project'))
-        const projects = dom.window.document.querySelector('[role="menu"][aria-label="Project on Air"]')!
         // The row is the folder /srv/sprintengine, whatever the chat standing in it
         // happens to be called over there.
-        await click(
-          [...projects.querySelectorAll<HTMLButtonElement>('[role="menuitemradio"]')].find((row) =>
-            (row.textContent ?? '').includes('/srv/sprintengine'),
-          ),
-        )
+        await pickMachine(elsewhere, 'Air', 'sprintengine')
         await settle()
         await pickMachine(elsewhere, 'This device')
         await settle()
@@ -3410,7 +3450,7 @@ test('NewAgentPanel', async () => {
     // The chip and its menu were lifted out of this file into ProjectScopePicker
     // so the Design door can ask the same question with the same control. New chat
     // must be unchanged by the move: the chip is still here, and it still offers
-    // BOTH sources — Browse… and Import from Git.
+    // BOTH sources — Open a folder… and Import from Git.
     await check('the lifted project chip still opens New chat’s own sources', async () => {
       seedStore()
       resetRememberedMachineForTests()
@@ -3431,9 +3471,9 @@ test('NewAgentPanel', async () => {
       await settle()
       const menu = dom.window.document.querySelector('[role="menu"][aria-label="Project this agent runs in"]')
       assert.ok(menu, 'the chip opens the shared project menu')
-      assert.ok(buttonWithText(menu!, 'Browse…'), 'Browse… is still offered')
+      assert.ok(buttonWithText(menu!, 'Open a folder…'), 'Open a folder… is still offered')
       assert.ok(buttonWithText(menu!, 'Import from Git'), 'and so is the Git import')
-      assert.ok(buttonWithText(menu!, 'other'), 'with the open projects under them')
+      assert.ok(buttonWithText(menu!, 'other'), 'with the open projects above them')
       view.unmount()
     })
 
@@ -3657,11 +3697,10 @@ test('NewAgentPanel', async () => {
       const localMark = glyphMark(view.container.querySelector('[data-project-trigger="true"]'))
       assert.ok(localMark, 'the local clone has a hue to match')
 
-      await pickMachine(view, 'Air')
+      await pickMachine(view, 'Air', 'sprintengine')
       await settle()
       await settle()
-      // Two projects on the Air, but one of them is the repository in hand, so
-      // the machine pick keeps the project.
+      // Two projects on the Air, one of them the repository in hand.
       const remoteTrigger = view.container.querySelector<HTMLButtonElement>('[data-project-trigger="true"]')
       assert.equal(
         remoteTrigger?.textContent?.trim(),
@@ -4287,7 +4326,9 @@ test('NewAgentPanel', async () => {
             'the strip names the machine the project is on',
           )
           assert.equal(
-            door.view.container.querySelector<HTMLInputElement>('input[aria-label^="Folder on"]')?.value,
+            door.view.container
+              .querySelector('[data-project-trigger][data-typed-folder]')
+              ?.getAttribute('data-typed-folder'),
             '/home/dev/proj',
             'in its folder there',
           )

@@ -419,22 +419,29 @@ export type SlidingMenuRowProps = {
   disabled?: boolean
   /** What the row does, beside it on hover and focus, as `DescribedMenuItem`'s. */
   tooltip?: React.ReactNode
+  /**
+   * The row is the value in force among its siblings (a machine whose page
+   * picks where on it): a `menuitemradio`, checked, which is also where focus
+   * lands when its page opens.
+   */
+  checked?: boolean
 } & Omit<
   React.ButtonHTMLAttributes<HTMLButtonElement>,
   'onClick' | 'onContextMenu' | 'onKeyDown' | 'role' | 'type' | 'children'
 >
 
 /** A row with ›: choosing it leads to another choice, so it slides to that page. */
-export function SlidingMenuRow({ to, children, icon, hint, disabled, tooltip, ...rest }: SlidingMenuRowProps) {
+export function SlidingMenuRow({ to, children, icon, hint, disabled, tooltip, checked, ...rest }: SlidingMenuRowProps) {
   const menu = useSlidingMenu()
   const pageIndex = React.useContext(SlidingMenuPageIndex)
   // A row that says what it does is the described row; the rest is the same.
   const Row = tooltip === undefined ? MenuItem : DescribedMenuItem
+  const value = checked === undefined ? {} : { checked, selection: 'one-of' as const }
   if (!menu.canOpen(to, pageIndex)) {
     // A page that is not there, or would be a fourth level: a row that promised
     // a page and did nothing would be worse than a row that says it is off.
     return (
-      <Row {...rest} tooltip={tooltip} icon={icon} hint={hint} disabled onClick={() => undefined}>
+      <Row {...rest} {...value} tooltip={tooltip} icon={icon} hint={hint} disabled onClick={() => undefined}>
         {children}
       </Row>
     )
@@ -442,6 +449,7 @@ export function SlidingMenuRow({ to, children, icon, hint, disabled, tooltip, ..
   return (
     <Row
       {...rest}
+      {...value}
       tooltip={tooltip}
       icon={icon}
       hint={hint}
