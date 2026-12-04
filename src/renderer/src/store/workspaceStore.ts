@@ -97,7 +97,6 @@ import {
 import { createKnowledgeSlice } from './slices/knowledgeSlice'
 import { createCliAvailabilitySlice, type CliAvailabilitySlice } from './slices/cliAvailabilitySlice'
 import { createPluginsSlice, type PluginsSlice } from './slices/pluginsSlice'
-import { createHostedCardFeedSlice, type HostedCardFeedSlice } from './slices/hostedCardFeedSlice'
 import { createCliVersionAdvisorySlice, type CliVersionAdvisorySlice } from './slices/cliVersionAdvisorySlice'
 import { nameGenericWorkspaceAgents } from './slices/normalizers'
 import { keepLaterWorkspaceClocks } from '../utils/workspaceRecency'
@@ -157,13 +156,7 @@ import { copy as appCopy } from '../../../shared/copy'
 import { forgetRemovedMachine, reconcileRemovedEnvironments } from '../studio/environmentOwnedData'
 
 export interface WorkspaceStore
-  extends
-    PluginsSlice,
-    CliAvailabilitySlice,
-    HostedCardFeedSlice,
-    CliVersionAdvisorySlice,
-    WorkspacePaneSliceActions,
-    FocusedAgentSlice {
+  extends PluginsSlice, CliAvailabilitySlice, CliVersionAdvisorySlice, WorkspacePaneSliceActions, FocusedAgentSlice {
   workspaces: Workspace[]
   /** How this desktop arranges each chat a window holds, by key (`windowChatViews.ts`). */
   chatViews: WindowChatView[]
@@ -1079,7 +1072,6 @@ export const useWorkspaceStore: WorkspaceStoreHook = create<WorkspaceStore>()(
       ...createKnowledgeSlice(set),
       ...createPluginsSlice(set),
       ...createCliAvailabilitySlice(set),
-      ...createHostedCardFeedSlice(set),
       ...createCliVersionAdvisorySlice(set),
       ...createWorkspacePaneSlice(set),
       ...createFocusedAgentSlice(set),

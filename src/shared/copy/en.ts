@@ -6501,22 +6501,6 @@ export const en = {
             removeSource: 'Remove source',
           },
         },
-        home: {
-          // src/renderer/src/components/workspace/globalSurface/extensions/home/cardArt.tsx
-          cardArt: {
-            sprintEngineStudio: 'BuildDog',
-            designSystemFoundationsTokensCss: 'design-system / foundations / tokens.css',
-          },
-          // src/renderer/src/components/workspace/globalSurface/extensions/home/CardGoPicker.tsx
-          cardGoPicker: {
-            run: (title: unknown) => `Run ${title}`,
-            reasoningEffort: 'Reasoning effort',
-          },
-          // src/renderer/src/components/workspace/globalSurface/extensions/home/CardPoster.tsx
-          cardPoster: {
-            run: (title: unknown) => `Run ${title}`,
-          },
-        },
         plugins: {
           // src/renderer/src/components/workspace/globalSurface/extensions/plugins/PluginDetailPane.tsx
           pluginDetailPane: {
@@ -7623,17 +7607,6 @@ export const en = {
       itIsInTheSidebar: 'Open it from the sidebar to see the error.',
       onlyAChatRunsOn: (label: unknown) => `Only a chat runs on ${label}`,
       terminalsOnlyRunOnThis: 'Terminals only run on this computer. Pick a chat engine instead.',
-      didnTFinish: "didn't finish",
-      didnTRun: "didn't run",
-      laterDidnTRun: (said: unknown, notRun: number) =>
-        `${said} ${notRun} remaining ${notRun === 1 ? 'step' : 'steps'} didn't run.`,
-      somethingWentWrong: 'Something went wrong.',
-      itsOriginalProject: 'its original project',
-      startedIn: (title: unknown, value: unknown) => `${title} started in ${value}`,
-      youSwitchedProjectsDuringSetup: 'You switched projects during setup, so it opened there.',
-      isReady: (title: unknown) => `${title} is ready`,
-      thePromptIsWaitingIn: 'The prompt is waiting in New chat. Press Start to run it in the clone.',
-      thePromptIsWaitingIn2: 'The prompt is waiting in New chat. Choose a folder and press Start.',
       couldNotStartWithoutA: 'Could not start without a project',
       couldNotCloneTheRepository: 'Could not clone the repository.',
       cloned: (newChatFolderLabel: unknown) => `Cloned ${newChatFolderLabel}`,

@@ -41,8 +41,7 @@ import { AddSkillSourceModal } from './skills/AddSkillSourceModal'
 import { SkillsCatalogue } from './skills/SkillsCatalogue'
 import { useSkillSources } from './skills/useSkillSources'
 import { landingFromTarget, targetNamesPlace, targetTabId, type CatalogueLanding } from './catalogue/catalogueLanding'
-import { CatalogueFootContext, CatalogueViewSwitchContext } from './catalogue/catalogueViewSwitch'
-import { CatalogueCards } from './catalogue/CatalogueCards'
+import { CatalogueViewSwitchContext } from './catalogue/catalogueViewSwitch'
 import {
   consumePendingExtensionsSurfaceTarget,
   peekPendingExtensionsSurfaceTarget,
@@ -54,10 +53,6 @@ import {
 import { publishSurfaceView } from '../../surfaceView'
 import { agentSetupApi } from '../../../../studio/agentSetup'
 import { agentSkillsApi } from '../../../../studio/agentSkills'
-
-// One element for every render, so the context's consumers are not handed a
-// new value each time this surface re-renders.
-const foot = <CatalogueCards />
 
 export default function ExtensionsGlobalSurface(): JSX.Element {
   const activeWorkspaceRoot = useWorkspaceStore((s) => selectActiveWorkspace(s)?.folderPath ?? null)
@@ -279,52 +274,50 @@ export default function ExtensionsGlobalSurface(): JSX.Element {
 
   return (
     <CatalogueViewSwitchContext.Provider value={viewSwitch}>
-      <CatalogueFootContext.Provider value={foot}>
-        {view === CATALOGUE_VIEWS.skills ? (
-          <SkillsCatalogue
-            sources={sources}
-            workspaceRoot={activeWorkspaceRoot}
-            activeTabId={tabId}
-            onSelectTab={selectTab}
-            query={query}
-            onQueryChange={setQuery}
-            landing={landing}
-            onLanded={landed}
-            add={add}
-            addNotice={addError}
-            onDismissAddNotice={() => setAddError(null)}
-            onUseSkillInNewAgent={useSkillInNewAgent}
-          />
-        ) : (
-          <PluginsCatalogue
-            sources={sources}
-            connectors={connectors}
-            workspaceRoot={activeWorkspaceRoot}
-            harnesses={harnesses}
-            activeTabId={tabId}
-            onSelectTab={selectTab}
-            query={query}
-            onQueryChange={setQuery}
-            landing={landing}
-            onLanded={landed}
-            add={add}
-            addNotice={addError}
-            onDismissAddNotice={() => setAddError(null)}
-            onAddMcpServers={addMcpServers}
-            onRemoveMcpServers={removeMcpServers}
-            onLaunchConnector={launchConnector}
-          />
-        )}
-        <AddSkillSourceModal
-          open={addRepo !== null}
-          initialRepo={addRepo ?? ''}
-          addedRepos={sources.sources.map((source) => source.repo)}
-          onClose={() => setAddRepo(null)}
-          onAdded={openAddedSource}
-          onRemoved={() => sources.refreshSources()}
-          onConfigureGitHubToken={() => openSettingsOverlay({ initialTab: 'github' })}
+      {view === CATALOGUE_VIEWS.skills ? (
+        <SkillsCatalogue
+          sources={sources}
+          workspaceRoot={activeWorkspaceRoot}
+          activeTabId={tabId}
+          onSelectTab={selectTab}
+          query={query}
+          onQueryChange={setQuery}
+          landing={landing}
+          onLanded={landed}
+          add={add}
+          addNotice={addError}
+          onDismissAddNotice={() => setAddError(null)}
+          onUseSkillInNewAgent={useSkillInNewAgent}
         />
-      </CatalogueFootContext.Provider>
+      ) : (
+        <PluginsCatalogue
+          sources={sources}
+          connectors={connectors}
+          workspaceRoot={activeWorkspaceRoot}
+          harnesses={harnesses}
+          activeTabId={tabId}
+          onSelectTab={selectTab}
+          query={query}
+          onQueryChange={setQuery}
+          landing={landing}
+          onLanded={landed}
+          add={add}
+          addNotice={addError}
+          onDismissAddNotice={() => setAddError(null)}
+          onAddMcpServers={addMcpServers}
+          onRemoveMcpServers={removeMcpServers}
+          onLaunchConnector={launchConnector}
+        />
+      )}
+      <AddSkillSourceModal
+        open={addRepo !== null}
+        initialRepo={addRepo ?? ''}
+        addedRepos={sources.sources.map((source) => source.repo)}
+        onClose={() => setAddRepo(null)}
+        onAdded={openAddedSource}
+        onRemoved={() => sources.refreshSources()}
+        onConfigureGitHubToken={() => openSettingsOverlay({ initialTab: 'github' })}
+      />
     </CatalogueViewSwitchContext.Provider>
   )
 }

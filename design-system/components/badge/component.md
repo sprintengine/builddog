@@ -159,14 +159,13 @@ species — **no hairline**. A border would make it read as a state chip, and th
 is not a state: it is the system pointing at something, which is the one job
 `accent.primary` has. It is the entire accent spend on the row that carries it.
 
-Three surfaces wear it and they must not diverge, which is why it is one
+Two surfaces wear it and they must not diverge, which is why it is one
 shipped component (`src/renderer/src/components/ui/NewChip.tsx`) rather than a
 span in each: the CLI model picker marks a model the hosted feed released
-inside its thirty-day window, the Design door marks a component, pattern, glyph
-or foundations file that arrived in a bundle since the person last opened it,
-and (2026-09-08) the catalogue marks a hosted card published since the cards
-were last on screen (the cards stood on the Extensions home until it went,
-2026-12-03, and nothing counts them now). The window is literally the same constant.
+inside its thirty-day window, and the Design door marks a component, pattern,
+glyph or foundations file that arrived in a bundle since the person last opened
+it. The hosted cards wore it too until the owner removed them from the
+catalogue (2026-12-04). The window is literally the same constant.
 
 - **Never a hoist and never a sort key.** The row stays exactly where its list
   put it; the chip is the only difference, so a muscle-memory pick still lands.

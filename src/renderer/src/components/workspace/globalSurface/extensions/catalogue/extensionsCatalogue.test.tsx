@@ -894,6 +894,15 @@ test('extensionsCatalogue', async () => {
       assert.equal(search?.getAttribute('aria-controls'), panel?.id)
     })
 
+    await run('the catalogue ends with its lists, with no hosted panel at its foot', () => {
+      // The hosted cards stood under the lists until the owner removed them
+      // (2026-12-04): the page's last block is the catalogue's own rows.
+      const panel = container.querySelector('[role="tabpanel"]')
+      const last = panel?.lastElementChild
+      // The tab open here is acme/skills, whose groups are its lists.
+      assert.ok(last?.textContent?.includes('skill-0'), 'the last block in the page is the lists')
+    })
+
     // ── Agent CLIs left the door ────────────────────────────────────────────────
 
     await run('a link that still names the retired Agent CLIs view does not move the door', async () => {

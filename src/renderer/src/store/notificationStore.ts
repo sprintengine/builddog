@@ -6,12 +6,6 @@ import type { AppNotification, DiagnosticLevel, DiagnosticLogEntry } from '../..
 const NOTIFICATION_STORAGE_KEY = 'sprintengine-notifications'
 const MAX_NOTIFICATIONS = 120
 
-// The rail sections whose badge counts something that is not a notification:
-// Extensions counts the hosted cards published since its home was last looked
-// at. Kept here rather than in appSettings because it is the same kind of fact
-// as `read` — what this person has seen — and it persists alongside it.
-type RailSeenSection = 'extensions'
-
 // Sources that no longer exist. A notification persisted before its source was
 // removed has nothing left to open and no rail section to be read from, so it is
 // dropped when the store loads rather than sitting in the log forever. The
@@ -37,7 +31,7 @@ export function reachesLog(level: DiagnosticLevel): boolean {
 
 type PersistedNotificationState = Pick<
   NotificationStore,
-  'notifications' | 'sectionSeenAt' | 'dismissedUpdates' | 'filedModuleNotificationIds'
+  'notifications' | 'dismissedUpdates' | 'filedModuleNotificationIds'
 >
 
 // How many delivered module-notification ids are remembered. The main kernel
@@ -70,7 +64,11 @@ export function mergePersistedNotificationState<T extends PersistedNotificationS
   current: T,
 ): T {
   if (!persisted || typeof persisted !== 'object') return current
-  const stored = persisted as Partial<PersistedNotificationState>
+  // `sectionSeenAt` held when the catalogue's hosted cards were last seen. The
+  // cards left the catalogue (owner, 2026-12-04), so a saved stamp is dropped.
+  const { sectionSeenAt: _retired, ...stored } = persisted as Partial<PersistedNotificationState> & {
+    sectionSeenAt?: unknown
+  }
   return {
     ...current,
     ...stored,
@@ -86,7 +84,6 @@ export function mergePersistedNotificationState<T extends PersistedNotificationS
 
 interface NotificationStore {
   notifications: AppNotification[]
-  sectionSeenAt: Partial<Record<RailSeenSection, string>>
   /** File one report. Null when its level does not reach the log (`reachesLog`). */
   addNotification: (entry: DiagnosticLogEntry) => AppNotification | null
   /**
@@ -96,7 +93,6 @@ interface NotificationStore {
    * is a flag flip over the ones the predicate picks.
    */
   markReadWhere: (predicate: (notification: AppNotification) => boolean) => void
-  markSectionSeen: (section: RailSeenSection, at: string) => void
   /**
    * The updates the person said "not now" to — a CLI's or the app's, one
    * version each (`cliUpdateKey` / `appUpdateKey` in settingsUpdateBadges.ts).
@@ -126,7 +122,6 @@ export const useNotificationStore = create<NotificationStore>()(
   persist(
     immer((set) => ({
       notifications: [],
-      sectionSeenAt: {},
       dismissedUpdates: [],
       filedModuleNotificationIds: [],
 
@@ -152,11 +147,6 @@ export const useNotificationStore = create<NotificationStore>()(
           for (const notification of state.notifications) {
             if (!notification.read && predicate(notification)) notification.read = true
           }
-        }),
-
-      markSectionSeen: (section, at) =>
-        set((state) => {
-          state.sectionSeenAt[section] = at
         }),
 
       dismissUpdate: (key) =>
