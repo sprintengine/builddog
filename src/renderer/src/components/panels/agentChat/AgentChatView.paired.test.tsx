@@ -154,9 +154,12 @@ const typed = <M extends StudioMethod>(_method: M, answer: (asked: Asked) => Stu
 function farMethods(
   listed: () => MeshConversation,
   recordPullRequest: () => void,
-  commands: Array<{ name: string; description: string; source: 'cli' | 'custom' | 'skill' }> = [
-    { name: 'review-pr', description: 'Review a pull request over there', source: 'custom' },
-  ],
+  commands: Array<{
+    name: string
+    description: string
+    source: 'cli' | 'custom' | 'skill'
+    pluginArtwork?: { icon?: string; logo?: string }
+  }> = [{ name: 'review-pr', description: 'Review a pull request over there', source: 'custom' }],
 ) {
   let uploads = 0
   const far = {
@@ -1249,6 +1252,44 @@ test("a chat over there has the Skills pill: its card lists that machine's skill
     expect(chat.far['conversation.send']).toHaveBeenLastCalledWith(
       expect.objectContaining({ key: ref, message: '/github:file-pr fix the flaky test' }),
     )
+  } finally {
+    await chat.unmount()
+  }
+})
+
+test('a chat over there draws each skill with the plugin artwork that machine found for it', async () => {
+  const chat = await mountRemote({
+    access: 'operate',
+    sendSkills: true,
+    commands: [{ ...FAR_SKILLS[1], pluginArtwork: { logo: 'https://example.com/github.png' } }],
+    extensions: {
+      skills: [
+        {
+          id: 'systematic-debugging',
+          name: 'systematic-debugging',
+          source: 'custom',
+          harnesses: [],
+          installState: 'installed',
+          pluginArtwork: { icon: '🛰️' },
+        },
+      ],
+      servers: [],
+    },
+  })
+  try {
+    await settleTurn(chat)
+    await chat.act(async () =>
+      chat.host.querySelector<HTMLButtonElement>('[data-chat-pills] [data-chat-pill="skills"]')!.click(),
+    )
+    await settleSearch(chat)
+    // The CLI's plugin skill wears the picture the far machine put on its command.
+    const filePr = chat.host.querySelector('[data-chat-skill="github:file-pr"]')!
+    expect(filePr.querySelector('[data-skill-glyph]')).toBeNull()
+    expect(filePr.querySelector('img')?.getAttribute('src')).toBe('https://example.com/github.png')
+    // The installed skill it has not listed wears the glyph that machine's inventory carries.
+    const debugging = chat.host.querySelector('[data-chat-skill="systematic-debugging"]')!
+    expect(debugging.querySelector('[data-skill-glyph]')).toBeNull()
+    expect(debugging.textContent).toContain('🛰️')
   } finally {
     await chat.unmount()
   }

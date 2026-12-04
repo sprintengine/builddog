@@ -14,7 +14,10 @@ import type { AgentCliAvailabilityMap } from '../../../shared/workspace'
 import type { ConversationImageAttachment } from '../../../shared/conversation-runtime'
 import type { WorkspaceSkill } from '../../../shared/ipc/skills'
 import { asRecord } from '../../../shared/records'
-import { parseConversationWireHighlight } from '../../../../packages/conversation-protocol/src/public'
+import {
+  parseConversationWireHighlight,
+  readConversationSkillArtwork,
+} from '../../../../packages/conversation-protocol/src/public'
 import { readMcpTools } from '../../../../packages/conversation-timeline/src/chatMcp'
 import { TAILNET_SCOPE_STUDIO_SCOPES, TAILNET_SCOPES, type TailnetScope } from '../../../shared/tailnet'
 import type {
@@ -505,6 +508,8 @@ function readWorkspaceExtensions(value: Record<string, unknown>): WorkspaceExten
     if (!record || !id) return []
     const description = shortText(record.description)
     const sourceRepo = shortText(record.sourceRepo, 200)
+    // Its plugin's glyph or https picture, which that machine found for it.
+    const pluginArtwork = readConversationSkillArtwork(record.pluginArtwork)
     return [
       {
         id,
@@ -516,6 +521,7 @@ function readWorkspaceExtensions(value: Record<string, unknown>): WorkspaceExten
           ? record.installState
           : 'installed') as WorkspaceSkill['installState'],
         ...(sourceRepo && /^[\w.-]+\/[\w.-]+$/.test(sourceRepo) ? { sourceRepo } : {}),
+        ...(pluginArtwork ? { pluginArtwork } : {}),
       },
     ]
   })
