@@ -3723,3 +3723,51 @@ test('multiple active warnings in a paired chat unify into a single warning area
     await chat.unmount()
   }
 })
+
+test('a workflow in a chat over there has its pill and its board, and Stop on the board stops it on that machine', async () => {
+  const { resetSubagentViews } = await import('./subagentViewStack')
+  const chat = await mountRemote({
+    access: 'operate',
+    stopSubagents: true,
+    capabilities: { ...thread.capabilities!, stopSubagent: true },
+  })
+  try {
+    await chat.act(async () => {
+      chat.emit({
+        type: 'event',
+        event: event('tool_started', { turnId: 'a', toolUseId: 'toolu_flow', name: 'Workflow', input: {} }),
+      })
+      chat.emit({
+        type: 'event',
+        event: event('workflow_updated', {
+          taskId: 'task_flow',
+          toolUseId: 'toolu_flow',
+          name: 'build-items',
+          status: 'running',
+          phases: [{ index: 1, title: 'Build' }],
+          agents: [
+            { index: 0, laneId: 'workflow:task_flow:0', label: 'item-a', state: 'running', lastStep: 'Bash: npm test' },
+            { index: 1, laneId: 'workflow:task_flow:1', label: 'item-b', state: 'queued' },
+          ],
+          agentsReported: true,
+        }),
+      })
+    })
+    const pill = chat.host.querySelector<HTMLButtonElement>('[data-chat-pill="workflow"]')
+    expect(
+      Array.from(chat.host.querySelectorAll('[data-chat-pill]')).map((node) => node.getAttribute('data-chat-pill')),
+    ).toContain('workflow')
+    expect(pill?.textContent).toContain('0/2')
+    await chat.act(async () => pill!.click())
+    const board = chat.host.querySelector<HTMLElement>('[data-workflow-board]')
+    expect(board?.textContent).toContain('build-items')
+    expect(board?.textContent).toContain('Bash: npm test')
+    const stop = Array.from(board!.querySelectorAll('button')).find((button) => button.textContent === 'Stop workflow')
+    expect(stop).toBeDefined()
+    await chat.act(async () => stop!.click())
+    expect(chat.far['conversation.stopSubagent']).toHaveBeenCalledExactlyOnceWith({ key: ref, toolUseId: 'toolu_flow' })
+  } finally {
+    await chat.act(async () => resetSubagentViews())
+    await chat.unmount()
+  }
+})

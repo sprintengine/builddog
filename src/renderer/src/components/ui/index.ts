@@ -238,6 +238,7 @@ export {
   RewindChatGlyph,
   ActionsGlyph,
   KnowledgeGlyph,
+  WorkflowGlyph,
   RepositoryGlyph,
 } from './ComposerGlyphs'
 export { GroupHeader, GroupHeaderAction } from './GroupHeader'

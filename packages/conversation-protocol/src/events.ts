@@ -84,6 +84,13 @@ export const CONVERSATION_EVENT_TYPES = [
   // answered, so the person can find it again; it is never part of the
   // agent's conversation, and it sits between turns, not inside one.
   'side_question',
+  // Where a workflow the session's agent started stands (payload:
+  // `ConversationWorkflow`): its phases and its agents, as the runtime last
+  // reported them, keyed by the workflow's task. Each event carries the whole
+  // of what is known, so the latest one is enough to draw it. Its agents' own
+  // steps are lanes under the call that started the workflow, as a spawned
+  // agent's are. Session-scoped: a workflow outlives the turn that started it.
+  'workflow_updated',
 ] as const
 
 export type ConversationEventType = (typeof CONVERSATION_EVENT_TYPES)[number]
@@ -533,6 +540,83 @@ export type ConversationSubagentStatusPayload = {
  * or a backgrounded MCP call, which wakes the agent when it ends.
  */
 export type ConversationBackgroundTaskKind = 'command' | 'monitor' | 'task'
+
+/**
+ * Where one agent of a workflow stands. `queued` is waiting for a slot (the
+ * runtime asked for it but has not started it), and the rest are as their
+ * words say. `cancelled` is an agent the workflow's Stop ended, and `skipped`
+ * one the person skipped.
+ */
+export type ConversationWorkflowAgentState = 'queued' | 'running' | 'done' | 'failed' | 'cancelled' | 'skipped'
+
+/** One agent a workflow started, as the runtime reports it. */
+export type ConversationWorkflowAgent = {
+  /** Its place in the workflow, which stays the same across retries. */
+  index: number
+  /**
+   * The lane its own steps are in, a `tool_started` with `subagentLane` under
+   * the call that started the workflow. Stable for the agent: made from the
+   * workflow's task and the agent's index.
+   */
+  laneId: string
+  /** What the workflow's script calls it. */
+  label: string
+  state: ConversationWorkflowAgentState
+  /** The phase it runs in, by the phase's index. */
+  phaseIndex?: number
+  model?: string
+  /** The try it is on, from 1, when the runtime retried it. */
+  attempt?: number
+  tokens?: number
+  toolCalls?: number
+  durationMs?: number
+  queuedAt?: number
+  startedAt?: number
+  /** When its end was reported, by the clock of the machine that runs it. */
+  endedAt?: number
+  /**
+   * Its latest step, as the runtime words it ("Bash: gh pr checks 793"):
+   * what a running card shows.
+   */
+  lastStep?: string
+  /** The start of what it returned, as the runtime cut it; its lane's output holds the whole. */
+  resultPreview?: string
+  /** Why it failed, in the runtime's words. */
+  error?: string
+}
+
+/** One phase of a workflow, as its script declares it or an agent reports it. */
+export type ConversationWorkflowPhase = { index: number; title: string }
+
+/** Where a workflow stands as a whole. */
+export type ConversationWorkflowStatus = 'running' | 'completed' | 'failed' | 'stopped'
+
+/**
+ * A workflow the session's agent started: a script that runs agents in
+ * phases (Claude Code's Workflow tool), carried on `workflow_updated`.
+ * Everything here is what the runtime reported; nothing is made up. A
+ * workflow whose runtime gave no agent list has `agentsReported: false`, and
+ * a reader shows it as one row and says so.
+ */
+export type ConversationWorkflow = {
+  /** The runtime's id for the workflow's task: what Stop names. */
+  taskId: string
+  /** The call that started it, where its agents' lanes sit. */
+  toolUseId?: string
+  /** The script's own name for it. */
+  name?: string
+  description?: string
+  status: ConversationWorkflowStatus
+  startedAt?: number
+  endedAt?: number
+  usage?: { totalTokens: number; toolUses: number; durationMs: number }
+  phases: ConversationWorkflowPhase[]
+  agents: ConversationWorkflowAgent[]
+  /** False until the runtime has sent an agent list: the reader falls back to one row. */
+  agentsReported: boolean
+  /** False where its agents' transcripts could not be read: their lanes hold only what the runtime said. */
+  transcriptsReadable?: boolean
+}
 
 /**
  * One piece of background work the session's process still runs after the

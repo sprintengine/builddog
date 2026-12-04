@@ -15,6 +15,7 @@ import { SETTINGS_SURFACE_ID, USAGE_SURFACE_ID, type SidebarSection } from '../.
 import { EXTENSIONS_HOME_SURFACE_ID } from './extensionsDrawer'
 import { useWorkspaceStore } from '../../store/workspaceStore'
 import { settingsPageView } from '../settings/settingsSections'
+import { restoreBoardLocation } from '../panels/agentChat/subagentViewStack'
 import {
   EMPTY_WORKSPACE_NAVIGATION_HISTORY,
   newChatNavEntry,
@@ -33,6 +34,8 @@ export interface WindowNavLocationInput {
   readonly newChatOpen: boolean
   /** The window's chat, under any door or New chat. */
   readonly workspaceId: string | null
+  /** The workflow board the chat shows in its place, where it shows one (`boardLocation`). */
+  readonly workspaceView?: string | null
   readonly sidebar: SidebarSection
 }
 
@@ -50,7 +53,13 @@ export function windowNavLocation(input: WindowNavLocationInput): NavHistoryEntr
     return { kind: 'surface', id: input.surfaceId, ...(input.surfaceView ? { view: input.surfaceView } : {}), sidebar }
   }
   if (input.newChatOpen) return newChatNavEntry(sidebar)
-  if (input.workspaceId) return { kind: 'workspace', id: input.workspaceId, sidebar }
+  if (input.workspaceId)
+    return {
+      kind: 'workspace',
+      id: input.workspaceId,
+      ...(input.workspaceView ? { view: input.workspaceView } : {}),
+      sidebar,
+    }
   return null
 }
 
@@ -154,8 +163,10 @@ export function showNavLocation(entry: NavHistoryEntry, deps: ShowNavLocationDep
   deps.parkNewChat()
   const target = { sidebarSection: entry.sidebar }
   if (entry.kind === 'workspace') {
-    // Activating a workspace clears any open door as a side effect.
+    // Activating a workspace clears any open door as a side effect. The chat
+    // goes back onto the board it showed then, or off any board.
     store.setActiveWorkspaceForWindow(deps.windowId, entry.id, target)
+    restoreBoardLocation(entry.id, entry.view ?? null)
     return
   }
   if (entry.id === SETTINGS_SURFACE_ID) {

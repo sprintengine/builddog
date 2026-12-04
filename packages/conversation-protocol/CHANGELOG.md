@@ -4,6 +4,13 @@
 
 ### Added
 
+- **`workflow_updated`**: where a workflow the session's agent ran stands
+  (payload: `ConversationWorkflow`, with `ConversationWorkflowAgent` and
+  `ConversationWorkflowPhase`): its phases, its agents with their states
+  (`queued`, `running`, `done`, `failed`, `cancelled`, `skipped`), each
+  agent's lane id, latest step and result preview, as the runtime reported
+  them. Each event carries the whole workflow. A reader built before it skips
+  the event.
 - **`knowledge` on `ConversationToolStartedPayload`**: the machine that runs
   a chat marks a step that used the chat's knowledge base, a read of files
   inside its folder (`{ kind: 'read', files }`, each file absolute and where

@@ -174,6 +174,8 @@ export interface ThemeColors {
   pillKnowledge: string;
   /** `--sem-color-pill-mcp`: the MCP indigo, while the chat's agent has any MCP server. */
   pillMcp: string;
+  /** `--sem-color-pill-workflow`: the workflow sand, on the Workflow pill and its board. */
+  pillWorkflow: string;
 
   /**
    * `--sem-color-chart-1` to `-8` and `--sem-color-chart-other`: the eight
@@ -287,6 +289,7 @@ const darkColors: ThemeColors = {
   pillScheduled: "#a7c957",
   pillKnowledge: "#b57cf2",
   pillMcp: "#7183f5",
+  pillWorkflow: "#d6b26e",
 
   chart1: "#0c84fa",
   chart2: "#ea630c",
@@ -390,6 +393,7 @@ const lightColors: ThemeColors = {
   pillScheduled: "#5c7a0e",
   pillKnowledge: "#8957e5",
   pillMcp: "#4c5fd5",
+  pillWorkflow: "#8a6417",
 
   chart1: "#077ef0",
   chart2: "#883601",

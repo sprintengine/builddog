@@ -112,6 +112,18 @@ know; the turns Codex starts toward the goal reach it as `turn_started` with no
 agent carried on with by itself. That event's `follows`, the turn it came
 straight after, is read by the desktop's own runtime and by nothing else.
 
+So is `workflow_updated` (2026-12-04): where a workflow a Claude chat's agent ran
+stands, its phases and agents as the runtime reported them, which a client folds
+into the chat's workflows. Each event carries the whole workflow, so a client
+that holds only the latest page still draws it. A server built before it never
+sends it, and its chats show the Workflow call as a plain step. A client built
+before it skips the event, as it skips any type it does not know; it still sees
+each workflow agent's steps as a lane under the Workflow call, and the workflow's
+task in `backgroundTasks` as before (its kind stays `task`, so an older reader
+keeps counting it as work that wakes the agent). Stop on a workflow is the
+`stopSubagent` command every wire already carries, naming the Workflow call; a
+server built before it answers that no such agent runs.
+
 ## The support window
 
 The tailnet transport has **no slack** since transport 3 (2026-11-14), which

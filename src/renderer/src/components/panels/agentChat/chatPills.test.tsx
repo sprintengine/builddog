@@ -7,6 +7,7 @@ import type { BranchPullRequest } from '../../../../../shared/git/pull-request'
 import type { StudioLocalServer } from '../../../../../../packages/studio-protocol/src/public'
 import type { StudioSubagent } from './chatSubagents'
 import type { TranscriptEntry } from './conversationProjection'
+import type { ConversationWorkflow } from '../../../../../shared/conversation-runtime'
 import { ChatPillsRow, ChatPillsShowButton, useChatPillFacts, type ChatPillsInput } from './chatPills'
 
 let root: Root
@@ -36,6 +37,7 @@ const QUIET: ChatPillsInput = {
   pullRequests: [],
   localServers: [],
   scheduled: null,
+  workflows: [],
 }
 
 const todoEntries: TranscriptEntry[] = [
@@ -341,4 +343,124 @@ test('Knowledge stands before Skills at the far end, and the Skills card opening
   expect(card()?.querySelector('[data-knowledge-location]')).not.toBeNull()
   act(() => root.render(<Both skillsOpen />))
   expect(card()).toBeNull()
+})
+
+function workflow(overrides: Partial<ConversationWorkflow> = {}): ConversationWorkflow {
+  return {
+    taskId: 'task_flow',
+    toolUseId: 'toolu_flow',
+    name: 'build-items',
+    description: 'Build the items',
+    status: 'running',
+    phases: [{ index: 1, title: 'Build' }],
+    agents: [
+      { index: 0, laneId: 'workflow:task_flow:0', label: 'item-a', state: 'done' },
+      { index: 1, laneId: 'workflow:task_flow:1', label: 'item-b', state: 'running', lastStep: 'Bash: npm test' },
+      { index: 2, laneId: 'workflow:task_flow:2', label: 'item-c', state: 'queued' },
+    ],
+    agentsReported: true,
+    ...overrides,
+  }
+}
+
+test('a running workflow has a sand pill of its own that opens its board, and leaves the Running pill', () => {
+  const onOpenWorkflow = vi.fn()
+  act(() =>
+    root.render(
+      <Row
+        input={{
+          ...QUIET,
+          workflows: [workflow()],
+          backgroundTasks: [{ taskId: 'task_flow', kind: 'task', description: 'Build the items' }],
+          onOpenWorkflow,
+        }}
+      />,
+    ),
+  )
+  expect(pills().map((button) => button.dataset.chatPill)).toEqual(['agents', 'workflow'])
+  expect(pill('workflow')?.textContent).toContain('1/3')
+  expect(pill('workflow')?.getAttribute('aria-label')).toBe('Workflow build-items, 1 of 3 done')
+  act(() => pill('workflow')!.click())
+  expect(onOpenWorkflow).toHaveBeenCalledWith(expect.objectContaining({ taskId: 'task_flow' }))
+  expect(card()).toBeNull()
+  expect(pill('running')).toBeNull()
+
+  act(() => root.render(<Row input={{ ...QUIET, workflows: [workflow({ status: 'completed' })] }} />))
+  expect(pill('workflow')).toBeNull()
+})
+
+test("the Agents pill lists a workflow's running agents, tagged with the workflow", () => {
+  act(() => root.render(<Row input={{ ...QUIET, workflows: [workflow()] }} />))
+  expect(pill('agents')?.getAttribute('aria-label')).toBe('1 sub-agent working')
+  act(() => pill('agents')!.click())
+  expect(card()?.textContent).toContain('item-b')
+  expect(card()?.textContent).toContain('build-items')
+  expect(card()?.textContent).toContain('Bash: npm test')
+})
+
+test('a workflow with no agent list shows its pill with nothing to count', () => {
+  act(() => root.render(<Row input={{ ...QUIET, workflows: [workflow({ agents: [], agentsReported: false })] }} />))
+  expect(pill('workflow')?.textContent).toBe('Workflow')
+})
+
+test("an agent started below a workflow's agent is listed while it runs, however deep, and after its starter ended", () => {
+  const kidLanes: TranscriptEntry[] = [
+    {
+      kind: 'tool',
+      id: 'toolu_flow',
+      turnId: 't1',
+      name: 'Workflow',
+      status: 'done',
+      children: [
+        {
+          kind: 'tool',
+          id: 'workflow:task_flow:0',
+          turnId: 't1',
+          name: 'Agent',
+          status: 'done',
+          subagentLane: true,
+          input: { description: 'item-a' },
+          children: [
+            {
+              kind: 'tool',
+              id: 'toolu_kid',
+              turnId: 't1',
+              name: 'Agent',
+              status: 'running',
+              subagentLane: true,
+              input: { description: 'Review' },
+              children: [
+                {
+                  kind: 'tool',
+                  id: 'toolu_grandkid',
+                  turnId: 't1',
+                  name: 'Agent',
+                  status: 'running',
+                  subagentLane: true,
+                  input: { description: 'Check' },
+                },
+              ],
+            },
+          ],
+        },
+      ],
+    } as TranscriptEntry,
+  ]
+  act(() =>
+    root.render(
+      <Row
+        input={{
+          ...QUIET,
+          entries: kidLanes,
+          workflows: [
+            workflow({
+              status: 'completed',
+              agents: [{ index: 0, laneId: 'workflow:task_flow:0', label: 'item-a', state: 'done' }],
+            }),
+          ],
+        }}
+      />,
+    ),
+  )
+  expect(pill('agents')?.getAttribute('aria-label')).toBe('2 sub-agents working')
 })
