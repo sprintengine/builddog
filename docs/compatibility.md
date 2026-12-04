@@ -1019,6 +1019,14 @@ string, still read and still written by an older window) to a
 reads the settings, so its terminal launches and its Settings see no knowledge
 base rather than a wrong one; a client that sees no `knowledge-base` on a
 machine says in words that the machine needs an update, and offers no kind.
+`new-chat-memory` (2026-12-04) adds `newChatMemory.get` and `.set`: where a
+project's New chat last left its Worktree switch on that BuildDog's machine,
+read on `workspaces:read` and set on `workspaces:operate`, the folder held to
+the ones the BuildDog knows for a client that is not an owner. It is kept in
+the launch settings as `projectNewChatWorktree`. A build before it drops that
+field when it reads the settings, so its own new chats open the switch on, as
+they always did; a client that sees no `new-chat-memory` on a machine opens
+the switch on there and remembers nothing, with nothing to say about it.
 `mcp.sync` and `agentConfig.adopt` are an owner's: they write what the agent
 CLIs run. Every BuildDog advertises
 `agent-setup` too, about its own machine; the first builds with it did so only

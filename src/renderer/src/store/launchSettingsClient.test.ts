@@ -218,6 +218,7 @@ test('client: nothing is adopted while an update is in flight, then the newest r
     projectUsage: {},
     worktreeBranchPrefix: null,
     autoCompactChats: null,
+    projectNewChatWorktree: {},
   })
   const applied: Array<string | null> = []
   const client = createLaunchSettingsClient()

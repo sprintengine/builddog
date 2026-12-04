@@ -8,6 +8,7 @@ import { resolve } from 'node:path'
 import { isMachinePath } from '../../shared/machine-paths'
 import type { StudioAgentSetup } from '../agent-setup/agent-setup-domain'
 import type { StudioKnowledgeBases } from '../agent-setup/knowledge-bases'
+import type { StudioNewChatMemory } from '../agent-setup/new-chat-memory'
 import { copy } from '../../shared/copy'
 import type { StudioPathPurpose, StudioRequestContext } from './studio-rpc-types'
 
@@ -90,6 +91,18 @@ export function createStudioAgentSetupHandlers(options: StudioAgentSetupHandlerO
     return about(method, folder, asking, 'read', () => answer(bases))
   }
 
+  /** Answer about the project a folder belongs to, where this Studio keeps New chat memory and the asker may name it. */
+  function newChatMemory<T>(
+    method: StudioAgentSetupMethod,
+    folder: string,
+    asking: Asking,
+    answer: (memory: StudioNewChatMemory) => T,
+  ): Promise<{ ok: true; result: T } | Refused<'unavailable' | 'not_found'>> {
+    const memory = setup?.newChatMemory
+    if (!memory) return Promise.resolve(unserved(method))
+    return about(method, folder, asking, 'read', () => answer(memory))
+  }
+
   return {
     'knowledge.resolveRoot': ({ workspaceFolder, relativeRoot }, asking) =>
       about(
@@ -143,5 +156,9 @@ export function createStudioAgentSetupHandlers(options: StudioAgentSetupHandlerO
       setup?.knowledgeBases
         ? ok(await setup.knowledgeBases.repositories(query))
         : unserved('knowledgeBase.repositories'),
+    'newChatMemory.get': ({ folder }, asking) =>
+      newChatMemory('newChatMemory.get', folder, asking, (memory) => memory.get(folder)),
+    'newChatMemory.set': ({ commandId: _commandId, folder, worktree }, asking) =>
+      newChatMemory('newChatMemory.set', folder, asking, (memory) => memory.set(folder, worktree)),
   }
 }

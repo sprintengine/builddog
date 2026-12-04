@@ -309,6 +309,13 @@ export type AppSettings = {
    */
   autoCompactChats: boolean
   /**
+   * Where each project's New chat leaves its Worktree switch, by project root
+   * (`shared/new-chat-memory.ts`): false for a project whose new chats open
+   * with "No worktree". A read model of the launch settings on this machine,
+   * written over `newChatMemory.set` as the switch is turned.
+   */
+  projectNewChatWorktree: Record<string, boolean>
+  /**
    * The model (and reasoning-effort level) an agent spawn last ran on, stored
    * with the CLI it was picked for so a later CLI switch cannot leak a stale
    * model across CLIs. Honored only when the spawn's effective CLI matches;

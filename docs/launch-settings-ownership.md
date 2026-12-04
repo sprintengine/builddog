@@ -33,6 +33,11 @@ lastAgentSpawnPermissionPreset` (`resolveAgentSpawnPermissionPreset`).
   The New chat project picker lists by it, and `workspace.list` hands it to a
   paired phone. A patch's `projectUse` adds one use rather than replacing the
   map, so a window's New chat and a phone's, recorded by main, both count.
+- `projectNewChatWorktree` — where each project's New chat last left its
+  Worktree switch, keyed by project root (`src/shared/new-chat-memory.ts`).
+  A project with no entry opens its new chats in a worktree. Set over
+  `newChatMemory.set` as the person turns the switch, from the desktop, a
+  paired desktop or the phone, on the machine whose chats it is about.
 
 The shapes and the patch rules are in `src/shared/launch-settings.ts`.
 

@@ -65,6 +65,14 @@ machine in `src/renderer/src/studio/environmentDiscovery.ts`; the launch in
 `src/main/conversation-launch-service.ts`. Wire: `conversation.create` (capabilities `conversation-create`,
 `new-chat-folder`, `new-chat-mode`).
 Tests: `src/main/conversation-launch-service.test.ts`, `src/renderer/src/components/workspace/agentComposer/NewAgentPanel.test.tsx`.
+Its Worktree switch opens where the project's New chat last left it, kept per project in the launch settings
+of the machine that runs the chats (`projectNewChatWorktree`, `src/shared/new-chat-memory.ts`): the server's
+side is `src/server/agent-setup/new-chat-memory.ts`, the window's is
+`src/renderer/src/components/workspace/agentComposer/useNewChatWorktreeMemory.ts` over
+`src/renderer/src/studio/newChatMemory.ts`, and the phone's is `mobile/src/features/conversations/NewChatScreen.tsx`
+over `mobile/src/api/tailnetWorkspaces.ts`. Wire: `newChatMemory.get` and `.set` (capability `new-chat-memory`).
+Tests: `src/shared/new-chat-memory.test.ts`, `src/server/agent-setup/new-chat-memory.test.ts`,
+`src/server/rpc/studio-agent-setup.test.ts`, `mobile/src/features/conversations/launchLogic.regression.test.js`.
 
 **Chat list and a chat's rest** (sidebar, settle, snooze, mark unread, star): `src/renderer/src/components/workspace/WorkspaceSidebar.tsx`,
 `src/renderer/src/components/workspace/sidebar/`; the decisions in `src/main/automation/conversation-lifecycle.ts`

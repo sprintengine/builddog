@@ -31,6 +31,7 @@ function settings(overrides: Partial<AgentLaunchSettings> = {}): AgentLaunchSett
     projectUsage: {},
     worktreeBranchPrefix: null,
     autoCompactChats: null,
+    projectNewChatWorktree: {},
     ...overrides,
   }
 }
