@@ -377,6 +377,9 @@ test('NewAgentPanel launch paths', async () => {
         el.dispatchEvent(new dom.window.MouseEvent('click', { bubbles: true }))
       })
     }
+    // Compared, not handed to assert.equal: a failing message would print the
+    // whole jsdom element.
+    const focused = (el: Element | null): boolean => el !== null && dom.window.document.activeElement === el
     const sendOf = (view: Harness): HTMLElement | undefined =>
       [...view.container.querySelectorAll<HTMLElement>('[data-new-chat-composer] button')].pop()
     const typePrompt = async (view: Harness, text: string): Promise<void> => {
@@ -1117,7 +1120,77 @@ test('NewAgentPanel launch paths', async () => {
         assert.deepEqual(asked.at(-1), { connectionId: 'ssh:ssh-1', folder: '/home/dev/notes-only' })
         assert.ok(plain.container.querySelector('[data-knowledge-chip]'), 'the knowledge chip shows for a plain folder')
         plain.unmount()
+
+        // "Don't use a knowledge base" takes the chip away once the machine
+        // has answered. Nothing takes its place, so focus goes to the "+",
+        // and Tab and Enter go on from there.
+        let release: () => void = () => {}
+        const cleared = new Set<string>()
+        const answerGet = pairedStudio.answers['knowledgeBase.get']!
+        pairedStudio.answers['knowledgeBase.get'] = (params, connectionId) =>
+          cleared.has(String(params.folder))
+            ? {
+                projectRoot: String(params.folder),
+                knowledgeBase: null,
+                home: '/home/dev',
+                choices: { folders: [], mcpServers: [] },
+              }
+            : answerGet(params, connectionId)
+        pairedStudio.answers['knowledgeBase.set'] = (params) =>
+          new Promise((resolve) => {
+            release = () => {
+              cleared.add(String(params.folder))
+              resolve({
+                projectRoot: String(params.folder),
+                knowledgeBase: null,
+                home: '/home/dev',
+                choices: { folders: [], mcpServers: [] },
+              })
+            }
+          })
+        const dropKnowledge = async (view: Harness): Promise<HTMLElement> => {
+          const chip = view.container.querySelector<HTMLElement>('[data-knowledge-chip="true"]')
+          assert.ok(chip, 'the knowledge chip is on the strip')
+          await click(chip!)
+          await settle()
+          const none = dom.window.document.querySelector('[data-knowledge-none="true"]')
+          assert.ok(none, "the chip's menu offers Don't use a knowledge base")
+          await click(none!)
+          await settle()
+          return chip!
+        }
+        resetNewChatDraftsForTests()
+        const dropped = await render(scheduleProps({ draftKey: 'w3' }))
+        await settle()
+        await pickMachineFolder(dropped, 'ssh:ssh-1', '/home/dev/kb-off/')
+        await settle()
+        const chip = await dropKnowledge(dropped)
+        assert.ok(focused(chip), 'the menu hands focus back to the chip while it waits')
+        release()
+        await settle()
+        assert.ok(!dropped.container.querySelector('[data-knowledge-chip]'), 'the chip goes')
+        assert.ok(
+          focused(dropped.container.querySelector('[data-composer-options="true"]')),
+          'and focus lands on the "+"',
+        )
+        dropped.unmount()
+
+        // Focus that has moved on while the machine answers stays where it went.
+        resetNewChatDraftsForTests()
+        const movedOn = await render(scheduleProps({ draftKey: 'w4' }))
+        await settle()
+        await pickMachineFolder(movedOn, 'ssh:ssh-1', '/home/dev/kb-moved/')
+        await settle()
+        await dropKnowledge(movedOn)
+        const prompt = composerField(movedOn.container)
+        act(() => prompt.focus())
+        release()
+        await settle()
+        assert.ok(!movedOn.container.querySelector('[data-knowledge-chip]'), 'the chip goes')
+        assert.ok(focused(prompt), 'the prompt keeps focus')
+        movedOn.unmount()
       } finally {
+        delete pairedStudio.answers['knowledgeBase.set']
         pairedStudio.capabilities.delete('new-chat-memory')
         pairedStudio.capabilities.delete('knowledge-base')
         delete pairedStudio.answers['files.repoRoot']
@@ -1227,6 +1300,10 @@ test('NewAgentPanel launch paths', async () => {
           assert.equal(cube(view)!.querySelector('[data-container-name="true"]')?.textContent, 'sandbox')
           assert.match(cube(view)!.textContent ?? '', /on this /u)
           assert.equal(machineChip(view), null, "in the machine chip's place")
+          assert.ok(
+            focused(view.container.querySelector('[data-composer-options="true"]')),
+            'picked from the "+", focus stays on the "+", which is still there',
+          )
           // The "+" row says the container picked.
           const reopened = await openOptions(view)
           assert.match(reopened?.querySelector('[data-composer-container="true"]')?.textContent ?? '', /sandbox/u)
@@ -1269,6 +1346,7 @@ test('NewAgentPanel launch paths', async () => {
           await settle()
           assert.equal(cube(onSsh), null, 'out of the container, the cube goes')
           assert.ok(machineChip(onSsh), 'and the machine chip is back')
+          assert.ok(focused(machineChip(onSsh)), "with focus, so Tab and Enter go on from the chip in the cube's place")
           assert.equal(typedFolderOf(onSsh), '/home/dev/app', 'on build-box again, in its folder')
           onSsh.unmount()
 
@@ -1329,6 +1407,7 @@ test('NewAgentPanel launch paths', async () => {
             "the door stays on /proj, not the local copy of the container's project",
           )
           assert.equal(cube(local), null)
+          assert.ok(focused(machineChip(local)), 'This device: the machine chip takes focus')
           local.unmount()
           localIdentityAnswer = () => null
 
@@ -1339,6 +1418,7 @@ test('NewAgentPanel launch paths', async () => {
           await pickMachineFolder(fromMachines, 'ssh:0123456789abcdef', '/home/node/work/app')
           assert.equal(cube(fromMachines)?.querySelector('[data-container-name="true"]')?.textContent, 'sandbox')
           assert.equal(machineChip(fromMachines), null)
+          assert.ok(focused(cube(fromMachines)), 'and the cube takes focus with it')
           fromMachines.unmount()
 
           // New container… slides to the three questions, makes one and picks

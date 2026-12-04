@@ -138,6 +138,7 @@ import { ComposerTray } from '../../panels/agentChat/composerTray'
 import { PROMPT_STASH_COMMAND, usePromptStash } from '../../panels/agentChat/promptStashPicker'
 import { StartAsGlyph, startAsLabel, type StartAs } from './ComposerOptionsMenu'
 import { ComposerPlusMenu } from './ComposerPlusMenu'
+import { useFocusSuccessor, type FocusSuccession } from './useFocusSuccessor'
 import { FixedMachineLine, MachineScopePicker } from './MachineScopePicker'
 import { ExtensionIdeaCard, SuggestionCard } from './NewChatCards'
 import {
@@ -480,6 +481,23 @@ function scheduledSkill(skill: { id: string; name: string }): WorkspaceSkill {
 }
 
 const NO_SCHEDULED_RUNS: readonly ScheduledRunEntry[] = []
+
+/**
+ * Where focus goes when a choice in a chip's menu takes that chip away. The
+ * cube and the machine chip share one place on the strip: leaving a container
+ * brings the machine chip back, and picking a container from the machine chip
+ * brings the cube. When "Don't use a knowledge base" takes the knowledge chip
+ * away, nothing takes its place, so focus goes to the "+". The "+" also takes
+ * focus when the machine chip is not offered.
+ */
+const COMPOSER_PLUS = '[data-composer-options="true"]'
+const CHIP_FOCUS_SUCCESSION: readonly FocusSuccession[] = [
+  {
+    lost: '[data-container-trigger="true"], [data-machine-trigger="true"]',
+    next: ['[data-container-trigger="true"]', '[data-machine-trigger="true"]', COMPOSER_PLUS],
+  },
+  { lost: '[data-knowledge-chip="true"]', next: ['[data-knowledge-chip="true"]', COMPOSER_PLUS] },
+]
 
 /** How long after the door mounts the chat's code is fetched: past its first paint, well before an Enter. */
 const PRELOAD_CHAT_AFTER_MS = 200
@@ -2438,6 +2456,8 @@ export default function NewAgentPanel({
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [onClose])
+  // When the chip that had focus goes away, focus goes on as `CHIP_FOCUS_SUCCESSION` says.
+  useFocusSuccessor(rootRef, CHIP_FOCUS_SUCCESSION)
 
   const keybindingSettings = useWorkspaceStore((s) => s.appSettings.keybindings)
   const keyPlatform = platformKeybindingsFromApiPlatform(window.api.platform)
