@@ -145,7 +145,10 @@ export default function ExtensionsPage(): JSX.Element {
       return <LinkButton onClick={() => void openBuildExtension()}>{copy.buildOne}</LinkButton>
     }
     if (kind === 'mcp') {
-      // The form for a server of your own lives on the catalogue's Installed tab.
+      // Every other "Add a server" (the chat's MCP card, the knowledge base's
+      // MCP page in the "+") lands here, on the MCP servers filter. This one
+      // goes on to the form for a server of your own, which lives on the
+      // catalogue's Installed tab.
       return (
         <LinkButton onClick={() => openExtensionsSurface({ view: EXTENSIONS_DRAWER_VIEWS.plugins, installed: true })}>
           {copy.addAServer}

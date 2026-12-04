@@ -671,6 +671,8 @@ export default function NewAgentPanel({
   // The machine the chat will run on, as the project's memory and its
   // knowledge base are asked of it: this computer's own Studio, else the one
   // picked (a paired desktop, an SSH machine, a WSL distribution).
+  const openExtensionsPage = useWorkspaceStore((state) => state.openExtensionsPage)
+  const addMcpServer = React.useCallback(() => openExtensionsPage({ filter: 'mcp' }), [openExtensionsPage])
   const chatMachineTarget = React.useMemo(
     () => ({
       route: modelMachineRoute ?? WINDOW_STUDIO_ROUTE,
@@ -3149,6 +3151,10 @@ export default function NewAgentPanel({
               schedule={scheduleOption}
               skills={plusSkills}
               knowledge={knowledge}
+              // "Add a server" goes to the Extensions page on its MCP servers
+              // filter, where servers on this computer are added; a chat that
+              // starts on another machine is not offered it.
+              {...(modelMachineRoute ? {} : { onAddServer: addMcpServer })}
               container={containerMenu}
             />
 
