@@ -10,8 +10,11 @@ const test = require("node:test");
 
 const repoRoot = path.resolve(__dirname, "../../..");
 const buildRoot = path.join(repoRoot, ".mobile-test-build");
-const { skillMarkPaint, mixHex, skillMarkArtwork, skillLogoGlyphSize } = require(
+const { skillMarkPaint, mixHex, skillLogoGlyphSize } = require(
   path.join(buildRoot, "mobile/src/components/glyphs/skillMarkLogic.js"),
+);
+const { pickConversationSkillArtwork: skillMarkArtwork } = require(
+  path.join(buildRoot, "packages/conversation-protocol/src/skillArtwork.js"),
 );
 const { skillGlyph } = require(path.join(buildRoot, "packages/conversation-timeline/src/skillGlyphs.js"));
 const { themes } = require(path.join(buildRoot, "mobile/src/theme/tokens.js"));

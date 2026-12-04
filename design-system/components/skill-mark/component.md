@@ -8,8 +8,9 @@ one (owner ruling 2026-12-03).
 
 The glyph is picked in shared code, `skillGlyph(name)` in
 `packages/conversation-timeline/src/skillGlyphs.ts`, and reads the name alone.
-Nothing is stored or sent, and the same skill looks the same on this computer,
-a paired machine and the phone.
+Nothing about the glyph is stored or sent, and the same skill looks the same on
+this computer, a paired machine and the phone. Only a plugin's own artwork
+travels with the skill (see Usage).
 
 ## Anatomy
 

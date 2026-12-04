@@ -7,10 +7,13 @@ import {
   SKILL_GLYPH_VIEWBOX,
   type SkillGlyphShape,
 } from "../../../../packages/conversation-timeline/src/skillGlyphs";
-import type { ConversationSkillArtwork } from "../../../../packages/conversation-protocol/src/skillArtwork";
+import {
+  pickConversationSkillArtwork,
+  type ConversationSkillArtwork,
+} from "../../../../packages/conversation-protocol/src/skillArtwork";
 import { useTheme } from "../../theme/ThemeProvider";
 import { radius } from "../../theme/tokens";
-import { skillLogoGlyphSize, skillMarkArtwork, skillMarkPaint } from "./skillMarkLogic";
+import { skillLogoGlyphSize, skillMarkPaint } from "./skillMarkLogic";
 
 // The mark a skill wears beside its name, the desktop's SkillMark: the glyph
 // its name picks on the Skills pink, or a shape its name hashed to, a shade
@@ -46,7 +49,8 @@ export function SkillMark({
   artwork?: ConversationSkillArtwork;
 }) {
   const { colors } = useTheme();
-  const logo = skillMarkArtwork(artwork);
+  // The desktop's rule, by the same code: the glyph, else the https picture.
+  const logo = pickConversationSkillArtwork(artwork);
   const [failed, setFailed] = useState<string | null>(null);
   const corner = Math.min(radius.shell, size / 2);
   if (logo?.kind === "glyph") {

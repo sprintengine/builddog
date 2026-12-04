@@ -27,6 +27,7 @@ import {
   type CapabilityDiagnostic,
 } from '../shared/skills'
 import { BUILTIN_SKILLS } from './builtin-skills'
+import { SKILL_PROVENANCE_FILE, parseSkillProvenance } from './skills/install'
 import { NO_SKILL_PLUGIN_ARTWORK, type SkillPluginArtworkLookup } from '../shared/skill-plugin-artwork'
 
 // The .sprintengine-skill.json manifest a builtin install writes next to SKILL.md;
@@ -463,12 +464,7 @@ function buildInstalledSkill(input: {
 // skill has none.
 function provenanceOf(skillDir: string): { sourceId: string; skillId: string } | undefined {
   try {
-    const marker = JSON.parse(readFileSync(join(skillDir, BUILTIN_MANIFEST_FILE), 'utf8')) as {
-      sourceId?: unknown
-      skillId?: unknown
-    }
-    if (typeof marker.sourceId !== 'string' || !marker.sourceId) return undefined
-    return { sourceId: marker.sourceId, skillId: typeof marker.skillId === 'string' ? marker.skillId : '' }
+    return parseSkillProvenance(readFileSync(join(skillDir, SKILL_PROVENANCE_FILE), 'utf8')) ?? undefined
   } catch {
     return undefined
   }
