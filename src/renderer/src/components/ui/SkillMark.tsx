@@ -14,7 +14,7 @@
 //
 // Spec: design-system/components/skill-mark/component.md.
 
-import React, { type JSX } from 'react'
+import React, { useState, type JSX } from 'react'
 
 import {
   SKILL_GLYPH_STROKE,
@@ -107,10 +107,31 @@ export function SkillMark({
   /** The tile's side in CSS pixels; one size per surface. */
   size?: number
 }): JSX.Element {
+  const [failed, setFailed] = useState<string | null>(null)
   const logo = hasLogo(given) ? given : skillLogoOf(pluginArtwork)
   if (hasLogo(logo)) {
     const { icon, iconPlated, glyph, mark } = logo
-    return <ExtensionIcon name={name} size={size} icon={icon} iconPlated={iconPlated} glyph={glyph} mark={mark} />
+    if (icon && !glyph && !mark) {
+      // A picture brings its own ground and fills the tile. One that will not
+      // load falls back to the skill's glyph below, never to the plugin's
+      // letters, as on the phone.
+      if (failed !== icon)
+        return (
+          <img
+            src={icon}
+            alt=""
+            aria-hidden
+            width={size}
+            height={size}
+            loading="lazy"
+            decoding="async"
+            onError={() => setFailed(icon)}
+            className="pointer-events-none shrink-0 select-none rounded-lg object-contain"
+          />
+        )
+    } else {
+      return <ExtensionIcon name={name} size={size} icon={icon} iconPlated={iconPlated} glyph={glyph} mark={mark} />
+    }
   }
   const pick = skillGlyph(name)
   const shape = pick.kind === 'shape'
