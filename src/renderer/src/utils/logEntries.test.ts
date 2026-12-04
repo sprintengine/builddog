@@ -10,6 +10,9 @@ import {
   logEntryWhere,
   logLevelName,
   logSourceName,
+  onLogEntryRequested,
+  requestLogEntry,
+  takeRequestedLogEntry,
 } from './logEntries'
 
 // Settings ▸ Log and the failure toast read the window's own list of errors
@@ -72,7 +75,7 @@ test('a failure gets a toast with Open the log, and pressing it takes the toast 
   const calls: string[] = []
   const toast = failureToastFor(entry({ details: 'raw output' }), {
     onScreenWorkspaceId: null,
-    openLog: () => calls.push('open-log'),
+    openLog: (entryId) => calls.push(`open-log:${entryId}`),
     dismiss: (id) => calls.push(`dismiss:${id}`),
   })
   expect(toast).toMatchObject({
@@ -83,7 +86,7 @@ test('a failure gets a toast with Open the log, and pressing it takes the toast 
   })
   expect(toast?.actions?.map((action) => action.label)).toEqual(['Open the log'])
   toast?.actions?.[0].run()
-  expect(calls).toEqual([`dismiss:${toast?.id}`, 'open-log'])
+  expect(calls).toEqual([`dismiss:${toast?.id}`, 'open-log:e-1'])
 })
 
 test('the same failure again replaces its toast; a different one does not', () => {
@@ -104,4 +107,14 @@ test('no toast for a warning, a returned message, or a failure the chat on scree
   // no agent of it shows (moving it to a new window), still says so.
   expect(failureToastFor(entry({ workspaceId: 'ws-2', agentId: 'agent-1' }), context)).not.toBeNull()
   expect(failureToastFor(entry({ workspaceId: 'ws-1' }), context)).not.toBeNull()
+})
+
+test('a request for a log row is taken once, and heard by a page already open', () => {
+  let heard = 0
+  const stop = onLogEntryRequested(() => (heard += 1))
+  requestLogEntry('e-7')
+  expect(heard).toBe(1)
+  expect(takeRequestedLogEntry()).toBe('e-7')
+  expect(takeRequestedLogEntry()).toBeNull()
+  stop()
 })

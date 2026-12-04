@@ -6,6 +6,7 @@ import { afterEach, beforeEach, expect, test } from 'vitest'
 import { useNotificationStore } from '../../store/notificationStore'
 import { useToastStore } from '../../store/toastStore'
 import type { AppNotification, DiagnosticLogEntry } from '../../../../shared/workspace'
+import { takeRequestedLogEntry } from '../../utils/logEntries'
 import { arrivedEntries, useFailureToasts } from './useFailureToasts'
 
 // With the bell gone, a failure is visible within a second: an error that
@@ -57,6 +58,7 @@ test('a failure filed while the window is open shows a toast that opens the log'
   expect(toasts[0]).toMatchObject({ tone: 'error', title: 'Could not push agent/chat-2efh' })
   act(() => toasts[0].actions?.[0].run())
   expect(opened).toBe(1)
+  expect(takeRequestedLogEntry(), 'the page opens on the failure that sent you').toBe('r-1')
   expect(useToastStore.getState().toasts, 'Open the log takes the toast down').toHaveLength(0)
 })
 

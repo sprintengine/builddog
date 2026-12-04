@@ -96,7 +96,12 @@ export function logCopyAllText(entries: readonly DiagnosticLogEntry[]): string {
  */
 export function failureToastFor(
   entry: AppNotification | DiagnosticLogEntry,
-  context: { onScreenWorkspaceId: string | null; openLog: () => void; dismiss: (toastId: string) => void },
+  context: {
+    onScreenWorkspaceId: string | null
+    /** Open Settings ▸ Log at this entry. */
+    openLog: (entryId: string) => void
+    dismiss: (toastId: string) => void
+  },
 ): ShowToastInput | null {
   if (entry.level !== 'error') return null
   if (entry.returnedPrompt !== undefined) return null
@@ -114,7 +119,7 @@ export function failureToastFor(
         label: copy.utils.logEntries.openTheLog,
         run: () => {
           context.dismiss(id)
-          context.openLog()
+          context.openLog(entry.id)
         },
       },
     ],
@@ -123,4 +128,27 @@ export function failureToastFor(
 
 export function failureToastId(entry: Pick<DiagnosticLogEntry, 'source' | 'title'>): string {
   return `failure:${entry.source}:${entry.title}`
+}
+
+// The entry a toast's Open the log asked for: the Log page opens that row
+// rather than the newest, which may be a later warning. A request is taken
+// once, by the page that shows it, whether the page was already open or opens
+// because of it.
+let requestedLogEntryId: string | null = null
+const logEntryListeners = new Set<() => void>()
+
+export function requestLogEntry(entryId: string): void {
+  requestedLogEntryId = entryId
+  for (const listener of logEntryListeners) listener()
+}
+
+export function takeRequestedLogEntry(): string | null {
+  const taken = requestedLogEntryId
+  requestedLogEntryId = null
+  return taken
+}
+
+export function onLogEntryRequested(listener: () => void): () => void {
+  logEntryListeners.add(listener)
+  return () => logEntryListeners.delete(listener)
 }

@@ -3,7 +3,7 @@ import { useEffect, useRef } from 'react'
 import { useNotificationStore } from '../../store/notificationStore'
 import { showToast, useToastStore } from '../../store/toastStore'
 import type { AppNotification } from '../../../../shared/workspace'
-import { failureToastFor } from '../../utils/logEntries'
+import { failureToastFor, requestLogEntry } from '../../utils/logEntries'
 
 // A failure is visible within a second (owner, 2026-11-30, when the bell was
 // removed): every error that reaches this window's log shows a toast with Open
@@ -42,7 +42,11 @@ export function useFailureToasts(context: FailureToastContext): void {
       useNotificationStore.subscribe((state, previous) => {
         for (const entry of arrivedEntries(state.notifications, previous.notifications)) {
           const toast = failureToastFor(entry, {
-            ...contextRef.current,
+            onScreenWorkspaceId: contextRef.current.onScreenWorkspaceId,
+            openLog: (entryId) => {
+              requestLogEntry(entryId)
+              contextRef.current.openLog()
+            },
             dismiss: (id) => useToastStore.getState().dismissToast(id),
           })
           if (toast) showToast(toast)

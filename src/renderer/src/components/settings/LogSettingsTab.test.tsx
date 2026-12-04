@@ -44,13 +44,14 @@ let ran: string[] = []
 let cleared = 0
 let openedFolder = 0
 
-function render(entries: AppNotification[], opts: { folder?: boolean } = {}): void {
+function render(entries: AppNotification[], opts: { folder?: boolean; openId?: string } = {}): void {
   const resolveActions = (e: AppNotification): ResolvedNotificationAction[] =>
     e.workspaceId ? [{ id: 'reveal-workspace', label: 'Open the chat', run: () => void ran.push(e.id) }] : []
   act(() =>
     root.render(
       <LogSettingsView
         entries={entries}
+        initialOpenId={opts.openId}
         onClear={() => (cleared += 1)}
         onOpenLogFolder={opts.folder === false ? undefined : () => (openedFolder += 1)}
         resolveActions={resolveActions}
@@ -132,4 +133,10 @@ test('an empty log says nothing went wrong, and offers no Copy all or Clear', ()
 test('an older row says its day as well as its time', () => {
   expect(logTimeLabel(new Date(2026, 11, 4, 9, 5).toISOString(), NOW)).not.toMatch(/Dec/)
   expect(logTimeLabel(new Date(2026, 11, 3, 9, 5).toISOString(), NOW)).toMatch(/3 Dec|Dec 3/)
+})
+
+test('arriving from a toast opens the failure it named, not the newest row', () => {
+  render(ENTRIES, { openId: 'mcp' })
+  expect(rowButton('mcp').getAttribute('aria-expanded')).toBe('true')
+  expect(rowButton('push').getAttribute('aria-expanded')).toBe('false')
 })

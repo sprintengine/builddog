@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState, type JSX } from 'react'
+import { useCallback, useEffect, useMemo, useState, type JSX } from 'react'
 
 import type { AppNotification } from '../../../../shared/workspace'
 import { useNotificationStore } from '../../store/notificationStore'
@@ -15,6 +15,8 @@ import {
   logEntryWhere,
   logLevelName,
   logSourceName,
+  onLogEntryRequested,
+  takeRequestedLogEntry,
   type LogFilter,
 } from '../../utils/logEntries'
 import { resolveNotificationActions, type ResolvedNotificationAction } from '../../utils/notificationActions'
@@ -40,8 +42,8 @@ import { copy } from '../../../../shared/copy'
 // came from, and what happened, with the chat it happened in under it. Clicking
 // a row opens it: the details, Copy, and whatever the entry can open (its chat,
 // an extension's page, Copy message for a first message that never reached its
-// agent). The newest row starts open, so arriving from a toast shows the
-// failure that sent you.
+// agent). The newest row starts open, and arriving from a toast's Open the log
+// opens the failure that sent you instead.
 
 // The level's word in its tone: the word carries it, the colour repeats it.
 function levelInk(level: AppNotification['level']): string {
@@ -96,8 +98,23 @@ export function LogSettingsTab({ onLeave }: { onLeave: () => void }): JSX.Elemen
   const entries = useNotificationStore((s) => s.notifications)
   const clearAll = useNotificationStore((s) => s.clearAll)
   const resolveActions = useLogEntryActions(onLeave)
+  // A toast's Open the log names the failure that sent the person here. The
+  // page opens on it, and a press while the page is already up moves it there.
+  const [requested, setRequested] = useState(() => ({ id: takeRequestedLogEntry(), visit: 0 }))
+  useEffect(
+    () =>
+      onLogEntryRequested(() => {
+        const id = takeRequestedLogEntry()
+        if (id) setRequested((current) => ({ id, visit: current.visit + 1 }))
+      }),
+    [],
+  )
   return (
+    // A new request starts the view over, so the row it names is the open one
+    // and the filter shows it.
     <LogSettingsView
+      key={requested.visit}
+      initialOpenId={requested.id ?? undefined}
       entries={entries}
       onClear={clearAll}
       // The log folder is on the machine the desktop app runs on; a browser
@@ -113,12 +130,15 @@ export function LogSettingsTab({ onLeave }: { onLeave: () => void }): JSX.Elemen
 /** The page itself, with its data and verbs passed in, so a test can render it whole. */
 export function LogSettingsView({
   entries,
+  initialOpenId,
   onClear,
   onOpenLogFolder,
   resolveActions,
   now,
 }: {
   entries: readonly AppNotification[]
+  /** The row to open first; the newest when absent or gone. */
+  initialOpenId?: string
   onClear: () => void
   onOpenLogFolder?: () => void
   resolveActions: (entry: AppNotification) => ResolvedNotificationAction[]
@@ -128,7 +148,9 @@ export function LogSettingsView({
   // Null means "the newest", so the first row is open on arrival and stays
   // the open one as a newer failure lands on top; a row the person opened or
   // closed is theirs to keep.
-  const [openId, setOpenId] = useState<string | null | undefined>(undefined)
+  const [openId, setOpenId] = useState<string | null | undefined>(() =>
+    initialOpenId && entries.some((entry) => entry.id === initialOpenId) ? initialOpenId : undefined,
+  )
   const counts = useMemo(() => logCounts(entries), [entries])
   const shown = useMemo(() => filterLogEntries(entries, filter), [entries, filter])
   const effectiveOpenId = openId === undefined ? (shown[0]?.id ?? null) : openId
@@ -214,9 +236,7 @@ function LogRow({
           <span className="font-mono text-micro tabular-nums text-[color:var(--text-subtle)]">
             {logTimeLabel(entry.timestamp, now)}
           </span>
-          <span className={`text-micro font-semibold ${levelInk(entry.level)}`}>
-            {logLevelName(entry.level)}
-          </span>
+          <span className={`text-micro font-semibold ${levelInk(entry.level)}`}>{logLevelName(entry.level)}</span>
           <span className="truncate text-micro text-[color:var(--text-muted)]">{logSourceName(entry)}</span>
           <span className="min-w-0">
             <span className="block text-body text-[color:var(--text-strong)]">{entry.title}</span>
