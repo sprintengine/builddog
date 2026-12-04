@@ -428,6 +428,12 @@ async function mountRemote({
   Object.assign(globalThis, globals)
   // The model the machine says the chat is on: what an accepted switch moves.
   let listedModel = thread.modelId
+  // The permissions it lists for the chat, which an accepted change moves too.
+  // A fake that went on listing the old preset put the pill back on it
+  // whenever the window read the list again after the change, which under
+  // load it sometimes did before the test looked.
+  let listedPreset = permissionPreset
+  let listedPermissionMode: string | undefined
   // What the machine lists once a Create PR there has recorded one as the chat's.
   let recordedPullRequests: NonNullable<MeshConversation['pullRequests']> | null = null
   const far: Far = farMethods(
@@ -435,7 +441,8 @@ async function mountRemote({
       ...thread,
       ...(capabilities ? { capabilities } : { capabilities: undefined, sessionId: undefined }),
       modelId: listedModel,
-      ...(permissionPreset ? { permissionPreset } : {}),
+      ...(listedPreset ? { permissionPreset: listedPreset } : {}),
+      ...(listedPermissionMode ? { permissionMode: listedPermissionMode } : {}),
       ...(models ? { models } : {}),
       ...listed,
       ...(recordedPullRequests ? { pullRequests: recordedPullRequests } : {}),
@@ -455,6 +462,11 @@ async function mountRemote({
   far['conversation.setModel'].mockImplementation((asked) => {
     listedModel = asked.modelId
     return { modelId: asked.modelId, notice: 'The new model starts with your next message.' }
+  })
+  far['conversation.setPermissionPreset'].mockImplementation((asked) => {
+    listedPreset = asked.preset
+    listedPermissionMode = asked.permissionMode
+    return { permissionPreset: asked.preset, ...(asked.permissionMode ? { permissionMode: asked.permissionMode } : {}) }
   })
   // The bytes of a file this window attaches, read by its shell (`attached-files:read`).
   const readAttachedFile = vi.fn(async (path: string) => ({
@@ -2056,9 +2068,11 @@ test("a permission card's Allow and switch allows that request first, then moves
       order.push('allow')
       return {}
     })
+    // Records the order, then answers as the machine does, which lists the change.
+    const answer = chat.far['conversation.setPermissionPreset'].getMockImplementation()!
     chat.far['conversation.setPermissionPreset'].mockImplementation((asked) => {
       order.push('switch')
-      return { permissionPreset: asked.preset }
+      return answer(asked)
     })
     const menu = Array.from(chat.host.querySelectorAll('button')).find(
       (item) => item.getAttribute('aria-label') === 'More ways to allow',
