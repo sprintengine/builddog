@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { StyleSheet, Text, TextInput, View } from "react-native";
+import { AppState, StyleSheet, Text, TextInput, View } from "react-native";
 
 import { ChevronIcon, KnowledgeGlyph, iconSize } from "../../components/glyphs";
 import { SheetOption } from "../../components/SheetOption";
@@ -34,8 +34,18 @@ export type PhoneKnowledgeBase = {
   set: (choice: KnowledgeBaseChoice | null) => Promise<{ ok: true } | { ok: false; message: string }>;
 };
 
-/** Read when `load` is first called (the sheet's row is opened), for the project `folder` belongs to there. */
-export function usePhoneKnowledgeBase(api: WorkspacesApi | null, folder: string | null): PhoneKnowledgeBase | null {
+/**
+ * Read when `load` is first called (the sheet's row is opened), for the
+ * project `folder` belongs to there; or at once when `eager` (a chat's
+ * Knowledge pill says where it is), and again as the app comes back to the
+ * front, for a change made on the desktop meanwhile.
+ */
+export function usePhoneKnowledgeBase(
+  api: WorkspacesApi | null,
+  folder: string | null,
+  options: { eager?: boolean } = {},
+): PhoneKnowledgeBase | null {
+  const eager = options.eager === true;
   const [state, setState] = useState<KnowledgeBaseState | null>(null);
   const [refusal, setRefusal] = useState<string | null>(null);
   const [repositories, setRepositories] = useState<PhoneKnowledgeBase["repositories"]>({ list: null, note: null });
@@ -60,6 +70,14 @@ export function usePhoneKnowledgeBase(api: WorkspacesApi | null, folder: string 
       } else setRefusal(read.message ?? words.desktopNeedsUpdate);
     });
   }, [api, folder]);
+  useEffect(() => {
+    if (!eager) return;
+    load();
+    const subscription = AppState.addEventListener("change", (next) => {
+      if (next === "active") load();
+    });
+    return () => subscription.remove();
+  }, [eager, load]);
   const loadRepositories = useCallback(() => {
     if (!api) return;
     const at = place.current;
