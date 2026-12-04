@@ -466,6 +466,19 @@ export function buildSidebarWorkspaceOrder(workspaces: Workspace[]): Map<string,
 // getTerminalSessionsSignature moved to ../../hooks/useTerminalSessions to avoid
 // an import cycle (the hook now uses it internally to dedupe no-op broadcasts).
 
+// How a chat's layer is offered to the keyboard and to screen readers. A layer
+// that is not in front is hidden. The layer in front is hidden and inert while
+// New chat covers it: the covered chat stays mounted and drawn underneath, and
+// without `inert` Tab walked from New chat into its buttons, and its "+" menu
+// could open over New chat.
+export function workspaceLayerAccess(input: { active: boolean; newChatPanelOpen: boolean }): {
+  ariaHidden: boolean
+  inert: boolean
+} {
+  const covered = input.active && input.newChatPanelOpen
+  return { ariaHidden: !input.active || covered, inert: covered }
+}
+
 // Whether the canvas draws "No workspace open" and its New chat button. Not
 // under the New chat panel: the panel covers it, and the covered button was
 // still a Tab stop and the covered title was still read aloud.
