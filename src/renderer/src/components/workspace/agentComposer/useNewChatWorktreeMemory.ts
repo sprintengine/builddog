@@ -43,14 +43,15 @@ export function useNewChatWorktreeMemory(place: NewChatWorktreePlace | null): Ne
   const placeKey = newChatWorktreePlaceKey(place)
   const here = route === WINDOW_STUDIO_ROUTE
 
-  const rememberedHere = useWorkspaceStore((state) =>
-    here && folder !== null
-      ? newChatWorktreeFor(
-          state.appSettings.projectNewChatWorktree,
-          workspaceProjectRootOf({ folderPath: folder }) ?? folder,
-        )
-      : null,
-  )
+  // The project is read as the server files it: by the workspace record for
+  // the folder where there is one (a worktree's is its repository's), else
+  // by the folder's own path.
+  const rememberedHere = useWorkspaceStore((state) => {
+    if (!here || folder === null) return null
+    const record = state.workspaces.find((workspace) => workspace.folderPath === folder)
+    const projectRoot = workspaceProjectRootOf(record ?? { folderPath: folder }) ?? folder
+    return newChatWorktreeFor(state.appSettings.projectNewChatWorktree, projectRoot)
+  })
 
   // Another machine's answer, held with the place it is about: an answer for a
   // place left behind is never read as this one's.

@@ -201,6 +201,10 @@ export function NewChatScreen({
   // no longer moves it there.
   const worktreeTurnedAt = useRef<string | null>(null);
   const placeKey = `${target.deviceId}\n${target.workspaceId}`;
+  // The switch as it stands, for a turn made before the project's folder was
+  // known, which is written once it is.
+  const worktreeOnNow = useRef(worktreeOn);
+  worktreeOnNow.current = worktreeOn;
   const [preset, setPreset] = useState<PermissionPreset | null>(null);
   const [sheet, setSheet] = useState<"model" | "access" | "machine" | "schedule" | null>(initialSheet ?? null);
   // The schedule while New is a scheduled agent; null while it starts a chat.
@@ -272,13 +276,18 @@ export function NewChatScreen({
     if (!api) return;
     let cancelled = false;
     setPlace({ hue: null, folderPath: null, checkout: null, git: null });
+    // A new place opens the switch on until its desktop says otherwise.
+    if (worktreeTurnedAt.current !== placeKey) setWorktreeOn(true);
     void (async () => {
       const listed = await api.listWorkspaces().catch(() => null);
       const workspace = listed?.ok ? (listed.data ?? []).find((entry) => entry.workspaceId === target.workspaceId) : undefined;
       if (cancelled) return;
       setPlace((current) => ({ ...current, hue: workspace?.projectHue ?? null, folderPath: workspace?.folderPath ?? null }));
       const folderPath = workspace?.folderPath ?? null;
-      if (folderPath) {
+      if (folderPath && worktreeTurnedAt.current === placeKey) {
+        // Turned while the folder was still being read: remember it now.
+        void api.rememberNewChatWorktree(folderPath, worktreeOnNow.current).catch(() => null);
+      } else if (folderPath) {
         void api
           .readNewChatMemory(folderPath)
           .catch(() => null)
