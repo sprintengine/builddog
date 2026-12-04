@@ -402,3 +402,65 @@ test('a workflow with no agent list shows its pill with nothing to count', () =>
   act(() => root.render(<Row input={{ ...QUIET, workflows: [workflow({ agents: [], agentsReported: false })] }} />))
   expect(pill('workflow')?.textContent).toBe('Workflow')
 })
+
+test("an agent started below a workflow's agent is listed while it runs, however deep, and after its starter ended", () => {
+  const kidLanes: TranscriptEntry[] = [
+    {
+      kind: 'tool',
+      id: 'toolu_flow',
+      turnId: 't1',
+      name: 'Workflow',
+      status: 'done',
+      children: [
+        {
+          kind: 'tool',
+          id: 'workflow:task_flow:0',
+          turnId: 't1',
+          name: 'Agent',
+          status: 'done',
+          subagentLane: true,
+          input: { description: 'item-a' },
+          children: [
+            {
+              kind: 'tool',
+              id: 'toolu_kid',
+              turnId: 't1',
+              name: 'Agent',
+              status: 'running',
+              subagentLane: true,
+              input: { description: 'Review' },
+              children: [
+                {
+                  kind: 'tool',
+                  id: 'toolu_grandkid',
+                  turnId: 't1',
+                  name: 'Agent',
+                  status: 'running',
+                  subagentLane: true,
+                  input: { description: 'Check' },
+                },
+              ],
+            },
+          ],
+        },
+      ],
+    } as TranscriptEntry,
+  ]
+  act(() =>
+    root.render(
+      <Row
+        input={{
+          ...QUIET,
+          entries: kidLanes,
+          workflows: [
+            workflow({
+              status: 'completed',
+              agents: [{ index: 0, laneId: 'workflow:task_flow:0', label: 'item-a', state: 'done' }],
+            }),
+          ],
+        }}
+      />,
+    ),
+  )
+  expect(pill('agents')?.getAttribute('aria-label')).toBe('2 sub-agents working')
+})

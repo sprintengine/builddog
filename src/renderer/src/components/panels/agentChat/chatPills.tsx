@@ -28,7 +28,6 @@ import {
   collectAgentLanes,
   deriveTaskList,
   liveAgentsForPill,
-  liveWorkflowAgents,
   pullRequestsForPill,
   runningPillOf,
   tasksPillShows,
@@ -203,25 +202,39 @@ export function useChatPillFacts(input: ChatPillsInput): ChatPillFacts {
     // A workflow's agents, and the agents those started through the
     // runtime's own agent tool, which are lanes inside theirs.
     const lanes = collectAgentLanes(entries)
-    const fromWorkflows = liveWorkflowAgents(workflows).flatMap(({ workflow, agent }): LiveAgent[] => {
-      const lane = lanes.find((candidate) => candidate.id === agent.laneId)
-      return [
+    // Every agent below a workflow's agent, however deep, tagged with the
+    // one that started it, and listed while it runs even after the
+    // workflow's own agent has ended.
+    const startedBelow = (lane: TranscriptToolEntry, by: string): LiveAgent[] =>
+      childAgentLanes(lane).flatMap((child): LiveAgent[] => [
         {
-          key: `workflow:${agent.laneId}`,
-          live: true,
-          name: agent.label,
-          cli: laneCli,
-          source: { kind: 'workflow', workflow, agent },
-        },
-        ...(lane ? childAgentLanes(lane) : []).map((child): LiveAgent => ({
           key: `lane:${child.id}`,
           live: child.status === 'running',
           name: laneName(child),
           cli: laneCli,
-          source: { kind: 'lane', lane: child, startedBy: agent.label },
-        })),
-      ]
-    })
+          source: { kind: 'lane', lane: child, startedBy: by },
+        },
+        ...startedBelow(child, laneName(child)),
+      ])
+    const fromWorkflows = workflows.flatMap((workflow) =>
+      workflow.agents.flatMap((agent): LiveAgent[] => {
+        const lane = lanes.find((candidate) => candidate.id === agent.laneId)
+        return [
+          ...(agent.state === 'running'
+            ? [
+                {
+                  key: `workflow:${agent.laneId}`,
+                  live: true,
+                  name: agent.label,
+                  cli: laneCli,
+                  source: { kind: 'workflow', workflow, agent } as const,
+                },
+              ]
+            : []),
+          ...(lane ? startedBelow(lane, agent.label) : []),
+        ]
+      }),
+    )
     return liveAgentsForPill<LiveAgent>([
       ...subagents.map((subagent): LiveAgent => ({
         key: `chat:${subagent.id}`,

@@ -49,6 +49,8 @@ type TranscriptTail = {
   offset: number
   /** Inside a line too long to read whole, which is passed over to its end. */
   skipping?: boolean
+  /** The last read reached the end of what was written: nothing is left unread. */
+  atEnd?: boolean
   /** The first user message: what the agent was asked. */
   prompt?: string
   /** The latest thing it said: its answer once it ends. */
@@ -69,6 +71,8 @@ type TrackedAgent = {
   tail: TranscriptTail
   /** The prompt the lane's announcement carried. */
   announcedPrompt?: string
+  /** A retry opened the lane again after it had ended: its next status says so. */
+  reopened?: boolean
 }
 
 type TrackedWorkflow = {
@@ -441,6 +445,8 @@ export class ClaudeWorkflows {
   private async readTranscript(workflow: TrackedWorkflow, agent: TrackedAgent): Promise<WorkflowEventSpec[]> {
     const path = join(workflow.transcriptDir!, `agent-${agent.agentId}.jsonl`)
     const chunk = await this.readFileFrom(path, agent.tail.offset, READ_CHUNK_BYTES)
+    // A read shorter than a whole chunk took in everything written so far.
+    agent.tail.atEnd = !chunk || chunk.length < READ_CHUNK_BYTES
     if (!chunk || chunk.length === 0) return []
     // Only whole lines are read: the rest waits for its end to be written,
     // and is read again from its start then, so no character is cut.
@@ -474,7 +480,9 @@ export class ClaudeWorkflows {
     if (state === 'queued' || state === 'running') return []
     agent.endedSeenAt ??= this.now()
     const readable = workflow.transcriptDir !== undefined && workflow.transcriptsReadable === true && agent.agentId
-    if (readable && this.now() - agent.endedSeenAt < WORKFLOW_SETTLE_MS) return []
+    // Its answer is the transcript's last words, so the lane settles only
+    // once the transcript has been read to its end after the wait.
+    if (readable && (this.now() - agent.endedSeenAt < WORKFLOW_SETTLE_MS || agent.tail.atEnd !== true)) return []
     agent.laneSettled = true
     const answer = agent.tail.lastText ?? agent.snapshot.resultPreview ?? agent.snapshot.error ?? ''
     const status = state === 'done' ? 'ok' : state === 'failed' ? 'error' : 'stopped'
@@ -545,6 +553,7 @@ export class ClaudeWorkflows {
           tracked.agentId = agentId
           tracked.tail = { offset: 0, ...optional('prompt', tracked.tail.prompt) }
           if (retry && !workflowAgentEnded(merged.state)) {
+            tracked.reopened = tracked.laneSettled || tracked.laneState !== undefined
             tracked.laneSettled = false
             tracked.laneState = undefined
             tracked.endedSeenAt = undefined
@@ -672,8 +681,11 @@ export class ClaudeWorkflows {
               : {}),
             ...(state !== 'running' && state !== 'queued' ? { endedAt: this.now() } : {}),
             ...(state === 'failed' && agent.snapshot.error ? { error: agent.snapshot.error } : {}),
+            // A lane that ended reopens only when told it was resumed.
+            ...(agent.reopened && state === 'running' ? { resumed: true } : {}),
           },
         })
+        if (state === 'running') agent.reopened = false
       }
       // The child is gone: nothing more will be read, so the lane ends now.
       if (closing && !agent.laneSettled && state !== 'queued') {

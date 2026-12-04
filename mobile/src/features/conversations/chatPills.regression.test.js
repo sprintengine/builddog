@@ -143,3 +143,22 @@ test("a running workflow has its own pill, as on the desktop, and leaves the Run
   );
   assert.equal(phonePillFacts({ ...QUIET, workflows: [{ ...workflow, status: "completed" }] }).shown.workflow, false);
 });
+
+test("an agent started below a workflow's agent is listed while it runs, however deep, after its starter ended", () => {
+  const facts = phonePillFacts({
+    ...QUIET,
+    workflows: [{ ...workflow, status: "completed", agents: [{ index: 0, laneId: "workflow:task_flow:0", label: "item-a", state: "done" }] }],
+    lanes: [
+      { id: "workflow:task_flow:0", parentId: "toolu_flow", turn: "t1", task: "item-a", status: "done", startedAt: 1, messages: [] },
+      { id: "kid", parentId: "workflow:task_flow:0", turn: "t1", task: "Review", status: "running", startedAt: 2, messages: [] },
+      { id: "grandkid", parentId: "kid", turn: "t1", task: "Check", status: "running", startedAt: 3, messages: [] },
+    ],
+  });
+  assert.deepEqual(
+    facts.agents.map((agent) => [agent.name, agent.startedBy]),
+    [
+      ["Review", "item-a"],
+      ["Check", "Review"],
+    ],
+  );
+});

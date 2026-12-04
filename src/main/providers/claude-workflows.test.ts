@@ -356,7 +356,10 @@ test('a retry after a failure opens the lane again, and its answer replaces the 
   const retry = workflows.noteTaskMessage(
     progress([sdkAgent(0, 'progress', { agentId: 'b1', attempt: 2, startedAt: 20 })]),
   )!
-  assert.equal(retry.find((event) => event.type === 'subagent_status')?.payload.status, 'running')
+  const reopened = retry.find((event) => event.type === 'subagent_status')
+  assert.equal(reopened?.payload.status, 'running')
+  // A lane that ended reopens only when told it was resumed.
+  assert.equal(reopened?.payload.resumed, true)
   workflows.noteTaskMessage(progress([sdkAgent(0, 'done', { agentId: 'b1', attempt: 2 })]))
   await workflows.poll()
   advance(600)
@@ -417,4 +420,36 @@ test('the child ending closes the lanes of a workflow that finished a moment bef
   const events = workflows.endAll()
   assert.equal(events.find((event) => event.type === 'tool_output')?.payload.output, 'Done.')
   assert.equal(workflows.busy, false)
+})
+
+test('an ended agent settles only once its transcript has been read to its end', async () => {
+  const lane = workflowLaneId('task_1', 0)
+  const line = `${JSON.stringify({ type: 'assistant', message: { content: [{ type: 'text', text: 'Early words.' }] } })}\n`
+  const last = `${JSON.stringify({ type: 'assistant', message: { content: [{ type: 'text', text: 'Final answer.' }] } })}\n`
+  let clock = 1_000
+  let reads = 0
+  const workflows = new ClaudeWorkflows({
+    now: () => clock,
+    // The first read fills a whole chunk, so more is left to read.
+    readFileFrom: async (_path, offset, maxBytes) => {
+      reads += 1
+      if (offset === 0) return Buffer.concat([Buffer.from(line), Buffer.alloc(maxBytes - line.length, 0x20)])
+      return Buffer.from(last)
+    },
+    folderReadable: async () => true,
+  })
+  workflows.noteTaskMessage(started)
+  workflows.noteLaunch('toolu_flow', {
+    status: 'async_launched',
+    taskId: 'task_1',
+    taskType: 'local_workflow',
+    transcriptDir: DIR,
+  })
+  workflows.noteTaskMessage(progress([sdkAgent(0, 'done', { agentId: 'a0' })]))
+  await workflows.poll()
+  clock += 600
+  const settled = await workflows.poll()
+  assert.ok(reads >= 2)
+  const output = settled.find((event) => event.type === 'tool_output' && event.payload.toolUseId === lane)
+  assert.equal(output?.payload.output, 'Final answer.')
 })

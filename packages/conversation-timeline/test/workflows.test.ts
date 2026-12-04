@@ -311,3 +311,47 @@ test("a Workflow call stands on its own, out of the turn's folds and their failu
   assert.equal(stepShownToUser(call), true)
   assert.equal(turnFoldFailures([call]), 0)
 })
+
+test('a retried workflow agent whose lane had failed reads as running again once told it resumed', () => {
+  const base = { sessionId: 's', workspaceId: 'w', agentId: 'a', providerId: 'claude', modelId: 'm' }
+  const lane = workflowLaneId('task_1', 0)
+  const events: ConversationEvent[] = [
+    { ...base, id: 'e1', seq: 1, type: 'turn_started', createdAt: 1, payload: { turnId: 't' } },
+    {
+      ...base,
+      id: 'e2',
+      seq: 2,
+      type: 'tool_started',
+      createdAt: 2,
+      payload: { turnId: 't', toolUseId: 'toolu_flow', name: 'Workflow' },
+    },
+    {
+      ...base,
+      id: 'e3',
+      seq: 3,
+      type: 'tool_started',
+      createdAt: 3,
+      payload: { toolUseId: lane, name: 'Agent', kind: 'subagent', subagentLane: true, parentToolUseId: 'toolu_flow' },
+    },
+    {
+      ...base,
+      id: 'e4',
+      seq: 4,
+      type: 'subagent_status',
+      createdAt: 4,
+      payload: { toolUseId: lane, status: 'failed' },
+    },
+    {
+      ...base,
+      id: 'e5',
+      seq: 5,
+      type: 'subagent_status',
+      createdAt: 5,
+      payload: { toolUseId: lane, status: 'running', resumed: true },
+    },
+  ]
+  const projection = projectConversation(events)
+  const call = projection.entries.find((entry) => entry.kind === 'tool' && entry.id === 'toolu_flow')
+  const agentLane = call && call.kind === 'tool' ? call.children?.find((child) => child.id === lane) : undefined
+  assert.equal(agentLane?.agent?.state, 'running')
+})

@@ -9,7 +9,6 @@ import {
   CHAT_STATUS_PILLS,
   deriveTaskList,
   liveAgentsForPill,
-  liveWorkflowAgents,
   pullRequestsForPill,
   runningPillOf,
   tasksPillShows,
@@ -90,30 +89,47 @@ export function phonePillFacts(input: {
   const workflows = input.workflows ?? [];
   // Every agent of a workflow that runs, tagged with its workflow, and the
   // agents those started through the runtime's own agent tool.
-  const fromWorkflows = liveWorkflowAgents(workflows).flatMap(({ workflow, agent }): PhonePillAgent[] => {
-    const lane = input.lanes.find((candidate) => candidate.id === agent.laneId);
-    return [
-      {
-        key: `workflow:${agent.laneId}`,
-        live: true,
-        name: agent.label,
-        providerId: input.providerId,
-        ...(lane ? { lane } : {}),
-        workflow: workflow.name ?? "",
-        ...(agent.lastStep ? { now: agent.lastStep } : {}),
-      },
-      ...input.lanes
-        .filter((child) => child.parentId === agent.laneId)
-        .map((child) => ({
-          key: `lane:${child.id}`,
-          live: child.status === "running",
-          name: child.subagentType || child.task,
-          providerId: input.providerId,
-          lane: child,
-          startedBy: agent.label,
-        })),
-    ];
-  });
+  // Every agent below a workflow's agent, however deep, tagged with the one
+  // that started it, and listed while it runs even after the workflow's own
+  // agent has ended.
+  const startedBelow = (parentId: string, by: string): PhonePillAgent[] =>
+    input.lanes
+      .filter((child) => child.parentId === parentId)
+      .flatMap((child) => {
+        const name = child.subagentType || child.task;
+        return [
+          {
+            key: `lane:${child.id}`,
+            live: child.status === "running",
+            name,
+            providerId: input.providerId,
+            lane: child,
+            startedBy: by,
+          },
+          ...startedBelow(child.id, name),
+        ];
+      });
+  const fromWorkflows = workflows.flatMap((workflow) =>
+    workflow.agents.flatMap((agent): PhonePillAgent[] => {
+      const lane = input.lanes.find((candidate) => candidate.id === agent.laneId);
+      return [
+        ...(agent.state === "running"
+          ? [
+              {
+                key: `workflow:${agent.laneId}`,
+                live: true,
+                name: agent.label,
+                providerId: input.providerId,
+                ...(lane ? { lane } : {}),
+                workflow: workflow.name ?? "",
+                ...(agent.lastStep ? { now: agent.lastStep } : {}),
+              },
+            ]
+          : []),
+        ...startedBelow(agent.laneId, agent.label),
+      ];
+    }),
+  );
   const agents = liveAgentsForPill<PhonePillAgent>([
     ...input.subagents.map((subagent) => ({
       key: `chat:${subagent.agentId}`,
