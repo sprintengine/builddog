@@ -176,6 +176,12 @@ export type AppUpdateState = {
   downloaded: boolean
   progress: AppUpdateProgress | null
   errorMessage: string | null
+  /**
+   * What failed, while `status` is `error`: a check of the feed, or the
+   * download of an update already found. The rail's update glyph turns amber
+   * only for a download that failed; a failed check leaves the offer as it was.
+   */
+  failedStep?: 'check' | 'download' | null
   lastCheckedAt: string | null
   /** Download an update as soon as a check finds one. Off unless the person turns it on. */
   autoDownload: boolean

@@ -7,6 +7,7 @@ import {
   niceScale,
   periodIndex,
   usageMachineLine,
+  usagePeriodCosts,
   usagePeriodRows,
   usageSeries,
   usageWindow,
@@ -99,6 +100,17 @@ test('hourly points fold into the periods they fall in, per agent', () => {
     ],
     'newest first, empty periods left out',
   )
+})
+
+test('each period’s cost, every agent together, oldest first, with empty periods kept', () => {
+  const window = { from: 0, to: 3 * HOUR, unit: 'hour' as const, periods: [0, HOUR, 2 * HOUR] }
+  const data = report([
+    { hour: -HOUR, agent: 'claude-code', tokens: 1, costUsd: 99 },
+    { hour: 0, agent: 'claude-code', tokens: 10, costUsd: 1 },
+    { hour: 2 * HOUR, agent: 'claude-code', tokens: 5, costUsd: 2 },
+    { hour: 2 * HOUR, agent: 'codex', tokens: 7, costUsd: 0.5 },
+  ])
+  assert.deepEqual(usagePeriodCosts(data, window), [1, 0, 2.5], 'a point before the window is not counted')
 })
 
 test('niceScale tops the axis at a round number at or above the max', () => {

@@ -48,7 +48,10 @@ const hoisted = vi.hoisted(() => {
     },
     // The version the feed offers; null means the build is already current.
     offered: null as string | null,
+    // What the next check throws, as an offline feed would.
+    checkError: null as Error | null,
     async checkForUpdates() {
+      if (this.checkError) throw this.checkError
       this.checks.push({
         channel: this._channel,
         allowPrerelease: this.allowPrerelease,
@@ -206,6 +209,7 @@ beforeEach(() => {
     checks: [],
     downloads: [],
     offered: null,
+    checkError: null,
     installs: [],
     autoInstallOnAppQuit: false,
     installerPath:
@@ -440,6 +444,22 @@ test('a background download that fails reports the error and the next check trie
   assert.equal(hoisted.updater.checks.length, 2)
   assert.equal(hoisted.updater.downloads.length, 2)
   assert.equal(s.getState().status, 'downloading')
+})
+
+test('an error says whether a check or a download failed', async () => {
+  const s = service(autoStore())
+  hoisted.updater.offered = '0.5.3'
+  await s.checkForUpdates(false)
+  hoisted.updater.downloads[0]?.fail(new Error('socket hang up'))
+  await new Promise((resolve) => setImmediate(resolve))
+  assert.equal(s.getState().failedStep, 'download')
+
+  // The hourly re-check, offline: the offer stands, and what failed was the check.
+  hoisted.updater.checkError = new Error('getaddrinfo ENOTFOUND')
+  await s.checkForUpdates(false)
+  assert.equal(s.getState().status, 'error')
+  assert.equal(s.getState().failedStep, 'check')
+  assert.equal(s.getState().updateVersion, '0.5.3')
 })
 
 test('on macOS, restart to update hands over to electron-updater silently, and only once an update is ready', async () => {

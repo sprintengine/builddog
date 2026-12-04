@@ -59,11 +59,22 @@ test('a found release lights it, and a press downloads', () => {
   })
   // The hourly re-check of the same offer does not darken it.
   assert.equal(view({ status: 'checking', updateVersion: '0.7.0' })?.phase, 'available')
-  // A download that failed is the same offer, pressed again.
-  assert.deepEqual(
-    view({ status: 'error', updateVersion: '0.7.0', errorMessage: 'socket hang up' })?.action,
-    'download',
-  )
+  // A download that failed is the same offer, pressed again, in amber.
+  assert.deepEqual(view({ status: 'error', updateVersion: '0.7.0', errorMessage: 'socket hang up' }), {
+    phase: 'failed',
+    action: 'download',
+    lit: true,
+    percent: null,
+    label: '0.7.0 failed to download — retry',
+  })
+  // A failed re-check of that offer (offline, say) is not a failed download.
+  assert.deepEqual(view({ status: 'error', updateVersion: '0.7.0', failedStep: 'check', errorMessage: 'offline' }), {
+    phase: 'available',
+    action: 'download',
+    lit: true,
+    percent: null,
+    label: 'Download update 0.7.0',
+  })
 })
 
 test('downloading draws the share that has arrived, and a press does nothing', () => {

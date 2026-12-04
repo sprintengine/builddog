@@ -4,7 +4,6 @@ import {
   IconButton,
   MenuDivider,
   MenuItem,
-  OutlineButton,
   Popover,
   type PopoverPlacement,
   TONE_COLOR_VAR,
@@ -13,9 +12,10 @@ import {
   TruncatedText,
 } from '../ui'
 import type { SprintEngineAuthState } from '../../../../shared/electron-api'
-import { AccountAvatar, AccountUserGlyph } from './AccountAvatar'
-import { AddExtensionsGlyph, RemoteMachineGlyph } from '../AppIcons'
-import { InstalledStack } from './globalSurface/extensions/catalogue/InstalledStack'
+import { AccountAvatar } from './AccountAvatar'
+import { AccountUsageRow } from './AccountUsageRow'
+import { RemoteMachineGlyph } from '../AppIcons'
+import { BrandMark, useBuildIdentity, type BuildIdentity } from '../brand/BrandMark'
 import type { RailBadge } from './AppRail'
 import type { Tone } from '../ui/tokens'
 import { SessionsIcon } from './topbar/SessionsPopover'
@@ -26,8 +26,14 @@ import { copy as appCopy } from '../../../../shared/copy'
 // WorkspaceTopBar. The account menu, its trigger, and
 // the Settings gear keep their original handlers — only the mount point moved.
 //
-// Five controls, and no more: the app update, Usage, the bell, the account and
-// Settings. The bell came down from the top row (owner ruling 2026-11-07), and
+// Four controls, and no more (owner ruling 2026-12-04, keeping the rail): the
+// bell, the app update, Settings and the account, in that order down the
+// rail's foot. Usage is the account menu's first row now, and the
+// add-extensions pill left: the rail's Extensions glyph opens everything under
+// it. The bell goes when the log replaces it, leaving the three that the
+// ruling names.
+//
+// How it got here: the bell came down from the top row (owner ruling 2026-11-07), and
 // Remote and Sessions came with it, behind the account: the account menu opens
 // for everyone, signed in or not, because neither of those is about an account. For four days it also hosted a trigger glyph per registered modal
 // surface (doors→modals, 2026-09-01): Plugins, Automations and Design left the top-nav door band and
@@ -40,17 +46,6 @@ import { copy as appCopy } from '../../../../shared/copy'
 // what every agent on this machine has spent is nobody's section. The app
 // update's glyph joined them on top (owner ruling 2026-10-30): a newer build of
 // the app is the window's news, not any section's.
-
-// Three bars of different heights, the column chart with no axes (lucide
-// "chart-no-axes-column" geometry): a chart, read at icon size, with nothing
-// in it that could be mistaken for a value.
-export function UsageGlyph({ className }: { className?: string }) {
-  return (
-    <svg className={className} viewBox="0 0 24 24" fill="none" aria-hidden="true">
-      <path d="M18 20V10M12 20V4M6 20v-6" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
-    </svg>
-  )
-}
 
 // The account disc's ring and fill. One colour for every account: signing in
 // unlocks nothing (the app is open source, owner ruling 2026-09-27), so the
@@ -167,20 +162,26 @@ function AccountRow({
 
 function AccountPopover({
   authState,
+  build,
   message,
   onRetry,
   onLogout,
   onSignIn,
+  openUsage = null,
   remote,
   sessions,
   processes = null,
   onChosen,
 }: {
   authState: SprintEngineAuthState
+  /** What the signed-out header names: the app and its version. */
+  build: BuildIdentity | null
   message: string | null
   onRetry: () => void
   onLogout: () => void
   onSignIn: () => void
+  /** Null: no Usage row, where the window has no dashboard to open. */
+  openUsage?: (() => void) | null
   remote: AccountMenuRow | null
   sessions: AccountMenuRow | null
   processes?: AccountMenuRow | null
@@ -189,9 +190,12 @@ function AccountPopover({
 }) {
   const signedIn = authState.authenticated
   const metaLine = authState.selectedOrganization?.name ?? null
+  // Signed out, the header names the app and its version beside the logo
+  // that the button wears (owner ruling 2026-12-03), and says nobody is
+  // signed in. Signed in, it names the account beside its photo or initials.
   const primaryLine = signedIn
     ? (authState.user?.displayName ?? authState.user?.email ?? 'Your account')
-    : 'Your account'
+    : appCopy.workspace.sidebarAccountBar.appAndVersion(build?.version ?? null)
   const email = signedIn && authState.user?.displayName ? authState.user?.email : null
 
   return (
@@ -199,12 +203,18 @@ function AccountPopover({
       {/* The header carries the same identity disc as the footer badge, one
           step larger, so the photo (or initials) sits beside the full name. */}
       <div className="flex items-center gap-2.5 px-2.5 pb-2.5 pt-3">
-        <AccountAvatar
-          user={authState.user}
-          className="size-control-sm text-body"
-          style={ACCOUNT_DISC_STYLE}
-          glyphClassName="icon-md"
-        />
+        {signedIn ? (
+          <AccountAvatar
+            user={authState.user}
+            className="size-control-sm text-body"
+            style={ACCOUNT_DISC_STYLE}
+            glyphClassName="icon-md"
+          />
+        ) : (
+          <span className="flex size-control-sm shrink-0 items-center justify-center">
+            <BrandMark identity={build} className="icon-lg" tileClassName="size-control-sm" />
+          </span>
+        )}
         <div className="min-w-0 flex-1">
           <TruncatedText
             as="div"
@@ -236,6 +246,18 @@ function AccountPopover({
           <AccountMenuItem onSelect={onRetry}>{appCopy.workspace.sidebarAccountBar.tryAgain}</AccountMenuItem>
         </div>
       ) : null}
+      {openUsage ? (
+        <div className="pb-1">
+          <AccountUsageRow
+            onSelect={() => {
+              onChosen()
+              openUsage()
+            }}
+            onKeyDown={moveAccountFocus}
+          />
+        </div>
+      ) : null}
+      {openUsage && (remote || sessions || processes) ? <MenuDivider /> : null}
       {remote || sessions || processes ? (
         <div className="pb-1">
           {remote ? (
@@ -264,7 +286,7 @@ function AccountPopover({
           ) : null}
         </div>
       ) : null}
-      {message || remote || sessions || processes ? <MenuDivider /> : null}
+      {message || openUsage || remote || sessions || processes ? <MenuDivider /> : null}
       <div className="pb-1">
         {signedIn ? (
           <AccountMenuItem onSelect={onLogout}>{appCopy.workspace.sidebarAccountBar.signOut}</AccountMenuItem>
@@ -291,6 +313,8 @@ export type AccountControlProps = {
   processesRow?: AccountMenuRow | null
   /** What the avatar wears for those rows, which would go quiet inside a menu. */
   accountBadge?: AccountBadge | null
+  /** Opens the usage dashboard from the menu's Usage row; absent, there is no row. */
+  openUsage?: () => void
 }
 
 export type SidebarAccountBarProps = AccountControlProps & {
@@ -312,24 +336,19 @@ export type SidebarAccountBarProps = AccountControlProps & {
    * then restarts into it (owner ruling 2026-10-30).
    */
   updateButton?: React.ReactNode
-  /** The usage dashboard's open state, and the toggle the chart glyph calls. */
-  usageOpen?: boolean
-  openUsage?: () => void
-  /** The Extensions modal's open state, and the way the rail's pill opens it. */
-  extensionsOpen?: boolean
-  openExtensions?: () => void
 }
 
 /**
- * The account disc and its menu. Icon-only in BOTH sidebar states (owner,
- * 2026-09-01): the footer spends no width on the account name — the badge
- * (provider photo when the session carries one, initials otherwise) is the whole
- * control, the hover tooltip carries the name, and the click popover keeps the
- * full detail.
+ * The account button and its menu. One square in every place it stands
+ * (owner, 2026-09-01, restated 2026-12-03): no name, gap or arrow beside it.
+ * Signed in, it wears the account's photo or initials. Signed out, which is
+ * the usual case today, it wears the app's logo, so the window shows the
+ * brand exactly once (owner ruling 2026-12-04: the brand mark that stood
+ * below Settings became this face). The pairing count sits on its corner, the
+ * hover tooltip carries the name, and the menu keeps the full detail.
  *
- * It opens for everyone: the web client is always signed out, and Remote and
- * Sessions are not an account's. Signed out, the trigger keeps the plain outlined
- * square that says so, and Sign in is the menu's last row.
+ * It opens for everyone: the web client is always signed out, and Usage,
+ * Remote and Sessions are not an account's. Sign in or out is the menu's last row.
  */
 export function AccountControl({
   authState,
@@ -343,10 +362,17 @@ export function AccountControl({
   sessionsRow = null,
   processesRow = null,
   accountBadge = null,
+  openUsage,
   onRail,
   placement = 'top-start',
 }: AccountControlProps & { onRail: boolean; placement?: PopoverPlacement }) {
   const signedIn = authState.authenticated
+  const build = useBuildIdentity()
+  // The button, so a row that opens something can hand focus back to it
+  // before the menu closes. Usage opens a dialog, which returns focus to
+  // whatever held it as it opened: the row would be gone by then, and focus
+  // would fall to the page.
+  const triggerRef = React.useRef<HTMLButtonElement | null>(null)
   const accountName = signedIn
     ? (authState.user?.displayName ?? authState.user?.email ?? 'Your account')
     : 'Your account'
@@ -388,49 +414,41 @@ export function AccountControl({
       }}
       renderTrigger={({ ref, triggerProps, togglePopover }) => (
         <Tooltip content={accountName} placement={tooltipPlacement}>
-          {signedIn ? (
-            <IconButton
-              ref={ref}
-              size={onRail ? 'lg' : 'md'}
-              pressed={accountOpen}
-              onClick={togglePopover}
-              aria-label={accessibleName}
-              data-account-trigger=""
-              className="relative"
-              {...triggerProps}
-            >
-              {avatar}
-              {corner}
-            </IconButton>
-          ) : (
-            // Was a hand-rolled copy of OutlineButton — border, surface-raised
-            // fill, both hover steps and the whole disabled:hover guard, restated
-            // inline. It has to BE the primitive: the outline variant's look has
-            // moved twice (a resting elevation on 2026-09-02, flat on a
-            // `border.strong` hairline since 2026-10-04), and a lookalike is the
-            // one button in the footer that would be left behind each time.
-            <OutlineButton
-              ref={ref}
-              onClick={togglePopover}
-              // On the rail it fills the same control-lg square as the glyphs
-              // above it. `min-h` rather than a fourth labelled size: the outline
-              // variant's own `h-control-sm` is the height a LABELLED button
-              // takes, and the button spec keeps lg for icon-only chrome.
-              className={`relative p-0 ${onRail ? 'size-control-lg min-h-control-lg' : 'size-control-md min-h-control-md'}`}
-              aria-busy={authState.status === 'checking'}
-              aria-label={accessibleName}
-              data-account-trigger=""
-              {...triggerProps}
-            >
-              <AccountUserGlyph className="icon-md" />
-              {corner}
-            </OutlineButton>
-          )}
+          {/* One square either way: the kit's icon button, ghost like the
+              rail's other squares. The old signed-out face was an outlined
+              square with a person glyph, which read as a field to fill in. */}
+          <IconButton
+            ref={(node) => {
+              ref.current = node
+              triggerRef.current = node
+            }}
+            size={onRail ? 'lg' : 'md'}
+            pressed={accountOpen}
+            onClick={togglePopover}
+            aria-label={accessibleName}
+            aria-busy={signedIn ? undefined : authState.status === 'checking'}
+            data-account-trigger=""
+            data-account-face={signedIn ? 'account' : 'brand'}
+            className="relative"
+            {...triggerProps}
+          >
+            {signedIn ? (
+              avatar
+            ) : (
+              <BrandMark
+                identity={build}
+                className={onRail ? 'icon-lg' : 'icon-md'}
+                tileClassName={onRail ? 'size-control-sm' : 'size-control-xs'}
+              />
+            )}
+            {corner}
+          </IconButton>
         </Tooltip>
       )}
     >
       <AccountPopover
         authState={authState}
+        build={build}
         message={authMessage}
         onRetry={() => void refreshAuthState()}
         onLogout={() => void logout()}
@@ -438,10 +456,14 @@ export function AccountControl({
           setAccountOpen(false)
           void startLogin()
         }}
+        openUsage={openUsage ?? null}
         remote={remoteRow}
         sessions={sessionsRow}
         processes={processesRow}
-        onChosen={() => setAccountOpen(false)}
+        onChosen={() => {
+          triggerRef.current?.focus()
+          setAccountOpen(false)
+        }}
       />
     </Popover>
   )
@@ -463,10 +485,7 @@ export default function SidebarAccountBar({
   settingsOpen,
   settingsBadge,
   updateButton,
-  usageOpen = false,
   openUsage,
-  extensionsOpen = false,
-  openExtensions,
   remoteRow = null,
   sessionsRow = null,
   processesRow = null,
@@ -479,9 +498,9 @@ export default function SidebarAccountBar({
   // canvas (AppRail's RailGlyph). Named — "2 updates available" — so the number
   // is never the whole message, and never drawn at zero.
   const shownSettingsBadge = settingsBadge && settingsBadge.count > 0 ? settingsBadge : null
-  // On the rail the account button sits right above the gear, so a tooltip on
-  // top would cover it; it opens beside the rail instead, as the rail's own
-  // squares' tooltips do.
+  // On the rail the gear sits right above the account button, so a tooltip on
+  // top would cover the update glyph; it opens beside the rail instead, as the
+  // rail's own squares' tooltips do.
   const settingsButton = (
     <Tooltip content={appCopy.workspace.sidebarAccountBar.settings} placement={collapsed ? 'right' : 'top'}>
       <IconButton
@@ -506,44 +525,6 @@ export default function SidebarAccountBar({
     </Tooltip>
   )
 
-  const usageButton = openUsage ? (
-    <Tooltip content={appCopy.workspace.sidebarAccountBar.usage} placement={collapsed ? 'right' : 'top'}>
-      <IconButton
-        size={collapsed ? 'lg' : 'md'}
-        pressed={usageOpen}
-        onClick={openUsage}
-        aria-label={appCopy.workspace.sidebarAccountBar.usage}
-      >
-        <UsageGlyph className={collapsed ? 'size-icon-lg' : 'size-icon-md'} />
-      </IconButton>
-    </Tooltip>
-  ) : null
-
-  // The Extensions pill (owner ruling 2026-11-03): a square like the others
-  // until it is pointed at or focused, when its name and the marks of what is
-  // installed slide out of it over the column beside the rail. On the rail
-  // only — it stands with the account because what is connected to the
-  // product is the person's, like the account is.
-  const extensionsButton =
-    openExtensions && collapsed ? (
-      <div className="relative size-control-lg shrink-0">
-        <IconButton
-          size="lg"
-          pressed={extensionsOpen}
-          onClick={openExtensions}
-          aria-label={appCopy.workspace.sidebarAccountBar.extensions}
-          className="rail-extensions-pill absolute left-0 top-0 z-[var(--z-float)]"
-        >
-          <AddExtensionsGlyph className="size-icon-lg shrink-0" />
-          <span className="rail-extensions-pill-label inline-flex items-center gap-2 text-body font-medium">
-            <span className="pl-2.5">{appCopy.workspace.sidebarAccountBar.extensions}</span>
-            <InstalledStack size={18} />
-            <span className="w-1" />
-          </span>
-        </IconButton>
-      </div>
-    ) : null
-
   return (
     // `app-no-drag` on the cluster, not on each button: the cluster mounts at the
     // foot of the app rail (app shell, 2026-09-05), and the rail is an
@@ -561,13 +542,13 @@ export default function SidebarAccountBar({
         collapsed ? 'flex flex-col items-center gap-1.5 px-2 py-2' : 'flex items-center gap-1.5 px-2 py-1.5'
       }`}
     >
-      {/* On the rail, the update glyph and Usage stand above the account; in
-          a row they sit with the gear at the right edge, the account holding
-          the left. */}
-      {collapsed ? updateButton : null}
-      {extensionsButton}
-      {collapsed ? usageButton : null}
+      {/* On the rail, top to bottom: the bell (until the log replaces it), the
+          update glyph, Settings, and the account last (owner ruling
+          2026-12-04). In a row the account holds the left edge, and the
+          update glyph and the gear sit at the right. */}
       {bellSlot}
+      {collapsed ? updateButton : null}
+      {collapsed ? settingsButton : null}
       {accountInBand ? null : (
         <AccountControl
           authState={authState}
@@ -581,17 +562,15 @@ export default function SidebarAccountBar({
           sessionsRow={sessionsRow}
           processesRow={processesRow}
           accountBadge={accountBadge}
+          openUsage={openUsage}
           onRail={collapsed}
         />
       )}
-      {collapsed ? (
-        settingsButton
-      ) : (
-        // With the account control now icon-only, the settings gear pins to
-        // the row's right edge; the account badge holds the left.
+      {collapsed ? null : (
+        // With the account control icon-only, the settings gear pins to the
+        // row's right edge, and the account badge holds the left.
         <div className="ml-auto flex items-center gap-1.5">
           {updateButton}
-          {usageButton}
           {settingsButton}
         </div>
       )}

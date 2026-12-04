@@ -49,9 +49,10 @@ type WorkspaceBandProps<MenuItem extends string> = {
   // no workspace is active).
   activeWorkspaceId: WorkspaceId | null
   // Collapsed-sidebar launcher: when the sidebar is hidden, the window's left
-  // controls (traffic-light inset / app-menu on win-linux, open-sidebar, search,
-  // and a New Agent "+") relocate here so they stay at the window's top-left
-  // corner.
+  // controls (traffic-light inset / app-menu on win-linux, search, and a New
+  // Agent "+") relocate here so they stay at the window's top-left corner. The
+  // open-sidebar glyph joins them only while the rail is hidden too: beside
+  // the rail, the rail's own first square shows the sidebar.
   isMac: boolean
   isFullScreen: boolean
   sidebarCollapsed: boolean
@@ -225,7 +226,10 @@ export function WorkspaceBand<MenuItem extends string>({
         {sidebarCollapsed ? (
           <div className="flex shrink-0 items-center gap-0.5 pl-1.5 pr-1">
             {!isMac && menuItems.length > 0 ? <AppMenuButton menuItems={menuItems} onShowMenu={onShowMenu} /> : null}
-            <OpenSidebarButton onToggle={onToggleSidebar} />
+            {/* Beside the rail, the rail's first square shows the sidebar
+                (owner ruling 2026-12-04), so the band does not offer it twice.
+                Only where the narrow layout hid the rail is this the way back. */}
+            {besideRail ? null : <OpenSidebarButton onToggle={onToggleSidebar} />}
             <LauncherSearchButton onOpen={onOpenSearch} />
             <NewChatButton onClick={onNewChat} />
           </div>

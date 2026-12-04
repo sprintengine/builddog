@@ -635,7 +635,6 @@ export default function WorkspaceManager() {
   const activeModalSurfaceWorkspaceId = useWorkspaceStore((s) => s.activeModalSurfaceWorkspaceId)
   const closeModalSurface = useWorkspaceStore((s) => s.closeModalSurface)
   const openModalSurface = useWorkspaceStore((s) => s.openModalSurface)
-  const usageOpen = activeModalSurface === 'usage'
   // The door-routed full-page surface for this window (global-surfaces epic 1704):
   // its registered id, or null when a workspace owns the card region.
   const activeGlobalSurface = useWorkspaceStore((s) => s.activeGlobalSurface)
@@ -5292,6 +5291,10 @@ export default function WorkspaceManager() {
   // while the rail is hidden. Exactly one place holds them, so what opens the
   // list when something fails has a trigger on screen to anchor to.
   const railHoldsAccount = !narrowViewport || narrowSidebarShown
+  // The account menu's Usage row opens the dashboard; it is a row in a menu
+  // that closes behind it, so it opens rather than toggles.
+  const openUsageDashboard = useStableCallback(() => openModalSurface('usage'))
+  const showSidebar = useStableCallback(() => setSidebarCollapsed(false))
   const notificationBell = (onRail: boolean) => (
     <NotificationBell
       notifications={notifications}
@@ -5367,6 +5370,10 @@ export default function WorkspaceManager() {
             // the workspace card, so the rail keeps the gap the sidebar's card
             // would.
             cardGap={sidebarCollapsed && !narrowViewport}
+            // The sidebar is hidden and the rail stays: its first square shows
+            // the sidebar again (owner ruling 2026-12-04). At a phone's width
+            // the rail goes with the sidebar, and the band's glyph does this.
+            onShowSidebar={sidebarCollapsed && !narrowViewport ? showSidebar : undefined}
             accountSlot={
               <SidebarAccountBar
                 collapsed
@@ -5387,14 +5394,7 @@ export default function WorkspaceManager() {
                 settingsOpen={settingsOpen}
                 settingsBadge={settingsUpdateBadges.rail}
                 updateButton={<AppUpdateRailButton />}
-                usageOpen={usageOpen}
-                openUsage={() => (usageOpen ? closeModalSurface() : openModalSurface('usage'))}
-                extensionsOpen={activeModalSurface === EXTENSIONS_CATALOGUE_SURFACE_ID}
-                openExtensions={() =>
-                  activeModalSurface === EXTENSIONS_CATALOGUE_SURFACE_ID
-                    ? closeModalSurface()
-                    : openExtensionsSurface({ view: 'plugins' })
-                }
+                openUsage={openUsageDashboard}
               />
             }
           />
@@ -5841,6 +5841,7 @@ export default function WorkspaceManager() {
                       sessionsRow={accountSurfaces.sessionsRow}
                       processesRow={accountSurfaces.processesRow}
                       accountBadge={accountSurfaces.badge}
+                      openUsage={openUsageDashboard}
                       onRail={false}
                       placement="bottom-end"
                     />
