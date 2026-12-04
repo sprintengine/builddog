@@ -9,8 +9,12 @@
 //   downloading  ring filling with %      —
 //   ready        restart arrow, lit       press → confirm, then restart into it
 //   installing   spinning                 —
+//   failed       download arrow, amber    press → download again
 //
-// A download that failed stays `available`, so the same press tries again.
+// A download that failed is the same offer in amber (owner ruling
+// 2026-12-04), so the same press tries again and the glyph says that the
+// last try did not land. A failed check stays quiet: it is the resting glyph,
+// and its tooltip says so.
 // Toasts are left for what the press leads to: "Update downloaded" when it
 // lands, and a warning when something refused (appUpdateToast.ts).
 //
@@ -19,14 +23,14 @@
 import { copy } from '../../../../shared/copy'
 import type { AppUpdateState } from '../../../../shared/electron-api'
 
-export type AppUpdateRailPhase = 'idle' | 'checking' | 'available' | 'downloading' | 'ready' | 'installing'
+export type AppUpdateRailPhase = 'idle' | 'checking' | 'available' | 'downloading' | 'ready' | 'installing' | 'failed'
 
 export type AppUpdateRailAction = 'check' | 'download' | 'install' | 'none'
 
 export type AppUpdateRailView = {
   phase: AppUpdateRailPhase
   action: AppUpdateRailAction
-  /** In the accent: a release is waiting on the person. */
+  /** In the accent: a release is waiting on the person. A failed download is lit too, in amber. */
   lit: boolean
   /** 0–100 while downloading, else null. */
   percent: number | null
@@ -70,7 +74,7 @@ export function appUpdateRailView(state: AppUpdateState | null): AppUpdateRailVi
   }
   if (state.status === 'error' && version) {
     return {
-      phase: 'available',
+      phase: 'failed',
       action: 'download',
       lit: true,
       percent: null,

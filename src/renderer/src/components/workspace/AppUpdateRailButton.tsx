@@ -10,8 +10,8 @@ import { appUpdateInstallConfirmation, appUpdateRailView, type AppUpdateRailView
 import { downloadAppUpdate, restartToUpdateFromToast } from './manager/appUpdateToast'
 
 // The app update's glyph at the rail's foot (appUpdateRail.ts has the steps).
-// It sits on the rail's own `lg` square beside Usage, the account and the gear,
-// and is ghost like them until a release is waiting: then the square takes the
+// It sits on the rail's own `lg` square above the gear and the account, and
+// is ghost like them until a release is waiting: then the square takes the
 // accent's soft ground and the glyph the accent — the one thing on the rail
 // asking to be pressed. A word or a shape says each state; there is no dot.
 
@@ -106,6 +106,7 @@ function RailUpdateGlyph({ view }: { view: AppUpdateRailView }) {
     case 'downloading':
       return <DownloadProgressGlyph percent={view.percent ?? 0} />
     case 'available':
+    case 'failed':
       return <DownloadGlyph className="icon-lg" />
     case 'ready':
       return <RestartGlyph className="icon-lg" />
@@ -159,7 +160,16 @@ export function AppUpdateRailButton({ placement = 'right' }: { placement?: 'righ
         // disabled: it is lit news, and a press on it simply does nothing.
         busy={pending || view.phase === 'checking' || view.phase === 'installing'}
         data-update-phase={view.phase}
-        style={view.lit ? { color: TONE_COLOR_VAR.accent, backgroundColor: TONE_SOFT_VAR.accent } : undefined}
+        // Lit in the accent while a release waits, and in amber once its
+        // download failed: the same offer, saying the last try did not land.
+        style={
+          view.lit
+            ? {
+                color: TONE_COLOR_VAR[view.phase === 'failed' ? 'warn' : 'accent'],
+                backgroundColor: TONE_SOFT_VAR[view.phase === 'failed' ? 'warn' : 'accent'],
+              }
+            : undefined
+        }
       >
         <RailUpdateGlyph view={view} />
       </IconButton>
