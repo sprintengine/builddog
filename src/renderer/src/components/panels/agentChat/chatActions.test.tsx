@@ -238,6 +238,62 @@ test('Fork from… lists the person’s messages, newest first, and forks before
   })
 })
 
+test('each message on Fork from… and Rewind to… shows its time and its words, and nothing more', async () => {
+  const view = await mount('Claude Code')
+  for (const verb of ['fork', 'rewind'] as const) {
+    await view.click(view.plus())
+    await view.click(view.doc.querySelector(`[data-chat-action="${verb}"]`))
+    const rows = Array.from(
+      view.doc.querySelectorAll<HTMLElement>(`[data-chat-action-page="${verb}"] [data-chat-action-message]`),
+    )
+    expect(rows).toHaveLength(2)
+    for (const row of rows) {
+      const time = row.querySelector<HTMLElement>('[data-chat-action-time]')!
+      const words = row.querySelector<HTMLElement>('[data-chat-action-text]')!
+      expect(time.textContent).toMatch(/\d{1,2}[:.]\d{2}/)
+      // The row is the time and the message: no count of the replies that go
+      // with it, no label, no second line of any kind. (The longest time on
+      // the page sits unseen beside each one, to give the column its width.)
+      const seen = Array.from(row.querySelectorAll('span'))
+        .filter((span) => span.children.length === 0 && !span.closest('[aria-hidden="true"]'))
+        .map((span) => span.textContent)
+      expect(seen).toEqual([time.textContent, words.textContent])
+    }
+    expect(rows.map((row) => row.querySelector('[data-chat-action-text]')!.textContent)).toEqual([
+      'Open the PR when the tests pass',
+      'Rename the product everywhere',
+    ])
+    // The "+" again closes the menu, and the next open starts at its first page.
+    await view.click(view.plus())
+    expect(view.menu()).toBeNull()
+  }
+})
+
+test('the times on a page line up: each takes the width that the longest one needs', async () => {
+  const { messageTimes } = await import('./chatActions')
+  const now = new Date(2026, 11, 4, 15, 0).getTime()
+  const message = (id: string, createdAt?: number) => ({
+    id,
+    seq: 1,
+    text: id,
+    ...(createdAt !== undefined ? { createdAt } : {}),
+    entry: { kind: 'user' as const, id, seq: 1, text: id },
+  })
+  const today = messageTimes([message('a', new Date(2026, 11, 4, 14, 20).getTime())], now)
+  const older = messageTimes(
+    [
+      message('a', new Date(2026, 11, 4, 14, 20).getTime()),
+      message('b', new Date(2026, 11, 3, 9, 5).getTime()),
+      message('c'),
+    ],
+    now,
+  )
+  expect(older.byId.get('b')).toMatch(/^Yesterday /)
+  expect(older.byId.get('c')).toBe('')
+  expect(older.longest).toBe(older.byId.get('b'))
+  expect(today.longest).toBe(today.byId.get('a'))
+})
+
 test('Rewind to… asks first, then rewinds the conversation to before the message picked', async () => {
   const view = await mount('Claude Code')
   await view.click(view.plus())
