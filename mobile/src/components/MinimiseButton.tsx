@@ -1,11 +1,11 @@
-import { Pressable, StyleSheet } from 'react-native'
+import { Pressable, StyleSheet } from "react-native";
 
-import { ChevronIcon, iconSize } from './glyphs'
-import { useThemedStyles } from '../theme/ThemeProvider'
-import { radius, space, type Theme } from '../theme/tokens'
+import { ChevronIcon, iconSize } from "./glyphs";
+import { useThemedStyles } from "../theme/ThemeProvider";
+import { radius, space, type Theme } from "../theme/tokens";
 
 /** The button's size: the height of a chat pill, so it sits level with them. */
-export const MINIMISE_BUTTON_SIZE = 32
+export const MINIMISE_BUTTON_SIZE = 32;
 
 /**
  * The phone's one minimise control, as the desktop has one (`ui/ChatPill.tsx`):
@@ -14,15 +14,15 @@ export const MINIMISE_BUTTON_SIZE = 32
  * two sizes with two borders, until they shared this.
  */
 export function MinimiseButton({
-  direction = 'down',
+  direction = "down",
   label,
   onPress,
 }: {
-  direction?: 'up' | 'down'
-  label: string
-  onPress: () => void
+  direction?: "up" | "down";
+  label: string;
+  onPress: () => void;
 }) {
-  const styles = useThemedStyles(createStyles)
+  const styles = useThemedStyles(createStyles);
   return (
     <Pressable
       accessibilityLabel={label}
@@ -33,7 +33,7 @@ export function MinimiseButton({
     >
       <ChevronIcon direction={direction} size={iconSize.xs} tone="textMuted" />
     </Pressable>
-  )
+  );
 }
 
 function createStyles({ colors }: Theme) {
@@ -44,9 +44,9 @@ function createStyles({ colors }: Theme) {
       borderRadius: radius.chip,
       borderWidth: StyleSheet.hairlineWidth * 2,
       borderColor: colors.borderDefault,
-      alignItems: 'center',
-      justifyContent: 'center',
+      alignItems: "center",
+      justifyContent: "center",
     },
     pressed: { backgroundColor: colors.bgHover },
-  })
+  });
 }
