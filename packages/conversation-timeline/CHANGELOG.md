@@ -49,6 +49,15 @@
   (`groupChatSkills`: the person's own, then each source and each plugin).
   `insertChatSkill` puts a skill in a draft at the caret: `/name ` at the
   message's start, "the name skill" later in it, or the CLI's own text.
+- `chatMcp.ts`: what the MCP pill and its card read. `mcpPillOf` gives the
+  servers in the card's order (`orderMcpServers`: connected first) and the
+  connected ones, which the pill counts. `mcpToolsKnown` says whether a
+  server's tools are listed, only counted, or not reported at all, and
+  `mcpServersReportedBy(cli)` which chat CLIs report them. `readMcpTools` and
+  `mcpPlainText` read a server's tools as untrusted text, one line each with a
+  known length. `mcpServerName`, `mcpServerPlugin` and `mcpPluginSkills` name
+  a server, its plugin and the skills that plugin brings, and
+  `mcpServersMatching` searches servers and their tools.
 - `skillGlyph(name)`: the mark a skill with no logo wears, read off its name
   alone so every client draws the same one. Fifty glyphs carry words, ordered
   specific to generic; a name none of them matches is hashed (`fnv1a`) to one

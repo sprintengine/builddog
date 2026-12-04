@@ -203,6 +203,8 @@ export function withReportedStatus(
       status: report.status,
       ...(report.error ? { error: report.error } : {}),
       ...(server.toolCount === undefined && report.toolCount !== undefined ? { toolCount: report.toolCount } : {}),
+      ...(report.tools ? { tools: report.tools } : {}),
+      ...(report.plugin ? { plugin: report.plugin } : {}),
     }
   })
   const known = new Set(servers.map((server) => server.id))
@@ -215,6 +217,8 @@ export function withReportedStatus(
       status: report.status,
       ...(report.error ? { error: report.error } : {}),
       ...(report.toolCount !== undefined ? { toolCount: report.toolCount } : {}),
+      ...(report.tools ? { tools: report.tools } : {}),
+      ...(report.plugin ? { plugin: report.plugin } : {}),
     })
   }
   return listed

@@ -12,6 +12,7 @@ import {
 } from './claude-agent-provider'
 import type { MockAdapterTurnInput } from './conversation-provider-adapter'
 import { handedExtensionServers } from './extension-mcp-servers'
+import { clearMcpServerStatus, mcpServerStatusFor } from '../mcp-server-status/registry'
 
 // A Claude chat's child loads the person's user settings only, so neither the
 // gateway pinned into a workspace's `.mcp.json` nor a connector written there
@@ -21,6 +22,7 @@ import { handedExtensionServers } from './extension-mcp-servers'
 
 afterEach(() => {
   vi.restoreAllMocks()
+  clearMcpServerStatus()
 })
 
 const GATEWAY: ConversationMcpServer = {
@@ -49,6 +51,8 @@ function harness(
   }),
   // What the installed extensions hand chats, read at each spawn and each turn.
   extensions?: () => ConversationMcpServer[],
+  // What the child says of its servers: its init's list, then its status answer.
+  status?: { init: Array<{ name: string; status: string }>; listed: unknown[] },
 ) {
   const options: Record<string, unknown>[] = []
   const gatewayAskedFor: string[] = []
@@ -62,6 +66,7 @@ function harness(
     void (async () => {
       for await (const message of params.prompt) {
         sent.push({ message: (message.message as { content: unknown }).content })
+        if (status) pending.push({ type: 'system', subtype: 'init', session_id: 'mcp', mcp_servers: status.init })
         pending.push({ type: 'result', subtype: 'success', is_error: false, session_id: 'mcp' })
         wake?.()
       }
@@ -86,7 +91,7 @@ function harness(
       reconnectMcpServer: async (name: string) => {
         sent.push({ reconnected: name })
       },
-      mcpServerStatus: async () => [],
+      mcpServerStatus: async () => status?.listed ?? [],
     }
   }
   const adapter = createClaudeAgentProvider({
@@ -595,4 +600,31 @@ test('what a live child does about the extensions’ servers is decided from wha
   const kept = claudeExtensionServerChange(started([ODD_PATH, TASKS_HOSTED], ['acme_odd_tool']), [], [ODD_PATH])
   assert.equal(kept.kind, 'reconfigure')
   assert.deepEqual(kept.kind === 'reconfigure' && kept.control, {})
+})
+
+test("a connected server's tools, with what each declares about reading and destroying, reach the folder's report", async () => {
+  const { firstTurn } = harness(null, undefined, undefined, {
+    init: [{ name: 'plugin:github:github', status: 'connected' }],
+    listed: [
+      {
+        name: 'plugin:github:github',
+        status: 'connected',
+        source: 'plugin',
+        tools: [
+          { name: 'get_pull_request', description: 'Read a pull request', annotations: { readOnly: true } },
+          { name: 'merge_pull_request', description: 'Merge a pull request', annotations: { destructive: true } },
+          { name: 'add_comment' },
+        ],
+      },
+    ],
+  })
+  await firstTurn()
+  await vi.waitFor(() =>
+    assert.equal(mcpServerStatusFor('claude-code', '/Users/dev/app').get('plugin:github:github')?.toolCount, 3),
+  )
+  assert.deepEqual(mcpServerStatusFor('claude-code', '/Users/dev/app').get('plugin:github:github')?.tools, [
+    { name: 'get_pull_request', description: 'Read a pull request', readOnly: true },
+    { name: 'merge_pull_request', description: 'Merge a pull request', destructive: true },
+    { name: 'add_comment' },
+  ])
 })

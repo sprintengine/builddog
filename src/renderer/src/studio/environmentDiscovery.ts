@@ -15,6 +15,7 @@ import type { ConversationImageAttachment } from '../../../shared/conversation-r
 import type { WorkspaceSkill } from '../../../shared/ipc/skills'
 import { asRecord } from '../../../shared/records'
 import { parseConversationWireHighlight } from '../../../../packages/conversation-protocol/src/public'
+import { readMcpTools } from '../../../../packages/conversation-timeline/src/chatMcp'
 import { TAILNET_SCOPE_STUDIO_SCOPES, TAILNET_SCOPES, type TailnetScope } from '../../../shared/tailnet'
 import type {
   MeshCreateConversationResult,
@@ -517,6 +518,10 @@ function readWorkspaceExtensions(value: Record<string, unknown>): WorkspaceExten
       const id = shortText(record?.id, 200)
       if (!record || !id) return []
       const error = shortText(record.error)
+      // Its tools are that server's words passed on by that machine: read
+      // again here, cut to one line each, and absent when it sent none.
+      const tools = readMcpTools(record.tools)
+      const plugin = shortText(record.plugin, 200)
       return [
         {
           id,
@@ -530,6 +535,8 @@ function readWorkspaceExtensions(value: Record<string, unknown>): WorkspaceExten
           ...(typeof record.toolCount === 'number' && Number.isSafeInteger(record.toolCount) && record.toolCount >= 0
             ? { toolCount: record.toolCount }
             : {}),
+          ...(tools ? { tools } : {}),
+          ...(plugin ? { plugin } : {}),
         },
       ]
     },

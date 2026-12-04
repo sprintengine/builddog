@@ -839,6 +839,25 @@ export type AgentMcpServer = {
   status?: AgentMcpServerStatus
   /** Why it failed, in the CLI's words, when it did. */
   error?: string
+  /**
+   * The tools it brought, as the running CLI last listed them: absent where
+   * the CLI lists none (an ACP agent) or the answering BuildDog predates the
+   * list, which a reader tells apart from an empty list. Names and
+   * descriptions are the server's own words, already cut to one line.
+   */
+  tools?: AgentMcpTool[]
+  /** The plugin that brought it, where the CLI names one. */
+  plugin?: string
+}
+
+/** One tool of an MCP server, as its server describes it. */
+export type AgentMcpTool = {
+  name: string
+  description?: string
+  /** The server says the tool only reads. */
+  readOnly?: boolean
+  /** The server says the tool may delete or overwrite something. */
+  destructive?: boolean
 }
 
 /**
