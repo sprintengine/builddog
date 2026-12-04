@@ -572,6 +572,8 @@ export type ConversationWorkflowAgent = {
   durationMs?: number
   queuedAt?: number
   startedAt?: number
+  /** When its end was reported, by the clock of the machine that runs it. */
+  endedAt?: number
   /**
    * Its latest step, as the runtime words it ("Bash: gh pr checks 793"):
    * what a running card shows.

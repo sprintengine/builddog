@@ -348,7 +348,7 @@ function LaneConversation({
           </div>
         ) : workflowAgent ? (
           // Laid out as any chat's, with the box saying why it is shut
-          // (owner, 2026-12-03, round 16).
+          // (owner, 2026-12-03).
           <WorkflowAgentComposer />
         ) : delivery.kind === 'box' ? (
           <LaneComposer

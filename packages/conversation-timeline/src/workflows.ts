@@ -84,6 +84,7 @@ function readAgent(value: unknown, taskId: string): ConversationWorkflowAgent | 
     ...optional('durationMs', count(record.durationMs)),
     ...optional('queuedAt', count(record.queuedAt)),
     ...optional('startedAt', count(record.startedAt)),
+    ...optional('endedAt', count(record.endedAt)),
     ...optional('lastStep', text(record.lastStep, 500)),
     ...optional('resultPreview', text(record.resultPreview)),
     ...optional('error', text(record.error)),
@@ -136,7 +137,7 @@ export function readWorkflow(payload: unknown): ConversationWorkflow | null {
     phases: sortPhases(phases),
     agents: agents.sort((a, b) => a.index - b.index),
     agentsReported: record.agentsReported === true || agents.length > 0,
-    ...(record.transcriptsReadable === false ? { transcriptsReadable: false } : {}),
+    ...(typeof record.transcriptsReadable === 'boolean' ? { transcriptsReadable: record.transcriptsReadable } : {}),
   }
 }
 
@@ -168,7 +169,10 @@ export function mergeWorkflowAgent(
   if (keepEnd) {
     if (known.resultPreview !== undefined) merged.resultPreview = known.resultPreview
     if (known.error !== undefined) merged.error = known.error
+    if (known.endedAt !== undefined) merged.endedAt = known.endedAt
   }
+  // A retry that started over has not ended.
+  if (!workflowAgentEnded(merged.state)) delete merged.endedAt
   return merged
 }
 
@@ -203,21 +207,33 @@ export function mergeWorkflow(
     agentsReported: known.agentsReported || next.agentsReported,
   }
   if (known.endedAt !== undefined && next.endedAt === undefined) merged.endedAt = known.endedAt
-  if (known.transcriptsReadable === false || next.transcriptsReadable === false) merged.transcriptsReadable = false
+  // The newer report says whether the transcripts can be read: a folder that
+  // was missing at first may appear.
+  if (next.transcriptsReadable === undefined && known.transcriptsReadable !== undefined)
+    merged.transcriptsReadable = known.transcriptsReadable
   return settleWorkflow(merged)
 }
 
+/** How close before a workflow's stop an agent's failure is taken for the stop's doing. */
+export const WORKFLOW_STOP_WINDOW_MS = 10_000
+
 /**
  * A workflow that has ended has no agent still waiting or working: those the
- * end cut short are cancelled, and so is one a Stop failed, since the person
- * stopped it rather than it going wrong.
+ * end cut short are cancelled. So is one that failed as it was stopped, since
+ * the person stopped it rather than it going wrong; one that failed by itself
+ * earlier keeps its failure.
  */
 export function settleWorkflow(workflow: ConversationWorkflow): ConversationWorkflow {
   if (workflow.status === 'running') return workflow
-  const stopped = workflow.status === 'stopped'
+  const stoppedAt = workflow.status === 'stopped' ? workflow.endedAt : undefined
   let changed = false
   const agents = workflow.agents.map((agent) => {
-    const cut = agent.state === 'queued' || agent.state === 'running' || (stopped && agent.state === 'failed')
+    const failedByStop =
+      agent.state === 'failed' &&
+      stoppedAt !== undefined &&
+      agent.endedAt !== undefined &&
+      stoppedAt - agent.endedAt <= WORKFLOW_STOP_WINDOW_MS
+    const cut = agent.state === 'queued' || agent.state === 'running' || failedByStop
     if (!cut) return agent
     changed = true
     return { ...agent, state: 'cancelled' as const }
@@ -247,10 +263,12 @@ export function foldWorkflow(
  * stopped, its unfinished agents cancelled. Handed back as it was when none
  * was running.
  */
-export function endRunningWorkflows(workflows: readonly ConversationWorkflow[]): ConversationWorkflow[] {
+export function endRunningWorkflows(workflows: readonly ConversationWorkflow[], at?: number): ConversationWorkflow[] {
   if (!workflows.some((workflow) => workflow.status === 'running')) return workflows as ConversationWorkflow[]
   return workflows.map((workflow) =>
-    workflow.status === 'running' ? settleWorkflow({ ...workflow, status: 'stopped' }) : workflow,
+    workflow.status === 'running'
+      ? settleWorkflow({ ...workflow, status: 'stopped', ...(at !== undefined ? { endedAt: at } : {}) })
+      : workflow,
   )
 }
 

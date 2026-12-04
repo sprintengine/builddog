@@ -1040,7 +1040,7 @@ export function projectConversation(
         // once it has read the thread's.
         backgroundTasks = []
         // Its workflows ran in the process that ended, and ended with it.
-        workflows = endRunningWorkflows(workflows)
+        workflows = endRunningWorkflows(workflows, event.createdAt)
         goal = null
         break
       }

@@ -944,8 +944,21 @@ export function ConversationScreen({
       chat: stepChat,
       fileViews,
       desktopName: session?.desktopName ?? null,
+      workflows: chat.pills.workflows,
+      ...(onOpenWorkflow ? { onOpenWorkflow } : {}),
     }),
-    [chat.request, live, chat.setNotice, images, sentImages, stepChat, fileViews, session?.desktopName],
+    [
+      chat.request,
+      live,
+      chat.setNotice,
+      images,
+      sentImages,
+      stepChat,
+      fileViews,
+      session?.desktopName,
+      chat.pills.workflows,
+      onOpenWorkflow,
+    ],
   );
   const cliModel = cliModelLabel(activeThread);
   // Where it runs and its pull request, from the list as it last read: a pull

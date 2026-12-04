@@ -116,20 +116,26 @@ test('a workflow merges agent by agent, joins phases and never comes back from i
   assert.equal(mergeWorkflow(ended, workflow({ status: 'running' })).status, 'completed')
 })
 
-test('Stop shows its agents as cancelled, the ones it failed included', () => {
+test('Stop shows its agents as cancelled, the ones it failed included, and an earlier failure stays one', () => {
   const running = workflow({
-    agents: [agent(0, 'done'), agent(1, 'running'), agent(2, 'queued'), agent(3, 'failed', { error: 'aborted' })],
+    agents: [
+      agent(0, 'done'),
+      agent(1, 'running'),
+      agent(2, 'queued'),
+      agent(3, 'failed', { error: 'aborted', endedAt: 100_000 }),
+      agent(4, 'failed', { error: 'stalled', endedAt: 10_000 }),
+    ],
   })
-  const stopped = mergeWorkflow(running, workflow({ status: 'stopped' }))
+  const stopped = mergeWorkflow(running, workflow({ status: 'stopped', endedAt: 101_000 }))
   assert.deepEqual(
     stopped.agents.map((entry) => entry.state),
-    ['done', 'cancelled', 'cancelled', 'cancelled'],
+    ['done', 'cancelled', 'cancelled', 'cancelled', 'failed'],
   )
   // A workflow that failed by itself keeps the agent that failed.
   const failed = mergeWorkflow(running, workflow({ status: 'failed' }))
   assert.deepEqual(
     failed.agents.map((entry) => entry.state),
-    ['done', 'cancelled', 'cancelled', 'failed'],
+    ['done', 'cancelled', 'cancelled', 'failed', 'failed'],
   )
 })
 

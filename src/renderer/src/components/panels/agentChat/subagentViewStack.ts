@@ -138,17 +138,6 @@ export function subagentViewOwner(view: SubagentView): string {
   return view.kind === 'chat' ? view.agentId : view.ownerAgentId
 }
 
-/** Open a workflow's board in place of the chat that started it, as a stop on the window's history. */
-export function openWorkflowBoard(
-  workspaceId: string,
-  rootAgentId: string,
-  ownerAgentId: string,
-  taskId: string,
-  label?: string,
-): void {
-  pushSubagentView(workspaceId, rootAgentId, { kind: 'workflow', ownerAgentId, taskId, ...(label ? { label } : {}) })
-}
-
 /**
  * The chat a person is looking at where `rootAgentId` is the tab's: the
  * sub-agent on top of its stack, or the chat itself. A lane is not a chat of its

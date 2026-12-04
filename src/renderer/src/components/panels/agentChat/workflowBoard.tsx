@@ -1,5 +1,5 @@
 // A workflow the chat's agent started, as a board in place of the chat
-// (owner, 2026-12-03, rounds 13 to 16): a header with its name, its phases,
+// (owner, 2026-12-03): a header with its name, its phases,
 // its counts, its time and tokens, and Stop; then three columns, the agents
 // waiting for a slot (and the phases not reached yet), the ones running with
 // their latest step, and the ones that ended with what they said. A card is
@@ -131,7 +131,7 @@ export function useOpenWorkflowBoard(ownerAgentId: string): ((workflow: Conversa
         kind: 'workflow',
         ownerAgentId,
         taskId: workflow.taskId,
-        ...(workflow.name ? { label: workflow.name } : {}),
+        label: workflow.name ?? words.workflow,
       })
   }, [workspaceId, rootAgentId, ownerAgentId])
 }
@@ -346,6 +346,11 @@ export function WorkflowBoardContent({
     const onKey = (event: KeyboardEvent) => {
       if (event.key !== 'Escape' || event.defaultPrevented) return
       if (!wrapRef.current?.isConnected || wrapRef.current.closest('.hidden')) return
+      // Only while the board is where the person is: an Esc in another pane
+      // (a composer beside it) is that pane's.
+      const board = wrapRef.current.closest('[data-workflow-board]') ?? wrapRef.current
+      const active = document.activeElement
+      if (active && active !== document.body && !board.contains(active)) return
       event.preventDefault()
       if (selected !== null) setSelected(null)
       else onBack()
@@ -593,7 +598,7 @@ function WorkflowCard({
 /**
  * The pop-out beside a card: its title, its line in full, then one row per
  * agent that worked on it, each opening that agent as a chat. A queued
- * agent has nothing to open yet. No labels (owner, 2026-12-03, round 16).
+ * agent has nothing to open yet. No labels (owner, 2026-12-03).
  */
 function WorkflowPopout({
   agent,

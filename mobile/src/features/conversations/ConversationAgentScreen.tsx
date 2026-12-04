@@ -247,7 +247,7 @@ export function ConversationAgentScreen({
       ) : null}
       {workflowAgent ? (
         // One of a workflow's agents: the runtime gives no way to reach it,
-        // so its box says so (owner, 2026-12-03, round 16).
+        // so its box says so (owner, 2026-12-03).
         <View style={styles.blocked}>
           <Text style={styles.meta}>{copy.panels.agentChat.workflows.cantTakeMessages}</Text>
         </View>

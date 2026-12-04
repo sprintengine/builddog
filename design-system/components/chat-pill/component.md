@@ -55,7 +55,7 @@ board's title return to the chat (owner, 2026-12-03).
   phases not reached), Running and Done. A card is its title, one line from
   its agent (its latest step, what it said, or why it failed; a queued card
   is its title alone), and the agents that worked on it as logos with the
-  time. No labels and no filler (round 16).
+  time. No labels and no filler (owner, 2026-12-03).
 - A card opens a pop-out beside it, on the side with room: its title, its
   line in full, and one row per agent, each opening that agent as a chat. A
   workflow's own agent shows a box that says it cannot take messages.

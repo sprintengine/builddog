@@ -286,7 +286,7 @@ export function SubagentChatHost({
 }): JSX.Element {
   const views = useSubagentViews(workspaceId, rootAgentId)
   const scope = useMemo(() => ({ workspaceId, rootAgentId }), [workspaceId, rootAgentId])
-  const nameOf = (view: SubagentView) => (view.kind === 'chat' ? chatName?.(view.agentId) : view.label)
+  const nameOf = (view: SubagentView) => (view.kind === 'chat' ? chatName?.(view.agentId) : undefined)
   const onCrumb = useCallback(
     (depth: number) => popSubagentViewsTo(workspaceId, rootAgentId, depth),
     [workspaceId, rootAgentId],

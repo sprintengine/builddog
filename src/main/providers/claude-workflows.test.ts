@@ -333,3 +333,88 @@ test('the child ending stops a running workflow and closes its lanes', () => {
   assert.equal(events.find((event) => event.type === 'tool_output')?.payload.status, 'stopped')
   assert.equal(workflows.busy, false)
 })
+
+test('a retry after a failure opens the lane again, and its answer replaces the failed attempt', async () => {
+  const pathA = `${DIR}/agent-a1.jsonl`
+  const pathB = `${DIR}/agent-b1.jsonl`
+  const { workflows, advance } = harness({
+    [pathA]: '',
+    [pathB]: `${JSON.stringify({ type: 'assistant', message: { content: [{ type: 'text', text: 'Second try worked.' }] } })}\n`,
+  })
+  workflows.noteTaskMessage(started)
+  workflows.noteLaunch('toolu_flow', {
+    status: 'async_launched',
+    taskId: 'task_1',
+    taskType: 'local_workflow',
+    transcriptDir: DIR,
+  })
+  workflows.noteTaskMessage(progress([sdkAgent(0, 'error', { agentId: 'a1', attempt: 1, error: 'stalled' })]))
+  await workflows.poll()
+  advance(600)
+  const first = await workflows.poll()
+  assert.equal(first.find((event) => event.type === 'tool_output')?.payload.output, 'stalled')
+  const retry = workflows.noteTaskMessage(
+    progress([sdkAgent(0, 'progress', { agentId: 'b1', attempt: 2, startedAt: 20 })]),
+  )!
+  assert.equal(retry.find((event) => event.type === 'subagent_status')?.payload.status, 'running')
+  workflows.noteTaskMessage(progress([sdkAgent(0, 'done', { agentId: 'b1', attempt: 2 })]))
+  await workflows.poll()
+  advance(600)
+  const settled = await workflows.poll()
+  assert.equal(settled.find((event) => event.type === 'tool_output')?.payload.output, 'Second try worked.')
+})
+
+test("words followed by a call are not the answer: the runtime's preview is", () => {
+  const tail: { offset: number; lastText?: string } = { offset: 0 }
+  transcriptLineEvents(
+    JSON.stringify({
+      type: 'assistant',
+      message: {
+        content: [
+          { type: 'text', text: 'Let me report.' },
+          { type: 'tool_use', id: 'toolu_out', name: 'StructuredOutput', input: {} },
+        ],
+      },
+    }),
+    'lane',
+    tail,
+  )
+  assert.equal(tail.lastText, undefined)
+})
+
+test('a run folder that is missing at first is asked again, and said unreadable only once an agent started', async () => {
+  let there = false
+  const workflows = new ClaudeWorkflows({
+    now: () => 1_000,
+    readFileFrom: async () => null,
+    folderReadable: async () => there,
+  })
+  workflows.noteTaskMessage(started)
+  workflows.noteLaunch('toolu_flow', {
+    status: 'async_launched',
+    taskId: 'task_1',
+    taskType: 'local_workflow',
+    transcriptDir: DIR,
+  })
+  workflows.noteTaskMessage(progress([sdkAgent(0, 'start', { queuedAt: 5 })]))
+  assert.equal((await workflows.poll()).filter((event) => event.type === 'workflow_updated').length, 0)
+  there = true
+  workflows.noteTaskMessage(progress([sdkAgent(0, 'progress', { startedAt: 6, agentId: 'a0' })]))
+  assert.equal(lastWorkflow(await workflows.poll()).transcriptsReadable, true)
+})
+
+test('the child ending closes the lanes of a workflow that finished a moment before', () => {
+  const { workflows } = harness()
+  workflows.noteTaskMessage(started)
+  workflows.noteLaunch('toolu_flow', {
+    status: 'async_launched',
+    taskId: 'task_1',
+    taskType: 'local_workflow',
+    transcriptDir: DIR,
+  })
+  workflows.noteTaskMessage(progress([sdkAgent(0, 'done', { agentId: 'a0', resultPreview: 'Done.' })]))
+  workflows.noteTaskMessage({ type: 'system', subtype: 'task_notification', task_id: 'task_1', status: 'completed' })
+  const events = workflows.endAll()
+  assert.equal(events.find((event) => event.type === 'tool_output')?.payload.output, 'Done.')
+  assert.equal(workflows.busy, false)
+})

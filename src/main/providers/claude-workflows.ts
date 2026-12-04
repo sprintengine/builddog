@@ -32,6 +32,7 @@ import type {
 import {
   mergeWorkflowAgent,
   settleWorkflow,
+  workflowAgentEnded,
   workflowLaneId,
 } from '../../../packages/conversation-timeline/src/workflows'
 import { inferConversationToolKind } from '../../shared/conversation/toolKind'
@@ -283,6 +284,10 @@ export function transcriptLineEvents(line: string, laneId: string, tail: Transcr
       },
     })
   }
+  // Words followed by a call are not its answer: an agent that ends on a call
+  // (a structured result) answers with what the runtime reports of it.
+  const last = asRecord(content.at(-1))
+  if (last?.type === 'tool_use') delete tail.lastText
   return events
 }
 
@@ -388,15 +393,18 @@ export class ClaudeWorkflows {
 
   /**
    * The child is gone, and its workflows with it: each still running is
-   * stopped and its lanes closed.
+   * stopped, and every lane still open is closed, a workflow's that ended a
+   * moment ago included, since nothing more will be read for it.
    */
   endAll(): WorkflowEventSpec[] {
     const events: WorkflowEventSpec[] = []
     for (const workflow of this.workflows.values()) {
-      if (workflow.status !== 'running') continue
-      workflow.status = 'stopped'
-      workflow.endedAt = this.now()
-      events.push(...this.report(workflow, true), ...this.laneEvents(workflow, true))
+      if (workflow.status === 'running') {
+        workflow.status = 'stopped'
+        workflow.endedAt = this.now()
+        events.push(...this.report(workflow, true))
+      }
+      events.push(...this.laneEvents(workflow, true))
     }
     return events
   }
@@ -408,9 +416,17 @@ export class ClaudeWorkflows {
   async poll(): Promise<WorkflowEventSpec[]> {
     const events: WorkflowEventSpec[] = []
     for (const workflow of this.workflows.values()) {
-      if (workflow.transcriptDir && workflow.transcriptsReadable === undefined) {
-        workflow.transcriptsReadable = await this.folderReadable(workflow.transcriptDir)
-        if (!workflow.transcriptsReadable) events.push(...this.report(workflow, true))
+      // The run's folder may not exist the moment the run starts: it is
+      // asked again until it does, and said to be unreadable only once an
+      // agent has started and it is still missing.
+      if (workflow.transcriptDir && workflow.transcriptsReadable !== true) {
+        const readable = await this.folderReadable(workflow.transcriptDir)
+        const started = [...workflow.agents.values()].some((agent) => agent.agentId !== undefined)
+        const said = readable ? true : started ? false : undefined
+        if (said !== undefined && said !== workflow.transcriptsReadable) {
+          workflow.transcriptsReadable = said
+          events.push(...this.report(workflow, true))
+        }
       }
       for (const agent of workflow.agents.values()) {
         if (!agent.laneOpen || agent.laneSettled) continue
@@ -522,11 +538,22 @@ export class ClaudeWorkflows {
         }
         tracked.snapshot = merged
         const agentId = text(entry?.agentId)
-        // A retry runs as a new agent with a transcript of its own.
+        // A retry runs as a new agent with a transcript of its own, and its
+        // lane, settled on the attempt before, is open again.
         if (agentId && agentId !== tracked.agentId) {
+          const retry = tracked.agentId !== undefined
           tracked.agentId = agentId
           tracked.tail = { offset: 0, ...optional('prompt', tracked.tail.prompt) }
+          if (retry && !workflowAgentEnded(merged.state)) {
+            tracked.laneSettled = false
+            tracked.laneState = undefined
+            tracked.endedSeenAt = undefined
+          }
         }
+        // When it ended, by this machine's clock: what tells a failure the
+        // workflow's Stop caused from one that came before it.
+        if (workflowAgentEnded(merged.state) && merged.endedAt === undefined)
+          tracked.snapshot = { ...merged, endedAt: this.now() }
         const preview = text(entry?.promptPreview)
         if (preview) tracked.promptPreview = preview
         workflow.agents.set(read.index, tracked)
@@ -574,7 +601,7 @@ export class ClaudeWorkflows {
       phases: [...workflow.phases].map(([index, title]) => ({ index, title })).sort((a, b) => a.index - b.index),
       agents: [...workflow.agents.values()].map((agent) => agent.snapshot).sort((a, b) => a.index - b.index),
       agentsReported: workflow.agentsReported,
-      ...(workflow.transcriptsReadable === false ? { transcriptsReadable: false } : {}),
+      ...optional('transcriptsReadable', workflow.transcriptsReadable),
     })
   }
 
