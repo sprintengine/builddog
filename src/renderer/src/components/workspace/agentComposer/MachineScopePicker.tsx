@@ -30,7 +30,7 @@ import { copy as appCopy } from '../../../../../shared/copy'
  * A machine's mark in a menu row's leading slot, or the empty slot the width of
  * one for this computer, which wears none (owner ruling 2026-10-04).
  */
-function MachineSlot({ machine, className = 'icon-xs shrink-0' }: { machine: MachineRef; className?: string }) {
+export function MachineSlot({ machine, className = 'icon-xs shrink-0' }: { machine: MachineRef; className?: string }) {
   const identity = useMachineIdentity(machine)
   return identity ? (
     <MachineGlyph identity={identity} className={className} />

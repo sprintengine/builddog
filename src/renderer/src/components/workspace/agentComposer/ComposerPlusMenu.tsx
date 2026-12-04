@@ -14,6 +14,7 @@ import { ComposerOptions, type ComposerOptionsProps, type StartAs } from './Comp
 import { SkillsAndMcpsPicker, type SkillsAndMcpsPickerProps, type SkillsAndMcpsPickerTab } from './SkillsAndMcpsPicker'
 import { schedulePage } from './schedule/ScheduleMenu'
 import { KnowledgeBaseRow, knowledgeBasePage, type KnowledgeBaseModel } from './KnowledgeBaseMenu'
+import { ContainerMenuRow, containerPage, type ContainerMenuModel } from './ContainerMenu'
 import { copy } from '../../../../../shared/copy'
 
 // The composer's "+" (owner ruling 2026-10-04): the round button at the start
@@ -88,6 +89,12 @@ export type ComposerPlusMenuProps = {
    * no project folder to keep one for.
    */
   knowledge?: KnowledgeBaseModel | null
+  /**
+   * Where a new chat runs, in or out of a container: a row that slides to the
+   * machine outside a container, each container, and New container…. New
+   * chat only, since a chat cannot change machine once it has started.
+   */
+  container?: ContainerMenuModel | null
 }
 
 function ComposerPlusMenuView(
@@ -101,6 +108,7 @@ function ComposerPlusMenuView(
     sideQuestion,
     thisChat,
     knowledge,
+    container,
   }: ComposerPlusMenuProps,
   handle: React.ForwardedRef<ComposerPlusMenuHandle>,
 ) {
@@ -219,11 +227,13 @@ function ComposerPlusMenuView(
             schedule={schedule}
             sideQuestion={sideQuestion}
             knowledge={knowledge ? <KnowledgeBaseRow model={knowledge} /> : undefined}
+            container={container ? <ContainerMenuRow model={container} /> : undefined}
             thisChat={thisChat ? thisChat.rows(close) : undefined}
             close={close}
           />
         }
-        // The Schedule row's pages, This chat's, then the knowledge base's: their ids do not overlap.
+        // The Schedule row's pages, This chat's, the knowledge base's, then
+        // the container's: their ids do not overlap.
         page={(id) =>
           (schedule ? schedulePage(id, schedule, close) : null) ??
           (thisChat ? thisChat.page(id, close) : null) ??
@@ -232,7 +242,8 @@ function ComposerPlusMenuView(
                 close,
                 ...(skills ? { onAddServer: () => setSkillsOpen(true) } : {}),
               })
-            : null)
+            : null) ??
+          (container ? containerPage(id, container, close) : null)
         }
       />
     </Popover>

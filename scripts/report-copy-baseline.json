@@ -507,7 +507,6 @@
   "src/renderer/src/components/usage/UsageLimitsView.tsx": 1,
   "src/renderer/src/components/usage/useUsageReport.ts": 1,
   "src/renderer/src/components/workspace/agentComposer/agentSpawnShared.tsx": 4,
-  "src/renderer/src/components/workspace/agentComposer/ContainerChip.tsx": 2,
   "src/renderer/src/components/workspace/agentComposer/ExtensionNameChip.tsx": 1,
   "src/renderer/src/components/workspace/agentComposer/NewAgentPanel.tsx": 7,
   "src/renderer/src/components/workspace/agentComposer/ProjectSourceMenu.tsx": 3,

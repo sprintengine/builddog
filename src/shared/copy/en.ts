@@ -5848,12 +5848,15 @@ export const en = {
         chipLabel: (location: string) => `Knowledge base: ${location}`,
         thisComputer: 'this computer',
       },
-      // src/renderer/src/components/workspace/agentComposer/ContainerChip.tsx
-      containerChip: {
+      // src/renderer/src/components/workspace/agentComposer/ContainerMenu.tsx and ContainerChip.tsx
+      containerMenu: {
+        container: 'Container',
         whereThisChatRuns: 'Where this chat runs',
-        container: (label: unknown) => `Container: ${label}`,
-        noContainer: 'No container',
+        chipLabel: (label: string, where: string) => `Container: ${label}, on ${where}`,
+        onWhere: (where: string) => `on ${where}`,
         newContainer: 'New container…',
+        newContainerTitle: 'New container',
+        cloneFailed: (label: string) => `${label} is made, but the clone did not work`,
       },
       // src/renderer/src/components/workspace/agentComposer/enginePicker.tsx
       enginePicker: {

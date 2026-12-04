@@ -239,6 +239,15 @@ connection over the tailnet"), `docs/compatibility.md`. Tests: `src/main/automat
 **SSH machines**: `src/main/environments/ssh/` (`ssh-environments.ts`, `ssh-connect-script.ts`), Settings in
 `src/renderer/src/components/settings/SshMachinesSection.tsx`. Doc: `docs/ssh-machines-checklist.md`.
 
+**Containers** (a machine reached with `docker exec`): `src/main/environments/container/`, Settings in
+`src/renderer/src/components/settings/ContainerMachinesSection.tsx`. In New chat, "+" ▸ Container slides to where
+the chat runs and to New container… (`src/renderer/src/components/workspace/agentComposer/ContainerMenu.tsx`), and
+the cube takes the machine chip's place once one is picked
+(`src/renderer/src/components/workspace/agentComposer/ContainerChip.tsx`). Doc: `docs/design/container-chats.md`.
+Tests: `src/renderer/src/components/workspace/agentComposer/ContainerMenu.test.tsx`,
+`src/renderer/src/components/workspace/agentComposer/NewAgentPanel.launch.test.tsx`,
+`src/renderer/src/components/settings/ContainerMachinesSection.test.tsx`.
+
 **WSL distributions**: `src/main/hosts/` (`wsl-host.ts`, `wsl-install.ts`), `src/server/wsl/`. Doc:
 `docs/wsl-server-checklist.md`, `docs/conversations.md` ("Chats on a WSL machine").
 
