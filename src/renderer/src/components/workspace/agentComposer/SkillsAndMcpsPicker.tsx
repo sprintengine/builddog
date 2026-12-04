@@ -13,7 +13,7 @@ import { ensureSkillForAgent } from '../../../utils/skillInvocation'
 import { CheckIcon } from '../../AppIcons'
 import BuildDogMark from '../../brand/BuildDogMark'
 import { EXTENSIONS_BROWSE_DEEPLINK } from '../../settings/extensionsRoute'
-import { EXTENSIONS_DRAWER_VIEWS } from '../globalSurface/extensions/extensionsSurfaceTarget'
+import { CATALOGUE_VIEWS } from '../globalSurface/extensions/extensionsSurfaceTarget'
 import type { MarketplacePluginEntry } from '../../../../../shared/marketplace/manifest'
 import { ExtensionIcon } from '../../ui/ExtensionIcon'
 import { SkillMark } from '../../ui/SkillMark'
@@ -654,7 +654,7 @@ export function SkillsAndMcpsPicker({
               query={query}
               onOpen={() => {
                 setOpen(false)
-                openExtensionsSurface({ view: EXTENSIONS_DRAWER_VIEWS.plugins })
+                openExtensionsSurface({ view: CATALOGUE_VIEWS.plugins })
               }}
             />
           ) : null}

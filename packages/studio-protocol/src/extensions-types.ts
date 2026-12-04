@@ -514,6 +514,7 @@ export type ModuleContributedSurfaces = {
   workspaceTypes: string[]
   globalSurfaces: string[]
   modalSurfaces: string[]
+  /** Always empty: the nav entry was retired with the Extensions drawer. Kept for older readers. */
   sidebarNavEntries: string[]
   settingsSections: string[]
   commands: string[]

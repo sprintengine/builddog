@@ -248,10 +248,6 @@ export function createStudioAgentSkillsHandlers(options: StudioAgentSkillsHandle
       served('designSystem.library', async (d) => ({
         entries: await visible((await d.designSystem.library()).entries, asking),
       })),
-    'designSystem.arrivals': (_params, asking) =>
-      served('designSystem.arrivals', async (d) => ({
-        bundles: await visible((await d.designSystem.arrivals()).bundles, asking),
-      })),
     'designSystem.register': ({ folder }, asking) =>
       at('designSystem.register', { read: [folder] }, asking, (d) => d.designSystem.register(folder)),
     // A library entry is the folder it was registered at: forgetting it is naming that folder.

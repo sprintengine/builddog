@@ -443,17 +443,11 @@ export type RegisteredSettingsSection = SettingsSectionDefinition & {
 // shared/modules/workspace-view so the renderer and main surfaces can't drift.
 export type { ModuleWorkspaceView } from '../../../shared/modules/workspace-view'
 
-// A module's own row component for its door. The sidebar's instance-level nav
-// cluster these were first drawn in is gone (Extensions drawer ruling,
-// 2026-09-05): a door is a row of the Extensions drawer now, so that is where
-// a nav entry is drawn — AS its door's row, in place of the generic
-// label-and-glyph one, when its id is the id of a global surface the same
-// module registered (the door contract: entry id == surface id). An entry that
-// names no surface of its module's is not drawn; there is no row for it to be.
-// The component owns its full behaviour — an open action against the LOCAL
-// window's store, its own reading of selected — and wears the `badge` the host
-// derived for the row. Consumers filter by the owning module's enablement, so a
-// module toggle adds/removes the row without a reload.
+// A module's own row component for its door, from `registerSidebarNavEntry`.
+// Retired: these were drawn first in the sidebar's nav cluster and then in the
+// Extensions drawer, and both are gone. Extensions is one page that draws
+// every door's row itself. The types stay so that a published module that
+// still registers one keeps compiling, and the call does nothing.
 export type SidebarNavEntryRenderProps = {
   /** The sidebar is collapsed to the icon rail; render icon-only with a tooltip. */
   collapsed: boolean
@@ -481,10 +475,6 @@ export type SidebarNavEntryDefinition = {
   order: number
   /** The row. Rendered as its own element so it may use hooks and own its behavior. */
   Component: SidebarNavEntryComponent
-}
-
-export type RegisteredSidebarNavEntry = SidebarNavEntryDefinition & {
-  moduleId: string
 }
 
 /**
@@ -515,8 +505,7 @@ export type RegisteredDoorBadge = DoorBadgeContribution & {
 }
 
 // A control a module contributes to the app's top bar (the title-strip control
-// cluster BandActions renders). Mirrors registerSidebarNavEntry: the item
-// is a self-contained zero-prop component that owns its full behavior — state,
+// cluster BandActions renders). The item is a self-contained zero-prop component that owns its full behavior — state,
 // tooltip, action — exactly like the shell's own top-bar controls; the host
 // only owns placement + gating. Consumers filter by the owning module's
 // enablement and sort by `order`, so a module toggle adds/removes its control
@@ -610,9 +599,8 @@ export type GlobalSurfaceDefinition = {
   /**
    * User-facing name for the surface — the drawer/rail row's label, the door
    * bar's fallback title, and the absent-door explainer's heading. Decoupled
-   * from the id ("Plugins" over id `extensions`). Optional: a door whose row is
-   * its own `registerSidebarNavEntry` component names itself there,
-   * and the shell falls back to the capitalised id. Non-empty when given.
+   * from the id ("Plugins" over id `extensions`). Optional: the shell falls back
+   * to the capitalised id. Non-empty when given.
    */
   label?: string
   /**
@@ -882,12 +870,10 @@ export type RendererHost = {
   registerCommand(definition: ModuleCommandDefinition): void
   registerSettingsSection(definition: SettingsSectionDefinition): void
   /**
-   * Contribute this module's own row component for one of its doors: drawn in
-   * the Extensions drawer AS the row of the global surface with the same id,
-   * in place of the generic label-and-glyph row, and handed the row's `badge`.
-   * An entry whose id names no global surface of this module's is not drawn.
-   * Registered unconditionally at boot; the drawer filters by this module's
-   * enablement, so a toggle shows/hides the row without a reload.
+   * Retired, and kept as a call that does nothing. It contributed a module's
+   * own row for one of its doors in the Extensions drawer. The drawer is gone:
+   * Extensions is one page, which draws every door's row itself. A published
+   * module that still makes the call keeps loading, and nothing is drawn.
    */
   registerSidebarNavEntry(definition: SidebarNavEntryDefinition): void
   /**
@@ -1197,13 +1183,6 @@ export type RendererKernel = {
    */
   getSettingsSections(moduleEnabled?: (moduleId: string) => boolean): RegisteredSettingsSection[]
   /**
-   * Contributed sidebar nav doors for enabled modules, sorted by `order` then
-   * id so the top-nav cluster reads the same across reloads. The sidebar merges
-   * these with its own built-in doors (Create/Automations/Connectors),
-   * which carry their own `order`, into one deterministic band.
-   */
-  getSidebarNavEntries(moduleEnabled?: (moduleId: string) => boolean): RegisteredSidebarNavEntry[]
-  /**
    * Door / nav-entry waiting-count contributions for enabled modules, in
    * registration order. The badge hook reads these instead of a module's run
    * index.
@@ -1446,7 +1425,6 @@ export function createRendererHost(): RendererKernel {
   const notificationActionProviders = new Map<string, RegisteredNotificationActionProvider>()
   const moduleCommands = new Map<string, RegisteredModuleCommand>()
   const settingsSections = new Map<string, RegisteredSettingsSection>()
-  const sidebarNavEntries = new Map<string, RegisteredSidebarNavEntry>()
   const doorBadges = new Map<string, RegisteredDoorBadge>()
   const topBarItems = new Map<string, RegisteredTopBarItem>()
   const globalSurfaces = new Map<string, RegisteredGlobalSurface>()
@@ -1695,18 +1673,8 @@ export function createRendererHost(): RendererKernel {
           }
           settingsSections.set(definition.id, { ...definition, moduleId })
         },
-        registerSidebarNavEntry(definition) {
-          if (definition.id.trim().length === 0) {
-            throw new Error('Sidebar nav entry id must be a non-empty string.')
-          }
-          const existing = sidebarNavEntries.get(definition.id)
-          if (existing) {
-            throw new Error(
-              `Sidebar nav entry "${definition.id}" is already registered by module "${existing.moduleId}".`,
-            )
-          }
-          sidebarNavEntries.set(definition.id, { ...definition, moduleId })
-        },
+        // Retired: nothing draws these any more (see the interface).
+        registerSidebarNavEntry() {},
         registerDoorBadge(contribution) {
           const rowId = contribution.rowId.trim()
           if (rowId.length === 0) {
@@ -2205,16 +2173,6 @@ export function createRendererHost(): RendererKernel {
           return order === 0 ? a.id.localeCompare(b.id) : order
         })
     },
-    getSidebarNavEntries(moduleEnabled) {
-      return [...sidebarNavEntries.values()]
-        .filter((entry) => !moduleEnabled || moduleEnabled(entry.moduleId))
-        .sort((a, b) => {
-          // `order` is optional now that nothing lists these (see the type); an
-          // omitted one sorts as 0, so a declared order still leads.
-          const order = (a.order ?? 0) - (b.order ?? 0)
-          return order === 0 ? a.id.localeCompare(b.id) : order
-        })
-    },
     getDoorBadges(moduleEnabled) {
       return [...doorBadges.values()].filter((badge) => !moduleEnabled || moduleEnabled(badge.moduleId))
     },
@@ -2265,7 +2223,6 @@ export function createRendererHost(): RendererKernel {
       owned(notificationActionProviders)
       owned(moduleCommands)
       owned(settingsSections)
-      owned(sidebarNavEntries)
       owned(doorBadges)
       owned(topBarItems)
       owned(globalSurfaces)

@@ -53,7 +53,6 @@ test('registry-snapshot', async () => {
       getWorkspaceTypes: () => of('workspaceTypes'),
       getGlobalSurfaces: () => of('globalSurfaces'),
       getModalSurfaces: () => of('modalSurfaces'),
-      getSidebarNavEntries: () => of('sidebarNavEntries'),
       getSettingsSections: () => of('settingsSections'),
       getModuleCommands: () => of('commands'),
       getTopBarItems: () => of('topBarItems'),
@@ -67,12 +66,14 @@ test('registry-snapshot', async () => {
         { kind: 'globalSurfaces', id: 'charts', moduleId: 'atlas' },
         { kind: 'workspaceTypes', id: 'atlas-chart', moduleId: 'atlas' },
         { kind: 'commands', id: 'atlas.open-board', moduleId: 'atlas' },
-        { kind: 'sidebarNavEntries', id: 'design', moduleId: 'design' },
+        { kind: 'settingsSections', id: 'design', moduleId: 'design' },
       ]),
     )
     assert.deepEqual(surfaces['atlas'].globalSurfaces, ['charts'])
     assert.deepEqual(surfaces['atlas'].commands, ['atlas.open-board'])
-    assert.deepEqual(surfaces['design'].sidebarNavEntries, ['design'])
+    assert.deepEqual(surfaces['design'].settingsSections, ['design'])
+    // Nothing registers a sidebar nav entry any more, so the kind stays empty.
+    assert.deepEqual(surfaces['design'].sidebarNavEntries, [])
     assert.equal(surfaces['atlas'].settingsSections.length, 0, 'a kind nobody registered stays empty')
   }
 

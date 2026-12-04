@@ -54,7 +54,7 @@ import { ConnectorRowGalleryContext, ConnectorSectionHeading } from '../../../..
 import { GlobalSurfaceShell } from '../../GlobalSurfaceShell'
 import { useSurfaceBackNav } from '../../surfaceBackNav'
 import { ADD_LOCAL_SKILL_SOURCE_LABEL } from '../../../../../../../shared/skills'
-import { EXTENSIONS_DRAWER_VIEWS, type ExtensionsDrawerView } from '../extensionsSurfaceTarget'
+import { CATALOGUE_VIEWS, type CatalogueView } from '../extensionsSurfaceTarget'
 import { CATALOGUE_PAGE_SIZE, deriveCataloguePage, stepCataloguePage, type CatalogueGroup } from './cataloguePaging'
 import { INSTALLED_TAB_ID, catalogueMonogram, type CatalogueTab } from './catalogueTabs'
 import { CatalogueFootContext, CatalogueViewSwitchContext } from './catalogueViewSwitch'
@@ -205,15 +205,15 @@ export function CatalogueSurface<T>({
     actions: (
       <div className="flex items-center gap-3">
         {viewSwitch ? (
-          <SegmentedControl<ExtensionsDrawerView>
+          <SegmentedControl<CatalogueView>
             ariaLabel={copy.workspace.globalSurface.extensions.catalogue.catalogueSurface.extensionsToShow}
             items={[
               {
-                value: EXTENSIONS_DRAWER_VIEWS.plugins,
+                value: CATALOGUE_VIEWS.plugins,
                 label: copy.workspace.globalSurface.extensions.catalogue.catalogueSurface.plugins,
               },
               {
-                value: EXTENSIONS_DRAWER_VIEWS.skills,
+                value: CATALOGUE_VIEWS.skills,
                 label: copy.workspace.globalSurface.extensions.catalogue.catalogueSurface.skills,
               },
             ]}

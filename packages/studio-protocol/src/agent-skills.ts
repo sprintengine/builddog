@@ -1039,7 +1039,7 @@ export type CardRunResult = {
 
 // ── From shared/hosted-card-feed.ts ──
 // The doors a card may open. `plugins` and `skills` are VIEWS OF THE EXTENSIONS
-// DOOR — exactly `EXTENSIONS_DRAWER_VIEWS` in the renderer's
+// DOOR — exactly `CATALOGUE_VIEWS` in the renderer's
 // extensionsSurfaceTarget.ts — and `home` is the card feed's own page beside
 // them. The renderer latches the view and then opens the door.
 //
@@ -1212,18 +1212,6 @@ export interface DesignSystemScaffoldResult {
   /** Human-readable failure summary when ok is false. */
   message?: string
 }
-
-// ── From shared/design-system/arrivals.ts ──
-/** One bundle's arrival dates: its registration id, its folder, and entry key → ISO date. */
-export type DesignSystemBundleArrivals = {
-  /** `designSystemRegistrationId(path)` — the key `appSettings.designSystemSeen` stamps. */
-  bundleId: string
-  path: string
-  addedAt: Record<string, string>
-}
-
-/** What the arrivals IPC returns: one row per readable registered bundle. */
-export type DesignSystemArrivalsResult = { bundles: DesignSystemBundleArrivals[] }
 
 // ── From shared/design-system/bundle-view.ts ──
 /**
@@ -1645,7 +1633,6 @@ export type StudioAgentSkillsMethodMap = {
     errors: 'not_found'
   }
   'designSystem.library': { params: Record<string, never>; result: DesignSystemLibraryListResult }
-  'designSystem.arrivals': { params: Record<string, never>; result: DesignSystemArrivalsResult }
   'designSystem.register': {
     params: Commanded<{ folder: string }>
     result: DesignSystemRegisterResult
@@ -2008,7 +1995,6 @@ export const STUDIO_AGENT_SKILLS_METHODS: StudioMethodTable<StudioAgentSkillsMet
     }),
   },
   'designSystem.library': { ...held('files:read'), params: studioNoParams },
-  'designSystem.arrivals': { ...held('files:read'), params: studioNoParams },
   'designSystem.register': {
     ...changes('settings:write'),
     params: commanded((value) =>

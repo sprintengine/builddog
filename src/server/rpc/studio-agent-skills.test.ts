@@ -144,9 +144,6 @@ function stub() {
     designSystem: {
       ...group('designSystem', ['register', 'forget', 'read', 'seed', 'lint', 'attach', 'detach']),
       library: async () => library,
-      arrivals: async () => ({
-        bundles: library.entries.map((entry) => ({ bundleId: entry.id, path: entry.path, addedAt: {} })),
-      }),
     },
     runCard: record('runCard'),
   } as unknown as StudioAgentSkills
@@ -223,7 +220,6 @@ const CALLS: Record<StudioAgentSkillsMethod, () => Record<string, unknown>> = {
   'agentCapabilities.resolve': () => ({ workspaceFolder: ELSEWHERE, pluginId: 'claude-code' }),
   'agentSkills.attach': () => ({ commandId: c(), workspaceFolder: ELSEWHERE, skillId: 'studio-ship' }),
   'designSystem.library': () => ({}),
-  'designSystem.arrivals': () => ({}),
   'designSystem.register': () => ({ commandId: c(), folder: `${ELSEWHERE}/design` }),
   'designSystem.forget': () => ({ commandId: c(), id: 'outside' }),
   'designSystem.read': () => ({ bundleFolder: `${ELSEWHERE}/design` }),
@@ -393,11 +389,6 @@ test('a paired app names only the folders Studio knows, on what they resolve to,
   const library = resultOf(await app.request('designSystem.library', {})) as { entries: Array<{ id: string }> }
   assert.deepEqual(
     library.entries.map((entry) => entry.id),
-    ['inside'],
-  )
-  const arrivals = resultOf(await app.request('designSystem.arrivals', {})) as { bundles: Array<{ bundleId: string }> }
-  assert.deepEqual(
-    arrivals.bundles.map((bundle) => bundle.bundleId),
     ['inside'],
   )
   // The sources show it every repository, and only the local sources it could name.

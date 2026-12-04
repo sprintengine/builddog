@@ -30,8 +30,8 @@ import { normalizeFolderKey } from '../../../../shared/project-hue'
 import { isConnectorsFoldedSettingsTab, SKILLS_SETTINGS_TAB } from '../../components/settings/extensionsRoute'
 import {
   dispatchExtensionsSurfaceTarget,
-  EXTENSIONS_DRAWER_VIEWS,
-  type ExtensionsDrawerView,
+  CATALOGUE_VIEWS,
+  type CatalogueView,
 } from '../../components/workspace/globalSurface/extensions/extensionsSurfaceTarget'
 import { EXTENSIONS_CATALOGUE_SURFACE_ID, EXTENSIONS_PAGE_SURFACE_ID } from '../../components/workspace/extensionsPage'
 import { EXTENSIONS_FILTERS, type ExtensionsFilter } from '../../components/extensions/extensionsPageModel'
@@ -1048,7 +1048,7 @@ export interface SettingsSliceActions {
   // area: every caller (the command palette, Settings ▸ Extensions, the agent
   // "Manage skills" footers, a notification's Open) lands on it with its
   // deep link latched.
-  openExtensionsSurface: (opts?: { view?: ExtensionsDrawerView; installed?: boolean }) => void
+  openExtensionsSurface: (opts?: { view?: CatalogueView; installed?: boolean }) => void
   // Opens the Extensions page. A caller that names a filter lands on it with
   // the search cleared, so the rows it means are all in view. A plain open
   // (the rail's glyph) starts on All, unless the page is already showing.
@@ -1370,8 +1370,7 @@ export function createSettingsSlice(set: SettingsSliceSet): SettingsSlice {
       // and must never observe a mid-update store.
       if (isConnectorsFoldedSettingsTab(opts?.initialTab)) {
         dispatchExtensionsSurfaceTarget({
-          view:
-            opts?.initialTab === SKILLS_SETTINGS_TAB ? EXTENSIONS_DRAWER_VIEWS.skills : EXTENSIONS_DRAWER_VIEWS.plugins,
+          view: opts?.initialTab === SKILLS_SETTINGS_TAB ? CATALOGUE_VIEWS.skills : CATALOGUE_VIEWS.plugins,
         })
         // Through the one opener, not a second copy of it.
         openGlobalSurface(EXTENSIONS_CATALOGUE_SURFACE_ID)
@@ -1422,7 +1421,7 @@ export function createSettingsSlice(set: SettingsSliceSet): SettingsSlice {
       // The dispatch stays outside the producer so its synchronous listeners
       // never observe a mid-update store.
       dispatchExtensionsSurfaceTarget({
-        view: opts?.view ?? EXTENSIONS_DRAWER_VIEWS.plugins,
+        view: opts?.view ?? CATALOGUE_VIEWS.plugins,
         installed: opts?.installed,
       })
       // Through `openGlobalSurface`, the one opener every page uses. A caller

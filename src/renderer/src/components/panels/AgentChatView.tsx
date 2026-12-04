@@ -154,7 +154,7 @@ import { useComposerRecall } from './agentChat/composerRecall'
 import { ComposerField, type ComposerFieldHandle, type ComposerKeyEvent } from './agentChat/ComposerField'
 import { ComposerContextChips, SkillContextChip, useComposerContextPicker } from './agentChat/composerContextPicker'
 import { useRemoteExtensions } from '../workspace/agentComposer/SkillsAndMcpsPicker'
-import { EXTENSIONS_DRAWER_VIEWS } from '../workspace/globalSurface/extensions/extensionsSurfaceTarget'
+import { CATALOGUE_VIEWS } from '../workspace/globalSurface/extensions/extensionsSurfaceTarget'
 import { ComposerPlusMenu, type ComposerPlusMenuHandle } from '../workspace/agentComposer/ComposerPlusMenu'
 import { useKnowledgeBase } from '../workspace/agentComposer/KnowledgeBaseMenu'
 import { WINDOW_STUDIO_ROUTE } from '../../studio/environmentStudio'
@@ -5314,7 +5314,7 @@ function ConversationChatBodyAt({
                     : {
                         onAddSkills: () => {
                           setSkillsCardOpen(false)
-                          openExtensionsSurface({ view: EXTENSIONS_DRAWER_VIEWS.skills })
+                          openExtensionsSurface({ view: CATALOGUE_VIEWS.skills })
                         },
                       })}
                   {...(mcpOffered ? { onMcpServers: () => openMcpCard('skills') } : {})}

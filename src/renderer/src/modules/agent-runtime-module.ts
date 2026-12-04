@@ -11,7 +11,7 @@ import {
 import {
   consumePendingExtensionsSurfaceTarget,
   dispatchExtensionsSurfaceTarget,
-  EXTENSIONS_DRAWER_VIEWS,
+  CATALOGUE_VIEWS,
 } from '../components/workspace/globalSurface/extensions/extensionsSurfaceTarget'
 import { McpGlyph, SkillsGlyph } from '../components/ui/CapabilityGlyphs'
 import { PluginsGlyph } from '../components/workspace/surfaceGlyphs'
@@ -122,10 +122,7 @@ export const agentRuntimeRendererModule: RendererModule = {
           run: async () => {
             const { useWorkspaceStore } = await import('../store/workspaceStore')
             dispatchExtensionsSurfaceTarget({
-              view:
-                notification.extensionsRow === 'skills'
-                  ? EXTENSIONS_DRAWER_VIEWS.skills
-                  : EXTENSIONS_DRAWER_VIEWS.plugins,
+              view: notification.extensionsRow === 'skills' ? CATALOGUE_VIEWS.skills : CATALOGUE_VIEWS.plugins,
             })
             useWorkspaceStore.getState().openGlobalSurface('extensions')
           },
@@ -168,16 +165,16 @@ export const agentRuntimeRendererModule: RendererModule = {
       // grew one.
       views: [
         {
-          id: EXTENSIONS_DRAWER_VIEWS.plugins,
+          id: CATALOGUE_VIEWS.plugins,
           label: appCopy.modules.agentRuntimeModule.plugins,
           Icon: McpGlyph,
-          open: () => dispatchExtensionsSurfaceTarget({ view: EXTENSIONS_DRAWER_VIEWS.plugins }),
+          open: () => dispatchExtensionsSurfaceTarget({ view: CATALOGUE_VIEWS.plugins }),
         },
         {
-          id: EXTENSIONS_DRAWER_VIEWS.skills,
+          id: CATALOGUE_VIEWS.skills,
           label: appCopy.modules.agentRuntimeModule.skills,
           Icon: SkillsGlyph,
-          open: () => dispatchExtensionsSurfaceTarget({ view: EXTENSIONS_DRAWER_VIEWS.skills }),
+          open: () => dispatchExtensionsSurfaceTarget({ view: CATALOGUE_VIEWS.skills }),
         },
       ],
       Component: ExtensionsGlobalSurface,

@@ -366,7 +366,6 @@ test('skillSourcesSeam', async () => {
       installedSkills: { list: unused, remove: unused },
       designSystem: {
         library: unused,
-        arrivals: unused,
         register: unused,
         forget: unused,
         read: unused,

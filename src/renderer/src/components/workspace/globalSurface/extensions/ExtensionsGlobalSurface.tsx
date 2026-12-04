@@ -47,8 +47,8 @@ import {
   consumePendingExtensionsSurfaceTarget,
   peekPendingExtensionsSurfaceTarget,
   subscribeExtensionsSurfaceTarget,
-  EXTENSIONS_DRAWER_VIEWS,
-  type ExtensionsDrawerView,
+  CATALOGUE_VIEWS,
+  type CatalogueView,
   type ExtensionsSurfaceTarget,
 } from './extensionsSurfaceTarget'
 import { publishSurfaceView } from '../../surfaceView'
@@ -89,8 +89,8 @@ export default function ExtensionsGlobalSurface(): JSX.Element {
   // what the host reads as "which row is on screen", and a default that was
   // corrected an effect later had already read the Plugins news on a click
   // that asked for Skills (review, 2026-09-09).
-  const [view, setView] = useState<ExtensionsDrawerView>(
-    () => peekPendingExtensionsSurfaceTarget()?.view ?? EXTENSIONS_DRAWER_VIEWS.plugins,
+  const [view, setView] = useState<CatalogueView>(
+    () => peekPendingExtensionsSurfaceTarget()?.view ?? CATALOGUE_VIEWS.plugins,
   )
   // The open tab, held ACROSS views: Installed, or a source id. The ruling asks
   // that the chosen source survive a switch between Plugins and Skills, and a
@@ -269,7 +269,7 @@ export default function ExtensionsGlobalSurface(): JSX.Element {
   const viewSwitch = useMemo(
     () => ({
       view,
-      onChange: (next: ExtensionsDrawerView) => {
+      onChange: (next: CatalogueView) => {
         setView(next)
         setLanding(null)
       },
@@ -280,7 +280,7 @@ export default function ExtensionsGlobalSurface(): JSX.Element {
   return (
     <CatalogueViewSwitchContext.Provider value={viewSwitch}>
       <CatalogueFootContext.Provider value={foot}>
-        {view === EXTENSIONS_DRAWER_VIEWS.skills ? (
+        {view === CATALOGUE_VIEWS.skills ? (
           <SkillsCatalogue
             sources={sources}
             workspaceRoot={activeWorkspaceRoot}

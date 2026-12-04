@@ -2,7 +2,7 @@ import React from 'react'
 
 import type { RegisteredGlobalSurface, RegisteredModalSurface } from '../../../modules/renderer-host'
 import { DoorModuleNotInstalledSurface } from '../ModuleAbsenceSurfaces'
-import { EXTENSIONS_DRAWER_VIEWS, type ExtensionsDrawerView } from './extensions/extensionsSurfaceTarget'
+import { CATALOGUE_VIEWS, type CatalogueView } from './extensions/extensionsSurfaceTarget'
 
 // Resolution for the active door surface. A persisted
 // `activeGlobalSurface` id whose surface never registered (module not
@@ -39,7 +39,7 @@ export function resolveActiveModalSurface(
   surfaceId: string,
   getSurface: (id: string) => RegisteredModalSurface | undefined,
   moduleEnabled: (moduleId: string) => boolean,
-  openExtensions: (target: { view: ExtensionsDrawerView; installed?: boolean }) => void,
+  openExtensions: (target: { view: CatalogueView; installed?: boolean }) => void,
 ): Pick<RegisteredModalSurface, 'id' | 'moduleId' | 'label' | 'Component'> {
   const entry = getSurface(surfaceId)
   if (entry && moduleEnabled(entry.moduleId)) return entry
@@ -53,7 +53,7 @@ export function resolveActiveModalSurface(
         <DoorModuleNotInstalledSurface
           label={entry?.label ?? doorLabelForSurfaceId(surfaceId)}
           installed={installed}
-          onOpenExtensions={() => openExtensions({ view: EXTENSIONS_DRAWER_VIEWS.plugins, installed })}
+          onOpenExtensions={() => openExtensions({ view: CATALOGUE_VIEWS.plugins, installed })}
         />
       )
     },
@@ -64,7 +64,7 @@ export function resolveActiveDoorSurface(
   surfaceId: string,
   getSurface: (id: string) => RegisteredGlobalSurface | undefined,
   moduleEnabled: (moduleId: string) => boolean,
-  openExtensions: (target: { view: ExtensionsDrawerView; installed?: boolean }) => void,
+  openExtensions: (target: { view: CatalogueView; installed?: boolean }) => void,
 ): RegisteredGlobalSurface {
   const entry = getSurface(surfaceId)
   if (entry && moduleEnabled(entry.moduleId)) return entry
@@ -87,7 +87,7 @@ export function resolveActiveDoorSurface(
         <DoorModuleNotInstalledSurface
           label={doorLabelForSurfaceId(surfaceId, entry?.label)}
           installed={installed}
-          onOpenExtensions={() => openExtensions({ view: EXTENSIONS_DRAWER_VIEWS.plugins, installed })}
+          onOpenExtensions={() => openExtensions({ view: CATALOGUE_VIEWS.plugins, installed })}
         />
       )
     },

@@ -52,7 +52,7 @@ import type { DiscoveredCliModelCatalog } from '../../../shared/cli-model-catalo
 import type { WorkspaceLifecycleResult } from '../../../shared/workspace-lifecycle'
 import type { TextGenerationWritingStyle } from '../../../shared/text-generation/writing-style'
 import type { CommandId } from '../commands/commandRegistry'
-import type { ExtensionsDrawerView } from '../components/workspace/globalSurface/extensions/extensionsSurfaceTarget'
+import type { CatalogueView } from '../components/workspace/globalSurface/extensions/extensionsSurfaceTarget'
 import type { ExtensionsFilter } from '../components/extensions/extensionsPageModel'
 import { createAuthSlice } from './slices/authSlice'
 import {
@@ -214,7 +214,7 @@ export interface WorkspaceStore
   closeSettingsOverlay: () => void
   // Opens the Extensions door on one of its views, optionally on that
   // view's Installed tab (source-tabs ruling, 2026-09-05).
-  openExtensionsSurface: (opts?: { view?: ExtensionsDrawerView; installed?: boolean }) => void
+  openExtensionsSurface: (opts?: { view?: CatalogueView; installed?: boolean }) => void
   // The Extensions page's filter and search, and the ways to set them
   // (settingsSlice.ts says why the store holds them).
   extensionsPage: ExtensionsPageState

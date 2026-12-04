@@ -688,7 +688,6 @@ const NOT_FOR_DEVICES: Readonly<Record<string, string>> = Object.fromEntries(
           'agentCapabilities.resolve',
           'agentSkills.attach',
           'designSystem.library',
-          'designSystem.arrivals',
           'designSystem.register',
           'designSystem.forget',
           'designSystem.read',
