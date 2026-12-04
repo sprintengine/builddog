@@ -18,6 +18,7 @@ import {
 } from '../../ui'
 import { FrontTruncatedText } from '../../ui/FrontTruncatedText'
 import { ChipCaretGlyph } from './agentSpawnShared'
+import { isImeKey } from '../../../utils/imeKey'
 import { typedFolderProblem, type RemoteListing } from './newChatMachines'
 import {
   isRemoteNoProject,
@@ -203,7 +204,8 @@ export function MachineFolders({
               setProblem(null)
             }}
             onKeyDown={(event) => {
-              if (event.key !== 'Enter') return
+              // An Enter that confirms composed text is the input method's, not a pick.
+              if (event.key !== 'Enter' || isImeKey(event)) return
               event.preventDefault()
               onEnter()
             }}

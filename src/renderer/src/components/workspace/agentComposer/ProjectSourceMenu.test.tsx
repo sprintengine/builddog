@@ -273,6 +273,26 @@ test('ProjectSourceMenu', async () => {
       }
     })
 
+    await check('Enter takes the one project the search left, but not while an input method composes', async () => {
+      const view = await mount(async () => ({ ok: false, message: 'unused' }))
+      try {
+        const search = surface()!.querySelector<HTMLInputElement>('[aria-label="Search projects"]')!
+        await type(search, 'sprint')
+        const press = (init: Record<string, unknown>) =>
+          act(async () => {
+            search.dispatchEvent(
+              new dom.window.KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true, ...init }),
+            )
+          })
+        await press({ isComposing: true })
+        assert.deepEqual(view.selections, [], 'the Enter that confirms composed text picks nothing')
+        await press({})
+        assert.deepEqual(view.selections, ['/w/sprintengine'])
+      } finally {
+        view.unmount()
+      }
+    })
+
     await check('Import from Git swaps the same surface to the repo step, and back preserves the search', async () => {
       const view = await mount(async () => ({ ok: false, message: 'unused' }))
       try {

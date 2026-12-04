@@ -25,6 +25,7 @@ import { suggestedWorkspaceFolderName } from '../newWorkspace/folderCreation'
 import { NewProjectStep, type NewProjectRequest } from '../newWorkspace/NewProjectStep'
 import type { NewProjectResult } from '../../../../../shared/electron-api'
 import { basename } from '../../../utils/paths'
+import { isImeKey } from '../../../utils/imeKey'
 import { gitApi } from '../../../studio/git'
 import { copy } from '../../../../../shared/copy'
 
@@ -428,8 +429,9 @@ export function ProjectSourceMenu({
           value={query}
           onChange={(event) => setQuery(event.target.value)}
           onKeyDown={(event) => {
-            // Enter takes the one project the search left.
-            if (event.key !== 'Enter' || !needle || found.length !== 1) return
+            // Enter takes the one project the search left; an Enter that
+            // confirms composed text is the input method's, not a pick.
+            if (event.key !== 'Enter' || isImeKey(event) || !needle || found.length !== 1) return
             event.preventDefault()
             onSelect(found[0]!.path)
             onClose()

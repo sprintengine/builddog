@@ -101,9 +101,11 @@ const type = (input: HTMLInputElement, value: string) =>
     Object.getOwnPropertyDescriptor(dom.window.HTMLInputElement.prototype, 'value')!.set!.call(input, value)
     input.dispatchEvent(new dom.window.Event('input', { bubbles: true }))
   })
-const enter = (input: HTMLInputElement) =>
+const enter = (input: HTMLInputElement, init: { isComposing?: boolean } = {}) =>
   act(() => {
-    input.dispatchEvent(new dom.window.KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }))
+    input.dispatchEvent(
+      new dom.window.KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true, ...init }),
+    )
   })
 const rows = (root: HTMLElement) =>
   [...root.querySelectorAll<HTMLElement>('[data-remote-project]')].map((row) => row.dataset.remoteProject)
@@ -125,6 +127,8 @@ test('lists the projects there under a field for a folder, then No project, and 
 test('a full path typed is a row to click and what Enter takes; a project’s own folder picks that project', () => {
   const view = mount()
   type(field(view.root), '/home/dev/notes/')
+  enter(field(view.root), { isComposing: true })
+  assert.deepEqual(view.picks, [], 'the Enter that confirms composed text picks nothing')
   const typedRow = view.root.querySelector<HTMLElement>('[data-typed-folder-option="true"]')
   assert.ok(typedRow, 'the folder typed is offered as a row')
   assert.deepEqual(rows(view.root), [], 'a path narrows the list to the projects under it')
