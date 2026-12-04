@@ -5,6 +5,7 @@ import { join } from 'node:path'
 import { PassThrough } from 'node:stream'
 import { expect, test, vi } from 'vitest'
 import {
+  codexMcpTools,
   CODEX_GOAL_TURN_WAIT_MS,
   CODEX_INTERRUPT_GRACE_MS,
   createCodexConversationProvider,
@@ -2758,4 +2759,18 @@ test('any other failed turn is said as Codex said it, without a probe', async ()
   await f.send()
   expect(f.events.at(-1)).toMatchObject({ type: 'turn_failed', payload: { message: 'The model is overloaded.' } })
   expect(probes).toBe(0)
+})
+
+test("a Codex server's tools carry the hints their server set, and a missing destructive hint is not read as one", () => {
+  expect(
+    codexMcpTools({
+      list_issues: { name: 'list_issues', description: 'List issues', annotations: { readOnlyHint: true } },
+      delete_issue: { name: 'delete_issue', annotations: { destructiveHint: true } },
+      create_issue: { description: 'Create an issue', inputSchema: {} },
+    }),
+  ).toEqual([
+    { name: 'list_issues', description: 'List issues', readOnly: true, destructive: false },
+    { name: 'delete_issue', description: '', readOnly: false, destructive: true },
+    { name: 'create_issue', description: 'Create an issue', readOnly: false, destructive: false },
+  ])
 })

@@ -2148,7 +2148,59 @@ test('a chat over there that takes that machine\'s skills lists them in the "+" 
 // A server the machine lists for the chat's CLI there, failed when its chat last said.
 const failedServer = { id: 'tracker', transport: 'http', scope: 'user', status: 'failed', error: 'timed out' }
 
-test('a server that failed over there is reconnected from its row, there, and read again', async () => {
+test("a chat over there has the MCP pill for that machine's servers, and clicking a connected one lists its tools", async () => {
+  const github = {
+    id: 'plugin:github:github',
+    transport: 'http',
+    scope: 'session',
+    status: 'connected',
+    toolCount: 2,
+    tools: [
+      { name: 'get_pull_request', description: 'Read a pull request', readOnly: true },
+      { name: 'merge_pull_request', description: 'Merge a pull request', destructive: true },
+    ],
+  }
+  const chat = await mountRemote({
+    access: 'operate',
+    sendSkills: true,
+    mcpServerActions: true,
+    capabilities: { ...thread.capabilities!, mcpServerActions: ['reconnect'] },
+    extensions: { skills: [], servers: [failedServer, github] },
+  })
+  try {
+    await chat.act(async () => new Promise((resolve) => setTimeout(resolve, 20)))
+    const pill = chat.host.querySelector<HTMLButtonElement>('[data-chat-pills] [data-chat-pill="mcp"]')
+    expect(pill?.getAttribute('aria-label')).toBe('MCP, 1 server connected')
+    await chat.act(async () => pill!.click())
+    await chat.act(async () => new Promise((resolve) => setTimeout(resolve, 20)))
+    const servers = () =>
+      Array.from(chat.host.querySelectorAll<HTMLElement>('[data-chat-mcp-server]')).map(
+        (row) => row.dataset.chatMcpServer,
+      )
+    expect(servers()).toEqual(['plugin:github:github', 'tracker'])
+    const tools = Array.from(chat.host.querySelectorAll<HTMLElement>('[data-chat-mcp-tool]'))
+    expect(tools.map((row) => row.dataset.chatMcpTool)).toEqual(['get_pull_request', 'merge_pull_request'])
+    expect(tools[0].textContent).toContain('read-only')
+    expect(tools[1].textContent).toContain('destructive')
+    // Servers arrive in plugins installed on this machine, so a chat over there is not offered Add a server.
+    expect(chat.host.querySelector('[data-chat-pill-card]')?.textContent).not.toContain('Add a server')
+    await chat.act(async () => chat.host.querySelector<HTMLElement>('[data-chat-mcp-server="tracker"]')!.click())
+    const reads = chat.workspaceExtensions.mock.calls.length
+    await chat.act(async () =>
+      chat.host.querySelector<HTMLButtonElement>('[data-chat-mcp-action="reconnect"]')!.click(),
+    )
+    expect(chat.far['conversation.mcpServerAction']).toHaveBeenCalledExactlyOnceWith({
+      key: ref,
+      serverId: 'tracker',
+      action: 'reconnect',
+    })
+    expect(chat.workspaceExtensions.mock.calls.length).toBeGreaterThan(reads)
+  } finally {
+    await chat.unmount()
+  }
+})
+
+test('a server that failed over there is retried from the card that "+" opens, there, and read again', async () => {
   const chat = await mountRemote({
     access: 'operate',
     sendSkills: true,
@@ -2159,8 +2211,10 @@ test('a server that failed over there is reconnected from its row, there, and re
   try {
     expect(await openExtensions(chat, true)).toBe(true)
     const reads = chat.workspaceExtensions.mock.calls.length
+    await chat.act(async () => new Promise((resolve) => setTimeout(resolve, 20)))
+    // "+" opens the Skills card, whose MCP servers link opens the MCP card.
     const reconnect = Array.from(chat.document.querySelectorAll('button')).find(
-      (item) => item.textContent?.trim() === 'Reconnect',
+      (item) => item.textContent?.trim() === 'Retry',
     )
     expect(reconnect).toBeDefined()
     await chat.act(async () => reconnect!.click())

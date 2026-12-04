@@ -1,0 +1,294 @@
+// @vitest-environment jsdom
+import React, { act } from 'react'
+import { createRoot, type Root } from 'react-dom/client'
+import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+
+import type { AgentMcpServer } from '../../../../../shared/skills'
+
+const capabilities = vi.hoisted(() => vi.fn())
+const extensions = vi.hoisted(() => vi.fn())
+vi.mock('../../../studio/agentSkills', () => ({ agentSkillsApi: { agentCapabilities: capabilities } }))
+vi.mock('../../../studio/environmentDiscovery', () => ({ environmentWorkspaceExtensions: extensions }))
+
+import { ChatPillsRow, useChatPillFacts, type ChatPillsInput } from './chatPills'
+import { ChatMcpCard, mcpServerActionFor, useChatMcpServers, type ChatMcpPill, type ChatMcpServers } from './chatMcp'
+import type { ChatSkillEntry } from './chatSkills'
+
+let root: Root
+let host: HTMLDivElement
+
+beforeEach(() => {
+  ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
+  host = document.createElement('div')
+  document.body.append(host)
+  root = createRoot(host)
+  capabilities.mockReset()
+  extensions.mockReset()
+})
+
+afterEach(() => {
+  act(() => root.unmount())
+  host.remove()
+  document.body.innerHTML = ''
+})
+
+const SERVERS: AgentMcpServer[] = [
+  {
+    id: 'postgres',
+    transport: 'stdio',
+    scope: 'workspace',
+    status: 'failed',
+    error: 'Connection refused on port 5432.',
+  },
+  { id: 'figma', transport: 'http', scope: 'user', status: 'needs-auth' },
+  {
+    id: 'plugin:github:github',
+    transport: 'http',
+    scope: 'session',
+    status: 'connected',
+    toolCount: 3,
+    tools: [
+      { name: 'get_pull_request', description: 'Read a pull request, its checks and review state', readOnly: true },
+      { name: 'merge_pull_request', description: '<img src=x onerror=steal()> Merge it', destructive: true },
+      { name: 'add_issue_comment', description: 'Comment on an issue' },
+    ],
+  },
+  {
+    id: 'playwright',
+    transport: 'stdio',
+    scope: 'user',
+    status: 'connected',
+    toolCount: 2,
+    tools: [{ name: 'browser_click' }, { name: 'browser_snapshot', description: 'Read the page', readOnly: true }],
+  },
+]
+
+const SKILLS: ChatSkillEntry[] = [
+  { key: 'cli:github:file-pr', name: 'github:file-pr', description: 'Open a pull request' },
+  { key: 'cli:run', name: 'run' },
+]
+
+const QUIET: ChatPillsInput = {
+  workspaceId: 'ws-1',
+  entries: [],
+  activeTurn: false,
+  goal: null,
+  backgroundTasks: [],
+  subagents: [],
+  laneCli: 'claude-code',
+  pullRequests: [],
+  localServers: [],
+  scheduled: null,
+}
+
+function Row({ mcp }: { mcp: ChatMcpPill | null }) {
+  const facts = useChatPillFacts(QUIET)
+  return <ChatPillsRow facts={facts} onHide={() => undefined} mcp={mcp} />
+}
+
+test('the pill counts only the connected servers and names none waiting on a sign-in', () => {
+  const onToggle = vi.fn()
+  act(() => root.render(<Row mcp={{ servers: SERVERS, reported: true, open: false, cardId: 'mcp-card', onToggle }} />))
+  const pill = host.querySelector<HTMLButtonElement>('[data-chat-pill="mcp"]')!
+  expect(pill.getAttribute('aria-label')).toBe('MCP, 2 servers connected')
+  expect(pill.textContent).toBe('MCP2')
+  act(() => pill.click())
+  expect(onToggle).toHaveBeenCalledTimes(1)
+})
+
+test('with no server connected the pill shows no count, and with no server at all there is no pill', () => {
+  act(() =>
+    root.render(
+      <Row mcp={{ servers: [SERVERS[1]], reported: true, open: false, cardId: 'c', onToggle: () => undefined }} />,
+    ),
+  )
+  const pill = host.querySelector<HTMLButtonElement>('[data-chat-pill="mcp"]')!
+  expect(pill.textContent).toBe('MCP')
+  expect(pill.getAttribute('aria-label')).toBe('MCP, 1 server, none connected')
+  act(() =>
+    root.render(<Row mcp={{ servers: [], reported: true, open: false, cardId: 'c', onToggle: () => undefined }} />),
+  )
+  expect(host.querySelector('[data-chat-pills]')).toBeNull()
+})
+
+test('until a server’s state is known, or for an agent that never says, the pill names the servers and counts nothing', () => {
+  const unreported = [{ id: 'linear', transport: 'http', scope: 'user' }] as AgentMcpServer[]
+  act(() =>
+    root.render(
+      <Row mcp={{ servers: unreported, reported: true, open: false, cardId: 'c', onToggle: () => undefined }} />,
+    ),
+  )
+  let pill = host.querySelector<HTMLButtonElement>('[data-chat-pill="mcp"]')!
+  expect(pill.getAttribute('aria-label')).toBe('MCP, 1 server')
+  expect(pill.textContent).toBe('MCP')
+  act(() =>
+    root.render(
+      <Row mcp={{ servers: SERVERS, reported: false, open: false, cardId: 'c', onToggle: () => undefined }} />,
+    ),
+  )
+  pill = host.querySelector<HTMLButtonElement>('[data-chat-pill="mcp"]')!
+  expect(pill.getAttribute('aria-label')).toBe('MCP, 4 servers')
+  expect(pill.textContent).toBe('MCP')
+})
+
+function card(props: Partial<React.ComponentProps<typeof ChatMcpCard>> = {}) {
+  act(() =>
+    root.render(
+      <ChatMcpCard servers={SERVERS} reported loading={false} skills={SKILLS} onClose={() => undefined} {...props} />,
+    ),
+  )
+}
+
+const serverRows = () =>
+  [...host.querySelectorAll<HTMLElement>('[data-chat-mcp-server]')].map((row) => row.dataset.chatMcpServer)
+const detail = () => host.querySelector<HTMLElement>('[data-chat-mcp-detail]')!
+const tools = () =>
+  [...host.querySelectorAll<HTMLElement>('[data-chat-mcp-tool]')].map((row) => row.dataset.chatMcpTool)
+
+test('the card lists connected servers first with their state in words, and opens on the first one’s tools', () => {
+  card()
+  expect(serverRows()).toEqual(['plugin:github:github', 'playwright', 'figma', 'postgres'])
+  const rows = host.querySelectorAll<HTMLElement>('[data-chat-mcp-server]')
+  expect(rows[0].textContent).toBe('githubConnected · 3 tools')
+  expect(rows[2].textContent).toBe('figmaNeeds sign-in')
+  expect(rows[3].textContent).toBe('postgresFailed')
+  expect(detail().dataset.chatMcpDetail).toBe('plugin:github:github')
+  expect(detail().textContent).toContain('3 tools · from the github plugin')
+  expect(tools()).toEqual(['get_pull_request', 'merge_pull_request', 'add_issue_comment'])
+  const [read, merge, comment] = host.querySelectorAll<HTMLElement>('[data-chat-mcp-tool]')
+  expect(read.textContent).toContain('read-only')
+  expect(merge.textContent).toContain('destructive')
+  expect(comment.textContent).not.toMatch(/read-only|destructive/)
+})
+
+test('a tool’s description is shown as text, never as markup', () => {
+  card()
+  const merge = host.querySelector<HTMLElement>('[data-chat-mcp-tool="merge_pull_request"]')!
+  expect(merge.querySelector('img')).toBeNull()
+  expect(merge.textContent).toContain('<img src=x onerror=steal()> Merge it')
+})
+
+test('the skills a server’s plugin brings are offered, and picking one hands it on', () => {
+  const onPickSkill = vi.fn()
+  card({ onPickSkill })
+  const chip = host.querySelector<HTMLButtonElement>('[data-chat-mcp-skill="github:file-pr"]')!
+  expect(chip.textContent).toBe('file-pr')
+  expect(host.querySelector('[data-chat-mcp-skill="run"]')).toBeNull()
+  act(() => chip.click())
+  expect(onPickSkill).toHaveBeenCalledWith(SKILLS[0])
+})
+
+test('clicking another server shows its tools, and the search keeps the servers and tools that match', () => {
+  card()
+  act(() => host.querySelector<HTMLElement>('[data-chat-mcp-server="playwright"]')!.click())
+  expect(tools()).toEqual(['browser_click', 'browser_snapshot'])
+  const search = host.querySelector<HTMLInputElement>('[data-chat-mcp-search]')!
+  const setValue = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!
+  act(() => {
+    setValue.call(search, 'read the page')
+    search.dispatchEvent(new Event('input', { bubbles: true }))
+  })
+  expect(serverRows()).toEqual(['playwright'])
+  expect(tools()).toEqual(['browser_snapshot'])
+  act(() => {
+    setValue.call(search, 'nothing like it')
+    search.dispatchEvent(new Event('input', { bubbles: true }))
+  })
+  expect(host.textContent).toContain('No server or tool matches “nothing like it”.')
+  // A server is found by the name the card shows, not its plugin's prefix.
+  act(() => {
+    setValue.call(search, 'plugin')
+    search.dispatchEvent(new Event('input', { bubbles: true }))
+  })
+  expect(serverRows()).toEqual([])
+})
+
+test('a failed server says why and offers Retry, which reconnects it and reads the servers again', async () => {
+  const run = vi.fn(async () => ({ ok: true as const }))
+  const onChanged = vi.fn()
+  card({ actions: { available: ['sign-in', 'reconnect'], run }, onChanged })
+  act(() => host.querySelector<HTMLElement>('[data-chat-mcp-server="postgres"]')!.click())
+  expect(detail().textContent).toContain(
+    'Connection refused on port 5432. Its tools are not available to this chat until it connects.',
+  )
+  const retry = host.querySelector<HTMLButtonElement>('[data-chat-mcp-action="reconnect"]')!
+  expect(retry.textContent).toBe('Retry')
+  await act(async () => retry.click())
+  expect(run).toHaveBeenCalledWith('postgres', 'reconnect')
+  expect(onChanged).toHaveBeenCalledTimes(1)
+})
+
+test('a server waiting on a sign-in offers Sign in, which opens the browser and says to finish there', async () => {
+  const openExternal = vi.fn()
+  ;(window as unknown as { api: unknown }).api = { openExternal }
+  const run = vi.fn(async () => ({ ok: true as const, authUrl: 'https://example.com/authorize' }))
+  card({ actions: { available: ['sign-in'], run } })
+  act(() => host.querySelector<HTMLElement>('[data-chat-mcp-server="figma"]')!.click())
+  expect(detail().textContent).toContain('Sign in to see and use its tools.')
+  await act(async () => host.querySelector<HTMLButtonElement>('[data-chat-mcp-action="sign-in"]')!.click())
+  expect(run).toHaveBeenCalledWith('figma', 'sign-in')
+  expect(openExternal).toHaveBeenCalledWith('https://example.com/authorize')
+  expect(detail().textContent).toContain('Finish signing in in your browser.')
+})
+
+test('without the action from the chat’s CLI there is no button, and the app’s own server is never offered one', () => {
+  card()
+  act(() => host.querySelector<HTMLElement>('[data-chat-mcp-server="figma"]')!.click())
+  expect(host.querySelector('[data-chat-mcp-action]')).toBeNull()
+  expect(mcpServerActionFor({ ...SERVERS[1], id: 'sprintengine-studio' }, ['sign-in'])).toBeNull()
+  expect(mcpServerActionFor(SERVERS[0], ['reconnect'])).toBe('reconnect')
+  // A server switched off is only said to be: switching it on is a settings change.
+  expect(mcpServerActionFor({ ...SERVERS[0], status: 'disabled' }, ['enable'])).toBeNull()
+})
+
+test('an agent that reports no tools, as an ACP agent, is said so rather than shown as having none', () => {
+  card({ reported: false, servers: [{ id: 'linear', transport: 'http', scope: 'user' }] })
+  expect(host.querySelector('[data-chat-mcp-server="linear"]')!.textContent).toBe('linear')
+  expect(detail().textContent).toContain(
+    'This chat’s agent does not list a server’s tools, or say whether it connected.',
+  )
+})
+
+test('a server from a machine that sends only a count says so', () => {
+  card({ servers: [{ id: 'linear', transport: 'http', scope: 'user', status: 'connected', toolCount: 12 }] })
+  expect(detail().textContent).toContain('12 tools')
+  expect(detail().textContent).toContain('sends how many tools there are, but not their names')
+})
+
+let latest: ChatMcpServers | null = null
+function Reader(props: Parameters<typeof useChatMcpServers>[0] & { refreshKey?: unknown }) {
+  latest = useChatMcpServers(props, props.refreshKey)
+  return null
+}
+
+test('a chat here reads its servers from the capability answer, and again when asked', async () => {
+  capabilities.mockResolvedValue({ ok: true, servers: [SERVERS[3]] })
+  await act(async () => root.render(<Reader cli="claude-code" folder="/Users/dev/app" />))
+  expect(capabilities).toHaveBeenCalledWith({ workspaceRoot: '/Users/dev/app', pluginId: 'claude-code' })
+  expect(latest?.servers?.map((server) => server.id)).toEqual(['playwright'])
+  capabilities.mockResolvedValue({ ok: false, message: 'gone' })
+  await act(async () => latest!.reread())
+  // A failed read keeps what the last one said.
+  expect(latest?.servers?.map((server) => server.id)).toEqual(['playwright'])
+  expect(latest?.error).toBe('gone')
+})
+
+test('a chat on a paired machine asks that machine for its project’s servers', async () => {
+  extensions.mockResolvedValue({ ok: true, extensions: { skills: [], servers: [SERVERS[2]] } })
+  await act(async () =>
+    root.render(
+      <Reader
+        cli="codex"
+        folder={null}
+        paired={{ route: 'tailnet:build-box', workspaceId: 'ws-9', machineName: 'build-box' }}
+      />,
+    ),
+  )
+  expect(capabilities).not.toHaveBeenCalled()
+  expect(extensions).toHaveBeenCalledWith({ route: 'tailnet:build-box', name: 'build-box' }, 'ws-9', 'codex')
+  expect(latest?.servers?.[0].tools?.map((tool) => tool.name)).toEqual([
+    'get_pull_request',
+    'merge_pull_request',
+    'add_issue_comment',
+  ])
+})

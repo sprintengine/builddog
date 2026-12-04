@@ -178,8 +178,8 @@ export const MinimiseButton = React.forwardRef<
  * The card a pill opens, floating above the row on the conversation's left
  * edge: a head with the title, a quieter line beside it, anything the head
  * offers (a link to the panel), and the minimise button that closes it; then
- * its body, which scrolls. A card you search through (Skills) puts its search
- * field in the head in place of the title and the line beside it.
+ * its body, which scrolls. A card you search through (Skills, MCP) puts its
+ * search field in the head in place of the title and the line beside it.
  */
 export const ChatPillCard = React.forwardRef<
   HTMLDivElement,
@@ -195,8 +195,17 @@ export const ChatPillCard = React.forwardRef<
     onClose: () => void
     children: React.ReactNode
     className?: string
+    /**
+     * The body is laid out in columns that each scroll on their own (the MCP
+     * card's servers and tools), so it takes the card's height rather than
+     * scrolling as one.
+     */
+    columns?: boolean
   }
->(function ChatPillCard({ id, ariaLabel, title, sub, search, extra, closeLabel, onClose, children, className }, ref) {
+>(function ChatPillCard(
+  { id, ariaLabel, title, sub, search, extra, closeLabel, onClose, children, className, columns },
+  ref,
+) {
   return (
     <div
       ref={ref}
@@ -229,7 +238,7 @@ export const ChatPillCard = React.forwardRef<
         {extra}
         <MinimiseButton label={closeLabel} onClick={onClose} />
       </div>
-      <div className="min-h-0 overflow-y-auto p-1.5">{children}</div>
+      <div className={columns ? 'flex min-h-0 flex-1 flex-col' : 'min-h-0 overflow-y-auto p-1.5'}>{children}</div>
     </div>
   )
 })

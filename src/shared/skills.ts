@@ -23,6 +23,7 @@ export type {
   AgentCapabilitiesInput,
   AgentCapabilitiesResult,
   AgentMcpServer,
+  AgentMcpTool,
   AgentMcpServerStatus,
   AgentSkill,
   AgentSkillSource,

@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+### Added (an MCP server's tools)
+
+- `AgentMcpServer.tools`, as `AgentMcpTool[]` (a name, a description cut to
+  one line, and `readOnly` or `destructive` where the server says so): the
+  tools a connected server brought, as the chat's CLI last listed them. It is
+  absent where the CLI lists none, which a reader tells apart from an empty
+  list. `AgentMcpServer.plugin` names the plugin that brought the server,
+  where the CLI says. Both reach `agentCapabilities.resolve` and
+  `workspaces.extensions`.
+
 ### Added (what a project's New chat remembers)
 
 - `STUDIO_NEW_CHAT_MEMORY_CAPABILITY` (`new-chat-memory`) and

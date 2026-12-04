@@ -1305,12 +1305,14 @@ export function createCodexConversationProvider(
         if (!id || !status) return []
         const error = text(server.toolsError)
         const tools = record(server.tools)
+        const plugin = text(server.pluginId)
         return [
           {
             id,
             status,
             ...(error ? { error } : {}),
-            ...(status === 'connected' ? { toolCount: Object.keys(tools).length } : {}),
+            ...(status === 'connected' ? { toolCount: Object.keys(tools).length, tools: codexMcpTools(tools) } : {}),
+            ...(plugin ? { plugin } : {}),
           },
         ]
       }),
@@ -2120,6 +2122,28 @@ function imageExtension(bytes: Buffer): string {
 // How long, and how often, a server's state is read again after a sign-in.
 const MCP_SIGN_IN_WATCH_MS = 5 * 60_000
 const MCP_SIGN_IN_POLL_MS = 3_000
+
+// A server's tools as Codex lists them, keyed by name, each with the MCP
+// annotations its server declared (`readOnlyHint`, `destructiveHint`). A
+// destructive hint counts only where the server set it: MCP reads a missing
+// one as "may be destructive", which would mark nearly every tool.
+export function codexMcpTools(tools: RecordValue): Array<{
+  name: string
+  description: string
+  readOnly: boolean
+  destructive: boolean
+}> {
+  return Object.entries(tools).map(([key, value]) => {
+    const tool = record(value)
+    const hints = record(tool.annotations)
+    return {
+      name: text(tool.name) || key,
+      description: text(tool.description),
+      readOnly: hints.readOnlyHint === true,
+      destructive: hints.destructiveHint === true,
+    }
+  })
+}
 
 /** A server in Codex's status list, as the picker says its connection; null for one not started. */
 function codexServerStatus(runtime: string, auth: string): AgentMcpServerStatus | null {
