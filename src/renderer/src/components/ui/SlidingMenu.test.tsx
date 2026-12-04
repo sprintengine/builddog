@@ -403,3 +403,42 @@ test('two quick backs keep both pages on the track until each slide is over', as
     ['root'],
   )
 })
+
+test('a row that slides can be the value in force: a checked radio, where focus lands', () => {
+  const { SlidingMenu, SlidingMenuRow, focusSlidingMenu } = menu
+  const surface = document.createElement('div')
+  surface.setAttribute('role', 'menu')
+  document.body.appendChild(surface)
+  const root = createRoot(surface)
+  React.act(() => {
+    root.render(
+      <SlidingMenu
+        page={(id) => ({ title: id, content: <MenuItem onClick={() => undefined}>/home/dev/app</MenuItem> })}
+        root={
+          <>
+            <SlidingMenuRow to="build-box" checked={false}>
+              build-box
+            </SlidingMenuRow>
+            <SlidingMenuRow to="mac-mini" checked>
+              mac-mini
+            </SlidingMenuRow>
+          </>
+        }
+      />,
+    )
+  })
+  unmounts.push(() => {
+    React.act(() => root.unmount())
+    surface.remove()
+  })
+  React.act(() => focusSlidingMenu(surface))
+  const rows = Array.from(surface.querySelectorAll<HTMLElement>('[data-sliding-menu-to]'))
+  assert.deepEqual(
+    rows.map((row) => [row.getAttribute('role'), row.getAttribute('aria-checked'), row.getAttribute('aria-haspopup')]),
+    [
+      ['menuitemradio', 'false', 'menu'],
+      ['menuitemradio', 'true', 'menu'],
+    ],
+  )
+  assert.equal(document.activeElement, rows[1], 'focus lands on the value in force')
+})

@@ -5906,6 +5906,7 @@ export const en = {
       },
       // src/renderer/src/components/workspace/agentComposer/MachineScopePicker.tsx
       machineScopePicker: {
+        machine: 'Machine',
         machineThisChatRunsOn: 'Machine this chat runs on',
         otherMachines: 'Other machines',
         thisDevice: 'This device',
@@ -5916,6 +5917,8 @@ export const en = {
         refusedThisComputer: (machine: unknown) =>
           `${machine} refused this computer. Set it up again in Settings ▸ Machines.`,
         noCopyOn: (project: unknown, machine: unknown) => `No copy of ${project} on ${machine}.`,
+        typeTheFullPath: (machine: unknown, example: unknown) =>
+          `Type the folder's full path on ${machine}, such as ${example}.`,
       },
       // src/renderer/src/components/workspace/agentComposer/NewAgentPanel.tsx
       newAgentPanel: {
@@ -5949,9 +5952,6 @@ export const en = {
         removeTheAttachedSkillsOr: 'Remove the attached skills, or start it on This PC.',
         aScheduleInWslRunsThere: (machineName: unknown) =>
           `Scheduled chats aren't supported in ${machineName} yet. Schedule on This PC, or start it now.`,
-        folderOn: (label: unknown) => `Folder on ${label}`,
-        folderOnSuchAs: (label: unknown, machineFolderExample: unknown) =>
-          `Folder on ${label}, such as ${machineFolderExample}`,
         runsInAFolderOf: (renderKeybinding: unknown) => `Runs in a folder of its own · ${renderKeybinding}`,
         runsInAFolderOf2: 'Runs in a folder of its own',
         orStartWithoutAProject: 'or start without a project',
@@ -5996,7 +5996,6 @@ export const en = {
       // src/renderer/src/components/workspace/agentComposer/ProjectSourceMenu.tsx
       projectSourceMenu: {
         chooseWhereToCloneIt: 'Choose where to clone it with Change… first.',
-        backToProjects: 'Back to projects',
         importFromGit: 'Import from Git',
         repository: 'Repository',
         repositoryURL: 'Repository URL',
@@ -6010,18 +6009,26 @@ export const en = {
         changeWhereItIsCloned2: (parentDir: unknown) => `Change where it is cloned, now ${parentDir}`,
         openIt: 'Open it',
         cancel: 'Cancel',
-        searchProjects: 'Search projects…',
+        project: 'Project',
+        findAProject: 'Find a project',
         searchProjects2: 'Search projects',
-        browse: 'Browse…',
+        noMatchingProjects: 'No matching projects.',
+        noProjectsYet: 'No projects yet.',
+        openAFolder: 'Open a folder…',
         newProject: 'New project',
       },
       // src/renderer/src/components/workspace/agentComposer/RemoteProjectPicker.tsx
       remoteProjectPicker: {
-        anotherFolder: 'Another folder…',
-        typeItsPathOn: (machineName: unknown) => `Type its path on ${machineName}`,
         projectOn: (machineName: unknown) => `Project on ${machineName}`,
         searchProjects: 'Search projects…',
         searchProjectsOn: (machineName: unknown) => `Search projects on ${machineName}`,
+        aFolderOn: (machineName: unknown) => `A folder on ${machineName}`,
+        chooseAFolder: 'Choose a folder',
+        chooseAProject: 'Choose a project',
+        unavailable: 'Unavailable',
+        loading: 'Loading…',
+        noMatchingProjects: 'No matching projects.',
+        noProjectsOpenThere: 'No projects open on that machine.',
         loadingProjects: 'Loading projects…',
       },
       schedule: {
@@ -6683,7 +6690,6 @@ export const en = {
         creating: 'Creating ',
         andPublishingIt: ' and publishing it…',
         back: 'Back',
-        newProject: ' New project',
         name: 'Name',
         projectName: 'Project name',
         makeItIn: 'Make it in',

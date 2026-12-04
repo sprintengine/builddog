@@ -49,7 +49,6 @@ async function render(): Promise<void> {
     root.render(
       <NewProjectStep
         defaultParent="/Users/dev/code"
-        onBack={() => {}}
         onCreate={async (request) => {
           requests.push(request)
           const result: NewProjectResult = {

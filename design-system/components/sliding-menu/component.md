@@ -89,6 +89,9 @@ it is the host's, set once for the menu.
   Disabled rows are skipped.
 - **A row that slides says so.** `aria-haspopup="menu"`, and `aria-expanded`
   is true while its page is on the stack.
+- **A row that slides can be the value in force.** A machine whose page picks
+  where on it is one of a set: `checked` makes the row a `menuitemradio`,
+  and focus lands on it when the menu opens.
 - **Escape never strands focus.** Going back puts focus on the row the page
   came from; closing puts it on the trigger.
 
@@ -101,4 +104,6 @@ with a ›), `useSlidingMenu` (for a page that goes back by itself) and
 by id, so a page always draws from the host's current state.
 
 Held by `ui/SlidingMenu.test.tsx` (paging, focus, Escape, the depth limit, the
-inert pages) and `agentComposer/ComposerPlusMenu.test.tsx` (the "+" menu on it).
+inert pages), `agentComposer/ComposerPlusMenu.test.tsx` (the "+" menu on it),
+and `agentComposer/ProjectSourceMenu.test.tsx` and `NewAgentPanel.test.tsx`
+(New chat's project and machine chips).

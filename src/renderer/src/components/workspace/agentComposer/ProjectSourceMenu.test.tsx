@@ -109,23 +109,22 @@ test('ProjectSourceMenu', async () => {
       )
     })
 
-    await check('the sources lead: Browse… and Import from Git sit between the search field and the projects', () => {
+    await check('the ways to a project not in the list sit under it: Open a folder…, then the two that slide', () => {
       assert.match(markup, /role="separator"/)
-      assert.match(markup, /Browse…/)
-      assert.match(markup, /Import from Git/)
       const search = markup.indexOf('Search projects')
-      const browse = markup.indexOf('Browse…')
-      const importGit = markup.indexOf('Import from Git')
+      const lastProject = markup.indexOf('/w/old-repo')
       const separator = markup.indexOf('role="separator"')
-      const firstProject = markup.indexOf('sprintengine')
-      assert.ok(search < browse && browse < importGit, 'Browse… then Import, directly under the search field')
-      assert.ok(
-        importGit < separator && separator < firstProject,
-        'the separator parts the sources from the projects, which grow below it',
+      const open = markup.indexOf('Open a folder…')
+      const importGit = markup.indexOf('Import from Git')
+      assert.ok(search < lastProject && lastProject < separator, 'the projects under the search, then the rule')
+      assert.ok(separator < open && open < importGit, 'Open a folder… first under it, then Import from Git')
+      assert.match(
+        markup,
+        /data-project-source="git"[^>]*aria-haspopup="menu"|aria-haspopup="menu"[^>]*data-project-source="git"/,
       )
     })
 
-    await check('a host without a folder dialog gets no Browse… row, and Import stays', () => {
+    await check('a host without a folder dialog gets no Open a folder… row, and Import stays', () => {
       const noBrowse = renderToStaticMarkup(
         <ProjectSourceMenu
           options={[]}
@@ -136,10 +135,25 @@ test('ProjectSourceMenu', async () => {
           onClose={() => {}}
         />,
       )
-      assert.doesNotMatch(noBrowse, /Browse…/)
+      assert.doesNotMatch(noBrowse, /Open a folder…/)
       assert.match(noBrowse, /Import from Git/)
       assert.match(noBrowse, /No projects yet\./, 'with nothing typed, nothing failed to match')
       assert.doesNotMatch(noBrowse, /No matching projects/)
+    })
+
+    await check('the list shows the projects used last, and the search reaches the rest', () => {
+      const many = Array.from({ length: 12 }, (_, index) => ({ path: `/w/p${index}`, label: `p${index}` }))
+      const list = renderToStaticMarkup(
+        <ProjectSourceMenu
+          options={many}
+          selectedPath={null}
+          defaultParent="/w"
+          onSelect={() => {}}
+          onClose={() => {}}
+        />,
+      )
+      assert.match(list, /\/w\/p7</, 'the eighth is listed')
+      assert.doesNotMatch(list, /\/w\/p8</, 'the ninth waits for a search')
     })
 
     // ── The stepped Git view, rendered for real inside the hosting Popover ──
@@ -259,6 +273,26 @@ test('ProjectSourceMenu', async () => {
       }
     })
 
+    await check('Enter takes the one project the search left, but not while an input method composes', async () => {
+      const view = await mount(async () => ({ ok: false, message: 'unused' }))
+      try {
+        const search = surface()!.querySelector<HTMLInputElement>('[aria-label="Search projects"]')!
+        await type(search, 'sprint')
+        const press = (init: Record<string, unknown>) =>
+          act(async () => {
+            search.dispatchEvent(
+              new dom.window.KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true, ...init }),
+            )
+          })
+        await press({ isComposing: true })
+        assert.deepEqual(view.selections, [], 'the Enter that confirms composed text picks nothing')
+        await press({})
+        assert.deepEqual(view.selections, ['/w/sprintengine'])
+      } finally {
+        view.unmount()
+      }
+    })
+
     await check('Import from Git swaps the same surface to the repo step, and back preserves the search', async () => {
       const view = await mount(async () => ({ ok: false, message: 'unused' }))
       try {
@@ -267,17 +301,27 @@ test('ProjectSourceMenu', async () => {
         await click(buttonWithText(surface()!, 'Import from Git'))
         await settle()
         assert.ok(surface(), 'still the one popover surface — no second dialog')
-        assert.ok(surface()!.querySelector('[aria-label="Repository URL"]'), 'the Git step shows the URL lane')
-        assert.equal(surface()!.querySelector('[aria-label="Search projects"]'), null, 'the project step is gone')
+        const gitPage = surface()!.querySelector('[data-sliding-menu-page="project:git"]')
+        assert.equal(gitPage?.getAttribute('data-active'), 'true', 'the menu slid to the Git page')
+        assert.ok(gitPage!.querySelector('[aria-label="Repository URL"]'), 'the Git page shows the URL lane')
+        assert.equal(
+          surface()!.querySelector('[data-sliding-menu-page="root"]')?.hasAttribute('inert'),
+          true,
+          'the projects page is out of reach while it is away',
+        )
         const text = surface()!.textContent ?? ''
         assert.doesNotMatch(text, /Your GitHub repositories|Settings → Version control/, 'no repository list')
         assert.doesNotMatch(text, /Bitbucket|Azure DevOps|Gitea/, 'no list of hosts under the field')
         const url = surface()!.querySelector<HTMLInputElement>('[aria-label="Repository URL"]')!
         await type(url, 'https://github.com/acme/repo')
-        await click(surface()!.querySelector('button[aria-label="Back to projects"]'))
+        await click(surface()!.querySelector('button[aria-label="Back"]'))
         await settle()
+        assert.equal(
+          surface()!.querySelector('[data-sliding-menu-page="root"]')?.getAttribute('data-active'),
+          'true',
+          'back returns to the projects',
+        )
         const searchAgain = surface()!.querySelector<HTMLInputElement>('[aria-label="Search projects"]')
-        assert.ok(searchAgain, 'back returns to the projects step')
         assert.equal(searchAgain!.value, 'multi', 'with the search preserved')
         await click(buttonWithText(surface()!, 'Import from Git'))
         await settle()
@@ -339,14 +383,24 @@ test('ProjectSourceMenu', async () => {
           )
           await click(buttonWithText(surface()!, 'Clone'))
           assert.ok(buttonWithText(surface()!, 'Cloning…'), 'progress reads on the button')
-          // The selector closes before the clone lands (Escape).
-          await act(async () => {
-            dom.window.document.dispatchEvent(
-              new dom.window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }),
-            )
-          })
-          await settle()
-          assert.equal(surface(), null, 'Escape closes the selector from the Git step')
+          // The selector closes before the clone lands: Escape goes back a
+          // page, then closes the menu.
+          const escape = async () => {
+            await act(async () => {
+              ;(dom.window.document.activeElement ?? dom.window.document).dispatchEvent(
+                new dom.window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }),
+              )
+            })
+            await settle()
+          }
+          await escape()
+          assert.equal(
+            surface()?.querySelector('[data-sliding-menu-page="root"]')?.getAttribute('data-active'),
+            'true',
+            'Escape on the Git page goes back to the projects',
+          )
+          await escape()
+          assert.equal(surface(), null, 'and again closes the selector')
           await act(async () => {
             resolveClone({ ok: true, path: '/w/repo' })
           })
