@@ -81,7 +81,7 @@ beforeEach(() => {
         id: 'file-pr',
         name: 'file-pr',
         description: 'File a pull request that leads with the problem',
-        source: 'user',
+        source: 'custom',
         harnesses: ['claude'],
         installState: 'installed',
       },
@@ -92,7 +92,7 @@ beforeEach(() => {
     support: 'native',
     harnessId: 'claude',
     skills: [],
-    servers: [{ id: 'linear', status: 'needs-auth' }],
+    servers: [{ id: 'linear', transport: 'stdio', scope: 'user', status: 'needs-auth' }],
     diagnostics: [],
   })
   const appSettings = useWorkspaceStore.getState().appSettings
