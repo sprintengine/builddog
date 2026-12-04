@@ -150,3 +150,41 @@ test('the scans are read again once the held lookup is old, and a failed read is
   }
   assert.equal(await artwork.decorate(bare), bare)
 })
+
+test("a folder's installed copies are read once a while, and not at all when every skill is named after its plugin", async () => {
+  let clock = 0
+  const asked: string[] = []
+  const artwork = createStudioSkillArtwork({
+    cachedScans: async () => SCANS,
+    listInstalled: async (folder) => {
+      asked.push(folder)
+      return {
+        ok: true,
+        skills: [
+          {
+            id: 'ship',
+            name: 'ship',
+            source: 'custom',
+            harnesses: [],
+            installState: 'installed',
+            pluginArtwork: { logo: 'https://example.com/d.png' },
+          },
+        ],
+      }
+    },
+    now: () => clock,
+    ttlMs: 1_000,
+  })
+  const list = (commands: Array<{ name: string; source: 'skill' }>) =>
+    artwork.decorate({ cli: 'claude-code', cwd: '/Users/dev/p', fetchedAt: 1, commands })
+  await list([{ name: 'telegram:send', source: 'skill' }])
+  assert.deepEqual(asked, [], 'a plugin-named skill needs no installed copy')
+  assert.deepEqual((await list([{ name: 'ship', source: 'skill' }])).commands[0].pluginArtwork, {
+    logo: 'https://example.com/d.png',
+  })
+  await list([{ name: 'ship', source: 'skill' }])
+  assert.deepEqual(asked, ['/Users/dev/p'])
+  clock = 1_000
+  await list([{ name: 'ship', source: 'skill' }])
+  assert.deepEqual(asked, ['/Users/dev/p', '/Users/dev/p'])
+})

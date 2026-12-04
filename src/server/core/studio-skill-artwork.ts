@@ -9,8 +9,9 @@
 // Both answers come from the scans the catalogue shows (`shared/
 // skill-plugin-artwork`), so the catalogue and every other place agree.
 
+import { chatSkillPlugin } from '../../../packages/conversation-timeline/src/chatSkills'
 import type { ConversationCommandCatalog } from '../../shared/conversation/commands'
-import type { WorkspaceSkillsListResult } from '../../shared/electron-api'
+import type { SkillPluginArtwork, WorkspaceSkillsListResult } from '../../shared/electron-api'
 import {
   installedSkillArtwork,
   skillPluginArtworkLookup,
@@ -27,10 +28,17 @@ import {
  */
 const SKILL_ARTWORK_TTL_MS = 30_000
 
+/** The most folders whose installed copies are held at once. */
+const MAX_HELD_FOLDERS = 16
+
 export type StudioSkillArtwork = {
   /** The lookup over every source's scan, read again at most every half a minute. */
   lookup(): Promise<SkillPluginArtworkLookup>
-  /** A command list with each skill's plugin artwork on it. Never fails: a list it cannot read artwork for goes out as it is. */
+  /**
+   * A command list with each skill's plugin artwork on it. Never fails: a
+   * list it cannot read artwork for goes out as it is. The installed copies
+   * of a folder are read again at most every half a minute too.
+   */
   decorate(catalog: ConversationCommandCatalog): Promise<ConversationCommandCatalog>
 }
 
@@ -56,13 +64,35 @@ export function createStudioSkillArtwork(deps: {
     })
     return reading
   }
+  // The installed copies' artwork for each folder, held as long as the
+  // lookup: listing them walks every harness folder there and in the home
+  // folder, which is the larger cost of dressing a list.
+  const installedHeld = new Map<string, { at: number; artwork: Promise<Map<string, SkillPluginArtwork>> }>()
+  const installedIn = (folder: string): Promise<Map<string, SkillPluginArtwork>> => {
+    const known = installedHeld.get(folder)
+    if (known && now() - known.at < ttlMs) return known.artwork
+    const artwork = deps.listInstalled(folder).then(
+      (listed) => (listed.ok ? installedSkillArtwork(listed.skills) : new Map<string, SkillPluginArtwork>()),
+      () => new Map<string, SkillPluginArtwork>(),
+    )
+    installedHeld.delete(folder)
+    installedHeld.set(folder, { at: now(), artwork })
+    // A few folders are open at once; the oldest one asked about goes first.
+    if (installedHeld.size > MAX_HELD_FOLDERS) installedHeld.delete(installedHeld.keys().next().value!)
+    return artwork
+  }
   return {
     lookup,
     async decorate(catalog) {
-      if (!catalog.commands.some((command) => command.source === 'skill')) return catalog
+      const skills = catalog.commands.filter((command) => command.source === 'skill')
+      if (skills.length === 0) return catalog
+      // Only a skill not named after its plugin is looked up among the copies.
+      const needsCopies = skills.some((command) => chatSkillPlugin(command.name) === null)
       try {
-        const [artwork, listed] = await Promise.all([lookup(), deps.listInstalled(catalog.cwd).catch(() => null)])
-        const installed = listed?.ok ? installedSkillArtwork(listed.skills) : new Map()
+        const [artwork, installed] = await Promise.all([
+          lookup(),
+          needsCopies ? installedIn(catalog.cwd) : new Map<string, SkillPluginArtwork>(),
+        ])
         return { ...catalog, commands: withSkillPluginArtwork(catalog.commands, artwork, installed) }
       } catch {
         return catalog
