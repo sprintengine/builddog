@@ -415,7 +415,10 @@ export function ChatMcpCard({
                 )
               })}
             </div>
-            <div className="min-h-0 overflow-y-auto px-3 py-2" data-chat-mcp-detail={selected?.server.id ?? ''}>
+            <div
+              className="min-h-0 overflow-y-auto overflow-x-hidden px-3 py-2"
+              data-chat-mcp-detail={selected?.server.id ?? ''}
+            >
               {selected ? (
                 <ServerDetail
                   server={selected.server}
@@ -533,7 +536,7 @@ function ServerDetail({
         </>
       ) : (
         <>
-          <p className="text-meta text-[color:var(--text-muted)]">
+          <p className="break-words text-meta text-[color:var(--text-muted)]">
             {server.status === 'needs-auth'
               ? words.needsSignIn
               : server.status === 'failed'
@@ -592,8 +595,8 @@ function ToolsSection({
       <ul className="flex flex-col gap-0.5">
         {tools.map((tool) => (
           <li key={tool.name} className="flex min-w-0 flex-col py-1.5" data-chat-mcp-tool={tool.name}>
-            <span className="flex min-w-0 items-center gap-1.5">
-              <span className="min-w-0 truncate font-mono text-meta text-[color:var(--text-strong)]">{tool.name}</span>
+            <span className="flex min-w-0 flex-wrap items-center gap-x-1.5">
+              <span className="min-w-0 break-all font-mono text-meta text-[color:var(--text-strong)]">{tool.name}</span>
               {tool.readOnly ? <MicroChip>{words.readOnly}</MicroChip> : null}
               {tool.destructive ? (
                 <Badge tone="error" className="shrink-0">
@@ -602,7 +605,7 @@ function ToolsSection({
               ) : null}
             </span>
             {tool.description ? (
-              <span className="text-meta text-[color:var(--text-subtle)]">{tool.description}</span>
+              <span className="break-words text-meta text-[color:var(--text-subtle)]">{tool.description}</span>
             ) : null}
           </li>
         ))}
