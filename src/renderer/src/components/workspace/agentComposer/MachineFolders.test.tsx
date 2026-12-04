@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 
 import { JSDOM } from 'jsdom'
+import type { ComponentProps } from 'react'
 import { afterEach, beforeAll, test } from 'vitest'
 
 // Where on another machine a New chat runs (owner ruling 2026-12-03): the page
@@ -13,8 +14,6 @@ const dom = new JSDOM('<!doctype html><html><body></body></html>', {
   pretendToBeVisual: true,
 })
 
-type ReactModule = typeof import('react')
-let React: ReactModule
 let act: typeof import('react').act
 let createRoot: typeof import('react-dom/client').createRoot
 let MachineFolders: typeof import('./RemoteProjectPicker').MachineFolders
@@ -37,7 +36,6 @@ beforeAll(async () => {
     cancelAnimationFrame: dom.window.cancelAnimationFrame.bind(dom.window),
     IS_REACT_ACT_ENVIRONMENT: true,
   })
-  React = await import('react')
   ;({ act } = await import('react'))
   ;({ createRoot } = await import('react-dom/client'))
   ;({ MachineFolders } = await import('./RemoteProjectPicker'))
@@ -60,7 +58,7 @@ const workspace = (id: string, folderPath: string) =>
 
 type Picked = { key: string; folder?: string }
 
-function mount(props: Partial<React.ComponentProps<typeof MachineFolders>> = {}): {
+function mount(props: Partial<ComponentProps<typeof MachineFolders>> = {}): {
   root: HTMLElement
   picks: Picked[]
   shows: () => number

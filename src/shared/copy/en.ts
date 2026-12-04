@@ -5897,9 +5897,6 @@ export const en = {
         removeTheAttachedSkillsOr: 'Remove the attached skills, or start it on This PC.',
         aScheduleInWslRunsThere: (machineName: unknown) =>
           `Scheduled chats aren't supported in ${machineName} yet. Schedule on This PC, or start it now.`,
-        folderOn: (label: unknown) => `Folder on ${label}`,
-        folderOnSuchAs: (label: unknown, machineFolderExample: unknown) =>
-          `Folder on ${label}, such as ${machineFolderExample}`,
         runsInAFolderOf: (renderKeybinding: unknown) => `Runs in a folder of its own · ${renderKeybinding}`,
         runsInAFolderOf2: 'Runs in a folder of its own',
         orStartWithoutAProject: 'or start without a project',
