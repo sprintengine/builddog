@@ -8,6 +8,7 @@ import {
   pathInsideFolder,
   readKnowledgeStep,
   resolveStepPath,
+  type KnowledgeStepTool,
 } from '../src/knowledgeSteps'
 
 const folder = '/Users/dev/notes'
@@ -85,7 +86,7 @@ test('Codex: a command that reads notes, wrapped in its shell and run in the fol
 })
 
 test('ACP agents: a read under the input key each agent uses, or its locations', () => {
-  const shapes = [
+  const shapes: KnowledgeStepTool[] = [
     { name: 'ReadFile', kind: 'file_read' as const, input: { absolute_path: '/Users/dev/notes/a.md' } },
     { name: 'read', kind: 'file_read' as const, input: { filePath: '/Users/dev/notes/a.md' } },
     { name: 'Read a.md', kind: 'file_read' as const, input: { locations: [{ path: '/Users/dev/notes/a.md' }] } },
