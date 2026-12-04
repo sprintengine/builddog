@@ -8,7 +8,8 @@
 //
 // At the row's far end stand the pills for what the chat can use rather than
 // what it has going on: Knowledge, while the chat's project has a knowledge
-// base, whose card names where it is and nothing else (owner, 2026-12-03).
+// base, whose card names where it is and nothing else (owner, 2026-12-03);
+// MCP, while the chat's agent has any MCP server (`chatMcp.tsx`); and Skills.
 //
 // They took over the composer tray's checklist, background-work, goal and
 // scheduled rows; the tray keeps only what needs the person now.
@@ -72,6 +73,7 @@ import { laneName, LaneStatus } from './subagentStatus'
 import { openSubagentList, useOpenSubagent } from './subagentViewStack'
 import { ToolKindGlyph } from './toolRows/ToolKindGlyph'
 import { SkillsPillGlyph } from './chatSkills'
+import { McpPillButton, type ChatMcpPill } from './chatMcp'
 
 const words = copy.panels.agentChat.chatPills
 const skillWords = copy.panels.agentChat.chatSkills
@@ -637,9 +639,12 @@ export const ChatPillsRow = memo(function ChatPillsRow({
   otherCardOpen = false,
   onCardOpen,
   skills,
+  mcp,
 }: {
   facts: ChatPillFacts
   onHide: () => void
+  /** The MCP pill, where the chat's agent has any MCP server. Its card is held by the chat view. */
+  mcp?: ChatMcpPill | null
   /** The Skills pill, where the chat can use skills. */
   skills?: ChatSkillsPill | null
   /**
@@ -696,7 +701,8 @@ export const ChatPillsRow = memo(function ChatPillsRow({
     return () => document.removeEventListener('mousedown', onPointerDown)
   }, [open])
 
-  if (shownIds.length === 0 && !knowledge && !skills) return null
+  const mcpShown = !!mcp && mcp.servers.length > 0
+  if (shownIds.length === 0 && !knowledge && !skills && !mcpShown) return null
   const statusOpen = open !== null && open !== 'knowledge' ? open : null
   const head = statusOpen ? cardHead(statusOpen, facts) : null
   return (
@@ -770,9 +776,9 @@ export const ChatPillsRow = memo(function ChatPillsRow({
             </Tooltip>
           )
         })}
-        {knowledge || skills ? <span className="min-w-0 flex-1" /> : null}
+        {knowledge || skills || mcpShown ? <span className="min-w-0 flex-1" /> : null}
         {knowledge ? (
-          <Tooltip content={knowledge} suppressed={open !== null || skills?.open === true}>
+          <Tooltip content={knowledge} suppressed={open !== null || skills?.open === true || mcp?.open === true}>
             <ChatPill
               ref={pillRef('knowledge')}
               hue="knowledge"
@@ -785,8 +791,23 @@ export const ChatPillsRow = memo(function ChatPillsRow({
             />
           </Tooltip>
         ) : null}
+        {mcp && mcpShown ? (
+          <McpPillButton
+            pill={{
+              ...mcp,
+              onToggle: () => {
+                if (!mcp.open) setOpenId(null)
+                mcp.onToggle()
+              },
+            }}
+            suppressTip={open !== null || skills?.open === true}
+          />
+        ) : null}
         {skills ? (
-          <Tooltip content={skillWords.pillTip(skills.recent)} suppressed={open !== null || skills.open}>
+          <Tooltip
+            content={skillWords.pillTip(skills.recent)}
+            suppressed={open !== null || skills.open || mcp?.open === true}
+          >
             <ChatPill
               ref={skills.pillRef}
               hue="skills"
