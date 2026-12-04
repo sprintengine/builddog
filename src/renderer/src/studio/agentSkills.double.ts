@@ -68,15 +68,6 @@ function blank(): Api {
         ReturnType<Api['attachDesignSystemBundle']>
       >,
     detachDesignSystemBundle: async () => none,
-    cardsRun: async () => ({
-      ok: false,
-      outcomes: [],
-      workspaceRoot: null,
-      mcpServers: [],
-      chat: null,
-      surface: null,
-      message: copy.studio.agentSkillsDouble.nothingHere,
-    }),
   }
 }
 

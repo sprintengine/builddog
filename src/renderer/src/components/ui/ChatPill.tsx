@@ -203,8 +203,8 @@ export function fitCardLeft({
 /**
  * Keeps a fitted card over its pill (`fitCardLeft`) while the card is up: it
  * places the card before the frame is drawn, again on every render (a pill
- * before it may have come or gone), and whenever the row or the card changes
- * size. `anchor` names the open pill, and `pill` reads its element.
+ * before it may have come or gone), and whenever the row, a pill or the card
+ * changes size. `anchor` names the open pill, and `pill` reads its element.
  */
 export function useCardOverPill(
   rowRef: React.RefObject<HTMLElement | null>,
@@ -239,6 +239,9 @@ export function useCardOverPill(
     const observer = new ResizeObserver(place)
     observer.observe(row)
     observer.observe(card)
+    // A pill that widens on its own (a logo or a font arriving late) moves the
+    // pills after it without the row changing size.
+    for (const other of row.querySelectorAll('[data-chat-pill]')) observer.observe(other)
     return () => observer.disconnect()
   }, [anchor, place, rowRef, cardRef])
 }

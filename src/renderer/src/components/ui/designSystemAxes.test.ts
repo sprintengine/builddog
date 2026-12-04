@@ -239,7 +239,9 @@ test('designSystemAxes', async () => {
       // the HTML artifact frame; the overlay itself was deleted 2026-09-16.
       // 5 → 4, 2026-10-08: New chat's drop overlay became the composers' shared
       // one, on the ladder.
-      'components/workspace': 4,
+      // 4 → 3, 2026-12-04: the hosted cards left the catalogue's foot, and
+      // their poster's layers went with them.
+      'components/workspace': 3,
       // 10 → 9: FileExplorer's in-flow error toast (and its z-10) moved to the
       // app's one toast region.
       // 9 → 8, 2026-09-06: the retired plan door's backlog source was deleted
@@ -342,7 +344,8 @@ test('designSystemAxes', async () => {
       'components/usage': 2,
       // 14 → 13, 2026-12-04: the Extensions drawer left the sidebar, and its
       // rule under the add-extension row went with it.
-      'components/workspace': 13,
+      // 13 → 12, 2026-12-04: the hosted cards left the catalogue's foot.
+      'components/workspace': 12,
       'components/worktree': 1,
       utils: 5,
     },

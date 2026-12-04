@@ -4,8 +4,6 @@ import {
   type AgentCapabilitiesResult,
   type AgentSkillWriteInput,
   type AgentSkillWriteResult,
-  type CardRunInput,
-  type CardRunResult,
   type DesignSystemAttachResult,
   type DesignSystemAttachSource,
   type DesignSystemBundleLintRunResult,
@@ -101,8 +99,6 @@ export type AgentSkillsApi = {
   forgetDesignSystemFolder(id: string): Promise<{ ok: true; forgotten: boolean }>
   attachDesignSystemBundle(source: DesignSystemAttachSource, workspaceRoot: string): Promise<DesignSystemAttachResult>
   detachDesignSystemBundle(workspaceRoot: string): Promise<DesignSystemDetachResult>
-  /** Go on a card. */
-  cardsRun(input: CardRunInput): Promise<CardRunResult>
 }
 
 const UNSERVED =
@@ -193,5 +189,4 @@ export const agentSkillsApi: AgentSkillsApi = {
     }),
   detachDesignSystemBundle: (workspaceRoot) =>
     call('designSystem.detach', { workspaceFolder: workspaceRoot, ...commandId() }),
-  cardsRun: (input) => call('cards.run', { ...input, ...commandId() }),
 }

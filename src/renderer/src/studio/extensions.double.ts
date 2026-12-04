@@ -51,8 +51,6 @@ function blank(): Api {
     extensionScaffoldHome: async () => '/Users/dev/Documents/SprintEngine/Extensions',
     extensionScaffoldTarget: async () => null,
     extensionScaffoldCreate: async () => ({ ok: false, code: 'io_error', message: NONE }),
-    hostedCardFeedGet: async () => ({ ok: false, state: 'offline', feedUrl: '', message: NONE }),
-    onHostedCardFeedChanged: () => () => undefined,
     hostedSourcesFeedGet: async () => ({ ok: false, state: 'offline', feedUrl: '', message: NONE }),
     listThirdPartyModules: async () => ({ modules: [], rejected: [] }),
     listStudioModules: async () => [],
