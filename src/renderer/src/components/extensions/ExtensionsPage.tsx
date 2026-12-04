@@ -382,9 +382,10 @@ function useMcpRows(): PageRow[] {
     () =>
       buildMcpRows(installed ?? {}, reported).map((row): PageRow => {
         const action = serverActionFor(row, reach?.actions?.available)
-        // The page offers what the brief asks of it, Sign in and Retry; a
-        // server switched off is switched on with its switch.
-        const offered = action === 'sign-in' || action === 'reconnect' ? action : null
+        // A server in the app's settings is switched on with its switch. One
+        // that only the CLI knows has no switch here, so the chat's session
+        // turns it on, where its CLI allows it.
+        const offered = action === 'enable' && row.state === 'installed' ? null : action
         const state = row.status ? STATUS_WORD[row.status] : undefined
         const failure = row.status === 'failed' && row.error ? `${state}: ${row.error}` : undefined
         const note = notes[row.id]
@@ -416,7 +417,7 @@ function useMcpRows(): PageRow[] {
                   {busy === row.id ? <Spinner size={12} label={copy.working} /> : null}
                   {offered && busy !== row.id ? (
                     <OutlineButton size="sm" onClick={() => void run(row, offered)}>
-                      {offered === 'sign-in' ? copy.signIn : copy.retry}
+                      {offered === 'sign-in' ? copy.signIn : offered === 'enable' ? copy.turnOn : copy.retry}
                     </OutlineButton>
                   ) : null}
                   {row.state === 'installed' && row.config ? (
@@ -457,15 +458,12 @@ function useSkillRows(openGlobalSurface: (id: string) => void): PageRow[] {
               icon={<SkillMark name={skill.name} size={ROW_ICON_SIZE} />}
               name={skill.name}
               summary={skill.description}
+              // The catalogue's installed list, where the skill can be updated
+              // or removed. An installed skill is named by its folder, and a
+              // source names its skills by their path in the repository, so a
+              // link to its page there could miss it.
               onOpen={() =>
-                openCatalogueAt(
-                  // A skill that knows its source opens on its own page there;
-                  // one bundled or added by hand opens on the installed list.
-                  skill.sourceId
-                    ? { view: EXTENSIONS_DRAWER_VIEWS.skills, sourceId: skill.sourceId, skillId: skill.id }
-                    : { view: EXTENSIONS_DRAWER_VIEWS.skills, installed: true },
-                  openGlobalSurface,
-                )
+                openCatalogueAt({ view: EXTENSIONS_DRAWER_VIEWS.skills, installed: true }, openGlobalSurface)
               }
             />
           ),

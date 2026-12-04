@@ -196,5 +196,34 @@ test('workspaceNavigationHistory', async () => {
     assert.deepEqual(forward?.entry, surf('extensions-home'))
   })
 
+  run('a door saying its view is not a visit, and neither is it remounting on Back', () => {
+    const catalogue = (view?: string): NavHistoryEntry => ({
+      kind: 'surface',
+      id: 'extensions',
+      ...(view ? { view } : {}),
+    })
+    let history = visits('a')
+    history = recordNavigationVisit(history, surf('extensions-home'))
+    history = recordNavigationVisit(history, catalogue())
+    history = recordNavigationVisit(history, catalogue('plugins'))
+    assert.deepEqual(
+      history.entries,
+      [ws('a'), surf('extensions-home'), catalogue('plugins')],
+      'the view fills in its entry',
+    )
+    history = recordNavigationVisit(history, catalogue('skills'))
+    assert.equal(history.entries.length, 4, 'moving between views is a visit')
+    history = recordNavigationVisit(history, ws('b'))
+    const back = stepNavigationHistory(history, -1, () => true)!
+    assert.deepEqual(back.entry, catalogue('skills'))
+    // The door mounts again before it says its view: that is the entry at the
+    // cursor, and Forward to b survives it.
+    const remounted = recordNavigationVisit(back.history, catalogue())
+    assert.equal(remounted, back.history)
+    assert.deepEqual(stepNavigationHistory(remounted, 1, () => true)?.entry, ws('b'))
+    const backToPage = stepNavigationHistory(stepNavigationHistory(remounted, -1, () => true)!.history, -1, () => true)
+    assert.deepEqual(backToPage?.entry, surf('extensions-home'), 'two Backs from Skills: Plugins, then the page')
+  })
+
   console.log('workspaceNavigationHistory.test.ts: ok')
 })

@@ -110,11 +110,7 @@ export function createFsSkillDirectoryReader(): SkillDirectoryReader {
 
       const skills: RawSkill[] = []
       for (const entry of entries) {
-        // A hidden folder is a CLI's or the system's own (Codex keeps its
-        // bundled skills under `.system`, a file manager leaves `.trash`), not
-        // a skill someone installed, and listing it put rows called ".system"
-        // among the skills.
-        if (entry.startsWith('.')) continue
+        if (isHiddenEntry(entry)) continue
         const skillDir = join(absoluteDir, entry)
         try {
           // stat, not the readdir dirent: a skill directory reached through a
@@ -462,10 +458,21 @@ function builtinInstallState(skillDir: string, builtin: BuiltinSkill): 'installe
   return 'installed'
 }
 
+/**
+ * A hidden folder in a skills directory is a CLI's or the system's own (Codex
+ * keeps its bundled skills under `.system`, a file manager leaves `.trash`),
+ * not a skill someone installed. Listing them put rows called ".system" among
+ * the skills. Both readers below skip them.
+ */
+function isHiddenEntry(name: string): boolean {
+  return name.startsWith('.')
+}
+
 function listSkillDirs(skillsDir: string): string[] {
   if (!existsSync(skillsDir)) return []
   try {
     return readdirSync(skillsDir).filter((name) => {
+      if (isHiddenEntry(name)) return false
       try {
         return statSync(join(skillsDir, name)).isDirectory()
       } catch {

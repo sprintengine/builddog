@@ -556,3 +556,21 @@ test('a hidden folder in a skills directory is not a skill', async () => {
     ['file-pr'],
   )
 })
+
+test('the workspace inventory skips hidden folders too', async () => {
+  const home = await mkdtemp(join(tmpdir(), 'skills-hidden-home-'))
+  const root = await mkdtemp(join(tmpdir(), 'skills-hidden-root-'))
+  for (const base of [home, root]) {
+    await mkdir(join(base, '.claude', 'skills', '.trash'), { recursive: true })
+    await mkdir(join(base, '.claude', 'skills', '.system'), { recursive: true })
+  }
+  await mkdir(join(root, '.claude', 'skills', 'file-pr'), { recursive: true })
+  await writeFile(join(root, '.claude', 'skills', 'file-pr', 'SKILL.md'), '---\nname: file-pr\n---\n', 'utf-8')
+  const listed = await createWorkspaceSkillsService({ homeDir: home }).listWorkspaceSkills({
+    workspaceRoot: root,
+    includeGlobal: true,
+  })
+  assert.ok(listed.ok)
+  const installed = listed.skills.filter((skill) => skill.installState !== 'available').map((skill) => skill.id)
+  assert.deepEqual(installed, ['file-pr'])
+})

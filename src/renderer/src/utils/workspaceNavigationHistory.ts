@@ -72,13 +72,23 @@ export function sameNavLocation(a: NavHistoryEntry | null | undefined, b: NavHis
   return a.view === (b as { view?: string }).view
 }
 
+/** One door, and one side of the pair has no view yet. */
+function viewArriving(a: NavHistoryEntry, b: NavHistoryEntry): boolean {
+  if (a.kind !== 'surface' || b.kind !== 'surface' || a.id !== b.id) return false
+  return (a.view === undefined) !== (b.view === undefined)
+}
+
 /**
  * Record that a location (a workspace or a door surface) became active.
  * Re-recording the place at the cursor is not a visit, which is what makes
  * back/forward navigation itself safe to feed back through this function:
  * stepping moves the cursor onto the visited entry first, so the activation
- * effect sees it already current and does not push. Any other activation
- * truncates the forward branch (browser semantics) and appends.
+ * effect sees it already current and does not push. A door whose view has
+ * not been published yet is the same place as that door on its view: a door
+ * renders once before it says which view it stands on, so the view arriving
+ * fills in the entry at the cursor, and a door remounting on Back does not
+ * count as a new visit. Any other activation truncates the forward branch
+ * (browser semantics) and appends.
  */
 export function recordNavigationVisit(
   history: WorkspaceNavigationHistory,
@@ -86,6 +96,12 @@ export function recordNavigationVisit(
 ): WorkspaceNavigationHistory {
   const current = history.entries[history.index]
   if (sameNavLocation(current, entry)) return history
+  if (current && viewArriving(current, entry)) {
+    if (entry.kind !== 'surface' || entry.view === undefined) return history
+    const entries = [...history.entries]
+    entries[history.index] = entry
+    return { entries, index: history.index }
+  }
   const entries = [...history.entries.slice(0, history.index + 1), entry]
   const overflow = entries.length - WORKSPACE_NAVIGATION_HISTORY_CAP
   const bounded = overflow > 0 ? entries.slice(overflow) : entries

@@ -680,6 +680,7 @@ export const en = {
       mcpServersLower: 'MCP servers',
       signIn: 'Sign in',
       retry: 'Retry',
+      turnOn: 'Turn on',
       working: 'Working',
       finishSigningIn: 'Finish signing in in your browser.',
       thatDidNotWork: 'That did not work.',

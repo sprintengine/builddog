@@ -228,3 +228,24 @@ test('with no project on this machine beside the page, Plugins says where plugin
   await act(async () => filter('Plugins').click())
   expect(host.textContent).toContain('Open a chat in a project on this machine to see its plugins here.')
 })
+
+test('a server only the CLI knows, switched off, is turned on through the chat', async () => {
+  agentSkillsDouble.agentCapabilities = async () => ({
+    ok: true,
+    support: 'native',
+    harnessId: 'claude',
+    skills: [],
+    servers: [{ id: 'figma', transport: 'http', scope: 'session', status: 'disabled' }],
+    diagnostics: [],
+  })
+  const run = vi.fn(async () => ({ ok: true as const }))
+  takeBack = lendChatMcpReach('w1', {
+    workspaceRoot: '/Users/dev/proj',
+    cli: 'claude',
+    actions: { available: ['enable', 'sign-in'], run },
+  })
+  await render()
+  await act(async () => button('Turn on').click())
+  await settle()
+  expect(run).toHaveBeenCalledWith('figma', 'enable')
+})
