@@ -1213,6 +1213,21 @@ export interface DesignSystemScaffoldResult {
   message?: string
 }
 
+// ── Retired: the Design count's arrival dates ──
+/**
+ * One bundle's arrival dates. Retired with the Extensions drawer's Design
+ * count: `designSystem.arrivals` stays so that an older client that asks still
+ * gets an answer, and it is always empty now.
+ */
+export type DesignSystemBundleArrivals = {
+  bundleId: string
+  path: string
+  addedAt: Record<string, string>
+}
+
+/** What `designSystem.arrivals` answers: no bundles, since nothing reads it any more. */
+export type DesignSystemArrivalsResult = { bundles: DesignSystemBundleArrivals[] }
+
 // ── From shared/design-system/bundle-view.ts ──
 /**
  * Why a bundle directory could not be read. Distinct cases, because a folder we
@@ -1633,6 +1648,8 @@ export type StudioAgentSkillsMethodMap = {
     errors: 'not_found'
   }
   'designSystem.library': { params: Record<string, never>; result: DesignSystemLibraryListResult }
+  /** Retired: always `{ bundles: [] }`, kept for older clients (see `DesignSystemBundleArrivals`). */
+  'designSystem.arrivals': { params: Record<string, never>; result: DesignSystemArrivalsResult }
   'designSystem.register': {
     params: Commanded<{ folder: string }>
     result: DesignSystemRegisterResult
@@ -1995,6 +2012,7 @@ export const STUDIO_AGENT_SKILLS_METHODS: StudioMethodTable<StudioAgentSkillsMet
     }),
   },
   'designSystem.library': { ...held('files:read'), params: studioNoParams },
+  'designSystem.arrivals': { ...held('files:read'), params: studioNoParams },
   'designSystem.register': {
     ...changes('settings:write'),
     params: commanded((value) =>

@@ -220,6 +220,7 @@ const CALLS: Record<StudioAgentSkillsMethod, () => Record<string, unknown>> = {
   'agentCapabilities.resolve': () => ({ workspaceFolder: ELSEWHERE, pluginId: 'claude-code' }),
   'agentSkills.attach': () => ({ commandId: c(), workspaceFolder: ELSEWHERE, skillId: 'studio-ship' }),
   'designSystem.library': () => ({}),
+  'designSystem.arrivals': () => ({}),
   'designSystem.register': () => ({ commandId: c(), folder: `${ELSEWHERE}/design` }),
   'designSystem.forget': () => ({ commandId: c(), id: 'outside' }),
   'designSystem.read': () => ({ bundleFolder: `${ELSEWHERE}/design` }),
@@ -391,6 +392,8 @@ test('a paired app names only the folders Studio knows, on what they resolve to,
     library.entries.map((entry) => entry.id),
     ['inside'],
   )
+  // The retired arrivals listing still answers an older client, with nothing.
+  assert.deepEqual(resultOf(await app.request('designSystem.arrivals', {})), { bundles: [] })
   // The sources show it every repository, and only the local sources it could name.
   const listed = resultOf(await app.request('skillSources.list', {})) as { sources: Array<{ id: string }> }
   assert.deepEqual(
