@@ -182,6 +182,10 @@ const DEVICE_METHODS: Readonly<Record<string, readonly TailnetScope[]>> = {
   // schedules are: read with them, set where the device may operate them.
   'knowledgeBase.get': WORKSPACE,
   'knowledgeBase.set': WORKSPACE_OPERATE,
+  // Where a project's New chat leaves its Worktree switch, read and turned as
+  // the device opens and starts a new chat there.
+  'newChatMemory.get': WORKSPACE,
+  'newChatMemory.set': WORKSPACE_OPERATE,
   // The phone's Backlog and Web: the projects' backlogs on the pairing's own
   // backlog scopes, the machine's shares on a workspace read, and a pull
   // request read in full where the old command lane allowed it (operate).

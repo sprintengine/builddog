@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+### Added (what a project's New chat remembers)
+
+- `STUDIO_NEW_CHAT_MEMORY_CAPABILITY` (`new-chat-memory`) and
+  `newChatMemory.get` and `newChatMemory.set`: where the New chat of the
+  project a folder belongs to last left its Worktree switch, on the Studio's
+  machine. `NewChatMemory`.
+- `AgentLaunchSettings.projectNewChatWorktree` and its patch: that position
+  per project root, true or false, with `null` in a patch removing it.
+
 ### Added (a project's knowledge base)
 
 - `STUDIO_KNOWLEDGE_BASE_CAPABILITY` (`knowledge-base`) and

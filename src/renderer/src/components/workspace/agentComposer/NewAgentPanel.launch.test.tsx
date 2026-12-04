@@ -985,6 +985,76 @@ test('NewAgentPanel launch paths', async () => {
       }
     })
 
+    await check('a folder typed for another machine opens Worktree where that project left it there', async () => {
+      seedStore()
+      const { resetNewChatDraftsForTests } = await import('./newChatDraft')
+      resetNewChatDraftsForTests()
+      const api = (dom.window as unknown as { api: Record<string, unknown> }).api
+      const remembered = new Map<string, boolean>([['/home/dev/app', false]])
+      const writes: Array<Record<string, unknown>> = []
+      pairedStudio.capabilities.add('new-chat-memory')
+      pairedStudio.answers['files.repoRoot'] = (params) => ({ repoRoot: String(params.folderPath) })
+      pairedStudio.answers['newChatMemory.get'] = (params) => ({
+        projectRoot: String(params.folder),
+        worktree: remembered.get(String(params.folder)) ?? true,
+      })
+      pairedStudio.answers['newChatMemory.set'] = (params, connectionId) => {
+        writes.push({ connectionId, folder: params.folder, worktree: params.worktree })
+        return { projectRoot: String(params.folder), worktree: params.worktree }
+      }
+      api.sshMachinesEnabled = true
+      api.sshEnvironmentsList = async () => [
+        {
+          id: 'ssh-1',
+          label: 'build-box',
+          destination: 'dev@build-box',
+          resolved: { hostname: 'build-box', user: 'dev', port: 22, proxyJump: null },
+          environmentId: null,
+          settings: {},
+          addedAt: 0,
+          state: 'connected',
+          stateText: 'Connected',
+          working: false,
+          action: null,
+          server: null,
+          notes: [],
+        },
+      ]
+      try {
+        const view = await render(scheduleProps({ draftKey: 'w' }))
+        await settle()
+        await click(view.container.querySelector('[data-machine-trigger="true"]')!)
+        await click(dom.window.document.querySelector('[data-machine-route="ssh:ssh-1"]')!)
+        await settle()
+        const field = view.container.querySelector<HTMLInputElement>('[aria-label="Folder on build-box"]')!
+        await act(async () => {
+          Object.getOwnPropertyDescriptor(dom.window.HTMLInputElement.prototype, 'value')!.set!.call(
+            field,
+            '/home/dev/app/',
+          )
+          field.dispatchEvent(new dom.window.Event('input', { bubbles: true }))
+        })
+        await act(async () => new Promise((resolve) => dom.window.setTimeout(resolve, 500)))
+        await settle()
+        const chip = () => view.container.querySelector('[data-worktree-chip]')?.getAttribute('data-worktree-chip')
+        assert.equal(chip(), 'off', 'the project there was left with No worktree')
+        await click(view.container.querySelector('button[aria-label="Run in a worktree"]')!)
+        await settle()
+        assert.equal(chip(), 'on')
+        assert.deepEqual(writes, [{ connectionId: 'ssh:ssh-1', folder: '/home/dev/app', worktree: true }])
+        view.unmount()
+      } finally {
+        pairedStudio.capabilities.delete('new-chat-memory')
+        delete pairedStudio.answers['files.repoRoot']
+        delete pairedStudio.answers['newChatMemory.get']
+        delete pairedStudio.answers['newChatMemory.set']
+        delete api.sshMachinesEnabled
+        delete api.sshEnvironmentsList
+        resetRememberedMachineForTests()
+        resetNewChatDraftsForTests()
+      }
+    })
+
     await check(
       'The cube: a container is a machine, picked from its card or the machine picker, and New container picks the one it made',
       async () => {

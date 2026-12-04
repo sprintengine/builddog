@@ -1,7 +1,7 @@
 /**
  * The seam between the store's `appSettings` and main's agent-launch settings.
  *
- * Twelve `appSettings` fields are a read model of main's record rather than
+ * Thirteen `appSettings` fields are a read model of main's record rather than
  * settings this window owns: they are filled from main, never persisted to
  * localStorage, and ignored when a persisted envelope is read back (except
  * once, as the migration offer — see `launchSettingsClient`). Everything that
@@ -15,6 +15,7 @@ import {
   type AgentLaunchSettings,
 } from '../../../shared/launch-settings'
 import { normalizeProjectUsageMap } from '../../../shared/project-frecency'
+import { normalizeProjectNewChatWorktree } from '../../../shared/new-chat-memory'
 import { AGENT_BRANCH_PREFIX } from '../../../shared/worktree-branch'
 import type { AppSettings, Workspace } from '../../../shared/workspace'
 import { normalizeAppSettings } from './slices/settingsSlice'
@@ -32,6 +33,7 @@ export const LAUNCH_SETTINGS_KEYS = [
   'projectUsage',
   'worktreeBranchPrefix',
   'autoCompactChats',
+  'projectNewChatWorktree',
 ] as const
 
 type LaunchSettingsKey = (typeof LAUNCH_SETTINGS_KEYS)[number]
@@ -58,6 +60,7 @@ export function pickLaunchSettings(appSettings: AppSettings): LaunchSettingsFiel
     projectUsage: appSettings.projectUsage,
     worktreeBranchPrefix: appSettings.worktreeBranchPrefix,
     autoCompactChats: appSettings.autoCompactChats,
+    projectNewChatWorktree: appSettings.projectNewChatWorktree,
   }
 }
 
@@ -79,6 +82,7 @@ export function launchSettingsFromAppSettings(appSettings: AppSettings): AgentLa
     worktreeBranchPrefix:
       appSettings.worktreeBranchPrefix === AGENT_BRANCH_PREFIX ? null : appSettings.worktreeBranchPrefix,
     autoCompactChats: appSettings.autoCompactChats ? true : null,
+    projectNewChatWorktree: normalizeProjectNewChatWorktree(appSettings.projectNewChatWorktree),
   }
 }
 
@@ -110,6 +114,7 @@ export function withLaunchSettings(
       projectUsage: effective.projectUsage,
       worktreeBranchPrefix: effective.worktreeBranchPrefix,
       autoCompactChats: effective.autoCompactChats,
+      projectNewChatWorktree: effective.projectNewChatWorktree,
     },
     workspaces,
   )

@@ -4,6 +4,8 @@ import { workspaceProject } from "../features/projects/worktreeProjectLogic";
 import { verifySettledAt } from "./fakeConversations";
 import type { KnowledgeBaseSetting } from "../../../packages/studio-protocol/src/public";
 
+/** Where each project's New chat last left its Worktree switch, by folder, as the phone last set it. */
+const newChatWorktree = new Map<string, boolean>();
 /** The fake desktop's one knowledge base, as the phone last set it. */
 let knowledge: KnowledgeBaseSetting | null = { kind: "folder", path: "/Users/dev/notes/studio-knowledge" };
 
@@ -176,6 +178,13 @@ export const fakeWorkspacesApi: WorkspacesApi = {
             ? { kind: "repository", repository: choice.repository, path: `/Users/dev/.data/${choice.repository}` }
             : { kind: "mcp", serverId: choice.serverId, name: choice.serverId };
     return { ok: true as const, data: { projectRoot: folder, knowledgeBase: knowledge, home: "/Users/dev" } };
+  },
+  async readNewChatMemory(folder) {
+    return { ok: true as const, data: { projectRoot: folder, worktree: newChatWorktree.get(folder) ?? true } };
+  },
+  async rememberNewChatWorktree(folder, worktree) {
+    newChatWorktree.set(folder, worktree);
+    return { ok: true as const, data: { projectRoot: folder, worktree } };
   },
   async listKnowledgeRepositories() {
     return { ok: true as const, data: { repositories: [{ repository: "acme/studio-knowledge" }, { repository: "acme/handbook" }] } };

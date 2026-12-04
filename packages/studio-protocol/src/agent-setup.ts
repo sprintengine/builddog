@@ -8,7 +8,11 @@ import {
   type StudioTopicTable,
 } from './contract.js'
 import type { McpClientTarget, McpSettings, McpTransport } from './agents.js'
-import { STUDIO_AGENT_SETUP_CAPABILITY, STUDIO_KNOWLEDGE_BASE_CAPABILITY } from './handshake.js'
+import {
+  STUDIO_AGENT_SETUP_CAPABILITY,
+  STUDIO_KNOWLEDGE_BASE_CAPABILITY,
+  STUDIO_NEW_CHAT_MEMORY_CAPABILITY,
+} from './handshake.js'
 
 // What a Studio's agents are set up with beyond their CLIs: the project's
 // knowledge folder, the one an agent is told about at launch
@@ -83,6 +87,17 @@ export type KnowledgeBaseChoices = {
   folders: string[]
   /** The MCP servers installed there: their ids and names, nothing they run with. */
   mcpServers: Array<{ id: string; name: string }>
+}
+
+/**
+ * What a project's New chat remembers there, as `newChatMemory.get` and `.set`
+ * answer it: where its Worktree switch was last left.
+ */
+export type NewChatMemory = {
+  /** The project the memory belongs to, on that machine: the key it is kept under. */
+  projectRoot: string
+  /** True when its next new chat opens in a worktree of its own; false for "No worktree". */
+  worktree: boolean
 }
 
 /** One GitHub repository the machine's account reaches. */
@@ -400,6 +415,21 @@ export type StudioAgentSetupMethodMap = {
     params: { query?: string }
     result: { repositories: KnowledgeBaseRepository[]; note?: string }
   }
+  /**
+   * What the New chat of the project a folder there belongs to remembers:
+   * where its Worktree switch was last left, on when it never was. Refused
+   * `not_found` for a folder a client that is not an owner may not name.
+   */
+  'newChatMemory.get': { params: { folder: string }; result: NewChatMemory; errors: 'not_found' }
+  /**
+   * Remember where that project's New chat leaves the Worktree switch, as the
+   * person turns it in a new chat there. Refused `not_found` as `.get` is.
+   */
+  'newChatMemory.set': {
+    params: Commanded<{ folder: string; worktree: boolean }>
+    result: NewChatMemory
+    errors: 'not_found'
+  }
 }
 
 export type StudioAgentSetupMethod = keyof StudioAgentSetupMethodMap
@@ -519,6 +549,10 @@ const LISTS_GITHUB_ACCOUNT = "It lists the repositories this machine's GitHub ac
 // agents are: read with the workspaces, set by a client that may operate them.
 const knowledge = (scope: 'workspaces:read' | 'workspaces:operate', mutation = false) =>
   ({ scope, mutation, capability: STUDIO_KNOWLEDGE_BASE_CAPABILITY }) as const
+// A project's New chat memory is kept beside its workspaces too, and is
+// written by whoever may start a chat there.
+const newChatMemory = (scope: 'workspaces:read' | 'workspaces:operate', mutation = false) =>
+  ({ scope, mutation, capability: STUDIO_NEW_CHAT_MEMORY_CAPABILITY }) as const
 const owners = (scope: 'files:read' | 'settings:write') =>
   ({ ...held(scope, true), owner: WRITES_AGENT_PROGRAMS }) as const
 
@@ -605,6 +639,19 @@ export const STUDIO_AGENT_SETUP_METHODS: StudioMethodTable<StudioAgentSetupMetho
         ? studioParams({ query: value.query })
         : refuse('"query" is up to 200 characters.')
     },
+  },
+  'newChatMemory.get': {
+    ...newChatMemory('workspaces:read'),
+    params: (value) =>
+      folder(value.folder) ? studioParams({ folder: value.folder }) : refuse('"folder" is a folder of the project.'),
+  },
+  'newChatMemory.set': {
+    ...newChatMemory('workspaces:operate', true),
+    params: commanded((value) => {
+      if (!folder(value.folder)) return refuse('"folder" is a folder of the project.')
+      if (typeof value.worktree !== 'boolean') return refuse('"worktree" is true or false.')
+      return studioParams({ folder: value.folder, worktree: value.worktree })
+    }),
   },
 }
 

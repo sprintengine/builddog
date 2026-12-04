@@ -3,10 +3,12 @@ import { desktopStudio, studioFailure, type DesktopStudioOptions } from "./deskt
 import type { StudioClient } from "../../../packages/client-runtime/src/public";
 import {
   STUDIO_KNOWLEDGE_BASE_CAPABILITY,
+  STUDIO_NEW_CHAT_MEMORY_CAPABILITY,
   type KnowledgeBaseChoice,
   type KnowledgeBaseChoices,
   type KnowledgeBaseRepository,
   type KnowledgeBaseView,
+  type NewChatMemory,
 } from "../../../packages/studio-protocol/src/public";
 import { copy } from "../../../src/shared/copy";
 import { readCliRuntimes, type CliRuntime } from "../features/conversations/launchLogic";
@@ -112,6 +114,14 @@ export interface WorkspacesApi {
   setKnowledgeBase(folder: string, choice: KnowledgeBaseChoice | null): Promise<ApiResult<KnowledgeBaseView>>;
   /** The GitHub repositories the desktop's account reaches (`knowledgeBase.repositories`). */
   listKnowledgeRepositories(): Promise<ApiResult<{ repositories: KnowledgeBaseRepository[]; note?: string }>>;
+  /**
+   * Where the New chat of the project a folder belongs to last left its
+   * Worktree switch, on the desktop (`newChatMemory.get`, `workspaces:read`).
+   * Refused by a desktop from before the memory, which New reads as on.
+   */
+  readNewChatMemory(folder: string): Promise<ApiResult<NewChatMemory>>;
+  /** Remember where that project's New chat leaves the switch (`newChatMemory.set`, `workspaces:operate`). */
+  rememberNewChatWorktree(folder: string, worktree: boolean): Promise<ApiResult<NewChatMemory>>;
 }
 
 /**
@@ -251,7 +261,25 @@ export function createTailnetWorkspacesApi(
       ),
     listKnowledgeRepositories: () =>
       ask(options, async (client) => knowledgeBaseClient(client).request("knowledgeBase.repositories", {}), studio),
+    readNewChatMemory: (folder) =>
+      ask(options, async (client) => newChatMemoryClient(client).request("newChatMemory.get", { folder }), studio),
+    rememberNewChatWorktree: (folder, worktree) =>
+      ask(
+        options,
+        async (client) =>
+          newChatMemoryClient(client).request("newChatMemory.set", { commandId: commandId(), folder, worktree }),
+        studio,
+      ),
   };
+}
+
+/**
+ * The client, where its desktop keeps New chat memory. A desktop from before
+ * it is refused with no words: nothing is shown, and New opens the switch on.
+ */
+function newChatMemoryClient(client: StudioClient): StudioClient {
+  if (!client.supports(STUDIO_NEW_CHAT_MEMORY_CAPABILITY)) throw new Error("new_chat_memory_unsupported");
+  return client;
 }
 
 /** The client, where its desktop keeps knowledge bases; refused in words where it predates them. */

@@ -504,6 +504,17 @@ export const STUDIO_CHAT_MOVE_CAPABILITY = 'chat-move' as const
 export const STUDIO_KNOWLEDGE_BASE_CAPABILITY = 'knowledge-base' as const
 
 /**
+ * What a project's New chat remembers on this Studio's machine
+ * (`newChatMemory.*`): where its Worktree switch was last left, read when a
+ * new chat there opens and written when the person turns the switch. Kept in
+ * the launch settings (`projectNewChatWorktree`), so every client opens a new
+ * chat in the project with the switch in the same place. A Studio before it
+ * does not list it, and a client opens the switch on there, as every new chat
+ * did before, and keeps no memory of it.
+ */
+export const STUDIO_NEW_CHAT_MEMORY_CAPABILITY = 'new-chat-memory' as const
+
+/**
  * Every Studio capability this version of the package knows, in the order
  * they shipped. A Studio advertises the ones it serves; a client reads a name
  * it does not know as a feature it does not use.
@@ -581,6 +592,7 @@ export const STUDIO_CAPABILITIES = [
   STUDIO_CALLER_LIMIT_CAPABILITY,
   STUDIO_CHAT_MOVE_CAPABILITY,
   STUDIO_KNOWLEDGE_BASE_CAPABILITY,
+  STUDIO_NEW_CHAT_MEMORY_CAPABILITY,
 ] as const
 
 /**

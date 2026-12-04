@@ -191,6 +191,16 @@ export function newChatWorktreeOffered(input: {
   return input.git !== false;
 }
 
+/**
+ * Where New's Worktree switch opens once the desktop has said where the
+ * project's New chat last left it (owner ruling 2026-12-03): off only where
+ * it says off. A desktop that cannot say (one from before the memory, or one
+ * not answering) leaves it on, as every new chat opened before.
+ */
+export function rememberedWorktreeOn(answer: { ok: boolean; data?: { worktree?: unknown } } | null): boolean {
+  return !(answer?.ok && answer.data?.worktree === false);
+}
+
 export type PermissionPreset = ConversationPermissionPreset;
 
 /**
