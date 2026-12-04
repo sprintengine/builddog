@@ -12,6 +12,7 @@ import {
 import { MENU_LIST_CLASS } from '../../ui/menuClasses'
 import { ComposerOptions, type ComposerOptionsProps, type StartAs } from './ComposerOptionsMenu'
 import { SkillsAndMcpsPicker, type SkillsAndMcpsPickerProps, type SkillsAndMcpsPickerTab } from './SkillsAndMcpsPicker'
+import { schedulePage } from './schedule/ScheduleMenu'
 import { KnowledgeBaseRow, knowledgeBasePage, type KnowledgeBaseModel } from './KnowledgeBaseMenu'
 import { copy } from '../../../../../shared/copy'
 
@@ -64,7 +65,7 @@ export type ComposerPlusMenuProps = {
   startAs?: { kind: StartAs; offered: ReadonlySet<StartAs>; onStartAs: (kind: StartAs) => void }
   /** Attach files; absent where the composer takes none. */
   onAttach?: ComposerOptionsProps['onAttach']
-  /** The schedule row; absent where scheduling is not offered. */
+  /** The schedule row and its pages; absent where scheduling is not offered. */
   schedule?: ComposerOptionsProps['schedule']
   /**
    * The skills (and, where offered, MCP servers) picker the menu's row opens.
@@ -222,7 +223,9 @@ function ComposerPlusMenuView(
             close={close}
           />
         }
+        // The Schedule row's pages, This chat's, then the knowledge base's: their ids do not overlap.
         page={(id) =>
+          (schedule ? schedulePage(id, schedule, close) : null) ??
           (thisChat ? thisChat.page(id, close) : null) ??
           (knowledge
             ? knowledgeBasePage(id, knowledge, {

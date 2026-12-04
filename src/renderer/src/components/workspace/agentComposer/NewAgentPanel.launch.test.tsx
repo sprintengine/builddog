@@ -482,6 +482,9 @@ test('NewAgentPanel launch paths', async () => {
       const view = await render(scheduleProps())
       const menu = await openOptions(view)
       await click(menu!.querySelector('[data-composer-schedule="true"]')!)
+      // The row slides to its page; Custom… sets the next whole hour, once.
+      await click(menu!.querySelector('[data-schedule-custom="true"]')!)
+      await click(menu!.querySelector('[data-schedule-commit="true"]')!)
       assert.equal(sendOf(view)?.textContent?.trim(), 'Schedule')
       await typePrompt(view, 'Triage the new issues.')
       await click(sendOf(view)!)
@@ -540,6 +543,9 @@ test('NewAgentPanel launch paths', async () => {
         )
         const menu = await openOptions(view)
         await click(menu!.querySelector('[data-composer-schedule="true"]')!)
+        // The row slides to its page; Custom… sets the next whole hour, once.
+        await click(menu!.querySelector('[data-schedule-custom="true"]')!)
+        await click(menu!.querySelector('[data-schedule-commit="true"]')!)
         assert.ok(view.container.querySelector('[data-schedule-tag="true"]') !== null, 'scheduled')
         // A machine's own scheduler runs a schedule made there: the strip and
         // the saved agent both name that machine and its folder.

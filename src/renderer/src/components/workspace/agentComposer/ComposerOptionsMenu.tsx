@@ -1,19 +1,18 @@
 import React from 'react'
 
-import { CheckIcon, ScheduleGlyph } from '../../AppIcons'
 import {
   AttachGlyph,
   CardButton,
   ConversationGlyph,
   MENU_DIVIDER_CLASS,
   MenuItem,
-  MenuOption,
   PluginsGlyph,
   TerminalAgentGlyph,
 } from '../../ui'
 import { MENU_GROUP_LABEL_CLASS } from '../../ui/menuClasses'
 import { TerminalPromptGlyph } from '../../ui/CodeBlockGlyphs'
 import type { AgentComposerSelection } from './useAgentComposer'
+import { ScheduleMenuRow, type ScheduleMenuModel } from './schedule/ScheduleMenu'
 import { copy } from '../../../../../shared/copy'
 
 // What the New chat composer's "+" opens (owner ruling 2026-10-04): how the
@@ -25,9 +24,10 @@ import { copy } from '../../../../../shared/copy'
 //
 // Every row is a feature the panel already had: "Start as" is the launch kind,
 // Attach files the image attachment the box takes by paste and drop, Skills,
-// plugins & MCPs the picker that was a chip on the row, and Schedule sends the
-// message later — in New chat through the Scheduled agents module, in an open
-// chat as a scheduled message. A row whose feature is not there is not drawn.
+// plugins & MCPs the picker that was a chip on the row, and Schedule slides to
+// its page of times — in New chat the launch starts later through the Scheduled
+// agents module, in an open chat the message is sent later as a scheduled
+// message. A row whose feature is not there is not drawn.
 
 export type StartAs = AgentComposerSelection['kind']
 
@@ -71,10 +71,10 @@ export type ComposerOptionsProps = {
   /** How many skills and MCP servers are picked, said on the row. */
   skillsCount: number
   /**
-   * The schedule row; absent where scheduling is not offered. `disabled` is the
-   * reason it cannot be picked now, said as its hint.
+   * The schedule row, which slides to the Schedule page (`schedule/ScheduleMenu`);
+   * absent where scheduling is not offered.
    */
-  schedule?: { on: boolean; disabled: string | null; onToggle: () => void }
+  schedule?: ScheduleMenuModel
   /**
    * Ask the open chat a side question that stays out of its agent's conversation; absent where it
    * answers none. `shortcut` is the chord that does the same, said on the row.
@@ -193,39 +193,7 @@ export function ComposerOptions({
       {schedule ? (
         <>
           <div className={MENU_DIVIDER_CLASS} role="separator" />
-          <MenuOption
-            role="menuitemcheckbox"
-            selected={schedule.on}
-            stacked={schedule.disabled !== null}
-            disabled={schedule.disabled !== null}
-            data-menu-item="true"
-            data-composer-schedule="true"
-            tabIndex={-1}
-            icon={
-              <ScheduleGlyph
-                className={`${schedule.disabled !== null ? 'mt-0.5 ' : ''}icon-sm shrink-0 text-[color:var(--text-muted)]`}
-              />
-            }
-            trailing={
-              schedule.on ? (
-                <CheckIcon
-                  className={`${schedule.disabled !== null ? 'mt-0.5 ' : ''}icon-xs shrink-0 text-[color:var(--accent-primary)]`}
-                />
-              ) : null
-            }
-            onClick={() => {
-              schedule.onToggle()
-              close()
-            }}
-          >
-            <span className="block text-body font-medium">
-              {copy.workspace.agentComposer.composerOptionsMenu.schedule}
-            </span>
-            {/* Only why it cannot be picked now: what it does is the row's word. */}
-            {schedule.disabled !== null ? (
-              <span className="block text-meta leading-snug text-[color:var(--text-subtle)]">{schedule.disabled}</span>
-            ) : null}
-          </MenuOption>
+          <ScheduleMenuRow model={schedule} />
         </>
       ) : null}
       {thisChat ? (

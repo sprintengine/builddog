@@ -159,7 +159,7 @@ export function SendTimeTag({
   const passed = at <= now
   return (
     <AttachmentChip
-      glyph={<ScheduleGlyph className="icon-xs shrink-0 text-[color:var(--accent-primary)]" />}
+      glyph={<ScheduleGlyph className="icon-xs shrink-0 text-[color:var(--sem-color-pill-scheduled)]" />}
       label={words}
       removeLabel={copy.workspace.agentComposer.schedule.sendTimeEditor.donTScheduleSendAs}
       onRemove={onRemove}

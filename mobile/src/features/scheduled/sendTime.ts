@@ -60,6 +60,49 @@ export function quickSendTimes(now: number): SendTimeChoice[] {
   ];
 }
 
+/** Which of the "+" sheet's later times a row is. */
+export type LaterTimeId = "half-hour" | "hour" | "evening" | "tomorrow" | "monday";
+
+export interface LaterTime extends SendTimeChoice {
+  id: LaterTimeId;
+}
+
+/** `now`'s day moved by `days` (calendar days, so a clock change is not an hour off), at `hour`:00. */
+function dayAt(now: number, days: number, hour: number): number {
+  const date = new Date(now);
+  date.setDate(date.getDate() + days);
+  date.setHours(hour, 0, 0, 0);
+  return date.getTime();
+}
+
+/**
+ * The times the "+" sheet's Schedule page offers, one press each, as the
+ * desktop's "+" menu offers them (`schedule/sendTime.ts`): in 30 minutes, in an
+ * hour, this evening (6 PM, while more than an hour away), tomorrow morning,
+ * and Monday morning (left out on a Sunday, when it is tomorrow morning).
+ */
+export function laterSendTimes(now: number): LaterTime[] {
+  const words = copy.phone.scheduled.sendTime;
+  const times: LaterTime[] = [
+    { id: "half-hour", label: words.in30Minutes, at: upToFiveMinutes(now + 30 * MINUTE_MS) },
+    { id: "hour", label: words.in1Hour, at: upToFiveMinutes(now + HOUR_MS) },
+  ];
+  const evening = dayAt(now, 0, 18);
+  if (evening - now > HOUR_MS) times.push({ id: "evening", label: words.thisEvening, at: evening });
+  times.push({ id: "tomorrow", label: words.tomorrowMorning, at: dayAt(now, 1, 9) });
+  // Days to the next Monday: 1 on a Sunday, 7 on a Monday.
+  const toMonday = (8 - new Date(now).getDay()) % 7 || 7;
+  if (toMonday > 1) times.push({ id: "monday", label: words.mondayMorning, at: dayAt(now, toMonday, 9) });
+  return times;
+}
+
+/** When a later time lands, beside its row: "6:00 PM" today, "Thu 9:00 AM" after. */
+export function laterTimeHint(at: number, now: number): string {
+  const { clock, meridiem } = formatScheduleTime(minutesOfDay(at));
+  const time = `${clock} ${meridiem}`;
+  return sendDayWords(at, now) === "Today" ? time : `${WEEKDAY_SHORT[new Date(at).getDay()]} ${time}`;
+}
+
 /** `at` moved by whole days, at the same time of day. */
 export function withDayOffset(at: number, days: number): number {
   const date = new Date(at);

@@ -2621,7 +2621,13 @@ test('the "+" schedules a message on a machine that keeps them: it goes there, a
       '[role="menu"][aria-label="Options"] [data-composer-schedule="true"]',
     )
     expect(row?.textContent?.trim()).toBe('Schedule')
+    // The row slides to the same page of times as a chat here; Custom… sets a day and a time.
     await chat.act(async () => row!.click())
+    const menu = () => chat.document.querySelector<HTMLElement>('[role="menu"][aria-label="Options"]')
+    expect(menu()?.querySelector('[role="group"][aria-label="Send this message later"]')).not.toBeNull()
+    await chat.act(async () => menu()!.querySelector<HTMLElement>('[data-schedule-custom="true"]')!.click())
+    await chat.act(async () => menu()!.querySelector<HTMLElement>('[data-schedule-commit="true"]')!.click())
+    expect(chat.host.querySelector('[data-send-time-tag="true"]')).not.toBeNull()
     await chat.act(async () => chat.type('Start the migration.'))
     await chat.act(async () => chat.enter())
     await chat.act(async () => new Promise((resolve) => setTimeout(resolve, 0)))
@@ -2676,6 +2682,11 @@ test('a scheduled message the machine could not keep stays in the composer, and 
     await chat.act(async () =>
       chat.document
         .querySelector<HTMLElement>('[role="menu"][aria-label="Options"] [data-composer-schedule="true"]')!
+        .click(),
+    )
+    await chat.act(async () =>
+      chat.document
+        .querySelector<HTMLElement>('[role="menu"][aria-label="Options"] [data-schedule-later="hour"]')!
         .click(),
     )
     await chat.act(async () => chat.type('Later, the docs.'))
