@@ -103,8 +103,11 @@ export function NewContainerForm({
   api: ContainerApi
   /** Every saved machine: the SSH machines a container may run on, and the one being made, whose row says its step. */
   machines: readonly SshEnvironmentSummary[]
-  /** Made: the new machine's id, and the folder the clone landed in. */
-  onMade?: (made: { id: string; label: string; folder: string | null }) => void
+  /**
+   * Made: the new machine's id, the folder the clone landed in, and why the
+   * clone did not work when it did not (the container is made all the same).
+   */
+  onMade?: (made: { id: string; label: string; folder: string | null; cloneFailed: string | null }) => void
   initialHost?: ContainerHost
   /**
    * Laid out for a page of a sliding menu (New chat's "+" ▸ Container ▸ New
@@ -178,7 +181,7 @@ export function NewContainerForm({
       setLabel('')
       setClone('')
       setAsked((count) => count + 1)
-      onMade?.({ id: made.id, label: madeLabel, folder: made.folder })
+      onMade?.({ id: made.id, label: madeLabel, folder: made.folder, cloneFailed: made.cloneFailed ?? null })
     } catch (error) {
       setProblem(error instanceof Error ? error.message : String(error))
     } finally {
@@ -265,8 +268,9 @@ export function NewContainerForm({
       fullWidth={compact}
       className={compact ? undefined : FIELD}
       disabled={making}
-      // On a page of a menu, the name is where typing starts.
-      {...(compact ? { 'data-sliding-menu-autofocus': 'true' } : {})}
+      // On a page of a menu, the name is where typing starts, and the arrow
+      // keys walk from field to field as they do from row to row.
+      {...(compact ? { 'data-sliding-menu-autofocus': 'true', 'data-menu-item': 'true' } : {})}
     />
   )
   const cloneField = (
@@ -281,6 +285,7 @@ export function NewContainerForm({
       fullWidth={compact}
       className={compact ? 'font-mono' : `${FIELD} font-mono`}
       disabled={making}
+      {...(compact ? { 'data-menu-item': 'true' } : {})}
     />
   )
   const notes = (

@@ -200,3 +200,108 @@ test('a container aimed at before the machines are read is never the way back', 
   await view.click(view.option('none')!)
   assert.deepEqual(view.leaves, [null])
 })
+
+// New container on its page: the container it made is picked while the page
+// is open, a clone that did not work is handed on to be said, and a menu
+// closed while it was being made picks nothing.
+function mountNewContainerPage(cloneFailed?: string) {
+  let finish: (() => void) | null = null
+  const made = new Promise<void>((resolve) => {
+    finish = resolve
+  })
+  const api = {
+    sshEnvironmentsList: async () => SAVED,
+    onSshEnvironmentsChanged: () => () => undefined,
+    containerDockerStatus: async () => ({
+      state: 'ready',
+      words: 'Docker 29.2.1 is running on this Mac (Colima).',
+      imageReady: true,
+      canStart: null,
+    }),
+    containerCreate: async () => {
+      await made
+      return { ok: true, id: 'bbbbbbbbbbbbbbbb', folder: null, ...(cloneFailed ? { cloneFailed } : {}) }
+    },
+  }
+  const results: Array<{ route: string; cloneFailed: string | null; pick: boolean }> = []
+  let closed = 0
+  let setShown: (shown: boolean) => void = () => undefined
+  function Harness() {
+    const [shown, set] = React.useState(true)
+    setShown = set
+    const model = menu.useContainerMenu({
+      api: api as never,
+      aimed: null,
+      home: { name: 'This computer', machine: { kind: 'local' } },
+      describe: () => null,
+      onPick: () => undefined,
+      onLeave: () => undefined,
+      onMade: ({ container: made, cloneFailed: failed }, pick) =>
+        results.push({ route: made.route, cloneFailed: failed, pick }),
+    })
+    if (!model || !shown) return null
+    return (
+      <SlidingMenu
+        root={<menu.ContainerOptions model={model} close={() => undefined} />}
+        initialPath={[menu.CONTAINER_PAGE, menu.NEW_CONTAINER_PAGE]}
+        page={(id) =>
+          menu.containerPage(id, model, () => {
+            closed += 1
+          })
+        }
+      />
+    )
+  }
+  const host = dom.window.document.createElement('div')
+  dom.window.document.body.appendChild(host)
+  const root = createRoot(host)
+  act(() => root.render(<Harness />))
+  unmounts.push(() => {
+    act(() => root.unmount())
+    host.remove()
+  })
+  const settle = () => act(async () => new Promise((resolve) => dom.window.setTimeout(resolve, 0)))
+  return {
+    results,
+    closed: () => closed,
+    settle,
+    make: async () => {
+      await settle()
+      const form = host.querySelector('[data-new-container="true"]')!
+      const name = form.querySelector<HTMLInputElement>('input')!
+      await act(async () => {
+        Object.getOwnPropertyDescriptor(dom.window.HTMLInputElement.prototype, 'value')!.set!.call(name, 'fresh')
+        name.dispatchEvent(new dom.window.Event('input', { bubbles: true }))
+      })
+      const button = [...form.querySelectorAll('button')].find((each) => each.textContent === 'Make container')!
+      await act(async () => {
+        button.dispatchEvent(new dom.window.MouseEvent('click', { bubbles: true }))
+      })
+    },
+    finish: async () => {
+      await act(async () => {
+        finish?.()
+        await made
+      })
+      await settle()
+    },
+    hide: async () => act(async () => setShown(false)),
+  }
+}
+
+test('a container made on its page is picked, and a clone that did not work is handed on', async () => {
+  const view = mountNewContainerPage('Repository not found.')
+  await view.make()
+  await view.finish()
+  assert.deepEqual(view.results, [{ route: 'ssh:bbbbbbbbbbbbbbbb', cloneFailed: 'Repository not found.', pick: true }])
+  assert.equal(view.closed(), 1, 'the menu closes')
+})
+
+test('a container made after its menu was closed is not picked', async () => {
+  const view = mountNewContainerPage()
+  await view.make()
+  await view.hide()
+  await view.finish()
+  assert.deepEqual(view.results, [{ route: 'ssh:bbbbbbbbbbbbbbbb', cloneFailed: null, pick: false }])
+  assert.equal(view.closed(), 0, 'nothing is closed: the menu already is')
+})

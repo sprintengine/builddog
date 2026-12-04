@@ -30,12 +30,16 @@ The way in is New chat's "+" menu (one sliding menu everywhere, owner ruling
   distribution picked), or the SSH or paired machine picked, with the folder
   picked there;
 - each container, with the machine it runs on ("on this Mac", "on
-  build-box"); one still being made says its step and is picked once it is
-  made;
+  build-box"); one still being made says its step and can be picked once
+  it is made;
 - **New container…**, which slides to the three questions below on a page
   of its own and picks the container it made.
 
-A row picks and closes the menu. Only New chat has the row: a chat cannot
+A row picks and closes the menu. A container whose clone did not work is
+still made and picked, and a notice says why the clone failed. When the menu
+is closed while a container is being made, the container is made and listed
+but not picked, since the chat may be aimed elsewhere by then. Only New chat
+has the row: a chat cannot
 change machine once it has started (owner, 2026-12-03).
 
 The cube chip, wearing the still isometric cube (`ContainerGlyph`,

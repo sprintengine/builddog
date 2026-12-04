@@ -2716,7 +2716,16 @@ export default function NewAgentPanel({
         back.picked ? { picked: back.picked, ...(back.folder ? { folder: back.folder } : {}) } : null,
       )
     },
-    onMade: ({ container, folder }) => {
+    onMade: ({ container, folder, cloneFailed }, pick) => {
+      // The page closes as the container is made, so a clone that did not
+      // work is said where it stays in view.
+      if (cloneFailed)
+        showToast({
+          tone: 'warn',
+          title: appCopy.workspace.agentComposer.containerMenu.cloneFailed(container.name),
+          description: cloneFailed,
+        })
+      if (!pick) return
       if (folder) seededFolderRef.current = { route: container.route, folder }
       const listed = environments.find((entry) => environmentRouteOf(entry) === container.route)
       pickRemoteMachine(listed ? { route: container.route, name: listed.displayName } : container)

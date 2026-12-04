@@ -5805,6 +5805,7 @@ export const en = {
         onWhere: (where: string) => `on ${where}`,
         newContainer: 'New container…',
         newContainerTitle: 'New container',
+        cloneFailed: (label: string) => `${label} is made, but the clone did not work`,
       },
       // src/renderer/src/components/workspace/agentComposer/enginePicker.tsx
       enginePicker: {

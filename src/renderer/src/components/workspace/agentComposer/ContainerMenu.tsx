@@ -39,6 +39,9 @@ export function containerRoute(id: string): string {
   return `ssh:${id}`
 }
 
+/** What New container made: the new machine, the folder its clone landed in, and why a clone did not work. */
+export type MadeContainer = { id: string; label: string; folder: string | null; cloneFailed: string | null }
+
 /** The machine a chat runs on outside a container: its name, and its mark (none for this computer). */
 export type OutsideMachine = { name: string; machine: MachineRef }
 
@@ -52,8 +55,12 @@ export type ContainerMenuModel = {
   outside: OutsideMachine
   /** Pick a container by id, or null for the machine outside one. */
   pick: (id: string | null) => void
-  /** New container made one: pick it, with the folder its clone landed in. */
-  made: (made: { id: string; label: string; folder: string | null }) => void
+  /**
+   * New container made one. `pick` is whether to aim the chat at it, with the
+   * folder its clone landed in: not when the menu was closed while it was
+   * being made, since the chat may be aimed elsewhere by then.
+   */
+  made: (made: MadeContainer, pick: boolean) => void
   api: ContainerApi
 }
 
@@ -90,7 +97,11 @@ export function useContainerMenu<Aim extends { target: EnvironmentTarget }>({
   onPick: (target: EnvironmentTarget) => void
   /** Leave the container for where the chat was before it: another machine as it was aimed, or this computer. */
   onLeave: (back: Aim | null) => void
-  onMade: (made: { container: EnvironmentTarget; folder: string | null }) => void
+  /** New container made one; `pick` as `ContainerMenuModel.made`'s. */
+  onMade: (
+    made: { container: EnvironmentTarget; folder: string | null; cloneFailed: string | null },
+    pick: boolean,
+  ) => void
 }): ContainerMenuModel | null {
   const { machines } = useSshMachines(api)
   const containers = React.useMemo(() => machines.filter((machine) => machine.container), [machines])
@@ -118,8 +129,15 @@ export function useContainerMenu<Aim extends { target: EnvironmentTarget }>({
       // Outside a container is where the chat already is, unless a container was picked.
       else if (!id && selected) onLeave(back)
     },
-    made: (made) =>
-      onMade({ container: { route: containerRoute(made.id), name: made.label || made.id }, folder: made.folder }),
+    made: (made, pick) =>
+      onMade(
+        {
+          container: { route: containerRoute(made.id), name: made.label || made.id },
+          folder: made.folder,
+          cloneFailed: made.cloneFailed,
+        },
+        pick,
+      ),
     api,
   }
 }
@@ -169,7 +187,7 @@ export function ContainerOptions({ model, close }: { model: ContainerMenuModel; 
           key={container.id}
           role="menuitemradio"
           selected={container.id === model.selected?.id}
-          // One still being made is listed, saying its step, and picked once it is made.
+          // One still being made is listed, saying its step, and can be picked once it is made.
           disabled={container.working}
           data-menu-item="true"
           data-container-option={container.id}
@@ -202,8 +220,22 @@ export function ContainerOptions({ model, close }: { model: ContainerMenuModel; 
   )
 }
 
-/** The New container page's content: the three questions, laid out for the menu. */
+/**
+ * The New container page's content: the three questions, laid out for the
+ * menu. Making one can take minutes; the latest model and close are read when
+ * it is made, not the ones in force when Make was pressed. If the menu was
+ * closed meanwhile, the container is made and listed but not picked.
+ */
 function NewContainerPage({ model, close }: { model: ContainerMenuModel; close: () => void }) {
+  const latest = React.useRef({ model, close })
+  latest.current = { model, close }
+  const mounted = React.useRef(true)
+  React.useEffect(() => {
+    mounted.current = true
+    return () => {
+      mounted.current = false
+    }
+  }, [])
   return (
     <div className="px-2.5 pb-2 pt-1">
       <NewContainerForm
@@ -211,8 +243,9 @@ function NewContainerPage({ model, close }: { model: ContainerMenuModel; close: 
         api={model.api}
         machines={model.machines}
         onMade={(made) => {
-          close()
-          model.made(made)
+          const open = mounted.current
+          if (open) latest.current.close()
+          latest.current.model.made(made, open)
         }}
       />
     </div>
