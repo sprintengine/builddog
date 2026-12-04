@@ -7,6 +7,12 @@ import {
   skillGlyph,
   type SkillGlyphPick,
 } from "../../../../packages/conversation-timeline/src/skillGlyphs";
+import {
+  glyphGraphemeCount,
+  pickConversationSkillArtwork,
+  type ConversationSkillArtwork,
+  type ConversationSkillArtworkPick,
+} from "../../../../packages/conversation-protocol/src/skillArtwork";
 import { withAlpha } from "../../theme/tokens";
 
 export type SkillMarkPaint = {
@@ -50,4 +56,26 @@ export function skillMarkPaint(
     ink: mixHex(colors.pillSkills, colors.textMuted, 0.75),
     ground: withAlpha(colors.pillSkills, 0.07),
   };
+}
+
+/**
+ * What a skill's plugin artwork draws as its mark, by the desktop's rule: the
+ * plugin's glyph, else its https picture, else nothing and the skill wears
+ * the glyph its name picks. The artwork came from the desktop, and is checked
+ * again here by the same code: a glyph that is not one, or a picture that is
+ * not https, is dropped.
+ */
+export function skillMarkArtwork(
+  artwork: ConversationSkillArtwork | null | undefined,
+): ConversationSkillArtworkPick | null {
+  return pickConversationSkillArtwork(artwork);
+}
+
+/**
+ * The size a plugin's glyph is printed at in a tile of `size`: larger when it
+ * is one thing (an emoji), the monogram's size when it is two, as the
+ * desktop's ExtensionIcon sizes it.
+ */
+export function skillLogoGlyphSize(glyph: string, size: number): number {
+  return Math.round(size * (glyphGraphemeCount(glyph) > 1 ? 0.42 : 0.58));
 }
