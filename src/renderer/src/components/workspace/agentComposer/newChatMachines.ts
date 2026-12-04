@@ -9,6 +9,7 @@ import { sameRepository, type RepositoryIdentity } from '../../../../../shared/r
 import type { MeshWorkspace } from '../../../../../shared/tailnet-mesh'
 import type { EnvironmentBrowse } from '../../../studio/environmentDiscovery'
 import { copy as appCopy } from '../../../../../shared/copy'
+import { remoteProjectsOf, type RemoteProject } from './remoteProjects'
 
 // New chat's machine dimension, apart from the panel that draws it: which
 // environment holds the project in hand, which machine on this computer a
@@ -122,4 +123,48 @@ export function hostRefusesFolder(host: ExecutionHostId, folder: string | null |
   const folderHost = hostIdForFolder(folder)
   if (!folderHost || !isWslHostId(host) || host === folderHost) return null
   return `WSL: ${distroOfHostId(host)} cannot open a folder inside ${distroOfHostId(folderHost)}.`
+}
+
+/**
+ * What another machine offers New chat, out of its browse: its projects (its
+ * open chats folded into the folders they stand in), whether it starts a chat
+ * in a folder typed for it, or why it offers nothing. The machine chip's page
+ * for that machine and the project chip while it is picked both list this.
+ */
+export type RemoteListing = {
+  projects: RemoteProject[]
+  takesFolder: boolean
+  /** Why the machine offers nothing now, said as itself; null when it answered. */
+  error: string | null
+}
+
+export function remoteListingOf(browse: EnvironmentBrowse, machineName: string): RemoteListing {
+  // A refused pairing does not answer either; it is said as itself, the one
+  // failure pairing again fixes.
+  if (browse.unauthorized) return { projects: [], takesFolder: false, error: words.refusedThisComputer(machineName) }
+  if (!browse.reachable) {
+    return {
+      projects: [],
+      takesFolder: false,
+      error: browse.unreachableReason ?? appCopy.workspace.agentComposer.newAgentPanel.thatMachineIsOffline,
+    }
+  }
+  // A gap is a DIFFERENT statement from an empty list: a pairing without
+  // workspace:read genuinely cannot list workspaces, and "no workspaces on
+  // that machine" would be false (the MeshGap contract). Say the real reason.
+  const workspaceGap = browse.gaps.find((gap) => gap.part === 'workspaces')
+  if (browse.workspaces.length === 0 && workspaceGap) {
+    return { projects: [], takesFolder: false, error: workspaceGap.message }
+  }
+  return { projects: remoteProjectsOf(browse.workspaces), takesFolder: browse.takesFolder, error: null }
+}
+
+/** A folder a person might type for a machine. */
+export const MACHINE_FOLDER_EXAMPLE = '/home/dev/repo'
+
+/** Whether a folder typed for another machine is a full path there (`/…`, or a Windows desktop's `C:\…`). */
+export function typedFolderProblem(folder: string, machineName: string): string | null {
+  return /^(\/[^\0\n]*|[A-Za-z]:[\\/][^\0\n]*)$/u.test(folder.trim())
+    ? null
+    : words.typeTheFullPath(machineName, MACHINE_FOLDER_EXAMPLE)
 }

@@ -185,7 +185,7 @@ data folder and the distribution's are both in an older format.
    distribution if one is enabled.
    **Expect:** the second distribution is greyed out with "WSL: <name>
    cannot open a folder inside Ubuntu-24.04." With WSL: Ubuntu-24.04
-   picked, choose Browse… for the project.
+   picked, choose Open a folder… for the project.
    **Expect:** the folder dialog opens at
    `\\wsl.localhost\Ubuntu-24.04\home\<you>\Documents`, or at
    `…\home\<you>` when there is no Documents folder (the distribution's own

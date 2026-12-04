@@ -80,7 +80,13 @@ over the one environment list (`src/renderer/src/hooks/useEnvironments.ts`), and
 machine in `src/renderer/src/studio/environmentDiscovery.ts`; the launch in
 `src/main/conversation-launch-service.ts`. Wire: `conversation.create` (capabilities `conversation-create`,
 `new-chat-folder`, `new-chat-mode`).
-Tests: `src/main/conversation-launch-service.test.ts`, `src/renderer/src/components/workspace/agentComposer/NewAgentPanel.test.tsx`.
+Its project and machine chips are sliding menus: the project chip in
+`src/renderer/src/components/workspace/agentComposer/ProjectSourceMenu.tsx` (Import from Git and New project slide
+to their own pages), the machine chip in `src/renderer/src/components/workspace/agentComposer/MachineScopePicker.tsx`,
+where another machine slides to the folders on it, `MachineFolders` in
+`src/renderer/src/components/workspace/agentComposer/RemoteProjectPicker.tsx`.
+Tests: `src/main/conversation-launch-service.test.ts`, `src/renderer/src/components/workspace/agentComposer/NewAgentPanel.test.tsx`,
+`src/renderer/src/components/workspace/agentComposer/ProjectSourceMenu.test.tsx`.
 Its Worktree switch opens where the project's New chat last left it, kept per project in the launch settings
 of the machine that runs the chats (`projectNewChatWorktree`, `src/shared/new-chat-memory.ts`): the server's
 side is `src/server/agent-setup/new-chat-memory.ts`, the window's is
