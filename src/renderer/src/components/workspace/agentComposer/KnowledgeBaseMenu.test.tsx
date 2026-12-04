@@ -342,7 +342,7 @@ test('the model asks the machine the chat runs on, about its folder, and keeps w
   assert.ok(loaded.state === 'ready' && loaded.value.knowledgeBase?.kind === 'mcp')
 })
 
-test('a knowledge base set through one reader is read again by the others of that machine and project', async () => {
+test('a knowledge base set through one reader is read again by the others of that machine, nested projects too', async () => {
   const folder = { kind: 'folder' as const, path: '/Users/dev/notes/other' }
   studio.read.mockResolvedValue({ ok: true, value: { ...STATE, knowledgeBase: null } })
   studio.set.mockResolvedValue({ ok: true, value: { projectRoot: '/Users/dev/studio', knowledgeBase: folder } })
@@ -357,18 +357,21 @@ test('a knowledge base set through one reader is read again by the others of tha
         <Probe id="setter" route="local" project="/Users/dev/studio" eager={false} />
         <Probe id="pill" route="local" project="/Users/dev/studio" eager />
         <Probe id="unread" route="local" project="/Users/dev/studio" eager={false} />
+        <Probe id="nested" route="local" project="/Users/dev/studio/packages/app" eager />
         <Probe id="elsewhere" route="tailnet:mac-mini" project="/Users/dev/studio" eager />
       </>,
     )
   })
-  // The pill's own read and the other machine's: the setter and "unread" read nothing yet.
-  expect(studio.read).toHaveBeenCalledTimes(2)
+  // The pills' own reads and the other machine's: the setter and "unread" read nothing yet.
+  expect(studio.read).toHaveBeenCalledTimes(3)
   studio.read.mockClear()
   studio.read.mockResolvedValue({ ok: true, value: { ...STATE, knowledgeBase: folder } })
   await React.act(async () => seen.setter!.set(folder))
   const asked = studio.read.mock.calls.map(([target]) => (target as { route: string }).route)
-  // The setter reads again itself, once; the pill hears it; the other machine and the reader that never read do not.
-  assert.deepEqual(asked.sort(), ['local', 'local'])
+  // The setter reads again itself, once; the pill and the nested project, which
+  // may take the outer one's, hear it; the other machine and the reader that
+  // never read do not.
+  assert.deepEqual(asked.sort(), ['local', 'local', 'local'])
   const pill = seen.pill!.loaded
   assert.ok(pill.state === 'ready' && pill.value.knowledgeBase?.kind === 'folder', 'the pill shows the new one')
   assert.equal(seen.unread!.loaded.state, 'idle')

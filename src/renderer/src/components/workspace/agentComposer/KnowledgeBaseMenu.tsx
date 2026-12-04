@@ -96,7 +96,9 @@ export type KnowledgeBaseModel = {
 // A knowledge base set through any one reader in this window (a chat's "+",
 // New chat's chip, Settings ▸ Knowledge) is read again by every other reader
 // of that machine that has read it, so a chat's Knowledge pill follows it.
-type KnowledgeBaseChange = { route: string; projectRoot: string; from: object }
+// Every project there, not only the one set: a project inside another takes
+// the outer one's knowledge base when it has none of its own.
+type KnowledgeBaseChange = { route: string; from: object }
 const knowledgeBaseChanges = new Set<(change: KnowledgeBaseChange) => void>()
 
 /**
@@ -121,7 +123,7 @@ export function useKnowledgeBase(
   // another project or machine is not that place's.
   const place = React.useRef(0)
 
-  // What was last read, for a change elsewhere to tell whether it is this one's.
+  // Whether it has read yet: a reader that never read waits for its menu to open.
   const loadedRef = React.useRef(loaded)
   loadedRef.current = loaded
   // This reader, so it does not hear its own change: it reads again itself.
@@ -156,9 +158,7 @@ export function useKnowledgeBase(
     if (route === null) return
     const onChange = (change: KnowledgeBaseChange) => {
       if (change.from === self || change.route !== route) return
-      const current = loadedRef.current
-      if (current.state === 'idle') return
-      if (current.state === 'ready' && current.value.projectRoot !== change.projectRoot) return
+      if (loadedRef.current.state === 'idle') return
       load()
     }
     knowledgeBaseChanges.add(onChange)
@@ -201,8 +201,7 @@ export function useKnowledgeBase(
         showToast({ tone: 'error', title: words.couldNotSet, description: answer.message })
         return
       }
-      for (const listener of [...knowledgeBaseChanges])
-        listener({ route, projectRoot: answer.value.projectRoot, from: self })
+      for (const listener of [...knowledgeBaseChanges]) listener({ route, from: self })
       if (at !== place.current) return
       remember(answer.value)
       setLoaded((current) => ({
