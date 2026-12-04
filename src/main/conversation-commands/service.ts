@@ -136,6 +136,10 @@ export function createConversationCommandsService(
       )
     : Promise.resolve()
   const stopRecording = cache ? onConversationCommandsChanged((catalog) => cache.record(catalog)) : () => undefined
+  const pushListeners = new Set<(catalog: ConversationCommandCatalog) => void>()
+  const latestPush = new Map<string, number>()
+  let pushes = 0
+  let stopPushes: (() => void) | null = null
 
   function refresh(cli: string, cwd: string): Promise<void> {
     const key = keyOf(cli, cwd)
@@ -182,23 +186,33 @@ export function createConversationCommandsService(
       return decorate(conversationCommandsFor(cli, cwd))
     },
     onChanged(listener) {
-      // The newest push for each list, so a slow dressing of an older one
-      // never lands after a newer one.
-      const latest = new Map<string, number>()
-      let pushes = 0
-      return onConversationCommandsChanged((catalog) => {
+      pushListeners.add(listener)
+      // One subscription to the registry for every listener, so a push is
+      // dressed once however many windows and devices follow the lists.
+      stopPushes ??= onConversationCommandsChanged((catalog) => {
         const key = keyOf(catalog.cli, catalog.cwd)
         const push = ++pushes
-        latest.set(key, push)
+        latestPush.set(key, push)
         void decorate(catalog).then((dressed) => {
-          if (latest.get(key) !== push) return
-          latest.delete(key)
-          listener(dressed)
+          // The newest push for each list wins: a slow dressing of an older
+          // one never lands after a newer one.
+          if (latestPush.get(key) !== push) return
+          latestPush.delete(key)
+          for (const each of [...pushListeners]) each(dressed)
         })
       })
+      return () => {
+        pushListeners.delete(listener)
+        if (pushListeners.size > 0) return
+        stopPushes?.()
+        stopPushes = null
+      }
     },
     async dispose() {
       stopRecording()
+      stopPushes?.()
+      stopPushes = null
+      pushListeners.clear()
       await cache?.flush()
     },
   }

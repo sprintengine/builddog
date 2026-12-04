@@ -183,6 +183,11 @@ test('a push is dressed before it goes out, and an older push still being dresse
   const stop = service.onChanged((catalog) => {
     if (catalog.cwd === cwd) pushed.push(catalog)
   })
+  // A second follower shares the same dressing rather than starting its own.
+  const alsoPushed: ConversationCommandCatalog[] = []
+  const stopAlso = service.onChanged((catalog) => {
+    if (catalog.cwd === cwd) alsoPushed.push(catalog)
+  })
   publishConversationCommands({ cli: 'claude-code', cwd, commands: [row('first')] })
   publishConversationCommands({ cli: 'claude-code', cwd, commands: [row('second')] })
   // The newer one finishes first; the older one, finishing after, is dropped.
@@ -190,7 +195,10 @@ test('a push is dressed before it goes out, and an older push still being dresse
   releases[0]()
   await new Promise((resolve) => setTimeout(resolve, 0))
   expect(pushed.map((catalog) => catalog.error)).toEqual(['dressed second'])
+  expect(alsoPushed).toEqual(pushed)
+  expect(releases).toHaveLength(2)
   stop()
+  stopAlso()
   await service.dispose()
 })
 
