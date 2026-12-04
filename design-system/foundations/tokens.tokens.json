@@ -1619,6 +1619,23 @@
               }
             }
           }
+        },
+        "workflow": {
+          "$type": "color",
+          "$value": "#8a6417",
+          "$description": "Pill hue, sand: a workflow the chat's agent runs; sand, not amber, because amber means a warning (owner, 2026-12-03: the sand colouring stays). Each pill above the composer wears a hue of its own so the row reads at a glance (owner ruling 2026-12-03: every pill a different colour). At least 3:1 against bg.surface in each mode, so the glyph and count stay legible on the pill's own wash.",
+          "$extensions": {
+            "com.sprintengine": {
+              "role": "identity",
+              "use": "The workflow pill above a chat's composer, and the workflow's board it opens: the glyph and count ink, the phase in hand, a selected card's edge and the progress bar's segments, and, mixed toward transparent, the pill's wash and hairline. Nothing else.",
+              "doNotUse": "Status (that is status.*), the accent, selection, body text, or any surface outside a chat's pills, their cards and the workflow board. Never a category code on a row or section elsewhere, and never on a glyph that answers a lifecycle or status question.",
+              "components": ["chat-pill"],
+              "modes": {
+                "light": "#8a6417",
+                "dark": "#d6b26e"
+              }
+            }
+          }
         }
       }
     },
@@ -2214,6 +2231,19 @@
               "use": "The single play of a change pulse \u2014 a count that just moved, a status icon that just flipped. Long enough to be noticed after the eye arrives, where a transition only has to keep up with a pointer already there. Value taken from the shipped .status-icon-pulse, which hard-coded 620ms.",
               "doNotUse": "Transitions and state changes \u2014 those take fast / normal / deliberate. A 620ms hover is a control that feels broken. Never loop it either: the pulse means \"this just changed\", and a loop means \"this is still happening\".",
               "components": ["liveness"]
+            }
+          }
+        },
+        "progress-pulse": {
+          "$type": "duration",
+          "$value": "1400ms",
+          "$description": "One breath of a progress segment whose work still runs. The one looping motion.",
+          "$extensions": {
+            "com.sprintengine": {
+              "role": "motion",
+              "use": "One full breath of a running segment in a workflow's progress bar, on its board and its pill's card (owner, 2026-12-03: the pulsing progress segments stay). The loop says \"this is still happening\", which is what a running agent is. Under reduced motion it stops, and the running segments hold steady at half strength.",
+              "doNotUse": "Anything that changed once (that is pulse), transitions, or any surface but a progress segment whose work runs. Never on a control.",
+              "components": ["chat-pill"]
             }
           }
         }

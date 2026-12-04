@@ -2,6 +2,7 @@ import { type JSX, type ReactNode, useCallback, useMemo, useRef } from 'react'
 import { GhostButton, InlineNotice, LinkButton, OutlineButton, OverflowMenu, TruncatedText } from '../../ui'
 import { useChatViewActive } from './chatViewActivity'
 import { LaneChatView } from './LaneChatView'
+import { WorkflowBoardView } from './workflowBoard'
 import { SubagentFamilyScope, type SubagentFamily } from './subagentFamily'
 import { usePublishSubagentFamily, useSubagentFamilyShown } from './subagentFamilyStore'
 import { harnessName } from './subagentIcon'
@@ -285,7 +286,7 @@ export function SubagentChatHost({
 }): JSX.Element {
   const views = useSubagentViews(workspaceId, rootAgentId)
   const scope = useMemo(() => ({ workspaceId, rootAgentId }), [workspaceId, rootAgentId])
-  const nameOf = (view: SubagentView) => (view.kind === 'chat' ? chatName?.(view.agentId) : undefined)
+  const nameOf = (view: SubagentView) => (view.kind === 'chat' ? chatName?.(view.agentId) : view.label)
   const onCrumb = useCallback(
     (depth: number) => popSubagentViewsTo(workspaceId, rootAgentId, depth),
     [workspaceId, rootAgentId],
@@ -307,6 +308,20 @@ export function SubagentChatHost({
           const crumbs = subagentCrumbs(rootName, views, depth, nameOf)
           const parentName = crumbs.at(-1)!.name
           const parentAgentId = under ? subagentViewOwner(under) : rootAgentId
+          if (view.kind === 'workflow') {
+            if (!top) return null
+            return (
+              <div key={`workflow:${view.ownerAgentId}:${view.taskId}`} className="flex h-full min-h-0 flex-col">
+                <WorkflowBoardView
+                  workspaceId={workspaceId}
+                  view={view}
+                  crumbs={crumbs}
+                  onCrumb={onCrumb}
+                  onBack={onBack}
+                />
+              </div>
+            )
+          }
           if (view.kind === 'lane') {
             if (!top) return null
             return (

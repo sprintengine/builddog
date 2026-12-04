@@ -276,6 +276,7 @@ import {
 } from './workspaceManagerHelpers'
 import { residentAgentWorkspaceIds } from '../../utils/workspaceResidency'
 import { showNavLocation, useWindowNavigationHistory, windowNavLocation } from './windowNavigationHistory'
+import { useBoardLocation } from '../panels/agentChat/subagentViewStack'
 import {
   conversationAgentRuntimePatch,
   conversationLaunchDraftPatch,
@@ -1145,6 +1146,8 @@ export default function WorkspaceManager() {
   // store, because navigation must not re-render anything on its own, and per
   // renderer because each BrowserWindow tracks only its own activations. Each
   // location holds the sidebar beside the page, so Back restores both.
+  // A workflow's board shown in place of the window's chat is a stop of its own.
+  const boardView = useBoardLocation(windowActiveWorkspaceId)
   const currentNavLocation = useMemo(
     () =>
       windowNavLocation({
@@ -1152,9 +1155,11 @@ export default function WorkspaceManager() {
         surfaceView: activeSurfaceView,
         newChatOpen: newChatPanelOpen,
         workspaceId: windowActiveWorkspaceId,
+        workspaceView: boardView,
         sidebar: sidebarSection,
       }),
     [
+      boardView,
       activeGlobalSurfaceEntry,
       activeGlobalSurface,
       activeSurfaceView,

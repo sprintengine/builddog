@@ -62,6 +62,7 @@ import { SideQuestionMarker, type KeptSideQuestion } from './sideQuestion'
 import { CompactionDivider, HandoffDivider, TurnMeta } from './turnMeta'
 import { CommandOutputRow } from './commandOutputRow'
 import { ChevronRightGlyph, ThoughtGlyph, ToolKindGlyph } from './toolRows/ToolKindGlyph'
+import { WorkflowRow } from './workflowBoard'
 import { ChangedFilesCard, hasTurnChanges, RevertTurnAction } from './changedFilesCard'
 import { EditFromHereAction, type EditFromHereDraft } from './editFromHere'
 import { ForkMessageAction, ForkReplyAction, type ForkFromHereTarget } from './forkFromHere'
@@ -904,6 +905,9 @@ export const WorkTimelineStep = memo(function WorkTimelineStep({ tool }: { tool:
   // with an answer that names no file, the call is its tool row.
   if (isFileView(tool) && tool.status === 'done' && tool.outputStatus !== 'error')
     return <FileViewCard tool={tool} fallback={<ToolRow tool={tool} />} />
+  // A workflow is one row that opens its board; its agents' lanes are read
+  // there, not under the call.
+  if (tool.name === 'Workflow') return <WorkflowRow tool={tool} fallback={<ToolRow tool={tool} />} />
   return <ToolRow tool={tool} />
 })
 

@@ -36,6 +36,7 @@ import { SubagentBlockedBar, SubagentGone, SubagentViewHeader, type SubagentChat
 import { StopAgentButton, TimelineRow, type TimelineChrome } from './timelineRows'
 import { useConversationSession } from './useConversationSession'
 import { useThrottledValue } from './useThrottledValue'
+import { isWorkflowAgentLane, WorkflowAgentComposer } from './workflowBoard'
 import type { SubagentView } from './subagentViewStack'
 import { copy } from '../../../../../shared/copy'
 
@@ -117,6 +118,9 @@ function LaneBody({
   const projection = useMemo(() => projectConversation(events), [events])
   const lanes = useMemo(() => collectAgentLanes(projection.entries), [projection.entries])
   const lane = lanes.find((candidate) => candidate.id === view.laneId)
+  // One of a workflow's agents: the runtime gives no way to reach it or stop
+  // it by itself, so its box says so and it has no Stop of its own.
+  const workflowAgent = isWorkflowAgentLane(projection.workflows, view.laneId)
   const name = lane ? laneName(lane) : (view.label ?? 'Subagent')
   const providerId = binding.agent.conversation.providerId
   const cli = cliForConversationProvider(providerId) as AgentCli | null
@@ -163,7 +167,11 @@ function LaneBody({
               name={name}
               facts={facts}
               status={lane ? <LaneStatus lane={lane} /> : undefined}
-              action={lane?.status === 'running' && stop ? <StopAgentButton laneId={lane.id} stop={stop} /> : null}
+              action={
+                lane?.status === 'running' && stop && !workflowAgent ? (
+                  <StopAgentButton laneId={lane.id} stop={stop} />
+                ) : null
+              }
               onCrumb={onCrumb}
             />
             {lane ? (
@@ -178,6 +186,7 @@ function LaneBody({
                 parentName={parentName}
                 sessionId={sessionId}
                 relays={ownerSession?.capabilities?.messageSubagent ?? listedRelays}
+                workflowAgent={workflowAgent}
                 onBack={onBack}
               />
             ) : (
@@ -227,6 +236,7 @@ function LaneConversation({
   parentName,
   sessionId,
   relays,
+  workflowAgent,
   onBack,
 }: {
   lane: TranscriptToolEntry
@@ -239,6 +249,8 @@ function LaneConversation({
   parentName: string
   sessionId: string | undefined
   relays: boolean | undefined
+  /** One of a workflow's agents, which no message can reach. */
+  workflowAgent: boolean
   onBack: () => void
 }): React.JSX.Element {
   const transport = useConversationTransport()
@@ -334,6 +346,10 @@ function LaneConversation({
               busy={responding || !transport.capabilities.operate}
             />
           </div>
+        ) : workflowAgent ? (
+          // Laid out as any chat's, with the box saying why it is shut
+          // (owner, 2026-12-03, round 16).
+          <WorkflowAgentComposer />
         ) : delivery.kind === 'box' ? (
           <LaneComposer
             lane={lane}

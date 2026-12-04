@@ -14,7 +14,7 @@ import type { TranscriptEntry } from './conversationProjection.js'
 import { readTodoSteps, type TodoProgress } from './todoProgress.js'
 
 /** The pills of this row, in the order they stand. */
-export const CHAT_STATUS_PILLS = ['agents', 'tasks', 'pr', 'running', 'scheduled'] as const
+export const CHAT_STATUS_PILLS = ['agents', 'workflow', 'tasks', 'pr', 'running', 'scheduled'] as const
 export type ChatStatusPillId = (typeof CHAT_STATUS_PILLS)[number]
 
 /**

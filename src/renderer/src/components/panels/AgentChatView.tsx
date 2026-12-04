@@ -121,6 +121,7 @@ import {
 } from './agentChat/incrementalConversationProjection'
 import { ConversationLinkProvider } from './agentChat/conversationLinks'
 import { SubagentStopProvider, SubagentTypesProvider } from './agentChat/subagentStatus'
+import { ChatWorkflowsProvider, useOpenWorkflowBoard, type ChatWorkflows } from './agentChat/workflowBoard'
 import { PluginOfferChatProvider, type PluginOfferChat } from './agentChat/pluginOffer/PluginOfferCard'
 import { StopGlyph } from './agentChat/stopGlyph'
 import { recalledConversationScroll, rememberConversationScroll } from './agentChat/conversationViewState'
@@ -631,6 +632,23 @@ function ListedChatView(input: ListedChatInput): React.JSX.Element {
     >
       {view}
     </SubagentChatHost>
+  )
+}
+
+/** What the transcript's rows read of the chat: the agents its CLI can spawn, and its workflows. */
+function ChatTimelineProviders({
+  agentTypes,
+  workflows,
+  children,
+}: {
+  agentTypes: Record<string, string>
+  workflows: ChatWorkflows | null
+  children: React.ReactNode
+}): React.JSX.Element {
+  return (
+    <SubagentTypesProvider value={agentTypes}>
+      <ChatWorkflowsProvider value={workflows}>{children}</ChatWorkflowsProvider>
+    </SubagentTypesProvider>
   )
 }
 
@@ -4691,6 +4709,13 @@ function ConversationChatBodyAt({
   const interruptRef = useRef(interrupt)
   interruptRef.current = interrupt
   const stopBackground = useCallback(() => void interruptRef.current(), [])
+  // The workflows the chat's agent started: the Workflow pill and the
+  // conversation's Workflow row each open the board in place of the chat.
+  const openWorkflow = useOpenWorkflowBoard(agentId)
+  const chatWorkflows = useMemo(
+    () => (openWorkflow ? { workflows: projection.workflows, open: openWorkflow } : null),
+    [projection.workflows, openWorkflow],
+  )
   const pillInput = useMemo(
     () => ({
       workspaceId,
@@ -4707,8 +4732,12 @@ function ConversationChatBodyAt({
       localServers: conversationLocalServers,
       ...(remoteMachineName !== null ? { serversElsewhere: { machineName: remoteMachineName } } : {}),
       scheduled: pillScheduled,
+      workflows: projection.workflows,
+      ...(openWorkflow ? { onOpenWorkflow: openWorkflow } : {}),
     }),
     [
+      projection.workflows,
+      openWorkflow,
       workspaceId,
       shapeEntries,
       projection.activeTurn,
@@ -5035,7 +5064,7 @@ function ConversationChatBodyAt({
         workspaceRoot={workspaceRoot ?? ''}
         providerId={agent.conversation.providerId}
       >
-        <SubagentTypesProvider value={projection.agentTypes}>
+        <ChatTimelineProviders agentTypes={projection.agentTypes} workflows={chatWorkflows}>
           <ChatShell shellRef={shellRef} dropHandlers={fileDropHandlers} keyHandlers={redirectHandlers}>
             {/* No title row above the transcript: the tab names the agent, as it
             does a terminal agent, and a thread title here repeated the first
@@ -5956,7 +5985,7 @@ function ConversationChatBodyAt({
               />
             ) : null}
           </ChatShell>
-        </SubagentTypesProvider>
+        </ChatTimelineProviders>
         {skillReader.reader}
       </ConversationLinkProvider>
     </ConversationTransportProvider>
