@@ -96,6 +96,10 @@ test('the same failure again replaces its toast; a different one does not', () =
   const other = failureToastFor(entry({ id: 'c', title: 'Sign-in did not open', source: 'auth' }), context)
   expect(first?.id).toBe(again?.id)
   expect(other?.id).not.toBe(first?.id)
+  // Two chats whose agents share a name fail with the same title: two toasts.
+  const inOne = failureToastFor(entry({ id: 'd', workspaceId: 'ws-1', agentId: 'a-1' }), context)
+  const inOther = failureToastFor(entry({ id: 'e', workspaceId: 'ws-2', agentId: 'a-2' }), context)
+  expect(inOne?.id).not.toBe(inOther?.id)
 })
 
 test('no toast for a warning, a returned message, or a failure the chat on screen already shows', () => {

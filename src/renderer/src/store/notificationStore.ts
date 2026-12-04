@@ -89,9 +89,6 @@ interface NotificationStore {
   sectionSeenAt: Partial<Record<RailSeenSection, string>>
   /** File one report. Null when its level does not reach the log (`reachesLog`). */
   addNotification: (entry: DiagnosticLogEntry) => AppNotification | null
-  markRead: (id: string) => void
-  markAllRead: () => void
-  /** Opening a rail section reads everything its badge was counting. */
   /**
    * Opening a drawer row reads the rows it was counting. The caller says which
    * — the store does not know how news is attributed to rows, only that reading
@@ -148,19 +145,6 @@ export const useNotificationStore = create<NotificationStore>()(
 
         return notification
       },
-
-      markRead: (id) =>
-        set((state) => {
-          const item = state.notifications.find((notification) => notification.id === id)
-          if (item) item.read = true
-        }),
-
-      markAllRead: () =>
-        set((state) => {
-          state.notifications.forEach((notification) => {
-            notification.read = true
-          })
-        }),
 
       markReadWhere: (predicate) =>
         set((state) => {

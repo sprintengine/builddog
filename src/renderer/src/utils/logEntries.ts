@@ -64,11 +64,11 @@ export function logEntryCopyText(entry: DiagnosticLogEntry): string {
     `[${entry.level.toUpperCase()}] ${entry.timestamp} ${entry.title}`,
     entry.message,
     entry.details,
-    entry.sourceModule ? `Extension: ${entry.sourceModule.name}` : null,
-    entry.workspaceName ? `Chat: ${entry.workspaceName}` : null,
-    entry.agentId ? `Agent: ${entry.agentId}` : null,
-    entry.sessionId ? `Session: ${entry.sessionId}` : null,
-    entry.logPath ? `Log: ${entry.logPath}` : null,
+    entry.sourceModule ? copy.utils.logEntries.copiedExtension(entry.sourceModule.name) : null,
+    entry.workspaceName ? copy.utils.logEntries.copiedChat(entry.workspaceName) : null,
+    entry.agentId ? copy.utils.logEntries.copiedAgent(entry.agentId) : null,
+    entry.sessionId ? copy.utils.logEntries.copiedSession(entry.sessionId) : null,
+    entry.logPath ? copy.utils.logEntries.copiedLogFile(entry.logPath) : null,
   ]
     .filter(Boolean)
     .join('\n')
@@ -91,8 +91,9 @@ export function logCopyAllText(entries: readonly DiagnosticLogEntry[]): string {
  *
  * The toast has the one fix action an error may carry, Open the log, beside the
  * Copy error that every error toast draws. Pressing it takes the toast down and
- * opens the page. The toast's id names the failure, not the entry, so a
- * failure that repeats replaces its toast rather than stacking copies.
+ * opens the page. The toast's id names the failure and where it happened, not
+ * the entry, so a failure that repeats replaces its toast rather than stacking
+ * copies.
  */
 export function failureToastFor(
   entry: AppNotification | DiagnosticLogEntry,
@@ -126,8 +127,12 @@ export function failureToastFor(
   }
 }
 
-export function failureToastId(entry: Pick<DiagnosticLogEntry, 'source' | 'title'>): string {
-  return `failure:${entry.source}:${entry.title}`
+// The chat and agent are part of the id: two chats whose agents share a name
+// can fail with the same title, and one must not replace the other's toast.
+export function failureToastId(
+  entry: Pick<DiagnosticLogEntry, 'source' | 'title' | 'workspaceId' | 'agentId'>,
+): string {
+  return `failure:${entry.source}:${entry.workspaceId ?? ''}:${entry.agentId ?? ''}:${entry.title}`
 }
 
 // The entry a toast's Open the log asked for: the Log page opens that row
