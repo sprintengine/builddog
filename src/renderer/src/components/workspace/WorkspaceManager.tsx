@@ -1156,7 +1156,10 @@ export default function WorkspaceManager() {
       windowActiveWorkspaceId,
     ],
   )
-  const stepNavigation = useWindowNavigationHistory(currentNavLocation)
+  // A Settings section reached with the arrow keys moves the Settings entry
+  // rather than adding one (settingsSlice.ts, `sectionMovedInPlace`).
+  const settingsSectionInPlace = useWorkspaceStore((s) => s.settingsOverlay.sectionMovedInPlace === true)
+  const stepNavigation = useWindowNavigationHistory(currentNavLocation, { inPlace: settingsSectionInPlace })
 
   // Resolve the active MODAL surface (doors→modals, 2026-09-01) to its
   // registered entry, gated on the owning module's live enablement. An id

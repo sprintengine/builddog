@@ -109,14 +109,25 @@ export function surfaceEntryReachable(
  */
 export function useWindowNavigationHistory(
   location: NavHistoryEntry | null,
+  opts?: {
+    /**
+     * The change to `location` moves within the door showing rather than
+     * being a stop of its own (Settings' sections walked with the arrow keys).
+     */
+    readonly inPlace?: boolean
+  },
 ): (direction: -1 | 1, isReachable: (entry: NavHistoryEntry) => boolean) => NavHistoryEntry | null {
   const historyRef = useRef<WorkspaceNavigationHistory>(EMPTY_WORKSPACE_NAVIGATION_HISTORY)
   const locationRef = useRef(location)
   locationRef.current = location
+  // Read when the location changes, in the same render that the store wrote
+  // both in, so the flag always belongs to the change it describes.
+  const inPlaceRef = useRef(opts?.inPlace === true)
+  inPlaceRef.current = opts?.inPlace === true
 
   useEffect(() => {
     if (!location) return
-    historyRef.current = recordNavigationVisit(historyRef.current, location)
+    historyRef.current = recordNavigationVisit(historyRef.current, location, { inPlace: inPlaceRef.current })
   }, [location])
 
   return useCallback((direction, isReachable) => {

@@ -116,6 +116,27 @@ test('the section the person picks is written back, and a step back in history m
   expect(selectedSection()).toBe('general')
 })
 
+test('a section reached with the arrow keys moves the history entry, and a click adds one', async () => {
+  // The integration review's F5: arrowing down the list made a Back stop of
+  // every section passed. The store now says when the move was by arrow, and
+  // the window's history moves its entry rather than adding one.
+  await openPage('general')
+  await act(async () => {
+    sectionTab('general').dispatchEvent(
+      new window.KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true }),
+    )
+  })
+  await settle()
+  const afterArrow = useWorkspaceStore.getState().settingsOverlay
+  expect(afterArrow.initialTab).not.toBe('general')
+  expect(afterArrow.sectionMovedInPlace).toBe(true)
+
+  await act(async () => sectionTab('appearance').click())
+  await settle()
+  expect(useWorkspaceStore.getState().settingsOverlay.initialTab).toBe('appearance')
+  expect(useWorkspaceStore.getState().settingsOverlay.sectionMovedInPlace).toBeUndefined()
+})
+
 test('the Chats row leaves the page and shows the chats', async () => {
   await openPage('agents')
   const chats = [...host.querySelectorAll('button')].find((button) => button.textContent === 'Chats')

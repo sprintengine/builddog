@@ -87,12 +87,14 @@ function viewArriving(a: NavHistoryEntry, b: NavHistoryEntry): boolean {
  * not been published yet is the same place as that door on its view: a door
  * renders once before it says which view it stands on, so the view arriving
  * fills in the entry at the cursor, and a door remounting on Back does not
- * count as a new visit. Any other activation truncates the forward branch
- * (browser semantics) and appends.
+ * count as a new visit. `inPlace` moves the entry at the cursor to another
+ * view of the same door instead of adding a stop. Any other activation
+ * truncates the forward branch (browser semantics) and appends.
  */
 export function recordNavigationVisit(
   history: WorkspaceNavigationHistory,
   entry: NavHistoryEntry,
+  opts?: { readonly inPlace?: boolean },
 ): WorkspaceNavigationHistory {
   const current = history.entries[history.index]
   if (sameNavLocation(current, entry)) return history
@@ -101,6 +103,14 @@ export function recordNavigationVisit(
     const entries = [...history.entries]
     entries[history.index] = entry
     return { entries, index: history.index }
+  }
+  if (current && opts?.inPlace && current.kind === 'surface' && entry.kind === 'surface' && current.id === entry.id) {
+    // A move to another view of the door already showing that the caller
+    // says is not a stop of its own (Settings' sections, walked with the
+    // arrow keys). The entry at the cursor takes the new view, and the
+    // forward branch goes, as it does for any new visit.
+    const entries = [...history.entries.slice(0, history.index), entry]
+    return { entries, index: entries.length - 1 }
   }
   const entries = [...history.entries.slice(0, history.index + 1), entry]
   const overflow = entries.length - WORKSPACE_NAVIGATION_HISTORY_CAP

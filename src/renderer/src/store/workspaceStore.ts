@@ -210,7 +210,7 @@ export interface WorkspaceStore
   // showing; `activeGlobalSurface === SETTINGS_SURFACE_ID` says that.
   settingsOverlay: SettingsOverlayState
   openSettingsOverlay: (opts?: SettingsOverlayOptions) => void
-  setSettingsSection: (section: string) => void
+  setSettingsSection: (section: string, opts?: { inPlace?: boolean }) => void
   closeSettingsOverlay: () => void
   // Opens the Extensions door on one of its views, optionally on that
   // view's Installed tab (source-tabs ruling, 2026-09-05).

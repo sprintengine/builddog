@@ -296,6 +296,7 @@ test('windowNavigationHistory: Settings opens at a section, and Back walks its s
   function Window() {
     const surfaceId = useWorkspaceStore((s) => s.activeGlobalSurface)
     const settingsSection = useWorkspaceStore((s) => s.settingsOverlay.initialTab)
+    const inPlace = useWorkspaceStore((s) => s.settingsOverlay.sectionMovedInPlace === true)
     const workspaceId = useWorkspaceStore(selectActiveWorkspaceId)
     const location = React.useMemo(
       () =>
@@ -307,7 +308,7 @@ test('windowNavigationHistory: Settings opens at a section, and Back walks its s
         }),
       [surfaceId, settingsSection, workspaceId],
     )
-    const step = useWindowNavigationHistory(location)
+    const step = useWindowNavigationHistory(location, { inPlace })
     stepRef = (direction) => {
       // The window's own reachability rule, with no module door registered:
       // the app's pages resolve from the app, so they stay reachable.
@@ -375,6 +376,19 @@ test('windowNavigationHistory: Settings opens at a section, and Back walks its s
     await press(1)
     await press(1)
     assert.deepEqual(where(), settings('appearance'), 'Forward retraces the sections')
+
+    // The arrow keys walk the sections with the selection following focus.
+    // That moves the Settings entry rather than adding a stop for each
+    // section passed (integration review F5).
+    for (const section of ['keybindings', 'terminal', 'log']) {
+      act(() => store().setSettingsSection(section, { inPlace: true }))
+      await settle()
+    }
+    assert.deepEqual(where(), settings('log'))
+    await press(-1)
+    assert.deepEqual(where(), settings('agents'), 'Back skips the sections that the arrows passed')
+    await press(1)
+    assert.deepEqual(where(), settings('log'), 'and Forward returns to where the arrows stopped')
 
     // Opened from the Extensions page.
     act(() => store().openGlobalSurface(EXTENSIONS_PAGE_SURFACE_ID))

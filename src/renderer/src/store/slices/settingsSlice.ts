@@ -108,6 +108,13 @@ export type SettingsOverlayState = {
    * showing another machine still moves. Absent for a plain open.
    */
   agentsMachineRequest?: { hostId: ExecutionHostId; requestId: number }
+  /**
+   * The section was reached with the arrow keys, where the selection follows
+   * focus. History then moves its Settings entry to that section instead of
+   * adding one, so arrowing past a dozen sections leaves one Back stop and
+   * does not push the chats out of the history. A click or Enter clears it.
+   */
+  sectionMovedInPlace?: boolean
 }
 
 /** Options for `openSettingsOverlay`. */
@@ -1031,8 +1038,11 @@ export interface SettingsSliceActions {
   setCheckCliVersions: (enabled: boolean) => void
   // Opens the Settings page (the name is older than the page).
   openSettingsOverlay: (opts?: SettingsOverlayOptions) => void
-  /** The person picked another section on the Settings page. */
-  setSettingsSection: (section: string) => void
+  /**
+   * The person picked another section on the Settings page. `inPlace` says it
+   * was by the arrow keys (see `sectionMovedInPlace`).
+   */
+  setSettingsSection: (section: string, opts?: { inPlace?: boolean }) => void
   closeSettingsOverlay: () => void
   // Opens the plugins and skills catalogue on the requested view, in the main
   // area: every caller (the command palette, Settings ▸ Extensions, the agent
@@ -1252,6 +1262,7 @@ function clearSettingsRequest(state: SettingsSliceCarrier): void {
   state.settingsOverlay.initialTab = null
   state.settingsOverlay.checkForUpdatesRequestId = null
   delete state.settingsOverlay.agentsMachineRequest
+  delete state.settingsOverlay.sectionMovedInPlace
 }
 
 export function createSettingsSlice(set: SettingsSliceSet): SettingsSlice {
@@ -1377,6 +1388,7 @@ export function createSettingsSlice(set: SettingsSliceSet): SettingsSlice {
         showGlobalSurface(state, SETTINGS_SURFACE_ID)
         state.settingsOverlay.initialTab = opts?.initialTab ?? keptSection
         state.settingsOverlay.checkForUpdatesRequestId = opts?.checkForUpdates ? Date.now() : null
+        delete state.settingsOverlay.sectionMovedInPlace
         if (opts?.agentsMachine) {
           lastAgentsMachineRequestId = Math.max(lastAgentsMachineRequestId + 1, Date.now())
           state.settingsOverlay.agentsMachineRequest = {
@@ -1389,9 +1401,11 @@ export function createSettingsSlice(set: SettingsSliceSet): SettingsSlice {
       })
     },
 
-    setSettingsSection: (section) =>
+    setSettingsSection: (section, opts) =>
       set((state) => {
         state.settingsOverlay.initialTab = section
+        if (opts?.inPlace) state.settingsOverlay.sectionMovedInPlace = true
+        else delete state.settingsOverlay.sectionMovedInPlace
       }),
 
     closeSettingsOverlay: () =>

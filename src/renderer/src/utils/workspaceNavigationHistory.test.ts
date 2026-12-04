@@ -131,6 +131,25 @@ test('workspaceNavigationHistory', async () => {
     assert.equal(stepNavigationHistory(history, -1, navigableAmong()), null)
   })
 
+  run('a move in place takes the entry at the cursor to the new view of the same door', () => {
+    // Settings' sections walked with the arrow keys (integration review F5):
+    // one Back stop, not one for each section passed.
+    const section = (view: string): NavHistoryEntry => ({ kind: 'surface', id: 'settings', view })
+    let history = recordNavigationVisit(visits('a'), section('general'))
+    for (const view of ['appearance', 'keybindings', 'log']) {
+      history = recordNavigationVisit(history, section(view), { inPlace: true })
+    }
+    assert.deepEqual(history.entries, [ws('a'), section('log')])
+    assert.equal(history.index, 1)
+    // A click is a stop of its own again.
+    history = recordNavigationVisit(history, section('general'))
+    assert.deepEqual(history.entries, [ws('a'), section('log'), section('general')])
+    // In place only within one door: leaving it is a visit like any other.
+    history = recordNavigationVisit(history, ws('b'), { inPlace: true })
+    assert.deepEqual(history.entries.at(-1), ws('b'))
+    assert.equal(history.entries.length, 4)
+  })
+
   run('history is bounded by the cap, dropping the oldest visits', () => {
     let history = EMPTY_WORKSPACE_NAVIGATION_HISTORY
     for (let i = 0; i < WORKSPACE_NAVIGATION_HISTORY_CAP + 10; i += 1) {
