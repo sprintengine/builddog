@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict'
 
-// The app rail (Extensions drawer ruling, 2026-09-05): THREE named glyphs —
-// Home, Automations, Extensions — and a divider that starts below the title
-// strip. The contract is the WIRING and the geometry: a section glyph selects
-// its section, the one promoted surface glyph opens its surface and reads
-// pressed while it floats, no glyph spells its name as row text, and the
-// right-hand hairline clears the macOS traffic lights' band.
+// The app rail (Extensions drawer ruling, 2026-09-05, kept by the owner's
+// ruling of 2026-12-04): Home, any promoted surface, Extensions, and a divider
+// that starts level with New chat. The contract is the WIRING and the
+// geometry: a section glyph selects its section, a promoted surface glyph
+// opens its surface and reads pressed while it floats, no glyph spells its name
+// as row text, the right-hand hairline clears the title strip, and with the
+// sidebar hidden the first square shows it again.
 import { JSDOM } from 'jsdom'
 
 import React from 'react'
@@ -15,6 +16,7 @@ import type { RegisteredGlobalSurface } from '../../modules/renderer-host'
 import {
   APP_RAIL_WIDTH,
   AppRail,
+  RAIL_DIVIDER_TOP_PX,
   RAIL_SURFACE_IDS,
   TRAFFIC_LIGHT_RESERVE,
   railSurfacesOf,
@@ -94,6 +96,7 @@ test('AppRail', async () => {
     // in for a promoted one.
     surfaces: RailSurface[] = [surface('tides', 'Tides') as RailSurface],
     badges?: RailBadges,
+    extra: { onShowSidebar?: () => void; cardGap?: boolean } = {},
   ) {
     const host = dom.window.document.createElement('div')
     dom.window.document.body.appendChild(host)
@@ -107,6 +110,7 @@ test('AppRail', async () => {
           activeGlobalSurface,
           onOpenSurface: (s) => opened.push(s.id),
           badges,
+          ...extra,
         }),
       )
     })
@@ -115,19 +119,14 @@ test('AppRail', async () => {
   const nav = () => dom.window.document.querySelector('nav[aria-label="App rail"]') as HTMLElement
   const allButtons = () =>
     [...dom.window.document.querySelectorAll('nav[aria-label="App rail"] button')] as HTMLElement[]
-  // The section and surface glyphs; the brand mark at the foot is checked on its own.
-  const buttons = () => allButtons().filter((b) => !b.hasAttribute('data-build'))
+  const buttons = allButtons
 
   render('home', null)
-  const brand = allButtons().at(-1)
   assert.equal(
-    brand?.getAttribute('aria-label'),
-    'Open the GitHub repository',
-    'the brand mark is the last thing in the rail, where it sits below the account cluster',
+    nav().querySelector('img'),
+    null,
+    'no brand mark of its own: the logo is the signed-out account button’s face (owner ruling 2026-12-04)',
   )
-  assert.ok(brand?.querySelector('img'), 'the brand is the icon’s dog, never the full wordmark')
-  assert.equal((brand?.textContent ?? '').trim(), '', 'the brand carries no text')
-  assert.ok((brand?.getAttribute('class') ?? '').includes('size-control-lg'), 'the mark sits on a rail square')
   assert.deepEqual(
     buttons().map((b) => b.getAttribute('aria-label')),
     ['Home', 'Tides', 'Extensions'],
@@ -196,23 +195,55 @@ test('AppRail', async () => {
   render('home', null, undefined, { home: { count: 0, tone: 'good', label: 'nothing' } })
   assert.equal(buttons()[0]?.querySelector('[role="status"]'), null, 'a zero is never drawn')
 
-  // ── The rail's trailing edge draws nothing ───────────────────────────────────
-  // It used to draw a positioned hairline starting at the title reserve — offset
-  // so it did not cut through the green traffic light, which a full-height
-  // `border-r` did. Both are gone (owner, 2026-09-09): the column beside the rail
-  // is a rounded card standing on the same frost the rail is made of, so a rule
-  // here would separate frost from frost. The card's own edge is the boundary.
+  // ── The divider between the rail and the sidebar ─────────────────────────────
+  // Owner ruling 2026-12-04: a hairline starting level with the top of New
+  // chat, so the strip with the window's buttons stays one surface above it.
+  // A positioned strip, never a full-height `border-r`, which drew a line
+  // straight through the green traffic light.
   assert.ok(!(nav().getAttribute('class') ?? '').includes('border-r'), 'the rail draws no full-height right border')
   {
-    const strips = [...nav().querySelectorAll(':scope > div[aria-hidden="true"]')] as HTMLElement[]
-    const divider = strips.find((strip) => (strip.getAttribute('class') ?? '').includes('w-px'))
-    assert.equal(divider, undefined, 'and no positioned hairline on that edge either')
+    const divider = nav().querySelector<HTMLElement>(':scope > [data-rail-divider]')
+    assert.ok(divider, 'the divider is drawn')
+    assert.equal(divider.getAttribute('aria-hidden'), 'true')
+    assert.ok((divider.getAttribute('class') ?? '').includes('w-px'), 'one hairline wide')
+    assert.ok((divider.getAttribute('class') ?? '').includes('bottom-0'), 'it runs to the bottom')
+    assert.ok((divider.getAttribute('class') ?? '').includes('right-0'), 'on the rail’s edge, the sidebar’s left edge')
+    assert.equal(divider.style.top, `${RAIL_DIVIDER_TOP_PX}px`)
     // Read the reserve out of the CLASS the title strip actually renders, not out
     // of the constant this file also passes to the rail: comparing the constant
     // with itself proved only that one number equals itself, and would have gone
     // on passing if the class and the number ever drifted apart.
     const reserveFromClass = Number(/^h-\[(\d+)px\]$/.exec(TITLE_BAR_HEIGHT)?.[1])
     assert.equal(reserveFromClass, TITLE_BAR_HEIGHT_PX, 'the title strip’s class and its px constant are one height')
+    assert.equal(
+      RAIL_DIVIDER_TOP_PX,
+      reserveFromClass + 4,
+      'it starts below the title strip, where New chat starts inside the sidebar card',
+    )
+  }
+
+  // ── The sidebar hidden: the rail stays, and shows it again ────────────────────
+  dom.window.document.body.innerHTML = ''
+  {
+    let shown = 0
+    render('home', null, [], undefined, { onShowSidebar: () => (shown += 1), cardGap: true })
+    assert.deepEqual(
+      buttons().map((b) => b.getAttribute('aria-label')),
+      ['Show sidebar', 'Home', 'Extensions'],
+      'Show sidebar is the first square, above Home',
+    )
+    const show = buttons()[0]!
+    assert.equal(show.getAttribute('aria-pressed'), null, 'an action, not a toggle that reads unpressed')
+    assert.equal(show.getAttribute('aria-current'), null)
+    assert.ok((show.getAttribute('class') ?? '').includes('size-control-lg'), 'it is a rail square like the rest')
+    act(() => show.click())
+    assert.equal(shown, 1, 'pressing it shows the sidebar')
+    const divider = nav().querySelector<HTMLElement>(':scope > [data-rail-divider]')
+    assert.ok(
+      (divider?.getAttribute('class') ?? '').includes('right-[var(--shell-card-gap)]'),
+      'the divider becomes the rail’s own painted edge, inside the card gap',
+    )
+    assert.equal(divider?.style.top, `${RAIL_DIVIDER_TOP_PX}px`, 'from the same height')
   }
 
   dom.window.document.body.innerHTML = ''

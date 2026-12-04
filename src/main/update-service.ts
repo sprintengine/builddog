@@ -504,6 +504,7 @@ export class SprintEngineUpdateService {
       this.updateState({
         status: 'error',
         errorMessage: 'Update checks are only available in packaged builds.',
+        failedStep: 'check',
         lastCheckedAt: new Date().toISOString(),
       })
       return { ok: false, state: this.getState(), message: this.state.errorMessage ?? getStatusMessage('error') }
@@ -558,6 +559,7 @@ export class SprintEngineUpdateService {
       this.updateState({
         status: 'error',
         errorMessage: message,
+        failedStep: 'check',
         lastCheckedAt: new Date().toISOString(),
       })
       await this.logUpdateError('Update check failed', message, isManual, error)
@@ -568,7 +570,7 @@ export class SprintEngineUpdateService {
   async downloadUpdate(): Promise<AppUpdateCheckResult> {
     if (!isAppPackaged()) {
       const message = 'Update downloads are only available in packaged builds.'
-      this.updateState({ status: 'error', errorMessage: message })
+      this.updateState({ status: 'error', errorMessage: message, failedStep: 'download' })
       return { ok: false, state: this.getState(), message }
     }
 
@@ -594,7 +596,7 @@ export class SprintEngineUpdateService {
         return { ok: false, state: this.getState(), message: STALE_DOWNLOAD_MESSAGE }
       }
       const message = error instanceof Error ? error.message : 'Unable to download update.'
-      this.updateState({ status: 'error', errorMessage: message })
+      this.updateState({ status: 'error', errorMessage: message, failedStep: 'download' })
       await this.logUpdateError('Update download failed', message, true, error)
       return { ok: false, state: this.getState(), message }
     } finally {
@@ -962,7 +964,14 @@ export class SprintEngineUpdateService {
     autoUpdater.on('error', (error: Error) => {
       const message = error.message || 'Updater failed.'
       // An install under way owns the state until it hands over or says why not.
-      if (this.state.status !== 'installing') this.updateState({ status: 'error', errorMessage: message })
+      // What failed is what was under way: a download in flight, else a check.
+      if (this.state.status !== 'installing') {
+        this.updateState({
+          status: 'error',
+          errorMessage: message,
+          failedStep: this.state.status === 'downloading' ? 'download' : 'check',
+        })
+      }
       void this.logUpdateError('Updater error', message, false, error)
     })
   }

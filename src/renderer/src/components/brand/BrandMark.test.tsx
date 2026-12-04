@@ -6,27 +6,23 @@ import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, test } from 'vitest'
 
 import type { AppUpdateChannel, AppUpdateState, AppUpdateTrack } from '../../../../shared/electron-api'
-import { REPOSITORY_URL } from '../../../../shared/releases-repo'
-import { RailBrandMark, nightlyBuildTooltip, railBrandMarkTooltip } from './RailBrandMark'
+import { BrandMark, useBuildIdentity } from './BrandMark'
 
-// The "se" at the foot of the app rail: it opens the project's repository, and
-// it wears the night tile only when main says the BUILD is a nightly, whatever
-// channel the updater has been pointed at since, with a tooltip naming the
-// version and the channel it follows.
+// The dog that the signed-out account button wears: it stands on the night tile
+// only when main says the BUILD is a nightly, whatever channel the updater has
+// been pointed at since.
 
 const NIGHTLY = '0.6.0-nightly.20260923.41'
 
 type Api = {
   updateGetState: () => Promise<AppUpdateState>
   onUpdateStateChanged: (cb: (state: AppUpdateState) => void) => () => void
-  openExternal: (url: string) => Promise<{ ok: true }>
 }
 
 let root: Root
 let container: HTMLElement
 let dom: JSDOM
 let push: ((state: AppUpdateState) => void) | null
-let opened: string[]
 
 function stateFor(version: string, buildChannel: AppUpdateTrack, channel: AppUpdateChannel): AppUpdateState {
   return {
@@ -58,32 +54,29 @@ function install(initial: AppUpdateState) {
         push = null
       }
     },
-    openExternal: async (url) => {
-      opened.push(url)
-      return { ok: true }
-    },
   }
   ;(window as unknown as { api: Api }).api = api
 }
 
+function Probe() {
+  const identity = useBuildIdentity()
+  return (
+    <span data-version={identity?.version ?? ''}>
+      <BrandMark identity={identity} className="icon-lg" tileClassName="size-control-sm" />
+    </span>
+  )
+}
+
 async function mount() {
   await act(async () => {
-    root.render(<RailBrandMark />)
+    root.render(<Probe />)
   })
 }
 
-function mark(): HTMLButtonElement {
-  const button = container.querySelector('button')
-  assert.ok(button, 'the mark renders')
-  return button
-}
-
-async function hoverTooltip(): Promise<string | null> {
-  await act(async () => {
-    mark().dispatchEvent(new dom.window.MouseEvent('mouseover', { bubbles: true }))
-    await new Promise((resolve) => setTimeout(resolve, 260))
-  })
-  return dom.window.document.querySelector('[role="tooltip"]')?.textContent ?? null
+function mark(): HTMLElement {
+  const face = container.querySelector<HTMLElement>('[data-build]')
+  assert.ok(face, 'the mark renders')
+  return face
 }
 
 beforeEach(() => {
@@ -102,7 +95,6 @@ beforeEach(() => {
   dom.window.document.body.appendChild(container)
   root = createRoot(container)
   push = null
-  opened = []
 })
 
 afterEach(async () => {
@@ -115,7 +107,7 @@ test('a stable build is the bare dog, with no tile', async () => {
   assert.ok(mark().querySelector('img'))
   assert.equal(mark().dataset.build, 'stable')
   assert.equal(container.querySelector('.brand-night-tile'), null)
-  assert.equal(await hoverTooltip(), 'Open the GitHub repository')
+  assert.equal((mark().textContent ?? '').trim(), '', 'the brand carries no text')
 })
 
 test('a stable build following nightly is still not drawn as a nightly', async () => {
@@ -124,43 +116,25 @@ test('a stable build following nightly is still not drawn as a nightly', async (
   assert.equal(container.querySelector('.brand-night-tile'), null)
 })
 
-test('a nightly build wears the night tile, and its tooltip names the version and the channel', async () => {
+test('a nightly build wears the night tile', async () => {
   install(stateFor(NIGHTLY, 'nightly', 'nightly'))
   await mount()
   assert.equal(mark().dataset.build, 'nightly')
-  assert.ok(container.querySelector('.brand-night-tile img'))
-  const tip = await hoverTooltip()
-  assert.equal(tip, `Open the GitHub repository. Nightly build ${NIGHTLY}. Updates from the nightly channel.`)
+  assert.ok(container.querySelector('.brand-night-tile.size-control-sm img.icon-lg'))
 })
 
-test('a nightly switched to stable keeps the tile and says it now follows stable', async () => {
+test('a nightly switched to stable keeps the tile until the stable build installs', async () => {
   install(stateFor(NIGHTLY, 'nightly', 'nightly'))
   await mount()
   await act(async () => push?.(stateFor(NIGHTLY, 'nightly', 'stable')))
   assert.ok(container.querySelector('.brand-night-tile'))
-  const tip = await hoverTooltip()
-  assert.match(tip ?? '', /Following the stable channel/)
-  assert.match(tip ?? '', new RegExp(NIGHTLY.replace(/\./g, '\\.')))
+  await act(async () => push?.(stateFor('0.6.0', 'stable', 'stable')))
+  assert.equal(container.querySelector('.brand-night-tile'), null)
+  assert.equal(container.querySelector('[data-version]')?.getAttribute('data-version'), '0.6.0')
 })
 
-test('a click opens the repository', async () => {
-  install(stateFor('0.5.2', 'stable', 'stable'))
+test('a window without an updater draws the bare dog', async () => {
+  ;(window as unknown as { api: object }).api = {}
   await mount()
-  await act(async () => mark().click())
-  assert.deepEqual(opened, [REPOSITORY_URL])
-  assert.equal(REPOSITORY_URL, 'https://github.com/sprintengine/builddog')
-})
-
-test('the tooltip copy for each channel the updater can report', () => {
-  const identity = (channel: AppUpdateChannel) => ({ version: NIGHTLY, buildChannel: 'nightly' as const, channel })
-  assert.equal(nightlyBuildTooltip(identity('nightly')), `Nightly build ${NIGHTLY}. Updates from the nightly channel.`)
-  assert.equal(
-    nightlyBuildTooltip(identity('stable')),
-    `Nightly build ${NIGHTLY}. Following the stable channel: the next stable release replaces it.`,
-  )
-  assert.equal(
-    nightlyBuildTooltip(identity('dev')),
-    `Nightly build ${NIGHTLY}. A development build; it does not update itself.`,
-  )
-  assert.equal(railBrandMarkTooltip(null), 'Open the GitHub repository')
+  assert.equal(mark().dataset.build, 'stable')
 })

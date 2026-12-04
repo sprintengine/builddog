@@ -95,14 +95,14 @@ stable. The renderer never parses the version to decide.
   launch of the icon's application; product UI still never does. The plate is
   generated (`scripts/brand/night-sky.js`) rather than painted.
 - **In the window, the brand mark's night tile** (owner ruling 2026-10-30).
-  The application icon's dog at the foot of the app rail, below Settings
-  (`brand/RailBrandMark.tsx`), sits on a small rounded tile of the nightly
+  The application icon's dog, the signed-out face of the account button at
+  the foot of the app rail (`brand/BrandMark.tsx`, ruled 2026-12-04), sits on
+  a small rounded tile of the nightly
   icon's own night ground; a stable build's dog stands on the rail with no
   ground at all. This is no longer a micro chip — the chip retired with the
-  wordmark it rode beside. The mark's tooltip names the version and the
-  channel the build now follows; that detail also lives in Settings, so the
-  tooltip is a convenience and not the only place a screen-reader user can
-  find it.
+  wordmark it rode beside. The account menu's header names the app and its
+  version beside the same mark, and Settings says which channel the build
+  follows.
 
 No new token was needed. The night sky's palette belongs to the plate's
 generator, as every backdrop's palette belongs to its plate, and the rail
@@ -143,4 +143,4 @@ appears on the spawn path.
 
 `DefaultChip` is the one shipped instance today. The retired
 `NightlyBuildChip` was the one that read state (the build identity main
-reports); that reading now lives in `brand/RailBrandMark.tsx`.
+reports); that reading now lives in `brand/BrandMark.tsx`.

@@ -618,7 +618,15 @@ list in `src/renderer/src/components/settings/CliModelList.tsx`. Wire: `cliModel
 (`mobile/src/features/conversations/conversationParts.tsx`). Tests:
 `packages/conversation-timeline/test/agentFailure.test.ts`, `src/main/providers/agent-failure-kinds.test.ts`.
 
-**Usage**: `src/main/usage/usage-service.ts`, `src/renderer/src/components/usage/UsageDashboard.tsx`.
+**Usage**: `src/main/usage/usage-service.ts`, `src/renderer/src/components/usage/UsageDashboard.tsx`; the
+account menu's Usage row, with the week's bars and today's cost, in
+`src/renderer/src/components/workspace/AccountUsageRow.tsx`.
+
+**App rail** (Home, Extensions, and at its foot the update glyph, Settings and the account):
+`src/renderer/src/components/workspace/AppRail.tsx`, mounted in `WorkspaceManager.tsx` with
+`SidebarAccountBar.tsx` at its foot; the update glyph in `AppUpdateRailButton.tsx` and `appUpdateRail.ts`; the
+signed-out account face in `src/renderer/src/components/brand/BrandMark.tsx`. Tests: `AppRail.test.tsx`,
+`SidebarAccountBar.railFoot.test.tsx`, `AccountUsageRow.test.tsx`.
 
 **Design system** (every visual change): `design-system/` (`design-system/USAGE.md`, one
 `component.md` per component), the app's tokens in `src/renderer/src/assets/index.css`, primitives in

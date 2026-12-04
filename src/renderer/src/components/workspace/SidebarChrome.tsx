@@ -13,9 +13,10 @@
 // controls (min/max/close) are NOT here on win/linux — they pin to the window's
 // top-right corner over the content, since the aside can own that corner.
 //
-// No brand here (owner ruling 2026-10-30): the "sprintengine" wordmark and the
-// Nightly chip beside it moved to the foot of the app rail as the icon's "se"
-// (brand/RailBrandMark), so the row is only the window's own controls.
+// No brand here (owner ruling 2026-10-30): the wordmark and the Nightly chip
+// beside it left this row, and the icon's dog is now the signed-out face of
+// the account button at the rail's foot (brand/BrandMark), so the row is only
+// the window's own controls.
 //
 // This row is chrome, not rail content: WorkspaceSidebar mounts it
 // above both the workspaces rail and a door's context rail, and outside the

@@ -6204,6 +6204,7 @@ export const en = {
       appRail: 'App rail',
       home: 'Home',
       extensions: 'Extensions',
+      showSidebar: 'Show sidebar',
     },
     // src/renderer/src/components/workspace/BandActions.tsx
     bandActions: {
@@ -7305,7 +7306,10 @@ export const en = {
       account: 'Account',
       settings: 'Settings',
       usage: 'Usage',
-      extensions: 'Extensions',
+      /** The signed-out menu's header: the app and the version it runs. */
+      appAndVersion: (version: string | null) => (version ? `BuildDog ${version}` : 'BuildDog'),
+      /** The Usage row's figure: what today has cost so far. */
+      spentToday: (amount: string) => `${amount} today`,
     },
     // src/renderer/src/components/workspace/SidebarChrome.tsx
     sidebarChrome: {
