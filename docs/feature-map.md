@@ -50,6 +50,15 @@ messages, one card each; the tray's minimise): `src/renderer/src/components/pane
 `src/renderer/src/components/panels/agentChat/chatPills.test.tsx`, `composerTray.test.tsx`,
 `packages/conversation-timeline/test/chatPills.test.ts`, `mobile/src/features/conversations/chatPills.regression.test.js`.
 
+**The Skills pill** (every skill a chat can use, used lately first, then grouped by where each comes from,
+searchable; a click puts it in the box; the "+" menu's "Skills, plugins & MCPs" row opens the same card in an open
+chat): `src/renderer/src/components/panels/agentChat/chatSkills.tsx` on the pills' card, wired in `AgentChatView.tsx`
+from the chat's `/` list (`useConversationCommands`) and the app's skill inventory. The ordering, grouping, search,
+record of use and insertion are `packages/conversation-timeline/src/chatSkills.ts`, which the phone reads too
+(`mobile/src/features/conversations/ChatSkillsSheet.tsx`, through `conversation.listCommands`). Tests:
+`src/renderer/src/components/panels/agentChat/chatSkills.test.tsx`, `AgentChatView.paired.test.tsx`,
+`packages/conversation-timeline/test/chatSkills.test.ts`, `mobile/src/features/conversations/chatSkills.regression.test.js`.
+
 **Actions for a chat** (the "+" menu's This chat group: Compact, Hand off, Fork from…, Rewind to…, and the
 Actions card behind "All actions for this chat…"): `src/renderer/src/components/panels/agentChat/chatActions.tsx`,
 on the pills' card (`ChatPillCard`) and the "+" menu's `thisChat` section; each runs its older door's code

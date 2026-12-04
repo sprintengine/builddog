@@ -154,7 +154,7 @@ const typed = <M extends StudioMethod>(_method: M, answer: (asked: Asked) => Stu
 function farMethods(
   listed: () => MeshConversation,
   recordPullRequest: () => void,
-  commands: Array<{ name: string; description: string; source: 'cli' | 'custom' }> = [
+  commands: Array<{ name: string; description: string; source: 'cli' | 'custom' | 'skill' }> = [
     { name: 'review-pr', description: 'Review a pull request over there', source: 'custom' },
   ],
 ) {
@@ -1184,11 +1184,81 @@ test('a chat over there offers that machine\'s skills from the "+", where it tak
   } finally {
     await takes.unmount()
   }
+  // A machine that takes no attached skills still runs its CLI's own, which
+  // go in as text: the row opens the Skills card there too.
   const older = await mountRemote({ access: 'operate', sendSkills: false })
   try {
-    expect((await optionsMenu(older)).some((row) => row.startsWith('Skills'))).toBe(false)
+    expect((await optionsMenu(older)).some((row) => row.startsWith('Skills'))).toBe(true)
   } finally {
     await older.unmount()
+  }
+})
+
+const FAR_SKILLS = [
+  { name: 'review-pr', description: 'Review a pull request over there', source: 'custom' as const },
+  { name: 'github:file-pr', description: 'Open a pull request that leads with the problem', source: 'skill' as const },
+]
+
+test("a chat over there has the Skills pill: its card lists that machine's skills once opened, and a pick goes in the box", async () => {
+  const chat = await mountRemote({ access: 'operate', sendSkills: true, commands: FAR_SKILLS })
+  try {
+    await settleTurn(chat)
+    const pill = chat.host.querySelector<HTMLButtonElement>('[data-chat-pills] [data-chat-pill="skills"]')
+    expect(pill, 'the pill is there before anything is asked').not.toBeNull()
+    expect(pill!.getAttribute('aria-label')).toBe('Skills')
+    expect(chat.far['conversation.listCommands'], 'nothing is asked as the chat opens').not.toHaveBeenCalled()
+    await chat.act(async () => pill!.click())
+    await settleSearch(chat)
+    expect(chat.far['conversation.listCommands']).toHaveBeenCalledWith({ key: ref })
+    const rows = () =>
+      Array.from(chat.host.querySelectorAll<HTMLElement>('[data-chat-skill]')).map((row) => row.dataset.chatSkill)
+    // The CLI's skill over there, and the skill that machine's app installed
+    // that its CLI has not listed; a command that is not a skill is not here.
+    expect(rows()).toEqual(['systematic-debugging', 'github:file-pr'])
+    expect(chat.host.querySelector('[data-chat-pills] [data-chat-pill="skills"]')!.getAttribute('aria-label')).toBe(
+      'Skills, 2 this chat can use',
+    )
+    // Adding installs on this machine, so a chat over there is not offered it.
+    expect(chat.host.querySelector('[data-chat-pill-card]')?.textContent).not.toContain('Add skills')
+    await chat.act(async () => chat.host.querySelector<HTMLElement>('[data-chat-skill="github:file-pr"]')!.click())
+    expect(chat.host.querySelector('[data-chat-skills-card]'), 'a pick closes the card').toBeNull()
+    expect(chat.composer().textContent).toBe('/github:file-pr ')
+    await chat.act(async () => chat.type('/github:file-pr fix the flaky test'))
+    await chat.act(async () => chat.enter())
+    expect(chat.far['conversation.send']).toHaveBeenLastCalledWith(
+      expect.objectContaining({ key: ref, message: '/github:file-pr fix the flaky test' }),
+    )
+  } finally {
+    await chat.unmount()
+  }
+})
+
+test('the "+" menu\'s Skills row opens the same card as the pill in a chat over there', async () => {
+  const chat = await mountRemote({ access: 'operate', sendSkills: true, commands: FAR_SKILLS })
+  try {
+    await settleTurn(chat)
+    await optionsMenu(chat)
+    const row = Array.from(document.querySelectorAll<HTMLElement>('[data-menu-item="true"]')).find((item) =>
+      item.textContent?.startsWith('Skills'),
+    )
+    await chat.act(async () => row!.click())
+    await settleSearch(chat)
+    expect(chat.host.querySelector('[data-chat-skills-card]')).not.toBeNull()
+    expect(chat.host.querySelector('[data-chat-pills] [data-chat-pill="skills"]')!.getAttribute('aria-expanded')).toBe(
+      'true',
+    )
+  } finally {
+    await chat.unmount()
+  }
+})
+
+test('a pairing that may only follow has no Skills pill', async () => {
+  const chat = await mountRemote({ access: 'read', commands: FAR_SKILLS })
+  try {
+    await settleTurn(chat)
+    expect(chat.host.querySelector('[data-chat-pill="skills"]')).toBeNull()
+  } finally {
+    await chat.unmount()
   }
 })
 

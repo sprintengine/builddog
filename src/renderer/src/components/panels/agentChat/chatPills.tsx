@@ -66,8 +66,28 @@ import { SubagentIcon } from './subagentIcon'
 import { laneName, LaneStatus } from './subagentStatus'
 import { openSubagentList, useOpenSubagent } from './subagentViewStack'
 import { ToolKindGlyph } from './toolRows/ToolKindGlyph'
+import { SkillsPillGlyph } from './chatSkills'
 
 const words = copy.panels.agentChat.chatPills
+const skillWords = copy.panels.agentChat.chatSkills
+
+/**
+ * The Skills pill at the row's far end: what the chat can use rather than
+ * what it has going on, so it stands apart from the status pills and is
+ * there whenever the chat has skills. Its card is held by the chat view,
+ * since the "+" menu opens the same card.
+ */
+export type ChatSkillsPill = {
+  /** How many skills the chat can use; null while that is not known yet (a chat on a paired machine, until asked). */
+  count: number | null
+  /** The names used most lately, for the tooltip. */
+  recent: readonly string[]
+  open: boolean
+  cardId: string
+  /** The pill, where the card hands focus back as it closes. */
+  pillRef?: React.Ref<HTMLButtonElement>
+  onToggle: () => void
+}
 
 /** The hue each pill wears: agents green, tasks blue, pull request copper, running teal, scheduled lime. */
 const HUE: Readonly<Record<ChatStatusPillId, ChatPillHue>> = {
@@ -590,9 +610,12 @@ export const ChatPillsRow = memo(function ChatPillsRow({
   onHide,
   otherCardOpen = false,
   onCardOpen,
+  skills,
 }: {
   facts: ChatPillFacts
   onHide: () => void
+  /** The Skills pill, where the chat can use skills. */
+  skills?: ChatSkillsPill | null
   /**
    * Another card stands where a pill's would (the "+" menu's Actions card):
    * one card at a time, so a pill's closes when it opens.
@@ -632,7 +655,7 @@ export const ChatPillsRow = memo(function ChatPillsRow({
     return () => document.removeEventListener('mousedown', onPointerDown)
   }, [open])
 
-  if (shownIds.length === 0) return null
+  if (shownIds.length === 0 && !skills) return null
   const head = open ? cardHead(open, facts) : null
   return (
     <div
@@ -692,6 +715,27 @@ export const ChatPillsRow = memo(function ChatPillsRow({
             </Tooltip>
           )
         })}
+        {skills ? (
+          <>
+            <span className="min-w-0 flex-1" />
+            <Tooltip content={skillWords.pillTip(skills.recent)} suppressed={open !== null || skills.open}>
+              <ChatPill
+                ref={skills.pillRef}
+                hue="skills"
+                open={skills.open}
+                aria-label={skillWords.pill(skills.count)}
+                aria-controls={skills.open ? skills.cardId : undefined}
+                glyph={<SkillsPillGlyph />}
+                label={skillWords.skills}
+                count={skills.count ?? undefined}
+                onClick={() => {
+                  if (!skills.open) setOpenId(null)
+                  skills.onToggle()
+                }}
+              />
+            </Tooltip>
+          </>
+        ) : null}
         <MinimiseButton label={words.hide} onClick={onHide} />
       </ChatPillRow>
     </div>
