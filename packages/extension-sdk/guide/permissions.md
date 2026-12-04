@@ -70,7 +70,7 @@ Rules:
 | `storage:own` | Save its own data | `getModuleStorage`, `getModuleDataDir`, a surface's `storage.*` | `extension:read` / `extension:operate` |
 | `settings:own` | Read the values of its own Settings section | `getModuleAppState`, `watchModuleAppState`, a surface's `settings.get`, `settings.set` | `extension:read` to read; `settings:write` to change one, as BuildDog's own settings need |
 | `secrets:own` | Store API keys and send them to the sites it names | `getSecretsService` | `extension:operate` |
-| `notifications:show` | Show notifications in the bell | `notify` | `extension:operate` |
+| `notifications:show` | Show notifications in the log | `notify` | `extension:operate` |
 | `conversation:own` | Start chats of its own with your agents, send them messages, read them and stop them | `getConversationService`, allowing a companion's tool call | `conversation:create` / `operate` / `read` |
 | `conversation:bypass` | Let the agents in its chats edit files and run commands without asking you first | `bypass` chats, `allowedTools`, a companion task with `tools: 'auto'` | a ceiling of `bypass` |
 | `chat:draft` | Open a chat with a message drafted for you to read and send | a surface's `chat.draft` | `conversation:create` |

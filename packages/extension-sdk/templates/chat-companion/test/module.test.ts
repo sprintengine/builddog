@@ -36,7 +36,7 @@ test('starting a summary opens a chat, and its end is announced', async () => {
   await main.shutdown()
 })
 
-test('a turn that fails says so in the bell', async () => {
+test('a turn that fails says so in the log', async () => {
   const main = createFakeMainHost({ manifest })
   activate(main.host)
   const answer = await main.methods.operate('start', { workspaceId: 'ws-app' })

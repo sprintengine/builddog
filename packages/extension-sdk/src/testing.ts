@@ -267,7 +267,7 @@ function notifyTargetId(value: unknown): string | null {
 }
 
 // The host's validation (shared/modules/notifications.ts in the app): what a
-// bell row would carry, trimmed and clipped, or the throw the module would get.
+// log row would carry, trimmed and clipped, or the throw the module would get.
 function validateNotify(moduleId: string, input: unknown): ModuleNotifyInput {
   const { severity, title, body, target } = (input ?? {}) as Record<string, unknown>
   const fail = (message: string): never => {
