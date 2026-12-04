@@ -16,8 +16,9 @@
 //   4. the MONOGRAM — two letters, which is what a row wears when nothing
 //      above it answered.
 //
-// A skill climbs only the first two rungs, its plugin's: below them it wears
-// the glyph its name picks (`skillArtwork`, `ui/SkillMark`).
+// A skill wears the glyph its name picks (`ui/SkillMark`) in every place for
+// now. `skillArtwork` is the lookup that will give a plugin's skills its
+// logo once every client knows which plugin a skill came from (see its doc).
 //
 // Pure, and component-free: the palette (a different component graph) and the
 // door render the same answer, and the ladder is testable without a DOM.
@@ -84,6 +85,13 @@ export function pluginArtwork(
  * A skill's logo: its plugin's own glyph or picture, when it ships inside a
  * plugin that has one. Null otherwise, and the skill wears the glyph its name
  * picks (`SkillMark`, owner ruling 2026-12-03).
+ *
+ * No place passes it to `SkillMark` yet. Only the catalogue, the skill's page
+ * and the palette knew a skill's plugin, while the Extensions page, the
+ * Skills and MCP cards and the phone did not, so the same skill wore two
+ * marks (integration review, F3). Every place wears the glyph until an
+ * installed skill and a chat's skill carry their plugin, over the paired and
+ * phone wire too. This lookup is kept for that change.
  *
  * Only the plugin's own artwork counts. The repository owner's avatar is not
  * a plugin's logo: on a skill it would give every skill one account publishes

@@ -23,7 +23,6 @@ import {
   extensionIconProps,
   pluginArtwork,
   pluginsByFolder,
-  skillArtwork,
   sourceArtwork,
 } from '../workspace/globalSurface/extensions/catalogue/pluginArtwork'
 import { skillPluginFolder } from '../workspace/globalSurface/extensions/skills/skillsSurfaceModel'
@@ -298,7 +297,8 @@ function skillRow(
     name: skill.name,
     description: skill.description,
     keywords: matchText([skill.group, source.name, plugin?.name, plugin?.category, plugin?.author]),
-    icon: { ...extensionIconProps(skillArtwork(plugin)), skill: true },
+    // The glyph its name picks, as every other place that shows a skill draws it.
+    icon: { skill: true },
     installed: installedDirNames.has(dirName),
   }
 }
