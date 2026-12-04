@@ -2,7 +2,6 @@ import React from 'react'
 
 import { ExtensionsGlyph } from '../AppIcons'
 import type { RegisteredGlobalSurface, SurfaceIconComponent } from '../../modules/renderer-host'
-import type { SidebarSection } from '../../store/slices/settingsSlice'
 import { Badge } from '../ui/Badge'
 import { IconButton } from '../ui/Buttons'
 import { type Tone } from '../ui/tokens'
@@ -33,11 +32,11 @@ import { copy } from '../../../../shared/copy'
 //
 // THREE glyphs, top to bottom (Extensions drawer ruling, 2026-09-05, revising
 // the four-glyph cut of the same day):
-//   Home        — the sidebar shows New chat and the workspaces tree.
+//   Home        — the chat (or New chat) in the main area, beside the chats.
 //   Automations — the Automations surface takes the card region, with its own
 //                 list of automations in the sidebar column beside it.
-//   Extensions  — the sidebar becomes the Extensions drawer (Design, Plugins,
-//                 Skills) and the Extensions home takes the card region.
+//   Extensions  — the Extensions page takes the main area, and the sidebar
+//                 keeps the chats (owner, 2026-12-04).
 // Plugins left the rail: it is one of the things UNDER Extensions, and a
 // glyph of its own said it stood beside them. Automations stays because it is
 // what the product does rather than something added to it — and it is still
@@ -172,16 +171,24 @@ export type RailBadge = {
 }
 
 // Keyed by what the square opens: `home`, `extensions`, or a rail surface's id.
+// (Which of Home and Extensions is current is `RailSection`.)
 // Derived by the host (useRailBadges); the rail only wears them.
 export type RailBadges = Readonly<Partial<Record<string, RailBadge | null>>>
 
+/**
+ * The two places the rail's top glyphs name: the chats (Home) and the
+ * Extensions page.
+ */
+export type RailSection = 'home' | 'extensions'
+
 type AppRailProps = {
   /**
-   * The section the sidebar column shows, or null while a page's own list has
-   * taken the column (the Settings sections): then no section glyph is current.
+   * Which of Home and Extensions the main area is showing, or null while it
+   * shows something else (Settings, Usage, an extension's own page): then
+   * neither glyph is current.
    */
-  section: SidebarSection | null
-  onSelectSection: (section: SidebarSection) => void
+  section: RailSection | null
+  onSelectSection: (section: RailSection) => void
   badges?: RailBadges
   // The module surfaces promoted onto the rail (railSurfacesOf), already
   // enablement-filtered by the host.

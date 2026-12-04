@@ -10,7 +10,7 @@ test('a card that opens the retired Agent CLIs view lands on Settings ▸ Agents
 })
 
 test('the Extensions views and the home land where they always did', () => {
-  assert.deepEqual(cardSurfaceRoute('home'), { kind: 'extensions-home' })
+  assert.deepEqual(cardSurfaceRoute('home'), { kind: 'extensions-page' })
   assert.deepEqual(cardSurfaceRoute('plugins'), { kind: 'extensions', view: 'plugins' })
   assert.deepEqual(cardSurfaceRoute('skills'), { kind: 'extensions', view: 'skills' })
 })

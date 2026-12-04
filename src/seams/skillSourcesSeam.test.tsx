@@ -1081,7 +1081,6 @@ test('skillSourcesSeam', async () => {
       settingsOverlay: { open: false, initialTab: null as string | null, checkForUpdatesRequestId: null },
       activeGlobalSurface: null as string | null,
       activeModalSurface: null as string | null,
-      sidebarSection: 'home' as string,
     }
     const slice = createSettingsSlice(((mutator: (state: unknown) => void) => mutator(carrier)) as never)
 
@@ -1102,7 +1101,8 @@ test('skillSourcesSeam', async () => {
 
       slice.openSettingsOverlay({ initialTab: tab })
 
-      assert.equal(carrier.activeModalSurface, 'extensions', `${tab} opens the Extensions modal`)
+      assert.equal(carrier.activeGlobalSurface, 'extensions', `${tab} opens the catalogue page`)
+      assert.equal(carrier.activeModalSurface, null, `${tab} opens no pop-up`)
       assert.equal(carrier.settingsOverlay.open, false, `${tab} does not open a settings tab that no longer exists`)
       assert.deepEqual(
         consumePendingExtensionsSurfaceTarget(),

@@ -572,7 +572,7 @@ for a second band means asking which band the new control belongs in, not where
 to put the new band.
 
 **The door surface** — a full-page surface that takes over the content region
-(Automations, Design, Plugins, Skills, the Extensions home) — has
+(Automations, Design, the plugins and skills catalogue, the Extensions page) — has
 an anatomy too, and it has exactly one band of chrome:
 
 1. **The app's top strip is the door's title bar.** The door's name and its
@@ -592,10 +592,10 @@ an anatomy too, and it has exactly one band of chrome:
 
 **Surfaces, not modals** (ruled 2026-09-05, reversing the doors→modals ruling
 of 2026-09-01). A destination the shell's own chrome offers — anything an app
-rail square or a sidebar drawer row opens — is a DOOR: it takes the card region
-and owns the top row above it. Automations, Design, Plugins, Skills and the
-Extensions home are doors (Agent CLIs was one until 2026-09-25, when the owner
-moved the list to Settings ▸ Agents). They spent four days as modals, and the
+rail square or a row of the Extensions page opens — is a DOOR: it takes the
+card region and owns the top row above it. Automations, Design, the plugins
+and skills catalogue and the Extensions page are doors (Agent CLIs was one
+until 2026-09-25, when the owner moved the list to Settings ▸ Agents). They spent four days as modals, and the
 modal was wrong for them twice over: a scrim put a dialog between the person
 and the very column they had just navigated with, and a float over the card
 region means back, forward and the window's history all step to a destination

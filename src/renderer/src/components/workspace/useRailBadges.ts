@@ -1,19 +1,13 @@
 import { useEffect, useMemo } from 'react'
 
 import { useNotificationStore } from '../../store/notificationStore'
-import { useWorkspaceStore } from '../../store/workspaceStore'
 import type { Workspace } from '../../../../shared/workspace'
-import {
-  extensionsRailBadge,
-  extensionsRowOfNotification,
-  homeRailBadge,
-  unseenCardCount,
-} from '../../utils/railBadges'
+import { extensionsRailBadge, extensionsRowOfNotification, homeRailBadge } from '../../utils/railBadges'
 import type { RailBadges } from './AppRail'
-import { EXTENSIONS_CATALOGUE_SURFACE_ID, openExtensionsDrawerRow } from './extensionsDrawer'
+import { openExtensionsRow } from './extensionsPage'
 import { useSurfaceView } from './surfaceView'
 import { doorBadgeSourceRows, useDoorBadgeContributions } from './useDoorBadges'
-import { useExtensionsRowBadges, useModuleNotificationRows } from './useExtensionsRowBadges'
+import { useExtensionsBadges, useModuleNotificationRows } from './useExtensionsBadges'
 import type { WorkspaceActivity } from './workspaceManagerHelpers'
 
 // The rail's three badges, and what clears them. One hook rather than three
@@ -28,13 +22,11 @@ import type { WorkspaceActivity } from './workspaceManagerHelpers'
 //                  the sidebar already owns that, so nothing here writes.
 //   Automations  — unread bell rows from the automations source. Cleared by
 //                  opening the Automations door.
-//   Extensions   — the sum of its drawer rows (`useExtensionsRowBadges`), plus
-//                  the hosted cards published since the home was last open.
-//                  Opening the SECTION reads nothing (owner, 2026-09-08): a row
-//                  reads its own news when its page is on screen — that is what
-//                  this hook writes — and the home stamps the cards itself as
-//                  it mounts, marking the new ones on the way. A run waiting on
-//                  an answer stays counted until it is answered.
+//   Extensions   — the sum of its parts (`useExtensionsBadges`). Opening the
+//                  Extensions page reads nothing (owner, 2026-09-08): a part
+//                  reads its own news when its page is on screen, which is what
+//                  this hook writes. A run waiting on an answer stays counted
+//                  until it is answered.
 //
 // Nothing here hides a count while its place is on screen: the reading lands a
 // frame after the page does, and a count that was already showing going out one
@@ -68,30 +60,18 @@ export function useRailBadges(input: {
   } = input
 
   const notifications = useNotificationStore((s) => s.notifications)
-  const sectionSeenAt = useNotificationStore((s) => s.sectionSeenAt)
   const markReadWhere = useNotificationStore((s) => s.markReadWhere)
-  const markSectionSeen = useNotificationStore((s) => s.markSectionSeen)
-  const cards = useWorkspaceStore((s) => s.cards)
-  const cardFeedStatus = useWorkspaceStore((s) => s.cardFeedStatus)
-  const rowBadges = useExtensionsRowBadges()
+  const rowBadges = useExtensionsBadges()
   const doorBadges = useDoorBadgeContributions()
   const sourceRows = useMemo(() => doorBadgeSourceRows(doorBadges), [doorBadges])
   const moduleRows = useModuleNotificationRows()
 
-  // The drawer row whose page is on screen — for the three rows that are views
-  // of one surface, the view it stands on, so opening Plugins reads Plugins
-  // and not the Skills news beside it. An installed door is one row whichever
-  // view is up.
-  //
-  // The Plugins and Skills catalogue is on screen as a modal rather than a
-  // door (owner ruling 2026-11-03), so while it is up it is the open surface.
-  const catalogueModalOpen = useWorkspaceStore((s) => s.activeModalSurface === EXTENSIONS_CATALOGUE_SURFACE_ID)
-  const openSurface = catalogueModalOpen ? EXTENSIONS_CATALOGUE_SURFACE_ID : activeGlobalSurface
-  const activeView = useSurfaceView(openSurface ?? '')
-  const openRow = openExtensionsDrawerRow(openSurface, activeView, moduleRows.doors)
+  // The part whose page is on screen. For the catalogue it is the view it
+  // stands on, so opening Plugins reads Plugins and not the Skills news beside
+  // it. An installed door is one part whichever of its views is up.
+  const activeView = useSurfaceView(activeGlobalSurface ?? '')
+  const openRow = openExtensionsRow(activeGlobalSurface, activeView, moduleRows.doors)
 
-  const extensionsSeenAt = sectionSeenAt.extensions
-  const unseenCards = useMemo(() => unseenCardCount(cards, extensionsSeenAt), [cards, extensionsSeenAt])
   const openRowHasUnread = useMemo(
     () =>
       openRow !== null &&
@@ -102,21 +82,13 @@ export function useRailBadges(input: {
     [notifications, openRow, sourceRows, moduleRows],
   )
 
-  // Reading. An open drawer row reads its
-  // own — and keeps doing so while it is open, so a push that lands mid-visit
-  // is seen rather than badged behind the person.
+  // Reading. An open part reads its own, and keeps doing so while it is open,
+  // so a push that lands mid-visit is seen rather than badged behind the
+  // person.
   useEffect(() => {
     if (openRow === null || !openRowHasUnread) return
     markReadWhere((notification) => extensionsRowOfNotification(notification, sourceRows, moduleRows) === openRow)
   }, [openRow, openRowHasUnread, markReadWhere, sourceRows, moduleRows])
-  // A fresh install: the first feed that lands is the baseline, not news. Only
-  // cards published after this moment will ever count.
-  useEffect(() => {
-    if (extensionsSeenAt === undefined && cardFeedStatus === 'ready') {
-      markSectionSeen('extensions', new Date().toISOString())
-    }
-  }, [extensionsSeenAt, cardFeedStatus, markSectionSeen])
-
   return useMemo<RailBadges>(() => {
     let needsInput = 0
     let failed = 0
@@ -131,15 +103,7 @@ export function useRailBadges(input: {
     }
     return {
       home: homeRailBadge({ needsInput, failed, finished }),
-      extensions: extensionsRailBadge({ rows: rowBadges, unseenCards }),
+      extensions: extensionsRailBadge({ rows: rowBadges }),
     }
-  }, [
-    workspaces,
-    activityByWorkspaceId,
-    unseenDoneIds,
-    snoozedWorkspaceIds,
-    onScreenWorkspaceId,
-    rowBadges,
-    unseenCards,
-  ])
+  }, [workspaces, activityByWorkspaceId, unseenDoneIds, snoozedWorkspaceIds, onScreenWorkspaceId, rowBadges])
 }

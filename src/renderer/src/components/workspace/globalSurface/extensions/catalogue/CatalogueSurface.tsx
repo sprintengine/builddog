@@ -14,11 +14,13 @@
 // sit in. The rows were a gap grid before, and a page of them read as a
 // different product from the Settings page one door over.
 //
-// Gallery ruling (owner, 2026-11-03). The catalogue opens as a modal over the
-// page, and its frame is a gallery rather than a page of tabs and cards:
+// Gallery ruling (owner, 2026-11-03). The catalogue's frame is a gallery
+// rather than a page of tabs and cards. It opened as a modal until the owner
+// ruled out pop-up windows (2026-12-03); it is a page in the main area now,
+// which the Extensions page's "Browse catalogue" opens:
 //
-//   - the title bar holds the dialog's name and the Plugins / Skills switch;
-//   - one search field across the dialog, and under it Installed and the
+//   - the bar holds the page's name and the Plugins / Skills switch;
+//   - one search field across the page, and under it Installed and the
 //     sources as pills on one line — the strip of tabs that had to be
 //     scrolled sideways to find a source is gone, and the pills that do not
 //     fit fold into More. Installed wears the marks of what it holds;
@@ -55,7 +57,7 @@ import { ADD_LOCAL_SKILL_SOURCE_LABEL } from '../../../../../../../shared/skills
 import { EXTENSIONS_DRAWER_VIEWS, type ExtensionsDrawerView } from '../extensionsSurfaceTarget'
 import { CATALOGUE_PAGE_SIZE, deriveCataloguePage, stepCataloguePage, type CatalogueGroup } from './cataloguePaging'
 import { INSTALLED_TAB_ID, catalogueMonogram, type CatalogueTab } from './catalogueTabs'
-import { CatalogueViewSwitchContext } from './catalogueViewSwitch'
+import { CatalogueFootContext, CatalogueViewSwitchContext } from './catalogueViewSwitch'
 import { InstalledStack } from './InstalledStack'
 import { SourceAvatar } from './SourceAvatar'
 import { copy } from '../../../../../../../shared/copy'
@@ -148,6 +150,7 @@ export function CatalogueSurface<T>({
 }): JSX.Element {
   const back = useSurfaceBackNav()
   const viewSwitch = useContext(CatalogueViewSwitchContext)
+  const foot = useContext(CatalogueFootContext)
   const query = search.query.trim()
   const searching = query !== ''
   // The group a View all opened, as a page of its own. It belongs to the tab
@@ -325,13 +328,7 @@ export function CatalogueSurface<T>({
   const content = body ?? (paged ? pagedBody : galleryBody)
 
   return (
-    <GlobalSurfaceShell
-      ariaLabel={title}
-      bar={bar}
-      onBack={back.onBack}
-      canGoBack={back.canGoBack}
-      controlTabContext="extensions"
-    >
+    <GlobalSurfaceShell ariaLabel={title} bar={bar} onBack={back.onBack} canGoBack={back.canGoBack}>
       <ConnectorRowGalleryContext.Provider value={true}>
         <div className="flex h-full min-h-0 flex-col">
           <div className="shrink-0 space-y-3 px-6 pb-3 pt-5">
@@ -360,7 +357,7 @@ export function CatalogueSurface<T>({
             </div>
             {openedSection ? (
               // A group opened as a page: the way back is glued to its name,
-              // where the eye already is — the dialog's X is the way out.
+              // where the eye already is.
               <div className="flex items-center gap-2">
                 <Tooltip
                   content={copy.workspace.globalSurface.extensions.catalogue.catalogueSurface.back}
@@ -411,6 +408,10 @@ export function CatalogueSurface<T>({
               {head && !openedSection ? <div className="mb-6">{head}</div> : null}
               {notices ? <div className="mb-4 space-y-2">{notices}</div> : null}
               {content}
+              {/* The hosted cards, under the catalogue's own rows, while the
+                  page is a gallery: not under a search's results, and not on a
+                  group opened as a page of its own. */}
+              {foot && !body && !searching && !openedSection ? <div className="mt-8">{foot}</div> : null}
             </TabPanel>
             {detail}
           </div>

@@ -1,7 +1,9 @@
 // Where a hosted card's `open.surface` lands.
 //
-// `home` is the card feed's own page and `plugins`/`skills` are views of the
-// Extensions door, which is the split `CardSurfaceView` states. `agent-clis`
+// `home` named the card feed's own page, the Extensions home. That page became
+// the Extensions page (owner, 2026-12-03), so `home` lands there. `plugins`
+// and `skills` are views of the catalogue, which is the split `CardSurfaceView`
+// states. `agent-clis`
 // named a third view until the owner moved agent CLIs to Settings ▸ Agents
 // (2026-09-25). The feed's view names are a permanent contract and published
 // cards still name it, so it lands where that view's list went: Settings ▸
@@ -12,12 +14,12 @@ import type { CardSurfaceView } from '../../../../../shared/hosted-card-feed'
 import { EXTENSIONS_DRAWER_VIEWS, type ExtensionsDrawerView } from '../globalSurface/extensions/extensionsSurfaceTarget'
 
 export type CardSurfaceRoute =
-  { kind: 'extensions-home' } | { kind: 'settings-agents' } | { kind: 'extensions'; view: ExtensionsDrawerView }
+  { kind: 'extensions-page' } | { kind: 'settings-agents' } | { kind: 'extensions'; view: ExtensionsDrawerView }
 
 export function cardSurfaceRoute(view: CardSurfaceView): CardSurfaceRoute {
   switch (view) {
     case 'home':
-      return { kind: 'extensions-home' }
+      return { kind: 'extensions-page' }
     case 'agent-clis':
       return { kind: 'settings-agents' }
     case 'plugins':

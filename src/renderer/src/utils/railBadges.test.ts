@@ -1,6 +1,5 @@
 import assert from 'node:assert/strict'
 
-import type { HostedCard } from '../../../shared/hosted-card-feed'
 import type { AppNotification } from '../../../shared/workspace'
 import {
   bellBadge,
@@ -11,7 +10,6 @@ import {
   extensionsRowOfNotification,
   homeRailBadge,
   unreadByExtensionsRow,
-  unseenCardCount,
 } from './railBadges'
 import { test } from 'vitest'
 
@@ -59,36 +57,7 @@ test('railBadges', async () => {
     'a terminal crash badges no section, and a CLI update is Settings ▸ Agents news now',
   )
 
-  // ── Cards since last seen ─────────────────────────────────────────────────────
-  // With artwork this build ships: a card it cannot draw is not on the page and
-  // so is never counted (the home's own rule, which this counter delegates to).
-  const card = (slug: string, publishedAt: string): HostedCard =>
-    ({ slug, publishedAt, art: 'browser' }) as unknown as HostedCard
-  const cards = [card('old', '2026-09-01'), card('new', '2026-09-06T12:00:00Z'), card('bad', 'not a date')]
-  assert.equal(
-    unseenCardCount(cards, undefined),
-    0,
-    'never looked is nothing new — the host stamps the first feed as seen',
-  )
-  assert.equal(
-    unseenCardCount(cards, '2026-09-03T00:00:00Z'),
-    1,
-    'only cards published after the last look count; an unparseable date never does',
-  )
-  assert.equal(unseenCardCount(cards, 'garbage'), 0)
-  assert.equal(
-    unseenCardCount(
-      [
-        ...cards,
-        { slug: 'unknown-art', publishedAt: '2026-09-07', art: 'nothing-this-build-has' } as unknown as HostedCard,
-      ],
-      '2026-09-03T00:00:00Z',
-    ),
-    1,
-    'a card whose artwork this build cannot draw is not counted — the home would show no chip for it',
-  )
-
-  // ── News → drawer rows ────────────────────────────────────────────────────────
+  // ── News → parts ────────────────────────────────────────────────────────
   // Owner, 2026-09-08: the notification goes on the row it came from. A source
   // decides the row unless the emitter said which.
   // Agent CLIs left the drawer (owner ruling 2026-09-25): a CLI update and model
@@ -159,11 +128,6 @@ test('railBadges', async () => {
     { count: 3, tone: 'warn', label: 'Skills: 2 waiting on you, 1 new', detail: '2 waiting on you, 1 new' },
     'something waiting on you is gold and the label keeps the two apart',
   )
-  assert.deepEqual(
-    extensionsRowBadge({ label: 'Design', unread: [], arrived: 4 }),
-    { count: 4, tone: 'accent', label: 'Design: 4 new', detail: '4 new' },
-    'entries arrived since the last look are news',
-  )
   assert.equal(
     extensionsRowBadge({
       label: 'Plugins',
@@ -180,19 +144,21 @@ test('railBadges', async () => {
   )
 
   // ── Extensions: the sum of its rows ──────────────────────────────────────────
-  assert.equal(extensionsRailBadge({ rows: {}, unseenCards: 0 }), null)
+  assert.equal(extensionsRailBadge({ rows: {} }), null)
   assert.deepEqual(
     extensionsRailBadge({
-      rows: { plugins: { count: 1, tone: 'accent', label: 'Plugins: 1 new' }, skills: null },
-      unseenCards: 2,
+      rows: {
+        plugins: { count: 1, tone: 'accent', label: 'Plugins: 1 new' },
+        design: { count: 2, tone: 'accent', label: 'Design: 2 new' },
+        skills: null,
+      },
     }),
     { count: 3, tone: 'accent', label: '3 new in Extensions' },
-    'the square counts what its rows count, plus the cards the home will mark',
+    'the square counts what its parts count, and nothing else',
   )
   assert.equal(
     extensionsRailBadge({
       rows: { skills: { count: 1, tone: 'warn', label: 'Skills: 1 waiting on you' } },
-      unseenCards: 0,
     })?.tone,
     'warn',
     'a row waiting on you is gold',
@@ -203,16 +169,10 @@ test('railBadges', async () => {
         skills: { count: 1, tone: 'warn', label: 'Skills: 1 waiting on you' },
         plugins: { count: 1, tone: 'error', label: 'Plugins: 1 new' },
       },
-      unseenCards: 0,
     })?.tone,
     'error',
     'the loudest row decides the square',
   )
-  assert.deepEqual(extensionsRailBadge({ rows: {}, unseenCards: 1 }), {
-    count: 1,
-    tone: 'accent',
-    label: '1 new in Extensions',
-  })
 
   console.log('railBadges.test.ts: ok')
 })

@@ -610,8 +610,9 @@ Spec: `design-system/components/skill-mark/component.md`, assets `design-system/
 `src/renderer/src/components/settings/SettingsPage.test.tsx`,
 `src/renderer/src/components/workspace/windowNavigationHistory.test.tsx`.
 
-**Back and Forward** (a window's history: the mouse buttons, the title-bar arrows, the shortcuts): each entry holds
-the page and the sidebar beside it, so a step restores both. The stack in
+**Back and Forward** (a window's history: the mouse buttons, the title-bar arrows, the shortcuts): each entry names
+the page, and the sidebar follows from the page (the chats beside everything but Settings), so a step restores both.
+The stack in
 `src/renderer/src/utils/workspaceNavigationHistory.ts`; the window's location, recorder, step and restore in
 `src/renderer/src/components/workspace/windowNavigationHistory.ts`, wired in `WorkspaceManager.tsx`. Desktop only:
 the phone moves between screens with its own back. Tests: `src/renderer/src/utils/workspaceNavigationHistory.test.ts`,
@@ -639,6 +640,17 @@ list in `src/renderer/src/components/settings/CliModelList.tsx`. Wire: `cliModel
 `src/renderer/src/components/panels/agentChat/timelineRows.tsx`) and the phone's
 (`mobile/src/features/conversations/conversationParts.tsx`). Tests:
 `packages/conversation-timeline/test/agentFailure.test.ts`, `src/main/providers/agent-failure-kinds.test.ts`.
+
+**Extensions page** (the rail's Extensions glyph: one page in the main area, beside the chats, with five filters, a
+search, the installed extensions with Open, this machine's MCP servers with their switches and Sign in or Retry, and
+Browse catalogue): `src/renderer/src/components/extensions/ExtensionsPage.tsx`, its filter and search rules in
+`extensionsPageModel.ts`, the page's and the catalogue's ids in
+`src/renderer/src/components/workspace/extensionsPage.ts`, the extension rows in `extensionDoorRows.ts`, their counts in
+`useExtensionsBadges.ts`; what a chat lends the page about its MCP servers in
+`src/renderer/src/components/panels/agentChat/chatMcpReach.ts`. The catalogue it browses is the `extensions` door
+(`ExtensionsGlobalSurface.tsx`), with the hosted cards at its foot (`CatalogueCards.tsx`). Tests:
+`src/renderer/src/components/extensions/ExtensionsPage.test.tsx`, `extensionsPageModel.test.ts`,
+`src/renderer/src/components/workspace/windowNavigationHistory.test.tsx`.
 
 **Usage** (a page in the main area, beside the chats): `src/main/usage/usage-service.ts`,
 `src/renderer/src/components/usage/UsageDashboard.tsx`, mounted as the `usage` door by `WorkspaceManager.tsx`; the
