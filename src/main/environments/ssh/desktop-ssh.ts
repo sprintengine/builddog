@@ -97,6 +97,7 @@ export function createDesktopSsh(deps: {
           ? 'this Mac'
           : 'this computer'
         : (sshEnvironments.get(host.machine)?.label ?? 'that SSH machine'),
+    hasServer: () => sshEnvironments.hasServer(),
     log: (message) => {
       void writeDiagnosticLog({ level: 'info', title: 'Container', message, source: 'workspace' })
     },

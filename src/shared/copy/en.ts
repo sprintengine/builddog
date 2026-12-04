@@ -4103,15 +4103,22 @@ export const en = {
       runsOn: 'Runs on',
       whereTheContainerRuns: 'Where the container runs',
       addAnSSHMachineWith: 'Add an SSH machine with Docker first.',
-      docker: 'Docker',
+      // Docker on the host in one word beside where it runs; the full sentence is its tooltip.
+      dockerWord: {
+        colima: 'Colima',
+        docker: 'Docker',
+        stopped: 'Stopped',
+        'not-running': 'Not running',
+        missing: 'No Docker',
+        unreachable: "Can't reach",
+      } as Record<'colima' | 'docker' | 'stopped' | 'not-running' | 'missing' | 'unreachable', string>,
       startingColima: 'Starting Colima',
       lookingForDocker: 'Looking for Docker',
       startColima: 'Start Colima',
       name: 'Name',
       clone: 'Clone',
       ownerRepoOrAddress: 'owner/repo or a git address',
-      theFirstContainerOn: 'The first container on ',
-      buildsStudioSImageWhich: ' builds BuildDog’s image, which takes a few minutes.',
+      giveItAName: 'Give it a name first',
       makeContainer: 'Make container',
       makingTheContainer: 'Making the container',
       studioCouldNotLookInside: "Couldn't check this container for unsaved work: ",
@@ -5231,6 +5238,14 @@ export const en = {
   },
   // What the server and its agents' tools tell a caller held to a permission limit.
   server: {
+    // src/main/environments/ssh/ssh-environment.ts, src/server/wsl/wsl-environment-manager.ts and
+    // src/main/environments/container/container-machines.ts: a build without the server that
+    // other machines run. How to fix it is a developer's, so it goes to the log.
+    noServerInBuild: {
+      ssh: "This build of BuildDog can't set up other machines.",
+      wsl: "This build of BuildDog can't set up WSL.",
+      container: "This build of BuildDog can't make containers.",
+    },
     // src/main/conversation-runtime.ts and src/server/core/conversation-host.ts
     callerLimit: {
       chatRunsLooserThanLimit: (running: string, limit: string) =>

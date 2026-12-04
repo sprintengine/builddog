@@ -1354,7 +1354,9 @@ test('NewAgentPanel launch paths', async () => {
           )
           assert.ok(formPage, 'New container… slides to its own page')
           const form = formPage!.querySelector('[data-new-container="true"]')!
-          assert.match(form.textContent ?? '', /Docker 29\.2\.1 is running on this Mac \(Colima\)\./u)
+          // Docker is one word beside where it runs; its sentence is the word's tooltip.
+          assert.ok(form.querySelector('[data-container-docker="ready"]'), 'Docker in a word')
+          assert.doesNotMatch(form.textContent ?? '', /29\.2\.1/u)
           const inputs = [...form.querySelectorAll<HTMLInputElement>('input')]
           assert.equal(dom.window.document.activeElement, inputs[0], 'typing starts at the name')
           await act(async () => {
