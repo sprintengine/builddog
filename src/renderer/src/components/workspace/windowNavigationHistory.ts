@@ -11,7 +11,7 @@
 
 import { useCallback, useEffect, useRef } from 'react'
 import { getRendererHost } from '../../modules'
-import { SETTINGS_SURFACE_ID, USAGE_SURFACE_ID } from '../../store/slices/settingsSlice'
+import { isExtensionsFilter, SETTINGS_SURFACE_ID, USAGE_SURFACE_ID } from '../../store/slices/settingsSlice'
 import { EXTENSIONS_PAGE_SURFACE_ID } from './extensionsPage'
 import { useWorkspaceStore } from '../../store/workspaceStore'
 import { settingsPageView } from '../settings/settingsSections'
@@ -62,16 +62,19 @@ export function windowNavLocation(input: WindowNavLocationInput): NavHistoryEntr
 
 /**
  * The view of the open door, as history names it. Settings' view is its
- * section, which the store holds (the page writes it back as the person moves
- * between sections), so the location and the page change in one render; every
- * other door publishes its own view (`surfaceView.ts`).
+ * section, and the Extensions page's view is its filter. The store holds both
+ * (each page writes it back as the person moves), so the location and the page
+ * change in one render. Every other door publishes its own view
+ * (`surfaceView.ts`).
  */
 export function navSurfaceView(input: {
   readonly surfaceId: string | null
   readonly publishedView: string | null
   readonly settingsSection: string | null
+  readonly extensionsFilter?: string | null
 }): string | null {
   if (input.surfaceId === SETTINGS_SURFACE_ID) return settingsPageView(input.settingsSection)
+  if (input.surfaceId === EXTENSIONS_PAGE_SURFACE_ID) return input.extensionsFilter ?? 'all'
   return input.publishedView
 }
 
@@ -163,6 +166,13 @@ export function showNavLocation(entry: NavHistoryEntry, deps: ShowNavLocationDep
     // The Settings page's view is its section, held in the store: the page and
     // the section it was on come back in one change.
     store.openSettingsOverlay({ initialTab: entry.view ?? null })
+    return
+  }
+  if (entry.id === EXTENSIONS_PAGE_SURFACE_ID) {
+    // The Extensions page's view is its filter, held in the store. The search
+    // is not part of the entry, so the one that the person last typed stays.
+    if (isExtensionsFilter(entry.view)) store.setExtensionsPageFilter(entry.view)
+    store.openGlobalSurface(entry.id)
     return
   }
   const surface = getRendererHost().getGlobalSurface(entry.id)

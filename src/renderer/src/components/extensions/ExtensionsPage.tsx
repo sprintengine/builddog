@@ -99,8 +99,12 @@ function openCatalogueAt(
 
 export default function ExtensionsPage(): JSX.Element {
   const back = useSurfaceBackNav()
-  const [filter, setFilter] = useState<ExtensionsFilter>('all')
-  const [query, setQuery] = useState('')
+  // The store holds the filter and the search, so that they are still there
+  // when the person comes back from the catalogue, by Back or by its chevron.
+  const filter = useWorkspaceStore((s) => s.extensionsPage.filter)
+  const query = useWorkspaceStore((s) => s.extensionsPage.query)
+  const setFilter = useWorkspaceStore((s) => s.setExtensionsPageFilter)
+  const setQuery = useWorkspaceStore((s) => s.setExtensionsPageQuery)
   const openGlobalSurface = useWorkspaceStore((s) => s.openGlobalSurface)
   const openExtensionsSurface = useWorkspaceStore((s) => s.openExtensionsSurface)
   // The project on this machine that the plugins and skills are read in: the

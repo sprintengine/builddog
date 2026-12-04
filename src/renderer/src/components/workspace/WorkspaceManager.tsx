@@ -634,6 +634,8 @@ export default function WorkspaceManager() {
   const settingsOverlayOpen = useWorkspaceStore((s) => s.activeGlobalSurface === SETTINGS_SURFACE_ID)
   // The section the Settings page shows, which is the page's history view.
   const settingsSection = useWorkspaceStore((s) => s.settingsOverlay.initialTab)
+  // The Extensions page's filter, which is that page's history view.
+  const extensionsFilter = useWorkspaceStore((s) => s.extensionsPage.filter)
   const openSettingsOverlay = useWorkspaceStore((s) => s.openSettingsOverlay)
   const closeSettingsOverlay = useWorkspaceStore((s) => s.closeSettingsOverlay)
   // The modal surface floating over this window (doors→modals, 2026-09-01):
@@ -656,6 +658,7 @@ export default function WorkspaceManager() {
   // the settings store is where the app's own list of servers lives.
   const upsertMcpServer = useWorkspaceStore((s) => s.upsertMcpServer)
   const openExtensionsSurface = useWorkspaceStore((s) => s.openExtensionsSurface)
+  const openExtensionsPage = useWorkspaceStore((s) => s.openExtensionsPage)
   const forgetFolder = useWorkspaceStore((s) => s.forgetFolder)
   const recordWorkspaceTerminalActivity = useWorkspaceStore((s) => s.recordWorkspaceTerminalActivity)
   const recordWorkspaceUserMessage = useWorkspaceStore((s) => s.recordWorkspaceUserMessage)
@@ -1136,6 +1139,7 @@ export default function WorkspaceManager() {
           surfaceId: activeGlobalSurface,
           publishedView: activeSurfaceView,
           settingsSection,
+          extensionsFilter,
         }),
         newChatOpen: newChatPanelOpen,
         workspaceId: windowActiveWorkspaceId,
@@ -1147,6 +1151,7 @@ export default function WorkspaceManager() {
       activeGlobalSurface,
       activeSurfaceView,
       settingsSection,
+      extensionsFilter,
       newChatPanelOpen,
       windowActiveWorkspaceId,
     ],
@@ -1301,14 +1306,21 @@ export default function WorkspaceManager() {
   const selectRailSection = useCallback(
     (section: RailSection) => {
       if (section === 'extensions') {
-        openGlobalSurface(EXTENSIONS_PAGE_SURFACE_ID)
+        openExtensionsPage()
         return
       }
       // Home goes to the chat from any page, the catalogue included.
       if (activeGlobalSurface) surfaceTrigger.leave(closeGlobalSurface)
       if (sidebarCollapsed) setSidebarCollapsed(false)
     },
-    [activeGlobalSurface, closeGlobalSurface, openGlobalSurface, setSidebarCollapsed, sidebarCollapsed, surfaceTrigger],
+    [
+      activeGlobalSurface,
+      closeGlobalSurface,
+      openExtensionsPage,
+      setSidebarCollapsed,
+      sidebarCollapsed,
+      surfaceTrigger,
+    ],
   )
   // Which of the rail's two top glyphs is current. Extensions while the page
   // or the catalogue it browses is up; Home while the chat (or New chat) has
@@ -3416,7 +3428,7 @@ export default function WorkspaceManager() {
         // (cardSurfaceRoute.ts).
         const route = cardSurfaceRoute(result.surface.view)
         if (route.kind === 'extensions-page') {
-          openGlobalSurface(EXTENSIONS_PAGE_SURFACE_ID)
+          openExtensionsPage()
         } else if (route.kind === 'settings-agents') {
           openSettingsOverlay({ initialTab: AGENTS_SETTINGS_TAB, agentsMachine: LOCAL_HOST_ID })
         } else {
@@ -3576,6 +3588,7 @@ export default function WorkspaceManager() {
       addNewCliAgent,
       closeGlobalSurface,
       closeModalSurface,
+      openExtensionsPage,
       openGlobalSurface,
       openNewChatPanel,
       openSettingsOverlay,

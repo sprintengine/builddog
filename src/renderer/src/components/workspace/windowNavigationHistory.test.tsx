@@ -399,3 +399,144 @@ test('windowNavigationHistory: Settings opens at a section, and Back walks its s
     act(() => root.unmount())
   }
 })
+
+test('windowNavigationHistory: the Extensions page keeps its filter and search through the catalogue and Back', async () => {
+  // The bug (integration review, F1): the page held its filter and search in
+  // its own state, and it unmounts when the catalogue opens. Back, and the
+  // catalogue's back chevron, then brought the page back on All with an empty
+  // search. The store holds both now, and the filter is the page's history view.
+  const dom = installDom()
+  const React = await import('react')
+  const { act } = React
+  const { createRoot } = await import('react-dom/client')
+  const { useWorkspaceStore } = await import('../../store/workspaceStore')
+  const { selectActiveWorkspaceId, windowChatView } = await import('../../store/windowChatViews')
+  const { EXTENSIONS_CATALOGUE_SURFACE_ID, EXTENSIONS_PAGE_SURFACE_ID } = await import('./extensionsPage')
+  const { navSurfaceView, showNavLocation, useWindowNavigationHistory, windowNavLocation } =
+    await import('./windowNavigationHistory')
+
+  const workspaces = [
+    { id: 'w1', name: 'Alpha', mode: 'standard', folderPath: '/Users/dev/proj', createdAt: 1 },
+  ] as unknown as Workspace[]
+  useWorkspaceStore.setState({
+    workspaces,
+    chatViews: [windowChatView(ownChatView('w1'))],
+    activeChat: ownChatKey('w1'),
+    primaryWorkspaceWindowId: 'win1',
+    workspaceWindows: [
+      {
+        id: 'win1',
+        kind: 'primary',
+        chats: [ownChatKey('w1')],
+        activeChat: ownChatKey('w1'),
+        bounds: null,
+        isMaximized: false,
+        displayId: null,
+        createdAt: 1,
+        lastFocusedAt: 1,
+      },
+    ],
+    activeGlobalSurface: null,
+    activeModalSurface: null,
+    extensionsPage: { filter: 'all', query: '' },
+  })
+
+  const noop = () => {}
+  let stepRef: ((direction: -1 | 1) => boolean) | null = null
+  function Window() {
+    const surfaceId = useWorkspaceStore((s) => s.activeGlobalSurface)
+    const extensionsFilter = useWorkspaceStore((s) => s.extensionsPage.filter)
+    const workspaceId = useWorkspaceStore(selectActiveWorkspaceId)
+    const location = React.useMemo(
+      () =>
+        windowNavLocation({
+          surfaceId,
+          surfaceView: navSurfaceView({ surfaceId, publishedView: null, settingsSection: null, extensionsFilter }),
+          newChatOpen: false,
+          workspaceId,
+        }),
+      [surfaceId, extensionsFilter, workspaceId],
+    )
+    const step = useWindowNavigationHistory(location)
+    stepRef = (direction) => {
+      const entry = step(direction, () => true)
+      if (!entry) return false
+      showNavLocation(entry, { windowId: 'win1', openNewChat: noop, parkNewChat: noop })
+      return true
+    }
+    return null
+  }
+
+  const container = dom.window.document.createElement('div')
+  dom.window.document.body.appendChild(container)
+  const root = createRoot(container)
+  const settle = async (): Promise<void> => {
+    for (let i = 0; i < 12; i += 1) await Promise.resolve()
+    act(() => {})
+  }
+  const store = () => useWorkspaceStore.getState()
+  const where = () => {
+    const page = store().activeGlobalSurface ?? selectActiveWorkspaceId(store())
+    return page === EXTENSIONS_PAGE_SURFACE_ID ? { page, ...store().extensionsPage } : { page }
+  }
+  const extensions = (filter: string, query = '') => ({ page: EXTENSIONS_PAGE_SURFACE_ID, filter, query })
+  const press = async (direction: -1 | 1): Promise<void> => {
+    let moved = false
+    act(() => {
+      moved = stepRef!(direction)
+    })
+    assert.ok(moved, `${direction === -1 ? 'Back' : 'Forward'} has somewhere to go`)
+    await settle()
+  }
+
+  try {
+    act(() => root.render(React.createElement(Window)))
+    await settle()
+
+    act(() => store().openExtensionsPage())
+    await settle()
+    assert.deepEqual(where(), extensions('all'), 'the rail opens the page on All')
+
+    act(() => store().setExtensionsPageFilter('skills'))
+    act(() => store().setExtensionsPageQuery('lint'))
+    await settle()
+    assert.deepEqual(where(), extensions('skills', 'lint'))
+
+    // A skill row opens the catalogue, which unmounts the page.
+    act(() => store().openGlobalSurface(EXTENSIONS_CATALOGUE_SURFACE_ID))
+    await settle()
+    await press(-1)
+    assert.deepEqual(where(), extensions('skills', 'lint'), 'Back returns to Skills, with the search still typed')
+
+    // The catalogue's back chevron opens its parent page by id.
+    act(() => store().openGlobalSurface(EXTENSIONS_CATALOGUE_SURFACE_ID))
+    await settle()
+    act(() => store().openGlobalSurface(EXTENSIONS_PAGE_SURFACE_ID))
+    await settle()
+    assert.deepEqual(where(), extensions('skills', 'lint'), 'the chevron returns to Skills as well')
+
+    // Each filter is a stop of its own, and the search is not.
+    act(() => store().setExtensionsPageFilter('mcp'))
+    await settle()
+    await press(-1)
+    assert.equal(store().extensionsPage.filter, 'skills', 'Back steps from MCP servers to Skills')
+    await press(1)
+    assert.equal(store().extensionsPage.filter, 'mcp', 'and Forward to MCP servers again')
+
+    // A caller that names a filter lands on it with the search cleared.
+    act(() => store().setActiveWorkspaceForWindow('win1', 'w1'))
+    await settle()
+    act(() => store().openExtensionsPage({ filter: 'mcp' }))
+    await settle()
+    assert.deepEqual(where(), extensions('mcp'), '"Add a server" lands on MCP servers with nothing filtered out')
+
+    // A plain open from somewhere else starts on All, as Settings starts on General.
+    act(() => store().setActiveWorkspaceForWindow('win1', 'w1'))
+    await settle()
+    act(() => store().openExtensionsPage())
+    await settle()
+    assert.deepEqual(where(), extensions('all'))
+  } finally {
+    act(() => root.unmount())
+  }
+})

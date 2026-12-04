@@ -53,6 +53,7 @@ import type { WorkspaceLifecycleResult } from '../../../shared/workspace-lifecyc
 import type { TextGenerationWritingStyle } from '../../../shared/text-generation/writing-style'
 import type { CommandId } from '../commands/commandRegistry'
 import type { ExtensionsDrawerView } from '../components/workspace/globalSurface/extensions/extensionsSurfaceTarget'
+import type { ExtensionsFilter } from '../components/extensions/extensionsPageModel'
 import { createAuthSlice } from './slices/authSlice'
 import {
   createSettingsSlice,
@@ -60,6 +61,7 @@ import {
   normalizeAppSettings,
   type ChatListView,
   type DiffViewMode,
+  type ExtensionsPageState,
   type SettingsOverlayOptions,
   type SettingsOverlayState,
 } from './slices/settingsSlice'
@@ -213,6 +215,12 @@ export interface WorkspaceStore
   // Opens the Extensions door on one of its views, optionally on that
   // view's Installed tab (source-tabs ruling, 2026-09-05).
   openExtensionsSurface: (opts?: { view?: ExtensionsDrawerView; installed?: boolean }) => void
+  // The Extensions page's filter and search, and the ways to set them
+  // (settingsSlice.ts says why the store holds them).
+  extensionsPage: ExtensionsPageState
+  openExtensionsPage: (opts?: { filter?: ExtensionsFilter }) => void
+  setExtensionsPageFilter: (filter: ExtensionsFilter) => void
+  setExtensionsPageQuery: (query: string) => void
   // The door-routed full-page surface for this window (global-surfaces epic
   // 1704): a registered surface id or null when a workspace owns the card
   // region. Transient and unsynced (absent from extractSettingsFields /
