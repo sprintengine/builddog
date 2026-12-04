@@ -262,8 +262,14 @@ test('windowNavigationHistory: Settings opens at a section, and Back walks its s
   const { selectActiveWorkspaceId, windowChatView } = await import('../../store/windowChatViews')
   const { EXTENSIONS_PAGE_SURFACE_ID } = await import('./extensionsPage')
   const { settingsPageView } = await import('../settings/settingsSections')
-  const { navSurfaceView, showNavLocation, surfaceEntryReachable, useWindowNavigationHistory, windowNavLocation } =
-    await import('./windowNavigationHistory')
+  const {
+    navMovesInPlace,
+    navSurfaceView,
+    showNavLocation,
+    surfaceEntryReachable,
+    useWindowNavigationHistory,
+    windowNavLocation,
+  } = await import('./windowNavigationHistory')
 
   const createdAt = Date.now() - 60 * 60_000
   const workspaces = [
@@ -296,7 +302,7 @@ test('windowNavigationHistory: Settings opens at a section, and Back walks its s
   function Window() {
     const surfaceId = useWorkspaceStore((s) => s.activeGlobalSurface)
     const settingsSection = useWorkspaceStore((s) => s.settingsOverlay.initialTab)
-    const inPlace = useWorkspaceStore((s) => s.settingsOverlay.sectionMovedInPlace === true)
+    const inPlace = useWorkspaceStore(navMovesInPlace)
     const workspaceId = useWorkspaceStore(selectActiveWorkspaceId)
     const location = React.useMemo(
       () =>
@@ -426,7 +432,7 @@ test('windowNavigationHistory: the Extensions page keeps its filter and search t
   const { useWorkspaceStore } = await import('../../store/workspaceStore')
   const { selectActiveWorkspaceId, windowChatView } = await import('../../store/windowChatViews')
   const { EXTENSIONS_CATALOGUE_SURFACE_ID, EXTENSIONS_PAGE_SURFACE_ID } = await import('./extensionsPage')
-  const { navSurfaceView, showNavLocation, useWindowNavigationHistory, windowNavLocation } =
+  const { navMovesInPlace, navSurfaceView, showNavLocation, useWindowNavigationHistory, windowNavLocation } =
     await import('./windowNavigationHistory')
 
   const workspaces = [
@@ -460,18 +466,20 @@ test('windowNavigationHistory: the Extensions page keeps its filter and search t
   function Window() {
     const surfaceId = useWorkspaceStore((s) => s.activeGlobalSurface)
     const extensionsFilter = useWorkspaceStore((s) => s.extensionsPage.filter)
+    const settingsSection = useWorkspaceStore((s) => s.settingsOverlay.initialTab)
+    const inPlace = useWorkspaceStore(navMovesInPlace)
     const workspaceId = useWorkspaceStore(selectActiveWorkspaceId)
     const location = React.useMemo(
       () =>
         windowNavLocation({
           surfaceId,
-          surfaceView: navSurfaceView({ surfaceId, publishedView: null, settingsSection: null, extensionsFilter }),
+          surfaceView: navSurfaceView({ surfaceId, publishedView: null, settingsSection, extensionsFilter }),
           newChatOpen: false,
           workspaceId,
         }),
-      [surfaceId, extensionsFilter, workspaceId],
+      [surfaceId, extensionsFilter, settingsSection, workspaceId],
     )
-    const step = useWindowNavigationHistory(location)
+    const step = useWindowNavigationHistory(location, { inPlace })
     stepRef = (direction) => {
       const entry = step(direction, () => true)
       if (!entry) return false
@@ -550,6 +558,20 @@ test('windowNavigationHistory: the Extensions page keeps its filter and search t
     act(() => store().openExtensionsPage())
     await settle()
     assert.deepEqual(where(), extensions('all'))
+
+    // Arrowing through Settings, then leaving it for this page: the arrows'
+    // in-place move belongs to Settings alone, so a filter picked here is a
+    // stop of its own (the sign-off review's R2-1).
+    act(() => store().openSettingsOverlay({ initialTab: 'general' }))
+    await settle()
+    act(() => store().setSettingsSection('appearance', { inPlace: true }))
+    await settle()
+    act(() => store().openExtensionsPage())
+    await settle()
+    act(() => store().setExtensionsPageFilter('skills'))
+    await settle()
+    await press(-1)
+    assert.deepEqual(where(), extensions('all'), 'Back from Skills is All, not Settings')
   } finally {
     act(() => root.unmount())
   }

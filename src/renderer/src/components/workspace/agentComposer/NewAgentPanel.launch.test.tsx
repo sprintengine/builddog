@@ -1105,6 +1105,18 @@ test('NewAgentPanel launch paths', async () => {
         assert.ok(knowledgeChip, 'and the knowledge chip shows it')
         assert.match(knowledgeChip.getAttribute('aria-label') ?? '', /notes/u)
         view.unmount()
+
+        // A folder there that is not a repository has no worktree to remember,
+        // but it still has a knowledge base.
+        pairedStudio.answers['files.repoRoot'] = () => ({ repoRoot: null })
+        resetNewChatDraftsForTests()
+        const plain = await render(scheduleProps({ draftKey: 'w2' }))
+        await settle()
+        await pickMachineFolder(plain, 'ssh:ssh-1', '/home/dev/notes-only/')
+        await settle()
+        assert.deepEqual(asked.at(-1), { connectionId: 'ssh:ssh-1', folder: '/home/dev/notes-only' })
+        assert.ok(plain.container.querySelector('[data-knowledge-chip]'), 'the knowledge chip shows for a plain folder')
+        plain.unmount()
       } finally {
         pairedStudio.capabilities.delete('new-chat-memory')
         pairedStudio.capabilities.delete('knowledge-base')

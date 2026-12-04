@@ -79,6 +79,21 @@ export function navSurfaceView(input: {
 }
 
 /**
+ * Whether the window's latest move stays in its history entry rather than
+ * adding one: a Settings section reached with the arrow keys
+ * (`sectionMovedInPlace`). Only while Settings is the page showing. The flag
+ * is left set when the person leaves Settings, and read on any other page it
+ * would fold that page's next move (a filter on the Extensions page, say)
+ * into the entry before it.
+ */
+export function navMovesInPlace(state: {
+  readonly activeGlobalSurface: string | null
+  readonly settingsOverlay: { readonly sectionMovedInPlace?: boolean }
+}): boolean {
+  return state.activeGlobalSurface === SETTINGS_SURFACE_ID && state.settingsOverlay.sectionMovedInPlace === true
+}
+
+/**
  * Whether Back or Forward may step to a door's entry. The app's own pages (the
  * Extensions page, Settings and Usage) resolve from the app, never from the
  * registry, so they are always there; a module's door must still be
