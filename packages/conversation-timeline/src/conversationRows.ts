@@ -30,6 +30,7 @@ import {
   type ConversationAgentNotice,
   type ConversationAttachedFile,
   type ConversationStudioMessageReason,
+  type ConversationKnowledgeStep,
   type PresentableTool,
 } from './protocol.js'
 
@@ -43,6 +44,8 @@ export type RowTool = PresentableTool & {
   startedAt?: number
   /** The agent lane this call ran inside, when an agent made it. */
   parentToolUseId?: string
+  /** The step used the chat's knowledge base, as the machine that ran it marked it. */
+  knowledge?: ConversationKnowledgeStep
 }
 
 /** One agent the chat spawned: its Task/Agent call, and everything reported about it since. */
@@ -299,6 +302,7 @@ function buildRowTool(tool: TranscriptToolEntry): RowTool {
     ...(tool.subagentType ? { subagentType: tool.subagentType } : {}),
     ...(tool.displayTitle ? { displayTitle: tool.displayTitle } : {}),
     ...(tool.serverName ? { serverName: tool.serverName } : {}),
+    ...(tool.knowledge ? { knowledge: tool.knowledge } : {}),
   }
 }
 

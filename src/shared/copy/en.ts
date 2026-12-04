@@ -1709,6 +1709,18 @@ export const en = {
           retry: 'Retry',
           showFullOutput: 'Show full output',
         },
+        // src/renderer/src/components/panels/agentChat/toolRows/KnowledgeRows.tsx, and the phone's
+        // mobile/src/features/conversations/KnowledgeStepRows.tsx
+        knowledgeRow: {
+          read: (count: number) => `Read ${count} ${count === 1 ? 'file' : 'files'} from the knowledge base`,
+          reading: (count: number) => `Reading ${count} ${count === 1 ? 'file' : 'files'} from the knowledge base`,
+          searched: (question: string) =>
+            question ? `Searched the knowledge base for “${question}”` : 'Searched the knowledge base',
+          searching: (question: string) =>
+            question ? `Searching the knowledge base for “${question}”` : 'Searching the knowledge base',
+          sources: (count: number) => `${count} ${count === 1 ? 'source' : 'sources'}`,
+          running: 'running',
+        },
       },
       // src/renderer/src/components/panels/agentChat/turnMeta.tsx
       turnMeta: {

@@ -1,4 +1,5 @@
 import type { ConversationJsonValue, ConversationToolKind, ConversationToolStatus } from './tool-types.js'
+import type { ConversationKnowledgeStep } from './knowledgeSteps.js'
 
 // The public event layer: what a conversation records, in a vocabulary no
 // provider owns. Each provider adapter reads its CLI's own stream (an SDK
@@ -390,6 +391,16 @@ export type ConversationToolStartedPayload = {
    */
   displayTitle?: string
   serverName?: string
+  /**
+   * The step used the chat's knowledge base: a read of files inside its
+   * folder (each as the machine that ran it resolved it, and where it is in
+   * the knowledge base), or a call to its MCP server. Set by the machine that
+   * runs the chat, which alone knows where the knowledge base is for it
+   * (`classifyKnowledgeStep`). A view draws a run of reads as one row and a
+   * search as its question and sources; one built before it draws the steps
+   * as any other.
+   */
+  knowledge?: ConversationKnowledgeStep
 }
 
 /** Payload carried on `tool_output`. `parentToolUseId` mirrors `tool_started`. */

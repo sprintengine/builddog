@@ -705,9 +705,32 @@ const StepClock = memo(function StepClock({ at, started = false }: { at: number;
   )
 })
 
+/**
+ * A step that reads as something other than its tool: a search of the chat's
+ * knowledge base wears the knowledge glyph and says what it asked
+ * (`KnowledgeRows.tsx`). Everything else about the row (its time, its
+ * disclosure, fetching its whole output) is the step's own.
+ */
+export type ToolRowHeading = {
+  glyph: React.ReactNode
+  /** The glyph's ink while the step is settled and went right. */
+  ink: string
+  title: string
+  /** Quiet words after the title: how many sources a search returned. */
+  aside?: string
+  /** What the row opens to, from the output it has; null opens to the step's own output. */
+  body?: (output: ConversationJsonValue | undefined) => React.ReactNode | null
+}
+
 // Memoized: a turn's steps sit under the reply streaming into it, and a step's
 // entry keeps its identity until the step itself changes.
-export const ToolRow = memo(function ToolRow({ tool }: { tool: TranscriptToolEntry }) {
+export const ToolRow = memo(function ToolRow({
+  tool,
+  heading,
+}: {
+  tool: TranscriptToolEntry
+  heading?: ToolRowHeading
+}) {
   const context = useConversationLinkContext()
   const transport = useConversationTransport()
   const key = `${context?.workspaceId ?? ''}:${context?.agentId ?? ''}`
@@ -735,7 +758,7 @@ export const ToolRow = memo(function ToolRow({ tool }: { tool: TranscriptToolEnt
       : undefined
   // The subtitle is "exit N" exactly when the command exited non-zero.
   const exited = Boolean(tool.exitCode)
-  const subject = presentation.subtitle && !exited ? presentation.subtitle : undefined
+  const subject = presentation.subtitle && !exited && !heading ? presentation.subtitle : undefined
   // A file step's label already ends in the file's name, so the path beside it
   // gives only the folder the file is in: the name once, where it is once.
   const fileStep =
@@ -790,14 +813,22 @@ export const ToolRow = memo(function ToolRow({ tool }: { tool: TranscriptToolEnt
   }, [fetchOnOpen])
   const label = (
     <>
-      <span data-tone={tone === 'error' ? 'error' : undefined} className={`flex shrink-0 ${toolGlyphInk(tone)}`}>
-        <ToolKindGlyph kind={presentation.icon} />
+      <span
+        data-tone={tone === 'error' ? 'error' : undefined}
+        className={`flex shrink-0 ${heading && tone !== 'running' && tone !== 'error' ? heading.ink : toolGlyphInk(tone)}`}
+      >
+        {heading ? heading.glyph : <ToolKindGlyph kind={presentation.icon} />}
       </span>
       <span
         className={`min-w-0 truncate ${running ? 'text-[color:var(--text-muted)]' : 'text-[color:var(--text-subtle)] group-hover/tool-row:text-[color:var(--text-muted)]'}`}
       >
-        {presentation.title}
+        {heading?.title ?? presentation.title}
       </span>
+      {heading?.aside ? (
+        <span className="shrink-0 text-[color:var(--text-disabled)] group-hover/tool-row:text-[color:var(--text-subtle)]">
+          · {heading.aside}
+        </span>
+      ) : null}
       {origin ? <span className="shrink-0 text-micro text-[color:var(--text-disabled)]">from {origin}</span> : null}
       {running ? <span className="sr-only">running</span> : null}
       {tone === 'error' ? <span className="sr-only">failed</span> : null}
@@ -876,7 +907,7 @@ export const ToolRow = memo(function ToolRow({ tool }: { tool: TranscriptToolEnt
           data-tool-step-body=""
           className="mb-1.5 ml-6 mt-1 flex flex-col items-start gap-1.5 text-meta [&>*]:w-full"
         >
-          <ToolBody tool={tool} detail={detail} />
+          {heading?.body?.(detail?.output ?? tool.output) ?? <ToolBody tool={tool} detail={detail} />}
           {detail?.clipped ? (
             <InlineNotice tone="warn">{appCopy.panels.agentChat.toolRows.toolRow.outputTooLongShowingThe}</InlineNotice>
           ) : null}
