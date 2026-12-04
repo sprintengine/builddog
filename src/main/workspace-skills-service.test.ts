@@ -542,3 +542,17 @@ test('workspace-skills-service', async () => {
 
   await suiteRun
 })
+
+test('a hidden folder in a skills directory is not a skill', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'skills-hidden-'))
+  await mkdir(join(dir, '.system', 'imagegen'), { recursive: true })
+  await mkdir(join(dir, '.trash'), { recursive: true })
+  await mkdir(join(dir, 'file-pr'), { recursive: true })
+  await writeFile(join(dir, 'file-pr', 'SKILL.md'), '---\nname: file-pr\ndescription: File a PR.\n---\n', 'utf-8')
+  const read = await createFsSkillDirectoryReader().read(dir)
+  assert.ok(read.ok)
+  assert.deepEqual(
+    read.skills.map((skill) => skill.id),
+    ['file-pr'],
+  )
+})

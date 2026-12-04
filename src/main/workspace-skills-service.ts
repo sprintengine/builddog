@@ -110,6 +110,11 @@ export function createFsSkillDirectoryReader(): SkillDirectoryReader {
 
       const skills: RawSkill[] = []
       for (const entry of entries) {
+        // A hidden folder is a CLI's or the system's own (Codex keeps its
+        // bundled skills under `.system`, a file manager leaves `.trash`), not
+        // a skill someone installed, and listing it put rows called ".system"
+        // among the skills.
+        if (entry.startsWith('.')) continue
         const skillDir = join(absoluteDir, entry)
         try {
           // stat, not the readdir dirent: a skill directory reached through a
