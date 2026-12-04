@@ -1779,8 +1779,8 @@ export function createStudioRpcRouter(options: StudioRpcRouterOptions): StudioRp
       const read = await fileSystem.byPath.stat(path, asking)
       return read.ok ? { ok: true, result: { stat: read.result } } : read
     },
-    'files.readImage': async ({ path }, asking) => {
-      const read = await fileSystem.byPath.readImage(path, asking)
+    'files.readImage': async ({ path, purpose }, asking) => {
+      const read = await fileSystem.byPath.readImage(path, purpose, asking)
       return read.ok ? { ok: true, result: { dataUrl: read.result } } : read
     },
     'files.repoRoot': async ({ folderPath, hostId }, asking) => {

@@ -2,17 +2,29 @@ import { access, readdir, readFile, stat } from 'fs/promises'
 import { extname } from 'path'
 import { pathToFileURL } from 'url'
 import { imageMimeType } from './filesystem-image'
-import { MAX_IMAGE_DATA_URL_BYTES, MAX_TEXT_FILE_READ_BYTES } from './filesystem-read-limits'
+import {
+  MAX_ATTACH_IMAGE_READ_BYTES,
+  MAX_IMAGE_DATA_URL_BYTES,
+  MAX_TEXT_FILE_READ_BYTES,
+} from './filesystem-read-limits'
 import { readConfinedFile } from './confined-file'
 import { checkWorkspaceFolder, pathExists } from './filesystem-workspace'
 import { expandHomePath } from './home-path'
 import { createProjectLogoResolver, readProjectIconFile, type ProjectLogoIo } from './project-logo'
 import { namesNetworkLocation } from '../shared/network-paths'
+import { copy } from '../shared/copy'
 
 const BINARY_SNIFF_BYTES = 4096
 const MAX_CONTROL_CHARACTER_RATIO = 0.05
 
-export { MAX_IMAGE_DATA_URL_BYTES, MAX_TEXT_FILE_READ_BYTES }
+export { MAX_ATTACH_IMAGE_READ_BYTES, MAX_IMAGE_DATA_URL_BYTES, MAX_TEXT_FILE_READ_BYTES }
+
+/**
+ * A picture too large to attach. Its message is meant for the person, so the
+ * server answers it as a `too_large` refusal in these words, where any other
+ * failure of a read is told only as "could not carry that out".
+ */
+export class ImageTooLargeToAttachError extends Error {}
 
 /**
  * What the reads that hand a file to the OS need: the shell's file manager and
@@ -74,7 +86,12 @@ export function createFilesystemReadHandlers(options: { opener?: FileOpener; pro
 
       return content.toString('utf-8')
     },
-    async readImageDataUrl(requested: string) {
+    /**
+     * Read a picture as a data URL. `purpose: 'attach'` reads it to be attached
+     * to a message, under the attachment's own ceiling: the composer shrinks
+     * it afterwards, so a screenshot larger than a preview allows still fits.
+     */
+    async readImageDataUrl(requested: string, options: { purpose?: 'attach' } = {}) {
       // Refused before the disk is asked: on Windows a stat of a UNC path is a
       // connection to that server offering it the person's credentials.
       if (typeof requested !== 'string' || namesNetworkLocation(requested))
@@ -86,7 +103,15 @@ export function createFilesystemReadHandlers(options: { opener?: FileOpener; pro
       if (!targetStats.isFile()) {
         throw new Error('Only files can be read.')
       }
-      if (targetStats.size > MAX_IMAGE_DATA_URL_BYTES) {
+      if (options.purpose === 'attach') {
+        if (targetStats.size > MAX_ATTACH_IMAGE_READ_BYTES)
+          throw new ImageTooLargeToAttachError(
+            copy.server.filesystemRead.imageTooLargeToAttach(
+              formatBytes(targetStats.size),
+              formatBytes(MAX_ATTACH_IMAGE_READ_BYTES),
+            ),
+          )
+      } else if (targetStats.size > MAX_IMAGE_DATA_URL_BYTES) {
         throw new Error(
           `Image is too large to preview in BuildDog (${formatBytes(targetStats.size)}; limit ${formatBytes(MAX_IMAGE_DATA_URL_BYTES)}).`,
         )

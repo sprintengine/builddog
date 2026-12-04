@@ -323,7 +323,7 @@ function fileFromDataUrl(dataUrl: string, name: string): File | null {
  */
 export async function readPastedImagePaths(
   paths: string[],
-  readDataUrl: (path: string) => Promise<string> = (path) => filesApi.readImageDataUrl(path),
+  readDataUrl: (path: string) => Promise<string> = (path) => filesApi.readImageDataUrl(path, { purpose: 'attach' }),
 ): Promise<{ ok: true; files: File[] } | { ok: false; message: string }> {
   const files: File[] = []
   for (const path of paths) {

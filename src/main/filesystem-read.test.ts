@@ -5,6 +5,7 @@ import { join } from 'node:path'
 import {
   createFilesystemReadHandlers,
   looksLikeBinary,
+  MAX_ATTACH_IMAGE_READ_BYTES,
   MAX_IMAGE_DATA_URL_BYTES,
   MAX_TEXT_FILE_READ_BYTES,
 } from './filesystem-read'
@@ -102,5 +103,38 @@ test('a ~/ picture is stat’d and read from the home folder', async () => {
       else process.env[key] = value
     }
     rmSync(home, { force: true, recursive: true })
+  }
+})
+
+test('a 12 MB screenshot is read to be attached, though it is too large to preview', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'sprintengine-fs-attach-'))
+  const handlers = createFilesystemReadHandlers()
+  try {
+    const screenshot = join(root, 'Screenshot 2026-12-04 at 10.00.00.png')
+    writeFileSync(screenshot, Buffer.alloc(12 * 1024 * 1024, 0x89))
+    await assert.rejects(() => handlers.readImageDataUrl(screenshot), /too large to preview/u)
+    const dataUrl = await handlers.readImageDataUrl(screenshot, { purpose: 'attach' })
+    assert.match(dataUrl, /^data:image\/png;base64,/u)
+    assert.equal(Buffer.from(dataUrl.slice(dataUrl.indexOf(',') + 1), 'base64').length, 12 * 1024 * 1024)
+  } finally {
+    rmSync(root, { force: true, recursive: true })
+  }
+})
+
+test('a picture over the attachment ceiling is refused in words that say how large it is', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'sprintengine-fs-attach-'))
+  const handlers = createFilesystemReadHandlers()
+  try {
+    const huge = join(root, 'huge.png')
+    writeFileSync(huge, Buffer.alloc(MAX_ATTACH_IMAGE_READ_BYTES + 1024 * 1024, 0x89))
+    await assert.rejects(
+      () => handlers.readImageDataUrl(huge, { purpose: 'attach' }),
+      (error: Error) => {
+        assert.equal(error.message, 'it is 21.0 MiB, and an image can be attached only up to 20.0 MiB.')
+        return true
+      },
+    )
+  } finally {
+    rmSync(root, { force: true, recursive: true })
   }
 })

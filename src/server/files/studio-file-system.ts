@@ -64,7 +64,8 @@ export type StudioFileSystem = {
   listDirectory(path: string): Promise<StudioDirectoryEntry[]>
   /** `confined`: `path` is a real path checked to be inside a folder; a link put there since is not followed. */
   readText(path: string, options?: { confined?: boolean }): Promise<string>
-  readImage(path: string): Promise<string>
+  /** `purpose: 'attach'`: read to be attached to a message, under the attachment's ceiling rather than the preview's. */
+  readImage(path: string, options?: { purpose?: 'attach' }): Promise<string>
   exists(path: string): Promise<boolean>
   stat(path: string): Promise<StudioPathStat>
   checkWorkspaceFolder(path: string): Promise<WorkspaceFolderCheckResult>
@@ -164,7 +165,7 @@ export function createStudioFileSystem(options: StudioFileSystemOptions): Studio
     writableRoots: async () => [...(await options.writableRoots())],
     listDirectory: (path) => reads.readDirectory(path),
     readText: (path, readOptions) => reads.readTextFile(path, readOptions),
-    readImage: (path) => reads.readImageDataUrl(path),
+    readImage: (path, readOptions) => reads.readImageDataUrl(path, readOptions),
     exists: (path) => pathExists(path),
     stat: (path) => reads.statPath(path),
     checkWorkspaceFolder: (path) => reads.checkWorkspaceFolder(path),
