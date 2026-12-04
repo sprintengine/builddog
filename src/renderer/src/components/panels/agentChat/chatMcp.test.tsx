@@ -285,10 +285,24 @@ test('a chat on a paired machine asks that machine for its project’s servers',
     ),
   )
   expect(capabilities).not.toHaveBeenCalled()
-  expect(extensions).toHaveBeenCalledWith({ route: 'tailnet:build-box', name: 'build-box' }, 'ws-9', 'codex')
+  expect(extensions).toHaveBeenCalledWith({ route: 'tailnet:build-box', name: 'build-box' }, 'ws-9', 'codex', undefined)
   expect(latest?.servers?.[0].tools?.map((tool) => tool.name)).toEqual([
     'get_pull_request',
     'merge_pull_request',
     'add_issue_comment',
   ])
+})
+
+test('a chat on a paired machine names itself, so that machine reads its servers where the chat runs', async () => {
+  extensions.mockResolvedValue({ ok: true, extensions: { skills: [], servers: [SERVERS[2]] } })
+  await act(async () =>
+    root.render(
+      <Reader
+        cli="codex"
+        folder={null}
+        paired={{ route: 'tailnet:build-box', workspaceId: 'ws-9', agentId: 'agent-3', machineName: 'build-box' }}
+      />,
+    ),
+  )
+  expect(extensions).toHaveBeenCalledWith({ route: 'tailnet:build-box', name: 'build-box' }, 'ws-9', 'codex', 'agent-3')
 })

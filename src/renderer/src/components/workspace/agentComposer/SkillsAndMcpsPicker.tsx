@@ -237,9 +237,10 @@ export type SkillsAndMcpsPickerProps = {
   /**
    * A chat on a paired machine: its skills and MCP servers are that
    * machine's, listed by it for the project there. A skill a pick would
-   * install is installed over there when the chat takes it.
+   * install is installed over there when the chat takes it. An open chat's
+   * id has them read where it runs there.
    */
-  remote?: { route: string; workspaceId: string }
+  remote?: RemoteExtensionsPlace
   /**
    * A running chat's hand on its own servers: what its CLI lets it do
    * (`capabilities.mcpServerActions`) and the call that does it. Absent, the
@@ -889,13 +890,20 @@ function useCliMcpServers(
 }
 
 /**
+ * Where a paired machine's skills and servers are read: one of its projects,
+ * and for an open chat that chat, so the machine reads them where the chat
+ * runs (its worktree when it has one).
+ */
+export type RemoteExtensionsPlace = { route: string; workspaceId: string; agentId?: string; machineName?: string }
+
+/**
  * A paired machine's skills and MCP servers for one of its projects, read on
  * every open as the local ones are, and again after a server's action
  * (`read`), so its row shows how the server is now. The composer's `$`
  * type-ahead reads a remote chat's skills through it too.
  */
 export function useRemoteExtensions(
-  remote: { route: string; workspaceId: string; machineName?: string } | null,
+  remote: RemoteExtensionsPlace | null,
   cli: string | null,
   active: boolean,
   read = 0,
@@ -908,13 +916,14 @@ export function useRemoteExtensions(
   }>({ skills: [], servers: [], loading: false, error: null })
   const route = remote?.route ?? null
   const workspaceId = remote?.workspaceId ?? null
+  const agentId = remote?.agentId ?? null
   const machineName = remote?.machineName ?? 'That machine'
   useEffect(() => {
     if (!active || !route || !workspaceId) return
     let cancelled = false
     setState((current) => ({ ...current, loading: true, error: null }))
     // Asked of that machine's Studio by this window itself.
-    environmentWorkspaceExtensions({ route, name: machineName }, workspaceId, cli ?? undefined)
+    environmentWorkspaceExtensions({ route, name: machineName }, workspaceId, cli ?? undefined, agentId ?? undefined)
       .then((answer) => {
         if (cancelled) return
         setState(
@@ -935,7 +944,7 @@ export function useRemoteExtensions(
     return () => {
       cancelled = true
     }
-  }, [active, cli, route, workspaceId, machineName, read])
+  }, [active, cli, route, workspaceId, agentId, machineName, read])
   return state
 }
 

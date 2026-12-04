@@ -328,6 +328,7 @@ async function mountRemote({
   knowledgeBaseThere = null,
   commands,
   refused,
+  worktreeExtensions,
 }: {
   /** What the pairing's grant there reaches: driving the chat, or following it only. */
   access: 'read' | 'operate'
@@ -365,6 +366,11 @@ async function mountRemote({
   mcpServerActions?: boolean
   /** The skills and MCP servers the machine lists for the chat's project there. */
   extensions?: { skills: unknown[]; servers: unknown[] }
+  /**
+   * What the machine lists where the chat runs, when the read names the chat
+   * and the chat runs in a worktree of its own there; `extensions` otherwise.
+   */
+  worktreeExtensions?: { skills: unknown[]; servers: unknown[] }
   /** What the machine lists the chat as able to do; null for a chat at rest there, listed with no session. */
   capabilities?: MeshConversation['capabilities'] | null
   /** More of what the machine lists about the chat: its branch, changed files, worktree and pull requests. */
@@ -463,9 +469,9 @@ async function mountRemote({
   })
   // That machine's Studio, as this window's own client of it reaches it: the
   // chat's project's skills and its CLI's servers there.
-  const workspaceExtensions = vi.fn((_params: Record<string, unknown>, _connectionId: string) => ({
+  const workspaceExtensions = vi.fn((params: Record<string, unknown>, _connectionId: string) => ({
     workspaceId: key.workspaceId,
-    ...extensions,
+    ...(worktreeExtensions && params.agentId === key.agentId ? worktreeExtensions : extensions),
   }))
   const { fakePairedStudios } = await import('../../../studio/environmentStudio.double')
   // Every method is asked without its command id, which is fresh for each call.
@@ -2138,7 +2144,11 @@ test('a chat over there that takes that machine\'s skills lists them in the "+" 
   })
   try {
     expect(await openExtensions(chat)).toBe(true)
-    expect(chat.workspaceExtensions).toHaveBeenCalled()
+    // Named by the chat, so that machine reads them where the chat runs.
+    expect(chat.workspaceExtensions).toHaveBeenCalledWith(
+      expect.objectContaining({ workspaceId: key.workspaceId, agentId: key.agentId }),
+      key.connectionId,
+    )
     expect(chat.document.body.textContent).toContain('Review a change')
   } finally {
     await chat.unmount()
@@ -2195,6 +2205,42 @@ test("a chat over there has the MCP pill for that machine's servers, and clickin
       action: 'reconnect',
     })
     expect(chat.workspaceExtensions.mock.calls.length).toBeGreaterThan(reads)
+  } finally {
+    await chat.unmount()
+  }
+})
+
+test("a chat over there in a worktree of its own shows the servers that machine reports for that worktree, not its project's folder", async () => {
+  // The chat runs in a worktree apart from its workspace's folder, and its
+  // CLI reports its servers under that worktree, so the read names the chat
+  // and the machine answers for where it runs. The folder has no report.
+  const linear = {
+    id: 'linear',
+    transport: 'http',
+    scope: 'user',
+    status: 'connected',
+    toolCount: 1,
+    tools: [{ name: 'list_issues', description: 'List issues', readOnly: true }],
+  }
+  const chat = await mountRemote({
+    access: 'operate',
+    sendSkills: true,
+    extensions: { skills: [], servers: [] },
+    worktreeExtensions: { skills: [], servers: [linear] },
+  })
+  try {
+    await chat.act(async () => new Promise((resolve) => setTimeout(resolve, 20)))
+    expect(chat.workspaceExtensions).toHaveBeenCalledWith(
+      { workspaceId: key.workspaceId, cli: 'claude-code', agentId: key.agentId },
+      key.connectionId,
+    )
+    const pill = chat.host.querySelector<HTMLButtonElement>('[data-chat-pills] [data-chat-pill="mcp"]')
+    expect(pill?.getAttribute('aria-label')).toBe('MCP, 1 server connected')
+    await chat.act(async () => pill!.click())
+    await chat.act(async () => new Promise((resolve) => setTimeout(resolve, 20)))
+    expect(
+      Array.from(chat.host.querySelectorAll<HTMLElement>('[data-chat-mcp-tool]')).map((row) => row.dataset.chatMcpTool),
+    ).toEqual(['list_issues'])
   } finally {
     await chat.unmount()
   }
@@ -3177,7 +3223,10 @@ test("a $ in a chat over there lists that machine's skills, and the send carries
     await settleTurn(chat)
     await chat.act(async () => chat.type('$systematic'))
     await settleSearch(chat)
-    expect(chat.workspaceExtensions).toHaveBeenCalledWith({ workspaceId: key.workspaceId }, key.connectionId)
+    expect(chat.workspaceExtensions).toHaveBeenCalledWith(
+      { workspaceId: key.workspaceId, agentId: key.agentId },
+      key.connectionId,
+    )
     expect(chat.document.body.textContent).toContain('Find the root cause first.')
     await chat.act(async () => chat.enter())
     await chat.act(async () => chat.type('Why does it flake?'))

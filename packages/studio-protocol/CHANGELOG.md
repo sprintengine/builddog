@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### Added (a chat's own folder for what it can use)
+
+- `workspaces.extensions` takes an optional `agentId`. With it, the Studio
+  reads the skills and MCP servers where that chat runs: its worktree when it
+  runs in one apart from the workspace's folder, else that folder. A Studio from before it
+  drops the id and answers for the folder, so no capability is needed.
+
 ### Added (an MCP server's tools)
 
 - `AgentMcpServer.tools`, as `AgentMcpTool[]` (a name, a description cut to

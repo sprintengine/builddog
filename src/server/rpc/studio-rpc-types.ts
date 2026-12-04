@@ -426,7 +426,12 @@ export type StudioDiscovery = {
   workspaces(): Promise<StudioWorkspace[]>
   runtimes(cli?: string): Promise<StudioDiscoveryAnswer<{ clis: StudioCliRuntime[] }>>
   checkout(workspaceId: string): Promise<StudioDiscoveryAnswer<StudioWorkspaceCheckout>>
-  extensions(workspaceId: string, cli?: string): Promise<StudioDiscoveryAnswer<StudioWorkspaceExtensions>>
+  /** With `agentId`, read where that chat runs (its worktree when it has one). */
+  extensions(
+    workspaceId: string,
+    cli?: string,
+    agentId?: string,
+  ): Promise<StudioDiscoveryAnswer<StudioWorkspaceExtensions>>
 }
 
 /**

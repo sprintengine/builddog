@@ -42,8 +42,9 @@ export function createStudioDiscovery(core: {
       const answer = await core.workspaceReads.checkout(workspaceId, own)
       return answer.ok ? { ok: true, value: answer.checkout } : refusalOf(answer)
     },
-    async extensions(workspaceId, cli) {
-      const answer = await core.workspaceReads.extensions(workspaceId, cli ?? null, own)
+    async extensions(workspaceId, cli, agentId) {
+      // Named by a chat, read where that chat runs; otherwise the folder.
+      const answer = await core.workspaceReads.extensions(workspaceId, cli ?? null, agentId ? { ...own, agentId } : own)
       return answer.ok ? { ok: true, value: answer.extensions } : refusalOf(answer)
     },
   }

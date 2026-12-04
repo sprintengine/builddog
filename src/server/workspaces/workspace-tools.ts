@@ -191,12 +191,14 @@ export function createWorkspaceTools(deps: WorkspaceToolsDeps): McpToolRegistrat
       'installed there or a built-in a chat installs on first use, and the GitHub repository it came from when ' +
       'a skill source installed it) and, with `cli`, `servers`: the MCP servers that CLI is configured with, ' +
       'each with its `status` (connected, pending, needs-auth, failed, disabled) once a chat on it here has ' +
-      "reported one. Pass the skill ids to conversation.create's `skills`.",
+      'reported one. With `agentId`, they are read where that chat runs, its worktree when it has one. ' +
+      "Pass the skill ids to conversation.create's `skills`.",
     inputSchema: {
       type: 'object',
       properties: {
         workspaceId: { type: 'string', description: 'Workspace id from workspace.list.' },
         cli: { type: 'string', description: 'The agent CLI plugin id whose MCP servers to list.' },
+        agentId: { type: 'string', description: 'A chat in the workspace, to read where it runs.' },
       },
       required: ['workspaceId'],
       additionalProperties: false,
@@ -204,10 +206,11 @@ export function createWorkspaceTools(deps: WorkspaceToolsDeps): McpToolRegistrat
     handler: async (args, context) => {
       const workspaceId = requireString(args, 'workspaceId')
       if (typeof workspaceId !== 'string') return workspaceId
-      const invalid = firstInvalidOptionalString(args, ['cli'])
+      const invalid = firstInvalidOptionalString(args, ['cli', 'agentId'])
       if (invalid) return invalid
       const read = await deps.workspaceExtensions(workspaceId, optionalString(args.cli) ?? null, {
         ownOnly: isPairedDevice(context),
+        agentId: optionalString(args.agentId) ?? null,
       })
       return read.ok ? success(read.extensions) : failure(read.code, read.message)
     },

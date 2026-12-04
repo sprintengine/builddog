@@ -274,7 +274,7 @@
     },
     {
       "name": "workspace.extensions",
-      "sha256": "932913a33ac3daa85c6183e1fb593a1935a24466a6639f8a31f0dce913b4758e"
+      "sha256": "90411bd727012d88e7a4490f48dc7b7d4482a80a6f56fd588ffb7e3258e65ba8"
     },
     {
       "name": "workspace.create",
@@ -772,7 +772,7 @@
     },
     {
       "name": "workspace.extensions",
-      "sha256": "932913a33ac3daa85c6183e1fb593a1935a24466a6639f8a31f0dce913b4758e"
+      "sha256": "90411bd727012d88e7a4490f48dc7b7d4482a80a6f56fd588ffb7e3258e65ba8"
     },
     {
       "name": "workspace.create",
@@ -1014,7 +1014,7 @@
     },
     {
       "name": "workspace.extensions",
-      "sha256": "932913a33ac3daa85c6183e1fb593a1935a24466a6639f8a31f0dce913b4758e"
+      "sha256": "90411bd727012d88e7a4490f48dc7b7d4482a80a6f56fd588ffb7e3258e65ba8"
     },
     {
       "name": "workspace.list",

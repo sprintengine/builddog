@@ -3673,18 +3673,21 @@ function ConversationChatBodyAt({
   // The inventory is the window's own Studio's, for the chat's folder on any
   // machine it reaches by path, except for a chat with no folder here (one
   // its environment lists), which that environment lists for the chat's
-  // project there.
+  // project there. The chat's id goes with it, so that machine reads them
+  // where the chat runs (`conversationWorkingRoot` there).
   const listedWorkspaceId = environment.route && !workspaceRoot ? (hostSession?.workspaceId ?? null) : null
+  const listedAgentId = listedWorkspaceId ? (hostSession?.agentId ?? null) : null
   const pairedSkills = useMemo(
     () =>
       environment.route && listedWorkspaceId
         ? {
             route: environment.route,
             workspaceId: listedWorkspaceId,
+            ...(listedAgentId ? { agentId: listedAgentId } : {}),
             ...(environment.label ? { machineName: environment.label } : {}),
           }
         : null,
-    [listedWorkspaceId, environment.route, environment.label],
+    [listedWorkspaceId, listedAgentId, environment.route, environment.label],
   )
   const skillInventory = useWorkspaceSkills(workspaceRoot, null, supportsSkills && !pairedSkills)
   // Held from render to render, as the "+" menu that takes them is memoized:

@@ -127,7 +127,12 @@ export type StudioWorkspacesMethodMap = {
   'cliRuntimes.list': { params: { cli?: string }; result: { clis: StudioCliRuntime[] }; errors: 'not_found' }
   'workspaces.checkout': { params: { workspaceId: string }; result: StudioWorkspaceCheckout; errors: 'not_found' }
   'workspaces.extensions': {
-    params: { workspaceId: string; cli?: string }
+    /**
+     * With `agentId`, read where that chat runs: its worktree when it runs in
+     * one apart from the workspace's folder, else that folder. A Studio from before it drops
+     * the id and answers for the folder, as it always has.
+     */
+    params: { workspaceId: string; cli?: string; agentId?: string }
     result: StudioWorkspaceExtensions
     errors: 'not_found'
   }
@@ -144,6 +149,7 @@ function id(value: unknown): value is string {
 }
 const WORKSPACE_ID = '"workspaceId" names a workspace from workspaces.list.'
 const CLI_ID = '"cli", when given, is a CLI id from cliRuntimes.list.'
+const AGENT_ID = '"agentId", when given, names a chat in the workspace.'
 
 const read = { scope: 'workspaces:read', mutation: false, capability: STUDIO_WORKSPACES_CAPABILITY } as const
 
@@ -166,9 +172,11 @@ export const STUDIO_WORKSPACES_METHODS: StudioMethodTable<StudioWorkspacesMethod
     params: (value) => {
       if (!id(value.workspaceId)) return refuse(WORKSPACE_ID)
       if (value.cli !== undefined && !id(value.cli)) return refuse(CLI_ID)
+      if (value.agentId !== undefined && !id(value.agentId)) return refuse(AGENT_ID)
       return studioParams({
         workspaceId: value.workspaceId,
         ...(value.cli === undefined ? {} : { cli: (value.cli as string).trim() }),
+        ...(value.agentId === undefined ? {} : { agentId: value.agentId as string }),
       })
     },
   },

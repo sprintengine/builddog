@@ -284,11 +284,17 @@ export async function environmentWorkspaceCheckout(
   }
 }
 
-/** The skills, and with a CLI that CLI's MCP servers, a chat in one of that machine's projects can use. */
+/**
+ * The skills, and with a CLI that CLI's MCP servers, a chat in one of that
+ * machine's projects can use. With `agentId`, that machine reads them where
+ * that chat runs, its worktree when it has one; a machine from before that
+ * reads the project's folder.
+ */
 export async function environmentWorkspaceExtensions(
   target: EnvironmentTarget,
   workspaceId: string,
   cli?: string,
+  agentId?: string,
 ): Promise<MeshWorkspaceExtensionsResult> {
   if (!workspaceId)
     return {
@@ -303,7 +309,8 @@ export async function environmentWorkspaceExtensions(
       code: 'skills_unsupported',
       message: copy.studio.environmentDiscovery.canTTakeSkillsFrom(machineName),
     }),
-    (client) => client.rpc['workspaces.extensions']({ workspaceId, ...(cli ? { cli } : {}) }),
+    (client) =>
+      client.rpc['workspaces.extensions']({ workspaceId, ...(cli ? { cli } : {}), ...(agentId ? { agentId } : {}) }),
   )
   if (!answer.ok) return answer
   return { ok: true, extensions: readWorkspaceExtensions(answer.value as Record<string, unknown>) }
