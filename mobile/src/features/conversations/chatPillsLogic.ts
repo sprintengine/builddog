@@ -122,10 +122,10 @@ export function phonePillFacts(input: {
  */
 export function phonePillRow(
   facts: Pick<PhonePillFacts, "order">,
-  input: { knowledge: string | null | undefined; skills: boolean },
+  input: { knowledge: string | null | undefined; skills: boolean; mcp?: boolean },
 ): { draws: boolean; hiddenCount: number | null } {
   return {
-    draws: facts.order.length > 0 || Boolean(input.knowledge) || input.skills,
+    draws: facts.order.length > 0 || Boolean(input.knowledge) || input.skills || input.mcp === true,
     hiddenCount: facts.order.length > 0 ? facts.order.length : null,
   };
 }

@@ -1055,6 +1055,57 @@ export const en = {
         none: 'This chat’s agent has no skills yet. Add skills to give it some.',
         noMatch: (query: string) => `No skill matches “${query}”.`,
       },
+      // src/renderer/src/components/panels/agentChat/chatMcp.tsx (the phone reads these too)
+      chatMcp: {
+        mcp: 'MCP',
+        /** The app's own server, by the name people know it by. */
+        appServer: 'BuildDog MCP',
+        cardLabel: 'MCP servers this chat can use',
+        pill: (connected: number, total: number) =>
+          connected === 0
+            ? `MCP, ${total === 1 ? '1 server' : `${total} servers`}, none connected`
+            : `MCP, ${connected === 1 ? '1 server' : `${connected} servers`} connected`,
+        pillTip: (names: readonly string[]) => (names.length ? `Connected: ${names.join(', ')}` : 'None connected'),
+        // Before any server's state is known (and always for an agent that never says): the servers by name.
+        pillServers: (total: number) => `MCP, ${total === 1 ? '1 server' : `${total} servers`}`,
+        serversTip: (names: readonly string[]) => names.join(', '),
+        search: 'Search servers and tools',
+        addServer: 'Add a server',
+        close: 'Close',
+        state: {
+          connected: 'Connected',
+          pending: 'Connecting',
+          'needs-auth': 'Needs sign-in',
+          failed: 'Failed',
+          disabled: 'Off',
+        } as Record<'connected' | 'pending' | 'needs-auth' | 'failed' | 'disabled', string>,
+        notReported: 'Not reported yet',
+        tools: (count: number) => (count === 1 ? '1 tool' : `${count} tools`),
+        fromPlugin: (plugin: string) => `from the ${plugin} plugin`,
+        skillsFromPlugin: 'Skills from the same plugin',
+        toolsHeading: 'Tools',
+        readOnly: 'read-only',
+        destructive: 'destructive',
+        moreTools: (count: number) => `${count} more that this card does not list`,
+        noTools: 'It offers no tools.',
+        noMatchingTools: (query: string) => `None of its tools match “${query}”.`,
+        toolsNotListed: 'This chat’s agent does not list a server’s tools, or say whether it connected.',
+        toolsCountedOnly: 'The machine this chat runs on sends how many tools there are, but not their names.',
+        notReportedYet: 'Its state shows once a chat on this agent has started in this folder.',
+        connecting: 'It is starting. Its tools show once it connects.',
+        needsSignIn: 'Sign in to see and use its tools.',
+        failed: (error: string | undefined) =>
+          `${error ? `${error.replace(/[.\s]+$/u, '')}. ` : ''}Its tools are not available to this chat until it connects.`,
+        disabled: 'It is switched off, so its tools are not available to this chat.',
+        signIn: 'Sign in',
+        retry: 'Retry',
+        finishSignIn: 'Finish signing in in your browser.',
+        actionFailed: (message: string) => `That did not work: ${message}`,
+        reading: 'Reading this chat’s MCP servers…',
+        couldNotRead: (error: string) => `Could not list the MCP servers: ${error}`,
+        none: 'This chat’s agent has no MCP servers.',
+        noMatch: (query: string) => `No server or tool matches “${query}”.`,
+      },
       // src/renderer/src/components/panels/agentChat/chatActions.tsx (the phone reads the names too)
       chatActions: {
         thisChat: 'This chat',

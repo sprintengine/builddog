@@ -285,6 +285,8 @@ import {
   useSkillUses,
   type ChatSkillEntry,
 } from './agentChat/chatSkills'
+import { ChatMcpCard, useChatMcpServers } from './agentChat/chatMcp'
+import { mcpServersReportedBy } from '../../../../../packages/conversation-timeline/src/public'
 import {
   chatActionsOffered,
   chatCompacts,
@@ -4770,8 +4772,9 @@ function ConversationChatBodyAt({
     terminal: () => resumeInTerminalRef.current(),
   }
   const [actionsCardOpen, setActionsCardOpen] = useState(false)
-  // The Skills card (below) stands in the same place: one card at a time.
+  // The Skills and MCP cards (below) stand in the same place: one card at a time.
   const [skillsCardOpen, setSkillsCardOpen] = useState(false)
+  const [mcpCardOpen, setMcpCardOpen] = useState(false)
   const plusMenuRef = useRef<ComposerPlusMenuHandle>(null)
   const chatActionsModel = useMemo<ChatActionsModel | null>(
     () =>
@@ -4791,6 +4794,7 @@ function ConversationChatBodyAt({
             onTerminal: () => chatActionsLive.current.terminal(),
             onAllActions: () => {
               setSkillsCardOpen(false)
+              setMcpCardOpen(false)
               setActionsCardOpen(true)
             },
           }
@@ -4850,6 +4854,7 @@ function ConversationChatBodyAt({
     (from: 'pill' | 'plus') => {
       skillsOpenedFrom.current = from
       setActionsCardOpen(false)
+      setMcpCardOpen(false)
       setSkillsCardOpen(true)
       refreshCommandsIfStale()
     },
@@ -4866,6 +4871,7 @@ function ConversationChatBodyAt({
   const closeOtherCards = useCallback(
     (focusBack: boolean) => {
       setSkillsCardOpen(false)
+      setMcpCardOpen(false)
       closeActionsCard(focusBack)
     },
     [closeActionsCard],
@@ -4898,6 +4904,66 @@ function ConversationChatBodyAt({
           }
         : null,
     [skillsOffered, skillsCount, skillsCardOpen, recentSkillNames, skillsCardId, closeSkillsCard, openSkillsCard],
+  )
+  // ── The MCP servers the chat can use ─────────────────────────────────────
+  // The MCP pill and its card (agentChat/chatMcp.tsx): the servers the chat's
+  // CLI has in its folder, how each connected, and each one's tools. Read as
+  // the chat opens and again as a turn starts and ends, since a turn is when
+  // the CLI reports its servers. The Skills card's "MCP servers" link opens
+  // the same card, so it is reachable from "+" while the pills are hidden.
+  const mcpCardId = useId()
+  const mcpPillRef = useRef<HTMLButtonElement | null>(null)
+  const mcpOpenedFrom = useRef<'pill' | 'skills'>('pill')
+  const chatMcp = useChatMcpServers(
+    { cli: chatCli ?? null, folder: pairedSkills ? null : (workspaceRoot ?? null), paired: pairedSkills },
+    projection.activeTurn,
+  )
+  const mcpOffered = !!chatCli
+  const rereadMcp = chatMcp.reread
+  const openMcpCard = useCallback(
+    (from: 'pill' | 'skills') => {
+      mcpOpenedFrom.current = from
+      setActionsCardOpen(false)
+      setSkillsCardOpen(false)
+      setMcpCardOpen(true)
+      rereadMcp()
+      // The skills a server's plugin brings are the chat's own list.
+      refreshCommandsIfStale()
+    },
+    [rereadMcp, refreshCommandsIfStale],
+  )
+  const closeMcpCard = useCallback((focusBack: boolean) => {
+    setMcpCardOpen(false)
+    if (!focusBack) return
+    if (mcpOpenedFrom.current === 'skills') plusMenuRef.current?.focus()
+    else mcpPillRef.current?.focus()
+  }, [])
+  if (mcpCardOpen && !mcpOffered) setMcpCardOpen(false)
+  const mcpPillServers = chatMcp.servers
+  const mcpPill = useMemo(
+    () =>
+      mcpOffered && mcpPillServers && mcpPillServers.length > 0
+        ? {
+            servers: mcpPillServers,
+            reported: mcpServersReportedBy(chatCli),
+            open: mcpCardOpen,
+            cardId: mcpCardId,
+            pillRef: mcpPillRef,
+            onToggle: () => (mcpCardOpen ? closeMcpCard(false) : openMcpCard('pill')),
+          }
+        : null,
+    [mcpOffered, mcpPillServers, chatCli, mcpCardOpen, mcpCardId, closeMcpCard, openMcpCard],
+  )
+  const mcpCardActions = useMemo(
+    () =>
+      operate && runMcpServerAction && sessionId && mcpServerActions?.length
+        ? {
+            available: mcpServerActions,
+            run: (serverId: string, action: ConversationMcpServerAction) =>
+              runMcpServerAction({ sessionId, serverId, action }),
+          }
+        : undefined,
+    [operate, runMcpServerAction, sessionId, mcpServerActions],
   )
   const openExtensionsSurface = useWorkspaceStore((state) => state.openExtensionsSurface)
   const trayMinimised = useWorkspaceStore((state) => state.appSettings.appearance.composerTrayMinimised)
@@ -5205,14 +5271,39 @@ function ConversationChatBodyAt({
                           openExtensionsSurface({ view: EXTENSIONS_DRAWER_VIEWS.skills })
                         },
                       })}
-                  {...(plusMenuSkills
+                  {...(mcpOffered ? { onMcpServers: () => openMcpCard('skills') } : {})}
+                  className="absolute inset-x-0 bottom-full z-[var(--z-float)] mb-2"
+                />
+              ) : null}
+              {mcpCardOpen && mcpOffered ? (
+                <ChatMcpCard
+                  id={mcpCardId}
+                  servers={chatMcp.servers ?? []}
+                  reported={mcpServersReportedBy(chatCli)}
+                  loading={chatMcp.loading}
+                  error={chatMcp.error}
+                  skills={chatSkills}
+                  {...(skillsOffered
                     ? {
-                        onMcpServers: () => {
-                          setSkillsCardOpen(false)
-                          plusMenuRef.current?.openPicker('mcp')
+                        onPickSkill: (entry: ChatSkillEntry) => {
+                          setMcpCardOpen(false)
+                          pickChatSkill(entry)
                         },
                       }
                     : {})}
+                  {...(mcpCardActions ? { actions: mcpCardActions } : {})}
+                  onChanged={rereadMcp}
+                  // Servers arrive inside plugins, which install on this
+                  // machine, so a chat listed by another one is not offered it.
+                  {...(pairedSkills
+                    ? {}
+                    : {
+                        onAddServer: () => {
+                          setMcpCardOpen(false)
+                          openExtensionsSurface({ view: EXTENSIONS_DRAWER_VIEWS.plugins })
+                        },
+                      })}
+                  onClose={closeMcpCard}
                   className="absolute inset-x-0 bottom-full z-[var(--z-float)] mb-2"
                 />
               ) : null}
@@ -5221,9 +5312,10 @@ function ConversationChatBodyAt({
                   facts={pillFacts}
                   onHide={hidePills}
                   knowledge={knowledgeLocation}
-                  otherCardOpen={(actionsCardOpen && chatActionsModel !== null) || skillsCardOpen}
+                  otherCardOpen={(actionsCardOpen && chatActionsModel !== null) || skillsCardOpen || mcpCardOpen}
                   onCardOpen={closeOtherCards}
                   skills={skillsPill}
+                  mcp={mcpPill}
                 />
               ) : null}
               <ComposerTray

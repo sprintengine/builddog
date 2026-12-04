@@ -12,6 +12,8 @@ import {
 } from "../../../packages/studio-protocol/src/public";
 import { copy } from "../../../src/shared/copy";
 import { readCliRuntimes, type CliRuntime } from "../features/conversations/launchLogic";
+import { readPhoneMcpServers } from "../features/conversations/chatMcpLogic";
+import type { ChatMcpServer } from "../../../packages/conversation-timeline/src/public";
 import { isProjectHue } from "../theme/projectHue";
 import { comparablePath, lastPathSegment, workspaceProject } from "../features/projects/worktreeProjectLogic";
 
@@ -122,6 +124,12 @@ export interface WorkspacesApi {
   readNewChatMemory(folder: string): Promise<ApiResult<NewChatMemory>>;
   /** Remember where that project's New chat leaves the switch (`newChatMemory.set`, `workspaces:operate`). */
   rememberNewChatWorktree(folder: string, worktree: boolean): Promise<ApiResult<NewChatMemory>>;
+  /**
+   * The MCP servers a chat's CLI has in one of the desktop's projects, with
+   * how each last connected and its tools, for the MCP pill
+   * (`workspaces.extensions`, `workspaces:read`).
+   */
+  readMcpServers(workspaceId: string, cli: string): Promise<ApiResult<ChatMcpServer[]>>;
 }
 
 /**
@@ -263,6 +271,12 @@ export function createTailnetWorkspacesApi(
       ask(options, async (client) => knowledgeBaseClient(client).request("knowledgeBase.repositories", {}), studio),
     readNewChatMemory: (folder) =>
       ask(options, async (client) => newChatMemoryClient(client).request("newChatMemory.get", { folder }), studio),
+    readMcpServers: (workspaceId, cli) =>
+      ask(
+        options,
+        async (client) => readPhoneMcpServers(await client.rpc["workspaces.extensions"]({ workspaceId, cli })),
+        studio,
+      ),
     rememberNewChatWorktree: (folder, worktree) =>
       ask(
         options,

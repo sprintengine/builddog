@@ -20,6 +20,7 @@ import { monoFontFamily } from "../../theme/fonts";
 import { copy } from "../../../../src/shared/copy";
 import type { ChatStatusPillId } from "../../../../packages/conversation-timeline/src/public";
 import { cliForChatProvider } from "./conversationListLogic";
+import { ToolKindGlyph } from "./toolGlyphs";
 import { phonePillRow, type PhonePillAgent, type PhonePillFacts, type PhonePillPullRequest } from "./chatPillsLogic";
 
 // The pills above a chat's composer on the phone: what the chat has going on,
@@ -30,10 +31,12 @@ import { phonePillRow, type PhonePillAgent, type PhonePillFacts, type PhonePillP
 // it, and a small pill in its place brings it back.
 //
 // After them stands Knowledge, while the chat's project has a knowledge base:
-// its sheet names where it is and nothing else (owner, 2026-12-03).
+// its sheet names where it is and nothing else (owner, 2026-12-03). Then MCP,
+// with the count of connected servers, and Skills.
 
 const words = copy.phone.conversations.chatPills;
 const skillWords = copy.panels.agentChat.chatSkills;
+const mcpWords = copy.panels.agentChat.chatMcp;
 // The words the phone says as the desktop does: the Knowledge pill's, and a hidden row's pill with nothing to count.
 const desktopWords = copy.panels.agentChat.chatPills;
 
@@ -137,6 +140,11 @@ export type ChatPillsProps = {
    * box: its count once known, and what opens its sheet (held by the screen).
    */
   skills?: { count: number | null; onOpen: () => void } | null;
+  /**
+   * The MCP pill, while the chat's agent has any MCP server: how many are
+   * connected, of how many, and what opens its sheet (held by the screen).
+   */
+  mcp?: { connected: number; total: number; known: boolean; onOpen: () => void } | null;
 };
 
 export function ChatPills({
@@ -149,6 +157,7 @@ export function ChatPills({
   scheduledRows,
   knowledge = null,
   skills,
+  mcp,
 }: ChatPillsProps) {
   const styles = useThemedStyles(createStyles);
   const { colors } = useTheme();
@@ -156,7 +165,7 @@ export function ChatPills({
   // A pill whose facts went away takes its sheet with it: the sheet reads them.
   const open =
     openId === "knowledge" ? (knowledge ? openId : null) : openId !== null && facts.shown[openId] ? openId : null;
-  const row = phonePillRow(facts, { knowledge, skills: Boolean(skills) });
+  const row = phonePillRow(facts, { knowledge, skills: Boolean(skills), mcp: Boolean(mcp) });
   if (!row.draws) return null;
 
   if (!shown)
@@ -298,6 +307,26 @@ export function ChatPills({
           >
             <KnowledgeGlyph size={iconSize.sm} ink={colors.pillKnowledge} />
             <Text style={styles.pillText}>{desktopWords.knowledge}</Text>
+          </Pressable>
+        ) : null}
+        {mcp ? (
+          <Pressable
+            accessibilityLabel={mcp.known ? mcpWords.pill(mcp.connected, mcp.total) : mcpWords.pillServers(mcp.total)}
+            accessibilityRole="button"
+            onPress={mcp.onOpen}
+            style={({ pressed }) => [
+              styles.pill,
+              {
+                borderColor: wash(colors.pillMcp, 0.34),
+                backgroundColor: wash(colors.pillMcp, pressed ? 0.22 : 0.11),
+              },
+            ]}
+          >
+            <ToolKindGlyph kind="mcp" color={colors.pillMcp} size={iconSize.sm} />
+            <Text style={styles.pillText}>{mcpWords.mcp}</Text>
+            {mcp.known && mcp.connected > 0 ? (
+              <Text style={[styles.count, { color: colors.pillMcp }]}>{String(mcp.connected)}</Text>
+            ) : null}
           </Pressable>
         ) : null}
         {skills ? (

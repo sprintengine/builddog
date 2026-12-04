@@ -1019,7 +1019,19 @@ export function createClaudeAgentProvider(options: ClaudeAgentProviderOptions = 
                 id: server.name,
                 status: server.status,
                 ...(server.error ? { error: server.error } : {}),
-                ...(Array.isArray(server.tools) ? { toolCount: server.tools.length } : {}),
+                ...(Array.isArray(server.tools)
+                  ? {
+                      toolCount: server.tools.length,
+                      // Its tools, for the MCP card: the registry cuts their
+                      // words to size, as they are the server's own.
+                      tools: server.tools.map((tool) => ({
+                        name: tool.name,
+                        description: tool.description,
+                        readOnly: tool.annotations?.readOnly === true,
+                        destructive: tool.annotations?.destructive === true,
+                      })),
+                    }
+                  : {}),
               },
             ]
           : [],

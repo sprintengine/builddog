@@ -75,7 +75,7 @@ export type ComposerPlusMenuProps = {
   /**
    * An open chat's Skills card: the row opens it in place of the picker, so
    * the row and the Skills pill open the same card (owner, 2026-12-03). The
-   * picker stays for its MCP servers, which the card links to.
+   * card's MCP servers link opens the MCP card; the picker stays for New chat.
    */
   onOpenSkillsCard?: () => void
   /** The side question row; absent where the chat answers none (and in New chat, which has nothing to ask about). */

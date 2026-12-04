@@ -65,6 +65,19 @@ the minimised tray's line ends in the same button pointing up.
   every skill by where it comes from, each with its mark. The "+" menu's
   "Skills, plugins & MCPs" row opens the same card in an open chat (owner,
   2026-12-03), and opening it closes any other card.
+- The MCP pill stands between Knowledge and Skills while the chat's agent has
+  any MCP server. It says "MCP" and the count of connected servers, with up to
+  three of their logos; a server waiting on a sign-in is neither counted nor
+  named on it (owner, 2026-12-03). Its card's head is a search over servers
+  and tools, with Add a server beside it. Its body is two columns that scroll
+  on their own (`ChatPillCard`'s `columns`): the servers on the left, each
+  with its state in words, and the selected one on the right. A connected
+  server shows the skills its plugin brings and its tools, each tool's name in
+  monospace with a read-only micro chip or a destructive badge; one that is
+  not connected says why in words, with Sign in or Retry where the chat's CLI
+  can do it. A tool's name and description are the server's own words, shown
+  as one line of plain text. The Skills card's "MCP servers" link opens the
+  same card, so it is reachable from "+" while the pills are hidden.
 - The pills, their cards and the composer share the conversation's left edge.
 - The card floats over the transcript and takes `shadow.popover`; the row is
   in the page flow and takes no shadow.

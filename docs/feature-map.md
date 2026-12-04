@@ -59,6 +59,19 @@ record of use and insertion are `packages/conversation-timeline/src/chatSkills.t
 `src/renderer/src/components/panels/agentChat/chatSkills.test.tsx`, `AgentChatView.paired.test.tsx`,
 `packages/conversation-timeline/test/chatSkills.test.ts`, `mobile/src/features/conversations/chatSkills.regression.test.js`.
 
+**The MCP pill** (the MCP servers a chat's agent has, the connected ones counted; its card lists each server's
+state in words and, for the one selected, its tools with read-only and destructive marked and the skills its plugin
+brings, with Sign in or Retry where the chat's CLI can): `src/renderer/src/components/panels/agentChat/chatMcp.tsx` on
+the pills' card, wired in `AgentChatView.tsx`. The servers come from `agentCapabilities.resolve` for a chat here and
+`workspaces.extensions` for one on a paired machine, both answered from `src/main/mcp-server-status/registry.ts`,
+which keeps each connected server's tools as the Claude and Codex runtimes report them
+(`claude-agent-provider.ts`, `codex-conversation-provider.ts`). The ordering, search and the reading of a tool's
+untrusted words are `packages/conversation-timeline/src/chatMcp.ts`, which the phone reads too
+(`mobile/src/features/conversations/ChatMcpSheet.tsx`, `chatMcpLogic.ts`). Tests:
+`src/renderer/src/components/panels/agentChat/chatMcp.test.tsx`, `AgentChatView.paired.test.tsx`,
+`src/main/mcp-server-status/registry.test.ts`, `packages/conversation-timeline/test/chatMcp.test.ts`,
+`mobile/src/features/conversations/chatMcp.regression.test.js`.
+
 **Actions for a chat** (the "+" menu's This chat group: Compact, Hand off, Fork from…, Rewind to…, and the
 Actions card behind "All actions for this chat…"): `src/renderer/src/components/panels/agentChat/chatActions.tsx`,
 on the pills' card (`ChatPillCard`) and the "+" menu's `thisChat` section; each runs its older door's code
