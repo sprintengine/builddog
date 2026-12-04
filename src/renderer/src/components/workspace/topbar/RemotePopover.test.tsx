@@ -425,9 +425,9 @@ test('RemotePopover', async () => {
       assert.doesNotMatch(markup, /100\.91\.70\.66/, 'this machine\u2019s endpoint is not here')
       assert.doesNotMatch(markup, /100\.106\.119\.1/, 'nor the peer the transport saw')
       assert.doesNotMatch(markup, /This machine/, 'one list, not two headings')
-      // Owner ruling 2026-09-05: the header is the name and the count. Whether
-      // this device is on the tailnet is the glyph's ink and the glyph's tooltip.
-      assert.doesNotMatch(markup, /Serving/, 'no listener word in the header')
+      // Owner ruling 2026-09-05: whether this device is on the tailnet is the
+      // Remote row's ink and its tooltip, never a word over the list.
+      assert.doesNotMatch(markup, /Serving/, 'no listener word over the list')
       for (const row of mounted.querySelectorAll('[data-machine-status]')) {
         assert.doesNotMatch(row.innerHTML, /rounded-full/, 'no status dot on a machine row — the glyph is the status')
       }
@@ -627,17 +627,14 @@ test('RemotePopover', async () => {
         meshReachability: new Map([['conn-1', reach()]]),
       })
       const mounted = mount(popover(p))
-      const header = mounted.querySelector('header')
-      assert.ok(header, 'the panel header is there')
-      // Owner ruling 2026-09-05: no dot and no sentence in the header. The glyph
-      // that opened this popover is grey, its tooltip says why, and every row is
-      // drawn in disabled ink — remembered, not reachable.
-      assert.doesNotMatch(
-        header!.textContent ?? '',
-        /Tailnet remote control|Not serving|Serving/,
-        'the header is the name and the count',
-      )
-      assert.ok(!header!.querySelector('[class*="status-dot"]'), 'and carries no dot')
+      // The account menu's page head names the list, so the page has no header
+      // of its own (shell-menu-account, 2026-12-04).
+      assert.equal(mounted.querySelector('header'), null, 'no header of its own')
+      // Owner ruling 2026-09-05: no dot and no sentence over the list. The
+      // account menu's Remote row is grey, its tooltip says why, and every row
+      // is drawn in disabled ink — remembered, not reachable.
+      assert.doesNotMatch(mounted.textContent ?? '', /Not serving|Serving/, 'no listener word over the list')
+      assert.ok(!mounted.querySelector('[class*="status-dot"]'), 'and no dot')
       assert.match(mounted.innerHTML, /data-tailnet-listening="false"/)
       assert.match(
         mounted.innerHTML,

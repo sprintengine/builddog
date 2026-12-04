@@ -7,8 +7,9 @@ import { copy } from '../../../../shared/copy'
 // A menu with pages (design-system/components/sliding-menu, owner ruling
 // 2026-12-03): a row with › slides the menu to the next page, the back arrow at
 // the head of that page and Escape slide it back, the menu takes each page's
-// height, and a final choice applies and closes it with no Save. It is the one
-// menu for every choice that leads to another choice, because a flyout that
+// height (and its width, where a page names one), and a final choice applies
+// and closes it with no Save. It is the one menu for every choice that leads
+// to another choice, because a flyout that
 // opens sideways has nowhere to go at phone width, and a menu that opens a
 // second menu beside itself reads as two menus.
 //
@@ -41,6 +42,13 @@ export type SlidingMenuPage = {
   icon?: React.ReactNode
   /** The page's rows. */
   content: React.ReactNode
+  /**
+   * The page's width in pixels, where it needs another width than the menu's
+   * first page (a list whose rows carry buttons). The menu takes it as the page
+   * slides in, as it takes the page's height. Absent, the page keeps the width
+   * the menu has.
+   */
+  width?: number
 }
 
 type SlidingMenuApi = {
@@ -88,10 +96,26 @@ export type SlidingMenuProps = {
    * has its back arrow. Read when the menu mounts.
    */
   initialPath?: readonly string[]
+  /**
+   * The first page's width in pixels, for a menu whose pages are not all one
+   * width: the menu then takes each page's width as it slides, as it takes its
+   * height. Absent, the surface's own width holds for every page.
+   */
+  width?: number
 }
 
 type StackEntry = { id: string; key: number; opener: HTMLElement | null }
 type LeavingEntry = StackEntry & { position: number }
+
+// A page never runs wider than the window, less the 8px that a surface keeps
+// from each edge and its 1px border on each side: a phone's width is narrower
+// than a page that lists machines.
+const WINDOW_MARGIN_PX = 18
+
+/** The viewport's width for `px`, held inside the window. */
+function widthWithinWindow(px: number): string {
+  return `min(${px}px, calc(100vw - ${WINDOW_MARGIN_PX}px))`
+}
 
 // Long enough for the slide to finish before the page it left is unmounted.
 // The slide reads `--motion-deliberate` (260ms); a reduced-motion setting
@@ -164,7 +188,7 @@ export function focusSlidingMenu(surface: HTMLElement): void {
   if (page) focusPage(page)
 }
 
-export function SlidingMenu({ root, page, initialPath }: SlidingMenuProps): React.JSX.Element {
+export function SlidingMenu({ root, page, initialPath, width }: SlidingMenuProps): React.JSX.Element {
   const nextKey = React.useRef(0)
   const makeEntry = (id: string, opener: HTMLElement | null): StackEntry => ({ id, key: nextKey.current++, opener })
   const pageRef = React.useRef(page)
@@ -219,6 +243,19 @@ export function SlidingMenu({ root, page, initialPath }: SlidingMenuProps): Reac
     }
   }, [])
 
+  // A page on the stack that the host no longer has (the list behind it went
+  // away while it was open) would leave a blank menu with no way back. The
+  // menu goes back to the page above it instead, and focus to the row that
+  // opened it.
+  const gone = stack.findIndex((entry, index) => index > 0 && page(entry.id) === null)
+  React.useLayoutEffect(() => {
+    if (gone < 1) return
+    const current = stackRef.current
+    pendingFocus.current = current[gone]?.opener ?? 'page'
+    setLeaving([])
+    setStack(current.slice(0, gone))
+  }, [gone])
+
   const api = React.useMemo<SlidingMenuApi>(
     () => ({
       open,
@@ -237,7 +274,10 @@ export function SlidingMenu({ root, page, initialPath }: SlidingMenuProps): Reac
     return () => cancelAnimationFrame(frame)
   }, [])
 
-  const activeKey = stack[stack.length - 1].key
+  const top = stack[stack.length - 1]
+  const activeKey = top.key
+  // The width of the page in view, where the menu's pages are not all one width.
+  const activeWidth = stack.length === 1 ? width : (page(top.id)?.width ?? width)
 
   // The menu takes the height of the page in view, and follows it while it is
   // there (a filtered list, a row that says why it cannot be picked). A page
@@ -290,6 +330,15 @@ export function SlidingMenu({ root, page, initialPath }: SlidingMenuProps): Reac
     if (!pageElement) return
     const rows = rowsOf(pageElement)
     if (rows.length === 0) return
+    if (
+      isTextField(event.target) &&
+      !rows.some((row) => (event.target as Node).compareDocumentPosition(row) & Node.DOCUMENT_POSITION_FOLLOWING)
+    ) {
+      // A field with no row after it on the page (a pairing code among a
+      // list's buttons) is not a search over rows: its arrows are its own.
+      event.stopPropagation()
+      return
+    }
     event.preventDefault()
     event.stopPropagation()
     const focused = document.activeElement instanceof HTMLElement ? document.activeElement : null
@@ -321,10 +370,17 @@ export function SlidingMenu({ root, page, initialPath }: SlidingMenuProps): Reac
       <div
         className={`overflow-hidden ${
           animated
-            ? 'transition-[height] duration-[var(--motion-deliberate)] ease-[var(--motion-ease)] motion-reduce:transition-none'
+            ? 'transition-[height,width] duration-[var(--motion-deliberate)] ease-[var(--motion-ease)] motion-reduce:transition-none'
             : ''
         }`}
-        style={height === null ? undefined : { height }}
+        style={
+          height === null && activeWidth === undefined
+            ? undefined
+            : {
+                ...(height === null ? {} : { height }),
+                ...(activeWidth === undefined ? {} : { width: widthWithinWindow(activeWidth) }),
+              }
+        }
         data-sliding-menu="true"
         data-depth={stack.length}
         onKeyDown={onKeyDown}

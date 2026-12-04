@@ -66,11 +66,9 @@ type UsageApi = Partial<Pick<ChatStoresApi, 'usageReport'>>
 
 export function AccountUsageRow({
   onSelect,
-  onKeyDown,
   api = windowChatStores(),
 }: {
   onSelect: () => void
-  onKeyDown?: (event: React.KeyboardEvent<HTMLButtonElement>) => void
   api?: UsageApi | null
 }) {
   const { answer } = useUsageReport('7d', null, api, false)
@@ -91,7 +89,6 @@ export function AccountUsageRow({
         ) : undefined
       }
       onClick={onSelect}
-      onKeyDown={onKeyDown}
     >
       {copy.workspace.sidebarAccountBar.usage}
     </MenuItem>

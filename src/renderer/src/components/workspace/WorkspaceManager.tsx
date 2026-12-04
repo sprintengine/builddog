@@ -264,7 +264,7 @@ import { clientSupports } from '../../clientCapabilities'
 import { WindowControls, paneStripOwnsCaptionCorner, windowCaptionReserve } from './WindowControls'
 import { WorkspaceFolderReveal } from './WorkspaceFolderReveal'
 import { BandActions } from './BandActions'
-import { AccountSurfaces, useAccountSurfaces } from './AccountSurfaces'
+import { useAccountSurfaces } from './AccountSurfaces'
 import { NotificationBell } from './NotificationBell'
 import type { SessionGroup, SessionItem } from './topbar/SessionsPopover'
 import {
@@ -919,7 +919,6 @@ export default function WorkspaceManager() {
   // this any more — it is the fallback a CLI nobody has set resolves to, and
   // Settings is where it is changed.
   const agentSpawnPermissionPreset = lastAgentSpawnPermissionPreset
-  const [sessionsOpen, setSessionsOpen] = useState(false)
   const [viewMenuOpen, setViewMenuOpen] = useState(false)
   const [viewMenuTick, setViewMenuTick] = useState(0)
   const [notificationsOpen, setNotificationsOpen] = useState(false)
@@ -1082,11 +1081,12 @@ export default function WorkspaceManager() {
   const accountSurfaces = useAccountSurfaces({
     sessions,
     sessionsOffered: visibleWorkspaces.length > 0,
-    setSessionsOpen,
+    accountOpen,
+    setAccountOpen,
     setNotificationsOpen,
   })
   const closeTopPopovers = useCallback(() => {
-    setSessionsOpen(false)
+    setAccountOpen(false)
     setNotificationsOpen(false)
   }, [])
   const notificationBadge = useMemo(() => bellBadge(notifications), [notifications])
@@ -1810,7 +1810,6 @@ export default function WorkspaceManager() {
   const openSettings = useCallback(
     (checkForUpdates = false, targetTab: string | null = null) => {
       openSettingsOverlay({ initialTab: targetTab, checkForUpdates })
-      setSessionsOpen(false)
       setViewMenuOpen(false)
       setNotificationsOpen(false)
       setAccountOpen(false)
@@ -2553,7 +2552,6 @@ export default function WorkspaceManager() {
   // needed (mirrors the account menu, which never had one).
 
   useEffect(() => {
-    setSessionsOpen(false)
     setNotificationsOpen(false)
   }, [windowActiveWorkspaceId])
 
@@ -3747,7 +3745,7 @@ export default function WorkspaceManager() {
         setPaletteScope(request.scope ?? 'all')
         setPaletteTarget(request.target ?? null)
         setShowPalette(true)
-        setSessionsOpen(false)
+        setAccountOpen(false)
         setViewMenuOpen(false)
         setNotificationsOpen(false)
       }),
@@ -4342,7 +4340,7 @@ export default function WorkspaceManager() {
         // aimed it at must not silently steer this one.
         setPaletteTarget(null)
         setShowPalette(true)
-        setSessionsOpen(false)
+        setAccountOpen(false)
         setViewMenuOpen(false)
         setNotificationsOpen(false)
         return true
@@ -4892,7 +4890,6 @@ export default function WorkspaceManager() {
   )
 
   const startLogin = async () => {
-    setSessionsOpen(false)
     setNotificationsOpen(false)
     setAccountOpen(false)
     setAuthMessage('Opening sign-in.')
@@ -4970,7 +4967,7 @@ export default function WorkspaceManager() {
     }
 
     setActiveWorkspaceForWindow(workspaceWindowId, workspace.id)
-    setSessionsOpen(false)
+    setAccountOpen(false)
 
     if (!agentId && !item.terminalId) return
     requestAnimationFrame(() => {
@@ -5047,6 +5044,15 @@ export default function WorkspaceManager() {
     for (const item of items) killSessionItem(item)
     const stoppedIds = new Set(items.map((item) => item.sessionId))
     setTerminalSessions((sessions) => sessions.filter((session) => !stoppedIds.has(session.sessionId)))
+  }
+
+  // The account menu's Sessions page acts through the same handlers.
+  const accountSessionActions = {
+    workspaceOrder: sidebarWorkspaceOrder,
+    onOpen: openSession,
+    onPause: pauseSession,
+    onStop: stopSession,
+    onStopGroup: stopSessionGroup,
   }
 
   const handleShowMenubarMenu = async (
@@ -5330,8 +5336,7 @@ export default function WorkspaceManager() {
       onOpenChange={(next) => {
         setNotificationsOpen(next)
         if (next) {
-          setSessionsOpen(false)
-          accountSurfaces.setRemoteOpen(false)
+          setAccountOpen(false)
         }
       }}
       markNotificationRead={markNotificationRead}
@@ -5354,22 +5359,6 @@ export default function WorkspaceManager() {
         <ToastHost />
       </React.Suspense>
       <WorkspaceFolderReveal activeWorkspace={activeWorkspace} activeWorkspaceId={windowActiveWorkspaceId} />
-      <AccountSurfaces
-        sessionsOpen={sessionsOpen}
-        onCloseSessions={() => setSessionsOpen(false)}
-        sessions={sessions}
-        workspaceOrder={sidebarWorkspaceOrder}
-        onOpenSession={openSession}
-        onPauseSession={pauseSession}
-        onStopSession={stopSession}
-        onStopSessionGroup={stopSessionGroup}
-        remoteOpen={accountSurfaces.remoteOpen}
-        onCloseRemote={() => accountSurfaces.setRemoteOpen(false)}
-        presence={accountSurfaces.presence}
-        processesOpen={accountSurfaces.processesOpen}
-        onCloseProcesses={() => accountSurfaces.setProcessesOpen(false)}
-        processes={accountSurfaces.processes}
-      />
 
       <div className="relative flex min-h-0 flex-1 flex-row">
         {/* The app rail (app shell, 2026-09-05): the window's far-left
@@ -5414,9 +5403,10 @@ export default function WorkspaceManager() {
                 refreshAuthState={refreshAuthState}
                 logout={logout}
                 remoteRow={accountSurfaces.remoteRow}
-                sessionsRow={accountSurfaces.sessionsRow}
+                sessionsRow={accountSurfaces.sessionsRow(accountSessionActions)}
                 processesRow={accountSurfaces.processesRow}
                 accountBadge={accountSurfaces.badge}
+                openAt={accountSurfaces.openAt}
                 bellSlot={railHoldsAccount ? notificationBell(true) : null}
                 accountInBand={!railHoldsAccount}
                 openSettings={openSettings}
@@ -5868,9 +5858,10 @@ export default function WorkspaceManager() {
                       refreshAuthState={refreshAuthState}
                       logout={logout}
                       remoteRow={accountSurfaces.remoteRow}
-                      sessionsRow={accountSurfaces.sessionsRow}
+                      sessionsRow={accountSurfaces.sessionsRow(accountSessionActions)}
                       processesRow={accountSurfaces.processesRow}
                       accountBadge={accountSurfaces.badge}
+                      openAt={accountSurfaces.openAt}
                       openUsage={openUsageDashboard}
                       onRail={false}
                       placement="bottom-end"

@@ -6,6 +6,9 @@ import {
   MenuItem,
   Popover,
   type PopoverPlacement,
+  SlidingMenu,
+  SlidingMenuRow,
+  focusSlidingMenu,
   TONE_COLOR_VAR,
   TONE_SOFT_VAR,
   Tooltip,
@@ -17,6 +20,7 @@ import { AccountUsageRow } from './AccountUsageRow'
 import { RemoteMachineGlyph } from '../AppIcons'
 import { BrandMark, useBuildIdentity, type BuildIdentity } from '../brand/BrandMark'
 import type { RailBadge } from './AppRail'
+import { MENU_LIST_CLASS } from '../ui/menuClasses'
 import type { Tone } from '../ui/tokens'
 import { SessionsIcon } from './topbar/SessionsPopover'
 import { ProcessesIcon } from './topbar/ProcessesPopover'
@@ -92,75 +96,35 @@ function GearIcon({ className }: { className?: string }) {
 // (ExtensionsRail, app shell 2026-09-05): one home for every surface a
 // person can open, whether it mounts as a door or as a modal.
 
-function moveAccountFocus(event: React.KeyboardEvent<HTMLButtonElement>) {
-  if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) return
-  event.preventDefault()
-  const surface = event.currentTarget.closest('[data-account-menu="true"]')
-  if (!surface) return
-  const items = Array.from(surface.querySelectorAll<HTMLButtonElement>('[data-account-item="true"]'))
-  if (items.length === 0) return
-  const idx = items.indexOf(event.currentTarget)
-  const next =
-    event.key === 'Home'
-      ? items[0]
-      : event.key === 'End'
-        ? items[items.length - 1]
-        : items[(idx + (event.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length]
-  next?.focus()
-}
-
-function AccountMenuItem({ onSelect, children }: { onSelect: () => void; children: React.ReactNode }) {
-  return (
-    // The kit's menu row. It passes `data-*` through now — this surface's own
-    // roving-focus query selects on `data-account-item` — which is the one
-    // thing that kept this a raw button element wearing `MENU_ITEM_CLASS`.
-    <MenuItem data-account-item="true" onClick={onSelect} onKeyDown={moveAccountFocus}>
-      {children}
-    </MenuItem>
-  )
-}
-
-/** A row the account menu opens something from: what it says at its end, and what it opens. */
+/** A row the account menu slides from: what it says before its ›, and the page it slides to. */
 export type AccountMenuRow = {
   meta: string | null
-  onSelect: () => void
   tooltip?: string
   /** The glyph's ink, where the row's state is worn on it. */
   toneClass?: string
+  /** The page's body, mounted while the page is on the menu's stack. */
+  content: React.ReactNode
+  /** The page's width, where its rows need more room than the menu's first page. */
+  width?: number
 }
 
 /** What the avatar wears for the rows behind it. */
 export type AccountBadge = { count: number; tone: Tone; label: string }
 
-function AccountRow({
-  glyph,
-  label,
-  row,
-  onChosen,
-}: {
-  glyph: React.ReactNode
-  label: string
-  row: AccountMenuRow
-  onChosen: () => void
-}) {
-  return (
-    <MenuItem
-      data-account-item="true"
-      icon={glyph}
-      trailing={row.meta ? <span className="text-meta text-[color:var(--text-subtle)]">{row.meta}</span> : undefined}
-      onClick={() => {
-        onChosen()
-        row.onSelect()
-      }}
-      onKeyDown={moveAccountFocus}
-      title={row.tooltip}
-    >
-      {label}
-    </MenuItem>
-  )
-}
+/** The account menu's pages, by the id a row slides to. */
+export type AccountMenuPageId = 'remote' | 'sessions' | 'processes'
 
-function AccountPopover({
+/**
+ * Open the menu at one of its pages, from outside the menu (an OS notification
+ * about a pair request opens Remote). `request` tells one ask from the next, so
+ * a second ask while the menu is open starts it over at that page.
+ */
+export type AccountMenuOpenAt = { page: AccountMenuPageId; request: number }
+
+/** The menu's first page is as wide as it always was. */
+export const ACCOUNT_MENU_WIDTH = 256
+
+function AccountMenuRoot({
   authState,
   build,
   message,
@@ -185,7 +149,7 @@ function AccountPopover({
   remote: AccountMenuRow | null
   sessions: AccountMenuRow | null
   processes?: AccountMenuRow | null
-  /** A row was pressed: the menu closes, and what it opened stands on its own. */
+  /** A row that opens something else was pressed: the menu closes, and what it opened stands on its own. */
   onChosen: () => void
 }) {
   const signedIn = authState.authenticated
@@ -197,12 +161,13 @@ function AccountPopover({
     ? (authState.user?.displayName ?? authState.user?.email ?? 'Your account')
     : appCopy.workspace.sidebarAccountBar.appAndVersion(build?.version ?? null)
   const email = signedIn && authState.user?.displayName ? authState.user?.email : null
+  const words = appCopy.workspace.sidebarAccountBar
 
   return (
-    <div data-account-menu="true" className="w-64 overflow-hidden">
+    <div data-account-menu="true">
       {/* The header carries the same identity disc as the footer badge, one
           step larger, so the photo (or initials) sits beside the full name. */}
-      <div className="flex items-center gap-2.5 px-2.5 pb-2.5 pt-3">
+      <div className="flex items-center gap-2.5 px-2.5 pb-2.5 pt-2">
         {signedIn ? (
           <AccountAvatar
             user={authState.user}
@@ -225,9 +190,7 @@ function AccountPopover({
             <TruncatedText as="div" text={email} className="mt-0.5 text-body text-[color:var(--text-muted)]" />
           ) : null}
           {!signedIn ? (
-            <div className="mt-0.5 text-meta text-[color:var(--text-muted)]">
-              {appCopy.workspace.sidebarAccountBar.notSignedIn}
-            </div>
+            <div className="mt-0.5 text-meta text-[color:var(--text-muted)]">{words.notSignedIn}</div>
           ) : null}
           {signedIn && metaLine ? (
             <TruncatedText as="div" text={metaLine} className="mt-1 text-meta text-[color:var(--text-subtle)]" />
@@ -243,9 +206,13 @@ function AccountPopover({
       {message ? (
         <div className="pb-1">
           <div className="px-2.5 pb-1 text-body leading-5 text-[color:var(--tone-warn)]">{message}</div>
-          <AccountMenuItem onSelect={onRetry}>{appCopy.workspace.sidebarAccountBar.tryAgain}</AccountMenuItem>
+          <MenuItem data-account-item="true" onClick={onRetry}>
+            {words.tryAgain}
+          </MenuItem>
         </div>
       ) : null}
+      {/* Usage opens its page in the main area, so it is one click, not a
+          page of the menu. */}
       {openUsage ? (
         <div className="pb-1">
           <AccountUsageRow
@@ -253,49 +220,69 @@ function AccountPopover({
               onChosen()
               openUsage()
             }}
-            onKeyDown={moveAccountFocus}
           />
         </div>
       ) : null}
       {openUsage && (remote || sessions || processes) ? <MenuDivider /> : null}
+      {/* Remote, Sessions and Processes slide to their lists, which carry
+          their own buttons (Revoke, Stop, Close), as every menu with pages in
+          the app slides (owner ruling 2026-12-03). */}
       {remote || sessions || processes ? (
         <div className="pb-1">
           {remote ? (
-            <AccountRow
-              glyph={<RemoteMachineGlyph className={`icon-sm ${remote.toneClass ?? ''}`} />}
-              label={appCopy.workspace.sidebarAccountBar.remote}
-              row={remote}
-              onChosen={onChosen}
-            />
+            <SlidingMenuRow
+              to="remote"
+              data-account-item="true"
+              icon={<RemoteMachineGlyph className={`icon-sm ${remote.toneClass ?? ''}`} />}
+              hint={remote.meta ?? undefined}
+              tooltip={remote.tooltip}
+            >
+              {words.remote}
+            </SlidingMenuRow>
           ) : null}
           {sessions ? (
-            <AccountRow
-              glyph={<SessionsIcon className="icon-sm" />}
-              label={appCopy.workspace.sidebarAccountBar.sessions}
-              row={sessions}
-              onChosen={onChosen}
-            />
+            <SlidingMenuRow
+              to="sessions"
+              data-account-item="true"
+              icon={<SessionsIcon className="icon-sm" />}
+              hint={sessions.meta ?? undefined}
+              tooltip={sessions.tooltip}
+            >
+              {words.sessions}
+            </SlidingMenuRow>
           ) : null}
           {processes ? (
-            <AccountRow
-              glyph={<ProcessesIcon className="icon-sm" />}
-              label={appCopy.workspace.sidebarAccountBar.processes}
-              row={processes}
-              onChosen={onChosen}
-            />
+            <SlidingMenuRow
+              to="processes"
+              data-account-item="true"
+              icon={<ProcessesIcon className="icon-sm" />}
+              hint={processes.meta ?? undefined}
+              tooltip={processes.tooltip}
+            >
+              {words.processes}
+            </SlidingMenuRow>
           ) : null}
         </div>
       ) : null}
       {message || openUsage || remote || sessions || processes ? <MenuDivider /> : null}
       <div className="pb-1">
         {signedIn ? (
-          <AccountMenuItem onSelect={onLogout}>{appCopy.workspace.sidebarAccountBar.signOut}</AccountMenuItem>
+          <MenuItem data-account-item="true" onClick={onLogout}>
+            {words.signOut}
+          </MenuItem>
         ) : (
-          <AccountMenuItem onSelect={onSignIn}>{appCopy.workspace.sidebarAccountBar.signIn}</AccountMenuItem>
+          <MenuItem data-account-item="true" onClick={onSignIn}>
+            {words.signIn}
+          </MenuItem>
         )}
       </div>
     </div>
   )
+}
+
+function pageTitle(id: AccountMenuPageId): string {
+  const words = appCopy.workspace.sidebarAccountBar
+  return id === 'remote' ? words.remote : id === 'sessions' ? words.sessions : words.processes
 }
 
 export type AccountControlProps = {
@@ -315,6 +302,8 @@ export type AccountControlProps = {
   accountBadge?: AccountBadge | null
   /** Opens the usage dashboard from the menu's Usage row; absent, there is no row. */
   openUsage?: () => void
+  /** The page the menu opens at when something outside it asked for one; else its first page. */
+  openAt?: AccountMenuOpenAt | null
 }
 
 export type SidebarAccountBarProps = AccountControlProps & {
@@ -349,6 +338,12 @@ export type SidebarAccountBarProps = AccountControlProps & {
  *
  * It opens for everyone: the web client is always signed out, and Usage,
  * Remote and Sessions are not an account's. Sign in or out is the menu's last row.
+ *
+ * The menu is the sliding menu that every menu with pages in the app is made
+ * of (owner ruling 2026-12-03): Remote, Sessions and Processes slide to their
+ * lists, the back arrow, ArrowLeft and Escape slide back, and the arrows walk
+ * the rows of the page in view. It opens upward from the button at the rail's
+ * foot, beside the rail.
  */
 export function AccountControl({
   authState,
@@ -363,6 +358,7 @@ export function AccountControl({
   processesRow = null,
   accountBadge = null,
   openUsage,
+  openAt = null,
   onRail,
   placement = 'top-start',
 }: AccountControlProps & { onRail: boolean; placement?: PopoverPlacement }) {
@@ -373,6 +369,17 @@ export function AccountControl({
   // whatever held it as it opened: the row would be gone by then, and focus
   // would fall to the page.
   const triggerRef = React.useRef<HTMLButtonElement | null>(null)
+  // The menu's pages, so a page asked for while the menu is already open (an
+  // OS notification about a pair request) gets focus: the menu starts over at
+  // that page, and the row that held focus is gone with the old one. The
+  // popover's own focus runs only as it opens.
+  const menuRef = React.useRef<HTMLDivElement | null>(null)
+  const openAtRequest = openAt?.request
+  React.useEffect(() => {
+    if (accountOpen && openAtRequest !== undefined && menuRef.current) focusSlidingMenu(menuRef.current)
+    // Only a new ask moves focus; the menu opening is the popover's to focus.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [openAtRequest])
   const accountName = signedIn
     ? (authState.user?.displayName ?? authState.user?.email ?? 'Your account')
     : 'Your account'
@@ -409,9 +416,11 @@ export function AccountControl({
       ariaLabel={appCopy.workspace.sidebarAccountBar.account}
       popupRole="menu"
       placement={placement}
-      onOpenAutoFocus={(surface) => {
-        surface.querySelector<HTMLButtonElement>('[data-account-item="true"]')?.focus()
-      }}
+      surfaceClassName={MENU_LIST_CLASS}
+      // Module-level and so stable: the popover runs it again whenever it
+      // changes while open, and an inline one pulled focus back to the first
+      // row from wherever the arrows had moved it.
+      onOpenAutoFocus={focusSlidingMenu}
       renderTrigger={({ ref, triggerProps, togglePopover }) => (
         <Tooltip content={accountName} placement={tooltipPlacement}>
           {/* One square either way: the kit's icon button, ghost like the
@@ -446,25 +455,42 @@ export function AccountControl({
         </Tooltip>
       )}
     >
-      <AccountPopover
-        authState={authState}
-        build={build}
-        message={authMessage}
-        onRetry={() => void refreshAuthState()}
-        onLogout={() => void logout()}
-        onSignIn={() => {
-          setAccountOpen(false)
-          void startLogin()
-        }}
-        openUsage={openUsage ?? null}
-        remote={remoteRow}
-        sessions={sessionsRow}
-        processes={processesRow}
-        onChosen={() => {
-          triggerRef.current?.focus()
-          setAccountOpen(false)
-        }}
-      />
+      <div ref={menuRef}>
+        <SlidingMenu
+          // A page asked for from outside while the menu is open starts the menu
+          // over at that page; the menu reads where to open only as it mounts.
+          key={openAt?.request ?? 'menu'}
+          initialPath={openAt ? [openAt.page] : undefined}
+          width={ACCOUNT_MENU_WIDTH}
+          root={
+            <AccountMenuRoot
+              authState={authState}
+              build={build}
+              message={authMessage}
+              onRetry={() => void refreshAuthState()}
+              onLogout={() => void logout()}
+              onSignIn={() => {
+                setAccountOpen(false)
+                void startLogin()
+              }}
+              openUsage={openUsage ?? null}
+              remote={remoteRow}
+              sessions={sessionsRow}
+              processes={processesRow}
+              onChosen={() => {
+                triggerRef.current?.focus()
+                setAccountOpen(false)
+              }}
+            />
+          }
+          page={(id) => {
+            const row =
+              id === 'remote' ? remoteRow : id === 'sessions' ? sessionsRow : id === 'processes' ? processesRow : null
+            if (!row) return null
+            return { title: pageTitle(id as AccountMenuPageId), content: row.content, width: row.width }
+          }}
+        />
+      </div>
     </Popover>
   )
 }
@@ -490,6 +516,7 @@ export default function SidebarAccountBar({
   sessionsRow = null,
   processesRow = null,
   accountBadge = null,
+  openAt = null,
   bellSlot = null,
   accountInBand = false,
 }: SidebarAccountBarProps) {
@@ -563,6 +590,7 @@ export default function SidebarAccountBar({
           processesRow={processesRow}
           accountBadge={accountBadge}
           openUsage={openUsage}
+          openAt={openAt}
           onRail={collapsed}
         />
       )}
