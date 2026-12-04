@@ -92,10 +92,15 @@ test('a door gets the bar slot and loses the panel toggle', () => {
   expect(host.querySelector('[data-pane-switch]')).toBeNull()
 })
 
-test('the launcher stands in the band with the sidebar hidden', () => {
+test('the launcher stands in the band with the sidebar hidden, leaving Show sidebar to the rail', () => {
   render({ sidebarCollapsed: true })
-  expect(host.querySelector('[aria-label="Open sidebar"]')).not.toBeNull()
   expect(host.querySelector('[aria-label="New chat"]')).not.toBeNull()
+  expect(host.querySelector('[aria-label="Open sidebar"]'), 'the rail beside the band offers it').toBeNull()
+})
+
+test('with the rail hidden too (a phone-width window), the band is the way back to the sidebar', () => {
+  render({ sidebarCollapsed: true, besideRail: false })
+  expect(host.querySelector('[aria-label="Open sidebar"]')).not.toBeNull()
 })
 
 test('the ground is the drag region for the whole band, and no card takes it back', () => {

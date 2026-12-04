@@ -106,6 +106,19 @@ export type UsagePeriodRow = {
   byAgent: Array<{ agent: UsageAgentId; costUsd: number; tokens: number }>
 }
 
+/**
+ * What each period cost, oldest first, one value per period: the account
+ * menu's week at a glance, whose last value is today.
+ */
+export function usagePeriodCosts(report: UsageReport, window: UsageWindow): number[] {
+  const costs = new Array<number>(window.periods.length).fill(0)
+  for (const point of report.points) {
+    const index = periodIndex(window.periods, point.hour)
+    if (index >= 0) costs[index]! += point.costUsd
+  }
+  return costs
+}
+
 /** The day (or hour) table: each period with usage, newest first. */
 export function usagePeriodRows(report: UsageReport, window: UsageWindow): UsagePeriodRow[] {
   const rows = window.periods.map<UsagePeriodRow>((start) => ({ start, costUsd: 0, tokens: 0, byAgent: [] }))

@@ -697,22 +697,29 @@ walks. Its anatomy:
    an answer. No module list on the page: those switches live in Settings →
    Modules, and one choice in two shapes on two surfaces is two things to keep
    in agreement.
-5. **The account and Settings cluster pins to its foot.** They belong to the
-   window, not to whichever section the sidebar is showing. They sit on the
-   same `control.lg` squares as the sections, and no rule separates them from
-   the glyphs above: the rail is one column from its first square to its
+5. **The update glyph, Settings and the account pin to its foot**, in that
+   order, the account last (ruled 2026-12-04, keeping the rail). They belong
+   to the window, not to whichever section the sidebar is showing. They sit on
+   the same `control.lg` squares as the sections, and no rule separates them
+   from the glyphs above: the rail is one column from its first square to its
    last, and the space does the separating (*Hairlines carry the structure*).
-   The sidebar's chrome makes the same call — no rule under New chat.
+   The sidebar's chrome makes the same call — no rule under New chat. The
+   account is one square: the account's photo or initials when someone is
+   signed in, and the app's logo when nobody is, so the brand shows exactly
+   once in the window. Usage is the first row of its menu, not a square of
+   its own.
 6. **Its top reserves the title strip's height** on every platform, so its
    first glyph sits below the chrome row beside it. On macOS the native
    traffic lights start in that reserve and run past the rail's edge; the
    sidebar's chrome row insets for the remainder.
-7. **The divider starts below that reserve, never at the top.** The rail's
-   right-hand hairline is a positioned strip from the title row down, not a
-   full-height `border-r`: the traffic lights are wider than the rail, so an
-   edge that ran the whole height drew a line straight through the green light.
-   Across the title row the rail and the chrome beside it are one unbroken
-   band.
+7. **The divider starts level with New chat, never at the top** (ruled
+   2026-12-04). The rail's right-hand hairline (`border.subtle`) is a
+   positioned strip from the top of the New chat row down, not a full-height
+   `border-r`: the traffic lights are wider than the rail, so an edge that ran
+   the whole height drew a line straight through the green light. Across the
+   title row the rail and the chrome beside it are one unbroken band. With
+   the sidebar hidden the rail stays, the same hairline is its own right
+   edge from the same height, and its first square shows the sidebar again.
 8. **A square with news wears the badge's corner count** (2026-09-07) — an
    unread activity count. Home counts chats wanting you (blocked on a prompt, crashed, or
    finished while you were away) other than the one on screen; Automations

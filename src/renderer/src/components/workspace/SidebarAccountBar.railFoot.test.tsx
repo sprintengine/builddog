@@ -6,8 +6,11 @@ import { expect, test } from 'vitest'
 import type { SprintEngineAuthState } from '../../../../shared/electron-api'
 import SidebarAccountBar from './SidebarAccountBar'
 
-// The usage dashboard's chart glyph stands above the account on the rail
-// (owner ruling 2026-10-10), and wears the pressed state while it is open.
+// The rail's foot (owner ruling 2026-12-04, keeping the rail): top to bottom,
+// the bell until the log replaces it, the update glyph, Settings, and the
+// account last. Usage and the add-extensions pill left the rail: Usage is the
+// account menu's first row, and the Extensions glyph opens everything under it.
+// Signed out, the account button wears the app's logo, so the brand shows once.
 
 const SIGNED_OUT: SprintEngineAuthState = {
   authenticated: false,
@@ -17,7 +20,15 @@ const SIGNED_OUT: SprintEngineAuthState = {
   message: null,
 }
 
-function render(props: { collapsed: boolean; usageOpen?: boolean; openUsage?: () => void }): HTMLElement {
+const SIGNED_IN: SprintEngineAuthState = {
+  authenticated: true,
+  user: { id: 'u1', email: 'dev@example.com', displayName: 'Dev Person', photoUrl: null },
+  selectedOrganization: null,
+  status: 'signed_in',
+  message: null,
+}
+
+function render(props: { collapsed: boolean; authState?: SprintEngineAuthState }): HTMLElement {
   const host = document.createElement('div')
   host.innerHTML = renderToStaticMarkup(
     <SidebarAccountBar
@@ -31,6 +42,9 @@ function render(props: { collapsed: boolean; usageOpen?: boolean; openUsage?: ()
       openSettings={() => {}}
       settingsOpen={false}
       settingsBadge={null}
+      bellSlot={<button aria-label="Notifications" />}
+      updateButton={<button aria-label="Check for updates" />}
+      openUsage={() => {}}
       {...props}
     />,
   )
@@ -40,24 +54,47 @@ function render(props: { collapsed: boolean; usageOpen?: boolean; openUsage?: ()
 const labels = (host: HTMLElement): string[] =>
   [...host.querySelectorAll('button')].map((button) => button.getAttribute('aria-label') ?? '')
 
-test('on the rail, Usage comes first: above the account, which is above Settings', () => {
-  expect(labels(render({ collapsed: true, openUsage: () => {} }))).toEqual([
-    'Usage',
+test('on the rail: the bell, the update glyph, Settings, and the account last', () => {
+  expect(labels(render({ collapsed: true }))).toEqual([
+    'Notifications',
+    'Check for updates',
+    'Settings',
     'Account · Your account',
+  ])
+})
+
+test('in a row, the account holds the left and the update glyph and the gear the right', () => {
+  expect(labels(render({ collapsed: false }))).toEqual([
+    'Notifications',
+    'Account · Your account',
+    'Check for updates',
     'Settings',
   ])
 })
 
-test('in a row, Usage sits with the gear at the right edge', () => {
-  expect(labels(render({ collapsed: false, openUsage: () => {} }))).toEqual([
-    'Account · Your account',
-    'Usage',
-    'Settings',
-  ])
+test('Usage and the add-extensions pill are not on the rail', () => {
+  const host = render({ collapsed: true })
+  expect(labels(host)).not.toContain('Usage')
+  expect(labels(host)).not.toContain('Extensions')
+  expect(host.querySelector('.rail-extensions-pill')).toBeNull()
 })
 
-test('the glyph is pressed while the dashboard is open, and absent with nothing to open', () => {
-  const open = render({ collapsed: true, usageOpen: true, openUsage: () => {} })
-  expect(open.querySelector('button[aria-label="Usage"]')?.getAttribute('aria-pressed')).toBe('true')
-  expect(labels(render({ collapsed: true }))).toEqual(['Account · Your account', 'Settings'])
+test('signed out, the account button is one square wearing the logo', () => {
+  const host = render({ collapsed: true })
+  const trigger = host.querySelector<HTMLElement>('[data-account-trigger]')
+  expect(trigger?.getAttribute('data-account-face')).toBe('brand')
+  expect(trigger?.querySelector('img'), 'the dog from the application icon').not.toBeNull()
+  expect(trigger?.querySelector('[data-account-avatar]')).toBeNull()
+  expect((trigger?.textContent ?? '').trim(), 'no name, arrow or caption beside it').toBe('')
+  expect(trigger?.className).toContain('size-control-lg')
+  expect(host.querySelectorAll('img'), 'the logo shows once').toHaveLength(1)
+})
+
+test('signed in, the same square wears the account’s initials, and no logo', () => {
+  const host = render({ collapsed: true, authState: SIGNED_IN })
+  const trigger = host.querySelector<HTMLElement>('[data-account-trigger]')
+  expect(trigger?.getAttribute('data-account-face')).toBe('account')
+  expect(trigger?.querySelector('[data-account-avatar]')?.textContent).toBe('DP')
+  expect(host.querySelector('img')).toBeNull()
+  expect(trigger?.className).toContain('size-control-lg')
 })
