@@ -9,6 +9,7 @@ import type { StudioSubagent } from './chatSubagents'
 import type { TranscriptEntry } from './conversationProjection'
 import type { ConversationWorkflow } from '../../../../../shared/conversation-runtime'
 import { ChatPillsRow, ChatPillsShowButton, useChatPillFacts, type ChatPillsInput } from './chatPills'
+import { fitCardLeft } from '../../ui/ChatPill'
 
 let root: Root
 let host: HTMLDivElement
@@ -190,6 +191,58 @@ test('a pill opens its card, and the card closes from its button, the pill again
   expect(card()).not.toBeNull()
   act(() => tasks.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })))
   expect(card()).toBeNull()
+})
+
+test('a short card is as wide as its rows and stands over its own pill, inside the row', () => {
+  // jsdom lays nothing out: the row is 800 wide, Tasks starts at 0, Running at
+  // 120, Knowledge ends at 760, and a card is 320 wide.
+  const boxes: Record<string, [number, number]> = { tasks: [0, 90], running: [120, 100], knowledge: [670, 90] }
+  const spy = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+    const [left, width] = this.matches('[data-chat-pills]')
+      ? [0, 800]
+      : this.matches('[data-chat-pill-card]')
+        ? [0, 320]
+        : (boxes[this.dataset.chatPill ?? ''] ?? [0, 0])
+    return { left, width, right: left + width, top: 0, bottom: 0, height: 0, x: left, y: 0, toJSON: () => ({}) }
+  })
+  try {
+    act(() =>
+      root.render(
+        <Row
+          input={{ ...QUIET, entries: todoEntries, localServers: [server()] }}
+          knowledge="/Volumes/shared/team-notes/studio"
+        />,
+      ),
+    )
+    act(() => pill('running')!.click())
+    expect(card()!.dataset.chatPillCard).toBe('fit')
+    expect(card()!.className).toContain('w-max')
+    expect(card()!.className).toContain('min-w-[min(280px,100%)]')
+    expect(card()!.className).toContain('max-w-[min(440px,100%)]')
+    expect(card()!.className).not.toContain('inset-x-0')
+    expect(card()!.style.left).toBe('120px')
+
+    act(() => pill('tasks')!.click())
+    expect(card()!.style.left).toBe('0px')
+
+    // At the far end, the card's right edge meets the pill's.
+    act(() => pill('knowledge')!.click())
+    expect(card()!.dataset.chatPillCard).toBe('fit')
+    expect(card()!.style.left).toBe('440px')
+  } finally {
+    spy.mockRestore()
+  }
+})
+
+test('a fitted card moves in rather than spill past either end of the row', () => {
+  // Left half: from the pill's left edge, pulled in at the right end.
+  expect(fitCardLeft({ rowWidth: 800, pillLeft: 100, pillWidth: 80, cardWidth: 300 })).toBe(100)
+  expect(fitCardLeft({ rowWidth: 500, pillLeft: 200, pillWidth: 40, cardWidth: 400 })).toBe(100)
+  // Right half: to the pill's right edge, never past the row's left one.
+  expect(fitCardLeft({ rowWidth: 800, pillLeft: 600, pillWidth: 80, cardWidth: 300 })).toBe(380)
+  expect(fitCardLeft({ rowWidth: 800, pillLeft: 600, pillWidth: 80, cardWidth: 800 })).toBe(0)
+  // A card as wide as a narrow row stands at its left edge.
+  expect(fitCardLeft({ rowWidth: 300, pillLeft: 150, pillWidth: 60, cardWidth: 300 })).toBe(0)
 })
 
 test('the scheduled card offers Send now, Edit and Delete for each message', () => {

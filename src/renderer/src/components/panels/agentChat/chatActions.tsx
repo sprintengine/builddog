@@ -372,7 +372,10 @@ export function ChatActionsCard({
         }
         closeLabel={words.close}
         onClose={() => onClose(true)}
-        className="absolute inset-x-0 bottom-full z-[var(--z-float)] mb-2"
+        // A few short rows: as wide as they need, over the "+" at the
+        // conversation's left edge (owner, 2026-12-04).
+        fit
+        className="absolute bottom-full left-0 z-[var(--z-float)] mb-2"
       >
         {model.offered.length === 0 ? (
           <p className="px-2 py-1.5 text-meta text-[color:var(--text-muted)]">{words.noActions}</p>
@@ -384,8 +387,10 @@ export function ChatActionsCard({
               const disabled = waits || (id === 'compact' && model.compactDisabled)
               return (
                 <li key={id}>
-                  {/* What it does is the row's tooltip: the name says enough to pick it. */}
-                  <Tooltip content={words.description[id]} placement="left" multiline wrapperClassName="flex w-full">
+                  {/* What it does is the row's tooltip: the name says enough to pick it.
+                  The card is narrow at the conversation's left edge, so it shows to
+                  the right, over the transcript rather than the sidebar. */}
+                  <Tooltip content={words.description[id]} placement="right" multiline wrapperClassName="flex w-full">
                     <RowButton
                       density="row"
                       data-chat-action-row={id}

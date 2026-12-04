@@ -123,6 +123,12 @@
   color: var(--sem-color-text-default);
 }
 
+.ds-chat-pill-card--fit {
+  width: max-content;
+  min-width: min(280px, 100%); /* ds-lint-allow: a short card's floor, so a two-row card is not a sliver */
+  max-width: min(440px, 100%); /* ds-lint-allow: a short card's ceiling, so its rows stay a glance wide */
+}
+
 .ds-chat-pill-card__head {
   display: flex;
   flex: none;

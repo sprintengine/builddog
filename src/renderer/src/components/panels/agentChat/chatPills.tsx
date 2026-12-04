@@ -66,6 +66,7 @@ import {
   WorkflowGlyph,
   WorkingMark,
   chatPillInk,
+  useCardOverPill,
   type ChatPillHue,
 } from '../../ui'
 import { LocalServersMenu, LocalServerStateWord } from '../../workspace/LocalServersMenu'
@@ -800,6 +801,7 @@ export const ChatPillsRow = memo(function ChatPillsRow({
   }, [otherCardOpen])
   const cardId = useId()
   const rootRef = useRef<HTMLDivElement>(null)
+  const cardRef = useRef<HTMLDivElement>(null)
   const pillRefs = useRef(new Map<OpenPillId, HTMLButtonElement>())
   const shownIds = CHAT_STATUS_PILLS.filter((id) => facts.shown[id])
   // A pill whose facts went away takes its card with it.
@@ -834,6 +836,10 @@ export const ChatPillsRow = memo(function ChatPillsRow({
     return () => document.removeEventListener('mousedown', onPointerDown)
   }, [open])
 
+  // A card holds a few short rows, so it is as wide as they need and stands
+  // over its own pill (owner, 2026-12-04).
+  useCardOverPill(rootRef, cardRef, open, () => (open ? pillRefs.current.get(open) : null))
+
   const mcpShown = !!mcp && mcp.servers.length > 0
   if (shownIds.length === 0 && !knowledge && !skills && !mcpShown) return null
   const statusOpen = open !== null && open !== 'knowledge' ? open : null
@@ -853,7 +859,9 @@ export const ChatPillsRow = memo(function ChatPillsRow({
     >
       {open === 'knowledge' && knowledge ? (
         <ChatPillCard
+          ref={cardRef}
           id={cardId}
+          fit
           ariaLabel={words.knowledgeBase}
           title={
             <span className="flex items-center gap-1.5">
@@ -865,14 +873,16 @@ export const ChatPillsRow = memo(function ChatPillsRow({
           }
           closeLabel={words.close}
           onClose={() => close(true)}
-          className="absolute inset-x-0 bottom-full z-[var(--z-float)] mb-2"
+          className="absolute bottom-full left-0 z-[var(--z-float)] mb-2"
         >
           <KnowledgeCard location={knowledge} />
         </ChatPillCard>
       ) : null}
       {statusOpen && head ? (
         <ChatPillCard
+          ref={cardRef}
           id={cardId}
+          fit
           ariaLabel={pillFace(statusOpen, facts).name}
           title={head.title}
           extra={
@@ -885,7 +895,7 @@ export const ChatPillsRow = memo(function ChatPillsRow({
           }
           closeLabel={words.close}
           onClose={() => close(true)}
-          className="absolute inset-x-0 bottom-full z-[var(--z-float)] mb-2"
+          className="absolute bottom-full left-0 z-[var(--z-float)] mb-2"
         >
           {open === 'agents' ? <AgentsCard facts={facts} /> : null}
           {open === 'tasks' ? <TasksCard facts={facts} /> : null}
