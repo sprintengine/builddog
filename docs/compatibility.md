@@ -807,7 +807,14 @@ beside the conversation contract, not only with the chat surface. Every BuildDog
 all four from its own records and its own machine, an SSH machine's and a WSL
 distribution's included: `workspaces.list` is the chats it holds,
 `cliRuntimes.list` the CLIs it runs, and `workspaces.checkout` and
-`workspaces.extensions` read the project's folder where it is. A desktop keeps
+`workspaces.extensions` read the project's folder where it is.
+`workspaces.extensions` also takes an optional `agentId` (2026-12-04): with
+it, the BuildDog reads where that chat runs, its worktree when it runs in one
+apart from the workspace's folder, since the chat's CLI reports its MCP
+servers under the folder it runs in. A
+BuildDog from before it drops the member, as every method drops one it does
+not define, and answers for the project's folder, so no capability marks it.
+A desktop keeps
 no copy of another environment's chat since data format 10; one still in an
 SSH machine's folder is left out of the list, and the two project reads
 refuse it as `not_found`. `conversation.create`

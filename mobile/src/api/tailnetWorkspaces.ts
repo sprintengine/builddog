@@ -127,9 +127,11 @@ export interface WorkspacesApi {
   /**
    * The MCP servers a chat's CLI has in one of the desktop's projects, with
    * how each last connected and its tools, for the MCP pill
-   * (`workspaces.extensions`, `workspaces:read`).
+   * (`workspaces.extensions`, `workspaces:read`). The chat's id has the
+   * desktop read them where that chat runs, its worktree when it has one; a
+   * desktop from before that reads the project's folder.
    */
-  readMcpServers(workspaceId: string, cli: string): Promise<ApiResult<ChatMcpServer[]>>;
+  readMcpServers(workspaceId: string, cli: string, agentId: string): Promise<ApiResult<ChatMcpServer[]>>;
 }
 
 /**
@@ -271,10 +273,11 @@ export function createTailnetWorkspacesApi(
       ask(options, async (client) => knowledgeBaseClient(client).request("knowledgeBase.repositories", {}), studio),
     readNewChatMemory: (folder) =>
       ask(options, async (client) => newChatMemoryClient(client).request("newChatMemory.get", { folder }), studio),
-    readMcpServers: (workspaceId, cli) =>
+    readMcpServers: (workspaceId, cli, agentId) =>
       ask(
         options,
-        async (client) => readPhoneMcpServers(await client.rpc["workspaces.extensions"]({ workspaceId, cli })),
+        async (client) =>
+          readPhoneMcpServers(await client.rpc["workspaces.extensions"]({ workspaceId, cli, ...(agentId ? { agentId } : {}) })),
         studio,
       ),
     rememberNewChatWorktree: (folder, worktree) =>
