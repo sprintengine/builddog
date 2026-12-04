@@ -1,7 +1,7 @@
 import type { ExtensionMount, ModuleWorkspaceView } from '@sprintengine/extension-sdk'
 
-// A door: a full-window surface with its own row in the Extensions drawer,
-// declared in extension.json (`contributes.doors`). Studio draws the drawer
+// A door: a full-window surface with its own row on the Extensions page,
+// declared in extension.json (`contributes.doors`). Studio draws the
 // row and the window around it, and the door in a sandboxed frame of its own:
 // everything inside the element `mount` is handed is this extension's, and it
 // reaches Studio only through `studio.host.call`. Another of the extension's

@@ -152,7 +152,7 @@ export function createExtensionTools(deps: ExtensionToolsDeps): McpToolRegistrat
             'What the project starts as. "blank" (the default) is the smallest project that runs: start there ' +
             'unless one of the others is plainly the surface asked for. The others: panel (a panel in a ' +
             'workspace’s pane that draws its own page), components (a panel drawn with BuildDog’s own controls ' +
-            'from the tree its module renders: lists, forms, tables and trees with no HTML or CSS), door (a page of its own in the Extensions drawer), chat-companion (an agent ' +
+            'from the tree its module renders: lists, forms, tables and trees with no HTML or CSS), door (a page of its own, opened from the Extensions page), chat-companion (an agent ' +
             'working in chats it starts), top-bar-item, settings-section, backlog-action, ' +
             'file-action, mcp-tools (tools agents call).',
         },

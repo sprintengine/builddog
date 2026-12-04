@@ -468,9 +468,7 @@ export type SidebarNavEntryDefinition = {
   /** The id of the global surface this row is the door of (`registerGlobalSurface`). */
   id: string
   /**
-   * Sort key among nav entries; lower first, ties break on id. Installed doors
-   * sit in the drawer in surface-id order after the product's own rows, so
-   * this only orders entries against each other.
+   * Sort key among nav entries. Unused, since nothing draws these entries.
    */
   order: number
   /** The row. Rendered as its own element so it may use hooks and own its behavior. */
@@ -478,15 +476,15 @@ export type SidebarNavEntryDefinition = {
 }
 
 /**
- * A waiting-count a module contributes for a drawer / nav-entry row.
+ * A waiting-count a module contributes for one of its doors' rows.
  * The shell's badge hook reads this instead of importing a module's run index;
  * the row is absent with the module, so a count with no row never appears.
  */
 export type DoorBadgeContribution = {
   /**
-   * The row that wears the count: a fixed Extensions drawer row id (`design`,
-   * `plugins`, `skills`) for a bundled module, or — for an installed module —
-   * the id of a global surface it registered. A surface with several `views`
+   * The row that wears the count: a fixed id (`design`, `plugins`, `skills`)
+   * for a bundled module, or, for an installed module, the id of a global
+   * surface it registered. The Extensions page draws the row. A surface with several `views`
    * wears it on its first row.
    */
   rowId: string
@@ -529,7 +527,8 @@ export type RegisteredTopBarItem = TopBarItemDefinition & {
 }
 
 // The glyph a surface contributes for whatever chrome names it — an app-rail
-// square, a drawer row, a view row. Sized by the shell through `className`.
+// square, a row on the Extensions page, a view row. Sized by the shell through
+// `className`.
 export type SurfaceIconComponent = ComponentType<{ className?: string }>
 
 // One drawer row of a surface that is several things to the person (Extensions
@@ -545,8 +544,8 @@ export type SurfaceIconComponent = ComponentType<{ className?: string }>
 export type SurfaceViewDefinition = {
   /**
    * Unique within the surface. This is the id the surface publishes while it is
-   * showing this view (`publishSurfaceView`), which is how the drawer knows
-   * which of a surface's rows is the selected one.
+   * showing this view (`publishSurfaceView`), which is how the shell and the
+   * window's history know which view the surface is on.
    */
   id: string
   /** The row's label and accessible name. Non-empty; sentence case. */
@@ -597,20 +596,20 @@ export type GlobalSurfaceDefinition = {
   /** Matches the id the door opens via `openGlobalSurface`. Non-empty; unique. */
   id: string
   /**
-   * User-facing name for the surface — the drawer/rail row's label, the door
+   * User-facing name for the surface — its row's label on the Extensions page, the door
    * bar's fallback title, and the absent-door explainer's heading. Decoupled
    * from the id ("Plugins" over id `extensions`). Optional: the shell falls back
    * to the capitalised id. Non-empty when given.
    */
   label?: string
   /**
-   * The glyph for chrome that names this surface — a drawer row, an app-rail
-   * square. Optional for the same reason `label` is.
+   * The glyph for chrome that names this surface — its row on the Extensions
+   * page, an app-rail square. Optional for the same reason `label` is.
    */
   Icon?: SurfaceIconComponent
   /**
    * Called just before the shell opens this surface from a PLAIN opener (a rail
-   * glyph, a drawer row) — one landing on the surface's default view. Discard
+   * glyph, a row on the Extensions page) — one landing on the surface's default view. Discard
    * stale deep-link latches here: the Plugins surface drains a pending view
    * target on mount, so a latch left by a dispatch that never mounted would
    * otherwise reroute a plain open. Deep-link openers dispatch their own state
@@ -618,12 +617,12 @@ export type GlobalSurfaceDefinition = {
    */
   onOpen?: () => void
   /**
-   * The drawer rows this one surface offers, when it is more than one
+   * The views this one surface offers, when it is more than one
    * destination to the person. Absent (the common case) means one row, named by
    * `label` and drawn with `Icon`.
    */
   views?: readonly SurfaceViewDefinition[]
-  /** Where the door's rail goes. Defaults to `sidebar` — the swap every door did before the drawer ruling. */
+  /** Where the door's rail goes. Defaults to `sidebar`, which takes the sidebar column. */
   railPlacement?: SurfaceRailPlacement
   /** The full-page surface. Eager or React.lazy(), mirroring WorkspacePanelComponent. */
   Component: GlobalSurfaceComponent
@@ -877,9 +876,9 @@ export type RendererHost = {
    */
   registerSidebarNavEntry(definition: SidebarNavEntryDefinition): void
   /**
-   * Contribute the waiting-count a drawer row wears: `rowId` is the id of one
-   * of this module's global surfaces (or a fixed drawer row, for a bundled
-   * module). The shell merges it with the row's unread log news — this
+   * Contribute the waiting-count a door's row wears on the Extensions page:
+   * `rowId` is the id of one of this module's global surfaces (or a fixed row
+   * id, for a bundled module). The shell merges it with the row's unread log news — this
    * module's `notify` rows that name the door as their `target` — and the
    * app rail's Extensions square sums the rows. The contribution is gone with
    * the module, so a count with no row never appears. Duplicate `rowId` is a
@@ -897,8 +896,8 @@ export type RendererHost = {
    * Contribute a door-routed full-page surface (global-surfaces epic 1704),
    * mounted by WorkspaceManager over the workspace card region when a door
    * opens it via `openGlobalSurface(id)`. A `label` + `Icon` make it offerable
-   * by the shell's own chrome (an Extensions drawer row, an app-rail square);
-   * `views` splits it into several such rows; `railPlacement` says whether its
+   * by the shell's own chrome (a row on the Extensions page, an app-rail
+   * square); `views` splits it into several views; `railPlacement` says whether its
    * rail takes the sidebar column or renders beside its canvas. Registered
    * unconditionally at boot; the mount gates on this module's live enablement.
    * Duplicate ids throw, as does the reserved `extensions-home`.
@@ -908,8 +907,7 @@ export type RendererHost = {
    * Contribute a modal surface: a body the shell mounts in its modal shell when
    * `openModalSurface(id)` opens it, floating over whatever owns the card
    * region. For a pick-and-close task over work that stays put — the shape
-   * Reviews has; the product's own destinations are doors (Extensions drawer
-   * ruling, 2026-09-05). Registered unconditionally at boot; the mount gates on
+   * Reviews has; the product's own destinations are pages. Registered unconditionally at boot; the mount gates on
    * this module's enablement. Duplicate and reserved ids throw.
    *
    * `launcher` contributes the surface's row to the workspace pane's kind
@@ -1117,8 +1115,8 @@ export type RendererHost = {
   watchActiveWorkspace(cb: (workspaceId: string | null) => void): () => void
   /**
    * Say which of this module's surface `views` the surface is showing, so
-   * exactly that drawer row reads selected — including after the person moved
-   * with the surface's own rail. `null` says it shows none (call it as the
+   * the shell and the window's history name that view, including after the
+   * person moved with the surface's own rail. `null` says it shows none (call it as the
    * surface unmounts). False for a surface this module did not register, a
    * view id the surface does not declare, or while the module is disabled.
    */
