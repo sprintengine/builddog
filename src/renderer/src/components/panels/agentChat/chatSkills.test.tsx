@@ -1,0 +1,251 @@
+// @vitest-environment jsdom
+import React, { act } from 'react'
+import { createRoot, type Root } from 'react-dom/client'
+import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+
+import type { ConversationCommand } from '../../../../../shared/conversation/commands'
+import type { WorkspaceSkill } from '../../../../../shared/electron-api'
+import { STUDIO_SKILL_SOURCE_ID } from '../../../../../shared/skills'
+import { ChatPillsRow, useChatPillFacts, type ChatPillsInput, type ChatSkillsPill } from './chatPills'
+import {
+  ChatSkillsCard,
+  chatSkillEntries,
+  rememberSkillUse,
+  resetSkillUsesCache,
+  skillSourceName,
+  type ChatSkillEntry,
+} from './chatSkills'
+
+let root: Root
+let host: HTMLDivElement
+
+beforeEach(() => {
+  ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
+  window.localStorage.clear()
+  resetSkillUsesCache()
+  host = document.createElement('div')
+  document.body.append(host)
+  root = createRoot(host)
+})
+
+afterEach(() => {
+  act(() => root.unmount())
+  host.remove()
+  document.body.innerHTML = ''
+})
+
+const commands: ConversationCommand[] = [
+  { name: 'compact', source: 'cli', description: 'Summarise the conversation' },
+  { name: 'run', source: 'skill', description: 'Launch the app and see the change working' },
+  { name: 'github:file-pr', source: 'skill', description: 'Open a pull request that leads with the problem' },
+  { name: 'github:babysit-pr', source: 'skill', description: 'Watch CI until it is merged' },
+  { name: 'backlog', source: 'skill', description: 'Work the backlog' },
+  { name: 'deploy', source: 'custom' },
+]
+
+function inventorySkill(overrides: Partial<WorkspaceSkill>): WorkspaceSkill {
+  return { id: 'x', name: 'x', source: 'custom', harnesses: [], installState: 'installed', ...overrides }
+}
+
+const inventory: WorkspaceSkill[] = [
+  inventorySkill({ id: 'backlog', name: 'backlog', source: 'builtin' }),
+  inventorySkill({
+    id: 'dataviz',
+    name: 'dataviz',
+    description: 'Charts in both themes',
+    sourceId: 'github:acme/skills',
+  }),
+  inventorySkill({ id: 'not-yet', name: 'not-yet', installState: 'available' }),
+]
+
+test('the card lists the CLI’s skills, labelled where the app installed them, and the app’s skills the CLI has not listed', () => {
+  const entries = chatSkillEntries(commands, inventory)
+  expect(entries.map((entry) => [entry.name, entry.from ?? null, Boolean(entry.attach)])).toEqual([
+    ['run', null, false],
+    ['github:file-pr', null, false],
+    ['github:babysit-pr', null, false],
+    ['backlog', 'BuildDog', false],
+    ['dataviz', 'acme/skills', true],
+  ])
+})
+
+test('a plugin skill the app knows by its bare name is listed once, as the CLI lists it', () => {
+  const entries = chatSkillEntries(
+    [{ name: 'github:file-pr', source: 'skill' }],
+    [
+      inventorySkill({ id: 'file-pr', name: 'file-pr', source: 'plugin', sourceId: 'github:acme/plugins' }),
+      inventorySkill({ id: 'run', name: 'run', source: 'custom' }),
+    ],
+  )
+  expect(entries.map((entry) => entry.name)).toEqual(['github:file-pr', 'run'])
+})
+
+test('dotted folders a CLI lists beside its skills are left out', () => {
+  expect(chatSkillEntries([{ name: '.system', source: 'skill' }], []).map((entry) => entry.name)).toEqual([])
+})
+
+test('a skill’s source is named off the skill alone', () => {
+  expect(skillSourceName({ source: 'plugin', sourceId: STUDIO_SKILL_SOURCE_ID })).toBe('BuildDog')
+  expect(skillSourceName({ source: 'plugin', sourceRepo: 'acme/skills' })).toBe('acme/skills')
+  expect(skillSourceName({ source: 'plugin', sourceId: 'local:/Users/dev/my-skills' })).toBe('my-skills')
+  expect(skillSourceName({ source: 'custom' })).toBeUndefined()
+})
+
+const card = () => host.querySelector<HTMLElement>('[data-chat-pill-card]')
+const search = () => host.querySelector<HTMLInputElement>('[data-chat-skills-search]')!
+const rows = () =>
+  Array.from(host.querySelectorAll<HTMLElement>('[data-chat-skill]')).map((row) => row.dataset.chatSkill)
+const headings = () =>
+  Array.from(host.querySelectorAll<HTMLElement>('[role="group"]')).map((group) => group.getAttribute('aria-label'))
+
+function type(value: string) {
+  const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!
+  act(() => {
+    setter.call(search(), value)
+    search().dispatchEvent(new Event('input', { bubbles: true }))
+  })
+}
+
+function key(name: string) {
+  act(() => {
+    search().dispatchEvent(new KeyboardEvent('keydown', { key: name, bubbles: true }))
+  })
+}
+
+function renderCard(props: Partial<React.ComponentProps<typeof ChatSkillsCard>> = {}) {
+  const onPick = vi.fn<(skill: ChatSkillEntry) => void>()
+  const onClose = vi.fn()
+  act(() =>
+    root.render(
+      <ChatSkillsCard
+        skills={chatSkillEntries(commands, inventory)}
+        loading={false}
+        onPick={onPick}
+        onClose={onClose}
+        onAddSkills={() => undefined}
+        {...props}
+      />,
+    ),
+  )
+  return { onPick, onClose }
+}
+
+test('every skill shows grouped by where it comes from, the person’s own first, with no typing', () => {
+  renderCard()
+  expect(card()).not.toBeNull()
+  expect(headings()).toEqual(['Your skills', 'acme/skills', 'BuildDog', 'github'])
+  expect(rows()).toEqual(['run', 'dataviz', 'backlog', 'github:babysit-pr', 'github:file-pr'])
+  // The plugin's group names the plugin, so its rows show the skill's own name.
+  expect(host.querySelector('[data-chat-skill="github:file-pr"]')?.textContent).toContain('file-pr')
+  expect(host.querySelector('[data-chat-skill="github:file-pr"]')?.textContent).not.toContain('github:')
+  expect(document.activeElement).toBe(search())
+  // Nothing is singled out until the person types or uses the arrows.
+  expect(host.querySelector('[aria-selected="true"]')).toBeNull()
+  key('ArrowDown')
+  expect(host.querySelector('[aria-selected="true"]')?.getAttribute('data-chat-skill')).toBe('run')
+})
+
+test('the skills used lately on this machine lead, as chips, and drop away while searching', () => {
+  rememberSkillUse('run', 1)
+  rememberSkillUse('github:file-pr', 2)
+  rememberSkillUse('gone-now', 3)
+  renderCard()
+  const chips = Array.from(host.querySelectorAll<HTMLElement>('[data-chat-skill-recent]')).map(
+    (chip) => chip.dataset.chatSkillRecent,
+  )
+  expect(chips).toEqual(['github:file-pr', 'run'])
+  type('pr')
+  expect(host.querySelector('[data-chat-skill-recent]')).toBeNull()
+})
+
+test('search matches names and descriptions, and says so when nothing matches', () => {
+  const { onPick } = renderCard()
+  type('charts')
+  expect(rows()).toEqual(['dataviz'])
+  type('PR')
+  expect(rows()).toEqual(['github:babysit-pr', 'github:file-pr'])
+  key('ArrowDown')
+  key('Enter')
+  expect(onPick).toHaveBeenCalledWith(expect.objectContaining({ name: 'github:file-pr' }))
+  type('zzz')
+  expect(rows()).toEqual([])
+  expect(card()?.textContent).toContain('No skill matches “zzz”.')
+})
+
+test('clicking a skill picks it, and a chip does too', () => {
+  rememberSkillUse('run', 1)
+  const { onPick } = renderCard()
+  act(() => host.querySelector<HTMLElement>('[data-chat-skill="backlog"]')!.click())
+  expect(onPick).toHaveBeenLastCalledWith(expect.objectContaining({ name: 'backlog' }))
+  act(() => host.querySelector<HTMLElement>('[data-chat-skill-recent="run"]')!.click())
+  expect(onPick).toHaveBeenLastCalledWith(expect.objectContaining({ name: 'run' }))
+})
+
+test('the card says it is reading, and that a chat has none, rather than showing nothing', () => {
+  renderCard({ skills: [], loading: true })
+  expect(card()?.textContent).toContain('Reading the skills this chat can use')
+  renderCard({ skills: [], loading: false })
+  expect(card()?.textContent).toContain('no skills yet')
+})
+
+test('Esc and a press outside close the card; the Skills pill itself does not', () => {
+  const { onClose } = renderCard()
+  act(() => {
+    search().dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+  })
+  expect(onClose).toHaveBeenLastCalledWith(true)
+  const pill = document.createElement('button')
+  pill.dataset.chatPill = 'skills'
+  document.body.append(pill)
+  onClose.mockClear()
+  act(() => pill.dispatchEvent(new MouseEvent('mousedown', { bubbles: true })))
+  expect(onClose).not.toHaveBeenCalled()
+  act(() => document.body.dispatchEvent(new MouseEvent('mousedown', { bubbles: true })))
+  expect(onClose).toHaveBeenCalledWith(false)
+})
+
+const QUIET: ChatPillsInput = {
+  workspaceId: 'ws-1',
+  entries: [],
+  activeTurn: false,
+  goal: null,
+  backgroundTasks: [],
+  subagents: [],
+  laneCli: 'claude-code',
+  pullRequests: [],
+  localServers: [],
+  scheduled: null,
+}
+
+function Row({ skills }: { skills: ChatSkillsPill | null }) {
+  const facts = useChatPillFacts(QUIET)
+  return <ChatPillsRow facts={facts} onHide={() => undefined} skills={skills} />
+}
+
+test('a quiet chat still has its Skills pill, with the count, and clicking it toggles the card', () => {
+  const onToggle = vi.fn()
+  const skills: ChatSkillsPill = { count: 5, recent: ['run'], open: false, cardId: 'skills-card', onToggle }
+  act(() => root.render(<Row skills={skills} />))
+  const pill = host.querySelector<HTMLButtonElement>('[data-chat-pill="skills"]')!
+  expect(pill.getAttribute('aria-label')).toBe('Skills, 5 this chat can use')
+  expect(pill.textContent).toContain('Skills')
+  expect(pill.textContent).toContain('5')
+  expect(pill.getAttribute('aria-expanded')).toBe('false')
+  act(() => pill.click())
+  expect(onToggle).toHaveBeenCalledTimes(1)
+  act(() => root.render(<Row skills={{ ...skills, open: true }} />))
+  expect(host.querySelector('[data-chat-pill="skills"]')?.getAttribute('aria-controls')).toBe('skills-card')
+})
+
+test('a count not known yet leaves the pill without one', () => {
+  act(() =>
+    root.render(<Row skills={{ count: null, recent: [], open: false, cardId: 'c', onToggle: () => undefined }} />),
+  )
+  const pill = host.querySelector<HTMLButtonElement>('[data-chat-pill="skills"]')!
+  expect(pill.getAttribute('aria-label')).toBe('Skills')
+})
+
+test('without skills a quiet chat draws no row', () => {
+  act(() => root.render(<Row skills={null} />))
+  expect(host.querySelector('[data-chat-pills]')).toBeNull()
+})

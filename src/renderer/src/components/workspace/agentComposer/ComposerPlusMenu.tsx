@@ -11,7 +11,7 @@ import {
 } from '../../ui'
 import { MENU_LIST_CLASS } from '../../ui/menuClasses'
 import { ComposerOptions, type ComposerOptionsProps, type StartAs } from './ComposerOptionsMenu'
-import { SkillsAndMcpsPicker, type SkillsAndMcpsPickerProps } from './SkillsAndMcpsPicker'
+import { SkillsAndMcpsPicker, type SkillsAndMcpsPickerProps, type SkillsAndMcpsPickerTab } from './SkillsAndMcpsPicker'
 import { schedulePage } from './schedule/ScheduleMenu'
 import { KnowledgeBaseRow, knowledgeBasePage, type KnowledgeBaseModel } from './KnowledgeBaseMenu'
 import { copy } from '../../../../../shared/copy'
@@ -48,6 +48,8 @@ export type ComposerPlusMenuHandle = {
   openAt: (path: readonly string[]) => void
   /** Focus the "+", where a card the menu opened hands focus back as it closes. */
   focus: () => void
+  /** Open the skills and MCP servers picker at one of its tabs, over the "+". */
+  openPicker: (tab: SkillsAndMcpsPickerTab) => void
 }
 
 /** Only a conversation: the shape a running chat passes, where how it started is settled. */
@@ -69,7 +71,13 @@ export type ComposerPlusMenuProps = {
    * The skills (and, where offered, MCP servers) picker the menu's row opens.
    * Absent where the composer reads none, and the row is not drawn.
    */
-  skills?: Omit<SkillsAndMcpsPickerProps, 'open' | 'onOpenChange' | 'renderTrigger' | 'placement'>
+  skills?: Omit<SkillsAndMcpsPickerProps, 'open' | 'onOpenChange' | 'renderTrigger' | 'placement' | 'initialTab'>
+  /**
+   * An open chat's Skills card: the row opens it in place of the picker, so
+   * the row and the Skills pill open the same card (owner, 2026-12-03). The
+   * picker stays for its MCP servers, which the card links to.
+   */
+  onOpenSkillsCard?: () => void
   /** The side question row; absent where the chat answers none (and in New chat, which has nothing to ask about). */
   sideQuestion?: ComposerOptionsProps['sideQuestion']
   /** The open chat's "This chat" group and its pages; absent in New chat. */
@@ -83,7 +91,17 @@ export type ComposerPlusMenuProps = {
 }
 
 function ComposerPlusMenuView(
-  { placement, startAs, onAttach, schedule, skills, sideQuestion, thisChat, knowledge }: ComposerPlusMenuProps,
+  {
+    placement,
+    startAs,
+    onAttach,
+    schedule,
+    skills,
+    onOpenSkillsCard,
+    sideQuestion,
+    thisChat,
+    knowledge,
+  }: ComposerPlusMenuProps,
   handle: React.ForwardedRef<ComposerPlusMenuHandle>,
 ) {
   const [optionsOpen, setOptionsOpen] = React.useState(false)
@@ -100,10 +118,17 @@ function ComposerPlusMenuView(
         setOptionsOpen(true)
       },
       focus: () => triggerRef.current?.focus(),
+      openPicker: (tab) => {
+        setOptionsOpen(false)
+        setOpenPath(undefined)
+        setPickerTab(tab)
+        setSkillsOpen(true)
+      },
     }),
     [knowledge],
   )
   const [skillsOpen, setSkillsOpen] = React.useState(false)
+  const [pickerTab, setPickerTab] = React.useState<SkillsAndMcpsPickerTab>('skills')
   // The "+" itself, so a pick from its menu hands focus back to it: the row
   // picked unmounts with the menu, and focus would otherwise fall to the page.
   const triggerRef = React.useRef<HTMLButtonElement | null>(null)
@@ -153,6 +178,7 @@ function ComposerPlusMenuView(
           <SkillsAndMcpsPicker
             {...skills}
             placement={placement}
+            initialTab={pickerTab}
             open={skillsOpen}
             onOpenChange={setSkillsOpen}
             renderTrigger={({ ref: skillsRef }) =>
@@ -179,7 +205,16 @@ function ComposerPlusMenuView(
             offered={startAs?.offered ?? CONVERSATION_ONLY}
             onStartAs={startAs?.onStartAs ?? (() => undefined)}
             onAttach={onAttach}
-            onSkills={skills ? () => setSkillsOpen(true) : undefined}
+            onSkills={
+              onOpenSkillsCard
+                ? onOpenSkillsCard
+                : skills
+                  ? () => {
+                      setPickerTab('skills')
+                      setSkillsOpen(true)
+                    }
+                  : undefined
+            }
             skillsCount={skillsCount}
             schedule={schedule}
             sideQuestion={sideQuestion}

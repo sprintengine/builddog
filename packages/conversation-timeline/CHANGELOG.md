@@ -42,6 +42,13 @@
   one; `runningPillOf` the servers up and the background work still running;
   `pullRequestsForPill` the pull requests, open first; `liveAgentsForPill` and
   `chatPillsSaying` for the Agents pill and the hidden row's count.
+- `chatSkills.ts`: what the Skills pill's card lists. `chatSkillsCard` gives
+  the skills used lately on this machine (`recentChatSkills`, from a record
+  kept with `rememberChatSkillUse` and read back with `readChatSkillUses`),
+  then every skill that matches a search, grouped by where it comes from
+  (`groupChatSkills`: the person's own, then each source and each plugin).
+  `insertChatSkill` puts a skill in a draft at the caret: `/name ` at the
+  message's start, "the name skill" later in it, or the CLI's own text.
 - `skillGlyph(name)`: the mark a skill with no logo wears, read off its name
   alone so every client draws the same one. Fifty glyphs carry words, ordered
   specific to generic; a name none of them matches is hashed (`fnv1a`) to one
