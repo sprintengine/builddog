@@ -400,15 +400,13 @@ test('extensionsProvider', async () => {
     assert.equal(rowBadge(send), 'Acme Skills', 'an available row says where it would come from')
   })
 
-  run('a plugin row wears its glyph, and every skill the glyph its name picks', () => {
+  run("a row wears its plugin's glyph, and a bare skill the glyph its name picks", () => {
     const rows = buildExtensionRows(catalogue, new Set())
     const byName = new Map(rows.map((row) => [row.name, row]))
     // The plugin declares 🛰️, which outranks every picture.
     assert.deepEqual((byName.get('Telegram') as ExtensionPluginRow).icon, { glyph: '🛰️' })
-    // Its skill does not borrow it: a skill wears the same mark in every place,
-    // and the places that cannot tell a skill's plugin draw its name's glyph
-    // (integration review, F3). So the row only says it is a skill.
-    assert.deepEqual((byName.get('send') as ExtensionSkillRow).icon, { skill: true })
+    // Its skill borrows it — a skill inside a plugin is that plugin's.
+    assert.deepEqual((byName.get('send') as ExtensionSkillRow).icon, { glyph: '🛰️', skill: true })
     // A skill with no plugin wears its own glyph, not the publishing account's
     // avatar: no picture, and the row says it is a skill.
     assert.deepEqual((byName.get('review') as ExtensionSkillRow).icon, { skill: true })

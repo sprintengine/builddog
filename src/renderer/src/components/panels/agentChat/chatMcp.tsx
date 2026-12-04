@@ -538,7 +538,7 @@ function ServerDetail({
                     <ChatPill
                       hue="skills"
                       aria-expanded={undefined}
-                      glyph={<SkillMark name={skill.name} size={18} />}
+                      glyph={<SkillMark name={skill.name} pluginArtwork={skill.pluginArtwork} size={18} />}
                       onClick={onPickSkill ? () => onPickSkill(skill) : undefined}
                       disabled={!onPickSkill}
                       data-chat-mcp-skill={skill.name}

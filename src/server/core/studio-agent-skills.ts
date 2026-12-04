@@ -54,6 +54,7 @@ import { parseCliPermissionPreset } from '../../shared/cli-permission-preset'
 import { parseCardAction, type CardAction } from '../../shared/hosted-card-feed'
 import { normalizeMcpServerConfig } from '../../shared/mcp/normalize-server'
 import type { StudioPlatform } from '../platform/platform'
+import { createStudioSkillArtwork, type StudioSkillArtwork } from './studio-skill-artwork'
 
 // The skills, design systems and cards a Studio's agents are given
 // (`agent-skills`), composed in the core so every server serves them about
@@ -86,6 +87,8 @@ export type StudioAgentSkills = {
   onSourcesUpdated(listener: (check: SkillSourceUpdateCheck) => void): () => void
   ensureUserSkillsFolder(): string
   workspaceSkills: WorkspaceSkillsService
+  /** The plugin artwork each skill wears, on installed skills and on a CLI's skill commands. */
+  skillArtwork: StudioSkillArtwork
   agentCapabilities: AgentCapabilityService
   agentSkillInstaller: AgentSkillInstaller
   installedSkills: ReturnType<typeof createInstalledSkillsService>
@@ -163,12 +166,21 @@ export function createStudioAgentSkills(platform: StudioPlatform, deps: StudioAg
   const trash = deps.trash
   const installedSkills = createInstalledSkillsService({
     listPlugins: listPluginRegistryEntries,
+    pluginArtwork: () => skillArtwork.lookup(),
     trashItem: async (path) => {
       if (!trash) throw new Error(`This BuildDog cannot move ${path} to the Trash on its machine; remove it by hand.`)
       await trash(path)
     },
     // The machine's distribution's home (else the default's), cached for a minute.
     ...(process.platform === 'win32' ? { probeWsl: (distro?: string | null) => probeWslHome(distro) } : {}),
+  })
+
+  // An installed skill and a CLI's skill command wear the artwork of the
+  // plugin they came from, read off the same scans the catalogue shows.
+  const workspaceSkills = createWorkspaceSkillsService({ pluginArtwork: () => skillArtwork.lookup() })
+  const skillArtwork = createStudioSkillArtwork({
+    cachedScans: () => skills.cachedScans(),
+    listInstalled: (folder) => workspaceSkills.listWorkspaceSkills({ workspaceRoot: folder, includeGlobal: true }),
   })
 
   const libraryPaths = (): LibraryPaths => ({
@@ -213,7 +225,8 @@ export function createStudioAgentSkills(platform: StudioPlatform, deps: StudioAg
       return () => void sourceListeners.delete(listener)
     },
     ensureUserSkillsFolder: () => ensureDefaultUserSkillsDir(),
-    workspaceSkills: createWorkspaceSkillsService(),
+    workspaceSkills,
+    skillArtwork,
     agentCapabilities,
     agentSkillInstaller,
     installedSkills,

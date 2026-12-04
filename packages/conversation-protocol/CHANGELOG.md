@@ -4,6 +4,16 @@
 
 ### Added
 
+- **`pluginArtwork` on a skill's `ConversationWireSlashCommand`**: for a
+  skill that ships inside a plugin, that plugin's glyph (`icon`) or https
+  picture (`logo`), as a `ConversationSkillArtwork`, which the skill wears in
+  every list. `parseConversationCommandsAnswer` keeps it only on a skill and
+  only what passes the checks. A reader built before it ignores the member.
+- **`skillArtwork`**: the checks a plugin's artwork passes on every client
+  (`pluginIconGlyph`, `pluginLogoUrl`, `glyphGraphemeCount`,
+  `MAX_PLUGIN_ICON_CODE_POINTS`, `MAX_PLUGIN_ICON_GRAPHEMES`),
+  `readConversationSkillArtwork`, and `pickConversationSkillArtwork`, which
+  says what a skill's mark draws: the glyph, else the picture, else nothing.
 - **`workflow_updated`**: where a workflow the session's agent ran stands
   (payload: `ConversationWorkflow`, with `ConversationWorkflowAgent` and
   `ConversationWorkflowPhase`): its phases, its agents with their states

@@ -596,11 +596,13 @@ plugins from the marketplace). Doc: `resources/marketplace/README.md`.
 **Skill marks** (the mark beside every skill: its plugin's logo, else a glyph a word in its name picks, else
 a shape its name hashes to): the picking and the drawings in `packages/conversation-timeline/src/skillGlyphs.ts`,
 shared by every client; the desktop's `src/renderer/src/components/ui/SkillMark.tsx` and the phone's
-`mobile/src/components/glyphs/SkillMark.tsx`; a skill's plugin logo in
-`src/renderer/src/components/workspace/globalSurface/extensions/catalogue/pluginArtwork.ts` (`skillArtwork`).
+`mobile/src/components/glyphs/SkillMark.tsx`; a skill's plugin logo, found on the skill's machine and carried
+as `pluginArtwork` on installed skills and on a CLI's skill commands, in `src/shared/skill-plugin-artwork.ts` and
+`src/server/core/studio-skill-artwork.ts`, checked and picked by `packages/conversation-protocol/src/skillArtwork.ts`.
 Spec: `design-system/components/skill-mark/component.md`, assets `design-system/glyphs/` (`skill-<glyph>.svg`, `skill-shape-<shape>.svg`). Tests:
 `packages/conversation-timeline/test/skillGlyphs.test.ts`, `src/renderer/src/components/ui/SkillMark.test.tsx`,
-`mobile/src/components/glyphs/skillMark.regression.test.js`.
+`mobile/src/components/glyphs/skillMark.regression.test.js`, `src/shared/skill-plugin-artwork.test.ts`,
+`src/server/core/studio-skill-artwork.test.ts`, `packages/conversation-protocol/test/skill-artwork.test.ts`.
 
 **Artifacts** (published pages): `src/main/artifacts/`. Doc: `docs/design/artifacts.md`.
 

@@ -80,6 +80,32 @@ test('a plugin skill the app knows by its bare name is listed once, as the CLI l
   expect(entries.map((entry) => entry.name)).toEqual(['github:file-pr', 'run'])
 })
 
+test("a skill carries its plugin's artwork from the CLI's list, else from the app's own copy of it", () => {
+  const entries = chatSkillEntries(
+    [
+      { name: 'telegram:send', source: 'skill', pluginArtwork: { icon: '🛰️' } },
+      // A list from a machine built before the artwork: the inventory knows it.
+      { name: 'ship', source: 'skill' },
+    ],
+    [
+      inventorySkill({
+        id: 'ship',
+        name: 'ship',
+        sourceId: 'github:acme/plugins',
+        pluginArtwork: { logo: 'https://example.com/d.png' },
+      }),
+      inventorySkill({ id: 'notify', name: 'notify', sourceId: 'github:acme/plugins', pluginArtwork: { icon: '🔔' } }),
+      inventorySkill({ id: 'notes', name: 'notes' }),
+    ],
+  )
+  expect(entries.map((entry) => [entry.name, entry.pluginArtwork ?? null])).toEqual([
+    ['telegram:send', { icon: '🛰️' }],
+    ['ship', { logo: 'https://example.com/d.png' }],
+    ['notify', { icon: '🔔' }],
+    ['notes', null],
+  ])
+})
+
 test('dotted folders a CLI lists beside its skills are left out', () => {
   expect(chatSkillEntries([{ name: '.system', source: 'skill' }], []).map((entry) => entry.name)).toEqual([])
 })
@@ -143,6 +169,24 @@ test('every skill shows grouped by where it comes from, the person’s own first
   expect(host.querySelector('[aria-selected="true"]')).toBeNull()
   key('ArrowDown')
   expect(host.querySelector('[aria-selected="true"]')?.getAttribute('data-chat-skill')).toBe('run')
+})
+
+test("a plugin's skill wears its plugin's mark in the list and in the recent chips", () => {
+  rememberSkillUse('telegram:send', 3)
+  renderCard({
+    skills: chatSkillEntries(
+      [{ name: 'telegram:send', source: 'skill', pluginArtwork: { icon: '🛰️' } }, ...commands],
+      inventory,
+    ),
+  })
+  const row = host.querySelector('[data-chat-skill="telegram:send"]')!
+  expect(row.querySelector('[data-skill-glyph]')).toBeNull()
+  expect(row.textContent).toContain('🛰️')
+  const chip = host.querySelector('[data-chat-skill-recent="telegram:send"]')!
+  expect(chip.querySelector('[data-skill-glyph]')).toBeNull()
+  expect(chip.textContent).toContain('🛰️')
+  // A skill with no plugin artwork keeps the glyph its name picks.
+  expect(host.querySelector('[data-chat-skill="run"] [data-skill-glyph]')).not.toBeNull()
 })
 
 test('the skills used lately on this machine lead, as chips, and drop away while searching', () => {

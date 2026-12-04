@@ -7,6 +7,7 @@ import { afterEach, test } from 'vitest'
 import type { PluginRegistryListEntry } from '../shared/plugin-manifest'
 import { claudeReceiptRoots, createInstalledSkillsService, samePath, wslToHost } from './installed-skills-service'
 import type { WslHome } from './wsl-home'
+import type { SkillPluginArtworkLookup } from '../shared/skill-plugin-artwork'
 
 const temporary: string[] = []
 afterEach(async () => {
@@ -19,7 +20,13 @@ const claudeCodeManifest = JSON.parse(
   readFileSync(join(__dirname, '../../resources/plugins/claude-code/plugin.json'), 'utf8'),
 ) as PluginRegistryListEntry
 
-async function fixture(options: { env?: NodeJS.ProcessEnv; probeWsl?: () => Promise<WslHome | null> } = {}) {
+async function fixture(
+  options: {
+    env?: NodeJS.ProcessEnv
+    probeWsl?: () => Promise<WslHome | null>
+    pluginArtwork?: () => Promise<SkillPluginArtworkLookup>
+  } = {},
+) {
   const base = await realpath(await mkdtemp(join(tmpdir(), 'installed-skills-')))
   temporary.push(base)
   const home = join(base, 'home')
@@ -48,6 +55,7 @@ async function fixture(options: { env?: NodeJS.ProcessEnv; probeWsl?: () => Prom
     homeDir: home,
     env: options.env ?? {},
     ...(options.probeWsl ? { probeWsl: options.probeWsl } : {}),
+    ...(options.pluginArtwork ? { pluginArtwork: options.pluginArtwork } : {}),
     listPlugins: () => plugins,
     trashItem: async (path) => {
       trashed.push(path)
@@ -175,6 +183,35 @@ test('Claude plugin receipts respect project scope', async () => {
   assert.equal(result.skills.length, 1)
   assert.equal(result.skills[0].path, pluginPath)
   assert.equal(result.skills[0].scope, 'project')
+})
+
+test("a plugin's skill and a copy installed from a plugin carry the plugin's artwork; a skill made by hand none", async () => {
+  const f = await fixture({
+    pluginArtwork: async () => ({
+      forPlugin: (name) => (name === 'tools' ? { icon: '🛰️' } : undefined),
+      forCopy: (sourceId, skillId) =>
+        sourceId === 'github:acme/plugins' && skillId === 'plugins/deploy/skills/ship'
+          ? { logo: 'https://example.com/d.png' }
+          : undefined,
+    }),
+  })
+  const receipts = join(f.home, '.claude/plugins')
+  await f.skill(join(f.base, 'plugin/skills/send'), 'send')
+  await mkdir(receipts, { recursive: true })
+  await writeFile(
+    join(receipts, 'installed_plugins.json'),
+    JSON.stringify({ plugins: { 'tools@acme': [{ scope: 'user', installPath: join(f.base, 'plugin') }] } }),
+  )
+  const ship = await f.skill(join(f.home, '.claude/skills/ship'), 'ship')
+  await writeFile(
+    join(ship, '.sprintengine-skill.json'),
+    JSON.stringify({ sourceId: 'github:acme/plugins', skillId: 'plugins/deploy/skills/ship', commitSha: '' }),
+  )
+  await f.skill(join(f.home, '.claude/skills/notes'), 'notes')
+  const result = await f.service.list({ ...f.input, pluginId: 'claude' })
+  assert.ok(result.ok)
+  const artwork = Object.fromEntries(result.skills.map((skill) => [skill.name, skill.pluginArtwork ?? null]))
+  assert.deepEqual(artwork, { send: { icon: '🛰️' }, ship: { logo: 'https://example.com/d.png' }, notes: null })
 })
 
 test('subfolder discovery stops at the current checkout and includes inherited project skills', async () => {

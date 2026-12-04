@@ -500,3 +500,33 @@ test("a chat's picture is read once into the phone's cache, and from there after
   assert.deepEqual(await f.api.picture({ ...key, toolUseId: "gone" }), { ok: false, problem: "gone" });
   closeDesktopStudios();
 });
+
+test("the Skills sheet's skills carry their plugin's artwork as the desktop sends it, checked again here", async () => {
+  const f = fixture({
+    answer: (method) =>
+      method === "conversation.listCommands"
+        ? {
+            cli: "claude-code",
+            fetchedAt: 1,
+            commands: [
+              { name: "telegram:send", source: "skill", pluginArtwork: { icon: "🛰️" } },
+              { name: "ship", source: "skill", pluginArtwork: { logo: "https://example.com/d.png" } },
+              { name: "odd", source: "skill", pluginArtwork: { logo: "http://example.com/o.png", icon: "../x" } },
+              { name: "notes", source: "skill" },
+              { name: "review", source: "cli" },
+            ],
+          }
+        : {},
+  });
+  const read = await f.api.skills(key);
+  assert.deepEqual(read, {
+    ok: true,
+    skills: [
+      { name: "telegram:send", pluginArtwork: { icon: "🛰️" } },
+      { name: "ship", pluginArtwork: { logo: "https://example.com/d.png" } },
+      { name: "odd" },
+      { name: "notes" },
+    ],
+  });
+  closeDesktopStudios();
+});

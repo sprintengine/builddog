@@ -86,7 +86,7 @@ test("the z scale is ordered, so a surface cannot sit between two layers by acci
 
 test("both themes define every colour token, including the design-system ones", () => {
   for (const [name, theme] of Object.entries(themes)) {
-    for (const token of ["bgSelectedResting", "accentPrimarySoftStrong", "textPrimary", "buttonBg", "buttonInk", "cardRing"]) {
+    for (const token of ["bgSelectedResting", "accentPrimarySoftStrong", "textPrimary", "buttonBg", "buttonInk", "cardRing", "iconChipBg", "iconChipBorder", "iconChipInk"]) {
       assert.ok(theme.colors[token], `${name} is missing ${token}`);
     }
   }

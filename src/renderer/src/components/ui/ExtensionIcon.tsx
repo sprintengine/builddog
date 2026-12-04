@@ -92,9 +92,14 @@ export function ExtensionIcon({
       className="grid shrink-0 place-items-center overflow-hidden rounded-lg border border-[color:var(--icon-chip-border)] bg-[color:var(--icon-chip-bg)]"
     >
       {mark ? (
+        // The chip's ink, as the glyph and the monogram wear it: a mark drawn
+        // in `currentColor` (Design's and the Backlog's) would otherwise take
+        // the page's text colour, which is near white on a dark theme and
+        // vanishes on the chip's light plate. A mark with its own colours
+        // keeps them.
         <span
           style={{ width: Math.round(size * 0.72), height: Math.round(size * 0.72) }}
-          className="grid place-items-center [&>svg]:h-full [&>svg]:w-full"
+          className="grid place-items-center text-[color:var(--icon-chip-ink)] [&>svg]:h-full [&>svg]:w-full"
         >
           {mark}
         </span>

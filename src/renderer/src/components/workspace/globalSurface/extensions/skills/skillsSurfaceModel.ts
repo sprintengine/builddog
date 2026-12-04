@@ -20,6 +20,10 @@ import {
   skillRepoLabel,
 } from '../../../../../../../shared/skills'
 import { copy as appCopy } from '../../../../../../../shared/copy'
+import { skillPluginFolder } from '../../../../../../../shared/skill-plugin-artwork'
+
+// Read off a skill's path in the shared module, which the server's lookups run too.
+export { skillPluginFolder }
 
 /**
  * What a source is called on screen. A repository source is named by its
@@ -134,17 +138,6 @@ function matchSkills(items: readonly SkillListItem[], query: string): SkillListI
   return items.filter((item) =>
     `${item.name} ${item.description} ${item.group} ${item.skillId}`.toLowerCase().includes(needle),
   )
-}
-
-/**
- * The plugin a skill's directory sits inside, read off its path: a marketplace
- * lays a plugin's skills out as `<plugin>/skills/<skill>`, so the segment
- * before `skills` names the plugin. '' for a skill not laid out that way.
- */
-export function skillPluginFolder(skillId: string): string {
-  const segments = skillId.split('/').filter(Boolean)
-  const skillsAt = segments.lastIndexOf('skills')
-  return skillsAt >= 1 && skillsAt === segments.length - 2 ? segments[skillsAt - 1] : ''
 }
 
 /**

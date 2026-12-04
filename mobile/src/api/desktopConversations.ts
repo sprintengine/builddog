@@ -2,6 +2,10 @@ import * as LegacyFileSystem from "expo-file-system/legacy";
 
 import { StudioError, isStudioVersionFailure, presentStudioFailure, type StudioClient } from "../../../packages/client-runtime/src/public";
 import { chatSkillOffered } from "../../../packages/conversation-timeline/src/chatSkills";
+import {
+  readConversationSkillArtwork,
+  type ConversationSkillArtwork,
+} from "../../../packages/conversation-protocol/src/skillArtwork";
 import type {
   ConversationCommand,
   ConversationListedThread,
@@ -210,8 +214,16 @@ export interface ConversationApi {
   skills(key: { workspaceId: string; agentId: string }): Promise<ConversationSkillsRead>;
 }
 
-/** A skill the chat's CLI runs, as the Skills sheet lists it. */
-export type ConversationSkill = { name: string; description?: string; insertText?: string };
+/**
+ * A skill the chat's CLI runs, as the Skills sheet lists it, with its plugin's
+ * glyph or picture when the desktop says it has one.
+ */
+export type ConversationSkill = {
+  name: string;
+  description?: string;
+  insertText?: string;
+  pluginArtwork?: ConversationSkillArtwork;
+};
 
 /** The chat's skills, or why they could not be read, in the desktop's words. */
 export type ConversationSkillsRead = { ok: true; skills: ConversationSkill[] } | { ok: false; message: string };
@@ -296,11 +308,18 @@ async function skills(
     });
     const found = listed.commands
       .filter((command) => command.source === "skill" && chatSkillOffered(command.name))
-      .map((command) => ({
-        name: command.name,
-        ...(command.description ? { description: command.description } : {}),
-        ...(command.insertText !== undefined ? { insertText: command.insertText } : {}),
-      }));
+      .map((command) => {
+        // Checked here, as every other field a desktop sends is: a desktop
+        // built before it sends none, and one that sends something else is
+        // drawn as the glyph the skill's name picks.
+        const pluginArtwork = readConversationSkillArtwork(command.pluginArtwork);
+        return {
+          name: command.name,
+          ...(command.description ? { description: command.description } : {}),
+          ...(command.insertText !== undefined ? { insertText: command.insertText } : {}),
+          ...(pluginArtwork ? { pluginArtwork } : {}),
+        };
+      });
     // A list the CLI could not give is a failure only when nothing is known.
     if (!found.length && listed.error) return { ok: false, message: listed.error };
     return { ok: true, skills: found };

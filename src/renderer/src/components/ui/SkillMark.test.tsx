@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import assert from 'node:assert/strict'
 import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -79,6 +80,38 @@ test('a plugin logo wins over the glyph', () => {
   assert.equal(host.querySelector('[data-skill-glyph]'), null)
   assert.equal(host.querySelector('img')?.getAttribute('src'), 'https://example.com/logo.png')
   assert.ok(render('security-review', {}).querySelector('[data-skill-glyph]'), 'empty artwork is no logo')
+})
+
+test("a plugin's artwork from the skill's machine draws its glyph first, then its picture, and only what passes", () => {
+  const mark = (pluginArtwork: React.ComponentProps<typeof SkillMark>['pluginArtwork']) =>
+    parse(renderToStaticMarkup(<SkillMark name="security-review" pluginArtwork={pluginArtwork} size={24} />))
+  const glyph = mark({ icon: '🛰️', logo: 'https://example.com/logo.png' })
+  assert.equal(glyph.querySelector('[data-skill-glyph]'), null)
+  assert.equal(glyph.querySelector('img'), null)
+  assert.ok(glyph.textContent?.includes('🛰️'))
+  const picture = mark({ logo: 'https://example.com/logo.png' })
+  assert.equal(picture.querySelector('img')?.getAttribute('src'), 'https://example.com/logo.png')
+  // Another machine's word is checked again: an http picture is not drawn.
+  assert.ok(mark({ logo: 'http://example.com/logo.png' }).querySelector('[data-skill-glyph]'))
+  assert.ok(mark(undefined).querySelector('[data-skill-glyph]'))
+})
+
+test("a plugin's picture that will not load falls back to the skill's glyph, not two letters", async () => {
+  const { act } = await import('react')
+  const { createRoot } = await import('react-dom/client')
+  const host = document.createElement('div')
+  document.body.appendChild(host)
+  const root = createRoot(host)
+  await act(async () =>
+    root.render(<SkillMark name="security-review" pluginArtwork={{ logo: 'https://example.com/x.png' }} />),
+  )
+  const img = host.querySelector('img')!
+  assert.equal(img.getAttribute('src'), 'https://example.com/x.png')
+  await act(async () => img.dispatchEvent(new Event('error')))
+  assert.equal(host.querySelector('img'), null)
+  assert.equal(host.querySelector('[data-skill-glyph]')?.getAttribute('data-skill-glyph'), 'shield')
+  await act(async () => root.unmount())
+  host.remove()
 })
 
 test('each skill glyph and its design-system asset are one drawing', () => {

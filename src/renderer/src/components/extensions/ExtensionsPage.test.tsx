@@ -251,3 +251,31 @@ test('a server only the CLI knows, switched off, is turned on through the chat',
   await settle()
   expect(run).toHaveBeenCalledWith('figma', 'enable')
 })
+
+test("a skill from a plugin wears its plugin's mark, and one made by hand the glyph its name picks", async () => {
+  agentSkillsDouble.workspaceSkillsList = async () => ({
+    ok: true,
+    skills: [
+      {
+        id: 'send',
+        name: 'send',
+        source: 'custom',
+        harnesses: ['claude'],
+        installState: 'installed',
+        sourceId: 'github:acme/plugins',
+        pluginArtwork: { icon: '🛰️' },
+      },
+      { id: 'notes', name: 'notes', source: 'custom', harnesses: ['claude'], installState: 'installed' },
+    ],
+  })
+  await render()
+  const row = (name: string) =>
+    [...host.querySelectorAll<HTMLElement>('#extensions-page-list section[aria-label="Skills"] li')].find((item) =>
+      item.textContent?.includes(name),
+    )
+  const send = row('send')
+  expect(send).toBeTruthy()
+  expect(send!.querySelector('[data-skill-glyph]')).toBeNull()
+  expect(send!.textContent).toContain('🛰️')
+  expect(row('notes')!.querySelector('[data-skill-glyph]')).not.toBeNull()
+})

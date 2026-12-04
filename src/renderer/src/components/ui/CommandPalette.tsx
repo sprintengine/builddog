@@ -45,6 +45,7 @@ import {
   type ExtensionSourceRow,
 } from '../palette/extensionsProvider'
 import { createConversationHistoryProvider } from '../palette/conversationHistoryProvider'
+import { extensionIconProps, skillArtwork } from '../workspace/globalSurface/extensions/catalogue/pluginArtwork'
 import {
   openSpecOfConversation,
   type RemoteConversation,
@@ -1249,7 +1250,9 @@ export default function CommandPalette({
         label: skill.name,
         description: skill.description,
         group: 'skills',
-        icon: { skill: true },
+        // Its plugin's artwork, which the skill's machine put on it, as
+        // every other place that lists it draws it.
+        icon: { ...extensionIconProps(skillArtwork(skill.pluginArtwork)), skill: true },
         badge: 'Installed',
         installed: true,
         run: () => void useInstalledSkillRef.current(skill.id, skill.name),

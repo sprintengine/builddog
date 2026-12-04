@@ -462,7 +462,7 @@ function useSkillRows(openGlobalSurface: (id: string) => void): PageRow[] {
           node: (
             <ConnectorRow
               surface="card"
-              icon={<SkillMark name={skill.name} size={ROW_ICON_SIZE} />}
+              icon={<SkillMark name={skill.name} pluginArtwork={skill.pluginArtwork} size={ROW_ICON_SIZE} />}
               name={skill.name}
               summary={skill.description}
               // The catalogue's installed list, where the skill can be updated

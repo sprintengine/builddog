@@ -1307,6 +1307,9 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
     (commandLists ??= createConversationCommandsService({
       cliRuntimes: () => agentLaunchSettings.get().cliRuntimes,
       cache: createConversationCommandsDiskCache({ file: join(dataDir, CONVERSATION_COMMANDS_CACHE_FILE) }),
+      // Each skill wears its plugin's artwork, on this machine's lists and
+      // on what a paired machine and the phone read of a chat here.
+      decorate: (catalog) => agents.skills.skillArtwork.decorate(catalog),
     }))
   // `origin` is for Studio's own sends (a resume after a usage limit): they
   // are not the person writing, so each is recorded as Studio's and the chat

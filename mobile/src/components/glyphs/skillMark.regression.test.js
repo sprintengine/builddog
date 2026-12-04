@@ -10,7 +10,12 @@ const test = require("node:test");
 
 const repoRoot = path.resolve(__dirname, "../../..");
 const buildRoot = path.join(repoRoot, ".mobile-test-build");
-const { skillMarkPaint, mixHex } = require(path.join(buildRoot, "mobile/src/components/glyphs/skillMarkLogic.js"));
+const { skillMarkPaint, mixHex, skillLogoGlyphSize } = require(
+  path.join(buildRoot, "mobile/src/components/glyphs/skillMarkLogic.js"),
+);
+const { pickConversationSkillArtwork: skillMarkArtwork } = require(
+  path.join(buildRoot, "packages/conversation-protocol/src/skillArtwork.js"),
+);
 const { skillGlyph } = require(path.join(buildRoot, "packages/conversation-timeline/src/skillGlyphs.js"));
 const { themes } = require(path.join(buildRoot, "mobile/src/theme/tokens.js"));
 const { glyphSurfaces, nonTextContrastFloor } = require(
@@ -78,4 +83,19 @@ test("both inks clear the 3:1 glyph floor on their tile, on every surface, in bo
     }
   }
   assert.deepEqual(failures, [], failures.join("\n"));
+});
+
+test("a plugin's skill wears its plugin's glyph first, then its https picture, as on the desktop", () => {
+  assert.deepEqual(skillMarkArtwork({ icon: "🛰️", logo: "https://example.com/t.png" }), { kind: "glyph", glyph: "🛰️" });
+  assert.deepEqual(skillMarkArtwork({ logo: "https://example.com/t.png" }), {
+    kind: "image",
+    url: "https://example.com/t.png",
+  });
+  // Only https, on the phone as on the desktop; and a path is not a glyph.
+  assert.equal(skillMarkArtwork({ logo: "http://example.com/t.png" }), null);
+  assert.equal(skillMarkArtwork({ icon: "./icon.png" }), null);
+  assert.equal(skillMarkArtwork(undefined), null);
+  // One emoji fills more of the tile than two letters do.
+  assert.equal(skillLogoGlyphSize("🛰️", 28), 16);
+  assert.equal(skillLogoGlyphSize("AI", 28), 12);
 });
