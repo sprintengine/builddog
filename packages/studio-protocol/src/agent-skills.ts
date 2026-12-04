@@ -1177,6 +1177,8 @@ export type InstalledSkill = {
   linked: boolean
   removable: boolean
   removalNote?: string
+  /** The glyph or https picture of the plugin it came from, when that plugin publishes one. */
+  pluginArtwork?: SkillPluginArtwork
 }
 
 export type InstalledSkillsInput = {

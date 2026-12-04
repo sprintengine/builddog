@@ -166,6 +166,7 @@ export function createStudioAgentSkills(platform: StudioPlatform, deps: StudioAg
   const trash = deps.trash
   const installedSkills = createInstalledSkillsService({
     listPlugins: listPluginRegistryEntries,
+    pluginArtwork: () => skillArtwork.lookup(),
     trashItem: async (path) => {
       if (!trash) throw new Error(`This BuildDog cannot move ${path} to the Trash on its machine; remove it by hand.`)
       await trash(path)
