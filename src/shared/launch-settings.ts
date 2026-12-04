@@ -33,6 +33,11 @@ import { normalizeProjectUsageMap, withProjectUse } from './project-frecency'
 import { normalizeProjectKnowledgeValue, type ProjectKnowledgeValue } from './knowledge-base'
 import { effectiveWorktreeBranchPrefix, sanitizeWorktreeBranchPrefix } from './worktree-branch'
 import {
+  normalizeProjectNewChatWorktree,
+  normalizeProjectNewChatWorktreePatch,
+  sameNewChatMemoryKey,
+} from './new-chat-memory'
+import {
   AGENT_LAUNCH_SETTINGS_SCHEMA_VERSION,
   type AgentLaunchCliRuntimeSettings,
   type AgentLaunchSettings,
@@ -170,6 +175,7 @@ export function emptyAgentLaunchSettings(): AgentLaunchSettings {
     projectUsage: {},
     worktreeBranchPrefix: null,
     autoCompactChats: null,
+    projectNewChatWorktree: {},
   }
 }
 
@@ -279,6 +285,7 @@ export function normalizeAgentLaunchSettings(raw: unknown): AgentLaunchSettings 
     projectUsage: normalizeProjectUsageMap(raw.projectUsage),
     worktreeBranchPrefix: normalizeWorktreeBranchPrefix(raw.worktreeBranchPrefix),
     autoCompactChats: typeof raw.autoCompactChats === 'boolean' ? raw.autoCompactChats : null,
+    projectNewChatWorktree: normalizeProjectNewChatWorktree(raw.projectNewChatWorktree),
   }
 }
 
@@ -402,6 +409,8 @@ export function normalizeAgentLaunchSettingsPatch(raw: unknown): AgentLaunchSett
   if (raw.autoCompactChats === null || typeof raw.autoCompactChats === 'boolean') {
     patch.autoCompactChats = raw.autoCompactChats
   }
+  const newChatWorktree = normalizeProjectNewChatWorktreePatch(raw.projectNewChatWorktree)
+  if (newChatWorktree) patch.projectNewChatWorktree = newChatWorktree
   return patch
 }
 
@@ -420,6 +429,7 @@ export function applyAgentLaunchSettingsPatch(
     cliPermissionPresets: { ...settings.cliPermissionPresets },
     cliPermissionModes: { ...settings.cliPermissionModes },
     projectUsage: { ...settings.projectUsage },
+    projectNewChatWorktree: { ...settings.projectNewChatWorktree },
   }
   for (const [cli, runtime] of Object.entries(patch.cliRuntimes ?? {})) {
     if (runtime === null) delete next.cliRuntimes[cli]
@@ -462,6 +472,13 @@ export function applyAgentLaunchSettingsPatch(
   }
   if (patch.worktreeBranchPrefix !== undefined) next.worktreeBranchPrefix = patch.worktreeBranchPrefix
   if (patch.autoCompactChats !== undefined) next.autoCompactChats = patch.autoCompactChats
+  for (const [key, on] of Object.entries(patch.projectNewChatWorktree ?? {})) {
+    // One entry per project: the same root written in another case replaces it.
+    for (const kept of Object.keys(next.projectNewChatWorktree)) {
+      if (sameNewChatMemoryKey(kept, key)) delete next.projectNewChatWorktree[kept]
+    }
+    if (on !== null) next.projectNewChatWorktree[key] = on
+  }
   return next
 }
 

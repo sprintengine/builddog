@@ -63,6 +63,16 @@ function stub() {
       repositories: note('kbRepositories', { repositories: [] }),
       forChat: async () => null,
     },
+    newChatMemory: {
+      get: (...args: unknown[]) => {
+        asked.push(['memoryGet', args])
+        return { projectRoot: HERE, worktree: true }
+      },
+      set: (...args: unknown[]) => {
+        asked.push(['memorySet', args])
+        return { projectRoot: HERE, worktree: false }
+      },
+    },
   }
   return {
     setup,
@@ -120,10 +130,12 @@ const CALLS: Record<StudioAgentSetupMethod, Record<string, unknown>> = {
   'knowledgeBase.get': { folder: HERE },
   'knowledgeBase.set': { commandId: 'c7', folder: HERE, choice: { kind: 'mcp', serverId: 'docs-search' } },
   'knowledgeBase.repositories': {},
+  'newChatMemory.get': { folder: HERE },
+  'newChatMemory.set': { commandId: 'c8', folder: HERE, worktree: false },
 }
 
 /** The knowledge base is kept beside the workspaces: a grant without their scopes reaches none of it. */
-const keptByWorkspaces = (method: string) => method.startsWith('knowledgeBase.')
+const keptByWorkspaces = (method: string) => method.startsWith('knowledgeBase.') || method.startsWith('newChatMemory.')
 
 const ownersOnly = (method: string) => {
   const access = STUDIO_METHOD_ACCESS[method as StudioAgentSetupMethod]
@@ -282,5 +294,43 @@ test('a paired device that may operate the workspaces sets a knowledge base, poi
   assert.deepEqual(
     asked.filter(([kind]) => kind === 'kbSet').map(([, args]) => (args as unknown[])[1]),
     [{ kind: 'folder', path: `${HERE}/docs` }, null, { kind: 'repository', repository: 'acme/handbook' }],
+  )
+})
+
+test('New chat memory is offered only where the Studio keeps it', async () => {
+  const domain = stub()
+  const { newChatMemory: _kept, ...withoutMemory } = domain.setup
+  const started = await startTestServer({ agentSetup: withoutMemory })
+  cleanups.push(() => started.dispose())
+  const owner = await client(started.path, OWNER_TOKEN)
+  assert.equal(owner.welcome.t === 'welcome' && owner.welcome.capabilities.includes('new-chat-memory'), false)
+  assert.equal(codeOf(await owner.request('newChatMemory.get', { folder: HERE })), 'unavailable')
+  const withIt = await serve()
+  const window = await client(withIt.started.path, OWNER_TOKEN)
+  assert.equal(window.welcome.t === 'welcome' && window.welcome.capabilities.includes('new-chat-memory'), true)
+})
+
+test('a paired device reads New chat memory with the workspaces and turns it where it may operate them', async () => {
+  const knows = { isKnownFolder: async (path: string) => path === HERE || path.startsWith(`${HERE}/`) }
+  const { started, asked } = await serve(true, knows as unknown as StudioChatBackend)
+  const reader = await client(started.path, pairFakeClient(started.auth, 'reader', ['workspaces:read']))
+  assert.equal(codeOf(await reader.request('newChatMemory.get', { folder: HERE })), null)
+  assert.equal(
+    codeOf(await reader.request('newChatMemory.set', { commandId: 'n1', folder: HERE, worktree: false })),
+    'scope_required',
+  )
+  const phone = await client(started.path, pairFakeClient(started.auth, 'phone', ['workspaces:operate']))
+  assert.equal(codeOf(await phone.request('newChatMemory.get', { folder: '/Users/dev/secret' })), 'not_found')
+  assert.equal(
+    codeOf(await phone.request('newChatMemory.set', { commandId: 'n2', folder: HERE, worktree: false })),
+    null,
+  )
+  assert.equal(
+    codeOf(await phone.request('newChatMemory.set', { commandId: 'n3', folder: HERE, worktree: 'off' })),
+    'invalid_params',
+  )
+  assert.deepEqual(
+    asked.filter(([kind]) => kind === 'memorySet').map(([, args]) => args),
+    [[HERE, false]],
   )
 })

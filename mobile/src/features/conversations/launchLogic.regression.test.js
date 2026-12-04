@@ -1,6 +1,6 @@
 const assert = require("node:assert/strict");
 const { test } = require("node:test");
-const { PERMISSION_PRESET_OPTIONS, newChatWorktreeOffered, offeredPermissionPresets, readCliRuntimes } = require("../../../.mobile-test-build/mobile/src/features/conversations/launchLogic.js");
+const { PERMISSION_PRESET_OPTIONS, newChatWorktreeOffered, offeredPermissionPresets, readCliRuntimes, rememberedWorktreeOn } = require("../../../.mobile-test-build/mobile/src/features/conversations/launchLogic.js");
 
 test("cli.runtime.list is read strictly: only launchable CLIs, only named models", () => {
   const runtimes = readCliRuntimes({
@@ -134,4 +134,14 @@ test("New offers Worktree where the desktop takes it and the folder can be forke
   // Not read yet, or the read failed: offered, and the desktop's refusal says why if it cannot.
   assert.equal(offered({ git: null }), true);
   assert.equal(offered({ folderPath: null, git: null }), true);
+});
+
+test("New's Worktree switch opens where the project's New chat last left it on the desktop", () => {
+  const left = (worktree) => ({ ok: true, data: { projectRoot: "/Users/dev/app", worktree } });
+  assert.equal(rememberedWorktreeOn(left(false)), false);
+  assert.equal(rememberedWorktreeOn(left(true)), true);
+  // A desktop from before the memory, or one not answering, leaves it on.
+  assert.equal(rememberedWorktreeOn({ ok: false, message: "new_chat_memory_unsupported" }), true);
+  assert.equal(rememberedWorktreeOn(null), true);
+  assert.equal(rememberedWorktreeOn({ ok: true, data: { worktree: "no" } }), true);
 });

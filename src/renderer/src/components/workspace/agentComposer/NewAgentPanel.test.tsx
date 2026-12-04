@@ -25,6 +25,31 @@ vi.mock('../../../studio/agentSkills', () => import('../../../studio/agentSkills
 
 vi.mock('../../../studio/agentSetup', () => import('../../../studio/agentSetup.double'))
 
+// What each project's New chat remembers about its Worktree switch, as any
+// machine's Studio would answer it (`newChatMemory.*`): kept here by folder,
+// with every ask and write recorded. This window's own machine is read from
+// the store's launch settings instead, which the checks set directly.
+const newChatMemory = vi.hoisted(() => ({
+  worktree: new Map<string, boolean>(),
+  reads: [] as Array<{ route: string; folder: string }>,
+  writes: [] as Array<{ route: string; folder: string; worktree: boolean }>,
+}))
+vi.mock('../../../studio/newChatMemory', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../../studio/newChatMemory')>()
+  return {
+    ...actual,
+    readNewChatMemory: async (target: { route: string }, folder: string) => {
+      newChatMemory.reads.push({ route: target.route, folder })
+      return { ok: true, value: { projectRoot: folder, worktree: newChatMemory.worktree.get(folder) ?? true } }
+    },
+    rememberNewChatWorktree: async (target: { route: string }, folder: string, worktree: boolean) => {
+      newChatMemory.writes.push({ route: target.route, folder, worktree })
+      newChatMemory.worktree.set(folder, worktree)
+      return { ok: true, value: { projectRoot: folder, worktree } }
+    },
+  }
+})
+
 test('NewAgentPanel', async () => {
   // The launch surface behind the tab strip's "+". Rendered for real,
   // because the acceptance is about what a person sees and presses:
@@ -677,6 +702,162 @@ test('NewAgentPanel', async () => {
         view.unmount()
       } finally {
         api.getGitRepoRoot = gitRepoRoot
+        resetNewChatDraftsForTests()
+      }
+    })
+
+    // 1f. The door opens the switch where it was last left in the project
+    //     (owner ruling 2026-12-03): off in a project where it was turned off,
+    //     on in every other. Turning it is remembered for the project's next
+    //     new chats; a parked draft keeps its own position.
+    const rememberWorktree = (remembered: Record<string, boolean>) => {
+      useWorkspaceStore.setState({
+        appSettings: { ...useWorkspaceStore.getState().appSettings, projectNewChatWorktree: remembered },
+      } as never)
+    }
+    const worktreeChip = (view: Harness) =>
+      view.container.querySelector('[data-worktree-chip]')?.getAttribute('data-worktree-chip')
+    const worktreeSwitch = (view: Harness) =>
+      [...view.container.querySelectorAll('button')].find(
+        (button) => button.getAttribute('aria-label') === 'Run in a worktree',
+      )
+
+    await check('the New chat door opens the worktree switch where its project last left it', async () => {
+      seedStore()
+      const { resetNewChatDraftsForTests } = await import('./newChatDraft')
+      resetNewChatDraftsForTests()
+      rememberWorktree({ '/w/app': false })
+      try {
+        const offHere = await render({ draftKey: 'win-mem', folderPath: '/w/app' })
+        assert.equal(worktreeChip(offHere), 'off', 'a project where it was turned off opens with No worktree')
+        assert.ok((offHere.container.textContent ?? '').includes('No worktree'), 'and says so on the switch')
+        offHere.unmount()
+        resetNewChatDraftsForTests()
+        const onThere = await render({ draftKey: 'win-mem', folderPath: '/w/site' })
+        assert.equal(worktreeChip(onThere), 'on', 'every other project opens with it on')
+        onThere.unmount()
+      } finally {
+        rememberWorktree({})
+        resetNewChatDraftsForTests()
+      }
+    })
+
+    await check('turning the switch in New chat is remembered for the project, and naming it is not', async () => {
+      seedStore()
+      const { resetNewChatDraftsForTests } = await import('./newChatDraft')
+      resetNewChatDraftsForTests()
+      rememberWorktree({})
+      newChatMemory.writes.length = 0
+      try {
+        const view = await render({ draftKey: 'win-mem', folderPath: '/w/app' })
+        assert.equal(worktreeChip(view), 'on')
+        await act(async () => {
+          worktreeSwitch(view)!.dispatchEvent(new dom.window.MouseEvent('click', { bubbles: true }))
+        })
+        assert.equal(worktreeChip(view), 'off')
+        assert.deepEqual(
+          newChatMemory.writes,
+          [{ route: 'local', folder: '/w/app', worktree: false }],
+          'the project is remembered off, on this machine',
+        )
+        // This machine's launch settings now say so, and the switch stays
+        // where the person put it.
+        rememberWorktree({ '/w/app': false })
+        await act(async () => {
+          worktreeSwitch(view)!.dispatchEvent(new dom.window.MouseEvent('click', { bubbles: true }))
+        })
+        const name = view.container.querySelector<HTMLInputElement>('[data-worktree-chip] input')!
+        await act(async () => {
+          Object.getOwnPropertyDescriptor(dom.window.HTMLInputElement.prototype, 'value')!.set!.call(name, 'fix-login')
+          name.dispatchEvent(new dom.window.Event('input', { bubbles: true }))
+        })
+        assert.equal(worktreeChip(view), 'on', 'the memory moving under it does not turn the switch back')
+        assert.deepEqual(
+          newChatMemory.writes.map((write) => write.worktree),
+          [false, true],
+          'turned back on is remembered; a name typed is not a turn',
+        )
+        view.unmount()
+      } finally {
+        rememberWorktree({})
+        resetNewChatDraftsForTests()
+      }
+    })
+
+    await check('a parked draft keeps its own worktree position over the project’s memory', async () => {
+      seedStore()
+      const { writeNewChatDraft, resetNewChatDraftsForTests } = await import('./newChatDraft')
+      resetNewChatDraftsForTests()
+      rememberWorktree({ '/w/app': false })
+      writeNewChatDraft('win-mem', { prompt: 'fix the login redirect', folderPath: '/w/app', worktreeName: '' })
+      try {
+        const view = await render({ draftKey: 'win-mem', folderPath: '/w/app' })
+        assert.equal(worktreeChip(view), 'on', 'the draft was left on, so it opens on')
+        view.unmount()
+      } finally {
+        rememberWorktree({})
+        resetNewChatDraftsForTests()
+      }
+    })
+
+    await check('a draft of nothing but defaults follows the project’s memory, not its own switch', async () => {
+      seedStore()
+      const { writeNewChatDraft, resetNewChatDraftsForTests } = await import('./newChatDraft')
+      resetNewChatDraftsForTests()
+      rememberWorktree({ '/w/app': false })
+      // The door was only stepped off: the write-through parked its switch, on.
+      writeNewChatDraft('win-mem', { folderPath: '/w/app', worktreeName: '' })
+      try {
+        const view = await render({ draftKey: 'win-mem', folderPath: '/w/app' })
+        assert.equal(worktreeChip(view), 'off', 'the project was turned off since, elsewhere')
+        view.unmount()
+      } finally {
+        rememberWorktree({})
+        resetNewChatDraftsForTests()
+      }
+    })
+
+    await check('a worktree name typed is the person’s own, and memory arriving later keeps it', async () => {
+      seedStore()
+      const { resetNewChatDraftsForTests } = await import('./newChatDraft')
+      resetNewChatDraftsForTests()
+      rememberWorktree({})
+      newChatMemory.writes.length = 0
+      try {
+        const view = await render({ draftKey: 'win-mem', folderPath: '/w/app' })
+        const name = view.container.querySelector<HTMLInputElement>('[data-worktree-chip] input')!
+        await act(async () => {
+          Object.getOwnPropertyDescriptor(dom.window.HTMLInputElement.prototype, 'value')!.set!.call(name, 'fix-login')
+          name.dispatchEvent(new dom.window.Event('input', { bubbles: true }))
+        })
+        await act(async () => {
+          rememberWorktree({ '/w/app': false })
+        })
+        assert.equal(worktreeChip(view), 'on')
+        assert.equal(view.container.querySelector<HTMLInputElement>('[data-worktree-chip] input')?.value, 'fix-login')
+        assert.deepEqual(newChatMemory.writes, [], 'and a name is not remembered')
+        view.unmount()
+      } finally {
+        rememberWorktree({})
+        resetNewChatDraftsForTests()
+      }
+    })
+
+    await check('this machine’s memory arriving after the door opened moves a switch nobody turned', async () => {
+      seedStore()
+      const { resetNewChatDraftsForTests } = await import('./newChatDraft')
+      resetNewChatDraftsForTests()
+      rememberWorktree({})
+      try {
+        const view = await render({ draftKey: 'win-mem', folderPath: '/w/app' })
+        assert.equal(worktreeChip(view), 'on')
+        await act(async () => {
+          rememberWorktree({ '/w/app': false })
+        })
+        assert.equal(worktreeChip(view), 'off', 'the launch settings came in after the door, as at a window’s start')
+        view.unmount()
+      } finally {
+        rememberWorktree({})
         resetNewChatDraftsForTests()
       }
     })
@@ -2922,6 +3103,118 @@ test('NewAgentPanel', async () => {
         assert.deepEqual(remoteLaunches[0]?.worktree, { kind: 'new', name: 'login-fix' })
         view.unmount()
         resetNewChatDraftsForTests()
+      },
+    )
+
+    await check(
+      'a paired machine opens the Worktree switch where the project last left it there, and a turn is remembered there',
+      async () => {
+        const { writeNewChatDraft, resetNewChatDraftsForTests } = await import('./newChatDraft')
+        seedStore()
+        resetRememberedMachineForTests()
+        resetNewChatDraftsForTests()
+        writeNewChatDraft('win-remote-mem', { prompt: '' })
+        meshConnections = [machine('m1', 'Air')]
+        machineBrowse = worktreeMachineBrowse
+        machineCheckout = checkoutWithWorktrees
+        newChatMemory.worktree.clear()
+        newChatMemory.worktree.set('/srv/alpha', false)
+        newChatMemory.reads.length = 0
+        newChatMemory.writes.length = 0
+        try {
+          const view = await remoteRender({ draftKey: 'win-remote-mem' })
+          await settle()
+          assert.equal(view.container.querySelector('[data-worktree-chip]')?.getAttribute('data-worktree-chip'), 'on')
+          await pickMachine(view, 'Air')
+          await settle()
+          const chip = () => view.container.querySelector('[data-worktree-chip]')?.getAttribute('data-worktree-chip')
+          assert.ok(
+            newChatMemory.reads.some((read) => read.folder === '/srv/alpha' && read.route !== 'local'),
+            'the machine the chat will run on is asked, about its folder there',
+          )
+          assert.equal(chip(), 'off', 'the project was left with No worktree there')
+          await click(
+            [...view.container.querySelectorAll('button')].find(
+              (button) => button.getAttribute('aria-label') === 'Run in a worktree',
+            ),
+          )
+          assert.equal(chip(), 'on')
+          assert.equal(newChatMemory.writes.length, 1)
+          assert.equal(newChatMemory.writes[0]?.folder, '/srv/alpha')
+          assert.notEqual(newChatMemory.writes[0]?.route, 'local', 'remembered on that machine, not this one')
+          assert.equal(newChatMemory.writes[0]?.worktree, true)
+          view.unmount()
+        } finally {
+          newChatMemory.worktree.clear()
+          resetNewChatDraftsForTests()
+        }
+      },
+    )
+
+    await check('coming back to a machine finds the switch as the person turned it there', async () => {
+      const { writeNewChatDraft, resetNewChatDraftsForTests } = await import('./newChatDraft')
+      seedStore()
+      resetRememberedMachineForTests()
+      resetNewChatDraftsForTests()
+      writeNewChatDraft('win-return', { prompt: '' })
+      meshConnections = [machine('m1', 'Air')]
+      machineBrowse = worktreeMachineBrowse
+      machineCheckout = checkoutWithWorktrees
+      newChatMemory.worktree.clear()
+      try {
+        const view = await remoteRender({ draftKey: 'win-return' })
+        await settle()
+        const chip = () => view.container.querySelector('[data-worktree-chip]')?.getAttribute('data-worktree-chip')
+        const turn = () =>
+          click(
+            [...view.container.querySelectorAll('button')].find(
+              (button) => button.getAttribute('aria-label') === 'Run in a worktree',
+            ),
+          )
+        assert.equal(chip(), 'on')
+        await turn()
+        assert.equal(chip(), 'off', 'turned off for this computer’s project')
+        await pickMachine(view, 'Air')
+        await settle()
+        assert.equal(chip(), 'on', 'the other machine’s project opens as it remembers, on')
+        await pickMachine(view, 'This device')
+        await settle()
+        assert.equal(chip(), 'off', 'and back here it is as the person left it')
+        view.unmount()
+      } finally {
+        newChatMemory.worktree.clear()
+        resetNewChatDraftsForTests()
+      }
+    })
+
+    await check(
+      'a parked draft with words in it keeps its switch on another machine whose memory says off',
+      async () => {
+        const { writeNewChatDraft, resetNewChatDraftsForTests } = await import('./newChatDraft')
+        seedStore()
+        resetRememberedMachineForTests()
+        resetNewChatDraftsForTests()
+        writeNewChatDraft('win-remote-draft', { prompt: 'fix the build', worktreeName: '' })
+        meshConnections = [machine('m1', 'Air')]
+        machineBrowse = worktreeMachineBrowse
+        machineCheckout = checkoutWithWorktrees
+        newChatMemory.worktree.clear()
+        newChatMemory.worktree.set('/srv/alpha', false)
+        try {
+          const view = await remoteRender({ draftKey: 'win-remote-draft' })
+          await settle()
+          await pickMachine(view, 'Air')
+          await settle()
+          assert.equal(
+            view.container.querySelector('[data-worktree-chip]')?.getAttribute('data-worktree-chip'),
+            'on',
+            'the draft was left on, wherever it now runs',
+          )
+          view.unmount()
+        } finally {
+          newChatMemory.worktree.clear()
+          resetNewChatDraftsForTests()
+        }
       },
     )
 

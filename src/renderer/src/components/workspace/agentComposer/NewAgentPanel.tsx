@@ -107,7 +107,13 @@ import {
   remoteProjectsOf,
 } from './remoteProjects'
 import { type ProjectCloneRequest, type ProjectCloneResult } from './ProjectSourceMenu'
-import { mergeDraftConnectors, readNewChatDraft, writeNewChatDraft, type NewChatDraftImage } from './newChatDraft'
+import {
+  mergeDraftConnectors,
+  newChatDraftHasContent,
+  readNewChatDraft,
+  writeNewChatDraft,
+  type NewChatDraftImage,
+} from './newChatDraft'
 import {
   bootComposerRect,
   bootComposerSeed,
@@ -119,6 +125,7 @@ import { showToast } from '../../../store/toastStore'
 import { launchCommandLineKey, launchPreviewRequest, type LaunchCommandLineState } from './launchCommandLine'
 import { drawSuggestions, newSuggestionSeed } from './suggestionBank'
 import { WorktreeChip } from './WorktreeChip'
+import { newChatWorktreePlaceKey, useNewChatWorktreeMemory } from './useNewChatWorktreeMemory'
 import { KnowledgeBaseChip } from './KnowledgeBaseChip'
 import { knowledgeBaseShown, useKnowledgeBase } from './KnowledgeBaseMenu'
 import { ContainerChip } from './ContainerChip'
@@ -189,6 +196,7 @@ import { gitApi } from '../../../studio/git'
 import { extensionsApi, windowHasStudio } from '../../../studio/extensions'
 import { schedulesApi } from '../../../studio/schedules'
 import { copy as appCopy } from '../../../../../shared/copy'
+import { newChatWorktreeName } from '../../../../../shared/new-chat-memory'
 
 export type NewAgentLaunch = AgentComposerConfirm & {
   /** The agent's startup prompt. Empty means "start with nothing typed". */
@@ -664,6 +672,49 @@ export default function NewAgentPanel({
         : localAgentModelScope(modelFolder),
     [modelMachineRoute, modelMachineName, modelFolder],
   )
+  // The New chat door, which opens on the Worktree switch's last position in
+  // the project: not a scheduled agent being edited, nor one or an extension
+  // being made, which open with it off.
+  const worktreeDoor = Boolean(draftKey) && !editing && initialMode !== 'scheduled' && initialMode !== 'extension'
+  // The machine the chat will run on, as the project's memory and its
+  // knowledge base are asked of it: this computer's own Studio, else the one
+  // picked (a paired desktop, an SSH machine, a WSL distribution).
+  const chatMachineTarget = React.useMemo(
+    () => ({
+      route: modelMachineRoute ?? WINDOW_STUDIO_ROUTE,
+      name: modelMachineRoute ? modelMachineName : appCopy.workspace.agentComposer.knowledgeBaseMenu.thisComputer,
+    }),
+    [modelMachineRoute, modelMachineName],
+  )
+  // A folder typed for another machine, once that machine says it is a
+  // repository there (set further down, where the typing is read): the
+  // project the memory is about when no project of its own was picked.
+  const [settledTypedFolder, setSettledTypedFolder] = React.useState<string | null>(null)
+  const memoryFolder = modelFolder || settledTypedFolder
+  // Where the switch was last left in this project, on the machine the chat
+  // will run on (owner ruling 2026-12-03): on unless it was turned off there.
+  const worktreeMemoryPlace = React.useMemo(
+    () => (worktreeDoor && memoryFolder && !extensionMode ? { target: chatMachineTarget, folder: memoryFolder } : null),
+    [worktreeDoor, memoryFolder, extensionMode, chatMachineTarget],
+  )
+  const worktreePlaceKey = newChatWorktreePlaceKey(worktreeMemoryPlace)
+  const worktreeMemory = useNewChatWorktreeMemory(worktreeMemoryPlace)
+  // A parked draft that the person left something in keeps the switch as it
+  // was left, wherever the door goes, as it always did. A draft of nothing
+  // but defaults (the door was only stepped off) is not the person's choice,
+  // and must not pin the switch against what the project remembers.
+  const draftKeepsWorktree =
+    draft?.worktreeName !== undefined && (newChatDraftHasContent(draft) || Boolean(draft.worktreeName))
+  // Where the switch is the person's own rather than the memory's: each place
+  // where they turned it or typed a name, with how they left it there, or
+  // everywhere for a draft that keeps its own position.
+  const ownWorktree = React.useRef<{ everywhere: boolean; places: Map<string, string | null> }>({
+    everywhere: draftKeepsWorktree,
+    places: new Map(),
+  })
+  // The place the switch was last set for, so coming back to a place sets it
+  // once and a later change of memory there does not.
+  const worktreeSetFor = React.useRef<string | null>(null)
   const composer = useAgentComposer({
     modelScope,
     ...(hostAvailability ? { availability: { map: hostAvailability.map, status: hostAvailability.status } } : {}),
@@ -681,18 +732,20 @@ export default function NewAgentPanel({
         ? mergeDraftConnectors(initialMcpServers, draft.mcpServers)
         : initialMcpServers,
     initialSkills: editing ? editing.skills.map(scheduledSkill) : initialMode === 'extension' ? [] : draft?.skills,
-    // A New chat starts in a worktree of its own unless the person turns the
-    // chip off: a chat that edits the checkout everyone else is standing on
-    // is the exception, not the rule. The door only (the one with a parked
-    // draft); a scheduled agent or an extension opens with it off, and the
-    // pane's "+" spawns beside a workspace that already has its folder.
-    // A parked draft opens the chip as the person left it, name and all.
+    // A New chat opens the chip where it was last left in its project: in a
+    // worktree of its own unless the person turned it off there (owner ruling
+    // 2026-12-03, which replaced "always on" of 2026-10-04). The door only
+    // (the one with a parked draft); a scheduled agent or an extension opens
+    // with it off, and the pane's "+" spawns beside a workspace that already
+    // has its folder. A parked draft opens the chip as the person left it,
+    // name and all. Another machine's memory is not known yet here: the chip
+    // opens on and moves when that machine answers.
     initialWorktreeName: editing
       ? (editing.worktree?.name ?? null)
-      : draftKey && initialMode !== 'scheduled' && initialMode !== 'extension'
-        ? draft?.worktreeName !== undefined
-          ? draft.worktreeName
-          : ''
+      : worktreeDoor
+        ? draftKeepsWorktree
+          ? (draft?.worktreeName ?? '')
+          : newChatWorktreeName(worktreeMemory.remembered ?? true)
         : null,
     // The engine a parked draft was made on, when whoever made it stored none —
     // a card's `Go` picker, which must not move this door's remembered engine
@@ -703,6 +756,45 @@ export default function NewAgentPanel({
       : (draft?.engine ?? initialEngine ?? null),
   })
   const { selection } = composer
+  // The switch follows the project's memory: when the door moves to another
+  // project or machine, when another machine answers, and when this one's
+  // memory changes. Never where the switch is the person's own.
+  const setComposerWorktreeName = composer.setWorktreeName
+  const rememberedWorktree = worktreeMemory.remembered
+  React.useEffect(() => {
+    if (worktreePlaceKey === null || ownWorktree.current.everywhere) return
+    const arrived = worktreeSetFor.current !== worktreePlaceKey
+    const own = ownWorktree.current.places
+    if (own.has(worktreePlaceKey)) {
+      // Back where the person left it: as they left it, once.
+      if (arrived) setComposerWorktreeName(own.get(worktreePlaceKey) ?? null)
+      worktreeSetFor.current = worktreePlaceKey
+      return
+    }
+    if (rememberedWorktree === null) return
+    worktreeSetFor.current = worktreePlaceKey
+    // On keeps a name already typed; off drops it, as turning the chip off does.
+    setComposerWorktreeName((current) => (rememberedWorktree ? (current ?? '') : null))
+  }, [worktreePlaceKey, rememberedWorktree, setComposerWorktreeName])
+  // Turning the switch in the door is remembered for the project's next new
+  // chats. Typing a name is not a turn and is not remembered, but it makes
+  // the switch the person's own here, so a late answer does not drop it.
+  const rememberWorktree = worktreeMemory.remember
+  const composerWorktreeName = composer.worktreeName
+  const changeWorktree = React.useCallback(
+    (next: string | null) => {
+      setComposerWorktreeName(next)
+      if (!worktreeDoor) return
+      const turned = (next !== null) !== (composerWorktreeName !== null)
+      const own = ownWorktree.current.places
+      if (worktreePlaceKey !== null && (turned || next || own.has(worktreePlaceKey))) {
+        own.set(worktreePlaceKey, next)
+        worktreeSetFor.current = worktreePlaceKey
+      }
+      if (turned) rememberWorktree(next !== null)
+    },
+    [setComposerWorktreeName, worktreeDoor, composerWorktreeName, worktreePlaceKey, rememberWorktree],
+  )
   const setLastNewChatAgent = useWorkspaceStore((s) => s.setLastNewChatAgent)
   const isChatLaunch = selection.kind === 'conversation'
 
@@ -1094,6 +1186,13 @@ export default function NewAgentPanel({
   // Whether that folder is a git repository there, asked of that machine once the typing pauses.
   const [typedFolderGit, setTypedFolderGit] = React.useState<{ key: string; git: boolean } | null>(null)
   const typedFolderKey = typingFolder && !folderProblem && remoteRoute ? `${remoteRoute}\u0000${typedFolderSent}` : null
+  // The typed folder, once its machine says it is a repository there, is the
+  // project whose Worktree memory New chat follows.
+  const typedRepository =
+    typedFolderKey !== null && typedFolderGit?.key === typedFolderKey && typedFolderGit.git ? typedFolderSent : null
+  React.useEffect(() => {
+    setSettledTypedFolder(typedRepository)
+  }, [typedRepository])
   React.useEffect(() => {
     if (!typedFolderKey || !remoteRoute) return
     let cancelled = false
@@ -2581,15 +2680,7 @@ export default function NewAgentPanel({
   // chip shows it once set, and the "+" menu sets it there. Picking one here
   // is what the project's next chats are told (owner ruling 2026-12-03).
   const knowledge = useKnowledgeBase(
-    modelFolder && !extensionMode
-      ? {
-          target: {
-            route: modelMachineRoute ?? WINDOW_STUDIO_ROUTE,
-            name: modelMachineRoute ? modelMachineName : appCopy.workspace.agentComposer.knowledgeBaseMenu.thisComputer,
-          },
-          folder: modelFolder,
-        }
-      : null,
+    modelFolder && !extensionMode ? { target: chatMachineTarget, folder: modelFolder } : null,
     { eager: true },
   )
   const plusSkills = React.useMemo(
@@ -3299,7 +3390,7 @@ export default function NewAgentPanel({
             {/* Worktree, off until turned on or named, else the branch the
                 launch runs on. Set apart from the project by the strip's
                 spacing alone, with no rule between. */}
-            {worktreeOffered ? <WorktreeChip name={composer.worktreeName} onChange={composer.setWorktreeName} /> : null}
+            {worktreeOffered ? <WorktreeChip name={composer.worktreeName} onChange={changeWorktree} /> : null}
             {knowledge ? <KnowledgeBaseChip model={knowledge} /> : null}
             {containerOffered ? (
               <ContainerChip

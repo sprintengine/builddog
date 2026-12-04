@@ -8,9 +8,10 @@ import { copy } from '../../../../../shared/copy'
  * 2026-10-04; it sat beside the agent picker from 2026-09-30). A switch that
  * can also be named. Pressed, it reads "Worktree", runs the chat in a
  * worktree of its own with a name made up at start, and offers a field for a
- * name of the person's own; the New chat door opens with it pressed. Pressed
- * again, it is off, reading "No worktree". Clearing the name while on keeps it
- * on, back to the made-up one.
+ * name of the person's own. The New chat door opens it where the project's
+ * New chat last left it, on until it is turned off there (owner ruling
+ * 2026-12-03). Pressed again, it is off, reading "No worktree". Clearing the
+ * name while on keeps it on, back to the made-up one.
  *
  * The kit's quiet chip, as every control in the strip is.
  */

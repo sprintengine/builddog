@@ -463,6 +463,16 @@ export type AgentLaunchSettings = {
    * (conversation-auto-compact.ts), as it reads every other launch input.
    */
   autoCompactChats: boolean | null
+  /**
+   * Where each project's New chat leaves its Worktree switch, keyed by project
+   * root (`normalizeProjectRootKey`): true when its next new chat opens in a
+   * worktree of its own, false when it opens with "No worktree". A project
+   * with no entry opens with it on. Written when the person turns the switch
+   * in a new chat there, from any client (`newChatMemory.set`), and kept on
+   * the machine that runs the chats, so the phone and a paired desktop open
+   * the switch where it was left (owner ruling 2026-12-03).
+   */
+  projectNewChatWorktree: Record<string, boolean>
 }
 
 /** The schema of the record the Studio keeps. */
@@ -507,6 +517,8 @@ export type AgentLaunchSettingsRecord = {
  *   to "never chosen", which reads as `agent`.
  * - `autoCompactChats` replaces the default; `null` returns it to "never
  *   chosen", which reads as off.
+ * - `projectNewChatWorktree`: per project root, a value sets where its New
+ *   chat leaves the Worktree switch and `null` removes the entry.
  */
 export type AgentLaunchSettingsPatch = {
   cliRuntimes?: Record<string, AgentLaunchCliRuntimeSettings | null>
@@ -526,6 +538,7 @@ export type AgentLaunchSettingsPatch = {
   projectUse?: { folderPath: string; at: number }
   worktreeBranchPrefix?: string | null
   autoCompactChats?: boolean | null
+  projectNewChatWorktree?: Record<string, boolean | null>
 }
 
 /** What a client reads first: the record (null until anything was written) and what launches use either way. */
