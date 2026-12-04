@@ -8,7 +8,7 @@ import React from 'react'
 export type FocusSuccession = { lost: string; next: readonly string[] }
 
 /**
- * Hands focus on when a choice removes the chip that had it.
+ * Hands focus on when the chip that had it goes away.
  *
  * A menu closes by focusing the chip that opened it, so a choice that removes
  * that chip (leaving a container takes the cube away, and "Don't use a
@@ -16,10 +16,13 @@ export type FocusSuccession = { lost: string; next: readonly string[] }
  * After each render, when the element that last took focus inside `root`
  * matched a `lost` selector, is no longer on the page, and nothing else has
  * focus, the first of its `next` selectors that is on the page takes focus.
+ * That holds whatever removed the chip, since focus on nothing helps no one.
  *
  * It never takes focus from anything: a person who has moved on, by Tab or by
  * a click, has focus somewhere else, or blurred the chip while it was still on
- * the page, and both clear the record.
+ * the page, and both clear the record. So it covers a chip that goes while it
+ * still has focus: one that goes while the window is in the background is
+ * left as before.
  *
  * `rules` is read as it is at each render; it should be a module constant.
  */

@@ -2439,7 +2439,6 @@ export default function NewAgentPanel({
   // covers the stage, so there an Escape with nothing focused is its too. An
   // Escape that drops an input method's candidates belongs to the input method.
   const rootRef = React.useRef<HTMLDivElement>(null)
-  useFocusSuccessor(rootRef, CHIP_FOCUS_SUCCESSION)
   React.useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (event.key !== 'Escape' || event.defaultPrevented || isImeKey(event)) return
@@ -2457,6 +2456,8 @@ export default function NewAgentPanel({
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [onClose])
+  // When the chip that had focus goes away, focus goes on as `CHIP_FOCUS_SUCCESSION` says.
+  useFocusSuccessor(rootRef, CHIP_FOCUS_SUCCESSION)
 
   const keybindingSettings = useWorkspaceStore((s) => s.appSettings.keybindings)
   const keyPlatform = platformKeybindingsFromApiPlatform(window.api.platform)
