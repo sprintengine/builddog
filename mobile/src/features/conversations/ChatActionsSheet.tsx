@@ -1,13 +1,13 @@
-import { StyleSheet, Text, View } from "react-native";
+import { Alert, StyleSheet, Text, View } from "react-native";
 
 import { SheetOption } from "../../components/SheetOption";
-import { formatTimestamp } from "../../components/formatTimestamp";
 import { useTheme, useThemedStyles } from "../../theme/ThemeProvider";
 import { space, typography, type Theme } from "../../theme/tokens";
 import { copy } from "../../../../src/shared/copy";
 import {
-  messageCarriesUploads,
+  messagePressAction,
   messageRowText,
+  messageTimeLabel,
   phoneMenuActions,
   type ChatActionId,
   type ChatActionMessage,
@@ -164,25 +164,37 @@ export function ChatActionsPageView({
         <Text style={styles.lead}>{words.noMessagesYet}</Text>
       </View>
     );
+  // Read as the page opens: a page open across midnight keeps its words.
+  const now = Date.now();
+  const phoneWords = copy.phone.conversations.chatActions;
   return (
     <View>
       {backRow}
       {model.messages.map((message) => {
-        // Listed, so the page is the chat's messages as they are, but off:
-        // the phone would give it back without its pictures and files.
-        const uploads = messageCarriesUploads(message);
-        const at = message.createdAt !== undefined ? formatTimestamp(new Date(message.createdAt).toISOString()) : undefined;
+        // The row is the message's words and its time, nothing more (owner,
+        // round 11). A message with pictures or files is listed as it is, and
+        // a tap says why the phone leaves it to the desktop: the phone would
+        // give it back without them.
+        const time = messageTimeLabel(message.createdAt, now, phoneWords.yesterday);
+        const text = messageRowText(message.text);
         return (
           <SheetOption
-            disabled={model.running || uploads}
+            aside={time || undefined}
+            disabled={model.running}
             key={message.id}
-            label={messageRowText(message.text)}
+            label={text}
+            labelLines={2}
             onPress={() => {
+              const action = messagePressAction(message, page);
+              if (action === "explain") {
+                Alert.alert(phoneWords.withPicturesTitle, phoneWords.withPicturesBody);
+                return;
+              }
               onDone();
-              if (page === "fork") model.onFork(message);
+              if (action === "fork") model.onFork(message);
               else model.onRewind(message);
             }}
-            sub={uploads ? copy.phone.conversations.chatActions.withPicturesOnDesktop : at}
+            readAs={time ? `${time}, ${text}` : text}
           />
         );
       })}
