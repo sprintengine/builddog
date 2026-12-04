@@ -72,6 +72,17 @@ export function appUpdateRailView(state: AppUpdateState | null): AppUpdateRailVi
       label: t.downloading(percent),
     }
   }
+  // A failed re-check of a release already found is still the same offer, not
+  // a failed download: the glyph stays as it was, and a press downloads.
+  if (state.status === 'error' && version && state.failedStep === 'check') {
+    return {
+      phase: 'available',
+      action: 'download',
+      lit: true,
+      percent: null,
+      label: t.available(version),
+    }
+  }
   if (state.status === 'error' && version) {
     return {
       phase: 'failed',

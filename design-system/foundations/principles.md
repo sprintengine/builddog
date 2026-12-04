@@ -506,9 +506,11 @@ window title, the About/version line, the sign-in and account surfaces, and
 first-run onboarding.
 
 The one carve-out is the brand **mark** — the application icon's dog — which
-may appear exactly once, as window chrome at the foot of the app rail,
-below Settings, where a click opens the project's repository (owner ruling
-2026-10-30; it replaced the wordmark at the top of the left column). A nightly build draws it on the nightly icon's night tile; a stable
+may appear exactly once, as window chrome at the foot of the app rail: the
+face of the account button while nobody is signed in, which opens the account
+menu (owner ruling 2026-12-04; before that it stood on its own square below
+Settings, and before that it replaced the wordmark at the top of the left
+column). A nightly build draws it on the nightly icon's night tile; a stable
 build draws it on the rail's own ground. A mark is not a sentence: it
 identifies the window the way a title bar does, and it does not narrate. The
 rule above is unchanged for copy — no label, message, tooltip, or empty state

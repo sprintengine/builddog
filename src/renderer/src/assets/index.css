@@ -5396,7 +5396,7 @@ body:has([data-selection-pane]:focus-within)
   }
 }
 
-/* The nightly build's brand tile at the foot of the app rail (RailBrandMark):
+/* The nightly build's brand tile behind the signed-out account button (BrandMark):
  * the nightly application icon's night ground, cut to a rail-sized rounded
  * square, with the icon's dog on it. Fixed colours rather than theme tokens, on
  * purpose: it is the icon, and the icon is the same night in every theme and

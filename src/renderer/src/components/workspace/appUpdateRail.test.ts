@@ -67,6 +67,14 @@ test('a found release lights it, and a press downloads', () => {
     percent: null,
     label: '0.7.0 failed to download — retry',
   })
+  // A failed re-check of that offer (offline, say) is not a failed download.
+  assert.deepEqual(view({ status: 'error', updateVersion: '0.7.0', failedStep: 'check', errorMessage: 'offline' }), {
+    phase: 'available',
+    action: 'download',
+    lit: true,
+    percent: null,
+    label: 'Download update 0.7.0',
+  })
 })
 
 test('downloading draws the share that has arrived, and a press does nothing', () => {

@@ -2,6 +2,7 @@ import React from 'react'
 
 import { formatUsageUsd } from '../../../../shared/usage-report'
 import { copy } from '../../../../shared/copy'
+import { UsageGlyph } from '../AppIcons'
 import { MenuItem } from '../ui'
 import { useUsageReport } from '../usage/useUsageReport'
 import { usagePeriodCosts } from '../usage/usageDashboardModel'
@@ -17,15 +18,6 @@ import { windowChatStores, type ChatStoresApi } from '../../studio/chatStores'
 // never asks the paired machines again (the dashboard does that), so opening
 // the menu costs no round trip to anyone. Until the first answer, and in a
 // window that cannot read usage, the row is its name alone.
-
-/** The chart glyph that stood on the rail: three bars, no axes. */
-export function UsageGlyph({ className }: { className?: string }) {
-  return (
-    <svg className={className} viewBox="0 0 24 24" fill="none" aria-hidden="true">
-      <path d="M18 20V10M12 20V4M6 20v-6" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
-    </svg>
-  )
-}
 
 const BAR_WIDTH = 3
 const BAR_GAP = 2
