@@ -89,6 +89,8 @@ type McpRow = {
 export type PickerRow = SkillRow | McpRow
 
 type PickerTab = 'skills' | 'mcp' | 'browse'
+/** The picker's tabs, for a host that opens it at one. */
+export type SkillsAndMcpsPickerTab = PickerTab
 
 const GROUP_LABEL: Record<PickerRow['group'], string> = {
   installed: 'Skills in this workspace',
@@ -254,6 +256,8 @@ export type SkillsAndMcpsPickerProps = {
    */
   open?: boolean
   onOpenChange?: (open: boolean) => void
+  /** The tab a host's open lands on: the chat's Skills card opens it at its MCP servers. */
+  initialTab?: PickerTab
 }
 
 export function SkillsAndMcpsPicker({
@@ -272,6 +276,7 @@ export function SkillsAndMcpsPicker({
   mcpActions,
   open: heldOpen,
   onOpenChange,
+  initialTab = 'skills',
 }: SkillsAndMcpsPickerProps) {
   const [ownOpen, setOwnOpen] = useState(false)
   const open = heldOpen ?? ownOpen
@@ -287,8 +292,8 @@ export function SkillsAndMcpsPicker({
     setQuery('')
     setHighlight(0)
     setRowErrors({})
-    setTab('skills')
-  }, [heldOpenNow])
+    setTab(initialTab)
+  }, [heldOpenNow, initialTab])
   const [tab, setTab] = useState<PickerTab>('skills')
   const [query, setQuery] = useState('')
   const [highlight, setHighlight] = useState(0)

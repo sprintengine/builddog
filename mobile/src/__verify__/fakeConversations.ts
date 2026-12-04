@@ -1162,6 +1162,15 @@ function fakeListed(): ConversationThread[] {
     verifyFilesConversation,
   ];
 }
+
+// The skills a fixture chat's CLI lists: the person's own, and a plugin's.
+const FAKE_SKILLS = [
+  { name: "run", description: "Launch the app and see the change working" },
+  { name: "dataviz", description: "Charts that read the same in both themes" },
+  { name: "github:file-pr", description: "Open a pull request that leads with the problem" },
+  { name: "github:babysit-pr", description: "Watch CI and review until merged" },
+];
+
 export const fakeConversationsApi: ConversationApi = {
   async list() {
     return (
@@ -1377,6 +1386,9 @@ export const fakeConversationsApi: ConversationApi = {
     return file
       ? { ok: true, text: file.text }
       : { ok: false, problem: "gone", message: "This chat showed no such file." };
+  },
+  async skills() {
+    return { ok: true, skills: FAKE_SKILLS };
   },
 };
 

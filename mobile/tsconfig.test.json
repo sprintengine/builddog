@@ -33,6 +33,7 @@
     "src/features/conversations/knowledgeStepLogic.ts",
     "src/features/scheduled/schedulePage.ts",
     "src/features/conversations/chatActionsLogic.ts",
+    "src/features/conversations/chatSkillsLogic.ts",
     "src/features/conversations/photoPicks.ts",
     "src/api/tailnetTransport.ts",
     "src/api/desktopConversations.ts",

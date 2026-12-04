@@ -28,6 +28,7 @@ import type { PhonePillAgent, PhonePillFacts, PhonePillPullRequest } from "./cha
 // it, and a small pill in its place brings it back.
 
 const words = copy.phone.conversations.chatPills;
+const skillWords = copy.panels.agentChat.chatSkills;
 
 const HUE: Readonly<Record<ChatStatusPillId, keyof ThemeColors>> = {
   agents: "pillAgents",
@@ -83,6 +84,26 @@ function StepMark({ status, color }: { status: "completed" | "in_progress" | "pe
   );
 }
 
+/** A four-pointed spark with a smaller one beside it: the Skills pill's mark, as on the desktop. */
+function SkillsGlyph({ color }: { color: string }) {
+  return (
+    <Svg width={iconSize.sm} height={iconSize.sm} viewBox="0 0 24 24" fill="none">
+      <Path
+        d="M11 3.5l1.9 5.1 5.1 1.9-5.1 1.9L11 17.5l-1.9-5.1L4 10.5l5.1-1.9z"
+        stroke={color}
+        strokeWidth={1.9}
+        strokeLinejoin="round"
+      />
+      <Path
+        d="M18.5 15.5l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8z"
+        stroke={color}
+        strokeWidth={1.9}
+        strokeLinejoin="round"
+      />
+    </Svg>
+  );
+}
+
 /** The hue at a strength, as the desktop mixes its wash: `#rrggbb` plus alpha. */
 function wash(hex: string, alpha: number): string {
   if (!/^#[0-9a-f]{6}$/iu.test(hex)) return hex;
@@ -102,6 +123,11 @@ export type ChatPillsProps = {
   onStopBackground?: () => void;
   /** The scheduled messages' rows, with their Send now, Edit and Delete. */
   scheduledRows: ReactNode;
+  /**
+   * The Skills pill at the row's end, where this phone may put a skill in the
+   * box: its count once known, and what opens its sheet (held by the screen).
+   */
+  skills?: { count: number | null; onOpen: () => void } | null;
 };
 
 export function ChatPills({
@@ -112,19 +138,22 @@ export function ChatPills({
   onOpenPullRequest,
   onStopBackground,
   scheduledRows,
+  skills,
 }: ChatPillsProps) {
   const styles = useThemedStyles(createStyles);
   const { colors } = useTheme();
   const [openId, setOpen] = useState<ChatStatusPillId | null>(null);
   // A pill whose facts went away takes its sheet with it: the sheet reads them.
   const open = openId !== null && facts.shown[openId] ? openId : null;
-  if (facts.order.length === 0) return null;
+  if (facts.order.length === 0 && !skills) return null;
 
   if (!shown)
     return (
       <View style={styles.row}>
         <Pressable
-          accessibilityLabel={words.showPills(facts.order.length)}
+          accessibilityLabel={
+            facts.order.length > 0 ? words.showPills(facts.order.length) : copy.panels.agentChat.chatPills.showPills
+          }
           accessibilityRole="button"
           hitSlop={space.sm}
           onPress={() => onShownChange(true)}
@@ -138,7 +167,9 @@ export function ChatPills({
           ]}
         >
           <ChevronIcon direction="up" size={iconSize.xs} tone="textMuted" />
-          <Text style={[styles.count, { color: colors.pillAgents }]}>{facts.order.length}</Text>
+          {facts.order.length > 0 ? (
+            <Text style={[styles.count, { color: colors.pillAgents }]}>{facts.order.length}</Text>
+          ) : null}
         </Pressable>
       </View>
     );
@@ -239,6 +270,26 @@ export function ChatPills({
             </Pressable>
           );
         })}
+        {skills ? (
+          <Pressable
+            accessibilityLabel={skillWords.pill(skills.count)}
+            accessibilityRole="button"
+            onPress={skills.onOpen}
+            style={({ pressed }) => [
+              styles.pill,
+              {
+                borderColor: wash(colors.pillSkills, 0.34),
+                backgroundColor: wash(colors.pillSkills, pressed ? 0.22 : 0.11),
+              },
+            ]}
+          >
+            <SkillsGlyph color={colors.pillSkills} />
+            <Text style={styles.pillText}>{skillWords.skills}</Text>
+            {skills.count !== null ? (
+              <Text style={[styles.count, { color: colors.pillSkills }]}>{String(skills.count)}</Text>
+            ) : null}
+          </Pressable>
+        ) : null}
         <Pressable
           accessibilityLabel={words.hide}
           accessibilityRole="button"
