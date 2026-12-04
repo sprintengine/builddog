@@ -9,6 +9,7 @@ import {
 } from '../../../../shared/launch-settings'
 import { normalizeMachineMarkSettings, type MachineMarkSetting } from '../../../../shared/machine-identity'
 import { normalizeProjectUsageMap } from '../../../../shared/project-frecency'
+import { normalizeProjectNewChatWorktree } from '../../../../shared/new-chat-memory'
 import {
   AGENT_BRANCH_PREFIX,
   effectiveWorktreeBranchPrefix,
@@ -714,6 +715,8 @@ export const defaultAppSettings = (): AppSettings => ({
   projectUsage: {},
   worktreeBranchPrefix: AGENT_BRANCH_PREFIX,
   autoCompactChats: false,
+  // Every project's New chat opens in a worktree until it is turned off there.
+  projectNewChatWorktree: {},
   lastSelectedAgentModel: null,
   projectKnowledgeRoots: {},
   // Nothing seen yet. Every project in the map got there by being shown once,
@@ -789,6 +792,7 @@ export function normalizeAppSettings(settings: Partial<AppSettings> | undefined,
     projectUsage: normalizeProjectUsageMap(settings?.projectUsage),
     worktreeBranchPrefix: effectiveWorktreeBranchPrefix(settings?.worktreeBranchPrefix),
     autoCompactChats: settings?.autoCompactChats === true,
+    projectNewChatWorktree: normalizeProjectNewChatWorktree(settings?.projectNewChatWorktree),
     // Every field here is built explicitly and `settings` is never spread, so a
     // key an older build persisted drops on every hydration — the same
     // merge-not-only-migrate enforcement as the opt-in reset below.

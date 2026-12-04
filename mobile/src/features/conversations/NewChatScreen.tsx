@@ -51,7 +51,13 @@ import { pickChatImages } from "./pickChatImage";
 import { pickChatFile } from "./pickChatFile";
 import { rememberSentFile } from "./chatFiles";
 import { launchWithPhotos, type ChatOpening, type PhotoLaunchProgress } from "./photoLaunch";
-import { newChatWorktreeOffered, offeredPermissionPresets, type CliRuntime, type PermissionPreset } from "./launchLogic";
+import {
+  newChatWorktreeOffered,
+  offeredPermissionPresets,
+  rememberedWorktreeOn,
+  type CliRuntime,
+  type PermissionPreset,
+} from "./launchLogic";
 import { ModelPickerSheet } from "./ModelPickerSheet";
 import { rememberSentPhoto } from "./sentPhotos";
 import {
@@ -186,9 +192,18 @@ export function NewChatScreen({
   const [selection, setSelection] = useState<PickerSelection>({ cli: null, model: null });
   // The effort picked on the CLI; null is Auto, the CLI's own default.
   const [effort, setEffort] = useState<string | null>(null);
-  // Worktree starts on, as the desktop's New chat door opens with it pressed.
-  // It is sent only where it is offered (`worktreeOffered`).
+  // Worktree opens where the project's New chat last left it on the desktop
+  // (owner ruling 2026-12-03): on until the desktop says otherwise, as the
+  // desktop's own New chat opens it. It is sent only where it is offered
+  // (`worktreeOffered`).
   const [worktreeOn, setWorktreeOn] = useState(true);
+  // Each place (desktop and project) where the person turned the switch here,
+  // with how they left it: the desktop's memory no longer moves it there, and
+  // coming back finds it as it was left.
+  const worktreeTurned = useRef(new Map<string, boolean>());
+  // A turn made before the place's folder was read, written once it is.
+  const pendingWorktreeTurn = useRef<{ place: string; on: boolean } | null>(null);
+  const placeKey = `${target.deviceId}\n${target.workspaceId}`;
   const [preset, setPreset] = useState<PermissionPreset | null>(null);
   const [sheet, setSheet] = useState<"model" | "access" | "machine" | "schedule" | null>(initialSheet ?? null);
   // The schedule while New is a scheduled agent; null while it starts a chat.
@@ -260,11 +275,29 @@ export function NewChatScreen({
     if (!api) return;
     let cancelled = false;
     setPlace({ hue: null, folderPath: null, checkout: null, git: null });
+    // A place opens the switch as the person left it here, else on until its
+    // desktop says otherwise.
+    setWorktreeOn(worktreeTurned.current.get(placeKey) ?? true);
     void (async () => {
       const listed = await api.listWorkspaces().catch(() => null);
       const workspace = listed?.ok ? (listed.data ?? []).find((entry) => entry.workspaceId === target.workspaceId) : undefined;
       if (cancelled) return;
       setPlace((current) => ({ ...current, hue: workspace?.projectHue ?? null, folderPath: workspace?.folderPath ?? null }));
+      const folderPath = workspace?.folderPath ?? null;
+      const pending = pendingWorktreeTurn.current;
+      if (folderPath && pending?.place === placeKey) {
+        // Turned while the folder was still being read: remember it now.
+        pendingWorktreeTurn.current = null;
+        void api.rememberNewChatWorktree(folderPath, pending.on).catch(() => null);
+      } else if (folderPath && !worktreeTurned.current.has(placeKey)) {
+        void api
+          .readNewChatMemory(folderPath)
+          .catch(() => null)
+          .then((memory) => {
+            if (cancelled || worktreeTurned.current.has(placeKey)) return;
+            setWorktreeOn(rememberedWorktreeOn(memory));
+          });
+      }
       const checkout = await api
         .readCheckout({ workspaceId: target.workspaceId, folderPath: workspace?.folderPath ?? null })
         .catch(() => null);
@@ -275,7 +308,7 @@ export function NewChatScreen({
     return () => {
       cancelled = true;
     };
-  }, [api, target.workspaceId]);
+  }, [api, target.workspaceId, placeKey]);
 
   // The picker's rail, as the desktop's own: its catalog and the CLI's effort
   // levels, which every Studio that starts chats from here lists and takes.
@@ -588,7 +621,12 @@ export function NewChatScreen({
   const cutting = worktreeOffered && worktreeOn;
   const fromBranch = cutting ? (place.checkout?.mainBranch ?? null) : null;
   const toggleWorktree = () => {
-    setWorktreeOn((on) => !on);
+    const next = !worktreeOn;
+    setWorktreeOn(next);
+    // The project's next new chats open the switch here too, on every client.
+    worktreeTurned.current.set(placeKey, next);
+    if (api && place.folderPath) void api.rememberNewChatWorktree(place.folderPath, next).catch(() => null);
+    else pendingWorktreeTurn.current = { place: placeKey, on: next };
     if (state.status === "error" && state.code === "worktree_unavailable") setState({ status: "editing" });
   };
   const pickMachine = () => {

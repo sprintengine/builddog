@@ -87,6 +87,7 @@ import { installGitHostResolver, withGitHost } from '../../main/git-run'
 import { createHostRegistry, installHostRegistry } from '../../main/hosts/host-registry'
 import { createAgentLaunchSettingsStore } from '../../main/launch-settings-store'
 import { createStudioKnowledgeBases } from '../agent-setup/knowledge-bases'
+import { createStudioNewChatMemory } from '../agent-setup/new-chat-memory'
 import {
   ghCloneRepository,
   ghListRepositories,
@@ -531,15 +532,16 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
   // Each project's knowledge base: set over the protocol by any client
   // (`knowledgeBase.*`, served beside the agents' setup) and resolved here for
   // every chat as it starts, whichever client started it.
+  const projectRootOfFolder = (folder: string) => {
+    // A folder no record names (a pooled worktree's slot) is filed by the
+    // worktree convention, as a record without its repository would be.
+    const record = workspaceRegistry.getRecords().find((entry) => samePath(entry.folderPath, folder))
+    return workspaceProjectRootOf(record ?? { folderPath: folder })
+  }
   const knowledgeBases = createStudioKnowledgeBases({
     settings: agentLaunchSettings,
     dataDir: () => platform.paths.dataDir(),
-    projectRootOf: (folder) => {
-      // A folder no record names (a pooled worktree's slot) is filed by the
-      // worktree convention, as a record without its repository would be.
-      const record = workspaceRegistry.getRecords().find((entry) => samePath(entry.folderPath, folder))
-      return workspaceProjectRootOf(record ?? { folderPath: folder })
-    },
+    projectRootOf: projectRootOfFolder,
     projectRootOfChat: (workspaceId) => {
       const record = workspaceRegistry.getRecord(workspaceId)
       return record ? workspaceProjectRootOf(record) : null
@@ -551,6 +553,11 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
     ghRepositories: ghListRepositories,
   })
   agents.setup.knowledgeBases = knowledgeBases
+  // Where each project's New chat leaves its Worktree switch, for every client.
+  agents.setup.newChatMemory = createStudioNewChatMemory({
+    settings: agentLaunchSettings,
+    projectRootOf: projectRootOfFolder,
+  })
   const conversationRuntime = new ConversationRuntime({
     database,
     extensionHooks,

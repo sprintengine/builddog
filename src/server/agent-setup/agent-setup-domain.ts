@@ -13,6 +13,7 @@ import type {
 } from '../../../packages/studio-protocol/src/public'
 import { resolveKnowledgeRoot } from '../../main/knowledge-root'
 import type { StudioKnowledgeBases } from './knowledge-bases'
+import type { StudioNewChatMemory } from './new-chat-memory'
 
 // What a Studio's agents are set up with beyond their CLIs, as the Studio
 // protocol serves it (`knowledge.resolveRoot`, `mcp.sync`,
@@ -37,6 +38,12 @@ export type StudioAgentSetup = {
    * the workspace records that say which project a folder belongs to.
    */
   knowledgeBases?: StudioKnowledgeBases
+  /**
+   * What each project's New chat remembers (`newChatMemory.*`), kept beside
+   * the knowledge bases for the same reason: the project a folder belongs to
+   * is read off the workspace records.
+   */
+  newChatMemory?: StudioNewChatMemory
 }
 
 export type StudioAgentSetupDeps = {
