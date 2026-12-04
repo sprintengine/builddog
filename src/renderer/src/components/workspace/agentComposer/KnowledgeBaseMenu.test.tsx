@@ -398,12 +398,20 @@ test('an eager reader reads again as the window comes back to the front; a menu 
     window.dispatchEvent(new dom.window.Event('focus'))
   })
   expect(studio.read).toHaveBeenCalledTimes(2)
-  // A machine that does not answer then (offline) leaves what was read: the pill stays.
+  assert.equal(seen!.lastShown, '~/notes/studio-knowledge')
+  // A machine that does not answer then (offline), as the window comes back
+  // or as the "+" menu opens, leaves the place it last named: the pill stays,
+  // while the menu says why it cannot read.
   studio.read.mockResolvedValue({ ok: false, message: 'mac-mini is not connected.' })
   await React.act(async () => {
     window.dispatchEvent(new dom.window.Event('focus'))
   })
-  expect(studio.read).toHaveBeenCalledTimes(3)
-  const loaded = seen!.loaded
-  assert.ok(loaded.state === 'ready' && loaded.value.knowledgeBase?.kind === 'folder')
+  await React.act(async () => seen!.load())
+  expect(studio.read).toHaveBeenCalledTimes(4)
+  assert.equal(seen!.loaded.state, 'refused')
+  assert.equal(seen!.lastShown, '~/notes/studio-knowledge')
+  // Removed there, it goes.
+  studio.read.mockResolvedValue({ ok: true, value: { ...STATE, knowledgeBase: null } })
+  await React.act(async () => seen!.load())
+  assert.equal(seen!.lastShown, null)
 })

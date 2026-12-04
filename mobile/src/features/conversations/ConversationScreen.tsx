@@ -519,7 +519,7 @@ export function ConversationScreen({
   // knowledge base the "+" sets is that project's.
   const [chatFolder, setChatFolder] = useState<string | null>(null);
   // Read as the chat opens: the Knowledge pill says where it is.
-  const knowledge = usePhoneKnowledgeBase(workspacesApi ?? null, chatFolder, { eager: true });
+  const knowledge = usePhoneKnowledgeBase(workspacesApi ?? null, deviceId, chatFolder, { eager: true });
   useEffect(() => {
     let current = true;
     // The list it was opened from has usually just read this; that answer

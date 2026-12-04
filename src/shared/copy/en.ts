@@ -2833,9 +2833,6 @@ export const en = {
         stop: 'Stop',
         scheduled: 'Scheduled',
         scheduledPill: (count: number) => (count === 1 ? '1 scheduled message' : `${count} scheduled messages`),
-        knowledge: 'Knowledge',
-        knowledgeBase: 'Knowledge base',
-        knowledgePill: (location: string) => `Knowledge base: ${location}`,
       },
       // mobile/src/features/conversations/ChatActionsSheet.tsx (the action names are the desktop's)
       chatActions: {

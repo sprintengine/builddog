@@ -154,7 +154,7 @@ import { ComposerContextChips, SkillContextChip, useComposerContextPicker } from
 import { useRemoteExtensions } from '../workspace/agentComposer/SkillsAndMcpsPicker'
 import { EXTENSIONS_DRAWER_VIEWS } from '../workspace/globalSurface/extensions/extensionsSurfaceTarget'
 import { ComposerPlusMenu, type ComposerPlusMenuHandle } from '../workspace/agentComposer/ComposerPlusMenu'
-import { knowledgeBaseShown, useKnowledgeBase } from '../workspace/agentComposer/KnowledgeBaseMenu'
+import { useKnowledgeBase } from '../workspace/agentComposer/KnowledgeBaseMenu'
 import { WINDOW_STUDIO_ROUTE } from '../../studio/environmentStudio'
 import {
   CreatePullRequestDialogHost,
@@ -3729,7 +3729,8 @@ function ConversationChatBodyAt({
       : null,
     { eager: true },
   )
-  const knowledgeLocation = knowledgeBaseShown(knowledge)
+  // The last place the machine named, kept while it does not answer.
+  const knowledgeLocation = knowledge?.lastShown ?? null
   const plusMenuSkills = useMemo(
     () =>
       supportsSkills

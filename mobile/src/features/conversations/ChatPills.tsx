@@ -20,7 +20,7 @@ import { monoFontFamily } from "../../theme/fonts";
 import { copy } from "../../../../src/shared/copy";
 import type { ChatStatusPillId } from "../../../../packages/conversation-timeline/src/public";
 import { cliForChatProvider } from "./conversationListLogic";
-import type { PhonePillAgent, PhonePillFacts, PhonePillPullRequest } from "./chatPillsLogic";
+import { phonePillRow, type PhonePillAgent, type PhonePillFacts, type PhonePillPullRequest } from "./chatPillsLogic";
 
 // The pills above a chat's composer on the phone: what the chat has going on,
 // one pill each, shown only while it has something to say (the desktop's row,
@@ -34,6 +34,8 @@ import type { PhonePillAgent, PhonePillFacts, PhonePillPullRequest } from "./cha
 
 const words = copy.phone.conversations.chatPills;
 const skillWords = copy.panels.agentChat.chatSkills;
+// The words the phone says as the desktop does: the Knowledge pill's, and a hidden row's pill with nothing to count.
+const desktopWords = copy.panels.agentChat.chatPills;
 
 const HUE: Readonly<Record<ChatStatusPillId, keyof ThemeColors>> = {
   agents: "pillAgents",
@@ -154,14 +156,15 @@ export function ChatPills({
   // A pill whose facts went away takes its sheet with it: the sheet reads them.
   const open =
     openId === "knowledge" ? (knowledge ? openId : null) : openId !== null && facts.shown[openId] ? openId : null;
-  if (facts.order.length === 0 && !knowledge && !skills) return null;
+  const row = phonePillRow(facts, { knowledge, skills: Boolean(skills) });
+  if (!row.draws) return null;
 
   if (!shown)
     return (
       <View style={styles.row}>
         <Pressable
           accessibilityLabel={
-            facts.order.length > 0 ? words.showPills(facts.order.length) : copy.panels.agentChat.chatPills.showPills
+            row.hiddenCount !== null ? words.showPills(row.hiddenCount) : desktopWords.showPills
           }
           accessibilityRole="button"
           hitSlop={space.sm}
@@ -176,8 +179,8 @@ export function ChatPills({
           ]}
         >
           <ChevronIcon direction="up" size={iconSize.xs} tone="textMuted" />
-          {facts.order.length > 0 ? (
-            <Text style={[styles.count, { color: colors.pillAgents }]}>{facts.order.length}</Text>
+          {row.hiddenCount !== null ? (
+            <Text style={[styles.count, { color: colors.pillAgents }]}>{row.hiddenCount}</Text>
           ) : null}
         </Pressable>
       </View>
@@ -248,7 +251,7 @@ export function ChatPills({
     }
   };
 
-  const sheetTitle = open === "knowledge" ? words.knowledgeBase : open ? face(open).label : "";
+  const sheetTitle = open === "knowledge" ? desktopWords.knowledgeBase : open ? face(open).label : "";
   return (
     <>
       <ScrollView
@@ -281,7 +284,7 @@ export function ChatPills({
         })}
         {knowledge ? (
           <Pressable
-            accessibilityLabel={words.knowledgePill(knowledge)}
+            accessibilityLabel={desktopWords.knowledgePill(knowledge)}
             accessibilityRole="button"
             accessibilityState={{ expanded: open === "knowledge" }}
             onPress={() => setOpen("knowledge")}
@@ -294,7 +297,7 @@ export function ChatPills({
             ]}
           >
             <KnowledgeGlyph size={iconSize.sm} ink={colors.pillKnowledge} />
-            <Text style={styles.pillText}>{words.knowledge}</Text>
+            <Text style={styles.pillText}>{desktopWords.knowledge}</Text>
           </Pressable>
         ) : null}
         {skills ? (

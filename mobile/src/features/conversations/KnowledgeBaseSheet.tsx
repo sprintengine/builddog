@@ -42,6 +42,8 @@ export type PhoneKnowledgeBase = {
  */
 export function usePhoneKnowledgeBase(
   api: WorkspacesApi | null,
+  /** The desktop `api` reaches: the place is it and `folder`, not the api object, which is rebuilt as sessions change. */
+  deviceId: string | null,
   folder: string | null,
   options: { eager?: boolean } = {},
 ): PhoneKnowledgeBase | null {
@@ -49,6 +51,10 @@ export function usePhoneKnowledgeBase(
   const [state, setState] = useState<KnowledgeBaseState | null>(null);
   const [refusal, setRefusal] = useState<string | null>(null);
   const [repositories, setRepositories] = useState<PhoneKnowledgeBase["repositories"]>({ list: null, note: null });
+  // Read through a ref: a new api object for the same desktop keeps what was read.
+  const apiRef = useRef(api);
+  apiRef.current = api;
+  const reachable = api !== null && deviceId !== null;
   const asking = useRef(0);
   // Which place the hook is on: a write or a list answered after it moved is not this place's.
   const place = useRef(0);
@@ -58,18 +64,20 @@ export function usePhoneKnowledgeBase(
     setState(null);
     setRefusal(null);
     setRepositories({ list: null, note: null });
-  }, [api, folder]);
+  }, [deviceId, folder]);
   const load = useCallback(() => {
-    if (!api || !folder) return;
+    const current = apiRef.current;
+    if (!reachable || !current || !folder) return;
     const ask = ++asking.current;
-    void api.readKnowledgeBase(folder).then((read) => {
+    void current.readKnowledgeBase(folder).then((read) => {
       if (ask !== asking.current) return;
+      // A read that is refused keeps what was read before, so the pill stays.
       if (read.ok && read.data) {
         setState(read.data);
         setRefusal(null);
       } else setRefusal(read.message ?? words.desktopNeedsUpdate);
     });
-  }, [api, folder]);
+  }, [reachable, deviceId, folder]);
   useEffect(() => {
     if (!eager) return;
     load();
@@ -79,9 +87,10 @@ export function usePhoneKnowledgeBase(
     return () => subscription.remove();
   }, [eager, load]);
   const loadRepositories = useCallback(() => {
-    if (!api) return;
+    const current = apiRef.current;
+    if (!reachable || !current) return;
     const at = place.current;
-    void api.listKnowledgeRepositories().then((read) => {
+    void current.listKnowledgeRepositories().then((read) => {
       if (at !== place.current) return;
       setRepositories(
         read.ok && read.data
@@ -89,24 +98,25 @@ export function usePhoneKnowledgeBase(
           : { list: [], note: read.message ?? words.desktopNeedsUpdate },
       );
     });
-  }, [api]);
+  }, [reachable, deviceId]);
   const set = useCallback(
     async (choice: KnowledgeBaseChoice | null) => {
-      if (!api || !folder) return { ok: false as const, message: words.desktopNeedsUpdate };
+      const current = apiRef.current;
+      if (!reachable || !current || !folder) return { ok: false as const, message: words.desktopNeedsUpdate };
       const at = place.current;
-      const written = await api.setKnowledgeBase(folder, choice);
+      const written = await current.setKnowledgeBase(folder, choice);
       const view = written.data;
       if (!written.ok || !view) return { ok: false as const, message: written.message ?? words.desktopNeedsUpdate };
       if (at !== place.current) return { ok: true as const };
-      setState((current) => ({ ...view, choices: current?.choices ?? { folders: [], mcpServers: [] } }));
+      setState((before) => ({ ...view, choices: before?.choices ?? { folders: [], mcpServers: [] } }));
       load();
       return { ok: true as const };
     },
-    [api, folder, load],
+    [reachable, deviceId, folder, load],
   );
   return useMemo(
-    () => (api && folder ? { state, refusal, repositories, load, loadRepositories, set } : null),
-    [api, folder, state, refusal, repositories, load, loadRepositories, set],
+    () => (reachable && folder ? { state, refusal, repositories, load, loadRepositories, set } : null),
+    [reachable, folder, state, refusal, repositories, load, loadRepositories, set],
   );
 }
 

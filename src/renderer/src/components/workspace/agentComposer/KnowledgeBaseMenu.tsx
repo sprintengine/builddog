@@ -26,6 +26,7 @@ import { WINDOW_STUDIO_ROUTE, type EnvironmentTarget } from '../../../studio/env
 import type {
   KnowledgeBaseChoice,
   KnowledgeBaseRepository,
+  KnowledgeBaseView,
 } from '../../../../../../packages/studio-protocol/src/public'
 import {
   knowledgeBaseLocation,
@@ -83,6 +84,13 @@ export type KnowledgeBaseModel = {
   set: (choice: KnowledgeBaseChoice | null) => Promise<void>
   /** This window's own folder dialog, where the machine is this one. */
   chooseFolder?: () => Promise<string | null>
+  /**
+   * Where the knowledge base was the last time the machine answered, as a
+   * person reads it, or null for none. A read that is refused (a paired
+   * machine gone offline) leaves it as it was, so a chat's Knowledge pill does
+   * not go with the connection while the menu says why it cannot read.
+   */
+  lastShown?: string | null
 }
 
 // A knowledge base set through any one reader in this window (a chat's "+",
@@ -119,31 +127,27 @@ export function useKnowledgeBase(
   // This reader, so it does not hear its own change: it reads again itself.
   const self = React.useRef({}).current
 
-  // `keep`: a read that is not answered keeps what was read before (the
-  // window coming back to the front while a paired machine is offline), so
-  // the pill does not go with the connection.
-  const read = React.useCallback(
-    (keep: boolean) => {
-      if (route === null || folder === null) return
-      const ask = ++asking.current
-      setLoaded((current) => (current.state === 'ready' ? current : { state: 'loading' }))
-      void readKnowledgeBase({ route, name }, folder).then((answer) => {
-        if (ask !== asking.current) return
-        if (answer.ok) setLoaded({ state: 'ready', value: answer.value })
-        else
-          setLoaded((current) =>
-            keep && current.state === 'ready' ? current : { state: 'refused', message: answer.message },
-          )
-      })
-    },
-    [route, name, folder],
-  )
-  const load = React.useCallback(() => read(false), [read])
+  const [lastShown, setLastShown] = React.useState<string | null>(null)
+  const remember = React.useCallback((view: KnowledgeBaseView) => {
+    setLastShown(view.knowledgeBase ? knowledgeBaseLocation(view.knowledgeBase, view.home) : null)
+  }, [])
+
+  const load = React.useCallback(() => {
+    if (route === null || folder === null) return
+    const ask = ++asking.current
+    setLoaded((current) => (current.state === 'ready' ? current : { state: 'loading' }))
+    void readKnowledgeBase({ route, name }, folder).then((answer) => {
+      if (ask !== asking.current) return
+      if (answer.ok) remember(answer.value)
+      setLoaded(answer.ok ? { state: 'ready', value: answer.value } : { state: 'refused', message: answer.message })
+    })
+  }, [route, name, folder, remember])
 
   React.useEffect(() => {
     asking.current += 1
     place.current += 1
     setLoaded({ state: 'idle' })
+    setLastShown(null)
     setRepositories({ state: 'idle' })
     if (options.eager) load()
   }, [load, options.eager])
@@ -165,10 +169,10 @@ export function useKnowledgeBase(
 
   React.useEffect(() => {
     if (!options.eager || typeof window === 'undefined') return
-    const onFocus = () => read(true)
+    const onFocus = () => load()
     window.addEventListener('focus', onFocus)
     return () => window.removeEventListener('focus', onFocus)
-  }, [read, options.eager])
+  }, [load, options.eager])
 
   const loadRepositories = React.useCallback(() => {
     if (route === null) return
@@ -200,6 +204,7 @@ export function useKnowledgeBase(
       for (const listener of [...knowledgeBaseChanges])
         listener({ route, projectRoot: answer.value.projectRoot, from: self })
       if (at !== place.current) return
+      remember(answer.value)
       setLoaded((current) => ({
         state: 'ready',
         value: {
@@ -210,7 +215,7 @@ export function useKnowledgeBase(
       // The choices (a folder now used) are read again for the next open.
       load()
     },
-    [route, name, folder, load, self],
+    [route, name, folder, load, self, remember],
   )
 
   const chooseFolder = React.useMemo(
@@ -233,8 +238,9 @@ export function useKnowledgeBase(
             loadRepositories,
             set,
             ...(chooseFolder ? { chooseFolder } : {}),
+            lastShown,
           },
-    [route, name, folder, loaded, repositories, load, loadRepositories, set, chooseFolder],
+    [route, name, folder, loaded, repositories, load, loadRepositories, set, chooseFolder, lastShown],
   )
 }
 
