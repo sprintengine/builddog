@@ -2702,10 +2702,13 @@ export default function NewAgentPanel({
       return listed ? { name: listed.displayName, machine: listed.machine } : null
     },
     onPick: (target) => pickRemoteMachine(target),
-    // Back to the machine the chat was on, in the folder picked there.
+    // Back to where the chat was aimed before the container, as it was: the
+    // machine and the folder picked there. On this computer that is the
+    // project the door was already on, not a local copy of a project picked
+    // in the container, so no project is carried back.
     onLeave: (back) => {
       if (!back) {
-        pickRemoteMachine(null)
+        pickRemoteMachine(null, null)
         return
       }
       if (!back.picked && back.folder) seededFolderRef.current = { route: back.target.route, folder: back.folder }

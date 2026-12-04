@@ -1191,6 +1191,66 @@ test('NewAgentPanel launch paths', async () => {
           assert.equal(typedFolderOf(onSsh), '/home/dev/app', 'on build-box again, in its folder')
           onSsh.unmount()
 
+          // Leaving a container for this computer goes back to the project the
+          // door was on, even when a project picked in the container has a
+          // local copy here (which the machine chip's This device would pick).
+          resetRememberedMachineForTests()
+          const other = { canonicalKey: 'github.com/acme/other', remoteUrl: '', name: 'other' }
+          localIdentityAnswer = (folderPath) => (folderPath === '/other' ? other : null)
+          machineBrowse = (connectionId) => ({
+            connectionId,
+            reachable: true,
+            unreachableReason: null,
+            unauthorized: false,
+            scopes: ['workspace:operate'],
+            workspaces:
+              connectionId === 'ssh:0123456789abcdef'
+                ? [
+                    {
+                      id: 'w-other',
+                      name: 'other',
+                      mode: 'standard',
+                      folderPath: '/home/node/work/other',
+                      repository: other,
+                    },
+                  ]
+                : [],
+            gaps: [],
+          })
+          const selectedProjects: string[] = []
+          const local = await render(
+            scheduleProps({
+              projectOptions: [
+                { path: '/proj', label: 'proj' },
+                { path: '/other', label: 'other' },
+              ],
+              onSelectProject: (path: string) => selectedProjects.push(path),
+            }),
+          )
+          await settle()
+          const localPage = await containerPage(local)
+          await click(localPage.querySelector('[data-container-option="0123456789abcdef"]')!)
+          await settle()
+          await click(local.container.querySelector('[data-project-trigger="true"]')!)
+          await settle()
+          await settle()
+          const otherRow = dom.window.document.querySelector('[data-remote-project="/home/node/work/other"]')
+          assert.ok(otherRow, 'the container lists its project')
+          await click(otherRow!)
+          await settle()
+          await click(cube(local)!)
+          await settle()
+          await click(dom.window.document.querySelector('[data-container-option="none"]')!)
+          await settle()
+          assert.deepEqual(
+            selectedProjects,
+            [],
+            "the door stays on /proj, not the local copy of the container's project",
+          )
+          assert.equal(cube(local), null)
+          local.unmount()
+          localIdentityAnswer = () => null
+
           // Picked from the machine chip, a container takes its place too.
           resetRememberedMachineForTests()
           const fromMachines = await render(scheduleProps())

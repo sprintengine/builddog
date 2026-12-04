@@ -55,7 +55,9 @@ the owner may still overrule it.
 
 Leaving a container from its first row goes back to where the chat was aimed
 before the container was picked, folder and all, rather than to this
-computer.
+computer. Back on this computer, that is the project the door was on, even
+when a project picked in the container has a copy here; the machine chip's
+This device is where a project is carried from one machine to another.
 
 Picking a container is the same as picking it in the machine chip, which
 lists containers among the other machines: the folder is typed as for an SSH
