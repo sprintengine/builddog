@@ -101,7 +101,9 @@ export const KnowledgeSearchRow = memo(function KnowledgeSearchRow({ tool }: { t
       // Counted only from a whole answer: a preview cut short would undercount.
       ...(sources.length && !tool.truncated ? { aside: words.sources(sources.length) } : {}),
       body: (output) => {
-        const found = knowledgeSearchSources(output)
+        // The whole answer once fetched, else the preview's.
+        const fetched = knowledgeSearchSources(output)
+        const found = fetched.length ? fetched : knowledgeSearchSources(tool.output)
         return found.length ? <KnowledgeSources sources={found} /> : null
       },
     }

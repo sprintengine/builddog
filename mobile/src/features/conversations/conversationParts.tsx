@@ -106,10 +106,13 @@ export const ToolStepRow = memo(function ToolStepRow({
   const plain = toolStep(tool);
   const search = useMemo(() => (knowledge ? knowledgeSearchHead(tool) : null), [knowledge, tool]);
   // Counted from the whole answer once it is fetched; the preview may be cut.
-  const sources = useMemo(
-    () => (search ? (detail ? knowledgeSearchSources(detail.output) : search.sources) : []),
-    [search, detail],
-  );
+  // A fetched answer read as text alone (its structured part left out) that
+  // names none keeps the preview's.
+  const sources = useMemo(() => {
+    if (!search) return [];
+    const fetched = detail ? knowledgeSearchSources(detail.output) : [];
+    return fetched.length ? fetched : search.sources;
+  }, [search, detail]);
   const aside = search && sources.length ? `· ${knowledgeSourceCount(sources.length)}` : "";
   const step = search ? { ...plain, label: search.label, detail: aside } : plain;
   const picture = source.images ? toolPicture(tool) : null;

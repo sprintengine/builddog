@@ -61,6 +61,22 @@ const INSTALLS = new Set(['install', 'i', 'in', 'ci', 'add', 'clean-install', 'i
 const REMOVALS = new Set(['uninstall', 'remove', 'rm', 'un', 'r', 'unlink'])
 const BUILTINS = new Set(['exec', 'x', 'dlx', 'init', 'create', 'publish', 'pack', 'link', 'outdated', 'audit'])
 
+// `Get-Content`'s options that take a value which is not a file.
+const POWERSHELL_READ_VALUES = [
+  '-TotalCount',
+  '-Head',
+  '-First',
+  '-Tail',
+  '-Last',
+  '-ReadCount',
+  '-Encoding',
+  '-Delimiter',
+  '-Stream',
+]
+// Programs that run a script of their own: what they run is read as a
+// command of its own, or, in a pipe, is not a read at all.
+const SCRIPT_RUNNERS = new Set(['bash', 'sh', 'zsh', 'dash', 'ksh', 'fish', 'eval', 'pwsh', 'powershell', 'xargs'])
+
 const REDIRECTS = new Set(['>', '>>', '<', '<<', '<<<', '>&', '<&', '>|', '<>', '&>', '&>>'])
 
 function tokenize(input: string): Token[] {
@@ -403,8 +419,10 @@ function classify(
   if (shell === 'powershell' || powershellMap[lower]) {
     const mapped = powershellMap[lower]
     if (mapped) {
-      const target = targetAfterOptions(args.slice(1))[0] ?? '.'
-      return labeled(`${mapped[1]} ${basename(target)}`, program, mapped[0], target)
+      const targets = targetAfterOptions(args.slice(1), mapped[0] === 'read' ? POWERSHELL_READ_VALUES : [])
+      const target = targets[0] ?? '.'
+      const label = labeled(`${mapped[1]} ${basename(target)}`, program, mapped[0], target)
+      return mapped[0] === 'read' && targets.length ? { ...label, files: targets } : label
     }
   }
 
@@ -571,8 +589,11 @@ function readFilesInner(command: string, depth: number): string[] | null {
   for (const segment of segments) {
     const args = stripWrappers(commandWords(segment))
     const program = programName(args[0] ?? '').toLowerCase()
-    if (segments.length === 1 && depth < 3 && ['bash', 'sh', 'zsh'].includes(program)) {
-      const flag = args.findIndex((arg) => ['-c', '-lc'].includes(arg))
+    if (SCRIPT_RUNNERS.has(program)) {
+      // A whole command that is a shell's script, or `eval`'s, is the script.
+      if (segments.length > 1 || depth >= 3) return null
+      if (program === 'eval') return args.length > 1 ? readFilesInner(args.slice(1).join(' '), depth + 1) : null
+      const flag = args.findIndex((arg) => ['-c', '-lc', '-command'].includes(arg.toLowerCase()))
       return flag >= 0 && args[flag + 1] !== undefined ? readFilesInner(args[flag + 1]!, depth + 1) : null
     }
     const label = classify(args, segment, depth, 'posix')

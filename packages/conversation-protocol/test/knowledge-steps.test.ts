@@ -82,6 +82,9 @@ test('Codex: a command that reads notes, wrapped in its shell and run in the fol
     'cat ~/notes/a.md | sh',
     `/bin/zsh -lc "cat ~/notes/a.md && npm test"`,
     'cat ~/notes/a.md\nnpm test',
+    'eval "cat ~/notes/a.md; touch src/changed"',
+    `cat ~/notes/a.md | bash -c "cat ~/notes/b.md; rm -rf src"`,
+    'cat ~/notes/a.md | xargs rm',
   ])
     assert.equal(
       classifyKnowledgeStep({ name: 'Bash', kind: 'command', input: { command } }, knowledge, place),
@@ -96,6 +99,27 @@ test('Codex: a command that reads notes, wrapped in its shell and run in the fol
       place,
     ),
     read('a.md'),
+  )
+  // `eval` of a plain read is a read; PowerShell's Get-Content is one too.
+  assert.deepEqual(
+    classifyKnowledgeStep(
+      { name: 'Bash', kind: 'command', input: { command: 'eval "cat ~/notes/a.md"' } },
+      knowledge,
+      place,
+    ),
+    read('a.md'),
+  )
+  assert.deepEqual(
+    classifyKnowledgeStep(
+      {
+        name: 'shell',
+        kind: 'command',
+        input: { command: 'powershell -Command "Get-Content -TotalCount 40 C:/notes/a.md"' },
+      },
+      { folder: 'C:\\notes' },
+      { cwd: 'C:\\project' },
+    ),
+    { kind: 'read', files: [{ path: 'C:/notes/a.md', name: 'a.md' }] },
   )
   // More notes than a row lists is not checked by halves: it is a command.
   const many = Array.from({ length: 51 }, (_, index) => `~/notes/${index}.md`).join(' ')
