@@ -7,7 +7,7 @@ applies and closes it, with no Save.
 
 It is one component for every menu with choices (owner ruling 2026-12-03). The
 composer's "+" menu is the first to stand on it; the knowledge base, a
-schedule, a chat's fork and rewind, a new chat's project and machine, a chat's
+schedule, a chat's fork and rewind, a new chat's project, machine and container, a chat's
 Move to project and Snooze, and the account menu follow.
 
 ## When to use it
@@ -106,4 +106,4 @@ by id, so a page always draws from the host's current state.
 Held by `ui/SlidingMenu.test.tsx` (paging, focus, Escape, the depth limit, the
 inert pages), `agentComposer/ComposerPlusMenu.test.tsx` (the "+" menu on it),
 and `agentComposer/ProjectSourceMenu.test.tsx` and `NewAgentPanel.test.tsx`
-(New chat's project and machine chips).
+(New chat's project and machine chips), and `agentComposer/ContainerMenu.test.tsx` ("+" ▸ Container).
