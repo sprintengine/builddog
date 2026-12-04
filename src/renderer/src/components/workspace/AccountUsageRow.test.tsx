@@ -129,6 +129,9 @@ test('pressing it opens the dashboard and closes the menu', async () => {
   await act(async () => usage.click())
   expect(opened).toHaveBeenCalledTimes(1)
   expect(closes).toEqual([false])
+  // Focus is back on the button before the dashboard opens, so closing the
+  // dashboard returns it there rather than to the page.
+  expect(document.activeElement?.hasAttribute('data-account-trigger')).toBe(true)
 })
 
 test('a window with no dashboard to open has no Usage row', async () => {

@@ -368,6 +368,11 @@ export function AccountControl({
 }: AccountControlProps & { onRail: boolean; placement?: PopoverPlacement }) {
   const signedIn = authState.authenticated
   const build = useBuildIdentity()
+  // The button, so a row that opens something can hand focus back to it
+  // before the menu closes. Usage opens a dialog, which returns focus to
+  // whatever held it as it opened: the row would be gone by then, and focus
+  // would fall to the page.
+  const triggerRef = React.useRef<HTMLButtonElement | null>(null)
   const accountName = signedIn
     ? (authState.user?.displayName ?? authState.user?.email ?? 'Your account')
     : 'Your account'
@@ -413,7 +418,10 @@ export function AccountControl({
               rail's other squares. The old signed-out face was an outlined
               square with a person glyph, which read as a field to fill in. */}
           <IconButton
-            ref={ref}
+            ref={(node) => {
+              ref.current = node
+              triggerRef.current = node
+            }}
             size={onRail ? 'lg' : 'md'}
             pressed={accountOpen}
             onClick={togglePopover}
@@ -452,7 +460,10 @@ export function AccountControl({
         remote={remoteRow}
         sessions={sessionsRow}
         processes={processesRow}
-        onChosen={() => setAccountOpen(false)}
+        onChosen={() => {
+          triggerRef.current?.focus()
+          setAccountOpen(false)
+        }}
       />
     </Popover>
   )
