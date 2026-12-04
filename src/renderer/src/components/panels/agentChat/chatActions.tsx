@@ -191,7 +191,8 @@ function ThisChatRows({ model, close }: { model: ChatActionsModel; close: () => 
 
 /**
  * Fork from… or Rewind to…: the person's messages, newest first, each with its
- * time and nothing more (owner, round 11). Choosing one closes the menu and
+ * time and its words and nothing more (owner, round 11: no line saying how
+ * many replies go with it, and no label). Choosing one closes the menu and
  * runs the message's own Fork from here or Edit from here, dialog and all.
  */
 function MessagePage({
@@ -206,6 +207,9 @@ function MessagePage({
   const messages = useMemo(() => chatActionMessages(model.entries), [model.entries])
   const transport = useConversationTransport()
   const edit = useEditFromHere()
+  // Read once as the page opens: the times are words ("Yesterday 14:20"), and
+  // a page open across midnight keeps the words it opened with.
+  const times = useMemo(() => messageTimes(messages, Date.now()), [messages])
   if (messages.length === 0)
     return <p className="px-2.5 pb-1.5 pt-1 text-meta text-[color:var(--text-muted)]">{words.noMessagesYet}</p>
   const choose = (message: ChatActionMessage) => {
@@ -233,18 +237,44 @@ function MessagePage({
     // menu reveals the row the arrows move to inside it.
     <div className="max-h-[min(320px,50vh)] overflow-y-auto" data-chat-action-page={verb}>
       {messages.map((message) => (
-        <MessageRow key={message.id} message={message} disabled={model.running} onChoose={choose} />
+        <MessageRow
+          key={message.id}
+          message={message}
+          time={times.byId.get(message.id) ?? ''}
+          longestTime={times.longest}
+          disabled={model.running}
+          onChoose={choose}
+        />
       ))}
     </div>
   )
 }
 
+/** Each message's time as the page shows it, and the longest of them, whose width every time on the page takes. */
+export function messageTimes(
+  messages: readonly ChatActionMessage[],
+  now: number,
+): { byId: ReadonlyMap<string, string>; longest: string } {
+  const byId = new Map<string, string>()
+  let longest = ''
+  for (const message of messages) {
+    const time = message.createdAt !== undefined ? formatMessageTime(message.createdAt, now) : ''
+    byId.set(message.id, time)
+    if (time.length > longest.length) longest = time
+  }
+  return { byId, longest }
+}
+
 function MessageRow({
   message,
+  time,
+  longestTime,
   disabled,
   onChoose,
 }: {
   message: ChatActionMessage
+  time: string
+  longestTime: string
   disabled: boolean
   onChoose: (message: ChatActionMessage) => void
 }): JSX.Element {
@@ -256,13 +286,25 @@ function MessageRow({
       disabled={disabled}
       aria-label={at !== undefined ? `${formatMessageDateTime(at)}: ${text}` : text}
       icon={
-        <span className="min-w-10 shrink-0 whitespace-nowrap text-micro tabular-nums text-[color:var(--text-subtle)]">
-          {at !== undefined ? formatMessageTime(at) : ''}
+        // Every time on the page takes the longest one's width, so the
+        // messages start in one column whether a time says "14:20" or
+        // "Yesterday 14:20": the longest sits unseen in the same cell.
+        <span className="grid shrink-0 whitespace-nowrap text-micro tabular-nums text-[color:var(--text-subtle)]">
+          <span aria-hidden="true" className="invisible [grid-area:1/1]">
+            {longestTime}
+          </span>
+          <span data-chat-action-time="" className="[grid-area:1/1]">
+            {time}
+          </span>
         </span>
       }
       onClick={() => onChoose(message)}
     >
-      {text}
+      {/* Up to two lines, so a message reads as itself rather than its first
+          few words; the time sits level with the middle of them. */}
+      <span data-chat-action-text="" className="line-clamp-2 whitespace-normal break-words">
+        {text}
+      </span>
     </MenuItem>
   )
 }
