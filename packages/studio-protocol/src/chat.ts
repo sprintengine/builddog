@@ -355,7 +355,17 @@ export type StudioChatMethodMap = {
     result: { stat: StudioPathStat | StudioFileStat }
     errors: 'not_found'
   }
-  'files.readImage': { params: { path: string }; result: { dataUrl: string }; errors: 'not_found' }
+  /**
+   * A picture on the Studio's disk, as a data URL. `purpose: 'attach'` reads
+   * it to be attached to a message, which allows a larger file than a preview
+   * does: the client shrinks it before it is sent. A Studio that predates
+   * `purpose` ignores it and reads under the preview's ceiling.
+   */
+  'files.readImage': {
+    params: { path: string; purpose?: 'attach' }
+    result: { dataUrl: string }
+    errors: 'not_found'
+  }
   'files.repoRoot': {
     params: { folderPath: string; hostId?: string }
     result: { repoRoot: string | null }
@@ -991,8 +1001,12 @@ export const STUDIO_CHAT_METHODS: StudioMethodTable<StudioChatMethodMap> = {
   },
   'files.readImage': {
     ...files,
-    params: (value) =>
-      isStudioPath(value.path) ? studioParams({ path: value.path }) : refuse('"path" is a path on BuildDog’s disk.'),
+    params: (value) => {
+      if (!isStudioPath(value.path)) return refuse('"path" is a path on BuildDog’s disk.')
+      if (value.purpose !== undefined && value.purpose !== 'attach')
+        return refuse('"purpose" is "attach", or left out for a preview.')
+      return studioParams({ path: value.path, ...(value.purpose === undefined ? {} : { purpose: 'attach' as const }) })
+    },
   },
   'files.repoRoot': {
     ...files,

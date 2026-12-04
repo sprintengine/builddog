@@ -20,6 +20,7 @@ import {
   type StudioScope,
 } from '../../../packages/studio-protocol/src/public'
 import { createStudioFileSystem } from '../files/studio-file-system'
+import { MAX_ATTACH_IMAGE_READ_BYTES } from '../../main/filesystem-read-limits'
 import {
   connectLineClient,
   createFakeBackend,
@@ -177,6 +178,41 @@ test('a Studio advertises its files by path only where its core gives them', asy
   // The search, stat and picture reads are the core's now, with no chat surface beside it.
   assert.equal(caps(window.welcome).includes('files-mention'), true)
   assert.equal(codeOf(await window.request('files.stat', { path: served.workspace })), null)
+})
+
+test('a picture read to be attached may be larger than a preview, up to what one answer carries', async () => {
+  const { started, workspace } = await serve()
+  const owner = await client(started.path, OWNER_TOKEN)
+  const screenshot = join(workspace, 'Screenshot.png')
+  writeFileSync(screenshot, Buffer.alloc(12 * 1024 * 1024, 0x89))
+  // A preview is still held to its own, smaller ceiling.
+  assert.equal(codeOf(await owner.request('files.readImage', { path: screenshot })), 'unavailable')
+  const attached = resultOf<{ dataUrl: string }>(
+    await owner.request('files.readImage', { path: screenshot, purpose: 'attach' }),
+  )
+  assert.match(attached.dataUrl, /^data:image\/png;base64,/u)
+  // The largest file that may be attached still fits in one answer once it is base64.
+  const largest = join(workspace, 'largest.png')
+  writeFileSync(largest, Buffer.alloc(MAX_ATTACH_IMAGE_READ_BYTES, 0x89))
+  // A picture over it is refused in words that say how large it is, not as a failure.
+  const over = join(workspace, 'over.png')
+  writeFileSync(over, Buffer.alloc(MAX_ATTACH_IMAGE_READ_BYTES + 1024 * 1024, 0x89))
+  const refused = (await owner.request('files.readImage', { path: over, purpose: 'attach' })) as Frame & {
+    error?: { message?: string }
+  }
+  assert.equal(codeOf(refused), 'too_large')
+  assert.equal(refused.error?.message, 'it is 21.0 MiB, and an image can be attached only up to 20.0 MiB.')
+  const read = resultOf<{ dataUrl: string }>(
+    await owner.request('files.readImage', { path: largest, purpose: 'attach' }),
+  )
+  assert.equal(
+    Buffer.from(read.dataUrl.slice(read.dataUrl.indexOf(',') + 1), 'base64').length,
+    MAX_ATTACH_IMAGE_READ_BYTES,
+  )
+  assert.equal(
+    codeOf(await owner.request('files.readImage', { path: screenshot, purpose: 'thumbnail' })),
+    'invalid_params',
+  )
 })
 
 test('an owner reads, writes, renames, copies, moves and trashes on this disk', async () => {

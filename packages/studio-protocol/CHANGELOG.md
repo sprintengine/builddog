@@ -70,6 +70,11 @@
 
 ### Added
 
+- `files.readImage` takes an optional `purpose: "attach"`, for a picture read
+  to be attached to a message. It is held to a larger ceiling than a preview,
+  because the client shrinks the picture before it is sent, and one over that
+  ceiling is refused `too_large` in words that say how large it is. A Studio
+  that predates it ignores it and reads under the preview's ceiling, as before.
 - `providers.models` takes an optional `cwd`, the folder a chat runs in, and
   `probe`. A provider whose agent names its own models (an ACP agent)
   answers with the list the agent reported for that folder; with `probe` it

@@ -5243,6 +5243,11 @@ export const en = {
       noConversationOpen: 'No conversation is open.',
       noModelSelection: 'This ACP agent does not expose model selection. Choose the default model.',
     },
+    // src/main/filesystem-read.ts
+    filesystemRead: {
+      imageTooLargeToAttach: (size: string, limit: string) =>
+        `it is ${size}, and an image can be attached only up to ${limit}.`,
+    },
     // src/main/conversation-ipc-inputs.ts
     conversationIpcInputs: {
       cwdMustBeAbsolute: 'cwd is the absolute folder a chat runs in.',
