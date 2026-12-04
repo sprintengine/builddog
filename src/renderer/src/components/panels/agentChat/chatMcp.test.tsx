@@ -33,7 +33,7 @@ afterEach(() => {
 })
 
 const SERVERS: AgentMcpServer[] = [
-  { id: 'postgres', transport: 'stdio', scope: 'project', status: 'failed', error: 'Connection refused on port 5432.' },
+  { id: 'postgres', transport: 'stdio', scope: 'workspace', status: 'failed', error: 'Connection refused on port 5432.' },
   { id: 'figma', transport: 'http', scope: 'user', status: 'needs-auth' },
   {
     id: 'plugin:github:github',
