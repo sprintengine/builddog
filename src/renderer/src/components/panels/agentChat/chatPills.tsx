@@ -473,8 +473,9 @@ function PullRequestCard({ facts }: { facts: ChatPillFacts }): JSX.Element {
   return (
     <div className="flex flex-col">
       {groups.map((group) => (
-        <section key={group.id} aria-label={group.label}>
-          <div className="px-2 pb-0.5 pt-1.5 text-micro text-[color:var(--text-subtle)]">{group.label}</div>
+        // Open, merged and closed are told apart by their glyphs: the groups
+        // are kept apart by space, with no heading over each.
+        <section key={group.id} aria-label={group.label} className="pt-1 first:pt-0">
           {group.rows.map((row) => (
             <RowButton
               key={row.url}
@@ -489,7 +490,6 @@ function PullRequestCard({ facts }: { facts: ChatPillFacts }): JSX.Element {
               {row.title ? (
                 <span className="shrink-0 text-meta tabular-nums text-[color:var(--text-subtle)]">{row.number}</span>
               ) : null}
-              <span className="shrink-0 text-meta text-[color:var(--text-subtle)]">{words.onGitHub}</span>
             </RowButton>
           ))}
         </section>
@@ -517,8 +517,8 @@ function RunningCard({ facts }: { facts: ChatPillFacts }): JSX.Element | null {
   return (
     <div className="flex flex-col">
       {running.servers.length > 0 ? (
+        // Servers and shells are told apart by their glyphs and ports, with no heading over each.
         <section aria-label={words.servers}>
-          <div className="px-2 pb-0.5 pt-1.5 text-micro text-[color:var(--text-subtle)]">{words.servers}</div>
           {running.servers.map((server) => (
             <LocalServersMenu
               key={server.id}
@@ -547,15 +547,20 @@ function RunningCard({ facts }: { facts: ChatPillFacts }): JSX.Element | null {
         </section>
       ) : null}
       {running.tasks.length > 0 ? (
-        <section aria-label={words.backgroundWork}>
-          <div className="flex items-center gap-2 px-2 pb-0.5 pt-1.5">
-            <span className="flex-1 text-micro text-[color:var(--text-subtle)]">{words.backgroundWork}</span>
-            {onStopBackground ? (
-              <OutlineButton size="xs" onClick={onStopBackground} disabled={stoppingBackground}>
+        <section aria-label={words.backgroundWork} className="relative">
+          {onStopBackground ? (
+            // Stop ends every shell and monitor, so it sits beside them, named for them aloud.
+            <div className="flex justify-end px-2 pt-1">
+              <OutlineButton
+                size="xs"
+                aria-label={words.stopBackgroundWork}
+                onClick={onStopBackground}
+                disabled={stoppingBackground}
+              >
                 {stoppingBackground ? words.stopping : words.stop}
               </OutlineButton>
-            ) : null}
-          </div>
+            </div>
+          ) : null}
           <ul className="flex flex-col">
             {running.tasks.map((task) => {
               const wakes = task.kind === 'task' || (task.kind === 'monitor' && !task.persistent)
@@ -696,13 +701,10 @@ function pillFace(
   }
 }
 
-function cardHead(
-  id: ChatStatusPillId,
-  facts: ChatPillFacts,
-): { title: React.ReactNode; sub?: string; panel: boolean } {
+function cardHead(id: ChatStatusPillId, facts: ChatPillFacts): { title: React.ReactNode; panel: boolean } {
   switch (id) {
     case 'agents':
-      return { title: words.agentsWorking(facts.agents.length), sub: words.agentsSub, panel: true }
+      return { title: words.agentsWorking(facts.agents.length), panel: true }
     case 'workflow':
       // Its pill opens the board, never a card.
       return { title: workflowWords.workflow, panel: false }
@@ -718,15 +720,14 @@ function cardHead(
         ) : (
           words.goal
         ),
-        sub: words.tasksSub,
         panel: false,
       }
     case 'pr':
-      return { title: words.pullRequests, sub: words.pullRequestsSub, panel: true }
+      return { title: words.pullRequests, panel: true }
     case 'running':
-      return { title: words.running, sub: words.runningSub, panel: true }
+      return { title: words.running, panel: true }
     case 'scheduled':
-      return { title: words.scheduledMessages, sub: words.scheduledSub, panel: false }
+      return { title: words.scheduledMessages, panel: false }
   }
 }
 
@@ -865,7 +866,6 @@ export const ChatPillsRow = memo(function ChatPillsRow({
           id={cardId}
           ariaLabel={pillFace(statusOpen, facts).name}
           title={head.title}
-          sub={head.sub}
           extra={head.panel ? <PanelLink workspaceId={facts.input.workspaceId} /> : undefined}
           closeLabel={words.close}
           onClose={() => close(true)}

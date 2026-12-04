@@ -169,7 +169,7 @@ test('a workflow the runtime gave no agent list says so', () => {
       />,
     ),
   )
-  expect(host.textContent).toContain('has not reported this workflow’s agents')
+  expect(host.textContent).toContain('Claude Code didn’t report this workflow’s agents.')
 })
 
 test('the Workflow call in the conversation is one row that opens the board', () => {

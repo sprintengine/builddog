@@ -530,8 +530,8 @@ function ServerDetail({
       {connected ? (
         <>
           {pluginSkills.length > 0 ? (
+            // The plugin's skills, as pills: what they are needs no heading.
             <section aria-label={words.skillsFromPlugin} className="flex flex-col gap-1">
-              <div className="text-micro text-[color:var(--text-subtle)]">{words.skillsFromPlugin}</div>
               <div className="flex flex-wrap gap-1.5">
                 {pluginSkills.map((skill) => (
                   <Tooltip key={skill.key} content={skill.description ?? skill.name}>
@@ -555,19 +555,14 @@ function ServerDetail({
         </>
       ) : (
         <>
-          <p className="break-words text-meta text-[color:var(--text-muted)]">
-            {server.status === 'needs-auth'
-              ? words.needsSignIn
-              : server.status === 'failed'
-                ? words.failed(server.error)
-                : server.status === 'pending'
-                  ? words.connecting
-                  : server.status === 'disabled'
-                    ? words.disabled
-                    : reported
-                      ? words.notReportedYet
-                      : words.toolsNotListed}
-          </p>
+          {/* The state is said under its name already; a line adds only why it failed, or that nothing is known. */}
+          {server.status === 'failed' && server.error ? (
+            <p className="break-words text-meta text-[color:var(--text-muted)]">{server.error}</p>
+          ) : !server.status ? (
+            <p className="text-meta text-[color:var(--text-muted)]">
+              {reported ? words.notReported : words.toolsNotListed}
+            </p>
+          ) : null}
           {action ? (
             <div>
               <OutlineButton size="xs" onClick={() => onAction(action)} disabled={busy} data-chat-mcp-action={action}>
@@ -599,15 +594,14 @@ function ToolsSection({
   tools: readonly ChatMcpTool[]
   query: string
   reported: boolean
-}): JSX.Element {
-  if (known.kind === 'counted')
-    return <p className="text-meta text-[color:var(--text-muted)]">{words.toolsCountedOnly}</p>
+}): JSX.Element | null {
+  // Only a count came over the wire: it is under the server's name already.
+  if (known.kind === 'counted') return null
   if (known.kind === 'unlisted')
     return <p className="text-meta text-[color:var(--text-muted)]">{reported ? words.noTools : words.toolsNotListed}</p>
   if (known.tools.length === 0) return <p className="text-meta text-[color:var(--text-muted)]">{words.noTools}</p>
   return (
     <section aria-label={words.toolsHeading} className="flex flex-col">
-      <div className="pb-0.5 text-micro text-[color:var(--text-subtle)]">{words.toolsHeading}</div>
       {tools.length === 0 && query ? (
         <p className="text-meta text-[color:var(--text-muted)]">{words.noMatchingTools(query)}</p>
       ) : null}

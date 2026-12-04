@@ -208,9 +208,10 @@ test('a failed server says why and offers Retry, which reconnects it and reads t
   const onChanged = vi.fn()
   card({ actions: { available: ['sign-in', 'reconnect'], run }, onChanged })
   act(() => host.querySelector<HTMLElement>('[data-chat-mcp-server="postgres"]')!.click())
-  expect(detail().textContent).toContain(
-    'Connection refused on port 5432. Its tools are not available to this chat until it connects.',
-  )
+  // Its state is under its name; the line under that is only why it failed.
+  expect(detail().textContent).toContain('Failed')
+  expect(detail().textContent).toContain('Connection refused on port 5432')
+  expect(detail().textContent).not.toContain('Its tools are not available')
   const retry = host.querySelector<HTMLButtonElement>('[data-chat-mcp-action="reconnect"]')!
   expect(retry.textContent).toBe('Retry')
   await act(async () => retry.click())
@@ -224,7 +225,8 @@ test('a server waiting on a sign-in offers Sign in, which opens the browser and 
   const run = vi.fn(async () => ({ ok: true as const, authUrl: 'https://example.com/authorize' }))
   card({ actions: { available: ['sign-in'], run } })
   act(() => host.querySelector<HTMLElement>('[data-chat-mcp-server="figma"]')!.click())
-  expect(detail().textContent).toContain('Sign in to see and use its tools.')
+  // The state and its button say it: no sentence repeats them.
+  expect(detail().textContent).toBe('figmaNeeds sign-inSign in')
   await act(async () => host.querySelector<HTMLButtonElement>('[data-chat-mcp-action="sign-in"]')!.click())
   expect(run).toHaveBeenCalledWith('figma', 'sign-in')
   expect(openExternal).toHaveBeenCalledWith('https://example.com/authorize')
@@ -244,15 +246,12 @@ test('without the action from the chat’s CLI there is no button, and the app�
 test('an agent that reports no tools, as an ACP agent, is said so rather than shown as having none', () => {
   card({ reported: false, servers: [{ id: 'linear', transport: 'http', scope: 'user' }] })
   expect(host.querySelector('[data-chat-mcp-server="linear"]')!.textContent).toBe('linear')
-  expect(detail().textContent).toContain(
-    'This chat’s agent does not list a server’s tools, or say whether it connected.',
-  )
+  expect(detail().textContent).toContain('This agent doesn’t list its tools.')
 })
 
-test('a server from a machine that sends only a count says so', () => {
+test('a server from a machine that sends only a count shows the count, and no sentence about it', () => {
   card({ servers: [{ id: 'linear', transport: 'http', scope: 'user', status: 'connected', toolCount: 12 }] })
-  expect(detail().textContent).toContain('12 tools')
-  expect(detail().textContent).toContain('sends how many tools there are, but not their names')
+  expect(detail().textContent).toBe('linear12 tools')
 })
 
 let latest: ChatMcpServers | null = null

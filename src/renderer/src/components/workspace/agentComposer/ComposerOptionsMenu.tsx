@@ -9,7 +9,6 @@ import {
   PluginsGlyph,
   TerminalAgentGlyph,
 } from '../../ui'
-import { MENU_GROUP_LABEL_CLASS } from '../../ui/menuClasses'
 import { TerminalPromptGlyph } from '../../ui/CodeBlockGlyphs'
 import type { AgentComposerSelection } from './useAgentComposer'
 import { ScheduleMenuRow, type ScheduleMenuModel } from './schedule/ScheduleMenu'
@@ -118,11 +117,9 @@ export function ComposerOptions({
     // that hosts it answers them, for the page in view only. Tab leaves.
     <>
       {choices.length > 1 ? (
+        // The tiles say what a chat starts as; a heading over them adds nothing.
         <div role="group" aria-label={copy.workspace.agentComposer.composerOptionsMenu.startAs}>
-          <div className={`${MENU_GROUP_LABEL_CLASS} pb-1 pt-1.5`}>
-            {copy.workspace.agentComposer.composerOptionsMenu.startAs}
-          </div>
-          <div className="grid grid-cols-3 gap-0.5 px-1 pb-0.5">
+          <div className="grid grid-cols-3 gap-0.5 px-1 pb-0.5 pt-1">
             {choices.map((entry) => {
               const checked = entry.kind === startAs
               return (

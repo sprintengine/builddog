@@ -38,7 +38,6 @@ export function ProjectKnowledgeList({ activeProjectRoot }: ProjectKnowledgeList
   return (
     <section className="space-y-2">
       <SettingsSectionTitle count={projects.length}>{words.knowledgeBase}</SettingsSectionTitle>
-      <p className="text-body leading-5 text-[color:var(--text-muted)]">{words.description}</p>
       <SettingCard as="ul" ariaLabel={words.knowledgeBase}>
         {projects.map((entry) => (
           <ProjectKnowledgeRow key={entry.key} entry={entry} current={activeKey === entry.key} />
