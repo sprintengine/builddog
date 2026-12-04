@@ -176,7 +176,11 @@ export type RailBadge = {
 export type RailBadges = Readonly<Partial<Record<string, RailBadge | null>>>
 
 type AppRailProps = {
-  section: SidebarSection
+  /**
+   * The section the sidebar column shows, or null while a page's own list has
+   * taken the column (the Settings sections): then no section glyph is current.
+   */
+  section: SidebarSection | null
   onSelectSection: (section: SidebarSection) => void
   badges?: RailBadges
   // The module surfaces promoted onto the rail (railSurfacesOf), already

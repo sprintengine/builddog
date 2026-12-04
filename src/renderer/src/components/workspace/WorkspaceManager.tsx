@@ -34,7 +34,12 @@ import {
 } from '../../store/windowChatViews'
 import type { SoloChatSeed } from '../../store/slices/workspacesSlice'
 import { normalizeAgentRuntime } from '../../store/slices/agentsSlice'
-import { DEFAULT_AGENT_SPAWN_PERMISSION_PRESET, normalizeSelectedCli } from '../../store/slices/settingsSlice'
+import {
+  DEFAULT_AGENT_SPAWN_PERMISSION_PRESET,
+  normalizeSelectedCli,
+  SETTINGS_SURFACE_ID,
+  USAGE_SURFACE_ID,
+} from '../../store/slices/settingsSlice'
 import {
   isAgentCliAvailable,
   resolveCliReasoning,
@@ -275,7 +280,13 @@ import {
   type WorkspaceActivity,
 } from './workspaceManagerHelpers'
 import { residentAgentWorkspaceIds } from '../../utils/workspaceResidency'
-import { showNavLocation, useWindowNavigationHistory, windowNavLocation } from './windowNavigationHistory'
+import {
+  navSurfaceView,
+  showNavLocation,
+  surfaceEntryReachable,
+  useWindowNavigationHistory,
+  windowNavLocation,
+} from './windowNavigationHistory'
 import {
   conversationAgentRuntimePatch,
   conversationLaunchDraftPatch,
@@ -382,25 +393,31 @@ const NewAgentPanel = newAgentPanelChunk.Component
 // and the diagnostics report formatter it pulls — is fetched at open time, not
 // at boot.
 const CommandPalette = React.lazy(() => import('../ui/CommandPalette'))
-// Settings rides the modal shell but belongs to the app, not to a module —
-// see the resolution below for why it can never be module-gated. Shaped like a
-// registered modal surface so the mount path stays identical to every other
-// modal (doors→modals, 2026-09-01).
-const SettingsModalSurface = React.lazy(() => import('../settings/SettingsModalSurface'))
-const CORE_SETTINGS_MODAL_SURFACE = {
-  id: 'settings',
+// Settings and Usage are pages, not pop-ups (owner, 2026-12-03): doors in the
+// main area, shaped like a registered global surface so the mount path is the
+// one every door takes. Both belong to the app, not to a module, so neither can
+// be gated off: module enablement is edited inside Settings, and a Settings
+// that a module toggle could hide would lock its own key inside. Their ids are
+// reserved in the registry.
+//
+// Settings' sections take the sidebar's column.
+const SettingsPage = React.lazy(() => import('../settings/SettingsPage'))
+const CORE_SETTINGS_SURFACE = {
+  id: SETTINGS_SURFACE_ID,
   moduleId: 'core',
   label: appCopy.workspace.workspaceManager.settings,
-  Component: SettingsModalSurface,
+  railPlacement: 'sidebar',
+  Component: SettingsPage,
 } as const
-// The usage dashboard (owner ruling 2026-10-10): the app's own like Settings,
-// opened from the chart glyph above the account at the foot of the rail, and
-// never module-gated. Its id is reserved in the registry the same way.
+// The usage dashboard (owner ruling 2026-10-10), opened from the account menu
+// at the rail's foot. `railPlacement: 'inline'`: it brings no rail, and the
+// chats stay in the sidebar beside it.
 const UsageDashboard = React.lazy(() => import('../usage/UsageDashboard'))
-const CORE_USAGE_MODAL_SURFACE = {
-  id: 'usage',
+const CORE_USAGE_SURFACE = {
+  id: USAGE_SURFACE_ID,
   moduleId: 'core',
   label: appCopy.workspace.workspaceManager.usage,
+  railPlacement: 'inline',
   Component: UsageDashboard,
 } as const
 // The Diff popout — the pane's Diff tab floated in a workbench modal — was a
@@ -620,7 +637,9 @@ export default function WorkspaceManager() {
   const setSidebarSection = useWorkspaceStore((s) => s.setSidebarSection)
   const sidebarWidth = useWorkspaceStore((s) => s.sidebarWidth)
   const setSidebarWidth = useWorkspaceStore((s) => s.setSidebarWidth)
-  const settingsOverlayOpen = useWorkspaceStore((s) => s.activeModalSurface === 'settings')
+  const settingsOverlayOpen = useWorkspaceStore((s) => s.activeGlobalSurface === SETTINGS_SURFACE_ID)
+  // The section the Settings page shows, which is the page's history view.
+  const settingsSection = useWorkspaceStore((s) => s.settingsOverlay.initialTab)
   const openSettingsOverlay = useWorkspaceStore((s) => s.openSettingsOverlay)
   const closeSettingsOverlay = useWorkspaceStore((s) => s.closeSettingsOverlay)
   // The modal surface floating over this window (doors→modals, 2026-09-01):
@@ -1131,6 +1150,8 @@ export default function WorkspaceManager() {
     // where modules are offered, so a module toggle must not be able to take it
     // away — the same reasoning that keeps Settings out of the modal registry.
     if (activeGlobalSurface === EXTENSIONS_HOME_SURFACE_ID) return CORE_EXTENSIONS_HOME_SURFACE
+    if (activeGlobalSurface === SETTINGS_SURFACE_ID) return CORE_SETTINGS_SURFACE
+    if (activeGlobalSurface === USAGE_SURFACE_ID) return CORE_USAGE_SURFACE
     return resolveActiveDoorSurface(
       activeGlobalSurface,
       (id) => getRendererHost().getGlobalSurface(id),
@@ -1148,7 +1169,11 @@ export default function WorkspaceManager() {
     () =>
       windowNavLocation({
         surfaceId: activeGlobalSurfaceEntry ? activeGlobalSurface : null,
-        surfaceView: activeSurfaceView,
+        surfaceView: navSurfaceView({
+          surfaceId: activeGlobalSurface,
+          publishedView: activeSurfaceView,
+          settingsSection,
+        }),
         newChatOpen: newChatPanelOpen,
         workspaceId: windowActiveWorkspaceId,
         sidebar: sidebarSection,
@@ -1157,6 +1182,7 @@ export default function WorkspaceManager() {
       activeGlobalSurfaceEntry,
       activeGlobalSurface,
       activeSurfaceView,
+      settingsSection,
       newChatPanelOpen,
       windowActiveWorkspaceId,
       sidebarSection,
@@ -1170,15 +1196,8 @@ export default function WorkspaceManager() {
   // explicit absence explainer inside the modal — a deep-link opener (a run
   // notification for a since-disabled module) must produce feedback, never a
   // silent no-op. The trigger glyphs are enablement-filtered and never hit it.
-  //
-  // Settings is the exception, and deliberately NOT a module's surface: module
-  // enablement is edited inside Settings, so a Settings modal that could be
-  // gated off by a module toggle is a dialog that can lock its own key inside.
-  // It resolves from the app itself, ungated.
   const activeModalSurfaceEntry = useMemo(() => {
     if (!activeModalSurface) return null
-    if (activeModalSurface === 'settings') return CORE_SETTINGS_MODAL_SURFACE
-    if (activeModalSurface === 'usage') return CORE_USAGE_MODAL_SURFACE
     // The Plugins and Skills catalogue is registered as a door but opens here
     // (owner ruling 2026-11-03; `openGlobalSurface` routes it). Resolved by
     // the door rule, so a disabled agent runtime module still opens on the
@@ -1287,7 +1306,13 @@ export default function WorkspaceManager() {
   // mechanism — with no provider in scope `GlobalSurfaceShell` falls back to
   // its documented inline aside, and the surface never learns which host it
   // got.
-  const surfaceLiftsRail = surfaceTakesSidebarColumn(activeGlobalSurfaceEntry)
+  //
+  // A hidden sidebar has no column to give: the door's rail then stands
+  // beside its page instead, so Settings keeps its sections in reach (the rail
+  // glyph and the shortcut open Settings with the sidebar hidden too). At a
+  // phone's width the sidebar and the page show in turns, so the column is
+  // still there to take.
+  const surfaceLiftsRail = surfaceTakesSidebarColumn(activeGlobalSurfaceEntry) && !(sidebarCollapsed && !narrowViewport)
   const surfaceRailSlot = useMemo(() => ({ el: surfaceRailEl, onRailPresence: setSurfaceHasRail }), [surfaceRailEl])
   // Derived, never trusted on its own: `surfaceHasRail` is reported BY the
   // surface, so it is still true for a commit after the surface has gone. Reading
@@ -4322,7 +4347,7 @@ export default function WorkspaceManager() {
         return true
       }
       if (commandId === 'usage.show') {
-        openModalSurface('usage')
+        openGlobalSurface(USAGE_SURFACE_ID)
         return true
       }
       if (commandId === 'usage.limits.show') {
@@ -4375,9 +4400,11 @@ export default function WorkspaceManager() {
             // and resolves from the app (CORE_EXTENSIONS_HOME_SURFACE), so a
             // registry-only predicate found nothing and Back/Forward stepped
             // straight past the one door the rail's own glyph opens.
-            if (candidate.id === EXTENSIONS_HOME_SURFACE_ID) return true
-            const surface = getRendererHost().getGlobalSurface(candidate.id)
-            return surface !== undefined && selectModuleEnabled(moduleEnablement, surface.moduleId)
+            return surfaceEntryReachable(
+              candidate.id,
+              (id) => getRendererHost().getGlobalSurface(id),
+              (moduleId) => selectModuleEnabled(moduleEnablement, moduleId),
+            )
           }
           // The New chat door is a place:
           // reachable while it is not the one showing AND something is parked
@@ -5286,9 +5313,9 @@ export default function WorkspaceManager() {
   // while the rail is hidden. Exactly one place holds them, so what opens the
   // list when something fails has a trigger on screen to anchor to.
   const railHoldsAccount = !narrowViewport || narrowSidebarShown
-  // The account menu's Usage row opens the dashboard; it is a row in a menu
+  // The account menu's Usage row opens the Usage page; it is a row in a menu
   // that closes behind it, so it opens rather than toggles.
-  const openUsageDashboard = useStableCallback(() => openModalSurface('usage'))
+  const openUsageDashboard = useStableCallback(() => openGlobalSurface(USAGE_SURFACE_ID))
   const showSidebar = useStableCallback(() => setSidebarCollapsed(false))
   const notificationBell = (onRail: boolean) => (
     <NotificationBell
@@ -5354,7 +5381,9 @@ export default function WorkspaceManager() {
           {...sidebarReveal.regionProps}
         >
           <AppRail
-            section={sidebarSection}
+            // While a page's rail has the sidebar's column (Settings'
+            // sections), neither Home nor Extensions is what the column shows.
+            section={contextRailActive ? null : sidebarSection}
             onSelectSection={selectSidebarSection}
             badges={railBadges}
             surfaces={railSurfaces}
@@ -5685,8 +5714,9 @@ export default function WorkspaceManager() {
             project; all of them clear activeGlobalSurface. Gated on the surface's
             owning module: a stale flag after a module toggle resolves to null and
             the workspace shows through. Automations, Design and Plugins are
-            doors again (Extensions drawer ruling, 2026-09-05); Settings and
-            Reviews stay modals in the mount below. The Diff popout is not on
+            doors again (Extensions drawer ruling, 2026-09-05), and Settings
+            and Usage are pages here too (2026-12-03); Reviews stays a modal in
+            the mount below. The Diff popout is not on
             that list any more: the diff opens in its own OS window or in the
             pane's Diff tab, and the in-app modal went with the epic. */}
                   {/* Surface, not canvas: a door is a working page, so it paints
@@ -5752,8 +5782,8 @@ export default function WorkspaceManager() {
             — in the shipped Modal shell: workbench width, panel layout, the
             darkening scrim (blurred only while no terminal is in view —
             terminals render at 60fps behind it), FocusTrap, Escape/scrim close, focus restored to
-            the element that opened it. Settings and Reviews live here —
-            pick-and-close tasks over work that stays put; every
+            the element that opened it. Reviews and a module's own modals live
+            here — pick-and-close tasks over work that stays put; every
             destination the shell's own chrome offers is a door in the mount
             above (Extensions drawer ruling, 2026-09-05). With no bar/rail slot providers
             in scope, GlobalSurfaceShell renders its documented inline fallback

@@ -7,14 +7,8 @@ import { ownChatKey, ownChatView } from '../../../../shared/chat-views.test-help
 
 vi.mock('../../studio/terminals', () => import('../../studio/terminals.double'))
 
-test('windowNavigationHistory: Back restores the sidebar along with the page', async () => {
-  // The bug (owner, 2026-12-03): after opening Extensions, Back returned the
-  // main area to the chat but left the sidebar on the Extensions drawer, and
-  // the person had to click Home to see their chats. A history entry holds the
-  // sidebar beside the page now, so each step brings both back. This drives
-  // the window's own recorder, step and restore against the real store, and
-  // reads the answer off the real sidebar.
-
+/** A window to render into, with the bits of the preload the store reaches for. */
+function installDom(): JSDOM {
   const dom = new JSDOM('<!doctype html><html><body></body></html>', {
     url: 'http://localhost/?windowId=win1',
     pretendToBeVisual: true,
@@ -68,6 +62,19 @@ test('windowNavigationHistory: Back restores the sidebar along with the page', a
     workspaceSyncGetEventsAfter: async () => [],
     onWorkspaceSyncEvent: () => () => {},
   }
+
+  return dom
+}
+
+test('windowNavigationHistory: Back restores the sidebar along with the page', async () => {
+  // The bug (owner, 2026-12-03): after opening Extensions, Back returned the
+  // main area to the chat but left the sidebar on the Extensions drawer, and
+  // the person had to click Home to see their chats. A history entry holds the
+  // sidebar beside the page now, so each step brings both back. This drives
+  // the window's own recorder, step and restore against the real store, and
+  // reads the answer off the real sidebar.
+
+  const dom = installDom()
 
   const React = await import('react')
   const { act } = React
@@ -255,6 +262,166 @@ test('windowNavigationHistory: Back restores the sidebar along with the page', a
     assert.deepEqual(where(), extensions, 'Back skips no sidebar-only stop: it is Extensions')
     await press(-1)
     assert.deepEqual(where(), chat('w2'), 'and Back again is Bravo beside the chats')
+  } finally {
+    act(() => root.unmount())
+  }
+})
+
+test('windowNavigationHistory: Settings opens at a section, and Back walks its sections back to where you were', async () => {
+  // Settings and Usage are pages, not pop-ups (owner, 2026-12-03), and both
+  // are history entries. Settings' entry names its section, so Back steps
+  // through the sections the person visited and then to the page they opened
+  // Settings from, with the sidebar that page had.
+  const dom = installDom()
+  const React = await import('react')
+  const { act } = React
+  const { createRoot } = await import('react-dom/client')
+  const { useWorkspaceStore } = await import('../../store/workspaceStore')
+  const { SETTINGS_SURFACE_ID, USAGE_SURFACE_ID } = await import('../../store/slices/settingsSlice')
+  const { selectActiveWorkspaceId, windowChatView } = await import('../../store/windowChatViews')
+  const { EXTENSIONS_HOME_SURFACE_ID } = await import('./extensionsDrawer')
+  const { settingsPageView } = await import('../settings/settingsSections')
+  const { navSurfaceView, showNavLocation, surfaceEntryReachable, useWindowNavigationHistory, windowNavLocation } =
+    await import('./windowNavigationHistory')
+
+  const createdAt = Date.now() - 60 * 60_000
+  const workspaces = [
+    { id: 'w1', name: 'Alpha', mode: 'standard', folderPath: '/Users/dev/proj', createdAt },
+  ] as unknown as Workspace[]
+  const windowState: WorkspaceWindowState = {
+    id: 'win1',
+    kind: 'primary',
+    chats: [ownChatKey('w1')],
+    activeChat: ownChatKey('w1'),
+    bounds: null,
+    isMaximized: false,
+    displayId: null,
+    createdAt: 1,
+    lastFocusedAt: 1,
+  }
+  useWorkspaceStore.setState({
+    workspaces,
+    chatViews: [windowChatView(ownChatView('w1'))],
+    activeChat: ownChatKey('w1'),
+    primaryWorkspaceWindowId: 'win1',
+    workspaceWindows: [windowState],
+    sidebarSection: 'home',
+    activeGlobalSurface: null,
+    activeModalSurface: null,
+  })
+
+  const noop = () => {}
+  let stepRef: ((direction: -1 | 1) => boolean) | null = null
+  // The location exactly as WorkspaceManager derives it.
+  function Window() {
+    const sidebar = useWorkspaceStore((s) => s.sidebarSection)
+    const surfaceId = useWorkspaceStore((s) => s.activeGlobalSurface)
+    const settingsSection = useWorkspaceStore((s) => s.settingsOverlay.initialTab)
+    const workspaceId = useWorkspaceStore(selectActiveWorkspaceId)
+    const location = React.useMemo(
+      () =>
+        windowNavLocation({
+          surfaceId,
+          surfaceView: navSurfaceView({ surfaceId, publishedView: null, settingsSection }),
+          newChatOpen: false,
+          workspaceId,
+          sidebar,
+        }),
+      [surfaceId, settingsSection, workspaceId, sidebar],
+    )
+    const step = useWindowNavigationHistory(location)
+    stepRef = (direction) => {
+      // The window's own reachability rule, with no module door registered:
+      // the app's pages resolve from the app, so they stay reachable.
+      const entry = step(direction, (candidate) =>
+        candidate.kind === 'surface'
+          ? surfaceEntryReachable(
+              candidate.id,
+              () => undefined,
+              () => true,
+            )
+          : true,
+      )
+      if (!entry) return false
+      showNavLocation(entry, { windowId: 'win1', openNewChat: noop, parkNewChat: noop })
+      return true
+    }
+    return null
+  }
+
+  const container = dom.window.document.createElement('div')
+  dom.window.document.body.appendChild(container)
+  const root = createRoot(container)
+  const settle = async (): Promise<void> => {
+    for (let i = 0; i < 12; i += 1) await Promise.resolve()
+    act(() => {})
+  }
+  const store = () => useWorkspaceStore.getState()
+  const where = () => {
+    const page = store().activeGlobalSurface ?? selectActiveWorkspaceId(store())
+    return {
+      page,
+      ...(page === SETTINGS_SURFACE_ID ? { section: settingsPageView(store().settingsOverlay.initialTab) } : {}),
+      sidebar: store().sidebarSection,
+    }
+  }
+  const settings = (section: string, sidebar = 'home') => ({ page: SETTINGS_SURFACE_ID, section, sidebar })
+  const press = async (direction: -1 | 1): Promise<void> => {
+    let moved = false
+    act(() => {
+      moved = stepRef!(direction)
+    })
+    assert.ok(moved, `${direction === -1 ? 'Back' : 'Forward'} has somewhere to go`)
+    await settle()
+  }
+
+  try {
+    act(() => root.render(React.createElement(Window)))
+    await settle()
+    assert.deepEqual(where(), { page: 'w1', sidebar: 'home' })
+
+    // A deep link (a CLI update's toast, the palette) lands on its section.
+    act(() => store().openSettingsOverlay({ initialTab: 'agents' }))
+    await settle()
+    assert.deepEqual(where(), settings('agents'), 'Settings opens as a page, on the section it was asked for')
+    assert.equal(store().activeModalSurface, null, 'and no pop-up opens')
+
+    // Picking a section, as its row in the sidebar does.
+    act(() => store().setSettingsSection('appearance'))
+    await settle()
+    assert.deepEqual(where(), settings('appearance'))
+
+    await press(-1)
+    assert.deepEqual(where(), settings('agents'), 'Back returns to the section before')
+    await press(-1)
+    assert.deepEqual(where(), { page: 'w1', sidebar: 'home' }, 'and then to the chat Settings was opened from')
+    await press(1)
+    await press(1)
+    assert.deepEqual(where(), settings('appearance'), 'Forward retraces the sections')
+
+    // Opened from the Extensions drawer, Settings takes the sidebar's column;
+    // Back brings the drawer back with its page.
+    act(() => {
+      store().setSidebarSection('extensions')
+      store().openGlobalSurface(EXTENSIONS_HOME_SURFACE_ID)
+    })
+    await settle()
+    act(() => store().openSettingsOverlay())
+    await settle()
+    assert.deepEqual(where(), settings('general', 'extensions'), 'a plain open starts on General')
+
+    // Usage is a page too, and leaves the sidebar as it is.
+    act(() => store().openGlobalSurface(USAGE_SURFACE_ID))
+    await settle()
+    assert.deepEqual(where(), { page: USAGE_SURFACE_ID, sidebar: 'extensions' })
+    await press(-1)
+    assert.deepEqual(where(), settings('general', 'extensions'), 'Back from Usage is Settings again')
+    await press(-1)
+    assert.deepEqual(
+      where(),
+      { page: EXTENSIONS_HOME_SURFACE_ID, sidebar: 'extensions' },
+      'and Back from Settings is the page it was opened over, with its sidebar',
+    )
   } finally {
     act(() => root.unmount())
   }

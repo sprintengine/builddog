@@ -841,14 +841,14 @@ export const COMMAND_REGISTRY = [
     availability: ['activeWorkspace', 'terminalActive'],
     handlerPath: { kind: 'workspace-manager', handler: 'stopActiveTerminal()' },
   }),
-  // The usage dashboard (cost and tokens per agent, and the plan limits), the
-  // same modal the chart glyph at the foot of the app rail opens. Unbound.
+  // The Usage page (cost and tokens per agent, and the plan limits), the same
+  // page the account menu's Usage row opens. Unbound.
   command({
     id: 'usage.show',
     title: appCopy.commands.commandRegistry.showUsage,
     category: 'settings',
     scopes: ['global'],
-    handlerPath: { kind: 'workspace-manager', handler: "openModalSurface('usage')" },
+    handlerPath: { kind: 'workspace-manager', handler: 'openGlobalSurface(USAGE_SURFACE_ID)' },
   }),
   // The performance diagnostics panel is a dev/diagnostics-only engineering
   // tool (process metrics, terminal/replay footprint, retention warnings).

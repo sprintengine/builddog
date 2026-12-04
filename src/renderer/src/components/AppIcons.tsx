@@ -533,6 +533,22 @@ export function NewChatIcon({ className }: IconProps) {
   )
 }
 
+// The way back to a list a page was opened from: the Settings page's Chats
+// row. The same stroke as the down chevron, turned to point left.
+export function ChevronLeftIcon({ className }: IconProps) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <path
+        d="M14.5 6L9 12L14.5 18"
+        stroke="currentColor"
+        strokeWidth={iconStroke}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  )
+}
+
 export function ChevronDownIcon({ className }: IconProps) {
   return (
     <svg className={className} viewBox="0 0 24 24" fill="none" aria-hidden="true">

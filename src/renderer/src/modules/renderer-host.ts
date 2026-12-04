@@ -1381,6 +1381,10 @@ export type RendererKernel = {
   moduleSurfaceTargetOpener(moduleId: string, target: { surfaceId: string; viewId?: string }): (() => void) | null
 }
 
+// Door ids that belong to the app's own pages: the Extensions home, Settings
+// and Usage. No module may register a door by one of them.
+const APP_PAGE_SURFACE_IDS: ReadonlySet<string> = new Set(['extensions-home', 'settings', 'usage'])
+
 const MAX_TOAST_MESSAGE_LENGTH = 200
 const MAX_TOAST_DETAIL_LENGTH = 500
 const TOAST_TONES: ReadonlySet<string> = new Set<ModuleToastTone>(['neutral', 'accent', 'good', 'warn', 'error'])
@@ -1739,8 +1743,11 @@ export function createRendererHost(): RendererKernel {
           // parts are offered, so no module may gate it — the same reservation
           // `settings` and `diff` carry on the modal side, and the one the
           // retired `marketplace` modal carried before this.
-          if (id === 'extensions-home') {
-            throw new Error('Global surface id "extensions-home" is reserved for the app\'s own Extensions home.')
+          // Settings and Usage are the app's own pages too (owner, 2026-12-03):
+          // a module that claimed either id would put its page where the app's
+          // own opens.
+          if (APP_PAGE_SURFACE_IDS.has(id)) {
+            throw new Error(`Global surface id "${id}" is reserved for the app's own page by that name.`)
           }
           if (definition.label !== undefined && definition.label.trim().length === 0) {
             throw new Error(`Global surface "${id}" has an empty label; omit it instead.`)
@@ -1771,11 +1778,9 @@ export function createRendererHost(): RendererKernel {
           if (definition.id.trim().length === 0) {
             throw new Error('Modal surface id must be a non-empty string.')
           }
-          // Core Settings never registers here (it must not be module-gated —
-          // its own enablement toggles live inside it), so without this
-          // reservation a module could claim the id, put a second glyph in the
-          // cluster, and have it open core Settings. The usage dashboard opens
-          // from the same cluster and is reserved for the same reason.
+          // Settings and Usage are the app's pages now, and the store sends a
+          // modal request for either id to the page. A module modal by either
+          // id would never be shown, so the ids stay reserved here too.
           if (definition.id === 'settings') {
             throw new Error('Modal surface id "settings" is reserved for the app\'s own Settings.')
           }

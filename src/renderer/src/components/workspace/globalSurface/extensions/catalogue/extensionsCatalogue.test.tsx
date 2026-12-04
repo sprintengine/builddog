@@ -743,7 +743,8 @@ test('extensionsCatalogue', async () => {
       })
       await settle()
       const state = useWorkspaceStore.getState()
-      assert.equal(state.activeModalSurface, 'settings')
+      assert.equal(state.activeGlobalSurface, 'settings', 'Settings opens as a page')
+      assert.equal(state.activeModalSurface, null, 'and the catalogue gives way to it')
       assert.equal(state.settingsOverlay.initialTab, 'github')
       await act(async () => {
         useWorkspaceStore.getState().closeSettingsOverlay()

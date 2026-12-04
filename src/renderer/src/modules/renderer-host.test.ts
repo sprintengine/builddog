@@ -737,6 +737,15 @@ test('renderer-host', async () => {
       /reserved for the app/,
       'the "extensions-home" id is reserved — the Extensions home is the app\'s own, never a module\'s to claim',
     )
+    // Settings and Usage are the app's own pages (2026-12-03): a module door by
+    // either id would put its page where the app's opens.
+    for (const id of ['settings', 'usage']) {
+      assert.throws(
+        () => doorHost.hostFor('acme.compass').registerGlobalSurface({ id, Component: surfaceComponent }),
+        /reserved for the app/,
+        `the "${id}" door id is reserved for the app's own page`,
+      )
+    }
   }
 
   console.log('renderer host global surface tests passed')
@@ -831,7 +840,7 @@ test('renderer-host', async () => {
         Component: modalComponent,
       }),
     /reserved for the app/,
-    'the "settings" id is reserved — core Settings never registers here, so without this a module could claim it',
+    'the "settings" modal id stays reserved — a modal request for it opens the app\'s Settings page',
   )
   assert.throws(
     () =>
@@ -843,7 +852,7 @@ test('renderer-host', async () => {
         Component: modalComponent,
       }),
     /reserved for the app/,
-    'the "usage" id is reserved — the usage dashboard is the app\'s own and opens from the same cluster',
+    'the "usage" modal id stays reserved — a modal request for it opens the app\'s usage page',
   )
   // The Diff popout is gone: a diff opens in its own OS
   // window or in the pane's Diff tab, so nothing core answers to `diff` any more

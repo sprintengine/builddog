@@ -1,7 +1,7 @@
 // Host wrapper for a module-contributed Settings section. It wires the section
 // component to the module's persisted `module:<id>` namespace in app settings,
 // lazy-loads it behind Suspense, and contains rendering failures so a broken
-// section shows an inline error instead of breaking the Settings overlay.
+// section shows an inline error instead of breaking the Settings page.
 
 import React, { Suspense, useCallback } from 'react'
 import type { RegisteredSettingsSection } from '../../modules/renderer-host'
