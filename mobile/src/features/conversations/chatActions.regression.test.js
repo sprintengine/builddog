@@ -4,7 +4,15 @@ const path = require("node:path");
 const test = require("node:test");
 
 const buildRoot = path.resolve(__dirname, "../../../.mobile-test-build/mobile");
-const { phoneChatActions, phoneMenuActions, phoneActionMessages, forkAgentId, messageRowText, messageCarriesUploads } = require(
+const {
+  phoneChatActions,
+  phoneMenuActions,
+  phoneActionMessages,
+  forkAgentId,
+  messageRowText,
+  messageCarriesUploads,
+  messageTimeLabel,
+} = require(
   path.join(buildRoot, "src/features/conversations/chatActionsLogic.js"),
 );
 
@@ -72,15 +80,32 @@ test("the pages list the person's messages, newest first, not the app's own", ()
     phoneActionMessages(entries).map((message) => message.id),
     ["b", "a"],
   );
-  assert.equal(messageRowText("First\nmore"), "First");
+});
+
+test("a message's row is its words on one line, for the row to clamp to two", () => {
+  assert.equal(messageRowText("First\n\nmore  words\t"), "First more words");
   assert.equal(messageRowText("   "), "…");
+});
+
+test("a message's time is worded as the desktop's pages word it", () => {
+  const now = new Date(2026, 11, 4, 15, 0).getTime();
+  const clock = (at) => new Date(at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+  const today = new Date(2026, 11, 4, 14, 20).getTime();
+  const yesterday = new Date(2026, 11, 3, 9, 5).getTime();
+  const thisWeek = new Date(2026, 11, 1, 9, 5).getTime();
+  const lastYear = new Date(2025, 5, 2, 9, 5).getTime();
+  assert.equal(messageTimeLabel(today, now, "Yesterday"), clock(today));
+  assert.equal(messageTimeLabel(yesterday, now, "Yesterday"), `Yesterday ${clock(yesterday)}`);
+  assert.match(messageTimeLabel(thisWeek, now, "Yesterday"), new RegExp(`^\\S+ ${clock(thisWeek)}$`));
+  assert.match(messageTimeLabel(lastYear, now, "Yesterday"), /2025/);
+  assert.equal(messageTimeLabel(undefined, now, "Yesterday"), "");
 });
 
 test("a fork is named as every client names one", () => {
   assert.equal(forkAgentId("claude-agent", "abc"), "conversation-claude-agent-abc");
 });
 
-test("a message with pictures or files is not rewound or forked from the phone, which would give back only its words", () => {
+test("a message with pictures or files is told apart, so the phone leaves its rewind and fork to the desktop", () => {
   const [withPicture, withFile, plain] = phoneActionMessages([
     { kind: "user", id: "p", seq: 1, text: "", storedAttachments: [{ id: "i", ref: "r", mediaType: "image/png", byteLength: 4 }] },
     { kind: "user", id: "f", seq: 2, text: "see", files: [{ path: "/Users/dev/spec.pdf" }] },
