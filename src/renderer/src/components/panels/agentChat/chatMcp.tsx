@@ -503,13 +503,10 @@ function ServerDetail({
   const plugin = mcpServerPlugin(server)
   const pluginSkills = useMemo(() => mcpPluginSkills(server, skills), [server, skills])
   const known = mcpToolsKnown(server)
-  const count = mcpToolCount(server)
   const connected = server.status === 'connected'
-  const sub = connected
-    ? [count !== null ? words.tools(count) : null, plugin ? words.fromPlugin(plugin) : null].filter(Boolean).join(' · ')
-    : server.status
-      ? words.state[server.status]
-      : null
+  // How many tools it brought is said once, on its row on the left (owner,
+  // 2026-12-04), so a connected server's line names only its plugin.
+  const sub = connected ? (plugin ? words.fromPlugin(plugin) : null) : server.status ? words.state[server.status] : null
   return (
     <div className="flex flex-col gap-2">
       <div className="flex items-center gap-2.5">
@@ -594,7 +591,7 @@ function ToolsSection({
   query: string
   reported: boolean
 }): JSX.Element | null {
-  // Only a count came over the wire: it is under the server's name already.
+  // Only a count came over the wire: its row on the left says it already.
   if (known.kind === 'counted') return null
   if (known.kind === 'unlisted')
     return <p className="text-meta text-[color:var(--text-muted)]">{reported ? words.noTools : words.toolsNotListed}</p>

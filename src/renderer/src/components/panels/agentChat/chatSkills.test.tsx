@@ -159,6 +159,8 @@ function renderCard(props: Partial<React.ComponentProps<typeof ChatSkillsCard>> 
 test('every skill shows grouped by where it comes from, the person’s own first, with no typing', () => {
   renderCard()
   expect(card()).not.toBeNull()
+  // A long list with a search: it keeps the conversation's width.
+  expect(card()!.dataset.chatPillCard).toBe('')
   expect(headings()).toEqual(['Your skills', 'acme/skills', 'BuildDog', 'github'])
   expect(rows()).toEqual(['run', 'dataviz', 'backlog', 'github:babysit-pr', 'github:file-pr'])
   // The plugin's group names the plugin, so its rows show the skill's own name.

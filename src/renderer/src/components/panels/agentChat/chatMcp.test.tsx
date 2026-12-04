@@ -148,12 +148,16 @@ const tools = () =>
 test('the card lists connected servers first with their state in words, and opens on the first one’s tools', () => {
   card()
   expect(serverRows()).toEqual(['plugin:github:github', 'playwright', 'figma', 'postgres'])
+  // Two columns of servers and tools need the conversation's width.
+  expect(host.querySelector<HTMLElement>('[data-chat-pill-card]')!.dataset.chatPillCard).toBe('')
   const rows = host.querySelectorAll<HTMLElement>('[data-chat-mcp-server]')
   expect(rows[0].textContent).toBe('githubConnected · 3 tools')
   expect(rows[2].textContent).toBe('figmaNeeds sign-in')
   expect(rows[3].textContent).toBe('postgresFailed')
   expect(detail().dataset.chatMcpDetail).toBe('plugin:github:github')
-  expect(detail().textContent).toContain('3 tools · from the github plugin')
+  // The tool count is said once, on the row; the detail names the plugin only.
+  expect(detail().textContent).toContain('from the github plugin')
+  expect(detail().textContent).not.toContain('3 tools')
   expect(tools()).toEqual(['get_pull_request', 'merge_pull_request', 'add_issue_comment'])
   const [read, merge, comment] = host.querySelectorAll<HTMLElement>('[data-chat-mcp-tool]')
   expect(read.textContent).toContain('read-only')
@@ -256,9 +260,10 @@ test('an agent that reports no tools, as an ACP agent, is said so rather than sh
   expect(detail().textContent).toContain('This agent doesn’t list its tools.')
 })
 
-test('a server from a machine that sends only a count shows the count, and no sentence about it', () => {
+test('a server from a machine that sends only a count shows the count on its row, and no sentence about it', () => {
   card({ servers: [{ id: 'linear', transport: 'http', scope: 'user', status: 'connected', toolCount: 12 }] })
-  expect(detail().textContent).toBe('linear12 tools')
+  expect(host.querySelector('[data-chat-mcp-server="linear"]')!.textContent).toBe('linearConnected · 12 tools')
+  expect(detail().textContent).toBe('linear')
 })
 
 let latest: ChatMcpServers | null = null

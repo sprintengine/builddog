@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState, useSyncExtern
 import { createEnvironmentChat } from '../../studio/environmentDiscovery'
 import { WINDOW_STUDIO_ROUTE } from '../../studio/environmentStudio'
 import type { ChatLink } from '../../../../shared/deep-link'
-import { hostIdForFolder, isWslHostId, LOCAL_HOST_ID, type ExecutionHostId } from '../../../../shared/execution-host'
+import { hostIdForFolder, isWslHostId, type ExecutionHostId } from '../../../../shared/execution-host'
 import { isProjectlessChatsRoot, PROJECTLESS_CHATS_LABEL } from '../../../../shared/projectless-chats'
 import { nanoid } from 'nanoid'
 import { useShallow } from 'zustand/react/shallow'
@@ -50,7 +50,6 @@ import {
 } from './newWorkspace/cliRuntimeOptions'
 import { AGENTS_SETTINGS_TAB } from './cliInstallRoute'
 import { resumeCapabilitiesForCli, subscribePluginCatalogRefreshOnFocus } from '../../store/slices/pluginsSlice'
-import { subscribeHostedCardFeedChanges } from '../../store/slices/hostedCardFeedSlice'
 import { startCliModelDiscovery } from '../../store/cliModelDiscovery'
 import { focusedChatEngine } from './agentComposer/focusedChatEngine'
 import { subscribeCliVersionAdvisoryChanges } from '../../store/slices/cliVersionAdvisorySlice'
@@ -99,15 +98,8 @@ import { cliPermissionModeLaunch, cliPermissionModePatch, resolveCliPermissionPr
 import { BACKLOG_SKILL_ID, backlogHandoffPrompt } from '../../utils/backlogHandoff'
 import { recordBacklogAgentHandoff } from '../../utils/backlogAgentHandoff'
 import { setBacklogHandoffHost, type BacklogHandoffRequest } from '../backlog/backlogHandoffHost'
-import type {
-  CardRunResult,
-  RepositoryCloneInput,
-  RepositoryCloneResult,
-  WorkspaceSkill,
-} from '../../../../shared/electron-api'
-import type { HostedCard } from '../../../../shared/hosted-card-feed'
+import type { RepositoryCloneInput, RepositoryCloneResult, WorkspaceSkill } from '../../../../shared/electron-api'
 import type { ConversationSessionSummary } from '../../../../shared/conversation-runtime'
-import type { CardLaunchChoice } from './globalSurface/extensions/home/CardGoPicker'
 import { pickRandomAgentName } from '../../utils/agentNames'
 import { publishDiagnosticSync } from '../../utils/diagnostics'
 import { ensureChatWorktree } from '../../utils/chatWorktreeRestore'
@@ -147,14 +139,11 @@ import WorkspaceSidebar from './WorkspaceSidebar'
 import { AppRail, appRailWidth, railSurfacesOf, type RailSection, type RailSurface } from './AppRail'
 import { useRailBadges } from './useRailBadges'
 import {
-  EXTENSIONS_CATALOGUE_SURFACE_ID,
   EXTENSIONS_PAGE_SURFACE_ID,
   isExtensionsPageSurface,
   surfaceParentOf,
   surfaceTakesSidebarColumn,
 } from './extensionsPage'
-import { dispatchExtensionsSurfaceTarget } from './globalSurface/extensions/extensionsSurfaceTarget'
-import { resolveDefaultParentPath } from './newWorkspace/folderCreation'
 import SidebarAccountBar, { AccountControl } from './SidebarAccountBar'
 import { isHiddenFromRail } from '../../utils/workspaceVisibility'
 import { revealAgentTerminalTab } from '../../utils/agentTabReveal'
@@ -337,7 +326,6 @@ import { createAppUpdateToastDriver, showAppUpdateOutcomeToast } from './manager
 import { AppUpdateRailButton } from './AppUpdateRailButton'
 import { showCliUpdateToast } from './manager/cliUpdateToast'
 import { showWorktreeInstallToast } from './manager/worktreeInstallToast'
-import { cardSurfaceRoute } from './manager/cardSurfaceRoute'
 import { subscribeAppUpdateState } from '../../store/appUpdateStore'
 import { useSettingsUpdateBadges } from '../settings/useSettingsUpdateBadges'
 import { selectWorkspaceManagerWorkspaces } from './manager/workspaceSelector'
@@ -656,9 +644,6 @@ export default function WorkspaceManager() {
   const activeGlobalSurface = useWorkspaceStore((s) => s.activeGlobalSurface)
   const openGlobalSurface = useWorkspaceStore((s) => s.openGlobalSurface)
   const closeGlobalSurface = useWorkspaceStore((s) => s.closeGlobalSurface)
-  // Written back after a card's `install.mcp`: main synced the CLI configs, and
-  // the settings store is where the app's own list of servers lives.
-  const upsertMcpServer = useWorkspaceStore((s) => s.upsertMcpServer)
   const openExtensionsSurface = useWorkspaceStore((s) => s.openExtensionsSurface)
   const openExtensionsPage = useWorkspaceStore((s) => s.openExtensionsPage)
   const forgetFolder = useWorkspaceStore((s) => s.forgetFolder)
@@ -1875,18 +1860,6 @@ export default function WorkspaceManager() {
       })
       if (!added) return
       showToast({ tone: 'accent', title: added.title, description: added.description })
-    })
-  }, [])
-
-  // The hosted card feed: the disk copy at boot so the Extensions home has its
-  // cards before anyone presses the door, then every push from main replaces
-  // them. No notices — the home page never announces its own network
-  // (epic ruling R6). The returned unsubscribe detaches the ipcRenderer
-  // listener, so a window that goes away stops being sent feeds.
-  useEffect(() => {
-    void useWorkspaceStore.getState().loadCards()
-    return subscribeHostedCardFeedChanges((result) => {
-      useWorkspaceStore.getState().applyHostedCardFeedResult(result)
     })
   }, [])
 
@@ -3322,289 +3295,8 @@ export default function WorkspaceManager() {
     writeNewChatDraft(workspaceWindowId, { folderPath: newChatPanelFolderPath })
   }, [newChatPanelFolderPath, workspaceWindowId])
 
-  /**
-   * `Go` on a card on the Extensions home (owner ruling: "Go goes"). One press installs what the card names and lands the person in the
-   * chat with the prompt SENT — no consent screen, no plan, no progress modal.
-   *
-   * The one thing between the press and the work is the MODEL PICKER,
-   * and choosing a row in it is what calls this. `launch` is
-   * that row: its cli, its model, its reasoning effort and the permission preset
-   * remembered against it. All four are ONE answer and stay one — the chat is
-   * spawned from `launch` and from nothing else, so no launch is ever assembled
-   * out of a runtime from here and a model from there. They ride `cards:run`
-   * too, so the hand-off main sends back describes the whole launch rather than
-   * half of it, and a later reader of that record is not left guessing.
-   *
-   * `require.cli` is not a second opinion about the runtime. It fails a card
-   * whose CLI this machine does not have, and it preselects that CLI in the
-   * picker; what the person then chooses is what runs, because a card's skills
-   * are copied into every skills-capable harness on the machine rather than into
-   * one.
-   *
-   * The whole of the run happens in main, in one call: `cards:run` composes the
-   * installers that already own each concern, in the card's own order, stopping
-   * at the first failure. Nothing here installs anything, so there is no second
-   * implementation of "install a skill" living in the renderer to drift from the
-   * first. What comes back is a report and, at most, two things to do — open a
-   * door, open a chat — because those are the two a main process cannot do.
-   *
-   * The three facts the request carries that a card does not are all the app's:
-   * the workspace the person is in (a card carries none by design), where this
-   * app puts projects, and the MCP servers this machine has configured, which
-   * live in this store rather than on disk in main. They are read at press time
-   * from `getState()`, never from a value captured at render, because the run is
-   * a round trip and a settings object from the last render can be minutes old.
-   *
-   * It never rejects: a failure is a toast, named and specific, and the promise
-   * settles either way so the card's one button can re-enable itself.
-   */
-  const runCardGo = useCallback(
-    async (card: HostedCard, launch: CardLaunchChoice): Promise<void> => {
-      if (typeof agentSkillsApi.cardsRun !== 'function') return
-      const state = useWorkspaceStore.getState()
-      const workspaceRoot =
-        state.workspaces.find((workspace) => workspace.id === windowActiveWorkspaceId)?.folderPath ?? null
-      const result = await agentSkillsApi
-        .cardsRun({
-          slug: card.slug,
-          actions: card.go,
-          workspaceRoot,
-          // Where a `clone.repo` lands: the same smart parent the New chat
-          // selector's own clone uses. A card names a repository and never a
-          // place — this is the place.
-          cloneParentDir: resolveDefaultParentPath({
-            folderPath: workspaceRoot,
-            recentFolders: state.appSettings.recentWorkspaceFolders ?? [],
-          }),
-          mcpServers: Object.values(state.appSettings.mcp?.servers ?? {}),
-          // The switch as it stands, not as a card would like it. Main flips it
-          // on only when the card actually adds a server, which is the same thing
-          // `upsertMcpServer` does below with that same server — so a person who
-          // turned MCP sync off keeps it off unless they install something.
-          mcpSyncEnabled: state.appSettings.mcp?.syncEnabled === true,
-          // The row the person chose, carried whole. Main reads none of the three
-          // and hands all three back on the chat.
-          model: launch.model,
-          reasoning: launch.reasoning,
-          permissionPreset: launch.permissionPreset,
-        })
-        .catch((error: unknown): CardRunResult => ({
-          ok: false,
-          outcomes: [],
-          workspaceRoot,
-          mcpServers: [],
-          chat: null,
-          surface: null,
-          message: error instanceof Error ? error.message : String(error),
-        }))
-
-      // Written back BEFORE the ok check, and deliberately. A run that installed
-      // a server and then failed on the next action has already written that
-      // server to disk; leaving it out of the settings would be the one outcome
-      // the review focus names — a workspace in a state the person cannot see and
-      // cannot undo. Whatever main reports is what the store now says.
-      //
-      // `result.mcpServers` is the servers this run ADDED, never the merged list:
-      // `upsertMcpServer` turns MCP sync back on for every server it is handed,
-      // and re-upserting servers the person already had would flip that switch on
-      // their behalf for something they did not just install.
-      for (const server of result.mcpServers) upsertMcpServer(server)
-
-      if (!result.ok) {
-        // A card refused before anything ran marks EVERY outcome `skipped`, so
-        // counting them said "3 later steps did not run" when nothing ran at all
-        // and there was no earlier step to be later than. The count is only worth
-        // saying when something did happen first.
-        const ran = result.outcomes.some((outcome) => outcome.status !== 'skipped')
-        const notRun = result.outcomes.filter((outcome) => outcome.status === 'skipped').length
-        const said = result.message ?? appCopy.workspace.workspaceManager.somethingWentWrong
-        // A toast, not a modal and not a stack trace: it names what failed and,
-        // when there was more to do, how much of it did not run.
-        showToast({
-          tone: 'warn',
-          title: `${card.title} ${ran ? appCopy.workspace.workspaceManager.didnTFinish : appCopy.workspace.workspaceManager.didnTRun}`,
-          description: ran && notRun > 0 ? appCopy.workspace.workspaceManager.laterDidnTRun(said, notRun) : said,
-        })
-        return
-      }
-
-      if (result.surface) {
-        // Where each view lands, including the retired `agent-clis`
-        // (cardSurfaceRoute.ts).
-        const route = cardSurfaceRoute(result.surface.view)
-        if (route.kind === 'extensions-page') {
-          openExtensionsPage()
-        } else if (route.kind === 'settings-agents') {
-          openSettingsOverlay({ initialTab: AGENTS_SETTINGS_TAB, agentsMachine: LOCAL_HOST_ID })
-        } else {
-          // Latch first, open second — the order every deep-link opener in this
-          // file uses, so an already-open door and a cold one both land on the
-          // row the card named.
-          dispatchExtensionsSurfaceTarget({
-            view: route.view,
-            ...(result.surface.installed ? { installed: true } : {}),
-          })
-          openGlobalSurface(EXTENSIONS_CATALOGUE_SURFACE_ID)
-        }
-      }
-
-      if (!result.chat) {
-        // A run that opens no surface and no chat would otherwise end with the
-        // button still reading "Install" and nothing on screen to say it
-        // worked. Main composes the one sentence worth showing for each action
-        // ("Reviews installed."); say them.
-        if (!result.surface) {
-          const said = result.outcomes
-            .filter((outcome) => outcome.status === 'done' || outcome.status === 'already')
-            .map((outcome) => outcome.message.trim())
-            .filter((message) => message.length > 0)
-          if (said.length > 0) {
-            showToast({ tone: 'good', title: card.title, description: said.join(' ') })
-          }
-        }
-        return
-      }
-      const chat = result.chat
-      const chatRoot = result.workspaceRoot
-      // The skills the card named, as the workspace actually holds them. A name
-      // this workspace does not have is a chip that is not attached rather than a
-      // refusal: the install that would have put it there has already reported
-      // for itself, and dropping the whole chat over a stale name would throw
-      // away the run that succeeded.
-      const skills =
-        chatRoot && chat.skills.length > 0 && typeof agentSkillsApi.workspaceSkillsList === 'function'
-          ? await agentSkillsApi
-              .workspaceSkillsList({ workspaceRoot: chatRoot })
-              .then((listed) => (listed.ok ? listed.skills.filter((skill) => chat.skills.includes(skill.id)) : []))
-              .catch(() => [] as WorkspaceSkill[])
-          : []
-
-      // The card's MCP servers need no attaching here: `install.mcp` wrote them
-      // into this workspace's `.mcp.json` through `mcpConfigService.sync` on the
-      // way past, so the agent launched below already reads them.
-      const movedWorkspace = chatRoot !== null && chatRoot !== workspaceRoot
-      // Which workspace the person is looking at NOW, read live from the store
-      // rather than from the render this press came out of. The run is a round
-      // trip and a person can switch projects during it; `addNewCliAgent` places
-      // the new tab in the workspace that was active when Go was pressed, which
-      // is the right place — it is where every install went — but it can no
-      // longer be the workspace on screen, and a prompt that SENDS would then be
-      // an agent working somewhere nobody is looking.
-      const stateNow = useWorkspaceStore.getState()
-      const activeNow = activeWorkspaceIdOfWindow(
-        stateNow,
-        stateNow.workspaceWindows.find((windowState) => windowState.id === workspaceWindowId),
-      )
-      const switchedAway =
-        windowActiveWorkspaceId !== null && activeNow !== null && activeNow !== windowActiveWorkspaceId
-
-      if (chat.send && !movedWorkspace && workspaceRoot) {
-        // R4, kept: a general agent with the skills attached and the prompt as its
-        // startup prompt, which is the launch path that SENDS.
-        //
-        // THE CHOSEN ROW WINS OUTRIGHT. Its cli, its model and
-        // its effort are one answer and are handed over as one: nothing here takes
-        // the runtime from one source and the model from another. The hand-off's
-        // own `cli` — the one a card's `require.cli` named — is not consulted,
-        // because it is not a second opinion about the launch: a card's skills are
-        // installed into every skills-capable harness on the machine
-        // (`resolveInstalledSkillHarnesses`), so `require.cli`'s job is to fail a
-        // card whose CLI is missing, not to overrule the person's pick. Splitting
-        // the two is how a Codex model id used to ride a Claude Code launch.
-        //
-        // Those three are passed rather than read back out of the remembered
-        // defaults, because the picker deliberately writes none of them: choosing
-        // how to run one card must not move the engine of the person's next New
-        // chat. The row's fourth axis, its preset, is NOT passed — it is stored
-        // against (cli, model) and the spawn re-reads it from the pair it is
-        // handed here, so it arrives without being carried.
-        closeGlobalSurface()
-        closeModalSurface()
-        void addNewCliAgent(
-          launch.cli,
-          skills,
-          undefined,
-          launch.model,
-          { prompt: chat.prompt },
-          { reasoning: launch.reasoning },
-        )
-        if (switchedAway) {
-          // Not silently, and not by dragging them back: the agent is running in
-          // the project the card set up, and the least this can do is say which.
-          const landed = useWorkspaceStore
-            .getState()
-            .workspaces.find((workspace) => workspace.id === windowActiveWorkspaceId)
-          showToast({
-            tone: 'neutral',
-            title: appCopy.workspace.workspaceManager.startedIn(
-              card.title,
-              landed?.name ?? appCopy.workspace.workspaceManager.itsOriginalProject,
-            ),
-            description: appCopy.workspace.workspaceManager.youSwitchedProjectsDuringSetup,
-          })
-        }
-        return
-      }
-      // Three cases land here, and all three go through the New chat door. Two of
-      // them used to arrive with no explanation at all — a prompt sitting in a
-      // composer, and nothing on screen saying why it had not been sent.
-      //
-      // `send: false` is the card saying so, and the composer is where a prompt
-      // waits for somebody to press Start. That one needs no line.
-      //
-      // A `clone.repo` that moved the workspace is the second, and it is a limit
-      // rather than a choice: `addNewCliAgent` spawns into the ACTIVE workspace,
-      // and the clone is not one yet — this app makes a folder into a project
-      // through the New chat door (`cloneNewChatProject` above does exactly this
-      // with the same folder). Spawning into the workspace the person happened to
-      // be in would run the card's prompt against the wrong repository, which is
-      // worse than a prompt that waits one press.
-      //
-      // No project open at all is the third: `addNewCliAgent` early-returns
-      // without one, so a card whose only action is `open.chat` pressed on a
-      // fresh install closed the door and did nothing whatsoever.
-      //
-      // The row the person picked RIDES THE DRAFT, because nothing else carries
-      // it: the picker writes no defaults (owner ruling: a card must not move
-      // the engine of the next New chat), and a draft already holding a selection
-      // wins over the panel's own, so a person who had picked a row
-      // before pressing Go would have come back to New chat standing on it and
-      // launched its engine rather than the row they had just chosen. The draft
-      // says both: a general agent, on this engine. It carries what only the
-      // CARD knows besides — the prompt and the skills.
-      openNewChatPanel(chatRoot ?? undefined)
-      writeNewChatDraft(workspaceWindowId, {
-        prompt: chat.prompt,
-        skills,
-        selection: { kind: 'general' },
-        engine: { cli: launch.cli, model: launch.model, reasoning: launch.reasoning },
-      })
-      if (chat.send) {
-        showToast({
-          tone: 'neutral',
-          title: appCopy.workspace.workspaceManager.isReady(card.title),
-          description: movedWorkspace
-            ? appCopy.workspace.workspaceManager.thePromptIsWaitingIn
-            : appCopy.workspace.workspaceManager.thePromptIsWaitingIn2,
-        })
-      }
-    },
-    [
-      addNewCliAgent,
-      closeGlobalSurface,
-      closeModalSurface,
-      openExtensionsPage,
-      openGlobalSurface,
-      openNewChatPanel,
-      openSettingsOverlay,
-      upsertMcpServer,
-      windowActiveWorkspaceId,
-      workspaceWindowId,
-    ],
-  )
-
   // The Extensions door's host-action seam: the door is a
-  // zero-prop registered surface, so the shell's three connector routes are
+  // zero-prop registered surface, so the shell's two routes are
   // registered into the extensionsSurfaceHost singleton instead of riding
   // props the way the retired modal's did. Registered once; the delegates read
   // the latest handlers through a render-refreshed ref so they never go stale.
@@ -3626,13 +3318,11 @@ export default function WorkspaceManager() {
       closeModalSurface()
       void addNewCliAgent(resolveTemplateAgentCli(null, lastSelectedCli, agentCliCatalog), [skill])
     },
-    onRunCard: (card, launch) => runCardGo(card, launch),
   }
   useEffect(() => {
     setExtensionsSurfaceHost({
       onLaunchConnector: (connector) => extensionsHostRef.current?.onLaunchConnector(connector),
       onUseSkillInNewAgent: (skill) => extensionsHostRef.current?.onUseSkillInNewAgent(skill),
-      onRunCard: (card, launch) => extensionsHostRef.current?.onRunCard(card, launch) ?? Promise.resolve(),
     })
     return () => setExtensionsSurfaceHost(null)
   }, [])

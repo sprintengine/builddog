@@ -57,7 +57,7 @@ import { ADD_LOCAL_SKILL_SOURCE_LABEL } from '../../../../../../../shared/skills
 import { CATALOGUE_VIEWS, type CatalogueView } from '../extensionsSurfaceTarget'
 import { CATALOGUE_PAGE_SIZE, deriveCataloguePage, stepCataloguePage, type CatalogueGroup } from './cataloguePaging'
 import { INSTALLED_TAB_ID, catalogueMonogram, type CatalogueTab } from './catalogueTabs'
-import { CatalogueFootContext, CatalogueViewSwitchContext } from './catalogueViewSwitch'
+import { CatalogueViewSwitchContext } from './catalogueViewSwitch'
 import { InstalledStack } from './InstalledStack'
 import { SourceAvatar } from './SourceAvatar'
 import { copy } from '../../../../../../../shared/copy'
@@ -150,7 +150,6 @@ export function CatalogueSurface<T>({
 }): JSX.Element {
   const back = useSurfaceBackNav()
   const viewSwitch = useContext(CatalogueViewSwitchContext)
-  const foot = useContext(CatalogueFootContext)
   const query = search.query.trim()
   const searching = query !== ''
   // The group a View all opened, as a page of its own. It belongs to the tab
@@ -408,10 +407,6 @@ export function CatalogueSurface<T>({
               {head && !openedSection ? <div className="mb-6">{head}</div> : null}
               {notices ? <div className="mb-4 space-y-2">{notices}</div> : null}
               {content}
-              {/* The hosted cards, under the catalogue's own rows, while the
-                  page is a gallery: not under a search's results, and not on a
-                  group opened as a page of its own. */}
-              {foot && !body && !searching && !openedSection ? <div className="mt-8">{foot}</div> : null}
             </TabPanel>
             {detail}
           </div>

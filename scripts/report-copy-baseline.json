@@ -521,7 +521,6 @@
   "src/renderer/src/components/workspace/globalSurface/design/DesignRail.tsx": 1,
   "src/renderer/src/components/workspace/globalSurface/extensions/catalogue/RecommendedSources.tsx": 1,
   "src/renderer/src/components/workspace/globalSurface/extensions/catalogue/SourceTabActions.tsx": 3,
-  "src/renderer/src/components/workspace/globalSurface/extensions/home/CardGoPicker.tsx": 4,
   "src/renderer/src/components/workspace/globalSurface/extensions/plugins/PluginDetailPane.tsx": 17,
   "src/renderer/src/components/workspace/globalSurface/extensions/plugins/PluginsCatalogue.tsx": 4,
   "src/renderer/src/components/workspace/globalSurface/extensions/plugins/pluginsSurfaceModel.ts": 3,

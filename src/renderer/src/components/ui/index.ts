@@ -282,5 +282,5 @@ export {
   TONE_COLOR_VAR,
   TONE_SOFT_VAR,
 } from './tokens'
-export { ChatPill, ChatPillCard, ChatPillRow, MinimiseButton, chatPillInk } from './ChatPill'
+export { ChatPill, ChatPillCard, ChatPillRow, MinimiseButton, chatPillInk, useCardOverPill } from './ChatPill'
 export type { ChatPillHue, ChatPillProps } from './ChatPill'

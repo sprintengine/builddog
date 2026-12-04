@@ -13,10 +13,3 @@ export type CatalogueViewSwitch = {
 }
 
 export const CatalogueViewSwitchContext = React.createContext<CatalogueViewSwitch | null>(null)
-
-/**
- * What stands at the foot of the catalogue while nothing is searched and no
- * group is open: the hosted cards (`CatalogueCards`). A context for the same
- * reason as the switch above.
- */
-export const CatalogueFootContext = React.createContext<React.ReactNode>(null)

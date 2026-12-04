@@ -667,7 +667,7 @@ Browse catalogue): `src/renderer/src/components/extensions/ExtensionsPage.tsx`, 
 `src/renderer/src/components/workspace/extensionsPage.ts`, the extension rows in `extensionDoorRows.ts`, their counts in
 `useExtensionsBadges.ts`; what a chat lends the page about its MCP servers in
 `src/renderer/src/components/panels/agentChat/chatMcpReach.ts`. The catalogue it browses is the `extensions` door
-(`ExtensionsGlobalSurface.tsx`), with the hosted cards at its foot (`CatalogueCards.tsx`). Tests:
+(`ExtensionsGlobalSurface.tsx`), which ends with its lists. Tests:
 `src/renderer/src/components/extensions/ExtensionsPage.test.tsx`, `extensionsPageModel.test.ts`,
 `src/renderer/src/components/workspace/windowNavigationHistory.test.tsx`.
 

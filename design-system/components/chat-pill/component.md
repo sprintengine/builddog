@@ -100,9 +100,21 @@ board's title return to the chat (owner, 2026-12-03).
   monospace with a read-only micro chip or a destructive badge; one that is
   not connected says why in words, with Sign in or Retry where the chat's CLI
   can do it. A tool's name and description are the server's own words, shown
-  as one line of plain text. The Skills card's "MCP servers" link opens the
+  as one line of plain text. How many tools a server brought is said once, on
+  its row on the left; the right-hand column's line under the name says only
+  which plugin it came from. The Skills card's "MCP servers" link opens the
   same card, so it is reachable from "+" while the pills are hidden.
-- The pills, their cards and the composer share the conversation's left edge.
+- The pills and the composer share the conversation's left edge.
+- A card that holds a few short rows is as wide as its content needs, between
+  280 and 440 pixels and never wider than the conversation, and stands over
+  its own pill (owner, 2026-12-04): Actions, Tasks, Running, the pull request,
+  Scheduled, Knowledge and Agents (`ChatPillCard`'s `fit`, `.ds-chat-pill-card--fit`).
+  A pill in the row's left half lines the card's left edge up with its own; one
+  in the right half (Knowledge) lines up the right edges. The card moves in as
+  far as it must to stay inside the conversation. The Actions card has no pill
+  and stands over the "+" at the left edge. The MCP and Skills cards are
+  searched and hold long lists or two columns, so they keep the conversation's
+  width.
 - The card floats over the transcript and takes `shadow.popover`; the row is
   in the page flow and takes no shadow.
 - No status dots. A state is said in words, a lifecycle glyph or the working

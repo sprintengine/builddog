@@ -175,12 +175,89 @@ export const MinimiseButton = React.forwardRef<
   )
 })
 
+/** A fitted card's width: its content's, between 280 and 440 pixels, and never wider than what holds it. */
+const CHAT_PILL_CARD_FIT_CLASS = 'w-max min-w-[min(280px,100%)] max-w-[min(440px,100%)]'
+
 /**
- * The card a pill opens, floating above the row on the conversation's left
- * edge: a head with the title, a quieter line beside it, anything the head
- * offers (a link to the panel), and the minimise button that closes it; then
- * its body, which scrolls. A card you search through (Skills, MCP) puts its
- * search field in the head in place of the title and the line beside it.
+ * Where a fitted card stands over the pill that opened it, in pixels from the
+ * row's left edge. A pill in the row's left half has the card's left edge at
+ * its own; one in the right half (Knowledge, at the far end) has the card's
+ * right edge at its own. Either way the card moves in as far as it must to
+ * stay inside the row, and never starts left of it.
+ */
+export function fitCardLeft({
+  rowWidth,
+  pillLeft,
+  pillWidth,
+  cardWidth,
+}: {
+  rowWidth: number
+  pillLeft: number
+  pillWidth: number
+  cardWidth: number
+}): number {
+  const wanted = pillLeft + pillWidth / 2 > rowWidth / 2 ? pillLeft + pillWidth - cardWidth : pillLeft
+  return Math.max(0, Math.min(wanted, rowWidth - cardWidth))
+}
+
+/**
+ * Keeps a fitted card over its pill (`fitCardLeft`) while the card is up: it
+ * places the card before the frame is drawn, again on every render (a pill
+ * before it may have come or gone), and whenever the row, a pill or the card
+ * changes size. `anchor` names the open pill, and `pill` reads its element.
+ */
+export function useCardOverPill(
+  rowRef: React.RefObject<HTMLElement | null>,
+  cardRef: React.RefObject<HTMLElement | null>,
+  anchor: string | null,
+  pill: () => HTMLElement | null | undefined,
+): void {
+  const pillRef = useRef(pill)
+  pillRef.current = pill
+  const place = useCallback(() => {
+    const row = rowRef.current
+    const card = cardRef.current
+    const button = pillRef.current()
+    if (!row || !card || !button) return
+    const rowBox = row.getBoundingClientRect()
+    const pillBox = button.getBoundingClientRect()
+    const left = fitCardLeft({
+      rowWidth: rowBox.width,
+      pillLeft: pillBox.left - rowBox.left,
+      pillWidth: pillBox.width,
+      cardWidth: card.getBoundingClientRect().width,
+    })
+    card.style.left = `${Math.round(left)}px`
+  }, [rowRef, cardRef])
+  useLayoutEffect(() => {
+    if (anchor !== null) place()
+  })
+  useLayoutEffect(() => {
+    const row = rowRef.current
+    const card = cardRef.current
+    if (anchor === null || !row || !card || typeof ResizeObserver === 'undefined') return
+    const observer = new ResizeObserver(place)
+    observer.observe(row)
+    observer.observe(card)
+    // A pill that widens on its own (a logo or a font arriving late) moves the
+    // pills after it without the row changing size.
+    for (const other of row.querySelectorAll('[data-chat-pill]')) observer.observe(other)
+    return () => observer.disconnect()
+  }, [anchor, place, rowRef, cardRef])
+}
+
+/**
+ * The card a pill opens, floating above the row: a head with the title, a
+ * quieter line beside it, anything the head offers (a link to the panel), and
+ * the minimise button that closes it; then its body, which scrolls. A card you
+ * search through (Skills, MCP) puts its search field in the head in place of
+ * the title and the line beside it, and spans the conversation's width.
+ *
+ * A card that holds a few short rows (Actions, Tasks, Running, the pull
+ * request, Scheduled, Knowledge, Agents) is `fit`: as wide as its content,
+ * between 280 and 440 pixels and never wider than the conversation, standing
+ * over its own pill (`useCardOverPill`) rather than across the whole column
+ * (owner, 2026-12-04).
  */
 export const ChatPillCard = React.forwardRef<
   HTMLDivElement,
@@ -202,9 +279,11 @@ export const ChatPillCard = React.forwardRef<
      * scrolling as one.
      */
     columns?: boolean
+    /** As wide as its content, within 280 to 440 pixels, rather than the conversation's width. */
+    fit?: boolean
   }
 >(function ChatPillCard(
-  { id, ariaLabel, title, sub, search, extra, closeLabel, onClose, children, className, columns },
+  { id, ariaLabel, title, sub, search, extra, closeLabel, onClose, children, className, columns, fit },
   ref,
 ) {
   return (
@@ -213,7 +292,7 @@ export const ChatPillCard = React.forwardRef<
       id={id}
       role="dialog"
       aria-label={ariaLabel}
-      data-chat-pill-card=""
+      data-chat-pill-card={fit ? 'fit' : ''}
       onKeyDown={(event) => {
         if (event.key !== 'Escape') return
         event.stopPropagation()
@@ -223,6 +302,7 @@ export const ChatPillCard = React.forwardRef<
         'flex max-h-[min(360px,50vh)] flex-col overflow-hidden rounded-[var(--sem-radius-shell)] border',
         'border-[color:var(--border-default)] bg-[color:var(--bg-surface-raised)] shadow-[var(--shadow-popover)]',
         'text-body text-[color:var(--text-default)]',
+        fit ? CHAT_PILL_CARD_FIT_CLASS : '',
         className ?? '',
       ].join(' ')}
     >

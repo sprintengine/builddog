@@ -349,6 +349,17 @@ test('the Actions card lists only what the chat’s runtime has, per runtime', a
   expect(acp.doc.body.textContent).not.toMatch(/\bnew\b/i)
 })
 
+test('the Actions card is as wide as its rows, over the "+" at the left edge, not the whole column', async () => {
+  const view = await mount('Claude Code')
+  await view.openCard()
+  const card = view.doc.querySelector<HTMLElement>('[data-chat-actions-card] [data-chat-pill-card]')!
+  expect(card.dataset.chatPillCard).toBe('fit')
+  expect(card.className).toContain('w-max')
+  expect(card.className).toContain('max-w-[min(440px,100%)]')
+  expect(card.className).toContain('left-0')
+  expect(card.className).not.toContain('inset-x-0')
+})
+
 test('the card’s Fork opens the "+" at its Fork from… page', async () => {
   const view = await mount('Claude Code')
   await view.openCard()
