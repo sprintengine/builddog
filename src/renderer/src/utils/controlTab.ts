@@ -3,8 +3,6 @@
 
 export const CONTROL_TAB_SCOPE_ATTRIBUTE = 'data-control-tab-scope'
 export const CONTROL_TAB_ITEM_ATTRIBUTE = 'data-control-tab-item'
-export const CONTROL_TAB_CONTEXT_ATTRIBUTE = 'data-control-tab-context'
-export const CONTROL_TAB_CONTEXT_ITEM_ATTRIBUTE = 'data-control-tab-context-item'
 
 type ActivatableElement = Element & {
   click?: () => void
@@ -67,15 +65,4 @@ export function cycleFocusedControlTabScope(focused: Element | null, step: 1 | -
   target.click()
   target.focus?.()
   return true
-}
-
-export function controlTabContextOf(focused: Element | null): string | null {
-  return focused?.closest(`[${CONTROL_TAB_CONTEXT_ATTRIBUTE}]`)?.getAttribute(CONTROL_TAB_CONTEXT_ATTRIBUTE) ?? null
-}
-
-export function controlTabContextItemOf(focused: Element | null): string | null {
-  return (
-    focused?.closest(`[${CONTROL_TAB_CONTEXT_ITEM_ATTRIBUTE}]`)?.getAttribute(CONTROL_TAB_CONTEXT_ITEM_ATTRIBUTE) ??
-    null
-  )
 }

@@ -340,7 +340,9 @@ test('designSystemAxes', async () => {
       'components/settings': 3,
       'components/ui': 9,
       'components/usage': 2,
-      'components/workspace': 14,
+      // 14 → 13, 2026-12-04: the Extensions drawer left the sidebar, and its
+      // rule under the add-extension row went with it.
+      'components/workspace': 13,
       'components/worktree': 1,
       utils: 5,
     },

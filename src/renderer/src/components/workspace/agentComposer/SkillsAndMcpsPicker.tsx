@@ -64,7 +64,7 @@ type SkillRow = {
   skill: WorkspaceSkill
 }
 
-type McpRow = {
+export type McpRow = {
   key: string
   kind: 'mcp'
   group: 'mcp'
@@ -167,7 +167,8 @@ export function buildMcpRows(
   return rows
 }
 
-const STATUS_WORD: Record<AgentMcpServerStatus, string> = {
+// The Extensions page says each server's state in these same words.
+export const STATUS_WORD: Record<AgentMcpServerStatus, string> = {
   connected: 'Connected',
   pending: 'Connecting',
   'needs-auth': 'Needs sign-in',
@@ -721,7 +722,7 @@ export function SkillsAndMcpsPicker({
   )
 }
 
-const ACTION_LABEL: Record<ConversationMcpServerAction, string> = {
+export const ACTION_LABEL: Record<ConversationMcpServerAction, string> = {
   'sign-in': 'Sign in',
   reconnect: 'Reconnect',
   enable: 'Enable',
@@ -729,7 +730,7 @@ const ACTION_LABEL: Record<ConversationMcpServerAction, string> = {
 }
 
 /** The one thing a server that is not connected needs, where the chat's CLI can do it. */
-function serverActionFor(
+export function serverActionFor(
   row: McpRow,
   available: readonly ConversationMcpServerAction[] | undefined,
 ): ConversationMcpServerAction | null {
@@ -864,7 +865,7 @@ function RowIcon({ row }: { row: PickerRow }) {
  * The servers the CLI itself is configured with, and what it last said about
  * each: read on every open, so a server that connected or failed since shows.
  */
-function useCliMcpServers(
+export function useCliMcpServers(
   workspaceRoot: string | null,
   cli: string | null,
   active: boolean,

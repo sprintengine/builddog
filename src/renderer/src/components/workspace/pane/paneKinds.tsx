@@ -155,7 +155,7 @@ export function CanvasGlyph({ className }: { className?: string }) {
 }
 
 // The Backlog's row under Extensions draws this same mark
-// (extensionsDrawerRows): one glyph for the surface on both ends of the gesture.
+// (extensionDoorRows): one glyph for the surface on both ends of the gesture.
 export function BacklogGlyph({ className }: { className?: string }) {
   return (
     <svg viewBox="0 0 16 16" fill="none" className={className} aria-hidden="true">

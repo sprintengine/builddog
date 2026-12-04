@@ -25,7 +25,6 @@ const at = (workspaceView: string | null) =>
     newChatOpen: false,
     workspaceId: 'w1',
     workspaceView,
-    sidebar: 'home',
   })!
 
 test('a workflow board is a stop of its own, so Back from it returns to the chat', () => {

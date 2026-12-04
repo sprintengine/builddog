@@ -4,7 +4,7 @@ import type { AppSettings, CliRuntimeSettings } from '../../../../shared/workspa
 import type { Workspace } from '../../../../shared/workspace'
 import { LEGACY_COMMAND_ID_ALIASES } from '../../commands/keybindings'
 import { useWorkspaceStore } from '../workspaceStore'
-import type { ChatListView, DiffViewMode, SettingsOverlayState, SidebarSection } from './settingsSlice'
+import type { ChatListView, DiffViewMode, SettingsOverlayState } from './settingsSlice'
 import {
   createSettingsSlice,
   DEFAULT_DIFF_OPENS_IN_WINDOW,
@@ -335,7 +335,6 @@ test('settingsSlice', async () => {
     activeGlobalSurface: null as string | null,
     activeModalSurface: null as string | null,
     activeModalSurfaceWorkspaceId: null as string | null,
-    sidebarSection: 'home' as SidebarSection,
     chatListView: 'projects' as ChatListView,
     chatListViewOverride: null as ChatListView | null,
     sidebarCollapsed: false,
@@ -413,28 +412,21 @@ test('settingsSlice', async () => {
   carrier.activeModalSurface = null
   carrier.activeGlobalSurface = null
 
-  // openExtensionsSurface opens the Extensions MODAL (owner ruling 2026-11-03;
-  // the Plugins door from 2026-09-05, a modal from 2026-09-01 until then). The
-  // caller can be on the Settings page (Settings ▸ Extensions "Browse
-  // marketplace"): the modal floats over the page, which keeps its section, so
-  // closing the catalogue lands back where the person was. A modal routes
-  // nothing, so the page underneath and the sidebar section stay as they were.
+  // openExtensionsSurface opens the plugins and skills catalogue as a page in
+  // the main area (owner, 2026-12-03: no pop-up windows). The caller can be on
+  // the Settings page (Settings ▸ Extensions "Browse marketplace"): the
+  // catalogue replaces the page, and its section stays in the request, so Back
+  // returns to it.
   carrier.activeGlobalSurface = SETTINGS_SURFACE_ID
-  carrier.sidebarSection = 'home'
   carrier.settingsOverlay = { initialTab: 'modules', checkForUpdatesRequestId: null }
   slice.openExtensionsSurface()
-  assert.equal(carrier.activeModalSurface, 'extensions', 'Browse marketplace opens the Extensions modal')
-  assert.equal(carrier.activeGlobalSurface, SETTINGS_SURFACE_ID, 'over the Settings page')
-  assert.equal(carrier.sidebarSection, 'home', 'and the sidebar is left where it was')
+  assert.equal(carrier.activeGlobalSurface, 'extensions', 'Browse marketplace opens the catalogue page')
+  assert.equal(carrier.activeModalSurface, null, 'and no pop-up')
   assert.equal('connectorsSurface' in carrier, false, 'the modal-era store flag is gone')
-  assert.equal(carrier.settingsOverlay.initialTab, 'modules', 'the page under it keeps its section')
-  slice.closeModalSurface()
-  assert.equal(carrier.settingsOverlay.initialTab, 'modules', 'and still has it once the catalogue closes')
+  assert.equal(carrier.settingsOverlay.initialTab, 'modules', 'the Settings request keeps its section for Back')
   carrier.activeGlobalSurface = 'backlog'
   slice.openGlobalSurface('extensions')
-  assert.equal(carrier.activeModalSurface, 'extensions', 'the surface id opens the modal too, whoever asks')
-  assert.equal(carrier.activeGlobalSurface, 'backlog', 'and never lands in the card region')
-  slice.closeModalSurface()
+  assert.equal(carrier.activeGlobalSurface, 'extensions', 'the surface id opens the page, whoever asks')
   assert.equal(carrier.activeModalSurface, null)
   carrier.activeGlobalSurface = null
 
@@ -482,30 +474,11 @@ test('settingsSlice', async () => {
   assert.equal(carrier.activeModalSurface, null, 'a door open closes the modal over it')
   slice.openModalSurface('notebooks')
   slice.openExtensionsSurface()
-  assert.equal(carrier.activeModalSurface, 'extensions', 'Extensions takes the place of the modal it was opened from')
+  assert.equal(carrier.activeModalSurface, null, 'the catalogue page closes the modal it was opened from')
+  assert.equal(carrier.activeGlobalSurface, 'extensions')
   slice.closeGlobalSurface()
   carrier.activeGlobalSurface = null
   carrier.activeModalSurface = null
-
-  // Which SECTION a door open moves the sidebar to is the Extensions drawer
-  // ruling (2026-09-05), and it is not "always Extensions" any more. A door that
-  // is one of the drawer's rows flips the section, so leaving it lands back
-  // on the drawer that opened it; Automations stands on the RAIL, so opening it
-  // leaves the section exactly where the operator had it — flipping there swapped
-  // the sidebar into a drawer nobody asked for and lit the Extensions glyph for a
-  // surface that is not one of its rows.
-  // (`extensions` itself opens as a modal since 2026-11-03, and moves nothing.)
-  for (const drawerDoor of ['design', 'extensions-home']) {
-    carrier.sidebarSection = 'home'
-    slice.openGlobalSurface(drawerDoor)
-    assert.equal(carrier.sidebarSection, 'extensions', `${drawerDoor} is a drawer door and moves the section`)
-  }
-  carrier.sidebarSection = 'home'
-  slice.openGlobalSurface('automations')
-  assert.equal(carrier.sidebarSection, 'home', 'Automations leaves the section alone — it stands on the rail')
-  slice.closeGlobalSurface()
-  carrier.activeGlobalSurface = null
-  carrier.sidebarSection = 'home'
 
   // The door-routed full-page surface (global-surfaces epic 1704) is a mount kind,
   // not an overlay: openGlobalSurface sets the active surface id, closeGlobalSurface
@@ -542,8 +515,8 @@ test('settingsSlice', async () => {
   assert.equal(carrier.workspacePaneWidth, 420, 'a non-finite width falls back to the default')
 
   // T3: the MCPs / Skill packs / Extensions settings tabs folded into the
-  // connectors surface — the Extensions MODAL since 2026-11-03 (the Plugins
-  // door from 2026-09-05, a modal from 2026-09-01, the Extensions door before that). A
+  // connectors surface, which is the catalogue page now (a modal from
+  // 2026-11-03 to 2026-12-03, a door before that). A
   // deep-link that once opened one of those tabs (by tab id, or the legacy
   // Extensions browse deep-link) must open the surface, not a settings overlay on
   // a tab that no longer exists.
@@ -553,8 +526,8 @@ test('settingsSlice', async () => {
     carrier.settingsOverlay = { initialTab: null, checkForUpdatesRequestId: null }
     consumePendingExtensionsSurfaceTarget()
     slice.openSettingsOverlay({ initialTab: foldedTab })
-    assert.equal(carrier.activeModalSurface, 'extensions', `${foldedTab} routes to the Extensions modal`)
-    assert.equal(carrier.activeGlobalSurface, null, `${foldedTab} routes no door into the card region`)
+    assert.equal(carrier.activeGlobalSurface, 'extensions', `${foldedTab} routes to the catalogue page`)
+    assert.equal(carrier.activeModalSurface, null, `${foldedTab} opens no pop-up`)
     assert.equal(carrier.settingsOverlay.initialTab, null, `${foldedTab} names no settings section`)
     // Skill packs are gone, so the tab that named them lands on Skills —
     // the surface's other deep-links land on the Plugins catalogue, which is
@@ -1653,7 +1626,6 @@ function pageCarrier() {
     activeGlobalSurface: null as string | null,
     activeModalSurface: null as string | null,
     activeModalSurfaceWorkspaceId: null as string | null,
-    sidebarSection: 'home' as SidebarSection,
     chatListView: 'all' as ChatListView,
     chatListViewOverride: null as ChatListView | null,
     sidebarCollapsed: false,
@@ -1684,16 +1656,43 @@ test('Settings opens as a page on the section its opener names, and keeps the se
   assert.equal(carrier.activeGlobalSurface, SETTINGS_SURFACE_ID, 'picking a section keeps the page open')
 })
 
-test('the page, its section and the sidebar of a history step are written in one change', () => {
+test('the page and its section are written in one change', () => {
   const { carrier, slice, writes } = pageCarrier()
   carrier.activeGlobalSurface = 'design'
-  carrier.sidebarSection = 'extensions'
   const before = writes()
-  slice.openSettingsOverlay({ initialTab: 'remote' }, { sidebarSection: 'home' })
+  slice.openSettingsOverlay({ initialTab: 'remote' })
   assert.equal(writes() - before, 1, 'one store change, so no render shows the page on another section')
   assert.equal(carrier.activeGlobalSurface, SETTINGS_SURFACE_ID)
   assert.equal(carrier.settingsOverlay.initialTab, 'remote')
-  assert.equal(carrier.sidebarSection, 'home', 'the sidebar the history entry names')
+})
+
+test('switching an MCP server off leaves sync as it was, and switching one on turns sync back on', () => {
+  const { carrier, slice } = pageCarrier()
+  carrier.appSettings.mcp = {
+    ...carrier.appSettings.mcp,
+    syncEnabled: false,
+    servers: {
+      playwright: {
+        id: 'playwright',
+        name: 'Playwright',
+        enabled: true,
+        transport: 'stdio',
+        command: 'npx',
+        clients: ['claude'],
+        scope: 'user',
+        source: 'custom',
+        riskLevel: 'local-command',
+      },
+    },
+  }
+  slice.setMcpServerEnabled('playwright', false)
+  assert.equal(carrier.appSettings.mcp?.servers.playwright?.enabled, false)
+  assert.equal(carrier.appSettings.mcp?.syncEnabled, false, 'switching one off is not asking for sync again')
+  slice.setMcpServerEnabled('playwright', true)
+  assert.equal(carrier.appSettings.mcp?.servers.playwright?.enabled, true)
+  assert.equal(carrier.appSettings.mcp?.syncEnabled, true, 'with sync off no launch would get the server')
+  slice.setMcpServerEnabled('nobody', true)
+  assert.deepEqual(Object.keys(carrier.appSettings.mcp?.servers ?? {}), ['playwright'], 'an unknown id adds nothing')
 })
 
 test('a plain open of Settings starts on General, with nothing left from an earlier request', () => {
@@ -1718,7 +1717,6 @@ test('a modal request for Settings or Usage opens the page', () => {
   slice.openModalSurface('usage')
   assert.equal(carrier.activeGlobalSurface, USAGE_SURFACE_ID, 'Usage is a page')
   assert.equal(carrier.activeModalSurface, null, 'and no pop-up opens')
-  assert.equal(carrier.sidebarSection, 'home', 'the chats stay in the sidebar beside it')
   slice.openModalSurface('settings')
   assert.equal(carrier.activeGlobalSurface, SETTINGS_SURFACE_ID)
   assert.equal(carrier.activeModalSurface, null)

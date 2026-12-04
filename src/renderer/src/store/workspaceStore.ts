@@ -62,8 +62,6 @@ import {
   type DiffViewMode,
   type SettingsOverlayOptions,
   type SettingsOverlayState,
-  type SidebarSection,
-  type SidebarTarget,
 } from './slices/settingsSlice'
 import { clampSidebarWidth } from '../components/workspace/sidebarWidth'
 import { clampWorkspaceAsideWidth } from '../components/workspace/workspaceAsideWidth'
@@ -209,7 +207,7 @@ export interface WorkspaceStore
   // The Settings page's request and the section it shows — not whether it is
   // showing; `activeGlobalSurface === SETTINGS_SURFACE_ID` says that.
   settingsOverlay: SettingsOverlayState
-  openSettingsOverlay: (opts?: SettingsOverlayOptions, target?: SidebarTarget) => void
+  openSettingsOverlay: (opts?: SettingsOverlayOptions) => void
   setSettingsSection: (section: string) => void
   closeSettingsOverlay: () => void
   // Opens the Extensions door on one of its views, optionally on that
@@ -222,7 +220,7 @@ export interface WorkspaceStore
   // it; activating any workspace clears it — the sidebar's one-selected-thing
   // invariant.
   activeGlobalSurface: string | null
-  openGlobalSurface: (surfaceId: string, target?: SidebarTarget) => void
+  openGlobalSurface: (surfaceId: string) => void
   closeGlobalSurface: () => void
   // The modal surface floating over this window (doors→modals, 2026-09-01): a
   // registered modal-surface id or null. Transient/unsynced like
@@ -234,10 +232,6 @@ export interface WorkspaceStore
   activeModalSurfaceWorkspaceId: string | null
   openModalSurface: (surfaceId: string, options?: { workspaceId?: string }) => void
   closeModalSurface: () => void
-  // The app rail's active section (Home / Extensions), deciding what the
-  // sidebar column shows. Transient like activeGlobalSurface.
-  sidebarSection: SidebarSection
-  setSidebarSection: (section: SidebarSection) => void
   reorderWorkspaces: (orderedIds: WorkspaceId[]) => void
   registerWorkspaceWindow: (windowId: WorkspaceWindowId, kind?: WorkspaceWindowState['kind']) => void
   updateWorkspaceWindowPlacement: (
@@ -252,7 +246,7 @@ export interface WorkspaceStore
     /** The target is a window being made now (Move to New Window): the registry may make it for an open. */
     options?: { newWindow?: true },
   ) => void
-  setActiveWorkspaceForWindow: (windowId: WorkspaceWindowId, workspaceId: WorkspaceId, target?: SidebarTarget) => void
+  setActiveWorkspaceForWindow: (windowId: WorkspaceWindowId, workspaceId: WorkspaceId) => void
   applyWorkspaceActiveChangedEvent: (apply: WorkspaceActiveChangedApply) => void
   applyWorkspaceMovedEvent: (apply: WorkspaceMovedApply) => void
   applyWorkspaceClosedEvent: (apply: WorkspaceClosedApply) => void
@@ -318,6 +312,7 @@ export interface WorkspaceStore
   /** Sync's writer: the same upsert, without turning MCP config sync back on. */
   refreshMcpServersFromSource: (servers: McpServerConfig[]) => void
   removeMcpServer: (serverId: string) => void
+  setMcpServerEnabled: (serverId: string, enabled: boolean) => void
   setLastSelectedCli: (cli: AgentCli) => void
   /** The prefix new worktree branches start with (Settings ▸ Worktrees); sanitized, `''` for none. */
   setWorktreeBranchPrefix: (prefix: string) => void

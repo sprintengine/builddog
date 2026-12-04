@@ -1,8 +1,8 @@
 // The app rail's badges (owner ruling 2026-09-07): the unread activity count on the
 // rail, as the kit's corner counter. Each square carries the number of things
 // in its area that the person has not seen or that are waiting on them, so a
-// person reading the Extensions home still knows a chat finished, and a person
-// in a chat knows a plugin has news. Pure derivations over data
+// person on the Extensions page still knows a chat finished, and a person in a
+// chat knows an extension is waiting on them. Pure derivations over data
 // the stores already hold — no second source of truth about what an agent is
 // doing (that is `getWorkspaceActivity`), what finished while you were away
 // (the sidebar's unseen-done mark), or what a notification is (the log's own
@@ -14,17 +14,15 @@
 
 import type { RailBadge } from '../components/workspace/AppRail'
 import {
-  EXTENSIONS_DRAWER_ROW_IDS,
-  isExtensionsDrawerRowId,
-  type ExtensionsDrawerRowId,
+  EXTENSIONS_ROW_IDS,
+  isExtensionsRowId,
+  type ExtensionsRowId,
   type InstalledDoorRows,
-} from '../components/workspace/extensionsDrawer'
-import { newHomeCardSlugs } from '../components/extensions/homeCards'
-import type { HostedCard } from '../../../shared/hosted-card-feed'
+} from '../components/workspace/extensionsPage'
 import type { AppNotification, DiagnosticSource } from '../../../shared/workspace'
 import { copy } from '../../../shared/copy'
 
-// Which log entries belong under which drawer row. A source that is
+// Which log entries belong under which part. A source that is
 // not in the set (a git failure, a terminal crash, an auth problem) is a
 // workspace-level or window-level fact and badges no section.
 //
@@ -32,13 +30,13 @@ import { copy } from '../../../shared/copy'
 // door-badge contribution (`notificationSource`), not an import from here.
 //
 // A CLI update and hosted-model news badged an Agent CLIs row here until that
-// row left the drawer (owner ruling 2026-09-25). Both are about Settings ▸
+// row left the Extensions drawer (owner ruling 2026-09-25). Both are about Settings ▸
 // Agents now: a CLI update wears the Settings badges while it is outstanding
 // (settingsUpdateBadges.ts), and model news is a toast and the picker's own mark.
 export const EXTENSIONS_NOTIFICATION_SOURCES: ReadonlySet<DiagnosticSource> = new Set<DiagnosticSource>(['marketplace'])
 
-/** Core source → drawer row, with no module knowledge of run doors. */
-export const CORE_NOTIFICATION_SOURCE_ROWS: Readonly<Partial<Record<DiagnosticSource, ExtensionsDrawerRowId>>> = {
+/** Core source → part, with no module knowledge of run doors. */
+export const CORE_NOTIFICATION_SOURCE_ROWS: Readonly<Partial<Record<DiagnosticSource, ExtensionsRowId>>> = {
   marketplace: 'plugins',
 }
 
@@ -55,7 +53,7 @@ export type ModuleNotificationRows = {
 }
 
 /**
- * The drawer row a piece of news belongs to — the row that wears its count and
+ * The part a piece of news belongs to — the row that wears its count and
  * the row whose opening reads it (owner, 2026-09-08: "put the notification on
  * whatever row it came from"). An emitter that knows says so on the
  * notification; otherwise the source decides via `CORE_NOTIFICATION_SOURCE_ROWS`
@@ -71,7 +69,7 @@ export type ModuleNotificationRows = {
  */
 export function extensionsRowOfNotification(
   notification: Pick<AppNotification, 'source' | 'extensionsRow' | 'sourceModule'>,
-  sourceRows: Readonly<Partial<Record<string, ExtensionsDrawerRowId>>> = CORE_NOTIFICATION_SOURCE_ROWS,
+  sourceRows: Readonly<Partial<Record<string, ExtensionsRowId>>> = CORE_NOTIFICATION_SOURCE_ROWS,
   moduleRows?: ModuleNotificationRows,
 ): string | null {
   if (notification.source === 'module') {
@@ -91,21 +89,21 @@ export function extensionsRowOfNotification(
     }
     return only
   }
-  if (isExtensionsDrawerRowId(notification.extensionsRow)) return notification.extensionsRow
+  if (isExtensionsRowId(notification.extensionsRow)) return notification.extensionsRow
   return sourceRows[notification.source] ?? CORE_NOTIFICATION_SOURCE_ROWS[notification.source] ?? null
 }
 
 /**
- * The unread news under each drawer row. Every fixed row is present, empty or
+ * The unread news under each part. Every fixed row is present, empty or
  * not, and so is every installed door row `moduleRows` names.
  */
 export function unreadByExtensionsRow(
   notifications: readonly AppNotification[],
-  sourceRows: Readonly<Partial<Record<string, ExtensionsDrawerRowId>>> = CORE_NOTIFICATION_SOURCE_ROWS,
+  sourceRows: Readonly<Partial<Record<string, ExtensionsRowId>>> = CORE_NOTIFICATION_SOURCE_ROWS,
   moduleRows?: ModuleNotificationRows,
 ): Readonly<Record<string, AppNotification[]>> {
   const byRow: Record<string, AppNotification[]> = {}
-  for (const row of EXTENSIONS_DRAWER_ROW_IDS) byRow[row] = []
+  for (const row of EXTENSIONS_ROW_IDS) byRow[row] = []
   for (const row of moduleRows?.doors.keys() ?? []) byRow[row] = []
   for (const notification of notifications) {
     if (notification.read) continue
@@ -132,18 +130,6 @@ function loudestTone(tones: readonly RailBadge['tone'][]): RailBadge['tone'] {
 }
 
 /**
- * How many hosted cards were published after the Extensions home was last
- * looked at — the size of the set the home marks with the New chip, so the
- * square's number and the page's chips are one rule (`newHomeCardSlugs`).
- * Never seen (a fresh install, before the first feed lands) is nothing new:
- * the host stamps the first ready feed as seen, so the badge only ever counts
- * cards that arrived while this person was using the app.
- */
-export function unseenCardCount(cards: readonly HostedCard[], seenAt: string | undefined): number {
-  return newHomeCardSlugs(cards, seenAt).size
-}
-
-/**
  * Home: the chats that want you — blocked on a prompt, crashed, or finished
  * while you were away — other than the one on screen, which you are looking
  * at. Gold when any is waiting on a prompt (the row's own gold outranks the
@@ -162,11 +148,12 @@ export function homeRailBadge(input: { needsInput: number; failed: number; finis
 }
 
 /**
- * One drawer row's count: its unread news, plus what is live there — runs
- * waiting on an answer for a run door, entries arrived since the last look for
- * Design. The news is read-once and clears when the row opens; the live part
- * stays until it is answered or looked at, exactly as a chat blocked on a
- * prompt does on Home. Gold when something is waiting or a warning is unread,
+ * One part's count: its unread news, plus the runs waiting on an answer for a
+ * run door. The news is read-once and clears when the part opens; the waiting
+ * part stays until it is answered, exactly as a chat blocked on a prompt does
+ * on Home. Nothing counts news that waits on nobody, such as design-system
+ * entries that arrived since Design was last open (owner, 2026-12-03: a
+ * number is for something the person should go and look at). Gold when something is waiting or a warning is unread,
  * red when a failure is, the accent for plain news.
  *
  * The label names the row because the badge is its own live region: a screen
@@ -178,12 +165,9 @@ export function extensionsRowBadge(input: {
   unread: readonly AppNotification[]
   /** Runs blocked on the person, for a run door. */
   waiting?: number
-  /** Entries arrived since the bundle was last shown, for Design. */
-  arrived?: number
 }): RailBadge | null {
   const waiting = input.waiting ?? 0
-  const arrived = input.arrived ?? 0
-  const news = input.unread.length + arrived
+  const news = input.unread.length
   const count = waiting + news
   if (count <= 0) return null
   const tone = loudestTone([
@@ -198,20 +182,15 @@ export function extensionsRowBadge(input: {
 }
 
 /**
- * Extensions: the sum of its rows, plus the cards published since the home was
- * last open. The square says how much is under the glyph; each row of the
- * drawer says where — except the cards, which no row wears: the square's own
- * click opens the home that shows them, so the square is their row. Opening the section reads nothing — a row reads its own
- * count when it opens, and the home reads the cards — so the square keeps
- * counting while the drawer is on screen, the way a workspace icon does above
- * its unread channels.
+ * Extensions: the sum of its parts' counts. The square says how much is under
+ * the glyph, and the page says where: each extension's row wears its own, and
+ * Browse catalogue wears the plugins' and skills' news.
  */
 export function extensionsRailBadge(input: {
   rows: Readonly<Partial<Record<string, RailBadge | null>>>
-  unseenCards: number
 }): RailBadge | null {
   const rows = Object.values(input.rows).filter((row): row is RailBadge => Boolean(row))
-  const count = rows.reduce((sum, row) => sum + row.count, 0) + input.unseenCards
+  const count = rows.reduce((sum, row) => sum + row.count, 0)
   if (count <= 0) return null
   const tone = loudestTone(rows.map((row) => row.tone))
   return {

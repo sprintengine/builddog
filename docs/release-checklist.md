@@ -41,7 +41,7 @@ Removals an installed profile cannot be migrated through. State each in the note
 of the first release that ships it, then delete the line.
 
 - The extension-builder skill, 2026-10-30: the `sprintengine-extension-builder`
-  skill is no longer offered by the Extensions home or listed in Settings ->
+  skill is no longer offered by the Extensions page or listed in Settings ->
   Skills, and the next workspace pass removes the copy an earlier build
   installed (one the repository committed, or someone edited, is left). New chat's
   Build an extension no longer attaches it; an **Extension** tag marks the mode

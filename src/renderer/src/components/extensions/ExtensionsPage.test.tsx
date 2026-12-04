@@ -1,0 +1,251 @@
+// @vitest-environment jsdom
+import React, { act } from 'react'
+import { createRoot, type Root } from 'react-dom/client'
+import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+
+import type { Workspace, WorkspaceWindowState } from '../../../../shared/workspace'
+import { ownChatKey, ownChatView } from '../../../../shared/chat-views.test-helper'
+
+vi.mock('../../studio/agentSkills', () => import('../../studio/agentSkills.double'))
+vi.mock('../../studio/terminals', () => import('../../studio/terminals.double'))
+
+// The Extensions page as the window mounts it (owner, 2026-12-03): one page,
+// five filters and a search, the installed extensions with Open, this
+// machine's MCP servers with their switches and, where the chat beside the
+// page can, Sign in or Retry. Browse catalogue opens the catalogue in the same
+// main area. It renders against the real module registry and the real store;
+// only the window's Studio is a double.
+
+;(window as unknown as { api: unknown }).api = new Proxy(
+  {},
+  {
+    get(_target, key) {
+      if (key === 'platform') return 'darwin'
+      if (typeof key !== 'string') return undefined
+      // Only the subscriptions: a Studio call answered here would be taken
+      // ahead of the double's.
+      return key.startsWith('on') ? () => () => {} : undefined
+    },
+  },
+)
+;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
+
+const { agentSkillsDouble, resetAgentSkillsDouble } = await import('../../studio/agentSkills.double')
+const { default: ExtensionsPage } = await import('./ExtensionsPage')
+const { useWorkspaceStore } = await import('../../store/workspaceStore')
+const { windowChatView } = await import('../../store/windowChatViews')
+const { lendChatMcpReach } = await import('../panels/agentChat/chatMcpReach')
+const { consumePendingExtensionsSurfaceTarget } =
+  await import('../workspace/globalSurface/extensions/extensionsSurfaceTarget')
+
+let root: Root
+let host: HTMLDivElement
+let takeBack: (() => void) | null = null
+
+const chat = {
+  id: 'w1',
+  name: 'Alpha',
+  mode: 'standard',
+  folderPath: '/Users/dev/proj',
+  createdAt: 1,
+} as unknown as Workspace
+const windowState: WorkspaceWindowState = {
+  id: 'win1',
+  kind: 'primary',
+  chats: [ownChatKey('w1')],
+  activeChat: ownChatKey('w1'),
+  bounds: null,
+  isMaximized: false,
+  displayId: null,
+  createdAt: 1,
+  lastFocusedAt: 1,
+}
+const server = (id: string, name: string, enabled = true) => ({
+  id,
+  name,
+  enabled,
+  transport: 'stdio' as const,
+  command: 'npx',
+  clients: ['claude'],
+  scope: 'user' as const,
+  source: 'custom' as const,
+  riskLevel: 'local-command' as const,
+})
+
+beforeEach(() => {
+  resetAgentSkillsDouble()
+  agentSkillsDouble.workspaceSkillsList = async () => ({
+    ok: true,
+    skills: [
+      {
+        id: 'file-pr',
+        name: 'file-pr',
+        description: 'File a pull request that leads with the problem',
+        source: 'custom',
+        harnesses: ['claude'],
+        installState: 'installed',
+      },
+    ],
+  })
+  agentSkillsDouble.agentCapabilities = async () => ({
+    ok: true,
+    support: 'native',
+    harnessId: 'claude',
+    skills: [],
+    servers: [{ id: 'linear', transport: 'stdio', scope: 'user', status: 'needs-auth' }],
+    diagnostics: [],
+  })
+  const appSettings = useWorkspaceStore.getState().appSettings
+  useWorkspaceStore.setState({
+    workspaces: [chat],
+    chatViews: [windowChatView(ownChatView('w1'))],
+    activeChat: ownChatKey('w1'),
+    primaryWorkspaceWindowId: 'win1',
+    workspaceWindows: [windowState],
+    activeGlobalSurface: 'extensions-home',
+    activeModalSurface: null,
+    appSettings: {
+      ...appSettings,
+      mcp: {
+        syncEnabled: true,
+        servers: { playwright: server('playwright', 'Playwright'), linear: server('linear', 'Linear') },
+      },
+    },
+  })
+  host = document.createElement('div')
+  document.body.appendChild(host)
+  root = createRoot(host)
+})
+
+afterEach(async () => {
+  takeBack?.()
+  takeBack = null
+  await act(async () => root.unmount())
+  host.remove()
+  consumePendingExtensionsSurfaceTarget()
+})
+
+async function settle(): Promise<void> {
+  for (let i = 0; i < 4; i += 1) await act(async () => new Promise((resolve) => setTimeout(resolve, 0)))
+}
+
+async function render(): Promise<void> {
+  await act(async () => root.render(<ExtensionsPage />))
+  await settle()
+}
+
+const button = (name: string): HTMLButtonElement => {
+  const found = [...host.querySelectorAll('button')].find(
+    (candidate) => (candidate.getAttribute('aria-label') ?? candidate.textContent?.trim()) === name,
+  )
+  if (!found) throw new Error(`no button "${name}"`)
+  return found as HTMLButtonElement
+}
+const filter = (name: string): HTMLElement => {
+  const found = [...host.querySelectorAll<HTMLElement>('[role="tab"]')].find((tab) => tab.textContent?.startsWith(name))
+  if (!found) throw new Error(`no filter "${name}"`)
+  return found
+}
+const sections = (): string[] =>
+  [...host.querySelectorAll('#extensions-page-list section[aria-label]')].map(
+    (section) => section.getAttribute('aria-label') ?? '',
+  )
+
+test('All lists each kind that has something, and Open opens an extension in the main area', async () => {
+  await render()
+  expect(sections()).toEqual(['Extensions', 'MCP servers', 'Skills'])
+  expect(filter('All').getAttribute('aria-selected')).toBe('true')
+  expect(filter('MCP servers').textContent).toContain('3')
+  await act(async () => button('Open Design').click())
+  expect(useWorkspaceStore.getState().activeGlobalSurface).toBe('design')
+  expect(useWorkspaceStore.getState().activeModalSurface).toBeNull()
+})
+
+test('a filter shows its kind alone, and an empty kind says so', async () => {
+  await render()
+  await act(async () => filter('MCP servers').click())
+  expect(filter('MCP servers').getAttribute('aria-selected')).toBe('true')
+  expect(sections()).toEqual(['MCP servers'])
+  await act(async () => filter('Plugins').click())
+  expect(sections()).toEqual(['Plugins'])
+  expect(host.textContent).toContain('No plugins are installed in this project.')
+})
+
+test('the search reads every kind and says when nothing matches', async () => {
+  await render()
+  const field = host.querySelector('input') as HTMLInputElement
+  const type = async (text: string) => {
+    await act(async () => {
+      const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!
+      setter.call(field, text)
+      field.dispatchEvent(new Event('input', { bubbles: true }))
+    })
+  }
+  await type('pull request')
+  expect(sections()).toEqual(['Skills'])
+  await type('zzzz')
+  expect(sections()).toEqual([])
+  expect(host.textContent).toContain('Nothing matches “zzzz”.')
+})
+
+test('a server switches off with its switch, and one that needs signing in offers Sign in through the chat', async () => {
+  const run = vi.fn(async () => ({ ok: true as const }))
+  takeBack = lendChatMcpReach('w1', {
+    workspaceRoot: '/Users/dev/proj',
+    cli: 'claude',
+    actions: { available: ['sign-in', 'reconnect'], run },
+  })
+  await render()
+  expect(host.textContent).toContain('Needs sign-in')
+  await act(async () => button('Use Playwright').click())
+  expect(useWorkspaceStore.getState().appSettings.mcp?.servers.playwright?.enabled).toBe(false)
+  await act(async () => button('Sign in').click())
+  await settle()
+  expect(run).toHaveBeenCalledWith('linear', 'sign-in')
+})
+
+test('with no chat able to act, a server says how it is and offers nothing it cannot do', async () => {
+  takeBack = lendChatMcpReach('w1', { workspaceRoot: '/Users/dev/proj', cli: 'claude' })
+  await render()
+  expect(host.textContent).toContain('Needs sign-in')
+  expect([...host.querySelectorAll('button')].some((candidate) => candidate.textContent === 'Sign in')).toBe(false)
+})
+
+test('Browse catalogue and a skill open the catalogue page, landed where they asked', async () => {
+  await render()
+  await act(async () => button('Show details for file-pr').click())
+  expect(useWorkspaceStore.getState().activeGlobalSurface).toBe('extensions')
+  expect(consumePendingExtensionsSurfaceTarget()).toEqual({ view: 'skills', installed: true })
+  act(() => useWorkspaceStore.getState().openGlobalSurface('extensions-home'))
+  await act(async () => button('Browse catalogue').click())
+  expect(useWorkspaceStore.getState().activeGlobalSurface).toBe('extensions')
+  expect(useWorkspaceStore.getState().activeModalSurface).toBeNull()
+})
+
+test('with no project on this machine beside the page, Plugins says where plugins are read', async () => {
+  useWorkspaceStore.setState({ workspaces: [{ ...chat, folderPath: '' } as Workspace] })
+  await render()
+  await act(async () => filter('Plugins').click())
+  expect(host.textContent).toContain('Open a chat in a project on this machine to see its plugins here.')
+})
+
+test('a server only the CLI knows, switched off, is turned on through the chat', async () => {
+  agentSkillsDouble.agentCapabilities = async () => ({
+    ok: true,
+    support: 'native',
+    harnessId: 'claude',
+    skills: [],
+    servers: [{ id: 'figma', transport: 'http', scope: 'session', status: 'disabled' }],
+    diagnostics: [],
+  })
+  const run = vi.fn(async () => ({ ok: true as const }))
+  takeBack = lendChatMcpReach('w1', {
+    workspaceRoot: '/Users/dev/proj',
+    cli: 'claude',
+    actions: { available: ['enable', 'sign-in'], run },
+  })
+  await render()
+  await act(async () => button('Turn on').click())
+  await settle()
+  expect(run).toHaveBeenCalledWith('figma', 'enable')
+})

@@ -650,14 +650,41 @@ export const en = {
       adds: 'Adds ',
       toTheWorkspace: ' to the workspace',
     },
-    // src/renderer/src/components/extensions/ExtensionsHomeSurface.tsx
-    extensionsHomeSurface: {
+    // src/renderer/src/components/extensions/ExtensionsPage.tsx
+    extensionsPage: {
       extensions: 'Extensions',
-      searchTheExtensionsHome: 'Search the Extensions home',
-      search: 'Search',
-      noCardsMatchThisSearch: 'No cards match this search.',
-      orGoStraightToThe: 'Or browse by category',
-      buildYourOwnExtension: 'Build your own extension',
+      all: 'All',
+      plugins: 'Plugins',
+      mcpServers: 'MCP servers',
+      skills: 'Skills',
+      searchExtensions: 'Search extensions, plugins, MCP servers and skills',
+      searchPlaceholder: 'Search extensions, plugins, MCP servers and skills',
+      browseCatalogue: 'Browse catalogue',
+      browseCatalogueWithNews: (count: unknown) => `Browse catalogue, ${count} new`,
+      showWhich: 'Show',
+      noExtensions: 'No extensions are installed.',
+      noPlugins: 'No plugins are installed in this project.',
+      noProjectForPlugins:
+        'Plugins are installed in a project. Open a chat in a project on this machine to see its plugins here.',
+      noMcpServers: 'No MCP servers yet.',
+      noSkills: 'No skills are installed in this project.',
+      nothingMatches: (query: unknown) => `Nothing matches “${query}”.`,
+      showAll: (count: unknown) => `Show all ${count}`,
+      buildOne: 'Build one',
+      addAServer: 'Add a server',
+      open: 'Open',
+      openNamed: (name: unknown) => `Open ${name}`,
+      skill: 'skill',
+      skillsLower: 'skills',
+      mcpServer: 'MCP server',
+      mcpServersLower: 'MCP servers',
+      signIn: 'Sign in',
+      retry: 'Retry',
+      turnOn: 'Turn on',
+      working: 'Working',
+      finishSigningIn: 'Finish signing in in your browser.',
+      thatDidNotWork: 'That did not work.',
+      useServer: (name: unknown) => `Use ${name}`,
     },
     components: {
       // src/renderer/src/components/extensions/components/componentsContent.tsx
@@ -6347,16 +6374,17 @@ export const en = {
       needsApproval: 'Needs approval',
       askedAQuestion: 'Asked a question',
     },
-    // src/renderer/src/components/workspace/extensionsDrawerRows.ts
-    extensionsDrawerRows: {
-      backlog: 'Backlog',
+    // src/renderer/src/components/workspace/useExtensionsBadges.ts
+    useExtensionsBadges: {
+      plugins: 'Plugins',
+      skills: 'Skills',
     },
-    // src/renderer/src/components/workspace/ExtensionsRail.tsx
-    extensionsRail: {
-      addingExtension: 'Adding extension…',
-      addExtension: 'Add extension',
-      addingExtensionFromAFolder: 'Adding extension from a folder',
-      extensions: 'Extensions',
+    // src/renderer/src/components/workspace/extensionDoorRows.ts
+    extensionDoorRows: {
+      design: 'Design',
+      designSummary: 'Design systems, rendered from disk',
+      backlog: 'Backlog',
+      backlogSummary: 'What is planned for this project',
     },
     globalSurface: {
       design: {

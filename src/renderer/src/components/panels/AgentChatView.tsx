@@ -37,6 +37,7 @@ import type {
 import type { MeshQueuedMessage } from '../../../../shared/tailnet-mesh'
 import { apiKeyBillingNotice } from '../../../../shared/conversation/apiKeySource'
 import { PromptCacheComposerNotice } from './agentChat/promptCacheNotice'
+import { lendChatMcpReach } from './agentChat/chatMcpReach'
 import { useChatCompactsByItself } from '../workspace/chatAutoCompact'
 import type { ConversationProviderListEntry, ConversationProviderModel } from '../../../../shared/plugin-manifest'
 import type { CliPermissionPreset } from '../../../../shared/workspace'
@@ -3780,6 +3781,27 @@ function ConversationChatBodyAt({
       mcpServerActions,
     ],
   )
+  // What this chat lends the Extensions page beside it (`chatMcpReach.ts`):
+  // the folder and CLI whose servers it reads, and its hand on them. The page
+  // lists this machine's MCP servers, so a chat whose servers are listed by
+  // another machine (`pairedSkills`) has nothing of them to lend; its own MCP
+  // card still shows them in full.
+  useEffect(() => {
+    if (!workspaceRoot || !chatCli || pairedSkills) return undefined
+    return lendChatMcpReach(workspaceId, {
+      workspaceRoot,
+      cli: chatCli,
+      ...(runMcpServerAction && sessionId && mcpServerActions?.length
+        ? {
+            actions: {
+              available: mcpServerActions,
+              run: (serverId: string, action: ConversationMcpServerAction) =>
+                runMcpServerAction({ sessionId, serverId, action }),
+            },
+          }
+        : {}),
+    })
+  }, [chatCli, mcpServerActions, pairedSkills, runMcpServerAction, sessionId, workspaceId, workspaceRoot])
   // What a plugin card an agent drew lends from this chat: its CLI, whose
   // servers it reads, and a sign-in on this chat's own servers.
   const pluginOfferChat = useMemo<PluginOfferChat>(

@@ -1,8 +1,9 @@
-// The Extensions modal: two catalogues behind one surface id.
+// The plugins and skills catalogue: two catalogues behind one surface id.
 //
-// A modal since 2026-11-03 (owner ruling): `openGlobalSurface` opens this id
-// over whatever holds the card region, and a switch in the dialog's title bar
-// moves between the two views the drawer's rows also open.
+// A page in the main area (owner, 2026-12-03: no pop-up windows), which the
+// Extensions page's "Browse catalogue" opens, with the chats beside it. It was
+// a modal from 2026-11-03 until then. A switch in its bar moves between the
+// two views. Opened from the Extensions page, its back chevron returns there.
 //
 // Source-tabs ruling (2026-09-05). The door used to be a rail of seven rows —
 // Featured, Plugins, MCP servers, Skills, Automations, Modules, Agent CLIs —
@@ -21,9 +22,9 @@
 // What this file owns is what the views SHARE and nothing else: the reads (the
 // MCP catalogue, the marketplace registry, the sources and their scans), the
 // two ways a source is added and the one way an extension is installed from
-// its own repository, which view the drawer is standing on, and the
-// tab that view is on — because the ruling says the chosen source survives a
-// switch between Plugins and Skills.
+// its own repository, which view the page is standing on, and the tab that
+// view is on — because the ruling says the chosen source survives a switch
+// between Plugins and Skills.
 
 import React, { useCallback, useEffect, useMemo, useState, type JSX } from 'react'
 
@@ -40,7 +41,8 @@ import { AddSkillSourceModal } from './skills/AddSkillSourceModal'
 import { SkillsCatalogue } from './skills/SkillsCatalogue'
 import { useSkillSources } from './skills/useSkillSources'
 import { landingFromTarget, targetNamesPlace, targetTabId, type CatalogueLanding } from './catalogue/catalogueLanding'
-import { CatalogueViewSwitchContext } from './catalogue/catalogueViewSwitch'
+import { CatalogueFootContext, CatalogueViewSwitchContext } from './catalogue/catalogueViewSwitch'
+import { CatalogueCards } from './catalogue/CatalogueCards'
 import {
   consumePendingExtensionsSurfaceTarget,
   peekPendingExtensionsSurfaceTarget,
@@ -52,6 +54,10 @@ import {
 import { publishSurfaceView } from '../../surfaceView'
 import { agentSetupApi } from '../../../../studio/agentSetup'
 import { agentSkillsApi } from '../../../../studio/agentSkills'
+
+// One element for every render, so the context's consumers are not handed a
+// new value each time this surface re-renders.
+const foot = <CatalogueCards />
 
 export default function ExtensionsGlobalSurface(): JSX.Element {
   const activeWorkspaceRoot = useWorkspaceStore((s) => selectActiveWorkspace(s)?.folderPath ?? null)
@@ -145,17 +151,14 @@ export default function ExtensionsGlobalSurface(): JSX.Element {
     })
   }, [applyTarget])
 
-  // Say which of the Extensions drawer's rows this surface is standing on
-  // (drawer ruling, 2026-09-05), so exactly one of Plugins / Skills reads
-  // selected.
+  // Say which view this surface is standing on, so history can step back to
+  // it and opening it reads that view's news and not the other's.
   useEffect(() => {
     publishSurfaceView('extensions', view)
   }, [view])
-  // Closing takes the selection with it: a drawer row must not stay lit over a
-  // card region the surface no longer owns. Deliberately its OWN effect with an
-  // empty dep list — as the cleanup of the publish above it, it ran on every
-  // in-surface move, publishing `null` and then the new view in one commit, and
-  // the drawer's selected row blinked off and back on every time.
+  // Closing takes the view with it. Deliberately its own effect with an empty
+  // dep list: as the cleanup of the publish above it, it ran on every
+  // in-surface move, publishing `null` and then the new view in one commit.
   useEffect(() => () => publishSurfaceView('extensions', null), [])
 
   // Host actions, read at call time from the seam WorkspaceManager fills. A
@@ -261,8 +264,8 @@ export default function ExtensionsGlobalSurface(): JSX.Element {
     setTabId(next)
   }, [])
 
-  // The modal's Plugins / Skills switch (owner ruling 2026-11-03). A bare
-  // view change, as a drawer row is: the source and the query survive it.
+  // The bar's Plugins / Skills switch (owner ruling 2026-11-03). A bare view
+  // change: the source and the query survive it.
   const viewSwitch = useMemo(
     () => ({
       view,
@@ -276,50 +279,52 @@ export default function ExtensionsGlobalSurface(): JSX.Element {
 
   return (
     <CatalogueViewSwitchContext.Provider value={viewSwitch}>
-      {view === EXTENSIONS_DRAWER_VIEWS.skills ? (
-        <SkillsCatalogue
-          sources={sources}
-          workspaceRoot={activeWorkspaceRoot}
-          activeTabId={tabId}
-          onSelectTab={selectTab}
-          query={query}
-          onQueryChange={setQuery}
-          landing={landing}
-          onLanded={landed}
-          add={add}
-          addNotice={addError}
-          onDismissAddNotice={() => setAddError(null)}
-          onUseSkillInNewAgent={useSkillInNewAgent}
+      <CatalogueFootContext.Provider value={foot}>
+        {view === EXTENSIONS_DRAWER_VIEWS.skills ? (
+          <SkillsCatalogue
+            sources={sources}
+            workspaceRoot={activeWorkspaceRoot}
+            activeTabId={tabId}
+            onSelectTab={selectTab}
+            query={query}
+            onQueryChange={setQuery}
+            landing={landing}
+            onLanded={landed}
+            add={add}
+            addNotice={addError}
+            onDismissAddNotice={() => setAddError(null)}
+            onUseSkillInNewAgent={useSkillInNewAgent}
+          />
+        ) : (
+          <PluginsCatalogue
+            sources={sources}
+            connectors={connectors}
+            workspaceRoot={activeWorkspaceRoot}
+            harnesses={harnesses}
+            activeTabId={tabId}
+            onSelectTab={selectTab}
+            query={query}
+            onQueryChange={setQuery}
+            landing={landing}
+            onLanded={landed}
+            add={add}
+            addNotice={addError}
+            onDismissAddNotice={() => setAddError(null)}
+            onAddMcpServers={addMcpServers}
+            onRemoveMcpServers={removeMcpServers}
+            onLaunchConnector={launchConnector}
+          />
+        )}
+        <AddSkillSourceModal
+          open={addRepo !== null}
+          initialRepo={addRepo ?? ''}
+          addedRepos={sources.sources.map((source) => source.repo)}
+          onClose={() => setAddRepo(null)}
+          onAdded={openAddedSource}
+          onRemoved={() => sources.refreshSources()}
+          onConfigureGitHubToken={() => openSettingsOverlay({ initialTab: 'github' })}
         />
-      ) : (
-        <PluginsCatalogue
-          sources={sources}
-          connectors={connectors}
-          workspaceRoot={activeWorkspaceRoot}
-          harnesses={harnesses}
-          activeTabId={tabId}
-          onSelectTab={selectTab}
-          query={query}
-          onQueryChange={setQuery}
-          landing={landing}
-          onLanded={landed}
-          add={add}
-          addNotice={addError}
-          onDismissAddNotice={() => setAddError(null)}
-          onAddMcpServers={addMcpServers}
-          onRemoveMcpServers={removeMcpServers}
-          onLaunchConnector={launchConnector}
-        />
-      )}
-      <AddSkillSourceModal
-        open={addRepo !== null}
-        initialRepo={addRepo ?? ''}
-        addedRepos={sources.sources.map((source) => source.repo)}
-        onClose={() => setAddRepo(null)}
-        onAdded={openAddedSource}
-        onRemoved={() => sources.refreshSources()}
-        onConfigureGitHubToken={() => openSettingsOverlay({ initialTab: 'github' })}
-      />
+      </CatalogueFootContext.Provider>
     </CatalogueViewSwitchContext.Provider>
   )
 }

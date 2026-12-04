@@ -669,13 +669,9 @@ export default function SettingsPanel({
   // section you left rather than the one you asked for. Harmless in the panel
   // chrome, which never reads it.
   const doorBack = useSurfaceBackNav(onClose)
-  const setSidebarSection = useWorkspaceStore((s) => s.setSidebarSection)
-  const backToChats = useCallback(() => {
-    doorBack.onBack()
-    // The row says Chats, so it shows them, even when the page was opened
-    // beside another section of the sidebar.
-    setSidebarSection('home')
-  }, [doorBack, setSidebarSection])
+  // The row says Chats, and leaving the page shows them: the sidebar lists
+  // the chats beside everything but Settings.
+  const backToChats = doorBack.onBack
   // Settled chats' Open: the chat becomes the active one and Settings gets out
   // of the way. `setActiveWorkspace` clears the routed surfaces itself; the
   // explicit close is what clears the request that opened this page, so the

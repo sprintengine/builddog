@@ -5,20 +5,20 @@
 // the restore can be driven against the real store in a test.
 //
 // The rule (owner, 2026-12-03): one history entry holds the sidebar and the
-// page together, so Back always restores both. Before, an entry named only the
-// page: Back after Extensions brought the chat back and left the sidebar on the
-// Extensions drawer.
+// page together, so Back always restores both. The sidebar follows from the
+// page (the chats beside every page but Settings, whose sections take its
+// column), so restoring the page restores the sidebar with it.
 
 import { useCallback, useEffect, useRef } from 'react'
 import { getRendererHost } from '../../modules'
-import { SETTINGS_SURFACE_ID, USAGE_SURFACE_ID, type SidebarSection } from '../../store/slices/settingsSlice'
-import { EXTENSIONS_HOME_SURFACE_ID } from './extensionsDrawer'
+import { SETTINGS_SURFACE_ID, USAGE_SURFACE_ID } from '../../store/slices/settingsSlice'
+import { EXTENSIONS_PAGE_SURFACE_ID } from './extensionsPage'
 import { useWorkspaceStore } from '../../store/workspaceStore'
 import { settingsPageView } from '../settings/settingsSections'
 import { restoreBoardLocation } from '../panels/agentChat/subagentViewStack'
 import {
   EMPTY_WORKSPACE_NAVIGATION_HISTORY,
-  newChatNavEntry,
+  NEW_CHAT_NAV_ENTRY,
   recordNavigationVisit,
   sameNavLocation,
   stepNavigationHistory,
@@ -36,7 +36,6 @@ export interface WindowNavLocationInput {
   readonly workspaceId: string | null
   /** The workflow board the chat shows in its place, where it shows one (`boardLocation`). */
   readonly workspaceView?: string | null
-  readonly sidebar: SidebarSection
 }
 
 /**
@@ -46,19 +45,17 @@ export interface WindowNavLocationInput {
  * visit. Null only before anything is active.
  */
 export function windowNavLocation(input: WindowNavLocationInput): NavHistoryEntry | null {
-  const { sidebar } = input
   if (input.surfaceId) {
     // The view is part of the location for a door that has views: an entry
     // that named only the door could not step back into the others.
-    return { kind: 'surface', id: input.surfaceId, ...(input.surfaceView ? { view: input.surfaceView } : {}), sidebar }
+    return { kind: 'surface', id: input.surfaceId, ...(input.surfaceView ? { view: input.surfaceView } : {}) }
   }
-  if (input.newChatOpen) return newChatNavEntry(sidebar)
+  if (input.newChatOpen) return NEW_CHAT_NAV_ENTRY
   if (input.workspaceId)
     return {
       kind: 'workspace',
       id: input.workspaceId,
       ...(input.workspaceView ? { view: input.workspaceView } : {}),
-      sidebar,
     }
   return null
 }
@@ -80,7 +77,7 @@ export function navSurfaceView(input: {
 
 /**
  * Whether Back or Forward may step to a door's entry. The app's own pages (the
- * Extensions home, Settings and Usage) resolve from the app, never from the
+ * Extensions page, Settings and Usage) resolve from the app, never from the
  * registry, so they are always there; a module's door must still be
  * registered and its module on.
  */
@@ -89,7 +86,7 @@ export function surfaceEntryReachable(
   getSurface: (id: string) => { readonly moduleId: string } | undefined,
   moduleEnabled: (moduleId: string) => boolean,
 ): boolean {
-  if (surfaceId === EXTENSIONS_HOME_SURFACE_ID || surfaceId === SETTINGS_SURFACE_ID || surfaceId === USAGE_SURFACE_ID) {
+  if (surfaceId === EXTENSIONS_PAGE_SURFACE_ID || surfaceId === SETTINGS_SURFACE_ID || surfaceId === USAGE_SURFACE_ID) {
     return true
   }
   const surface = getSurface(surfaceId)
@@ -141,45 +138,38 @@ export interface ShowNavLocationDeps {
 }
 
 /**
- * Put the window back where `entry` was: the page and the sidebar together,
- * in one render, so none shows the restored page beside the sidebar being
- * left. For a chat or a door the sidebar is written in the same store change
- * as the page (the actions' `sidebarSection` target); New chat's own state is
- * the component's, so there the two writes are batched into the one render.
+ * Put the window back where `entry` was. The sidebar follows the page, so
+ * restoring the page restores the sidebar beside it in the same render.
  */
 export function showNavLocation(entry: NavHistoryEntry, deps: ShowNavLocationDeps): void {
   const store = useWorkspaceStore.getState()
   if (entry.kind === 'new-chat') {
-    // Reopen on the parked draft (it closes any door itself). Opening New chat
-    // shows the chats; an entry visited beside another sidebar says so, and
-    // both writes land in the one render React batches them into.
+    // Reopen on the parked draft (it closes any door itself).
     deps.openNewChat()
-    if (useWorkspaceStore.getState().sidebarSection !== entry.sidebar) store.setSidebarSection(entry.sidebar)
     return
   }
   // Stepping off New chat parks it — explicitly, because Back to the very
   // workspace it sits over changes no workspace id and would otherwise leave
   // the panel showing.
   deps.parkNewChat()
-  const target = { sidebarSection: entry.sidebar }
   if (entry.kind === 'workspace') {
     // Activating a workspace clears any open door as a side effect. The chat
     // goes back onto the board it showed then, or off any board.
-    store.setActiveWorkspaceForWindow(deps.windowId, entry.id, target)
+    store.setActiveWorkspaceForWindow(deps.windowId, entry.id)
     restoreBoardLocation(entry.id, entry.view ?? null)
     return
   }
   if (entry.id === SETTINGS_SURFACE_ID) {
     // The Settings page's view is its section, held in the store: the page and
     // the section it was on come back in one change.
-    store.openSettingsOverlay({ initialTab: entry.view ?? null }, target)
+    store.openSettingsOverlay({ initialTab: entry.view ?? null })
     return
   }
   const surface = getRendererHost().getGlobalSurface(entry.id)
   const view = entry.view ? surface?.views?.find((candidate) => candidate.id === entry.view) : undefined
   if (view) {
-    // The entry names a view, so the step latches THAT view — the same call
-    // the drawer row makes. Running `onOpen` here instead would discard the
+    // The entry names a view, so the step latches that view, the same call
+    // a deep link makes. Running `onOpen` here instead would discard the
     // latch it just needs, which is how Back out of Skills used to land on
     // Plugins.
     view.open()
@@ -191,5 +181,5 @@ export function showNavLocation(entry: NavHistoryEntry, deps: ShowNavLocationDep
     surface?.onOpen?.()
   }
   // Opening the door sets the surface without touching the workspace under it.
-  store.openGlobalSurface(entry.id, target)
+  store.openGlobalSurface(entry.id)
 }

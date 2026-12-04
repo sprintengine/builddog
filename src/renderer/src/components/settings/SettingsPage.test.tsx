@@ -44,7 +44,7 @@ let host: HTMLDivElement
 
 beforeEach(() => {
   stubApi()
-  useWorkspaceStore.setState({ pluginCatalogEntries: [], activeGlobalSurface: null, sidebarSection: 'home' })
+  useWorkspaceStore.setState({ pluginCatalogEntries: [], activeGlobalSurface: null })
   window.requestAnimationFrame = ((cb: FrameRequestCallback) =>
     setTimeout(() => cb(0), 0)) as unknown as typeof requestAnimationFrame
   host = document.createElement('div')
@@ -118,12 +118,10 @@ test('the section the person picks is written back, and a step back in history m
 
 test('the Chats row leaves the page and shows the chats', async () => {
   await openPage('agents')
-  useWorkspaceStore.setState({ sidebarSection: 'extensions' })
   const chats = [...host.querySelectorAll('button')].find((button) => button.textContent === 'Chats')
   expect(chats, 'the row back to the chats heads the sections').toBeTruthy()
   await act(async () => chats!.click())
   await settle()
   expect(useWorkspaceStore.getState().activeGlobalSurface).toBeNull()
-  expect(useWorkspaceStore.getState().sidebarSection).toBe('home')
   expect(useWorkspaceStore.getState().settingsOverlay.initialTab, 'the next plain open starts on General').toBeNull()
 })

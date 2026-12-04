@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { JSDOM } from 'jsdom'
 import { test } from 'vitest'
 
-import { controlTabContextItemOf, controlTabContextOf, cycleFocusedControlTabScope } from './controlTab'
+import { cycleFocusedControlTabScope } from './controlTab'
 
 test('contextual Control-Tab cycling', () => {
   const dom = new JSDOM(`
@@ -82,16 +82,6 @@ test('contextual Control-Tab cycling', () => {
     false,
     'outside a scope the layout fallback remains available',
   )
-
-  document.body.innerHTML = '<section data-control-tab-context="extensions"><input></section>'
-  assert.equal(controlTabContextOf(document.querySelector('input')), 'extensions')
-
-  document.body.innerHTML = `
-    <section data-control-tab-context="extensions">
-      <div data-control-tab-context-item="skills"><button>Skills</button></div>
-    </section>
-  `
-  assert.equal(controlTabContextItemOf(document.querySelector('button')), 'skills')
 
   document.body.innerHTML = '<section data-control-tab-scope><button role="tab">Only tab</button></section>'
   assert.equal(
