@@ -458,7 +458,8 @@ test('the launcher’s images go with the first message as images, the way a lat
   })
   try {
     await chat.act(async () => new Promise((resolve) => setTimeout(resolve, 0)))
-    expect(readImageDataUrl).toHaveBeenCalledWith(LAUNCH_SHOT)
+    // Read to be attached, under the attachment's ceiling rather than a preview's.
+    expect(readImageDataUrl).toHaveBeenCalledWith(LAUNCH_SHOT, { purpose: 'attach' })
     expect(sendTurn).toHaveBeenCalledOnce()
     expect(sendTurn.mock.calls[0][0]).toMatchObject({
       message: 'It looks wrong',
@@ -2063,6 +2064,7 @@ test('a pasted image path that can no longer be read goes in as text, with the r
     expect(paste.defaultPrevented, 'the path is read rather than typed').toBe(true)
     expect(readImageDataUrl).toHaveBeenCalledWith(
       '/var/folders/x1/T/TemporaryItems/Screenshot 2026-09-27 at 22.41.31.png',
+      { purpose: 'attach' },
     )
     expect(chat.draft()).toBe(pasted)
     expect(chat.host.textContent).toContain(

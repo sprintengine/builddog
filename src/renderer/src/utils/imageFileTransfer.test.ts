@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict'
-import { test } from 'vitest'
+import { test, vi } from 'vitest'
+
+import { filesApi } from '../studio/files'
 
 import {
   pastedImagePaths,
@@ -111,6 +113,30 @@ test('pasted paths are read into image files at paste time, or not at all', asyn
     ok: false,
     message: "Couldn't attach gone.png: the file no longer exists.",
   })
+})
+
+test('a pasted path is read to be attached, so a screenshot larger than a preview still attaches', async () => {
+  // A 12 MB Retina screenshot: over the preview's ceiling, under the attachment's.
+  const twelveMegabytes = Buffer.alloc(12 * 1024 * 1024, 0x89).toString('base64')
+  const read = vi
+    .spyOn(filesApi, 'readImageDataUrl')
+    .mockImplementation(async (path, options) =>
+      options?.purpose === 'attach' ? `data:image/png;base64,${twelveMegabytes}` : Promise.reject(new Error(path)),
+    )
+  try {
+    const attached = await readPastedImagePaths(['/Users/dev/Desktop/Screenshot.png'])
+    assert.equal(attached.ok, true)
+    if (attached.ok) assert.equal(attached.files[0]?.size, 12 * 1024 * 1024)
+    assert.deepEqual(read.mock.calls, [['/Users/dev/Desktop/Screenshot.png', { purpose: 'attach' }]])
+    // One over the attachment's ceiling is refused in the words the server answered with.
+    read.mockRejectedValue(new Error('it is 21.0 MiB, and an image can be attached only up to 20.0 MiB.'))
+    assert.deepEqual(await readPastedImagePaths(['/Users/dev/Desktop/Huge.png']), {
+      ok: false,
+      message: "Couldn't attach Huge.png: it is 21.0 MiB, and an image can be attached only up to 20.0 MiB.",
+    })
+  } finally {
+    read.mockRestore()
+  }
 })
 
 test('a file with no path is uploaded where the shell can, and refused by name where it cannot', async () => {

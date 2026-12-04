@@ -42,7 +42,8 @@ export type FilesApi = {
   cancelContentSearch(): Promise<void>
   cancelFileSearch(channel?: string): Promise<void>
   readfile(path: string): Promise<string>
-  readImageDataUrl(path: string): Promise<string>
+  /** `purpose: 'attach'`: read to be attached to a message, under the attachment's ceiling rather than the preview's. */
+  readImageDataUrl(path: string, options?: { purpose?: 'attach' }): Promise<string>
   pathExists(path: string): Promise<boolean>
   statPath(path: string): Promise<StudioPathStat>
   checkWorkspaceFolder(path: string): Promise<WorkspaceFolderCheckResult>
@@ -127,7 +128,9 @@ export const filesApi: FilesApi = {
     await call('files.cancelSearch', channel === undefined ? {} : { channel }, mention)
   },
   readfile: async (path) => (await call('files.readText', { path })).text,
-  readImageDataUrl: async (path) => (await call('files.readImage', { path }, mention)).dataUrl,
+  readImageDataUrl: async (path, options = {}) =>
+    (await call('files.readImage', { path, ...(options.purpose ? { purpose: options.purpose } : {}) }, mention))
+      .dataUrl,
   pathExists: async (path) => (await call('files.exists', { path })).exists,
   statPath: async (path) => (await call('files.stat', { path }, mention)).stat as StudioPathStat,
   checkWorkspaceFolder: (path) => call('files.checkWorkspaceFolder', { path }),
