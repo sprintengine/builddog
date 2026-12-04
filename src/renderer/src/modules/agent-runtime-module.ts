@@ -54,7 +54,7 @@ export const agentRuntimeRendererModule: RendererModule = {
     core: true,
   },
   registerRenderer(host) {
-    // Open on the bell row for an update that did not install: it carries
+    // Open on the log row for an update that did not install: it carries
     // `{ kind: 'settings', ref: <tab> }` and lands on that Settings tab, where
     // the update can be tried again. Registered through the always-on core so
     // the row always has its Open.
@@ -75,11 +75,12 @@ export const agentRuntimeRendererModule: RendererModule = {
         ]
       },
     })
-    // Copy message on the row for a first message that never reached its CLI
-    // (utils/undeliveredPrompt.ts): the row keeps the message, and this gives
-    // it back exactly as written. Open stays beside it, since claiming the
-    // source replaces the generic reveal-workspace action for this row. Every
-    // other terminal row gets no provider action and keeps that generic Open.
+    // Copy message on the log row for a first message that never reached its
+    // CLI (utils/undeliveredPrompt.ts): the row keeps the message, as its chat
+    // does, and this gives it back exactly as written, even once the chat is
+    // gone. Open the chat stays beside it, since claiming the source replaces
+    // the generic reveal-workspace action for this row. Every other terminal
+    // row gets no provider action and keeps that generic Open the chat.
     host.registerNotificationActionProvider({
       source: 'terminal',
       resolveActions: ({ notification }) => {
@@ -99,7 +100,7 @@ export const agentRuntimeRendererModule: RendererModule = {
             ? [
                 {
                   id: 'terminal.reveal-workspace',
-                  label: appCopy.modules.agentRuntimeModule.open,
+                  label: appCopy.modules.agentRuntimeModule.openTheChat,
                   run: (ctx: { revealWorkspace(workspaceId: string): void }) => ctx.revealWorkspace(workspaceId),
                 },
               ]
@@ -108,7 +109,7 @@ export const agentRuntimeRendererModule: RendererModule = {
       },
     })
     // Open on the source drift notice ("A plugin source has updates … Open
-    // Plugins and press Sync"): the bell row lands on the Plugins view, where
+    // Plugins and press Sync"): the log row lands on the Plugins view, where
     // the source's tab wears its update mark and Sync is — or on Skills when
     // the emitter said so. Until 2026-09-08 this source had no action at all,
     // and a notice that names a place must be able to take you there.

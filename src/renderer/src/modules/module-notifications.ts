@@ -3,7 +3,7 @@ import { extensionSurfaceId } from '../../../shared/modules/extension-ids'
 import type { ModuleNotificationDelivery } from '../../../shared/modules/notifications'
 import type { DiagnosticLevel, DiagnosticLogEntry } from '../../../shared/workspace'
 
-// A capability module's `MainHost.notify`, filed into this window's bell
+// A capability module's `MainHost.notify`, filed into this window's log
 // (shared/modules/notifications.ts has the delivery contract). Pure apart from
 // the ports it is handed, so the mapping and the once-only filing are testable
 // without a store or a preload.
@@ -21,7 +21,7 @@ const LEVEL: Readonly<Record<ModuleNotificationDelivery['severity'], DiagnosticL
 }
 
 /**
- * One delivery as a bell row. Identity comes from the kernel's stamp, never
+ * One delivery as a log row. Identity comes from the kernel's stamp, never
  * from the module; a `target` files the row under its door's Extensions drawer
  * row, so the door's count carries it and opening the door reads it.
  */

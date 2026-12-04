@@ -56,7 +56,6 @@ import { focusedChatEngine } from './agentComposer/focusedChatEngine'
 import { subscribeCliVersionAdvisoryChanges } from '../../store/slices/cliVersionAdvisorySlice'
 import { discoveredModelAdditions, newModelsNotice, sourceUpdatesNotice } from '../../utils/feedNotifications'
 import { getRendererHost, onThirdPartyRendererModulesLoaded, selectModuleEnabled } from '../../modules'
-import { resolveNotificationActions as resolveNotificationActionsFor } from '../../utils/notificationActions'
 import { canOpenAnyFile, openAnyFile } from '../../utils/openAnyFile'
 import {
   deriveWorkspaceIdleSince,
@@ -87,7 +86,6 @@ import type {
   AgentCli,
   AgentExecution,
   AgentId,
-  AppNotification,
   Workspace,
   WorkspaceId,
   WorkspaceMode,
@@ -112,9 +110,10 @@ import type { ConversationSessionSummary } from '../../../../shared/conversation
 import type { CardLaunchChoice } from './globalSurface/extensions/home/CardGoPicker'
 import { pickRandomAgentName } from '../../utils/agentNames'
 import { publishDiagnosticSync } from '../../utils/diagnostics'
-import { bellBadge } from '../../utils/railBadges'
 import { ensureChatWorktree } from '../../utils/chatWorktreeRestore'
-import { undeliveredPromptEntry, undeliveredPromptNotice } from '../../utils/undeliveredPrompt'
+import { returnedPromptOf, undeliveredPromptEntry, undeliveredPromptNotice } from '../../utils/undeliveredPrompt'
+import { useReturnedPromptStore } from '../../store/returnedPromptStore'
+import { useFailureToasts } from './useFailureToasts'
 import { logPerfEvent } from '../../utils/perfDiagnostics'
 import { initBackgroundModeSync } from '../../utils/backgroundModeSync'
 import { initTelemetryConsentSync } from '../../utils/telemetryConsentSync'
@@ -265,7 +264,6 @@ import { WindowControls, paneStripOwnsCaptionCorner, windowCaptionReserve } from
 import { WorkspaceFolderReveal } from './WorkspaceFolderReveal'
 import { BandActions } from './BandActions'
 import { useAccountSurfaces } from './AccountSurfaces'
-import { NotificationBell } from './NotificationBell'
 import type { SessionGroup, SessionItem } from './topbar/SessionsPopover'
 import {
   buildSidebarWorkspaceOrder,
@@ -689,36 +687,8 @@ export default function WorkspaceManager() {
   )
   const lastSelectedAgentModel = useWorkspaceStore((s) => s.appSettings.lastSelectedAgentModel ?? null)
   const keybindingSettings = useWorkspaceStore((s) => s.appSettings.keybindings)
-  const notifications = useNotificationStore((s) => s.notifications)
-  // Capability modules' `MainHost.notify` rows land in this window's bell.
+  // Capability modules' `MainHost.notify` rows land in this window's log.
   useModuleNotificationIngest()
-  const markNotificationRead = useNotificationStore((s) => s.markRead)
-  const markAllNotificationsRead = useNotificationStore((s) => s.markAllRead)
-  const clearNotifications = useNotificationStore((s) => s.clearAll)
-
-  // Resolve a notification's Open action(s). Two layers: the owning
-  // module's registered provider can return a deep-focus action (e.g. open the
-  // module's own record, or open the Automations screen at a run), and the shell
-  // guarantees a generic workspace-reveal fallback for any notification that
-  // names a workspace that still exists. Provider actions are offered whether or not the
-  // notification names a workspace — a provider can deep-link to an app-level
-  // screen that has no backing workspace (Automations). Only the generic
-  // reveal fallback needs a workspaceId. Provider modules that are disabled drop
-  // out, exactly like Backlog item actions.
-  const resolveNotificationActions = useCallback(
-    (notification: AppNotification) =>
-      resolveNotificationActionsFor({
-        notification,
-        providers: getRendererHost().getNotificationActionProviders((moduleId) =>
-          selectModuleEnabled(moduleEnablement, moduleId),
-        ),
-        revealWorkspace: (id) => setActiveWorkspaceForWindow(workspaceWindowId, id),
-        workspaceExists: (id) => workspaces.some((workspace) => workspace.id === id),
-        // A module row opens its own door and nothing else (renderer-host).
-        openModuleSurface: (moduleId, target) => getRendererHost().moduleSurfaceTargetOpener(moduleId, target),
-      }),
-    [moduleEnablement, setActiveWorkspaceForWindow, workspaceWindowId, workspaces],
-  )
 
   const currentWorkspaceWindow = useMemo(
     () =>
@@ -921,7 +891,6 @@ export default function WorkspaceManager() {
   const agentSpawnPermissionPreset = lastAgentSpawnPermissionPreset
   const [viewMenuOpen, setViewMenuOpen] = useState(false)
   const [viewMenuTick, setViewMenuTick] = useState(0)
-  const [notificationsOpen, setNotificationsOpen] = useState(false)
   const [accountOpen, setAccountOpen] = useState(false)
   const [authMessage, setAuthMessage] = useState<string | null>(null)
   const [terminalSessions, setTerminalSessions] = useState<TerminalSessionSnapshot[]>([])
@@ -1083,13 +1052,10 @@ export default function WorkspaceManager() {
     sessionsOffered: visibleWorkspaces.length > 0,
     accountOpen,
     setAccountOpen,
-    setNotificationsOpen,
   })
   const closeTopPopovers = useCallback(() => {
     setAccountOpen(false)
-    setNotificationsOpen(false)
   }, [])
-  const notificationBadge = useMemo(() => bellBadge(notifications), [notifications])
   const settingsOpen = settingsOverlayOpen
   const ownsGlobalSupervisors = isPrimaryWorkspaceWindow
   // Reclaims agent worktrees that are clean and merged; one window runs it.
@@ -1692,7 +1658,6 @@ export default function WorkspaceManager() {
       // remote one, has no local root and passes null, which is skipped quietly.
       runFirstRunAgentConfigAdoption(targetFolderPath)
       closeSettingsOverlay()
-      setNotificationsOpen(false)
       return createdId
     },
     [
@@ -1811,7 +1776,6 @@ export default function WorkspaceManager() {
     (checkForUpdates = false, targetTab: string | null = null) => {
       openSettingsOverlay({ initialTab: targetTab, checkForUpdates })
       setViewMenuOpen(false)
-      setNotificationsOpen(false)
       setAccountOpen(false)
     },
     [openSettingsOverlay],
@@ -1841,8 +1805,10 @@ export default function WorkspaceManager() {
 
   // A first message main could not type into its agent CLI (the CLI exited
   // first, or never showed its message box): say so, and keep the message in
-  // the bell where Copy message gives it back. The toast is button-free; the
-  // row is where the message lives.
+  // its chat, where Copy gives it back (store/returnedPromptStore). The log
+  // keeps a row with the message too, for a chat that is gone. The chat goes
+  // in first: the message must never be held by the log alone. The toast is
+  // button-free; the chat is where the message lives.
   useEffect(() => {
     const take = (): void => {
       void takeUndeliveredPrompts()
@@ -1856,8 +1822,11 @@ export default function WorkspaceManager() {
             const workspaceName = event.workspaceId
               ? store.workspaces.find((workspace) => workspace.id === event.workspaceId)?.name
               : undefined
+            const entry = undeliveredPromptEntry(event, notice)
+            const returned = returnedPromptOf(event, notice, entry)
+            if (returned) useReturnedPromptStore.getState().add(returned)
             useNotificationStore.getState().addNotification({
-              ...undeliveredPromptEntry(event, notice),
+              ...entry,
               ...(workspaceName ? { workspaceName } : {}),
             })
             showToast({ tone: 'warn', title: notice.title, description: notice.toastDescription })
@@ -1977,7 +1946,7 @@ export default function WorkspaceManager() {
 
   // A leased worktree's dependency install (main's worktree-pool/
   // dependency-install.ts): a toast in every window while it runs and as it
-  // ends, and one bell row, from the primary window, for one that failed.
+  // ends, and one log row, from the primary window, for one that failed.
   const reportsWorktreeInstalls = useRef(isPrimaryWorkspaceWindow)
   reportsWorktreeInstalls.current = isPrimaryWorkspaceWindow
   useEffect(
@@ -2544,16 +2513,12 @@ export default function WorkspaceManager() {
   }, [])
 
   // Outside-click and Escape for the top-bar menus (sessions, view,
-  // notifications, account) are owned by the Popover primitive: its surface
+  // account) are owned by the Popover primitive: its surface
   // is portaled to <body>, so a manual `menuRef.contains(target)` guard here would
   // read every click inside the portaled surface as "outside" and close the menu
   // before the row's click lands — which silently broke agent spawning. Each
   // Popover's onOpenChange already drives these open-states, so no handler is
   // needed (mirrors the account menu, which never had one).
-
-  useEffect(() => {
-    setNotificationsOpen(false)
-  }, [windowActiveWorkspaceId])
 
   const handleForgetFolder = useCallback(
     (folderPath: string) => {
@@ -2603,7 +2568,6 @@ export default function WorkspaceManager() {
           message: result.message,
           workspaceId,
         })
-        setNotificationsOpen(true)
       }
     },
     [currentWorkspaceWindow?.bounds, moveWorkspaceToWindow, registerWorkspaceWindow, workspaceWindowId],
@@ -2745,15 +2709,20 @@ export default function WorkspaceManager() {
   // reported up the same way and for the same reason: the badge counts what
   // the sidebar shows.
   const [snoozedWorkspaceIds, setSnoozedWorkspaceIds] = useState<ReadonlySet<string>>(() => new Set())
+  // New chat covers the window's chat as a door does.
+  const onScreenWorkspaceId = activeGlobalSurface || newChatPanelOpen ? null : windowActiveWorkspaceId
   const railBadges = useRailBadges({
     workspaces: visibleWorkspaces,
     activityByWorkspaceId,
     unseenDoneIds,
     snoozedWorkspaceIds,
-    // New chat covers the window's chat as a door does.
-    onScreenWorkspaceId: activeGlobalSurface || newChatPanelOpen ? null : windowActiveWorkspaceId,
+    onScreenWorkspaceId,
     activeGlobalSurface,
   })
+  // A failure that reaches the log says so in the corner, with Open the log,
+  // unless the chat on screen already shows it (utils/logEntries.ts).
+  const openLog = useStableCallback(() => openSettings(false, 'log'))
+  useFailureToasts({ onScreenWorkspaceId, openLog })
 
   // A chat ⌘⏎ started from New chat that fails in its first minute gets a
   // toast: the person stayed on New chat and would not see it go wrong. The
@@ -3213,7 +3182,6 @@ export default function WorkspaceManager() {
       // closeModalSurface also clears the settings request.
       closeGlobalSurface()
       closeModalSurface()
-      setNotificationsOpen(false)
       // A chat is a Home thing: the tree is where its row will appear.
       setSidebarSection('home')
     },
@@ -3747,7 +3715,6 @@ export default function WorkspaceManager() {
         setShowPalette(true)
         setAccountOpen(false)
         setViewMenuOpen(false)
-        setNotificationsOpen(false)
       }),
     [],
   )
@@ -4175,7 +4142,6 @@ export default function WorkspaceManager() {
                     title: appCopy.workspace.workspaceManager.moveToNewWindowFailed,
                     message,
                   })
-                  setNotificationsOpen(true)
                 },
               })
             : useWorkspaceStore.getState().openChatInWindow(windowId, chat, asked ? { revealAgent: asked } : {})
@@ -4342,7 +4308,6 @@ export default function WorkspaceManager() {
         setShowPalette(true)
         setAccountOpen(false)
         setViewMenuOpen(false)
-        setNotificationsOpen(false)
         return true
       }
       if (commandId === 'diagnostics.open') {
@@ -4890,7 +4855,6 @@ export default function WorkspaceManager() {
   )
 
   const startLogin = async () => {
-    setNotificationsOpen(false)
     setAccountOpen(false)
     setAuthMessage('Opening sign-in.')
 
@@ -4916,7 +4880,6 @@ export default function WorkspaceManager() {
         // only creates a renderer string the next auth migration has to chase.
         details: 'Check that the sign-in service is running and reachable from this desktop process.',
       })
-      setNotificationsOpen(true)
     }
   }
 
@@ -5096,7 +5059,6 @@ export default function WorkspaceManager() {
     if (!local && !found) return
     closeGlobalSurface()
     closeModalSurface()
-    setNotificationsOpen(false)
     setSidebarSection('home')
     setNewChatPanelState({
       folderPath: local?.folderPath ?? null,
@@ -5320,34 +5282,13 @@ export default function WorkspaceManager() {
     [contextRailSurfaceKey, surfaceLabel, contextRailActive],
   )
 
-  // The bell and the account stand at the rail's foot, and in the window's band
-  // while the rail is hidden. Exactly one place holds them, so what opens the
-  // list when something fails has a trigger on screen to anchor to.
+  // The account stands at the rail's foot, and in the window's band while the
+  // rail is hidden. Exactly one place holds it.
   const railHoldsAccount = !narrowViewport || narrowSidebarShown
   // The account menu's Usage row opens the Usage page; it is a row in a menu
   // that closes behind it, so it opens rather than toggles.
   const openUsageDashboard = useStableCallback(() => openGlobalSurface(USAGE_SURFACE_ID))
   const showSidebar = useStableCallback(() => setSidebarCollapsed(false))
-  const notificationBell = (onRail: boolean) => (
-    <NotificationBell
-      notifications={notifications}
-      badge={notificationBadge}
-      open={notificationsOpen}
-      onOpenChange={(next) => {
-        setNotificationsOpen(next)
-        if (next) {
-          setAccountOpen(false)
-        }
-      }}
-      markNotificationRead={markNotificationRead}
-      markAllNotificationsRead={markAllNotificationsRead}
-      clearNotifications={clearNotifications}
-      resolveNotificationActions={resolveNotificationActions}
-      onRail={onRail}
-      placement={onRail ? 'top-start' : 'bottom-end'}
-    />
-  )
-
   return (
     <div className="flex h-screen flex-col overflow-hidden bg-[color:var(--bg-canvas)] text-[color:var(--text-strong)]">
       {workspaceTypeSupervisors.map((supervisor) => (
@@ -5407,7 +5348,6 @@ export default function WorkspaceManager() {
                 processesRow={accountSurfaces.processesRow}
                 accountBadge={accountSurfaces.badge}
                 openAt={accountSurfaces.openAt}
-                bellSlot={railHoldsAccount ? notificationBell(true) : null}
                 accountInBand={!railHoldsAccount}
                 openSettings={openSettings}
                 settingsOpen={settingsOpen}
@@ -5847,26 +5787,23 @@ export default function WorkspaceManager() {
               surfaceBarSlotRef={setSurfaceBarEl}
               accountSlot={
                 railHoldsAccount ? null : (
-                  <>
-                    {notificationBell(false)}
-                    <AccountControl
-                      authState={authState}
-                      authMessage={authMessage}
-                      accountOpen={accountOpen}
-                      setAccountOpen={setAccountOpen}
-                      startLogin={startLogin}
-                      refreshAuthState={refreshAuthState}
-                      logout={logout}
-                      remoteRow={accountSurfaces.remoteRow}
-                      sessionsRow={accountSurfaces.sessionsRow(accountSessionActions)}
-                      processesRow={accountSurfaces.processesRow}
-                      accountBadge={accountSurfaces.badge}
-                      openAt={accountSurfaces.openAt}
-                      openUsage={openUsageDashboard}
-                      onRail={false}
-                      placement="bottom-end"
-                    />
-                  </>
+                  <AccountControl
+                    authState={authState}
+                    authMessage={authMessage}
+                    accountOpen={accountOpen}
+                    setAccountOpen={setAccountOpen}
+                    startLogin={startLogin}
+                    refreshAuthState={refreshAuthState}
+                    logout={logout}
+                    remoteRow={accountSurfaces.remoteRow}
+                    sessionsRow={accountSurfaces.sessionsRow(accountSessionActions)}
+                    processesRow={accountSurfaces.processesRow}
+                    accountBadge={accountSurfaces.badge}
+                    openAt={accountSurfaces.openAt}
+                    openUsage={openUsageDashboard}
+                    onRail={false}
+                    placement="bottom-end"
+                  />
                 )
               }
               actionsSlot={

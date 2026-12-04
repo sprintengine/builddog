@@ -30,12 +30,12 @@ import { copy as appCopy } from '../../../../shared/copy'
 // WorkspaceTopBar. The account menu, its trigger, and
 // the Settings gear keep their original handlers — only the mount point moved.
 //
-// Four controls, and no more (owner ruling 2026-12-04, keeping the rail): the
-// bell, the app update, Settings and the account, in that order down the
-// rail's foot. Usage is the account menu's first row now, and the
-// add-extensions pill left: the rail's Extensions glyph opens everything under
-// it. The bell goes when the log replaces it, leaving the three that the
-// ruling names.
+// Three controls, and no more (owner ruling 2026-12-04, keeping the rail): the
+// app update, Settings and the account, in that order down the rail's foot.
+// Usage is the account menu's first row now, and the add-extensions pill left:
+// the rail's Extensions glyph opens everything under it. The bell that stood
+// above them is gone: what went wrong is in Settings ▸ Log, and a failure says
+// so in a toast.
 //
 // How it got here: the bell came down from the top row (owner ruling 2026-11-07), and
 // Remote and Sessions came with it, behind the account: the account menu opens
@@ -308,8 +308,6 @@ export type AccountControlProps = {
 
 export type SidebarAccountBarProps = AccountControlProps & {
   collapsed: boolean
-  /** The bell, above the account. Null where the window's band has it. */
-  bellSlot?: React.ReactNode
   /** The band has the account: the rail is hidden. */
   accountInBand?: boolean
   openSettings: (checkForUpdates?: boolean, targetTab?: string | null) => void
@@ -517,7 +515,6 @@ export default function SidebarAccountBar({
   processesRow = null,
   accountBadge = null,
   openAt = null,
-  bellSlot = null,
   accountInBand = false,
 }: SidebarAccountBarProps) {
   // The gear wears the updates waiting inside Settings the way the rail's
@@ -569,11 +566,11 @@ export default function SidebarAccountBar({
         collapsed ? 'flex flex-col items-center gap-1.5 px-2 py-2' : 'flex items-center gap-1.5 px-2 py-1.5'
       }`}
     >
-      {/* On the rail, top to bottom: the bell (until the log replaces it), the
-          update glyph, Settings, and the account last (owner ruling
-          2026-12-04). In a row the account holds the left edge, and the
-          update glyph and the gear sit at the right. */}
-      {bellSlot}
+      {/* On the rail, top to bottom: the update glyph, Settings, and the
+          account last (owner ruling 2026-12-04). The bell that stood above
+          them is gone: what went wrong is in Settings ▸ Log, and a failure
+          says so in a toast. In a row the account holds the left edge, and
+          the update glyph and the gear sit at the right. */}
       {collapsed ? updateButton : null}
       {collapsed ? settingsButton : null}
       {accountInBand ? null : (

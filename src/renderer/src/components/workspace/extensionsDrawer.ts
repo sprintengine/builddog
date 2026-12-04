@@ -60,8 +60,8 @@ export type DrawerRow =
 
 /**
  * A row's own name, stable across what it resolves to. Two things address a row
- * by it: the unread count each row wears (`useExtensionsRowBadges`), and a bell
- * notification's `extensionsRow`, which says which row a piece of news belongs
+ * by it: the unread count each row wears (`useExtensionsRowBadges`), and a log
+ * entry's `extensionsRow`, which says which row a piece of news belongs
  * to. Neither is a surface id — Plugins and Skills are two rows of ONE surface,
  * and a count keyed on the surface would light both.
  */

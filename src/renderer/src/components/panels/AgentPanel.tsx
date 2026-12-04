@@ -21,6 +21,7 @@ import { revealBacklogItemInPane } from '../workspace/pane/backlogPaneReveal'
 import { requestPaletteOpen } from '../palette/paletteOpenRequest'
 import { CliInstallCta } from '../workspace/cliInstallRoute'
 import { ChatViewErrorBoundary } from './agentChat/ChatViewErrorBoundary'
+import { ReturnedPromptRows } from './terminalAgent/ReturnedPromptRows'
 import { usePaneChat } from './agentChat/paneChat'
 import { AgentChatView } from './agentPanelChunks'
 import { setTerminalReapExempt, suspendTerminal } from '../../studio/terminals'
@@ -370,6 +371,9 @@ export default function AgentPanel({ workspaceId, agentId, sessionId, shouldKill
             </div>
           )}
         </div>
+        {/* A first message that never reached this agent's CLI, kept here
+            with Copy message until the person dismisses it. */}
+        <ReturnedPromptRows workspaceId={workspaceId} agentId={agentId} />
         {/* Paused indicator: a quiet, reserved footer (not an overlay) so the
             frozen scrollback above stays fully readable and scrollable. It is the
             whole resume affordance — keyboard-focusable, click resumes (typing or

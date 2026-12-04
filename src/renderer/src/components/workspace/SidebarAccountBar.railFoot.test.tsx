@@ -7,8 +7,8 @@ import type { SprintEngineAuthState } from '../../../../shared/electron-api'
 import SidebarAccountBar from './SidebarAccountBar'
 
 // The rail's foot (owner ruling 2026-12-04, keeping the rail): top to bottom,
-// the bell until the log replaces it, the update glyph, Settings, and the
-// account last. Usage and the add-extensions pill left the rail: Usage is the
+// the update glyph, Settings, and the account last. The bell is gone: what
+// went wrong is in Settings ▸ Log. Usage and the add-extensions pill left the rail: Usage is the
 // account menu's first row, and the Extensions glyph opens everything under it.
 // Signed out, the account button wears the app's logo, so the brand shows once.
 
@@ -42,7 +42,6 @@ function render(props: { collapsed: boolean; authState?: SprintEngineAuthState }
       openSettings={() => {}}
       settingsOpen={false}
       settingsBadge={null}
-      bellSlot={<button aria-label="Notifications" />}
       updateButton={<button aria-label="Check for updates" />}
       openUsage={() => {}}
       {...props}
@@ -54,22 +53,12 @@ function render(props: { collapsed: boolean; authState?: SprintEngineAuthState }
 const labels = (host: HTMLElement): string[] =>
   [...host.querySelectorAll('button')].map((button) => button.getAttribute('aria-label') ?? '')
 
-test('on the rail: the bell, the update glyph, Settings, and the account last', () => {
-  expect(labels(render({ collapsed: true }))).toEqual([
-    'Notifications',
-    'Check for updates',
-    'Settings',
-    'Account · Your account',
-  ])
+test('on the rail: the update glyph, Settings, and the account last, with no bell', () => {
+  expect(labels(render({ collapsed: true }))).toEqual(['Check for updates', 'Settings', 'Account · Your account'])
 })
 
 test('in a row, the account holds the left and the update glyph and the gear the right', () => {
-  expect(labels(render({ collapsed: false }))).toEqual([
-    'Notifications',
-    'Account · Your account',
-    'Check for updates',
-    'Settings',
-  ])
+  expect(labels(render({ collapsed: false }))).toEqual(['Account · Your account', 'Check for updates', 'Settings'])
 })
 
 test('Usage and the add-extensions pill are not on the rail', () => {

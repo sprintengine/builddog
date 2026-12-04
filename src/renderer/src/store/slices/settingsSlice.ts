@@ -100,7 +100,7 @@ export type SettingsOverlayState = {
   checkForUpdatesRequestId: number | null
   /**
    * The machine Settings ▸ Agents should show, when the opener knows which one
-   * its news is about — a CLI update is this machine's, so its toast, its bell
+   * its news is about — a CLI update is this machine's, so its toast, its log
    * row and a card that names the retired Agent CLIs view all land on This PC
    * rather than on whichever machine the tab last showed. `requestId` makes a
    * second open for the same machine a new request, so an Agents tab already

@@ -168,7 +168,7 @@ const entry = (id: string, level: 'info' | 'warning' | 'error') => ({
 })
 
 test('only errors and warnings reach the bell', async () => {
-  const { useNotificationStore, reachesBell } = await import('./notificationStore')
+  const { useNotificationStore, reachesLog } = await import('./notificationStore')
   useNotificationStore.setState({ notifications: [], filedModuleNotificationIds: [] })
   const store = useNotificationStore.getState()
 
@@ -179,7 +179,7 @@ test('only errors and warnings reach the bell', async () => {
     useNotificationStore.getState().notifications.map((row) => row.id),
     ['failed', 'warned'],
   )
-  assert.equal(reachesBell('info'), false)
+  assert.equal(reachesLog('info'), false)
 })
 
 test('a module row marked info files nothing, while its warning files once', async () => {

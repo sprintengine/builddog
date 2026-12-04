@@ -91,7 +91,7 @@ test('Copy message puts the returned message on the clipboard exactly as written
   const actions = terminalProvider().resolveActions(context)
   assert.deepEqual(
     actions.map((action) => action.label),
-    ['Copy message', 'Open'],
+    ['Copy message', 'Open the chat'],
   )
   await actions[0]?.run(context)
   assert.deepEqual(copied, ['Refactor the parser\n\nand keep the tests green'])

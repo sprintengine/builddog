@@ -1,0 +1,126 @@
+import type { ShowToastInput } from '../store/toastStore'
+import type { AppNotification, DiagnosticLevel, DiagnosticLogEntry, DiagnosticSource } from '../../../shared/workspace'
+import { copy } from '../../../shared/copy'
+
+// Settings ▸ Log and the failure toast, as plain functions over the entries the
+// window already keeps (store/notificationStore: the errors and warnings that
+// `publishDiagnostic`, a module's `notify` and an undelivered first message
+// file). The bell read the same list until it was removed (owner, 2026-11-30:
+// "I use the sidebar for notifications"); the Log page reads it now, and a
+// failure says so in the corner within a second instead of in a badge.
+
+export type LogFilter = 'all' | 'error' | 'warning'
+
+export function filterLogEntries<T extends Pick<DiagnosticLogEntry, 'level'>>(
+  entries: readonly T[],
+  filter: LogFilter,
+): T[] {
+  return filter === 'all' ? [...entries] : entries.filter((entry) => entry.level === filter)
+}
+
+export function logCounts(entries: readonly Pick<DiagnosticLogEntry, 'level'>[]): Record<LogFilter, number> {
+  let error = 0
+  let warning = 0
+  for (const entry of entries) {
+    if (entry.level === 'error') error += 1
+    else if (entry.level === 'warning') warning += 1
+  }
+  return { all: entries.length, error, warning }
+}
+
+const SOURCE_NAME: Record<DiagnosticSource, string> = {
+  agents: copy.utils.logEntries.sourceAgents,
+  auth: copy.utils.logEntries.sourceAccount,
+  cli: copy.utils.logEntries.sourceAgentClis,
+  filesystem: copy.utils.logEntries.sourceFiles,
+  marketplace: copy.utils.logEntries.sourcePlugins,
+  models: copy.utils.logEntries.sourceModels,
+  module: copy.utils.logEntries.sourceExtension,
+  terminal: copy.utils.logEntries.sourceTerminal,
+  update: copy.utils.logEntries.sourceUpdates,
+  workspace: copy.utils.logEntries.sourceChats,
+}
+
+/** What part of the app the entry came from, in a word: an extension says its own name. */
+export function logSourceName(entry: Pick<DiagnosticLogEntry, 'source' | 'sourceModule'>): string {
+  if (entry.source === 'module' && entry.sourceModule?.name) return entry.sourceModule.name
+  return SOURCE_NAME[entry.source] ?? entry.source
+}
+
+export function logLevelName(level: DiagnosticLevel): string {
+  if (level === 'error') return copy.utils.logEntries.error
+  if (level === 'warning') return copy.utils.logEntries.warning
+  return copy.utils.logEntries.info
+}
+
+/** The chat it happened in, when the entry names one: one quiet line under the message. */
+export function logEntryWhere(entry: Pick<DiagnosticLogEntry, 'workspaceName'>): string | null {
+  return entry.workspaceName?.trim() || null
+}
+
+/** One entry as text, for Copy and for a bug report. The person's own message is never in it. */
+export function logEntryCopyText(entry: DiagnosticLogEntry): string {
+  return [
+    `[${entry.level.toUpperCase()}] ${entry.timestamp} ${entry.title}`,
+    entry.message,
+    entry.details,
+    entry.sourceModule ? `Extension: ${entry.sourceModule.name}` : null,
+    entry.workspaceName ? `Chat: ${entry.workspaceName}` : null,
+    entry.agentId ? `Agent: ${entry.agentId}` : null,
+    entry.sessionId ? `Session: ${entry.sessionId}` : null,
+    entry.logPath ? `Log: ${entry.logPath}` : null,
+  ]
+    .filter(Boolean)
+    .join('\n')
+}
+
+/** Every entry shown, newest first, a blank line apart. */
+export function logCopyAllText(entries: readonly DiagnosticLogEntry[]): string {
+  return entries.map(logEntryCopyText).join('\n\n')
+}
+
+/**
+ * The toast for a failure that just reached the log, or null when it needs
+ * none. Only errors: a warning is something to read later, and the Log has it.
+ *
+ * Two errors stay quiet. One about an agent of the chat on screen, because
+ * that chat already shows it where it happened (a turn that failed, a terminal
+ * that exited), and a toast would say it twice. And a first message that never
+ * reached its agent, which has a toast of its own that says where the message
+ * is kept.
+ *
+ * The toast has the one fix action an error may carry, Open the log, beside the
+ * Copy error that every error toast draws. Pressing it takes the toast down and
+ * opens the page. The toast's id names the failure, not the entry, so a
+ * failure that repeats replaces its toast rather than stacking copies.
+ */
+export function failureToastFor(
+  entry: AppNotification | DiagnosticLogEntry,
+  context: { onScreenWorkspaceId: string | null; openLog: () => void; dismiss: (toastId: string) => void },
+): ShowToastInput | null {
+  if (entry.level !== 'error') return null
+  if (entry.returnedPrompt !== undefined) return null
+  if (entry.agentId && entry.workspaceId && entry.workspaceId === context.onScreenWorkspaceId) return null
+  const id = failureToastId(entry)
+  return {
+    id,
+    tone: 'error',
+    title: entry.title,
+    description: entry.message,
+    ...(entry.details ? { detail: entry.details } : {}),
+    actions: [
+      {
+        id: 'open-log',
+        label: copy.utils.logEntries.openTheLog,
+        run: () => {
+          context.dismiss(id)
+          context.openLog()
+        },
+      },
+    ],
+  }
+}
+
+export function failureToastId(entry: Pick<DiagnosticLogEntry, 'source' | 'title'>): string {
+  return `failure:${entry.source}:${entry.title}`
+}

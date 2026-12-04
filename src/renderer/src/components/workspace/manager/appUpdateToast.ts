@@ -200,7 +200,7 @@ export function showAppUpdateOutcomeToast(outcome: AppUpdateInstallOutcome): voi
     outcome.kind === 'updated'
       ? `${APP_NAME} was updated from ${outcome.fromVersion}.`
       : (outcome.message ?? `${APP_NAME} is still on ${outcome.fromVersion}.`)
-  // Only the failure is a report for the bell; an update that went fine is the
+  // Only the failure is a report for the log; an update that went fine is the
   // toast below and nothing more.
   if (outcome.kind !== 'updated') {
     publishDiagnosticSync({

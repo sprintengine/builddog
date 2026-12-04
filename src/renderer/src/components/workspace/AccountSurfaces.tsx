@@ -103,13 +103,11 @@ export function useAccountSurfaces({
   sessionsOffered,
   accountOpen,
   setAccountOpen,
-  setNotificationsOpen,
 }: {
   sessions: readonly SessionItem[]
   sessionsOffered: boolean
   accountOpen: boolean
   setAccountOpen: React.Dispatch<React.SetStateAction<boolean>>
-  setNotificationsOpen: React.Dispatch<React.SetStateAction<boolean>>
 }) {
   // Remote presence: pushed, never polled.
   const presence = useTailnetPresence()
@@ -132,11 +130,10 @@ export function useAccountSurfaces({
   React.useEffect(() => {
     if (typeof window.api.onRemoteOpenRequested !== 'function') return
     return window.api.onRemoteOpenRequested(() => {
-      setNotificationsOpen(false)
       setOpenAt((current) => ({ page: 'remote', request: (current?.request ?? 0) + 1 }))
       setAccountOpen(true)
     })
-  }, [setAccountOpen, setNotificationsOpen])
+  }, [setAccountOpen])
   const closeMenu = React.useCallback(() => setAccountOpen(false), [setAccountOpen])
 
   // Counted apart: a failed session wants looking at, but it is not running.

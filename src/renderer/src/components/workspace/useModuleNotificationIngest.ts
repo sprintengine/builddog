@@ -7,7 +7,7 @@ import { followWindowStudioPush } from '../../studio/windowStudioPush'
 import { useNotificationStore } from '../../store/notificationStore'
 
 /**
- * A capability module's `MainHost.notify`, filed into this window's bell while
+ * A capability module's `MainHost.notify`, filed into this window's log while
  * the window's shell is mounted: the `extension.notifications` stream of the
  * window's Studio, which sends the rows its server still keeps and then each
  * new one. Filed once per delivery id, so a row heard again after a reconnect,

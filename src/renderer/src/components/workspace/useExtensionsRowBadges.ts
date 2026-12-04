@@ -62,7 +62,7 @@ export function useModuleNotificationRows(): ModuleNotificationRows {
 //                  was last shown, by the door's own rule, read from the
 //                  arrivals the main process resolves.
 //   Plugins,
-//   Skills       — their unread bell rows.
+//   Skills       — their unread log rows.
 //   Module doors — waiting counts from the owning module's door-badge
 //                  contribution (`rowId` = the door's surface id), plus the
 //                  module's own unread `notify` rows filed under the door.
