@@ -1666,7 +1666,7 @@ test('the page and its section are written in one change', () => {
   assert.equal(carrier.settingsOverlay.initialTab, 'remote')
 })
 
-test('switching an MCP server off leaves the app’s config sync as it was', () => {
+test('switching an MCP server off leaves sync as it was, and switching one on turns sync back on', () => {
   const { carrier, slice } = pageCarrier()
   carrier.appSettings.mcp = {
     ...carrier.appSettings.mcp,
@@ -1687,7 +1687,10 @@ test('switching an MCP server off leaves the app’s config sync as it was', () 
   }
   slice.setMcpServerEnabled('playwright', false)
   assert.equal(carrier.appSettings.mcp?.servers.playwright?.enabled, false)
-  assert.equal(carrier.appSettings.mcp?.syncEnabled, false, 'one switch is not asking for sync again')
+  assert.equal(carrier.appSettings.mcp?.syncEnabled, false, 'switching one off is not asking for sync again')
+  slice.setMcpServerEnabled('playwright', true)
+  assert.equal(carrier.appSettings.mcp?.servers.playwright?.enabled, true)
+  assert.equal(carrier.appSettings.mcp?.syncEnabled, true, 'with sync off no launch would get the server')
   slice.setMcpServerEnabled('nobody', true)
   assert.deepEqual(Object.keys(carrier.appSettings.mcp?.servers ?? {}), ['playwright'], 'an unknown id adds nothing')
 })

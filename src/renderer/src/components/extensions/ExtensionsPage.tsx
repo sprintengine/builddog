@@ -1,4 +1,4 @@
-import React, { useCallback, useMemo, useState, type JSX } from 'react'
+import React, { useCallback, useEffect, useMemo, useState, type JSX } from 'react'
 
 import type { InstalledPluginRecord, WorkspaceSkill } from '../../../../shared/electron-api'
 import type { ConversationMcpServerAction } from '../../../../shared/conversation-runtime'
@@ -103,6 +103,9 @@ export default function ExtensionsPage(): JSX.Element {
   const [query, setQuery] = useState('')
   const openGlobalSurface = useWorkspaceStore((s) => s.openGlobalSurface)
   const openExtensionsSurface = useWorkspaceStore((s) => s.openExtensionsSurface)
+  // The project on this machine that the plugins and skills are read in: the
+  // chat beside the page, when it has a folder here.
+  const hasProject = useWorkspaceStore((s) => Boolean(selectActiveWorkspace(s)?.folderPath))
   const badges = useExtensionsBadges()
 
   const extensions = useExtensionRows(badges)
@@ -118,7 +121,20 @@ export default function ExtensionsPage(): JSX.Element {
   // The catalogue's own news (a source with updates, a skill that did not
   // install) is read when the catalogue opens on it, so Browse catalogue is
   // where it is counted.
-  const catalogueNews = (badges.plugins?.count ?? 0) + (badges.skills?.count ?? 0)
+  const pluginNews = badges.plugins?.count ?? 0
+  const skillNews = badges.skills?.count ?? 0
+  const catalogueNews = pluginNews + skillNews
+  // Open on the view whose news it is, so the visit reads it; with news on
+  // both, or none, the catalogue opens on its usual view.
+  const browseCatalogue = (): void => {
+    if (skillNews > 0 && pluginNews === 0) {
+      openCatalogueAt({ view: EXTENSIONS_DRAWER_VIEWS.skills }, openGlobalSurface)
+      return
+    }
+    openGlobalSurface(EXTENSIONS_CATALOGUE_SURFACE_ID)
+  }
+  const emptyLine = (kind: ExtensionsKind): string =>
+    kind === 'plugins' && !hasProject ? copy.noProjectForPlugins : EMPTY_LINE[kind]
 
   const sectionAction = (kind: ExtensionsKind): React.ReactNode => {
     if (kind === 'extensions') {
@@ -154,7 +170,7 @@ export default function ExtensionsPage(): JSX.Element {
             />
             <PrimaryButton
               size="sm"
-              onClick={() => openGlobalSurface(EXTENSIONS_CATALOGUE_SURFACE_ID)}
+              onClick={browseCatalogue}
               aria-label={catalogueNews > 0 ? copy.browseCatalogueWithNews(catalogueNews) : undefined}
             >
               {copy.browseCatalogue}
@@ -211,7 +227,7 @@ export default function ExtensionsPage(): JSX.Element {
                   </SettingCard>
                 ) : (
                   <p className="m-0 text-meta text-[color:var(--text-muted)]">
-                    {query.trim() ? copy.nothingMatches(query.trim()) : EMPTY_LINE[section.kind]}
+                    {query.trim() ? copy.nothingMatches(query.trim()) : emptyLine(section.kind)}
                   </p>
                 )}
                 {section.more > 0 ? (
@@ -320,6 +336,19 @@ function useMcpRows(): PageRow[] {
   const reported = useCliMcpServers(reach?.workspaceRoot ?? null, reach?.cli ?? null, true, read)
   const [busy, setBusy] = useState<string | null>(null)
   const [notes, setNotes] = useState<Record<string, { tone: 'note' | 'error'; text: string }>>({})
+  // A sign-in finishes in the browser, after the read that followed the
+  // click. Coming back to the window is when it may have finished, so the
+  // servers are read again then, and the note that sent the person away goes.
+  const awaitingSignIn = Object.values(notes).some((note) => note.tone === 'note')
+  useEffect(() => {
+    if (!awaitingSignIn) return undefined
+    const onFocus = (): void => {
+      setRead((count) => count + 1)
+      setNotes((current) => Object.fromEntries(Object.entries(current).filter(([, note]) => note.tone !== 'note')))
+    }
+    window.addEventListener('focus', onFocus)
+    return () => window.removeEventListener('focus', onFocus)
+  }, [awaitingSignIn])
 
   const run = useCallback(
     async (row: McpRow, action: ConversationMcpServerAction) => {

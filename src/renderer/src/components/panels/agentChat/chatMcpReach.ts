@@ -28,7 +28,9 @@ export type ChatMcpReach = {
   }
 }
 
-const reaches = new Map<string, { token: symbol; reach: ChatMcpReach }>()
+// Every lend for each chat, oldest first: two views of one workspace can be
+// mounted at once, and the newest one answers until it leaves.
+const reaches = new Map<string, Array<{ token: symbol; reach: ChatMcpReach }>>()
 const listeners = new Set<() => void>()
 
 function emit(): void {
@@ -36,23 +38,24 @@ function emit(): void {
 }
 
 /**
- * Register what a chat lends; returns the way to take it back. A later
- * registration for the same chat replaces an earlier one, and taking back an
- * older one leaves the newer in place.
+ * Register what a chat lends; returns the way to take it back. The newest
+ * lend for a chat answers, and taking it back leaves the one before it.
  */
 export function lendChatMcpReach(workspaceId: string, reach: ChatMcpReach): () => void {
   const token = Symbol(workspaceId)
-  reaches.set(workspaceId, { token, reach })
+  reaches.set(workspaceId, [...(reaches.get(workspaceId) ?? []), { token, reach }])
   emit()
   return () => {
-    if (reaches.get(workspaceId)?.token !== token) return
-    reaches.delete(workspaceId)
+    const rest = (reaches.get(workspaceId) ?? []).filter((lend) => lend.token !== token)
+    if (rest.length > 0) reaches.set(workspaceId, rest)
+    else reaches.delete(workspaceId)
     emit()
   }
 }
 
 export function chatMcpReachOf(workspaceId: string | null): ChatMcpReach | null {
-  return workspaceId ? (reaches.get(workspaceId)?.reach ?? null) : null
+  if (!workspaceId) return null
+  return reaches.get(workspaceId)?.at(-1)?.reach ?? null
 }
 
 function subscribe(listener: () => void): () => void {

@@ -1306,10 +1306,18 @@ export default function WorkspaceManager() {
   // the row that opened it. `closeGlobalSurface` is the whole of "back" for a
   // door (globalSurface/surfaceBackNav.ts) — never NavHistory, which would walk
   // to wherever the operator happened to be before instead of out of the door.
-  // A page that sits under another (the catalogue, under the Extensions page)
-  // leaves for that page instead of the chat.
+  // A page that another page opened as part of itself (the catalogue, from
+  // the Extensions page's Browse catalogue) leaves for that page instead of
+  // the chat. Which page the open one was opened from is tracked here, beside
+  // the store, because only a change of page says it.
+  const shownSurfaceRef = useRef<string | null>(activeGlobalSurface)
+  const surfaceOpenedFromRef = useRef<string | null>(null)
+  if (shownSurfaceRef.current !== activeGlobalSurface) {
+    surfaceOpenedFromRef.current = shownSurfaceRef.current
+    shownSurfaceRef.current = activeGlobalSurface
+  }
   const leaveGlobalSurface = useCallback(() => {
-    const parent = surfaceParentOf(activeGlobalSurface)
+    const parent = surfaceParentOf(activeGlobalSurface, surfaceOpenedFromRef.current)
     if (parent) {
       openGlobalSurface(parent)
       return

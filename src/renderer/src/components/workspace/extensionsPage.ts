@@ -93,10 +93,14 @@ export function surfaceTakesSidebarColumn(
 }
 
 /**
- * Where leaving a page lands, when it is not the chat. The catalogue sits
- * under the Extensions page, so its back chevron and Escape return there. Null
- * for every other page, which leaves for the chat beside it.
+ * Where leaving a page lands, when it is not the chat. The catalogue the
+ * Extensions page opened returns to that page with its back chevron and
+ * Escape. A catalogue opened from anywhere else (a chat's "Manage skills",
+ * Settings, the palette, a notification) leaves for the chat, as every other
+ * page does, so null.
  */
-export function surfaceParentOf(surfaceId: string | null): string | null {
-  return surfaceId === EXTENSIONS_CATALOGUE_SURFACE_ID ? EXTENSIONS_PAGE_SURFACE_ID : null
+export function surfaceParentOf(surfaceId: string | null, openedFrom: string | null): string | null {
+  return surfaceId === EXTENSIONS_CATALOGUE_SURFACE_ID && openedFrom === EXTENSIONS_PAGE_SURFACE_ID
+    ? EXTENSIONS_PAGE_SURFACE_ID
+    : null
 }

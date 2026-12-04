@@ -221,3 +221,10 @@ test('Browse catalogue and a skill open the catalogue page, landed where they as
   expect(useWorkspaceStore.getState().activeGlobalSurface).toBe('extensions')
   expect(useWorkspaceStore.getState().activeModalSurface).toBeNull()
 })
+
+test('with no project on this machine beside the page, Plugins says where plugins are read', async () => {
+  useWorkspaceStore.setState({ workspaces: [{ ...chat, folderPath: '' } as Workspace] })
+  await render()
+  await act(async () => filter('Plugins').click())
+  expect(host.textContent).toContain('Open a chat in a project on this machine to see its plugins here.')
+})

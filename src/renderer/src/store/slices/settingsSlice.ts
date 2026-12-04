@@ -1058,8 +1058,10 @@ export interface SettingsSliceActions {
   removeMcpServer: (serverId: string) => void
   /**
    * Switch one of the app's MCP servers on or off (the Extensions page's
-   * switch). Like a source's Sync, it leaves `syncEnabled` as it is: flipping
-   * one server is not asking for the CLI configs to be managed again.
+   * switch). Switching one on is asking for it to reach the agents, so it turns
+   * MCP sync back on, as adding a server does: with sync off no launch gets any
+   * server, and the switch would do nothing. Switching one off leaves sync as
+   * it is.
    */
   setMcpServerEnabled: (serverId: string, enabled: boolean) => void
   setLastSelectedCli: (cli: AgentCli) => void
@@ -1531,10 +1533,18 @@ export function createSettingsSlice(set: SettingsSliceSet): SettingsSlice {
         const server = current.servers[normalizeMcpId(serverId)]
         if (!server || server.enabled === enabled) return
         changed = { ...server, enabled }
-        state.appSettings.mcp = { ...current, servers: { ...current.servers, [changed.id]: changed } }
+        state.appSettings.mcp = {
+          ...current,
+          ...(enabled ? { syncEnabled: true } : {}),
+          servers: { ...current.servers, [changed.id]: changed },
+        }
       })
       const next = changed as McpServerConfig | null
-      if (next) launchSettingsClient.update({ mcp: { servers: { [next.id]: next } } })
+      if (next) {
+        launchSettingsClient.update({
+          mcp: { ...(enabled ? { syncEnabled: true } : {}), servers: { [next.id]: next } },
+        })
+      }
     },
 
     removeMcpServer: (serverId) => {

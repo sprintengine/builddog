@@ -664,6 +664,8 @@ export const en = {
       showWhich: 'Show',
       noExtensions: 'No extensions are installed.',
       noPlugins: 'No plugins are installed in this project.',
+      noProjectForPlugins:
+        'Plugins are installed in a project. Open a chat in a project on this machine to see its plugins here.',
       noMcpServers: 'No MCP servers yet.',
       noSkills: 'No skills are installed in this project.',
       nothingMatches: (query: unknown) => `Nothing matches “${query}”.`,

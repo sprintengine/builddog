@@ -3,7 +3,7 @@
 // A page in the main area (owner, 2026-12-03: no pop-up windows), which the
 // Extensions page's "Browse catalogue" opens, with the chats beside it. It was
 // a modal from 2026-11-03 until then. A switch in its bar moves between the
-// two views, and its back chevron returns to the Extensions page.
+// two views. Opened from the Extensions page, its back chevron returns there.
 //
 // Source-tabs ruling (2026-09-05). The door used to be a rail of seven rows —
 // Featured, Plugins, MCP servers, Skills, Automations, Modules, Agent CLIs —
