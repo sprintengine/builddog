@@ -1561,11 +1561,11 @@ export default function SettingsPanel({
         <MachinesSettingsTab
           onShowAgentClis={(id) => {
             selectAgentsMachine(id)
-            setActiveSettingsTab('agents')
+            showSettingsTab('agents')
             window.requestAnimationFrame(() => tabRefs.current.agents?.focus())
           }}
           onOpenRemoteSettings={() => {
-            setActiveSettingsTab('remote')
+            showSettingsTab('remote')
             window.requestAnimationFrame(() => tabRefs.current.remote?.focus())
           }}
         />
