@@ -385,7 +385,7 @@ export function ChatActionsCard({
               return (
                 <li key={id}>
                   {/* What it does is the row's tooltip: the name says enough to pick it. */}
-                  <Tooltip content={words.description[id]} placement="left" multiline>
+                  <Tooltip content={words.description[id]} placement="left" multiline wrapperClassName="flex w-full">
                     <RowButton
                       density="row"
                       data-chat-action-row={id}

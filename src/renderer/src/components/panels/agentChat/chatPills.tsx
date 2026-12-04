@@ -517,15 +517,18 @@ function PullRequestCard({ facts }: { facts: ChatPillFacts }): JSX.Element {
 function StopBackground({ facts }: { facts: ChatPillFacts }): JSX.Element | null {
   const { onStopBackground, stoppingBackground } = facts.input
   if (!onStopBackground || !facts.running?.tasks.length) return null
+  // Servers listed beside them keep running: the tooltip says what Stop ends.
   return (
-    <OutlineButton
-      size="xs"
-      aria-label={words.stopBackgroundWork}
-      onClick={onStopBackground}
-      disabled={stoppingBackground}
-    >
-      {stoppingBackground ? words.stopping : words.stop}
-    </OutlineButton>
+    <Tooltip content={words.stopBackgroundWork}>
+      <OutlineButton
+        size="xs"
+        aria-label={words.stopBackgroundWork}
+        onClick={onStopBackground}
+        disabled={stoppingBackground}
+      >
+        {stoppingBackground ? words.stopping : words.stop}
+      </OutlineButton>
+    </Tooltip>
   )
 }
 
@@ -873,10 +876,10 @@ export const ChatPillsRow = memo(function ChatPillsRow({
           ariaLabel={pillFace(statusOpen, facts).name}
           title={head.title}
           extra={
-            head.panel || (open === 'running' && facts.running?.tasks.length && facts.input.onStopBackground) ? (
+            head.panel ? (
               <>
                 {open === 'running' ? <StopBackground facts={facts} /> : null}
-                {head.panel ? <PanelLink workspaceId={facts.input.workspaceId} /> : null}
+                <PanelLink workspaceId={facts.input.workspaceId} />
               </>
             ) : undefined
           }

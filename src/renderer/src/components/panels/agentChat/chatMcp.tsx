@@ -555,13 +555,12 @@ function ServerDetail({
         </>
       ) : (
         <>
-          {/* The state is said under its name already; a line adds only why it failed, or that nothing is known. */}
+          {/* The state is said under its name already; a line adds only why it failed, or why nothing is known. */}
           {server.status === 'failed' && server.error ? (
             <p className="break-words text-meta text-[color:var(--text-muted)]">{server.error}</p>
-          ) : !server.status ? (
-            <p className="text-meta text-[color:var(--text-muted)]">
-              {reported ? words.notReported : words.toolsNotListed}
-            </p>
+          ) : !server.status && !reported ? (
+            // Its row says "Not reported yet" when the agent reports; when it never does, this line says why.
+            <p className="text-meta text-[color:var(--text-muted)]">{words.toolsNotListed}</p>
           ) : null}
           {action ? (
             <div>

@@ -322,7 +322,12 @@ export function NewContainerForm({
       <span className="min-w-0 truncate">{step ?? words.makingTheContainer}</span>
     </span>
   ) : problem ? (
-    <span role="alert" data-container-problem="" className="min-w-0 truncate text-meta text-[color:var(--tone-error)]">
+    // One line of what went wrong, wrapped rather than cut, so how to fix it is never lost.
+    <span
+      role="alert"
+      data-container-problem=""
+      className="line-clamp-3 min-w-0 break-words text-meta text-[color:var(--tone-error)]"
+    >
       {problem}
     </span>
   ) : null
@@ -330,7 +335,8 @@ export function NewContainerForm({
   // listens on a span around it, and the button lets the pointer through.
   const makeButton = (
     <Tooltip content={offBecause ?? ''} suppressed={offBecause === null} multiline>
-      <span className="inline-flex" data-container-make="">
+      {/* Focusable while it is off, so the keyboard reaches the reason too. */}
+      <span className="inline-flex" data-container-make="" tabIndex={offBecause === null ? undefined : 0}>
         {compact ? (
           <PrimaryButton
             size="sm"

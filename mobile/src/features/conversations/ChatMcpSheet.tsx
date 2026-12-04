@@ -209,10 +209,8 @@ function ServerDetail({
     const said =
       server.status === "failed"
         ? (server.error ?? null)
-        : !server.status
-          ? reported
-            ? words.notReported
-            : words.toolsNotListed
+        : !server.status && !reported
+          ? words.toolsNotListed
           : null;
     return said ? <Text style={styles.said}>{said}</Text> : null;
   }
