@@ -29,12 +29,36 @@ the minimised tray's line ends in the same button pointing up.
 
 - **Hue.** Every pill has a hue of its own (`sem.color.pill.*`): agents green,
   tasks blue, pull request copper, running teal, scheduled lime, MCP indigo,
-  skills pink, knowledge purple. Copper and lime rather than amber, because
-  amber means a warning. The glyph and count take the hue; the wash and
+  skills pink, knowledge purple, workflow sand. Copper, lime and sand rather
+  than amber, because amber means a warning. The glyph and count take the hue; the wash and
   hairline are the hue mixed toward transparent; the words stay in text ink.
 - **`.ds-chat-pill-row--tight`.** A row that would overflow drops every
   pill's label, keeping the glyph or logos and the count. It never wraps to a
   second line.
+
+## The Workflow pill and its board
+
+The Workflow pill stands after Agents while a workflow the chat's agent ran
+is still running: its glyph, "Workflow" and how many of its agents are done
+of those known (`4/21`), or nothing to count where the runtime gave no agent
+list. It opens no card. It opens the workflow's board in place of the chat,
+as a stop on the window's history, so Back, Esc and the link above the
+board's title return to the chat (owner, 2026-12-03).
+
+- The board's header is the workflow's glyph on a sand tile, its name in
+  monospace, its description, then one line: its phases (the one in hand on a
+  sand edge and wash), its counts, its time and its tokens; Stop workflow at
+  the end. Under it, the progress bar: a segment per agent, done ones in
+  sand, running ones at half strength breathing once per
+  `sem.motion.duration.progress-pulse`, and still under reduced motion.
+- Three columns: Queued (agents waiting for a slot, then dashed cards for the
+  phases not reached), Running and Done. A card is its title, one line from
+  its agent (its latest step, what it said, or why it failed; a queued card
+  is its title alone), and the agents that worked on it as logos with the
+  time. No labels and no filler (round 16).
+- A card opens a pop-out beside it, on the side with room: its title, its
+  line in full, and one row per agent, each opening that agent as a chat. A
+  workflow's own agent shows a box that says it cannot take messages.
 
 ## States
 
