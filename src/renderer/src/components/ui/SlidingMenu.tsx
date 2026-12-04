@@ -243,6 +243,19 @@ export function SlidingMenu({ root, page, initialPath, width }: SlidingMenuProps
     }
   }, [])
 
+  // A page on the stack that the host no longer has (the list behind it went
+  // away while it was open) would leave a blank menu with no way back. The
+  // menu goes back to the page above it instead, and focus to the row that
+  // opened it.
+  const gone = stack.findIndex((entry, index) => index > 0 && page(entry.id) === null)
+  React.useLayoutEffect(() => {
+    if (gone < 1) return
+    const current = stackRef.current
+    pendingFocus.current = current[gone]?.opener ?? 'page'
+    setLeaving([])
+    setStack(current.slice(0, gone))
+  }, [gone])
+
   const api = React.useMemo<SlidingMenuApi>(
     () => ({
       open,

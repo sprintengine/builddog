@@ -540,3 +540,43 @@ test('a field with no row after it keeps its arrows (a code among a list’s but
     assert.equal(event.defaultPrevented, false, `${key} still moves the caret`)
   }
 })
+
+test('a page that the host stops offering while it is open goes back to the page above it', () => {
+  const { SlidingMenu, SlidingMenuRow, focusSlidingMenu } = menu
+  const surface = document.createElement('div')
+  surface.setAttribute('role', 'menu')
+  document.body.appendChild(surface)
+  const root = createRoot(surface)
+  const render = (offered: boolean) =>
+    React.act(() => {
+      root.render(
+        <SlidingMenu
+          page={(id) =>
+            offered && id === 'machines'
+              ? { title: 'Machines', content: <MenuItem onClick={() => undefined}>build-box</MenuItem> }
+              : null
+          }
+          root={
+            <>
+              <MenuItem onClick={() => undefined}>Usage</MenuItem>
+              {offered ? <SlidingMenuRow to="machines">Machines</SlidingMenuRow> : null}
+            </>
+          }
+        />,
+      )
+    })
+  unmounts.push(() => {
+    React.act(() => root.unmount())
+    surface.remove()
+  })
+  render(true)
+  React.act(() => focusSlidingMenu(surface))
+  React.act(() => surface.querySelector<HTMLButtonElement>('[data-sliding-menu-to="machines"]')!.click())
+  assert.equal(surface.querySelector<HTMLElement>('[data-sliding-menu]')?.dataset.depth, '2')
+  // The last machine goes, and with it the row and its page.
+  render(false)
+  assert.equal(surface.querySelector<HTMLElement>('[data-sliding-menu]')?.dataset.depth, '1', 'back at the first page')
+  const active = surface.querySelector<HTMLElement>('[data-sliding-menu-page][data-active="true"]')!
+  assert.equal(active.dataset.slidingMenuPage, 'root')
+  assert.equal(document.activeElement?.textContent, 'Usage', 'focus is on the first page, not the body')
+})
