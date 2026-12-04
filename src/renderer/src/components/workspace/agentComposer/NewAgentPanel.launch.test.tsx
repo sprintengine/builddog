@@ -1049,6 +1049,75 @@ test('NewAgentPanel launch paths', async () => {
       }
     })
 
+    await check('a folder typed for another machine shows its knowledge base beside its worktree setting', async () => {
+      // The integration review's F4: the Worktree chip followed a typed
+      // folder, but the knowledge chip read only a picked project, so it
+      // vanished and the "+" offered no Knowledge base row there.
+      seedStore()
+      const { resetNewChatDraftsForTests } = await import('./newChatDraft')
+      resetNewChatDraftsForTests()
+      const api = (dom.window as unknown as { api: Record<string, unknown> }).api
+      const asked: Array<{ connectionId: string; folder: unknown }> = []
+      pairedStudio.capabilities.add('new-chat-memory')
+      pairedStudio.capabilities.add('knowledge-base')
+      pairedStudio.answers['files.repoRoot'] = (params) => ({ repoRoot: String(params.folderPath) })
+      pairedStudio.answers['newChatMemory.get'] = (params) => ({ projectRoot: String(params.folder), worktree: false })
+      pairedStudio.answers['knowledgeBase.get'] = (params, connectionId) => {
+        asked.push({ connectionId, folder: params.folder })
+        return {
+          projectRoot: String(params.folder),
+          knowledgeBase: { kind: 'folder', path: '/home/dev/notes' },
+          home: '/home/dev',
+          choices: { folders: [], mcpServers: [] },
+        }
+      }
+      api.sshMachinesEnabled = true
+      api.sshEnvironmentsList = async () => [
+        {
+          id: 'ssh-1',
+          label: 'build-box',
+          destination: 'dev@build-box',
+          resolved: { hostname: 'build-box', user: 'dev', port: 22, proxyJump: null },
+          environmentId: null,
+          settings: {},
+          addedAt: 0,
+          state: 'connected',
+          stateText: 'Connected',
+          working: false,
+          action: null,
+          server: null,
+          notes: [],
+        },
+      ]
+      try {
+        const view = await render(scheduleProps({ draftKey: 'w' }))
+        await settle()
+        await pickMachineFolder(view, 'ssh:ssh-1', '/home/dev/app/')
+        await settle()
+        const worktreeChip = view.container.querySelector('[data-worktree-chip]')?.getAttribute('data-worktree-chip')
+        assert.equal(worktreeChip, 'off', 'the Worktree chip follows the typed folder')
+        assert.deepEqual(
+          asked.at(-1),
+          { connectionId: 'ssh:ssh-1', folder: '/home/dev/app' },
+          'the knowledge base is asked of that machine, about the same folder',
+        )
+        const knowledgeChip = view.container.querySelector('[data-knowledge-chip]')
+        assert.ok(knowledgeChip, 'and the knowledge chip shows it')
+        assert.match(knowledgeChip.getAttribute('aria-label') ?? '', /notes/u)
+        view.unmount()
+      } finally {
+        pairedStudio.capabilities.delete('new-chat-memory')
+        pairedStudio.capabilities.delete('knowledge-base')
+        delete pairedStudio.answers['files.repoRoot']
+        delete pairedStudio.answers['newChatMemory.get']
+        delete pairedStudio.answers['knowledgeBase.get']
+        delete api.sshMachinesEnabled
+        delete api.sshEnvironmentsList
+        resetRememberedMachineForTests()
+        resetNewChatDraftsForTests()
+      }
+    })
+
     await check(
       '"+" ▸ Container: a container is a machine, picked from its page or the machine chip, the cube takes the machine chip\'s place, and New container picks the one it made',
       async () => {

@@ -2675,9 +2675,12 @@ export default function NewAgentPanel({
   )
   // The project's knowledge base on the machine the chat will run on: its
   // chip shows it once set, and the "+" menu sets it there. Picking one here
-  // is what the project's next chats are told (owner ruling 2026-12-03).
+  // is what the project's next chats are told (owner ruling 2026-12-03). It
+  // reads the same folder as the Worktree switch's memory, so a folder typed
+  // for another machine has its knowledge base as well as its worktree
+  // setting; that machine resolves the folder to its project.
   const knowledge = useKnowledgeBase(
-    modelFolder && !extensionMode ? { target: chatMachineTarget, folder: modelFolder } : null,
+    memoryFolder && !extensionMode ? { target: chatMachineTarget, folder: memoryFolder } : null,
     { eager: true },
   )
   // "+" ▸ Container, and the cube that takes the machine chip's place once a
