@@ -325,6 +325,7 @@ async function mountRemote({
   usageLimits = false,
   restartSession = false,
   knowledgeBase = false,
+  knowledgeBaseThere = null,
   commands,
   refused,
 }: {
@@ -392,6 +393,8 @@ async function mountRemote({
    * bases (`knowledge-base`), or is a build from before them.
    */
   knowledgeBase?: false | 'served' | 'outdated'
+  /** The knowledge base the chat's project has there, as that machine keeps it. */
+  knowledgeBaseThere?: { kind: 'folder'; path: string } | null
   /** Why this window's connection to that machine is refused, where it is: it then follows nothing. */
   refused?: StudioError
   /** What the machine lists as the chat's CLI commands. */
@@ -487,7 +490,7 @@ async function mountRemote({
         }),
         'knowledgeBase.get': vi.fn(() => ({
           projectRoot: '/Users/dev/studio',
-          knowledgeBase: null,
+          knowledgeBase: knowledgeBaseThere,
           home: '/Users/dev',
           choices: { folders: [], mcpServers: [{ id: 'docs-search', name: 'docs-search' }] },
         })),
@@ -1305,13 +1308,51 @@ test('the "+" in a chat over there sets the project\'s knowledge base on that ma
     await click('MCP server')
     await click('docs-search')
     const asked = chat.studio.calls.filter((call) => call.method.startsWith('knowledgeBase.'))
-    expect(asked.map((call) => call.method)).toEqual(['knowledgeBase.get', 'knowledgeBase.set', 'knowledgeBase.get'])
-    expect(asked[1]?.params).toMatchObject({
+    // Read as the chat opens (its Knowledge pill) and as the menu opens, set, then read again.
+    expect(asked.map((call) => call.method)).toEqual([
+      'knowledgeBase.get',
+      'knowledgeBase.get',
+      'knowledgeBase.set',
+      'knowledgeBase.get',
+    ])
+    expect(asked[2]?.params).toMatchObject({
       folder: '/Users/dev/studio',
       choice: { kind: 'mcp', serverId: 'docs-search' },
     })
   } finally {
     await chat.unmount()
+  }
+})
+
+test('a chat over there shows the Knowledge pill for its project there, and its card names the folder there', async () => {
+  const chat = await mountRemote({
+    access: 'read',
+    knowledgeBase: 'served',
+    knowledgeBaseThere: { kind: 'folder', path: '/Users/dev/notes/studio-knowledge' },
+  })
+  try {
+    await chat.act(async () => new Promise((resolve) => setTimeout(resolve, 20)))
+    const asked = chat.studio.calls.filter((call) => call.method === 'knowledgeBase.get')
+    expect(asked[0]?.params).toMatchObject({ folder: '/Users/dev/studio' })
+    const pill = chat.document.querySelector<HTMLButtonElement>('[data-chat-pill="knowledge"]')
+    expect(pill?.getAttribute('aria-label')).toBe('Knowledge base: ~/notes/studio-knowledge')
+    await chat.act(async () => pill!.click())
+    const card = chat.document.querySelector<HTMLElement>('[data-chat-pill-card]')
+    expect(card?.querySelector('[data-knowledge-location]')?.textContent).toBe('~/notes/studio-knowledge')
+  } finally {
+    await chat.unmount()
+  }
+})
+
+test('a chat over there whose project has no knowledge base there, or whose machine predates them, has no Knowledge pill', async () => {
+  for (const knowledgeBase of ['served', 'outdated'] as const) {
+    const chat = await mountRemote({ access: 'operate', knowledgeBase })
+    try {
+      await chat.act(async () => new Promise((resolve) => setTimeout(resolve, 20)))
+      expect(chat.document.querySelector('[data-chat-pill="knowledge"]')).toBeNull()
+    } finally {
+      await chat.unmount()
+    }
   }
 })
 

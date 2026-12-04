@@ -1027,6 +1027,9 @@ export const en = {
         scheduledSub: 'sent into this chat later',
         scheduledPill: (count: number) => (count === 1 ? '1 scheduled message' : `${count} scheduled messages`),
         nextScheduled: (when: string, text: string) => `Next: ${when} · ${text}`,
+        knowledge: 'Knowledge',
+        knowledgeBase: 'Knowledge base',
+        knowledgePill: (location: string) => `Knowledge base: ${location}`,
       },
       // src/renderer/src/components/panels/agentChat/chatSkills.tsx (the phone reads these too)
       chatSkills: {

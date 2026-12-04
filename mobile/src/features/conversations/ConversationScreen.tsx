@@ -60,6 +60,7 @@ import { phonePillFacts } from "./chatPillsLogic";
 import { useChatPref } from "../../storage/chatPrefs";
 import { ChatComposer } from "./ChatComposer";
 import { usePhoneKnowledgeBase } from "./KnowledgeBaseSheet";
+import { knowledgeLocation } from "./knowledgeBaseLogic";
 import { conversationChanges } from "./composerStripLogic";
 import { contextRingLabel, contextRingValue } from "./contextUsage";
 import {
@@ -517,7 +518,8 @@ export function ConversationScreen({
   // The chat's folder on the desktop, which names its project there: the
   // knowledge base the "+" sets is that project's.
   const [chatFolder, setChatFolder] = useState<string | null>(null);
-  const knowledge = usePhoneKnowledgeBase(workspacesApi ?? null, chatFolder);
+  // Read as the chat opens: the Knowledge pill says where it is.
+  const knowledge = usePhoneKnowledgeBase(workspacesApi ?? null, deviceId, chatFolder, { eager: true });
   useEffect(() => {
     let current = true;
     // The list it was opened from has usually just read this; that answer
@@ -1753,6 +1755,7 @@ export function ConversationScreen({
             }}
             onOpenPullRequest={(pr) => (onOpenPullRequest ? onOpenPullRequest(pr.url) : openPullRequest(pr))}
             {...(canAct ? { onStopBackground: () => void command({ kind: "interrupt" }) } : {})}
+            knowledge={knowledgeLocation(knowledge?.state ?? null)}
             skills={skillsPill}
             scheduledRows={
               <View>

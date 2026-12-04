@@ -9,16 +9,18 @@ import {
   CheckIcon,
   ChevronIcon,
   CliLogo,
+  KnowledgeGlyph,
   iconSize,
   PullRequestStateGlyph,
   ScheduleIcon,
 } from "../../components/glyphs";
 import { useTheme, useThemedStyles } from "../../theme/ThemeProvider";
 import { fontWeight, radius, space, typography, type Theme, type ThemeColors } from "../../theme/tokens";
+import { monoFontFamily } from "../../theme/fonts";
 import { copy } from "../../../../src/shared/copy";
 import type { ChatStatusPillId } from "../../../../packages/conversation-timeline/src/public";
 import { cliForChatProvider } from "./conversationListLogic";
-import type { PhonePillAgent, PhonePillFacts, PhonePillPullRequest } from "./chatPillsLogic";
+import { phonePillRow, type PhonePillAgent, type PhonePillFacts, type PhonePillPullRequest } from "./chatPillsLogic";
 
 // The pills above a chat's composer on the phone: what the chat has going on,
 // one pill each, shown only while it has something to say (the desktop's row,
@@ -26,9 +28,14 @@ import type { PhonePillAgent, PhonePillFacts, PhonePillPullRequest } from "./cha
 // since a card above the box would sit under the thumb and the keyboard. The
 // row scrolls sideways rather than wrapping; the round button at its end hides
 // it, and a small pill in its place brings it back.
+//
+// After them stands Knowledge, while the chat's project has a knowledge base:
+// its sheet names where it is and nothing else (owner, 2026-12-03).
 
 const words = copy.phone.conversations.chatPills;
 const skillWords = copy.panels.agentChat.chatSkills;
+// The words the phone says as the desktop does: the Knowledge pill's, and a hidden row's pill with nothing to count.
+const desktopWords = copy.panels.agentChat.chatPills;
 
 const HUE: Readonly<Record<ChatStatusPillId, keyof ThemeColors>> = {
   agents: "pillAgents",
@@ -123,6 +130,8 @@ export type ChatPillsProps = {
   onStopBackground?: () => void;
   /** The scheduled messages' rows, with their Send now, Edit and Delete. */
   scheduledRows: ReactNode;
+  /** Where the chat's knowledge base is, as a person reads it: the Knowledge pill shows while there is one. */
+  knowledge?: string | null;
   /**
    * The Skills pill at the row's end, where this phone may put a skill in the
    * box: its count once known, and what opens its sheet (held by the screen).
@@ -138,21 +147,24 @@ export function ChatPills({
   onOpenPullRequest,
   onStopBackground,
   scheduledRows,
+  knowledge = null,
   skills,
 }: ChatPillsProps) {
   const styles = useThemedStyles(createStyles);
   const { colors } = useTheme();
-  const [openId, setOpen] = useState<ChatStatusPillId | null>(null);
+  const [openId, setOpen] = useState<ChatStatusPillId | "knowledge" | null>(null);
   // A pill whose facts went away takes its sheet with it: the sheet reads them.
-  const open = openId !== null && facts.shown[openId] ? openId : null;
-  if (facts.order.length === 0 && !skills) return null;
+  const open =
+    openId === "knowledge" ? (knowledge ? openId : null) : openId !== null && facts.shown[openId] ? openId : null;
+  const row = phonePillRow(facts, { knowledge, skills: Boolean(skills) });
+  if (!row.draws) return null;
 
   if (!shown)
     return (
       <View style={styles.row}>
         <Pressable
           accessibilityLabel={
-            facts.order.length > 0 ? words.showPills(facts.order.length) : copy.panels.agentChat.chatPills.showPills
+            row.hiddenCount !== null ? words.showPills(row.hiddenCount) : desktopWords.showPills
           }
           accessibilityRole="button"
           hitSlop={space.sm}
@@ -167,8 +179,8 @@ export function ChatPills({
           ]}
         >
           <ChevronIcon direction="up" size={iconSize.xs} tone="textMuted" />
-          {facts.order.length > 0 ? (
-            <Text style={[styles.count, { color: colors.pillAgents }]}>{facts.order.length}</Text>
+          {row.hiddenCount !== null ? (
+            <Text style={[styles.count, { color: colors.pillAgents }]}>{row.hiddenCount}</Text>
           ) : null}
         </Pressable>
       </View>
@@ -239,7 +251,7 @@ export function ChatPills({
     }
   };
 
-  const sheetTitle = open ? face(open).label : "";
+  const sheetTitle = open === "knowledge" ? desktopWords.knowledgeBase : open ? face(open).label : "";
   return (
     <>
       <ScrollView
@@ -270,6 +282,24 @@ export function ChatPills({
             </Pressable>
           );
         })}
+        {knowledge ? (
+          <Pressable
+            accessibilityLabel={desktopWords.knowledgePill(knowledge)}
+            accessibilityRole="button"
+            accessibilityState={{ expanded: open === "knowledge" }}
+            onPress={() => setOpen("knowledge")}
+            style={({ pressed }) => [
+              styles.pill,
+              {
+                borderColor: wash(colors.pillKnowledge, 0.34),
+                backgroundColor: wash(colors.pillKnowledge, pressed || open === "knowledge" ? 0.22 : 0.11),
+              },
+            ]}
+          >
+            <KnowledgeGlyph size={iconSize.sm} ink={colors.pillKnowledge} />
+            <Text style={styles.pillText}>{desktopWords.knowledge}</Text>
+          </Pressable>
+        ) : null}
         {skills ? (
           <Pressable
             accessibilityLabel={skillWords.pill(skills.count)}
@@ -403,6 +433,11 @@ export function ChatPills({
           </View>
         ) : null}
         {open === "scheduled" ? <View style={styles.sheetBody}>{scheduledRows}</View> : null}
+        {open === "knowledge" && knowledge ? (
+          <Text selectable style={styles.knowledgeLocation}>
+            {knowledge}
+          </Text>
+        ) : null}
       </BottomSheet>
     </>
   );
@@ -454,5 +489,6 @@ function createStyles(theme: Theme) {
     stepText: { ...typography.meta, color: colors.textMuted, flex: 1 },
     stepDone: { color: colors.textSubtle },
     stepNow: { color: colors.textPrimary },
+    knowledgeLocation: { ...typography.meta, fontFamily: monoFontFamily, color: colors.textPrimary, paddingVertical: space.sm },
   });
 }
