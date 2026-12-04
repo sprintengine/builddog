@@ -38,7 +38,9 @@ function harness() {
             type: 'assistant',
             parent_tool_use_id: null,
             message: {
-              content: [{ type: 'tool_use', id: 'toolu_flow', name: 'Workflow', input: { script: 'export const meta = {}' } }],
+              content: [
+                { type: 'tool_use', id: 'toolu_flow', name: 'Workflow', input: { script: 'export const meta = {}' } },
+              ],
             },
           },
           {

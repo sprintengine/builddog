@@ -86,7 +86,10 @@ test('an entry started with no start time is queued; one with a start time runs'
 
 test('a frame that is not about a workflow is left to the rest of the provider', () => {
   const { workflows } = harness()
-  assert.equal(workflows.noteTaskMessage({ type: 'system', subtype: 'task_started', task_id: 'a', task_type: 'local_bash' }), null)
+  assert.equal(
+    workflows.noteTaskMessage({ type: 'system', subtype: 'task_started', task_id: 'a', task_type: 'local_bash' }),
+    null,
+  )
   assert.equal(workflows.noteTaskMessage({ type: 'system', subtype: 'task_progress', task_id: 'unknown' }), null)
 })
 
@@ -206,7 +209,11 @@ test('a transcript line becomes the lane steps and words; the first message is t
   const lane = workflowLaneId('task_1', 0)
   const tail = { offset: 0 }
   assert.deepEqual(
-    transcriptLineEvents(JSON.stringify({ type: 'user', message: { role: 'user', content: 'Build item 0 fully' } }), lane, tail),
+    transcriptLineEvents(
+      JSON.stringify({ type: 'user', message: { role: 'user', content: 'Build item 0 fully' } }),
+      lane,
+      tail,
+    ),
     [],
   )
   assert.equal((tail as { prompt?: string }).prompt, 'Build item 0 fully')
@@ -217,7 +224,12 @@ test('a transcript line becomes the lane steps and words; the first message is t
         content: [
           { type: 'text', text: 'Reading the brief.' },
           { type: 'tool_use', id: 'toolu_read', name: 'Read', input: { file_path: '/Users/dev/app/items.json' } },
-          { type: 'tool_use', id: 'toolu_kid', name: 'Agent', input: { description: 'Review', prompt: 'Review it', subagent_type: 'general' } },
+          {
+            type: 'tool_use',
+            id: 'toolu_kid',
+            name: 'Agent',
+            input: { description: 'Review', prompt: 'Review it', subagent_type: 'general' },
+          },
         ],
       },
     }),
@@ -234,7 +246,9 @@ test('a transcript line becomes the lane steps and words; the first message is t
   const result = transcriptLineEvents(
     JSON.stringify({
       type: 'user',
-      message: { content: [{ type: 'tool_result', tool_use_id: 'toolu_read', content: [{ type: 'text', text: '{}' }] }] },
+      message: {
+        content: [{ type: 'tool_result', tool_use_id: 'toolu_read', content: [{ type: 'text', text: '{}' }] }],
+      },
     }),
     lane,
     tail,
@@ -251,8 +265,15 @@ test('an agent transcript is read on as it grows, and its answer closes the lane
     [path]: `${JSON.stringify({ type: 'user', message: { content: 'Build item 0 fully' } })}\n{"type":"assis`,
   })
   workflows.noteTaskMessage(started)
-  workflows.noteLaunch('toolu_flow', { status: 'async_launched', taskId: 'task_1', taskType: 'local_workflow', transcriptDir: DIR })
-  workflows.noteTaskMessage(progress([sdkAgent(0, 'progress', { startedAt: 10, agentId: 'a0', promptPreview: 'Build…' })]))
+  workflows.noteLaunch('toolu_flow', {
+    status: 'async_launched',
+    taskId: 'task_1',
+    taskType: 'local_workflow',
+    transcriptDir: DIR,
+  })
+  workflows.noteTaskMessage(
+    progress([sdkAgent(0, 'progress', { startedAt: 10, agentId: 'a0', promptPreview: 'Build…' })]),
+  )
   assert.equal(workflows.busy, true)
   const first = await workflows.poll()
   // The whole prompt replaces the preview the lane opened with.
@@ -288,7 +309,12 @@ test('a run folder that cannot be read is said, and the lanes end on what the ru
 test('a launch answer that comes before its task is kept for it', () => {
   const { workflows } = harness()
   assert.deepEqual(
-    workflows.noteLaunch('toolu_flow', { status: 'async_launched', taskId: 'task_1', taskType: 'local_workflow', transcriptDir: DIR }),
+    workflows.noteLaunch('toolu_flow', {
+      status: 'async_launched',
+      taskId: 'task_1',
+      taskType: 'local_workflow',
+      transcriptDir: DIR,
+    }),
     [],
   )
   // A background agent's launch answer is not a workflow's.

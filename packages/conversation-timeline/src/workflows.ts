@@ -185,7 +185,10 @@ function mergePhases(
  * one by one, its phases joined, and an end that never turns back into
  * running. Members the newer report leaves out keep their known values.
  */
-export function mergeWorkflow(known: ConversationWorkflow | undefined, next: ConversationWorkflow): ConversationWorkflow {
+export function mergeWorkflow(
+  known: ConversationWorkflow | undefined,
+  next: ConversationWorkflow,
+): ConversationWorkflow {
   if (!known) return settleWorkflow(next)
   const agents = new Map<number, ConversationWorkflowAgent>()
   for (const agent of known.agents) agents.set(agent.index, agent)
@@ -281,7 +284,9 @@ export function workflowBoard(workflow: ConversationWorkflow): WorkflowBoard {
   const highestAsked = asked.size ? Math.max(...(asked as Set<number>)) : null
   const phasesAhead =
     workflow.status === 'running'
-      ? workflow.phases.filter((phase) => !asked.has(phase.index) && (highestAsked === null || phase.index > highestAsked))
+      ? workflow.phases.filter(
+          (phase) => !asked.has(phase.index) && (highestAsked === null || phase.index > highestAsked),
+        )
       : []
   return {
     queued,
@@ -347,10 +352,7 @@ export function liveWorkflowAgents(workflows: readonly ConversationWorkflow[]): 
 }
 
 /** The workflow a lane belongs to, and its agent there, where it is one of a workflow's. */
-export function workflowOfLane(
-  workflows: readonly ConversationWorkflow[],
-  laneId: string,
-): LiveWorkflowAgent | null {
+export function workflowOfLane(workflows: readonly ConversationWorkflow[], laneId: string): LiveWorkflowAgent | null {
   for (const workflow of workflows) {
     const agent = workflow.agents.find((candidate) => candidate.laneId === laneId)
     if (agent) return { workflow, agent }

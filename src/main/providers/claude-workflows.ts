@@ -29,7 +29,11 @@ import type {
   ConversationWorkflowAgentState,
   ConversationWorkflowStatus,
 } from '../../shared/conversation-runtime'
-import { mergeWorkflowAgent, settleWorkflow, workflowLaneId } from '../../../packages/conversation-timeline/src/workflows'
+import {
+  mergeWorkflowAgent,
+  settleWorkflow,
+  workflowLaneId,
+} from '../../../packages/conversation-timeline/src/workflows'
 import { inferConversationToolKind } from '../../shared/conversation/toolKind'
 import { asRecord } from '../../shared/records'
 
@@ -443,7 +447,8 @@ export class ClaudeWorkflows {
     for (const line of lines)
       if (line.trim()) events.push(...transcriptLineEvents(line, agent.snapshot.laneId, agent.tail))
     // The whole prompt, once the transcript gives it, replaces the preview.
-    if (agent.tail.prompt && agent.tail.prompt !== agent.announcedPrompt) events.unshift(this.laneStart(workflow, agent))
+    if (agent.tail.prompt && agent.tail.prompt !== agent.announcedPrompt)
+      events.unshift(this.laneStart(workflow, agent))
     return events
   }
 
@@ -589,7 +594,13 @@ export class ClaudeWorkflows {
       phases: snapshot.phases,
       reported: snapshot.agentsReported,
       readable: snapshot.transcriptsReadable,
-      agents: snapshot.agents.map((agent) => [agent.index, agent.state, agent.phaseIndex, agent.attempt, agent.lastStep]),
+      agents: snapshot.agents.map((agent) => [
+        agent.index,
+        agent.state,
+        agent.phaseIndex,
+        agent.attempt,
+        agent.lastStep,
+      ]),
       toolUseId: snapshot.toolUseId,
       name: snapshot.name,
     })

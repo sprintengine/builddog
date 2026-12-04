@@ -40,6 +40,7 @@ import type {
   ConversationWorkflowPhase,
 } from '../../../../../shared/conversation-runtime'
 import type { AgentCli } from '../../../../../shared/workspace'
+import type { ConversationSessionSummary } from '../../../../../shared/conversation-runtime'
 import { cliForConversationProvider } from '../../../../../shared/conversation-harness'
 import { copy } from '../../../../../shared/copy'
 import { useConversationSessions } from '../../../hooks/conversationSessionsStore'
@@ -220,6 +221,7 @@ function BoardBody({ workspaceId, view, crumbs, onCrumb, onBack, source }: Board
           cli={cli}
           workspaceId={workspaceId}
           owner={owner}
+          ownerSession={source.binding.session}
           onBack={onBack}
           onOpenAgent={openAgent}
         />
@@ -235,10 +237,17 @@ function BoardBody({ workspaceId, view, crumbs, onCrumb, onBack, source }: Board
 }
 
 /** Stop, by the call that started the workflow, as an agent is stopped by the call that spawned it. */
-function useStopWorkflow(workspaceId: string, owner: string, workflow: ConversationWorkflow) {
+function useStopWorkflow(
+  workspaceId: string,
+  owner: string,
+  workflow: ConversationWorkflow,
+  boundSession: ConversationSessionSummary | null | undefined,
+) {
   const transport = useConversationTransport()
   const sessions = useConversationSessions()
-  const ownerSession = latestSessionOf(sessions, workspaceId, owner)
+  // The chat's own session where its binding holds one (a chat on a paired
+  // machine is listed nowhere here), else the latest this window knows of.
+  const ownerSession = boundSession ?? latestSessionOf(sessions, workspaceId, owner)
   const sessionId = ownerSession?.sessionId
   const able =
     workflow.status === 'running' &&
@@ -272,6 +281,7 @@ export function WorkflowBoardContent({
   cli,
   workspaceId,
   owner,
+  ownerSession,
   onBack,
   onOpenAgent,
 }: {
@@ -280,6 +290,8 @@ export function WorkflowBoardContent({
   cli: AgentCli | null
   workspaceId: string
   owner: string
+  /** The owner chat's session, where its binding holds one. */
+  ownerSession?: ConversationSessionSummary | null
   onBack: () => void
   onOpenAgent: (laneId: string, label: string) => void
 }): JSX.Element {
@@ -290,7 +302,7 @@ export function WorkflowBoardContent({
   const [selected, setSelected] = useState<number | null>(null)
   const [anchor, setAnchor] = useState<HTMLElement | null>(null)
   const wrapRef = useRef<HTMLDivElement | null>(null)
-  const { stop, stopping, refusal } = useStopWorkflow(workspaceId, owner, workflow)
+  const { stop, stopping, refusal } = useStopWorkflow(workspaceId, owner, workflow, ownerSession)
   const name = workflow.name ?? words.workflow
   const selectedAgent = selected === null ? undefined : workflow.agents.find((agent) => agent.index === selected)
 

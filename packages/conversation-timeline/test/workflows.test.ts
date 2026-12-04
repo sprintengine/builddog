@@ -19,7 +19,11 @@ import {
   workflowSegments,
 } from '../src/workflows.js'
 
-function agent(index: number, state: ConversationWorkflowAgent['state'], extra: Partial<ConversationWorkflowAgent> = {}) {
+function agent(
+  index: number,
+  state: ConversationWorkflowAgent['state'],
+  extra: Partial<ConversationWorkflowAgent> = {},
+) {
   return { index, laneId: workflowLaneId('task_1', index), label: `item-${index}`, state, ...extra }
 }
 
@@ -209,17 +213,19 @@ test('the Running pill leaves out a workflow, which has a pill of its own', () =
 test('a card line is the latest step, what it said, or why it failed; queued has none', () => {
   assert.equal(workflowAgentLine(agent(0, 'queued')), null)
   assert.equal(workflowAgentLine(agent(0, 'running', { lastStep: 'Edit chatPills.tsx' })), 'Edit chatPills.tsx')
-  assert.equal(workflowAgentLine(agent(0, 'done', { resultPreview: 'Merged #8…' }), 'Merged #811 into the branch.'), 'Merged #811 into the branch.')
+  assert.equal(
+    workflowAgentLine(agent(0, 'done', { resultPreview: 'Merged #8…' }), 'Merged #811 into the branch.'),
+    'Merged #811 into the branch.',
+  )
   assert.equal(workflowAgentLine(agent(0, 'done', { resultPreview: 'Merged #8…' })), 'Merged #8…')
   assert.equal(workflowAgentLine(agent(0, 'failed', { error: 'stalled' })), 'stalled')
 })
 
 test('the bar has a segment per agent: finished, running, then waiting', () => {
-  assert.deepEqual(workflowSegments(workflow({ agents: [agent(0, 'queued'), agent(1, 'running'), agent(2, 'done')] })), [
-    'done',
-    'running',
-    'waiting',
-  ])
+  assert.deepEqual(
+    workflowSegments(workflow({ agents: [agent(0, 'queued'), agent(1, 'running'), agent(2, 'done')] })),
+    ['done', 'running', 'waiting'],
+  )
 })
 
 test('the projection keeps each workflow as its latest report left it, and a new process ends them', () => {
