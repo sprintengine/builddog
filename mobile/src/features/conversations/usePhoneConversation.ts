@@ -334,6 +334,7 @@ export function usePhoneConversation(
       activeTurn: state.projection.activeTurn,
       goal: state.projection.goal,
       backgroundTasks: state.projection.backgroundTasks,
+      workflows: state.projection.workflows,
     };
     return { ...projected, rows, lanes, changedTurns, pills };
   }, [events, showsFileViews]);

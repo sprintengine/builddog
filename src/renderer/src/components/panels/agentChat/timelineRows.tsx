@@ -894,6 +894,10 @@ const WorkTimelineGroup = memo(function WorkTimelineGroup({ tools }: { tools: Tr
   )
 }, sameSteps)
 export const WorkTimelineStep = memo(function WorkTimelineStep({ tool }: { tool: TranscriptToolEntry }) {
+  // A workflow is one row that opens its board; its agents' lanes are read
+  // there, not under the call.
+  if (tool.name === 'Workflow' && !tool.subagentLane)
+    return <WorkflowRow tool={tool} fallback={<ToolRow tool={tool} />} />
   if (tool.subagentLane) return <SubagentLane tool={tool} />
   if (isSubagentStart(tool)) return <SubagentStartRow tool={tool} />
   // A plugin the agent offered is a card for the person, not a step of its
@@ -905,9 +909,6 @@ export const WorkTimelineStep = memo(function WorkTimelineStep({ tool }: { tool:
   // with an answer that names no file, the call is its tool row.
   if (isFileView(tool) && tool.status === 'done' && tool.outputStatus !== 'error')
     return <FileViewCard tool={tool} fallback={<ToolRow tool={tool} />} />
-  // A workflow is one row that opens its board; its agents' lanes are read
-  // there, not under the call.
-  if (tool.name === 'Workflow') return <WorkflowRow tool={tool} fallback={<ToolRow tool={tool} />} />
   return <ToolRow tool={tool} />
 })
 

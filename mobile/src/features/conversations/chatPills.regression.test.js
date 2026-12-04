@@ -105,3 +105,41 @@ test("the row draws for a knowledge base or skills alone, and its hidden pill co
     hiddenCount: 2,
   });
 });
+
+const workflow = {
+  taskId: "task_flow",
+  toolUseId: "toolu_flow",
+  name: "build-items",
+  status: "running",
+  phases: [{ index: 1, title: "Build" }],
+  agents: [
+    { index: 0, laneId: "workflow:task_flow:0", label: "item-a", state: "done" },
+    { index: 1, laneId: "workflow:task_flow:1", label: "item-b", state: "running", lastStep: "Bash: npm test" },
+    { index: 2, laneId: "workflow:task_flow:2", label: "item-c", state: "queued" },
+  ],
+  agentsReported: true,
+};
+
+test("a running workflow has its own pill, as on the desktop, and leaves the Running pill", () => {
+  const facts = phonePillFacts({
+    ...QUIET,
+    workflows: [workflow],
+    backgroundTasks: [{ taskId: "task_flow", kind: "task", description: "Build the items" }],
+    lanes: [
+      { id: "workflow:task_flow:1", parentId: "toolu_flow", turn: "t1", task: "item-b", status: "running", startedAt: 1, messages: [] },
+      { id: "kid", parentId: "workflow:task_flow:1", turn: "t1", task: "Review", status: "running", startedAt: 2, messages: [] },
+    ],
+  });
+  assert.deepEqual(facts.order, ["agents", "workflow"]);
+  assert.deepEqual([facts.workflow.done, facts.workflow.total], [1, 3]);
+  assert.equal(facts.running, null);
+  // Every live agent, tagged with its workflow or with the agent that started it.
+  assert.deepEqual(
+    facts.agents.map((agent) => [agent.name, agent.workflow ?? null, agent.startedBy ?? null]),
+    [
+      ["item-b", "build-items", null],
+      ["Review", null, "item-b"],
+    ],
+  );
+  assert.equal(phonePillFacts({ ...QUIET, workflows: [{ ...workflow, status: "completed" }] }).shown.workflow, false);
+});

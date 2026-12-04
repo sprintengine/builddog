@@ -1806,8 +1806,10 @@ export function nestSubagentLanes(turn: TurnAccumulator, index: LaneIndex): Tran
       addedLines: tool.addedLines,
       removedLines: tool.removedLines,
       // A call that spawned children is a lane even if the provider did not
-      // stamp the flag (older event streams, or a renamed spawn tool).
-      ...(tool.subagentLane || children.length > 0 ? { subagentLane: true } : {}),
+      // stamp the flag (older event streams, or a renamed spawn tool). A
+      // Workflow call is not: its children are its agents' lanes, each a lane
+      // of its own, and the call itself is the workflow's one row.
+      ...(tool.subagentLane || (children.length > 0 && tool.name !== 'Workflow') ? { subagentLane: true } : {}),
       ...(tool.subagentType ? { subagentType: tool.subagentType } : {}),
       ...(tool.displayTitle ? { displayTitle: tool.displayTitle } : {}),
       ...(tool.serverName ? { serverName: tool.serverName } : {}),
