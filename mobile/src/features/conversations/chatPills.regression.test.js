@@ -89,3 +89,19 @@ test("a goal alone keeps Tasks; a stopped server alone shows no Running", () => 
   });
   assert.deepEqual(facts.order, ["tasks"]);
 });
+
+test("the row draws for a knowledge base or skills alone, and its hidden pill counts only the status pills", () => {
+  const { phonePillRow } = require(path.join(buildRoot, "src/features/conversations/chatPillsLogic.js"));
+  const quiet = phonePillFacts(QUIET);
+  assert.deepEqual(phonePillRow(quiet, { knowledge: null, skills: false }), { draws: false, hiddenCount: null });
+  assert.deepEqual(phonePillRow(quiet, { knowledge: "~/notes/studio-knowledge", skills: false }), {
+    draws: true,
+    hiddenCount: null,
+  });
+  assert.deepEqual(phonePillRow(quiet, { knowledge: null, skills: true }), { draws: true, hiddenCount: null });
+  const busy = phonePillFacts({ ...QUIET, entries: [todo], scheduledCount: 2 });
+  assert.deepEqual(phonePillRow(busy, { knowledge: "acme/studio-knowledge", skills: true }), {
+    draws: true,
+    hiddenCount: 2,
+  });
+});

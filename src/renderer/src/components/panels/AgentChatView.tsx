@@ -3714,7 +3714,8 @@ function ConversationChatBodyAt({
   const runMcpServerAction = transport.mcpServerAction
   // The project's knowledge base, on the machine that holds this chat: the
   // "+" menu sets it there, for the project's next chats (owner ruling
-  // 2026-12-03). Read when the menu opens.
+  // 2026-12-03). Read as the chat opens, since the Knowledge pill says where
+  // it is; it is the setting each of the chat's sessions is told as it starts.
   const knowledgeFolder = chatFolder ?? workspaceRoot ?? null
   const knowledge = useKnowledgeBase(
     knowledgeFolder
@@ -3726,7 +3727,10 @@ function ConversationChatBodyAt({
           folder: knowledgeFolder,
         }
       : null,
+    { eager: true },
   )
+  // The last place the machine named, kept while it does not answer.
+  const knowledgeLocation = knowledge?.lastShown ?? null
   const plusMenuSkills = useMemo(
     () =>
       supportsSkills
@@ -5216,6 +5220,7 @@ function ConversationChatBodyAt({
                 <ChatPillsRow
                   facts={pillFacts}
                   onHide={hidePills}
+                  knowledge={knowledgeLocation}
                   otherCardOpen={(actionsCardOpen && chatActionsModel !== null) || skillsCardOpen}
                   onCardOpen={closeOtherCards}
                   skills={skillsPill}

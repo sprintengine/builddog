@@ -170,6 +170,8 @@ export interface ThemeColors {
   pillPr: string;
   pillRunning: string;
   pillScheduled: string;
+  /** `--sem-color-pill-knowledge`: the Knowledge purple, while the chat's project has a knowledge base. */
+  pillKnowledge: string;
 
   /**
    * `--sem-color-chart-1` to `-8` and `--sem-color-chart-other`: the eight
@@ -287,6 +289,7 @@ const darkColors: ThemeColors = {
   pillPr: "#e0895a",
   pillRunning: "#47c2c2",
   pillScheduled: "#a7c957",
+  pillKnowledge: "#b57cf2",
 
   chart1: "#0c84fa",
   chart2: "#ea630c",
@@ -389,6 +392,7 @@ const lightColors: ThemeColors = {
   pillPr: "#b5571f",
   pillRunning: "#0f7c78",
   pillScheduled: "#5c7a0e",
+  pillKnowledge: "#8957e5",
 
   chart1: "#077ef0",
   chart2: "#883601",
