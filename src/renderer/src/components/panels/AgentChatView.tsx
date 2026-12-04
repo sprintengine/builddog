@@ -121,6 +121,7 @@ import {
 } from './agentChat/incrementalConversationProjection'
 import { ConversationLinkProvider } from './agentChat/conversationLinks'
 import { SubagentStopProvider, SubagentTypesProvider } from './agentChat/subagentStatus'
+import { usePublishChatWorkflows, useOpenWorkflowBoard } from './agentChat/workflowBoard'
 import { PluginOfferChatProvider, type PluginOfferChat } from './agentChat/pluginOffer/PluginOfferCard'
 import { StopGlyph } from './agentChat/stopGlyph'
 import { recalledConversationScroll, rememberConversationScroll } from './agentChat/conversationViewState'
@@ -4694,6 +4695,17 @@ function ConversationChatBodyAt({
   const interruptRef = useRef(interrupt)
   interruptRef.current = interrupt
   const stopBackground = useCallback(() => void interruptRef.current(), [])
+  // The workflows the chat's agent started: the Workflow pill and the
+  // conversation's Workflow row each open the board in place of the chat.
+  const openWorkflow = useOpenWorkflowBoard(agentId)
+  const chatWorkflows = useMemo(
+    () => (openWorkflow ? { workflows: projection.workflows, open: openWorkflow } : null),
+    [projection.workflows, openWorkflow],
+  )
+  // Read by the conversation's Workflow row, by this view's key: a store
+  // rather than a provider around the transcript, so a keystroke in the box
+  // draws nothing more than it did.
+  usePublishChatWorkflows(conversationKey, chatWorkflows)
   const pillInput = useMemo(
     () => ({
       workspaceId,
@@ -4710,8 +4722,12 @@ function ConversationChatBodyAt({
       localServers: conversationLocalServers,
       ...(remoteMachineName !== null ? { serversElsewhere: { machineName: remoteMachineName } } : {}),
       scheduled: pillScheduled,
+      workflows: projection.workflows,
+      ...(openWorkflow ? { onOpenWorkflow: openWorkflow } : {}),
     }),
     [
+      projection.workflows,
+      openWorkflow,
       workspaceId,
       shapeEntries,
       projection.activeTurn,

@@ -1030,6 +1030,46 @@ export const en = {
         knowledge: 'Knowledge',
         knowledgeBase: 'Knowledge base',
         knowledgePill: (location: string) => `Knowledge base: ${location}`,
+        startedBy: (name: string) => `started by ${name}`,
+      },
+      // src/renderer/src/components/panels/agentChat/workflowBoard.tsx (the phone reads these too)
+      workflows: {
+        workflow: 'Workflow',
+        pill: (name: string, done: number, total: number, running: number) =>
+          total > 0 ? `Workflow ${name}, ${done} of ${total} done` : `Workflow ${name}, ${running} running`,
+        running: (count: number) => `${count} running`,
+        row: (name: string) => `Workflow ${name}`,
+        rowProgress: (done: number, total: number, running: number) =>
+          total > 0 ? `${done} of ${total} done, ${running} running` : `${running} running`,
+        counts: (done: number, total: number, running: number, queued: number) =>
+          `${done} of ${total} done · ${running} running · ${queued} queued`,
+        queued: 'Queued',
+        runningColumn: 'Running',
+        done: 'Done',
+        stop: 'Stop workflow',
+        stopping: 'Stopping…',
+        stopFailed: (why: string) => `The workflow did not stop: ${why}`,
+        ended: { completed: 'Finished', failed: 'Failed', stopped: 'Stopped' } as Record<
+          'completed' | 'failed' | 'stopped',
+          string
+        >,
+        state: {
+          queued: 'queued',
+          running: 'running',
+          done: 'done',
+          failed: 'failed',
+          cancelled: 'cancelled',
+          skipped: 'skipped',
+        } as Record<'queued' | 'running' | 'done' | 'failed' | 'cancelled' | 'skipped', string>,
+        agents: (count: number) => (count === 1 ? '1 agent' : `${count} agents`),
+        noAgentList:
+          'Claude Code has not reported this workflow’s agents, so only its time, its tokens and its latest step show here.',
+        transcriptsUnreadable:
+          'Its agents’ transcripts could not be read, so each one shows only what Claude Code reported.',
+        notInChat: 'This workflow is not in the chat any more.',
+        cantTakeMessages: 'A workflow’s agents can’t take messages',
+        board: (name: string) => `Workflow ${name}`,
+        card: (label: string, state: string) => `${label}, ${state}`,
       },
       // src/renderer/src/components/panels/agentChat/chatSkills.tsx (the phone reads these too)
       chatSkills: {

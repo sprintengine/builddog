@@ -95,8 +95,13 @@ export function ConversationAgentScreen({
   const took =
     !running && lane.completedAt !== undefined ? formatDuration(lane.completedAt - lane.startedAt) : "";
   const { beforeSteps, afterSteps } = placeAgentMessages(lane);
+  // One of a workflow's agents: no message reaches it and it has no Stop of
+  // its own; the workflow's board stops the whole run.
+  const workflowAgent = (live.pills.workflows ?? []).some((workflow) =>
+    workflow.agents.some((agent) => agent.laneId === lane.id),
+  );
   // The agent's own Stop: the chat, its turn and its other agents go on.
-  const stop = agentStopOffer(lane, {
+  const stop = workflowAgent ? null : agentStopOffer(lane, {
     stopsAgents: live.stopsAgents,
     chatCanStop: live.effectiveThread.capabilities?.stopSubagent === true,
     live: live.state === "live",
@@ -240,7 +245,13 @@ export function ConversationAgentScreen({
           </View>
         </>
       ) : null}
-      {delivery.kind === "box" ? (
+      {workflowAgent ? (
+        // One of a workflow's agents: the runtime gives no way to reach it,
+        // so its box says so (owner, 2026-12-03).
+        <View style={styles.blocked}>
+          <Text style={styles.meta}>{copy.panels.agentChat.workflows.cantTakeMessages}</Text>
+        </View>
+      ) : delivery.kind === "box" ? (
         <AgentMessageBox
           live={live.state === "live"}
           onSend={async (message) => {

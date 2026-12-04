@@ -217,6 +217,7 @@ export function ConversationScreen({
   apiOverride,
   onOpenAgents,
   onOpenAgent,
+  onOpenWorkflow,
   onOpenPlan,
   onOpenChanges,
   onOpenPullRequest,
@@ -257,6 +258,8 @@ export function ConversationScreen({
   onOpenAgents?: () => void;
   /** One agent's own thread, by the id of the call that spawned it. */
   onOpenAgent?: (laneId: string) => void;
+  /** Opens a workflow's board over the chat, by the workflow's task. */
+  onOpenWorkflow?: (taskId: string) => void;
   /** A proposed plan as a page, by its request id. */
   onOpenPlan?: (requestId: string) => void;
   /** The chat's pull request in the phone's viewer, where its desktop serves it; absent, the browser. */
@@ -941,8 +944,21 @@ export function ConversationScreen({
       chat: stepChat,
       fileViews,
       desktopName: session?.desktopName ?? null,
+      workflows: chat.pills.workflows,
+      ...(onOpenWorkflow ? { onOpenWorkflow } : {}),
     }),
-    [chat.request, live, chat.setNotice, images, sentImages, stepChat, fileViews, session?.desktopName],
+    [
+      chat.request,
+      live,
+      chat.setNotice,
+      images,
+      sentImages,
+      stepChat,
+      fileViews,
+      session?.desktopName,
+      chat.pills.workflows,
+      onOpenWorkflow,
+    ],
   );
   const cliModel = cliModelLabel(activeThread);
   // Where it runs and its pull request, from the list as it last read: a pull
@@ -1214,6 +1230,7 @@ export function ConversationScreen({
         pullRequests: activeThread.pullRequests ?? listedThread.pullRequests,
         localServers: activeThread.localServers ?? listedThread.localServers,
         scheduledCount: chat.desktopScheduled.length,
+        workflows: chat.pills.workflows,
       }),
     [
       chat.pills,
@@ -1785,6 +1802,7 @@ export function ConversationScreen({
               if (agent.subagent && openSubagent) openSubagent(agent.subagent);
               else if (agent.lane && onOpenAgent) onOpenAgent(agent.lane.id);
             }}
+            {...(onOpenWorkflow ? { onOpenWorkflow } : {})}
             onOpenPullRequest={(pr) => (onOpenPullRequest ? onOpenPullRequest(pr.url) : openPullRequest(pr))}
             {...(canAct ? { onStopBackground: () => void command({ kind: "interrupt" }) } : {})}
             knowledge={knowledgeLocation(knowledge?.state ?? null)}

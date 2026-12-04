@@ -3586,7 +3586,16 @@ samp,
     [data-pane-collapsed],
     [inert]
   )
-  .chat-shimmer__band::before {
+  .chat-shimmer__band::before,
+:is(
+    :root[data-window-active='false'],
+    [data-live-offscreen],
+    [data-layer-state='warm'],
+    [data-layer-state='cold'],
+    [data-pane-collapsed],
+    [inert]
+  )
+  .workflow-segment-running {
   animation-play-state: paused;
 }
 
@@ -5422,3 +5431,25 @@ body:has([data-selection-pane]:focus-within)
   }
 }
 
+
+/* A workflow's progress bar (agentChat/workflowBoard.tsx): one segment per
+ * agent, done ones in the workflow's sand, running ones at half strength and
+ * breathing while their agents work (owner, 2026-12-03: the pulsing segments
+ * stay). The loop means "still happening", which a running agent is. Under
+ * reduced motion the breath stops and the running segments hold steady at half
+ * strength. */
+@keyframes workflow-segment-pulse {
+  50% {
+    opacity: 0.45;
+  }
+}
+
+.workflow-segment-running {
+  animation: workflow-segment-pulse var(--sem-motion-duration-progress-pulse) var(--motion-ease) infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .workflow-segment-running {
+    animation: none;
+  }
+}

@@ -4,11 +4,12 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 import type { ConversationApi, ConversationFileView } from "../../api/desktopConversations";
 import type { PhoneChatOffers } from "../../api/chatOffers";
 import { SourceBlock } from "../../components/document/SourceBlock";
-import { FileTypeGlyph, LibraryGlyph, iconSize } from "../../components/glyphs";
-import { useThemedStyles } from "../../theme/ThemeProvider";
+import { FileTypeGlyph, LibraryGlyph, WorkflowGlyph, iconSize } from "../../components/glyphs";
+import { useTheme, useThemedStyles } from "../../theme/ThemeProvider";
 import { monoFontFamily } from "../../theme/fonts";
 import { fontWeight, radius, space, typography, type Theme } from "../../theme/tokens";
-import type { RowTool } from "../../../../packages/conversation-timeline/src/public";
+import { workflowBoard, type RowTool } from "../../../../packages/conversation-timeline/src/public";
+import type { ConversationWorkflow } from "../../../../packages/conversation-protocol/src/public";
 import { attachedFileType } from "./attachedFiles";
 import {
   fileViewExcerpt,
@@ -36,6 +37,7 @@ import { copy } from "../../../../src/shared/copy";
 // than offering a button that would be refused.
 
 const t = copy.phone.conversations.shownStepCards;
+const workflowWords = copy.panels.agentChat.workflows;
 
 /** One chat's shown files, read from the desktop by the path its `file.view` answer named. */
 export type ChatFileViews = { read(path: string): Promise<ConversationFileView> };
@@ -66,6 +68,10 @@ export type ShownCardSource = {
   desktopName?: string | null;
   /** The chat the card is in: a shown file is kept by chat and path. */
   chat: string;
+  /** The workflows the chat's agent started, for a Workflow call's row. */
+  workflows?: readonly ConversationWorkflow[];
+  /** Opens a workflow's board, by its task. */
+  onOpenWorkflow?: (taskId: string) => void;
 };
 
 /** Whether a step is drawn as a card here, rather than its ordinary step. */
@@ -73,6 +79,7 @@ export function drawsAsCard(tool: RowTool, source: ShownCardSource): boolean {
   const card = shownCard(tool, { fileViews: !!source.fileViews });
   if (card === "plugin-offer") return pluginOffer(tool) !== null;
   if (card === "file-view") return fileViewFiles(tool).length > 0;
+  if (card === "workflow") return Boolean(source.onOpenWorkflow && workflowOfCall(tool, source));
   return false;
 }
 
@@ -89,8 +96,44 @@ export const ShownStepCard = memo(function ShownStepCard({ tool, source }: { too
       <FileViewCard files={files} reader={source.fileViews} chat={source.chat} desktopName={source.desktopName ?? null} />
     ) : null;
   }
+  if (card === "workflow" && source.onOpenWorkflow) {
+    const workflow = workflowOfCall(tool, source);
+    return workflow ? <WorkflowCallRow workflow={workflow} onOpen={source.onOpenWorkflow} /> : null;
+  }
   return null;
 });
+
+function workflowOfCall(tool: RowTool, source: ShownCardSource): ConversationWorkflow | undefined {
+  return source.workflows?.find((workflow) => workflow.toolUseId === tool.id);
+}
+
+/** A Workflow call: its glyph, its name and how far along it is, opening its board, as the desktop's row does. */
+function WorkflowCallRow({ workflow, onOpen }: { workflow: ConversationWorkflow; onOpen: (taskId: string) => void }) {
+  const styles = useThemedStyles(createStyles);
+  const { colors } = useTheme();
+  const board = workflowBoard(workflow);
+  const name = workflow.name ?? workflowWords.workflow;
+  const progress =
+    workflow.status === "running"
+      ? workflowWords.rowProgress(board.counts.done, workflow.agentsReported ? board.counts.total : 0, board.counts.running)
+      : workflowWords.ended[workflow.status];
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`${workflowWords.row(name)}, ${progress}`}
+      onPress={() => onOpen(workflow.taskId)}
+      style={({ pressed }) => [styles.workflowRow, pressed ? { opacity: 0.7 } : null]}
+    >
+      <WorkflowGlyph size={iconSize.sm} ink={colors.pillWorkflow} />
+      <Text numberOfLines={1} style={styles.workflowName}>
+        {workflowWords.row(name)}
+      </Text>
+      <Text numberOfLines={1} style={styles.workflowMeta}>
+        · {progress}
+      </Text>
+    </Pressable>
+  );
+}
 
 // ── Files shown in the chat ────────────────────────────────────────────────
 
@@ -302,6 +345,9 @@ function PluginOfferCard({
 
 const createStyles = ({ colors }: Theme) =>
   StyleSheet.create({
+    workflowRow: { flexDirection: "row", alignItems: "center", gap: space.xs, paddingVertical: space.xs },
+    workflowName: { ...typography.meta, fontFamily: monoFontFamily, color: colors.textMuted, flexShrink: 1 },
+    workflowMeta: { ...typography.meta, color: colors.textSubtle },
     card: {
       marginVertical: space.xs,
       borderRadius: radius.overlay,

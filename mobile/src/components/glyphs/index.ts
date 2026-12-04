@@ -70,6 +70,7 @@ export {
   FilesIcon,
   FolderGlyph,
   KnowledgeGlyph,
+  WorkflowGlyph,
   NoProjectGlyph,
   GitBranchGlyph,
   MoreIcon,

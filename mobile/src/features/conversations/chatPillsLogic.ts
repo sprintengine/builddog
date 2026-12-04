@@ -12,7 +12,10 @@ import {
   pullRequestsForPill,
   runningPillOf,
   tasksPillShows,
+  withoutWorkflowTasks,
+  workflowPillOf,
   type AgentLane,
+  type WorkflowPill,
   type ChatStatusPillId,
   type RunningPill,
   type TodoProgress,
@@ -23,6 +26,7 @@ import type {
   ConversationGoal,
   ConversationSubagent,
   ConversationWireLocalServer,
+  ConversationWorkflow,
 } from "../../../../packages/conversation-protocol/src/public";
 
 /** A pull request as the listed chat carries it: the fields the pill reads. */
@@ -42,6 +46,12 @@ export type PhonePillAgent = {
   providerId: string | null;
   lane?: AgentLane;
   subagent?: ConversationSubagent;
+  /** The workflow it is an agent of, by name, as its row is tagged. */
+  workflow?: string;
+  /** The workflow agent that started it, by name. */
+  startedBy?: string;
+  /** Its latest step, where the runtime said. */
+  now?: string;
 };
 
 export type PhonePillFacts = {
@@ -49,6 +59,8 @@ export type PhonePillFacts = {
   tasks: TodoProgress | null;
   goal: ConversationGoal | null;
   running: RunningPill<ConversationWireLocalServer> | null;
+  /** The running workflow the Workflow pill names, and how far along it is. */
+  workflow: WorkflowPill | null;
   pullRequests: PhonePillPullRequest[];
   scheduledCount: number;
   shown: Record<ChatStatusPillId, boolean>;
@@ -71,7 +83,53 @@ export function phonePillFacts(input: {
   pullRequests: readonly PhonePillPullRequest[] | undefined;
   localServers: readonly ConversationWireLocalServer[] | undefined;
   scheduledCount: number;
+  /** The workflows the chat's agent started. */
+  workflows?: readonly ConversationWorkflow[];
 }): PhonePillFacts {
+  const workflows = input.workflows ?? [];
+  // Every agent of a workflow that runs, tagged with its workflow, and the
+  // agents those started through the runtime's own agent tool.
+  // Every agent below a workflow's agent, however deep, tagged with the one
+  // that started it, and listed while it runs even after the workflow's own
+  // agent has ended.
+  const startedBelow = (parentId: string, by: string): PhonePillAgent[] =>
+    input.lanes
+      .filter((child) => child.parentId === parentId)
+      .flatMap((child) => {
+        const name = child.subagentType || child.task;
+        return [
+          {
+            key: `lane:${child.id}`,
+            live: child.status === "running",
+            name,
+            providerId: input.providerId,
+            lane: child,
+            startedBy: by,
+          },
+          ...startedBelow(child.id, name),
+        ];
+      });
+  const fromWorkflows = workflows.flatMap((workflow) =>
+    workflow.agents.flatMap((agent): PhonePillAgent[] => {
+      const lane = input.lanes.find((candidate) => candidate.id === agent.laneId);
+      return [
+        ...(agent.state === "running"
+          ? [
+              {
+                key: `workflow:${agent.laneId}`,
+                live: true,
+                name: agent.label,
+                providerId: input.providerId,
+                ...(lane ? { lane } : {}),
+                workflow: workflow.name ?? "",
+                ...(agent.lastStep ? { now: agent.lastStep } : {}),
+              },
+            ]
+          : []),
+        ...startedBelow(agent.laneId, agent.label),
+      ];
+    }),
+  );
   const agents = liveAgentsForPill<PhonePillAgent>([
     ...input.subagents.map((subagent) => ({
       key: `chat:${subagent.agentId}`,
@@ -89,12 +147,16 @@ export function phonePillFacts(input: {
         providerId: input.providerId,
         lane,
       })),
+    ...fromWorkflows,
   ]);
   const tasks = deriveTaskList(input.entries, input.activeTurn);
-  const running = runningPillOf(input.localServers, input.backgroundTasks);
+  // A workflow has a pill of its own, so the Running pill leaves it out.
+  const running = runningPillOf(input.localServers, withoutWorkflowTasks(input.backgroundTasks, workflows));
+  const workflow = workflowPillOf(workflows);
   const pullRequests = pullRequestsForPill(input.pullRequests);
   const shown: Record<ChatStatusPillId, boolean> = {
     agents: agents.length > 0,
+    workflow: workflow !== null,
     tasks: tasksPillShows(tasks, input.goal),
     pr: pullRequests.length > 0,
     running: running !== null,
@@ -105,6 +167,7 @@ export function phonePillFacts(input: {
     tasks,
     goal: input.goal,
     running,
+    workflow,
     pullRequests,
     scheduledCount: input.scheduledCount,
     shown,

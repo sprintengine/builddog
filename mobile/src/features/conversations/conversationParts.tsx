@@ -41,7 +41,10 @@ import { cliForChatProvider } from "./launchLogic";
 import { drawsAsCard, ShownStepCard, type ChatFileViews } from "./ShownStepCards";
 import { KnowledgeList, KnowledgeReadsRow, KnowledgeStepGlyph } from "./KnowledgeStepRows";
 import { knowledgeSearchHead, knowledgeSourceCount, knowledgeStepRuns } from "./knowledgeStepLogic";
-import { knowledgeSearchSources } from "../../../../packages/conversation-protocol/src/public";
+import {
+  knowledgeSearchSources,
+  type ConversationWorkflow,
+} from "../../../../packages/conversation-protocol/src/public";
 import type { usePhoneConversation } from "./usePhoneConversation";
 import { copy } from "../../../../src/shared/copy";
 
@@ -65,6 +68,10 @@ export type StepDetailSource = {
   fileViews?: ChatFileViews | null;
   /** The paired desktop's name, where a card says something is done there. */
   desktopName?: string | null;
+  /** The workflows the chat's agent started, for a Workflow call's row. */
+  workflows?: readonly ConversationWorkflow[];
+  /** Opens a workflow's board, by its task. */
+  onOpenWorkflow?: (taskId: string) => void;
 };
 
 // Fetched details outlive the rows that asked: a row scrolled out of the

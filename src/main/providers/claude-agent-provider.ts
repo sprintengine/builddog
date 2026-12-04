@@ -58,6 +58,7 @@ import { CONVERSATION_DEFAULT_MODEL_ID, conversationPermissionModes } from '../.
 import { isLooserCliPermissionPreset } from '../../shared/cli-permission-preset'
 import { AGENT_IDENTITY_ENV_KEYS, MCP_CHANNEL_TOKEN_ENV, MCP_SECRET_ENV_PREFIX } from '../../shared/studio-env'
 import { inferConversationToolKind } from '../../shared/conversation/toolKind'
+import { ClaudeWorkflows, type WorkflowEventSpec } from './claude-workflows'
 import { VISUALS_INSTRUCTION } from './visuals-guidance'
 import {
   CLAUDE_WORKTREE_LEASE_TOOLS,
@@ -433,6 +434,10 @@ type SessionState = {
   // Shells, monitors and workflows the child runs, by task. The background
   // ones are what `session_updated` lists as `backgroundTasks`.
   tasks: Map<string, TrackedTask>
+  // The workflows the child runs (claude-workflows.ts), and the timer that
+  // reads on in their agents' transcripts while any has something to read.
+  workflows: ClaudeWorkflows
+  workflowPoll: ReturnType<typeof setInterval> | null
   // Monitor calls whose task has not started yet, by tool call. A monitor
   // runs as a shell, so only the call that started it tells the two apart.
   monitorCalls: Map<string, { persistent: boolean }>
@@ -462,6 +467,7 @@ const SESSION_SCOPED_EVENT_TYPES = new Set<ConversationEvent['type']>([
   'user_message',
   'subagent_status',
   'subagent_message',
+  'workflow_updated',
 ])
 
 // A background agent's result belongs to no turn: it closes a lane opened by a
@@ -481,6 +487,7 @@ function ridesSessionChannel(event: ConversationEvent): boolean {
   return (
     event.type === 'session_updated' ||
     event.type === 'subagent_status' ||
+    event.type === 'workflow_updated' ||
     event.type === 'subagent_message' ||
     (event.type === 'tool_output' && event.payload?.backgroundResult === true) ||
     isSubagentStep(event)
@@ -754,6 +761,7 @@ export function createClaudeAgentProvider(options: ClaudeAgentProviderOptions = 
     const hadChild = state.query !== null
     stopTrackedSubagents(state)
     stopTrackedTasks(state)
+    stopTrackedWorkflows(state)
     resolveAllPendingPermissions(state, { approved: false })
     endTurn(state)
     state.pendingSendUuids.clear()
@@ -816,6 +824,40 @@ export function createClaudeAgentProvider(options: ClaudeAgentProviderOptions = 
     const event = eventFor(state, 'session_updated', { backgroundTasks: [] })
     if (state.onSessionEvent) state.onSessionEvent(event)
     else state.pendingSessionEvents.push(event)
+  }
+
+  // A workflow ends with the child that runs it: each still running is told
+  // stopped, its agents' lanes closed, and its transcripts no longer read.
+  function stopTrackedWorkflows(state: SessionState): void {
+    if (state.workflowPoll) clearInterval(state.workflowPoll)
+    state.workflowPoll = null
+    for (const event of workflowEvents(state, state.workflows.endAll())) {
+      if (state.onSessionEvent) state.onSessionEvent(event)
+      else state.pendingSessionEvents.push(event)
+    }
+  }
+
+  // While a workflow has an agent whose transcript has more to say, read on
+  // in it every so often, and stop once none has.
+  function followWorkflows(state: SessionState): void {
+    if (state.workflowPoll || !state.workflows.busy) return
+    let reading = false
+    state.workflowPoll = setInterval(() => {
+      if (reading) return
+      reading = true
+      void state.workflows
+        .poll()
+        .then((specs) => deliver(state, workflowEvents(state, specs)))
+        .catch(() => undefined)
+        .finally(() => {
+          reading = false
+          if (!state.workflows.busy && state.workflowPoll) {
+            clearInterval(state.workflowPoll)
+            state.workflowPoll = null
+          }
+        })
+    }, WORKFLOW_POLL_MS)
+    state.workflowPoll.unref?.()
   }
 
   // Whether the child can be replaced now without ending anything. A
@@ -913,6 +955,7 @@ export function createClaudeAgentProvider(options: ClaudeAgentProviderOptions = 
         // A step's pictures are on disk before the step says where they are.
         if (state.toolImageWrites?.length) await Promise.all(state.toolImageWrites.splice(0))
         deliver(state, events)
+        followWorkflows(state)
         if (ends) endTurn(state)
         // The fork point a rewind asked for is not in the session: this child
         // runs a session of its own nobody recorded. The next send starts a
@@ -1864,6 +1907,8 @@ export function createClaudeAgentProvider(options: ClaudeAgentProviderOptions = 
         agentsMoving: null,
         agentLanes: new Map(input.knownSubagentLanes),
         tasks: new Map(),
+        workflows: new ClaudeWorkflows({ now }),
+        workflowPoll: null,
         monitorCalls: new Map(),
         commandSkills: null,
         terminalCommands: null,
@@ -2385,9 +2430,12 @@ export function createClaudeAgentProvider(options: ClaudeAgentProviderOptions = 
       const state = sessions.get(sessionId)
       const q = state?.query
       const agent = state?.subagents.get(toolUseId)
-      if (!state || !q || !agent) return false
+      // A workflow is stopped by the call that started it, as an agent is:
+      // its task ends, and so do the agents it was running.
+      const taskId = agent?.taskId ?? state?.workflows.taskIdForCall(toolUseId)
+      if (!state || !q || !taskId) return false
       state.lastActivityAt = now()
-      return answeredWithin(q.stopTask(agent.taskId), childAnswerTimeoutMs, { rejectAsUnanswered: true })
+      return answeredWithin(q.stopTask(taskId), childAnswerTimeoutMs, { rejectAsUnanswered: true })
     },
 
     // A side question is Claude Code's own /btw, asked over the control
@@ -3130,6 +3178,7 @@ export function mapSdkMessage(
     subagents?: Map<string, TrackedSubagent>
     agentLanes?: Map<string, string>
     tasks?: Map<string, TrackedTask>
+    workflows?: ClaudeWorkflows
     monitorCalls?: Map<string, { persistent: boolean }>
     lastChainUuid?: string | null
     settledChainUuid?: string | null
@@ -3427,6 +3476,8 @@ export function mapSdkMessage(
         // the shells and monitors the child runs in the background.
         events.push(...mapTaskMessage(state, message))
         events.push(...mapBackgroundTaskMessage(state, message))
+        const workflow = state.workflows?.noteTaskMessage(message)
+        if (workflow) events.push(...workflowEvents(state, workflow))
         break
       }
       state.compactedInExchange = true
@@ -3694,6 +3745,10 @@ export function mapSdkMessage(
           spawned.canContinue = false
           events.push(eventFor(state, 'subagent_status', subagentStatusFields(spawned, 'running')))
         }
+        // A Workflow call's answer names the run's folder, where its agents'
+        // transcripts are written.
+        if (toolUseId && oneResult && state.workflows && asRecord(message.tool_use_result)?.status === 'async_launched')
+          events.push(...workflowEvents(state, state.workflows.noteLaunch(toolUseId, message.tool_use_result)))
         const taskCall = toolUseId ? state.taskToolCalls?.get(toolUseId) : undefined
         if (taskCall) {
           state.taskToolCalls!.delete(toolUseId!)
@@ -4206,6 +4261,8 @@ function readParentToolUseId(message: Record<string, unknown>): string | null {
 // How much of one block of an agent's own text a transcript event keeps. An
 // agent's report can run long; its whole text is its lane's result.
 const SUBAGENT_MESSAGE_CHARS = 32 * 1024
+// How often a running workflow's agents' transcripts are read on.
+const WORKFLOW_POLL_MS = 1_000
 
 // Names the CLI exposes for spawning a subagent; installed versions differ, so
 // both are recognized and either one is the header of a lane.
@@ -4302,6 +4359,13 @@ function eventFor(
     createdAt: 0,
     payload,
   }
+}
+
+function workflowEvents(
+  state: Parameters<typeof eventFor>[0],
+  specs: readonly WorkflowEventSpec[],
+): ConversationEvent[] {
+  return specs.map((spec) => eventFor(state, spec.type, spec.payload))
 }
 
 function turnFailure(input: MockAdapterTurnInput, reason: string, message: string): ConversationEvent {

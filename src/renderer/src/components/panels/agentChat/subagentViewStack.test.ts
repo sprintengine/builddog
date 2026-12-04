@@ -1,10 +1,12 @@
 import { afterEach, expect, test } from 'vitest'
 import {
+  boardLocation,
   popSubagentView,
   popSubagentViewsTo,
   pushSubagentView,
   readSubagentViews,
   resetSubagentViews,
+  restoreBoardLocation,
   subagentViewOwner,
   viewedChatOf,
   type SubagentView,
@@ -54,4 +56,34 @@ test('the chat in view is the top of the stack, and a lane’s is the chat holdi
   pushSubagentView('w', 'root', { kind: 'lane', ownerAgentId: 'root', laneId: 'toolu_2' })
   expect(viewedChatOf('w', 'root')).toBe('root')
   expect(subagentViewOwner(lane)).toBe('sub-1')
+})
+
+const board: SubagentView = { kind: 'workflow', ownerAgentId: 'root', taskId: 'task_flow', label: 'build-items' }
+const boardLane: SubagentView = { kind: 'lane', ownerAgentId: 'root', laneId: 'workflow:task_flow:0', label: 'item-a' }
+
+test('a board and what was opened from it are a location of their own, and putting it back restores them', () => {
+  expect(boardLocation('w')).toBeNull()
+  pushSubagentView('w', 'root', board)
+  const onBoard = boardLocation('w')
+  expect(onBoard).not.toBeNull()
+  pushSubagentView('w', 'root', boardLane)
+  const onAgent = boardLocation('w')
+  expect(onAgent).not.toEqual(onBoard)
+
+  // Back to the chat: off the board, the chat itself.
+  restoreBoardLocation('w', null)
+  expect(readSubagentViews('w', 'root')).toEqual([])
+  // Forward again: on the agent opened from the board.
+  restoreBoardLocation('w', onAgent)
+  expect(readSubagentViews('w', 'root')).toEqual([board, boardLane])
+  restoreBoardLocation('w', onBoard)
+  expect(readSubagentViews('w', 'root')).toEqual([board])
+  expect(subagentViewOwner(board)).toBe('root')
+})
+
+test('leaving a board keeps what stood under it, and a location that does not read is no board', () => {
+  pushSubagentView('w', 'root', chat)
+  pushSubagentView('w', 'root', board)
+  restoreBoardLocation('w', 'not json')
+  expect(readSubagentViews('w', 'root')).toEqual([chat])
 })

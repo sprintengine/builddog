@@ -184,3 +184,9 @@ test("shown files are read where the desktop serves them and this pairing follow
   assert.equal(phoneChatOffers(welcome(["file-views"], [])).fileViews, false, "a pairing that may not follow chats");
   assert.equal(phoneChatOffers(null).fileViews, false);
 });
+
+test("a Workflow call is a row of its own that opens the board, out of the turn's fold", () => {
+  assert.equal(shownCard({ name: "Workflow", status: "ok" }, { fileViews: false }), "workflow");
+  assert.equal(shownCard({ name: "Workflow", status: "error" }, { fileViews: false }), null);
+  assert.equal(phoneShownToUser({ name: "Workflow", status: "ok" }, { fileViews: false }), true);
+});

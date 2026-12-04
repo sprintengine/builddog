@@ -13,6 +13,7 @@ import {
   iconSize,
   PullRequestStateGlyph,
   ScheduleIcon,
+  WorkflowGlyph,
 } from "../../components/glyphs";
 import { useTheme, useThemedStyles } from "../../theme/ThemeProvider";
 import { fontWeight, radius, space, typography, type Theme, type ThemeColors } from "../../theme/tokens";
@@ -39,9 +40,11 @@ const skillWords = copy.panels.agentChat.chatSkills;
 const mcpWords = copy.panels.agentChat.chatMcp;
 // The words the phone says as the desktop does: the Knowledge pill's, and a hidden row's pill with nothing to count.
 const desktopWords = copy.panels.agentChat.chatPills;
+const workflowWords = copy.panels.agentChat.workflows;
 
 const HUE: Readonly<Record<ChatStatusPillId, keyof ThemeColors>> = {
   agents: "pillAgents",
+  workflow: "pillWorkflow",
   tasks: "pillTasks",
   pr: "pillPr",
   running: "pillRunning",
@@ -128,6 +131,8 @@ export type ChatPillsProps = {
   onShownChange: (shown: boolean) => void;
   /** Opens a sub-agent, where the phone can. */
   onOpenAgent?: (agent: PhonePillAgent) => void;
+  /** Opens the running workflow's board, a screen of its own. */
+  onOpenWorkflow?: (taskId: string) => void;
   onOpenPullRequest: (pr: PhonePillPullRequest) => void;
   /** Stops what the chat left running, where this phone may. */
   onStopBackground?: () => void;
@@ -152,6 +157,7 @@ export function ChatPills({
   shown,
   onShownChange,
   onOpenAgent,
+  onOpenWorkflow,
   onOpenPullRequest,
   onStopBackground,
   scheduledRows,
@@ -218,6 +224,19 @@ export function ChatPills({
           label: words.agentsWorking(facts.agents.length),
         };
       }
+      case "workflow": {
+        const pill = facts.workflow!;
+        const name = pill.workflow.name ?? workflowWords.workflow;
+        return {
+          glyph: <WorkflowGlyph size={iconSize.sm} ink={ink} />,
+          text: workflowWords.workflow,
+          // With no agent list from the runtime there is nothing to count.
+          ...(pill.workflow.agentsReported
+            ? { count: pill.total > 0 ? `${pill.done}/${pill.total}` : workflowWords.running(pill.running) }
+            : {}),
+          label: workflowWords.pill(name, pill.done, pill.total, pill.running),
+        };
+      }
       case "tasks":
         return facts.tasks
           ? {
@@ -279,7 +298,12 @@ export function ChatPills({
               accessibilityLabel={label}
               accessibilityRole="button"
               accessibilityState={{ expanded: open === id }}
-              onPress={() => setOpen(id)}
+              onPress={() => {
+                // The Workflow pill goes to the board, a screen of its own.
+                if (id === "workflow") {
+                  if (facts.workflow) onOpenWorkflow?.(facts.workflow.workflow.taskId);
+                } else setOpen(id);
+              }}
               style={({ pressed }) => [
                 styles.pill,
                 { borderColor: wash(ink, 0.34), backgroundColor: wash(ink, pressed || open === id ? 0.22 : 0.11) },
@@ -373,11 +397,25 @@ export function ChatPills({
                 style={styles.sheetRow}
               >
                 <CliLogo cli={cliForChatProvider(agent.providerId)} size={iconSize.md} />
-                <Text numberOfLines={1} style={styles.sheetRowText}>
-                  {agent.name}
-                </Text>
-                <Text style={styles.sheetRowMeta}>
-                  {agent.subagent?.status === "needs_input" ? words.waitingOnYou : words.working}
+                <View style={styles.sheetRowMain}>
+                  <Text numberOfLines={1} style={styles.sheetRowName}>
+                    {agent.name}
+                  </Text>
+                  {agent.workflow !== undefined || agent.startedBy ? (
+                    <View style={styles.tag}>
+                      {agent.workflow !== undefined ? (
+                        <WorkflowGlyph size={iconSize.xs} ink={colors.pillWorkflow} />
+                      ) : null}
+                      <Text numberOfLines={1} style={styles.tagText}>
+                        {agent.workflow !== undefined
+                          ? agent.workflow || workflowWords.workflow
+                          : desktopWords.startedBy(agent.startedBy!)}
+                      </Text>
+                    </View>
+                  ) : null}
+                </View>
+                <Text numberOfLines={1} style={styles.sheetRowMeta}>
+                  {agent.now ?? (agent.subagent?.status === "needs_input" ? words.waitingOnYou : words.working)}
                 </Text>
               </Pressable>
             ))
@@ -510,7 +548,20 @@ function createStyles(theme: Theme) {
     sheetBody: { gap: space.xs },
     sheetRow: { flexDirection: "row", alignItems: "center", gap: space.md, paddingVertical: space.sm },
     sheetRowText: { ...typography.body, color: colors.textPrimary, flex: 1 },
-    sheetRowMeta: { ...typography.meta, color: colors.textSubtle },
+    sheetRowMeta: { ...typography.meta, color: colors.textSubtle, flexShrink: 1, maxWidth: "45%" },
+    sheetRowMain: { flex: 1, gap: space["3xs"] },
+    sheetRowName: { ...typography.body, color: colors.textPrimary },
+    tag: {
+      flexDirection: "row",
+      alignItems: "center",
+      alignSelf: "flex-start",
+      gap: space["2xs"],
+      paddingHorizontal: space.xs,
+      borderRadius: radius.chip,
+      borderWidth: StyleSheet.hairlineWidth * 2,
+      borderColor: colors.borderDefault,
+    },
+    tagText: { ...typography.meta, color: colors.textSubtle },
     goal: { ...typography.meta, color: colors.textDefault, paddingBottom: space.xs },
     goalLabel: { color: colors.textMuted, fontWeight: fontWeight.emphasis },
     step: { flexDirection: "row", alignItems: "flex-start", gap: space.sm, paddingVertical: space["2xs"] },
