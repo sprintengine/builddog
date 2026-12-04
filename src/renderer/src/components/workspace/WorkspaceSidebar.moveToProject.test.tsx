@@ -241,14 +241,18 @@ test('Move to project on a paired machine’s chat offers that machine’s proje
     pairedVia: 'request',
   }
   const hour = 60 * 60_000
-  const chat = (workspaceId: string, chatTitle: string) => ({
+  // One clock read for every chat, and each chat a set distance before it: two
+  // reads a millisecond apart on a slow runner made the second chat the newer
+  // one and turned the order of the machine's projects around.
+  const now = Date.now()
+  const chat = (workspaceId: string, chatTitle: string, hoursAgo: number) => ({
     workspaceId,
     chatTitle,
     agentId: `agent-${workspaceId}`,
     title: 'Agent',
     phase: 'completed',
-    updatedAt: Date.now() - 2 * hour,
-    createdAt: Date.now() - 5 * hour,
+    updatedAt: now - hoursAgo * hour,
+    createdAt: now - 5 * hour,
     providerId: 'claude-agent',
     modelId: 'opus',
     turnCount: 2,
@@ -282,7 +286,7 @@ test('Move to project on a paired machine’s chat offers that machine’s proje
     domWindow.api as object,
     {
       'conversation.list': () => ({
-        conversations: [chat('rw1', 'Review the parser'), chat('rw2', 'Write the guide')],
+        conversations: [chat('rw1', 'Review the parser', 2), chat('rw2', 'Write the guide', 3)],
       }),
       'workspaces.list': () => ({
         workspaces: Object.entries(folders).map(([id, folderPath]) => ({
