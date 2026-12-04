@@ -21,22 +21,27 @@ import { copy } from "../../../../src/shared/copy";
 
 const words = copy.panels.agentChat.toolRows.knowledgeRow;
 
-/** A run of steps cut where the knowledge base was used; null when none of them used it. */
-export function knowledgeStepRuns(tools: RowTool[]): KnowledgeRun<RowTool>[] | null {
-  return usesKnowledge(tools) ? splitKnowledgeRuns(tools) : null;
-}
-
 function wentWrong(tool: RowTool): boolean {
   if (tool.status === "running") return false;
   return Boolean(tool.exitCode) || presentToolItem(tool).tone === "error";
 }
 
-/** A run of reads as its row says it: how many files, the files, whether one is still being read, how many failed. */
+// A read that failed or was declined took nothing from the knowledge base:
+// it stays a step of its own, which says what went wrong.
+function readMissed(tool: RowTool): boolean {
+  return tool.status === "declined" || tool.status === "stopped" || wentWrong(tool);
+}
+
+/** A run of steps cut where the knowledge base was used; null when none of them used it. */
+export function knowledgeStepRuns(tools: RowTool[]): KnowledgeRun<RowTool>[] | null {
+  return usesKnowledge(tools) ? splitKnowledgeRuns(tools, readMissed) : null;
+}
+
+/** A run of reads as its row says it: how many files, the files, and whether one is still being read. */
 export function knowledgeReadsHead(tools: RowTool[]): {
   label: string;
   files: ConversationKnowledgeFile[];
   live: boolean;
-  failed: number;
 } {
   const files = knowledgeFilesRead(tools);
   const live = tools.some((tool) => tool.status === "running");
@@ -44,7 +49,6 @@ export function knowledgeReadsHead(tools: RowTool[]): {
     label: live ? words.reading(files.length) : words.read(files.length),
     files,
     live,
-    failed: tools.filter(wentWrong).length,
   };
 }
 
@@ -52,7 +56,6 @@ export function knowledgeReadsHead(tools: RowTool[]): {
 export function knowledgeSearchHead(tool: RowTool): {
   label: string;
   sources: string[];
-  aside: string;
   live: boolean;
   failed: boolean;
 } {
@@ -62,13 +65,12 @@ export function knowledgeSearchHead(tool: RowTool): {
   return {
     label: live ? words.searching(question) : words.searched(question),
     sources,
-    aside: sources.length ? words.sources(sources.length) : "",
     live,
     failed: wentWrong(tool),
   };
 }
 
-/** The sources in a fetched answer, for a row opened onto the whole of it. */
-export function knowledgeSourcesIn(output: string | undefined): string[] {
-  return knowledgeSearchSources(output);
+/** How many sources a search returned, in words. */
+export function knowledgeSourceCount(count: number): string {
+  return words.sources(count);
 }

@@ -1190,7 +1190,12 @@ export function projectConversation(
           reported.subagentType = readString(event.payload, 'subagentType') ?? reported.subagentType
           reported.displayTitle = readString(event.payload, 'displayTitle') ?? reported.displayTitle
           reported.serverName = readString(event.payload, 'serverName') ?? reported.serverName
-          reported.knowledge = readKnowledgeStep(event.payload?.knowledge) ?? reported.knowledge
+          // A report with its input was marked from that input: what it says
+          // stands, a mark that is gone included.
+          reported.knowledge =
+            event.payload?.input !== undefined
+              ? readKnowledgeStep(event.payload.knowledge)
+              : (readKnowledgeStep(event.payload?.knowledge) ?? reported.knowledge)
           break
         }
         const tool: ToolAccumulator = {

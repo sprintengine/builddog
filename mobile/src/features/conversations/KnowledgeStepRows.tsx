@@ -47,21 +47,19 @@ export const KnowledgeReadsRow = memo(function KnowledgeReadsRow({ tools }: { to
   const [open, setOpen] = useState(false);
   const head = useMemo(() => knowledgeReadsHead(tools), [tools]);
   if (!head.files.length) return null;
-  const failed = head.failed ? ` · ${words.failed(head.failed)}` : "";
   return (
     <View>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={`${head.label}${failed}`}
+        accessibilityLabel={head.label}
         accessibilityState={{ expanded: open }}
         hitSlop={space.xs}
         onPress={() => setOpen(!open)}
         style={({ pressed }) => [styles.row, pressed ? styles.pressed : null]}
       >
-        <KnowledgeStepGlyph live={head.live} failed={head.failed > 0} />
+        <KnowledgeStepGlyph live={head.live} failed={false} />
         <Text numberOfLines={1} style={[styles.label, head.live ? styles.labelLive : null]}>
           {head.label}
-          {failed ? <Text style={styles.errorInk}>{failed}</Text> : null}
         </Text>
         <View style={styles.end}>
           <DisclosureGlyph open={open} color={colors.textDisabled} />
@@ -78,7 +76,6 @@ const createStyles = ({ colors }: Theme) =>
     row: { flexDirection: "row", alignItems: "center", gap: space.sm, minHeight: 32 },
     label: { ...typography.body, fontSize: 14, color: colors.textMuted, flexShrink: 1 },
     labelLive: { color: colors.textPrimary },
-    errorInk: { color: colors.toneError },
     end: { marginLeft: "auto", paddingLeft: space.sm },
     list: { gap: space["2xs"], paddingLeft: space.xl, paddingBottom: space.xs },
     item: { fontFamily: monoFontFamily, fontSize: 12.5, color: colors.textSubtle },

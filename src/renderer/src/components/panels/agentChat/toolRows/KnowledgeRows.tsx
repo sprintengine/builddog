@@ -8,10 +8,9 @@ import {
   knowledgeSearchQuestion,
   knowledgeSearchSources,
 } from '../../../../../../../packages/conversation-protocol/src/knowledgeSteps'
-import type { ConversationJsonValue } from '../../../../../../shared/conversation-runtime'
 import { copy as appCopy } from '../../../../../../shared/copy'
 import { ChevronRightGlyph } from './ToolKindGlyph'
-import { stepWentWrong, ToolRow, toolGlyphInk, type ToolRowHeading } from './ToolRow'
+import { ToolRow, toolGlyphInk, type ToolRowHeading } from './ToolRow'
 
 // The steps that used the chat's knowledge base (owner ruling 2026-12-03),
 // with the knowledge glyph in the knowledge base's purple: a run of reads is
@@ -27,12 +26,10 @@ export const KnowledgeReadsRow = memo(function KnowledgeReadsRow({ tools }: { to
   const context = useConversationLinkContext()
   const [open, setOpen] = useConversationDisclosure(context?.viewKey ?? '', `knowledge:${tools[0]?.id ?? ''}`, false)
   const listId = useId()
-  const { files, running, failed } = useMemo(
-    () => ({
-      files: knowledgeFilesRead(tools),
-      running: tools.some((tool) => tool.status === 'running'),
-      failed: tools.filter(stepWentWrong).length,
-    }),
+  // A read that failed is not in the run (`splitKnowledgeRuns`): it is its
+  // own step, which says what went wrong.
+  const { files, running } = useMemo(
+    () => ({ files: knowledgeFilesRead(tools), running: tools.some((tool) => tool.status === 'running') }),
     [tools],
   )
   if (!files.length) return null
@@ -45,10 +42,7 @@ export const KnowledgeReadsRow = memo(function KnowledgeReadsRow({ tools }: { to
         aria-controls={open ? listId : undefined}
         onClick={() => setOpen(!open)}
       >
-        <span
-          data-tone={failed ? 'error' : undefined}
-          className={`flex shrink-0 ${running ? toolGlyphInk('running') : failed ? toolGlyphInk('error') : KNOWLEDGE_INK}`}
-        >
+        <span className={`flex shrink-0 ${running ? toolGlyphInk('running') : KNOWLEDGE_INK}`}>
           <KnowledgeGlyph className="icon-xs" />
         </span>
         <span
@@ -57,7 +51,6 @@ export const KnowledgeReadsRow = memo(function KnowledgeReadsRow({ tools }: { to
           {running ? words.reading(files.length) : words.read(files.length)}
         </span>
         {running ? <span className="sr-only">{words.running}</span> : null}
-        {failed ? <span className="shrink-0 text-[color:var(--tone-error)]">· {words.failed(failed)}</span> : null}
         <ChevronRightGlyph
           className={`icon-xs ml-auto shrink-0 text-[color:var(--text-disabled)] transition-transform group-hover/tool-row:text-[color:var(--text-subtle)] ${open ? 'rotate-90' : ''}`}
         />
@@ -91,10 +84,6 @@ function KnowledgeSources({ sources }: { sources: string[] }) {
   )
 }
 
-function sourcesOf(output: ConversationJsonValue | undefined): string[] {
-  return knowledgeSearchSources(output)
-}
-
 /**
  * A search of the knowledge base's MCP server: the question it asked and how
  * many sources came back, opening to them. An answer that names no source
@@ -104,14 +93,15 @@ export const KnowledgeSearchRow = memo(function KnowledgeSearchRow({ tool }: { t
   const heading = useMemo<ToolRowHeading>(() => {
     const question = knowledgeSearchQuestion(tool.input)
     const running = tool.status === 'running'
-    const sources = running ? [] : sourcesOf(tool.output)
+    const sources = running ? [] : knowledgeSearchSources(tool.output)
     return {
       glyph: <KnowledgeGlyph className="icon-xs" />,
       ink: KNOWLEDGE_INK,
       title: running ? words.searching(question) : words.searched(question),
-      ...(sources.length ? { aside: words.sources(sources.length) } : {}),
+      // Counted only from a whole answer: a preview cut short would undercount.
+      ...(sources.length && !tool.truncated ? { aside: words.sources(sources.length) } : {}),
       body: (output) => {
-        const found = sourcesOf(output)
+        const found = knowledgeSearchSources(output)
         return found.length ? <KnowledgeSources sources={found} /> : null
       },
     }

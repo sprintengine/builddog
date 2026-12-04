@@ -62,18 +62,9 @@ test('opened, the row lists the files where they are in the knowledge base', () 
   ])
 })
 
-test('a read still running says so, and a failed one is counted in error ink', () => {
-  const doc = draw(
-    <KnowledgeReadsRow
-      tools={[
-        { ...reads[0]!, status: 'running' },
-        { ...reads[1]!, outputStatus: 'error' },
-      ]}
-    />,
-  )
+test('a read still running says so in the row', () => {
+  const doc = draw(<KnowledgeReadsRow tools={[{ ...reads[0]!, status: 'running' }, reads[1]!]} />)
   expect(doc.body.textContent).toContain('Reading 2 files from the knowledge base')
-  const failed = Array.from(doc.querySelectorAll('span')).find((span) => span.textContent === '· 1 failed')
-  expect(failed?.className).toContain('--tone-error')
 })
 
 test('a search says its question and how many sources came back, and opens to them', () => {
@@ -102,4 +93,20 @@ test('a turn draws its knowledge reads as one row between the folds of its other
   expect(rows[2]).toContain('Searched the knowledge base')
   expect(rows[3]).toContain('Edited 2 files')
   expect(rows).toHaveLength(4)
+})
+
+test('a read that failed is not one of the knowledge base’s: it is a step that says what went wrong', () => {
+  const failed = { ...reads[2]!, outputStatus: 'error' as const, output: 'File does not exist.' }
+  const doc = draw(<WorkTimeline tools={[reads[0]!, reads[1]!, failed]} live={false} turnId="turn" inTurn />)
+  const rows = Array.from(doc.querySelectorAll('button[aria-expanded], [data-tool-label]'), (row) =>
+    (row.textContent ?? '').trim(),
+  )
+  expect(rows[0]).toContain('Read 2 files from the knowledge base')
+  expect(rows[1]).toContain('Read update-feed.md')
+  expect(doc.querySelector('[data-tone="error"]')).not.toBeNull()
+})
+
+test('a search whose answer came cut short does not count its sources', () => {
+  const doc = draw(<KnowledgeSearchRow tool={{ ...search, truncated: true }} />)
+  expect(doc.body.textContent).not.toContain('sources')
 })

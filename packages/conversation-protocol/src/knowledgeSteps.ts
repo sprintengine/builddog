@@ -1,5 +1,5 @@
 import type { ConversationJsonValue, ConversationToolKind } from './tool-types.js'
-import { labelCommand } from './commandLabel.js'
+import { commandReadFiles } from './commandLabel.js'
 import { presentedToolKind } from './presentation.js'
 
 // The steps of a chat that used its project's knowledge base (owner ruling
@@ -102,13 +102,17 @@ export function resolveStepPath(raw: string, place: KnowledgeStepPlace): string 
   return normalize(path)
 }
 
-/** Where `path` is inside `folder`, `/`-separated, or null when it is not inside it. Case is not told apart. */
+/** Where `path` is inside `folder`, `/`-separated, or null when it is not inside it. */
 export function pathInsideFolder(folder: string, path: string): string | null {
   const root = normalize(folder)
   const file = normalize(path)
   if (!root || !file) return null
-  const rootKey = root.replace(/\/+$/u, '').toLowerCase()
-  if (!file.toLowerCase().startsWith(`${rootKey}/`)) return null
+  // Windows paths name one file in any case; elsewhere `Notes` and `notes`
+  // may be two folders, so case is told apart there.
+  const windows = /^(?:[A-Za-z]:\/|\/\/)/u.test(root)
+  const key = (value: string) => (windows ? value.toLowerCase() : value)
+  const rootKey = key(root.replace(/\/+$/u, ''))
+  if (!key(file).startsWith(`${rootKey}/`)) return null
   return file.slice(rootKey.length + 1) || null
 }
 
@@ -151,11 +155,12 @@ export function isKnowledgeServerStep(
 ): boolean {
   const names = [server.id, server.name].map((value) => value.trim()).filter(Boolean)
   if (!names.length) return false
+  // The server the provider named beside the call decides it alone.
   const reported = text(tool.serverName).toLowerCase()
-  if (reported && names.some((name) => name.toLowerCase() === reported || spelled(name) === spelled(reported)))
-    return true
+  if (reported) return names.some((name) => name.toLowerCase() === reported || spelled(name) === spelled(reported))
   const name = text(tool.name)
-  const wire = /^mcp(?:__|[.:/])(.+?)(?:__|[.:/])./iu.exec(name)?.[1]
+  // `mcp__<server>__<tool>`, the server as written: an id may hold a dot.
+  const wire = /^mcp__(.+?)__./iu.exec(name)?.[1]
   if (wire) return names.some((candidate) => spelled(candidate) === spelled(wire))
   return names.some((candidate) => {
     const id = escape(candidate)
@@ -183,15 +188,16 @@ export function classifyKnowledgeStep(
   let cwd = place.cwd
   if (kind === 'file_read') named = readPaths(input)
   else if (kind === 'command') {
+    // Only a command that does nothing but read: one that also writes, or
+    // runs something after the read, is a command, whose row opens to it.
     const command = text(input.command) || text(input.cmd)
-    const label = command ? labelCommand(command) : null
-    if (label?.kind === 'read') named = label.files ?? []
+    named = (command ? commandReadFiles(command) : null) ?? []
     // Codex says where the command ran.
     cwd = text(input.cwd) || place.cwd
   }
-  if (!named.length) return null
+  if (!named.length || named.length > MAX_FILES) return null
   const files: ConversationKnowledgeFile[] = []
-  for (const raw of named.slice(0, MAX_FILES)) {
+  for (const raw of named) {
     const path = resolveStepPath(raw, { ...place, cwd })
     const name = path ? pathInsideFolder(folder, path) : null
     if (!path || !name) return null

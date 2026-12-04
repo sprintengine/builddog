@@ -1716,7 +1716,6 @@ export const en = {
           searching: (question: string) =>
             question ? `Searching the knowledge base for “${question}”` : 'Searching the knowledge base',
           sources: (count: number) => `${count} ${count === 1 ? 'source' : 'sources'}`,
-          failed: (count: number) => `${count} failed`,
           running: 'running',
         },
       },

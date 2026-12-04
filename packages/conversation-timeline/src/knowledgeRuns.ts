@@ -15,12 +15,21 @@ type Marked = { knowledge?: ConversationKnowledgeStep }
 export type KnowledgeRun<T> =
   { kind: 'reads'; tools: T[] } | { kind: 'search'; tools: [T] } | { kind: 'steps'; tools: T[] }
 
-/** The steps in order, a run of knowledge reads as one, each knowledge search on its own, the rest between them. */
-export function splitKnowledgeRuns<T extends Marked>(tools: readonly T[]): KnowledgeRun<T>[] {
+/**
+ * The steps in order, a run of knowledge reads as one, each knowledge search
+ * on its own, the rest between them. A read that `missed` (it failed, or was
+ * declined) read nothing from the knowledge base: it stays an ordinary step,
+ * whose row says what went wrong and opens to it.
+ */
+export function splitKnowledgeRuns<T extends Marked>(
+  tools: readonly T[],
+  missed: (tool: T) => boolean = () => false,
+): KnowledgeRun<T>[] {
   const runs: KnowledgeRun<T>[] = []
   for (const tool of tools) {
     const last = runs.at(-1)
-    const kind = tool.knowledge?.kind === 'read' ? 'reads' : tool.knowledge?.kind === 'search' ? 'search' : 'steps'
+    const read = tool.knowledge?.kind === 'read' && !missed(tool)
+    const kind = read ? 'reads' : tool.knowledge?.kind === 'search' ? 'search' : 'steps'
     if (kind === 'search') runs.push({ kind, tools: [tool] })
     else if (last?.kind === kind) last.tools.push(tool)
     else runs.push({ kind, tools: [tool] })

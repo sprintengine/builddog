@@ -529,3 +529,55 @@ export function labelCommand(
     return labeled('Ran command', '', 'run')
   }
 }
+
+/**
+ * The files a command reads when reading is all it does, or null when it does
+ * anything else. Every part of it reads (`cat`, `sed -n`, `head` …), joined by
+ * pipes alone, with no other command after `&&`, `;` or a newline and no
+ * output written anywhere but `/dev/null`. A shell's `-c` script (`zsh -lc
+ * "…"`, as Codex runs every command) is read as the command it holds. A chat
+ * marks such a command as a read of the files it names; anything more is a
+ * command, and its row opens to what it ran.
+ */
+export function commandReadFiles(command: string): string[] | null {
+  try {
+    return readFilesInner(command, 0)
+  } catch {
+    return null
+  }
+}
+
+function readFilesInner(command: string, depth: number): string[] | null {
+  const tokens = tokenize(unwrapGrouping(command))
+  const segments: Token[][] = [[]]
+  for (let index = 0; index < tokens.length; index++) {
+    const token = tokens[index]!
+    if (token.operator && token.value === '\n' && segments.at(-1)!.length === 0) continue
+    if (token.operator && token.value === '|') {
+      segments.push([])
+      continue
+    }
+    if (token.operator && SEPARATORS.has(token.value)) return null
+    if (token.redirect) {
+      const target = tokens[index + 1]
+      // Only an error stream sent away (`2>/dev/null`, `2>&1`) writes nothing.
+      const quiet = token.value.startsWith('2>') && (target?.value === '/dev/null' || token.value === '2>&')
+      if (!quiet) return null
+    }
+    segments.at(-1)!.push(token)
+  }
+  if (segments.some((segment) => !segment.length)) return null
+  const files: string[] = []
+  for (const segment of segments) {
+    const args = stripWrappers(commandWords(segment))
+    const program = programName(args[0] ?? '').toLowerCase()
+    if (segments.length === 1 && depth < 3 && ['bash', 'sh', 'zsh'].includes(program)) {
+      const flag = args.findIndex((arg) => ['-c', '-lc'].includes(arg))
+      return flag >= 0 && args[flag + 1] !== undefined ? readFilesInner(args[flag + 1]!, depth + 1) : null
+    }
+    const label = classify(args, segment, depth, 'posix')
+    if (label.kind !== 'read') return null
+    files.push(...(label.files ?? []))
+  }
+  return files
+}

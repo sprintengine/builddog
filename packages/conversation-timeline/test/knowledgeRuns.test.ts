@@ -92,6 +92,32 @@ test('a run of knowledge reads is one, each search its own, the other steps betw
   expect(usesKnowledge(tools())).toBe(true)
 })
 
+test('a step reported again with input that is not the knowledge base’s loses its mark', () => {
+  const again = [
+    ...events,
+    event('tool_started', 70, {
+      turnId: 't1',
+      toolUseId: 'r2',
+      name: 'Read',
+      input: { file_path: '/Users/dev/project/package.json' },
+    }),
+  ]
+  const tool = projectConversation(again).entries.find((entry) => entry.kind === 'tool' && entry.id === 'r2')
+  expect(tool && tool.kind === 'tool' ? tool.knowledge : 'missing').toBeUndefined()
+})
+
+test('a read that missed stays an ordinary step', () => {
+  const runs = splitKnowledgeRuns(tools(), (tool) => tool.id === 'r2')
+  expect(runs.map((run) => [run.kind, run.tools.map((tool) => tool.id)])).toEqual([
+    ['steps', ['grep']],
+    ['reads', ['r1']],
+    ['steps', ['r2']],
+    ['reads', ['r3']],
+    ['search', ['s1']],
+    ['steps', ['edit', 'odd']],
+  ])
+})
+
 test('the phone’s rows carry the mark too', () => {
   const rows = deriveConversationRows(projectConversation(events)).rows
   const steps = rows.flatMap((row) => (row.kind === 'tools' ? row.tools : []))

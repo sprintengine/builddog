@@ -74,6 +74,35 @@ test('Codex: a command that reads notes, wrapped in its shell and run in the fol
     ),
     null,
   )
+  // A command that reads a note and then does something else is a command:
+  // its row opens to what it ran, which a knowledge row would hide.
+  for (const command of [
+    'cat ~/notes/a.md && rm -rf src',
+    'cat ~/notes/a.md; git push',
+    'cat ~/notes/a.md | sh',
+    `/bin/zsh -lc "cat ~/notes/a.md && npm test"`,
+    'cat ~/notes/a.md\nnpm test',
+  ])
+    assert.equal(
+      classifyKnowledgeStep({ name: 'Bash', kind: 'command', input: { command } }, knowledge, place),
+      null,
+      command,
+    )
+  // Reads piped into reads are still reads, and so is an error stream sent away.
+  assert.deepEqual(
+    classifyKnowledgeStep(
+      { name: 'Bash', kind: 'command', input: { command: `nl -ba ~/notes/a.md | sed -n '1,80p' 2>/dev/null` } },
+      knowledge,
+      place,
+    ),
+    read('a.md'),
+  )
+  // More notes than a row lists is not checked by halves: it is a command.
+  const many = Array.from({ length: 51 }, (_, index) => `~/notes/${index}.md`).join(' ')
+  assert.equal(
+    classifyKnowledgeStep({ name: 'Bash', kind: 'command', input: { command: `cat ${many}` } }, knowledge, place),
+    null,
+  )
   // Writing into the knowledge base is not reading it.
   assert.equal(
     classifyKnowledgeStep(
@@ -107,6 +136,8 @@ test('a Windows chat’s paths, in either separator and any case', () => {
     files: [{ path: 'c:/Users/dev/Notes/product/naming.md', name: 'product/naming.md' }],
   })
   assert.equal(pathInsideFolder('C:\\notes', 'D:\\notes\\a.md'), null)
+  // Elsewhere `Notes` and `notes` may be two folders.
+  assert.equal(pathInsideFolder('/home/dev/notes', '/home/dev/Notes/a.md'), null)
   assert.equal(resolveStepPath('file:///C:/notes/a%20b.md', place), 'C:/notes/a b.md')
   assert.equal(resolveStepPath('~/a.md', { cwd: '/x' }), null)
 })
@@ -122,6 +153,13 @@ test('a call to the knowledge base’s MCP server, under each runtime’s name f
   ]
   for (const tool of names) assert.deepEqual(classifyKnowledgeStep(tool, server, place), { kind: 'search' }, tool.name)
   assert.equal(classifyKnowledgeStep({ name: 'mcp__other__search' }, server, place), null)
+  // The server the provider named decides it, whatever the tool is called.
+  assert.equal(classifyKnowledgeStep({ name: 'docs-search_lookup', serverName: 'other' }, server, place), null)
+  // Codex writes a server's id as it is, dots and all.
+  assert.deepEqual(
+    classifyKnowledgeStep({ name: 'mcp__docs.search__find' }, { server: { id: 'docs.search', name: 'Docs' } }, place),
+    { kind: 'search' },
+  )
   assert.equal(
     classifyKnowledgeStep({ name: 'Read', input: { file_path: '/Users/dev/notes/a.md' } }, server, place),
     null,

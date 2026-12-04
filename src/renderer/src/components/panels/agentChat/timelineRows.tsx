@@ -775,12 +775,17 @@ function turnRuns(
   return runs
 }
 
+// A read that failed or was declined took nothing from the knowledge base.
+function readMissed(tool: TranscriptToolEntry): boolean {
+  return tool.outputStatus === 'declined' || tool.outputStatus === 'stopped' || stepWentWrong(tool)
+}
+
 // A run of steps as it is drawn: the reads from the chat's knowledge base and
 // its searches stand as rows of their own between the folds of the rest, so
 // using the knowledge base is never folded out of sight (owner ruling
 // 2026-12-03). A run that never used it is the one fold it always was.
 const WorkTimelineSteps = memo(function WorkTimelineSteps({ tools }: { tools: TranscriptToolEntry[] }) {
-  const runs = useMemo(() => (usesKnowledge(tools) ? splitKnowledgeRuns(tools) : null), [tools])
+  const runs = useMemo(() => (usesKnowledge(tools) ? splitKnowledgeRuns(tools, readMissed) : null), [tools])
   if (!runs) return <WorkTimelineGroup tools={tools} />
   return (
     <>

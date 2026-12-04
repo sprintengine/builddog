@@ -7,7 +7,7 @@ const test = require("node:test");
 // run of reads is one row of the files, a search is its question and sources.
 
 const buildRoot = path.resolve(__dirname, "../../../.mobile-test-build/mobile");
-const { knowledgeStepRuns, knowledgeReadsHead, knowledgeSearchHead } = require(
+const { knowledgeStepRuns, knowledgeReadsHead, knowledgeSearchHead, knowledgeSourceCount } = require(
   path.join(buildRoot, "src/features/conversations/knowledgeStepLogic.js"),
 );
 
@@ -49,22 +49,29 @@ test("three notes read in a row are one row listing the three", () => {
     head.files.map((file) => file.name),
     ["README.md", "product/naming.md", "release/update-feed.md"],
   );
-  assert.equal(head.failed, 0);
 });
 
-test("a read still running says so, and one that failed is counted", () => {
-  const head = knowledgeReadsHead([read("r1", ["a.md"], { status: "running" }), read("r2", ["b.md"], { status: "error" })]);
-  assert.equal(head.label, "Reading 2 files from the knowledge base");
+test("a read still running says so, and one that failed stays a step of its own", () => {
+  const failed = read("r2", ["b.md"], { status: "error" });
+  const runs = knowledgeStepRuns([read("r1", ["a.md"], { status: "running" }), failed]);
+  assert.deepEqual(
+    runs.map((run) => [run.kind, run.tools.map((tool) => tool.id)]),
+    [
+      ["reads", ["r1"]],
+      ["steps", ["r2"]],
+    ],
+  );
+  const head = knowledgeReadsHead(runs[0].tools);
+  assert.equal(head.label, "Reading 1 file from the knowledge base");
   assert.equal(head.live, true);
-  assert.equal(head.failed, 1);
 });
 
 test("a search says what it asked and how many sources came back", () => {
   const head = knowledgeSearchHead(search);
   assert.equal(head.label, "Searched the knowledge base for “Where is the app ID used?”");
-  assert.equal(head.aside, "2 sources");
+  assert.equal(knowledgeSourceCount(head.sources.length), "2 sources");
   assert.deepEqual(head.sources, ["release/update-feed.md", "release/app-id.md"]);
   const live = knowledgeSearchHead({ ...search, status: "running", output: undefined });
   assert.equal(live.label, "Searching the knowledge base for “Where is the app ID used?”");
-  assert.equal(live.aside, "");
+  assert.deepEqual(live.sources, []);
 });

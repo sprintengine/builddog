@@ -13,7 +13,10 @@
   `knowledgeSearchSources` read a search's question and the sources it
   returned. A reader built before it draws the step as any other.
 - **`files` on a reading command's `CommandLabel`**: every file a `cat`,
-  `sed -n`, `head` or the like reads, as written.
+  `sed -n`, `head` or the like reads, as written. **`commandReadFiles`**
+  gives them only when reading is all the command does: no command after
+  `&&`, `;` or a newline, no pipe into anything but another reader, and no
+  output written anywhere but `/dev/null`.
 - **`models` on `ConversationCapabilities`**: the models a chat's agent
   itself offers (an ACP agent's model option), by the id it switches to, as
   its session last reported them. Present, a picker lists these and nothing

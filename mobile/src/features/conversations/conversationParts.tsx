@@ -40,7 +40,8 @@ import {
 import { cliForChatProvider } from "./launchLogic";
 import { drawsAsCard, ShownStepCard, type ChatFileViews } from "./ShownStepCards";
 import { KnowledgeList, KnowledgeReadsRow, KnowledgeStepGlyph } from "./KnowledgeStepRows";
-import { knowledgeSearchHead, knowledgeSourcesIn, knowledgeStepRuns } from "./knowledgeStepLogic";
+import { knowledgeSearchHead, knowledgeSourceCount, knowledgeStepRuns } from "./knowledgeStepLogic";
+import { knowledgeSearchSources } from "../../../../packages/conversation-protocol/src/public";
 import type { usePhoneConversation } from "./usePhoneConversation";
 import { copy } from "../../../../src/shared/copy";
 
@@ -104,11 +105,13 @@ export const ToolStepRow = memo(function ToolStepRow({
   const [fetchState, setFetchState] = useState<ToolDetailState>({ kind: "ready" });
   const plain = toolStep(tool);
   const search = useMemo(() => (knowledge ? knowledgeSearchHead(tool) : null), [knowledge, tool]);
-  const step = search ? { ...plain, label: search.label, detail: search.aside ? `· ${search.aside}` : "" } : plain;
+  // Counted from the whole answer once it is fetched; the preview may be cut.
   const sources = useMemo(
-    () => (search ? (detail ? knowledgeSourcesIn(detail.output) : search.sources) : []),
+    () => (search ? (detail ? knowledgeSearchSources(detail.output) : search.sources) : []),
     [search, detail],
   );
+  const aside = search && sources.length ? `· ${knowledgeSourceCount(sources.length)}` : "";
+  const step = search ? { ...plain, label: search.label, detail: aside } : plain;
   const picture = source.images ? toolPicture(tool) : null;
   const expandsToPicture = picture?.placement === "expanded";
   const running = tool.status === "running";
