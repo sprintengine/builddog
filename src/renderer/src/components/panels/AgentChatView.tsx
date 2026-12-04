@@ -121,7 +121,7 @@ import {
 } from './agentChat/incrementalConversationProjection'
 import { ConversationLinkProvider } from './agentChat/conversationLinks'
 import { SubagentStopProvider, SubagentTypesProvider } from './agentChat/subagentStatus'
-import { ChatWorkflowsProvider, useOpenWorkflowBoard, type ChatWorkflows } from './agentChat/workflowBoard'
+import { usePublishChatWorkflows, useOpenWorkflowBoard } from './agentChat/workflowBoard'
 import { PluginOfferChatProvider, type PluginOfferChat } from './agentChat/pluginOffer/PluginOfferCard'
 import { StopGlyph } from './agentChat/stopGlyph'
 import { recalledConversationScroll, rememberConversationScroll } from './agentChat/conversationViewState'
@@ -632,23 +632,6 @@ function ListedChatView(input: ListedChatInput): React.JSX.Element {
     >
       {view}
     </SubagentChatHost>
-  )
-}
-
-/** What the transcript's rows read of the chat: the agents its CLI can spawn, and its workflows. */
-function ChatTimelineProviders({
-  agentTypes,
-  workflows,
-  children,
-}: {
-  agentTypes: Record<string, string>
-  workflows: ChatWorkflows | null
-  children: React.ReactNode
-}): React.JSX.Element {
-  return (
-    <SubagentTypesProvider value={agentTypes}>
-      <ChatWorkflowsProvider value={workflows}>{children}</ChatWorkflowsProvider>
-    </SubagentTypesProvider>
   )
 }
 
@@ -4719,6 +4702,10 @@ function ConversationChatBodyAt({
     () => (openWorkflow ? { workflows: projection.workflows, open: openWorkflow } : null),
     [projection.workflows, openWorkflow],
   )
+  // Read by the conversation's Workflow row, by this view's key: a store
+  // rather than a provider around the transcript, so a keystroke in the box
+  // draws nothing more than it did.
+  usePublishChatWorkflows(conversationKey, chatWorkflows)
   const pillInput = useMemo(
     () => ({
       workspaceId,
@@ -5067,7 +5054,7 @@ function ConversationChatBodyAt({
         workspaceRoot={workspaceRoot ?? ''}
         providerId={agent.conversation.providerId}
       >
-        <ChatTimelineProviders agentTypes={projection.agentTypes} workflows={chatWorkflows}>
+        <SubagentTypesProvider value={projection.agentTypes}>
           <ChatShell shellRef={shellRef} dropHandlers={fileDropHandlers} keyHandlers={redirectHandlers}>
             {/* No title row above the transcript: the tab names the agent, as it
             does a terminal agent, and a thread title here repeated the first
@@ -5988,7 +5975,7 @@ function ConversationChatBodyAt({
               />
             ) : null}
           </ChatShell>
-        </ChatTimelineProviders>
+        </SubagentTypesProvider>
         {skillReader.reader}
       </ConversationLinkProvider>
     </ConversationTransportProvider>

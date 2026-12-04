@@ -21,6 +21,7 @@ import React, {
   useMemo,
   useRef,
   useState,
+  useSyncExternalStore,
   type JSX,
 } from 'react'
 
@@ -57,6 +58,7 @@ import {
 import { latestSessionOf } from './chatSubagents'
 import { useChatSource, type ChatSource } from './chatSource'
 import { useChatViewActive } from './chatViewActivity'
+import { useConversationLinkContext } from './conversationLinks'
 import { ChevronRightGlyph } from './toolRows/ToolKindGlyph'
 import { projectConversation, type TranscriptEntry, type TranscriptToolEntry } from './conversationProjection'
 import { ConversationTransportProvider, useConversationTransport } from './conversationTransport'
@@ -79,7 +81,40 @@ export type ChatWorkflows = {
 }
 
 const ChatWorkflowsContext = createContext<ChatWorkflows | null>(null)
+/** For a view that holds the chat's workflows itself (a test); the chat view publishes them by its key. */
 export const ChatWorkflowsProvider = ChatWorkflowsContext.Provider
+
+// Each chat view's workflows, by its view key (`ConversationLinkProvider`'s
+// `viewKey`), which its rows read without a provider around the transcript.
+const publishedWorkflows = new Map<string, ChatWorkflows>()
+const workflowListeners = new Set<() => void>()
+
+function subscribeWorkflows(listener: () => void): () => void {
+  workflowListeners.add(listener)
+  return () => workflowListeners.delete(listener)
+}
+
+/** The chat view's side: what its Workflow rows read, kept while it is mounted. */
+export function usePublishChatWorkflows(viewKey: string, value: ChatWorkflows | null): void {
+  useEffect(() => {
+    if (!viewKey || !value) return undefined
+    publishedWorkflows.set(viewKey, value)
+    for (const listener of workflowListeners) listener()
+    return () => {
+      if (publishedWorkflows.get(viewKey) !== value) return
+      publishedWorkflows.delete(viewKey)
+      for (const listener of workflowListeners) listener()
+    }
+  }, [viewKey, value])
+}
+
+function useChatWorkflows(): ChatWorkflows | null {
+  const provided = useContext(ChatWorkflowsContext)
+  const viewKey = useConversationLinkContext()?.viewKey ?? ''
+  const read = () => publishedWorkflows.get(viewKey) ?? null
+  const published = useSyncExternalStore(subscribeWorkflows, read, read)
+  return provided ?? published
+}
 
 /**
  * Opens a workflow's board in place of the chat `ownerAgentId` holds, on the
@@ -132,7 +167,7 @@ export function WorkflowBar({ workflow, className = '' }: { workflow: Conversati
  * runtime has said anything of the workflow, the call is its plain tool row.
  */
 export function WorkflowRow({ tool, fallback }: { tool: TranscriptToolEntry; fallback: React.ReactNode }): JSX.Element {
-  const chat = useContext(ChatWorkflowsContext)
+  const chat = useChatWorkflows()
   const workflow = chat?.workflows.find((candidate) => candidate.toolUseId === tool.id)
   if (!chat || !workflow) return <>{fallback}</>
   const board = workflowBoard(workflow)
@@ -346,7 +381,7 @@ export function WorkflowBoardContent({
     ) : null
   return (
     <>
-      <div className="flex items-start gap-3 border-b border-[color:var(--border-subtle)] px-6 pb-3 pt-0.5">
+      <div className="flex items-start gap-3 px-6 pb-3 pt-0.5">
         <span
           className="flex size-[var(--sem-size-control-md)] shrink-0 items-center justify-center rounded-[var(--radius-md)]"
           style={{
@@ -587,7 +622,7 @@ function WorkflowPopout({
       data-workflow-popout=""
       role="dialog"
       aria-label={agent.label}
-      className="absolute z-[var(--z-float)] w-[300px] rounded-[var(--sem-radius-shell)] border border-[color:var(--border-default)] bg-[color:var(--bg-surface-raised)] px-3 pb-2 pt-3 shadow-[var(--shadow-popover)]"
+      className="absolute z-[var(--z-float)] w-[300px] rounded-[var(--radius-lg)] border border-[color:var(--border-default)] bg-[color:var(--bg-surface-raised)] px-3 pb-2 pt-3 shadow-[var(--shadow-popover)]"
       style={position}
     >
       <h4 className="mx-0.5 mb-1 truncate font-mono text-[color:var(--text-strong)]">{agent.label}</h4>

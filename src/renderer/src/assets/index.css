@@ -3629,7 +3629,16 @@ samp,
     [data-pane-collapsed],
     [inert]
   )
-  .chat-shimmer__band::before {
+  .chat-shimmer__band::before,
+:is(
+    :root[data-window-active='false'],
+    [data-live-offscreen],
+    [data-layer-state='warm'],
+    [data-layer-state='cold'],
+    [data-pane-collapsed],
+    [inert]
+  )
+  .workflow-segment-running {
   animation-play-state: paused;
 }
 
