@@ -39,7 +39,7 @@ const PERMISSION_DESCRIPTIONS: Record<string, string> = {
   'storage:own': 'Save its own data',
   'settings:own': 'Read the values of its own Settings section',
   'secrets:own': 'Store API keys and send them to the sites it names (the key is never shown back to the extension)',
-  'notifications:show': 'Show notifications in the bell',
+  'notifications:show': 'Show notifications in the log',
   'conversation:own': 'Start chats of its own with your agents, send them messages, read them and stop them',
   'conversation:bypass': 'Let the agents in its chats edit files and run commands without asking you first',
   'chat:draft': 'Open a chat with a message drafted for you to read and send',

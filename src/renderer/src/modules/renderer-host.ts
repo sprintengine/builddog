@@ -458,9 +458,9 @@ export type SidebarNavEntryRenderProps = {
   /** The sidebar is collapsed to the icon rail; render icon-only with a tooltip. */
   collapsed: boolean
   /**
-   * The unread count the host has derived for this row (`useExtensionsRowBadges`),
+   * The unread count the host has derived for this row (`useExtensionsBadges`),
    * or null for none. The host counts because the count spans things the
-   * module cannot see — bell rows, the rail's sum — and a row that drew its
+   * module cannot see — log rows, the rail's sum — and a row that drew its
    * own would disagree with the square above it. The row wears it through
    * `SidebarNavButton`'s `badge`, in place of any status dot it would draw.
    */
@@ -824,7 +824,7 @@ export type ModuleToastTone = 'neutral' | 'accent' | 'good' | 'warn' | 'error'
  * in a door. Rides the app's one toast region, under the module's name, and
  * leaves on its own (polite tones after 5 s, warn and error after 10 s,
  * held while hovered). Anything the person must be able to find again belongs
- * in the bell (`MainHost.notify`), not here.
+ * in the log (`MainHost.notify`), not here.
  */
 export type ModuleToastInput = {
   tone: ModuleToastTone
@@ -893,7 +893,7 @@ export type RendererHost = {
   /**
    * Contribute the waiting-count a drawer row wears: `rowId` is the id of one
    * of this module's global surfaces (or a fixed drawer row, for a bundled
-   * module). The shell merges it with the row's unread bell news — this
+   * module). The shell merges it with the row's unread log news — this
    * module's `notify` rows that name the door as their `target` — and the
    * app rail's Extensions square sums the rows. The contribution is gone with
    * the module, so a count with no row never appears. Duplicate `rowId` is a
@@ -1356,7 +1356,7 @@ export type RendererKernel = {
    */
   setWorkspaceGitInfoSource(source: (workspaceId: string) => Promise<ModuleWorkspaceGitInfoResult>): void
   /**
-   * This window files module notifications into its bell (modules/index.ts
+   * This window files module notifications into its log (modules/index.ts
    * wires the push channel). What `RendererHost.supports('notifications')`
    * answers.
    */

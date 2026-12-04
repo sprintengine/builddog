@@ -3,7 +3,7 @@
 // over a workspace; what is left of its own is what has no other home. Left→right:
 //
 //   window launcher (sidebar hidden) · a door's lifted bar ····· module items ·
-//   bell and account (rail hidden) · panel toggle · caption reserve
+//   account (rail hidden) · panel toggle · caption reserve
 //
 // Two pieces, because FlexLayout's tab strips have to stand between them. They
 // cannot be lifted out of the layout: FlexLayout offers no portal for them, and
@@ -74,7 +74,7 @@ type WorkspaceBandProps<MenuItem extends string> = {
   onShowMenu: (event: React.MouseEvent<HTMLButtonElement>, label: MenuItem) => void
   // What modules put in the band (BandActions), filled by WorkspaceManager.
   actionsSlot: React.ReactNode
-  // The bell and the account, while the rail that holds them is hidden.
+  // The account, while the rail that holds it is hidden.
   accountSlot?: React.ReactNode
   // True when a global "door" surface or New chat covers the workspace card.
   // Whatever is about the workspace steps aside, since there is no live

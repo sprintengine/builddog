@@ -8,8 +8,8 @@ import type { Tone } from '../components/ui/tokens'
 //
 // Deliberately not persisted and deliberately tiny: a toast is the answer to
 // "did it work?" in one line, and whatever it announces must also be readable
-// somewhere persistent — the row's status, the detail pane, the notification
-// bell. A person who missed a toast lost nothing they cannot find, so nothing
+// somewhere persistent — the row's status, the detail pane, Settings ▸
+// Log. A person who missed a toast lost nothing they cannot find, so nothing
 // here survives a reload.
 //
 // Auto-dismiss stays the PRIMITIVE's policy (polite tones 5s, warn/error 10s)

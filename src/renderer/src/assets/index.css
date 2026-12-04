@@ -2391,7 +2391,7 @@ samp,
 /* Status-count "just changed" pulse — a one-shot tint+glow that sweeps through
  * a status icon when the number it represents changes (unread notifications,
  * live sessions, git change count). The consuming element supplies its own
- * status colour through the `--pulse-tint` custom property, so the bell pulses
+ * status colour through the `--pulse-tint` custom property, so a failure count pulses
  * red, Sessions green, etc. — the icon flashes its existing status hue rather
  * than introducing a new accent. It is deliberately one-shot (not ambient): a
  * single 620ms ease-back from tint+glow to the icon's resting colour, in the

@@ -5,7 +5,7 @@
 The small display-only label or count chip: a tone-carrying word ("draft",
 "merged") or a number docked on a row or a control. "Badge" appears across
 10+ files today (`BacklogRow`, `WorkspaceActions`, `PanelSwitches`,
-`ThirdPartyModuleList`, `NotificationsPopover`, …) as ad-hoc rounded spans,
+`ThirdPartyModuleList`, …) as ad-hoc rounded spans,
 with count-badge styling reinvented per surface. This entry replaces those
 with one primitive: `font.size.micro`/`meta` type on `radius.chip`, tones
 drawn from the `status.*-soft` fills with their matching ink, never
@@ -136,7 +136,7 @@ The two species announce differently, and this is the part a consumer gets
 wrong in both directions.
 
 - **Count** — `role="status"`, so a value changing in place beside its trigger
-  (the attention bell) is announced. This is what an announcement is *for*: the
+  (a rail square's count) is announced. This is what an announcement is *for*: the
   number moved while the reader was elsewhere.
 - **Label** — never a live region. `role="img"` when it carries an `ariaLabel`
   (a bare `<span>` has no role for the name to hang on), plain text otherwise.

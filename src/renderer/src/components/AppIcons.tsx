@@ -929,3 +929,18 @@ export function RemoteSettingsIcon({ className }: IconProps) {
     </svg>
   )
 }
+
+// Lines of a record, each starting with a short time stamp: the Log tab is
+// where errors and warnings are kept, newest first.
+export function LogSettingsIcon({ className }: IconProps) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <path
+        d="M4 6.5h2.5M4 12h2.5M4 17.5h2.5M10 6.5h10M10 12h7M10 17.5h9"
+        stroke="currentColor"
+        strokeWidth={iconStroke}
+        strokeLinecap="round"
+      />
+    </svg>
+  )
+}

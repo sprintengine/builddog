@@ -857,6 +857,7 @@ export const en = {
     },
     // src/renderer/src/modules/agent-runtime-module.ts
     agentRuntimeModule: {
+      openTheChat: 'Open the chat',
       open: 'Open',
       copyMessage: 'Copy message',
       plugins: 'Plugins',
@@ -995,6 +996,10 @@ export const en = {
     },
   },
   panels: {
+    // src/renderer/src/components/panels/terminalAgent/ReturnedPromptRows.tsx
+    returnedPromptRows: {
+      copyMessage: 'Copy message',
+    },
     agentChat: {
       // src/renderer/src/components/panels/agentChat/agentNoticeRow.tsx
       agentNoticeRow: {
@@ -4597,9 +4602,27 @@ export const en = {
       later: 'Later',
       restartNow: 'Restart now',
     },
+    // src/renderer/src/components/settings/LogSettingsTab.tsx
+    logSettingsTab: {
+      log: 'Log',
+      copyAll: 'Copy all',
+      copy: 'Copy',
+      openLogFolder: 'Open log folder',
+      clear: 'Clear',
+      more: 'More',
+      moreLogActions: 'More log actions',
+      show: 'Show',
+      allCount: (count: number) => `All ${count}`,
+      errorsCount: (count: number) => `Errors ${count}`,
+      warningsCount: (count: number) => `Warnings ${count}`,
+      nothingHasGoneWrong: 'Nothing has gone wrong',
+      noErrors: 'No errors',
+      noWarnings: 'No warnings',
+    },
     // src/renderer/src/components/settings/SettingsPanel.tsx
     settingsPanel: {
       general: 'General',
+      log: 'Log',
       profile: 'Profile',
       appearance: 'Appearance',
       shortcuts: 'Shortcuts',
@@ -5700,9 +5723,32 @@ export const en = {
       copyAsCSV: 'Copy as CSV',
       copyForASpreadsheetTSV: 'Copy for a spreadsheet (TSV)',
     },
+    // src/renderer/src/utils/logEntries.ts
+    logEntries: {
+      error: 'Error',
+      warning: 'Warning',
+      info: 'Info',
+      openTheLog: 'Open the log',
+      copiedExtension: (name: string) => `Extension: ${name}`,
+      copiedChat: (name: string) => `Chat: ${name}`,
+      copiedAgent: (id: string) => `Agent: ${id}`,
+      copiedSession: (id: string) => `Session: ${id}`,
+      copiedLogFile: (path: string) => `Log: ${path}`,
+      sourceAgents: 'Agents',
+      sourceAccount: 'Account',
+      sourceAgentClis: 'Agent CLIs',
+      sourceFiles: 'Files',
+      sourcePlugins: 'Plugins',
+      sourceModels: 'Models',
+      sourceExtension: 'Extension',
+      sourceTerminal: 'Terminal',
+      sourceUpdates: 'Updates',
+      sourceChats: 'Chats',
+    },
     // src/renderer/src/utils/notificationActions.ts
     notificationActions: {
       open: 'Open',
+      openTheChat: 'Open the chat',
     },
     // src/renderer/src/utils/projectColor.ts
     projectColor: {
@@ -5784,7 +5830,8 @@ export const en = {
     undeliveredPrompt: {
       didNotGetYourFirst: (who: unknown) => `${who} did not get your first message`,
       copyMessageGetsItBack: (reasonSentence: unknown) => `${reasonSentence} Copy message gets it back.`,
-      yourMessageIsSavedIn: 'Your message is saved in Notifications.',
+      yourMessageIsKeptInItsChat: 'Your message is kept in its chat, ready to copy.',
+      yourMessageIsKeptInTheLog: 'Your message is kept in Settings ▸ Log, ready to copy.',
     },
     // src/renderer/src/utils/useSkillInAgent.ts
     useSkillInAgent: {
@@ -6778,10 +6825,6 @@ export const en = {
         public: 'Public',
       },
     },
-    // src/renderer/src/components/workspace/NotificationBell.tsx
-    notificationBell: {
-      notifications: 'Notifications',
-    },
     pane: {
       browser: {
         // src/renderer/src/components/workspace/pane/browser/BrowserDeviceToolbar.tsx
@@ -7408,23 +7451,6 @@ export const en = {
       pairAgainFromTheMesh: 'Pair again in Settings → Remote to reconnect.',
     },
     topbar: {
-      // src/renderer/src/components/workspace/topbar/NotificationsPopover.tsx
-      notificationsPopover: {
-        all: 'All',
-        errors: 'Errors',
-        warnings: 'Warnings',
-        openLogsFolder: 'Open logs folder',
-        clearAll: 'Clear all',
-        notifications: 'Notifications',
-        markAllRead: 'Mark all read',
-        filterNotifications: 'Filter notifications',
-        show: 'Show',
-        moreNotificationActions: 'More notification actions',
-        more: 'More',
-        copyDetails: 'Copy details',
-        openLogs: 'Open logs',
-        moreActionsFor: (title: unknown) => `More actions for ${title}`,
-      },
       // src/renderer/src/components/workspace/topbar/RemotePopover.tsx
       remotePopover: {
         noMachinesConnected: 'No machines connected.',

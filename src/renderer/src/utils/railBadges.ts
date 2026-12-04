@@ -5,7 +5,7 @@
 // chat knows an extension is waiting on them. Pure derivations over data
 // the stores already hold — no second source of truth about what an agent is
 // doing (that is `getWorkspaceActivity`), what finished while you were away
-// (the sidebar's unseen-done mark), or what a notification is (the bell's own
+// (the sidebar's unseen-done mark), or what a notification is (the log's own
 // list). The hook that feeds these is `useRailBadges`.
 //
 // Counts, not toasts. A glass toast for every chat that finished would be over
@@ -22,7 +22,7 @@ import {
 import type { AppNotification, DiagnosticSource } from '../../../shared/workspace'
 import { copy } from '../../../shared/copy'
 
-// Which bell notifications belong under which part. A source that is
+// Which log entries belong under which part. A source that is
 // not in the set (a git failure, a terminal crash, an auth problem) is a
 // workspace-level or window-level fact and badges no section.
 //
@@ -111,21 +111,6 @@ export function unreadByExtensionsRow(
     if (row && byRow[row]) byRow[row].push(notification)
   }
   return byRow
-}
-
-/**
- * The bell's own badge: everything unread in its list, red when any is an error
- * and gold when they are all warnings. Null when nothing is unread. The list
- * holds only errors and warnings (`reachesBell`), so this is the count of
- * reports the person has not read.
- */
-export function bellBadge(notifications: readonly AppNotification[]): { count: number; tone: 'error' | 'warn' } | null {
-  const unread = notifications.filter((notification) => !notification.read)
-  if (unread.length === 0) return null
-  return {
-    count: unread.length,
-    tone: unread.some((notification) => notification.level === 'error') ? 'error' : 'warn',
-  }
 }
 
 // The loudest level decides the badge's tone: a failure is red, something

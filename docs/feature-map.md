@@ -182,6 +182,11 @@ Tests: `src/main/conversation-import/conversation-import-service.test.ts`.
 **Terminal agents and terminals**: `src/server/terminals/studio-terminals.ts`, `src/main/agent-launch-service.ts`,
 the view `src/renderer/src/components/panels/TerminalView.tsx`. Wire: `terminals.*` (owners only,
 `packages/studio-protocol/src/terminals.ts`). Tests: `src/main/agent-launch-service.test.ts`.
+A first message the CLI never read (`src/main/deferred-prompt-delivery.ts`, taken with
+`terminal.takeUndeliveredPrompts`) is kept in its agent's pane with Copy message
+(`src/renderer/src/components/panels/terminalAgent/ReturnedPromptRows.tsx`, `src/renderer/src/store/returnedPromptStore.ts`,
+`src/renderer/src/utils/undeliveredPrompt.ts`). Tests: `src/renderer/src/components/panels/terminalAgent/ReturnedPromptRows.test.tsx`,
+`src/renderer/src/utils/undeliveredPrompt.test.ts`.
 
 **Project knowledge base** (Settings ▸ Knowledge, "+" ▸ Knowledge base in New chat and in a chat, and
 New chat's knowledge chip): a folder, a GitHub repository kept as a local copy, or an MCP server, per
@@ -609,6 +614,18 @@ Spec: `design-system/components/skill-mark/component.md`, assets `design-system/
 `src/renderer/src/components/settings/settingsSections.ts`. Tests:
 `src/renderer/src/components/settings/SettingsPage.test.tsx`,
 `src/renderer/src/components/workspace/windowNavigationHistory.test.tsx`.
+
+**Log and failure toasts** (Settings ▸ Log: the errors and warnings this window keeps, newest first; the bell
+they used to live in is gone): the list is `src/renderer/src/store/notificationStore.ts`, filed by
+`publishDiagnostic` (`src/renderer/src/utils/diagnostics.ts`), a module's `notify`
+(`src/renderer/src/components/workspace/useModuleNotificationIngest.ts`) and an undelivered first message. The page
+is `src/renderer/src/components/settings/LogSettingsTab.tsx`, its rows' actions from
+`src/renderer/src/utils/notificationActions.ts`. A failure's toast, with Open the log, is told from the same list by
+`src/renderer/src/components/workspace/useFailureToasts.ts` and `failureToastFor` in
+`src/renderer/src/utils/logEntries.ts`. Desktop only: the log is this window's own record, and the phone's bell is a
+view over its chats. Tests: `src/renderer/src/utils/logEntries.test.ts`,
+`src/renderer/src/components/settings/LogSettingsTab.test.tsx`,
+`src/renderer/src/components/workspace/useFailureToasts.test.tsx`.
 
 **Back and Forward** (a window's history: the mouse buttons, the title-bar arrows, the shortcuts): each entry names
 the page, and the sidebar follows from the page (the chats beside everything but Settings), so a step restores both.

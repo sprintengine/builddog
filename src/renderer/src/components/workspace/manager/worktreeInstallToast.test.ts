@@ -49,7 +49,7 @@ test('a running install is one toast that stays, and its progress does not bring
   assert.equal(published.diagnostics.length, 0, 'a success is no bell row')
 })
 
-test('a failed install says so in the toast, and one window files what it printed in the bell', () => {
+test('a failed install says so in the toast, and one window files what it printed in the log', () => {
   const failed = { ...RUNNING, state: 'failed' as const, endedAt: 5_000, exitCode: 1, output: 'npm ERR! code E401' }
   showWorktreeInstallToast(failed, { report: false })
   assert.equal(toast()?.title, 'Dependencies did not install')

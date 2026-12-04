@@ -510,7 +510,7 @@ export type AgentConfigAdoptionResult =
   | { status: 'failed'; message: string }
 
 export type DiagnosticLevel = 'info' | 'warning' | 'error'
-// `module` is a capability module's own `notify` row (the bell rows
+// `module` is a capability module's own `notify` row (the rows
 // shared/modules/notifications.ts delivers); which module is `sourceModule`.
 export type DiagnosticSource =
   'agents' | 'auth' | 'cli' | 'filesystem' | 'marketplace' | 'models' | 'module' | 'terminal' | 'update' | 'workspace'
@@ -560,10 +560,11 @@ export type DiagnosticLogInput = {
   surfaceTarget?: { surfaceId: string; viewId?: string }
   /**
    * A message the person wrote that never reached its agent CLI, kept so the
-   * row can give it back (Copy message). Only the undelivered-first-message
-   * notice sets it, and that notice goes straight to the bell rather than
-   * through the diagnostics log: the text lives in the bell's own stored list,
-   * like every other row, and is never written to a log file.
+   * log row can give it back (Copy message). Only the undelivered-first-message
+   * notice sets it, and that notice goes straight to the window's stored log
+   * rather than through the diagnostics log on disk: the text lives in this
+   * window's storage, beside the copy its chat shows, and is never written to
+   * a log file.
    */
   returnedPrompt?: string
 }

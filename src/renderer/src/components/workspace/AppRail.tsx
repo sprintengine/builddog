@@ -26,7 +26,8 @@ import { copy } from '../../../../shared/copy'
 // account menu, the add-extensions pill left (the Extensions glyph already
 // opens everything under it), and the separate brand mark became the account
 // button's signed-out face. The foot is the update glyph, Settings and the
-// account, in that order. The bell stays above them until the log replaces it.
+// account, in that order. The bell that stood above them is gone (Settings ▸
+// Log and a failure toast took its place).
 // With the sidebar hidden, the rail stays and its first square shows the
 // sidebar again.
 //

@@ -26,7 +26,7 @@ When it runs:
 - **Supervised.** `activate` must finish within ten seconds, and each call
   within thirty. A worker that crashes is started again after half a second,
   two seconds and five; after a fourth crash it stays stopped, shown as failed
-  in Settings and in the bell, until it is switched off and on again.
+  in Settings and in Settings ▸ Log, until it is switched off and on again.
 - **Restarted on the new code** when a development folder it comes from is
   saved, or an update is installed or approved: BuildDog loads it again live,
   without a restart of BuildDog.
@@ -165,7 +165,7 @@ does not run it a second time.
 | `getModuleDataDir()` | A private directory under user data for data past the 1 MB value limit; removed at uninstall. `storage:own`. |
 | `getAssetPath(relative)` | Absolute path of a file your extension ships (a worker thread, WASM, a data table); verified files only. |
 | `runCommand(action)`                                             | One of BuildDog's actions (a command `action` or `replaces` names), run in the window whose call set this code off: always BuildDog's own, never a replacement. Refused `no_window` for work no window set off. `workspace:operate`.                                                                                                                                                                                                                                                                                                                                                                                                               |
-| `notify({ severity, title, body?, target? })` | A row in the bell of every open window, under the extension's name. The bell is for what went wrong: only `warning` and `error` reach it, and an `info` notify files nothing (say routine news with `toast` from a surface). `target: { surfaceId }` (one of your own doors) gives the row an Open that lands there. Dropped: an identical repeat within 10 s, or more than 20 rows in 10 s — fold a burst into one row. Rows sent before a window opens are kept (last 50). A `notification` menu item in extension.json adds a command to your rows. `supports('notifications')` is false where no window can show it. `notifications:show`. |
+| `notify({ severity, title, body?, target? })` | A row in Settings ▸ Log of every open window, under the extension's name, and an `error` also shows a toast. The log is for what went wrong: only `warning` and `error` reach it, and an `info` notify files nothing (say routine news with `toast` from a surface). `target: { surfaceId }` (one of your own doors) gives the row an Open that lands there. Dropped: an identical repeat within 10 s, or more than 20 rows in 10 s — fold a burst into one row. Rows sent before a window opens are kept (last 50). A `notification` menu item in extension.json adds a command to your rows. `supports('notifications')` is false where no window can show it. `notifications:show`. |
 | `onStartup(hook)` / `onShutdownBegin(hook)` / `onShutdown(hook)` | Start watchers on startup; stop loops at shutdown begin; release everything at shutdown. |
 | `requireService(token)` / `getService(token)` | Host services by token (below). `requireService` throws when absent. |
 | `registerSidecar(spec)` | A declaration only; the host does not spawn an extension's sidecars. |

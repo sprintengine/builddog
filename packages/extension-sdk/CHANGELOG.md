@@ -2,6 +2,13 @@
 
 ## 4.0.0-beta.1
 
+### Notifications go to the log
+
+- The notification bell is gone. A `notify` row is filed in Settings ▸ Log of
+  every open window, and an `error` also shows a toast with Open the log. The
+  call, its flood bounds, `target` and the `notification` menu items are
+  unchanged.
+
 ### Components panels
 
 - A panel may declare `"ui": "components"`: its entry runs hidden and

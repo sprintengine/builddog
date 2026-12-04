@@ -20,7 +20,7 @@ import type { WorkspaceActivity } from './workspaceManagerHelpers'
 //                  minus the chat on screen and the ones the sidebar is hiding
 //                  because they are asleep. Cleared per chat, by opening it —
 //                  the sidebar already owns that, so nothing here writes.
-//   Automations  — unread bell rows from the automations source. Cleared by
+//   Automations  — unread log rows from the automations source. Cleared by
 //                  opening the Automations door.
 //   Extensions   — the sum of its parts (`useExtensionsBadges`). Opening the
 //                  Extensions page reads nothing (owner, 2026-09-08): a part
