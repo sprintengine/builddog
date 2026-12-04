@@ -1,12 +1,13 @@
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
-import { mkdir, mkdtemp, realpath, rm } from 'node:fs/promises'
+import { mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, beforeAll, test } from 'vitest'
 
 import { connect } from '../../../packages/client-runtime/src/public'
 import { STUDIO_CHAT_ROWS_CAPABILITY } from '../../../packages/studio-protocol/src/handshake'
+import { defaultAgent } from '../../shared/agent-state'
 import { createNodeStudioPlatform, resetStudioPlatform } from '../platform/platform'
 import { createStudioCore } from './studio-core'
 import { createStudioGateway } from './studio-gateway'
@@ -111,7 +112,22 @@ test('a Studio without the desktop shell answers what a client reads before it s
   git('-c', 'user.name=dev', '-c', 'user.email=dev@example.com', 'commit', '-q', '--allow-empty', '-m', 'first')
   git('branch', 'feat/x')
   const windowId = core.workspaceSyncService.getSnapshot().state.primaryWorkspaceWindowId
-  for (const workspace of [chat('ws-repo', project), chat('ws-copy', 'ssh://build-box/home/dev/repo')]) {
+  // A chat in the project that runs in a worktree of its own (an automation
+  // run's), with a skill that only that worktree has.
+  const worktree = join(scratch, 'home', 'checkout-feature')
+  await mkdir(join(worktree, '.claude', 'skills', 'worktree-only'), { recursive: true })
+  await writeFile(
+    join(worktree, '.claude', 'skills', 'worktree-only', 'SKILL.md'),
+    '---\nname: worktree-only\ndescription: Only in the worktree.\n---\nBody.\n',
+  )
+  const inWorktree = {
+    ...defaultAgent('agent-wt'),
+    execution: { mode: 'worktree', worktreeId: 'wt-1', cwd: worktree },
+  }
+  for (const workspace of [
+    chat('ws-repo', project, { agents: { 'agent-wt': inWorktree } }),
+    chat('ws-copy', 'ssh://build-box/home/dev/repo'),
+  ]) {
     const created = core.workspaceSyncService.dispatch({
       sourceWindowId: windowId,
       command: {
@@ -160,6 +176,11 @@ test('a Studio without the desktop shell answers what a client reads before it s
     assert.ok(Array.isArray(extensions.skills))
     assert.ok(Array.isArray(extensions.servers))
     assert.equal(await refusal(client.request('workspaces.extensions', { workspaceId: 'ws-ghost' })), 'not_found')
+    // Named by the chat, they are read where that chat runs: its worktree.
+    const skillIds = (answer: { skills: Array<{ id: string }> }) => answer.skills.map((skill) => skill.id)
+    assert.ok(!skillIds(extensions).includes('worktree-only'), JSON.stringify(skillIds(extensions)))
+    const chats = await client.request('workspaces.extensions', { workspaceId: 'ws-repo', agentId: 'agent-wt' })
+    assert.ok(skillIds(chats).includes('worktree-only'), JSON.stringify(skillIds(chats)))
   } finally {
     client.close()
     await rpc.stop().catch(() => undefined)

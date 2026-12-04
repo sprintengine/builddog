@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState, useSyncExtern
 import { createEnvironmentChat } from '../../studio/environmentDiscovery'
 import { WINDOW_STUDIO_ROUTE } from '../../studio/environmentStudio'
 import type { ChatLink } from '../../../../shared/deep-link'
-import { hostIdForFolder, isWslHostId, LOCAL_HOST_ID, type ExecutionHostId } from '../../../../shared/execution-host'
+import { hostIdForFolder, isWslHostId, type ExecutionHostId } from '../../../../shared/execution-host'
 import { isProjectlessChatsRoot, PROJECTLESS_CHATS_LABEL } from '../../../../shared/projectless-chats'
 import { nanoid } from 'nanoid'
 import { useShallow } from 'zustand/react/shallow'
@@ -34,7 +34,12 @@ import {
 } from '../../store/windowChatViews'
 import type { SoloChatSeed } from '../../store/slices/workspacesSlice'
 import { normalizeAgentRuntime } from '../../store/slices/agentsSlice'
-import { DEFAULT_AGENT_SPAWN_PERMISSION_PRESET, normalizeSelectedCli } from '../../store/slices/settingsSlice'
+import {
+  DEFAULT_AGENT_SPAWN_PERMISSION_PRESET,
+  normalizeSelectedCli,
+  SETTINGS_SURFACE_ID,
+  USAGE_SURFACE_ID,
+} from '../../store/slices/settingsSlice'
 import {
   isAgentCliAvailable,
   resolveCliReasoning,
@@ -45,13 +50,11 @@ import {
 } from './newWorkspace/cliRuntimeOptions'
 import { AGENTS_SETTINGS_TAB } from './cliInstallRoute'
 import { resumeCapabilitiesForCli, subscribePluginCatalogRefreshOnFocus } from '../../store/slices/pluginsSlice'
-import { subscribeHostedCardFeedChanges } from '../../store/slices/hostedCardFeedSlice'
 import { startCliModelDiscovery } from '../../store/cliModelDiscovery'
 import { focusedChatEngine } from './agentComposer/focusedChatEngine'
 import { subscribeCliVersionAdvisoryChanges } from '../../store/slices/cliVersionAdvisorySlice'
 import { discoveredModelAdditions, newModelsNotice, sourceUpdatesNotice } from '../../utils/feedNotifications'
 import { getRendererHost, onThirdPartyRendererModulesLoaded, selectModuleEnabled } from '../../modules'
-import { resolveNotificationActions as resolveNotificationActionsFor } from '../../utils/notificationActions'
 import { canOpenAnyFile, openAnyFile } from '../../utils/openAnyFile'
 import {
   deriveWorkspaceIdleSince,
@@ -82,7 +85,6 @@ import type {
   AgentCli,
   AgentExecution,
   AgentId,
-  AppNotification,
   Workspace,
   WorkspaceId,
   WorkspaceMode,
@@ -96,20 +98,14 @@ import { cliPermissionModeLaunch, cliPermissionModePatch, resolveCliPermissionPr
 import { BACKLOG_SKILL_ID, backlogHandoffPrompt } from '../../utils/backlogHandoff'
 import { recordBacklogAgentHandoff } from '../../utils/backlogAgentHandoff'
 import { setBacklogHandoffHost, type BacklogHandoffRequest } from '../backlog/backlogHandoffHost'
-import type {
-  CardRunResult,
-  RepositoryCloneInput,
-  RepositoryCloneResult,
-  WorkspaceSkill,
-} from '../../../../shared/electron-api'
-import type { HostedCard } from '../../../../shared/hosted-card-feed'
+import type { RepositoryCloneInput, RepositoryCloneResult, WorkspaceSkill } from '../../../../shared/electron-api'
 import type { ConversationSessionSummary } from '../../../../shared/conversation-runtime'
-import type { CardLaunchChoice } from './globalSurface/extensions/home/CardGoPicker'
 import { pickRandomAgentName } from '../../utils/agentNames'
 import { publishDiagnosticSync } from '../../utils/diagnostics'
-import { bellBadge } from '../../utils/railBadges'
 import { ensureChatWorktree } from '../../utils/chatWorktreeRestore'
-import { undeliveredPromptEntry, undeliveredPromptNotice } from '../../utils/undeliveredPrompt'
+import { returnedPromptOf, undeliveredPromptEntry, undeliveredPromptNotice } from '../../utils/undeliveredPrompt'
+import { useReturnedPromptStore } from '../../store/returnedPromptStore'
+import { useFailureToasts } from './useFailureToasts'
 import { logPerfEvent } from '../../utils/perfDiagnostics'
 import { initBackgroundModeSync } from '../../utils/backgroundModeSync'
 import { initTelemetryConsentSync } from '../../utils/telemetryConsentSync'
@@ -140,17 +136,15 @@ import {
 } from './agentComposer/useAgentComposer'
 import WorkspaceLayout from './WorkspaceLayout'
 import WorkspaceSidebar from './WorkspaceSidebar'
-import { AppRail, appRailWidth, railSurfacesOf, type RailSurface } from './AppRail'
+import { AppRail, appRailWidth, railSurfacesOf, type RailSection, type RailSurface } from './AppRail'
 import { useRailBadges } from './useRailBadges'
 import {
-  EXTENSIONS_CATALOGUE_SURFACE_ID,
-  EXTENSIONS_HOME_SURFACE_ID,
+  EXTENSIONS_PAGE_SURFACE_ID,
+  isExtensionsPageSurface,
+  surfaceParentOf,
   surfaceTakesSidebarColumn,
-} from './extensionsDrawer'
-import { dispatchExtensionsSurfaceTarget } from './globalSurface/extensions/extensionsSurfaceTarget'
-import { resolveDefaultParentPath } from './newWorkspace/folderCreation'
+} from './extensionsPage'
 import SidebarAccountBar, { AccountControl } from './SidebarAccountBar'
-import type { SidebarSection } from '../../store/slices/settingsSlice'
 import { isHiddenFromRail } from '../../utils/workspaceVisibility'
 import { revealAgentTerminalTab } from '../../utils/agentTabReveal'
 import { setWorkspaceChatOpener } from '../../modules/chat-opener'
@@ -259,8 +253,7 @@ import { clientSupports } from '../../clientCapabilities'
 import { WindowControls, paneStripOwnsCaptionCorner, windowCaptionReserve } from './WindowControls'
 import { WorkspaceFolderReveal } from './WorkspaceFolderReveal'
 import { BandActions } from './BandActions'
-import { AccountSurfaces, useAccountSurfaces } from './AccountSurfaces'
-import { NotificationBell } from './NotificationBell'
+import { useAccountSurfaces } from './AccountSurfaces'
 import type { SessionGroup, SessionItem } from './topbar/SessionsPopover'
 import {
   buildSidebarWorkspaceOrder,
@@ -272,17 +265,19 @@ import {
   newChatProjectOptionsOf,
   showsNoWorkspaceState,
   soloChatRefusal,
+  workspaceLayerAccess,
   type WorkspaceActivity,
 } from './workspaceManagerHelpers'
 import { residentAgentWorkspaceIds } from '../../utils/workspaceResidency'
 import {
-  EMPTY_WORKSPACE_NAVIGATION_HISTORY,
-  recordNavigationVisit,
-  NEW_CHAT_NAV_ENTRY,
-  stepNavigationHistory,
-  type NavHistoryEntry,
-  type WorkspaceNavigationHistory,
-} from '../../utils/workspaceNavigationHistory'
+  navMovesInPlace,
+  navSurfaceView,
+  showNavLocation,
+  surfaceEntryReachable,
+  useWindowNavigationHistory,
+  windowNavLocation,
+} from './windowNavigationHistory'
+import { useBoardLocation } from '../panels/agentChat/subagentViewStack'
 import {
   conversationAgentRuntimePatch,
   conversationLaunchDraftPatch,
@@ -325,14 +320,12 @@ import { paletteScopeForCommand, type PaletteScope } from '../commandPaletteSear
 import { subscribePaletteOpenRequest, type PaletteAgentTarget } from '../palette/paletteOpenRequest'
 import { subscribeEnvironmentChatOpenRequest } from './otherMachines/environmentChatOpenRequest'
 import { isGlobalShortcutSuppressedTarget, isTerminalKeyTarget } from '../../utils/keyboard'
-import { controlTabContextItemOf, controlTabContextOf, cycleFocusedControlTabScope } from '../../utils/controlTab'
-import { useExtensionsDrawerRows } from './extensionsDrawerRows'
+import { cycleFocusedControlTabScope } from '../../utils/controlTab'
 import { useModuleNotificationIngest } from './useModuleNotificationIngest'
 import { createAppUpdateToastDriver, showAppUpdateOutcomeToast } from './manager/appUpdateToast'
 import { AppUpdateRailButton } from './AppUpdateRailButton'
 import { showCliUpdateToast } from './manager/cliUpdateToast'
 import { showWorktreeInstallToast } from './manager/worktreeInstallToast'
-import { cardSurfaceRoute } from './manager/cardSurfaceRoute'
 import { subscribeAppUpdateState } from '../../store/appUpdateStore'
 import { useSettingsUpdateBadges } from '../settings/useSettingsUpdateBadges'
 import { selectWorkspaceManagerWorkspaces } from './manager/workspaceSelector'
@@ -389,48 +382,52 @@ const NewAgentPanel = newAgentPanelChunk.Component
 // and the diagnostics report formatter it pulls — is fetched at open time, not
 // at boot.
 const CommandPalette = React.lazy(() => import('../ui/CommandPalette'))
-// Settings rides the modal shell but belongs to the app, not to a module —
-// see the resolution below for why it can never be module-gated. Shaped like a
-// registered modal surface so the mount path stays identical to every other
-// modal (doors→modals, 2026-09-01).
-const SettingsModalSurface = React.lazy(() => import('../settings/SettingsModalSurface'))
-const CORE_SETTINGS_MODAL_SURFACE = {
-  id: 'settings',
+// Settings and Usage are pages, not pop-ups (owner, 2026-12-03): doors in the
+// main area, shaped like a registered global surface so the mount path is the
+// one every door takes. Both belong to the app, not to a module, so neither can
+// be gated off: module enablement is edited inside Settings, and a Settings
+// that a module toggle could hide would lock its own key inside. Their ids are
+// reserved in the registry.
+//
+// Settings' sections take the sidebar's column.
+const SettingsPage = React.lazy(() => import('../settings/SettingsPage'))
+const CORE_SETTINGS_SURFACE = {
+  id: SETTINGS_SURFACE_ID,
   moduleId: 'core',
   label: appCopy.workspace.workspaceManager.settings,
-  Component: SettingsModalSurface,
+  railPlacement: 'sidebar',
+  Component: SettingsPage,
 } as const
-// The usage dashboard (owner ruling 2026-10-10): the app's own like Settings,
-// opened from the chart glyph above the account at the foot of the rail, and
-// never module-gated. Its id is reserved in the registry the same way.
+// The usage dashboard (owner ruling 2026-10-10), opened from the account menu
+// at the rail's foot. `railPlacement: 'inline'`: it brings no rail, and the
+// chats stay in the sidebar beside it.
 const UsageDashboard = React.lazy(() => import('../usage/UsageDashboard'))
-const CORE_USAGE_MODAL_SURFACE = {
-  id: 'usage',
+const CORE_USAGE_SURFACE = {
+  id: USAGE_SURFACE_ID,
   moduleId: 'core',
   label: appCopy.workspace.workspaceManager.usage,
+  railPlacement: 'inline',
   Component: UsageDashboard,
 } as const
 // The Diff popout — the pane's Diff tab floated in a workbench modal — was a
 // third host for one viewer and is gone. A
 // diff opens in its own OS window or in the pane's tab; the `diff` modal
 // surface id is unclaimed again.
-// The Extensions home (the app rail's Extensions glyph, 2026-09-05): the page
-// the glyph opens in the card region, with the Extensions drawer standing
-// beside it. A DOOR, shaped like a registered global surface so the mount path
-// is identical to every module's (Extensions drawer ruling, Stage 2 — it was
-// the `marketplace` modal for a few hours the same day). Core like Settings:
-// it is where the product's own parts are offered, so no module may gate it,
-// and its id is reserved in the registry the same way.
+// The Extensions page (owner, 2026-12-03 and 2026-12-04): what the rail's
+// Extensions glyph opens, in the main area, with the chats beside it. It is
+// shaped like a registered global surface so the mount path is the same as
+// every module's. It belongs to the app, like Settings, so no module may gate
+// it, and its id is reserved in the registry the same way.
 //
-// `railPlacement: 'inline'` because it brings no rail at all and the drawer
-// beside it is the navigation: taking that column would empty it.
-const ExtensionsHomeSurface = React.lazy(() => import('../extensions/ExtensionsHomeSurface'))
-const CORE_EXTENSIONS_HOME_SURFACE = {
-  id: EXTENSIONS_HOME_SURFACE_ID,
+// `railPlacement: 'inline'` because it brings no rail of its own, and the
+// chats keep the sidebar's column.
+const ExtensionsPage = React.lazy(() => import('../extensions/ExtensionsPage'))
+const CORE_EXTENSIONS_PAGE_SURFACE = {
+  id: EXTENSIONS_PAGE_SURFACE_ID,
   moduleId: 'core',
   label: appCopy.workspace.workspaceManager.extensions,
   railPlacement: 'inline',
-  Component: ExtensionsHomeSurface,
+  Component: ExtensionsPage,
 } as const
 // The workspace pane column (browser-pane epic): the right-edge column that
 // hosts Files, Git, Backlog, Diff and the browser. It renders collapsed to zero
@@ -622,12 +619,13 @@ export default function WorkspaceManager() {
   const addWorkspace = useWorkspaceStore((s) => s.addWorkspace)
   const sidebarCollapsed = useWorkspaceStore((s) => s.sidebarCollapsed)
   const setSidebarCollapsed = useWorkspaceStore((s) => s.setSidebarCollapsed)
-  // The app rail's active section (app shell, 2026-09-05).
-  const sidebarSection = useWorkspaceStore((s) => s.sidebarSection)
-  const setSidebarSection = useWorkspaceStore((s) => s.setSidebarSection)
   const sidebarWidth = useWorkspaceStore((s) => s.sidebarWidth)
   const setSidebarWidth = useWorkspaceStore((s) => s.setSidebarWidth)
-  const settingsOverlayOpen = useWorkspaceStore((s) => s.activeModalSurface === 'settings')
+  const settingsOverlayOpen = useWorkspaceStore((s) => s.activeGlobalSurface === SETTINGS_SURFACE_ID)
+  // The section the Settings page shows, which is the page's history view.
+  const settingsSection = useWorkspaceStore((s) => s.settingsOverlay.initialTab)
+  // The Extensions page's filter, which is that page's history view.
+  const extensionsFilter = useWorkspaceStore((s) => s.extensionsPage.filter)
   const openSettingsOverlay = useWorkspaceStore((s) => s.openSettingsOverlay)
   const closeSettingsOverlay = useWorkspaceStore((s) => s.closeSettingsOverlay)
   // The modal surface floating over this window (doors→modals, 2026-09-01):
@@ -641,17 +639,13 @@ export default function WorkspaceManager() {
   const activeModalSurfaceWorkspaceId = useWorkspaceStore((s) => s.activeModalSurfaceWorkspaceId)
   const closeModalSurface = useWorkspaceStore((s) => s.closeModalSurface)
   const openModalSurface = useWorkspaceStore((s) => s.openModalSurface)
-  const usageOpen = activeModalSurface === 'usage'
   // The door-routed full-page surface for this window (global-surfaces epic 1704):
   // its registered id, or null when a workspace owns the card region.
   const activeGlobalSurface = useWorkspaceStore((s) => s.activeGlobalSurface)
   const openGlobalSurface = useWorkspaceStore((s) => s.openGlobalSurface)
   const closeGlobalSurface = useWorkspaceStore((s) => s.closeGlobalSurface)
-  const extensionsDrawerRows = useExtensionsDrawerRows()
-  // Written back after a card's `install.mcp`: main synced the CLI configs, and
-  // the settings store is where the app's own list of servers lives.
-  const upsertMcpServer = useWorkspaceStore((s) => s.upsertMcpServer)
   const openExtensionsSurface = useWorkspaceStore((s) => s.openExtensionsSurface)
+  const openExtensionsPage = useWorkspaceStore((s) => s.openExtensionsPage)
   const forgetFolder = useWorkspaceStore((s) => s.forgetFolder)
   const recordWorkspaceTerminalActivity = useWorkspaceStore((s) => s.recordWorkspaceTerminalActivity)
   const recordWorkspaceUserMessage = useWorkspaceStore((s) => s.recordWorkspaceUserMessage)
@@ -677,36 +671,8 @@ export default function WorkspaceManager() {
   )
   const lastSelectedAgentModel = useWorkspaceStore((s) => s.appSettings.lastSelectedAgentModel ?? null)
   const keybindingSettings = useWorkspaceStore((s) => s.appSettings.keybindings)
-  const notifications = useNotificationStore((s) => s.notifications)
-  // Capability modules' `MainHost.notify` rows land in this window's bell.
+  // Capability modules' `MainHost.notify` rows land in this window's log.
   useModuleNotificationIngest()
-  const markNotificationRead = useNotificationStore((s) => s.markRead)
-  const markAllNotificationsRead = useNotificationStore((s) => s.markAllRead)
-  const clearNotifications = useNotificationStore((s) => s.clearAll)
-
-  // Resolve a notification's Open action(s). Two layers: the owning
-  // module's registered provider can return a deep-focus action (e.g. open the
-  // module's own record, or open the Automations screen at a run), and the shell
-  // guarantees a generic workspace-reveal fallback for any notification that
-  // names a workspace that still exists. Provider actions are offered whether or not the
-  // notification names a workspace — a provider can deep-link to an app-level
-  // screen that has no backing workspace (Automations). Only the generic
-  // reveal fallback needs a workspaceId. Provider modules that are disabled drop
-  // out, exactly like Backlog item actions.
-  const resolveNotificationActions = useCallback(
-    (notification: AppNotification) =>
-      resolveNotificationActionsFor({
-        notification,
-        providers: getRendererHost().getNotificationActionProviders((moduleId) =>
-          selectModuleEnabled(moduleEnablement, moduleId),
-        ),
-        revealWorkspace: (id) => setActiveWorkspaceForWindow(workspaceWindowId, id),
-        workspaceExists: (id) => workspaces.some((workspace) => workspace.id === id),
-        // A module row opens its own door and nothing else (renderer-host).
-        openModuleSurface: (moduleId, target) => getRendererHost().moduleSurfaceTargetOpener(moduleId, target),
-      }),
-    [moduleEnablement, setActiveWorkspaceForWindow, workspaceWindowId, workspaces],
-  )
 
   const currentWorkspaceWindow = useMemo(
     () =>
@@ -866,15 +832,15 @@ export default function WorkspaceManager() {
   const paneOwnsCaptionCorner = paneStripOwnsCaptionCorner({ open: paneOwnsRightEdge, maximised: paneMaximised })
   // At a phone's width (owner decision 5, phase 9 spec 7.2) the sidebar, with
   // the rail, and the content take turns at the full width: the sidebar
-  // toggle switches between them, and choosing a chat, New chat or another
-  // surface shows the content again. The desktop's own collapsed state is left
+  // toggle switches between them, and choosing a chat, New chat, another
+  // surface or a section of Settings shows the content again. The desktop's own collapsed state is left
   // as it was, so a phone does not fold the sidebar of the desktop app.
   const [narrowSidebarShown, setNarrowSidebarShown] = useState(false)
   const narrowViewportRef = useRef(narrowViewport)
   narrowViewportRef.current = narrowViewport
   useEffect(() => {
     setNarrowSidebarShown(false)
-  }, [narrowViewport, windowActiveWorkspaceId, newChatPanelOpen, activeGlobalSurface])
+  }, [narrowViewport, windowActiveWorkspaceId, newChatPanelOpen, activeGlobalSurface, settingsSection])
   // The collapsed sidebar shown at the window's left edge (Settings ▸
   // Appearance). It goes away on the same moves that hand a phone's screen
   // back to the content: choosing a chat, New chat, another surface.
@@ -907,10 +873,8 @@ export default function WorkspaceManager() {
   // this any more — it is the fallback a CLI nobody has set resolves to, and
   // Settings is where it is changed.
   const agentSpawnPermissionPreset = lastAgentSpawnPermissionPreset
-  const [sessionsOpen, setSessionsOpen] = useState(false)
   const [viewMenuOpen, setViewMenuOpen] = useState(false)
   const [viewMenuTick, setViewMenuTick] = useState(0)
-  const [notificationsOpen, setNotificationsOpen] = useState(false)
   const [accountOpen, setAccountOpen] = useState(false)
   const [authMessage, setAuthMessage] = useState<string | null>(null)
   const [terminalSessions, setTerminalSessions] = useState<TerminalSessionSnapshot[]>([])
@@ -962,11 +926,6 @@ export default function WorkspaceManager() {
   const activeChatRoute = useWorkspaceStore((s) => chatViewOfWorkspace(s, windowActiveWorkspaceId)?.route ?? null)
   const activeChatId = useWorkspaceStore((s) => chatViewOfWorkspace(s, windowActiveWorkspaceId)?.chatId ?? null)
   const commandDispatcherRef = useRef(new RendererCommandDispatcher())
-  // Per-window visit history backing mouse back/forward workspace navigation.
-  // Transient shell state: a ref (not store state) because navigation must not
-  // re-render anything on its own, and per-renderer because each BrowserWindow
-  // tracks only its own activations.
-  const workspaceNavigationHistoryRef = useRef<WorkspaceNavigationHistory>(EMPTY_WORKSPACE_NAVIGATION_HISTORY)
   const disabledCommandIds = useMemo(() => {
     const disabled = new Set(
       Object.entries(keybindingSettings?.disabled ?? {})
@@ -1075,14 +1034,12 @@ export default function WorkspaceManager() {
   const accountSurfaces = useAccountSurfaces({
     sessions,
     sessionsOffered: visibleWorkspaces.length > 0,
-    setSessionsOpen,
-    setNotificationsOpen,
+    accountOpen,
+    setAccountOpen,
   })
   const closeTopPopovers = useCallback(() => {
-    setSessionsOpen(false)
-    setNotificationsOpen(false)
+    setAccountOpen(false)
   }, [])
-  const notificationBadge = useMemo(() => bellBadge(notifications), [notifications])
   const settingsOpen = settingsOverlayOpen
   const ownsGlobalSupervisors = isPrimaryWorkspaceWindow
   // Reclaims agent worktrees that are clean and merged; one window runs it.
@@ -1140,10 +1097,12 @@ export default function WorkspaceManager() {
   const activeSurfaceView = useSurfaceView(activeGlobalSurface ?? '')
   const activeGlobalSurfaceEntry = useMemo(() => {
     if (!activeGlobalSurface) return null
-    // The Extensions home resolves from the app, never the registry: it is
+    // The Extensions page resolves from the app, never the registry: it is
     // where modules are offered, so a module toggle must not be able to take it
     // away — the same reasoning that keeps Settings out of the modal registry.
-    if (activeGlobalSurface === EXTENSIONS_HOME_SURFACE_ID) return CORE_EXTENSIONS_HOME_SURFACE
+    if (activeGlobalSurface === EXTENSIONS_PAGE_SURFACE_ID) return CORE_EXTENSIONS_PAGE_SURFACE
+    if (activeGlobalSurface === SETTINGS_SURFACE_ID) return CORE_SETTINGS_SURFACE
+    if (activeGlobalSurface === USAGE_SURFACE_ID) return CORE_USAGE_SURFACE
     return resolveActiveDoorSurface(
       activeGlobalSurface,
       (id) => getRendererHost().getGlobalSurface(id),
@@ -1152,40 +1111,51 @@ export default function WorkspaceManager() {
     )
   }, [activeGlobalSurface, moduleEnablement, moduleRegistryGeneration, openExtensionsSurface])
 
+  // Per-window visit history backing mouse and title-bar Back/Forward
+  // (windowNavigationHistory.ts). Transient shell state kept in a ref, not the
+  // store, because navigation must not re-render anything on its own, and per
+  // renderer because each BrowserWindow tracks only its own activations. The
+  // sidebar follows the page, so Back restores both.
+  // A workflow's board shown in place of the window's chat is a stop of its own.
+  const boardView = useBoardLocation(windowActiveWorkspaceId)
+  const currentNavLocation = useMemo(
+    () =>
+      windowNavLocation({
+        surfaceId: activeGlobalSurfaceEntry ? activeGlobalSurface : null,
+        surfaceView: navSurfaceView({
+          surfaceId: activeGlobalSurface,
+          publishedView: activeSurfaceView,
+          settingsSection,
+          extensionsFilter,
+        }),
+        newChatOpen: newChatPanelOpen,
+        workspaceId: windowActiveWorkspaceId,
+        workspaceView: boardView,
+      }),
+    [
+      boardView,
+      activeGlobalSurfaceEntry,
+      activeGlobalSurface,
+      activeSurfaceView,
+      settingsSection,
+      extensionsFilter,
+      newChatPanelOpen,
+      windowActiveWorkspaceId,
+    ],
+  )
+  // A Settings section reached with the arrow keys moves the Settings entry
+  // rather than adding one (settingsSlice.ts, `sectionMovedInPlace`).
+  const settingsSectionInPlace = useWorkspaceStore(navMovesInPlace)
+  const stepNavigation = useWindowNavigationHistory(currentNavLocation, { inPlace: settingsSectionInPlace })
+
   // Resolve the active MODAL surface (doors→modals, 2026-09-01) to its
   // registered entry, gated on the owning module's live enablement. An id
   // whose surface is unregistered or whose module is disabled resolves to the
   // explicit absence explainer inside the modal — a deep-link opener (a run
   // notification for a since-disabled module) must produce feedback, never a
   // silent no-op. The trigger glyphs are enablement-filtered and never hit it.
-  //
-  // Settings is the exception, and deliberately NOT a module's surface: module
-  // enablement is edited inside Settings, so a Settings modal that could be
-  // gated off by a module toggle is a dialog that can lock its own key inside.
-  // It resolves from the app itself, ungated.
   const activeModalSurfaceEntry = useMemo(() => {
     if (!activeModalSurface) return null
-    if (activeModalSurface === 'settings') return CORE_SETTINGS_MODAL_SURFACE
-    if (activeModalSurface === 'usage') return CORE_USAGE_MODAL_SURFACE
-    // The Plugins and Skills catalogue is registered as a door but opens here
-    // (owner ruling 2026-11-03; `openGlobalSurface` routes it). Resolved by
-    // the door rule, so a disabled agent runtime module still opens on the
-    // named explainer rather than nothing, and titled for the whole of it:
-    // the dialog holds both catalogues.
-    if (activeModalSurface === EXTENSIONS_CATALOGUE_SURFACE_ID) {
-      const door = resolveActiveDoorSurface(
-        EXTENSIONS_CATALOGUE_SURFACE_ID,
-        (id) => getRendererHost().getGlobalSurface(id),
-        (moduleId) => selectModuleEnabled(moduleEnablement, moduleId),
-        (target) => openExtensionsSurface(target),
-      )
-      return {
-        id: door.id,
-        moduleId: door.moduleId,
-        label: appCopy.workspace.workspaceManager.extensions,
-        Component: door.Component,
-      }
-    }
     return resolveActiveModalSurface(
       activeModalSurface,
       (id) => getRendererHost().getModalSurface(id),
@@ -1275,7 +1245,13 @@ export default function WorkspaceManager() {
   // mechanism — with no provider in scope `GlobalSurfaceShell` falls back to
   // its documented inline aside, and the surface never learns which host it
   // got.
-  const surfaceLiftsRail = surfaceTakesSidebarColumn(activeGlobalSurfaceEntry)
+  //
+  // A hidden sidebar has no column to give: the door's rail then stands
+  // beside its page instead, so Settings keeps its sections in reach (the rail
+  // glyph and the shortcut open Settings with the sidebar hidden too). At a
+  // phone's width the sidebar and the page show in turns, so the column is
+  // still there to take.
+  const surfaceLiftsRail = surfaceTakesSidebarColumn(activeGlobalSurfaceEntry) && !(sidebarCollapsed && !narrowViewport)
   const surfaceRailSlot = useMemo(() => ({ el: surfaceRailEl, onRailPresence: setSurfaceHasRail }), [surfaceRailEl])
   // Derived, never trusted on its own: `surfaceHasRail` is reported BY the
   // surface, so it is still true for a commit after the surface has gone. Reading
@@ -1291,42 +1267,60 @@ export default function WorkspaceManager() {
   // the row that opened it. `closeGlobalSurface` is the whole of "back" for a
   // door (globalSurface/surfaceBackNav.ts) — never NavHistory, which would walk
   // to wherever the operator happened to be before instead of out of the door.
+  // A page that another page opened as part of itself (the catalogue, from
+  // the Extensions page's Browse catalogue) leaves for that page instead of
+  // the chat. Which page the open one was opened from is tracked here, beside
+  // the store, because only a change of page says it.
+  const shownSurfaceRef = useRef<string | null>(activeGlobalSurface)
+  const surfaceOpenedFromRef = useRef<string | null>(null)
+  if (shownSurfaceRef.current !== activeGlobalSurface) {
+    surfaceOpenedFromRef.current = shownSurfaceRef.current
+    shownSurfaceRef.current = activeGlobalSurface
+  }
   const leaveGlobalSurface = useCallback(() => {
+    const parent = surfaceParentOf(activeGlobalSurface, surfaceOpenedFromRef.current)
+    if (parent) {
+      openGlobalSurface(parent)
+      return
+    }
     surfaceTrigger.leave(closeGlobalSurface)
-  }, [surfaceTrigger, closeGlobalSurface])
+  }, [activeGlobalSurface, closeGlobalSurface, openGlobalSurface, surfaceTrigger])
 
-  // A rail glyph names a section of the sidebar column, so choosing one shows
-  // that column: it expands a collapsed sidebar, and it leaves any open door,
-  // whose rail would otherwise keep the column. Choosing the section already
-  // showing is a no-op rather than a toggle, so the rail always has a
-  // selected section.
+  // The rail's two top glyphs (owner, 2026-12-04, keep the rail). Home leaves
+  // any open page for the chat and shows the sidebar if it was hidden, since
+  // the chats are what Home is about. Extensions opens the Extensions page in
+  // the main area, and the sidebar keeps the chats beside it.
   //
-  // Extensions is the one section with a page of its own: choosing it also
-  // opens the Extensions home in the card region (owner, 2026-09-05), while the
-  // column beside it becomes the drawer — Design, Plugins, Skills. Choosing
-  // it again from somewhere else reopens the home — the
-  // glyph's promise is the page.
-  //
-  // Leaving the open door FIRST and opening the home second, rather than
-  // letting `openGlobalSurface` replace it: `leaveGlobalSurface` is what hands
-  // the keyboard back to the row that opened the door, and it only fires while
-  // the door is genuinely closing.
-  const selectSidebarSection = useCallback(
-    (section: SidebarSection) => {
-      if (activeGlobalSurface) leaveGlobalSurface()
-      setSidebarSection(section)
+  // Home leaves the open door through the trigger focus, which hands the
+  // keyboard back to the row that opened the door.
+  const selectRailSection = useCallback(
+    (section: RailSection) => {
+      if (section === 'extensions') {
+        openExtensionsPage()
+        return
+      }
+      // Home goes to the chat from any page, the catalogue included.
+      if (activeGlobalSurface) surfaceTrigger.leave(closeGlobalSurface)
       if (sidebarCollapsed) setSidebarCollapsed(false)
-      if (section === 'extensions') openGlobalSurface(EXTENSIONS_HOME_SURFACE_ID)
     },
     [
       activeGlobalSurface,
-      leaveGlobalSurface,
-      openGlobalSurface,
+      closeGlobalSurface,
+      openExtensionsPage,
       setSidebarCollapsed,
-      setSidebarSection,
       sidebarCollapsed,
+      surfaceTrigger,
     ],
   )
+  // Which of the rail's two top glyphs is current. Extensions while the page
+  // or the catalogue it browses is up; Home while the chat (or New chat) has
+  // the main area; neither while another page does (Settings, Usage, an
+  // extension that the page opened).
+  const railSection: RailSection | null = activeGlobalSurfaceEntry
+    ? isExtensionsPageSurface(activeGlobalSurface)
+      ? 'extensions'
+      : null
+    : 'home'
 
   // The module surfaces that stand on the app rail (Automations, and only
   // Automations since the drawer ruling): the host's enablement-filtered door
@@ -1355,8 +1349,8 @@ export default function WorkspaceManager() {
   // that owns extra state; absent one, this HOST closes the door (the modal host
   // below supplies its own default the same way).
   const surfaceExit = useMemo<SurfaceExit>(
-    () => ({ leave: (close) => surfaceTrigger.leave(close ?? closeGlobalSurface) }),
-    [surfaceTrigger, closeGlobalSurface],
+    () => ({ leave: (close) => (close ? surfaceTrigger.leave(close) : leaveGlobalSurface()) }),
+    [surfaceTrigger, leaveGlobalSurface],
   )
 
   // The modal host's exit: the same SurfaceExit contract the door host provides,
@@ -1650,7 +1644,6 @@ export default function WorkspaceManager() {
       // remote one, has no local root and passes null, which is skipped quietly.
       runFirstRunAgentConfigAdoption(targetFolderPath)
       closeSettingsOverlay()
-      setNotificationsOpen(false)
       return createdId
     },
     [
@@ -1768,9 +1761,7 @@ export default function WorkspaceManager() {
   const openSettings = useCallback(
     (checkForUpdates = false, targetTab: string | null = null) => {
       openSettingsOverlay({ initialTab: targetTab, checkForUpdates })
-      setSessionsOpen(false)
       setViewMenuOpen(false)
-      setNotificationsOpen(false)
       setAccountOpen(false)
     },
     [openSettingsOverlay],
@@ -1800,8 +1791,10 @@ export default function WorkspaceManager() {
 
   // A first message main could not type into its agent CLI (the CLI exited
   // first, or never showed its message box): say so, and keep the message in
-  // the bell where Copy message gives it back. The toast is button-free; the
-  // row is where the message lives.
+  // its chat, where Copy gives it back (store/returnedPromptStore). The log
+  // keeps a row with the message too, for a chat that is gone. The chat goes
+  // in first: the message must never be held by the log alone. The toast is
+  // button-free; the chat is where the message lives.
   useEffect(() => {
     const take = (): void => {
       void takeUndeliveredPrompts()
@@ -1815,8 +1808,11 @@ export default function WorkspaceManager() {
             const workspaceName = event.workspaceId
               ? store.workspaces.find((workspace) => workspace.id === event.workspaceId)?.name
               : undefined
+            const entry = undeliveredPromptEntry(event, notice)
+            const returned = returnedPromptOf(event, notice, entry)
+            if (returned) useReturnedPromptStore.getState().add(returned)
             useNotificationStore.getState().addNotification({
-              ...undeliveredPromptEntry(event, notice),
+              ...entry,
               ...(workspaceName ? { workspaceName } : {}),
             })
             showToast({ tone: 'warn', title: notice.title, description: notice.toastDescription })
@@ -1864,18 +1860,6 @@ export default function WorkspaceManager() {
       })
       if (!added) return
       showToast({ tone: 'accent', title: added.title, description: added.description })
-    })
-  }, [])
-
-  // The hosted card feed: the disk copy at boot so the Extensions home has its
-  // cards before anyone presses the door, then every push from main replaces
-  // them. No notices — the home page never announces its own network
-  // (epic ruling R6). The returned unsubscribe detaches the ipcRenderer
-  // listener, so a window that goes away stops being sent feeds.
-  useEffect(() => {
-    void useWorkspaceStore.getState().loadCards()
-    return subscribeHostedCardFeedChanges((result) => {
-      useWorkspaceStore.getState().applyHostedCardFeedResult(result)
     })
   }, [])
 
@@ -1936,7 +1920,7 @@ export default function WorkspaceManager() {
 
   // A leased worktree's dependency install (main's worktree-pool/
   // dependency-install.ts): a toast in every window while it runs and as it
-  // ends, and one bell row, from the primary window, for one that failed.
+  // ends, and one log row, from the primary window, for one that failed.
   const reportsWorktreeInstalls = useRef(isPrimaryWorkspaceWindow)
   reportsWorktreeInstalls.current = isPrimaryWorkspaceWindow
   useEffect(
@@ -2503,17 +2487,12 @@ export default function WorkspaceManager() {
   }, [])
 
   // Outside-click and Escape for the top-bar menus (sessions, view,
-  // notifications, account) are owned by the Popover primitive: its surface
+  // account) are owned by the Popover primitive: its surface
   // is portaled to <body>, so a manual `menuRef.contains(target)` guard here would
   // read every click inside the portaled surface as "outside" and close the menu
   // before the row's click lands — which silently broke agent spawning. Each
   // Popover's onOpenChange already drives these open-states, so no handler is
   // needed (mirrors the account menu, which never had one).
-
-  useEffect(() => {
-    setSessionsOpen(false)
-    setNotificationsOpen(false)
-  }, [windowActiveWorkspaceId])
 
   const handleForgetFolder = useCallback(
     (folderPath: string) => {
@@ -2563,7 +2542,6 @@ export default function WorkspaceManager() {
           message: result.message,
           workspaceId,
         })
-        setNotificationsOpen(true)
       }
     },
     [currentWorkspaceWindow?.bounds, moveWorkspaceToWindow, registerWorkspaceWindow, workspaceWindowId],
@@ -2705,15 +2683,20 @@ export default function WorkspaceManager() {
   // reported up the same way and for the same reason: the badge counts what
   // the sidebar shows.
   const [snoozedWorkspaceIds, setSnoozedWorkspaceIds] = useState<ReadonlySet<string>>(() => new Set())
+  // New chat covers the window's chat as a door does.
+  const onScreenWorkspaceId = activeGlobalSurface || newChatPanelOpen ? null : windowActiveWorkspaceId
   const railBadges = useRailBadges({
     workspaces: visibleWorkspaces,
     activityByWorkspaceId,
     unseenDoneIds,
     snoozedWorkspaceIds,
-    // New chat covers the window's chat as a door does.
-    onScreenWorkspaceId: activeGlobalSurface || newChatPanelOpen ? null : windowActiveWorkspaceId,
+    onScreenWorkspaceId,
     activeGlobalSurface,
   })
+  // A failure that reaches the log says so in the corner, with Open the log,
+  // unless the chat on screen already shows it (utils/logEntries.ts).
+  const openLog = useStableCallback(() => openSettings(false, 'log'))
+  useFailureToasts({ onScreenWorkspaceId, openLog })
 
   // A chat ⌘⏎ started from New chat that fails in its first minute gets a
   // toast: the person stayed on New chat and would not see it go wrong. The
@@ -3173,11 +3156,8 @@ export default function WorkspaceManager() {
       // closeModalSurface also clears the settings request.
       closeGlobalSurface()
       closeModalSurface()
-      setNotificationsOpen(false)
-      // A chat is a Home thing: the tree is where its row will appear.
-      setSidebarSection('home')
     },
-    [closeGlobalSurface, closeModalSurface, presentNewChatPanel, setSidebarSection],
+    [closeGlobalSurface, closeModalSurface, presentNewChatPanel],
   )
   // New chat over a New chat door that holds something keeps that draft, in
   // the sidebar's Drafts, and begins another; over an empty one, or anywhere
@@ -3315,288 +3295,8 @@ export default function WorkspaceManager() {
     writeNewChatDraft(workspaceWindowId, { folderPath: newChatPanelFolderPath })
   }, [newChatPanelFolderPath, workspaceWindowId])
 
-  /**
-   * `Go` on a card on the Extensions home (owner ruling: "Go goes"). One press installs what the card names and lands the person in the
-   * chat with the prompt SENT — no consent screen, no plan, no progress modal.
-   *
-   * The one thing between the press and the work is the MODEL PICKER,
-   * and choosing a row in it is what calls this. `launch` is
-   * that row: its cli, its model, its reasoning effort and the permission preset
-   * remembered against it. All four are ONE answer and stay one — the chat is
-   * spawned from `launch` and from nothing else, so no launch is ever assembled
-   * out of a runtime from here and a model from there. They ride `cards:run`
-   * too, so the hand-off main sends back describes the whole launch rather than
-   * half of it, and a later reader of that record is not left guessing.
-   *
-   * `require.cli` is not a second opinion about the runtime. It fails a card
-   * whose CLI this machine does not have, and it preselects that CLI in the
-   * picker; what the person then chooses is what runs, because a card's skills
-   * are copied into every skills-capable harness on the machine rather than into
-   * one.
-   *
-   * The whole of the run happens in main, in one call: `cards:run` composes the
-   * installers that already own each concern, in the card's own order, stopping
-   * at the first failure. Nothing here installs anything, so there is no second
-   * implementation of "install a skill" living in the renderer to drift from the
-   * first. What comes back is a report and, at most, two things to do — open a
-   * door, open a chat — because those are the two a main process cannot do.
-   *
-   * The three facts the request carries that a card does not are all the app's:
-   * the workspace the person is in (a card carries none by design), where this
-   * app puts projects, and the MCP servers this machine has configured, which
-   * live in this store rather than on disk in main. They are read at press time
-   * from `getState()`, never from a value captured at render, because the run is
-   * a round trip and a settings object from the last render can be minutes old.
-   *
-   * It never rejects: a failure is a toast, named and specific, and the promise
-   * settles either way so the card's one button can re-enable itself.
-   */
-  const runCardGo = useCallback(
-    async (card: HostedCard, launch: CardLaunchChoice): Promise<void> => {
-      if (typeof agentSkillsApi.cardsRun !== 'function') return
-      const state = useWorkspaceStore.getState()
-      const workspaceRoot =
-        state.workspaces.find((workspace) => workspace.id === windowActiveWorkspaceId)?.folderPath ?? null
-      const result = await agentSkillsApi
-        .cardsRun({
-          slug: card.slug,
-          actions: card.go,
-          workspaceRoot,
-          // Where a `clone.repo` lands: the same smart parent the New chat
-          // selector's own clone uses. A card names a repository and never a
-          // place — this is the place.
-          cloneParentDir: resolveDefaultParentPath({
-            folderPath: workspaceRoot,
-            recentFolders: state.appSettings.recentWorkspaceFolders ?? [],
-          }),
-          mcpServers: Object.values(state.appSettings.mcp?.servers ?? {}),
-          // The switch as it stands, not as a card would like it. Main flips it
-          // on only when the card actually adds a server, which is the same thing
-          // `upsertMcpServer` does below with that same server — so a person who
-          // turned MCP sync off keeps it off unless they install something.
-          mcpSyncEnabled: state.appSettings.mcp?.syncEnabled === true,
-          // The row the person chose, carried whole. Main reads none of the three
-          // and hands all three back on the chat.
-          model: launch.model,
-          reasoning: launch.reasoning,
-          permissionPreset: launch.permissionPreset,
-        })
-        .catch((error: unknown): CardRunResult => ({
-          ok: false,
-          outcomes: [],
-          workspaceRoot,
-          mcpServers: [],
-          chat: null,
-          surface: null,
-          message: error instanceof Error ? error.message : String(error),
-        }))
-
-      // Written back BEFORE the ok check, and deliberately. A run that installed
-      // a server and then failed on the next action has already written that
-      // server to disk; leaving it out of the settings would be the one outcome
-      // the review focus names — a workspace in a state the person cannot see and
-      // cannot undo. Whatever main reports is what the store now says.
-      //
-      // `result.mcpServers` is the servers this run ADDED, never the merged list:
-      // `upsertMcpServer` turns MCP sync back on for every server it is handed,
-      // and re-upserting servers the person already had would flip that switch on
-      // their behalf for something they did not just install.
-      for (const server of result.mcpServers) upsertMcpServer(server)
-
-      if (!result.ok) {
-        // A card refused before anything ran marks EVERY outcome `skipped`, so
-        // counting them said "3 later steps did not run" when nothing ran at all
-        // and there was no earlier step to be later than. The count is only worth
-        // saying when something did happen first.
-        const ran = result.outcomes.some((outcome) => outcome.status !== 'skipped')
-        const notRun = result.outcomes.filter((outcome) => outcome.status === 'skipped').length
-        const said = result.message ?? appCopy.workspace.workspaceManager.somethingWentWrong
-        // A toast, not a modal and not a stack trace: it names what failed and,
-        // when there was more to do, how much of it did not run.
-        showToast({
-          tone: 'warn',
-          title: `${card.title} ${ran ? appCopy.workspace.workspaceManager.didnTFinish : appCopy.workspace.workspaceManager.didnTRun}`,
-          description: ran && notRun > 0 ? appCopy.workspace.workspaceManager.laterDidnTRun(said, notRun) : said,
-        })
-        return
-      }
-
-      if (result.surface) {
-        // Where each view lands, including the retired `agent-clis`
-        // (cardSurfaceRoute.ts).
-        const route = cardSurfaceRoute(result.surface.view)
-        if (route.kind === 'extensions-home') {
-          openGlobalSurface(EXTENSIONS_HOME_SURFACE_ID)
-        } else if (route.kind === 'settings-agents') {
-          openSettingsOverlay({ initialTab: AGENTS_SETTINGS_TAB, agentsMachine: LOCAL_HOST_ID })
-        } else {
-          // Latch first, open second — the order every deep-link opener in this
-          // file uses, so an already-open door and a cold one both land on the
-          // row the card named.
-          dispatchExtensionsSurfaceTarget({
-            view: route.view,
-            ...(result.surface.installed ? { installed: true } : {}),
-          })
-          openGlobalSurface(EXTENSIONS_CATALOGUE_SURFACE_ID)
-        }
-      }
-
-      if (!result.chat) {
-        // A run that opens no surface and no chat would otherwise end with the
-        // button still reading "Install" and nothing on screen to say it
-        // worked. Main composes the one sentence worth showing for each action
-        // ("Reviews installed."); say them.
-        if (!result.surface) {
-          const said = result.outcomes
-            .filter((outcome) => outcome.status === 'done' || outcome.status === 'already')
-            .map((outcome) => outcome.message.trim())
-            .filter((message) => message.length > 0)
-          if (said.length > 0) {
-            showToast({ tone: 'good', title: card.title, description: said.join(' ') })
-          }
-        }
-        return
-      }
-      const chat = result.chat
-      const chatRoot = result.workspaceRoot
-      // The skills the card named, as the workspace actually holds them. A name
-      // this workspace does not have is a chip that is not attached rather than a
-      // refusal: the install that would have put it there has already reported
-      // for itself, and dropping the whole chat over a stale name would throw
-      // away the run that succeeded.
-      const skills =
-        chatRoot && chat.skills.length > 0 && typeof agentSkillsApi.workspaceSkillsList === 'function'
-          ? await agentSkillsApi
-              .workspaceSkillsList({ workspaceRoot: chatRoot })
-              .then((listed) => (listed.ok ? listed.skills.filter((skill) => chat.skills.includes(skill.id)) : []))
-              .catch(() => [] as WorkspaceSkill[])
-          : []
-
-      // The card's MCP servers need no attaching here: `install.mcp` wrote them
-      // into this workspace's `.mcp.json` through `mcpConfigService.sync` on the
-      // way past, so the agent launched below already reads them.
-      const movedWorkspace = chatRoot !== null && chatRoot !== workspaceRoot
-      // Which workspace the person is looking at NOW, read live from the store
-      // rather than from the render this press came out of. The run is a round
-      // trip and a person can switch projects during it; `addNewCliAgent` places
-      // the new tab in the workspace that was active when Go was pressed, which
-      // is the right place — it is where every install went — but it can no
-      // longer be the workspace on screen, and a prompt that SENDS would then be
-      // an agent working somewhere nobody is looking.
-      const stateNow = useWorkspaceStore.getState()
-      const activeNow = activeWorkspaceIdOfWindow(
-        stateNow,
-        stateNow.workspaceWindows.find((windowState) => windowState.id === workspaceWindowId),
-      )
-      const switchedAway =
-        windowActiveWorkspaceId !== null && activeNow !== null && activeNow !== windowActiveWorkspaceId
-
-      if (chat.send && !movedWorkspace && workspaceRoot) {
-        // R4, kept: a general agent with the skills attached and the prompt as its
-        // startup prompt, which is the launch path that SENDS.
-        //
-        // THE CHOSEN ROW WINS OUTRIGHT. Its cli, its model and
-        // its effort are one answer and are handed over as one: nothing here takes
-        // the runtime from one source and the model from another. The hand-off's
-        // own `cli` — the one a card's `require.cli` named — is not consulted,
-        // because it is not a second opinion about the launch: a card's skills are
-        // installed into every skills-capable harness on the machine
-        // (`resolveInstalledSkillHarnesses`), so `require.cli`'s job is to fail a
-        // card whose CLI is missing, not to overrule the person's pick. Splitting
-        // the two is how a Codex model id used to ride a Claude Code launch.
-        //
-        // Those three are passed rather than read back out of the remembered
-        // defaults, because the picker deliberately writes none of them: choosing
-        // how to run one card must not move the engine of the person's next New
-        // chat. The row's fourth axis, its preset, is NOT passed — it is stored
-        // against (cli, model) and the spawn re-reads it from the pair it is
-        // handed here, so it arrives without being carried.
-        closeGlobalSurface()
-        closeModalSurface()
-        void addNewCliAgent(
-          launch.cli,
-          skills,
-          undefined,
-          launch.model,
-          { prompt: chat.prompt },
-          { reasoning: launch.reasoning },
-        )
-        if (switchedAway) {
-          // Not silently, and not by dragging them back: the agent is running in
-          // the project the card set up, and the least this can do is say which.
-          const landed = useWorkspaceStore
-            .getState()
-            .workspaces.find((workspace) => workspace.id === windowActiveWorkspaceId)
-          showToast({
-            tone: 'neutral',
-            title: appCopy.workspace.workspaceManager.startedIn(
-              card.title,
-              landed?.name ?? appCopy.workspace.workspaceManager.itsOriginalProject,
-            ),
-            description: appCopy.workspace.workspaceManager.youSwitchedProjectsDuringSetup,
-          })
-        }
-        return
-      }
-      // Three cases land here, and all three go through the New chat door. Two of
-      // them used to arrive with no explanation at all — a prompt sitting in a
-      // composer, and nothing on screen saying why it had not been sent.
-      //
-      // `send: false` is the card saying so, and the composer is where a prompt
-      // waits for somebody to press Start. That one needs no line.
-      //
-      // A `clone.repo` that moved the workspace is the second, and it is a limit
-      // rather than a choice: `addNewCliAgent` spawns into the ACTIVE workspace,
-      // and the clone is not one yet — this app makes a folder into a project
-      // through the New chat door (`cloneNewChatProject` above does exactly this
-      // with the same folder). Spawning into the workspace the person happened to
-      // be in would run the card's prompt against the wrong repository, which is
-      // worse than a prompt that waits one press.
-      //
-      // No project open at all is the third: `addNewCliAgent` early-returns
-      // without one, so a card whose only action is `open.chat` pressed on a
-      // fresh install closed the door and did nothing whatsoever.
-      //
-      // The row the person picked RIDES THE DRAFT, because nothing else carries
-      // it: the picker writes no defaults (owner ruling: a card must not move
-      // the engine of the next New chat), and a draft already holding a selection
-      // wins over the panel's own, so a person who had picked a row
-      // before pressing Go would have come back to New chat standing on it and
-      // launched its engine rather than the row they had just chosen. The draft
-      // says both: a general agent, on this engine. It carries what only the
-      // CARD knows besides — the prompt and the skills.
-      openNewChatPanel(chatRoot ?? undefined)
-      writeNewChatDraft(workspaceWindowId, {
-        prompt: chat.prompt,
-        skills,
-        selection: { kind: 'general' },
-        engine: { cli: launch.cli, model: launch.model, reasoning: launch.reasoning },
-      })
-      if (chat.send) {
-        showToast({
-          tone: 'neutral',
-          title: appCopy.workspace.workspaceManager.isReady(card.title),
-          description: movedWorkspace
-            ? appCopy.workspace.workspaceManager.thePromptIsWaitingIn
-            : appCopy.workspace.workspaceManager.thePromptIsWaitingIn2,
-        })
-      }
-    },
-    [
-      addNewCliAgent,
-      closeGlobalSurface,
-      closeModalSurface,
-      openGlobalSurface,
-      openNewChatPanel,
-      openSettingsOverlay,
-      upsertMcpServer,
-      windowActiveWorkspaceId,
-      workspaceWindowId,
-    ],
-  )
-
   // The Extensions door's host-action seam: the door is a
-  // zero-prop registered surface, so the shell's three connector routes are
+  // zero-prop registered surface, so the shell's two routes are
   // registered into the extensionsSurfaceHost singleton instead of riding
   // props the way the retired modal's did. Registered once; the delegates read
   // the latest handlers through a render-refreshed ref so they never go stale.
@@ -3618,13 +3318,11 @@ export default function WorkspaceManager() {
       closeModalSurface()
       void addNewCliAgent(resolveTemplateAgentCli(null, lastSelectedCli, agentCliCatalog), [skill])
     },
-    onRunCard: (card, launch) => runCardGo(card, launch),
   }
   useEffect(() => {
     setExtensionsSurfaceHost({
       onLaunchConnector: (connector) => extensionsHostRef.current?.onLaunchConnector(connector),
       onUseSkillInNewAgent: (skill) => extensionsHostRef.current?.onUseSkillInNewAgent(skill),
-      onRunCard: (card, launch) => extensionsHostRef.current?.onRunCard(card, launch) ?? Promise.resolve(),
     })
     return () => setExtensionsSurfaceHost(null)
   }, [])
@@ -3705,9 +3403,8 @@ export default function WorkspaceManager() {
         setPaletteScope(request.scope ?? 'all')
         setPaletteTarget(request.target ?? null)
         setShowPalette(true)
-        setSessionsOpen(false)
+        setAccountOpen(false)
         setViewMenuOpen(false)
-        setNotificationsOpen(false)
       }),
     [],
   )
@@ -4135,7 +3832,6 @@ export default function WorkspaceManager() {
                     title: appCopy.workspace.workspaceManager.moveToNewWindowFailed,
                     message,
                   })
-                  setNotificationsOpen(true)
                 },
               })
             : useWorkspaceStore.getState().openChatInWindow(windowId, chat, asked ? { revealAgent: asked } : {})
@@ -4300,9 +3996,8 @@ export default function WorkspaceManager() {
         // aimed it at must not silently steer this one.
         setPaletteTarget(null)
         setShowPalette(true)
-        setSessionsOpen(false)
+        setAccountOpen(false)
         setViewMenuOpen(false)
-        setNotificationsOpen(false)
         return true
       }
       if (commandId === 'diagnostics.open') {
@@ -4310,7 +4005,7 @@ export default function WorkspaceManager() {
         return true
       }
       if (commandId === 'usage.show') {
-        openModalSurface('usage')
+        openGlobalSurface(USAGE_SURFACE_ID)
         return true
       }
       if (commandId === 'usage.limits.show') {
@@ -4351,80 +4046,45 @@ export default function WorkspaceManager() {
       }
       if (commandId === 'workspace.history.back' || commandId === 'workspace.history.forward') {
         // History semantics (the location I was just in), not sidebar order —
-        // sidebar-order cycling stays on workspace.switch.next/previous. Entries
-        // pointing at closed workspaces, workspaces routed to another window, a
-        // door whose module was disabled, or the already-active location are
-        // skipped.
-        const step = stepNavigationHistory(
-          workspaceNavigationHistoryRef.current,
-          commandId === 'workspace.history.back' ? -1 : 1,
-          (entry) => {
-            if (entry.kind === 'surface') {
-              // Don't re-navigate to the door already showing; require its module
-              // to still be enabled and the surface registered (mirrors the mount).
-              if (activeGlobalSurface === entry.id) return false
-              // "Mirrors the mount" has to mean the mount's OWN resolution, not
-              // the registry alone: the Extensions home is core and resolves from
-              // the app (CORE_EXTENSIONS_HOME_SURFACE), so a registry-only
-              // predicate found nothing and Back/Forward stepped straight past
-              // the one door the rail's own glyph opens.
-              if (entry.id === EXTENSIONS_HOME_SURFACE_ID) return true
-              const surface = getRendererHost().getGlobalSurface(entry.id)
-              return surface !== undefined && selectModuleEnabled(moduleEnablement, surface.moduleId)
-            }
-            // The New chat door is a place:
-            // reachable while it is not the one showing AND something is parked
-            // there — after × or a launch there is nothing to return to, and an
-            // empty New chat is not a place worth a Back. It needs no workspace;
-            // it opens over the empty stage too.
-            if (entry.kind === 'new-chat') {
-              return !newChatPanelOpen && newChatDraftHasContent(readNewChatDraft(workspaceWindowId))
-            }
-            // A workspace entry is the current location only when nothing
-            // overlays it; otherwise Back from a door — or from New chat — to its
-            // own underlying workspace is valid.
-            if (!activeGlobalSurface && !newChatPanelOpen && entry.id === windowActiveWorkspaceId) return false
-            // Assignment, not rail membership: history holds places the operator
-            // actually visited, and a rail-hidden workspace (the automations
-            // host) is reached by explicit activation. Gating on the rail would
-            // let Back reach its terminals but never Forward.
-            return visibleWorkspaceIdSet.has(entry.id)
-          },
-        )
-        if (!step) return false
-        workspaceNavigationHistoryRef.current = step.history
-        if (step.entry.kind === 'new-chat') {
-          // Reopen on the parked draft (openNewChatPanel closes any door itself).
-          openNewChatPanel()
-          return true
-        }
-        // Stepping off New chat parks it — explicitly, because Back to the very
-        // workspace it sits over changes no workspace id and would otherwise
-        // leave the panel showing. Opening the door sets the surface without
-        // touching the underlying workspace; activating a workspace clears any
-        // open door as a side effect.
-        setNewChatPanelState(null)
-        if (step.entry.kind === 'surface') {
-          const entry = step.entry
-          const surface = getRendererHost().getGlobalSurface(entry.id)
-          const view = entry.view ? surface?.views?.find((candidate) => candidate.id === entry.view) : undefined
-          if (view) {
-            // The entry names a view, so the step latches THAT view — the same
-            // call the drawer row makes. Running `onOpen` here instead would
-            // discard the latch it just needs, which is exactly how Back out of
-            // Skills used to land on Plugins.
-            view.open()
-          } else {
-            // A plain open — "the room I was in", not "the row I clicked" — so it
-            // discards stale deep-link latches the way a rail glyph does. Without
-            // this a latch left by a dispatch that never mounted could reroute
-            // Back to a different view than the entry names.
-            surface?.onOpen?.()
+        // sidebar-order cycling stays on workspace.switch.next/previous. The
+        // location already showing is skipped by the step itself; so are
+        // entries pointing at closed workspaces, workspaces routed to another
+        // window, or a door whose module was disabled.
+        const entry = stepNavigation(commandId === 'workspace.history.back' ? -1 : 1, (candidate) => {
+          if (candidate.kind === 'surface') {
+            // The door's module must still be enabled and the surface
+            // registered — "mirrors the mount" meaning the mount's OWN
+            // resolution, not the registry alone: the Extensions page is core
+            // and resolves from the app (CORE_EXTENSIONS_PAGE_SURFACE), so a
+            // registry-only predicate found nothing and Back/Forward stepped
+            // straight past the one door the rail's own glyph opens.
+            return surfaceEntryReachable(
+              candidate.id,
+              (id) => getRendererHost().getGlobalSurface(id),
+              (moduleId) => selectModuleEnabled(moduleEnablement, moduleId),
+            )
           }
-          openGlobalSurface(step.entry.id)
-        } else {
-          setActiveWorkspaceForWindow(workspaceWindowId, step.entry.id)
-        }
+          // The New chat door is a place:
+          // reachable while it is not the one showing AND something is parked
+          // there — after × or a launch there is nothing to return to, and an
+          // empty New chat is not a place worth a Back. It needs no workspace;
+          // it opens over the empty stage too.
+          if (candidate.kind === 'new-chat') {
+            return !newChatPanelOpen && newChatDraftHasContent(readNewChatDraft(workspaceWindowId))
+          }
+          // Assignment, not rail membership: history holds places the operator
+          // actually visited, and a rail-hidden workspace (the automations
+          // host) is reached by explicit activation. Gating on the rail would
+          // let Back reach its terminals but never Forward.
+          return visibleWorkspaceIdSet.has(candidate.id)
+        })
+        if (!entry) return false
+        // The page and the sidebar beside it, together.
+        showNavLocation(entry, {
+          windowId: workspaceWindowId,
+          openNewChat: () => openNewChatPanel(),
+          parkNewChat: () => setNewChatPanelState(null),
+        })
         return true
       }
       if (commandId === 'chat.nextWaiting') {
@@ -4481,21 +4141,6 @@ export default function WorkspaceManager() {
       }
       if (commandId === 'layout.tab.next' || commandId === 'layout.tab.previous') {
         const step = commandId === 'layout.tab.previous' ? -1 : 1
-        if (controlTabContextOf(document.activeElement) === 'extensions') {
-          if (extensionsDrawerRows.length < 2) return true
-          const focusedRowKey = controlTabContextItemOf(document.activeElement)
-          const currentIndex = extensionsDrawerRows.findIndex((row) =>
-            focusedRowKey ? row.key === focusedRowKey : row.active,
-          )
-          const nextIndex =
-            currentIndex === -1
-              ? step === 1
-                ? 0
-                : extensionsDrawerRows.length - 1
-              : (currentIndex + step + extensionsDrawerRows.length) % extensionsDrawerRows.length
-          extensionsDrawerRows[nextIndex]?.open()
-          return true
-        }
         if (cycleFocusedControlTabScope(document.activeElement, step)) return true
         if (!windowActiveWorkspaceId) return false
         return cycleActiveLayoutTab(windowActiveWorkspaceId, step)
@@ -4658,17 +4303,16 @@ export default function WorkspaceManager() {
       setSidebarCollapsed,
       windowActiveWorkspaceId,
       activeGlobalSurface,
-      openGlobalSurface,
       openModalSurface,
       railWorkspaces,
       visibleWorkspaceIdSet,
       setActiveWorkspaceForWindow,
+      stepNavigation,
       workspaceWindowId,
       terminalSessions,
       moduleEnablement,
       moduleCommandContext,
       dispatchPanelCommand,
-      extensionsDrawerRows,
       activityByWorkspaceId,
       conversationSessions,
     ],
@@ -4756,35 +4400,6 @@ export default function WorkspaceManager() {
     moduleCommandContext,
     runPersonCommand,
   ])
-
-  // The window's current navigation location: a door surface takes precedence
-  // over the workspace it overlays (the door is what you're looking at), then
-  // the New chat door over its workspace for the same reason, so opening or
-  // leaving either is itself a visit. Resolves to null only before anything is
-  // active.
-  const currentNavLocation = useMemo<NavHistoryEntry | null>(() => {
-    if (activeGlobalSurfaceEntry && activeGlobalSurface) {
-      // The view is part of the location for a door that has views: the
-      // Extensions door's three catalogues are three places, and a history
-      // entry that named only the door could not step back into two of them.
-      return { kind: 'surface', id: activeGlobalSurface, ...(activeSurfaceView ? { view: activeSurfaceView } : {}) }
-    }
-    if (newChatPanelOpen) return NEW_CHAT_NAV_ENTRY
-    if (windowActiveWorkspaceId) return { kind: 'workspace', id: windowActiveWorkspaceId }
-    return null
-  }, [activeGlobalSurfaceEntry, activeGlobalSurface, activeSurfaceView, newChatPanelOpen, windowActiveWorkspaceId])
-
-  // Record every change of location, whatever caused it (sidebar click, palette,
-  // switch commands, opening a door, sync events). Back/forward navigation moves
-  // the history cursor onto the visited entry before activating, so
-  // recordNavigationVisit sees it already at the cursor and does not push.
-  useEffect(() => {
-    if (!currentNavLocation) return
-    workspaceNavigationHistoryRef.current = recordNavigationVisit(
-      workspaceNavigationHistoryRef.current,
-      currentNavLocation,
-    )
-  }, [currentNavLocation])
 
   useEffect(() => {
     const onMouseUp = (event: MouseEvent) => {
@@ -4914,8 +4529,6 @@ export default function WorkspaceManager() {
   )
 
   const startLogin = async () => {
-    setSessionsOpen(false)
-    setNotificationsOpen(false)
     setAccountOpen(false)
     setAuthMessage('Opening sign-in.')
 
@@ -4941,7 +4554,6 @@ export default function WorkspaceManager() {
         // only creates a renderer string the next auth migration has to chase.
         details: 'Check that the sign-in service is running and reachable from this desktop process.',
       })
-      setNotificationsOpen(true)
     }
   }
 
@@ -4992,7 +4604,7 @@ export default function WorkspaceManager() {
     }
 
     setActiveWorkspaceForWindow(workspaceWindowId, workspace.id)
-    setSessionsOpen(false)
+    setAccountOpen(false)
 
     if (!agentId && !item.terminalId) return
     requestAnimationFrame(() => {
@@ -5071,6 +4683,15 @@ export default function WorkspaceManager() {
     setTerminalSessions((sessions) => sessions.filter((session) => !stoppedIds.has(session.sessionId)))
   }
 
+  // The account menu's Sessions page acts through the same handlers.
+  const accountSessionActions = {
+    workspaceOrder: sidebarWorkspaceOrder,
+    onOpen: openSession,
+    onPause: pauseSession,
+    onStop: stopSession,
+    onStopGroup: stopSessionGroup,
+  }
+
   const handleShowMenubarMenu = async (
     event: React.MouseEvent<HTMLButtonElement>,
     label: (typeof MENU_BAR_ITEMS)[number],
@@ -5112,8 +4733,6 @@ export default function WorkspaceManager() {
     if (!local && !found) return
     closeGlobalSurface()
     closeModalSurface()
-    setNotificationsOpen(false)
-    setSidebarSection('home')
     setNewChatPanelState({
       folderPath: local?.folderPath ?? null,
       folderLabel: local ? newChatFolderLabel(local.folderPath) : null,
@@ -5166,7 +4785,6 @@ export default function WorkspaceManager() {
     // changes no workspace id, and the id-keyed park would not fire.
     setNewChatPanelState(null)
     setActiveWorkspaceForWindow(workspaceWindowId, id)
-    setSidebarSection('home')
     setNarrowSidebarShown(false)
   })
   // An install link (`sprintengine://extensions/…`) main handed this window:
@@ -5336,31 +4954,13 @@ export default function WorkspaceManager() {
     [contextRailSurfaceKey, surfaceLabel, contextRailActive],
   )
 
-  // The bell and the account stand at the rail's foot, and in the window's band
-  // while the rail is hidden. Exactly one place holds them, so what opens the
-  // list when something fails has a trigger on screen to anchor to.
+  // The account stands at the rail's foot, and in the window's band while the
+  // rail is hidden. Exactly one place holds it.
   const railHoldsAccount = !narrowViewport || narrowSidebarShown
-  const notificationBell = (onRail: boolean) => (
-    <NotificationBell
-      notifications={notifications}
-      badge={notificationBadge}
-      open={notificationsOpen}
-      onOpenChange={(next) => {
-        setNotificationsOpen(next)
-        if (next) {
-          setSessionsOpen(false)
-          accountSurfaces.setRemoteOpen(false)
-        }
-      }}
-      markNotificationRead={markNotificationRead}
-      markAllNotificationsRead={markAllNotificationsRead}
-      clearNotifications={clearNotifications}
-      resolveNotificationActions={resolveNotificationActions}
-      onRail={onRail}
-      placement={onRail ? 'top-start' : 'bottom-end'}
-    />
-  )
-
+  // The account menu's Usage row opens the Usage page; it is a row in a menu
+  // that closes behind it, so it opens rather than toggles.
+  const openUsageDashboard = useStableCallback(() => openGlobalSurface(USAGE_SURFACE_ID))
+  const showSidebar = useStableCallback(() => setSidebarCollapsed(false))
   return (
     <div className="flex h-screen flex-col overflow-hidden bg-[color:var(--bg-canvas)] text-[color:var(--text-strong)]">
       {workspaceTypeSupervisors.map((supervisor) => (
@@ -5372,22 +4972,6 @@ export default function WorkspaceManager() {
         <ToastHost />
       </React.Suspense>
       <WorkspaceFolderReveal activeWorkspace={activeWorkspace} activeWorkspaceId={windowActiveWorkspaceId} />
-      <AccountSurfaces
-        sessionsOpen={sessionsOpen}
-        onCloseSessions={() => setSessionsOpen(false)}
-        sessions={sessions}
-        workspaceOrder={sidebarWorkspaceOrder}
-        onOpenSession={openSession}
-        onPauseSession={pauseSession}
-        onStopSession={stopSession}
-        onStopSessionGroup={stopSessionGroup}
-        remoteOpen={accountSurfaces.remoteOpen}
-        onCloseRemote={() => accountSurfaces.setRemoteOpen(false)}
-        presence={accountSurfaces.presence}
-        processesOpen={accountSurfaces.processesOpen}
-        onCloseProcesses={() => accountSurfaces.setProcessesOpen(false)}
-        processes={accountSurfaces.processes}
-      />
 
       <div className="relative flex min-h-0 flex-1 flex-row">
         {/* The app rail (app shell, 2026-09-05): the window's far-left
@@ -5404,8 +4988,8 @@ export default function WorkspaceManager() {
           {...sidebarReveal.regionProps}
         >
           <AppRail
-            section={sidebarSection}
-            onSelectSection={selectSidebarSection}
+            section={railSection}
+            onSelectSection={selectRailSection}
             badges={railBadges}
             surfaces={railSurfaces}
             activeGlobalSurface={activeGlobalSurface}
@@ -5415,6 +4999,10 @@ export default function WorkspaceManager() {
             // the workspace card, so the rail keeps the gap the sidebar's card
             // would.
             cardGap={sidebarCollapsed && !narrowViewport}
+            // The sidebar is hidden and the rail stays: its first square shows
+            // the sidebar again (owner ruling 2026-12-04). At a phone's width
+            // the rail goes with the sidebar, and the band's glyph does this.
+            onShowSidebar={sidebarCollapsed && !narrowViewport ? showSidebar : undefined}
             accountSlot={
               <SidebarAccountBar
                 collapsed
@@ -5426,23 +5014,16 @@ export default function WorkspaceManager() {
                 refreshAuthState={refreshAuthState}
                 logout={logout}
                 remoteRow={accountSurfaces.remoteRow}
-                sessionsRow={accountSurfaces.sessionsRow}
+                sessionsRow={accountSurfaces.sessionsRow(accountSessionActions)}
                 processesRow={accountSurfaces.processesRow}
                 accountBadge={accountSurfaces.badge}
-                bellSlot={railHoldsAccount ? notificationBell(true) : null}
+                openAt={accountSurfaces.openAt}
                 accountInBand={!railHoldsAccount}
                 openSettings={openSettings}
                 settingsOpen={settingsOpen}
                 settingsBadge={settingsUpdateBadges.rail}
                 updateButton={<AppUpdateRailButton />}
-                usageOpen={usageOpen}
-                openUsage={() => (usageOpen ? closeModalSurface() : openModalSurface('usage'))}
-                extensionsOpen={activeModalSurface === EXTENSIONS_CATALOGUE_SURFACE_ID}
-                openExtensions={() =>
-                  activeModalSurface === EXTENSIONS_CATALOGUE_SURFACE_ID
-                    ? closeModalSurface()
-                    : openExtensionsSurface({ view: 'plugins' })
-                }
+                openUsage={openUsageDashboard}
               />
             }
           />
@@ -5586,6 +5167,7 @@ export default function WorkspaceManager() {
                         // re-fits their terminals. Active + warm layers stay fully
                         // composited so switching to them is instant.
                         const cold = !active && !warmHiddenWorkspaceIdSet.has(workspaceId)
+                        const access = workspaceLayerAccess({ active, newChatPanelOpen })
                         return (
                           <div
                             key={workspaceId}
@@ -5597,7 +5179,8 @@ export default function WorkspaceManager() {
                               pointerEvents: active ? 'auto' : 'none',
                               contentVisibility: cold ? 'hidden' : undefined,
                             }}
-                            aria-hidden={!active}
+                            aria-hidden={access.ariaHidden}
+                            inert={access.inert || undefined}
                           >
                             <WorkspaceLayout
                               workspaceId={workspaceId}
@@ -5738,8 +5321,9 @@ export default function WorkspaceManager() {
             project; all of them clear activeGlobalSurface. Gated on the surface's
             owning module: a stale flag after a module toggle resolves to null and
             the workspace shows through. Automations, Design and Plugins are
-            doors again (Extensions drawer ruling, 2026-09-05); Settings and
-            Reviews stay modals in the mount below. The Diff popout is not on
+            doors again (Extensions drawer ruling, 2026-09-05), and Settings
+            and Usage are pages here too (2026-12-03); Reviews stays a modal in
+            the mount below. The Diff popout is not on
             that list any more: the diff opens in its own OS window or in the
             pane's Diff tab, and the in-app modal went with the epic. */}
                   {/* Surface, not canvas: a door is a working page, so it paints
@@ -5805,8 +5389,8 @@ export default function WorkspaceManager() {
             — in the shipped Modal shell: workbench width, panel layout, the
             darkening scrim (blurred only while no terminal is in view —
             terminals render at 60fps behind it), FocusTrap, Escape/scrim close, focus restored to
-            the element that opened it. Settings and Reviews live here —
-            pick-and-close tasks over work that stays put; every
+            the element that opened it. Reviews and a module's own modals live
+            here — pick-and-close tasks over work that stays put; every
             destination the shell's own chrome offers is a door in the mount
             above (Extensions drawer ruling, 2026-09-05). With no bar/rail slot providers
             in scope, GlobalSurfaceShell renders its documented inline fallback
@@ -5875,24 +5459,23 @@ export default function WorkspaceManager() {
               surfaceBarSlotRef={setSurfaceBarEl}
               accountSlot={
                 railHoldsAccount ? null : (
-                  <>
-                    {notificationBell(false)}
-                    <AccountControl
-                      authState={authState}
-                      authMessage={authMessage}
-                      accountOpen={accountOpen}
-                      setAccountOpen={setAccountOpen}
-                      startLogin={startLogin}
-                      refreshAuthState={refreshAuthState}
-                      logout={logout}
-                      remoteRow={accountSurfaces.remoteRow}
-                      sessionsRow={accountSurfaces.sessionsRow}
-                      processesRow={accountSurfaces.processesRow}
-                      accountBadge={accountSurfaces.badge}
-                      onRail={false}
-                      placement="bottom-end"
-                    />
-                  </>
+                  <AccountControl
+                    authState={authState}
+                    authMessage={authMessage}
+                    accountOpen={accountOpen}
+                    setAccountOpen={setAccountOpen}
+                    startLogin={startLogin}
+                    refreshAuthState={refreshAuthState}
+                    logout={logout}
+                    remoteRow={accountSurfaces.remoteRow}
+                    sessionsRow={accountSurfaces.sessionsRow(accountSessionActions)}
+                    processesRow={accountSurfaces.processesRow}
+                    accountBadge={accountSurfaces.badge}
+                    openAt={accountSurfaces.openAt}
+                    openUsage={openUsageDashboard}
+                    onRail={false}
+                    placement="bottom-end"
+                  />
                 )
               }
               actionsSlot={

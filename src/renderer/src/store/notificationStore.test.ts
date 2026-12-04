@@ -51,6 +51,7 @@ test('notificationStore', async () => {
           notification('drop-new-model', 'models', 'info'),
         ],
         sectionSeenAt: { extensions: '2026-09-02T00:00:00.000Z' },
+        dismissedUpdates: ['app@0.7.0'],
       },
     }),
   )
@@ -71,7 +72,8 @@ test('notificationStore', async () => {
       ['keep-terminal', 'keep-marketplace'],
       'a persisted notification from a retired source, or a routine one, is dropped on load',
     )
-    assert.deepEqual(state.sectionSeenAt, { extensions: '2026-09-02T00:00:00.000Z' }, 'other persisted state survives')
+    assert.deepEqual(state.dismissedUpdates, ['app@0.7.0'], 'other persisted state survives')
+    assert.equal('sectionSeenAt' in state, false, 'the retired seen stamp for the hosted cards is dropped')
     assert.equal(typeof state.addNotification, 'function', 'actions survive the merge')
 
     // --- the pure helpers ---
@@ -83,7 +85,6 @@ test('notificationStore', async () => {
     )
     const current = {
       notifications: [],
-      sectionSeenAt: {},
       dismissedUpdates: [] as string[],
       filedModuleNotificationIds: [] as string[],
     }
@@ -168,7 +169,7 @@ const entry = (id: string, level: 'info' | 'warning' | 'error') => ({
 })
 
 test('only errors and warnings reach the bell', async () => {
-  const { useNotificationStore, reachesBell } = await import('./notificationStore')
+  const { useNotificationStore, reachesLog } = await import('./notificationStore')
   useNotificationStore.setState({ notifications: [], filedModuleNotificationIds: [] })
   const store = useNotificationStore.getState()
 
@@ -179,7 +180,7 @@ test('only errors and warnings reach the bell', async () => {
     useNotificationStore.getState().notifications.map((row) => row.id),
     ['failed', 'warned'],
   )
-  assert.equal(reachesBell('info'), false)
+  assert.equal(reachesLog('info'), false)
 })
 
 test('a module row marked info files nothing, while its warning files once', async () => {

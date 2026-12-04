@@ -2,6 +2,21 @@
 
 ## 0.1.0 (unreleased)
 
+### Added (workflows)
+
+- `ConversationProjection.workflows`: the workflows the chat's agent started,
+  each folded from its `workflow_updated` reports by `foldWorkflow`, so a
+  state never moves back on the same attempt, a retry keeps its phase, and a
+  workflow that ended (or whose process did, at `session_started`) has no
+  agent still queued or running. `workflowBoard`, `workflowPhaseMarks`,
+  `workflowSegments`, `workflowAgentLine`, `workflowPillOf`,
+  `liveWorkflowAgents`, `workflowOfLane` and `withoutWorkflowTasks` lay it out
+  as the board and the pills draw it. `CHAT_STATUS_PILLS` gains `workflow`,
+  after `agents`.
+- A Workflow call is no longer read as an agent lane because it has children:
+  its children are its agents' lanes, and `deriveConversationRows` leaves them
+  off the rows (they are opened from the board).
+
 ### Changed (contract)
 
 - A turn reads in the order it happened, on every client: what the agent said
@@ -36,6 +51,34 @@
 
 ### Added
 
+- `chatPills.ts`: what the pills above a chat's composer say, read off what
+  the chat already knows. `deriveTaskList` is the agent's latest task list,
+  kept after the agent stops and after the next message until it writes a new
+  one; `runningPillOf` the servers up and the background work still running;
+  `pullRequestsForPill` the pull requests, open first; `liveAgentsForPill` and
+  `chatPillsSaying` for the Agents pill and the hidden row's count.
+- `chatSkills.ts`: what the Skills pill's card lists. `chatSkillsCard` gives
+  the skills used lately on this machine (`recentChatSkills`, from a record
+  kept with `rememberChatSkillUse` and read back with `readChatSkillUses`),
+  then every skill that matches a search, grouped by where it comes from
+  (`groupChatSkills`: the person's own, then each source and each plugin).
+  `insertChatSkill` puts a skill in a draft at the caret: `/name ` at the
+  message's start, "the name skill" later in it, or the CLI's own text.
+- `chatMcp.ts`: what the MCP pill and its card read. `mcpPillOf` gives the
+  servers in the card's order (`orderMcpServers`: connected first) and the
+  connected ones, which the pill counts. `mcpToolsKnown` says whether a
+  server's tools are listed, only counted, or not reported at all, and
+  `mcpServersReportedBy(cli)` which chat CLIs report them. `readMcpTools` and
+  `mcpPlainText` read a server's tools as untrusted text, one line each with a
+  known length. `mcpServerName`, `mcpServerPlugin` and `mcpPluginSkills` name
+  a server, its plugin and the skills that plugin brings, and
+  `mcpServersMatching` searches servers and their tools.
+- `skillGlyph(name)`: the mark a skill with no logo wears, read off its name
+  alone so every client draws the same one. Fifty glyphs carry words, ordered
+  specific to generic; a name none of them matches is hashed (`fnv1a`) to one
+  of thirty-nine shapes that mean nothing. The drawings are
+  `SKILL_WORD_GLYPHS` and `SKILL_SHAPE_GLYPHS`, on the 24 grid
+  (`SKILL_GLYPH_VIEWBOX`, `SKILL_GLYPH_STROKE`).
 - A compaction entry, and its row, say `askedByAgent` when its turn's message
   was Studio's `/compact` at the chat's agent's request (`origin.reason`
   `agent-compact`); the message is drawn by the divider alone, as an

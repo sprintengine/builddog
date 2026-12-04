@@ -533,6 +533,22 @@ export function NewChatIcon({ className }: IconProps) {
   )
 }
 
+// The way back to a list a page was opened from: the Settings page's Chats
+// row. The same stroke as the down chevron, turned to point left.
+export function ChevronLeftIcon({ className }: IconProps) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <path
+        d="M14.5 6L9 12L14.5 18"
+        stroke="currentColor"
+        strokeWidth={iconStroke}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  )
+}
+
 export function ChevronDownIcon({ className }: IconProps) {
   return (
     <svg className={className} viewBox="0 0 24 24" fill="none" aria-hidden="true">
@@ -798,17 +814,13 @@ export function ExtensionsGlyph({ className }: IconProps) {
   )
 }
 
-// Three of the Extensions tiles and a plus where the fourth would be: the
-// rail foot's way to add to what is connected (owner ruling 2026-11-03), told
-// apart from the Extensions square at the top of the rail, which is the
-// drawer of everything already there.
-export function AddExtensionsGlyph({ className }: IconProps) {
+// Three bars of different heights, the column chart with no axes: a chart,
+// read at icon size, with nothing in it that could be mistaken for a value.
+// Usage wears it, in the account menu and in a chat's panel.
+export function UsageGlyph({ className }: IconProps) {
   return (
-    <svg viewBox="0 0 16 16" fill="none" className={className} aria-hidden="true">
-      <rect x="2.5" y="2.5" width="4.6" height="4.6" rx="1.1" stroke="currentColor" strokeWidth="1.4" />
-      <rect x="8.9" y="2.5" width="4.6" height="4.6" rx="1.1" stroke="currentColor" strokeWidth="1.4" />
-      <rect x="2.5" y="8.9" width="4.6" height="4.6" rx="1.1" stroke="currentColor" strokeWidth="1.4" />
-      <path d="M11.2 8.9v4.6M8.9 11.2h4.6" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
+    <svg className={className} viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <path d="M18 20V10M12 20V4M6 20v-6" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
     </svg>
   )
 }
@@ -910,6 +922,21 @@ export function RemoteSettingsIcon({ className }: IconProps) {
       <rect x="13" y="13" width="8" height="6" rx="1.5" stroke="currentColor" strokeWidth={iconStroke} />
       <path
         d="M7 11v3.5a1.5 1.5 0 0 0 1.5 1.5H13"
+        stroke="currentColor"
+        strokeWidth={iconStroke}
+        strokeLinecap="round"
+      />
+    </svg>
+  )
+}
+
+// Lines of a record, each starting with a short time stamp: the Log tab is
+// where errors and warnings are kept, newest first.
+export function LogSettingsIcon({ className }: IconProps) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <path
+        d="M4 6.5h2.5M4 12h2.5M4 17.5h2.5M10 6.5h10M10 12h7M10 17.5h9"
         stroke="currentColor"
         strokeWidth={iconStroke}
         strokeLinecap="round"

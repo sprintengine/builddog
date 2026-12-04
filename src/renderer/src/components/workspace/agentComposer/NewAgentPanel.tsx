@@ -7,7 +7,7 @@ import {
   environmentWorkspaceCheckout,
   type EnvironmentBrowse,
 } from '../../../studio/environmentDiscovery'
-import { environmentCommandId, type EnvironmentTarget } from '../../../studio/environmentStudio'
+import { environmentCommandId, WINDOW_STUDIO_ROUTE, type EnvironmentTarget } from '../../../studio/environmentStudio'
 import { useEnvironments } from '../../../hooks/useEnvironments'
 import {
   environmentOnThisComputer,
@@ -76,7 +76,6 @@ import {
   COMPOSER_SURFACE_CLASS,
   FOCUS_RING_WITHIN_EDITOR_CLASS,
   HiddenFileInput,
-  Input,
   EmptyState,
   CardScroller,
   GhostButton,
@@ -104,10 +103,16 @@ import {
   remoteProjectMoved,
   remoteProjectOfFolder,
   remoteProjectOfWorkspace,
-  remoteProjectsOf,
+  type RemoteProject,
 } from './remoteProjects'
 import { type ProjectCloneRequest, type ProjectCloneResult } from './ProjectSourceMenu'
-import { mergeDraftConnectors, readNewChatDraft, writeNewChatDraft, type NewChatDraftImage } from './newChatDraft'
+import {
+  mergeDraftConnectors,
+  newChatDraftHasContent,
+  readNewChatDraft,
+  writeNewChatDraft,
+  type NewChatDraftImage,
+} from './newChatDraft'
 import {
   bootComposerRect,
   bootComposerSeed,
@@ -119,15 +124,21 @@ import { showToast } from '../../../store/toastStore'
 import { launchCommandLineKey, launchPreviewRequest, type LaunchCommandLineState } from './launchCommandLine'
 import { drawSuggestions, newSuggestionSeed } from './suggestionBank'
 import { WorktreeChip } from './WorktreeChip'
+import { newChatWorktreePlaceKey, useNewChatWorktreeMemory } from './useNewChatWorktreeMemory'
+import { KnowledgeBaseChip } from './KnowledgeBaseChip'
+import { knowledgeBaseShown, useKnowledgeBase } from './KnowledgeBaseMenu'
 import { ContainerChip } from './ContainerChip'
+import { useContainerMenu } from './ContainerMenu'
 import { useNewChatWorktreeReservation } from './useNewChatWorktreeReservation'
-import { ScheduleFailureRow, SchedulePausedRow, ScheduleTag } from './schedule/SchedulePicker'
+import { readPickedSchedule, ScheduleFailureRow, SchedulePausedRow, ScheduleTag } from './schedule/SchedulePicker'
+import type { ScheduleMenuModel } from './schedule/ScheduleMenu'
 import { useScheduledAgentsPause } from '../../../store/scheduledAgentsStore'
 import { setScheduledAgentPaused } from '../../../utils/scheduledAgentsPause'
 import { ComposerTray } from '../../panels/agentChat/composerTray'
 import { PROMPT_STASH_COMMAND, usePromptStash } from '../../panels/agentChat/promptStashPicker'
 import { StartAsGlyph, startAsLabel, type StartAs } from './ComposerOptionsMenu'
 import { ComposerPlusMenu } from './ComposerPlusMenu'
+import { useFocusSuccessor, type FocusSuccession } from './useFocusSuccessor'
 import { FixedMachineLine, MachineScopePicker } from './MachineScopePicker'
 import { ExtensionIdeaCard, SuggestionCard } from './NewChatCards'
 import {
@@ -139,9 +150,11 @@ import {
   machineBrowseStale,
   machineCopyOf,
   rememberedEnvironment,
+  remoteListingOf,
+  typedFolderProblem,
   type MachineBrowseEntry,
 } from './newChatMachines'
-import { RemoteProjectPicker, type RemoteTargetState } from './RemoteProjectPicker'
+import { MachineFolders, RemoteProjectPicker, type RemoteTargetState } from './RemoteProjectPicker'
 import { localAgentModelScope } from './agentReportedModels'
 import { remoteScheduleActionWords } from '../sidebar/useRemoteScheduledAgents'
 import { ComposerStrip } from './ComposerStrip'
@@ -158,7 +171,7 @@ import {
 import { ScheduleSlashPicker, type ScheduleSlashPickerHandle } from './schedule/ScheduleSlashPicker'
 import { CHAT_COMPOSER_PLACEHOLDER } from './composerPlaceholder'
 import { localTimeZone } from './schedule/scheduleEditor'
-import { defaultSendAt, sendTimeWords } from './schedule/sendTime'
+import { sendTimeWords } from './schedule/sendTime'
 import { rememberSchedule } from './schedule/recentSchedules'
 import { selectModuleEnabled } from '../../../modules'
 import {
@@ -186,6 +199,7 @@ import { gitApi } from '../../../studio/git'
 import { extensionsApi, windowHasStudio } from '../../../studio/extensions'
 import { schedulesApi } from '../../../studio/schedules'
 import { copy as appCopy } from '../../../../../shared/copy'
+import { newChatWorktreeName } from '../../../../../shared/new-chat-memory'
 
 export type NewAgentLaunch = AgentComposerConfirm & {
   /** The agent's startup prompt. Empty means "start with nothing typed". */
@@ -468,6 +482,23 @@ function scheduledSkill(skill: { id: string; name: string }): WorkspaceSkill {
 
 const NO_SCHEDULED_RUNS: readonly ScheduledRunEntry[] = []
 
+/**
+ * Where focus goes when a choice in a chip's menu takes that chip away. The
+ * cube and the machine chip share one place on the strip: leaving a container
+ * brings the machine chip back, and picking a container from the machine chip
+ * brings the cube. When "Don't use a knowledge base" takes the knowledge chip
+ * away, nothing takes its place, so focus goes to the "+". The "+" also takes
+ * focus when the machine chip is not offered.
+ */
+const COMPOSER_PLUS = '[data-composer-options="true"]'
+const CHIP_FOCUS_SUCCESSION: readonly FocusSuccession[] = [
+  {
+    lost: '[data-container-trigger="true"], [data-machine-trigger="true"]',
+    next: ['[data-container-trigger="true"]', '[data-machine-trigger="true"]', COMPOSER_PLUS],
+  },
+  { lost: '[data-knowledge-chip="true"]', next: ['[data-knowledge-chip="true"]', COMPOSER_PLUS] },
+]
+
 /** How long after the door mounts the chat's code is fetched: past its first paint, well before an Enter. */
 const PRELOAD_CHAT_AFTER_MS = 200
 
@@ -487,16 +518,6 @@ function farFolderOf(folder: string | null): { route: string; folder: string } |
   if (!folder || !route || isWslHostId(route)) return null
   const spelled = machineSpellingOf(route)?.toMachine(folder) ?? null
   return spelled ? { route, folder: spelled } : null
-}
-
-/** A folder a person might type for a machine. */
-const MACHINE_FOLDER_EXAMPLE = '/home/dev/repo'
-
-/** Whether a folder typed for another machine is a full path there (`/…`, or a Windows desktop's `C:\…`). */
-function typedFolderProblem(folder: string, machineName: string): string | null {
-  return /^(\/[^\0\n]*|[A-Za-z]:[\\/][^\0\n]*)$/u.test(folder.trim())
-    ? null
-    : `Type the folder's full path on ${machineName}, such as ${MACHINE_FOLDER_EXAMPLE}.`
 }
 
 // `/schedule` at the end of the prompt, and whatever follows it on that line.
@@ -661,6 +682,51 @@ export default function NewAgentPanel({
         : localAgentModelScope(modelFolder),
     [modelMachineRoute, modelMachineName, modelFolder],
   )
+  // The New chat door, which opens on the Worktree switch's last position in
+  // the project: not a scheduled agent being edited, nor one or an extension
+  // being made, which open with it off.
+  const worktreeDoor = Boolean(draftKey) && !editing && initialMode !== 'scheduled' && initialMode !== 'extension'
+  // The machine the chat will run on, as the project's memory and its
+  // knowledge base are asked of it: this computer's own Studio, else the one
+  // picked (a paired desktop, an SSH machine, a WSL distribution).
+  const openExtensionsPage = useWorkspaceStore((state) => state.openExtensionsPage)
+  const addMcpServer = React.useCallback(() => openExtensionsPage({ filter: 'mcp' }), [openExtensionsPage])
+  const chatMachineTarget = React.useMemo(
+    () => ({
+      route: modelMachineRoute ?? WINDOW_STUDIO_ROUTE,
+      name: modelMachineRoute ? modelMachineName : appCopy.workspace.agentComposer.knowledgeBaseMenu.thisComputer,
+    }),
+    [modelMachineRoute, modelMachineName],
+  )
+  // A folder typed for another machine, once that machine says it is a
+  // repository there (set further down, where the typing is read): the
+  // project the memory is about when no project of its own was picked.
+  const [settledTypedFolder, setSettledTypedFolder] = React.useState<string | null>(null)
+  const memoryFolder = modelFolder || settledTypedFolder
+  // Where the switch was last left in this project, on the machine the chat
+  // will run on (owner ruling 2026-12-03): on unless it was turned off there.
+  const worktreeMemoryPlace = React.useMemo(
+    () => (worktreeDoor && memoryFolder && !extensionMode ? { target: chatMachineTarget, folder: memoryFolder } : null),
+    [worktreeDoor, memoryFolder, extensionMode, chatMachineTarget],
+  )
+  const worktreePlaceKey = newChatWorktreePlaceKey(worktreeMemoryPlace)
+  const worktreeMemory = useNewChatWorktreeMemory(worktreeMemoryPlace)
+  // A parked draft that the person left something in keeps the switch as it
+  // was left, wherever the door goes, as it always did. A draft of nothing
+  // but defaults (the door was only stepped off) is not the person's choice,
+  // and must not pin the switch against what the project remembers.
+  const draftKeepsWorktree =
+    draft?.worktreeName !== undefined && (newChatDraftHasContent(draft) || Boolean(draft.worktreeName))
+  // Where the switch is the person's own rather than the memory's: each place
+  // where they turned it or typed a name, with how they left it there, or
+  // everywhere for a draft that keeps its own position.
+  const ownWorktree = React.useRef<{ everywhere: boolean; places: Map<string, string | null> }>({
+    everywhere: draftKeepsWorktree,
+    places: new Map(),
+  })
+  // The place the switch was last set for, so coming back to a place sets it
+  // once and a later change of memory there does not.
+  const worktreeSetFor = React.useRef<string | null>(null)
   const composer = useAgentComposer({
     modelScope,
     ...(hostAvailability ? { availability: { map: hostAvailability.map, status: hostAvailability.status } } : {}),
@@ -678,18 +744,20 @@ export default function NewAgentPanel({
         ? mergeDraftConnectors(initialMcpServers, draft.mcpServers)
         : initialMcpServers,
     initialSkills: editing ? editing.skills.map(scheduledSkill) : initialMode === 'extension' ? [] : draft?.skills,
-    // A New chat starts in a worktree of its own unless the person turns the
-    // chip off: a chat that edits the checkout everyone else is standing on
-    // is the exception, not the rule. The door only (the one with a parked
-    // draft); a scheduled agent or an extension opens with it off, and the
-    // pane's "+" spawns beside a workspace that already has its folder.
-    // A parked draft opens the chip as the person left it, name and all.
+    // A New chat opens the chip where it was last left in its project: in a
+    // worktree of its own unless the person turned it off there (owner ruling
+    // 2026-12-03, which replaced "always on" of 2026-10-04). The door only
+    // (the one with a parked draft); a scheduled agent or an extension opens
+    // with it off, and the pane's "+" spawns beside a workspace that already
+    // has its folder. A parked draft opens the chip as the person left it,
+    // name and all. Another machine's memory is not known yet here: the chip
+    // opens on and moves when that machine answers.
     initialWorktreeName: editing
       ? (editing.worktree?.name ?? null)
-      : draftKey && initialMode !== 'scheduled' && initialMode !== 'extension'
-        ? draft?.worktreeName !== undefined
-          ? draft.worktreeName
-          : ''
+      : worktreeDoor
+        ? draftKeepsWorktree
+          ? (draft?.worktreeName ?? '')
+          : newChatWorktreeName(worktreeMemory.remembered ?? true)
         : null,
     // The engine a parked draft was made on, when whoever made it stored none —
     // a card's `Go` picker, which must not move this door's remembered engine
@@ -700,6 +768,45 @@ export default function NewAgentPanel({
       : (draft?.engine ?? initialEngine ?? null),
   })
   const { selection } = composer
+  // The switch follows the project's memory: when the door moves to another
+  // project or machine, when another machine answers, and when this one's
+  // memory changes. Never where the switch is the person's own.
+  const setComposerWorktreeName = composer.setWorktreeName
+  const rememberedWorktree = worktreeMemory.remembered
+  React.useEffect(() => {
+    if (worktreePlaceKey === null || ownWorktree.current.everywhere) return
+    const arrived = worktreeSetFor.current !== worktreePlaceKey
+    const own = ownWorktree.current.places
+    if (own.has(worktreePlaceKey)) {
+      // Back where the person left it: as they left it, once.
+      if (arrived) setComposerWorktreeName(own.get(worktreePlaceKey) ?? null)
+      worktreeSetFor.current = worktreePlaceKey
+      return
+    }
+    if (rememberedWorktree === null) return
+    worktreeSetFor.current = worktreePlaceKey
+    // On keeps a name already typed; off drops it, as turning the chip off does.
+    setComposerWorktreeName((current) => (rememberedWorktree ? (current ?? '') : null))
+  }, [worktreePlaceKey, rememberedWorktree, setComposerWorktreeName])
+  // Turning the switch in the door is remembered for the project's next new
+  // chats. Typing a name is not a turn and is not remembered, but it makes
+  // the switch the person's own here, so a late answer does not drop it.
+  const rememberWorktree = worktreeMemory.remember
+  const composerWorktreeName = composer.worktreeName
+  const changeWorktree = React.useCallback(
+    (next: string | null) => {
+      setComposerWorktreeName(next)
+      if (!worktreeDoor) return
+      const turned = (next !== null) !== (composerWorktreeName !== null)
+      const own = ownWorktree.current.places
+      if (worktreePlaceKey !== null && (turned || next || own.has(worktreePlaceKey))) {
+        own.set(worktreePlaceKey, next)
+        worktreeSetFor.current = worktreePlaceKey
+      }
+      if (turned) rememberWorktree(next !== null)
+    },
+    [setComposerWorktreeName, worktreeDoor, composerWorktreeName, worktreePlaceKey, rememberWorktree],
+  )
   const setLastNewChatAgent = useWorkspaceStore((s) => s.setLastNewChatAgent)
   const isChatLaunch = selection.kind === 'conversation'
 
@@ -852,8 +959,8 @@ export default function NewAgentPanel({
     if (seeded) pickRemoteMachineRef.current(targetOf(seeded), undefined, false)
     else if (remembered) pickRemoteMachineRef.current(targetOf(remembered))
   }, [remoteCapable, chatAvailable, remoteSelectable, chatOnly, remoteSchedulable, environments])
-  // The cube (docs/design/container-chats.md): beside Worktree, another way
-  // to pick the machine, offered where SSH machines (and so containers) are.
+  // "+" ▸ Container (docs/design/container-chats.md): another way to pick the
+  // machine, offered where SSH machines (and so containers) are.
   const containerOffered = Boolean(window.api?.sshMachinesEnabled) && hostChoosable && !editing && !chatOnly
   // The project in hand, as an identity the next machine can be searched for:
   // the local folder's repository, or the remote project's as its machine
@@ -914,6 +1021,9 @@ export default function NewAgentPanel({
     keep: RepositoryIdentity | null = activeIdentity,
     // Opening a schedule on its machine is not choosing where the next chat goes.
     remember = true,
+    // A project or a typed folder chosen on the machine's page of the machine
+    // chip: the machine and where on it, in one pick.
+    choice: { picked: RemoteProject; folder?: string } | null = null,
   ): void => {
     if (remember) rememberedEnvironment.route = target?.route ?? null
     if (!target) {
@@ -945,55 +1055,40 @@ export default function NewAgentPanel({
     if (!chatAvailable) return
     if (composer.selection.kind !== 'conversation') composer.setSelection({ kind: 'conversation' })
     setTypedFolder(
-      seededFolderRef.current?.route === target.route
-        ? seededFolderRef.current.folder
-        : (lastTypedFolders.get(target.route) ?? ''),
+      choice?.folder ??
+        (seededFolderRef.current?.route === target.route
+          ? seededFolderRef.current.folder
+          : (lastTypedFolders.get(target.route) ?? '')),
     )
+    // A pick made on the machine's page was made from its answer just read:
+    // the line starts from that answer, and the browse below refreshes it.
+    const cached = choice ? browseOf(machineBrowses.get(target.route)) : undefined
+    const answered = cached && cached !== 'loading' ? cached : null
+    const listing = answered ? remoteListingOf(answered, target.name) : null
+    const ready = answered && listing && listing.error === null ? { browse: answered, listing } : null
     setRemoteTarget({
       target,
-      workspaces: null,
-      projects: null,
+      workspaces: ready ? ready.browse.workspaces : null,
+      projects: ready ? ready.listing.projects : null,
       error: null,
-      picked: null,
+      picked: choice?.picked ?? null,
       checkout: null,
-      reached: false,
-      takesFolder: false,
+      reached: ready !== null,
+      takesFolder: ready ? ready.listing.takesFolder : false,
     })
     void browseMachine(target).then((browse) => {
       setRemoteTarget((current) => {
         if (current?.target.route !== target.route) return current
-        // A refused pairing does not answer either; it is said as itself, the
-        // one failure pairing again fixes.
-        if (browse.unauthorized) {
-          return {
-            ...current,
-            workspaces: [],
-            projects: [],
-            error: appCopy.workspace.agentComposer.newChatMachines.refusedThisComputer(target.name),
-          }
-        }
-        if (!browse.reachable) {
-          return {
-            ...current,
-            workspaces: [],
-            projects: [],
-            error: browse.unreachableReason ?? appCopy.workspace.agentComposer.newAgentPanel.thatMachineIsOffline,
-          }
-        }
-        // A gap is a DIFFERENT statement from an empty list: a pairing
-        // without workspace:read genuinely cannot list workspaces, and
-        // "no workspaces on that machine" would be false (the MeshGap
-        // contract). Say the real reason instead.
-        const workspaceGap = browse.gaps.find((gap) => gap.part === 'workspaces')
-        if (browse.workspaces.length === 0 && workspaceGap) {
-          return { ...current, workspaces: [], projects: [], error: workspaceGap.message }
-        }
-        const takesFolder = browse.takesFolder
+        // A machine that offers nothing says why (`remoteListingOf`): not
+        // answering, refusing this computer, or a pairing that cannot list.
+        const listing = remoteListingOf(browse, target.name)
+        if (listing.error !== null) return { ...current, workspaces: [], projects: [], error: listing.error }
+        const takesFolder = listing.takesFolder
         // The machine's chats folded into the folders they stand in
         // (`remoteProjects`). What `workspace.list` serves is one entry per
         // open CONVERSATION over there, and this chip is choosing a project
         // — so three chats in one checkout are one row, not three.
-        const projects = remoteProjectsOf(browse.workspaces)
+        const projects = listing.projects
         // An explicit choice, not the first row: a project picked by list
         // order is a launch into the wrong repo waiting to happen. Two
         // exceptions: a machine with exactly one project, where there is
@@ -1036,6 +1131,21 @@ export default function NewAgentPanel({
   }
   const pickRemoteMachineRef = React.useRef(pickRemoteMachine)
   pickRemoteMachineRef.current = pickRemoteMachine
+  // Where on another machine the chat runs, picked on that machine's page of
+  // the machine chip or in the project chip while it is the machine aimed at:
+  // one of its projects, no project, or a folder typed for it. The machine
+  // already aimed at keeps its answer and changes only where on it, unless it
+  // had not answered: a machine that was asleep when it was aimed at, and has
+  // since listed its folders on its page, is asked again so that the project
+  // chip drops the old "Unavailable".
+  const chooseMachineFolder = (target: EnvironmentTarget, picked: RemoteProject, folder?: string): void => {
+    if (remoteTarget?.target.route !== target.route || remoteTarget.error !== null || !remoteTarget.reached) {
+      pickRemoteMachine(target, activeIdentity, true, { picked, folder })
+      return
+    }
+    if (folder !== undefined) setTypedFolder(folder)
+    setRemoteTarget((current) => (current ? { ...current, picked, checkout: null } : current))
+  }
   // A project carries the machine it is on. One of another machine's picked
   // after the door opened (its row in the project list here) moves the chat to
   // that machine, in that folder, as the door opened on one does above; the
@@ -1091,6 +1201,13 @@ export default function NewAgentPanel({
   // Whether that folder is a git repository there, asked of that machine once the typing pauses.
   const [typedFolderGit, setTypedFolderGit] = React.useState<{ key: string; git: boolean } | null>(null)
   const typedFolderKey = typingFolder && !folderProblem && remoteRoute ? `${remoteRoute}\u0000${typedFolderSent}` : null
+  // The typed folder, once its machine says it is a repository there, is the
+  // project whose Worktree memory New chat follows.
+  const typedRepository =
+    typedFolderKey !== null && typedFolderGit?.key === typedFolderKey && typedFolderGit.git ? typedFolderSent : null
+  React.useEffect(() => {
+    setSettledTypedFolder(typedRepository)
+  }, [typedRepository])
   React.useEffect(() => {
     if (!typedFolderKey || !remoteRoute) return
     let cancelled = false
@@ -2339,6 +2456,8 @@ export default function NewAgentPanel({
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [onClose])
+  // When the chip that had focus goes away, focus goes on as `CHIP_FOCUS_SUCCESSION` says.
+  useFocusSuccessor(rootRef, CHIP_FOCUS_SUCCESSION)
 
   const keybindingSettings = useWorkspaceStore((s) => s.appSettings.keybindings)
   const keyPlatform = platformKeybindingsFromApiPlatform(window.api.platform)
@@ -2574,6 +2693,77 @@ export default function NewAgentPanel({
         : null,
     [remotePickedRoute, remotePickedWorkspace, remoteMachineName],
   )
+  // The project's knowledge base on the machine the chat will run on: its
+  // chip shows it once set, and the "+" menu sets it there. Picking one here
+  // is what the project's next chats are told (owner ruling 2026-12-03). A
+  // folder typed for another machine counts once the typing pauses and that
+  // machine has answered for it, as it does for the Worktree switch's memory.
+  // Unlike the worktree, a knowledge base needs no repository, so a folder
+  // that is not one has its knowledge base too; that machine resolves the
+  // folder to its project.
+  const typedFolderPaused = typedFolderKey !== null && typedFolderGit?.key === typedFolderKey ? typedFolderSent : null
+  const knowledgeFolder = modelFolder || typedFolderPaused
+  const knowledge = useKnowledgeBase(
+    knowledgeFolder && !extensionMode ? { target: chatMachineTarget, folder: knowledgeFolder } : null,
+    { eager: true },
+  )
+  // "+" ▸ Container, and the cube that takes the machine chip's place once a
+  // container is picked (docs/design/container-chats.md). A container is a
+  // machine: picking one is picking it as the machine, by its route.
+  const hereHost =
+    hostId !== LOCAL_HOST_ID ? hereEnvironments.find((entry) => environmentRouteOf(entry) === hostId) : null
+  const containerMenu = useContainerMenu({
+    api: containerOffered ? window.api : null,
+    aimed: remoteTarget ? { target: remoteTarget.target, picked: remoteTarget.picked, folder: typedFolder } : null,
+    home: hereHost
+      ? { name: hereHost.displayName, machine: hereHost.machine }
+      : {
+          // Named as the machine chip names it, so the two never disagree.
+          name:
+            hereEnvironments.length > 1
+              ? (hereEnvironments.find((entry) => environmentRouteOf(entry) === LOCAL_HOST_ID)?.displayName ??
+                appCopy.workspace.agentComposer.machineScopePicker.thisDevice)
+              : appCopy.workspace.agentComposer.machineScopePicker.thisDevice,
+          machine: { kind: 'local' },
+        },
+    describe: (route) => {
+      const listed = environments.find((entry) => environmentRouteOf(entry) === route)
+      return listed ? { name: listed.displayName, machine: listed.machine } : null
+    },
+    onPick: (target) => pickRemoteMachine(target),
+    // Back to where the chat was aimed before the container, as it was: the
+    // machine and the folder picked there. On this computer that is the
+    // project the door was already on, not a local copy of a project picked
+    // in the container, so no project is carried back.
+    onLeave: (back) => {
+      if (!back) {
+        pickRemoteMachine(null, null)
+        return
+      }
+      if (!back.picked && back.folder) seededFolderRef.current = { route: back.target.route, folder: back.folder }
+      pickRemoteMachine(
+        back.target,
+        activeIdentity,
+        true,
+        back.picked ? { picked: back.picked, ...(back.folder ? { folder: back.folder } : {}) } : null,
+      )
+    },
+    onMade: ({ container, folder, cloneFailed }, pick) => {
+      // The page closes as the container is made, so a clone that did not
+      // work is said where it stays in view.
+      if (cloneFailed)
+        showToast({
+          tone: 'warn',
+          title: appCopy.workspace.agentComposer.containerMenu.cloneFailed(container.name),
+          description: cloneFailed,
+        })
+      if (!pick) return
+      if (folder) seededFolderRef.current = { route: container.route, folder }
+      const listed = environments.find((entry) => environmentRouteOf(entry) === container.route)
+      pickRemoteMachine(listed ? { route: container.route, name: listed.displayName } : container)
+    },
+  })
+  const containerPicked = containerMenu?.selected ? containerMenu : null
   const plusSkills = React.useMemo(
     () =>
       skillsOffered
@@ -2604,29 +2794,34 @@ export default function NewAgentPanel({
     ],
   )
   const scheduleShown = scheduleOffered || editing !== null
-  const scheduleDisabled = editing
-    ? 'A scheduled agent stays one'
-    : selection.kind !== 'conversation'
-      ? 'Only a conversation can run on a schedule'
+  const scheduleDisabled =
+    selection.kind !== 'conversation' && !editing
+      ? appCopy.workspace.agentComposer.newAgentPanel.onlyAConversationCanRunOnASchedule
       : null
-  const scheduleOption = React.useMemo(
-    () =>
-      scheduleShown
-        ? {
-            on: scheduled,
-            disabled: scheduleDisabled,
-            onToggle: () => {
-              if (scheduled) {
-                setMode('chat')
-                return
-              }
-              setOnce(defaultSendAt(Date.now()))
-              setMode('scheduled')
-            },
-          }
-        : undefined,
-    [scheduleDisabled, scheduleShown, scheduled],
-  )
+  // The "+" menu's Schedule row and its pages: a time or a repeat picked there
+  // makes the launch a scheduled agent on it, as the tag's own editor would.
+  // A scheduled agent being edited stays one, so its pages offer no way out.
+  const scheduleOption = React.useMemo<ScheduleMenuModel | undefined>(() => {
+    if (!scheduleShown) return undefined
+    const read = scheduled ? readPickedSchedule({ cron, once }, scheduleTimezone, Date.now()) : null
+    return {
+      target: 'chat',
+      disabled: scheduleDisabled,
+      current: read
+        ? { words: read.ok ? read.words : read.message, once, cron: once === null ? cron : null, limitReset: false }
+        : null,
+      timezone: scheduleTimezone,
+      onPick: (pick) => {
+        if (pick.kind === 'once') setOnce(pick.at)
+        else if (pick.kind === 'repeat') {
+          setCron(pick.cron)
+          setOnce(null)
+        } else return
+        setMode('scheduled')
+      },
+      ...(editing ? {} : { onClear: () => setMode('chat') }),
+    }
+  }, [cron, editing, once, scheduleDisabled, scheduleShown, scheduleTimezone, scheduled])
 
   // ── The context strip ─────────────────────────────────────────────────────
   // Where the launch runs: the machine, the project, the worktree and the
@@ -2694,32 +2889,14 @@ export default function NewAgentPanel({
       <span className="min-w-0 truncate">{remoteProjectOfFolder([], editing.folderPath)?.name ?? 'Project'}</span>
     </span>
   ) : remoteTarget ? (
-    <>
-      <RemoteProjectPicker
-        target={remoteTarget}
-        color={scopeProjectColor}
-        // A scheduled agent's runs start in a project over there, by its scheduler.
-        noProjectOffered={!scheduled && remoteTarget.reached}
-        onPick={(project) => {
-          setRemoteTarget((current) => (current ? { ...current, picked: project, checkout: null } : current))
-        }}
-      />
-      {typingFolder ? (
-        <Input
-          aria-label={appCopy.workspace.agentComposer.newAgentPanel.folderOn(remoteMachineName)}
-          value={typedFolder}
-          onChange={(event) => setTypedFolder(event.target.value)}
-          placeholder={appCopy.workspace.agentComposer.newAgentPanel.folderOnSuchAs(
-            remoteMachineName,
-            MACHINE_FOLDER_EXAMPLE,
-          )}
-          size="sm"
-          variant="well"
-          fullWidth={false}
-          className="w-72 max-w-full font-mono"
-        />
-      ) : null}
-    </>
+    <RemoteProjectPicker
+      target={remoteTarget}
+      color={scopeProjectColor}
+      typedFolder={typedFolder}
+      // A scheduled agent's runs start in a project over there, by its scheduler.
+      noProjectOffered={!scheduled && remoteTarget.reached}
+      onPick={(project, folder) => chooseMachineFolder(remoteTarget.target, project, folder)}
+    />
   ) : canChooseProject ? (
     <>
       <ProjectScopePicker
@@ -2775,7 +2952,12 @@ export default function NewAgentPanel({
     </span>
   ) : null
   const stripShown =
-    machinePickerShown || editingRemote !== null || projectControl !== null || worktreeOffered || Boolean(stripBranch)
+    machinePickerShown ||
+    editingRemote !== null ||
+    projectControl !== null ||
+    worktreeOffered ||
+    Boolean(stripBranch) ||
+    knowledgeBaseShown(knowledge) !== null
 
   // The second line of the send's tooltip, where the door can stay: the chord
   // as this platform spells it, for the person who starts several in a row.
@@ -2995,6 +3177,12 @@ export default function NewAgentPanel({
               onAttach={isTerminalLaunch ? undefined : attachFiles}
               schedule={scheduleOption}
               skills={plusSkills}
+              knowledge={knowledge}
+              // "Add a server" goes to the Extensions page on its MCP servers
+              // filter, where servers on this computer are added; a chat that
+              // starts on another machine is not offered it.
+              {...(modelMachineRoute ? {} : { onAddServer: addMcpServer })}
+              container={containerMenu}
             />
 
             {/* The tags: each choice the "+" made that is not the default. */}
@@ -3223,7 +3411,10 @@ export default function NewAgentPanel({
                 }
               />
             ) : null}
-            {machinePickerShown ? (
+            {/* A container picked is the machine: the cube stands in the
+                machine chip's place, and opens where this chat runs. */}
+            {containerPicked ? <ContainerChip model={containerPicked} /> : null}
+            {machinePickerShown && !containerPicked ? (
               <MachineScopePicker
                 // A new scheduled agent may run on another machine, by that
                 // machine's scheduler; an extension is made on this computer.
@@ -3264,35 +3455,42 @@ export default function NewAgentPanel({
                   }
                 }}
                 projectName={activeIdentity?.name ?? null}
+                // Another machine slides to the folders on it: its projects,
+                // no project, and a field that takes a folder's full path.
+                folders={(entry, close) => {
+                  const target = { route: environmentRouteOf(entry), name: entry.displayName }
+                  const answered = browseOf(machineBrowses.get(target.route))
+                  const aimed = remoteTarget?.target.route === target.route ? remoteTarget : null
+                  return (
+                    <MachineFolders
+                      machineName={entry.displayName}
+                      listing={answered && answered !== 'loading' ? remoteListingOf(answered, entry.displayName) : null}
+                      pickedKey={aimed?.picked?.key ?? null}
+                      typedFolder={aimed ? typedFolder : (lastTypedFolders.get(target.route) ?? '')}
+                      noProjectOffered={!scheduled}
+                      inHandFolder={
+                        answered && answered !== 'loading'
+                          ? (machineCopyOf(answered, activeIdentity)?.folderPath ?? null)
+                          : null
+                      }
+                      onShow={() => {
+                        if (machineBrowseStale(machineBrowses.get(target.route))) void browseMachine(target)
+                      }}
+                      onPick={(project, folder) => {
+                        close()
+                        chooseMachineFolder(target, project, folder)
+                      }}
+                    />
+                  )
+                }}
               />
             ) : null}
             {projectControl}
             {/* Worktree, off until turned on or named, else the branch the
                 launch runs on. Set apart from the project by the strip's
                 spacing alone, with no rule between. */}
-            {worktreeOffered ? <WorktreeChip name={composer.worktreeName} onChange={composer.setWorktreeName} /> : null}
-            {containerOffered ? (
-              <ContainerChip
-                elsewhere={
-                  remoteTarget
-                    ? remoteTarget.target.name
-                    : hostId !== LOCAL_HOST_ID
-                      ? (hereEnvironments.find((entry) => environmentRouteOf(entry) === hostId)?.displayName ?? null)
-                      : null
-                }
-                selectedRoute={remoteTarget?.target.route ?? null}
-                onSelect={(container) => {
-                  if (container) pickRemoteMachine(container)
-                  else pickRemoteMachine(null)
-                }}
-                onMade={({ container, folder }) => {
-                  if (folder) seededFolderRef.current = { route: container.route, folder }
-                  const listed = environments.find((entry) => environmentRouteOf(entry) === container.route)
-                  pickRemoteMachine(listed ? { route: container.route, name: listed.displayName } : container)
-                }}
-                api={window.api}
-              />
-            ) : null}
+            {worktreeOffered ? <WorktreeChip name={composer.worktreeName} onChange={changeWorktree} /> : null}
+            {knowledge ? <KnowledgeBaseChip model={knowledge} /> : null}
             {stripBranch ? (
               // The one item on the strip that may shrink: it gives its front
               // away first, so the end of the name — the part that says what

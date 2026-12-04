@@ -46,7 +46,7 @@ export type HostCapability =
   | 'github'
   | 'storage'
   | 'mcp-tools'
-  // `MainHost.notify` reaches the bell of every open window, with `target`
+  // `MainHost.notify` reaches Settings ▸ Log of every open window, with `target`
   // opening your own door. False where no client delivery is wired.
   | 'notifications'
   // The Backlog write API: `getBacklogService` in the worker.

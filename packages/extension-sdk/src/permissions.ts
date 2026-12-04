@@ -41,7 +41,7 @@ export const EXTENSION_PERMISSIONS = [
   'settings:own',
   // Keys it stores, which Studio sends only to the sites it named with them.
   'secrets:own',
-  // Rows in the bell.
+  // Rows in Settings ▸ Log.
   'notifications:show',
   // Start chats of its own, drive them and read them.
   'conversation:own',

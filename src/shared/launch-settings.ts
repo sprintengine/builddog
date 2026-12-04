@@ -30,7 +30,13 @@ import {
   type ExecutionHostSettings,
 } from './execution-host'
 import { normalizeProjectUsageMap, withProjectUse } from './project-frecency'
+import { normalizeProjectKnowledgeValue, type ProjectKnowledgeValue } from './knowledge-base'
 import { effectiveWorktreeBranchPrefix, sanitizeWorktreeBranchPrefix } from './worktree-branch'
+import {
+  normalizeProjectNewChatWorktree,
+  normalizeProjectNewChatWorktreePatch,
+  sameNewChatMemoryKey,
+} from './new-chat-memory'
 import {
   AGENT_LAUNCH_SETTINGS_SCHEMA_VERSION,
   type AgentLaunchCliRuntimeSettings,
@@ -169,6 +175,7 @@ export function emptyAgentLaunchSettings(): AgentLaunchSettings {
     projectUsage: {},
     worktreeBranchPrefix: null,
     autoCompactChats: null,
+    projectNewChatWorktree: {},
   }
 }
 
@@ -253,10 +260,16 @@ export function normalizeAgentLaunchSettings(raw: unknown): AgentLaunchSettings 
     }
   }
   const mcp = isPlainObject(raw.mcp) ? (raw.mcp as McpSettings) : empty.mcp
-  const projectKnowledgeRoots: Record<string, string | null> = {}
+  // A folder kept relative to the project (before the kinds) is read as it
+  // was; a knowledge base of a kind this build does not know is dropped.
+  const projectKnowledgeRoots: Record<string, ProjectKnowledgeValue | null> = {}
   if (isPlainObject(raw.projectKnowledgeRoots)) {
     for (const [key, value] of Object.entries(raw.projectKnowledgeRoots)) {
-      if (typeof value === 'string' || value === null) projectKnowledgeRoots[key] = value
+      if (value === null) projectKnowledgeRoots[key] = null
+      else {
+        const knowledge = normalizeProjectKnowledgeValue(value)
+        if (knowledge) projectKnowledgeRoots[key] = knowledge
+      }
     }
   }
   return {
@@ -272,6 +285,7 @@ export function normalizeAgentLaunchSettings(raw: unknown): AgentLaunchSettings 
     projectUsage: normalizeProjectUsageMap(raw.projectUsage),
     worktreeBranchPrefix: normalizeWorktreeBranchPrefix(raw.worktreeBranchPrefix),
     autoCompactChats: typeof raw.autoCompactChats === 'boolean' ? raw.autoCompactChats : null,
+    projectNewChatWorktree: normalizeProjectNewChatWorktree(raw.projectNewChatWorktree),
   }
 }
 
@@ -334,9 +348,14 @@ export function normalizeAgentLaunchSettingsPatch(raw: unknown): AgentLaunchSett
     patch.mcp = mcp
   }
   if (isPlainObject(raw.projectKnowledgeRoots)) {
-    const roots: Record<string, string | null> = {}
+    const roots: Record<string, ProjectKnowledgeValue | null> = {}
     for (const [key, value] of Object.entries(raw.projectKnowledgeRoots)) {
-      if (key && (typeof value === 'string' || value === null)) roots[key] = value
+      if (!key) continue
+      if (value === null) roots[key] = null
+      else {
+        const knowledge = normalizeProjectKnowledgeValue(value)
+        if (knowledge) roots[key] = knowledge
+      }
     }
     patch.projectKnowledgeRoots = roots
   }
@@ -390,6 +409,8 @@ export function normalizeAgentLaunchSettingsPatch(raw: unknown): AgentLaunchSett
   if (raw.autoCompactChats === null || typeof raw.autoCompactChats === 'boolean') {
     patch.autoCompactChats = raw.autoCompactChats
   }
+  const newChatWorktree = normalizeProjectNewChatWorktreePatch(raw.projectNewChatWorktree)
+  if (newChatWorktree) patch.projectNewChatWorktree = newChatWorktree
   return patch
 }
 
@@ -408,6 +429,7 @@ export function applyAgentLaunchSettingsPatch(
     cliPermissionPresets: { ...settings.cliPermissionPresets },
     cliPermissionModes: { ...settings.cliPermissionModes },
     projectUsage: { ...settings.projectUsage },
+    projectNewChatWorktree: { ...settings.projectNewChatWorktree },
   }
   for (const [cli, runtime] of Object.entries(patch.cliRuntimes ?? {})) {
     if (runtime === null) delete next.cliRuntimes[cli]
@@ -450,6 +472,13 @@ export function applyAgentLaunchSettingsPatch(
   }
   if (patch.worktreeBranchPrefix !== undefined) next.worktreeBranchPrefix = patch.worktreeBranchPrefix
   if (patch.autoCompactChats !== undefined) next.autoCompactChats = patch.autoCompactChats
+  for (const [key, on] of Object.entries(patch.projectNewChatWorktree ?? {})) {
+    // One entry per project: the same root written in another case replaces it.
+    for (const kept of Object.keys(next.projectNewChatWorktree)) {
+      if (sameNewChatMemoryKey(kept, key)) delete next.projectNewChatWorktree[kept]
+    }
+    if (on !== null) next.projectNewChatWorktree[key] = on
+  }
   return next
 }
 

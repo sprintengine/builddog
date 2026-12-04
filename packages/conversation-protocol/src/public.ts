@@ -11,10 +11,14 @@ export * from './clientFrames.js'
 export * from './agentReads.js'
 // What a client's composer reads from the desktop beside the socket.
 export * from './composerReads.js'
+// What a plugin's skill wears: its plugin's glyph or picture, and the rules for both.
+export * from './skillArtwork.js'
 // A chat's changes, read as the desktop's own Diff tab reads them.
 export * from './checkoutChanges.js'
 // How a tool step is worded and toned, which every view of a conversation shares.
 export * from './presentation.js'
+// Which steps used the chat's knowledge base, and what a view lists of them.
+export * from './knowledgeSteps.js'
 // A live session's summary and what its session methods answer.
 export * from './sessions.js'
 // What a message carries beside its words: mentions and files attached by path.

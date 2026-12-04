@@ -168,6 +168,8 @@ export type { TabItem } from './Tabs'
 export { TaskCard } from './TaskCard'
 export { Switch, SwitchGlyph } from './Switch'
 export { Pager } from './Pager'
+export { SlidingMenu, SlidingMenuRow, SLIDING_MENU_MAX_DEPTH, focusSlidingMenu, useSlidingMenu } from './SlidingMenu'
+export type { SlidingMenuPage, SlidingMenuProps, SlidingMenuRowProps } from './SlidingMenu'
 export { SegmentedControl } from './SegmentedControl'
 // The ONE Field. `ui/Modal` used to export a second component under this name —
 // a `text-micro` label with no `htmlFor` and no ARIA wiring at all — and both
@@ -230,6 +232,14 @@ export {
   TerminalAgentGlyph,
   WorktreeGlyph,
   ContainerGlyph,
+  CompactChatGlyph,
+  HandOffGlyph,
+  ForkChatGlyph,
+  RewindChatGlyph,
+  ActionsGlyph,
+  KnowledgeGlyph,
+  WorkflowGlyph,
+  RepositoryGlyph,
 } from './ComposerGlyphs'
 export { GroupHeader, GroupHeaderAction } from './GroupHeader'
 export type { GroupHeaderProps } from './GroupHeader'
@@ -253,6 +263,8 @@ export { ChangePulse } from './ChangePulse'
 export { LoadingOverlay } from './LoadingOverlay'
 export { HtmlPreviewCard } from './HtmlPreviewCard'
 export { KbdChord } from './KbdChord'
+export { SkillMark } from './SkillMark'
+export type { SkillLogo } from './SkillMark'
 export { StarGlyph } from './StarGlyph'
 export { Tooltip } from './Tooltip'
 export { TruncatedText } from './TruncatedText'
@@ -270,3 +282,5 @@ export {
   TONE_COLOR_VAR,
   TONE_SOFT_VAR,
 } from './tokens'
+export { ChatPill, ChatPillCard, ChatPillRow, MinimiseButton, chatPillInk, useCardOverPill } from './ChatPill'
+export type { ChatPillHue, ChatPillProps } from './ChatPill'

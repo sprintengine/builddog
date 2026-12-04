@@ -828,11 +828,23 @@ test('NewAgentPanel interaction', async () => {
         chip.dispatchEvent(new dom.window.MouseEvent('click', { bubbles: true }))
       })
       second.unmount()
-      const third = await render({ draftKey: 'win-3', initialSelection: { kind: 'conversation' } })
-      assert.equal(nameField(third), null, 'and a chip turned off stays off')
-      assert.equal(third.container.querySelector('[data-worktree-chip]')?.getAttribute('data-worktree-chip'), 'off')
-      third.unmount()
-      resetNewChatDraftsForTests()
+      // The turn is remembered for the project on this machine, and the
+      // window's launch settings follow it; a draft of nothing else opens
+      // where the project's memory says.
+      useWorkspaceStore.setState({
+        appSettings: { ...useWorkspaceStore.getState().appSettings, projectNewChatWorktree: { '/proj': false } },
+      } as never)
+      try {
+        const third = await render({ draftKey: 'win-3', initialSelection: { kind: 'conversation' } })
+        assert.equal(nameField(third) === null, true, 'and a chip turned off stays off')
+        assert.equal(third.container.querySelector('[data-worktree-chip]')?.getAttribute('data-worktree-chip'), 'off')
+        third.unmount()
+      } finally {
+        useWorkspaceStore.setState({
+          appSettings: { ...useWorkspaceStore.getState().appSettings, projectNewChatWorktree: {} },
+        } as never)
+        resetNewChatDraftsForTests()
+      }
     })
 
     await check('on a narrow strip the project name gives way and the Worktree switch keeps its place', async () => {

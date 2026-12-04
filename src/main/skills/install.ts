@@ -67,7 +67,11 @@ type SkillProvenanceRecord = SkillInstallProvenance & { installedAt: string }
  */
 export async function readSkillProvenance(skillDir: string): Promise<SkillInstallProvenance | null> {
   const raw = await readFile(join(skillDir, SKILL_PROVENANCE_FILE), 'utf8').catch(() => null)
-  if (raw === null) return null
+  return raw === null ? null : parseSkillProvenance(raw)
+}
+
+/** A provenance marker's text read as one, or null when it is not one (see `readSkillProvenance`). */
+export function parseSkillProvenance(raw: string): SkillInstallProvenance | null {
   let parsed: unknown
   try {
     parsed = JSON.parse(raw)

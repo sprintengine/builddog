@@ -6,6 +6,7 @@ import type { ChatViewKey } from './chat-views'
 import type { BrowserViewport } from './browser-devices'
 import type { CliPermissionPreset } from './cli-permission-preset'
 import type { ProjectUsageMap } from './project-frecency'
+import type { ProjectKnowledgeValue } from './knowledge-base'
 // The `AgentState` record is shared with the main process, which composes agent
 // launches with no window open. Canonical definitions — including all field
 // documentation — live in `src/shared/agent-state.ts`; the imports pull in the
@@ -308,13 +309,20 @@ export type AppSettings = {
    */
   autoCompactChats: boolean
   /**
+   * Where each project's New chat leaves its Worktree switch, by project root
+   * (`shared/new-chat-memory.ts`): false for a project whose new chats open
+   * with "No worktree". A read model of the launch settings on this machine,
+   * written over `newChatMemory.set` as the switch is turned.
+   */
+  projectNewChatWorktree: Record<string, boolean>
+  /**
    * The model (and reasoning-effort level) an agent spawn last ran on, stored
    * with the CLI it was picked for so a later CLI switch cannot leak a stale
    * model across CLIs. Honored only when the spawn's effective CLI matches;
    * otherwise no model flag is passed. `null` until the user picks one.
    */
   lastSelectedAgentModel: AgentCliModelSelection | null
-  projectKnowledgeRoots: Record<string, string | null>
+  projectKnowledgeRoots: Record<string, ProjectKnowledgeValue | null>
   /**
    * The colours a person chose for projects' folder glyphs, keyed by
    * `projectColorKey` (utils/projectColor) — the canonical repository key when
@@ -502,7 +510,7 @@ export type AgentConfigAdoptionResult =
   | { status: 'failed'; message: string }
 
 export type DiagnosticLevel = 'info' | 'warning' | 'error'
-// `module` is a capability module's own `notify` row (the bell rows
+// `module` is a capability module's own `notify` row (the rows
 // shared/modules/notifications.ts delivers); which module is `sourceModule`.
 export type DiagnosticSource =
   'agents' | 'auth' | 'cli' | 'filesystem' | 'marketplace' | 'models' | 'module' | 'terminal' | 'update' | 'workspace'
@@ -529,8 +537,8 @@ export type DiagnosticLogInput = {
   sessionId?: string
   navigationTarget?: NotificationNavigationTarget
   /**
-   * The Extensions drawer row this news belongs to (`ExtensionsDrawerRowId`:
-   * design, plugins, skills), when the emitter
+   * The part of Extensions this news belongs to (`ExtensionsRowId`: design,
+   * plugins, skills), when the emitter
    * knows. Absent, the row is read off `source` (`extensionsRowOfNotification`).
    * A string rather than the row type because this shape is shared with the
    * main process and persists to localStorage; unknown values fall back to the
@@ -552,10 +560,11 @@ export type DiagnosticLogInput = {
   surfaceTarget?: { surfaceId: string; viewId?: string }
   /**
    * A message the person wrote that never reached its agent CLI, kept so the
-   * row can give it back (Copy message). Only the undelivered-first-message
-   * notice sets it, and that notice goes straight to the bell rather than
-   * through the diagnostics log: the text lives in the bell's own stored list,
-   * like every other row, and is never written to a log file.
+   * log row can give it back (Copy message). Only the undelivered-first-message
+   * notice sets it, and that notice goes straight to the window's stored log
+   * rather than through the diagnostics log on disk: the text lives in this
+   * window's storage, beside the copy its chat shows, and is never written to
+   * a log file.
    */
   returnedPrompt?: string
 }

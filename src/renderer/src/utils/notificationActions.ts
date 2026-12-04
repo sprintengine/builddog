@@ -6,16 +6,15 @@ import type {
 } from '../modules/renderer-host'
 import { copy } from '../../../shared/copy'
 
-// The shape a notification row consumes (id + label + a fire-and-forget run).
-// Structurally identical to NotificationsPopover's NotificationRowAction, kept
-// here so this pure helper does not import the component graph.
+// The shape a log row consumes (id + label + a fire-and-forget run), kept here
+// so this pure helper does not import the component graph.
 export type ResolvedNotificationAction = {
   id: string
   label: string
   run: () => void | Promise<void>
 }
 
-// Resolve the actions a notification row should offer.
+// Resolve the actions a log row (Settings ▸ Log) should offer.
 //
 // A module provider that owns the notification's `source` can return deep-focus
 // actions (e.g. open a module's own record, or open the global Automations
@@ -23,7 +22,7 @@ export type ResolvedNotificationAction = {
 // notification names a workspace — a provider may deep-link to an app-level
 // screen that has no backing workspace at all (Automations). Only the generic
 // workspace-reveal fallback needs a `workspaceId`: a source with no provider
-// match falls back to "Open → reveal that workspace", but only while that
+// match falls back to "Open the chat", which reveals that workspace, but only while that
 // workspace still exists — a notification outlives the workspace it names, and
 // an Open that goes nowhere is worse than none. A notification with neither a
 // provider action nor a live workspace gets no actions.
@@ -66,7 +65,7 @@ export function resolveNotificationActions(input: {
         ? [
             {
               id: 'reveal-workspace',
-              label: copy.utils.notificationActions.open,
+              label: copy.utils.notificationActions.openTheChat,
               run: (ctx: NotificationActionContext) => ctx.revealWorkspace(workspaceId),
             },
           ]

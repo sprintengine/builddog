@@ -18,11 +18,6 @@
 //     cannot read — always a mistake here, whatever it is in the hosted file);
 //   - exactly one hero, and at least one card;
 //   - every id every action names resolves against a file in this repository;
-//   - every card's `art` names artwork the renderer actually holds. A card
-//     whose artwork this build does not have is not rendered at all (the
-//     owner's 2026-09-06 ruling, enforced in renderableCards.ts), so a seed
-//     card with a misspelt `art` is not a card that looks wrong — it is a card
-//     nobody ever sees, and a fresh install quietly opens on a shorter page.
 //   - no card installs a plugin that declares HOOKS. This one is not about
 //     resolving an id, and it is the gate that stands in place of a dialog.
 //
@@ -49,18 +44,20 @@
 // feed — the `cards-feed.json` in sprintengine/studio-releases that every
 // running studio actually fetches — is never opened by any script in this
 // repository, and no workflow under .github/ mentions it. So every rule below
-// (ids resolve, artwork exists, no hooked plugin) is a rule about the artefact
+// (ids resolve, no hooked plugin) is a rule about the artefact
 // that ships in the installer, and a card published to the hosted file is
 // bounded only by what the shipped parser refuses on the person's machine. The
 // That is the reason `clone.repo` is owner-restricted in the shared parser
 // rather than only here (`CARD_CLONE_OWNERS`): a rule this gate enforces
 // protects the installer, and a rule the parser enforces protects the machine.
 //
-// Both lists are the real ones, built out of the renderer's own modules with
-// esbuild rather than re-typed here: the parser from src/shared/hosted-card-feed
-// .ts, and the artwork names from the registry's cardArtNames.ts. A second copy
-// of either would drift from the first the day somebody edited it, and drift is
-// the thing this gate exists to catch.
+// The parser is the real one, built out of src/shared/hosted-card-feed.ts with
+// esbuild rather than re-typed here. A second copy would drift from the first
+// the day somebody edited it, and drift is the thing this gate exists to catch.
+//
+// It no longer checks a card's `art` or the length of the hero's dek. Both
+// were about how the catalogue drew a card, and the catalogue no longer shows
+// the hosted cards (owner, 2026-12-04).
 import { build } from 'esbuild'
 import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
@@ -79,23 +76,7 @@ const STUDIO_SOURCE_ID = 'github:sprintengine/studio-releases'
 const STUDIO_MIRROR = join(root, 'resources', 'studio-plugin')
 const SURFACE_VIEWS = new Set(['home', 'plugins', 'skills', 'agent-clis'])
 
-// The hero's dek is CLAMPED to two lines, because the hero plate's floor is
-// derived from the tallest stack the overlay can legally draw
-// (the `CardSplash` floor, cardSplash.tsx) and a floor needs a ceiling. A
-// longer dek is therefore not a dek that wraps — it is a sentence the card
-// silently eats, which is what the shipped hero did until 2026-09-06: it lost
-// "while you watch the board" mid-word at 1440px, on the first card of the
-// first screen. The measure is 62ch and the clamp is two lines, so this is the
-// budget with room for a wide glyph. An ordinary card's dek is not clamped and
-// is not checked here.
-// Lowered 150 -> 120 on 2026-09-06, when the button stopped saying "Go". The
-// hero's dek and its control share one row, so a longer label — "Open Workflows"
-// against "Go" — narrows the column the dek wraps in, and 127 characters that
-// fitted two lines beside a 30px pill spilled to three beside a 140px one. The
-// budget is the column the dek ACTUALLY gets, not the plate's full width.
-const HERO_DEK_MAX = 120
-
-// Bundle a renderer/shared module and import it, so this gate reads the real
+// Bundle a shared module and import it, so this gate reads the real
 // thing rather than a copy of it.
 async function shipped(relative, name) {
   const outfile = join(root, 'node_modules', '.cache', 'sprintengine', `check-card-feed-seed.${name}.mjs`)
@@ -111,14 +92,6 @@ async function shipped(relative, name) {
 }
 
 const { parseHostedCardFeed, CARD_CLONE_OWNERS } = await shipped(['src', 'shared', 'hosted-card-feed.ts'], 'parser')
-// The artwork the renderer ships, from the registry's own list. It is a plain
-// .ts holding nothing but names precisely so this script can read it — the
-// plates themselves are JSX and could not be bundled for node.
-const { CARD_ART_NAMES } = await shipped(
-  ['src', 'renderer', 'src', 'components', 'workspace', 'globalSurface', 'extensions', 'home', 'cardArtNames.ts'],
-  'card-art-names',
-)
-const artNames = new Set(CARD_ART_NAMES)
 // The scanner's own hooks reader, for the same reason: `parseHooks` accepts both
 // shapes Claude Code does (`{ hooks: { Event: [...] } }` and the bare map), and
 // a second reading of that here would disagree with the installer's the day
@@ -217,17 +190,7 @@ function studioSkillDir(id) {
 }
 
 for (const card of cards) {
-  if (card.hero && card.dek.length > HERO_DEK_MAX) {
-    errors.push(
-      `"${card.slug}" is the hero and its dek is ${card.dek.length} characters; the hero clamps to two lines, so anything over ${HERO_DEK_MAX} is a sentence nobody reads`,
-    )
-  }
   const where = `"${card.slug}"`
-  if (!artNames.has(card.art)) {
-    errors.push(
-      `${where}: art "${card.art}" is not artwork this build ships; the card would not render at all (one of: ${[...artNames].join(', ')})`,
-    )
-  }
   // Skills a card installs are named again by `open.chat`, by the directory
   // name they land under — the shape workspace-skills-service.ts gives a
   // WorkspaceSkill id.
@@ -351,5 +314,5 @@ if (errors.length) {
 }
 const actions = cards.reduce((n, card) => n + card.go.length, 0)
 console.log(
-  `card feed seed ok: ${cards.length} cards, ${actions} actions, every id and every plate resolves, updated ${parsed.feed.updatedAt}`,
+  `card feed seed ok: ${cards.length} cards, ${actions} actions, every id resolves, updated ${parsed.feed.updatedAt}`,
 )

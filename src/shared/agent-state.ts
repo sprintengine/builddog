@@ -245,8 +245,10 @@ type AgentBacklogItemRef = {
 
 /**
  * The folder a chat agent's conversation runs in, and so the root its session
- * and transcript are keyed by: its worktree when it was started in one (an
- * automation run's), otherwise the workspace folder.
+ * and transcript are keyed by, and where its CLI reports its MCP servers: its
+ * worktree when it was started in one inside its workspace (an automation
+ * run's), otherwise the workspace folder. A chat that New chat starts in a
+ * worktree has that worktree as its workspace folder, so both answers agree.
  */
 export function conversationWorkingRoot(
   agent: Pick<AgentState, 'execution'> | null | undefined,

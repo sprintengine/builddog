@@ -1,20 +1,17 @@
 import React from 'react'
 
-import { CheckIcon, ScheduleGlyph } from '../../AppIcons'
 import {
   AttachGlyph,
   CardButton,
   ConversationGlyph,
   MENU_DIVIDER_CLASS,
   MenuItem,
-  MenuOption,
   PluginsGlyph,
   TerminalAgentGlyph,
 } from '../../ui'
-import { MENU_GROUP_LABEL_CLASS } from '../../ui/menuClasses'
 import { TerminalPromptGlyph } from '../../ui/CodeBlockGlyphs'
-import { roveMenuFocus } from '../../ui/ContextMenu'
 import type { AgentComposerSelection } from './useAgentComposer'
+import { ScheduleMenuRow, type ScheduleMenuModel } from './schedule/ScheduleMenu'
 import { copy } from '../../../../../shared/copy'
 
 // What the New chat composer's "+" opens (owner ruling 2026-10-04): how the
@@ -26,9 +23,10 @@ import { copy } from '../../../../../shared/copy'
 //
 // Every row is a feature the panel already had: "Start as" is the launch kind,
 // Attach files the image attachment the box takes by paste and drop, Skills,
-// plugins & MCPs the picker that was a chip on the row, and Schedule sends the
-// message later — in New chat through the Scheduled agents module, in an open
-// chat as a scheduled message. A row whose feature is not there is not drawn.
+// plugins & MCPs the picker that was a chip on the row, and Schedule slides to
+// its page of times — in New chat the launch starts later through the Scheduled
+// agents module, in an open chat the message is sent later as a scheduled
+// message. A row whose feature is not there is not drawn.
 
 export type StartAs = AgentComposerSelection['kind']
 
@@ -72,19 +70,32 @@ export type ComposerOptionsProps = {
   /** How many skills and MCP servers are picked, said on the row. */
   skillsCount: number
   /**
-   * The schedule row; absent where scheduling is not offered. `disabled` is the
-   * reason it cannot be picked now, said as its hint.
+   * The schedule row, which slides to the Schedule page (`schedule/ScheduleMenu`);
+   * absent where scheduling is not offered.
    */
-  schedule?: { on: boolean; disabled: string | null; onToggle: () => void }
+  schedule?: ScheduleMenuModel
   /**
    * Ask the open chat a side question that stays out of its agent's conversation; absent where it
    * answers none. `shortcut` is the chord that does the same, said on the row.
    */
   sideQuestion?: { onAsk: () => void; shortcut?: string | null }
+  /** The Knowledge base row, which slides to its own pages; absent where there is no project to keep one for. */
+  knowledge?: React.ReactNode
+  /** New chat's Container row, which slides to where the chat runs; absent everywhere else. */
+  container?: React.ReactNode
+  /**
+   * The open chat's own group, "This chat" (compact, hand off, fork, rewind,
+   * all actions), after a divider at the foot; absent in New chat, which has
+   * no chat yet to act on.
+   */
+  thisChat?: React.ReactNode
   close: () => void
 }
 
-/** The menu's rows. The host's Popover is the surface (role="menu") and carries the list class. */
+/**
+ * The menu's rows: the first page of the host's sliding menu. The host's
+ * Popover is the surface (role="menu") and carries the list class.
+ */
 export function ComposerOptions({
   startAs,
   offered,
@@ -94,20 +105,21 @@ export function ComposerOptions({
   skillsCount,
   schedule,
   sideQuestion,
+  knowledge,
+  container,
+  thisChat,
   close,
 }: ComposerOptionsProps): React.JSX.Element {
   const plainShell = startAs === 'terminal'
   const choices = START_AS.filter((entry) => offered.has(entry.kind))
   return (
-    // Arrow keys rove every row and tile of this level, the way the kit's menus
-    // answer them; Tab leaves.
-    <div onKeyDown={(event) => roveMenuFocus(event, event.currentTarget.closest('[role="menu"]'))}>
+    // The arrow keys rove every row and tile of this page: the sliding menu
+    // that hosts it answers them, for the page in view only. Tab leaves.
+    <>
       {choices.length > 1 ? (
+        // The tiles say what a chat starts as; a heading over them adds nothing.
         <div role="group" aria-label={copy.workspace.agentComposer.composerOptionsMenu.startAs}>
-          <div className={`${MENU_GROUP_LABEL_CLASS} pb-1 pt-1.5`}>
-            {copy.workspace.agentComposer.composerOptionsMenu.startAs}
-          </div>
-          <div className="grid grid-cols-3 gap-0.5 px-1 pb-0.5">
+          <div className="grid grid-cols-3 gap-0.5 px-1 pb-0.5 pt-1">
             {choices.map((entry) => {
               const checked = entry.kind === startAs
               return (
@@ -149,6 +161,8 @@ export function ComposerOptions({
           {copy.workspace.agentComposer.composerOptionsMenu.attachFiles}
         </MenuItem>
       ) : null}
+      {knowledge ?? null}
+      {container ?? null}
       {onSkills ? (
         <MenuItem
           icon={<PluginsGlyph className="icon-sm shrink-0 text-[color:var(--text-muted)]" />}
@@ -180,39 +194,13 @@ export function ComposerOptions({
       {schedule ? (
         <>
           <div className={MENU_DIVIDER_CLASS} role="separator" />
-          <MenuOption
-            role="menuitemcheckbox"
-            selected={schedule.on}
-            stacked={schedule.disabled !== null}
-            disabled={schedule.disabled !== null}
-            data-menu-item="true"
-            data-composer-schedule="true"
-            tabIndex={-1}
-            icon={
-              <ScheduleGlyph
-                className={`${schedule.disabled !== null ? 'mt-0.5 ' : ''}icon-sm shrink-0 text-[color:var(--text-muted)]`}
-              />
-            }
-            trailing={
-              schedule.on ? (
-                <CheckIcon
-                  className={`${schedule.disabled !== null ? 'mt-0.5 ' : ''}icon-xs shrink-0 text-[color:var(--accent-primary)]`}
-                />
-              ) : null
-            }
-            onClick={() => {
-              schedule.onToggle()
-              close()
-            }}
-          >
-            <span className="block text-body font-medium">
-              {copy.workspace.agentComposer.composerOptionsMenu.schedule}
-            </span>
-            {/* Only why it cannot be picked now: what it does is the row's word. */}
-            {schedule.disabled !== null ? (
-              <span className="block text-meta leading-snug text-[color:var(--text-subtle)]">{schedule.disabled}</span>
-            ) : null}
-          </MenuOption>
+          <ScheduleMenuRow model={schedule} />
+        </>
+      ) : null}
+      {thisChat ? (
+        <>
+          <div className={MENU_DIVIDER_CLASS} role="separator" />
+          {thisChat}
         </>
       ) : null}
       {plainShell ? (
@@ -220,6 +208,6 @@ export function ComposerOptions({
           {copy.workspace.agentComposer.composerOptionsMenu.aPlainShellTakesNo}
         </p>
       ) : null}
-    </div>
+    </>
   )
 }

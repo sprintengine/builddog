@@ -77,7 +77,7 @@ export type CapabilityPermission = string
 export type ModuleNotificationSeverity = 'info' | 'warning' | 'error'
 
 /**
- * The door a bell row opens: one of YOUR global surfaces (the id you passed
+ * The door a log row opens: one of YOUR global surfaces (the id you passed
  * `registerGlobalSurface`), and optionally one of its `views` to land on. The
  * host refuses a surface another module registered, so a row can only ever
  * open its own module's door.
@@ -97,7 +97,7 @@ export type ModuleNotifyInput = {
   /**
    * Make the row open your door: clicking its Open lands the person on
    * `surfaceId` (and `viewId`, given). The row is also counted on that door's
-   * Extensions drawer row and read when the door is opened.
+   * row on the Extensions page, and read when the door is opened.
    */
   target?: ModuleNotificationTarget
 }
@@ -524,9 +524,10 @@ export type MainHost = {
    */
   registerSidecar(spec: SidecarSpec): SidecarHandle
   /**
-   * Put a row in the notification bell of every open window, under your
-   * module's display name (stamped by the host — never taken from you). The
-   * bell is for what went wrong: only `warning` and `error` reach it, and an
+   * Put a row in Settings ▸ Log of every open window, under your module's
+   * display name (stamped by the host — never taken from you), and show a
+   * toast for an `error`. The log is for what went wrong: only `warning` and
+   * `error` reach it, and an
    * `info` notify files nothing (say routine news with a renderer `toast`). Give
    * it a `target` and its Open lands on your door; add more actions with a
    * renderer `registerNotificationActionProvider({ source: <your module id> })`.
@@ -1291,7 +1292,7 @@ export type ExtensionCommandContext = {
   backlogItemIds?: string[]
   /** `file`: the files and folders the menu was opened on, relative to the workspace's folder. */
   filePaths?: string[]
-  /** `notification`: the bell row the menu was opened on. */
+  /** `notification`: the log row the menu was opened on. */
   notification?: { title: string; body?: string; emittedAt: number }
 }
 

@@ -1,7 +1,19 @@
 import type { ApiResult } from "./types";
 import { desktopStudio, studioFailure, type DesktopStudioOptions } from "./desktopStudio";
 import type { StudioClient } from "../../../packages/client-runtime/src/public";
+import {
+  STUDIO_KNOWLEDGE_BASE_CAPABILITY,
+  STUDIO_NEW_CHAT_MEMORY_CAPABILITY,
+  type KnowledgeBaseChoice,
+  type KnowledgeBaseChoices,
+  type KnowledgeBaseRepository,
+  type KnowledgeBaseView,
+  type NewChatMemory,
+} from "../../../packages/studio-protocol/src/public";
+import { copy } from "../../../src/shared/copy";
 import { readCliRuntimes, type CliRuntime } from "../features/conversations/launchLogic";
+import { readPhoneMcpServers } from "../features/conversations/chatMcpLogic";
+import type { ChatMcpServer } from "../../../packages/conversation-timeline/src/public";
 import { isProjectHue } from "../theme/projectHue";
 import { comparablePath, lastPathSegment, workspaceProject } from "../features/projects/worktreeProjectLogic";
 
@@ -94,6 +106,32 @@ export interface WorkspacesApi {
    * Null data for a folder that is not a git repository.
    */
   readCheckout(workspace: { workspaceId: string; folderPath: string | null }): Promise<ApiResult<WorkspaceCheckout | null>>;
+  /**
+   * The knowledge base of the project a folder belongs to, on the desktop, with
+   * what it may be set to (`knowledgeBase.get`, `workspaces:read`). Refused in
+   * words by a desktop from before knowledge bases.
+   */
+  readKnowledgeBase(folder: string): Promise<ApiResult<KnowledgeBaseView & { choices: KnowledgeBaseChoices }>>;
+  /** Set it, or remove it with null (`knowledgeBase.set`, `workspaces:operate`). */
+  setKnowledgeBase(folder: string, choice: KnowledgeBaseChoice | null): Promise<ApiResult<KnowledgeBaseView>>;
+  /** The GitHub repositories the desktop's account reaches (`knowledgeBase.repositories`). */
+  listKnowledgeRepositories(): Promise<ApiResult<{ repositories: KnowledgeBaseRepository[]; note?: string }>>;
+  /**
+   * Where the New chat of the project a folder belongs to last left its
+   * Worktree switch, on the desktop (`newChatMemory.get`, `workspaces:read`).
+   * Refused by a desktop from before the memory, which New reads as on.
+   */
+  readNewChatMemory(folder: string): Promise<ApiResult<NewChatMemory>>;
+  /** Remember where that project's New chat leaves the switch (`newChatMemory.set`, `workspaces:operate`). */
+  rememberNewChatWorktree(folder: string, worktree: boolean): Promise<ApiResult<NewChatMemory>>;
+  /**
+   * The MCP servers a chat's CLI has in one of the desktop's projects, with
+   * how each last connected and its tools, for the MCP pill
+   * (`workspaces.extensions`, `workspaces:read`). The chat's id has the
+   * desktop read them where that chat runs, its worktree when it has one; a
+   * desktop from before that reads the project's folder.
+   */
+  readMcpServers(workspaceId: string, cli: string, agentId: string): Promise<ApiResult<ChatMcpServer[]>>;
 }
 
 /**
@@ -222,7 +260,53 @@ export function createTailnetWorkspacesApi(
           ),
         studio,
       ),
+    readKnowledgeBase: (folder) =>
+      ask(options, async (client) => knowledgeBaseClient(client).request("knowledgeBase.get", { folder }), studio),
+    setKnowledgeBase: (folder, choice) =>
+      ask(
+        options,
+        async (client) =>
+          knowledgeBaseClient(client).request("knowledgeBase.set", { commandId: commandId(), folder, choice }),
+        studio,
+      ),
+    listKnowledgeRepositories: () =>
+      ask(options, async (client) => knowledgeBaseClient(client).request("knowledgeBase.repositories", {}), studio),
+    readNewChatMemory: (folder) =>
+      ask(options, async (client) => newChatMemoryClient(client).request("newChatMemory.get", { folder }), studio),
+    readMcpServers: (workspaceId, cli, agentId) =>
+      ask(
+        options,
+        async (client) =>
+          readPhoneMcpServers(await client.rpc["workspaces.extensions"]({ workspaceId, cli, ...(agentId ? { agentId } : {}) })),
+        studio,
+      ),
+    rememberNewChatWorktree: (folder, worktree) =>
+      ask(
+        options,
+        async (client) =>
+          newChatMemoryClient(client).request("newChatMemory.set", { commandId: commandId(), folder, worktree }),
+        studio,
+      ),
   };
+}
+
+/**
+ * The client, where its desktop keeps New chat memory. A desktop from before
+ * it is refused with no words: nothing is shown, and New opens the switch on.
+ */
+function newChatMemoryClient(client: StudioClient): StudioClient {
+  if (!client.supports(STUDIO_NEW_CHAT_MEMORY_CAPABILITY)) throw new Error("new_chat_memory_unsupported");
+  return client;
+}
+
+/** The client, where its desktop keeps knowledge bases; refused in words where it predates them. */
+function knowledgeBaseClient(client: StudioClient): StudioClient {
+  if (!client.supports(STUDIO_KNOWLEDGE_BASE_CAPABILITY)) throw new Error(copy.phone.knowledgeBase.desktopNeedsUpdate);
+  return client;
+}
+
+function commandId(): string {
+  return globalThis.crypto?.randomUUID?.() ?? `phone-${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
 }
 
 /** The project key every "No project" chat of a desktop shares. */

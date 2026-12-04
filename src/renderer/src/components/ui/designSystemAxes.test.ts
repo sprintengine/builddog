@@ -239,7 +239,9 @@ test('designSystemAxes', async () => {
       // the HTML artifact frame; the overlay itself was deleted 2026-09-16.
       // 5 → 4, 2026-10-08: New chat's drop overlay became the composers' shared
       // one, on the ladder.
-      'components/workspace': 4,
+      // 4 → 3, 2026-12-04: the hosted cards left the catalogue's foot, and
+      // their poster's layers went with them.
+      'components/workspace': 3,
       // 10 → 9: FileExplorer's in-flow error toast (and its z-10) moved to the
       // app's one toast region.
       // 9 → 8, 2026-09-06: the retired plan door's backlog source was deleted
@@ -299,7 +301,7 @@ test('designSystemAxes', async () => {
       // InlineNotice rather than a hand-spelled icon box. Banked, not left as
       // headroom for the next off-ramp.
       // workspace 9 → 7, 2026-09-16: the unmounted AgentComposer panel was deleted.
-      'components/workspace': 7, // 2026-09-16: the in-tree Sprint Engine surfaces left the tree with their off-ramps
+      'components/workspace': 6, // 2026-12-04: the bell's glyph left with the bell
       'components/panels': 4, // 2026-09-16: the in-tree Sprint Engine surfaces left the tree with their off-ramps
       // ui 14 → 13, 2026-09-09: the "Project colour" swatch row landed beside the
       // highlight one in `ContextMenu`, and rather than adding a fifth copy of the
@@ -333,11 +335,17 @@ test('designSystemAxes', async () => {
       'components/diagnostics': 8,
       'components/htmlArtifact': 2,
       // 16 → 15, 2026-11-21: the knowledge graph panel was removed.
-      'components/panels': 15,
+      // 15 → 14, 2026-12-03: the composer tray's hairline between rows moved
+      // to `.composer-tray` in index.css, so the minimised tray can fold its
+      // rows away in one wrapper.
+      'components/panels': 14,
       'components/settings': 3,
       'components/ui': 9,
       'components/usage': 2,
-      'components/workspace': 14,
+      // 14 → 13, 2026-12-04: the Extensions drawer left the sidebar, and its
+      // rule under the add-extension row went with it.
+      // 13 → 12, 2026-12-04: the hosted cards left the catalogue's foot.
+      'components/workspace': 12,
       'components/worktree': 1,
       utils: 5,
     },

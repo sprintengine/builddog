@@ -52,7 +52,8 @@ import type { DiscoveredCliModelCatalog } from '../../../shared/cli-model-catalo
 import type { WorkspaceLifecycleResult } from '../../../shared/workspace-lifecycle'
 import type { TextGenerationWritingStyle } from '../../../shared/text-generation/writing-style'
 import type { CommandId } from '../commands/commandRegistry'
-import type { ExtensionsDrawerView } from '../components/workspace/globalSurface/extensions/extensionsSurfaceTarget'
+import type { CatalogueView } from '../components/workspace/globalSurface/extensions/extensionsSurfaceTarget'
+import type { ExtensionsFilter } from '../components/extensions/extensionsPageModel'
 import { createAuthSlice } from './slices/authSlice'
 import {
   createSettingsSlice,
@@ -60,9 +61,9 @@ import {
   normalizeAppSettings,
   type ChatListView,
   type DiffViewMode,
+  type ExtensionsPageState,
   type SettingsOverlayOptions,
   type SettingsOverlayState,
-  type SidebarSection,
 } from './slices/settingsSlice'
 import { clampSidebarWidth } from '../components/workspace/sidebarWidth'
 import { clampWorkspaceAsideWidth } from '../components/workspace/workspaceAsideWidth'
@@ -96,7 +97,6 @@ import {
 import { createKnowledgeSlice } from './slices/knowledgeSlice'
 import { createCliAvailabilitySlice, type CliAvailabilitySlice } from './slices/cliAvailabilitySlice'
 import { createPluginsSlice, type PluginsSlice } from './slices/pluginsSlice'
-import { createHostedCardFeedSlice, type HostedCardFeedSlice } from './slices/hostedCardFeedSlice'
 import { createCliVersionAdvisorySlice, type CliVersionAdvisorySlice } from './slices/cliVersionAdvisorySlice'
 import { nameGenericWorkspaceAgents } from './slices/normalizers'
 import { keepLaterWorkspaceClocks } from '../utils/workspaceRecency'
@@ -156,13 +156,7 @@ import { copy as appCopy } from '../../../shared/copy'
 import { forgetRemovedMachine, reconcileRemovedEnvironments } from '../studio/environmentOwnedData'
 
 export interface WorkspaceStore
-  extends
-    PluginsSlice,
-    CliAvailabilitySlice,
-    HostedCardFeedSlice,
-    CliVersionAdvisorySlice,
-    WorkspacePaneSliceActions,
-    FocusedAgentSlice {
+  extends PluginsSlice, CliAvailabilitySlice, CliVersionAdvisorySlice, WorkspacePaneSliceActions, FocusedAgentSlice {
   workspaces: Workspace[]
   /** How this desktop arranges each chat a window holds, by key (`windowChatViews.ts`). */
   chatViews: WindowChatView[]
@@ -205,14 +199,21 @@ export interface WorkspaceStore
   setDiffView: (view: DiffViewMode) => void
   checkCliVersions: boolean
   setCheckCliVersions: (enabled: boolean) => void
-  // The request that opened the Settings modal — not the modal's visibility;
-  // `activeModalSurface === 'settings'` is what says it is showing.
+  // The Settings page's request and the section it shows — not whether it is
+  // showing; `activeGlobalSurface === SETTINGS_SURFACE_ID` says that.
   settingsOverlay: SettingsOverlayState
   openSettingsOverlay: (opts?: SettingsOverlayOptions) => void
+  setSettingsSection: (section: string, opts?: { inPlace?: boolean }) => void
   closeSettingsOverlay: () => void
   // Opens the Extensions door on one of its views, optionally on that
   // view's Installed tab (source-tabs ruling, 2026-09-05).
-  openExtensionsSurface: (opts?: { view?: ExtensionsDrawerView; installed?: boolean }) => void
+  openExtensionsSurface: (opts?: { view?: CatalogueView; installed?: boolean }) => void
+  // The Extensions page's filter and search, and the ways to set them
+  // (settingsSlice.ts says why the store holds them).
+  extensionsPage: ExtensionsPageState
+  openExtensionsPage: (opts?: { filter?: ExtensionsFilter }) => void
+  setExtensionsPageFilter: (filter: ExtensionsFilter) => void
+  setExtensionsPageQuery: (query: string) => void
   // The door-routed full-page surface for this window (global-surfaces epic
   // 1704): a registered surface id or null when a workspace owns the card
   // region. Transient and unsynced (absent from extractSettingsFields /
@@ -232,10 +233,6 @@ export interface WorkspaceStore
   activeModalSurfaceWorkspaceId: string | null
   openModalSurface: (surfaceId: string, options?: { workspaceId?: string }) => void
   closeModalSurface: () => void
-  // The app rail's active section (Home / Extensions), deciding what the
-  // sidebar column shows. Transient like activeGlobalSurface.
-  sidebarSection: SidebarSection
-  setSidebarSection: (section: SidebarSection) => void
   reorderWorkspaces: (orderedIds: WorkspaceId[]) => void
   registerWorkspaceWindow: (windowId: WorkspaceWindowId, kind?: WorkspaceWindowState['kind']) => void
   updateWorkspaceWindowPlacement: (
@@ -316,6 +313,7 @@ export interface WorkspaceStore
   /** Sync's writer: the same upsert, without turning MCP config sync back on. */
   refreshMcpServersFromSource: (servers: McpServerConfig[]) => void
   removeMcpServer: (serverId: string) => void
+  setMcpServerEnabled: (serverId: string, enabled: boolean) => void
   setLastSelectedCli: (cli: AgentCli) => void
   /** The prefix new worktree branches start with (Settings ▸ Worktrees); sanitized, `''` for none. */
   setWorktreeBranchPrefix: (prefix: string) => void
@@ -353,7 +351,10 @@ export interface WorkspaceStore
   setCommandKeybindingDisabled: (commandId: CommandId, disabled: boolean) => void
   resetCommandKeybindings: (commandId: CommandId) => void
   resetAllKeybindings: () => void
-  setProjectKnowledgeRoot: (projectRoot: string, relativeRoot: string | null) => void
+  setProjectKnowledgeRoot: (
+    projectRoot: string,
+    knowledge: import('../../../shared/knowledge-base').ProjectKnowledgeValue | null,
+  ) => void
   setTerminalIdleSuspendMinutes: (minutes: number) => void
   setTerminalKeepRecentAlive: (count: number) => void
   setSettleOnPullRequestMerge: (enabled: boolean) => void
@@ -389,6 +390,8 @@ export interface WorkspaceStore
   setAppearanceReplyStreaming: (mode: ReplyStreaming) => void
   setAppearanceAgentCharacters: (enabled: boolean) => void
   setAppearanceUsageLimits: (enabled: boolean) => void
+  setAppearanceChatPills: (shown: boolean) => void
+  setAppearanceComposerTrayMinimised: (minimised: boolean) => void
   setAppearanceQuietProjectIcons: (enabled: boolean) => void
   setAppearanceInterfaceFont: (family: string) => void
   setAppearanceCodeFont: (family: string) => void
@@ -1069,7 +1072,6 @@ export const useWorkspaceStore: WorkspaceStoreHook = create<WorkspaceStore>()(
       ...createKnowledgeSlice(set),
       ...createPluginsSlice(set),
       ...createCliAvailabilitySlice(set),
-      ...createHostedCardFeedSlice(set),
       ...createCliVersionAdvisorySlice(set),
       ...createWorkspacePaneSlice(set),
       ...createFocusedAgentSlice(set),

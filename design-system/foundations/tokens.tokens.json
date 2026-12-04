@@ -1344,9 +1344,7 @@
               "role": "quote",
               "use": "Text and glyph ink of a quote chip, in the composer and in a sent message.",
               "doNotUse": "Warnings (status.warn), find matches (find.*), links, or any text that is not a quote's.",
-              "components": [
-                "quote-chip"
-              ],
+              "components": ["quote-chip"],
               "modes": {
                 "light": "{ref.color.amber-800}",
                 "dark": "{ref.color.amber-400}"
@@ -1363,9 +1361,7 @@
               "role": "quote",
               "use": "Background of a quote's number pill while the quote is in the draft, and on every chip.",
               "doNotUse": "Warnings (status.warn), counts of anything that is not a quote, or any fill that is not a quote's number.",
-              "components": [
-                "quote-chip"
-              ],
+              "components": ["quote-chip"],
               "modes": {
                 "light": "{ref.color.amber-400}",
                 "dark": "{ref.color.amber-400}"
@@ -1382,9 +1378,7 @@
               "role": "quote",
               "use": "Background of the number pill after a passage quoted by a message already sent.",
               "doNotUse": "A draft quote's pill or a chip's (quote.badge).",
-              "components": [
-                "quote-chip"
-              ],
+              "components": ["quote-chip"],
               "modes": {
                 "light": "rgba(252, 192, 48, 0.55)",
                 "dark": "rgba(252, 192, 48, 0.55)"
@@ -1401,9 +1395,7 @@
               "role": "quote",
               "use": "Text of a quote's number pill.",
               "doNotUse": "Text on any other ground.",
-              "components": [
-                "quote-chip"
-              ],
+              "components": ["quote-chip"],
               "modes": {
                 "light": "#2e1f00",
                 "dark": "#2e1f00"
@@ -1420,9 +1412,7 @@
               "role": "quote",
               "use": "Background of a quoted passage in a reply (a ::highlight pseudo-element) while the quote is in the draft.",
               "doNotUse": "Find matches (find.match), selection, row backgrounds, or a fill that is not a quote's.",
-              "components": [
-                "quote-chip"
-              ],
+              "components": ["quote-chip"],
               "modes": {
                 "light": "rgba(252, 192, 48, 0.3)",
                 "dark": "rgba(252, 192, 48, 0.16)"
@@ -1439,9 +1429,7 @@
               "role": "quote",
               "use": "Background of a passage quoted by a message already sent.",
               "doNotUse": "A draft quote's passage (quote.tint), or any fill that is not a quote's.",
-              "components": [
-                "quote-chip"
-              ],
+              "components": ["quote-chip"],
               "modes": {
                 "light": "rgba(252, 192, 48, 0.14)",
                 "dark": "rgba(252, 192, 48, 0.08)"
@@ -1494,6 +1482,161 @@
             }
           }
         }
+      },
+      "pill": {
+        "agents": {
+          "$type": "color",
+          "$value": "#2f8a5b",
+          "$description": "Pill hue, green: the live sub-agents the chat started. Each pill above the composer wears a hue of its own so the row reads at a glance (owner ruling 2026-12-03: every pill a different colour). At least 3:1 against bg.surface in each mode, so the glyph and count stay legible on the pill's own wash.",
+          "$extensions": {
+            "com.sprintengine": {
+              "role": "identity",
+              "use": "The agents pill above a chat's composer and its card: the glyph and count ink, and, mixed toward transparent, the pill's wash and hairline. Nothing else.",
+              "doNotUse": "Status (that is status.*), the accent, selection, body text, or any surface outside a chat's pills and their cards. Never a category code on a row or section elsewhere, and never on a glyph that answers a lifecycle or status question.",
+              "components": ["chat-pill"],
+              "modes": {
+                "light": "#2f8a5b",
+                "dark": "#69b88a"
+              }
+            }
+          }
+        },
+        "tasks": {
+          "$type": "color",
+          "$value": "#2b6cd4",
+          "$description": "Pill hue, blue: the agent's own task list. Each pill above the composer wears a hue of its own so the row reads at a glance (owner ruling 2026-12-03: every pill a different colour). At least 3:1 against bg.surface in each mode, so the glyph and count stay legible on the pill's own wash.",
+          "$extensions": {
+            "com.sprintengine": {
+              "role": "identity",
+              "use": "The tasks pill above a chat's composer and its card: the glyph and count ink, and, mixed toward transparent, the pill's wash and hairline. Nothing else.",
+              "doNotUse": "Status (that is status.*), the accent, selection, body text, or any surface outside a chat's pills and their cards. Never a category code on a row or section elsewhere, and never on a glyph that answers a lifecycle or status question.",
+              "components": ["chat-pill"],
+              "modes": {
+                "light": "#2b6cd4",
+                "dark": "#5aa2e6"
+              }
+            }
+          }
+        },
+        "pr": {
+          "$type": "color",
+          "$value": "#b5571f",
+          "$description": "Pill hue, copper: the chat's pull request; copper, not amber, because amber means a warning. Each pill above the composer wears a hue of its own so the row reads at a glance (owner ruling 2026-12-03: every pill a different colour). At least 3:1 against bg.surface in each mode, so the glyph and count stay legible on the pill's own wash.",
+          "$extensions": {
+            "com.sprintengine": {
+              "role": "identity",
+              "use": "The pr pill above a chat's composer and its card: the glyph and count ink, and, mixed toward transparent, the pill's wash and hairline. Nothing else.",
+              "doNotUse": "Status (that is status.*), the accent, selection, body text, or any surface outside a chat's pills and their cards. Never a category code on a row or section elsewhere, and never on a glyph that answers a lifecycle or status question.",
+              "components": ["chat-pill"],
+              "modes": {
+                "light": "#b5571f",
+                "dark": "#e0895a"
+              }
+            }
+          }
+        },
+        "running": {
+          "$type": "color",
+          "$value": "#0f7c78",
+          "$description": "Pill hue, teal: the servers and monitors the chat left running. Each pill above the composer wears a hue of its own so the row reads at a glance (owner ruling 2026-12-03: every pill a different colour). At least 3:1 against bg.surface in each mode, so the glyph and count stay legible on the pill's own wash.",
+          "$extensions": {
+            "com.sprintengine": {
+              "role": "identity",
+              "use": "The running pill above a chat's composer and its card: the glyph and count ink, and, mixed toward transparent, the pill's wash and hairline. Nothing else.",
+              "doNotUse": "Status (that is status.*), the accent, selection, body text, or any surface outside a chat's pills and their cards. Never a category code on a row or section elsewhere, and never on a glyph that answers a lifecycle or status question.",
+              "components": ["chat-pill"],
+              "modes": {
+                "light": "#0f7c78",
+                "dark": "#47c2c2"
+              }
+            }
+          }
+        },
+        "scheduled": {
+          "$type": "color",
+          "$value": "#5c7a0e",
+          "$description": "Pill hue, lime: messages scheduled into the chat; lime, not amber, because amber means a warning. Each pill above the composer wears a hue of its own so the row reads at a glance (owner ruling 2026-12-03: every pill a different colour). At least 3:1 against bg.surface in each mode, so the glyph and count stay legible on the pill's own wash.",
+          "$extensions": {
+            "com.sprintengine": {
+              "role": "identity",
+              "use": "The scheduled pill above a chat's composer and its card: the glyph and count ink, and, mixed toward transparent, the pill's wash and hairline. Also the clock on the schedule tag beside the composer's \"+\" (a message sent later, a New chat started later), so the tag and the pill read as one thing. Nothing else.",
+              "doNotUse": "Status (that is status.*), the accent, selection, body text, or any surface outside a chat's pills, their cards and the schedule tag's clock. Never a category code on a row or section elsewhere, and never on a glyph that answers a lifecycle or status question.",
+              "components": ["chat-pill", "attachment-chip"],
+              "modes": {
+                "light": "#5c7a0e",
+                "dark": "#a7c957"
+              }
+            }
+          }
+        },
+        "mcp": {
+          "$type": "color",
+          "$value": "#4c5fd5",
+          "$description": "Pill hue, indigo: the chat's MCP servers. Each pill above the composer wears a hue of its own so the row reads at a glance (owner ruling 2026-12-03: every pill a different colour). At least 3:1 against bg.surface in each mode, so the glyph and count stay legible on the pill's own wash.",
+          "$extensions": {
+            "com.sprintengine": {
+              "role": "identity",
+              "use": "The mcp pill above a chat's composer and its card: the glyph and count ink, and, mixed toward transparent, the pill's wash and hairline. Nothing else.",
+              "doNotUse": "Status (that is status.*), the accent, selection, body text, or any surface outside a chat's pills and their cards. Never a category code on a row or section elsewhere, and never on a glyph that answers a lifecycle or status question.",
+              "components": ["chat-pill"],
+              "modes": {
+                "light": "#4c5fd5",
+                "dark": "#7183f5"
+              }
+            }
+          }
+        },
+        "skills": {
+          "$type": "color",
+          "$value": "#c23b7e",
+          "$description": "Pill hue, pink: the skills the chat can use. Each pill above the composer wears a hue of its own so the row reads at a glance (owner ruling 2026-12-03: every pill a different colour). At least 3:1 against bg.surface in each mode, so the glyph and count stay legible on the pill's own wash.",
+          "$extensions": {
+            "com.sprintengine": {
+              "role": "identity",
+              "use": "The skills pill above a chat's composer and its card: the glyph and count ink, and, mixed toward transparent, the pill's wash and hairline. And every skill's mark (skill-mark): the glyph's ink and, mixed toward transparent, its tile. Nothing else.",
+              "doNotUse": "Status (that is status.*), the accent, selection, body text, or any surface outside a chat's pills, their cards and a skill's mark. Never a category code on a row or section elsewhere, and never on a glyph that answers a lifecycle or status question.",
+              "components": ["chat-pill", "skill-mark"],
+              "modes": {
+                "light": "#c23b7e",
+                "dark": "#ec7fb2"
+              }
+            }
+          }
+        },
+        "knowledge": {
+          "$type": "color",
+          "$value": "#8957e5",
+          "$description": "Pill hue, purple: the chat's knowledge base. Each pill above the composer wears a hue of its own so the row reads at a glance (owner ruling 2026-12-03: every pill a different colour). At least 3:1 against bg.surface in each mode, so the glyph and count stay legible on the pill's own wash.",
+          "$extensions": {
+            "com.sprintengine": {
+              "role": "identity",
+              "use": "The knowledge pill above a chat's composer and its card: the glyph and count ink, and, mixed toward transparent, the pill's wash and hairline. Nothing else.",
+              "doNotUse": "Status (that is status.*), the accent, selection, body text, or any surface outside a chat's pills and their cards. Never a category code on a row or section elsewhere, and never on a glyph that answers a lifecycle or status question.",
+              "components": ["chat-pill"],
+              "modes": {
+                "light": "#8957e5",
+                "dark": "#b57cf2"
+              }
+            }
+          }
+        },
+        "workflow": {
+          "$type": "color",
+          "$value": "#8a6417",
+          "$description": "Pill hue, sand: a workflow the chat's agent runs; sand, not amber, because amber means a warning (owner, 2026-12-03: the sand colouring stays). Each pill above the composer wears a hue of its own so the row reads at a glance (owner ruling 2026-12-03: every pill a different colour). At least 3:1 against bg.surface in each mode, so the glyph and count stay legible on the pill's own wash.",
+          "$extensions": {
+            "com.sprintengine": {
+              "role": "identity",
+              "use": "The workflow pill above a chat's composer, and the workflow's board it opens: the glyph and count ink, the phase in hand, a selected card's edge and the progress bar's segments, and, mixed toward transparent, the pill's wash and hairline. Nothing else.",
+              "doNotUse": "Status (that is status.*), the accent, selection, body text, or any surface outside a chat's pills, their cards and the workflow board. Never a category code on a row or section elsewhere, and never on a glyph that answers a lifecycle or status question.",
+              "components": ["chat-pill"],
+              "modes": {
+                "light": "#8a6417",
+                "dark": "#d6b26e"
+              }
+            }
+          }
+        }
       }
     },
     "shadow": {
@@ -1516,16 +1659,16 @@
       },
       "popover": {
         "$type": "shadow",
-        "$value": "0 1px 2px rgba(16, 20, 24, 0.08), 0 4px 12px -4px rgba(16, 20, 24, 0.12)",
-        "$description": "Elevation for trigger-anchored surfaces: popovers, menus, tooltips.",
+        "$value": "0 1px 2px rgba(16, 20, 24, 0.08), 0 12px 32px -8px rgba(16, 20, 24, 0.22)",
+        "$description": "Elevation for trigger-anchored surfaces: popovers, menus, tooltips, and the cards a chat's pills open. Deepened 2026-12-03 (owner): the old drop read as a flat card over the transcript.",
         "$extensions": {
           "com.sprintengine": {
             "role": "elevation",
             "use": "Popover, ContextMenu, Select listbox, and Tooltip shells.",
             "doNotUse": "Cards, rows, or hover states \u2014 structure comes from hairline borders.",
             "modes": {
-              "light": "0 1px 2px rgba(16, 20, 24, 0.08), 0 4px 12px -4px rgba(16, 20, 24, 0.12)",
-              "dark": "0 4px 12px -6px rgba(0, 0, 0, 0.55)"
+              "light": "0 1px 2px rgba(16, 20, 24, 0.08), 0 12px 32px -8px rgba(16, 20, 24, 0.22)",
+              "dark": "0 1px 2px rgba(0, 0, 0, 0.4), 0 18px 40px -8px rgba(0, 0, 0, 0.6)"
             }
           }
         }
@@ -1548,8 +1691,8 @@
       },
       "toast": {
         "$type": "shadow",
-        "$value": "inset 0 1px 0 rgba(255, 255, 255, 0.7), 0 1px 2px rgba(16, 20, 24, 0.08), 0 10px 28px -8px rgba(16, 20, 24, 0.22)",
-        "$description": "Elevation for the toast card: a 1px lit top edge over a lifted drop, so the corner report reads as sitting above the page it floats over.",
+        "$value": "inset 0 1px 0 rgba(255, 255, 255, 0.7), 0 1px 2px rgba(16, 20, 24, 0.08), 0 20px 50px -6px rgba(16, 20, 24, 0.28)",
+        "$description": "Elevation for the toast card: a 1px lit top edge over a deep, wide drop, so the corner report reads as floating above the page and not as a flat card on it. Deepened 2026-12-03 (owner): the old drop read as a flat strip.",
         "$extensions": {
           "com.sprintengine": {
             "role": "elevation",
@@ -1557,8 +1700,8 @@
             "doNotUse": "Anchored surfaces (shadow.popover) or scrimmed shells (shadow.modal).",
             "components": ["toast"],
             "modes": {
-              "light": "inset 0 1px 0 rgba(255, 255, 255, 0.7), 0 1px 2px rgba(16, 20, 24, 0.08), 0 10px 28px -8px rgba(16, 20, 24, 0.22)",
-              "dark": "inset 0 1px 0 rgba(255, 255, 255, 0.09), 0 1px 2px rgba(0, 0, 0, 0.4), 0 14px 36px -10px rgba(0, 0, 0, 0.75)"
+              "light": "inset 0 1px 0 rgba(255, 255, 255, 0.7), 0 1px 2px rgba(16, 20, 24, 0.08), 0 20px 50px -6px rgba(16, 20, 24, 0.28)",
+              "dark": "inset 0 1px 0 rgba(255, 255, 255, 0.09), 0 1px 2px rgba(0, 0, 0, 0.4), 0 20px 50px rgba(0, 0, 0, 0.6)"
             }
           }
         }
@@ -2090,6 +2233,19 @@
               "components": ["liveness"]
             }
           }
+        },
+        "progress-pulse": {
+          "$type": "duration",
+          "$value": "1400ms",
+          "$description": "One breath of a progress segment whose work still runs. The one looping motion.",
+          "$extensions": {
+            "com.sprintengine": {
+              "role": "motion",
+              "use": "One full breath of a running segment in a workflow's progress bar, on its board and its pill's card (owner, 2026-12-03: the pulsing progress segments stay). The loop says \"this is still happening\", which is what a running agent is. Under reduced motion it stops, and the running segments hold steady at half strength.",
+              "doNotUse": "Anything that changed once (that is pulse), transitions, or any surface but a progress segment whose work runs. Never on a control.",
+              "components": ["chat-pill"]
+            }
+          }
         }
       },
       "ease": {
@@ -2320,6 +2476,19 @@
                 }
               }
             }
+          }
+        }
+      },
+      "chat-pill": {
+        "$type": "dimension",
+        "$value": "28px",
+        "$description": "The height of a pill in the row above a chat's composer, and the diameter of the round minimise button that hides that row, minimises the tray and closes a pill's card (owner, 2026-12-03, round 11: one minimise control everywhere). Between control.xs and control.sm: a pill carries a logo stack and a count, which 26px crowds.",
+        "$extensions": {
+          "com.sprintengine": {
+            "role": "sizing",
+            "use": "The chat pill and the round minimise button only.",
+            "doNotUse": "Any other control: buttons, chips and fields take size.control.*.",
+            "components": ["chat-pill"]
           }
         }
       },

@@ -9,6 +9,7 @@ import {
 } from './contract.js'
 import type { CliPermissionPreset, ExecutionHostId, McpServerConfig } from './agents.js'
 import type { SkillHarness } from './agent-setup.js'
+import type { ConversationSkillArtwork } from './conversation.js'
 import { STUDIO_AGENT_SKILLS_CAPABILITY } from './handshake.js'
 
 // The skills, design systems and cards a Studio's agents are given, offered as
@@ -62,7 +63,17 @@ export type WorkspaceSkill = {
   sourceId?: string
   /** That source's GitHub repository (`owner/name`), for a skill listed by another machine, whose sources are not here. */
   sourceRepo?: string
+  /**
+   * The glyph or https picture of the plugin the skill was installed from,
+   * when it ships inside a plugin that publishes one. Every place that lists
+   * the skill draws it, so the skill looks the same everywhere. Absent, the
+   * skill wears the glyph its name picks.
+   */
+  pluginArtwork?: SkillPluginArtwork
 }
+
+/** A plugin's own glyph (`icon`) and https picture (`logo`), as a skill inside it wears them. */
+export type SkillPluginArtwork = ConversationSkillArtwork
 
 export type WorkspaceSkillsListInput = {
   /** Null lists only what is installed for every project (needs `includeGlobal`). */
@@ -839,6 +850,25 @@ export type AgentMcpServer = {
   status?: AgentMcpServerStatus
   /** Why it failed, in the CLI's words, when it did. */
   error?: string
+  /**
+   * The tools it brought, as the running CLI last listed them: absent where
+   * the CLI lists none (an ACP agent) or the answering BuildDog predates the
+   * list, which a reader tells apart from an empty list. Names and
+   * descriptions are the server's own words, already cut to one line.
+   */
+  tools?: AgentMcpTool[]
+  /** The plugin that brought it, where the CLI names one. */
+  plugin?: string
+}
+
+/** One tool of an MCP server, as its server describes it. */
+export type AgentMcpTool = {
+  name: string
+  description?: string
+  /** The server says the tool only reads. */
+  readOnly?: boolean
+  /** The server says the tool may delete or overwrite something. */
+  destructive?: boolean
 }
 
 /**
@@ -1020,7 +1050,7 @@ export type CardRunResult = {
 
 // ── From shared/hosted-card-feed.ts ──
 // The doors a card may open. `plugins` and `skills` are VIEWS OF THE EXTENSIONS
-// DOOR — exactly `EXTENSIONS_DRAWER_VIEWS` in the renderer's
+// DOOR — exactly `CATALOGUE_VIEWS` in the renderer's
 // extensionsSurfaceTarget.ts — and `home` is the card feed's own page beside
 // them. The renderer latches the view and then opens the door.
 //
@@ -1147,6 +1177,8 @@ export type InstalledSkill = {
   linked: boolean
   removable: boolean
   removalNote?: string
+  /** The glyph or https picture of the plugin it came from, when that plugin publishes one. */
+  pluginArtwork?: SkillPluginArtwork
 }
 
 export type InstalledSkillsInput = {
@@ -1194,16 +1226,19 @@ export interface DesignSystemScaffoldResult {
   message?: string
 }
 
-// ── From shared/design-system/arrivals.ts ──
-/** One bundle's arrival dates: its registration id, its folder, and entry key → ISO date. */
+// ── Retired: the Design count's arrival dates ──
+/**
+ * One bundle's arrival dates. Retired with the Extensions drawer's Design
+ * count: `designSystem.arrivals` stays so that an older client that asks still
+ * gets an answer, and it is always empty now.
+ */
 export type DesignSystemBundleArrivals = {
-  /** `designSystemRegistrationId(path)` — the key `appSettings.designSystemSeen` stamps. */
   bundleId: string
   path: string
   addedAt: Record<string, string>
 }
 
-/** What the arrivals IPC returns: one row per readable registered bundle. */
+/** What `designSystem.arrivals` answers: no bundles, since nothing reads it any more. */
 export type DesignSystemArrivalsResult = { bundles: DesignSystemBundleArrivals[] }
 
 // ── From shared/design-system/bundle-view.ts ──
@@ -1626,6 +1661,7 @@ export type StudioAgentSkillsMethodMap = {
     errors: 'not_found'
   }
   'designSystem.library': { params: Record<string, never>; result: DesignSystemLibraryListResult }
+  /** Retired: always `{ bundles: [] }`, kept for older clients (see `DesignSystemBundleArrivals`). */
   'designSystem.arrivals': { params: Record<string, never>; result: DesignSystemArrivalsResult }
   'designSystem.register': {
     params: Commanded<{ folder: string }>

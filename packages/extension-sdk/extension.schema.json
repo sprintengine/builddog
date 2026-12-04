@@ -586,7 +586,7 @@
               "entry"
             ]
           },
-          "description": "Full-window surfaces, opened from the Extensions drawer.",
+          "description": "Full-window surfaces, opened from the Extensions page.",
           "x-since": "0.13.0",
           "x-tier": "ui"
         },

@@ -25,6 +25,31 @@ vi.mock('../../../studio/agentSkills', () => import('../../../studio/agentSkills
 
 vi.mock('../../../studio/agentSetup', () => import('../../../studio/agentSetup.double'))
 
+// What each project's New chat remembers about its Worktree switch, as any
+// machine's Studio would answer it (`newChatMemory.*`): kept here by folder,
+// with every ask and write recorded. This window's own machine is read from
+// the store's launch settings instead, which the checks set directly.
+const newChatMemory = vi.hoisted(() => ({
+  worktree: new Map<string, boolean>(),
+  reads: [] as Array<{ route: string; folder: string }>,
+  writes: [] as Array<{ route: string; folder: string; worktree: boolean }>,
+}))
+vi.mock('../../../studio/newChatMemory', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../../studio/newChatMemory')>()
+  return {
+    ...actual,
+    readNewChatMemory: async (target: { route: string }, folder: string) => {
+      newChatMemory.reads.push({ route: target.route, folder })
+      return { ok: true, value: { projectRoot: folder, worktree: newChatMemory.worktree.get(folder) ?? true } }
+    },
+    rememberNewChatWorktree: async (target: { route: string }, folder: string, worktree: boolean) => {
+      newChatMemory.writes.push({ route: target.route, folder, worktree })
+      newChatMemory.worktree.set(folder, worktree)
+      return { ok: true, value: { projectRoot: folder, worktree } }
+    },
+  }
+})
+
 test('NewAgentPanel', async () => {
   // The launch surface behind the tab strip's "+". Rendered for real,
   // because the acceptance is about what a person sees and presses:
@@ -585,7 +610,8 @@ test('NewAgentPanel', async () => {
       )
       assert.deepEqual(kinds, ['conversation', 'general', 'terminal'], 'Conversation, Terminal agent, Terminal')
       const menuText = menu?.textContent ?? ''
-      assert.ok(menuText.includes('Start as'))
+      // The tiles say what a chat starts as, with no heading over them.
+      assert.ok(!menuText.includes('Start as'))
       assert.ok(menuText.includes('Conversation') && menuText.includes('Terminal agent'))
       assert.ok(menuText.includes('Attach files'), 'attach files is an option')
       assert.ok(menuText.includes('Skills, plugins & MCPs'), 'the skills picker moved here from the row')
@@ -677,6 +703,162 @@ test('NewAgentPanel', async () => {
         view.unmount()
       } finally {
         api.getGitRepoRoot = gitRepoRoot
+        resetNewChatDraftsForTests()
+      }
+    })
+
+    // 1f. The door opens the switch where it was last left in the project
+    //     (owner ruling 2026-12-03): off in a project where it was turned off,
+    //     on in every other. Turning it is remembered for the project's next
+    //     new chats; a parked draft keeps its own position.
+    const rememberWorktree = (remembered: Record<string, boolean>) => {
+      useWorkspaceStore.setState({
+        appSettings: { ...useWorkspaceStore.getState().appSettings, projectNewChatWorktree: remembered },
+      } as never)
+    }
+    const worktreeChip = (view: Harness) =>
+      view.container.querySelector('[data-worktree-chip]')?.getAttribute('data-worktree-chip')
+    const worktreeSwitch = (view: Harness) =>
+      [...view.container.querySelectorAll('button')].find(
+        (button) => button.getAttribute('aria-label') === 'Run in a worktree',
+      )
+
+    await check('the New chat door opens the worktree switch where its project last left it', async () => {
+      seedStore()
+      const { resetNewChatDraftsForTests } = await import('./newChatDraft')
+      resetNewChatDraftsForTests()
+      rememberWorktree({ '/w/app': false })
+      try {
+        const offHere = await render({ draftKey: 'win-mem', folderPath: '/w/app' })
+        assert.equal(worktreeChip(offHere), 'off', 'a project where it was turned off opens with No worktree')
+        assert.ok((offHere.container.textContent ?? '').includes('No worktree'), 'and says so on the switch')
+        offHere.unmount()
+        resetNewChatDraftsForTests()
+        const onThere = await render({ draftKey: 'win-mem', folderPath: '/w/site' })
+        assert.equal(worktreeChip(onThere), 'on', 'every other project opens with it on')
+        onThere.unmount()
+      } finally {
+        rememberWorktree({})
+        resetNewChatDraftsForTests()
+      }
+    })
+
+    await check('turning the switch in New chat is remembered for the project, and naming it is not', async () => {
+      seedStore()
+      const { resetNewChatDraftsForTests } = await import('./newChatDraft')
+      resetNewChatDraftsForTests()
+      rememberWorktree({})
+      newChatMemory.writes.length = 0
+      try {
+        const view = await render({ draftKey: 'win-mem', folderPath: '/w/app' })
+        assert.equal(worktreeChip(view), 'on')
+        await act(async () => {
+          worktreeSwitch(view)!.dispatchEvent(new dom.window.MouseEvent('click', { bubbles: true }))
+        })
+        assert.equal(worktreeChip(view), 'off')
+        assert.deepEqual(
+          newChatMemory.writes,
+          [{ route: 'local', folder: '/w/app', worktree: false }],
+          'the project is remembered off, on this machine',
+        )
+        // This machine's launch settings now say so, and the switch stays
+        // where the person put it.
+        rememberWorktree({ '/w/app': false })
+        await act(async () => {
+          worktreeSwitch(view)!.dispatchEvent(new dom.window.MouseEvent('click', { bubbles: true }))
+        })
+        const name = view.container.querySelector<HTMLInputElement>('[data-worktree-chip] input')!
+        await act(async () => {
+          Object.getOwnPropertyDescriptor(dom.window.HTMLInputElement.prototype, 'value')!.set!.call(name, 'fix-login')
+          name.dispatchEvent(new dom.window.Event('input', { bubbles: true }))
+        })
+        assert.equal(worktreeChip(view), 'on', 'the memory moving under it does not turn the switch back')
+        assert.deepEqual(
+          newChatMemory.writes.map((write) => write.worktree),
+          [false, true],
+          'turned back on is remembered; a name typed is not a turn',
+        )
+        view.unmount()
+      } finally {
+        rememberWorktree({})
+        resetNewChatDraftsForTests()
+      }
+    })
+
+    await check('a parked draft keeps its own worktree position over the project’s memory', async () => {
+      seedStore()
+      const { writeNewChatDraft, resetNewChatDraftsForTests } = await import('./newChatDraft')
+      resetNewChatDraftsForTests()
+      rememberWorktree({ '/w/app': false })
+      writeNewChatDraft('win-mem', { prompt: 'fix the login redirect', folderPath: '/w/app', worktreeName: '' })
+      try {
+        const view = await render({ draftKey: 'win-mem', folderPath: '/w/app' })
+        assert.equal(worktreeChip(view), 'on', 'the draft was left on, so it opens on')
+        view.unmount()
+      } finally {
+        rememberWorktree({})
+        resetNewChatDraftsForTests()
+      }
+    })
+
+    await check('a draft of nothing but defaults follows the project’s memory, not its own switch', async () => {
+      seedStore()
+      const { writeNewChatDraft, resetNewChatDraftsForTests } = await import('./newChatDraft')
+      resetNewChatDraftsForTests()
+      rememberWorktree({ '/w/app': false })
+      // The door was only stepped off: the write-through parked its switch, on.
+      writeNewChatDraft('win-mem', { folderPath: '/w/app', worktreeName: '' })
+      try {
+        const view = await render({ draftKey: 'win-mem', folderPath: '/w/app' })
+        assert.equal(worktreeChip(view), 'off', 'the project was turned off since, elsewhere')
+        view.unmount()
+      } finally {
+        rememberWorktree({})
+        resetNewChatDraftsForTests()
+      }
+    })
+
+    await check('a worktree name typed is the person’s own, and memory arriving later keeps it', async () => {
+      seedStore()
+      const { resetNewChatDraftsForTests } = await import('./newChatDraft')
+      resetNewChatDraftsForTests()
+      rememberWorktree({})
+      newChatMemory.writes.length = 0
+      try {
+        const view = await render({ draftKey: 'win-mem', folderPath: '/w/app' })
+        const name = view.container.querySelector<HTMLInputElement>('[data-worktree-chip] input')!
+        await act(async () => {
+          Object.getOwnPropertyDescriptor(dom.window.HTMLInputElement.prototype, 'value')!.set!.call(name, 'fix-login')
+          name.dispatchEvent(new dom.window.Event('input', { bubbles: true }))
+        })
+        await act(async () => {
+          rememberWorktree({ '/w/app': false })
+        })
+        assert.equal(worktreeChip(view), 'on')
+        assert.equal(view.container.querySelector<HTMLInputElement>('[data-worktree-chip] input')?.value, 'fix-login')
+        assert.deepEqual(newChatMemory.writes, [], 'and a name is not remembered')
+        view.unmount()
+      } finally {
+        rememberWorktree({})
+        resetNewChatDraftsForTests()
+      }
+    })
+
+    await check('this machine’s memory arriving after the door opened moves a switch nobody turned', async () => {
+      seedStore()
+      const { resetNewChatDraftsForTests } = await import('./newChatDraft')
+      resetNewChatDraftsForTests()
+      rememberWorktree({})
+      try {
+        const view = await render({ draftKey: 'win-mem', folderPath: '/w/app' })
+        assert.equal(worktreeChip(view), 'on')
+        await act(async () => {
+          rememberWorktree({ '/w/app': false })
+        })
+        assert.equal(worktreeChip(view), 'off', 'the launch settings came in after the door, as at a window’s start')
+        view.unmount()
+      } finally {
+        rememberWorktree({})
         resetNewChatDraftsForTests()
       }
     })
@@ -1548,9 +1730,43 @@ test('NewAgentPanel', async () => {
       assert.ok(menu, 'the machine menu opens on the popover surface')
       return menu!
     }
-    const pickMachine = async (view: Harness, name: string) => {
+    // Another machine slides to the folders on it, so the machine and where on
+    // it are one pick: `where` is a project's name there or a folder's full
+    // path, and with neither the machine's lone project is the one picked.
+    const pickMachine = async (view: Harness, name: string, where?: string) => {
       const menu = await openMachineMenu(view)
-      await click(buttonWithText(menu, name))
+      const row = buttonWithText(menu, name)
+      await click(row)
+      await settle()
+      if (row?.getAttribute('aria-haspopup') !== 'menu') return
+      await settle()
+      await pickOnMachinePage(menu, where)
+    }
+    const pickOnMachinePage = async (menu: Element, where?: string) => {
+      const page = menu.querySelector('[data-sliding-menu-page][data-active="true"]')
+      assert.ok(page, 'another machine slides to its folders')
+      if (where?.startsWith('/')) {
+        const field = page!.querySelector<HTMLInputElement>('[data-machine-folder-field="true"]')
+        assert.ok(field, 'the page takes a folder typed for the machine')
+        await act(async () => {
+          Object.getOwnPropertyDescriptor(dom.window.HTMLInputElement.prototype, 'value')!.set!.call(field, where)
+          field!.dispatchEvent(new dom.window.Event('input', { bubbles: true }))
+        })
+        await act(async () => {
+          field!.dispatchEvent(
+            new dom.window.KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }),
+          )
+        })
+      } else {
+        const rows = [...page!.querySelectorAll<HTMLButtonElement>('[data-remote-project]')]
+        const target = where
+          ? rows.find((candidate) => (candidate.textContent ?? '').trim().startsWith(where))
+          : rows.length === 1
+            ? rows[0]
+            : undefined
+        assert.ok(target, `the machine's page lists ${where ?? 'its one project'}`)
+        await click(target)
+      }
       await settle()
     }
     const remoteRender = async (props: Record<string, unknown> = {}) =>
@@ -1610,26 +1826,29 @@ test('NewAgentPanel', async () => {
         })
         const view = await remoteRender()
         await settle()
-        await pickMachine(view, 'Air')
+        // The machine and where on it, in one pick from the machine's page.
+        await pickMachine(view, 'Air', 'beta')
         const trigger = machineTrigger(view)
         assert.ok(trigger?.textContent?.includes('Air'), 'the trigger names the machine')
         assert.ok(trigger?.querySelector('svg'), 'and wears the shared machine glyph only when remote')
-        assert.ok(view.text().includes('Choose a project'), 'two projects → nobody picks for you')
-        const projectTrigger = buttonWithText(view.container, 'Choose a project')
-        await click(projectTrigger)
+        assert.ok(buttonWithText(view.container, 'beta'), 'the project picked on its page is the one shown')
+        // The project chip lists the same folders, and changes only where on the machine.
+        await click(buttonWithText(view.container, 'beta'))
         const projects = dom.window.document.querySelector('[role="menu"][aria-label="Project on Air"]')
         assert.ok(projects, 'the remote project list opens')
         assert.equal(projects!.querySelectorAll('[role="menu"]').length, 0, 'no nested menu role')
-        await click(buttonWithText(projects!, 'beta'))
-        assert.ok(buttonWithText(view.container, 'beta'), 'an explicit pick is shown')
+        await click(buttonWithText(projects!, 'alpha'))
+        assert.ok(buttonWithText(view.container, 'alpha'), 'an explicit pick is shown')
+        assert.ok(machineTrigger(view)?.textContent?.includes('Air'), 'on the same machine')
         view.unmount()
 
-        // One project on the Mini: it is the only possible answer, so it is picked.
+        // Reopened on the session's machine, two projects there: nobody picks for you.
         const again = await remoteRender()
         await settle()
         assert.ok(machineTrigger(again)?.textContent?.includes('Air'), 'reopening keeps the session’s last machine')
+        assert.ok(again.text().includes('Choose a project'), 'two projects → nobody picks for you')
         await pickMachine(again, 'Mini')
-        assert.ok(buttonWithText(again.container, 'solo'), 'a lone project is chosen without a click')
+        assert.ok(buttonWithText(again.container, 'solo'), 'the Mini’s one project, picked on its page')
         await pickMachine(again, 'This device')
         again.unmount()
         const fresh = await remoteRender()
@@ -1691,7 +1910,7 @@ test('NewAgentPanel', async () => {
     }
     const FAR_PROJECT = 'ssh://m1/home/dev/proj'
     const folderThere = (view: Harness) =>
-      view.container.querySelector<HTMLInputElement>('input[aria-label^="Folder on"]')?.value
+      view.container.querySelector('[data-project-trigger][data-typed-folder]')?.getAttribute('data-typed-folder')
 
     await check(
       "an SSH machine's project picked in This device's list moves the chat to that machine, every time",
@@ -1933,21 +2152,25 @@ test('NewAgentPanel', async () => {
         })
         const view = await remoteRender()
         await settle()
-        await pickMachine(view, 'Air')
-        await click(buttonWithText(view.container, 'Choose a project'))
-        const projects = dom.window.document.querySelector('[role="menu"][aria-label="Project on Air"]')
-        assert.ok(projects, 'the remote project list opens')
-        const rows = [...projects!.querySelectorAll('[role="menuitemradio"]')].map((row) =>
+        // The machine's page: the folders on it, the list the project chip opens too.
+        const menu = await openMachineMenu(view)
+        await click(buttonWithText(menu, 'Air'))
+        await settle()
+        const page = menu.querySelector('[data-sliding-menu-page="machine:tailnet:m1"]')
+        assert.equal(page?.getAttribute('data-active'), 'true', 'Air slides to its folders')
+        assert.equal(page?.getAttribute('aria-label'), 'Air', 'its page is named by the machine')
+        // A folder there none of its chats stands in yet, typed by its path.
+        assert.ok(page!.querySelector('input[aria-label="A folder on Air"]'), 'a field takes a folder there')
+        const rows = [...page!.querySelectorAll('[role="menuitemradio"]')].map((row) =>
           [...row.querySelectorAll('span.block')].map((span) => span.textContent?.trim()),
         )
         assert.deepEqual(rows, [
-          // A chat under no project, which every machine on the protocol takes.
-          ['No project'],
           ['alpha', '/Users/dev/alpha'],
           ['beta', '/Users/dev/beta'],
-          // A folder there none of its chats stands in yet, typed by its path.
-          ['Another folder…', 'Type its path on Air'],
+          // A chat under no project, which every machine on the protocol takes.
+          [],
         ])
+        assert.match(page!.textContent ?? '', /No project/)
         view.unmount()
       },
     )
@@ -2283,14 +2506,14 @@ test('NewAgentPanel', async () => {
       })
       const view = await remoteRender()
       await settle()
+      // Said on the machine's page, where its folders would be.
       const reasonFor = async (name: string) => {
-        await pickMachine(view, name)
-        await click(buttonWithText(view.container, 'Unavailable'))
-        const menu = dom.window.document.querySelector(`[role="menu"][aria-label="Project on ${name}"]`)
-        const text = menu?.textContent ?? ''
-        await act(async () => {
-          dom.window.document.dispatchEvent(new dom.window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
-        })
+        const menu = await openMachineMenu(view)
+        await click(buttonWithText(menu, name))
+        await settle()
+        const text = menu.querySelector('[data-sliding-menu-page][data-active="true"]')?.textContent ?? ''
+        await click(machineTrigger(view))
+        await settle()
         return text
       }
       assert.ok((await reasonFor('Down')).includes('Down is asleep.'), 'unreachable carries the machine’s reason')
@@ -2301,6 +2524,45 @@ test('NewAgentPanel', async () => {
       )
       view.unmount()
     })
+
+    await check(
+      'a machine asleep when New chat opened on it is asked again when a folder is picked on its page',
+      async () => {
+        seedStore()
+        resetRememberedMachineForTests()
+        meshConnections = [machine('m1', 'Air')]
+        let awake = true
+        machineBrowse = (id) => ({
+          connectionId: id,
+          reachable: awake,
+          unreachableReason: awake ? null : 'Air is asleep.',
+          unauthorized: false,
+          scopes: [],
+          workspaces: [workspace('w1', 'alpha'), workspace('w2', 'beta')],
+          gaps: [],
+        })
+        // Air is the session's machine, and it is asleep when New chat opens again.
+        const first = await remoteRender()
+        await settle()
+        await pickMachine(first, 'Air', 'beta')
+        first.unmount()
+        // Asleep: the window's connection to it is gone, and it does not answer a new one.
+        awake = false
+        const { closeEnvironmentStudio } = await import('../../../studio/environmentStudio')
+        closeEnvironmentStudio('tailnet:m1', (dom.window as unknown as { api: never }).api)
+        const view = await remoteRender()
+        await settle()
+        assert.ok(view.text().includes('Unavailable'), 'the machine aimed at is not answering')
+        // It wakes, and its page lists its folders again; picking one there asks
+        // it again rather than keeping the old "Unavailable".
+        awake = true
+        await pickMachine(view, 'Air', 'alpha')
+        await settle()
+        assert.ok(buttonWithText(view.container, 'alpha'), 'the folder picked on its page is the one shown')
+        assert.equal(view.text().includes('Unavailable'), false, 'the machine answered this time')
+        view.unmount()
+      },
+    )
 
     await check(
       'a remote launch carries its attached images as bytes, and refuses a second submit while one is in flight',
@@ -2576,11 +2838,13 @@ test('NewAgentPanel', async () => {
           },
         })
         await settle()
-        await pickMachine(view, 'Air')
+        // On the machine's page, with its folders.
+        const menu = await openMachineMenu(view)
+        await click(buttonWithText(menu, 'Air'))
         await settle()
-        await click(view.container.querySelector<HTMLButtonElement>('[data-project-trigger="true"]'))
-        await settle()
-        const row = [...dom.window.document.querySelectorAll<HTMLElement>('[role="menuitemradio"]')].find((option) =>
+        const page = menu.querySelector('[data-sliding-menu-page][data-active="true"]')
+        assert.ok(page?.querySelector('input[aria-label="A folder on Air"]'), 'with a field for a folder there')
+        const row = [...page!.querySelectorAll<HTMLElement>('[role="menuitemradio"]')].find((option) =>
           (option.textContent ?? '').startsWith('No project'),
         )
         assert.ok(row, 'it is offered')
@@ -2926,6 +3190,118 @@ test('NewAgentPanel', async () => {
     )
 
     await check(
+      'a paired machine opens the Worktree switch where the project last left it there, and a turn is remembered there',
+      async () => {
+        const { writeNewChatDraft, resetNewChatDraftsForTests } = await import('./newChatDraft')
+        seedStore()
+        resetRememberedMachineForTests()
+        resetNewChatDraftsForTests()
+        writeNewChatDraft('win-remote-mem', { prompt: '' })
+        meshConnections = [machine('m1', 'Air')]
+        machineBrowse = worktreeMachineBrowse
+        machineCheckout = checkoutWithWorktrees
+        newChatMemory.worktree.clear()
+        newChatMemory.worktree.set('/srv/alpha', false)
+        newChatMemory.reads.length = 0
+        newChatMemory.writes.length = 0
+        try {
+          const view = await remoteRender({ draftKey: 'win-remote-mem' })
+          await settle()
+          assert.equal(view.container.querySelector('[data-worktree-chip]')?.getAttribute('data-worktree-chip'), 'on')
+          await pickMachine(view, 'Air')
+          await settle()
+          const chip = () => view.container.querySelector('[data-worktree-chip]')?.getAttribute('data-worktree-chip')
+          assert.ok(
+            newChatMemory.reads.some((read) => read.folder === '/srv/alpha' && read.route !== 'local'),
+            'the machine the chat will run on is asked, about its folder there',
+          )
+          assert.equal(chip(), 'off', 'the project was left with No worktree there')
+          await click(
+            [...view.container.querySelectorAll('button')].find(
+              (button) => button.getAttribute('aria-label') === 'Run in a worktree',
+            ),
+          )
+          assert.equal(chip(), 'on')
+          assert.equal(newChatMemory.writes.length, 1)
+          assert.equal(newChatMemory.writes[0]?.folder, '/srv/alpha')
+          assert.notEqual(newChatMemory.writes[0]?.route, 'local', 'remembered on that machine, not this one')
+          assert.equal(newChatMemory.writes[0]?.worktree, true)
+          view.unmount()
+        } finally {
+          newChatMemory.worktree.clear()
+          resetNewChatDraftsForTests()
+        }
+      },
+    )
+
+    await check('coming back to a machine finds the switch as the person turned it there', async () => {
+      const { writeNewChatDraft, resetNewChatDraftsForTests } = await import('./newChatDraft')
+      seedStore()
+      resetRememberedMachineForTests()
+      resetNewChatDraftsForTests()
+      writeNewChatDraft('win-return', { prompt: '' })
+      meshConnections = [machine('m1', 'Air')]
+      machineBrowse = worktreeMachineBrowse
+      machineCheckout = checkoutWithWorktrees
+      newChatMemory.worktree.clear()
+      try {
+        const view = await remoteRender({ draftKey: 'win-return' })
+        await settle()
+        const chip = () => view.container.querySelector('[data-worktree-chip]')?.getAttribute('data-worktree-chip')
+        const turn = () =>
+          click(
+            [...view.container.querySelectorAll('button')].find(
+              (button) => button.getAttribute('aria-label') === 'Run in a worktree',
+            ),
+          )
+        assert.equal(chip(), 'on')
+        await turn()
+        assert.equal(chip(), 'off', 'turned off for this computer’s project')
+        await pickMachine(view, 'Air')
+        await settle()
+        assert.equal(chip(), 'on', 'the other machine’s project opens as it remembers, on')
+        await pickMachine(view, 'This device')
+        await settle()
+        assert.equal(chip(), 'off', 'and back here it is as the person left it')
+        view.unmount()
+      } finally {
+        newChatMemory.worktree.clear()
+        resetNewChatDraftsForTests()
+      }
+    })
+
+    await check(
+      'a parked draft with words in it keeps its switch on another machine whose memory says off',
+      async () => {
+        const { writeNewChatDraft, resetNewChatDraftsForTests } = await import('./newChatDraft')
+        seedStore()
+        resetRememberedMachineForTests()
+        resetNewChatDraftsForTests()
+        writeNewChatDraft('win-remote-draft', { prompt: 'fix the build', worktreeName: '' })
+        meshConnections = [machine('m1', 'Air')]
+        machineBrowse = worktreeMachineBrowse
+        machineCheckout = checkoutWithWorktrees
+        newChatMemory.worktree.clear()
+        newChatMemory.worktree.set('/srv/alpha', false)
+        try {
+          const view = await remoteRender({ draftKey: 'win-remote-draft' })
+          await settle()
+          await pickMachine(view, 'Air')
+          await settle()
+          assert.equal(
+            view.container.querySelector('[data-worktree-chip]')?.getAttribute('data-worktree-chip'),
+            'on',
+            'the draft was left on, wherever it now runs',
+          )
+          view.unmount()
+        } finally {
+          newChatMemory.worktree.clear()
+          resetNewChatDraftsForTests()
+        }
+      },
+    )
+
+    await check(
       'a remote chat carries no checkout control, and the branch the panel read rides the launch',
       async () => {
         seedStore()
@@ -3053,7 +3429,8 @@ test('NewAgentPanel', async () => {
         assert.equal(air.disabled, false)
         assert.ok(air.textContent?.includes('Has sprintengine'), `the row names the copy; got: ${air.textContent}`)
         assert.equal(mini.getAttribute('data-machine-availability'), 'lacks')
-        assert.equal(mini.disabled, true, 'a machine without the project is dimmed, not removed')
+        // Its folders are still a page away: a folder picked there is the answer.
+        assert.equal(mini.disabled, false, 'a machine without the project still slides to its folders')
         assert.ok(
           mini.textContent?.includes('No copy of sprintengine on Mini'),
           `with the reason; got: ${mini.textContent}`,
@@ -3064,6 +3441,11 @@ test('NewAgentPanel', async () => {
 
         await click(air)
         await settle()
+        // The copy of the project in hand leads the machine's folders.
+        const airPage = menu.querySelector('[data-sliding-menu-page][data-active="true"]')!
+        const first = airPage.querySelector<HTMLButtonElement>('[data-remote-project]')
+        assert.equal(first?.getAttribute('data-remote-project'), '/srv/sprintengine', 'its copy is first')
+        await click(first)
         await settle()
         // The chip names the FOLDER, not the chat standing in it: `w2` is a
         // conversation called "sprintengine-air" open in /srv/sprintengine, and the
@@ -3071,7 +3453,7 @@ test('NewAgentPanel', async () => {
         assert.equal(
           view.container.querySelector('[data-project-trigger="true"]')?.textContent?.trim(),
           'sprintengine',
-          'picking the machine keeps the project: its copy is chosen, not the first row',
+          'picking its copy keeps the project',
         )
         assert.equal(browsed.filter((id) => id === 'm1').length, 2, 'the pick re-reads the machine for freshness')
 
@@ -3093,18 +3475,9 @@ test('NewAgentPanel', async () => {
           onSelectProject: (path: string) => selected.push(path),
         })
         await settle()
-        await pickMachine(elsewhere, 'Air')
-        await settle()
-        // Two projects on the Air and none in hand (/other has no identity): an explicit pick.
-        await click(buttonWithText(elsewhere.container, 'Choose a project'))
-        const projects = dom.window.document.querySelector('[role="menu"][aria-label="Project on Air"]')!
         // The row is the folder /srv/sprintengine, whatever the chat standing in it
         // happens to be called over there.
-        await click(
-          [...projects.querySelectorAll<HTMLButtonElement>('[role="menuitemradio"]')].find((row) =>
-            (row.textContent ?? '').includes('/srv/sprintengine'),
-          ),
-        )
+        await pickMachine(elsewhere, 'Air', 'sprintengine')
         await settle()
         await pickMachine(elsewhere, 'This device')
         await settle()
@@ -3117,7 +3490,7 @@ test('NewAgentPanel', async () => {
     // The chip and its menu were lifted out of this file into ProjectScopePicker
     // so the Design door can ask the same question with the same control. New chat
     // must be unchanged by the move: the chip is still here, and it still offers
-    // BOTH sources — Browse… and Import from Git.
+    // BOTH sources — Open a folder… and Import from Git.
     await check('the lifted project chip still opens New chat’s own sources', async () => {
       seedStore()
       resetRememberedMachineForTests()
@@ -3138,9 +3511,9 @@ test('NewAgentPanel', async () => {
       await settle()
       const menu = dom.window.document.querySelector('[role="menu"][aria-label="Project this agent runs in"]')
       assert.ok(menu, 'the chip opens the shared project menu')
-      assert.ok(buttonWithText(menu!, 'Browse…'), 'Browse… is still offered')
+      assert.ok(buttonWithText(menu!, 'Open a folder…'), 'Open a folder… is still offered')
       assert.ok(buttonWithText(menu!, 'Import from Git'), 'and so is the Git import')
-      assert.ok(buttonWithText(menu!, 'other'), 'with the open projects under them')
+      assert.ok(buttonWithText(menu!, 'other'), 'with the open projects above them')
       view.unmount()
     })
 
@@ -3364,11 +3737,10 @@ test('NewAgentPanel', async () => {
       const localMark = glyphMark(view.container.querySelector('[data-project-trigger="true"]'))
       assert.ok(localMark, 'the local clone has a hue to match')
 
-      await pickMachine(view, 'Air')
+      await pickMachine(view, 'Air', 'sprintengine')
       await settle()
       await settle()
-      // Two projects on the Air, but one of them is the repository in hand, so
-      // the machine pick keeps the project.
+      // Two projects on the Air, one of them the repository in hand.
       const remoteTrigger = view.container.querySelector<HTMLButtonElement>('[data-project-trigger="true"]')
       assert.equal(
         remoteTrigger?.textContent?.trim(),
@@ -3871,6 +4243,28 @@ test('NewAgentPanel', async () => {
       const menu = await openOptions(view)
       return menu?.querySelector<HTMLElement>('[data-composer-schedule="true"]') ?? null
     }
+    const clickIn = async (target: Element | null | undefined) => {
+      assert.ok(target, 'the control is there')
+      await act(async () => {
+        target.dispatchEvent(new dom.window.MouseEvent('click', { bubbles: true }))
+      })
+    }
+    // Schedule from the "+": the row slides to its page, Custom… to the day
+    // and time (the next whole hour, once), and Schedule sets it.
+    const scheduleOnce = async (view: Harness) => {
+      const row = await scheduleRow(view)
+      await clickIn(row)
+      const menu = dom.window.document.querySelector('[aria-label="Options"][role="menu"]')
+      await clickIn(menu?.querySelector('[data-schedule-custom="true"]'))
+      await clickIn(menu?.querySelector('[data-schedule-commit="true"]'))
+    }
+    // Don't schedule, from the same page.
+    const stopScheduling = async (view: Harness) => {
+      await clickIn(await scheduleRow(view))
+      await clickIn(
+        dom.window.document.querySelector('[aria-label="Options"][role="menu"] [data-schedule-clear="true"]'),
+      )
+    }
     const sendButton = (view: Harness): HTMLElement | undefined =>
       [...view.container.querySelectorAll<HTMLElement>('[data-new-chat-composer] button')].pop()
 
@@ -3890,10 +4284,7 @@ test('NewAgentPanel', async () => {
         try {
           const door = await scheduleDoor({ folderPath: '\\\\wsl.localhost\\Ubuntu\\home\\dev\\repo' })
           await settle()
-          const toggle = await scheduleRow(door.view)
-          await act(async () => {
-            toggle!.dispatchEvent(new dom.window.MouseEvent('click', { bubbles: true }))
-          })
+          await scheduleOnce(door.view)
           const field = await door.type('Triage the new issues.')
           await door.enter(field)
           assert.equal(door.drafts.length, 0, 'no scheduled agent is made')
@@ -3912,11 +4303,14 @@ test('NewAgentPanel', async () => {
       assert.equal(door.view.container.querySelector('[role="radiogroup"]'), null, 'no Chat | Scheduled switch')
       const toggle = await scheduleRow(door.view)
       assert.ok(toggle, 'the "+" offers Schedule')
-      assert.equal(toggle?.getAttribute('aria-checked'), 'false')
+      assert.equal(toggle?.getAttribute('aria-haspopup'), 'menu', 'a row that slides to its page of times')
       assert.equal(toggle?.textContent?.trim(), 'Schedule', 'the row is its word, with no line under it')
       await act(async () => {
-        toggle!.dispatchEvent(new dom.window.MouseEvent('click', { bubbles: true }))
+        dom.window.document.dispatchEvent(
+          new dom.window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }),
+        )
       })
+      await scheduleOnce(door.view)
       assert.ok(
         door.view.container.querySelector('[data-schedule-tag="true"]')?.textContent?.startsWith('Once, '),
         'a new one is the prompt sent once, later, said on a tag beside the "+"',
@@ -3961,10 +4355,7 @@ test('NewAgentPanel', async () => {
         try {
           const door = await scheduleDoor({ folderPath: 'ssh://m1/home/dev/proj', onLaunchRemote: async () => {} })
           await settle()
-          const toggle = await scheduleRow(door.view)
-          await act(async () => {
-            toggle!.dispatchEvent(new dom.window.MouseEvent('click', { bubbles: true }))
-          })
+          await scheduleOnce(door.view)
           await settle()
           assert.ok(door.view.container.querySelector('[data-schedule-tag="true"]'), 'scheduled')
           // The project's machine is picked, as one picked by hand would be,
@@ -3975,7 +4366,9 @@ test('NewAgentPanel', async () => {
             'the strip names the machine the project is on',
           )
           assert.equal(
-            door.view.container.querySelector<HTMLInputElement>('input[aria-label^="Folder on"]')?.value,
+            door.view.container
+              .querySelector('[data-project-trigger][data-typed-folder]')
+              ?.getAttribute('data-typed-folder'),
             '/home/dev/proj',
             'in its folder there',
           )
@@ -4106,10 +4499,7 @@ test('NewAgentPanel', async () => {
       // Picking Terminal while scheduled stops scheduling, rather than lying
       // about what each run would start.
       await pickKind(door.view, 'conversation')
-      const again = await scheduleRow(door.view)
-      await act(async () => {
-        again!.dispatchEvent(new dom.window.MouseEvent('click', { bubbles: true }))
-      })
+      await scheduleOnce(door.view)
       assert.ok(door.view.container.querySelector('[data-schedule-tag="true"]'), 'scheduled')
       await pickKind(door.view, 'terminal')
       assert.equal(door.view.container.querySelector('[data-schedule-tag="true"]'), null, 'a terminal unschedules')
@@ -4126,7 +4516,10 @@ test('NewAgentPanel', async () => {
       assert.equal(composerText(field), 'Sweep for dead code.', 'the /schedule words leave the prompt')
       assert.equal(door.drafts.length, 0, 'picking a schedule schedules nothing yet')
       const toggle = await scheduleRow(door.view)
-      assert.equal(toggle?.getAttribute('aria-checked'), 'true', 'the door is on Schedule')
+      assert.ok(
+        toggle?.textContent?.includes('Every Sunday at 9:00 PM'),
+        'the door is on Schedule, and its row says so',
+      )
       assert.ok(door.view.text().includes('Every Sunday at 9:00 PM'), 'on that schedule')
       door.view.unmount()
     })
@@ -4150,10 +4543,7 @@ test('NewAgentPanel', async () => {
         assert.equal(sendButton(reopened.view)?.textContent?.trim(), 'Schedule', 'and so is the Schedule button')
         assert.ok(reopened.view.text().includes('Every Sunday at 9:00 PM'), 'on the schedule it was left with')
         // Turned back into a chat, the draft is a chat's again.
-        const toggle = await scheduleRow(reopened.view)
-        await act(async () => {
-          toggle!.dispatchEvent(new dom.window.MouseEvent('click', { bubbles: true }))
-        })
+        await stopScheduling(reopened.view)
         assert.equal(readNewChatDraft('win-sched')?.schedule, null, 'unscheduled, the draft is a chat')
         reopened.view.unmount()
       } finally {

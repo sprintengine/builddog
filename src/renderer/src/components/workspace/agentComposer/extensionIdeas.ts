@@ -42,7 +42,7 @@ export const EXTENSION_IDEAS: readonly ExtensionIdea[] = [
     title: copy.workspace.agentComposer.extensionIdeas.releaseDashboard,
     description: copy.workspace.agentComposer.extensionIdeas.openPRsAndCIStatus,
     prompt:
-      'A full page, opened from the Extensions drawer, that shows open pull requests and CI status for every project I have open.',
+      'A full page, opened from the Extensions page, that shows open pull requests and CI status for every project I have open.',
   },
   {
     id: 'backlog-action',

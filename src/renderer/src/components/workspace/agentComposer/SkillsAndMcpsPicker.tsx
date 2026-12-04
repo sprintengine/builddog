@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from 
 import { environmentWorkspaceExtensions } from '../../../studio/environmentDiscovery'
 
 import type { AgentCli, McpServerConfig, WorkspaceSkill } from '../../../../../shared/electron-api'
-import type { AgentMcpServer, AgentMcpServerStatus, SkillSource } from '../../../../../shared/skills'
+import type { AgentMcpServer, AgentMcpServerStatus } from '../../../../../shared/skills'
 import type {
   ConversationMcpServerAction,
   ConversationMcpServerActionResult,
@@ -12,11 +12,11 @@ import { useWorkspaceStore } from '../../../store/workspaceStore'
 import { ensureSkillForAgent } from '../../../utils/skillInvocation'
 import { CheckIcon } from '../../AppIcons'
 import BuildDogMark from '../../brand/BuildDogMark'
-import { sourceAvatarUrl } from '../globalSurface/extensions/catalogue/SourceAvatar'
 import { EXTENSIONS_BROWSE_DEEPLINK } from '../../settings/extensionsRoute'
-import { EXTENSIONS_DRAWER_VIEWS } from '../globalSurface/extensions/extensionsSurfaceTarget'
+import { CATALOGUE_VIEWS } from '../globalSurface/extensions/extensionsSurfaceTarget'
 import type { MarketplacePluginEntry } from '../../../../../shared/marketplace/manifest'
 import { ExtensionIcon } from '../../ui/ExtensionIcon'
+import { SkillMark } from '../../ui/SkillMark'
 import { mcpIconSlug } from '../../ui/mcpIconSlug'
 import {
   ChipButton,
@@ -64,7 +64,7 @@ type SkillRow = {
   skill: WorkspaceSkill
 }
 
-type McpRow = {
+export type McpRow = {
   key: string
   kind: 'mcp'
   group: 'mcp'
@@ -89,6 +89,8 @@ type McpRow = {
 export type PickerRow = SkillRow | McpRow
 
 type PickerTab = 'skills' | 'mcp' | 'browse'
+/** The picker's tabs, for a host that opens it at one. */
+export type SkillsAndMcpsPickerTab = PickerTab
 
 const GROUP_LABEL: Record<PickerRow['group'], string> = {
   installed: 'Skills in this workspace',
@@ -165,7 +167,8 @@ export function buildMcpRows(
   return rows
 }
 
-const STATUS_WORD: Record<AgentMcpServerStatus, string> = {
+// The Extensions page says each server's state in these same words.
+export const STATUS_WORD: Record<AgentMcpServerStatus, string> = {
   connected: 'Connected',
   pending: 'Connecting',
   'needs-auth': 'Needs sign-in',
@@ -235,9 +238,10 @@ export type SkillsAndMcpsPickerProps = {
   /**
    * A chat on a paired machine: its skills and MCP servers are that
    * machine's, listed by it for the project there. A skill a pick would
-   * install is installed over there when the chat takes it.
+   * install is installed over there when the chat takes it. An open chat's
+   * id has them read where it runs there.
    */
-  remote?: { route: string; workspaceId: string }
+  remote?: RemoteExtensionsPlace
   /**
    * A running chat's hand on its own servers: what its CLI lets it do
    * (`capabilities.mcpServerActions`) and the call that does it. Absent, the
@@ -254,6 +258,8 @@ export type SkillsAndMcpsPickerProps = {
    */
   open?: boolean
   onOpenChange?: (open: boolean) => void
+  /** The tab a host's open lands on: the chat's Skills card opens it at its MCP servers. */
+  initialTab?: PickerTab
 }
 
 export function SkillsAndMcpsPicker({
@@ -272,6 +278,7 @@ export function SkillsAndMcpsPicker({
   mcpActions,
   open: heldOpen,
   onOpenChange,
+  initialTab = 'skills',
 }: SkillsAndMcpsPickerProps) {
   const [ownOpen, setOwnOpen] = useState(false)
   const open = heldOpen ?? ownOpen
@@ -287,8 +294,8 @@ export function SkillsAndMcpsPicker({
     setQuery('')
     setHighlight(0)
     setRowErrors({})
-    setTab('skills')
-  }, [heldOpenNow])
+    setTab(initialTab)
+  }, [heldOpenNow, initialTab])
   const [tab, setTab] = useState<PickerTab>('skills')
   const [query, setQuery] = useState('')
   const [highlight, setHighlight] = useState(0)
@@ -335,7 +342,6 @@ export function SkillsAndMcpsPicker({
   const remoteExtensions = useRemoteExtensions(remote ?? null, serversCli, open, serversRead)
   const skillInventory = remote ? remoteExtensions : localInventory
   const reportedServers = remote ? remoteExtensions.servers : localServers
-  const sources = useSkillSourcesById(open)
   const installedServers = useWorkspaceStore((s) => s.appSettings.mcp?.servers)
   const upsertMcpServer = useWorkspaceStore((s) => s.upsertMcpServer)
   const removeMcpServer = useWorkspaceStore((s) => s.removeMcpServer)
@@ -648,7 +654,7 @@ export function SkillsAndMcpsPicker({
               query={query}
               onOpen={() => {
                 setOpen(false)
-                openExtensionsSurface({ view: EXTENSIONS_DRAWER_VIEWS.plugins })
+                openExtensionsSurface({ view: CATALOGUE_VIEWS.plugins })
               }}
             />
           ) : null}
@@ -683,15 +689,6 @@ export function SkillsAndMcpsPicker({
                     action={row.kind === 'mcp' ? serverActionFor(row, mcpActions?.available) : null}
                     onAction={(action) => row.kind === 'mcp' && void runServerAction(row, action)}
                     note={serverNotes[row.key] ?? null}
-                    sourceRepo={
-                      row.kind !== 'skill'
-                        ? undefined
-                        : row.skill.sourceRepo
-                          ? { kind: 'github', repo: row.skill.sourceRepo }
-                          : row.skill.sourceId
-                            ? sources.get(row.skill.sourceId)
-                            : undefined
-                    }
                     highlighted={highlighted?.key === row.key}
                     busy={busyKey === row.key}
                     error={rowErrors[row.key] ?? null}
@@ -725,7 +722,7 @@ export function SkillsAndMcpsPicker({
   )
 }
 
-const ACTION_LABEL: Record<ConversationMcpServerAction, string> = {
+export const ACTION_LABEL: Record<ConversationMcpServerAction, string> = {
   'sign-in': 'Sign in',
   reconnect: 'Reconnect',
   enable: 'Enable',
@@ -733,7 +730,7 @@ const ACTION_LABEL: Record<ConversationMcpServerAction, string> = {
 }
 
 /** The one thing a server that is not connected needs, where the chat's CLI can do it. */
-function serverActionFor(
+export function serverActionFor(
   row: McpRow,
   available: readonly ConversationMcpServerAction[] | undefined,
 ): ConversationMcpServerAction | null {
@@ -757,7 +754,6 @@ function PickerRowView({
   action,
   onAction,
   note,
-  sourceRepo,
   highlighted,
   busy,
   error,
@@ -771,7 +767,6 @@ function PickerRowView({
   action: ConversationMcpServerAction | null
   onAction: (action: ConversationMcpServerAction) => void
   note: string | null
-  sourceRepo?: Pick<SkillSource, 'kind' | 'repo'>
   highlighted: boolean
   busy: boolean
   error: string | null
@@ -824,7 +819,7 @@ function PickerRowView({
       }`}
     >
       <span className="mt-0.5 flex shrink-0 items-center justify-center">
-        <RowIcon row={row} sourceRepo={sourceRepo} />
+        <RowIcon row={row} />
       </span>
       <span className="min-w-0 flex-1">
         <span className="flex min-w-0 items-center gap-1.5">
@@ -854,28 +849,24 @@ function PickerRowView({
 
 const ROW_ICON_SIZE = 20
 
-// Where the row came from, by its face: the app's own dog on what the app
-// ships, the source owner's avatar on a skill installed from a source, the
-// service's logo on an MCP server, and its letters when there is nothing else.
-function RowIcon({ row, sourceRepo }: { row: PickerRow; sourceRepo?: Pick<SkillSource, 'kind' | 'repo'> }) {
+// A server wears its service's logo (the app's own dog on what the app ships,
+// its letters when there is nothing else); a skill wears its plugin's artwork
+// or the glyph its name picks, the mark it has on every surface and every
+// client (`SkillMark`).
+function RowIcon({ row }: { row: PickerRow }) {
   if (row.kind === 'mcp') {
     if (row.state === 'included')
       return <ExtensionIcon name={row.name} size={ROW_ICON_SIZE} mark={<BuildDogMark className="icon-sm" />} />
     return <ExtensionIcon slug={mcpIconSlug(row.id)} name={row.name} icon={row.icon} size={ROW_ICON_SIZE} />
   }
-  if (row.skill.source === 'builtin')
-    return <ExtensionIcon name={row.skill.name} size={ROW_ICON_SIZE} mark={<BuildDogMark className="icon-sm" />} />
-  const avatar = sourceRepo ? sourceAvatarUrl(sourceRepo, ROW_ICON_SIZE) : null
-  return (
-    <ExtensionIcon name={row.skill.name} size={ROW_ICON_SIZE} {...(avatar ? { icon: avatar, iconPlated: true } : {})} />
-  )
+  return <SkillMark name={row.skill.name} pluginArtwork={row.skill.pluginArtwork} size={ROW_ICON_SIZE} />
 }
 
 /**
  * The servers the CLI itself is configured with, and what it last said about
  * each: read on every open, so a server that connected or failed since shows.
  */
-function useCliMcpServers(
+export function useCliMcpServers(
   workspaceRoot: string | null,
   cli: string | null,
   active: boolean,
@@ -901,13 +892,20 @@ function useCliMcpServers(
 }
 
 /**
+ * Where a paired machine's skills and servers are read: one of its projects,
+ * and for an open chat that chat, so the machine reads them where the chat
+ * runs (its worktree when it has one).
+ */
+export type RemoteExtensionsPlace = { route: string; workspaceId: string; agentId?: string; machineName?: string }
+
+/**
  * A paired machine's skills and MCP servers for one of its projects, read on
  * every open as the local ones are, and again after a server's action
  * (`read`), so its row shows how the server is now. The composer's `$`
  * type-ahead reads a remote chat's skills through it too.
  */
 export function useRemoteExtensions(
-  remote: { route: string; workspaceId: string; machineName?: string } | null,
+  remote: RemoteExtensionsPlace | null,
   cli: string | null,
   active: boolean,
   read = 0,
@@ -920,13 +918,14 @@ export function useRemoteExtensions(
   }>({ skills: [], servers: [], loading: false, error: null })
   const route = remote?.route ?? null
   const workspaceId = remote?.workspaceId ?? null
+  const agentId = remote?.agentId ?? null
   const machineName = remote?.machineName ?? 'That machine'
   useEffect(() => {
     if (!active || !route || !workspaceId) return
     let cancelled = false
     setState((current) => ({ ...current, loading: true, error: null }))
     // Asked of that machine's Studio by this window itself.
-    environmentWorkspaceExtensions({ route, name: machineName }, workspaceId, cli ?? undefined)
+    environmentWorkspaceExtensions({ route, name: machineName }, workspaceId, cli ?? undefined, agentId ?? undefined)
       .then((answer) => {
         if (cancelled) return
         setState(
@@ -947,7 +946,7 @@ export function useRemoteExtensions(
     return () => {
       cancelled = true
     }
-  }, [active, cli, route, workspaceId, machineName, read])
+  }, [active, cli, route, workspaceId, agentId, machineName, read])
   return state
 }
 
@@ -1059,22 +1058,4 @@ function MarketplaceList({ query, onOpen }: { query: string; onOpen: () => void 
       })}
     </div>
   )
-}
-
-/** The skill sources by id, for the owner's face on a skill one installed. */
-function useSkillSourcesById(active: boolean): ReadonlyMap<string, SkillSource> {
-  const [sources, setSources] = useState<ReadonlyMap<string, SkillSource>>(() => new Map())
-  useEffect(() => {
-    if (!active) return
-    let cancelled = false
-    Promise.resolve(agentSkillsApi.skillsListSources?.())
-      .then((answer) => {
-        if (!cancelled && answer?.ok) setSources(new Map(answer.sources.map((source) => [source.id, source])))
-      })
-      .catch(() => undefined)
-    return () => {
-      cancelled = true
-    }
-  }, [active])
-  return sources
 }

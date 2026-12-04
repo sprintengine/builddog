@@ -9,7 +9,8 @@ change.
 
 A container is a machine. It is exactly like an SSH machine, except that
 BuildDog reaches it with `docker exec` rather than `ssh`. A person makes one
-with **New container**, on this computer or on any SSH machine that has
+with **New container** (in Settings › Machines, or New chat's "+" ▸
+Container), on this computer or on any SSH machine that has
 Docker (Colima on a Mac is just a Docker host). It is listed in Settings ›
 Machines and in New chat's machine picker. Repositories are cloned inside it,
 chats there use worktrees, and a chat there has everything a chat on an SSH
@@ -20,30 +21,66 @@ A container lives until the person deletes it.
 There is one way to run a chat in a container: pick the container as the
 chat's machine.
 
-## New chat: the cube
+## New chat: "+" ▸ Container, and the cube
 
-The cube chip sits beside Worktree in New chat, wearing the still isometric
-cube (`ContainerGlyph`, `design-system/glyphs/container.svg`; it never
-animates). It reads the picked container's name, or "No container". It opens
-a card, "Where this chat runs":
+The way in is New chat's "+" menu (one sliding menu everywhere, owner ruling
+2026-12-03). Its **Container** row slides to a page, "Where this chat runs":
 
-- this computer;
+- the machine the chat is on outside a container: this computer (or the WSL
+  distribution picked), or the SSH or paired machine picked, with the folder
+  picked there;
 - each container, with the machine it runs on ("on this Mac", "on
-  build-box");
-- **New container…**, which makes one there and then picks it.
+  build-box"); one still being made says its step and can be picked once
+  it is made;
+- **New container…**, which slides to the three questions below on a page
+  of its own and picks the container it made.
 
-Picking a container is the same as picking it in the machine picker: the
-folder is typed as for an SSH machine (`/home/node/work/<repo>`), and
-Worktree is offered when that folder is a git repository.
+A row picks and closes the menu. A container whose clone did not work is
+still made and picked, and a notice says why the clone failed. When the menu
+is closed while a container is being made, the container is made and listed
+but not picked, since the chat may be aimed elsewhere by then. Only New chat
+has the row: a chat cannot
+change machine once it has started (owner, 2026-12-03).
+
+The cube chip, wearing the still isometric cube (`ContainerGlyph`,
+`design-system/glyphs/container.svg`; it never animates), is on the strip
+only once a container is picked, and in the machine chip's place, since a
+container is the machine the chat runs on. It reads the container's name and
+where it runs, and opens the same rows. With no container picked, New chat
+shows the machine chip and no cube: there is no "No container" chip to read
+past on every new chat. The container design of 2026-11-15 had the cube
+beside Worktree on every new chat; this replaced it on 2026-12-04. It was
+decided while the app shell was built, as the design note recommended, and
+the owner may still overrule it.
+
+Leaving a container from its first row goes back to where the chat was aimed
+before the container was picked, folder and all, rather than to this
+computer. Back on this computer, that is the project the door was on, even
+when a project picked in the container has a copy here; the machine chip's
+This device is where a project is carried from one machine to another.
+
+Picking a container is the same as picking it in the machine chip, which
+lists containers among the other machines: the folder is typed as for an SSH
+machine (`/home/node/work/<repo>`), and Worktree is offered when that folder
+is a git repository. Code: `agentComposer/ContainerMenu.tsx` (the row, the
+pages and their state) and `agentComposer/ContainerChip.tsx` (the cube).
 
 ## Making one
 
 New container asks three things: where it runs (this computer, or an SSH
 machine), a name, and optionally a repository to clone into
-`/home/node/work`. Docker on that machine is said in words, never with a dot
-("Docker 29.2.1 is running on this Mac (Colima).", "Colima is installed on
-this Mac, but it is stopped." with a **Start Colima** button, "Docker was not
-found on build-box.").
+`/home/node/work`. The page shows those three and Make container, and nothing
+else (owner, 2026-12-04). Docker on that machine is one quiet word beside
+where it runs, never a dot: "Colima" or "Docker" while it answers, and
+"Stopped", "Not running", "No Docker" or "Can't reach" when it does not. The
+full sentence ("Docker 29.2.1 is running on this Mac (Colima).") is the
+word's tooltip. Where Colima is installed and stopped, the word is a **Start
+Colima** button. Make container is off until it can work, and its tooltip
+says why: Docker's sentence, a name still to type, or a build without the
+server a container runs. That last one has a developer's fix, so it is
+written to the log and never shown. A failure is one line under the fields,
+with the whole message in Settings ▸ Log. The image's agents and their
+versions are not listed on the page.
 
 Then BuildDog:
 

@@ -1,0 +1,316 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { ActivityIndicator, AppState, Pressable, StyleSheet, Text, View } from "react-native";
+
+import { BottomSheet } from "../../components/BottomSheet";
+import { SearchField } from "../../components/SearchField";
+import { SkillMark, iconSize } from "../../components/glyphs";
+import { useTheme, useThemedStyles } from "../../theme/ThemeProvider";
+import { radius, space, typography, type Theme } from "../../theme/tokens";
+import { monoFontFamily } from "../../theme/fonts";
+import { copy } from "../../../../src/shared/copy";
+import type { ConversationSkillArtwork } from "../../../../packages/conversation-protocol/src/skillArtwork";
+import {
+  chatSkillShortName,
+  mcpPillOf,
+  mcpPluginSkills,
+  mcpServerName,
+  mcpServerPlugin,
+  mcpServersMatching,
+  mcpToolCount,
+  mcpToolsKnown,
+  type ChatMcpServer,
+  type ChatMcpTool,
+} from "../../../../packages/conversation-timeline/src/public";
+import { ToolKindGlyph } from "./toolGlyphs";
+import { STUDIO_SERVER } from "./chatActivity";
+import { nextMcpRead, type McpRead } from "./chatMcpLogic";
+import type { WorkspacesApi } from "../../api/tailnetWorkspaces";
+
+// The MCP pill's sheet on the phone: the desktop's MCP card
+// (`agentChat/chatMcp.tsx`) as a bottom sheet. Two columns do not fit a phone,
+// so the servers are one list, and tapping one opens its tools beneath it:
+// each tool's name, read-only and destructive marked, and what it does, with
+// the skills its plugin brings. A server waiting on a sign-in or one that
+// failed says so in words; signing in and retrying are the desktop's, since
+// a sign-in's callback goes to the machine that runs the chat.
+
+const words = copy.panels.agentChat.chatMcp;
+
+type Skill = { name: string; description?: string; insertText?: string; pluginArtwork?: ConversationSkillArtwork };
+
+/** The name a server is shown by, as on the desktop: the app's own by the app's name, a plugin's without its plugin. */
+const shownName = (id: string) => (id === STUDIO_SERVER ? words.appServer : mcpServerName(id));
+
+/** The hue at a strength, as the pills mix their wash: `#rrggbb` plus alpha. */
+function wash(hex: string, alpha: number): string {
+  if (!/^#[0-9a-f]{6}$/iu.test(hex)) return hex;
+  return `${hex}${Math.round(alpha * 255)
+    .toString(16)
+    .padStart(2, "0")}`;
+}
+
+/**
+ * The chat's MCP servers on the desktop, where the chat runs there (its
+ * worktree when it has one), read as the chat opens, again when
+ * `refreshKey` moves (a turn started or ended, which is when the CLI reports
+ * them), when the app comes back to the front, and on `reread`. A failed read
+ * keeps what the last one said; an answer for a chat left behind is dropped.
+ */
+export function usePhoneMcpServers(
+  api: Pick<WorkspacesApi, "readMcpServers"> | null,
+  workspaceId: string,
+  agentId: string,
+  cli: string | null,
+  refreshKey: unknown,
+): { read: McpRead; reread: () => void } {
+  const [read, setRead] = useState<McpRead>({ state: "idle" });
+  const asked = useRef(0);
+  const reread = useCallback(() => {
+    if (!api || !cli || !workspaceId) return;
+    const ask = ++asked.current;
+    setRead((current) => (current.state === "ready" ? current : { state: "loading" }));
+    void api.readMcpServers(workspaceId, cli, agentId).then((answer) => {
+      if (ask !== asked.current) return;
+      setRead((current) =>
+        nextMcpRead(current, answer.ok ? { ok: true, data: answer.data ?? [] } : { ok: false, message: answer.message ?? "" }),
+      );
+    });
+  }, [api, cli, workspaceId, agentId]);
+  useEffect(() => {
+    setRead({ state: "idle" });
+  }, [api, cli, workspaceId, agentId]);
+  useEffect(() => {
+    reread();
+  }, [reread, refreshKey]);
+  useEffect(() => {
+    const subscription = AppState.addEventListener("change", (next) => {
+      if (next === "active") reread();
+    });
+    return () => subscription.remove();
+  }, [reread]);
+  return { read, reread };
+}
+
+export function ChatMcpSheet({
+  visible,
+  read,
+  reported,
+  skills,
+  onClose,
+  onPickSkill,
+}: {
+  visible: boolean;
+  read: McpRead;
+  /** The chat's CLI reports how its servers connected and their tools (not an ACP agent). */
+  reported: boolean;
+  /** The chat's skills, for the ones a server's plugin brings. */
+  skills: readonly Skill[];
+  onClose: () => void;
+  /** Puts a skill in the box, where this phone may. */
+  onPickSkill?: (skill: Skill) => void;
+}) {
+  const styles = useThemedStyles(createStyles);
+  const { colors } = useTheme();
+  const [query, setQuery] = useState("");
+  const [openId, setOpenId] = useState<string | null>(null);
+  const servers = useMemo(() => (read.state === "ready" ? (mcpPillOf(read.servers)?.servers ?? []) : []), [read]);
+  const matches = useMemo(() => mcpServersMatching(servers, query, (server) => shownName(server.id)), [servers, query]);
+  // The first server opens by itself, as the desktop's card selects it; a search opens every match.
+  const opened = (id: string, index: number) => (query.trim() ? true : openId === null ? index === 0 : openId === id);
+  const close = () => {
+    setQuery("");
+    setOpenId(null);
+    onClose();
+  };
+  const stateInk = (server: ChatMcpServer) =>
+    server.status === "needs-auth" ? colors.toneWarn : server.status === "failed" ? colors.toneError : colors.textSubtle;
+  return (
+    <BottomSheet visible={visible} onClose={close} title={words.mcp}>
+      <SearchField value={query} onChangeText={setQuery} placeholder={words.search} />
+      {read.state === "loading" || read.state === "idle" ? (
+        <View style={styles.status}>
+          <ActivityIndicator color={colors.textSubtle} />
+          <Text style={styles.statusText}>{words.reading}</Text>
+        </View>
+      ) : null}
+      {read.state === "failed" ? <Text style={styles.failed}>{words.couldNotRead(read.message)}</Text> : null}
+      {read.state === "ready" && matches.length === 0 ? (
+        <Text style={styles.statusText}>{query.trim() ? words.noMatch(query.trim()) : words.none}</Text>
+      ) : null}
+      {matches.map(({ server, tools }, index) => {
+        const open = opened(server.id, index);
+        const count = server.status === "connected" ? mcpToolCount(server) : null;
+        const stateLine = server.status
+          ? `${words.state[server.status]}${count !== null ? ` · ${words.tools(count)}` : ""}`
+          : reported
+            ? words.notReported
+            : null;
+        return (
+          <View key={server.id} style={styles.server}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityState={{ expanded: open }}
+              accessibilityLabel={stateLine ? `${shownName(server.id)}, ${stateLine}` : shownName(server.id)}
+              onPress={() => setOpenId(open ? "" : server.id)}
+              style={({ pressed }) => [styles.serverRow, pressed ? styles.pressed : null]}
+            >
+              <View style={[styles.mark, server.status === "connected" ? null : styles.dim]}>
+                <ToolKindGlyph kind="mcp" color={colors.pillMcp} size={iconSize.sm} />
+              </View>
+              <View style={styles.rowText}>
+                <Text numberOfLines={1} style={styles.name}>
+                  {shownName(server.id)}
+                </Text>
+                {stateLine ? (
+                  <Text numberOfLines={1} style={[styles.meta, { color: stateInk(server) }]}>
+                    {stateLine}
+                  </Text>
+                ) : null}
+              </View>
+            </Pressable>
+            {open ? (
+              <ServerDetail
+                server={server}
+                tools={tools}
+                query={query.trim()}
+                reported={reported}
+                skills={skills}
+                onPickSkill={onPickSkill}
+              />
+            ) : null}
+          </View>
+        );
+      })}
+    </BottomSheet>
+  );
+}
+
+function ServerDetail({
+  server,
+  tools,
+  query,
+  reported,
+  skills,
+  onPickSkill,
+}: {
+  server: ChatMcpServer;
+  tools: readonly ChatMcpTool[];
+  query: string;
+  reported: boolean;
+  skills: readonly Skill[];
+  onPickSkill?: (skill: Skill) => void;
+}) {
+  const styles = useThemedStyles(createStyles);
+  const { colors } = useTheme();
+  const plugin = mcpServerPlugin(server);
+  const pluginSkills = mcpPluginSkills(server, skills);
+  if (server.status !== "connected") {
+    // Its state is said on its row already; a line adds only why it failed, or that nothing is known.
+    const said =
+      server.status === "failed"
+        ? (server.error ?? null)
+        : !server.status && !reported
+          ? words.toolsNotListed
+          : null;
+    return said ? <Text style={styles.said}>{said}</Text> : null;
+  }
+  const known = mcpToolsKnown(server);
+  return (
+    <View style={styles.detail}>
+      {plugin ? <Text style={styles.meta}>{words.fromPlugin(plugin)}</Text> : null}
+      {pluginSkills.length > 0 ? (
+        <View style={styles.section}>
+          <View style={styles.chips}>
+            {pluginSkills.map((skill) => (
+              <Pressable
+                key={skill.name}
+                accessibilityRole="button"
+                accessibilityLabel={skill.name}
+                accessibilityHint={skill.description}
+                disabled={!onPickSkill}
+                onPress={() => onPickSkill?.(skill)}
+                style={({ pressed }) => [
+                  styles.chip,
+                  {
+                    borderColor: wash(colors.pillSkills, 0.34),
+                    backgroundColor: wash(colors.pillSkills, pressed ? 0.22 : 0.11),
+                  },
+                ]}
+              >
+                <SkillMark name={skill.name} artwork={skill.pluginArtwork} size={18} />
+                <Text style={styles.chipText}>{chatSkillShortName(skill.name)}</Text>
+              </Pressable>
+            ))}
+          </View>
+        </View>
+      ) : null}
+      {known.kind === "unlisted" ? (
+        <Text style={styles.said}>{reported ? words.noTools : words.toolsNotListed}</Text>
+      ) : null}
+      {known.kind === "listed" && known.tools.length === 0 ? <Text style={styles.said}>{words.noTools}</Text> : null}
+      {known.kind === "listed" && known.tools.length > 0 ? (
+        <View style={styles.section}>
+          {tools.map((tool) => (
+            <View key={tool.name} style={styles.tool}>
+              <View style={styles.toolHead}>
+                <Text numberOfLines={1} style={styles.toolName}>
+                  {tool.name}
+                </Text>
+                {tool.readOnly ? <Text style={styles.tag}>{words.readOnly}</Text> : null}
+                {tool.destructive ? (
+                  <Text style={[styles.tag, { color: colors.toneError, borderColor: colors.toneError }]}>
+                    {words.destructive}
+                  </Text>
+                ) : null}
+              </View>
+              {tool.description ? <Text style={styles.meta}>{tool.description}</Text> : null}
+            </View>
+          ))}
+          {known.more > 0 && !query ? <Text style={styles.said}>{words.moreTools(known.more)}</Text> : null}
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
+function createStyles({ colors }: Theme) {
+  return StyleSheet.create({
+    server: { paddingTop: space.xs },
+    serverRow: { flexDirection: "row", alignItems: "center", gap: space.md, paddingVertical: space.sm },
+    mark: { width: 28, height: 28, alignItems: "center", justifyContent: "center" },
+    dim: { opacity: 0.5 },
+    pressed: { opacity: 0.7 },
+    rowText: { flex: 1, minWidth: 0 },
+    name: { ...typography.body, color: colors.textPrimary },
+    meta: { ...typography.meta, color: colors.textSubtle },
+    detail: { paddingLeft: 28 + space.md, gap: space.xs, paddingBottom: space.sm },
+    said: { ...typography.meta, color: colors.textMuted, paddingLeft: 28 + space.md, paddingBottom: space.sm },
+    section: { paddingTop: space.xs, gap: space["2xs"] },
+    chips: { flexDirection: "row", flexWrap: "wrap", gap: space.xs },
+    chip: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: space.xs,
+      minHeight: 32,
+      paddingLeft: space["2xs"],
+      paddingRight: space.md,
+      borderRadius: radius.chip,
+      borderWidth: StyleSheet.hairlineWidth * 2,
+    },
+    chipText: { ...typography.meta, color: colors.textPrimary },
+    tool: { paddingVertical: space["2xs"] },
+    toolHead: { flexDirection: "row", alignItems: "center", gap: space.xs },
+    toolName: { ...typography.meta, fontFamily: monoFontFamily, color: colors.textPrimary, flexShrink: 1 },
+    tag: {
+      ...typography.meta,
+      color: colors.textSubtle,
+      borderColor: colors.borderDefault,
+      borderWidth: StyleSheet.hairlineWidth * 2,
+      borderRadius: radius.chip,
+      paddingHorizontal: space["2xs"],
+    },
+    status: { flexDirection: "row", alignItems: "center", gap: space.sm, paddingVertical: space.md },
+    statusText: { ...typography.meta, color: colors.textMuted, paddingVertical: space.md },
+    failed: { ...typography.meta, color: colors.toneError, paddingVertical: space.md },
+  });
+}

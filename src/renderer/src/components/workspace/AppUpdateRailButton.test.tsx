@@ -97,6 +97,21 @@ test('a found release lights the glyph; a press downloads it', async () => {
   expect(calls).toEqual(['download'])
 })
 
+test('a failed download turns the glyph amber; a press downloads again', async () => {
+  await render({ status: 'error', updateVersion: '0.7.0', errorMessage: 'socket hang up' })
+  expect(button()?.dataset.updatePhase).toBe('failed')
+  expect(button()?.style.color).toBe('var(--tone-warn)')
+  expect(button()?.getAttribute('aria-label')).toBe('0.7.0 failed to download — retry')
+  await click()
+  expect(calls).toEqual(['download'])
+})
+
+test('a failed check stays quiet', async () => {
+  await render({ status: 'error', errorMessage: 'offline' })
+  expect(button()?.dataset.updatePhase).toBe('idle')
+  expect(button()?.style.color).toBe('')
+})
+
 test('a press while downloading does nothing', async () => {
   await render({
     status: 'downloading',

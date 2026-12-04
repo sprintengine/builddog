@@ -2,6 +2,19 @@
 
 ## 4.0.0-beta.1
 
+### The Extensions drawer is gone
+
+- Extensions is one page, which draws every door's row itself.
+  `registerSidebarNavEntry` is kept so that a module that calls it keeps
+  loading, but it does nothing.
+
+### Notifications go to the log
+
+- The notification bell is gone. A `notify` row is filed in Settings ▸ Log of
+  every open window, and an `error` also shows a toast with Open the log. The
+  call, its flood bounds, `target` and the `notification` menu items are
+  unchanged.
+
 ### Components panels
 
 - A panel may declare `"ui": "components"`: its entry runs hidden and
@@ -549,6 +562,10 @@ with no shim, and Studio no longer loads a module built for host API 1.
 
 ### Added
 
+- **`workflow_updated`** joins `ModuleConversationEventType`: where a workflow
+  the chat's agent ran stands, its phases and its agents as the runtime
+  reported them. Each event carries the whole workflow, and a module that does
+  not know it skips it.
 - `ScheduledAgentView.waiting`: why the machine a scheduled agent lives on
   cannot run it now, in words, while its times pass without a run. Absent when
   it can run.

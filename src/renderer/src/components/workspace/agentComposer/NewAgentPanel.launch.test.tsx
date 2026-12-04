@@ -377,6 +377,9 @@ test('NewAgentPanel launch paths', async () => {
         el.dispatchEvent(new dom.window.MouseEvent('click', { bubbles: true }))
       })
     }
+    // Compared, not handed to assert.equal: a failing message would print the
+    // whole jsdom element.
+    const focused = (el: Element | null): boolean => el !== null && dom.window.document.activeElement === el
     const sendOf = (view: Harness): HTMLElement | undefined =>
       [...view.container.querySelectorAll<HTMLElement>('[data-new-chat-composer] button')].pop()
     const typePrompt = async (view: Harness, text: string): Promise<void> => {
@@ -385,6 +388,43 @@ test('NewAgentPanel launch paths', async () => {
         typeIntoComposer(field, text)
       })
     }
+
+    // Another machine's folder is typed on that machine's page of the machine
+    // chip, or in the project chip's menu while the machine is picked: the
+    // field takes a full path there, and Enter picks it.
+    const enterFolder = async (folder: string): Promise<void> => {
+      const field = [
+        ...dom.window.document.querySelectorAll<HTMLInputElement>(
+          '[data-sliding-menu-page][data-active="true"] [data-machine-folder-field="true"]',
+        ),
+      ].pop()
+      assert.ok(field, 'a field takes a folder on the machine')
+      await act(async () => {
+        Object.getOwnPropertyDescriptor(dom.window.HTMLInputElement.prototype, 'value')!.set!.call(field, folder)
+        field!.dispatchEvent(new dom.window.Event('input', { bubbles: true }))
+      })
+      await act(async () => {
+        field!.dispatchEvent(new dom.window.KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }))
+      })
+      // The machine is asked of the folder once it is picked.
+      await act(async () => new Promise((resolve) => dom.window.setTimeout(resolve, 500)))
+      await settle()
+    }
+    const pickMachineFolder = async (view: Harness, route: string, folder: string): Promise<void> => {
+      await click(view.container.querySelector('[data-machine-trigger="true"]')!)
+      await click(dom.window.document.querySelector(`[data-machine-route="${route}"]`)!)
+      await settle()
+      await settle()
+      await enterFolder(folder)
+    }
+    const typeFolderOnChip = async (view: Harness, folder: string): Promise<void> => {
+      await click(view.container.querySelector('[data-project-trigger="true"]')!)
+      await settle()
+      await enterFolder(folder)
+    }
+    const typedFolderOf = (view: Harness): string | null =>
+      view.container.querySelector('[data-project-trigger][data-typed-folder]')?.getAttribute('data-typed-folder') ??
+      null
 
     await check('each kind the "+" offers starts that kind', async () => {
       for (const kind of ['conversation', 'general', 'terminal'] as const) {
@@ -482,6 +522,9 @@ test('NewAgentPanel launch paths', async () => {
       const view = await render(scheduleProps())
       const menu = await openOptions(view)
       await click(menu!.querySelector('[data-composer-schedule="true"]')!)
+      // The row slides to its page; Custom… sets the next whole hour, once.
+      await click(menu!.querySelector('[data-schedule-custom="true"]')!)
+      await click(menu!.querySelector('[data-schedule-commit="true"]')!)
       assert.equal(sendOf(view)?.textContent?.trim(), 'Schedule')
       await typePrompt(view, 'Triage the new issues.')
       await click(sendOf(view)!)
@@ -531,27 +574,17 @@ test('NewAgentPanel launch paths', async () => {
       try {
         const view = await render(scheduleProps())
         await settle()
-        await click(view.container.querySelector('[data-machine-trigger="true"]')!)
-        await click(dom.window.document.querySelector('[data-machine-route="ssh:ssh-1"]')!)
-        await settle()
-        assert.ok(
-          view.container.querySelector('[aria-label="Folder on build-box"]') !== null,
-          'the SSH machine is picked',
-        )
+        await pickMachineFolder(view, 'ssh:ssh-1', '/home/dev/app')
+        assert.equal(typedFolderOf(view), '/home/dev/app', 'the SSH machine is picked, with its folder')
         const menu = await openOptions(view)
         await click(menu!.querySelector('[data-composer-schedule="true"]')!)
+        // The row slides to its page; Custom… sets the next whole hour, once.
+        await click(menu!.querySelector('[data-schedule-custom="true"]')!)
+        await click(menu!.querySelector('[data-schedule-commit="true"]')!)
         assert.ok(view.container.querySelector('[data-schedule-tag="true"]') !== null, 'scheduled')
         // A machine's own scheduler runs a schedule made there: the strip and
         // the saved agent both name that machine and its folder.
-        const folder = view.container.querySelector<HTMLInputElement>('[aria-label="Folder on build-box"]')
-        assert.ok(folder, 'the SSH folder field stays while scheduled')
-        await act(async () => {
-          Object.getOwnPropertyDescriptor(dom.window.HTMLInputElement.prototype, 'value')!.set!.call(
-            folder,
-            '/home/dev/app',
-          )
-          folder!.dispatchEvent(new dom.window.Event('input', { bubbles: true }))
-        })
+        assert.equal(typedFolderOf(view), '/home/dev/app', 'the SSH folder stays while scheduled')
         const made: Array<{ connectionId: string; params: Record<string, unknown> }> = []
         pairedStudio.answers['schedules.create'] = (params, connectionId) => {
           made.push({ connectionId, params })
@@ -611,19 +644,13 @@ test('NewAgentPanel launch paths', async () => {
           // Picked in a chat door, and so remembered for the next one.
           const chat = await render(scheduleProps())
           await settle()
-          await click(chat.container.querySelector('[data-machine-trigger="true"]')!)
-          await click(dom.window.document.querySelector('[data-machine-route="ssh:ssh-1"]')!)
-          await settle()
-          assert.ok(chat.container.querySelector('[aria-label="Folder on build-box"]') !== null, 'picked')
+          await pickMachineFolder(chat, 'ssh:ssh-1', '/home/dev/app')
+          assert.equal(typedFolderOf(chat), '/home/dev/app', 'picked')
           chat.unmount()
 
           const view = await render(scheduleProps({ initialMode: 'extension' }))
           await settle()
-          assert.equal(
-            view.container.querySelector('[aria-label="Folder on build-box"]') !== null,
-            false,
-            'no SSH folder field for an extension',
-          )
+          assert.equal(typedFolderOf(view), null, 'no SSH folder for an extension')
           const trigger = view.container.querySelector('[data-machine-trigger="true"]')
           if (trigger) await click(trigger)
           assert.equal(
@@ -932,29 +959,17 @@ test('NewAgentPanel launch paths', async () => {
           notes: [],
         },
       ]
-      const typeFolder = async (view: Harness, folder: string) => {
-        const field = view.container.querySelector<HTMLInputElement>('[aria-label="Folder on build-box"]')!
-        await act(async () => {
-          Object.getOwnPropertyDescriptor(dom.window.HTMLInputElement.prototype, 'value')!.set!.call(field, folder)
-          field.dispatchEvent(new dom.window.Event('input', { bubbles: true }))
-        })
-        // The machine is asked once the typing pauses.
-        await act(async () => new Promise((resolve) => dom.window.setTimeout(resolve, 500)))
-      }
       try {
         // The door, which starts a chat in a worktree of its own.
         const view = await render(scheduleProps({ draftKey: 'w' }))
         await settle()
-        await click(view.container.querySelector('[data-machine-trigger="true"]')!)
-        await click(dom.window.document.querySelector('[data-machine-route="ssh:ssh-1"]')!)
-        await settle()
-        await typeFolder(view, '/home/dev/notes')
+        await pickMachineFolder(view, 'ssh:ssh-1', '/home/dev/notes')
         assert.equal(
           view.container.querySelector('input[aria-label^="Worktree name"], [aria-label="Run in a worktree"]'),
           null,
           'no Worktree for a folder that is not a repository there',
         )
-        await typeFolder(view, '/home/dev/app/')
+        await typeFolderOnChip(view, '/home/dev/app/')
         assert.ok(asked.includes('ssh:ssh-1 /home/dev/app'), `the machine is asked of its folder: ${asked.join(', ')}`)
         await nameWorktree(view, 'fix-login')
         await typePrompt(view, 'Fix the login.')
@@ -979,8 +994,217 @@ test('NewAgentPanel launch paths', async () => {
       }
     })
 
+    await check('a folder typed for another machine opens Worktree where that project left it there', async () => {
+      seedStore()
+      const { resetNewChatDraftsForTests } = await import('./newChatDraft')
+      resetNewChatDraftsForTests()
+      const api = (dom.window as unknown as { api: Record<string, unknown> }).api
+      const remembered = new Map<string, boolean>([['/home/dev/app', false]])
+      const writes: Array<Record<string, unknown>> = []
+      pairedStudio.capabilities.add('new-chat-memory')
+      pairedStudio.answers['files.repoRoot'] = (params) => ({ repoRoot: String(params.folderPath) })
+      pairedStudio.answers['newChatMemory.get'] = (params) => ({
+        projectRoot: String(params.folder),
+        worktree: remembered.get(String(params.folder)) ?? true,
+      })
+      pairedStudio.answers['newChatMemory.set'] = (params, connectionId) => {
+        writes.push({ connectionId, folder: params.folder, worktree: params.worktree })
+        return { projectRoot: String(params.folder), worktree: params.worktree }
+      }
+      api.sshMachinesEnabled = true
+      api.sshEnvironmentsList = async () => [
+        {
+          id: 'ssh-1',
+          label: 'build-box',
+          destination: 'dev@build-box',
+          resolved: { hostname: 'build-box', user: 'dev', port: 22, proxyJump: null },
+          environmentId: null,
+          settings: {},
+          addedAt: 0,
+          state: 'connected',
+          stateText: 'Connected',
+          working: false,
+          action: null,
+          server: null,
+          notes: [],
+        },
+      ]
+      try {
+        const view = await render(scheduleProps({ draftKey: 'w' }))
+        await settle()
+        await pickMachineFolder(view, 'ssh:ssh-1', '/home/dev/app/')
+        const chip = () => view.container.querySelector('[data-worktree-chip]')?.getAttribute('data-worktree-chip')
+        assert.equal(chip(), 'off', 'the project there was left with No worktree')
+        await click(view.container.querySelector('button[aria-label="Run in a worktree"]')!)
+        await settle()
+        assert.equal(chip(), 'on')
+        assert.deepEqual(writes, [{ connectionId: 'ssh:ssh-1', folder: '/home/dev/app', worktree: true }])
+        view.unmount()
+      } finally {
+        pairedStudio.capabilities.delete('new-chat-memory')
+        delete pairedStudio.answers['files.repoRoot']
+        delete pairedStudio.answers['newChatMemory.get']
+        delete pairedStudio.answers['newChatMemory.set']
+        delete api.sshMachinesEnabled
+        delete api.sshEnvironmentsList
+        resetRememberedMachineForTests()
+        resetNewChatDraftsForTests()
+      }
+    })
+
+    await check('a folder typed for another machine shows its knowledge base beside its worktree setting', async () => {
+      // The integration review's F4: the Worktree chip followed a typed
+      // folder, but the knowledge chip read only a picked project, so it
+      // vanished and the "+" offered no Knowledge base row there.
+      seedStore()
+      const { resetNewChatDraftsForTests } = await import('./newChatDraft')
+      resetNewChatDraftsForTests()
+      const api = (dom.window as unknown as { api: Record<string, unknown> }).api
+      const asked: Array<{ connectionId: string; folder: unknown }> = []
+      pairedStudio.capabilities.add('new-chat-memory')
+      pairedStudio.capabilities.add('knowledge-base')
+      pairedStudio.answers['files.repoRoot'] = (params) => ({ repoRoot: String(params.folderPath) })
+      pairedStudio.answers['newChatMemory.get'] = (params) => ({ projectRoot: String(params.folder), worktree: false })
+      pairedStudio.answers['knowledgeBase.get'] = (params, connectionId) => {
+        asked.push({ connectionId, folder: params.folder })
+        return {
+          projectRoot: String(params.folder),
+          knowledgeBase: { kind: 'folder', path: '/home/dev/notes' },
+          home: '/home/dev',
+          choices: { folders: [], mcpServers: [] },
+        }
+      }
+      api.sshMachinesEnabled = true
+      api.sshEnvironmentsList = async () => [
+        {
+          id: 'ssh-1',
+          label: 'build-box',
+          destination: 'dev@build-box',
+          resolved: { hostname: 'build-box', user: 'dev', port: 22, proxyJump: null },
+          environmentId: null,
+          settings: {},
+          addedAt: 0,
+          state: 'connected',
+          stateText: 'Connected',
+          working: false,
+          action: null,
+          server: null,
+          notes: [],
+        },
+      ]
+      try {
+        const view = await render(scheduleProps({ draftKey: 'w' }))
+        await settle()
+        await pickMachineFolder(view, 'ssh:ssh-1', '/home/dev/app/')
+        await settle()
+        const worktreeChip = view.container.querySelector('[data-worktree-chip]')?.getAttribute('data-worktree-chip')
+        assert.equal(worktreeChip, 'off', 'the Worktree chip follows the typed folder')
+        assert.deepEqual(
+          asked.at(-1),
+          { connectionId: 'ssh:ssh-1', folder: '/home/dev/app' },
+          'the knowledge base is asked of that machine, about the same folder',
+        )
+        const knowledgeChip = view.container.querySelector('[data-knowledge-chip]')
+        assert.ok(knowledgeChip, 'and the knowledge chip shows it')
+        assert.match(knowledgeChip.getAttribute('aria-label') ?? '', /notes/u)
+        view.unmount()
+
+        // A folder there that is not a repository has no worktree to remember,
+        // but it still has a knowledge base.
+        pairedStudio.answers['files.repoRoot'] = () => ({ repoRoot: null })
+        resetNewChatDraftsForTests()
+        const plain = await render(scheduleProps({ draftKey: 'w2' }))
+        await settle()
+        await pickMachineFolder(plain, 'ssh:ssh-1', '/home/dev/notes-only/')
+        await settle()
+        assert.deepEqual(asked.at(-1), { connectionId: 'ssh:ssh-1', folder: '/home/dev/notes-only' })
+        assert.ok(plain.container.querySelector('[data-knowledge-chip]'), 'the knowledge chip shows for a plain folder')
+        plain.unmount()
+
+        // "Don't use a knowledge base" takes the chip away once the machine
+        // has answered. Nothing takes its place, so focus goes to the "+",
+        // and Tab and Enter go on from there.
+        let release: () => void = () => {}
+        const cleared = new Set<string>()
+        const answerGet = pairedStudio.answers['knowledgeBase.get']!
+        pairedStudio.answers['knowledgeBase.get'] = (params, connectionId) =>
+          cleared.has(String(params.folder))
+            ? {
+                projectRoot: String(params.folder),
+                knowledgeBase: null,
+                home: '/home/dev',
+                choices: { folders: [], mcpServers: [] },
+              }
+            : answerGet(params, connectionId)
+        pairedStudio.answers['knowledgeBase.set'] = (params) =>
+          new Promise((resolve) => {
+            release = () => {
+              cleared.add(String(params.folder))
+              resolve({
+                projectRoot: String(params.folder),
+                knowledgeBase: null,
+                home: '/home/dev',
+                choices: { folders: [], mcpServers: [] },
+              })
+            }
+          })
+        const dropKnowledge = async (view: Harness): Promise<HTMLElement> => {
+          const chip = view.container.querySelector<HTMLElement>('[data-knowledge-chip="true"]')
+          assert.ok(chip, 'the knowledge chip is on the strip')
+          await click(chip!)
+          await settle()
+          const none = dom.window.document.querySelector('[data-knowledge-none="true"]')
+          assert.ok(none, "the chip's menu offers Don't use a knowledge base")
+          await click(none!)
+          await settle()
+          return chip!
+        }
+        resetNewChatDraftsForTests()
+        const dropped = await render(scheduleProps({ draftKey: 'w3' }))
+        await settle()
+        await pickMachineFolder(dropped, 'ssh:ssh-1', '/home/dev/kb-off/')
+        await settle()
+        const chip = await dropKnowledge(dropped)
+        assert.ok(focused(chip), 'the menu hands focus back to the chip while it waits')
+        release()
+        await settle()
+        assert.ok(!dropped.container.querySelector('[data-knowledge-chip]'), 'the chip goes')
+        assert.ok(
+          focused(dropped.container.querySelector('[data-composer-options="true"]')),
+          'and focus lands on the "+"',
+        )
+        dropped.unmount()
+
+        // Focus that has moved on while the machine answers stays where it went.
+        resetNewChatDraftsForTests()
+        const movedOn = await render(scheduleProps({ draftKey: 'w4' }))
+        await settle()
+        await pickMachineFolder(movedOn, 'ssh:ssh-1', '/home/dev/kb-moved/')
+        await settle()
+        await dropKnowledge(movedOn)
+        const prompt = composerField(movedOn.container)
+        act(() => prompt.focus())
+        release()
+        await settle()
+        assert.ok(!movedOn.container.querySelector('[data-knowledge-chip]'), 'the chip goes')
+        assert.ok(focused(prompt), 'the prompt keeps focus')
+        movedOn.unmount()
+      } finally {
+        delete pairedStudio.answers['knowledgeBase.set']
+        pairedStudio.capabilities.delete('new-chat-memory')
+        pairedStudio.capabilities.delete('knowledge-base')
+        delete pairedStudio.answers['files.repoRoot']
+        delete pairedStudio.answers['newChatMemory.get']
+        delete pairedStudio.answers['knowledgeBase.get']
+        delete api.sshMachinesEnabled
+        delete api.sshEnvironmentsList
+        resetRememberedMachineForTests()
+        resetNewChatDraftsForTests()
+      }
+    })
+
     await check(
-      'The cube: a container is a machine, picked from its card or the machine picker, and New container picks the one it made',
+      '"+" ▸ Container: a container is a machine, picked from its page or the machine chip, the cube takes the machine chip\'s place, and New container picks the one it made',
       async () => {
         seedStore()
         const api = (dom.window as unknown as { api: Record<string, unknown> }).api
@@ -1028,36 +1252,65 @@ test('NewAgentPanel launch paths', async () => {
           return { ok: true, id: 'fedcba9876543210', folder: '/home/node/work/app' }
         }
         try {
+          // The Container page of the "+" menu, opened from a fresh menu.
+          const containerPage = async (view: Harness): Promise<Element> => {
+            const menu = await openOptions(view)
+            const row = menu?.querySelector('[data-composer-container="true"]')
+            assert.ok(row, 'the "+" has a Container row')
+            await click(row!)
+            await settle()
+            const page = dom.window.document.querySelector('[data-sliding-menu-page="container"][data-active="true"]')
+            assert.ok(page, 'the row slides to where this chat runs')
+            return page!
+          }
+          const cube = (view: Harness) => view.container.querySelector<HTMLElement>('[data-container-trigger="true"]')
+          const machineChip = (view: Harness) => view.container.querySelector('[data-machine-trigger="true"]')
+
           const view = await render(scheduleProps())
           await settle()
-          const chip = () => view.container.querySelector<HTMLElement>('[data-container-trigger="true"]')
-          assert.ok(chip(), 'the cube is in the strip')
-          assert.equal(chip()!.textContent, 'No container')
-          // A container is a machine: the machine picker lists it too.
-          await click(view.container.querySelector('[data-machine-trigger="true"]')!)
+          // No container: the machine chip, and no "No container" chip beside it.
+          assert.equal(cube(view), null, 'no cube until a container is picked')
+          assert.ok(machineChip(view), 'the machine chip is on the strip')
+          assert.doesNotMatch(view.container.textContent ?? '', /No container/u)
+          // A container is a machine: the machine chip lists it too.
+          await click(machineChip(view)!)
           assert.ok(
             dom.window.document.querySelector('[data-machine-route="ssh:0123456789abcdef"]'),
             'listed as a machine',
           )
-          await click(view.container.querySelector('[data-machine-trigger="true"]')!)
-          // Its card: this computer, each container with where it runs, and New container….
-          await click(chip()!)
+          await click(machineChip(view)!)
+          // The page: the machine outside a container, ticked, each container
+          // with where it runs, and New container….
+          const page = await containerPage(view)
+          const none = page.querySelector('[data-container-option="none"]')!
+          assert.equal(none.textContent, 'This device')
+          assert.equal(none.getAttribute('aria-checked'), 'true')
+          assert.match(page.textContent ?? '', /sandboxon this /u)
+          assert.match(page.textContent ?? '', /scratchon build-box/u)
+          assert.ok(page.querySelector('[data-container-new="true"]'), 'New container… slides from the page')
+          await click(page.querySelector('[data-container-option="0123456789abcdef"]')!)
           await settle()
-          const card = dom.window.document.querySelector('[data-container-card="true"]')!
-          assert.match(card.textContent ?? '', /Where this chat runs/u)
-          assert.match(card.textContent ?? '', /sandboxon this /u)
-          assert.match(card.textContent ?? '', /scratchon build-box/u)
-          assert.match(card.textContent ?? '', /New container…/u)
-          await click(card.querySelector('[data-container-option="0123456789abcdef"]')!)
-          await settle()
-          assert.equal(chip()!.textContent, 'sandbox', 'the chip names the container picked')
-          const folder = view.container.querySelector<HTMLInputElement>('[aria-label="Folder on sandbox"]')
-          assert.ok(folder, 'the folder is typed as for any machine')
-          await act(async () => {
-            const setter = Object.getOwnPropertyDescriptor(dom.window.HTMLInputElement.prototype, 'value')!.set!
-            setter.call(folder, '/home/node/work/proj')
-            folder.dispatchEvent(new dom.window.Event('input', { bubbles: true }))
-          })
+          assert.equal(
+            dom.window.document.querySelector('[aria-label="Options"][role="menu"]'),
+            null,
+            'a pick closes the menu',
+          )
+          // The cube stands in the machine chip's place, naming the container and where it runs.
+          assert.ok(cube(view), 'the cube is on the strip once a container is picked')
+          assert.equal(cube(view)!.querySelector('[data-container-name="true"]')?.textContent, 'sandbox')
+          assert.match(cube(view)!.textContent ?? '', /on this /u)
+          assert.equal(machineChip(view), null, "in the machine chip's place")
+          assert.ok(
+            focused(view.container.querySelector('[data-composer-options="true"]')),
+            'picked from the "+", focus stays on the "+", which is still there',
+          )
+          // The "+" row says the container picked.
+          const reopened = await openOptions(view)
+          assert.match(reopened?.querySelector('[data-composer-container="true"]')?.textContent ?? '', /sandbox/u)
+          await click(view.container.querySelector('button[aria-label="Options"]')!)
+          // The folder is typed as for any machine.
+          await typeFolderOnChip(view, '/home/node/work/proj')
+          assert.equal(typedFolderOf(view), '/home/node/work/proj')
           await typePrompt(view, 'Fix the login.')
           await click(sendOf(view)!)
           await settle()
@@ -1066,35 +1319,126 @@ test('NewAgentPanel launch paths', async () => {
           assert.equal(remoteLaunches.at(-1)?.folder, '/home/node/work/proj')
           view.unmount()
 
-          // With an SSH machine picked, the card's first row is that machine, ticked, not this computer.
+          // A new chat opens on the machine picked last, which was the
+          // container; each case below starts from this computer.
+          resetRememberedMachineForTests()
+          // From an SSH machine: the page's first row is that machine, and
+          // leaving the container goes back to it, in its folder.
           const onSsh = await render(scheduleProps())
           await settle()
-          await click(onSsh.container.querySelector('[data-machine-trigger="true"]')!)
-          await click(dom.window.document.querySelector('[data-machine-route="ssh:ssh-1"]')!)
-          await settle()
-          await click(onSsh.container.querySelector('[data-container-trigger="true"]')!)
-          await settle()
-          const first = dom.window.document.querySelector('[data-container-option="none"]')!
+          await pickMachineFolder(onSsh, 'ssh:ssh-1', '/home/dev/app')
+          const sshPage = await containerPage(onSsh)
+          const first = sshPage.querySelector('[data-container-option="none"]')!
           assert.equal(first.textContent, 'build-box')
           assert.equal(first.getAttribute('aria-checked'), 'true')
-          await click(first)
+          await click(sshPage.querySelector('[data-container-option="fedcba9876543210"]')!)
           await settle()
-          assert.ok(onSsh.container.querySelector('[aria-label="Folder on build-box"]'), 'still on build-box')
+          assert.equal(cube(onSsh)?.querySelector('[data-container-name="true"]')?.textContent, 'scratch')
+          assert.match(cube(onSsh)?.textContent ?? '', /on build-box/u)
+          // The cube opens the same rows, and its first row is still build-box.
+          await click(cube(onSsh)!)
+          await settle()
+          const back = dom.window.document.querySelector('[data-container-option="none"]')!
+          assert.equal(back.textContent, 'build-box')
+          assert.equal(back.getAttribute('aria-checked'), 'false')
+          await click(back)
+          await settle()
+          await settle()
+          assert.equal(cube(onSsh), null, 'out of the container, the cube goes')
+          assert.ok(machineChip(onSsh), 'and the machine chip is back')
+          assert.ok(focused(machineChip(onSsh)), "with focus, so Tab and Enter go on from the chip in the cube's place")
+          assert.equal(typedFolderOf(onSsh), '/home/dev/app', 'on build-box again, in its folder')
           onSsh.unmount()
 
-          // New container… makes one from the card and picks it, with the folder its clone landed in.
+          // Leaving a container for this computer goes back to the project the
+          // door was on, even when a project picked in the container has a
+          // local copy here (which the machine chip's This device would pick).
+          resetRememberedMachineForTests()
+          const other = { canonicalKey: 'github.com/acme/other', remoteUrl: '', name: 'other' }
+          localIdentityAnswer = (folderPath) => (folderPath === '/other' ? other : null)
+          machineBrowse = (connectionId) => ({
+            connectionId,
+            reachable: true,
+            unreachableReason: null,
+            unauthorized: false,
+            scopes: ['workspace:operate'],
+            workspaces:
+              connectionId === 'ssh:0123456789abcdef'
+                ? [
+                    {
+                      id: 'w-other',
+                      name: 'other',
+                      mode: 'standard',
+                      folderPath: '/home/node/work/other',
+                      repository: other,
+                    },
+                  ]
+                : [],
+            gaps: [],
+          })
+          const selectedProjects: string[] = []
+          const local = await render(
+            scheduleProps({
+              projectOptions: [
+                { path: '/proj', label: 'proj' },
+                { path: '/other', label: 'other' },
+              ],
+              onSelectProject: (path: string) => selectedProjects.push(path),
+            }),
+          )
+          await settle()
+          const localPage = await containerPage(local)
+          await click(localPage.querySelector('[data-container-option="0123456789abcdef"]')!)
+          await settle()
+          await click(local.container.querySelector('[data-project-trigger="true"]')!)
+          await settle()
+          await settle()
+          const otherRow = dom.window.document.querySelector('[data-remote-project="/home/node/work/other"]')
+          assert.ok(otherRow, 'the container lists its project')
+          await click(otherRow!)
+          await settle()
+          await click(cube(local)!)
+          await settle()
+          await click(dom.window.document.querySelector('[data-container-option="none"]')!)
+          await settle()
+          assert.deepEqual(
+            selectedProjects,
+            [],
+            "the door stays on /proj, not the local copy of the container's project",
+          )
+          assert.equal(cube(local), null)
+          assert.ok(focused(machineChip(local)), 'This device: the machine chip takes focus')
+          local.unmount()
+          localIdentityAnswer = () => null
+
+          // Picked from the machine chip, a container takes its place too.
+          resetRememberedMachineForTests()
+          const fromMachines = await render(scheduleProps())
+          await settle()
+          await pickMachineFolder(fromMachines, 'ssh:0123456789abcdef', '/home/node/work/app')
+          assert.equal(cube(fromMachines)?.querySelector('[data-container-name="true"]')?.textContent, 'sandbox')
+          assert.equal(machineChip(fromMachines), null)
+          assert.ok(focused(cube(fromMachines)), 'and the cube takes focus with it')
+          fromMachines.unmount()
+
+          // New container… slides to the three questions, makes one and picks
+          // it, with the folder its clone landed in.
+          resetRememberedMachineForTests()
           const again = await render(scheduleProps())
           await settle()
-          await click(again.container.querySelector('[data-container-trigger="true"]')!)
+          const newPage = await containerPage(again)
+          await click(newPage.querySelector('[data-container-new="true"]')!)
           await settle()
-          const newButton = [...dom.window.document.querySelectorAll('[data-container-card="true"] button')].find(
-            (button) => button.textContent === 'New container…',
-          )!
-          await click(newButton)
-          await settle()
-          const form = dom.window.document.querySelector('[data-new-container="true"]')!
-          assert.match(form.textContent ?? '', /Docker 29\.2\.1 is running on this Mac \(Colima\)\./u)
+          const formPage = dom.window.document.querySelector(
+            '[data-sliding-menu-page="container:new"][data-active="true"]',
+          )
+          assert.ok(formPage, 'New container… slides to its own page')
+          const form = formPage!.querySelector('[data-new-container="true"]')!
+          // Docker is one word beside where it runs; its sentence is the word's tooltip.
+          assert.ok(form.querySelector('[data-container-docker="ready"]'), 'Docker in a word')
+          assert.doesNotMatch(form.textContent ?? '', /29\.2\.1/u)
           const inputs = [...form.querySelectorAll<HTMLInputElement>('input')]
+          assert.equal(dom.window.document.activeElement, inputs[0], 'typing starts at the name')
           await act(async () => {
             const setter = Object.getOwnPropertyDescriptor(dom.window.HTMLInputElement.prototype, 'value')!.set!
             setter.call(inputs[0], 'scratch2')
@@ -1106,11 +1450,13 @@ test('NewAgentPanel launch paths', async () => {
           await click(make)
           await settle()
           assert.deepEqual(created, [{ host: { kind: 'local' }, label: 'scratch2', clone: 'acme/app' }])
-          assert.equal(again.container.querySelector('[data-container-trigger="true"]')?.textContent, 'scratch')
           assert.equal(
-            again.container.querySelector<HTMLInputElement>('[aria-label="Folder on scratch"]')?.value,
-            '/home/node/work/app',
+            dom.window.document.querySelector('[aria-label="Options"][role="menu"]'),
+            null,
+            'made, the menu closes',
           )
+          assert.equal(cube(again)?.querySelector('[data-container-name="true"]')?.textContent, 'scratch')
+          assert.equal(typedFolderOf(again), '/home/node/work/app')
           again.unmount()
         } finally {
           delete api.sshMachinesEnabled

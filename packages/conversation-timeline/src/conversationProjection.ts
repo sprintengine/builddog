@@ -5,6 +5,7 @@ import type { ConversationImageAttachment, ConversationStoredImageAttachment } f
 import type {
   ConversationApprovalKind,
   ConversationBackgroundTask,
+  ConversationWorkflow,
   ConversationGoal,
   ConversationQuestion,
   ConversationSessionStatus,
@@ -15,8 +16,10 @@ import type {
   ConversationToolStatus,
   ConversationMessageOrigin,
   ConversationSubagentMessage,
+  ConversationKnowledgeStep,
 } from './protocol.js'
 import {
+  readKnowledgeStep,
   readAgentFailure,
   type AgentFailure,
   readConversationMessageOrigin,
@@ -29,6 +32,7 @@ import { normalizeApiKeySource } from './apiKeySource.js'
 import { applyPromptCacheEvent, type PromptCacheReading } from './promptCache.js'
 import { isBackgroundLaunchAck, readSubagentStatus } from './subagents.js'
 import { readBackgroundTasks } from './backgroundTasks.js'
+import { endRunningWorkflows, foldWorkflow, readWorkflow } from './workflows.js'
 import { readConversationGoal } from './goal.js'
 import { agentNoticesOf } from './agentNotices.js'
 
@@ -92,6 +96,9 @@ export type TranscriptToolEntry = {
   // An MCP tool's own title and its server's name, where the provider sent them.
   displayTitle?: string
   serverName?: string
+  // The step used the chat's knowledge base, as the machine that ran it
+  // marked it: a read of files inside its folder, or a call to its MCP server.
+  knowledge?: ConversationKnowledgeStep
   // The lane this call ran inside, when it is a subagent's own tool call.
   parentToolUseId?: string
   // Tool calls made inside this lane, in the order they started.
@@ -398,6 +405,9 @@ export type ConversationProjection = {
   // The shells and monitors the session's process still runs after its turn
   // ended, as it last reported them: what the agent is waiting on.
   backgroundTasks: ConversationBackgroundTask[]
+  // The workflows the session's agent started, oldest first, each as its
+  // latest report left it (`workflow_updated`).
+  workflows: ConversationWorkflow[]
   // The goal the agent keeps working toward by itself, as it last reported
   // it; null for none.
   goal: ConversationGoal | null
@@ -721,6 +731,7 @@ export type ToolAccumulator = {
   subagentType?: string
   displayTitle?: string
   serverName?: string
+  knowledge?: ConversationKnowledgeStep
   parentToolUseId?: string
   agent?: TranscriptAgentState
   messages?: TranscriptAgentMessage[]
@@ -855,6 +866,7 @@ export function projectConversation(
   let apiKeySource: string | null = null
   let sessionNotice: string | null = null
   let backgroundTasks: ConversationBackgroundTask[] = []
+  let workflows: ConversationWorkflow[] = []
   let goal: ConversationGoal | null = null
   const agentTypes: Record<string, string> = {}
   let promptCache: PromptCacheReading | null = null
@@ -1027,6 +1039,8 @@ export function projectConversation(
         // A new session's process runs nothing yet, and says its goal again
         // once it has read the thread's.
         backgroundTasks = []
+        // Its workflows ran in the process that ended, and ended with it.
+        workflows = endRunningWorkflows(workflows, event.createdAt)
         goal = null
         break
       }
@@ -1184,6 +1198,12 @@ export function projectConversation(
           reported.subagentType = readString(event.payload, 'subagentType') ?? reported.subagentType
           reported.displayTitle = readString(event.payload, 'displayTitle') ?? reported.displayTitle
           reported.serverName = readString(event.payload, 'serverName') ?? reported.serverName
+          // A report with its input was marked from that input: what it says
+          // stands, a mark that is gone included.
+          reported.knowledge =
+            event.payload?.input !== undefined
+              ? readKnowledgeStep(event.payload.knowledge)
+              : (readKnowledgeStep(event.payload?.knowledge) ?? reported.knowledge)
           break
         }
         const tool: ToolAccumulator = {
@@ -1202,6 +1222,7 @@ export function projectConversation(
           subagentType: readString(event.payload, 'subagentType'),
           displayTitle: readString(event.payload, 'displayTitle'),
           serverName: readString(event.payload, 'serverName'),
+          knowledge: readKnowledgeStep(event.payload?.knowledge),
           parentToolUseId,
         }
         const pendingMessage = pendingMessages.get(id)
@@ -1425,6 +1446,11 @@ export function projectConversation(
         }
         const after = turnOrder.at(-1) ?? ''
         compactionsAfterTurn.set(after, [...(compactionsAfterTurn.get(after) ?? []), handoff])
+        break
+      }
+      case 'workflow_updated': {
+        const workflow = readWorkflow(event.payload)
+        if (workflow) workflows = foldWorkflow(workflows, workflow)
         break
       }
       case 'side_question': {
@@ -1656,6 +1682,7 @@ export function projectConversation(
     apiKeySource,
     sessionNotice,
     backgroundTasks,
+    workflows,
     goal,
     agentTypes,
     revertedAfterSeq: reverts.at(-1)?.afterSeq ?? null,
@@ -1779,11 +1806,14 @@ export function nestSubagentLanes(turn: TurnAccumulator, index: LaneIndex): Tran
       addedLines: tool.addedLines,
       removedLines: tool.removedLines,
       // A call that spawned children is a lane even if the provider did not
-      // stamp the flag (older event streams, or a renamed spawn tool).
-      ...(tool.subagentLane || children.length > 0 ? { subagentLane: true } : {}),
+      // stamp the flag (older event streams, or a renamed spawn tool). A
+      // Workflow call is not: its children are its agents' lanes, each a lane
+      // of its own, and the call itself is the workflow's one row.
+      ...(tool.subagentLane || (children.length > 0 && tool.name !== 'Workflow') ? { subagentLane: true } : {}),
       ...(tool.subagentType ? { subagentType: tool.subagentType } : {}),
       ...(tool.displayTitle ? { displayTitle: tool.displayTitle } : {}),
       ...(tool.serverName ? { serverName: tool.serverName } : {}),
+      ...(tool.knowledge ? { knowledge: tool.knowledge } : {}),
       ...(tool.parentToolUseId ? { parentToolUseId: tool.parentToolUseId } : {}),
       ...(children.length > 0 ? { children } : {}),
       ...(tool.agent ? { agent: tool.agent } : {}),

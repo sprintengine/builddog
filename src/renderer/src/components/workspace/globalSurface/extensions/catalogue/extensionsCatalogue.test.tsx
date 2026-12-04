@@ -743,7 +743,8 @@ test('extensionsCatalogue', async () => {
       })
       await settle()
       const state = useWorkspaceStore.getState()
-      assert.equal(state.activeModalSurface, 'settings')
+      assert.equal(state.activeGlobalSurface, 'settings', 'Settings opens as a page')
+      assert.equal(state.activeModalSurface, null, 'and the catalogue gives way to it')
       assert.equal(state.settingsOverlay.initialTab, 'github')
       await act(async () => {
         useWorkspaceStore.getState().closeSettingsOverlay()
@@ -891,6 +892,15 @@ test('extensionsCatalogue', async () => {
       const panel = container.querySelector('[role="tabpanel"]')
       assert.ok(panel?.id)
       assert.equal(search?.getAttribute('aria-controls'), panel?.id)
+    })
+
+    await run('the catalogue ends with its lists, with no hosted panel at its foot', () => {
+      // The hosted cards stood under the lists until the owner removed them
+      // (2026-12-04): the page's last block is the catalogue's own rows.
+      const panel = container.querySelector('[role="tabpanel"]')
+      const last = panel?.lastElementChild
+      // The tab open here is acme/skills, whose groups are its lists.
+      assert.ok(last?.textContent?.includes('skill-0'), 'the last block in the page is the lists')
     })
 
     // ── Agent CLIs left the door ────────────────────────────────────────────────

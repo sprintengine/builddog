@@ -12,7 +12,6 @@ import { createAgentSkillInstaller, type AgentSkillInstaller } from '../../main/
 import { createCapabilityWatcher } from '../../main/capability-watcher'
 import { runCard, type CardRunDeps } from '../../main/cards/run-card'
 import { detectCli } from '../../main/cli-runtime-install'
-import { listDesignSystemArrivals } from '../../main/design-system/arrivals'
 import { attachDesignSystemBundle, detachDesignSystemBundle } from '../../main/design-system/attach'
 import { runDesignSystemBundleLint } from '../../main/design-system/bundle-lint-run'
 import { readDesignSystemBundle } from '../../main/design-system/bundle-read'
@@ -55,6 +54,7 @@ import { parseCliPermissionPreset } from '../../shared/cli-permission-preset'
 import { parseCardAction, type CardAction } from '../../shared/hosted-card-feed'
 import { normalizeMcpServerConfig } from '../../shared/mcp/normalize-server'
 import type { StudioPlatform } from '../platform/platform'
+import { createStudioSkillArtwork, type StudioSkillArtwork } from './studio-skill-artwork'
 
 // The skills, design systems and cards a Studio's agents are given
 // (`agent-skills`), composed in the core so every server serves them about
@@ -87,12 +87,13 @@ export type StudioAgentSkills = {
   onSourcesUpdated(listener: (check: SkillSourceUpdateCheck) => void): () => void
   ensureUserSkillsFolder(): string
   workspaceSkills: WorkspaceSkillsService
+  /** The plugin artwork each skill wears, on installed skills and on a CLI's skill commands. */
+  skillArtwork: StudioSkillArtwork
   agentCapabilities: AgentCapabilityService
   agentSkillInstaller: AgentSkillInstaller
   installedSkills: ReturnType<typeof createInstalledSkillsService>
   designSystem: {
     library(): ReturnType<typeof listDesignSystemLibrary>
-    arrivals(): ReturnType<typeof listDesignSystemArrivals>
     register(folder: string): ReturnType<typeof registerDesignSystemFolder>
     forget(id: string): ReturnType<typeof forgetDesignSystemFolder>
     read(bundleFolder: string): ReturnType<typeof readDesignSystemBundle>
@@ -165,6 +166,7 @@ export function createStudioAgentSkills(platform: StudioPlatform, deps: StudioAg
   const trash = deps.trash
   const installedSkills = createInstalledSkillsService({
     listPlugins: listPluginRegistryEntries,
+    pluginArtwork: () => skillArtwork.lookup(),
     trashItem: async (path) => {
       if (!trash) throw new Error(`This BuildDog cannot move ${path} to the Trash on its machine; remove it by hand.`)
       await trash(path)
@@ -173,18 +175,18 @@ export function createStudioAgentSkills(platform: StudioPlatform, deps: StudioAg
     ...(process.platform === 'win32' ? { probeWsl: (distro?: string | null) => probeWslHome(distro) } : {}),
   })
 
+  // An installed skill and a CLI's skill command wear the artwork of the
+  // plugin they came from, read off the same scans the catalogue shows.
+  const workspaceSkills = createWorkspaceSkillsService({ pluginArtwork: () => skillArtwork.lookup() })
+  const skillArtwork = createStudioSkillArtwork({
+    cachedScans: () => skills.cachedScans(),
+    listInstalled: (folder) => workspaceSkills.listWorkspaceSkills({ workspaceRoot: folder, includeGlobal: true }),
+  })
+
   const libraryPaths = (): LibraryPaths => ({
     registryPath: defaultDesignSystemRegistryPath(),
     legacyRoot: defaultDesignSystemLibraryRoot(),
   })
-  // One arrivals listing serves every client that asks within ten minutes,
-  // and concurrent askers share one read: each is a `git log` per registered
-  // bundle. A library change drops it.
-  let arrivalsMemo: { at: number; result: ReturnType<typeof listDesignSystemArrivals> } | null = null
-  const ARRIVALS_MEMO_MS = 10 * 60 * 1000
-  const forgetArrivals = () => {
-    arrivalsMemo = null
-  }
 
   const cardDeps: CardRunDeps = {
     syncMcp: (input) => deps.mcpConfig.sync(input),
@@ -223,29 +225,15 @@ export function createStudioAgentSkills(platform: StudioPlatform, deps: StudioAg
       return () => void sourceListeners.delete(listener)
     },
     ensureUserSkillsFolder: () => ensureDefaultUserSkillsDir(),
-    workspaceSkills: createWorkspaceSkillsService(),
+    workspaceSkills,
+    skillArtwork,
     agentCapabilities,
     agentSkillInstaller,
     installedSkills,
     designSystem: {
       library: () => listDesignSystemLibrary(libraryPaths()),
-      arrivals: () => {
-        if (arrivalsMemo && Date.now() - arrivalsMemo.at < ARRIVALS_MEMO_MS) return arrivalsMemo.result
-        const result = listDesignSystemArrivals(libraryPaths()).catch((error: unknown) => {
-          forgetArrivals()
-          throw error
-        })
-        arrivalsMemo = { at: Date.now(), result }
-        return result
-      },
-      register: (folder) => {
-        forgetArrivals()
-        return registerDesignSystemFolder(libraryPaths(), folder)
-      },
-      forget: (id) => {
-        forgetArrivals()
-        return forgetDesignSystemFolder(libraryPaths(), id)
-      },
+      register: (folder) => registerDesignSystemFolder(libraryPaths(), folder),
+      forget: (id) => forgetDesignSystemFolder(libraryPaths(), id),
       read: (bundleFolder) => readDesignSystemBundle(bundleFolder),
       // The one place the design surface writes a bundle, and only into the
       // folder the person picked; it never overwrites an existing one.

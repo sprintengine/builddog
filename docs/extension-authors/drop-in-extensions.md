@@ -23,7 +23,7 @@ environment variable (the dev harness honours it).
 
 An extension adds to BuildDog what its `extension.json` declares: commands,
 items in the Backlog, Files and notification menus, top bar buttons, panels in
-a workspace's pane, doors in the Extensions drawer, settings sections, and MCP
+a workspace's pane, doors on the Extensions page, settings sections, and MCP
 tools agents can call. Its code is optional, loaded as written with no build
 step, and comes in two kinds: an entry per panel, door, settings section or
 custom editor (a module exporting `mount(root, studio)`, in TypeScript, JSX or
@@ -137,9 +137,10 @@ may do (the `permissions` reference).
 - Ids starting `studio-` or `sprintengine-` install only from BuildDog's own
   catalogue.
 - Permissions are install-time disclosure — see [permissions.md](./permissions.md).
-- **What a person sees of an extension.** Each door is a row in the
-  Extensions drawer. The worker's `notify` is a row in the bell of every
-  window, under the extension's name, whose `target` opens one of its doors; a
+- **What a person sees of an extension.** Each door is a row on the
+  Extensions page, opened with its Open button. The worker's `notify` is a row
+  in Settings ▸ Log of every window, under the extension's name, whose
+  `target` opens one of its doors; a
   window that opens later files the rows it missed. A surface's `toast` is a
   transient report in the window's toast region. Notifications reach the
   windows through the same client bus as extension events, so they work

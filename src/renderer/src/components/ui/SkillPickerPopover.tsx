@@ -21,6 +21,7 @@ import { Popover, type PopoverPlacement, type PopoverProps } from './Popover'
 import { MENU_GROUP_LABEL_CLASS, MENU_ITEM_CLASS } from './menuClasses'
 import { FOCUS_RING_CLASS } from './tokens'
 import { Spinner } from './Spinner'
+import { SkillMark } from './SkillMark'
 import { StarGlyph } from './StarGlyph'
 import { TruncatedText } from './TruncatedText'
 import { isImeKey } from '../../utils/imeKey'
@@ -261,14 +262,9 @@ function groupSkills(skills: PickerSkill[], query: string): SkillGroups {
   return { installed, available, flat: [...installed, ...available] }
 }
 
-function SkillGlyph({ className }: { className?: string }) {
-  return (
-    <svg viewBox="0 0 16 16" fill="none" className={className} aria-hidden="true">
-      <path d="M3 2.5h8.5A1.5 1.5 0 0 1 13 4v9.5H4.5A1.5 1.5 0 0 1 3 12V2.5z" stroke="currentColor" strokeWidth="1.3" />
-      <path d="M3 11.5A1.5 1.5 0 0 1 4.5 10H13" stroke="currentColor" strokeWidth="1.3" />
-    </svg>
-  )
-}
+// A menu row's mark: the skill's own, at the size that sits in one line of
+// body text.
+const SKILL_ROW_MARK_SIZE = 18
 
 function SkillRow({
   skill,
@@ -306,9 +302,7 @@ function SkillRow({
           : 'text-[color:var(--text-default)] hover:text-[color:var(--text-strong)]'
       }`}
     >
-      <SkillGlyph
-        className={`icon-xs shrink-0 ${active ? 'text-[color:var(--accent-primary)]' : 'text-[color:var(--text-subtle)]'}`}
-      />
+      <SkillMark name={skill.name} pluginArtwork={skill.pluginArtwork} size={SKILL_ROW_MARK_SIZE} />
       <span className="flex min-w-0 flex-1 items-baseline gap-2">
         <TruncatedText
           as="span"

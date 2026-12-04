@@ -267,7 +267,7 @@ function notifyTargetId(value: unknown): string | null {
 }
 
 // The host's validation (shared/modules/notifications.ts in the app): what a
-// bell row would carry, trimmed and clipped, or the throw the module would get.
+// log row would carry, trimmed and clipped, or the throw the module would get.
 function validateNotify(moduleId: string, input: unknown): ModuleNotifyInput {
   const { severity, title, body, target } = (input ?? {}) as Record<string, unknown>
   const fail = (message: string): never => {
@@ -1154,7 +1154,7 @@ export type FakeFrameStudio = {
   openedDoors: string[]
   /** Chats and files brought to the front. */
   focusedTabs: Array<{ workspaceId: string; kind: 'chat' | 'file'; id: string }>
-  /** Bell rows raised with `notify`. */
+  /** Log rows raised with `notify` (Settings ▸ Log). */
   notifications: ModuleNotifyInput[]
   /** Lines written to its log (`log.write`), in order. */
   logs: Array<{ level: 'info' | 'warn' | 'error'; message: string }>

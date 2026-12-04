@@ -11,7 +11,7 @@ import {
 import {
   consumePendingExtensionsSurfaceTarget,
   dispatchExtensionsSurfaceTarget,
-  EXTENSIONS_DRAWER_VIEWS,
+  CATALOGUE_VIEWS,
 } from '../components/workspace/globalSurface/extensions/extensionsSurfaceTarget'
 import { McpGlyph, SkillsGlyph } from '../components/ui/CapabilityGlyphs'
 import { PluginsGlyph } from '../components/workspace/surfaceGlyphs'
@@ -54,7 +54,7 @@ export const agentRuntimeRendererModule: RendererModule = {
     core: true,
   },
   registerRenderer(host) {
-    // Open on the bell row for an update that did not install: it carries
+    // Open on the log row for an update that did not install: it carries
     // `{ kind: 'settings', ref: <tab> }` and lands on that Settings tab, where
     // the update can be tried again. Registered through the always-on core so
     // the row always has its Open.
@@ -75,11 +75,12 @@ export const agentRuntimeRendererModule: RendererModule = {
         ]
       },
     })
-    // Copy message on the row for a first message that never reached its CLI
-    // (utils/undeliveredPrompt.ts): the row keeps the message, and this gives
-    // it back exactly as written. Open stays beside it, since claiming the
-    // source replaces the generic reveal-workspace action for this row. Every
-    // other terminal row gets no provider action and keeps that generic Open.
+    // Copy message on the log row for a first message that never reached its
+    // CLI (utils/undeliveredPrompt.ts): the row keeps the message, as its chat
+    // does, and this gives it back exactly as written, even once the chat is
+    // gone. Open the chat stays beside it, since claiming the source replaces
+    // the generic reveal-workspace action for this row. Every other terminal
+    // row gets no provider action and keeps that generic Open the chat.
     host.registerNotificationActionProvider({
       source: 'terminal',
       resolveActions: ({ notification }) => {
@@ -99,7 +100,7 @@ export const agentRuntimeRendererModule: RendererModule = {
             ? [
                 {
                   id: 'terminal.reveal-workspace',
-                  label: appCopy.modules.agentRuntimeModule.open,
+                  label: appCopy.modules.agentRuntimeModule.openTheChat,
                   run: (ctx: { revealWorkspace(workspaceId: string): void }) => ctx.revealWorkspace(workspaceId),
                 },
               ]
@@ -108,7 +109,7 @@ export const agentRuntimeRendererModule: RendererModule = {
       },
     })
     // Open on the source drift notice ("A plugin source has updates … Open
-    // Plugins and press Sync"): the bell row lands on the Plugins view, where
+    // Plugins and press Sync"): the log row lands on the Plugins view, where
     // the source's tab wears its update mark and Sync is — or on Skills when
     // the emitter said so. Until 2026-09-08 this source had no action at all,
     // and a notice that names a place must be able to take you there.
@@ -121,10 +122,7 @@ export const agentRuntimeRendererModule: RendererModule = {
           run: async () => {
             const { useWorkspaceStore } = await import('../store/workspaceStore')
             dispatchExtensionsSurfaceTarget({
-              view:
-                notification.extensionsRow === 'skills'
-                  ? EXTENSIONS_DRAWER_VIEWS.skills
-                  : EXTENSIONS_DRAWER_VIEWS.plugins,
+              view: notification.extensionsRow === 'skills' ? CATALOGUE_VIEWS.skills : CATALOGUE_VIEWS.plugins,
             })
             useWorkspaceStore.getState().openGlobalSurface('extensions')
           },
@@ -145,8 +143,8 @@ export const agentRuntimeRendererModule: RendererModule = {
     // the door carried a nested Sources rail. The source-tabs ruling
     // (2026-09-05) replaced that rail with the tab row, so the door declares no
     // rail at all — and GlobalSurfaceShell's contract for a surface that brings
-    // none is exactly what is wanted: the host keeps its own column, which is
-    // the Extensions drawer the person arrived by.
+    // none is exactly what is wanted: the host keeps its own column, which
+    // lists the chats (owner, 2026-12-04).
     host.registerGlobalSurface({
       id: 'extensions',
       label: appCopy.modules.agentRuntimeModule.plugins,
@@ -154,11 +152,11 @@ export const agentRuntimeRendererModule: RendererModule = {
       onOpen: () => {
         consumePendingExtensionsSurfaceTarget()
       },
-      // Two rows in the Extensions drawer, not one (drawer ruling, 2026-09-05:
-      // Design · Plugins · Skills). Plugins and Skills are separate
+      // Two views, not one (2026-09-05): Plugins and Skills are separate
       // destinations to the operator even though one surface renders both, so
-      // each contributes its own row here rather than the shell learning this
-      // module's sections. Agent CLIs was a third until 2026-09-25 (owner
+      // each is a view of its own, which the catalogue's switch and the
+      // window's history name, rather than the shell learning this module's
+      // sections. Agent CLIs was a third until 2026-09-25 (owner
       // ruling): they are listed per machine in Settings ▸ Agents. Each
       // opens by the deep-link latch the surface already drains, so the row and
       // a notification's Open arrive by exactly one route. The latch names the
@@ -167,16 +165,16 @@ export const agentRuntimeRendererModule: RendererModule = {
       // grew one.
       views: [
         {
-          id: EXTENSIONS_DRAWER_VIEWS.plugins,
+          id: CATALOGUE_VIEWS.plugins,
           label: appCopy.modules.agentRuntimeModule.plugins,
           Icon: McpGlyph,
-          open: () => dispatchExtensionsSurfaceTarget({ view: EXTENSIONS_DRAWER_VIEWS.plugins }),
+          open: () => dispatchExtensionsSurfaceTarget({ view: CATALOGUE_VIEWS.plugins }),
         },
         {
-          id: EXTENSIONS_DRAWER_VIEWS.skills,
+          id: CATALOGUE_VIEWS.skills,
           label: appCopy.modules.agentRuntimeModule.skills,
           Icon: SkillsGlyph,
-          open: () => dispatchExtensionsSurfaceTarget({ view: EXTENSIONS_DRAWER_VIEWS.skills }),
+          open: () => dispatchExtensionsSurfaceTarget({ view: CATALOGUE_VIEWS.skills }),
         },
       ],
       Component: ExtensionsGlobalSurface,

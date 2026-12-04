@@ -1,0 +1,190 @@
+/* Chat pill — what a chat has going on, one pill each, in a row above its
+ * composer: its live sub-agents, the agent's task list, its pull request, what
+ * it left running, the messages scheduled into it (and, from later work, what
+ * it can use). A pill is drawn only while it has something to say, and opens
+ * one card above the row. Nothing moves or grows while the pointer rests on it
+ * (owner ruling 2026-11-30): hover changes the wash, never the size.
+ *
+ * Every pill wears a hue of its own (`sem.color.pill.*`, owner ruling
+ * 2026-12-03): the glyph and the count take the hue, the wash and hairline are
+ * the hue mixed toward transparent, and the words stay in text ink so they
+ * read on any theme. A pill that is open takes a stronger wash and edge.
+ *
+ * The round minimise button is the one minimise control (owner, round 11): a
+ * down chevron hides the pills, minimises the tray and closes a pill's card;
+ * the minimised tray's line ends in the same button pointing up. */
+
+.ds-chat-pill-row {
+  display: flex;
+  align-items: center;
+  gap: var(--sem-space-xs);
+  min-height: var(--sem-size-chat-pill);
+  /* One line, always: a row too narrow drops the pills' words first
+     (`--tight`), and never wraps to a second line. */
+  flex-wrap: nowrap;
+  overflow: hidden;
+}
+
+.ds-chat-pill {
+  --ds-chat-pill-hue: var(--sem-color-text-muted);
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--sem-space-xs);
+  height: var(--sem-size-chat-pill);
+  padding: 0 var(--sem-space-md) 0 var(--sem-space-xs);
+  /* ds-lint-allow: the wash and hairline are the pill's own hue token at a fixed strength; a token per hue per strength would be 32 */
+  border: 1px solid color-mix(in srgb, var(--ds-chat-pill-hue) 34%, transparent);
+  border-radius: var(--sem-radius-pill);
+  /* ds-lint-allow: the pill's own hue token at a fixed strength */
+  background: color-mix(in srgb, var(--ds-chat-pill-hue) 11%, transparent);
+  color: var(--sem-color-text-primary);
+  font-family: var(--sem-font-family-ui);
+  font-size: var(--sem-font-size-meta);
+  line-height: var(--sem-font-line-tight);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.ds-chat-pill:hover {
+  /* ds-lint-allow: the pill's own hue token at a fixed strength */
+  background: color-mix(in srgb, var(--ds-chat-pill-hue) 19%, transparent);
+}
+
+.ds-chat-pill:focus-visible {
+  outline: var(--sem-focus-ring);
+  outline-offset: var(--sem-focus-ring-offset);
+}
+
+.ds-chat-pill[aria-expanded='true'] {
+  /* ds-lint-allow: the pill's own hue token at a fixed strength */
+  border-color: color-mix(in srgb, var(--ds-chat-pill-hue) 62%, transparent);
+  /* ds-lint-allow: the pill's own hue token at a fixed strength */
+  background: color-mix(in srgb, var(--ds-chat-pill-hue) 26%, transparent);
+}
+
+.ds-chat-pill__glyph {
+  width: var(--sem-icon-size-sm);
+  height: var(--sem-icon-size-sm);
+  flex: none;
+  color: var(--ds-chat-pill-hue);
+}
+
+.ds-chat-pill__count {
+  color: var(--ds-chat-pill-hue);
+  font-weight: var(--sem-font-weight-emphasis);
+  font-variant-numeric: tabular-nums;
+}
+
+.ds-chat-pill-row--tight .ds-chat-pill__label {
+  display: none;
+}
+
+.ds-chat-pill-row--tight .ds-chat-pill {
+  padding-right: var(--sem-space-sm);
+}
+
+.ds-chat-pill--agents {
+  --ds-chat-pill-hue: var(--sem-color-pill-agents);
+}
+.ds-chat-pill--tasks {
+  --ds-chat-pill-hue: var(--sem-color-pill-tasks);
+}
+.ds-chat-pill--pr {
+  --ds-chat-pill-hue: var(--sem-color-pill-pr);
+}
+.ds-chat-pill--running {
+  --ds-chat-pill-hue: var(--sem-color-pill-running);
+}
+.ds-chat-pill--scheduled {
+  --ds-chat-pill-hue: var(--sem-color-pill-scheduled);
+}
+.ds-chat-pill--mcp {
+  --ds-chat-pill-hue: var(--sem-color-pill-mcp);
+}
+.ds-chat-pill--skills {
+  --ds-chat-pill-hue: var(--sem-color-pill-skills);
+}
+.ds-chat-pill--knowledge {
+  --ds-chat-pill-hue: var(--sem-color-pill-knowledge);
+}
+
+/* The card a pill opens: a floating surface above the row, on the
+ * conversation's left edge, with the popover's elevation. */
+.ds-chat-pill-card {
+  display: flex;
+  flex-direction: column;
+  max-height: 360px; /* ds-lint-allow: a card never covers more than the lower half of a short window */
+  overflow: hidden;
+  border: 1px solid var(--sem-color-border-default);
+  border-radius: var(--sem-radius-shell);
+  background: var(--sem-color-bg-surface-raised);
+  box-shadow: var(--sem-shadow-popover);
+  color: var(--sem-color-text-default);
+}
+
+.ds-chat-pill-card--fit {
+  width: max-content;
+  min-width: min(280px, 100%); /* ds-lint-allow: a short card's floor, so a two-row card is not a sliver */
+  max-width: min(440px, 100%); /* ds-lint-allow: a short card's ceiling, so its rows stay a glance wide */
+}
+
+.ds-chat-pill-card__head {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--sem-space-sm);
+  padding: var(--sem-space-sm) var(--sem-space-md) var(--sem-space-sm) var(--sem-space-lg);
+  border-bottom: 1px solid var(--sem-color-border-subtle);
+  color: var(--sem-color-text-primary);
+  font-weight: var(--sem-font-weight-medium);
+}
+
+.ds-chat-pill-card__sub {
+  color: var(--sem-color-text-subtle);
+  font-size: var(--sem-font-size-meta);
+  font-weight: var(--sem-font-weight-regular);
+}
+
+/* A card you search through: the field takes the title's place in the head. */
+.ds-chat-pill-card__search {
+  flex: 1 1 auto;
+  min-width: 0;
+  max-width: 360px;
+}
+
+.ds-chat-pill-card__body {
+  min-height: 0;
+  overflow: auto;
+  padding: var(--sem-space-xs);
+}
+
+/* The one minimise control: round, the pill's height, a hairline, muted ink. */
+.ds-minimise-button {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: var(--sem-size-chat-pill);
+  height: var(--sem-size-chat-pill);
+  padding: 0;
+  border: 1px solid var(--sem-color-border-default);
+  border-radius: var(--sem-radius-pill);
+  background: transparent;
+  color: var(--sem-color-text-muted);
+  cursor: pointer;
+}
+
+.ds-minimise-button:hover {
+  background: var(--sem-color-bg-hover);
+  color: var(--sem-color-text-primary);
+}
+
+.ds-minimise-button:focus-visible {
+  outline: var(--sem-focus-ring);
+  outline-offset: var(--sem-focus-ring-offset);
+}
+
+.ds-minimise-button svg {
+  width: var(--sem-icon-size-xs);
+  height: var(--sem-icon-size-xs);
+}

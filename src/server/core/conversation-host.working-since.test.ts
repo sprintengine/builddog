@@ -90,11 +90,6 @@ function backgroundAgentProvider() {
   }
 }
 
-async function until(predicate: () => boolean): Promise<void> {
-  for (let attempt = 0; attempt < 400 && !predicate(); attempt++) await new Promise((r) => setTimeout(r, 5))
-  assert.ok(predicate())
-}
-
 async function chatOnTheMini() {
   let clock = 1_000_000
   const workspaceRoot = await mkdtemp(join(tmpdir(), 'conversation-working-since-'))
@@ -133,11 +128,23 @@ async function chatOnTheMini() {
     assert.equal(frame.sessions.length, 1)
     return frame.sessions[0]!
   }
+  // Resolves once the runtime has handled every event the provider has pushed
+  // so far, including the reading of the working stretch that follows each
+  // one. The summary already says the last agent ended while that event is
+  // still being written, and a clock moved in that moment would be read as
+  // the time the work stopped. The runtime serialises a session's provider
+  // events on its continuation tail, so awaiting that tail is the event that
+  // matters, with no polling and no wall clock.
+  const handled = async (): Promise<void> => {
+    const sessions = (runtime as unknown as { sessions: Map<string, { continuationTail: Promise<void> }> }).sessions
+    await sessions.get(started.session.sessionId)?.continuationTail
+  }
   return {
     runtime,
     provider,
     summary,
     listed,
+    handled,
     sessionId: started.session.sessionId,
     at: (time: number) => {
       clock = time
@@ -171,7 +178,8 @@ test('a chat stays working from the person’s message through the turns its bac
     chat.provider.wakes('cont_1')
     chat.provider.replies('cont_1')
     // The turn's own phase lands with its turn_started, which can trail the session going active.
-    await until(() => chat.summary().status === 'active' && chat.summary().phase === 'running')
+    await chat.handled()
+    assert.ok(chat.summary().status === 'active' && chat.summary().phase === 'running')
     chat.at(t1 + 5_000)
     const woken = await chat.listed()
     assert.equal(woken.phase, 'running')
@@ -179,23 +187,27 @@ test('a chat stays working from the person’s message through the turns its bac
     assert.equal(woken.workingSince, t0, 'fourteen minutes of work, not five seconds')
 
     chat.provider.ends('cont_1')
-    await until(() => chat.summary().status === 'ready')
+    await chat.handled()
+    assert.ok(chat.summary().status === 'ready')
     assert.equal((await chat.listed()).workingSince, t0, 'and between that turn and the next')
 
     // Its last agent ends and wakes it once more, a moment later: still the same work.
     chat.at(t1 + 60_000)
     chat.provider.agentEnds()
-    await until(() => !chat.summary().backgroundAgents)
+    await chat.handled()
+    assert.equal(chat.summary().backgroundAgents ?? 0, 0)
     const settledForAMoment = await chat.listed()
     assert.equal(settledForAMoment.workingSince, undefined, 'nothing in hand reports no start')
     assert.equal(settledForAMoment.backgroundWork, undefined)
     chat.at(t1 + 63_000)
     chat.provider.wakes('cont_2')
     chat.provider.replies('cont_2')
-    await until(() => chat.summary().status === 'active')
+    await chat.handled()
+    assert.ok(chat.summary().status === 'active')
     assert.equal((await chat.listed()).workingSince, t0)
     chat.provider.ends('cont_2')
-    await until(() => chat.summary().status === 'ready')
+    await chat.handled()
+    assert.ok(chat.summary().status === 'ready')
 
     // Settled with nothing working: idle, with no start at all.
     chat.at(t1 + 120_000)
@@ -225,12 +237,16 @@ test('the person writing again, or the chat waking long after it settled, begins
     // turn it opens after that is new work.
     chat.at(t1 + 60_000)
     chat.provider.agentEnds()
-    await until(() => !chat.summary().backgroundAgents)
+    // Not the summary's agent count: that changes before the runtime reads
+    // the stretch, and the clock must not move until it has.
+    await chat.handled()
+    assert.equal(chat.summary().backgroundAgents ?? 0, 0)
     const t2 = t1 + 60_000 + WORKING_STRETCH_GAP_MS + 1
     chat.at(t2)
     chat.provider.wakes('cont_1')
     chat.provider.replies('cont_1')
-    await until(() => chat.summary().status === 'active')
+    await chat.handled()
+    assert.ok(chat.summary().status === 'active')
     assert.equal((await chat.listed()).workingSince, t2)
   } finally {
     await chat.cleanup()

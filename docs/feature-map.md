@@ -35,13 +35,95 @@ Its draft, and how each conversation was left, are kept on this device by the ch
 `chatMemoryKeys.ts`; what was filed before addresses is moved by `chatMemory.ts`).
 Tests: `src/renderer/src/components/panels/agentChat/ComposerField.test.tsx`, `draftStore.test.ts`,
 `chatMemoryKeys.test.ts`.
+Its "+" menu, the same in New chat and in a chat: `src/renderer/src/components/workspace/agentComposer/ComposerPlusMenu.tsx`
+(its rows in `ComposerOptionsMenu.tsx`), on the kit's sliding menu (`src/renderer/src/components/ui/SlidingMenu.tsx`,
+`design-system/components/sliding-menu/`). Tests: `src/renderer/src/components/workspace/agentComposer/ComposerPlusMenu.test.tsx`,
+`src/renderer/src/components/ui/SlidingMenu.test.tsx`.
+
+**Pills above the composer** (a chat's live sub-agents, task list, pull request, running work and scheduled
+messages, one card each; the tray's minimise): `src/renderer/src/components/panels/agentChat/chatPills.tsx` on
+`src/renderer/src/components/ui/ChatPill.tsx` (spec `design-system/components/chat-pill/component.md`), the tray in
+`src/renderer/src/components/panels/agentChat/composerTray.tsx`; which pill shows is
+`packages/conversation-timeline/src/chatPills.ts`, which the phone reads too
+(`mobile/src/features/conversations/chatPillsLogic.ts`, `ChatPills.tsx`). Remembered in Settings ▸ Appearance
+(`appearance.chatPills`, `appearance.composerTrayMinimised`). Tests:
+`src/renderer/src/components/panels/agentChat/chatPills.test.tsx`, `composerTray.test.tsx`,
+`packages/conversation-timeline/test/chatPills.test.ts`, `mobile/src/features/conversations/chatPills.regression.test.js`.
+
+**The Skills pill** (every skill a chat can use, used lately first, then grouped by where each comes from,
+searchable; a click puts it in the box; the "+" menu's "Skills, plugins & MCPs" row opens the same card in an open
+chat): `src/renderer/src/components/panels/agentChat/chatSkills.tsx` on the pills' card, wired in `AgentChatView.tsx`
+from the chat's `/` list (`useConversationCommands`) and the app's skill inventory. The ordering, grouping, search,
+record of use and insertion are `packages/conversation-timeline/src/chatSkills.ts`, which the phone reads too
+(`mobile/src/features/conversations/ChatSkillsSheet.tsx`, through `conversation.listCommands`). Tests:
+`src/renderer/src/components/panels/agentChat/chatSkills.test.tsx`, `AgentChatView.paired.test.tsx`,
+`packages/conversation-timeline/test/chatSkills.test.ts`, `mobile/src/features/conversations/chatSkills.regression.test.js`.
+
+**The MCP pill** (the MCP servers a chat's agent has, the connected ones counted; its card lists each server's
+state in words and, for the one selected, its tools with read-only and destructive marked and the skills its plugin
+brings, with Sign in or Retry where the chat's CLI can): `src/renderer/src/components/panels/agentChat/chatMcp.tsx` on
+the pills' card, wired in `AgentChatView.tsx`. The servers come from `agentCapabilities.resolve` for a chat here and
+`workspaces.extensions` for one on a paired machine, named by the chat so that machine reads where the chat runs (its
+worktree when it has one, `src/server/workspaces/studio-workspace-reads.ts`), both answered from `src/main/mcp-server-status/registry.ts`,
+which keeps each connected server's tools as the Claude and Codex runtimes report them
+(`claude-agent-provider.ts`, `codex-conversation-provider.ts`). The ordering, search and the reading of a tool's
+untrusted words are `packages/conversation-timeline/src/chatMcp.ts`, which the phone reads too
+(`mobile/src/features/conversations/ChatMcpSheet.tsx`, `chatMcpLogic.ts`). Tests:
+`src/renderer/src/components/panels/agentChat/chatMcp.test.tsx`, `AgentChatView.paired.test.tsx`,
+`src/main/mcp-server-status/registry.test.ts`, `packages/conversation-timeline/test/chatMcp.test.ts`,
+`mobile/src/features/conversations/chatMcp.regression.test.js`.
+
+**Workflows** (a Claude Code workflow the chat's agent ran: a sand Workflow pill while it runs, and its board in
+place of the chat, a stop on the window's history, with its phases, counts, time, tokens and Stop, then its agents
+queued, running and done; a card opens a pop-out whose agents open as chats; the Agents pill lists every live
+sub-agent, tagged with its workflow or with the agent that started it): what the SDK reports, read by
+`src/main/providers/claude-workflows.ts` (the `workflow_progress` list on the workflow's task frames, and each
+agent's transcript in the run's folder, as lanes under the Workflow call) and carried as `workflow_updated`. The
+merge, the board's columns and the pill are `packages/conversation-timeline/src/workflows.ts`, which the phone
+reads too. The desktop's board is `src/renderer/src/components/panels/agentChat/workflowBoard.tsx`, opened through
+`subagentViewStack.ts` (`boardLocation` for the history); the phone's is
+`mobile/src/features/conversations/ConversationWorkflowScreen.tsx`. Tests:
+`src/main/providers/claude-workflows.test.ts`, `claude-agent-provider-workflows.test.ts`,
+`packages/conversation-timeline/test/workflows.test.ts`, `src/renderer/src/components/panels/agentChat/workflowBoard.test.tsx`,
+`src/renderer/src/components/workspace/windowNavigationBoard.test.ts`,
+`mobile/src/features/conversations/chatPills.regression.test.js`.
+
+**Actions for a chat** (the "+" menu's This chat group: Compact, Hand off, Fork from…, Rewind to…, and the
+Actions card behind "All actions for this chat…"): `src/renderer/src/components/panels/agentChat/chatActions.tsx`,
+on the pills' card (`ChatPillCard`) and the "+" menu's `thisChat` section; each runs its older door's code
+(`editFromHere.tsx`, `forkFromHere.tsx`, and the chat view's compact and hand-off). Which actions a chat has is
+`packages/conversation-timeline/src/chatActions.ts`, which the phone reads too
+(`mobile/src/features/conversations/chatActionsLogic.ts`, `ChatActionsSheet.tsx`, pages of its "+" sheet). Tests:
+`src/renderer/src/components/panels/agentChat/chatActions.test.tsx`, `AgentChatView.paired.test.tsx`,
+`packages/conversation-timeline/test/chatActions.test.ts`, `mobile/src/features/conversations/chatActions.regression.test.js`.
+
+**The Knowledge pill** (shows while the chat's project has a knowledge base; its card names where it is):
+`ChatPillsRow` in `src/renderer/src/components/panels/agentChat/chatPills.tsx`, read in `AgentChatView.tsx` through
+`useKnowledgeBase` (`knowledgeBase.get` on the machine that runs the chat), which every reader in the window reads
+again when one of them sets it. The phone draws it in `mobile/src/features/conversations/ChatPills.tsx` from
+`usePhoneKnowledgeBase`. Tests: `src/renderer/src/components/panels/agentChat/chatPills.test.tsx`,
+`KnowledgeBaseMenu.test.tsx`, `AgentChatView.paired.test.tsx`, `mobile/src/features/conversations/chatPills.regression.test.js`.
 
 **New chat**: `src/renderer/src/components/workspace/agentComposer/NewAgentPanel.tsx`, its machine picker
 over the one environment list (`src/renderer/src/hooks/useEnvironments.ts`), and the start on another
 machine in `src/renderer/src/studio/environmentDiscovery.ts`; the launch in
 `src/main/conversation-launch-service.ts`. Wire: `conversation.create` (capabilities `conversation-create`,
 `new-chat-folder`, `new-chat-mode`).
-Tests: `src/main/conversation-launch-service.test.ts`, `src/renderer/src/components/workspace/agentComposer/NewAgentPanel.test.tsx`.
+Its project and machine chips are sliding menus: the project chip in
+`src/renderer/src/components/workspace/agentComposer/ProjectSourceMenu.tsx` (Import from Git and New project slide
+to their own pages), the machine chip in `src/renderer/src/components/workspace/agentComposer/MachineScopePicker.tsx`,
+where another machine slides to the folders on it, `MachineFolders` in
+`src/renderer/src/components/workspace/agentComposer/RemoteProjectPicker.tsx`.
+Tests: `src/main/conversation-launch-service.test.ts`, `src/renderer/src/components/workspace/agentComposer/NewAgentPanel.test.tsx`,
+`src/renderer/src/components/workspace/agentComposer/ProjectSourceMenu.test.tsx`.
+Its Worktree switch opens where the project's New chat last left it, kept per project in the launch settings
+of the machine that runs the chats (`projectNewChatWorktree`, `src/shared/new-chat-memory.ts`): the server's
+side is `src/server/agent-setup/new-chat-memory.ts`, the window's is
+`src/renderer/src/components/workspace/agentComposer/useNewChatWorktreeMemory.ts` over
+`src/renderer/src/studio/newChatMemory.ts`, and the phone's is `mobile/src/features/conversations/NewChatScreen.tsx`
+over `mobile/src/api/tailnetWorkspaces.ts`. Wire: `newChatMemory.get` and `.set` (capability `new-chat-memory`).
+Tests: `src/shared/new-chat-memory.test.ts`, `src/server/agent-setup/new-chat-memory.test.ts`,
+`src/server/rpc/studio-agent-setup.test.ts`, `mobile/src/features/conversations/launchLogic.regression.test.js`.
 
 **Chat list and a chat's rest** (sidebar, settle, snooze, mark unread, star): `src/renderer/src/components/workspace/WorkspaceSidebar.tsx`,
 `src/renderer/src/components/workspace/sidebar/`; the decisions in `src/main/automation/conversation-lifecycle.ts`
@@ -82,6 +164,13 @@ Tests: `src/main/automation/plugin-tools.test.ts`, `mobile/src/features/conversa
 **Scheduled messages and usage-limit resumes**: `src/main/scheduled-messages/scheduled-messages.ts`,
 `src/server/core/studio-scheduled-messages.ts`, `src/main/usage-limits/`.
 
+**Schedule on the composer's "+"** (quick times, recent repeats, Custom…; a message sent later in a chat, a New chat
+started later): `src/renderer/src/components/workspace/agentComposer/schedule/ScheduleMenu.tsx`, the times in
+`src/renderer/src/components/workspace/agentComposer/schedule/sendTime.ts`; the phone's page in
+`mobile/src/features/scheduled/schedulePage.ts` and `mobile/src/features/scheduled/SchedulePageView.tsx`.
+Tests: `src/renderer/src/components/workspace/agentComposer/schedule/ScheduleMenu.test.tsx`,
+`src/renderer/src/components/workspace/agentComposer/schedule/sendTime.test.ts`, `mobile/src/features/scheduled/schedule.regression.test.js`.
+
 **Importing CLI sessions**: `src/main/conversation-import/conversation-import-service.ts`,
 `src/renderer/src/components/onboarding/ConversationImportPicker.tsx`.
 Tests: `src/main/conversation-import/conversation-import-service.test.ts`.
@@ -93,14 +182,43 @@ Tests: `src/main/conversation-import/conversation-import-service.test.ts`.
 **Terminal agents and terminals**: `src/server/terminals/studio-terminals.ts`, `src/main/agent-launch-service.ts`,
 the view `src/renderer/src/components/panels/TerminalView.tsx`. Wire: `terminals.*` (owners only,
 `packages/studio-protocol/src/terminals.ts`). Tests: `src/main/agent-launch-service.test.ts`.
+A first message the CLI never read (`src/main/deferred-prompt-delivery.ts`, taken with
+`terminal.takeUndeliveredPrompts`) is kept in its agent's pane with Copy message
+(`src/renderer/src/components/panels/terminalAgent/ReturnedPromptRows.tsx`, `src/renderer/src/store/returnedPromptStore.ts`,
+`src/renderer/src/utils/undeliveredPrompt.ts`). Tests: `src/renderer/src/components/panels/terminalAgent/ReturnedPromptRows.test.tsx`,
+`src/renderer/src/utils/undeliveredPrompt.test.ts`.
 
-**Project knowledge folder** (Settings ▸ Knowledge; the folder a launch points its agent at): the setting
-`projectKnowledgeRoots` in `src/renderer/src/store/slices/knowledgeSlice.ts` and
-`src/renderer/src/components/settings/ProjectKnowledgeList.tsx`; resolved by `src/main/knowledge-root.ts`
-and `src/shared/project-knowledge.ts`, and named to the agent in the host-context document's knowledge
-section (`src/shared/host-context/document.ts`). Wire: `knowledge.resolveRoot` (`agent-setup`,
-`packages/studio-protocol/src/agent-setup.ts`). Tests: `src/shared/host-context/document.test.ts`,
-`src/renderer/src/store/slices/knowledgeSlice.test.ts`.
+**Project knowledge base** (Settings ▸ Knowledge, "+" ▸ Knowledge base in New chat and in a chat, and
+New chat's knowledge chip): a folder, a GitHub repository kept as a local copy, or an MCP server, per
+project, on the machine that runs the chat. The setting is `projectKnowledgeRoots`; its kinds, the
+one line a chat's agent is told and how a folder kept before the kinds is read are
+`src/shared/knowledge-base.ts`. The server's side is `src/server/agent-setup/knowledge-bases.ts` (read,
+set, the repository's copy and pull in `src/main/knowledge-repositories.ts`, and what each starting
+chat is given), asked by `src/main/conversation-runtime.ts` (`knowledgeBaseFor`) and handed to the
+providers as `knowledgeBase`: Claude's system-prompt append and an extra directory, Codex's developer
+instructions, an ACP agent's first message and reads. The pages are
+`src/renderer/src/components/workspace/agentComposer/KnowledgeBaseMenu.tsx` and `KnowledgeBaseChip.tsx`
+over `src/renderer/src/studio/knowledgeBases.ts`; Settings is
+`src/renderer/src/components/settings/ProjectKnowledgeList.tsx`; the phone's "+" sheet pages are
+`mobile/src/features/conversations/KnowledgeBaseSheet.tsx`. A terminal launch still names a folder kind
+in the host-context document's knowledge section (`src/shared/project-knowledge.ts`,
+`src/shared/host-context/document.ts`). In the conversation, the runtime marks each step that reads
+inside the knowledge folder, or calls its MCP server, as it starts (`knowledge` on `tool_started`,
+classified by `packages/conversation-protocol/src/knowledgeSteps.ts`); a run of reads is one row with
+the knowledge glyph and a search is its question and sources, cut from the turn's folds by
+`packages/conversation-timeline/src/knowledgeRuns.ts` and drawn by
+`src/renderer/src/components/panels/agentChat/toolRows/KnowledgeRows.tsx` and the phone's
+`mobile/src/features/conversations/KnowledgeStepRows.tsx`. Wire: `knowledgeBase.get`, `.set` and
+`.repositories` (`knowledge-base`) and `knowledge.resolveRoot` (`agent-setup`), both in
+`packages/studio-protocol/src/agent-setup.ts`. Tests: `src/shared/knowledge-base.test.ts`,
+`packages/conversation-protocol/test/knowledge-steps.test.ts`,
+`packages/conversation-timeline/test/knowledgeRuns.test.ts`,
+`src/renderer/src/components/panels/agentChat/toolRows/KnowledgeRows.test.tsx`,
+`mobile/src/features/conversations/knowledgeStepLogic.regression.test.js`,
+`src/server/agent-setup/knowledge-bases.test.ts`, `src/main/conversation-runtime-knowledge.test.ts`,
+`src/server/rpc/studio-agent-setup.test.ts`,
+`src/renderer/src/components/workspace/agentComposer/KnowledgeBaseMenu.test.tsx`,
+`src/renderer/src/components/panels/agentChat/AgentChatView.paired.test.tsx`.
 
 ## The MCP gateway (agents' tools)
 
@@ -141,6 +259,15 @@ connection over the tailnet"), `docs/compatibility.md`. Tests: `src/main/automat
 
 **SSH machines**: `src/main/environments/ssh/` (`ssh-environments.ts`, `ssh-connect-script.ts`), Settings in
 `src/renderer/src/components/settings/SshMachinesSection.tsx`. Doc: `docs/ssh-machines-checklist.md`.
+
+**Containers** (a machine reached with `docker exec`): `src/main/environments/container/`, Settings in
+`src/renderer/src/components/settings/ContainerMachinesSection.tsx`. In New chat, "+" ▸ Container slides to where
+the chat runs and to New container… (`src/renderer/src/components/workspace/agentComposer/ContainerMenu.tsx`), and
+the cube takes the machine chip's place once one is picked
+(`src/renderer/src/components/workspace/agentComposer/ContainerChip.tsx`). Doc: `docs/design/container-chats.md`.
+Tests: `src/renderer/src/components/workspace/agentComposer/ContainerMenu.test.tsx`,
+`src/renderer/src/components/workspace/agentComposer/NewAgentPanel.launch.test.tsx`,
+`src/renderer/src/components/settings/ContainerMachinesSection.test.tsx`.
 
 **WSL distributions**: `src/main/hosts/` (`wsl-host.ts`, `wsl-install.ts`), `src/server/wsl/`. Doc:
 `docs/wsl-server-checklist.md`, `docs/conversations.md` ("Chats on a WSL machine").
@@ -466,11 +593,49 @@ paths of `src/renderer/src/components/workspace/WorkspaceManager.tsx`; shown in
 **Skills and plugins**: `src/main/skills/`, `src/server/agent-setup/`, `src/main/marketplace/` (Claude Code
 plugins from the marketplace). Doc: `resources/marketplace/README.md`.
 
+**Skill marks** (the mark beside every skill: its plugin's logo, else a glyph a word in its name picks, else
+a shape its name hashes to): the picking and the drawings in `packages/conversation-timeline/src/skillGlyphs.ts`,
+shared by every client; the desktop's `src/renderer/src/components/ui/SkillMark.tsx` and the phone's
+`mobile/src/components/glyphs/SkillMark.tsx`; a skill's plugin logo, found on the skill's machine and carried
+as `pluginArtwork` on installed skills and on a CLI's skill commands, in `src/shared/skill-plugin-artwork.ts` and
+`src/server/core/studio-skill-artwork.ts`, checked and picked by `packages/conversation-protocol/src/skillArtwork.ts`.
+Spec: `design-system/components/skill-mark/component.md`, assets `design-system/glyphs/` (`skill-<glyph>.svg`, `skill-shape-<shape>.svg`). Tests:
+`packages/conversation-timeline/test/skillGlyphs.test.ts`, `src/renderer/src/components/ui/SkillMark.test.tsx`,
+`mobile/src/components/glyphs/skillMark.regression.test.js`, `src/shared/skill-plugin-artwork.test.ts`,
+`src/server/core/studio-skill-artwork.test.ts`, `packages/conversation-protocol/test/skill-artwork.test.ts`.
+
 **Artifacts** (published pages): `src/main/artifacts/`. Doc: `docs/design/artifacts.md`.
 
 ## The app around it
 
-**Settings**: `src/renderer/src/components/settings/SettingsPanel.tsx`, one tab per file beside it.
+**Settings** (a page: its sections take the sidebar under a Chats row, and the section fills the main area):
+`src/renderer/src/components/settings/SettingsPanel.tsx`, one section per file beside it, mounted as the
+`settings` door by `src/renderer/src/components/settings/SettingsPage.tsx`. The section it shows is the store's
+`settingsOverlay.initialTab` (`openSettingsOverlay`, `setSettingsSection` in
+`src/renderer/src/store/slices/settingsSlice.ts`), which is the page's history view, read through
+`src/renderer/src/components/settings/settingsSections.ts`. Tests:
+`src/renderer/src/components/settings/SettingsPage.test.tsx`,
+`src/renderer/src/components/workspace/windowNavigationHistory.test.tsx`.
+
+**Log and failure toasts** (Settings ▸ Log: the errors and warnings this window keeps, newest first; the bell
+they used to live in is gone): the list is `src/renderer/src/store/notificationStore.ts`, filed by
+`publishDiagnostic` (`src/renderer/src/utils/diagnostics.ts`), a module's `notify`
+(`src/renderer/src/components/workspace/useModuleNotificationIngest.ts`) and an undelivered first message. The page
+is `src/renderer/src/components/settings/LogSettingsTab.tsx`, its rows' actions from
+`src/renderer/src/utils/notificationActions.ts`. A failure's toast, with Open the log, is told from the same list by
+`src/renderer/src/components/workspace/useFailureToasts.ts` and `failureToastFor` in
+`src/renderer/src/utils/logEntries.ts`. Desktop only: the log is this window's own record, and the phone's bell is a
+view over its chats. Tests: `src/renderer/src/utils/logEntries.test.ts`,
+`src/renderer/src/components/settings/LogSettingsTab.test.tsx`,
+`src/renderer/src/components/workspace/useFailureToasts.test.tsx`.
+
+**Back and Forward** (a window's history: the mouse buttons, the title-bar arrows, the shortcuts): each entry names
+the page, and the sidebar follows from the page (the chats beside everything but Settings), so a step restores both.
+The stack in
+`src/renderer/src/utils/workspaceNavigationHistory.ts`; the window's location, recorder, step and restore in
+`src/renderer/src/components/workspace/windowNavigationHistory.ts`, wired in `WorkspaceManager.tsx`. Desktop only:
+the phone moves between screens with its own back. Tests: `src/renderer/src/utils/workspaceNavigationHistory.test.ts`,
+`src/renderer/src/components/workspace/windowNavigationHistory.test.tsx`.
 
 **Agent CLIs** (Settings ▸ Agents: detecting, installing and updating each CLI): detection and installs in
 `src/main/cli-runtime-install.ts`, the update chosen by where a CLI's file lives in `src/main/cli-update-plan.ts`,
@@ -495,7 +660,30 @@ list in `src/renderer/src/components/settings/CliModelList.tsx`. Wire: `cliModel
 (`mobile/src/features/conversations/conversationParts.tsx`). Tests:
 `packages/conversation-timeline/test/agentFailure.test.ts`, `src/main/providers/agent-failure-kinds.test.ts`.
 
-**Usage**: `src/main/usage/usage-service.ts`, `src/renderer/src/components/usage/UsageDashboard.tsx`.
+**Extensions page** (the rail's Extensions glyph: one page in the main area, beside the chats, with five filters, a
+search, the installed extensions with Open, this machine's MCP servers with their switches and Sign in or Retry, and
+Browse catalogue): `src/renderer/src/components/extensions/ExtensionsPage.tsx`, its filter and search rules in
+`extensionsPageModel.ts`, the page's and the catalogue's ids in
+`src/renderer/src/components/workspace/extensionsPage.ts`, the extension rows in `extensionDoorRows.ts`, their counts in
+`useExtensionsBadges.ts`; what a chat lends the page about its MCP servers in
+`src/renderer/src/components/panels/agentChat/chatMcpReach.ts`. The catalogue it browses is the `extensions` door
+(`ExtensionsGlobalSurface.tsx`), which ends with its lists. Tests:
+`src/renderer/src/components/extensions/ExtensionsPage.test.tsx`, `extensionsPageModel.test.ts`,
+`src/renderer/src/components/workspace/windowNavigationHistory.test.tsx`.
+
+**Usage** (a page in the main area, beside the chats): `src/main/usage/usage-service.ts`,
+`src/renderer/src/components/usage/UsageDashboard.tsx`, mounted as the `usage` door by `WorkspaceManager.tsx`; the
+account menu's Usage row, with the week's bars and today's cost, in
+`src/renderer/src/components/workspace/AccountUsageRow.tsx`.
+
+**App rail** (Home, Extensions, and at its foot the update glyph, Settings and the account):
+`src/renderer/src/components/workspace/AppRail.tsx`, mounted in `WorkspaceManager.tsx` with
+`SidebarAccountBar.tsx` at its foot; the update glyph in `AppUpdateRailButton.tsx` and `appUpdateRail.ts`; the
+signed-out account face in `src/renderer/src/components/brand/BrandMark.tsx`. The account menu is a sliding menu
+(`AccountControl` in `SidebarAccountBar.tsx`): Usage opens its page, and Remote, Sessions and Processes slide to
+their lists, built in `AccountSurfaces.tsx` from `src/renderer/src/components/workspace/topbar/RemotePopover.tsx`, `SessionsPopover.tsx` and
+`ProcessesPopover.tsx`. Tests: `AppRail.test.tsx`, `SidebarAccountBar.railFoot.test.tsx`,
+`SidebarAccountBar.accountMenu.test.tsx`, `AccountUsageRow.test.tsx`.
 
 **Design system** (every visual change): `design-system/` (`design-system/USAGE.md`, one
 `component.md` per component), the app's tokens in `src/renderer/src/assets/index.css`, primitives in

@@ -6,7 +6,6 @@ import {
   Checkbox,
   GhostButton,
   Input,
-  LinkButton,
   OutlineButton,
   PrimaryButton,
   SegmentedControl,
@@ -33,13 +32,11 @@ type OwnersState = { status: 'idle' | 'loading' } | GitHubOwnerListResult
 
 export function NewProjectStep({
   defaultParent,
-  onBack,
   onCreate,
   onDone,
 }: {
   /** Where the folder lands unless the person changes it; null on a cold start. */
   defaultParent: string | null
-  onBack: () => void
   /** Makes the project and ADOPTS it; the host outlives this step, as it does a clone. */
   onCreate: (request: NewProjectRequest) => Promise<NewProjectResult>
   /** The project was made: the host closes the menu. */
@@ -138,7 +135,7 @@ export function NewProjectStep({
   if (confirming) {
     return (
       <div
-        className="flex w-[380px] flex-col gap-3 p-2.5"
+        className="flex w-full flex-col gap-3 px-2.5 pb-2.5 pt-1"
         role="group"
         aria-label={copy.workspace.newWorkspace.newProjectStep.confirmTheGitHubRepository}
       >
@@ -181,12 +178,7 @@ export function NewProjectStep({
   }
 
   return (
-    <div className="flex w-[380px] flex-col gap-3 p-2.5">
-      <LinkButton ink="quiet" underline="never" onClick={onBack} className="self-start">
-        <span aria-hidden="true">←</span>
-        {copy.workspace.newWorkspace.newProjectStep.newProject}
-      </LinkButton>
-
+    <div className="flex w-full flex-col gap-3 px-2.5 pb-2.5 pt-1">
       <div className="flex flex-col gap-1.5">
         <label htmlFor={`${fieldId}-name`} className="text-body font-medium text-[color:var(--text-default)]">
           {copy.workspace.newWorkspace.newProjectStep.name}
@@ -194,7 +186,7 @@ export function NewProjectStep({
         <Input
           id={`${fieldId}-name`}
           aria-label={copy.workspace.newWorkspace.newProjectStep.projectName}
-          autoFocus
+          data-sliding-menu-autofocus="true"
           value={name}
           onChange={(event) => {
             setName(event.target.value)

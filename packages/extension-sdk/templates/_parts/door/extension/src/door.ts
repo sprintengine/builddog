@@ -2,7 +2,7 @@ import type { ExtensionMount } from '@sprintengine/extension-sdk'
 
 const NAME = '{{displayName}}'
 
-// A door: a full-window surface with its own row in the Extensions drawer,
+// A door: a full-window surface with its own row on the Extensions page,
 // declared in extension.json (`contributes.doors`, id "door"). Studio draws the
 // row and the window around it, and the door in a sandboxed frame of its own:
 // everything inside the element `mount` is handed is this extension's.

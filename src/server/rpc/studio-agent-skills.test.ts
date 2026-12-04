@@ -144,9 +144,6 @@ function stub() {
     designSystem: {
       ...group('designSystem', ['register', 'forget', 'read', 'seed', 'lint', 'attach', 'detach']),
       library: async () => library,
-      arrivals: async () => ({
-        bundles: library.entries.map((entry) => ({ bundleId: entry.id, path: entry.path, addedAt: {} })),
-      }),
     },
     runCard: record('runCard'),
   } as unknown as StudioAgentSkills
@@ -395,11 +392,8 @@ test('a paired app names only the folders Studio knows, on what they resolve to,
     library.entries.map((entry) => entry.id),
     ['inside'],
   )
-  const arrivals = resultOf(await app.request('designSystem.arrivals', {})) as { bundles: Array<{ bundleId: string }> }
-  assert.deepEqual(
-    arrivals.bundles.map((bundle) => bundle.bundleId),
-    ['inside'],
-  )
+  // The retired arrivals listing still answers an older client, with nothing.
+  assert.deepEqual(resultOf(await app.request('designSystem.arrivals', {})), { bundles: [] })
   // The sources show it every repository, and only the local sources it could name.
   const listed = resultOf(await app.request('skillSources.list', {})) as { sources: Array<{ id: string }> }
   assert.deepEqual(

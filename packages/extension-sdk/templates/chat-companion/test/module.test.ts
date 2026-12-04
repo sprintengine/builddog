@@ -25,7 +25,7 @@ test('starting a summary opens a chat, and its end is announced', async () => {
   const [chat] = main.services.conversations.all()
   assert.match(String(chat?.events.find((event) => event.type === 'user_message')?.payload?.text), /README/)
 
-  // The agent finishes its turn: nothing went wrong, so the bell is left alone.
+  // The agent finishes its turn: nothing went wrong, so the log is left alone.
   main.services.conversations.emitEvent(started.conversation, { type: 'turn_completed' })
   assert.deepEqual(main.notifications, [])
   assert.ok(
@@ -36,7 +36,7 @@ test('starting a summary opens a chat, and its end is announced', async () => {
   await main.shutdown()
 })
 
-test('a turn that fails says so in the bell', async () => {
+test('a turn that fails says so in the log', async () => {
   const main = createFakeMainHost({ manifest })
   activate(main.host)
   const answer = await main.methods.operate('start', { workspaceId: 'ws-app' })

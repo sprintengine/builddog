@@ -1,5 +1,6 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
+  Alert,
   FlatList,
   Pressable,
   ScrollView,
@@ -54,7 +55,12 @@ import { useChats } from "./ChatsContext";
 import { followUpAction, followUpSendLabel, steerOffered } from "./followUp";
 import { chatHostMark, stripPullRequest } from "./chatMarks";
 import { openPullRequest } from "./ChatMarkViews";
+import { ChatPills } from "./ChatPills";
+import { phonePillFacts } from "./chatPillsLogic";
+import { useChatPref } from "../../storage/chatPrefs";
 import { ChatComposer } from "./ChatComposer";
+import { usePhoneKnowledgeBase } from "./KnowledgeBaseSheet";
+import { knowledgeLocation } from "./knowledgeBaseLogic";
 import { conversationChanges } from "./composerStripLogic";
 import { contextRingLabel, contextRingValue } from "./contextUsage";
 import {
@@ -123,6 +129,7 @@ import { ComposerTray, ComposerTrayAction, ComposerTrayRow } from "./ComposerTra
 import { SendTimeSheet, SendTimeTag } from "../scheduled/ScheduleSheet";
 import { scheduledMessageStatus } from "../scheduled/scheduledMessages";
 import { defaultSendAt } from "../scheduled/sendTime";
+import type { PhoneScheduleMenu } from "../scheduled/schedulePage";
 import { useDictation } from "../dictation/useDictation";
 import { usePublishConversation } from "./liveConversation";
 import { ComposerQuoteChips, QuotedWords, QuotePicker, QuoteReplyButton, QuoteSheet } from "./QuoteViews";
@@ -177,6 +184,15 @@ import { ModelPickerSheet } from "./ModelPickerSheet";
 import type { ConversationRequestDecision } from "../../../../packages/conversation-protocol/src/public";
 import { chatProvider, MODEL_SET_ONCE_NOTE, readOnlyProvider } from "./modelPickerLogic";
 import { copy as appCopy } from "../../../../src/shared/copy";
+import * as Crypto from "expo-crypto";
+import type { PhoneThisChat } from "./ChatActionsSheet";
+import { forkAgentId, phoneActionMessages, phoneChatActions, type ChatActionMessage } from "./chatActionsLogic";
+import { ChatSkillsSheet } from "./ChatSkillsSheet";
+import { ChatMcpSheet, usePhoneMcpServers } from "./ChatMcpSheet";
+import { phoneMcpPill } from "./chatMcpLogic";
+import { mcpServersReportedBy } from "../../../../packages/conversation-timeline/src/public";
+import { skillIntoDraft, skillsPillCount, type SkillsRead } from "./chatSkillsLogic";
+import { rememberSkillUse } from "../../storage/skillUses";
 
 /** No turn to open: one list, so what is worked out from it is not worked out again. */
 const NO_TURNS: (ChangedTurn & { turnSeq: number })[] = [];
@@ -201,6 +217,7 @@ export function ConversationScreen({
   apiOverride,
   onOpenAgents,
   onOpenAgent,
+  onOpenWorkflow,
   onOpenPlan,
   onOpenChanges,
   onOpenPullRequest,
@@ -212,7 +229,10 @@ export function ConversationScreen({
   parent,
   onOpenParent,
   onOpenSubagent,
+  onOpenChat,
 }: {
+  /** Another chat of the same desktop, by its ids there: a fork made from the "+" sheet opens in it. */
+  onOpenChat?: (target: { workspaceId: string; agentId: string }) => void;
   /** A chat this one started, opened as a chat of its own over this one. */
   onOpenSubagent?: (target: { thread: ConversationThread; parent: SubagentChatParent }) => void;
   /** The chat this one was started from, when it is a subagent: its screen links back up to it. */
@@ -238,6 +258,8 @@ export function ConversationScreen({
   onOpenAgents?: () => void;
   /** One agent's own thread, by the id of the call that spawned it. */
   onOpenAgent?: (laneId: string) => void;
+  /** Opens a workflow's board over the chat, by the workflow's task. */
+  onOpenWorkflow?: (taskId: string) => void;
   /** A proposed plan as a page, by its request id. */
   onOpenPlan?: (requestId: string) => void;
   /** The chat's pull request in the phone's viewer, where its desktop serves it; absent, the browser. */
@@ -499,6 +521,11 @@ export function ConversationScreen({
   // never waits on it.
   const [checkout, setCheckout] = useState<WorkspaceCheckout | null>(null);
   const workspacesApi = apiFor(deviceId);
+  // The chat's folder on the desktop, which names its project there: the
+  // knowledge base the "+" sets is that project's.
+  const [chatFolder, setChatFolder] = useState<string | null>(null);
+  // Read as the chat opens: the Knowledge pill says where it is.
+  const knowledge = usePhoneKnowledgeBase(workspacesApi ?? null, deviceId, chatFolder, { eager: true });
   useEffect(() => {
     let current = true;
     // The list it was opened from has usually just read this; that answer
@@ -508,6 +535,7 @@ export function ConversationScreen({
         if (!current || !result.ok || !workspacesApi) return;
         const workspace = result.data?.find((entry) => entry.workspaceId === thread.workspaceId);
         setProject(workspace?.projectName ?? null);
+        setChatFolder(workspace?.folderPath ?? null);
         setWorkspaceTitle(workspace?.name?.trim() || null);
         const read = await workspacesApi.readCheckout({
           workspaceId: thread.workspaceId,
@@ -916,8 +944,21 @@ export function ConversationScreen({
       chat: stepChat,
       fileViews,
       desktopName: session?.desktopName ?? null,
+      workflows: chat.pills.workflows,
+      ...(onOpenWorkflow ? { onOpenWorkflow } : {}),
     }),
-    [chat.request, live, chat.setNotice, images, sentImages, stepChat, fileViews, session?.desktopName],
+    [
+      chat.request,
+      live,
+      chat.setNotice,
+      images,
+      sentImages,
+      stepChat,
+      fileViews,
+      session?.desktopName,
+      chat.pills.workflows,
+      onOpenWorkflow,
+    ],
   );
   const cliModel = cliModelLabel(activeThread);
   // Where it runs and its pull request, from the list as it last read: a pull
@@ -1010,14 +1051,16 @@ export function ConversationScreen({
   useEffect(() => {
     if (!chat.holdsScheduled && sendAt !== null) setSendAt(null);
   }, [chat.holdsScheduled, sendAt]);
-  const toggleSchedule = () => {
-    if (sendAt !== null) {
-      setSendAt(null);
-      return;
-    }
-    setSendAt(defaultSendAt(Date.now()));
+  // The "+"'s Schedule page: a quick time sets when the next message goes, as
+  // the desktop's "+" menu does; Custom… opens the time's own sheet, on the
+  // time already set or the next whole hour.
+  const openSendTime = () => {
+    if (sendAt === null) setSendAt(defaultSendAt(Date.now()));
     setSheet("sendAt");
   };
+  const scheduleMenu: PhoneScheduleMenu | null = chat.holdsScheduled
+    ? { target: "message", currentAt: sendAt, on: sendAt !== null, onPick: setSendAt, onClear: () => setSendAt(null) }
+    : null;
   // What the "+" holds: pictures, where the chat's agent reads them, and
   // files, where the desktop takes them (any agent reads a file by its
   // path). The phone starts conversations only, so "Start as" has no second
@@ -1097,12 +1140,171 @@ export function ConversationScreen({
   const worktree = checkout?.worktree ?? null;
   const ring = contextRingValue(chat.context);
   const ringLabel = ring ? contextRingLabel(ring) : null;
+  // ── What can be done to the chat as a whole: the "+" sheet's This chat ──
+  // (ChatActionsSheet.tsx). The same actions the desktop's "+" offers for the
+  // chat, as far as this desktop serves them to this pairing; each runs there.
+  const actionEntries = chat.pills.entries;
+  const actionIds = phoneChatActions({
+    cli: chatCli,
+    capabilities: activeThread.capabilities,
+    offers: { operate: canAct, handoff: chat.offers.handoff, rewind: chat.offers.rewind, fork: chat.offers.fork },
+    hasReply: actionEntries.some((entry) => entry.kind === "assistant"),
+    subagent: !!parent,
+  });
+  const actionMessages = useMemo(() => phoneActionMessages(actionEntries), [actionEntries]);
+  const forkFrom = (message: ChatActionMessage) => {
+    const providerId = activeThread.providerId ?? chatCli ?? "conversation";
+    const newAgentId = forkAgentId(providerId, Crypto.randomUUID().replace(/-/gu, "").slice(0, 16));
+    void chat.chatAction({ kind: "fork", newAgentId, side: "user", turnSeq: message.seq }).then((result) => {
+      if (!mounted.current) return;
+      if (!result.ok) {
+        chat.setNotice(result.message);
+        return;
+      }
+      // The fork holds the chat up to before this message, which waits in
+      // its box to be sent again, changed or not, as the desktop's does.
+      const address = result.answer.address as { chatId?: unknown; agentId?: unknown } | undefined;
+      const workspaceId = typeof address?.chatId === "string" ? address.chatId : thread.workspaceId;
+      const agentId = typeof address?.agentId === "string" ? address.agentId : newAgentId;
+      saveComposerDraft(draftKey({ deviceId, workspaceId, agentId }), message.text);
+      const name = typeof result.answer.name === "string" ? result.answer.name : null;
+      if (onOpenChat) onOpenChat({ workspaceId, agentId });
+      else if (name) setControlNote({ text: appCopy.phone.conversations.chatActions.forked(name), alert: false });
+    });
+  };
+  const rewindTo = (message: ChatActionMessage) => {
+    const words = appCopy.phone.conversations.chatActions;
+    Alert.alert(words.rewindTitle, words.rewindBody, [
+      { text: words.cancel, style: "cancel" },
+      {
+        text: words.rewind,
+        style: "destructive",
+        onPress: () =>
+          void chat.chatAction({ kind: "rewind", turnSeq: message.seq }).then((result) => {
+            if (!mounted.current) return;
+            if (!result.ok) chat.setNotice(result.message);
+            // The message comes back to the box, as Edit from here leaves it.
+            else setText((typed) => (typed.trim() ? `${message.text}\n\n${typed}` : message.text));
+          }),
+      },
+    ]);
+  };
+  const thisChat: PhoneThisChat | null = actionIds.length
+    ? {
+        offered: actionIds,
+        messages: actionMessages,
+        running: chat.turnBusy,
+        contextPercent: ring?.percentage ?? null,
+        onCompact: compact,
+        onHandoff: () =>
+          void chat.chatAction({ kind: "handoff" }).then((result) => {
+            if (mounted.current && !result.ok) chat.setNotice(result.message);
+          }),
+        onFork: forkFrom,
+        onRewind: rewindTo,
+      }
+    : null;
   // The chat page's facts that are controls, as the desktop's panel lists
   // them: the branch, the pull request, the servers its agents linked, the
   // model, the permissions, the context and the usage. The chat screen keeps
   // none of them under its composer; the page is where they are read and
   // changed.
   const usageNow = usageWindow(chat.usageLimits, chatThreadCli(activeThread));
+  // What the chat has going on, one pill each above the composer: the rules
+  // the desktop's row reads (`chatPillsLogic.ts`), over what this phone is sent.
+  const [pillsShown, setPillsShown] = useChatPref("pillsShown");
+  const [trayMinimised, setTrayMinimised] = useChatPref("trayMinimised");
+  const pillFacts = useMemo(
+    () =>
+      phonePillFacts({
+        entries: chat.pills.entries,
+        activeTurn: chat.pills.activeTurn,
+        // Only for a live session, as the desktop shows them: a transcript
+        // read back after a restart names a goal and a process that are gone.
+        // The shells and monitors only between turns.
+        goal: activeThread.sessionId ? chat.pills.goal : null,
+        backgroundTasks: activeThread.sessionId && !chat.pills.activeTurn ? chat.pills.backgroundTasks : [],
+        lanes: chat.lanes,
+        subagents: chat.subagents,
+        providerId: activeThread.providerId ?? null,
+        pullRequests: activeThread.pullRequests ?? listedThread.pullRequests,
+        localServers: activeThread.localServers ?? listedThread.localServers,
+        scheduledCount: chat.desktopScheduled.length,
+        workflows: chat.pills.workflows,
+      }),
+    [
+      chat.pills,
+      activeThread.sessionId,
+      chat.lanes,
+      chat.subagents,
+      activeThread.providerId,
+      activeThread.pullRequests,
+      listedThread.pullRequests,
+      activeThread.localServers,
+      listedThread.localServers,
+      chat.desktopScheduled.length,
+    ],
+  );
+  // The skills the chat's CLI runs, for the Skills pill's sheet: read from the
+  // desktop each time the sheet opens (asking may start the CLI there), and
+  // offered where this phone may put a message in the box.
+  const [skillsOpen, setSkillsOpen] = useState(false);
+  const [skillsRead, setSkillsRead] = useState<SkillsRead>({ state: "idle" });
+  const skillsAsked = useRef(0);
+  const skillsReadable = canOperate && Boolean(chat.api) && chat.offers.commandList;
+  const openSkills = () => {
+    setSkillsOpen(true);
+    readSkills();
+  };
+  const readSkills = () => {
+    const api = chat.api;
+    if (!api) return;
+    const asked = ++skillsAsked.current;
+    setSkillsRead((current) => (current.state === "ready" ? current : { state: "loading" }));
+    void api.skills({ workspaceId: thread.workspaceId, agentId: thread.agentId }).then((answer) => {
+      if (asked !== skillsAsked.current || !mounted.current) return;
+      setSkillsRead((current) =>
+        answer.ok
+          ? { state: "ready", skills: answer.skills }
+          : // A list read before stays; the failure is said only when nothing is known.
+            current.state === "ready"
+            ? current
+            : { state: "failed", message: answer.message },
+      );
+    });
+  };
+  // Behind the desktop's command list (`conversation.listCommands`), as the
+  // desktop's pill is; gone once a read says the chat has none, as there.
+  const skillsCount = skillsPillCount(skillsRead);
+  const skillsPill =
+    canOperate && chat.api && chat.offers.commandList && (skillsCount === null || skillsCount > 0 || skillsOpen)
+      ? { count: skillsCount, onOpen: openSkills }
+      : null;
+  // The MCP servers the chat's agent has in its project on the desktop, how
+  // each connected and its tools, for the MCP pill: read as the chat opens and
+  // again as a turn starts and ends, since a turn is when the CLI reports them.
+  const [mcpOpen, setMcpOpen] = useState(false);
+  const mcpServers = usePhoneMcpServers(
+    workspacesApi ?? null,
+    thread.workspaceId,
+    thread.agentId,
+    chatCli ?? null,
+    chat.pills.activeTurn,
+  );
+  const mcpPillFacts = phoneMcpPill(mcpServers.read, mcpServersReportedBy(chatCli));
+  const mcpPill = mcpPillFacts
+    ? {
+        connected: mcpPillFacts.connected,
+        total: mcpPillFacts.total,
+        known: mcpPillFacts.known,
+        onOpen: () => {
+          setMcpOpen(true);
+          mcpServers.reread();
+          // The skills a server's plugin brings are the chat's own list.
+          if (skillsReadable && skillsRead.state !== "ready") readSkills();
+        },
+      }
+    : null;
   const servers = serverWords(activeThread.localServers ?? listedThread.localServers);
   // A reset later today reads as its time; one further off names its day too.
   const clock = (at: number) =>
@@ -1589,6 +1791,66 @@ export function ConversationScreen({
         ) : null}
       </View>
       <View style={[styles.dock, { paddingBottom: Math.max(inset, space.md) }]}>
+        {/* What the chat has going on, one pill each, above the tray: in a
+            read-only chat and beside a pending request too, as on the desktop. */}
+        {chat.state !== "revoked" && chat.state !== "blocked" && chat.state !== "unavailable" ? (
+          <ChatPills
+            facts={pillFacts}
+            shown={pillsShown}
+            onShownChange={setPillsShown}
+            onOpenAgent={(agent) => {
+              if (agent.subagent && openSubagent) openSubagent(agent.subagent);
+              else if (agent.lane && onOpenAgent) onOpenAgent(agent.lane.id);
+            }}
+            {...(onOpenWorkflow ? { onOpenWorkflow } : {})}
+            onOpenPullRequest={(pr) => (onOpenPullRequest ? onOpenPullRequest(pr.url) : openPullRequest(pr))}
+            {...(canAct ? { onStopBackground: () => void command({ kind: "interrupt" }) } : {})}
+            knowledge={knowledgeLocation(knowledge?.state ?? null)}
+            skills={skillsPill}
+            mcp={mcpPill}
+            scheduledRows={
+              <View>
+                {chat.desktopScheduled.map((message) => {
+                  const failed = message.failure !== undefined;
+                  return (
+                    <ComposerTrayRow
+                      key={`scheduled-${message.id}`}
+                      group
+                      tone={failed ? "warn" : "neutral"}
+                      glyph={failed ? undefined : <ScheduleIcon size={iconSize.sm} tone="textSubtle" />}
+                      actions={
+                        message.sending ? null : (
+                          <>
+                            <ComposerTrayAction
+                              disabled={!canAct}
+                              label={failed ? appCopy.phone.conversations.conversationScreen.retry : appCopy.phone.conversations.conversationScreen.sendNow}
+                              onPress={() => actOnScheduled(chat.sendScheduledNow(message.id))}
+                            />
+                            <ComposerTrayAction
+                              disabled={!canAct}
+                              label={appCopy.phone.conversations.conversationScreen.edit}
+                              onPress={() => editScheduled(message.id, message.text, message.sendAt)}
+                            />
+                            <ComposerTrayAction
+                              disabled={!canAct}
+                              label={appCopy.phone.conversations.conversationScreen.delete}
+                              onPress={() => actOnScheduled(chat.cancelScheduled(message.id))}
+                            />
+                          </>
+                        )
+                      }
+                    >
+                      <Text accessibilityLabel={appCopy.phone.conversations.conversationScreen.scheduledMessage(scheduledMessageStatus(message, now), messageInline(message.text))} numberOfLines={3} style={styles.scheduledRow}>
+                        <Text style={styles.scheduledWhen}>{scheduledMessageStatus(message, now)}</Text>
+                        {`  ${messageInline(message.text)}`}
+                      </Text>
+                    </ComposerTrayRow>
+                  );
+                })}
+              </View>
+            }
+          />
+        ) : null}
         {chat.state === "revoked" || chat.state === "blocked" ? (
           <>
             <Text accessibilityRole="alert" style={styles.meta}>
@@ -1661,7 +1923,7 @@ export function ConversationScreen({
             {/* One box, so the tray runs under the composer rather than
                 standing a gap above it. */}
             <View>
-              <ComposerTray>
+              <ComposerTray minimise={{ minimised: trayMinimised, onChange: setTrayMinimised }}>
                 {chat.notice ? (
                   <ComposerTrayRow key="notice" tone="error" onDismiss={() => chat.setNotice("")}>
                     {chat.notice}
@@ -1685,43 +1947,6 @@ export function ConversationScreen({
                     {dictation.error}
                   </ComposerTrayRow>
                 ) : null}
-                {chat.desktopScheduled.map((message) => {
-                  const failed = message.failure !== undefined;
-                  return (
-                    <ComposerTrayRow
-                      key={`scheduled-${message.id}`}
-                      group
-                      tone={failed ? "warn" : "neutral"}
-                      glyph={failed ? undefined : <ScheduleIcon size={iconSize.sm} tone="textSubtle" />}
-                      actions={
-                        message.sending ? null : (
-                          <>
-                            <ComposerTrayAction
-                              disabled={!canAct}
-                              label={failed ? appCopy.phone.conversations.conversationScreen.retry : appCopy.phone.conversations.conversationScreen.sendNow}
-                              onPress={() => actOnScheduled(chat.sendScheduledNow(message.id))}
-                            />
-                            <ComposerTrayAction
-                              disabled={!canAct}
-                              label={appCopy.phone.conversations.conversationScreen.edit}
-                              onPress={() => editScheduled(message.id, message.text, message.sendAt)}
-                            />
-                            <ComposerTrayAction
-                              disabled={!canAct}
-                              label={appCopy.phone.conversations.conversationScreen.delete}
-                              onPress={() => actOnScheduled(chat.cancelScheduled(message.id))}
-                            />
-                          </>
-                        )
-                      }
-                    >
-                      <Text accessibilityLabel={appCopy.phone.conversations.conversationScreen.scheduledMessage(scheduledMessageStatus(message, now), messageInline(message.text))} numberOfLines={3} style={styles.scheduledRow}>
-                        <Text style={styles.scheduledWhen}>{scheduledMessageStatus(message, now)}</Text>
-                        {`  ${messageInline(message.text)}`}
-                      </Text>
-                    </ComposerTrayRow>
-                  );
-                })}
                 {cacheRow ? (
                   <ComposerTrayRow
                     key="cache"
@@ -1811,7 +2036,10 @@ export function ConversationScreen({
                   disabled: !canAct || uploading,
                   busy: uploading,
                   onAttach: (source) => void attach(source),
-                  onSchedule: toggleSchedule,
+                  onSchedule: openSendTime,
+                  schedule: scheduleMenu,
+                  thisChat,
+                  knowledge: canAct ? knowledge : null,
                 }}
                 tags={
                   sendAt !== null ? (
@@ -2029,6 +2257,32 @@ export function ConversationScreen({
           ))}
         </ScrollView>
       </BottomSheet>
+      <ChatMcpSheet
+        visible={mcpOpen}
+        read={mcpServers.read}
+        reported={mcpServersReportedBy(chatCli)}
+        skills={skillsRead.state === "ready" ? skillsRead.skills : []}
+        onClose={() => setMcpOpen(false)}
+        {...(skillsReadable
+          ? {
+              onPickSkill: (skill: { name: string; description?: string; insertText?: string }) => {
+                setMcpOpen(false);
+                rememberSkillUse(skill.name);
+                setText((typed) => skillIntoDraft(typed, skill));
+              },
+            }
+          : {})}
+      />
+      <ChatSkillsSheet
+        visible={skillsOpen}
+        read={skillsRead}
+        onClose={() => setSkillsOpen(false)}
+        onPick={(skill) => {
+          setSkillsOpen(false);
+          rememberSkillUse(skill.name);
+          setText((typed) => skillIntoDraft(typed, skill));
+        }}
+      />
     </ScreenFrame>
   );
 }

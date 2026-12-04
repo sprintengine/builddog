@@ -212,8 +212,9 @@ As built (2026-10-03):
   Stop server (managed only), Diagnostics (redacted) and Forget.
 - New chat's machine menu lists the SSH machines after this computer's; one
   that cannot be used (unsupported, version-blocked) is listed with why.
-  Picking one replaces the project picker with a field for the folder's full
-  path on that machine; only a chat can start there. Where that folder is a
+  Choosing one slides the menu to the folders on that machine, with a field
+  for a folder's full path there, so the machine and the folder are one pick
+  (owner ruling 2026-12-03); only a chat can start there. Where that folder is a
   git repository there, the Worktree chip is offered as for a folder here:
   the machine's own BuildDog cuts the chat's worktree from its own pool (made
   while the person types, else on the first send, the chat waiting on it and

@@ -16,6 +16,13 @@
 //   4. the MONOGRAM — two letters, which is what a row wears when nothing
 //      above it answered.
 //
+// A skill climbs only the first two rungs, its plugin's: below them it wears
+// the glyph its name picks (`skillArtwork`, `ui/SkillMark`). Every place that
+// lists a skill climbs them the same way. The catalogue reads the plugin off
+// the source's scan; every other place, a paired machine and the phone
+// included, reads the `pluginArtwork` that the skill's machine put on the
+// installed skill and on the CLI's command (`shared/skill-plugin-artwork`).
+//
 // Pure, and component-free: the palette (a different component graph) and the
 // door render the same answer, and the ladder is testable without a DOM.
 
@@ -23,9 +30,9 @@ import {
   pluginIconGlyph,
   pluginLogoUrl,
   type ScannedPlugin,
-  type ScannedSkill,
   type SkillSource,
 } from '../../../../../../../shared/skills'
+import { pickConversationSkillArtwork } from '../../../../../../../../packages/conversation-protocol/src/skillArtwork'
 import { mcpMonogram } from '../../../../ui/mcpMonogram'
 import { sourceAvatarUrl } from './SourceAvatar'
 
@@ -79,27 +86,23 @@ export function pluginArtwork(
 }
 
 /**
- * A skill's mark: its plugin's, when it ships inside one and that plugin has
- * artwork of its own, and the source's owner otherwise.
+ * A skill's logo: its plugin's own glyph or picture, when it ships inside a
+ * plugin that has one. Null otherwise, and the skill wears the glyph its name
+ * picks (`SkillMark`, owner ruling 2026-12-03).
  *
- * A `ScannedSkill` does not know its plugin — the scan files a skill by its
- * source-relative directory, and `skillPluginFolder()` is what reads the
- * plugin's folder back out of it — so the plugin is passed in. Only the rungs
- * ABOVE the monogram are borrowed: a plugin's two letters are the plugin's
- * name, and printing `AC` beside a skill called `telegram` would be worse than
- * printing nothing.
+ * Only the plugin's own artwork counts. The repository owner's avatar is not
+ * a plugin's logo: on a skill it would give every skill one account publishes
+ * the same face, which is what the glyphs are there to avoid. Nor are the
+ * plugin's letters, which spell the plugin's name rather than the skill's.
+ *
+ * A `ScannedSkill` does not know its plugin (the scan files a skill by its
+ * source-relative directory, and `skillPluginFolder()` reads the plugin's
+ * folder back out of it), so the plugin is passed in: the scanned plugin in
+ * the catalogue, or the `pluginArtwork` that an installed skill or a CLI's
+ * command carries everywhere else.
  */
-export function skillArtwork(
-  skill: Pick<ScannedSkill, 'name'>,
-  source: ArtworkSource | undefined,
-  size: number,
-  plugin?: PluginArtworkSubject | null,
-): ExtensionArtwork {
-  if (plugin) {
-    const artwork = pluginArtwork(plugin, source, size)
-    if (artwork.kind !== 'monogram') return artwork
-  }
-  return sourceArtwork(source, skill.name, size)
+export function skillArtwork(plugin?: Pick<PluginArtworkSubject, 'icon' | 'logo'> | null): ExtensionArtwork | null {
+  return pickConversationSkillArtwork(plugin)
 }
 
 /**
@@ -120,7 +123,7 @@ export function sourceArtwork(source: ArtworkSource | undefined, name: string, s
  * `iconPlated` says the picture brings its own ground — an avatar and a logo
  * both do — so it fills the slot instead of sitting inset in the neutral chip.
  */
-export function extensionIconProps(artwork: ExtensionArtwork | undefined): {
+export function extensionIconProps(artwork: ExtensionArtwork | null | undefined): {
   glyph?: string
   icon?: string
   iconPlated?: boolean
@@ -129,25 +132,4 @@ export function extensionIconProps(artwork: ExtensionArtwork | undefined): {
   if (artwork.kind === 'glyph') return { glyph: artwork.glyph }
   if (artwork.kind === 'image') return { icon: artwork.url, iconPlated: true }
   return {}
-}
-
-/**
- * Scanned plugins by every name a skill's directory could name them with: the
- * plugin's id, and the last segment of its in-tree directory. They are usually
- * the same string and are not required to be — a marketplace names the entry,
- * the repository names the folder — and a lookup that only knew one of them
- * would silently give half the plugin's skills the plain owner avatar.
- */
-export function pluginsByFolder<T extends Pick<ScannedPlugin, 'id' | 'origin'>>(plugins: readonly T[]): Map<string, T> {
-  const byFolder = new Map<string, T>()
-  for (const plugin of plugins) {
-    if (plugin.origin.kind === 'in-tree' && plugin.origin.path !== '') {
-      const path = plugin.origin.path
-      byFolder.set(path.slice(path.lastIndexOf('/') + 1), plugin)
-    }
-    // The id last, so it wins a collision: it is the name the marketplace and
-    // every install receipt use.
-    if (plugin.id !== '') byFolder.set(plugin.id, plugin)
-  }
-  return byFolder
 }

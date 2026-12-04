@@ -160,6 +160,24 @@ export interface ThemeColors {
   markRed: string;
 
   /**
+   * `--sem-color-pill-*`: the hue each pill above a chat's composer wears
+   * (owner ruling 2026-12-03: every pill a different colour). The desktop's own
+   * values, Light and Dark. Glyph and count ink, and the pill's wash mixed
+   * from it; never body text.
+   */
+  pillAgents: string;
+  pillTasks: string;
+  pillPr: string;
+  pillRunning: string;
+  pillScheduled: string;
+  /** `--sem-color-pill-knowledge`: the Knowledge purple, while the chat's project has a knowledge base. */
+  pillKnowledge: string;
+  /** `--sem-color-pill-mcp`: the MCP indigo, while the chat's agent has any MCP server. */
+  pillMcp: string;
+  /** `--sem-color-pill-workflow`: the workflow sand, on the Workflow pill and its board. */
+  pillWorkflow: string;
+
+  /**
    * `--sem-color-chart-1` to `-8` and `--sem-color-chart-other`: the eight
    * categorical series a chart in a reply's ```visual block colours with, in
    * slot order, and the grey its folded "Other" series wears. The desktop's own
@@ -177,6 +195,20 @@ export interface ThemeColors {
   chartOther: string;
   /** `--sem-color-bg-well`: a faint wash a visual sets a panel or a table's band on, over whatever it sits on. */
   bgWell: string;
+  /**
+   * `--sem-color-pill-skills`: the Skills pink, the desktop's own values. A
+   * skill's mark (its glyph's ink, and its tile's wash mixed from it) and the
+   * Skills pill; never body text.
+   */
+  pillSkills: string;
+  /**
+   * `--icon-chip-bg`, `--icon-chip-border` and `--icon-chip-ink`: the paper
+   * plate a plugin's glyph sits on, as a skill's mark wears it. Light in every
+   * theme, as on the desktop, so a publisher's mark reads on dark too.
+   */
+  iconChipBg: string;
+  iconChipBorder: string;
+  iconChipInk: string;
 }
 
 // Dark — near black, every grey neutral (R = G = B), matched to the desktop's
@@ -258,6 +290,15 @@ const darkColors: ThemeColors = {
   markViolet: "#8957e5",
   markRed: "#fc787c",
 
+  pillAgents: "#69b88a",
+  pillTasks: "#5aa2e6",
+  pillPr: "#e0895a",
+  pillRunning: "#47c2c2",
+  pillScheduled: "#a7c957",
+  pillKnowledge: "#b57cf2",
+  pillMcp: "#7183f5",
+  pillWorkflow: "#d6b26e",
+
   chart1: "#0c84fa",
   chart2: "#ea630c",
   chart3: "#1ba995",
@@ -268,6 +309,10 @@ const darkColors: ThemeColors = {
   chart8: "#0da4cf",
   chartOther: "#949494",
   bgWell: "rgba(252,252,252,0.06)",
+  pillSkills: "#ec7fb2",
+  iconChipBg: "#f4f4f4",
+  iconChipBorder: "rgba(12,12,16,0.12)",
+  iconChipInk: "#3c3c44",
 };
 
 // Light — the site's white page. Cards are white on white and lift on a faint
@@ -352,6 +397,15 @@ const lightColors: ThemeColors = {
   markViolet: "#8957e5",
   markRed: "#d92d2d",
 
+  pillAgents: "#2f8a5b",
+  pillTasks: "#2b6cd4",
+  pillPr: "#b5571f",
+  pillRunning: "#0f7c78",
+  pillScheduled: "#5c7a0e",
+  pillKnowledge: "#8957e5",
+  pillMcp: "#4c5fd5",
+  pillWorkflow: "#8a6417",
+
   chart1: "#077ef0",
   chart2: "#883601",
   chart3: "#149483",
@@ -362,6 +416,10 @@ const lightColors: ThemeColors = {
   chart8: "#0581a3",
   chartOther: "#808088",
   bgWell: "rgba(32,36,40,0.05)",
+  pillSkills: "#c23b7e",
+  iconChipBg: "#f4f4f4",
+  iconChipBorder: "rgba(12,12,16,0.12)",
+  iconChipInk: "#3c3c44",
 };
 
 export type ThemeName = "light" | "dark";

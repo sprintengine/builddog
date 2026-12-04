@@ -650,14 +650,40 @@ export const en = {
       adds: 'Adds ',
       toTheWorkspace: ' to the workspace',
     },
-    // src/renderer/src/components/extensions/ExtensionsHomeSurface.tsx
-    extensionsHomeSurface: {
+    // src/renderer/src/components/extensions/ExtensionsPage.tsx
+    extensionsPage: {
       extensions: 'Extensions',
-      searchTheExtensionsHome: 'Search the Extensions home',
-      search: 'Search',
-      noCardsMatchThisSearch: 'No cards match this search.',
-      orGoStraightToThe: 'Or browse by category',
-      buildYourOwnExtension: 'Build your own extension',
+      all: 'All',
+      plugins: 'Plugins',
+      mcpServers: 'MCP servers',
+      skills: 'Skills',
+      searchExtensions: 'Search extensions, plugins, MCP servers and skills',
+      searchPlaceholder: 'Search extensions, plugins, MCP servers and skills',
+      browseCatalogue: 'Browse catalogue',
+      browseCatalogueWithNews: (count: unknown) => `Browse catalogue, ${count} new`,
+      showWhich: 'Show',
+      noExtensions: 'No extensions are installed.',
+      noPlugins: 'No plugins are installed in this project.',
+      noProjectForPlugins: 'Open a chat in a project to see its plugins.',
+      noMcpServers: 'No MCP servers yet.',
+      noSkills: 'No skills are installed in this project.',
+      nothingMatches: (query: unknown) => `Nothing matches “${query}”.`,
+      showAll: (count: unknown) => `Show all ${count}`,
+      buildOne: 'Build one',
+      addAServer: 'Add a server',
+      open: 'Open',
+      openNamed: (name: unknown) => `Open ${name}`,
+      skill: 'skill',
+      skillsLower: 'skills',
+      mcpServer: 'MCP server',
+      mcpServersLower: 'MCP servers',
+      signIn: 'Sign in',
+      retry: 'Retry',
+      turnOn: 'Turn on',
+      working: 'Working',
+      finishSigningIn: 'Finish signing in in your browser.',
+      thatDidNotWork: 'That did not work.',
+      useServer: (name: unknown) => `Use ${name}`,
     },
     components: {
       // src/renderer/src/components/extensions/components/componentsContent.tsx
@@ -830,6 +856,7 @@ export const en = {
     },
     // src/renderer/src/modules/agent-runtime-module.ts
     agentRuntimeModule: {
+      openTheChat: 'Open the chat',
       open: 'Open',
       copyMessage: 'Copy message',
       plugins: 'Plugins',
@@ -968,14 +995,206 @@ export const en = {
     },
   },
   panels: {
+    // src/renderer/src/components/panels/terminalAgent/ReturnedPromptRows.tsx
+    returnedPromptRows: {
+      copyMessage: 'Copy message',
+    },
     agentChat: {
       // src/renderer/src/components/panels/agentChat/agentNoticeRow.tsx
       agentNoticeRow: {
         itsStartWasCutTo: "Earlier text was truncated. Open the agent's chat to see the full reply.",
       },
-      // src/renderer/src/components/panels/agentChat/backgroundTasksRow.tsx
-      backgroundTasksRow: {
-        waitingOnBackgroundWork: 'Waiting on background work',
+      // src/renderer/src/components/panels/agentChat/chatPills.tsx
+      chatPills: {
+        rowLabel: 'What this chat has going on',
+        hide: 'Hide the pills',
+        close: 'Close',
+        showPills: 'Show the pills',
+        showPillsSaying: (count: number) => `Show the pills: ${count} with something to say`,
+        openInPanel: 'Open in panel',
+        agentsWord: (count: number) => (count === 1 ? 'agent' : 'agents'),
+        agentsWorking: (count: number) => (count === 1 ? '1 sub-agent working' : `${count} sub-agents working`),
+        tasks: 'Tasks',
+        tasksPill: (completed: number, total: number) => `Tasks, ${completed} of ${total} done`,
+        ofDone: (completed: number, total: number) => `${completed} of ${total} done`,
+        taskList: (completed: number, total: number) => `Task list, ${completed} of ${total} done`,
+        now: (current: string) => `Now: ${current}`,
+        allDone: 'Every task done',
+        stepDone: 'Done',
+        stepInProgress: 'In progress',
+        stepPending: 'Pending',
+        goal: 'Goal',
+        goalPill: (status: string, objective: string) => `Goal, ${status.toLowerCase()}: ${objective}`,
+        workingTowardTheGoal: 'Working toward the goal',
+        pullRequests: 'Pull requests',
+        pullRequestPill: (number: number, state: string, more: number) =>
+          more > 0 ? `Pull request #${number}, ${state}, and ${more} more` : `Pull request #${number}, ${state}`,
+        stopWatching: 'Stop watching',
+        running: 'Running',
+        runningPill: (servers: number, tasks: number) =>
+          [
+            servers > 0 ? (servers === 1 ? '1 server' : `${servers} servers`) : null,
+            tasks > 0 ? (tasks === 1 ? '1 background task' : `${tasks} background tasks`) : null,
+          ]
+            .filter(Boolean)
+            .join(' and ') + ' running',
+        servers: 'Servers',
+        serverMenu: (title: string) => `${title}: open, copy or stop`,
+        backgroundWork: 'Shells and monitors',
+        stopBackgroundWork: 'Stop the shells and monitors',
+        wakesTheAgent: 'Wakes the agent',
+        taskKind: { command: 'Command', monitor: 'Monitor', task: 'Background task' } as Record<
+          'command' | 'monitor' | 'task',
+          string
+        >,
+        stop: 'Stop',
+        stopping: 'Stopping…',
+        scheduled: 'Scheduled',
+        scheduledMessages: 'Scheduled messages',
+        scheduledPill: (count: number) => (count === 1 ? '1 scheduled message' : `${count} scheduled messages`),
+        nextScheduled: (when: string, text: string) => `Next: ${when} · ${text}`,
+        knowledge: 'Knowledge',
+        knowledgeBase: 'Knowledge base',
+        knowledgePill: (location: string) => `Knowledge base: ${location}`,
+        startedBy: (name: string) => `started by ${name}`,
+      },
+      // src/renderer/src/components/panels/agentChat/workflowBoard.tsx (the phone reads these too)
+      workflows: {
+        workflow: 'Workflow',
+        pill: (name: string, done: number, total: number, running: number) =>
+          total > 0 ? `Workflow ${name}, ${done} of ${total} done` : `Workflow ${name}, ${running} running`,
+        running: (count: number) => `${count} running`,
+        row: (name: string) => `Workflow ${name}`,
+        rowProgress: (done: number, total: number, running: number) =>
+          total > 0 ? `${done} of ${total} done, ${running} running` : `${running} running`,
+        counts: (done: number, total: number, running: number, queued: number) =>
+          `${done} of ${total} done · ${running} running · ${queued} queued`,
+        queued: 'Queued',
+        runningColumn: 'Running',
+        done: 'Done',
+        stop: 'Stop workflow',
+        stopping: 'Stopping…',
+        stopFailed: (why: string) => `The workflow did not stop: ${why}`,
+        ended: { completed: 'Finished', failed: 'Failed', stopped: 'Stopped' } as Record<
+          'completed' | 'failed' | 'stopped',
+          string
+        >,
+        state: {
+          queued: 'queued',
+          running: 'running',
+          done: 'done',
+          failed: 'failed',
+          cancelled: 'cancelled',
+          skipped: 'skipped',
+        } as Record<'queued' | 'running' | 'done' | 'failed' | 'cancelled' | 'skipped', string>,
+        agents: (count: number) => (count === 1 ? '1 agent' : `${count} agents`),
+        noAgentList: 'Claude Code didn’t report this workflow’s agents.',
+        transcriptsUnreadable: 'Its agents’ transcripts couldn’t be read.',
+        notInChat: 'This workflow is not in the chat any more.',
+        cantTakeMessages: 'A workflow’s agents can’t take messages',
+        board: (name: string) => `Workflow ${name}`,
+        card: (label: string, state: string) => `${label}, ${state}`,
+      },
+      // src/renderer/src/components/panels/agentChat/chatSkills.tsx (the phone reads these too)
+      chatSkills: {
+        skills: 'Skills',
+        cardLabel: 'Skills this chat can use',
+        pill: (count: number | null) =>
+          count === null
+            ? 'Skills'
+            : count === 1
+              ? 'Skills, 1 this chat can use'
+              : `Skills, ${count} this chat can use`,
+        pillTip: (recent: readonly string[]) =>
+          recent.length ? `Recent: ${recent.join(', ')}` : 'Every skill this chat can use',
+        search: (count: number) =>
+          count > 0 ? `Search ${count} ${count === 1 ? 'skill' : 'skills'}` : 'Search skills',
+        recent: 'Recent',
+        yourSkills: 'Your skills',
+        addSkills: 'Add skills',
+        mcpServers: 'MCP servers',
+        close: 'Close',
+        reading: 'Reading the skills this chat can use…',
+        couldNotRead: (error: string) => `Could not list the skills: ${error}`,
+        none: 'This chat’s agent has no skills yet. Add skills to give it some.',
+        noMatch: (query: string) => `No skill matches “${query}”.`,
+      },
+      // src/renderer/src/components/panels/agentChat/chatMcp.tsx (the phone reads these too)
+      chatMcp: {
+        mcp: 'MCP',
+        /** The app's own server, by the name people know it by. */
+        appServer: 'BuildDog MCP',
+        cardLabel: 'MCP servers this chat can use',
+        pill: (connected: number, total: number) =>
+          connected === 0
+            ? `MCP, ${total === 1 ? '1 server' : `${total} servers`}, none connected`
+            : `MCP, ${connected === 1 ? '1 server' : `${connected} servers`} connected`,
+        pillTip: (names: readonly string[]) => (names.length ? `Connected: ${names.join(', ')}` : 'None connected'),
+        // Before any server's state is known (and always for an agent that never says): the servers by name.
+        pillServers: (total: number) => `MCP, ${total === 1 ? '1 server' : `${total} servers`}`,
+        serversTip: (names: readonly string[]) => names.join(', '),
+        search: 'Search servers and tools',
+        addServer: 'Add a server',
+        close: 'Close',
+        state: {
+          connected: 'Connected',
+          pending: 'Connecting',
+          'needs-auth': 'Needs sign-in',
+          failed: 'Failed',
+          disabled: 'Off',
+        } as Record<'connected' | 'pending' | 'needs-auth' | 'failed' | 'disabled', string>,
+        notReported: 'Not reported yet',
+        tools: (count: number) => (count === 1 ? '1 tool' : `${count} tools`),
+        fromPlugin: (plugin: string) => `from the ${plugin} plugin`,
+        skillsFromPlugin: 'Skills from the same plugin',
+        toolsHeading: 'Tools',
+        readOnly: 'read-only',
+        destructive: 'destructive',
+        moreTools: (count: number) => `${count} more`,
+        noTools: 'It offers no tools.',
+        noMatchingTools: (query: string) => `None of its tools match “${query}”.`,
+        toolsNotListed: 'This agent doesn’t list its tools.',
+        signIn: 'Sign in',
+        retry: 'Retry',
+        finishSignIn: 'Finish signing in in your browser.',
+        actionFailed: (message: string) => `That did not work: ${message}`,
+        reading: 'Reading this chat’s MCP servers…',
+        couldNotRead: (error: string) => `Could not list the MCP servers: ${error}`,
+        none: 'This chat’s agent has no MCP servers.',
+        noMatch: (query: string) => `No server or tool matches “${query}”.`,
+      },
+      // src/renderer/src/components/panels/agentChat/chatActions.tsx (the phone reads the names too)
+      chatActions: {
+        thisChat: 'This chat',
+        name: {
+          compact: 'Compact',
+          handoff: 'Hand off to a new session',
+          fork: 'Fork from…',
+          rewind: 'Rewind to…',
+          sideQuestion: 'Side question',
+          terminal: 'Continue in a terminal',
+        } as Record<'compact' | 'handoff' | 'fork' | 'rewind' | 'sideQuestion' | 'terminal', string>,
+        description: {
+          compact: 'Summarise the conversation so far to free up context.',
+          handoff:
+            'A fresh session carries on from a file of this conversation’s messages. Your history here stays, above a divider.',
+          fork: 'A second chat that holds this one up to one of your messages, with that message ready to send again.',
+          rewind:
+            'Take the conversation back to before one of your messages, and put that message back in the box. Files stay as they are unless you restore them.',
+          sideQuestion: 'Ask about the chat without adding to it or stopping the agent.',
+          terminal: 'Carry on in the agent’s own terminal, from where the chat is.',
+        } as Record<'compact' | 'handoff' | 'fork' | 'rewind' | 'sideQuestion' | 'terminal', string>,
+        contextUsed: (percent: number) => `${percent}% of context used`,
+        allActions: 'All actions for this chat…',
+        afterThisTurn: 'After this turn',
+        noMessagesYet: 'None of your messages to go back to yet',
+        forkFromTitle: 'Fork from',
+        rewindToTitle: 'Rewind to',
+        actions: 'Actions',
+        close: 'Close',
+        noActions: 'Nothing to do to this chat from here.',
+        rewindDialogTitle: 'Rewind to before this message?',
+        rewindConfirm: 'Rewind',
       },
       // src/renderer/src/components/panels/agentChat/changedFilesCard.tsx
       changedFilesCard: {
@@ -1122,6 +1341,9 @@ export const en = {
         dismiss: 'Dismiss',
         activeNotices: 'Active warnings and errors',
         switchNotice: (current: number, total: number) => `Switch warning (${current} of ${total})`,
+        minimise: 'Minimise to one line',
+        show: 'Show',
+        thingsNeedYou: (count: number) => `${count} things need you:`,
       },
       // src/renderer/src/components/panels/agentChat/ContextBreakdown.tsx
       contextBreakdown: {
@@ -1247,12 +1469,6 @@ export const en = {
         findItUnderInThe: (machineName: unknown) => `Find it under ${machineName} in the sidebar`,
         forkedIntoOnBothShare: (name: unknown, machineName: unknown) =>
           `Forked into ${name} on ${machineName}. Both share the same files.`,
-      },
-      // src/renderer/src/components/panels/agentChat/goalTrayRow.tsx
-      goalTrayRow: {
-        goal: (toLowerCase: unknown, objective: unknown) => `Goal, ${toLowerCase}: ${objective}`,
-        workingTowardTheGoal: 'Working toward the goal',
-        goal2: 'Goal',
       },
       // src/renderer/src/components/panels/agentChat/LaneChatView.tsx
       laneChatView: {
@@ -1581,12 +1797,6 @@ export const en = {
         stopThisAgent: 'Stop this agent',
         stoppingThisAgent2: 'Stopping this agent',
       },
-      // src/renderer/src/components/panels/agentChat/todoProgressStrip.tsx
-      todoProgressStrip: {
-        tasksOfDoneCurrent: (completed: unknown, total: unknown, current: unknown) =>
-          `Tasks: ${completed} of ${total} done. Current: ${current}`,
-        taskListOfDone: (completed: unknown, total: unknown) => `Task list, ${completed} of ${total} done`,
-      },
       toolRows: {
         // src/renderer/src/components/panels/agentChat/toolRows/ToolRow.tsx
         toolRow: {
@@ -1605,6 +1815,18 @@ export const en = {
           loadingToolOutput: 'Loading tool output',
           retry: 'Retry',
           showFullOutput: 'Show full output',
+        },
+        // src/renderer/src/components/panels/agentChat/toolRows/KnowledgeRows.tsx, and the phone's
+        // mobile/src/features/conversations/KnowledgeStepRows.tsx
+        knowledgeRow: {
+          read: (count: number) => `Read ${count} ${count === 1 ? 'file' : 'files'} from the knowledge base`,
+          reading: (count: number) => `Reading ${count} ${count === 1 ? 'file' : 'files'} from the knowledge base`,
+          searched: (question: string) =>
+            question ? `Searched the knowledge base for “${question}”` : 'Searched the knowledge base',
+          searching: (question: string) =>
+            question ? `Searching the knowledge base for “${question}”` : 'Searching the knowledge base',
+          sources: (count: number) => `${count} ${count === 1 ? 'source' : 'sources'}`,
+          running: 'running',
         },
       },
       // src/renderer/src/components/panels/agentChat/turnMeta.tsx
@@ -2326,7 +2548,28 @@ export const en = {
     },
   },
   phone: {
+    // mobile/src/features/conversations/KnowledgeBaseSheet.tsx, knowledgeBaseLogic.ts and api/tailnetWorkspaces.ts
+    knowledgeBase: {
+      knowledgeBase: 'Knowledge base',
+      kinds: { folder: 'Folder', repository: 'GitHub repository', mcp: 'MCP server' },
+      dontUse: "Don't use a knowledge base",
+      back: 'Back',
+      recent: 'Recent',
+      folderOnDesktop: 'A folder on the desktop',
+      repositoryPlaceholder: 'owner/name or a GitHub link',
+      yourRepositories: 'Your repositories',
+      readingRepositories: 'Reading your repositories…',
+      installed: 'Installed',
+      noServers: 'No MCP servers are installed on the desktop.',
+      reading: 'Reading the knowledge base…',
+      desktopNeedsUpdate: "This desktop can't keep a knowledge base yet. Update BuildDog there.",
+      couldNotSet: (message: string) => `Couldn't set the knowledge base. ${message}`,
+    },
     api: {
+      // mobile/src/api/chatLifecycle.ts
+      chatLifecycle: {
+        desktopCannotMove: "This desktop can't move chats yet. Update BuildDog there first.",
+      },
       // mobile/src/api/conversationLaunch.ts
       conversationLaunch: {
         thisPhoneIsNoLonger: (machine: unknown) => `This phone is no longer paired with ${machine}.`,
@@ -2551,6 +2794,8 @@ export const en = {
             search: 'Search',
             sizeRamp: 'Size ramp',
             xs14Sm16Md: 'xs 14 · sm 16 · md 18 · lg 22',
+            skillMarks: 'Skill marks',
+            aWordInTheName: 'A word in the name picks a glyph; a name no word matches is hashed to a quieter shape.',
           },
         },
         // mobile/src/components/glyphs/Triage.tsx
@@ -2651,6 +2896,8 @@ export const en = {
         couldnTWake: (title: unknown) => `Couldn't wake “${title}”.`,
         couldnTSnooze: (title: unknown) => `Couldn't snooze “${title}”.`,
         couldnTMarkUnread: (title: unknown) => `Couldn't mark “${title}” unread.`,
+        couldnTMove: (title: unknown) => `Couldn't move “${title}”.`,
+        movedTo: (title: unknown, project: unknown) => `Moved “${title}” to ${project}.`,
       },
       // mobile/src/features/conversations/ChooseProjectScreen.tsx
       chooseProjectScreen: {
@@ -2672,11 +2919,72 @@ export const en = {
         more: (join: unknown) => `More: ${join}`,
         more2: 'More',
       },
+      // mobile/src/features/conversations/ChatPills.tsx
+      chatPills: {
+        rowLabel: 'What this chat has going on',
+        hide: 'Hide the pills',
+        showPills: (count: number) => `Show the pills: ${count} with something to say`,
+        agentsWorking: (count: number) => (count === 1 ? '1 sub-agent working' : `${count} sub-agents working`),
+        working: 'Working',
+        waitingOnYou: 'Waiting on you',
+        tasks: 'Tasks',
+        tasksPill: (completed: number, total: number) => `Tasks, ${completed} of ${total} done`,
+        goal: 'Goal',
+        goalPill: (objective: string) => `Goal: ${objective}`,
+        step: { completed: 'Done', in_progress: 'In progress', pending: 'Pending' } as Record<
+          'completed' | 'in_progress' | 'pending',
+          string
+        >,
+        pullRequestPill: (number: number, more: number) =>
+          more > 0 ? `Pull request #${number} and ${more} more` : `Pull request #${number}`,
+        running: 'Running',
+        runningPill: (servers: number, tasks: number) =>
+          [
+            servers > 0 ? (servers === 1 ? '1 server' : `${servers} servers`) : null,
+            tasks > 0 ? (tasks === 1 ? '1 background task' : `${tasks} background tasks`) : null,
+          ]
+            .filter(Boolean)
+            .join(' and ') + ' running',
+        taskKind: { command: 'Command', monitor: 'Monitor', task: 'Background task' } as Record<
+          'command' | 'monitor' | 'task',
+          string
+        >,
+        stop: 'Stop',
+        scheduled: 'Scheduled',
+        scheduledPill: (count: number) => (count === 1 ? '1 scheduled message' : `${count} scheduled messages`),
+      },
+      // mobile/src/features/conversations/ChatActionsSheet.tsx (the action names are the desktop's)
+      chatActions: {
+        disconnectedBeforeAnswering:
+          'The desktop disconnected before answering. Check the chat before trying again: it may have been done.',
+        refused: 'The desktop did not do that.',
+        withPicturesTitle: 'Do this one on the desktop',
+        withPicturesBody:
+          'This message has pictures or files, and the phone would give back only its words. Fork or rewind it on the desktop.',
+        // Before a clock time on Fork from… and Rewind to…, as the desktop's pages word it.
+        yesterday: 'Yesterday',
+
+        rewindTitle: 'Rewind to before this message?',
+        rewindBody:
+          'This message and everything after it leave the conversation, and the message comes back to the box. Files stay as they are.',
+        rewind: 'Rewind',
+        cancel: 'Cancel',
+        forked: (name: string) => `Forked as ${name}`,
+        back: 'Back',
+      },
       // mobile/src/features/conversations/ComposerTray.tsx
       composerTray: {
         dismiss: 'Dismiss',
         activeNotices: 'Active warnings and errors',
         switchNotice: (current: number, total: number) => `Switch warning (${current} of ${total})`,
+        minimise: 'Minimise to one line',
+        show: 'Show',
+        thingsNeedYou: (count: number, said: string | null) =>
+          said
+            ? count > 1
+              ? `${count} things need you: ${said}`
+              : said
+            : `${count} ${count === 1 ? 'thing needs' : 'things need'} you`,
       },
       // mobile/src/features/conversations/ConversationAgentScreen.tsx
       conversationAgentScreen: {
@@ -2885,6 +3193,12 @@ export const en = {
         wakeNow: 'Wake now',
         settle: 'Settle',
         snooze2: (title: unknown) => `Snooze “${title}”`,
+        moveToProject: 'Move to project',
+        moveTitle: (title: unknown) => `Move “${title}” to`,
+        inAWorktree: 'In a worktree of its project, where it stays',
+        readingProjects: 'Reading the desktop’s projects',
+        noOtherProject: 'No other project is open on this desktop.',
+        current: 'It is here now',
         openPullRequest: (text: unknown) => `Open pull request ${text}`,
         wake: 'Wake',
         snoozed2: (count: unknown, value: unknown) => `Snoozed, ${count} ${value}`,
@@ -3234,6 +3548,14 @@ export const en = {
       },
     },
     scheduled: {
+      // mobile/src/features/scheduled/schedulePage.ts
+      schedulePage: {
+        sendThisMessageLater: 'Send this message later',
+        startThisChatLater: 'Start this chat later',
+        custom: 'Custom…',
+        dontSchedule: "Don't schedule",
+        back: 'Back',
+      },
       // mobile/src/features/scheduled/schedulePick.ts
       schedulePick: {
         noSuchDateSoIt: "Invalid date — this schedule won't run",
@@ -3298,6 +3620,10 @@ export const en = {
         in3Hours: 'In 3 hours',
         in5Hours: 'In 5 hours',
         tomorrow9AM: 'Tomorrow 9 AM',
+        in30Minutes: 'In 30 minutes',
+        thisEvening: 'This evening',
+        tomorrowMorning: 'Tomorrow morning',
+        mondayMorning: 'Monday morning',
       },
     },
     session: {
@@ -3761,15 +4087,22 @@ export const en = {
       runsOn: 'Runs on',
       whereTheContainerRuns: 'Where the container runs',
       addAnSSHMachineWith: 'Add an SSH machine with Docker first.',
-      docker: 'Docker',
+      // Docker on the host in one word beside where it runs; the full sentence is its tooltip.
+      dockerWord: {
+        colima: 'Colima',
+        docker: 'Docker',
+        stopped: 'Stopped',
+        'not-running': 'Not running',
+        missing: 'No Docker',
+        unreachable: "Can't reach",
+      } as Record<'colima' | 'docker' | 'stopped' | 'not-running' | 'missing' | 'unreachable', string>,
       startingColima: 'Starting Colima',
       lookingForDocker: 'Looking for Docker',
       startColima: 'Start Colima',
       name: 'Name',
       clone: 'Clone',
       ownerRepoOrAddress: 'owner/repo or a git address',
-      theFirstContainerOn: 'The first container on ',
-      buildsStudioSImageWhich: ' builds BuildDog’s image, which takes a few minutes.',
+      giveItAName: 'Give it a name first',
       makeContainer: 'Make container',
       makingTheContainer: 'Making the container',
       studioCouldNotLookInside: "Couldn't check this container for unsaved work: ",
@@ -4176,20 +4509,17 @@ export const en = {
     },
     // src/renderer/src/components/settings/ProjectKnowledgeList.tsx
     projectKnowledgeList: {
-      useAPathRelativeTo: 'Use a path relative to the project folder.',
-      unableToCheckKnowledgePath: 'Unable to check knowledge path.',
-      canTMakeThatFolder: "Can't make that folder relative to the project. Choose another.",
-      canTMakeRelativeTo: (dir: unknown) => `Can't make ${dir} relative to this project.`,
       openAWorkspaceFirst: 'Open a workspace first.',
-      pointAtSharedFolder: 'Point at shared folder…',
-      clear: 'Clear',
-      selectAll: 'Select all',
-      projects: 'Projects',
-      select: (name: unknown) => `Select ${name}`,
+      knowledgeBase: 'Knowledge base',
       current: 'Current',
-      knowledgeFolderFor: (name: unknown) => `Knowledge folder for ${name}`,
-      ecosystemKnowledge: '../ecosystem-knowledge',
-      choose: 'Choose',
+      notSet: 'Not set',
+      kind: { folder: 'folder', repository: 'GitHub repository', mcp: 'MCP server' },
+      change: 'Change',
+      set: 'Set',
+      remove: 'Remove',
+      changeFor: (name: string) => `Change the knowledge base for ${name}`,
+      setFor: (name: string) => `Set a knowledge base for ${name}`,
+      removeFor: (name: string) => `Remove the knowledge base for ${name}`,
     },
     // src/renderer/src/components/settings/providerSettings.ts
     providerSettings: {
@@ -4261,9 +4591,27 @@ export const en = {
       later: 'Later',
       restartNow: 'Restart now',
     },
+    // src/renderer/src/components/settings/LogSettingsTab.tsx
+    logSettingsTab: {
+      log: 'Log',
+      copyAll: 'Copy all',
+      copy: 'Copy',
+      openLogFolder: 'Open log folder',
+      clear: 'Clear',
+      more: 'More',
+      moreLogActions: 'More log actions',
+      show: 'Show',
+      allCount: (count: number) => `All ${count}`,
+      errorsCount: (count: number) => `Errors ${count}`,
+      warningsCount: (count: number) => `Warnings ${count}`,
+      nothingHasGoneWrong: 'Nothing has gone wrong',
+      noErrors: 'No errors',
+      noWarnings: 'No warnings',
+    },
     // src/renderer/src/components/settings/SettingsPanel.tsx
     settingsPanel: {
       general: 'General',
+      log: 'Log',
       profile: 'Profile',
       appearance: 'Appearance',
       shortcuts: 'Shortcuts',
@@ -4289,6 +4637,8 @@ export const en = {
       versionControlCouldNotBe: 'Version control could not be checked.',
       fromTheModule: (moduleId: unknown) => `From the ${moduleId} extension`,
       settingsCategories: 'Settings categories',
+      // The Settings page's way back, at the head of its sections in the sidebar.
+      chats: 'Chats',
       interface: 'Interface',
       chatList: 'Chat list',
       byProject: 'By project',
@@ -4306,6 +4656,7 @@ export const en = {
       solid: 'Solid',
       agentCharacters: 'Show working agents as characters in the Files tree',
       showSubscriptionUsageLimits: 'Show subscription usage limits',
+      chatPills: 'Show the pills above the message box',
       quietProjectIcons: 'Gray out project icons',
       fonts: 'Fonts',
       downloadUpdatesAutomatically: 'Download updates automatically',
@@ -4837,6 +5188,11 @@ export const en = {
       itsFirstMessageDidNot: (first: unknown) => `Chat started, but the first message couldn't be sent: ${first}`,
       chat: 'Chat',
     },
+    // src/renderer/src/studio/knowledgeBases.ts
+    knowledgeBases: {
+      machineNeedsUpdate: (machineName: string) =>
+        `${machineName} can't keep a knowledge base yet. Update BuildDog there.`,
+    },
     // src/renderer/src/studio/pairedSchedules.ts
     pairedSchedules: {
       canTTakeSchedulesFrom: (machineName: unknown) =>
@@ -4864,6 +5220,14 @@ export const en = {
   },
   // What the server and its agents' tools tell a caller held to a permission limit.
   server: {
+    // src/main/environments/ssh/ssh-environment.ts, src/server/wsl/wsl-environment-manager.ts and
+    // src/main/environments/container/container-machines.ts: a build without the server that
+    // other machines run. How to fix it is a developer's, so it goes to the log.
+    noServerInBuild: {
+      ssh: "This build of BuildDog can't set up other machines.",
+      wsl: "This build of BuildDog can't set up WSL.",
+      container: "This build of BuildDog can't make containers.",
+    },
     // src/main/conversation-runtime.ts and src/server/core/conversation-host.ts
     callerLimit: {
       chatRunsLooserThanLimit: (running: string, limit: string) =>
@@ -4887,6 +5251,26 @@ export const en = {
     // src/main/conversation-ipc-inputs.ts
     conversationIpcInputs: {
       cwdMustBeAbsolute: 'cwd is the absolute folder a chat runs in.',
+    },
+    // src/server/agent-setup/knowledge-bases.ts
+    knowledgeBases: {
+      folderMissing: (path: string) =>
+        `The knowledge base at ${path} isn't on this machine, so this chat starts without it.`,
+      pullFailed: (repository: string, reason: string) =>
+        `Couldn't update the knowledge base ${repository}, so this chat reads the copy it already has. ${reason}`.trim(),
+      copyFailed: (repository: string, reason: string) =>
+        `Couldn't copy the knowledge base ${repository} to this machine, so this chat starts without it. ${reason}`.trim(),
+      serverNotInstalled: (name: string) =>
+        `The knowledge base's MCP server ${name} isn't installed on this machine, so this chat starts without it.`,
+      serverNotTaken: (name: string, agent: string) =>
+        `A ${agent} chat can't run MCP servers of its own, so it starts without the knowledge base ${name}.`,
+      noSuchFolder: (path: string) => `There's no folder at ${path} on this machine.`,
+      noSuchServer: "That MCP server isn't installed on this machine.",
+      needsSettingsWrite:
+        "A repository or an MCP server runs with this machine's own credentials, so this device needs to be allowed to change settings to pick one.",
+      noGitHubCli: "The GitHub CLI isn't installed on this machine. Type owner/name or a GitHub link instead.",
+      gitHubSignedOut: "The GitHub CLI on this machine isn't signed in. Type owner/name or a GitHub link instead.",
+      gitHubUnreadable: "GitHub didn't list your repositories. Type owner/name or a GitHub link instead.",
     },
     // src/main/automation/conversation-chat-tools.ts
     conversationChatTools: {
@@ -5120,6 +5504,10 @@ export const en = {
       searchSkills2: 'Search skills',
       manageSkills: 'Manage skills →',
     },
+    // src/renderer/src/components/ui/SlidingMenu.tsx
+    slidingMenu: {
+      back: 'Back',
+    },
     // src/renderer/src/components/ui/StatusDot.tsx
     statusDot: {
       working: 'Working',
@@ -5337,9 +5725,32 @@ export const en = {
       copyAsCSV: 'Copy as CSV',
       copyForASpreadsheetTSV: 'Copy for a spreadsheet (TSV)',
     },
+    // src/renderer/src/utils/logEntries.ts
+    logEntries: {
+      error: 'Error',
+      warning: 'Warning',
+      info: 'Info',
+      openTheLog: 'Open the log',
+      copiedExtension: (name: string) => `Extension: ${name}`,
+      copiedChat: (name: string) => `Chat: ${name}`,
+      copiedAgent: (id: string) => `Agent: ${id}`,
+      copiedSession: (id: string) => `Session: ${id}`,
+      copiedLogFile: (path: string) => `Log: ${path}`,
+      sourceAgents: 'Agents',
+      sourceAccount: 'Account',
+      sourceAgentClis: 'Agent CLIs',
+      sourceFiles: 'Files',
+      sourcePlugins: 'Plugins',
+      sourceModels: 'Models',
+      sourceExtension: 'Extension',
+      sourceTerminal: 'Terminal',
+      sourceUpdates: 'Updates',
+      sourceChats: 'Chats',
+    },
     // src/renderer/src/utils/notificationActions.ts
     notificationActions: {
       open: 'Open',
+      openTheChat: 'Open the chat',
     },
     // src/renderer/src/utils/projectColor.ts
     projectColor: {
@@ -5421,7 +5832,8 @@ export const en = {
     undeliveredPrompt: {
       didNotGetYourFirst: (who: unknown) => `${who} did not get your first message`,
       copyMessageGetsItBack: (reasonSentence: unknown) => `${reasonSentence} Copy message gets it back.`,
-      yourMessageIsSavedIn: 'Your message is saved in Notifications.',
+      yourMessageIsKeptInItsChat: 'Your message is kept in its chat, ready to copy.',
+      yourMessageIsKeptInTheLog: 'Your message is kept in Settings ▸ Log, ready to copy.',
     },
     // src/renderer/src/utils/useSkillInAgent.ts
     useSkillInAgent: {
@@ -5501,9 +5913,6 @@ export const en = {
         ]
           .filter(Boolean)
           .join(', '),
-      sessions: 'Sessions',
-      remote: 'Remote',
-      processes: 'Processes',
       leftBehind: (count: number) => `${count} left behind`,
       playingSound: (count: number) => (count === 1 ? '1 playing sound' : `${count} playing sound`),
     },
@@ -5535,12 +5944,34 @@ export const en = {
       composerPlusMenu: {
         options: 'Options',
       },
-      // src/renderer/src/components/workspace/agentComposer/ContainerChip.tsx
-      containerChip: {
+      // src/renderer/src/components/workspace/agentComposer/KnowledgeBaseMenu.tsx and KnowledgeBaseChip.tsx
+      knowledgeBaseMenu: {
+        knowledgeBase: 'Knowledge base',
+        kinds: { folder: 'Folder', repository: 'GitHub repository', mcp: 'MCP server' },
+        dontUse: "Don't use a knowledge base",
+        recent: 'Recent',
+        chooseFolder: 'Choose a folder…',
+        folderOn: (machine: string) => `A folder on ${machine}`,
+        repositoryPlaceholder: 'owner/name or a GitHub link',
+        yourRepositories: 'Your repositories',
+        readingRepositories: 'Reading your repositories…',
+        findServer: 'Find a server',
+        installed: 'Installed',
+        noServers: (machine: string) => `No MCP servers are installed on ${machine}.`,
+        addServer: 'Add an MCP server…',
+        couldNotSet: "Couldn't set the knowledge base",
+        chipLabel: (location: string) => `Knowledge base: ${location}`,
+        thisComputer: 'this computer',
+      },
+      // src/renderer/src/components/workspace/agentComposer/ContainerMenu.tsx and ContainerChip.tsx
+      containerMenu: {
+        container: 'Container',
         whereThisChatRuns: 'Where this chat runs',
-        container: (label: unknown) => `Container: ${label}`,
-        noContainer: 'No container',
+        chipLabel: (label: string, where: string) => `Container: ${label}, on ${where}`,
+        onWhere: (where: string) => `on ${where}`,
         newContainer: 'New container…',
+        newContainerTitle: 'New container',
+        cloneFailed: (label: string) => `${label} is made, but the clone did not work`,
       },
       // src/renderer/src/components/workspace/agentComposer/enginePicker.tsx
       enginePicker: {
@@ -5593,6 +6024,7 @@ export const en = {
       },
       // src/renderer/src/components/workspace/agentComposer/MachineScopePicker.tsx
       machineScopePicker: {
+        machine: 'Machine',
         machineThisChatRunsOn: 'Machine this chat runs on',
         otherMachines: 'Other machines',
         thisDevice: 'This device',
@@ -5603,9 +6035,12 @@ export const en = {
         refusedThisComputer: (machine: unknown) =>
           `${machine} refused this computer. Set it up again in Settings ▸ Machines.`,
         noCopyOn: (project: unknown, machine: unknown) => `No copy of ${project} on ${machine}.`,
+        typeTheFullPath: (machine: unknown, example: unknown) =>
+          `Type the folder's full path on ${machine}, such as ${example}.`,
       },
       // src/renderer/src/components/workspace/agentComposer/NewAgentPanel.tsx
       newAgentPanel: {
+        onlyAConversationCanRunOnASchedule: 'Only a conversation can run on a schedule',
         thatMachineIsOffline: 'That machine is offline.',
         couldNotReadThisAgent: 'Could not read this agent’s launch command.',
         chooseAProject: 'Choose a project',
@@ -5635,9 +6070,6 @@ export const en = {
         removeTheAttachedSkillsOr: 'Remove the attached skills, or start it on This PC.',
         aScheduleInWslRunsThere: (machineName: unknown) =>
           `Scheduled chats aren't supported in ${machineName} yet. Schedule on This PC, or start it now.`,
-        folderOn: (label: unknown) => `Folder on ${label}`,
-        folderOnSuchAs: (label: unknown, machineFolderExample: unknown) =>
-          `Folder on ${label}, such as ${machineFolderExample}`,
         runsInAFolderOf: (renderKeybinding: unknown) => `Runs in a folder of its own · ${renderKeybinding}`,
         runsInAFolderOf2: 'Runs in a folder of its own',
         orStartWithoutAProject: 'or start without a project',
@@ -5682,7 +6114,6 @@ export const en = {
       // src/renderer/src/components/workspace/agentComposer/ProjectSourceMenu.tsx
       projectSourceMenu: {
         chooseWhereToCloneIt: 'Choose where to clone it with Change… first.',
-        backToProjects: 'Back to projects',
         importFromGit: 'Import from Git',
         repository: 'Repository',
         repositoryURL: 'Repository URL',
@@ -5696,18 +6127,26 @@ export const en = {
         changeWhereItIsCloned2: (parentDir: unknown) => `Change where it is cloned, now ${parentDir}`,
         openIt: 'Open it',
         cancel: 'Cancel',
-        searchProjects: 'Search projects…',
+        project: 'Project',
+        findAProject: 'Find a project',
         searchProjects2: 'Search projects',
-        browse: 'Browse…',
+        noMatchingProjects: 'No matching projects.',
+        noProjectsYet: 'No projects yet.',
+        openAFolder: 'Open a folder…',
         newProject: 'New project',
       },
       // src/renderer/src/components/workspace/agentComposer/RemoteProjectPicker.tsx
       remoteProjectPicker: {
-        anotherFolder: 'Another folder…',
-        typeItsPathOn: (machineName: unknown) => `Type its path on ${machineName}`,
         projectOn: (machineName: unknown) => `Project on ${machineName}`,
         searchProjects: 'Search projects…',
         searchProjectsOn: (machineName: unknown) => `Search projects on ${machineName}`,
+        aFolderOn: (machineName: unknown) => `A folder on ${machineName}`,
+        chooseAFolder: 'Choose a folder',
+        chooseAProject: 'Choose a project',
+        unavailable: 'Unavailable',
+        loading: 'Loading…',
+        noMatchingProjects: 'No matching projects.',
+        noProjectsOpenThere: 'No projects open on that machine.',
         loadingProjects: 'Loading projects…',
       },
       schedule: {
@@ -5757,6 +6196,31 @@ export const en = {
           in3Hours: 'In 3 hours',
           in5Hours: 'In 5 hours',
           tomorrow9AM: 'Tomorrow 9 AM',
+          in30Minutes: 'In 30 minutes',
+          thisEvening: 'This evening',
+          tomorrowMorning: 'Tomorrow morning',
+          mondayMorning: 'Monday morning',
+        },
+        // src/renderer/src/components/workspace/agentComposer/schedule/ScheduleMenu.tsx
+        scheduleMenu: {
+          sendThisMessageLater: 'Send this message later',
+          startThisChatLater: 'Start this chat later',
+          whenMyLimitResets: 'When my limit resets',
+          whenTheLimitResets: 'When the limit resets',
+          recent: 'Recent',
+          custom: 'Custom…',
+          customTime: 'Custom time',
+          dontSchedule: "Don't schedule",
+          day: 'Day',
+          time: 'Time',
+          repeat: 'Repeat',
+          once: 'Once',
+          daily: 'Daily',
+          weekdays: 'Weekdays',
+          weekly: 'Weekly',
+          schedule: 'Schedule',
+          whenItRuns: 'When it runs',
+          next: (value: unknown) => `Next ${value}`,
         },
         // src/renderer/src/components/workspace/agentComposer/schedule/SendTimeEditor.tsx
         sendTimeEditor: {
@@ -5855,6 +6319,7 @@ export const en = {
       appRail: 'App rail',
       home: 'Home',
       extensions: 'Extensions',
+      showSidebar: 'Show sidebar',
     },
     // src/renderer/src/components/workspace/BandActions.tsx
     bandActions: {
@@ -5911,16 +6376,17 @@ export const en = {
       needsApproval: 'Needs approval',
       askedAQuestion: 'Asked a question',
     },
-    // src/renderer/src/components/workspace/extensionsDrawerRows.ts
-    extensionsDrawerRows: {
-      backlog: 'Backlog',
+    // src/renderer/src/components/workspace/useExtensionsBadges.ts
+    useExtensionsBadges: {
+      plugins: 'Plugins',
+      skills: 'Skills',
     },
-    // src/renderer/src/components/workspace/ExtensionsRail.tsx
-    extensionsRail: {
-      addingExtension: 'Adding extension…',
-      addExtension: 'Add extension',
-      addingExtensionFromAFolder: 'Adding extension from a folder',
-      extensions: 'Extensions',
+    // src/renderer/src/components/workspace/extensionDoorRows.ts
+    extensionDoorRows: {
+      design: 'Design',
+      designSummary: 'Design systems, rendered from disk',
+      backlog: 'Backlog',
+      backlogSummary: 'What is planned for this project',
     },
     globalSurface: {
       design: {
@@ -6038,22 +6504,6 @@ export const en = {
             checkForUpdates: 'Check for updates',
             openOnGitHub: 'Open on GitHub',
             removeSource: 'Remove source',
-          },
-        },
-        home: {
-          // src/renderer/src/components/workspace/globalSurface/extensions/home/cardArt.tsx
-          cardArt: {
-            sprintEngineStudio: 'BuildDog',
-            designSystemFoundationsTokensCss: 'design-system / foundations / tokens.css',
-          },
-          // src/renderer/src/components/workspace/globalSurface/extensions/home/CardGoPicker.tsx
-          cardGoPicker: {
-            run: (title: unknown) => `Run ${title}`,
-            reasoningEffort: 'Reasoning effort',
-          },
-          // src/renderer/src/components/workspace/globalSurface/extensions/home/CardPoster.tsx
-          cardPoster: {
-            run: (title: unknown) => `Run ${title}`,
           },
         },
         plugins: {
@@ -6344,7 +6794,6 @@ export const en = {
         creating: 'Creating ',
         andPublishingIt: ' and publishing it…',
         back: 'Back',
-        newProject: ' New project',
         name: 'Name',
         projectName: 'Project name',
         makeItIn: 'Make it in',
@@ -6361,10 +6810,6 @@ export const en = {
         private: 'Private',
         public: 'Public',
       },
-    },
-    // src/renderer/src/components/workspace/NotificationBell.tsx
-    notificationBell: {
-      notifications: 'Notifications',
     },
     pane: {
       browser: {
@@ -6835,7 +7280,13 @@ export const en = {
         settle: 'Settle',
         wakeNow: 'Wake now',
         snooze: 'Snooze',
-        snoozeChat: 'Snooze chat',
+        snoozeUntil: 'Snooze until',
+        moveToProject: 'Move to project',
+        findAProject: 'Find a project',
+        noProjectMatches: 'No project matches',
+        noOtherProject: 'No other project',
+        inAWorktree: 'In a worktree',
+        elsewhere: 'Not here',
         autoSettle: 'Auto-settle',
         claudeOnly: 'Claude only',
         autoCompact: 'Auto compact',
@@ -6951,7 +7402,10 @@ export const en = {
       account: 'Account',
       settings: 'Settings',
       usage: 'Usage',
-      extensions: 'Extensions',
+      /** The signed-out menu's header: the app and the version it runs. */
+      appAndVersion: (version: string | null) => (version ? `BuildDog ${version}` : 'BuildDog'),
+      /** The Usage row's figure: what today has cost so far. */
+      spentToday: (amount: string) => `${amount} today`,
     },
     // src/renderer/src/components/workspace/SidebarChrome.tsx
     sidebarChrome: {
@@ -6983,26 +7437,8 @@ export const en = {
       pairAgainFromTheMesh: 'Pair again in Settings → Remote to reconnect.',
     },
     topbar: {
-      // src/renderer/src/components/workspace/topbar/NotificationsPopover.tsx
-      notificationsPopover: {
-        all: 'All',
-        errors: 'Errors',
-        warnings: 'Warnings',
-        openLogsFolder: 'Open logs folder',
-        clearAll: 'Clear all',
-        notifications: 'Notifications',
-        markAllRead: 'Mark all read',
-        filterNotifications: 'Filter notifications',
-        show: 'Show',
-        moreNotificationActions: 'More notification actions',
-        more: 'More',
-        copyDetails: 'Copy details',
-        openLogs: 'Open logs',
-        moreActionsFor: (title: unknown) => `More actions for ${title}`,
-      },
       // src/renderer/src/components/workspace/topbar/RemotePopover.tsx
       remotePopover: {
-        remote: 'Remote',
         noMachinesConnected: 'No machines connected.',
         scanTheTailnetAndPair: 'Scan the tailnet and pair another machine',
         notConnectedToTailscaleNothing: 'Not connected to Tailscale — nothing to scan',
@@ -7038,7 +7474,6 @@ export const en = {
       },
       // src/renderer/src/components/workspace/topbar/SessionsPopover.tsx
       sessionsPopover: {
-        sessions: 'Sessions',
         noSessions: 'No sessions',
         starredWorkspace: 'Starred workspace',
         stopAllSessionsIn: (length: unknown, label: unknown) => `Stop all ${length} sessions in ${label}`,
@@ -7051,7 +7486,6 @@ export const en = {
       },
       // src/renderer/src/components/workspace/topbar/ProcessesPopover.tsx
       processesPopover: {
-        processes: 'Processes',
         nothingRunning: 'No agent processes are running',
         nothingRunningBody: 'When an agent leaves a program or browser tab open, it will be listed here.',
         notOnWindows: 'BuildDog cannot list the programs its agents start on Windows yet.',
@@ -7178,17 +7612,6 @@ export const en = {
       itIsInTheSidebar: 'Open it from the sidebar to see the error.',
       onlyAChatRunsOn: (label: unknown) => `Only a chat runs on ${label}`,
       terminalsOnlyRunOnThis: 'Terminals only run on this computer. Pick a chat engine instead.',
-      didnTFinish: "didn't finish",
-      didnTRun: "didn't run",
-      laterDidnTRun: (said: unknown, notRun: number) =>
-        `${said} ${notRun} remaining ${notRun === 1 ? 'step' : 'steps'} didn't run.`,
-      somethingWentWrong: 'Something went wrong.',
-      itsOriginalProject: 'its original project',
-      startedIn: (title: unknown, value: unknown) => `${title} started in ${value}`,
-      youSwitchedProjectsDuringSetup: 'You switched projects during setup, so it opened there.',
-      isReady: (title: unknown) => `${title} is ready`,
-      thePromptIsWaitingIn: 'The prompt is waiting in New chat. Press Start to run it in the clone.',
-      thePromptIsWaitingIn2: 'The prompt is waiting in New chat. Choose a folder and press Start.',
       couldNotStartWithoutA: 'Could not start without a project',
       couldNotCloneTheRepository: 'Could not clone the repository.',
       cloned: (newChatFolderLabel: unknown) => `Cloned ${newChatFolderLabel}`,

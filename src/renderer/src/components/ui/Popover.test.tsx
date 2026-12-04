@@ -196,3 +196,65 @@ test('a surface that grows after opening is measured again and flips above its t
     }
   }
 })
+
+// The surface is drawn hidden until it is placed, and a browser refuses focus
+// inside a hidden box: the open focus ran before the placing, was dropped, and
+// left focus on the trigger, so a menu's arrow keys never reached it.
+test('the open focus runs once the surface is placed and visible, once per open', async () => {
+  const dom = new JSDOM('<!doctype html><html><body></body></html>', {
+    url: 'http://localhost',
+    pretendToBeVisual: true,
+  })
+  const previous = Object.getOwnPropertyDescriptors(globalThis)
+  const globals = {
+    window: dom.window,
+    document: dom.window.document,
+    navigator: dom.window.navigator,
+    HTMLElement: dom.window.HTMLElement,
+    Node: dom.window.Node,
+    MutationObserver: dom.window.MutationObserver,
+    requestAnimationFrame: dom.window.requestAnimationFrame.bind(dom.window),
+    cancelAnimationFrame: dom.window.cancelAnimationFrame.bind(dom.window),
+    getComputedStyle: dom.window.getComputedStyle.bind(dom.window),
+    IS_REACT_ACT_ENVIRONMENT: true,
+  }
+  Object.assign(globalThis, globals)
+  try {
+    const { act, createElement, useState } = await import('react')
+    const { createRoot } = await import('react-dom/client')
+    const { Popover } = await import('./Popover')
+    const seen: string[] = []
+    const onOpenAutoFocus = (surface: HTMLElement) => seen.push(surface.style.visibility)
+    const host = dom.window.document.createElement('div')
+    dom.window.document.body.appendChild(host)
+    const root = createRoot(host)
+    let setOpen: (next: boolean) => void = () => undefined
+    function Host() {
+      const [open, change] = useState(false)
+      setOpen = change
+      return createElement(Popover, {
+        open,
+        onOpenChange: change,
+        ariaLabel: 'Options',
+        popupRole: 'menu',
+        onOpenAutoFocus,
+        renderTrigger: ({ ref, triggerProps }) =>
+          createElement('button', { ref: ref as never, ...triggerProps }, 'Options'),
+        children: createElement('button', null, 'Attach files'),
+      })
+    }
+    await act(async () => root.render(createElement(Host)))
+    await act(async () => setOpen(true))
+    expect(seen, 'run once, with the surface already visible').toEqual(['visible'])
+    await act(async () => setOpen(false))
+    await act(async () => setOpen(true))
+    expect(seen).toEqual(['visible', 'visible'])
+    await act(async () => root.unmount())
+  } finally {
+    dom.window.close()
+    for (const key of Object.keys(globals)) {
+      if (previous[key]) Object.defineProperty(globalThis, key, previous[key])
+      else Reflect.deleteProperty(globalThis, key)
+    }
+  }
+})

@@ -48,6 +48,7 @@ export function provideServerChat(deps: ServerChatDeps): ServerChatHandles {
       readableRoots: () => knownFolders(core.workspaceRegistry, dataDir()),
       writableRoots: () => workspaceFolders(core.workspaceRegistry),
       commands: (input) => conversationCommands.list(input),
+      onCommandsChanged: (listener) => conversationCommands.onChanged(listener),
       onListChanged: (listener) => deps.gateway.onListChanged(listener),
       // Export chat: the chat as its record says, its transcript and its
       // pictures, read here where they are kept, for any client to write out.

@@ -321,6 +321,11 @@ export class SshEnvironments {
     return findSshBinary({ override: this.deps.sshBinary ?? null })
   }
 
+  /** Whether this build has the server that other machines and containers run. */
+  hasServer(): boolean {
+    return this.serverTree() !== null
+  }
+
   private serverTree(): { dir: string; digest: string } | null {
     if (this.tree !== undefined) return this.tree
     const dir = wslServerTreeDir(this.deps)

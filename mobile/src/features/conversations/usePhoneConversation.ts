@@ -168,6 +168,8 @@ function abandonThreadChanges(
 export type CancelHeldResult = { ok: true } | { ok: false; message: string };
 /** How an agent's Stop ended: the desktop took it (the agent then reports its end), or refused it with why. */
 export type StopAgentResult = { ok: true } | { ok: false; message: string };
+/** How one of the chat's own actions ended: the desktop's answer, or why it did not. */
+export type ChatActionResult = { ok: true; answer: Record<string, unknown> } | { ok: false; message: string };
 /** How a model switch or preset change ended: accepted (with the desktop's caveat, if any) or refused with why. */
 export type ModelSwitchResult =
   | { ok: true; notice?: string }
@@ -269,6 +271,9 @@ export function usePhoneConversation(
   // Agents being stopped by their own Stop (`stopSubagent`), by command id.
   const agentStops = useRef(new Map<string, { laneId: string; settle: (result: StopAgentResult) => void }>());
   const agentMessages = useRef(new Map<string, (result: StopAgentResult) => void>());
+  // The chat's own actions from the "+" sheet (hand off, rewind, fork) waiting
+  // on their answer, by command id.
+  const chatActionAnswers = useRef(new Map<string, (result: ChatActionResult) => void>());
   // The lanes whose Stop is on its way or taken, until the agent reports its
   // end (its lane stops running) or the desktop refuses: the Stop says
   // "Stopping" meanwhile, and is not sent twice.
@@ -323,7 +328,15 @@ export function usePhoneConversation(
     const lanes = keepUnchanged(shown.current.lanes, projected.lanes, (lane) => lane.id);
     const changedTurns = keepUnchanged(shown.current.changedTurns, projected.changedTurns, (turn) => turn.id);
     shown.current = { rows, lanes, changedTurns };
-    return { ...projected, rows, lanes, changedTurns };
+    // What the pills above the composer read (`chatPillsLogic.ts`).
+    const pills = {
+      entries: state.projection.entries,
+      activeTurn: state.projection.activeTurn,
+      goal: state.projection.goal,
+      backgroundTasks: state.projection.backgroundTasks,
+      workflows: state.projection.workflows,
+    };
+    return { ...projected, rows, lanes, changedTurns, pills };
   }, [events, showsFileViews]);
   turnBusyRef.current = projection.turnBusy;
   phoneQueuedRef.current = queued.length;
@@ -602,6 +615,11 @@ export function usePhoneConversation(
       stopping.clear();
       for (const settle of agentMessages.current.values()) settle({ ok: false, message });
       agentMessages.current.clear();
+      // A hand-off, rewind or fork sent before the drop may still have landed;
+      // the transcript says so once it catches up.
+      for (const settle of chatActionAnswers.current.values())
+        settle({ ok: false, message: appCopy.phone.conversations.chatActions.disconnectedBeforeAnswering });
+      chatActionAnswers.current.clear();
       setStoppingAgentIds(new Set());
     };
     let current: ConversationStream | null = null;
@@ -1002,6 +1020,19 @@ export function usePhoneConversation(
                 frame.ok
                   ? { ok: true }
                   : { ok: false, message: frame.message ?? refusalText(frame.code, "The desktop did not take that.") },
+              );
+            } else if (frame.type === "commandResult" && chatActionAnswers.current.has(frame.commandId)) {
+              const settle = chatActionAnswers.current.get(frame.commandId)!;
+              chatActionAnswers.current.delete(frame.commandId);
+              settle(
+                frame.ok
+                  ? { ok: true, answer: frame as unknown as Record<string, unknown> }
+                  : {
+                      ok: false,
+                      message: conversationSessionWasLost(frame)
+                        ? appCopy.phone.conversations.usePhoneConversation.theChatSServerRestarted
+                        : (frame.message ?? refusalText(frame.code, appCopy.phone.conversations.chatActions.refused)),
+                    },
               );
             } else if (frame.type === "commandResult" && agentMessages.current.has(frame.commandId)) {
               const settle = agentMessages.current.get(frame.commandId)!;
@@ -1461,6 +1492,27 @@ export function usePhoneConversation(
       }),
     [],
   );
+  // One of the chat's own actions from the "+" sheet, answered when the
+  // desktop has carried it out: the answer's members for a fork (where it is).
+  const chatAction = useCallback(
+    (input: Extract<ConversationCommand, { kind: "handoff" | "rewind" | "fork" }>): Promise<ChatActionResult> =>
+      new Promise<ChatActionResult>((resolve) => {
+        if (!stream.current) {
+          resolve({ ok: false, message: appCopy.phone.conversations.usePhoneConversation.conversationIsNotConnectedYet });
+          return;
+        }
+        try {
+          const commandId = stream.current.command(input);
+          chatActionAnswers.current.set(commandId, resolve);
+        } catch (error) {
+          resolve({
+            ok: false,
+            message: error instanceof Error ? error.message : appCopy.phone.conversations.usePhoneConversation.reconnectBeforeUsingThisAction,
+          });
+        }
+      }),
+    [],
+  );
   const cancelQueued = useCallback(
     (commandId: string): Promise<void> => {
       const owner = lifecycle.current;
@@ -1651,10 +1703,14 @@ export function usePhoneConversation(
     stopAgent,
     messagesAgents,
     messageAgent,
+    /** Hand off, rewind or fork the chat, as the "+" sheet's This chat group asks. */
+    chatAction,
     /** Lanes whose Stop is on its way or taken, while the agent still runs. */
     stoppingAgentIds,
     /** The chats this one started, where the desktop names them; empty otherwise. */
     subagents,
+    /** The transcript, turn, goal and background work the pills above the composer read. */
+    pills: projection.pills,
     /** Whether the desktop names them at all (`conversation-subagents`). */
     watchesSubagents,
     /** The usage limits of the plans this chat runs on, where the desktop says; empty otherwise. */

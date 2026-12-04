@@ -58,6 +58,7 @@ export type HomeStackParamList = {
   ConversationAgents: { deviceId: string; workspaceId: string; agentId: string };
   /** One agent's own thread, by the id of the call that spawned it. */
   ConversationAgent: { deviceId: string; workspaceId: string; agentId: string; laneId: string };
+  ConversationWorkflow: { deviceId: string; workspaceId: string; agentId: string; taskId: string };
   /** A plan the chat's agent proposed, as a page, by its request id. */
   ConversationPlan: { deviceId: string; workspaceId: string; agentId: string; requestId: string };
   /** The files one checkpointed turn changed, by the turn's sequence number. */

@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState, useSyncExternalStore } from 'react'
 import { getRendererHost, onThirdPartyRendererModulesLoaded, selectModuleEnabled } from '../../modules'
 import { useWorkspaceStore } from '../../store/workspaceStore'
 import type { RegisteredDoorBadge } from '../../modules/renderer-host'
-import { isExtensionsDrawerRowId, type ExtensionsDrawerRowId } from './extensionsDrawer'
+import { isExtensionsRowId, type ExtensionsRowId } from './extensionsPage'
 import type { ModuleNotificationRows } from '../../utils/railBadges'
 
 // Door / nav-entry waiting counts as the host registry, not a module import.
@@ -27,7 +27,7 @@ function snapshotKey(counts: Readonly<Record<string, number>>): string {
 export function useDoorBadgeContributions(): readonly RegisteredDoorBadge[] {
   const moduleOverrides = useWorkspaceStore((s) => s.appSettings.modules)
   // An installed module registers its badge when its renderer bundle loads,
-  // which can land after first render — the same race the drawer rows bump
+  // which can land after first render — the same race the page's door rows bump
   // for — so the list is re-read then rather than at the next module toggle.
   const [registryGeneration, setRegistryGeneration] = useState(0)
   useEffect(() => onThirdPartyRendererModulesLoaded(() => setRegistryGeneration((n) => n + 1)), [])
@@ -84,11 +84,11 @@ export function doorBadgeModuleFallbackRows(
 /** The fixed rows' source map: a bundled door's badge naming the core source its news arrives under. */
 export function doorBadgeSourceRows(
   badges: readonly RegisteredDoorBadge[],
-): Readonly<Partial<Record<string, ExtensionsDrawerRowId>>> {
-  const rows: Partial<Record<string, ExtensionsDrawerRowId>> = {}
+): Readonly<Partial<Record<string, ExtensionsRowId>>> {
+  const rows: Partial<Record<string, ExtensionsRowId>> = {}
   for (const badge of badges) {
     if (!badge.notificationSource) continue
-    if (!isExtensionsDrawerRowId(badge.rowId)) continue
+    if (!isExtensionsRowId(badge.rowId)) continue
     rows[badge.notificationSource] = badge.rowId
   }
   return rows

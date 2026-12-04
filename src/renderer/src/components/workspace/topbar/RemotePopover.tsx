@@ -1,7 +1,7 @@
 import React from 'react'
 
 import type { TailnetPresence } from './useTailnetPresence'
-import { CloseIconButton, GhostButton, IconButton, OutlineButton, PanelHeader, RefreshIcon, Tooltip } from '../../ui'
+import { CloseIconButton, GhostButton, IconButton, OutlineButton, RefreshIcon, Tooltip } from '../../ui'
 import { RemoteMachineGlyph } from '../../AppIcons'
 import { useRelativeNow } from '../../../hooks/useRelativeNow'
 import { formatElapsedMs, formatRelativeMsAgo } from '../../../utils/relativeTime'
@@ -17,11 +17,11 @@ import { retryEnvironment } from '../../../hooks/useEnvironments'
 import { tailnetApi } from '../../../studio/tailnet'
 import { copy } from '../../../../../shared/copy'
 
-// The Remote glyph's surface:
+// The account menu's Remote page:
 // ONE list of the other machines — the devices holding a socket here and the
 // machines this Studio drives, each a name, a state, and the one action it
-// earns. `popupRole="dialog"`, like the notifications popover — the rows
-// carry their own buttons and are not activatable items.
+// earns. The rows carry their own buttons and are not menu rows; Tab reaches
+// them, and the page's head, with its back arrow, names the list.
 // Everything here is fed by the push channel; nothing polls.
 //
 // NO ADDRESSES (owner ruling 2026-09-05). This machine's listening endpoint
@@ -47,8 +47,8 @@ export function RemotePopover({
   const { status, live, mesh, meshRequests } = presence
   const now = useRelativeNow(1000)
   const pairRequests = status?.pairRequests ?? []
-  // The count over the list is what the list holds: connected devices and
-  // paired machines, the rows a person came to look at.
+  // The connected devices and the paired machines, the rows a person came to
+  // look at.
   const rowCount = live.devices.length + mesh.length
   // Where "Add a machine…" and "Pair again" go: Settings → Remote, which
   // draws the picker. The Fleet panel is being retired (owner, 2026-09-05),
@@ -61,8 +61,7 @@ export function RemotePopover({
   // are remembered, not reachable, and nothing here can check on them.
   const listening = status?.running === true
   return (
-    <div className="w-[360px]" data-tailnet-listening={listening ? 'true' : 'false'}>
-      <PanelHeader title={copy.workspace.topbar.remotePopover.remote} count={rowCount > 0 ? rowCount : undefined} />
+    <div data-tailnet-listening={listening ? 'true' : 'false'}>
       <div className="max-h-[420px] overflow-y-auto pb-1">
         {/* Requests waiting on a person here, first: the only rows that ask
             for anything. Then the machines, in one list. */}

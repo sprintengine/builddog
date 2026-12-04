@@ -4,6 +4,8 @@
 // Each is a plain GET answered in JSON, read here member by member: another
 // machine's words are not trusted to be the shape they claim.
 
+import { readConversationSkillArtwork, type ConversationSkillArtwork } from './skillArtwork.js'
+
 /** The most matches a file search answers with. */
 export const CONVERSATION_MAX_FILE_SEARCH_RESULTS = 50
 /** The longest query a file search takes. */
@@ -37,6 +39,13 @@ export type ConversationWireSlashCommand = {
   /** What choosing it puts in the composer when that is not `/name `. */
   insertText?: string
   source: ConversationWireCommandSource
+  /**
+   * For a skill that ships inside a plugin, that plugin's glyph or https
+   * picture, which the skill wears in every list. Absent for any other
+   * command, and for a skill whose plugin publishes neither: it wears the
+   * glyph its name picks. A reader built before it ignores the member.
+   */
+  pluginArtwork?: ConversationSkillArtwork
 }
 
 /**
@@ -108,6 +117,7 @@ export function parseConversationCommandsAnswer(value: unknown): ConversationCom
     const description = words(entry.description, 500)
     const argumentHint = words(entry.argumentHint, 200)
     const insertText = words(entry.insertText, 200)
+    const pluginArtwork = entry.source === 'skill' ? readConversationSkillArtwork(entry.pluginArtwork) : undefined
     const aliases = Array.isArray(entry.aliases)
       ? entry.aliases.filter((alias): alias is string => typeof alias === 'string' && COMMAND_NAME.test(alias))
       : []
@@ -118,6 +128,7 @@ export function parseConversationCommandsAnswer(value: unknown): ConversationCom
       ...(argumentHint ? { argumentHint } : {}),
       ...(aliases.length ? { aliases: aliases.slice(0, 20) } : {}),
       ...(insertText ? { insertText } : {}),
+      ...(pluginArtwork ? { pluginArtwork } : {}),
     })
   }
   const error = words(value.error, 2_000)

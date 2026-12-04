@@ -86,3 +86,35 @@ test("a snooze wakes at a whole millisecond, or now", () => {
   assert.equal(snoozeInstant(1_234.9), 1_234);
   assert.equal(snoozeInstant(null), null);
 });
+
+test("a move is the desktop's own method under a command id; a desktop from before it is told to update", async () => {
+  const desktop = fakeDesktopStudio({
+    scopes: ["conversation:read", "conversation:operate"],
+    answer: (method, params) =>
+      method === "conversation.move" ? { folderPath: params.folder, project: params.folder } : {},
+  });
+  const api = createChatLifecycleApi(target(), { fetchImpl: desktop.fetchImpl, WebSocket: desktop.WebSocket });
+  assert.deepEqual(await api.move("w1", "/Users/dev/site"), {
+    ok: true,
+    data: { workspaceId: "w1", folderPath: "/Users/dev/site", project: "/Users/dev/site" },
+  });
+  const [move] = desktop.requests;
+  assert.equal(move.method, "conversation.move");
+  assert.equal(move.params.folder, "/Users/dev/site");
+  assert.match(move.params.commandId, /^chat-/u);
+
+  const older = fakeDesktopStudio({
+    scopes: ["conversation:read", "conversation:operate"],
+    answer: () => ({}),
+    withoutCapabilities: ["chat-move"],
+  });
+  const refused = await createChatLifecycleApi(target(), { fetchImpl: older.fetchImpl, WebSocket: older.WebSocket }).move(
+    "w1",
+    "/Users/dev/site",
+  );
+  assert.equal(refused.ok, false);
+  assert.equal(refused.errorCode, "command_not_supported");
+  assert.match(refused.message, /Update BuildDog/u);
+  assert.equal(older.requests.length, 0, "nothing is asked of it");
+  closeDesktopStudios();
+});

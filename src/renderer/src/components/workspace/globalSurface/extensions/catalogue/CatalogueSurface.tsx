@@ -14,11 +14,13 @@
 // sit in. The rows were a gap grid before, and a page of them read as a
 // different product from the Settings page one door over.
 //
-// Gallery ruling (owner, 2026-11-03). The catalogue opens as a modal over the
-// page, and its frame is a gallery rather than a page of tabs and cards:
+// Gallery ruling (owner, 2026-11-03). The catalogue's frame is a gallery
+// rather than a page of tabs and cards. It opened as a modal until the owner
+// ruled out pop-up windows (2026-12-03); it is a page in the main area now,
+// which the Extensions page's "Browse catalogue" opens:
 //
-//   - the title bar holds the dialog's name and the Plugins / Skills switch;
-//   - one search field across the dialog, and under it Installed and the
+//   - the bar holds the page's name and the Plugins / Skills switch;
+//   - one search field across the page, and under it Installed and the
 //     sources as pills on one line — the strip of tabs that had to be
 //     scrolled sideways to find a source is gone, and the pills that do not
 //     fit fold into More. Installed wears the marks of what it holds;
@@ -52,7 +54,7 @@ import { ConnectorRowGalleryContext, ConnectorSectionHeading } from '../../../..
 import { GlobalSurfaceShell } from '../../GlobalSurfaceShell'
 import { useSurfaceBackNav } from '../../surfaceBackNav'
 import { ADD_LOCAL_SKILL_SOURCE_LABEL } from '../../../../../../../shared/skills'
-import { EXTENSIONS_DRAWER_VIEWS, type ExtensionsDrawerView } from '../extensionsSurfaceTarget'
+import { CATALOGUE_VIEWS, type CatalogueView } from '../extensionsSurfaceTarget'
 import { CATALOGUE_PAGE_SIZE, deriveCataloguePage, stepCataloguePage, type CatalogueGroup } from './cataloguePaging'
 import { INSTALLED_TAB_ID, catalogueMonogram, type CatalogueTab } from './catalogueTabs'
 import { CatalogueViewSwitchContext } from './catalogueViewSwitch'
@@ -202,15 +204,15 @@ export function CatalogueSurface<T>({
     actions: (
       <div className="flex items-center gap-3">
         {viewSwitch ? (
-          <SegmentedControl<ExtensionsDrawerView>
+          <SegmentedControl<CatalogueView>
             ariaLabel={copy.workspace.globalSurface.extensions.catalogue.catalogueSurface.extensionsToShow}
             items={[
               {
-                value: EXTENSIONS_DRAWER_VIEWS.plugins,
+                value: CATALOGUE_VIEWS.plugins,
                 label: copy.workspace.globalSurface.extensions.catalogue.catalogueSurface.plugins,
               },
               {
-                value: EXTENSIONS_DRAWER_VIEWS.skills,
+                value: CATALOGUE_VIEWS.skills,
                 label: copy.workspace.globalSurface.extensions.catalogue.catalogueSurface.skills,
               },
             ]}
@@ -325,13 +327,7 @@ export function CatalogueSurface<T>({
   const content = body ?? (paged ? pagedBody : galleryBody)
 
   return (
-    <GlobalSurfaceShell
-      ariaLabel={title}
-      bar={bar}
-      onBack={back.onBack}
-      canGoBack={back.canGoBack}
-      controlTabContext="extensions"
-    >
+    <GlobalSurfaceShell ariaLabel={title} bar={bar} onBack={back.onBack} canGoBack={back.canGoBack}>
       <ConnectorRowGalleryContext.Provider value={true}>
         <div className="flex h-full min-h-0 flex-col">
           <div className="shrink-0 space-y-3 px-6 pb-3 pt-5">
@@ -360,7 +356,7 @@ export function CatalogueSurface<T>({
             </div>
             {openedSection ? (
               // A group opened as a page: the way back is glued to its name,
-              // where the eye already is — the dialog's X is the way out.
+              // where the eye already is.
               <div className="flex items-center gap-2">
                 <Tooltip
                   content={copy.workspace.globalSurface.extensions.catalogue.catalogueSurface.back}

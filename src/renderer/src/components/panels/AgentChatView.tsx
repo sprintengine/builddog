@@ -15,7 +15,7 @@ import { parseMachinePath } from '../../../../shared/machine-paths'
 import { isWslHostId } from '../../../../shared/execution-host'
 import { withoutStudioNoticePrefix } from '../../../../shared/studio-notice'
 import { limitResetSendAt } from '../../../../shared/scheduled-messages'
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import type { BranchPullRequest } from '../../../../shared/git/pull-request'
 import type { StudioLocalServer } from '../../../../../packages/studio-protocol/src/public'
@@ -27,6 +27,7 @@ import {
 } from '@legendapp/list/react'
 
 import type {
+  ConversationBackgroundTask,
   ConversationApprovalDecision,
   ConversationCliRuntimeOverrides,
   ConversationImageAttachment,
@@ -36,6 +37,7 @@ import type {
 import type { MeshQueuedMessage } from '../../../../shared/tailnet-mesh'
 import { apiKeyBillingNotice } from '../../../../shared/conversation/apiKeySource'
 import { PromptCacheComposerNotice } from './agentChat/promptCacheNotice'
+import { lendChatMcpReach } from './agentChat/chatMcpReach'
 import { useChatCompactsByItself } from '../workspace/chatAutoCompact'
 import type { ConversationProviderListEntry, ConversationProviderModel } from '../../../../shared/plugin-manifest'
 import type { CliPermissionPreset } from '../../../../shared/workspace'
@@ -120,6 +122,7 @@ import {
 } from './agentChat/incrementalConversationProjection'
 import { ConversationLinkProvider } from './agentChat/conversationLinks'
 import { SubagentStopProvider, SubagentTypesProvider } from './agentChat/subagentStatus'
+import { usePublishChatWorkflows, useOpenWorkflowBoard } from './agentChat/workflowBoard'
 import { PluginOfferChatProvider, type PluginOfferChat } from './agentChat/pluginOffer/PluginOfferCard'
 import { StopGlyph } from './agentChat/stopGlyph'
 import { recalledConversationScroll, rememberConversationScroll } from './agentChat/conversationViewState'
@@ -150,7 +153,11 @@ import { chatMemoryKey } from './agentChat/chatMemoryKeys'
 import { useComposerRecall } from './agentChat/composerRecall'
 import { ComposerField, type ComposerFieldHandle, type ComposerKeyEvent } from './agentChat/ComposerField'
 import { ComposerContextChips, SkillContextChip, useComposerContextPicker } from './agentChat/composerContextPicker'
-import { ComposerPlusMenu } from '../workspace/agentComposer/ComposerPlusMenu'
+import { useRemoteExtensions } from '../workspace/agentComposer/SkillsAndMcpsPicker'
+import { CATALOGUE_VIEWS } from '../workspace/globalSurface/extensions/extensionsSurfaceTarget'
+import { ComposerPlusMenu, type ComposerPlusMenuHandle } from '../workspace/agentComposer/ComposerPlusMenu'
+import { useKnowledgeBase } from '../workspace/agentComposer/KnowledgeBaseMenu'
+import { WINDOW_STUDIO_ROUTE } from '../../studio/environmentStudio'
 import {
   CreatePullRequestDialogHost,
   useCreatePullRequestFlow,
@@ -163,11 +170,13 @@ import { useChatActivityCard } from './agentChat/ChatActivityCard'
 import { usePublishChatPanelFacts, type ChatPanelPermissions } from './agentChat/chatPanelStore'
 import { UsageLimitsComposerButton } from './agentChat/usageLimits'
 import { HostUsageLimitNoticeRow } from './agentChat/usageLimitResume'
-import { HostScheduledMessageRows, type ScheduledMessageView } from './agentChat/scheduledMessages'
+import { type ScheduledMessageView } from './agentChat/scheduledMessages'
 import { WINDOW_STUDIO_NAME } from './agentChat/chatServerHeld'
 import { useShellReach } from './agentChat/shellReach'
 import { SendTimeTag, type SendAtLimitReset } from '../workspace/agentComposer/schedule/SendTimeEditor'
-import { defaultSendAt } from '../workspace/agentComposer/schedule/sendTime'
+import { defaultSendAt, sendTimeWords } from '../workspace/agentComposer/schedule/sendTime'
+import type { ScheduleMenuModel } from '../workspace/agentComposer/schedule/ScheduleMenu'
+import { localTimeZone } from '../workspace/agentComposer/schedule/scheduleEditor'
 import { selectUsageLimitSnapshot, usageLimitProviderOf } from '../../store/usageLimitsStore'
 import { agentOwnedCommandNames, studioAppCommands, useConversationCommands } from './agentChat/useConversationCommands'
 import { composerAppCommand } from './agentChat/composerAppCommands'
@@ -263,12 +272,34 @@ import { FollowUpSendButton } from './agentChat/FollowUpSendButton'
 import { ComposerTray, ComposerTrayRow } from './agentChat/composerTray'
 import { LastKnownBanner } from './agentChat/lastKnownBanner'
 import { PROMPT_STASH_COMMAND, usePromptStash } from './agentChat/promptStashPicker'
-import { BackgroundTasksTrayRow } from './agentChat/backgroundTasksRow'
-import { GoalTrayRow } from './agentChat/goalTrayRow'
+import {
+  ChatPillsRow,
+  ChatPillsShowButton,
+  useChatPillFacts,
+  useChatPillsShown,
+  type ChatPillScheduled,
+} from './agentChat/chatPills'
+import { ChatActionsCard, chatActionsMenuSection, type ChatActionsModel } from './agentChat/chatActions'
+import {
+  ChatSkillsCard,
+  chatSkillEntries,
+  rememberSkillUse,
+  useSkillUses,
+  type ChatSkillEntry,
+} from './agentChat/chatSkills'
+import { ChatMcpCard, useChatMcpServers } from './agentChat/chatMcp'
+import { mcpServersReportedBy } from '../../../../../packages/conversation-timeline/src/public'
+import {
+  chatActionsOffered,
+  chatCompacts,
+  contextUsedPercent,
+  insertChatSkill,
+  recentChatSkills,
+} from '../../../../../packages/conversation-timeline/src/public'
+import { useRemoteChat } from './agentChat/remoteChatRegistry'
 import { WorktreeInstallTrayRow } from './agentChat/worktreeInstallRow'
 import { StudioConnectionNotice } from './agentChat/studioConnectionNotice'
 import { tellOfTurnFailure } from './agentChat/turnFailureNotices'
-import { ConversationTodoStrip } from './agentChat/todoProgressStrip'
 import { TimelineRow, type TimelineChrome } from './agentChat/timelineRows'
 import { UnreadDivider } from './agentChat/turnMeta'
 import { editFromHereDraft, type EditFromHereDraft } from './agentChat/editFromHere'
@@ -423,6 +454,7 @@ const EMPTY_MODELS: ConversationProviderModel[] = []
 const NO_MCP_SERVERS: never[] = []
 const NO_PULL_REQUESTS: readonly BranchPullRequest[] = []
 const NO_LOCAL_SERVERS: readonly StudioLocalServer[] = []
+const NO_BACKGROUND_TASKS: readonly ConversationBackgroundTask[] = []
 const ignoreMcpServers = (): void => undefined
 
 // ── Component ───────────────────────────────────────────────────────────────
@@ -3643,18 +3675,21 @@ function ConversationChatBodyAt({
   // The inventory is the window's own Studio's, for the chat's folder on any
   // machine it reaches by path, except for a chat with no folder here (one
   // its environment lists), which that environment lists for the chat's
-  // project there.
+  // project there. The chat's id goes with it, so that machine reads them
+  // where the chat runs (`conversationWorkingRoot` there).
   const listedWorkspaceId = environment.route && !workspaceRoot ? (hostSession?.workspaceId ?? null) : null
+  const listedAgentId = listedWorkspaceId ? (hostSession?.agentId ?? null) : null
   const pairedSkills = useMemo(
     () =>
       environment.route && listedWorkspaceId
         ? {
             route: environment.route,
             workspaceId: listedWorkspaceId,
+            ...(listedAgentId ? { agentId: listedAgentId } : {}),
             ...(environment.label ? { machineName: environment.label } : {}),
           }
         : null,
-    [listedWorkspaceId, environment.route, environment.label],
+    [listedWorkspaceId, listedAgentId, environment.route, environment.label],
   )
   const skillInventory = useWorkspaceSkills(workspaceRoot, null, supportsSkills && !pairedSkills)
   // Held from render to render, as the "+" menu that takes them is memoized:
@@ -3684,6 +3719,25 @@ function ConversationChatBodyAt({
     [updateBinding, setDraftMetadata],
   )
   const runMcpServerAction = transport.mcpServerAction
+  // The project's knowledge base, on the machine that holds this chat: the
+  // "+" menu sets it there, for the project's next chats (owner ruling
+  // 2026-12-03). Read as the chat opens, since the Knowledge pill says where
+  // it is; it is the setting each of the chat's sessions is told as it starts.
+  const knowledgeFolder = chatFolder ?? workspaceRoot ?? null
+  const knowledge = useKnowledgeBase(
+    knowledgeFolder
+      ? {
+          target: {
+            route: environment.route || WINDOW_STUDIO_ROUTE,
+            name: environment.label ?? appCopy.workspace.agentComposer.knowledgeBaseMenu.thisComputer,
+          },
+          folder: knowledgeFolder,
+        }
+      : null,
+    { eager: true },
+  )
+  // The last place the machine named, kept while it does not answer.
+  const knowledgeLocation = knowledge?.lastShown ?? null
   const plusMenuSkills = useMemo(
     () =>
       supportsSkills
@@ -3727,6 +3781,27 @@ function ConversationChatBodyAt({
       mcpServerActions,
     ],
   )
+  // What this chat lends the Extensions page beside it (`chatMcpReach.ts`):
+  // the folder and CLI whose servers it reads, and its hand on them. The page
+  // lists this machine's MCP servers, so a chat whose servers are listed by
+  // another machine (`pairedSkills`) has nothing of them to lend; its own MCP
+  // card still shows them in full.
+  useEffect(() => {
+    if (!workspaceRoot || !chatCli || pairedSkills) return undefined
+    return lendChatMcpReach(workspaceId, {
+      workspaceRoot,
+      cli: chatCli,
+      ...(runMcpServerAction && sessionId && mcpServerActions?.length
+        ? {
+            actions: {
+              available: mcpServerActions,
+              run: (serverId: string, action: ConversationMcpServerAction) =>
+                runMcpServerAction({ sessionId, serverId, action }),
+            },
+          }
+        : {}),
+    })
+  }, [chatCli, mcpServerActions, pairedSkills, runMcpServerAction, sessionId, workspaceId, workspaceRoot])
   // What a plugin card an agent drew lends from this chat: its CLI, whose
   // servers it reads, and a sign-in on this chat's own servers.
   const pluginOfferChat = useMemo<PluginOfferChat>(
@@ -3850,6 +3925,7 @@ function ConversationChatBodyAt({
       // as `/name` where the token opens the message, and as a form the agent
       // reads mid-message anywhere else. A space already after the token is
       // reused rather than doubled.
+      if (command.source === 'skill') rememberSkillUse(command.name)
       const opensMessage = tokenOpensMessage(draft, range.start)
       const text = commandInsertText(command, opensMessage)
       const end = text.endsWith(' ') && /^\s/u.test(draft.slice(range.end)) ? range.end + 1 : range.end
@@ -3866,6 +3942,7 @@ function ConversationChatBodyAt({
       )
     },
     onPickSkill: (skill, range) => {
+      rememberSkillUse(skill.name)
       setAttachedSkills([...attachedSkills, skill])
       removeContextTrigger(range)
     },
@@ -4361,8 +4438,9 @@ function ConversationChatBodyAt({
   // and its server has said when a window resets. The server keeps the
   // provider with the message and asks the limit again when its time comes.
   const scheduleLimitProvider = hostUsageLimits ? usageLimitProviderOf(conversation?.providerId) : null
+  // Read whether or not a time is picked: the "+" menu's Schedule page offers it.
   const scheduleLimitSnapshot =
-    sendAt !== null && hostUsageLimits ? selectUsageLimitSnapshot(hostUsageLimits.state, scheduleLimitProvider) : null
+    scheduleOffered && hostUsageLimits ? selectUsageLimitSnapshot(hostUsageLimits.state, scheduleLimitProvider) : null
   const [sendAtLimit, setSendAtLimit] = useState(false)
   const limitResetAt = limitResetSendAt(scheduleLimitSnapshot, Date.now())
   const sendAtLimitReset = useMemo<SendAtLimitReset | null>(
@@ -4386,16 +4464,35 @@ function ConversationChatBodyAt({
   useEffect(() => {
     if (sendAt === null) setSendAtLimit(false)
   }, [sendAt])
-  const scheduleOption = useMemo(
+  // The "+" menu's Schedule row and its pages: a time picked there is the
+  // tag's time, and the send then schedules, as the tag's own editor leaves it.
+  const scheduleOption = useMemo<ScheduleMenuModel | undefined>(
     () =>
       scheduleOffered
         ? {
-            on: sendAt !== null,
+            target: 'message',
             disabled: sendAt === null ? scheduleBlocked : null,
-            onToggle: () => setSendAt((current) => (current === null ? defaultSendAt(Date.now()) : null)),
+            current:
+              sendAt === null
+                ? null
+                : {
+                    words: sendAtLimit
+                      ? appCopy.workspace.agentComposer.schedule.scheduleMenu.whenTheLimitResets
+                      : sendTimeWords(sendAt, Date.now()),
+                    once: sendAt,
+                    cron: null,
+                    limitReset: sendAtLimit,
+                  },
+            limitResetAt,
+            timezone: localTimeZone(),
+            onPick: (pick) => {
+              if (pick.kind === 'limit-reset') sendAtLimitReset?.onPick()
+              else if (pick.kind === 'once') pickSendAt(pick.at)
+            },
+            onClear: () => setSendAt(null),
           }
         : undefined,
-    [scheduleOffered, sendAt, scheduleBlocked],
+    [scheduleOffered, sendAt, sendAtLimit, scheduleBlocked, limitResetAt, sendAtLimitReset, pickSendAt],
   )
   // A chat that stops offering it (moved to another machine) sends as usual.
   useEffect(() => {
@@ -4587,6 +4684,339 @@ function ConversationChatBodyAt({
         ? { flow: createPullRequestFlow, ready: createPullRequestReady, forge: createPullRequestForge }
         : null,
     [createPullRequestFlow, createPullRequestReady, createPullRequestForge],
+  )
+  // ── The pills above the composer ─────────────────────────────────────────
+  // What the chat has going on, read off what its server already says: its
+  // sub-agents (this window's records for a chat here, the machine's list for
+  // one there), its transcript's shape, its pull requests, servers and
+  // scheduled messages. The shells and monitors its process left running and
+  // its goal only while a session is live: a transcript read back after a
+  // restart names a process that is gone.
+  const hereSubagents = useStudioSubagents(workspaceId, agentId)
+  const listedHere = useRemoteChat(workspaceId, agentId)
+  const listedSubagents = listedHere?.agentId === agentId ? listedHere.subagents : null
+  const pillSubagents = useMemo(
+    () => (listedSubagents ? studioSubagentsOf(listedSubagents) : hereSubagents),
+    [listedSubagents, hereSubagents],
+  )
+  const pillBackgroundTasks =
+    sessionId !== null && !projection.activeTurn ? projection.backgroundTasks : NO_BACKGROUND_TASKS
+  const pillScheduled = useMemo(
+    (): ChatPillScheduled | null =>
+      scheduleOffered && hostSchedule
+        ? {
+            messages: hostSchedule.messages,
+            machineName: hostSchedule.machineName,
+            onSendNow: sendHostScheduledNow,
+            onEdit: editScheduledMessage,
+            onDelete: deleteHostScheduled,
+          }
+        : null,
+    [scheduleOffered, hostSchedule, sendHostScheduledNow, editScheduledMessage, deleteHostScheduled],
+  )
+  const interruptRef = useRef(interrupt)
+  interruptRef.current = interrupt
+  const stopBackground = useCallback(() => void interruptRef.current(), [])
+  // The workflows the chat's agent started: the Workflow pill and the
+  // conversation's Workflow row each open the board in place of the chat.
+  const openWorkflow = useOpenWorkflowBoard(agentId)
+  const chatWorkflows = useMemo(
+    () => (openWorkflow ? { workflows: projection.workflows, open: openWorkflow } : null),
+    [projection.workflows, openWorkflow],
+  )
+  // Read by the conversation's Workflow row, by this view's key: a store
+  // rather than a provider around the transcript, so a keystroke in the box
+  // draws nothing more than it did.
+  usePublishChatWorkflows(conversationKey, chatWorkflows)
+  const pillInput = useMemo(
+    () => ({
+      workspaceId,
+      entries: shapeEntries,
+      activeTurn: projection.activeTurn,
+      goal: sessionId !== null ? projection.goal : null,
+      backgroundTasks: pillBackgroundTasks,
+      ...(operate ? { onStopBackground: stopBackground } : {}),
+      stoppingBackground: pending === 'stopping',
+      subagents: pillSubagents,
+      laneCli: chatCli,
+      pullRequests: conversationPullRequests,
+      ...(unwatch ? { onStopWatchingPullRequest: stopWatchingPullRequest } : {}),
+      localServers: conversationLocalServers,
+      ...(remoteMachineName !== null ? { serversElsewhere: { machineName: remoteMachineName } } : {}),
+      scheduled: pillScheduled,
+      workflows: projection.workflows,
+      ...(openWorkflow ? { onOpenWorkflow: openWorkflow } : {}),
+    }),
+    [
+      projection.workflows,
+      openWorkflow,
+      workspaceId,
+      shapeEntries,
+      projection.activeTurn,
+      projection.goal,
+      sessionId,
+      pillBackgroundTasks,
+      operate,
+      stopBackground,
+      pending,
+      pillSubagents,
+      chatCli,
+      conversationPullRequests,
+      unwatch,
+      stopWatchingPullRequest,
+      conversationLocalServers,
+      remoteMachineName,
+      pillScheduled,
+    ],
+  )
+  const pillFacts = useChatPillFacts(pillInput)
+  const [pillsShown, setPillsShown] = useChatPillsShown()
+  const hidePills = useCallback(() => setPillsShown(false), [setPillsShown])
+  const showPills = useCallback(() => setPillsShown(true), [setPillsShown])
+  // ── What can be done to the chat as a whole ──────────────────────────────
+  // The "+" menu's "This chat" group and the Actions card it opens
+  // (chatActions.tsx): the actions the chat's agent CLI has, as its
+  // capabilities and this view's transport say, each the same code its older
+  // door runs. The callbacks go through refs so the "+" (memoized) redraws
+  // only when what it lists changes, never on a token.
+  // A chat with no reply yet has nothing to compact, hand off, fork or rewind.
+  const chatActionIds = chatActionsOffered({
+    cli: chatCli,
+    capabilities,
+    operate: operate && latestTurnId !== undefined,
+    subagent: isSubagent,
+    carries: {
+      compact: chatCompacts(chatCli),
+      handoff: handoffEnabled,
+      fork: onFork !== undefined,
+      rewind: rewindEnabled,
+      sideQuestion: sideQuestionOffered,
+      terminal: resumesInTerminal,
+    },
+  })
+  const chatActionIdsKey = chatActionIds.join(',')
+  const chatContextPercent = contextReading ? contextUsedPercent(contextReading.used, contextReading.total) : null
+  const chatActionsLive = useRef({
+    compact: () => {},
+    handoff: () => {},
+    fork: forkFromHere,
+    canRestoreFiles: (_seq: number): boolean => false,
+    sideQuestion: () => {},
+    terminal: () => {},
+  })
+  chatActionsLive.current = {
+    compact: () => void sendTurnRef.current('/compact'),
+    handoff: () => void handoff(),
+    fork: forkFromHere,
+    canRestoreFiles: (seq) => capabilities?.checkpoints === true && !isSubagent && checkpointSeqs.has(seq),
+    sideQuestion: () => void openSideQuestionRef.current(),
+    terminal: () => resumeInTerminalRef.current(),
+  }
+  const [actionsCardOpen, setActionsCardOpen] = useState(false)
+  // The Skills and MCP cards (below) stand in the same place: one card at a time.
+  const [skillsCardOpen, setSkillsCardOpen] = useState(false)
+  const [mcpCardOpen, setMcpCardOpen] = useState(false)
+  const plusMenuRef = useRef<ComposerPlusMenuHandle>(null)
+  const chatActionsModel = useMemo<ChatActionsModel | null>(
+    () =>
+      chatActionIdsKey
+        ? {
+            offered: chatActionIdsKey.split(',') as ChatActionsModel['offered'],
+            entries: shapeEntries,
+            running: projection.activeTurn,
+            contextPercent: chatContextPercent,
+            compactDisabled: composerDisabled,
+            onCompact: () => chatActionsLive.current.compact(),
+            onHandoff: () => chatActionsLive.current.handoff(),
+            onFork: (target) => chatActionsLive.current.fork(target),
+            canRestoreFiles: (seq) => chatActionsLive.current.canRestoreFiles(seq),
+            onRestoreDraft: restoreDraft,
+            onSideQuestion: () => chatActionsLive.current.sideQuestion(),
+            onTerminal: () => chatActionsLive.current.terminal(),
+            onAllActions: () => {
+              setSkillsCardOpen(false)
+              setMcpCardOpen(false)
+              setActionsCardOpen(true)
+            },
+          }
+        : null,
+    [chatActionIdsKey, shapeEntries, projection.activeTurn, chatContextPercent, composerDisabled, restoreDraft],
+  )
+  const chatActionsSection = useMemo(() => chatActionsMenuSection(chatActionsModel), [chatActionsModel])
+  // A chat that loses its actions (the pairing drops to following) takes the
+  // card with it, and it does not come back by itself when they return.
+  if (actionsCardOpen && chatActionsModel === null) setActionsCardOpen(false)
+  const closeActionsCard = useCallback((focusBack: boolean) => {
+    setActionsCardOpen(false)
+    if (focusBack) plusMenuRef.current?.focus()
+  }, [])
+  const openPlusMenuAt = useCallback((page: string) => plusMenuRef.current?.openAt([page]), [])
+  // ── The skills the chat can use ──────────────────────────────────────────
+  // The Skills pill at the row's far end and its card (agentChat/chatSkills.tsx),
+  // which the "+" menu's "Skills, plugins & MCPs" row opens too. The skills
+  // are the skill rows of the chat's `/` list, for a chat here and on a paired
+  // machine alike, and the skills the app installed for it that the CLI has
+  // not listed yet. Offered where this window may send into the chat.
+  const skillsCardId = useId()
+  const skillsPillRef = useRef<HTMLButtonElement | null>(null)
+  const skillsOpenedFrom = useRef<'pill' | 'plus'>('pill')
+  const skillsOffered = operate && (commandMenuAvailable || supportsSkills)
+  const pairedSkillInventory = useRemoteExtensions(
+    supportsSkills ? pairedSkills : null,
+    null,
+    skillsCardOpen && skillsOffered,
+  )
+  // The app's own inventory is read again each time the card opens, so a
+  // skill added since (from Add skills, say) is there on the next open.
+  const cardSkillInventory = useWorkspaceSkills(workspaceRoot, null, skillsCardOpen && supportsSkills && !pairedSkills)
+  const ownSkills = pairedSkills
+    ? pairedSkillInventory.skills
+    : skillsCardOpen && !cardSkillInventory.loading
+      ? cardSkillInventory.skills
+      : skillInventory.skills
+  // While the CLI's list is still on its way, the app's own skills wait too:
+  // one the CLI is about to list would otherwise be attached rather than typed.
+  const commandsPending = commandMenuAvailable && conversationCommands.loading
+  const chatSkills = useMemo(
+    () => chatSkillEntries(conversationCommands.commands, supportsSkills && !commandsPending ? ownSkills : []),
+    [conversationCommands.commands, supportsSkills, commandsPending, ownSkills],
+  )
+  // Unknown until the CLI has answered for the chat's folder: a chat on a
+  // paired machine asks only once the card opens, since asking may start the
+  // CLI over there.
+  const skillsCount = commandMenuAvailable && !commandCatalog?.fetchedAt ? null : chatSkills.length
+  const skillUses = useSkillUses()
+  const recentSkillNames = useMemo(
+    () => recentChatSkills(chatSkills, skillUses, 3).map((skill) => skill.name),
+    [chatSkills, skillUses],
+  )
+  const refreshCommandsIfStale = conversationCommands.refreshIfStale
+  const openSkillsCard = useCallback(
+    (from: 'pill' | 'plus') => {
+      skillsOpenedFrom.current = from
+      setActionsCardOpen(false)
+      setMcpCardOpen(false)
+      setSkillsCardOpen(true)
+      refreshCommandsIfStale()
+    },
+    [refreshCommandsIfStale],
+  )
+  const closeSkillsCard = useCallback((focusBack: boolean) => {
+    setSkillsCardOpen(false)
+    if (!focusBack) return
+    if (skillsOpenedFrom.current === 'plus') plusMenuRef.current?.focus()
+    else skillsPillRef.current?.focus()
+  }, [])
+  const openSkillsCardFromPlus = useCallback(() => openSkillsCard('plus'), [openSkillsCard])
+  // A pill's own card is opening: the Actions and Skills cards give way.
+  const closeOtherCards = useCallback(
+    (focusBack: boolean) => {
+      setSkillsCardOpen(false)
+      setMcpCardOpen(false)
+      closeActionsCard(focusBack)
+    },
+    [closeActionsCard],
+  )
+  if (skillsCardOpen && !skillsOffered) setSkillsCardOpen(false)
+  const pickChatSkill = (entry: ChatSkillEntry) => {
+    setSkillsCardOpen(false)
+    rememberSkillUse(entry.name)
+    if (entry.attach) {
+      setAttachedSkills([...attachedSkills, entry.attach])
+      composerRef.current?.focus()
+      return
+    }
+    const next = insertChatSkill(draft, composerCaret, entry)
+    setDraft(next.draft)
+    pendingCaretRef.current = next.caret
+    setComposerCaret(next.caret)
+    detachRecall()
+  }
+  const skillsPill = useMemo(
+    () =>
+      skillsOffered && (skillsCount === null || skillsCount > 0 || skillsCardOpen)
+        ? {
+            count: skillsCount,
+            recent: recentSkillNames,
+            open: skillsCardOpen,
+            cardId: skillsCardId,
+            pillRef: skillsPillRef,
+            onToggle: () => (skillsCardOpen ? closeSkillsCard(false) : openSkillsCard('pill')),
+          }
+        : null,
+    [skillsOffered, skillsCount, skillsCardOpen, recentSkillNames, skillsCardId, closeSkillsCard, openSkillsCard],
+  )
+  // ── The MCP servers the chat can use ─────────────────────────────────────
+  // The MCP pill and its card (agentChat/chatMcp.tsx): the servers the chat's
+  // CLI has in its folder, how each connected, and each one's tools. Read as
+  // the chat opens and again as a turn starts and ends, since a turn is when
+  // the CLI reports its servers. The Skills card's "MCP servers" link opens
+  // the same card, so it is reachable from "+" while the pills are hidden.
+  const mcpCardId = useId()
+  const mcpPillRef = useRef<HTMLButtonElement | null>(null)
+  const mcpOpenedFrom = useRef<'pill' | 'skills'>('pill')
+  const chatMcp = useChatMcpServers(
+    { cli: chatCli ?? null, folder: pairedSkills ? null : (workspaceRoot ?? null), paired: pairedSkills },
+    projection.activeTurn,
+  )
+  const mcpOffered = !!chatCli
+  const rereadMcp = chatMcp.reread
+  const openMcpCard = useCallback(
+    (from: 'pill' | 'skills') => {
+      mcpOpenedFrom.current = from
+      setActionsCardOpen(false)
+      setSkillsCardOpen(false)
+      setMcpCardOpen(true)
+      rereadMcp()
+      // The skills a server's plugin brings are the chat's own list.
+      refreshCommandsIfStale()
+    },
+    [rereadMcp, refreshCommandsIfStale],
+  )
+  const closeMcpCard = useCallback((focusBack: boolean) => {
+    setMcpCardOpen(false)
+    if (!focusBack) return
+    if (mcpOpenedFrom.current === 'skills') plusMenuRef.current?.focus()
+    else mcpPillRef.current?.focus()
+  }, [])
+  if (mcpCardOpen && !mcpOffered) setMcpCardOpen(false)
+  const mcpPillServers = chatMcp.servers
+  const mcpPill = useMemo(
+    () =>
+      mcpOffered && mcpPillServers && mcpPillServers.length > 0
+        ? {
+            servers: mcpPillServers,
+            reported: mcpServersReportedBy(chatCli),
+            open: mcpCardOpen,
+            cardId: mcpCardId,
+            pillRef: mcpPillRef,
+            onToggle: () => (mcpCardOpen ? closeMcpCard(false) : openMcpCard('pill')),
+          }
+        : null,
+    [mcpOffered, mcpPillServers, chatCli, mcpCardOpen, mcpCardId, closeMcpCard, openMcpCard],
+  )
+  const mcpCardActions = useMemo(
+    () =>
+      operate && runMcpServerAction && sessionId && mcpServerActions?.length
+        ? {
+            available: mcpServerActions,
+            run: (serverId: string, action: ConversationMcpServerAction) =>
+              runMcpServerAction({ sessionId, serverId, action }),
+          }
+        : undefined,
+    [operate, runMcpServerAction, sessionId, mcpServerActions],
+  )
+  const openExtensionsSurface = useWorkspaceStore((state) => state.openExtensionsSurface)
+  // Every "Add a server" (the MCP card's, and the knowledge base's MCP page in
+  // the "+") goes to one place: the Extensions page on its MCP servers filter,
+  // which lists the servers and leads to the form for one of your own.
+  const openExtensionsPage = useWorkspaceStore((state) => state.openExtensionsPage)
+  const addMcpServer = useCallback(() => openExtensionsPage({ filter: 'mcp' }), [openExtensionsPage])
+  const trayMinimised = useWorkspaceStore((state) => state.appSettings.appearance.composerTrayMinimised)
+  const setTrayMinimised = useWorkspaceStore((state) => state.setAppearanceComposerTrayMinimised)
+  const trayMinimise = useMemo(
+    () => ({ minimised: trayMinimised, onChange: setTrayMinimised }),
+    [trayMinimised, setTrayMinimised],
   )
   // ── What the right-hand panel says about this chat ───────────────────────
   // Published rather than drawn here: the panel stands beside the chat. Each
@@ -4863,7 +5293,98 @@ function ConversationChatBodyAt({
                * what the session can and cannot do, and what the person just
                * changed, stay beside it.
                */}
-              <ComposerTray>
+              {/* What the chat has going on, one pill each, above the tray and
+              the box: hidden by the round button at the row's end, shown
+              again from the small pill beside the "+". */}
+              {actionsCardOpen && chatActionsModel ? (
+                <ChatActionsCard model={chatActionsModel} onClose={closeActionsCard} onOpenMenuAt={openPlusMenuAt} />
+              ) : null}
+              {skillsCardOpen && skillsOffered ? (
+                <ChatSkillsCard
+                  id={skillsCardId}
+                  skills={chatSkills}
+                  loading={conversationCommands.loading || pairedSkillInventory.loading}
+                  error={chatSkills.length === 0 ? (commandCatalog?.error ?? null) : null}
+                  onPick={pickChatSkill}
+                  onClose={closeSkillsCard}
+                  // Adding installs on this machine, so a chat listed by
+                  // another one is not offered it, as the picker's Browse.
+                  {...(pairedSkills
+                    ? {}
+                    : {
+                        onAddSkills: () => {
+                          setSkillsCardOpen(false)
+                          openExtensionsSurface({ view: CATALOGUE_VIEWS.skills })
+                        },
+                      })}
+                  {...(mcpOffered ? { onMcpServers: () => openMcpCard('skills') } : {})}
+                  className="absolute inset-x-0 bottom-full z-[var(--z-float)] mb-2"
+                />
+              ) : null}
+              {mcpCardOpen && mcpOffered ? (
+                <ChatMcpCard
+                  id={mcpCardId}
+                  servers={chatMcp.servers ?? []}
+                  reported={mcpServersReportedBy(chatCli)}
+                  loading={chatMcp.loading}
+                  error={chatMcp.error}
+                  skills={chatSkills}
+                  {...(skillsOffered
+                    ? {
+                        onPickSkill: (entry: ChatSkillEntry) => {
+                          setMcpCardOpen(false)
+                          pickChatSkill(entry)
+                        },
+                      }
+                    : {})}
+                  {...(mcpCardActions ? { actions: mcpCardActions } : {})}
+                  onChanged={rereadMcp}
+                  // Servers arrive inside plugins, which install on this
+                  // machine, so a chat listed by another one is not offered it.
+                  {...(pairedSkills
+                    ? {}
+                    : {
+                        onAddServer: () => {
+                          setMcpCardOpen(false)
+                          addMcpServer()
+                        },
+                      })}
+                  onClose={closeMcpCard}
+                  className="absolute inset-x-0 bottom-full z-[var(--z-float)] mb-2"
+                />
+              ) : null}
+              {pillsShown ? (
+                <ChatPillsRow
+                  facts={pillFacts}
+                  onHide={hidePills}
+                  knowledge={knowledgeLocation}
+                  otherCardOpen={(actionsCardOpen && chatActionsModel !== null) || skillsCardOpen || mcpCardOpen}
+                  onCardOpen={closeOtherCards}
+                  skills={skillsPill}
+                  mcp={mcpPill}
+                />
+              ) : null}
+              <ComposerTray
+                minimise={trayMinimise}
+                // In full even while the tray is minimised: a request the agent
+                // waits on, and the stash ⌘S opened against the box it
+                // restores into.
+                pinned={
+                  <>
+                    <ConversationPendingDock
+                      placement="tray"
+                      pendingApprovals={pendingApprovalEntries}
+                      workspaceRoot={workspaceRoot ?? undefined}
+                      onApprove={resolveApproval}
+                      modeSwitches={approvalModeSwitches}
+                      onApproveAndSwitch={approveAndSwitch}
+                      // Read-only: the pending requests are shown, not answerable.
+                      busy={respondingRequestId !== null || !operate}
+                    />
+                    {stashPicker.picker}
+                  </>
+                }
+              >
                 {/* A chat whose Studio is out of reach (the window's own, or
                 the machine the chat runs on) says so, in words, while the
                 transcript stays as it was. */}
@@ -4915,26 +5436,8 @@ function ConversationChatBodyAt({
                     <span className="text-[color:var(--text-muted)]">{permissionNotice}</span>
                   </ComposerTrayRow>
                 ) : null}
-                {/* The shells and monitors the agent left running when its turn
-                ended: a monitor it will wake for, a dev server it is done
-                with. Only between turns, and only for a live session: a
-                transcript read back after a restart names a process that is
-                gone. */}
-                {sessionId !== null && !projection.activeTurn ? (
-                  <BackgroundTasksTrayRow
-                    tasks={projection.backgroundTasks}
-                    onStop={operate ? () => void interrupt() : undefined}
-                    stopping={pending === 'stopping'}
-                  />
-                ) : null}
-                {/* The goal the agent keeps working toward by itself, turn after
-                turn, and where it stands: during its turns as between them.
-                Only for a live session, which says its goal again once it has
-                read the thread's. */}
-                {sessionId !== null ? <GoalTrayRow goal={projection.goal} /> : null}
                 {requestPending ? null : (
                   <>
-                    <ConversationTodoStrip entries={shapeEntries} activeTurn={projection.activeTurn} />
                     {/* The prompt cache about to go cold, or gone: what the next
                     message puts at stake, and `/compact` — which Claude Code runs
                     as its own command — to shrink it. Only a Claude chat reports
@@ -4953,11 +5456,7 @@ function ConversationChatBodyAt({
                       <ContextWindowNotice
                         used={contextReading.used}
                         total={contextReading.total}
-                        onCompact={
-                          operate && (chatCli === 'claude-code' || chatCli === 'codex')
-                            ? () => void sendTurn('/compact')
-                            : undefined
-                        }
+                        onCompact={operate && chatCompacts(chatCli) ? () => void sendTurn('/compact') : undefined}
                         compactDisabled={composerDisabled}
                       />
                     ) : null}
@@ -5056,17 +5555,6 @@ function ConversationChatBodyAt({
                   />
                 ))}
 
-                <ConversationPendingDock
-                  placement="tray"
-                  pendingApprovals={pendingApprovalEntries}
-                  workspaceRoot={workspaceRoot ?? undefined}
-                  onApprove={resolveApproval}
-                  modeSwitches={approvalModeSwitches}
-                  onApproveAndSwitch={approveAndSwitch}
-                  // Read-only: the pending requests are shown, not answerable.
-                  busy={respondingRequestId !== null || !operate}
-                />
-
                 {/* A turn a usage limit stopped: when the limit resets, and
                 the resume the chat's server can send it then. */}
                 {hostUsageLimits ? (
@@ -5074,20 +5562,6 @@ function ConversationChatBodyAt({
                     notice={hostUsageLimits.notice}
                     autoResume={hostUsageLimits.autoResume}
                     {...(operate && transport.usageLimitResume ? { onAct: actOnHostUsageLimit } : {})}
-                  />
-                ) : null}
-
-                {/* The messages scheduled into this chat from the "+": when each
-                goes out, with Send now, Edit and Delete. Edit takes one back
-                into the composer still set for its time, so pressing
-                Schedule again puts it back. */}
-                {scheduleOffered && hostSchedule ? (
-                  <HostScheduledMessageRows
-                    messages={hostSchedule.messages}
-                    machineName={hostSchedule.machineName}
-                    onSendNow={sendHostScheduledNow}
-                    onEdit={editScheduledMessage}
-                    onDelete={deleteHostScheduled}
                   />
                 ) : null}
 
@@ -5133,8 +5607,6 @@ function ConversationChatBodyAt({
                     {composerError}
                   </ComposerTrayRow>
                 ) : null}
-                {/* The stash ⌘S opened, against the box it restores into. */}
-                {stashPicker.picker}
               </ComposerTray>
 
               {/*
@@ -5345,15 +5817,27 @@ function ConversationChatBodyAt({
                       onFiles={onPickedFiles}
                     />
                   ) : null}
-                  {imagesEnabled || filesEnabled || supportsSkills || scheduleOption || sideQuestionOffered ? (
+                  {imagesEnabled ||
+                  filesEnabled ||
+                  supportsSkills ||
+                  scheduleOption ||
+                  sideQuestionOffered ||
+                  chatActionsSection ||
+                  knowledge ? (
                     <ComposerPlusMenu
+                      ref={plusMenuRef}
                       placement="top-start"
                       onAttach={imagesEnabled || filesEnabled ? openFilePicker : undefined}
                       schedule={scheduleOption}
                       skills={plusMenuSkills}
+                      onOpenSkillsCard={skillsOffered ? openSkillsCardFromPlus : undefined}
                       sideQuestion={sideQuestionOffered ? sideQuestionMenuRow : undefined}
+                      thisChat={chatActionsSection}
+                      knowledge={knowledge}
+                      {...(pairedSkills ? {} : { onAddServer: addMcpServer })}
                     />
                   ) : null}
+                  {pillsShown ? null : <ChatPillsShowButton facts={pillFacts} onShow={showPills} />}
                   {/* The tags: when the message is to go, then each skill attached to the next turn. */}
                   {sendAt !== null ? (
                     <SendTimeTag

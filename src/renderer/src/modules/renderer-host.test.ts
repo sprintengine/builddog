@@ -365,47 +365,18 @@ test('renderer-host', async () => {
 
   console.log('renderer host settings section tests passed')
 
-  // --- Sidebar nav entries (the top-nav host contribution point) ----------------
+  // --- Sidebar nav entries (retired) ---------------------------------------------
 
+  // Nothing draws a module's own nav row any more, so the call does nothing.
+  // It must not throw either: a published module that still makes it, even
+  // twice or with a blank id, keeps loading.
   const navHost = createRendererHost()
   const navComponent = () => {
-    throw new Error('nav entry component should not be evaluated during registration')
+    throw new Error('nav entry component should never be evaluated')
   }
-  // A first-party door and a third-party module's door register through the same
-  // contract — this is what lets an SDK module contribute an instance-level door.
   navHost.hostFor('roadmap').registerSidebarNavEntry({ id: 'roadmap', order: 40, Component: navComponent })
-  navHost.hostFor('acme.compass').registerSidebarNavEntry({ id: 'compass', order: 15, Component: navComponent })
-
-  assert.equal(
-    navHost.getSidebarNavEntries().find((entry) => entry.id === 'roadmap')?.moduleId,
-    'roadmap',
-    'sidebar nav entries record their owning module for enablement gating',
-  )
-  assert.throws(
-    () => navHost.hostFor('impostor').registerSidebarNavEntry({ id: 'roadmap', order: 1, Component: navComponent }),
-    /Sidebar nav entry "roadmap" is already registered by module "roadmap"/,
-    'duplicate nav entry ids fail with an explicit error naming the owner',
-  )
-  assert.throws(
-    () => navHost.hostFor('roadmap').registerSidebarNavEntry({ id: '  ', order: 1, Component: navComponent }),
-    /non-empty string/,
-    'blank nav entry ids are rejected',
-  )
-  assert.deepEqual(
-    navHost.getSidebarNavEntries().map((entry) => entry.id),
-    ['compass', 'roadmap'],
-    'nav entries sort by order then id — deterministic across reloads',
-  )
-  assert.deepEqual(
-    navHost.getSidebarNavEntries((moduleId) => moduleId !== 'roadmap').map((entry) => entry.id),
-    ['compass'],
-    "a disabled module's nav door is filtered out reactively — the toggle needs no reload",
-  )
-  assert.deepEqual(
-    navHost.getSidebarNavEntries(() => true).map((entry) => entry.id),
-    ['compass', 'roadmap'],
-    're-enabling restores the door without re-registration',
-  )
+  navHost.hostFor('impostor').registerSidebarNavEntry({ id: 'roadmap', order: 1, Component: navComponent })
+  navHost.hostFor('roadmap').registerSidebarNavEntry({ id: '  ', order: 1, Component: navComponent })
 
   console.log('renderer host sidebar nav entry tests passed')
 
@@ -737,6 +708,15 @@ test('renderer-host', async () => {
       /reserved for the app/,
       'the "extensions-home" id is reserved — the Extensions home is the app\'s own, never a module\'s to claim',
     )
+    // Settings and Usage are the app's own pages (2026-12-03): a module door by
+    // either id would put its page where the app's opens.
+    for (const id of ['settings', 'usage']) {
+      assert.throws(
+        () => doorHost.hostFor('acme.compass').registerGlobalSurface({ id, Component: surfaceComponent }),
+        /reserved for the app/,
+        `the "${id}" door id is reserved for the app's own page`,
+      )
+    }
   }
 
   console.log('renderer host global surface tests passed')
@@ -831,7 +811,7 @@ test('renderer-host', async () => {
         Component: modalComponent,
       }),
     /reserved for the app/,
-    'the "settings" id is reserved — core Settings never registers here, so without this a module could claim it',
+    'the "settings" modal id stays reserved — a modal request for it opens the app\'s Settings page',
   )
   assert.throws(
     () =>
@@ -843,7 +823,7 @@ test('renderer-host', async () => {
         Component: modalComponent,
       }),
     /reserved for the app/,
-    'the "usage" id is reserved — the usage dashboard is the app\'s own and opens from the same cluster',
+    'the "usage" modal id stays reserved — a modal request for it opens the app\'s usage page',
   )
   // The Diff popout is gone: a diff opens in its own OS
   // window or in the pane's Diff tab, so nothing core answers to `diff` any more

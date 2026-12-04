@@ -3,7 +3,7 @@
 // place: "Installing dependencies" while it runs, then how it ended. No
 // buttons — Settings ▸ Worktrees shows the install on its worktree's row with
 // Cancel, so the toast is never the only way to it. One that did not succeed
-// is also a bell row carrying what the install printed: the toast leaves, the
+// is also a log row carrying what the install printed: the toast leaves, the
 // reason why the agent's tests will not run should not.
 
 import type { WorktreeDependencyInstallView } from '../../../../../shared/electron-api'
@@ -30,7 +30,7 @@ function seconds(view: WorktreeDependencyInstallView): string {
 const announced = new Set<string>()
 
 /**
- * Show where an install is. `report` publishes the bell row for one that did
+ * Show where an install is. `report` publishes the log row for one that did
  * not succeed; one window reports it, every window shows the toast.
  */
 export function showWorktreeInstallToast(view: WorktreeDependencyInstallView, options: { report: boolean }): void {

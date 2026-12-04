@@ -288,6 +288,7 @@ export async function startStudioServer(options: StudioServerOptions): Promise<S
       readableRoots: () => knownFolders(core.workspaceRegistry, options.dataDir),
       writableRoots: () => workspaceFolders(core.workspaceRegistry),
       commands: (input) => conversationCommands.list(input),
+      onCommandsChanged: (listener) => conversationCommands.onChanged(listener),
       onListChanged: (listener) => started.onListChanged(listener),
     }),
   )

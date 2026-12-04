@@ -41,6 +41,7 @@ import { routesInPlaceOfTop } from "../features/conversations/conversationListLo
 import { stepsBackTo } from "../features/conversations/subagentLogic";
 import { ConversationAgentsScreen } from "../features/conversations/ConversationAgentsScreen";
 import { ConversationAgentScreen } from "../features/conversations/ConversationAgentScreen";
+import { ConversationWorkflowScreen } from "../features/conversations/ConversationWorkflowScreen";
 import { ConversationPlanScreen } from "../features/conversations/ConversationPlanScreen";
 import { ConversationChangesScreen } from "../features/conversations/ConversationChangesScreen";
 import { ConversationFileDiffScreen } from "../features/conversations/ConversationFileDiffScreen";
@@ -173,8 +174,13 @@ export function AppNavigator() {
               // the one socket they read from.
               onOpenAgents={() => navigation.push("ConversationAgents", chat)}
               onOpenAgent={(laneId) => navigation.push("ConversationAgent", { ...chat, laneId })}
+              onOpenWorkflow={(taskId) => navigation.push("ConversationWorkflow", { ...chat, taskId })}
               onOpenSubagent={({ thread, parent }) =>
                 navigation.push("Conversation", { deviceId: chat.deviceId, thread, parent })
+              }
+              // A fork made here opens over the chat it came from, by its ids.
+              onOpenChat={({ workspaceId, agentId }) =>
+                navigation.push("ConversationLink", { deviceId: chat.deviceId, workspaceId, agentId })
               }
               onOpenPlan={(requestId) => navigation.push("ConversationPlan", { ...chat, requestId })}
               onOpenChanges={(turnSeq) => navigation.push("ConversationChanges", { ...chat, turnSeq })}
@@ -230,6 +236,16 @@ export function AppNavigator() {
               if (steps) navigation.pop(steps);
               else navigation.push("ConversationAgent", { ...route.params, laneId });
             }}
+          />
+        )}
+      </HomeStack.Screen>
+      <HomeStack.Screen name="ConversationWorkflow" options={{ headerShown: false }}>
+        {({ navigation, route }) => (
+          <ConversationWorkflowScreen
+            conversation={route.params}
+            taskId={route.params.taskId}
+            onBack={() => navigation.goBack()}
+            onOpenAgent={(laneId) => navigation.push("ConversationAgent", { ...route.params, laneId })}
           />
         )}
       </HomeStack.Screen>
@@ -297,6 +313,9 @@ export function AppNavigator() {
             }
             onOpenPlan={(requestId) => navigation.push("ConversationPlan", { ...route.params, requestId })}
             onOpenChanges={(turnSeq) => navigation.push("ConversationChanges", { ...route.params, turnSeq })}
+            onOpenChat={({ workspaceId, agentId }) =>
+              navigation.push("ConversationLink", { deviceId: route.params.deviceId, workspaceId, agentId })
+            }
           />
         )}
       </HomeStack.Screen>

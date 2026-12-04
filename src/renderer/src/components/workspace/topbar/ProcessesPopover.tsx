@@ -1,7 +1,7 @@
 import React from 'react'
 
 import type { StudioAgentProcess, StudioBrowserTab } from '../../../../../../packages/studio-protocol/src/public'
-import { CloseIconButton, EmptyState, IconButton, OutlineButton, PanelHeader, Tooltip, TruncatedText } from '../../ui'
+import { CloseIconButton, EmptyState, IconButton, OutlineButton, Tooltip, TruncatedText } from '../../ui'
 import { useRelativeNow } from '../../../hooks/useRelativeNow'
 import { relativeFromNow } from '../../../utils/relativeTime'
 import { formatBytes } from '../../settings/worktreesSettingsModel'
@@ -25,6 +25,14 @@ import type { ProcessesView } from './useProcesses'
 // closed by hand. "Left behind" says only that its agent has finished: some
 // are kept running on purpose, so it reads in the row's ordinary ink, never as
 // an error.
+//
+// It is the account menu's Processes page: the page's head, with its back
+// arrow, names it, and the menu's row says how many there are, so the list has
+// no title or count of its own. Stopping everything left behind keeps its
+// button, at the top of the page.
+
+/** The Processes page's width: a row holds a name, its ports and age, and Stop. */
+export const PROCESSES_PAGE_WIDTH = 440
 
 const words = copy.workspace.topbar.processesPopover
 
@@ -214,21 +222,17 @@ export function ProcessesPopover({
     )
 
   return (
-    <div className="w-[440px] overflow-hidden" data-processes-popover="true">
-      <PanelHeader
-        title={words.processes}
-        count={total > 0 ? total : undefined}
-        primaryAction={
-          leftBehind.length > 1 ? (
-            // Destructive stays ink: the outline's danger tone recolours the
-            // label on hover and never fills the button with the error hue.
-            <OutlineButton size="xs" tone="danger" onClick={() => setConfirming(leftBehind.map((row) => row.id))}>
-              <StopIcon className="icon-xs" />
-              {words.stopAllLeftBehind}
-            </OutlineButton>
-          ) : undefined
-        }
-      />
+    <div className="overflow-hidden" data-processes-popover="true">
+      {leftBehind.length > 1 ? (
+        <div className="flex justify-end px-3 pb-2">
+          {/* Destructive stays ink: the outline's danger tone recolours the
+              label on hover and never fills the button with the error hue. */}
+          <OutlineButton size="xs" tone="danger" onClick={() => setConfirming(leftBehind.map((row) => row.id))}>
+            <StopIcon className="icon-xs" />
+            {words.stopAllLeftBehind}
+          </OutlineButton>
+        </div>
+      ) : null}
       {confirming ? (
         <div
           role="alertdialog"

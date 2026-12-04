@@ -484,6 +484,37 @@ export const STUDIO_CHAT_REST_SEEN_CAPABILITY = 'chat-rest-seen' as const
 export const STUDIO_CALLER_LIMIT_CAPABILITY = 'caller-limit' as const
 
 /**
+ * `conversation.move` (`chat-lifecycle.ts`): move a chat to another folder on
+ * the Studio's machine, and so to the project that folder is in, as a chat's
+ * agent does with `conversation.change_project`. The row menu's Move to
+ * project. Offered beside `chat-lifecycle` where the Studio can move its
+ * chats; a client does not offer the row to a Studio that does not say it.
+ */
+export const STUDIO_CHAT_MOVE_CAPABILITY = 'chat-move' as const
+
+/**
+ * A project's knowledge base on this Studio's machine (`knowledgeBase.*`):
+ * read it with the choices to set it from (folders already used, the MCP
+ * servers installed there, the GitHub repositories its account reaches), and
+ * set or remove it. It is the same setting the launch settings keep in
+ * `projectKnowledgeRoots`, so every chat that starts there in the project is
+ * told where it is. A Studio before it does not list it, and a client offers
+ * no knowledge base for a chat there, saying why.
+ */
+export const STUDIO_KNOWLEDGE_BASE_CAPABILITY = 'knowledge-base' as const
+
+/**
+ * What a project's New chat remembers on this Studio's machine
+ * (`newChatMemory.*`): where its Worktree switch was last left, read when a
+ * new chat there opens and written when the person turns the switch. Kept in
+ * the launch settings (`projectNewChatWorktree`), so every client opens a new
+ * chat in the project with the switch in the same place. A Studio before it
+ * does not list it, and a client opens the switch on there, as every new chat
+ * did before, and keeps no memory of it.
+ */
+export const STUDIO_NEW_CHAT_MEMORY_CAPABILITY = 'new-chat-memory' as const
+
+/**
  * Every Studio capability this version of the package knows, in the order
  * they shipped. A Studio advertises the ones it serves; a client reads a name
  * it does not know as a feature it does not use.
@@ -559,6 +590,9 @@ export const STUDIO_CAPABILITIES = [
   STUDIO_NEW_CHAT_MODE_CAPABILITY,
   STUDIO_CHAT_REST_SEEN_CAPABILITY,
   STUDIO_CALLER_LIMIT_CAPABILITY,
+  STUDIO_CHAT_MOVE_CAPABILITY,
+  STUDIO_KNOWLEDGE_BASE_CAPABILITY,
+  STUDIO_NEW_CHAT_MEMORY_CAPABILITY,
 ] as const
 
 /**

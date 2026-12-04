@@ -8,11 +8,15 @@ import { useTerminalSessions } from '../../hooks/useTerminalSessions'
 import { bracketedPaste } from '../../utils/terminalDrop'
 import { GhostButton, OutlineButton } from '../ui/Buttons'
 import { RowButton } from '../ui/RowButton'
+import { SkillMark } from '../ui/SkillMark'
 import { WorkingMark } from '../ui/WorkingMark'
 import { hostPlatform } from '../../clientCapabilities'
 import { listTerminals, writeTerminal } from '../../studio/terminals'
 import { agentSkillsApi } from '../../studio/agentSkills'
 import { copy as appCopy } from '../../../../shared/copy'
+
+// A skill row's mark: the glyph its name picks, the one it wears on every surface.
+const SKILL_ROW_MARK_SIZE = 28
 
 /** The listbox the palette's field controls while the Skills tab is showing. */
 export const INSTALLED_SKILLS_RESULTS_ID = 'installed-skills-results'
@@ -467,13 +471,20 @@ export const InstalledSkillsPanel = forwardRef<InstalledSkillsPanelHandle, Props
                           onClick={() => activate(entry)}
                         >
                           {entry.kind === 'skill' ? (
-                            <span className="block min-w-0 px-2">
-                              <span className="block truncate text-heading">{entry.skill.name}</span>
-                              <span className="block truncate text-micro text-[color:var(--text-muted)]">
-                                {entry.skill.description || entry.skill.origin}
-                              </span>
-                              <span className="block truncate text-micro text-[color:var(--text-disabled)]">
-                                {entry.skill.path}
+                            <span className="flex min-w-0 items-center gap-2.5 px-2">
+                              <SkillMark
+                                name={entry.skill.name}
+                                pluginArtwork={entry.skill.pluginArtwork}
+                                size={SKILL_ROW_MARK_SIZE}
+                              />
+                              <span className="block min-w-0">
+                                <span className="block truncate text-heading">{entry.skill.name}</span>
+                                <span className="block truncate text-micro text-[color:var(--text-muted)]">
+                                  {entry.skill.description || entry.skill.origin}
+                                </span>
+                                <span className="block truncate text-micro text-[color:var(--text-disabled)]">
+                                  {entry.skill.path}
+                                </span>
                               </span>
                             </span>
                           ) : (

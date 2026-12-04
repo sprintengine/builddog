@@ -258,6 +258,9 @@ test('installedInventoryUpdates', async () => {
     // The banner precedes the Module group rows and lives outside every row.
     assert.equal(first.host.querySelectorAll('svg path[d="M7 11.5v-8M3.5 7 7 3.5 10.5 7"]').length, 1)
 
+    // An installed skill wears the skill mark, as on every other surface, not a monogram.
+    assert.equal(first.host.querySelectorAll('[data-skill-glyph]').length, 1, 'the skill row wears its glyph')
+
     // ── 2. the action updates through updateFromRegistry and settles current ───
     await act(async () => {
       updateButton!.click()

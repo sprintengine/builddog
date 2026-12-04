@@ -4,6 +4,36 @@
 
 ### Added
 
+- **`pluginArtwork` on a skill's `ConversationWireSlashCommand`**: for a
+  skill that ships inside a plugin, that plugin's glyph (`icon`) or https
+  picture (`logo`), as a `ConversationSkillArtwork`, which the skill wears in
+  every list. `parseConversationCommandsAnswer` keeps it only on a skill and
+  only what passes the checks. A reader built before it ignores the member.
+- **`skillArtwork`**: the checks a plugin's artwork passes on every client
+  (`pluginIconGlyph`, `pluginLogoUrl`, `glyphGraphemeCount`,
+  `MAX_PLUGIN_ICON_CODE_POINTS`, `MAX_PLUGIN_ICON_GRAPHEMES`),
+  `readConversationSkillArtwork`, and `pickConversationSkillArtwork`, which
+  says what a skill's mark draws: the glyph, else the picture, else nothing.
+- **`workflow_updated`**: where a workflow the session's agent ran stands
+  (payload: `ConversationWorkflow`, with `ConversationWorkflowAgent` and
+  `ConversationWorkflowPhase`): its phases, its agents with their states
+  (`queued`, `running`, `done`, `failed`, `cancelled`, `skipped`), each
+  agent's lane id, latest step and result preview, as the runtime reported
+  them. Each event carries the whole workflow. A reader built before it skips
+  the event.
+- **`knowledge` on `ConversationToolStartedPayload`**: the machine that runs
+  a chat marks a step that used the chat's knowledge base, a read of files
+  inside its folder (`{ kind: 'read', files }`, each file absolute and where
+  it is in the knowledge base) or a call to its MCP server
+  (`{ kind: 'search' }`). `classifyKnowledgeStep` makes the mark,
+  `readKnowledgeStep` reads it back, and `knowledgeSearchQuestion` and
+  `knowledgeSearchSources` read a search's question and the sources it
+  returned. A reader built before it draws the step as any other.
+- **`files` on a reading command's `CommandLabel`**: every file a `cat`,
+  `sed -n`, `head` or the like reads, as written. **`commandReadFiles`**
+  gives them only when reading is all the command does: no command after
+  `&&`, `;` or a newline, no pipe into anything but another reader, and no
+  output written anywhere but `/dev/null`.
 - **`models` on `ConversationCapabilities`**: the models a chat's agent
   itself offers (an ACP agent's model option), by the id it switches to, as
   its session last reported them. Present, a picker lists these and nothing

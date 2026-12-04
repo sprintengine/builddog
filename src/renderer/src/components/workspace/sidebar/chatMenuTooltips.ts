@@ -74,6 +74,18 @@ export const chatMenuTooltips = {
     working ? 'Waits for the agents to finish' : 'Hide until a time you pick; agents pause',
   snoozeUntil: (label: string, whenLabel: string) => `Until ${label.toLowerCase()}, ${whenLabel}`,
   wake: (_where: ChatMenuPlace = LOCAL) => 'Bring back to the list now',
+  // conversation-move.ts: the chat's sessions end, its history goes along,
+  // and its agent starts in the new folder on the next turn.
+  moveToProject: (working: boolean, where: ChatMenuPlace = LOCAL) =>
+    working
+      ? 'Waits for the agents to finish'
+      : where.kind === 'environment'
+        ? `File under another project on ${where.machineName}; its agent works there from the next turn`
+        : 'File under another project; its agent works there from the next turn',
+  moveTo: (project: string, _where: ChatMenuPlace = LOCAL) => `Move to ${project}`,
+  movedAlready: () => 'It is in this project',
+  moveInWorktree: () => 'Works in a worktree of its project, which stays where it is',
+  moveElsewhere: () => 'Runs on an SSH machine or in WSL, where it stays',
   // Main's rest sweep (`shouldAutoSettleWorkspace`): its quiet days, counted
   // from a wake, held while a pull request is open; or its pull requests
   // merging; never a starred, snoozed, open, working or waiting chat. The

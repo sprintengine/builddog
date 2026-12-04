@@ -18,6 +18,7 @@ import type {
 } from './agents.js'
 import { STUDIO_AGENT_RUNTIMES_CAPABILITY, STUDIO_AGENT_SETTINGS_CAPABILITY } from './handshake.js'
 import type { AgentFailure } from './conversation.js'
+import type { ProjectKnowledgeValue } from './agent-setup.js'
 
 // How a Studio runs its agents' CLIs, and the settings every launch reads.
 //
@@ -405,7 +406,12 @@ export type AgentLaunchSettings = {
    */
   machineMarks: MachineMarkSettings
   mcp: McpSettings
-  projectKnowledgeRoots: Record<string, string | null>
+  /**
+   * Each project's knowledge base, keyed by the project's folder: a
+   * `KnowledgeBaseSetting`, or a path relative to the project as it was kept
+   * before the kinds (read as that folder).
+   */
+  projectKnowledgeRoots: Record<string, ProjectKnowledgeValue | null>
   /**
    * The CLI a spawn defaults to when the caller names none. `null` = never
    * chosen; the reader applies its own default rather than inventing one.
@@ -457,6 +463,16 @@ export type AgentLaunchSettings = {
    * (conversation-auto-compact.ts), as it reads every other launch input.
    */
   autoCompactChats: boolean | null
+  /**
+   * Where each project's New chat leaves its Worktree switch, keyed by project
+   * root (`normalizeProjectRootKey`): true when its next new chat opens in a
+   * worktree of its own, false when it opens with "No worktree". A project
+   * with no entry opens with it on. Written when the person turns the switch
+   * in a new chat there, from any client (`newChatMemory.set`), and kept on
+   * the machine that runs the chats, so the phone and a paired desktop open
+   * the switch where it was left (owner ruling 2026-12-03).
+   */
+  projectNewChatWorktree: Record<string, boolean>
 }
 
 /** The schema of the record the Studio keeps. */
@@ -485,7 +501,7 @@ export type AgentLaunchSettingsRecord = {
  * - `machineMarks`: the same, per machine id.
  * - `mcp.syncEnabled` sets the switch; `mcp.servers` upserts per server id,
  *   `null` removing that server.
- * - `projectKnowledgeRoots`: per project root, a string sets it and `null`
+ * - `projectKnowledgeRoots`: per project root, a value sets it and `null`
  *   removes the entry.
  * - `lastSelectedCli` and `lastAgentSpawnPermissionPreset` replace the value;
  *   `null` returns it to "never chosen".
@@ -501,6 +517,8 @@ export type AgentLaunchSettingsRecord = {
  *   to "never chosen", which reads as `agent`.
  * - `autoCompactChats` replaces the default; `null` returns it to "never
  *   chosen", which reads as off.
+ * - `projectNewChatWorktree`: per project root, a value sets where its New
+ *   chat leaves the Worktree switch and `null` removes the entry.
  */
 export type AgentLaunchSettingsPatch = {
   cliRuntimes?: Record<string, AgentLaunchCliRuntimeSettings | null>
@@ -512,7 +530,7 @@ export type AgentLaunchSettingsPatch = {
     syncEnabled?: boolean
     servers?: Record<string, McpServerConfig | null>
   }
-  projectKnowledgeRoots?: Record<string, string | null>
+  projectKnowledgeRoots?: Record<string, ProjectKnowledgeValue | null>
   lastSelectedCli?: string | null
   lastAgentSpawnPermissionPreset?: CliPermissionPreset | null
   cliPermissionPresets?: Record<string, CliPermissionPreset | null>
@@ -520,6 +538,7 @@ export type AgentLaunchSettingsPatch = {
   projectUse?: { folderPath: string; at: number }
   worktreeBranchPrefix?: string | null
   autoCompactChats?: boolean | null
+  projectNewChatWorktree?: Record<string, boolean | null>
 }
 
 /** What a client reads first: the record (null until anything was written) and what launches use either way. */

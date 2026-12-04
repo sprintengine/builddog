@@ -42,6 +42,10 @@ export type ModuleConversationEventType =
   // once it was answered (payload: `question`, `answer`, `requestId`,
   // `truncated`). Never part of the agent's conversation; it sits between turns.
   | 'side_question'
+  // Where a workflow the chat's agent ran stands: its phases and its agents,
+  // as the runtime reported them (payload: the protocol's
+  // `ConversationWorkflow`). Each event carries the whole workflow.
+  | 'workflow_updated'
 
 /** One event of a conversation, as it streams and as its transcript replays it. */
 export type ModuleConversationEvent = {

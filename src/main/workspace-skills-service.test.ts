@@ -542,3 +542,35 @@ test('workspace-skills-service', async () => {
 
   await suiteRun
 })
+
+test('a hidden folder in a skills directory is not a skill', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'skills-hidden-'))
+  await mkdir(join(dir, '.system', 'imagegen'), { recursive: true })
+  await mkdir(join(dir, '.trash'), { recursive: true })
+  await mkdir(join(dir, 'file-pr'), { recursive: true })
+  await writeFile(join(dir, 'file-pr', 'SKILL.md'), '---\nname: file-pr\ndescription: File a PR.\n---\n', 'utf-8')
+  const read = await createFsSkillDirectoryReader().read(dir)
+  assert.ok(read.ok)
+  assert.deepEqual(
+    read.skills.map((skill) => skill.id),
+    ['file-pr'],
+  )
+})
+
+test('the workspace inventory skips hidden folders too', async () => {
+  const home = await mkdtemp(join(tmpdir(), 'skills-hidden-home-'))
+  const root = await mkdtemp(join(tmpdir(), 'skills-hidden-root-'))
+  for (const base of [home, root]) {
+    await mkdir(join(base, '.claude', 'skills', '.trash'), { recursive: true })
+    await mkdir(join(base, '.claude', 'skills', '.system'), { recursive: true })
+  }
+  await mkdir(join(root, '.claude', 'skills', 'file-pr'), { recursive: true })
+  await writeFile(join(root, '.claude', 'skills', 'file-pr', 'SKILL.md'), '---\nname: file-pr\n---\n', 'utf-8')
+  const listed = await createWorkspaceSkillsService({ homeDir: home }).listWorkspaceSkills({
+    workspaceRoot: root,
+    includeGlobal: true,
+  })
+  assert.ok(listed.ok)
+  const installed = listed.skills.filter((skill) => skill.installState !== 'available').map((skill) => skill.id)
+  assert.deepEqual(installed, ['file-pr'])
+})

@@ -15,6 +15,7 @@ import {
   newChatProjectOptionsOf,
   sessionCounts,
   sessionsAttentionTone,
+  workspaceLayerAccess,
 } from './workspaceManagerHelpers'
 import type { SessionItem } from './topbar/SessionsPopover'
 import { copy } from '../../../../shared/copy'
@@ -683,6 +684,25 @@ test("another machine's chat in front with no record here enables the window's c
   // A record's chat is the record.
   const record = { id: 'ws-1', mode: 'standard' as const }
   assert.equal(activeLayerOf({ ...front, activeRecord: record, activeLayerId: 'ws-1' }), record)
+})
+
+test('the chat that New chat covers is out of the Tab order and hidden from screen readers', () => {
+  // In front with nothing over it: reachable.
+  assert.deepEqual(workspaceLayerAccess({ active: true, newChatPanelOpen: false }), {
+    ariaHidden: false,
+    inert: false,
+  })
+  // In front under New chat: still drawn, but neither reachable nor read.
+  assert.deepEqual(workspaceLayerAccess({ active: true, newChatPanelOpen: true }), { ariaHidden: true, inert: true })
+  // Behind: invisible already, so hidden from screen readers and nothing more.
+  assert.deepEqual(workspaceLayerAccess({ active: false, newChatPanelOpen: true }), {
+    ariaHidden: true,
+    inert: false,
+  })
+  assert.deepEqual(workspaceLayerAccess({ active: false, newChatPanelOpen: false }), {
+    ariaHidden: true,
+    inert: false,
+  })
 })
 
 test('New chat makes no chat of this computer seeded with a chat agent whose terminals run in WSL; a terminal agent there is made', () => {

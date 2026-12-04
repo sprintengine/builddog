@@ -321,7 +321,7 @@ export async function resolveCliVersionAdvisories(
   return out
 }
 
-// Which CLIs are behind, in a stable order, for the toast and the bell row.
+// Which CLIs are behind, in a stable order, for the toast and the log row.
 // A CLI whose update is the person's to run is still behind, and still said.
 export function outdatedClis(advisories: CliVersionAdvisoryMap): CliVersionAdvisory[] {
   return Object.values(advisories)

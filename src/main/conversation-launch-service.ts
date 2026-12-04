@@ -969,7 +969,7 @@ export function createConversationLaunchService(deps: ConversationLaunchServiceD
       // The chat's worktree is still installing its dependencies: the chat
       // and its session are there, and say so (the chat view shows the
       // install), and the first message goes once the install ends, however
-      // it ends — a failure is the person's toast and bell row, never a chat
+      // it ends — a failure is the person's toast and log row, never a chat
       // that never starts. Nothing goes while the app quits.
       const ready: Promise<boolean> = installing
         ? installing.settled.then(
@@ -1052,7 +1052,7 @@ function trimTrailingSeparators(path: string): string {
 
 // An installed server as a session takes it: what the CLI needs to start or
 // reach it, without the settings-only fields.
-function conversationMcpServer(server: McpServerConfig): ConversationMcpServer {
+export function conversationMcpServer(server: McpServerConfig): ConversationMcpServer {
   return {
     id: server.id,
     name: server.name,

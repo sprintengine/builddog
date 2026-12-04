@@ -8,10 +8,21 @@ import {
   type EnvironmentEntry,
 } from '../../../../../shared/environments'
 import { useMachineIdentity } from '../../../hooks/useMachineIdentity'
-import { RemoteMachineGlyph } from '../../AppIcons'
-import { ChipButton, MachineGlyph, MENU_LIST_CLASS, MenuOption, Popover } from '../../ui'
+import { DeviceDesktopGlyph, RemoteMachineGlyph } from '../../AppIcons'
+import {
+  ChipButton,
+  MachineGlyph,
+  MENU_LIST_CLASS,
+  MenuOption,
+  Popover,
+  SlidingMenu,
+  SlidingMenuRow,
+  focusSlidingMenu,
+  type PopoverTriggerArgs,
+  type SlidingMenuPage,
+} from '../../ui'
 import { MENU_GROUP_LABEL_CLASS } from '../../ui/menuClasses'
-import { ChipCaretGlyph, menuRadioRowKeyDown } from './agentSpawnShared'
+import { ChipCaretGlyph } from './agentSpawnShared'
 import type { MachineAvailability } from './newChatMachines'
 import { copy as appCopy } from '../../../../../shared/copy'
 
@@ -19,7 +30,7 @@ import { copy as appCopy } from '../../../../../shared/copy'
  * A machine's mark in a menu row's leading slot, or the empty slot the width of
  * one for this computer, which wears none (owner ruling 2026-10-04).
  */
-function MachineSlot({ machine, className = 'icon-xs shrink-0' }: { machine: MachineRef; className?: string }) {
+export function MachineSlot({ machine, className = 'icon-xs shrink-0' }: { machine: MachineRef; className?: string }) {
   const identity = useMachineIdentity(machine)
   return identity ? (
     <MachineGlyph identity={identity} className={className} />
@@ -51,15 +62,23 @@ export function FixedMachineLine({ machineName, machine }: { machineName: string
   )
 }
 
+/** The page id of a machine's folders, under the machine chip's first page. */
+const machinePageId = (route: string): string => `machine:${route}`
+
 /**
- * The machine dropdown: one list of environments, whatever kind of
- * machine each is. This computer leads it and is the default; its WSL
- * distributions follow it (owner decision 2026-09-24), then every other
- * machine under "Other machines", alphabetically, each wearing its own mark
- * (owner ruling 2026-10-04): an order that never moves with reachability. One
- * dropdown: the owner rejected a separate Local/Remote switch as redundant.
- * With nothing on this computer but itself, its row is the "This device" it
- * always was.
+ * The machine dropdown, on the sliding menu (owner ruling 2026-12-03): one
+ * list of environments, whatever kind of machine each is. This computer leads
+ * it and is the default; its WSL distributions follow it (owner decision
+ * 2026-09-24), then every other machine under "Other machines",
+ * alphabetically, each wearing its own mark (owner ruling 2026-10-04): an
+ * order that never moves with reachability. One dropdown: the owner rejected a
+ * separate Local/Remote switch as redundant. With nothing on this computer but
+ * itself, its row is the "This device" it always was.
+ *
+ * A machine on this computer is one click: its folders are this disk's, which
+ * the project chip already lists. Another machine slides to the folders on it
+ * (`folders`), with a field to type one, so the machine and where on it are
+ * picked together rather than in a second step on the strip.
  *
  * A row that cannot be picked now (`reasonOf`: not answering, refused this
  * computer, a Studio this app cannot speak to, a folder it cannot open) stays
@@ -73,6 +92,7 @@ export function MachineScopePicker({
   availability,
   onOpen,
   projectName,
+  folders,
 }: {
   /** Every machine to offer, in `orderEnvironmentsForPicking` order. */
   environments: readonly EnvironmentEntry[]
@@ -86,10 +106,17 @@ export function MachineScopePicker({
   onOpen?: () => void
   /** The project in hand, named in the rows' lines. */
   projectName?: string | null
+  /**
+   * Another machine's page: where on it the chat runs. `close` closes the
+   * menu, for the pick that ends it.
+   */
+  folders: (environment: EnvironmentEntry, close: () => void) => React.ReactNode
 }) {
   const [open, setOpen] = React.useState(false)
-  const rowKey = (event: React.KeyboardEvent<HTMLButtonElement>, activate: () => void) =>
-    menuRadioRowKeyDown(event, '[data-machine-option="true"]', activate)
+  // The popover's own close, which hands focus back to the trigger: a pick
+  // unmounts the row that had it.
+  const closeRef = React.useRef<PopoverTriggerArgs['closePopover'] | null>(null)
+  const close = React.useCallback(() => closeRef.current?.(), [])
   const here = environments.filter(environmentOnThisComputer)
   const away = environments.filter((environment) => !environmentOnThisComputer(environment))
   const selected = environments.find((environment) => environmentRouteOf(environment) === selectedRoute) ?? null
@@ -98,28 +125,16 @@ export function MachineScopePicker({
     here.length <= 1 && environmentRouteOf(environment) === 'local'
       ? appCopy.workspace.agentComposer.machineScopePicker.thisDevice
       : environment.displayName
-  const focusChecked = React.useCallback((surface: HTMLElement) => {
-    const target =
-      surface.querySelector<HTMLButtonElement>('[data-machine-option="true"][aria-checked="true"]:not([disabled])') ??
-      surface.querySelector<HTMLButtonElement>('[data-machine-option="true"]:not([disabled])')
-    target?.focus()
-    if (target && document.activeElement !== target) {
-      requestAnimationFrame(() => {
-        if (surface.isConnected) target.focus()
-      })
-    }
-  }, [])
   const row = (environment: EnvironmentEntry) => {
     const route = environmentRouteOf(environment)
     const reason = reasonOf?.(environment) ?? null
     const state = availability?.(environment) ?? { state: 'none' as const }
-    const pickable = !reason && state.state !== 'lacks' && state.state !== 'unreachable'
+    // A machine without the project in hand slides to its folders all the
+    // same: a folder picked there is the answer the one-click row could not give.
+    const slides = !environmentOnThisComputer(environment)
+    const refused = Boolean(reason) || state.state === 'unreachable'
+    const pickable = !refused && (slides || state.state !== 'lacks')
     const isSelected = route === selectedRoute
-    const activate = () => {
-      if (!pickable) return
-      onSelect(environment)
-      setOpen(false)
-    }
     // With a project in hand the row says whether the machine has it: a
     // copy's name when it does, the reason when it does not (dimmed, kept in
     // the list: the menu spec's rule for a row that cannot be chosen).
@@ -132,6 +147,24 @@ export function MachineScopePicker({
           : state.state === 'loading'
             ? 'Asking what it holds…'
             : null)
+    if (slides && pickable) {
+      return (
+        <SlidingMenuRow
+          key={environmentKey(environment)}
+          to={machinePageId(route)}
+          checked={isSelected}
+          data-machine-option="true"
+          data-machine-route={route}
+          data-machine-availability={state.state}
+          icon={<MachineSlot machine={environment.machine} />}
+        >
+          <span className="block truncate">{nameOf(environment)}</span>
+          {hint ? (
+            <span className="block truncate text-micro leading-snug text-[color:var(--text-subtle)]">{hint}</span>
+          ) : null}
+        </SlidingMenuRow>
+      )
+    }
     return (
       <MenuOption
         key={environmentKey(environment)}
@@ -139,18 +172,31 @@ export function MachineScopePicker({
         selected={isSelected}
         stacked={Boolean(hint)}
         disabled={!pickable}
+        data-menu-item="true"
         data-machine-option="true"
         data-machine-route={route}
         data-machine-availability={state.state}
-        tabIndex={isSelected ? 0 : -1}
-        onKeyDown={(event) => rowKey(event, activate)}
-        onClick={activate}
+        tabIndex={-1}
+        onClick={() => {
+          if (!pickable) return
+          onSelect(environment)
+          close()
+        }}
         icon={<MachineSlot machine={environment.machine} className={`icon-xs shrink-0${hint ? ' mt-0.5' : ''}`} />}
       >
         <span className={hint ? 'block truncate text-body font-medium' : 'block truncate'}>{nameOf(environment)}</span>
         {hint ? <span className="block text-meta leading-snug text-[color:var(--text-subtle)]">{hint}</span> : null}
       </MenuOption>
     )
+  }
+  const page = (id: string): SlidingMenuPage | null => {
+    const environment = away.find((entry) => machinePageId(environmentRouteOf(entry)) === id)
+    if (!environment) return null
+    return {
+      title: environment.displayName,
+      icon: <MachineSlot machine={environment.machine} className="icon-sm shrink-0" />,
+      content: folders(environment, close),
+    }
   }
   return (
     <Popover
@@ -162,31 +208,58 @@ export function MachineScopePicker({
       ariaLabel={appCopy.workspace.agentComposer.machineScopePicker.machineThisChatRunsOn}
       popupRole="menu"
       placement="bottom-start"
-      surfaceClassName={`w-[280px] ${MENU_LIST_CLASS}`}
-      onOpenAutoFocus={focusChecked}
-      renderTrigger={({ ref, triggerProps, togglePopover }) => (
-        // The kit's quiet chip, the context strip's control (owner ruling
-        // 2026-10-04): the machine's own mark, its name and the caret.
-        <ChipButton ref={ref} variant="raised" onClick={togglePopover} data-machine-trigger="true" {...triggerProps}>
-          <TriggerMachineMark machine={selected?.machine ?? { kind: 'local' }} />
-          {selected ? nameOf(selected) : appCopy.workspace.agentComposer.machineScopePicker.thisDevice}
-          <ChipCaretGlyph />
-        </ChipButton>
-      )}
+      surfaceClassName={`w-[300px] max-w-[calc(100vw-16px)] ${MENU_LIST_CLASS}`}
+      onOpenAutoFocus={focusMachineMenu}
+      renderTrigger={({ ref, triggerProps, togglePopover, closePopover }) => {
+        closeRef.current = closePopover
+        return (
+          // The kit's quiet chip, the context strip's control (owner ruling
+          // 2026-10-04): the machine's own mark, its name and the caret.
+          <ChipButton ref={ref} variant="raised" onClick={togglePopover} data-machine-trigger="true" {...triggerProps}>
+            <TriggerMachineMark machine={selected?.machine ?? { kind: 'local' }} />
+            {selected ? nameOf(selected) : appCopy.workspace.agentComposer.machineScopePicker.thisDevice}
+            <ChipCaretGlyph />
+          </ChipButton>
+        )
+      }}
     >
-      {/* The surface is the menu; these are its rows. The leading slot is
-          all-or-nothing per the menu spec, so this computer renders an empty
-          slot the width of the machine glyph rather than sliding its label left. */}
-      {here.map(row)}
-      {/* Every machine not on this computer, under the one mark that means
-          "another machine" in general. */}
-      {away.length > 0 ? (
-        <div className={`${MENU_GROUP_LABEL_CLASS} flex items-center gap-1.5 pb-1 pt-2`}>
-          <RemoteMachineGlyph className="icon-xs shrink-0" />
-          {appCopy.workspace.agentComposer.machineScopePicker.otherMachines}
-        </div>
-      ) : null}
-      {away.map(row)}
+      <SlidingMenu
+        root={
+          <>
+            <div className="flex items-center gap-1.5 px-2.5 pb-1 pt-1.5 text-meta font-medium text-[color:var(--text-strong)]">
+              <DeviceDesktopGlyph className="icon-sm shrink-0 text-[color:var(--text-muted)]" />
+              {appCopy.workspace.agentComposer.machineScopePicker.machine}
+            </div>
+            {/* The leading slot is all-or-nothing per the menu spec, so this
+                computer renders an empty slot the width of the machine glyph
+                rather than sliding its label left. */}
+            {here.map(row)}
+            {/* Every machine not on this computer, under the one mark that
+                means "another machine" in general. */}
+            {away.length > 0 ? (
+              <div className={`${MENU_GROUP_LABEL_CLASS} flex items-center gap-1.5 pb-1 pt-2`}>
+                <RemoteMachineGlyph className="icon-xs shrink-0" />
+                {appCopy.workspace.agentComposer.machineScopePicker.otherMachines}
+              </div>
+            ) : null}
+            {away.map(row)}
+          </>
+        }
+        page={page}
+      />
     </Popover>
   )
+}
+
+/**
+ * Focus the machine in force as the menu opens. The surface is still hidden
+ * while it is first measured, and a hidden row takes no focus, so a miss is
+ * tried again on the next frame, once it shows.
+ */
+function focusMachineMenu(surface: HTMLElement): void {
+  focusSlidingMenu(surface)
+  if (surface.contains(document.activeElement)) return
+  requestAnimationFrame(() => {
+    if (surface.isConnected && !surface.contains(document.activeElement)) focusSlidingMenu(surface)
+  })
 }

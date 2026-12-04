@@ -61,7 +61,6 @@ function blank(): Api {
         message: copy.studio.agentSkillsDouble.nothingHere,
       }) as Awaited<ReturnType<Api['readDesignSystemBundle']>>,
     listDesignSystemLibrary: async () => ({ entries: [] }),
-    listDesignSystemArrivals: async () => ({ bundles: [] }),
     registerDesignSystemFolder: async () => none,
     forgetDesignSystemFolder: async () => ({ ok: true, forgotten: false }),
     attachDesignSystemBundle: async () =>
@@ -69,15 +68,6 @@ function blank(): Api {
         ReturnType<Api['attachDesignSystemBundle']>
       >,
     detachDesignSystemBundle: async () => none,
-    cardsRun: async () => ({
-      ok: false,
-      outcomes: [],
-      workspaceRoot: null,
-      mcpServers: [],
-      chat: null,
-      surface: null,
-      message: copy.studio.agentSkillsDouble.nothingHere,
-    }),
   }
 }
 

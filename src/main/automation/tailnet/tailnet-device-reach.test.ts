@@ -105,6 +105,9 @@ const DEVICE_METHODS: Readonly<Record<string, readonly TailnetScope[]>> = {
   'conversation.setAutoSettle': CHAT_OPERATE,
   'conversation.setAutoCompact': CHAT_OPERATE,
   'conversation.rename': CHAT_OPERATE,
+  // Moving a chat to another of this machine's projects: the domain keeps a
+  // device's folder inside them, as the agent tool does.
+  'conversation.move': CHAT_OPERATE,
   'conversation.delete': CHAT_OPERATE,
   // Revoking an always-allow rule only makes the chats ask again.
   'conversation.revokeApprovalRule': CHAT_OPERATE,
@@ -175,6 +178,14 @@ const DEVICE_METHODS: Readonly<Record<string, readonly TailnetScope[]>> = {
   'schedules.pauseAll': WORKSPACE_OPERATE,
   'schedules.resumeAll': WORKSPACE_OPERATE,
   'usage.rows': WORKSPACE,
+  // A project's knowledge base there, kept beside its workspaces as its
+  // schedules are: read with them, set where the device may operate them.
+  'knowledgeBase.get': WORKSPACE,
+  'knowledgeBase.set': WORKSPACE_OPERATE,
+  // Where a project's New chat leaves its Worktree switch, read and turned as
+  // the device opens and starts a new chat there.
+  'newChatMemory.get': WORKSPACE,
+  'newChatMemory.set': WORKSPACE_OPERATE,
   // The phone's Backlog and Web: the projects' backlogs on the pairing's own
   // backlog scopes, the machine's shares on a workspace read, and a pull
   // request read in full where the old command lane allowed it (operate).
@@ -599,6 +610,10 @@ const NOT_FOR_DEVICES: Readonly<Record<string, string>> = Object.fromEntries(
           'git.changelistsChanged',
           'github.cloneProgress',
         ],
+      ],
+      [
+        "the repositories this machine's GitHub account reaches, as a knowledge base is picked: an owner's",
+        ['knowledgeBase.repositories'],
       ],
       [
         'the pool of worktrees the agents here run in, and the agents’ worktrees: an owner’s',

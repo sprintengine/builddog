@@ -65,25 +65,36 @@ export function ForkMessageAction({
       running={running}
       tooltip={copy.panels.agentChat.forkFromHere.forkWithThisMessageReady}
       className={className}
-      onFork={async () => {
-        // The message goes back as it was sent, its images included, read from
-        // the store when the send is no longer in memory.
-        const { attachments } = await editFromHereDraft(entry, transport)
-        await onFork({
-          side: 'user',
-          turnSeq,
-          // Its files go with it, as the fork composer's cards.
-          draft: {
-            text: entry.text,
-            skillIds: entry.skills ?? [],
-            mentions: entry.mentions ?? [],
-            files: attachedFilePaths(entry.files),
-          },
-          ...(attachments.length ? { attachments } : {}),
-        })
-      }}
+      onFork={async () => onFork(await forkTargetAtMessage(entry, turnSeq, transport))}
     />
   )
+}
+
+/**
+ * Where a fork before one of the person's messages cuts, with the message
+ * ready in the fork's composer: for its own Fork from here and for the "+"
+ * menu's Fork from….
+ */
+export async function forkTargetAtMessage(
+  entry: UserEntry,
+  turnSeq: number,
+  transport: Pick<ConversationTransport, 'attachment'>,
+): Promise<ForkFromHereTarget> {
+  // The message goes back as it was sent, its images included, read from
+  // the store when the send is no longer in memory.
+  const { attachments } = await editFromHereDraft(entry, transport)
+  return {
+    side: 'user',
+    turnSeq,
+    // Its files go with it, as the fork composer's cards.
+    draft: {
+      text: entry.text,
+      skillIds: entry.skills ?? [],
+      mentions: entry.mentions ?? [],
+      files: attachedFilePaths(entry.files),
+    },
+    ...(attachments.length ? { attachments } : {}),
+  }
 }
 
 /** "Fork from here" on a reply's meta line. */

@@ -154,9 +154,12 @@ const typed = <M extends StudioMethod>(_method: M, answer: (asked: Asked) => Stu
 function farMethods(
   listed: () => MeshConversation,
   recordPullRequest: () => void,
-  commands: Array<{ name: string; description: string; source: 'cli' | 'custom' }> = [
-    { name: 'review-pr', description: 'Review a pull request over there', source: 'custom' },
-  ],
+  commands: Array<{
+    name: string
+    description: string
+    source: 'cli' | 'custom' | 'skill'
+    pluginArtwork?: { icon?: string; logo?: string }
+  }> = [{ name: 'review-pr', description: 'Review a pull request over there', source: 'custom' }],
 ) {
   let uploads = 0
   const far = {
@@ -324,8 +327,11 @@ async function mountRemote({
   scheduledSends = false,
   usageLimits = false,
   restartSession = false,
+  knowledgeBase = false,
+  knowledgeBaseThere = null,
   commands,
   refused,
+  worktreeExtensions,
 }: {
   /** What the pairing's grant there reaches: driving the chat, or following it only. */
   access: 'read' | 'operate'
@@ -363,6 +369,11 @@ async function mountRemote({
   mcpServerActions?: boolean
   /** The skills and MCP servers the machine lists for the chat's project there. */
   extensions?: { skills: unknown[]; servers: unknown[] }
+  /**
+   * What the machine lists where the chat runs, when the read names the chat
+   * and the chat runs in a worktree of its own there; `extensions` otherwise.
+   */
+  worktreeExtensions?: { skills: unknown[]; servers: unknown[] }
   /** What the machine lists the chat as able to do; null for a chat at rest there, listed with no session. */
   capabilities?: MeshConversation['capabilities'] | null
   /** More of what the machine lists about the chat: its branch, changed files, worktree and pull requests. */
@@ -386,6 +397,13 @@ async function mountRemote({
   usageLimits?: boolean
   /** The machine ends one of its chats' agent sessions from here (`conversation-restart-session`). */
   restartSession?: boolean
+  /**
+   * The machine lists the chat's folder, and keeps its projects' knowledge
+   * bases (`knowledge-base`), or is a build from before them.
+   */
+  knowledgeBase?: false | 'served' | 'outdated'
+  /** The knowledge base the chat's project has there, as that machine keeps it. */
+  knowledgeBaseThere?: { kind: 'folder'; path: string } | null
   /** Why this window's connection to that machine is refused, where it is: it then follows nothing. */
   refused?: StudioError
   /** What the machine lists as the chat's CLI commands. */
@@ -413,6 +431,12 @@ async function mountRemote({
   Object.assign(globalThis, globals)
   // The model the machine says the chat is on: what an accepted switch moves.
   let listedModel = thread.modelId
+  // The permissions it lists for the chat, which an accepted change moves too.
+  // A fake that went on listing the old preset put the pill back on it
+  // whenever the window read the list again after the change, which under
+  // load it sometimes did before the test looked.
+  let listedPreset = permissionPreset
+  let listedPermissionMode: string | undefined
   // What the machine lists once a Create PR there has recorded one as the chat's.
   let recordedPullRequests: NonNullable<MeshConversation['pullRequests']> | null = null
   const far: Far = farMethods(
@@ -420,7 +444,8 @@ async function mountRemote({
       ...thread,
       ...(capabilities ? { capabilities } : { capabilities: undefined, sessionId: undefined }),
       modelId: listedModel,
-      ...(permissionPreset ? { permissionPreset } : {}),
+      ...(listedPreset ? { permissionPreset: listedPreset } : {}),
+      ...(listedPermissionMode ? { permissionMode: listedPermissionMode } : {}),
       ...(models ? { models } : {}),
       ...listed,
       ...(recordedPullRequests ? { pullRequests: recordedPullRequests } : {}),
@@ -441,6 +466,11 @@ async function mountRemote({
     listedModel = asked.modelId
     return { modelId: asked.modelId, notice: 'The new model starts with your next message.' }
   })
+  far['conversation.setPermissionPreset'].mockImplementation((asked) => {
+    listedPreset = asked.preset
+    listedPermissionMode = asked.permissionMode
+    return { permissionPreset: asked.preset, ...(asked.permissionMode ? { permissionMode: asked.permissionMode } : {}) }
+  })
   // The bytes of a file this window attaches, read by its shell (`attached-files:read`).
   const readAttachedFile = vi.fn(async (path: string) => ({
     ok: true as const,
@@ -454,9 +484,9 @@ async function mountRemote({
   })
   // That machine's Studio, as this window's own client of it reaches it: the
   // chat's project's skills and its CLI's servers there.
-  const workspaceExtensions = vi.fn((_params: Record<string, unknown>, _connectionId: string) => ({
+  const workspaceExtensions = vi.fn((params: Record<string, unknown>, _connectionId: string) => ({
     workspaceId: key.workspaceId,
-    ...extensions,
+    ...(worktreeExtensions && params.agentId === key.agentId ? worktreeExtensions : extensions),
   }))
   const { fakePairedStudios } = await import('../../../studio/environmentStudio.double')
   // Every method is asked without its command id, which is fresh for each call.
@@ -473,9 +503,27 @@ async function mountRemote({
     Object.entries(flags)
       .filter(([, on]) => on)
       .map(([name]) => name)
+  // The project's knowledge base there, and the chat's folder in what the machine holds.
+  const knowledgeAnswers: Record<string, (params: Record<string, unknown>) => unknown> = knowledgeBase
+    ? {
+        'workspaces.list': () => ({
+          workspaces: [{ id: key.workspaceId, name: 'studio', folderPath: '/Users/dev/studio', agents: {} }],
+        }),
+        'knowledgeBase.get': vi.fn(() => ({
+          projectRoot: '/Users/dev/studio',
+          knowledgeBase: knowledgeBaseThere,
+          home: '/Users/dev',
+          choices: { folders: [], mcpServers: [{ id: 'docs-search', name: 'docs-search' }] },
+        })),
+        'knowledgeBase.set': vi.fn(() => ({
+          projectRoot: '/Users/dev/studio',
+          knowledgeBase: { kind: 'mcp', serverId: 'docs-search', name: 'docs-search' },
+        })),
+      }
+    : {}
   const studio: PairedStudiosDouble = fakePairedStudios(
     api,
-    { ...answers, 'workspaces.extensions': workspaceExtensions },
+    { ...answers, 'workspaces.extensions': workspaceExtensions, ...knowledgeAnswers },
     {
       capabilities: served({
         conversations: true,
@@ -488,6 +536,7 @@ async function mountRemote({
         'pull-request-watch': true,
         'conversation-checkpoints': checkpointRevert,
         'pull-request-create': createPullRequest,
+        'knowledge-base': knowledgeBase === 'served',
       }),
       conversationCapabilities: served({
         'conversation-models': modelSwitch,
@@ -1159,11 +1208,228 @@ test('a chat over there offers that machine\'s skills from the "+", where it tak
   } finally {
     await takes.unmount()
   }
+  // A machine that takes no attached skills still runs its CLI's own, which
+  // go in as text: the row opens the Skills card there too.
   const older = await mountRemote({ access: 'operate', sendSkills: false })
   try {
-    expect((await optionsMenu(older)).some((row) => row.startsWith('Skills'))).toBe(false)
+    expect((await optionsMenu(older)).some((row) => row.startsWith('Skills'))).toBe(true)
   } finally {
     await older.unmount()
+  }
+})
+
+const FAR_SKILLS = [
+  { name: 'review-pr', description: 'Review a pull request over there', source: 'custom' as const },
+  { name: 'github:file-pr', description: 'Open a pull request that leads with the problem', source: 'skill' as const },
+]
+
+test("a chat over there has the Skills pill: its card lists that machine's skills once opened, and a pick goes in the box", async () => {
+  const chat = await mountRemote({ access: 'operate', sendSkills: true, commands: FAR_SKILLS })
+  try {
+    await settleTurn(chat)
+    const pill = chat.host.querySelector<HTMLButtonElement>('[data-chat-pills] [data-chat-pill="skills"]')
+    expect(pill, 'the pill is there before anything is asked').not.toBeNull()
+    expect(pill!.getAttribute('aria-label')).toBe('Skills')
+    expect(chat.far['conversation.listCommands'], 'nothing is asked as the chat opens').not.toHaveBeenCalled()
+    await chat.act(async () => pill!.click())
+    await settleSearch(chat)
+    expect(chat.far['conversation.listCommands']).toHaveBeenCalledWith({ key: ref })
+    const rows = () =>
+      Array.from(chat.host.querySelectorAll<HTMLElement>('[data-chat-skill]')).map((row) => row.dataset.chatSkill)
+    // The CLI's skill over there, and the skill that machine's app installed
+    // that its CLI has not listed; a command that is not a skill is not here.
+    expect(rows()).toEqual(['systematic-debugging', 'github:file-pr'])
+    expect(chat.host.querySelector('[data-chat-pills] [data-chat-pill="skills"]')!.getAttribute('aria-label')).toBe(
+      'Skills, 2 this chat can use',
+    )
+    // Adding installs on this machine, so a chat over there is not offered it.
+    expect(chat.host.querySelector('[data-chat-pill-card]')?.textContent).not.toContain('Add skills')
+    await chat.act(async () => chat.host.querySelector<HTMLElement>('[data-chat-skill="github:file-pr"]')!.click())
+    expect(chat.host.querySelector('[data-chat-skills-card]'), 'a pick closes the card').toBeNull()
+    expect(chat.composer().textContent).toBe('/github:file-pr ')
+    await chat.act(async () => chat.type('/github:file-pr fix the flaky test'))
+    await chat.act(async () => chat.enter())
+    expect(chat.far['conversation.send']).toHaveBeenLastCalledWith(
+      expect.objectContaining({ key: ref, message: '/github:file-pr fix the flaky test' }),
+    )
+  } finally {
+    await chat.unmount()
+  }
+})
+
+test('a chat over there draws each skill with the plugin artwork that machine found for it', async () => {
+  const chat = await mountRemote({
+    access: 'operate',
+    sendSkills: true,
+    commands: [{ ...FAR_SKILLS[1], pluginArtwork: { logo: 'https://example.com/github.png' } }],
+    extensions: {
+      skills: [
+        {
+          id: 'systematic-debugging',
+          name: 'systematic-debugging',
+          source: 'custom',
+          harnesses: [],
+          installState: 'installed',
+          pluginArtwork: { icon: '🛰️' },
+        },
+      ],
+      servers: [],
+    },
+  })
+  try {
+    await settleTurn(chat)
+    await chat.act(async () =>
+      chat.host.querySelector<HTMLButtonElement>('[data-chat-pills] [data-chat-pill="skills"]')!.click(),
+    )
+    await settleSearch(chat)
+    // The CLI's plugin skill wears the picture the far machine put on its command.
+    const filePr = chat.host.querySelector('[data-chat-skill="github:file-pr"]')!
+    expect(filePr.querySelector('[data-skill-glyph]')).toBeNull()
+    expect(filePr.querySelector('img')?.getAttribute('src')).toBe('https://example.com/github.png')
+    // The installed skill it has not listed wears the glyph that machine's inventory carries.
+    const debugging = chat.host.querySelector('[data-chat-skill="systematic-debugging"]')!
+    expect(debugging.querySelector('[data-skill-glyph]')).toBeNull()
+    expect(debugging.textContent).toContain('🛰️')
+  } finally {
+    await chat.unmount()
+  }
+})
+
+test('the "+" menu\'s Skills row opens the same card as the pill in a chat over there', async () => {
+  const chat = await mountRemote({ access: 'operate', sendSkills: true, commands: FAR_SKILLS })
+  try {
+    await settleTurn(chat)
+    await optionsMenu(chat)
+    const row = Array.from(document.querySelectorAll<HTMLElement>('[data-menu-item="true"]')).find((item) =>
+      item.textContent?.startsWith('Skills'),
+    )
+    await chat.act(async () => row!.click())
+    await settleSearch(chat)
+    expect(chat.host.querySelector('[data-chat-skills-card]')).not.toBeNull()
+    expect(chat.host.querySelector('[data-chat-pills] [data-chat-pill="skills"]')!.getAttribute('aria-expanded')).toBe(
+      'true',
+    )
+  } finally {
+    await chat.unmount()
+  }
+})
+
+test('a pairing that may only follow has no Skills pill', async () => {
+  const chat = await mountRemote({ access: 'read', commands: FAR_SKILLS })
+  try {
+    await settleTurn(chat)
+    expect(chat.host.querySelector('[data-chat-pill="skills"]')).toBeNull()
+  } finally {
+    await chat.unmount()
+  }
+})
+
+test('a chat over there opens the same sliding "+" menu, and Escape closes it back onto the "+"', async () => {
+  const chat = await mountRemote({ access: 'operate', sendSkills: true })
+  try {
+    await optionsMenu(chat)
+    const surface = chat.document.querySelector<HTMLElement>('[role="menu"][aria-label="Options"]')
+    const page = surface?.querySelector<HTMLElement>('[data-sliding-menu-page="root"][data-active="true"]')
+    expect(page, "the rows are the sliding menu's first page").not.toBeNull()
+    expect(page!.contains(chat.document.activeElement), 'focus is on the page in view').toBe(true)
+    await chat.act(async () => {
+      chat.document.activeElement!.dispatchEvent(
+        new chat.document.defaultView!.KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }),
+      )
+    })
+    expect(chat.document.querySelector('[role="menu"][aria-label="Options"]')).toBeNull()
+    expect(chat.document.activeElement?.getAttribute('aria-label')).toBe('Options')
+  } finally {
+    await chat.unmount()
+  }
+})
+
+test('the "+" in a chat over there sets the project\'s knowledge base on that machine, by its folder there', async () => {
+  const chat = await mountRemote({ access: 'operate', knowledgeBase: 'served' })
+  try {
+    const rows = () =>
+      Array.from(
+        chat.document.querySelectorAll<HTMLButtonElement>(
+          '[data-sliding-menu-page][data-active="true"] [data-menu-item="true"]',
+        ),
+      )
+    const click = async (text: string) => {
+      const found = rows().find((row) => row.textContent?.includes(text))
+      expect(found, `a row "${text}"`).toBeTruthy()
+      await chat.act(async () => found!.click())
+      await chat.act(async () => new Promise((resolve) => setTimeout(resolve, 0)))
+    }
+    // The chat's folder there comes with what that machine holds.
+    await chat.act(async () => new Promise((resolve) => setTimeout(resolve, 20)))
+    await optionsMenu(chat)
+    await chat.act(async () => new Promise((resolve) => setTimeout(resolve, 0)))
+    await click('Knowledge base')
+    await click('MCP server')
+    await click('docs-search')
+    const asked = chat.studio.calls.filter((call) => call.method.startsWith('knowledgeBase.'))
+    // Read as the chat opens (its Knowledge pill) and as the menu opens, set, then read again.
+    expect(asked.map((call) => call.method)).toEqual([
+      'knowledgeBase.get',
+      'knowledgeBase.get',
+      'knowledgeBase.set',
+      'knowledgeBase.get',
+    ])
+    expect(asked[2]?.params).toMatchObject({
+      folder: '/Users/dev/studio',
+      choice: { kind: 'mcp', serverId: 'docs-search' },
+    })
+  } finally {
+    await chat.unmount()
+  }
+})
+
+test('a chat over there shows the Knowledge pill for its project there, and its card names the folder there', async () => {
+  const chat = await mountRemote({
+    access: 'read',
+    knowledgeBase: 'served',
+    knowledgeBaseThere: { kind: 'folder', path: '/Users/dev/notes/studio-knowledge' },
+  })
+  try {
+    await chat.act(async () => new Promise((resolve) => setTimeout(resolve, 20)))
+    const asked = chat.studio.calls.filter((call) => call.method === 'knowledgeBase.get')
+    expect(asked[0]?.params).toMatchObject({ folder: '/Users/dev/studio' })
+    const pill = chat.document.querySelector<HTMLButtonElement>('[data-chat-pill="knowledge"]')
+    expect(pill?.getAttribute('aria-label')).toBe('Knowledge base: ~/notes/studio-knowledge')
+    await chat.act(async () => pill!.click())
+    const card = chat.document.querySelector<HTMLElement>('[data-chat-pill-card]')
+    expect(card?.querySelector('[data-knowledge-location]')?.textContent).toBe('~/notes/studio-knowledge')
+  } finally {
+    await chat.unmount()
+  }
+})
+
+test('a chat over there whose project has no knowledge base there, or whose machine predates them, has no Knowledge pill', async () => {
+  for (const knowledgeBase of ['served', 'outdated'] as const) {
+    const chat = await mountRemote({ access: 'operate', knowledgeBase })
+    try {
+      await chat.act(async () => new Promise((resolve) => setTimeout(resolve, 20)))
+      expect(chat.document.querySelector('[data-chat-pill="knowledge"]')).toBeNull()
+    } finally {
+      await chat.unmount()
+    }
+  }
+})
+
+test('a chat over there whose machine predates knowledge bases says so on the page, and offers no kind', async () => {
+  const chat = await mountRemote({ access: 'operate', knowledgeBase: 'outdated' })
+  try {
+    await chat.act(async () => new Promise((resolve) => setTimeout(resolve, 20)))
+    await optionsMenu(chat)
+    const knowledge = Array.from(chat.document.querySelectorAll<HTMLButtonElement>('[data-composer-knowledge="true"]'))
+    expect(knowledge).toHaveLength(1)
+    await chat.act(async () => knowledge[0]!.click())
+    await chat.act(async () => new Promise((resolve) => setTimeout(resolve, 0)))
+    const page = chat.document.querySelector<HTMLElement>('[data-sliding-menu-page="knowledge"]')
+    expect(page?.textContent).toContain("mac-mini can't keep a knowledge base yet. Update BuildDog there.")
+    const kinds = Array.from(page!.querySelectorAll<HTMLButtonElement>('[data-knowledge-kind]'))
+    expect(kinds.map((row) => row.disabled)).toEqual([true, true, true])
+  } finally {
+    await chat.unmount()
   }
 })
 
@@ -1318,6 +1584,104 @@ const buttons = (chat: Awaited<ReturnType<typeof mountRemote>>, label: string) =
 async function settle(chat: Awaited<ReturnType<typeof mountRemote>>) {
   for (let i = 0; i < 5; i++) await chat.act(async () => new Promise((resolve) => setTimeout(resolve, 0)))
 }
+
+/** The rows of the "+" menu, opened and closed again; none where there is no "+". */
+async function plusRows(chat: Awaited<ReturnType<typeof mountRemote>>): Promise<string[]> {
+  const plus = chat.host.querySelector<HTMLButtonElement>('[data-composer-options]')
+  if (!plus) return []
+  await chat.act(async () => plus.click())
+  const rows = Array.from(chat.document.querySelectorAll<HTMLElement>('[role="menu"] [data-menu-item="true"]')).map(
+    (row) => row.textContent?.trim() ?? '',
+  )
+  await chat.act(async () => plus.click())
+  return rows
+}
+
+const chatAction = (chat: Awaited<ReturnType<typeof mountRemote>>, id: string) =>
+  chat.document.querySelector<HTMLButtonElement>(`[data-chat-actions-menu] [data-chat-action="${id}"]`)
+
+test('the "+" of a chat over there has its This chat group, and each action runs on that machine', async () => {
+  const chat = await mountRemote({
+    access: 'operate',
+    handoff: true,
+    rewind: true,
+    agentReads: allAgentReads,
+    capabilities: { ...ableChat, handoff: true, rewind: true },
+  })
+  try {
+    await settleTurn(chat)
+    const plus = chat.host.querySelector<HTMLButtonElement>('[data-composer-options]')!
+    await chat.act(async () => plus.click())
+    const group = Array.from(
+      chat.document.querySelectorAll<HTMLElement>('[data-chat-actions-menu] [data-chat-action]'),
+    ).map((row) => row.dataset.chatAction)
+    expect(group).toEqual(['compact', 'handoff', 'fork', 'rewind', 'all'])
+    // Hand off is one click, carried out over there.
+    await chat.act(async () => chatAction(chat, 'handoff')!.click())
+    expect(chat.far['conversation.handoff']).toHaveBeenCalledExactlyOnceWith({ key: ref })
+    // Fork from… slides to the person's messages; one forks before it, over there.
+    await chat.act(async () => plus.click())
+    await chat.act(async () => chatAction(chat, 'fork')!.click())
+    const messages = chat.document.querySelectorAll<HTMLElement>(
+      '[data-chat-action-page="fork"] [data-chat-action-message]',
+    )
+    expect(messages.length).toBeGreaterThan(0)
+    const seq = Number(messages[0]!.dataset.chatActionMessage)
+    await chat.act(async () => messages[0]!.click())
+    await settle(chat)
+    expect(chat.far['conversation.fork']).toHaveBeenCalledOnce()
+    expect(chat.far['conversation.fork'].mock.calls[0]![0]).toMatchObject({ key: ref, side: 'user', turnSeq: seq })
+    // Rewind to… asks, then takes the chat back over there.
+    await chat.act(async () => plus.click())
+    await chat.act(async () => chatAction(chat, 'rewind')!.click())
+    const rewindTo = chat.document.querySelector<HTMLElement>(
+      '[data-chat-action-page="rewind"] [data-chat-action-message]',
+    )!
+    await chat.act(async () => rewindTo.click())
+    await settle(chat)
+    await chat.act(async () => dialogButton(chat, 'Rewind')!.click())
+    await settle(chat)
+    expect(chat.far['conversation.rewind']).toHaveBeenCalledExactlyOnceWith({
+      key: ref,
+      turnSeq: Number(rewindTo.dataset.chatActionMessage),
+    })
+    // The message is back in the box, as Edit from here leaves it. Cleared, so
+    // the chat's kept draft does not carry into the next test.
+    expect(chat.draft()).toBe('Why does the upload test flake?')
+    await chat.act(async () => chat.type(''))
+  } finally {
+    await chat.unmount()
+  }
+})
+
+test('the Actions card of a chat over there lists what its agent has there', async () => {
+  const chat = await mountRemote({ access: 'operate', agentReads: allAgentReads, capabilities: ableChat })
+  try {
+    await settleTurn(chat)
+    const plus = chat.host.querySelector<HTMLButtonElement>('[data-composer-options]')!
+    await chat.act(async () => plus.click())
+    await chat.act(async () => chatAction(chat, 'all')!.click())
+    const rows = Array.from(chat.host.querySelectorAll<HTMLElement>('[data-chat-action-row]')).map(
+      (row) => row.dataset.chatActionRow,
+    )
+    // The machine forks and answers side questions, but neither hands off nor rewinds this chat.
+    expect(rows).toEqual(['compact', 'fork', 'sideQuestion'])
+  } finally {
+    await chat.unmount()
+  }
+})
+
+test('a chat over there that this pairing may only follow has no This chat group', async () => {
+  const chat = await mountRemote({ access: 'read', agentReads: allAgentReads, capabilities: ableChat })
+  try {
+    await settleTurn(chat)
+    expect(chat.document.querySelector('[data-chat-actions-menu]')).toBeNull()
+    const rows = await plusRows(chat)
+    expect(rows.some((row) => row.startsWith('Compact') || row.startsWith('Fork from'))).toBe(false)
+  } finally {
+    await chat.unmount()
+  }
+})
 
 test('Edit from here on a chat over there takes it back over there, and restores its files there when asked', async () => {
   const chat = await mountRemote({
@@ -1630,8 +1994,8 @@ test('a chat over there that does not take images offers none, and a dropped ima
   const chat = await mountRemote({ access: 'operate', capabilities: { ...thread.capabilities!, images: false } })
   try {
     await settleTurn(chat)
-    // Nothing else goes in the "+" for a chat over there, so with no images it is not drawn.
-    expect(chat.host.querySelector('[data-composer-options]')).toBeNull()
+    // The "+" holds the chat's own actions (it compacts), but no way to attach.
+    expect(await plusRows(chat)).not.toContain('Attach files')
     await chat.act(async () => {
       dropFiles(chat, [{ name: 'shot.png', type: 'image/png', path: '/Users/dev/Desktop/shot.png' }])
     })
@@ -1646,10 +2010,7 @@ test('a chat at rest over there is read again once its first message is answered
   const chat = await mountRemote({ access: 'operate', capabilities: null })
   try {
     await settleTurn(chat)
-    expect(
-      chat.host.querySelector('[data-composer-options]'),
-      'a chat listed without a session offers no images',
-    ).toBeNull()
+    expect(await plusRows(chat), 'a chat listed without a session offers no images').not.toContain('Attach files')
     const reads = chat.far['conversation.list'].mock.calls.length
     await chat.act(async () => chat.type('Wake up'))
     await chat.act(async () => chat.enter())
@@ -1748,9 +2109,11 @@ test("a permission card's Allow and switch allows that request first, then moves
       order.push('allow')
       return {}
     })
+    // Records the order, then answers as the machine does, which lists the change.
+    const answer = chat.far['conversation.setPermissionPreset'].getMockImplementation()!
     chat.far['conversation.setPermissionPreset'].mockImplementation((asked) => {
       order.push('switch')
-      return { permissionPreset: asked.preset }
+      return answer(asked)
     })
     const menu = Array.from(chat.host.querySelectorAll('button')).find(
       (item) => item.getAttribute('aria-label') === 'More ways to allow',
@@ -1836,7 +2199,11 @@ test('a chat over there that takes that machine\'s skills lists them in the "+" 
   })
   try {
     expect(await openExtensions(chat)).toBe(true)
-    expect(chat.workspaceExtensions).toHaveBeenCalled()
+    // Named by the chat, so that machine reads them where the chat runs.
+    expect(chat.workspaceExtensions).toHaveBeenCalledWith(
+      expect.objectContaining({ workspaceId: key.workspaceId, agentId: key.agentId }),
+      key.connectionId,
+    )
     expect(chat.document.body.textContent).toContain('Review a change')
   } finally {
     await chat.unmount()
@@ -1846,7 +2213,95 @@ test('a chat over there that takes that machine\'s skills lists them in the "+" 
 // A server the machine lists for the chat's CLI there, failed when its chat last said.
 const failedServer = { id: 'tracker', transport: 'http', scope: 'user', status: 'failed', error: 'timed out' }
 
-test('a server that failed over there is reconnected from its row, there, and read again', async () => {
+test("a chat over there has the MCP pill for that machine's servers, and clicking a connected one lists its tools", async () => {
+  const github = {
+    id: 'plugin:github:github',
+    transport: 'http',
+    scope: 'session',
+    status: 'connected',
+    toolCount: 2,
+    tools: [
+      { name: 'get_pull_request', description: 'Read a pull request', readOnly: true },
+      { name: 'merge_pull_request', description: 'Merge a pull request', destructive: true },
+    ],
+  }
+  const chat = await mountRemote({
+    access: 'operate',
+    sendSkills: true,
+    mcpServerActions: true,
+    capabilities: { ...thread.capabilities!, mcpServerActions: ['reconnect'] },
+    extensions: { skills: [], servers: [failedServer, github] },
+  })
+  try {
+    await chat.act(async () => new Promise((resolve) => setTimeout(resolve, 20)))
+    const pill = chat.host.querySelector<HTMLButtonElement>('[data-chat-pills] [data-chat-pill="mcp"]')
+    expect(pill?.getAttribute('aria-label')).toBe('MCP, 1 server connected')
+    await chat.act(async () => pill!.click())
+    await chat.act(async () => new Promise((resolve) => setTimeout(resolve, 20)))
+    const servers = () =>
+      Array.from(chat.host.querySelectorAll<HTMLElement>('[data-chat-mcp-server]')).map(
+        (row) => row.dataset.chatMcpServer,
+      )
+    expect(servers()).toEqual(['plugin:github:github', 'tracker'])
+    const tools = Array.from(chat.host.querySelectorAll<HTMLElement>('[data-chat-mcp-tool]'))
+    expect(tools.map((row) => row.dataset.chatMcpTool)).toEqual(['get_pull_request', 'merge_pull_request'])
+    expect(tools[0].textContent).toContain('read-only')
+    expect(tools[1].textContent).toContain('destructive')
+    // Servers arrive in plugins installed on this machine, so a chat over there is not offered Add a server.
+    expect(chat.host.querySelector('[data-chat-pill-card]')?.textContent).not.toContain('Add a server')
+    await chat.act(async () => chat.host.querySelector<HTMLElement>('[data-chat-mcp-server="tracker"]')!.click())
+    const reads = chat.workspaceExtensions.mock.calls.length
+    await chat.act(async () =>
+      chat.host.querySelector<HTMLButtonElement>('[data-chat-mcp-action="reconnect"]')!.click(),
+    )
+    expect(chat.far['conversation.mcpServerAction']).toHaveBeenCalledExactlyOnceWith({
+      key: ref,
+      serverId: 'tracker',
+      action: 'reconnect',
+    })
+    expect(chat.workspaceExtensions.mock.calls.length).toBeGreaterThan(reads)
+  } finally {
+    await chat.unmount()
+  }
+})
+
+test("a chat over there in a worktree of its own shows the servers that machine reports for that worktree, not its project's folder", async () => {
+  // The chat runs in a worktree apart from its workspace's folder, and its
+  // CLI reports its servers under that worktree, so the read names the chat
+  // and the machine answers for where it runs. The folder has no report.
+  const linear = {
+    id: 'linear',
+    transport: 'http',
+    scope: 'user',
+    status: 'connected',
+    toolCount: 1,
+    tools: [{ name: 'list_issues', description: 'List issues', readOnly: true }],
+  }
+  const chat = await mountRemote({
+    access: 'operate',
+    sendSkills: true,
+    extensions: { skills: [], servers: [] },
+    worktreeExtensions: { skills: [], servers: [linear] },
+  })
+  try {
+    await chat.act(async () => new Promise((resolve) => setTimeout(resolve, 20)))
+    expect(chat.workspaceExtensions).toHaveBeenCalledWith(
+      { workspaceId: key.workspaceId, cli: 'claude-code', agentId: key.agentId },
+      key.connectionId,
+    )
+    const pill = chat.host.querySelector<HTMLButtonElement>('[data-chat-pills] [data-chat-pill="mcp"]')
+    expect(pill?.getAttribute('aria-label')).toBe('MCP, 1 server connected')
+    await chat.act(async () => pill!.click())
+    await chat.act(async () => new Promise((resolve) => setTimeout(resolve, 20)))
+    expect(
+      Array.from(chat.host.querySelectorAll<HTMLElement>('[data-chat-mcp-tool]')).map((row) => row.dataset.chatMcpTool),
+    ).toEqual(['list_issues'])
+  } finally {
+    await chat.unmount()
+  }
+})
+
+test('a server that failed over there is retried from the card that "+" opens, there, and read again', async () => {
   const chat = await mountRemote({
     access: 'operate',
     sendSkills: true,
@@ -1857,8 +2312,10 @@ test('a server that failed over there is reconnected from its row, there, and re
   try {
     expect(await openExtensions(chat, true)).toBe(true)
     const reads = chat.workspaceExtensions.mock.calls.length
+    await chat.act(async () => new Promise((resolve) => setTimeout(resolve, 20)))
+    // "+" opens the Skills card, whose MCP servers link opens the MCP card.
     const reconnect = Array.from(chat.document.querySelectorAll('button')).find(
-      (item) => item.textContent?.trim() === 'Reconnect',
+      (item) => item.textContent?.trim() === 'Retry',
     )
     expect(reconnect).toBeDefined()
     await chat.act(async () => reconnect!.click())
@@ -2351,7 +2808,7 @@ test("an @ in a chat over there searches the chat's folder there, and the send n
   }
 })
 
-test('the "+" schedules a message on a machine that keeps them: it goes there, and the tray draws what it keeps', async () => {
+test('the "+" schedules a message on a machine that keeps them: it goes there, and the Scheduled pill draws what it keeps', async () => {
   const chat = await mountRemote({ access: 'operate', scheduledSends: true })
   try {
     const plus = chat.host.querySelector<HTMLButtonElement>('[data-composer-options]')
@@ -2360,7 +2817,13 @@ test('the "+" schedules a message on a machine that keeps them: it goes there, a
       '[role="menu"][aria-label="Options"] [data-composer-schedule="true"]',
     )
     expect(row?.textContent?.trim()).toBe('Schedule')
+    // The row slides to the same page of times as a chat here; Custom… sets a day and a time.
     await chat.act(async () => row!.click())
+    const menu = () => chat.document.querySelector<HTMLElement>('[role="menu"][aria-label="Options"]')
+    expect(menu()?.querySelector('[role="group"][aria-label="Send this message later"]')).not.toBeNull()
+    await chat.act(async () => menu()!.querySelector<HTMLElement>('[data-schedule-custom="true"]')!.click())
+    await chat.act(async () => menu()!.querySelector<HTMLElement>('[data-schedule-commit="true"]')!.click())
+    expect(chat.host.querySelector('[data-send-time-tag="true"]')).not.toBeNull()
     await chat.act(async () => chat.type('Start the migration.'))
     await chat.act(async () => chat.enter())
     await chat.act(async () => new Promise((resolve) => setTimeout(resolve, 0)))
@@ -2378,6 +2841,10 @@ test('the "+" schedules a message on a machine that keeps them: it goes there, a
         messages: [{ id: 'sm-1', text: 'Start the migration.', sendAt: asked.sendAt, createdAt: Date.now() }],
       }),
     )
+    // The Scheduled pill reads what that machine keeps, as a chat here does.
+    const pill = () => chat.host.querySelector<HTMLButtonElement>('[data-chat-pill="scheduled"]')
+    expect(pill()?.getAttribute('aria-label')).toBe('1 scheduled message')
+    await chat.act(async () => pill()!.click())
     const tray = () => chat.host.querySelector<HTMLElement>('[role="group"][aria-label="Scheduled message"]')
     expect(tray()?.textContent).toContain('Sends ')
     expect(tray()?.textContent).toContain('Start the migration.')
@@ -2395,6 +2862,7 @@ test('the "+" schedules a message on a machine that keeps them: it goes there, a
     expect(chat.host.querySelector('[data-send-time-tag="true"]'), 'still set for its time').not.toBeNull()
     await chat.act(async () => chat.emit({ type: 'scheduled', messages: [] }))
     expect(tray()).toBeNull()
+    expect(pill()).toBeNull()
   } finally {
     await chat.unmount()
   }
@@ -2410,6 +2878,11 @@ test('a scheduled message the machine could not keep stays in the composer, and 
     await chat.act(async () =>
       chat.document
         .querySelector<HTMLElement>('[role="menu"][aria-label="Options"] [data-composer-schedule="true"]')!
+        .click(),
+    )
+    await chat.act(async () =>
+      chat.document
+        .querySelector<HTMLElement>('[role="menu"][aria-label="Options"] [data-schedule-later="hour"]')!
         .click(),
     )
     await chat.act(async () => chat.type('Later, the docs.'))
@@ -2805,7 +3278,10 @@ test("a $ in a chat over there lists that machine's skills, and the send carries
     await settleTurn(chat)
     await chat.act(async () => chat.type('$systematic'))
     await settleSearch(chat)
-    expect(chat.workspaceExtensions).toHaveBeenCalledWith({ workspaceId: key.workspaceId }, key.connectionId)
+    expect(chat.workspaceExtensions).toHaveBeenCalledWith(
+      { workspaceId: key.workspaceId, agentId: key.agentId },
+      key.connectionId,
+    )
     expect(chat.document.body.textContent).toContain('Find the root cause first.')
     await chat.act(async () => chat.enter())
     await chat.act(async () => chat.type('Why does it flake?'))
@@ -3299,6 +3775,54 @@ test('multiple active warnings in a paired chat unify into a single warning area
     expect(tray.textContent).toContain("Claude's session limit is used up.")
     expect(tray.querySelector('[data-tray-warning-switcher]')?.textContent).toContain('1/2')
   } finally {
+    await chat.unmount()
+  }
+})
+
+test('a workflow in a chat over there has its pill and its board, and Stop on the board stops it on that machine', async () => {
+  const { resetSubagentViews } = await import('./subagentViewStack')
+  const chat = await mountRemote({
+    access: 'operate',
+    stopSubagents: true,
+    capabilities: { ...thread.capabilities!, stopSubagent: true },
+  })
+  try {
+    await chat.act(async () => {
+      chat.emit({
+        type: 'event',
+        event: event('tool_started', { turnId: 'a', toolUseId: 'toolu_flow', name: 'Workflow', input: {} }),
+      })
+      chat.emit({
+        type: 'event',
+        event: event('workflow_updated', {
+          taskId: 'task_flow',
+          toolUseId: 'toolu_flow',
+          name: 'build-items',
+          status: 'running',
+          phases: [{ index: 1, title: 'Build' }],
+          agents: [
+            { index: 0, laneId: 'workflow:task_flow:0', label: 'item-a', state: 'running', lastStep: 'Bash: npm test' },
+            { index: 1, laneId: 'workflow:task_flow:1', label: 'item-b', state: 'queued' },
+          ],
+          agentsReported: true,
+        }),
+      })
+    })
+    const pill = chat.host.querySelector<HTMLButtonElement>('[data-chat-pill="workflow"]')
+    expect(
+      Array.from(chat.host.querySelectorAll('[data-chat-pill]')).map((node) => node.getAttribute('data-chat-pill')),
+    ).toContain('workflow')
+    expect(pill?.textContent).toContain('0/2')
+    await chat.act(async () => pill!.click())
+    const board = chat.host.querySelector<HTMLElement>('[data-workflow-board]')
+    expect(board?.textContent).toContain('build-items')
+    expect(board?.textContent).toContain('Bash: npm test')
+    const stop = Array.from(board!.querySelectorAll('button')).find((button) => button.textContent === 'Stop workflow')
+    expect(stop).toBeDefined()
+    await chat.act(async () => stop!.click())
+    expect(chat.far['conversation.stopSubagent']).toHaveBeenCalledExactlyOnceWith({ key: ref, toolUseId: 'toolu_flow' })
+  } finally {
+    await chat.act(async () => resetSubagentViews())
     await chat.unmount()
   }
 })

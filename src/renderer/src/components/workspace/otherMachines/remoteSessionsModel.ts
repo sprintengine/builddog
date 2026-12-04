@@ -95,13 +95,18 @@ export const NO_CHAT_MANAGE: MeshConversationManage = {
 }
 
 /** What of its chats' management a machine's Studio takes from here, from what its welcome serves. */
-export function chatManageOf(record: { lifecycle: boolean; unwatchPullRequest: boolean }): MeshConversationManage {
+export function chatManageOf(record: {
+  lifecycle: boolean
+  unwatchPullRequest: boolean
+  move?: boolean
+}): MeshConversationManage {
   return {
     rename: record.lifecycle,
     autoCompact: record.lifecycle,
     unwatchPullRequest: record.unwatchPullRequest,
     deleteSettled: record.lifecycle,
     search: record.lifecycle,
+    move: record.lifecycle && record.move === true,
   }
 }
 

@@ -112,6 +112,18 @@ know; the turns Codex starts toward the goal reach it as `turn_started` with no
 agent carried on with by itself. That event's `follows`, the turn it came
 straight after, is read by the desktop's own runtime and by nothing else.
 
+So is `workflow_updated` (2026-12-04): where a workflow a Claude chat's agent ran
+stands, its phases and agents as the runtime reported them, which a client folds
+into the chat's workflows. Each event carries the whole workflow, so a client
+that holds only the latest page still draws it. A server built before it never
+sends it, and its chats show the Workflow call as a plain step. A client built
+before it skips the event, as it skips any type it does not know; it still sees
+each workflow agent's steps as a lane under the Workflow call, and the workflow's
+task in `backgroundTasks` as before (its kind stays `task`, so an older reader
+keeps counting it as work that wakes the agent). Stop on a workflow is the
+`stopSubagent` command every wire already carries, naming the Workflow call; a
+server built before it answers that no such agent runs.
+
 ## The support window
 
 The tailnet transport has **no slack** since transport 3 (2026-11-14), which
@@ -807,8 +819,14 @@ beside the conversation contract, not only with the chat surface. Every BuildDog
 all four from its own records and its own machine, an SSH machine's and a WSL
 distribution's included: `workspaces.list` is the chats it holds,
 `cliRuntimes.list` the CLIs it runs, and `workspaces.checkout` and
-`workspaces.extensions` read the project's folder where it is. A desktop keeps
-no copy of another environment's chat since data format 10; one still in an
+`workspaces.extensions` read the project's folder where it is.
+`workspaces.extensions` also takes an optional `agentId` (2026-12-04): with
+it, the BuildDog reads where that chat runs, its worktree when it runs in one
+apart from the workspace's folder, since the chat's CLI reports its MCP
+servers under the folder it runs in. A BuildDog from before it drops the
+member, as every method drops one it does not define, and answers for the
+project's folder, so no capability marks it. A desktop keeps no copy of
+another environment's chat since data format 10; one still in an
 SSH machine's folder is left out of the list, and the two project reads
 refuse it as `not_found`. `conversation.create`
 takes New chat's own options beside the contract's request (`newChat`,
@@ -1009,6 +1027,29 @@ the one a launch points its agent at), `mcp.sync`,
 is not an owner (one it writes into to the folders such a client may change,
 never the BuildDog's own stores), and one on an SSH machine is refused in words
 for now.
+`knowledge-base` (2026-12-03) adds `knowledgeBase.get`, `.set` and
+`.repositories`: a project's knowledge base on that BuildDog's machine, read on
+`workspaces:read` and set on `workspaces:operate`, a folder picked held to the
+folders the BuildDog knows for a client that is not an owner. The launch
+settings' `projectKnowledgeRoots` values grew from a relative folder (a
+string, still read and still written by an older window) to a
+`KnowledgeBaseSetting` object. A build before it drops an object value when it
+reads the settings, so its terminal launches and its Settings see no knowledge
+base rather than a wrong one; a client that sees no `knowledge-base` on a
+machine says in words that the machine needs an update, and offers no kind.
+A step's `tool_started` may carry `knowledge` (2026-12-04): the machine that
+runs the chat marks a read inside its knowledge folder, or a call to its
+knowledge MCP server, so every view draws it as the knowledge base's. It needs
+no capability. A view built before it draws the step as any other, and a chat
+on a machine built before it carries no mark, so its steps read as they did.
+`new-chat-memory` (2026-12-04) adds `newChatMemory.get` and `.set`: where a
+project's New chat last left its Worktree switch on that BuildDog's machine,
+read on `workspaces:read` and set on `workspaces:operate`, the folder held to
+the ones the BuildDog knows for a client that is not an owner. It is kept in
+the launch settings as `projectNewChatWorktree`. A build before it drops that
+field when it reads the settings, so its own new chats open the switch on, as
+they always did; a client that sees no `new-chat-memory` on a machine opens
+the switch on there and remembers nothing, with nothing to say about it.
 `mcp.sync` and `agentConfig.adopt` are an owner's: they write what the agent
 CLIs run. Every BuildDog advertises
 `agent-setup` too, about its own machine; the first builds with it did so only

@@ -20,6 +20,16 @@ interface SheetOptionProps {
   icon?: ReactNode;
   /** Off, with `sub` saying why: a row that is there but cannot be taken now. */
   disabled?: boolean;
+  /**
+   * A short word at the row's end, on the label's line rather than under it:
+   * a past message's time, where the row is the time and the message and
+   * nothing more.
+   */
+  aside?: string;
+  /** Clamp the label to this many lines; it wraps freely when absent. */
+  labelLines?: number;
+  /** What a screen reader says for the row, where the label alone is not all of it; the label when absent. */
+  readAs?: string;
 }
 
 /**
@@ -31,11 +41,21 @@ interface SheetOptionProps {
  * one filled surface is exactly how the two sheets come to disagree about what
  * a choice looks like, so it moved out whole rather than being replicated.
  */
-export function SheetOption({ label, sub, selected = false, onPress, icon, disabled = false }: SheetOptionProps) {
+export function SheetOption({
+  label,
+  sub,
+  selected = false,
+  onPress,
+  icon,
+  disabled = false,
+  aside,
+  labelLines,
+  readAs,
+}: SheetOptionProps) {
   const styles = useThemedStyles(createStyles);
   return (
     <Pressable
-      accessibilityLabel={label}
+      accessibilityLabel={readAs ?? label}
       accessibilityRole="button"
       accessibilityState={{ selected, disabled }}
       disabled={disabled}
@@ -50,11 +70,19 @@ export function SheetOption({ label, sub, selected = false, onPress, icon, disab
           contrast floor on a surface, never on the chosen row's inverse slab. */}
       {icon ? <View style={[styles.iconTile, disabled ? styles.iconOff : null]}>{icon}</View> : null}
       <View style={styles.optionText}>
-        <Text style={[styles.optionLabel, selected ? styles.optionLabelOn : null, disabled ? styles.optionLabelOff : null]}>
+        <Text
+          numberOfLines={labelLines}
+          style={[styles.optionLabel, selected ? styles.optionLabelOn : null, disabled ? styles.optionLabelOff : null]}
+        >
           {label}
         </Text>
         {sub ? <Text style={[styles.optionSub, selected ? styles.optionSubOn : null]}>{sub}</Text> : null}
       </View>
+      {aside ? (
+        <Text style={[styles.optionAside, selected ? styles.optionSubOn : null, disabled ? styles.optionLabelOff : null]}>
+          {aside}
+        </Text>
+      ) : null}
       {selected ? <CheckIcon size={iconSize.sm} tone="buttonInk" /> : null}
     </Pressable>
   );
@@ -95,6 +123,11 @@ const createStyles = ({ colors }: Theme) =>
     optionSub: {
       ...typography.meta,
       color: colors.textSubtle,
+    },
+    optionAside: {
+      ...typography.meta,
+      color: colors.textSubtle,
+      fontVariant: ["tabular-nums"],
     },
     optionSubOn: {
       color: colors.buttonInk,

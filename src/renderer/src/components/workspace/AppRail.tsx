@@ -1,14 +1,12 @@
 import React from 'react'
 
 import { ExtensionsGlyph } from '../AppIcons'
-import { RailBrandMark } from '../brand/RailBrandMark'
 import type { RegisteredGlobalSurface, SurfaceIconComponent } from '../../modules/renderer-host'
-import type { SidebarSection } from '../../store/slices/settingsSlice'
 import { Badge } from '../ui/Badge'
 import { IconButton } from '../ui/Buttons'
 import { type Tone } from '../ui/tokens'
 import { Tooltip } from '../ui/Tooltip'
-import { TITLE_BAR_HEIGHT } from './AppTitleBar'
+import { TITLE_BAR_HEIGHT, TITLE_BAR_HEIGHT_PX } from './AppTitleBar'
 import { copy } from '../../../../shared/copy'
 
 // The app rail (app shell, 2026-09-05): the narrow column of glyphs at
@@ -23,19 +21,25 @@ import { copy } from '../../../../shared/copy'
 // keeps the name on hover and in the accessible name — the same idiom the
 // sidebar's collapsed rows already use.
 //
-// THREE glyphs, top to bottom (Extensions drawer ruling, 2026-09-05, revising
-// the four-glyph cut of the same day):
-//   Home        — the sidebar shows New chat and the workspaces tree.
-//   Automations — the Automations surface takes the card region, with its own
-//                 list of automations in the sidebar column beside it.
-//   Extensions  — the sidebar becomes the Extensions drawer (Design, Plugins,
-//                 Skills) and the Extensions home takes the card region.
-// Plugins left the rail: it is one of the things UNDER Extensions, and a
-// glyph of its own said it stood beside them. Automations stays because it is
-// what the product does rather than something added to it — and it is still
-// the automations module's own registered surface, glyph and label taken from
-// the registry and gated on the module's enablement, so a disabled module's
-// glyph is simply not there.
+// Keeping the rail (owner ruling 2026-12-04, revising the footer row that
+// would have deleted it): the rail only lost icons. Usage moved into the
+// account menu, the add-extensions pill left (the Extensions glyph already
+// opens everything under it), and the separate brand mark became the account
+// button's signed-out face. The foot is the update glyph, Settings and the
+// account, in that order. The bell that stood above them is gone (Settings ▸
+// Log and a failure toast took its place).
+// With the sidebar hidden, the rail stays and its first square shows the
+// sidebar again.
+//
+// TWO glyphs at the top, and three at the foot:
+//   Home        — the chat (or New chat) in the main area, beside the chats.
+//   Extensions  — the Extensions page takes the main area, and the sidebar
+//                 keeps the chats (owner, 2026-12-04).
+//   The foot    — the update glyph (while an update waits, or failed),
+//                 Settings, and the account button, in that order.
+// Plugins left the rail because it is one of the things under Extensions.
+// Automations stood on it until scheduled agents replaced it (2026-09-30), and
+// `RAIL_SURFACE_IDS` below, where a module's surface would stand, is empty.
 //
 // This is window chrome, not a rail in the context-rail sense
 // (`design-system/patterns/context-rail.html`, "one rail, ever"). That ruling is
@@ -62,6 +66,12 @@ import { copy } from '../../../../shared/copy'
 export const APP_RAIL_WIDTH = 56
 // Where the three lights end, as AppTitleBar's own reserve measures it.
 export const TRAFFIC_LIGHT_RESERVE = 78
+// Where the divider between the rail and the sidebar starts: level with the
+// top of the New chat row, which sits one `space.2xs` step (the sidebar
+// card's `mt-1`) below the title strip. Above it the strip with the window's
+// buttons stays one surface from the rail across the sidebar's chrome
+// (owner ruling 2026-12-04).
+export const RAIL_DIVIDER_TOP_PX = TITLE_BAR_HEIGHT_PX + 4
 
 /**
  * How wide the rail stands. Its own measure, except where the traffic lights
@@ -105,8 +115,8 @@ export function trafficLightOverhang({
 // here rather than be hand-placed in the JSX.
 export const RAIL_SURFACE_IDS: readonly string[] = []
 
-// A rail square needs a name and a glyph, and a door declares both optionally
-// (a door may name itself through its own nav-entry row instead). Narrowing here
+// A rail square needs a name and a glyph, and a door declares both
+// optionally. Narrowing here
 // rather than at the call site keeps the rail from ever having to render a
 // nameless square.
 export type RailSurface = RegisteredGlobalSurface & { label: string; Icon: SurfaceIconComponent }
@@ -133,6 +143,17 @@ function HomeGlyph({ className }: { className?: string }) {
   )
 }
 
+// A window with the left column drawn in it (the band's open-sidebar glyph,
+// drawn on the rail's 24-unit grid): shows the sidebar again.
+function ShowSidebarGlyph({ className }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" className={className} aria-hidden="true">
+      <rect x="4" y="5" width="16" height="14" rx="2.5" stroke="currentColor" strokeWidth="1.8" />
+      <path d="M10 5v14" stroke="currentColor" strokeWidth="1.8" />
+    </svg>
+  )
+}
+
 // What a rail square wears at its corner when its area has news: the count of
 // things there that the person has not seen or that are waiting on them, in the
 // tone of the loudest one. Null (or absent) is no badge at all — a zero is
@@ -147,22 +168,37 @@ export type RailBadge = {
 }
 
 // Keyed by what the square opens: `home`, `extensions`, or a rail surface's id.
+// (Which of Home and Extensions is current is `RailSection`.)
 // Derived by the host (useRailBadges); the rail only wears them.
 export type RailBadges = Readonly<Partial<Record<string, RailBadge | null>>>
 
+/**
+ * The two places the rail's top glyphs name: the chats (Home) and the
+ * Extensions page.
+ */
+export type RailSection = 'home' | 'extensions'
+
 type AppRailProps = {
-  section: SidebarSection
-  onSelectSection: (section: SidebarSection) => void
+  /**
+   * Which of Home and Extensions the main area is showing, or null while it
+   * shows something else (Settings, Usage, an extension's own page): then
+   * neither glyph is current.
+   */
+  section: RailSection | null
+  onSelectSection: (section: RailSection) => void
   badges?: RailBadges
   // The module surfaces promoted onto the rail (railSurfacesOf), already
   // enablement-filtered by the host.
   surfaces: readonly RailSurface[]
   activeGlobalSurface: string | null
   onOpenSurface: (surface: RailSurface) => void
-  // The account + Settings cluster stays at the rail's foot across sections,
-  // with only the brand mark below it. Owned by the host; the rail only places
-  // it.
+  // The update glyph, Settings and the account stay at the rail's foot across
+  // sections. Owned by the host; the rail only places them.
   accountSlot?: React.ReactNode
+  // The sidebar is hidden: the rail's first square shows it again. Absent
+  // while the sidebar shows, and at a phone's width, where the rail and the
+  // sidebar come and go together.
+  onShowSidebar?: () => void
   // How wide it stands (appRailWidth); its own measure unless the traffic
   // lights need more.
   width?: number
@@ -196,7 +232,7 @@ function RailGlyph({
 }: {
   label: string
   active: boolean
-  current: 'section' | 'surface'
+  current: 'section' | 'surface' | 'action'
   badge?: RailBadge | null
   onClick: () => void
   children: React.ReactNode
@@ -246,6 +282,7 @@ export function AppRail({
   activeGlobalSurface,
   onOpenSurface,
   accountSlot,
+  onShowSidebar,
   width = APP_RAIL_WIDTH,
   cardGap = false,
 }: AppRailProps) {
@@ -275,15 +312,28 @@ export function AppRail({
           takes --bg-chrome-bar so this square carries the same material as the
           three strips to its right instead of becoming a seam in the band. */}
       <div aria-hidden="true" className={`chrome-bar ${TITLE_BAR_HEIGHT} shrink-0`} />
-      {/* No divider on this edge any more (owner, 2026-09-09). It used to be an
-          absolutely-positioned hairline starting at TITLE_BAR_HEIGHT_PX — the
-          offset was there so the rule did not draw through the green traffic
-          light — but the column beside the rail is now a rounded card standing
-          on the same frost the rail is made of. The card's own edge is the
-          boundary, and a rule in the gap between them separates frost from
-          frost. Removing it is also what makes the window read as ONE piece of
-          glass with cards floating on it rather than a set of ruled columns. */}
+      {/* The divider between the rail and the sidebar (owner ruling
+          2026-12-04). It is a positioned strip rather than a border, because it
+          starts level with the top of New chat (RAIL_DIVIDER_TOP_PX): above
+          it, the strip with the window's buttons stays one surface, and the
+          traffic lights, which are wider than the rail, never have a line
+          drawn through them. It stands on the rail's painted edge, so with the
+          sidebar hidden it is the rail's own right edge, inside the card gap,
+          from the same height. */}
+      <div
+        aria-hidden="true"
+        data-rail-divider=""
+        className={`pointer-events-none absolute bottom-0 w-px bg-[color:var(--border-subtle)] ${
+          cardGap ? 'right-[var(--shell-card-gap)]' : 'right-0'
+        }`}
+        style={{ top: RAIL_DIVIDER_TOP_PX }}
+      />
       <div className="flex flex-col items-center gap-1.5 px-2 pt-1">
+        {onShowSidebar ? (
+          <RailGlyph label={copy.workspace.appRail.showSidebar} current="action" active={false} onClick={onShowSidebar}>
+            <ShowSidebarGlyph className="icon-lg" />
+          </RailGlyph>
+        ) : null}
         <RailGlyph
           label={copy.workspace.appRail.home}
           current="section"
@@ -317,11 +367,6 @@ export function AppRail({
       </div>
       <div className="flex-1" />
       {accountSlot}
-      {/* The brand, last in the column and below Settings (owner ruling
-          2026-10-30): the icon's "se", opening the project's repository. It
-          moved here from the top of the sidebar's chrome row, so the window
-          still shows the brand exactly once. */}
-      <RailBrandMark />
     </nav>
   )
 }

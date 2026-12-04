@@ -2391,7 +2391,7 @@ samp,
 /* Status-count "just changed" pulse — a one-shot tint+glow that sweeps through
  * a status icon when the number it represents changes (unread notifications,
  * live sessions, git change count). The consuming element supplies its own
- * status colour through the `--pulse-tint` custom property, so the bell pulses
+ * status colour through the `--pulse-tint` custom property, so a failure count pulses
  * red, Sessions green, etc. — the icon flashes its existing status hue rather
  * than introducing a new accent. It is deliberately one-shot (not ambient): a
  * single 620ms ease-back from tint+glow to the icon's resting colour, in the
@@ -2959,49 +2959,6 @@ samp,
 @media (prefers-reduced-motion: no-preference) {
   .terminal-launch-caret {
     animation: terminal-launch-caret 1.1s steps(1, end) infinite;
-  }
-}
-
-/* The Extensions pill at the foot of the app rail (owner ruling 2026-11-03):
- * a square until it is pointed at or focused, when its name slides out of it
- * over the column beside the rail. The width is what moves, through
- * `max-width`, because the label's own width is not known to CSS. */
-/* It wears the kit's icon button, and lets it grow: the square's width and
- * centring give way to the pill's, the glyph held where the square put it. */
-.rail-extensions-pill {
-  width: auto;
-  min-width: var(--sem-size-control-lg);
-  justify-content: flex-start;
-  padding-inline: var(--sem-space-sm);
-  border: 1px solid transparent;
-  border-radius: 999px;
-}
-.rail-extensions-pill:hover,
-.rail-extensions-pill:focus-visible {
-  background-color: var(--bg-surface-raised);
-  border-color: var(--border-subtle);
-  box-shadow: var(--shadow-popover);
-  color: var(--text-strong);
-}
-.rail-extensions-pill-label {
-  max-width: 0;
-  opacity: 0;
-  overflow: hidden;
-  white-space: nowrap;
-}
-.rail-extensions-pill:hover .rail-extensions-pill-label,
-.rail-extensions-pill:focus-visible .rail-extensions-pill-label {
-  max-width: 14rem;
-  opacity: 1;
-}
-@media (prefers-reduced-motion: no-preference) {
-  .rail-extensions-pill,
-  .rail-extensions-pill-label {
-    transition:
-      max-width var(--motion-deliberate) var(--motion-ease),
-      opacity var(--motion-normal) var(--motion-ease),
-      background-color var(--motion-normal) var(--motion-ease),
-      box-shadow var(--motion-normal) var(--motion-ease);
   }
 }
 
@@ -3629,7 +3586,16 @@ samp,
     [data-pane-collapsed],
     [inert]
   )
-  .chat-shimmer__band::before {
+  .chat-shimmer__band::before,
+:is(
+    :root[data-window-active='false'],
+    [data-live-offscreen],
+    [data-layer-state='warm'],
+    [data-layer-state='cold'],
+    [data-pane-collapsed],
+    [inert]
+  )
+  .workflow-segment-running {
   animation-play-state: paused;
 }
 
@@ -4961,6 +4927,21 @@ body:has([data-selection-pane]:focus-within)
   }
 }
 
+/* The tray's rows and the requests pinned in full sit in wrappers that take no
+ * box of their own (display: contents), so the minimised tray can fold the rows
+ * away in one place. The hairline between rows is drawn across those wrappers
+ * here, and the tray is not drawn while neither holds a row. */
+.composer-tray > * + *,
+.composer-tray > [data-tray-rows] > * + *,
+.composer-tray > [data-tray-pinned] > * + *,
+.composer-tray:has(> [data-tray-rows] > *) > [data-tray-pinned] > :first-child {
+  border-top: 1px solid var(--border-subtle);
+}
+
+.composer-tray:not(:has(> [data-tray-rows] > *, > [data-tray-pinned] > *)) {
+  display: none;
+}
+
 /* Contrast re-tones the chat pane's inks and nothing else — the transcript,
  * the composer, everything inside [data-chat-pane]; the rail, menus and the
  * rest of the app keep the theme's. The pane computes its inks from the
@@ -5424,7 +5405,7 @@ body:has([data-selection-pane]:focus-within)
   }
 }
 
-/* The nightly build's brand tile at the foot of the app rail (RailBrandMark):
+/* The nightly build's brand tile behind the signed-out account button (BrandMark):
  * the nightly application icon's night ground, cut to a rail-sized rounded
  * square, with the icon's dog on it. Fixed colours rather than theme tokens, on
  * purpose: it is the icon, and the icon is the same night in every theme and
@@ -5450,3 +5431,25 @@ body:has([data-selection-pane]:focus-within)
   }
 }
 
+
+/* A workflow's progress bar (agentChat/workflowBoard.tsx): one segment per
+ * agent, done ones in the workflow's sand, running ones at half strength and
+ * breathing while their agents work (owner, 2026-12-03: the pulsing segments
+ * stay). The loop means "still happening", which a running agent is. Under
+ * reduced motion the breath stops and the running segments hold steady at half
+ * strength. */
+@keyframes workflow-segment-pulse {
+  50% {
+    opacity: 0.45;
+  }
+}
+
+.workflow-segment-running {
+  animation: workflow-segment-pulse var(--sem-motion-duration-progress-pulse) var(--motion-ease) infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .workflow-segment-running {
+    animation: none;
+  }
+}

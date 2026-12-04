@@ -22,11 +22,10 @@ import { scanPlugins, skillDirName } from '../../../../shared/skills'
 import {
   extensionIconProps,
   pluginArtwork,
-  pluginsByFolder,
   skillArtwork,
   sourceArtwork,
 } from '../workspace/globalSurface/extensions/catalogue/pluginArtwork'
-import { skillPluginFolder } from '../workspace/globalSurface/extensions/skills/skillsSurfaceModel'
+import { skillPluginFinder } from '../../../../shared/skill-plugin-artwork'
 import { resolveIconUrl } from '../settings/BrowseStorefront'
 import { commandMatchesQuery, orderPaletteCommands, type PaletteCommandGroup } from '../commandPaletteSearch'
 import type { PaletteCommand, PaletteResultProvider, PaletteRowIcon } from './paletteProvider'
@@ -244,9 +243,9 @@ export function buildExtensionRows(
   const rows: ExtensionRow[] = []
   for (const { source, scan } of catalogue.sources) {
     const plugins = scanPlugins(scan)
-    const byFolder = pluginsByFolder(plugins)
+    const pluginOf = skillPluginFinder(plugins)
     for (const skill of scan.skills ?? []) {
-      rows.push(skillRow(skill, source, byFolder.get(skillPluginFolder(skill.id)), installedDirNames))
+      rows.push(skillRow(skill, source, pluginOf(skill.id), installedDirNames))
     }
     for (const plugin of plugins) {
       rows.push(pluginRow(plugin, source))
@@ -298,7 +297,7 @@ function skillRow(
     name: skill.name,
     description: skill.description,
     keywords: matchText([skill.group, source.name, plugin?.name, plugin?.category, plugin?.author]),
-    icon: extensionIconProps(skillArtwork(skill, source, PALETTE_ROW_ICON_SIZE, plugin)),
+    icon: { ...extensionIconProps(skillArtwork(plugin)), skill: true },
     installed: installedDirNames.has(dirName),
   }
 }

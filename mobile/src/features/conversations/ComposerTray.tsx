@@ -4,6 +4,7 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 import Svg, { Circle, Path } from "react-native-svg";
 
 import { CheckIcon, ChevronIcon, CloseIcon, iconSize, LifecycleGlyph } from "../../components/glyphs";
+import { MinimiseButton, MINIMISE_BUTTON_SIZE } from "../../components/MinimiseButton";
 import { useTheme, useThemedStyles } from "../../theme/ThemeProvider";
 import { radius, space, typography, type Theme } from "../../theme/tokens";
 import { copy } from "../../../../src/shared/copy";
@@ -57,7 +58,23 @@ function sameIdSet(a: ReadonlySet<string>, entries: readonly { id: string }[]): 
   return true;
 }
 
-export function ComposerTray({ children }: { children: ReactNode }) {
+/** What a row says in words, for the minimised tray's one line; null for a row of controls. */
+function rowWords(element: ReactElement<ComposerTrayRowProps>): string | null {
+  return typeof element.props.children === "string" ? element.props.children : null;
+}
+
+/**
+ * The tray tucked behind the composer. With `minimise`, it shrinks to one line
+ * (how many rows it holds and the most urgent of them, ended by the round
+ * button pointing up) and never opens again by itself (owner, 2026-12-03).
+ */
+export function ComposerTray({
+  children,
+  minimise,
+}: {
+  children: ReactNode;
+  minimise?: { minimised: boolean; onChange: (minimised: boolean) => void };
+}) {
   const styles = useThemedStyles(createStyles);
   const { alerts, others } = useMemo(() => {
     const collectedAlerts: AlertItem[] = [];
@@ -106,6 +123,33 @@ export function ComposerTray({ children }: { children: ReactNode }) {
 
   if (!active && others.length === 0) return null;
 
+  if (minimise?.minimised) {
+    const count = alerts.length + others.length;
+    // The most urgent row, whichever notice was last picked open: errors first.
+    const first = alerts[0];
+    const urgent = first?.element ?? (others[0] as ReactElement<ComposerTrayRowProps>);
+    const said = rowWords(urgent);
+    return (
+      <View style={styles.tray}>
+        <ComposerTrayRow
+          tone={first?.tone ?? urgent.props.tone ?? "neutral"}
+          glyph={urgent.props.glyph}
+          actions={
+            <MinimiseButton
+              direction="up"
+              label={copy.phone.conversations.composerTray.show}
+              onPress={() => minimise.onChange(false)}
+            />
+          }
+        >
+          <Text numberOfLines={1} style={styles.text}>
+            {copy.phone.conversations.composerTray.thingsNeedYou(count, said)}
+          </Text>
+        </ComposerTrayRow>
+      </View>
+    );
+  }
+
   const switcher =
     hasMultiple && active ? (
       <Pressable
@@ -124,7 +168,16 @@ export function ComposerTray({ children }: { children: ReactNode }) {
     ) : undefined;
 
   return (
-    <View style={styles.tray}>
+    <View style={[styles.tray, minimise ? styles.trayMinimisable : null]}>
+      {minimise ? (
+        <View style={styles.minimiseSlot}>
+          <MinimiseButton
+            direction="down"
+            label={copy.phone.conversations.composerTray.minimise}
+            onPress={() => minimise.onChange(true)}
+          />
+        </View>
+      ) : null}
       {active ? (
         <View>
           {cloneElement(active.element, { switcher })}
@@ -275,6 +328,9 @@ const createStyles = ({ colors }: Theme) =>
       borderColor: colors.borderDefault,
       backgroundColor: colors.bgSurface,
     },
+    // Room on the right for the round minimise button over the first row.
+    trayMinimisable: { paddingRight: MINIMISE_BUTTON_SIZE + space.sm },
+    minimiseSlot: { position: "absolute", top: space["2xs"], right: space["2xs"], zIndex: 1 },
     divided: {
       borderTopWidth: StyleSheet.hairlineWidth,
       borderTopColor: colors.borderSubtle,

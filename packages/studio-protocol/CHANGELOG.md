@@ -2,6 +2,59 @@
 
 ## Unreleased
 
+### Added (a skill wears its plugin's logo)
+
+- `WorkspaceSkill.pluginArtwork`, as `SkillPluginArtwork`: the glyph or
+  https picture of the plugin an installed skill came from, found on the
+  Studio's machine in the scans of its skill sources. `conversation.listCommands`
+  and the `conversation.commands` push carry the same artwork on each skill
+  command. A Studio from before it sends neither, and a client draws the
+  glyph the skill's name picks, so no capability is needed.
+
+### Retired (the Design count's arrival dates)
+
+- `designSystem.arrivals` answers `{ bundles: [] }` and reads nothing. Only
+  the Extensions drawer's Design count asked for it, and the drawer is gone.
+  The method and its types stay so that an older client still gets an answer.
+
+### Added (a chat's own folder for what it can use)
+
+- `workspaces.extensions` takes an optional `agentId`. With it, the Studio
+  reads the skills and MCP servers where that chat runs: its worktree when it
+  runs in one apart from the workspace's folder, else that folder. A Studio from before it
+  drops the id and answers for the folder, so no capability is needed.
+
+### Added (an MCP server's tools)
+
+- `AgentMcpServer.tools`, as `AgentMcpTool[]` (a name, a description cut to
+  one line, and `readOnly` or `destructive` where the server says so): the
+  tools a connected server brought, as the chat's CLI last listed them. It is
+  absent where the CLI lists none, which a reader tells apart from an empty
+  list. `AgentMcpServer.plugin` names the plugin that brought the server,
+  where the CLI says. Both reach `agentCapabilities.resolve` and
+  `workspaces.extensions`.
+
+### Added (what a project's New chat remembers)
+
+- `STUDIO_NEW_CHAT_MEMORY_CAPABILITY` (`new-chat-memory`) and
+  `newChatMemory.get` and `newChatMemory.set`: where the New chat of the
+  project a folder belongs to last left its Worktree switch, on the Studio's
+  machine. `NewChatMemory`.
+- `AgentLaunchSettings.projectNewChatWorktree` and its patch: that position
+  per project root, true or false, with `null` in a patch removing it.
+
+### Added (a project's knowledge base)
+
+- `STUDIO_KNOWLEDGE_BASE_CAPABILITY` (`knowledge-base`) and
+  `knowledgeBase.get`, `knowledgeBase.set` and `knowledgeBase.repositories`:
+  a project's knowledge base on the Studio's machine, with what it may be set
+  to. `KnowledgeBaseSetting`, `KnowledgeBaseChoice`, `KnowledgeBaseView`,
+  `KnowledgeBaseChoices`, `KnowledgeBaseRepository` and
+  `parseGitHubRepository`.
+- `AgentLaunchSettings.projectKnowledgeRoots` and its patch take a
+  `ProjectKnowledgeValue`: a `KnowledgeBaseSetting`, or a string, the folder
+  relative to the project as before.
+
 ### Added (a call held to its caller's limit)
 
 - `STUDIO_CALLER_LIMIT_CAPABILITY` (`caller-limit`) and `StudioCallerLimit`:

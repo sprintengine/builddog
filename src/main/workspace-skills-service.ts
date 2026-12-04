@@ -27,6 +27,8 @@ import {
   type CapabilityDiagnostic,
 } from '../shared/skills'
 import { BUILTIN_SKILLS } from './builtin-skills'
+import { SKILL_PROVENANCE_FILE, parseSkillProvenance } from './skills/install'
+import { NO_SKILL_PLUGIN_ARTWORK, type SkillPluginArtworkLookup } from '../shared/skill-plugin-artwork'
 
 // The .sprintengine-skill.json manifest a builtin install writes next to SKILL.md;
 // version drift against BUILTIN_SKILLS marks the entry update-available without
@@ -42,7 +44,24 @@ type SkillFrontmatter = {
   description?: string
 }
 
-export function createWorkspaceSkillsService(options: { homeDir?: string } = {}): WorkspaceSkillsService {
+export function createWorkspaceSkillsService(
+  options: {
+    homeDir?: string
+    /**
+     * Where an installed copy's plugin artwork is looked up: the sources'
+     * scans, as the catalogue reads them. Without it, or when it fails, every
+     * skill wears the glyph its name picks.
+     */
+    pluginArtwork?: () => Promise<SkillPluginArtworkLookup>
+  } = {},
+): WorkspaceSkillsService {
+  const artworkLookup = async (): Promise<SkillPluginArtworkLookup> => {
+    try {
+      return (await options.pluginArtwork?.()) ?? NO_SKILL_PLUGIN_ARTWORK
+    } catch {
+      return NO_SKILL_PLUGIN_ARTWORK
+    }
+  }
   return {
     async listWorkspaceSkills(input): Promise<WorkspaceSkillsListResult> {
       const workspaceRoot = input.workspaceRoot?.trim() || null
@@ -57,7 +76,7 @@ export function createWorkspaceSkillsService(options: { homeDir?: string } = {})
       const roots = [workspaceRoot, input.includeGlobal ? (options.homeDir ?? homedir()) : null].filter(
         (root): root is string => root !== null,
       )
-      return { ok: true, skills: listWorkspaceSkills(roots) }
+      return { ok: true, skills: listWorkspaceSkills(roots, await artworkLookup()) }
     },
   }
 }
@@ -110,6 +129,7 @@ export function createFsSkillDirectoryReader(): SkillDirectoryReader {
 
       const skills: RawSkill[] = []
       for (const entry of entries) {
+        if (isHiddenEntry(entry)) continue
         const skillDir = join(absoluteDir, entry)
         try {
           // stat, not the readdir dirent: a skill directory reached through a
@@ -121,7 +141,7 @@ export function createFsSkillDirectoryReader(): SkillDirectoryReader {
           continue
         }
         const frontmatter = await readEntryFrontmatter(skillDir)
-        const sourceId = sourceIdOf(skillDir)
+        const sourceId = provenanceOf(skillDir)?.sourceId
         skills.push({
           id: entry,
           name: frontmatter.name || entry,
@@ -203,6 +223,8 @@ export function withReportedStatus(
       status: report.status,
       ...(report.error ? { error: report.error } : {}),
       ...(server.toolCount === undefined && report.toolCount !== undefined ? { toolCount: report.toolCount } : {}),
+      ...(report.tools ? { tools: report.tools } : {}),
+      ...(report.plugin ? { plugin: report.plugin } : {}),
     }
   })
   const known = new Set(servers.map((server) => server.id))
@@ -215,6 +237,8 @@ export function withReportedStatus(
       status: report.status,
       ...(report.error ? { error: report.error } : {}),
       ...(report.toolCount !== undefined ? { toolCount: report.toolCount } : {}),
+      ...(report.tools ? { tools: report.tools } : {}),
+      ...(report.plugin ? { plugin: report.plugin } : {}),
     })
   }
   return listed
@@ -333,14 +357,14 @@ function formatFsError(error: unknown): string {
 // no CLI is in play, and the Extensions inventory.
 // ---------------------------------------------------------------------------
 
-function listWorkspaceSkills(roots: readonly string[]): WorkspaceSkill[] {
+function listWorkspaceSkills(roots: readonly string[], artwork: SkillPluginArtworkLookup): WorkspaceSkill[] {
   const builtinById = new Map<string, BuiltinSkill>(BUILTIN_SKILLS.map((skill) => [skill.id, skill]))
 
   // A workspace opened on the home folder itself is both roots; reading it
   // twice would only re-find every skill.
   const distinctRoots = roots.map((root) => resolve(root)).filter((root, index, all) => all.indexOf(root) === index)
   const installed = new Map<string, WorkspaceSkill>()
-  for (const root of distinctRoots) collectInstalledSkills(root, builtinById, installed)
+  for (const root of distinctRoots) collectInstalledSkills(root, builtinById, installed, artwork)
 
   const skills = Array.from(installed.values())
 
@@ -364,6 +388,7 @@ function collectInstalledSkills(
   workspaceRoot: string,
   builtinById: ReadonlyMap<string, BuiltinSkill>,
   installed: Map<string, WorkspaceSkill>,
+  artwork: SkillPluginArtworkLookup,
 ): void {
   for (const harness of SKILL_PACK_HARNESSES) {
     const skillsDir = join(workspaceRoot, SKILL_HARNESS_DIR[harness], 'skills')
@@ -387,6 +412,7 @@ function collectInstalledSkills(
           skillDir: join(skillsDir, dirName),
           harness,
           builtin: builtinById.get(dirName),
+          artwork,
         }),
       )
     }
@@ -398,8 +424,9 @@ function buildInstalledSkill(input: {
   skillDir: string
   harness: SkillHarness
   builtin?: BuiltinSkill
+  artwork: SkillPluginArtworkLookup
 }): WorkspaceSkill {
-  const { dirName, skillDir, harness, builtin } = input
+  const { dirName, skillDir, harness, builtin, artwork } = input
   const frontmatter = readSkillFrontmatter(skillDir)
   const name = frontmatter.name ?? builtin?.name ?? dirName
   const description = frontmatter.description ?? builtin?.description
@@ -415,7 +442,11 @@ function buildInstalledSkill(input: {
       version: builtin.version,
     }
   }
-  const sourceId = sourceIdOf(skillDir)
+  const provenance = provenanceOf(skillDir)
+  // The plugin it was installed from wears its artwork on it, found by the
+  // skill's path in its source, as the catalogue finds it. A skill made by
+  // hand has no marker and keeps the glyph its name picks.
+  const pluginArtwork = provenance ? artwork.forCopy(provenance.sourceId, provenance.skillId) : undefined
   return {
     id: dirName,
     name,
@@ -423,16 +454,17 @@ function buildInstalledSkill(input: {
     source: 'custom',
     harnesses: [harness],
     installState: 'installed',
-    ...(sourceId ? { sourceId } : {}),
+    ...(provenance ? { sourceId: provenance.sourceId } : {}),
+    ...(pluginArtwork ? { pluginArtwork } : {}),
   }
 }
 
-// The source a skill was installed from, read off the marker the installer
-// leaves beside it (skills/install.ts). A hand-made skill has none.
-function sourceIdOf(skillDir: string): string | undefined {
+// The source a skill was installed from and its path there, read off the
+// marker the installer leaves beside it (skills/install.ts). A hand-made
+// skill has none.
+function provenanceOf(skillDir: string): { sourceId: string; skillId: string } | undefined {
   try {
-    const marker = JSON.parse(readFileSync(join(skillDir, BUILTIN_MANIFEST_FILE), 'utf8')) as { sourceId?: unknown }
-    return typeof marker.sourceId === 'string' && marker.sourceId ? marker.sourceId : undefined
+    return parseSkillProvenance(readFileSync(join(skillDir, SKILL_PROVENANCE_FILE), 'utf8')) ?? undefined
   } catch {
     return undefined
   }
@@ -453,10 +485,21 @@ function builtinInstallState(skillDir: string, builtin: BuiltinSkill): 'installe
   return 'installed'
 }
 
+/**
+ * A hidden folder in a skills directory is a CLI's or the system's own (Codex
+ * keeps its bundled skills under `.system`, a file manager leaves `.trash`),
+ * not a skill someone installed. Listing them put rows called ".system" among
+ * the skills. Both readers below skip them.
+ */
+function isHiddenEntry(name: string): boolean {
+  return name.startsWith('.')
+}
+
 function listSkillDirs(skillsDir: string): string[] {
   if (!existsSync(skillsDir)) return []
   try {
     return readdirSync(skillsDir).filter((name) => {
+      if (isHiddenEntry(name)) return false
       try {
         return statSync(join(skillsDir, name)).isDirectory()
       } catch {

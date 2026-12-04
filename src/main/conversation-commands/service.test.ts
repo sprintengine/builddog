@@ -145,3 +145,72 @@ test('a failed list is asked for again only after a rest, or when a refresh is a
   await new Promise((resolve) => setTimeout(resolve, 0))
   expect(asked).toHaveLength(3)
 })
+
+test("each list goes out dressed with its skills' artwork, and the registry and the cache keep it bare", async () => {
+  const cwd = folder()
+  const { cache, recorded } = memoryCache([])
+  const skill: ConversationCommand = { name: 'telegram:send', source: 'skill' }
+  const service = createConversationCommandsService({
+    probe: async () => null,
+    cache,
+    now: () => 0,
+    decorate: async (catalog) => ({
+      ...catalog,
+      commands: catalog.commands.map((command) =>
+        command.source === 'skill' ? { ...command, pluginArtwork: { icon: '🛰️' } } : command,
+      ),
+    }),
+  })
+  publishConversationCommands({ cli: 'claude-code', cwd, commands: [skill, row('review')] })
+  const listed = await service.list({ cli: 'claude-code', cwd, probe: false })
+  expect(listed.commands).toEqual([{ ...skill, pluginArtwork: { icon: '🛰️' } }, row('review')])
+  expect(conversationCommandsFor('claude-code', cwd).commands).toEqual([skill, row('review')])
+  expect(recorded.at(-1)?.commands).toEqual([skill, row('review')])
+  await service.dispose()
+})
+
+test('a push is dressed before it goes out, and an older push still being dressed never lands after a newer one', async () => {
+  const cwd = folder()
+  const releases: Array<() => void> = []
+  const service = createConversationCommandsService({
+    probe: async () => null,
+    decorate: (catalog) =>
+      new Promise((resolve) =>
+        releases.push(() => resolve({ ...catalog, error: `dressed ${catalog.commands[0]?.name}` })),
+      ),
+  })
+  const pushed: ConversationCommandCatalog[] = []
+  const stop = service.onChanged((catalog) => {
+    if (catalog.cwd === cwd) pushed.push(catalog)
+  })
+  // A second follower shares the same dressing rather than starting its own.
+  const alsoPushed: ConversationCommandCatalog[] = []
+  const stopAlso = service.onChanged((catalog) => {
+    if (catalog.cwd === cwd) alsoPushed.push(catalog)
+  })
+  publishConversationCommands({ cli: 'claude-code', cwd, commands: [row('first')] })
+  publishConversationCommands({ cli: 'claude-code', cwd, commands: [row('second')] })
+  // The newer one finishes first; the older one, finishing after, is dropped.
+  releases[1]()
+  releases[0]()
+  await new Promise((resolve) => setTimeout(resolve, 0))
+  expect(pushed.map((catalog) => catalog.error)).toEqual(['dressed second'])
+  expect(alsoPushed).toEqual(pushed)
+  expect(releases).toHaveLength(2)
+  stop()
+  stopAlso()
+  await service.dispose()
+})
+
+test('a list the dressing fails on goes out as the registry holds it', async () => {
+  const cwd = folder()
+  const service = createConversationCommandsService({
+    probe: async () => null,
+    decorate: async () => {
+      throw new Error('scans unreadable')
+    },
+  })
+  publishConversationCommands({ cli: 'claude-code', cwd, commands: [row('review')] })
+  expect((await service.list({ cli: 'claude-code', cwd, probe: false })).commands).toEqual([row('review')])
+  await service.dispose()
+})

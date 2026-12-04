@@ -15,7 +15,11 @@ The settings in question are seven fields, one record:
   it; a version-1 record is read through the same normalizer and loses only
   the switch;
 - `mcp` — the MCP config sync switch and the installed servers;
-- `projectKnowledgeRoots` — the knowledge folder per project;
+- `projectKnowledgeRoots` — the knowledge base per project: a folder, a GitHub
+  repository with its local copy, or an MCP server (`src/shared/knowledge-base.ts`).
+  A string is a folder relative to the project, as it was kept before the
+  kinds, and is still read. Set over `knowledgeBase.set`, which fills in what
+  a kind needs, on the machine whose chats use it;
 - `lastSelectedCli` — the CLI a spawn runs on when the caller names none;
 - `lastAgentSpawnPermissionPreset` — the permission preset a spawn defaults
   to;
@@ -29,6 +33,11 @@ lastAgentSpawnPermissionPreset` (`resolveAgentSpawnPermissionPreset`).
   The New chat project picker lists by it, and `workspace.list` hands it to a
   paired phone. A patch's `projectUse` adds one use rather than replacing the
   map, so a window's New chat and a phone's, recorded by main, both count.
+- `projectNewChatWorktree` — where each project's New chat last left its
+  Worktree switch, keyed by project root (`src/shared/new-chat-memory.ts`).
+  A project with no entry opens its new chats in a worktree. Set over
+  `newChatMemory.set` as the person turns the switch, from the desktop, a
+  paired desktop or the phone, on the machine whose chats it is about.
 
 The shapes and the patch rules are in `src/shared/launch-settings.ts`.
 

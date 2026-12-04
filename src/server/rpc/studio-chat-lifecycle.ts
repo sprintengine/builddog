@@ -93,6 +93,11 @@ export function createStudioChatLifecycleHandlers<A extends Asking>(
       ),
     'conversation.rename': (params, asking) =>
       change('conversation.rename', asking, params, (done, id, owner) => done.rename(id, params.name, owner)),
+    'conversation.move': (params, asking) => {
+      const move = lifecycle?.move
+      if (!move) return unserved('conversation.move')
+      return change('conversation.move', asking, params, (_done, id, owner) => move(id, params.folder, owner))
+    },
     'conversation.delete': (params, asking) =>
       change('conversation.delete', asking, params, (done, id, owner) => done.delete(id, owner)),
     'conversation.deletePlan': async ({ workspaceId }) => {

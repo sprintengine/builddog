@@ -24,7 +24,7 @@ import {
   type SkillSource,
 } from '../../../../../../../shared/skills'
 import { GhostButton, InlineNotice, Spinner, StatusDot, Tooltip, TruncatedText } from '../../../../ui'
-import { ExtensionIcon } from '../../../../ui/ExtensionIcon'
+import { SkillMark } from '../../../../ui/SkillMark'
 import { ConnectorRow } from '../../../../panels/ConnectorsPanel/ConnectorRow'
 import { InstalledExtensionsInventory } from '../../../../panels/ConnectorsPanel/InstalledExtensionsInventory'
 import { useWorkspaceStore } from '../../../../../store/workspaceStore'
@@ -45,7 +45,8 @@ import {
 } from '../catalogue/catalogueTabs'
 import { RecommendedSources } from '../catalogue/RecommendedSources'
 import { SourceAvatar } from '../catalogue/SourceAvatar'
-import { extensionIconProps, pluginsByFolder, skillArtwork } from '../catalogue/pluginArtwork'
+import { extensionIconProps, skillArtwork } from '../catalogue/pluginArtwork'
+import { skillPluginFinder } from '../../../../../../../shared/skill-plugin-artwork'
 import { SourceTabActions } from '../catalogue/SourceTabActions'
 import { resolveCatalogueLanding, type CatalogueLanding } from '../catalogue/catalogueLanding'
 import {
@@ -340,15 +341,16 @@ export function SkillsCatalogue({
     }))
   }, [activeSource, crossSearch, query, scan, sources.installedDirNames])
 
-  // A skill wears its plugin's mark when it ships inside one, so the plugins
-  // are indexed by the folder name `skillPluginFolder()` reads off a skill's
-  // id — once per scan, not once per row, and per source because under a
-  // search the rows come from every scan at once.
+  // A skill wears its plugin's mark when it ships inside one, so each scan's
+  // plugins are indexed by the skills they hold (`skillPluginFinder`), once
+  // per scan rather than once per row, and per source because under a search
+  // the rows come from every scan at once. Not the row's `plugin`: that only
+  // labels rows, and is blank when a source holds one plugin.
   const pluginsBySource = useMemo(() => {
-    const bySource = new Map<string, Map<string, ScannedPlugin>>()
+    const bySource = new Map<string, (skillId: string) => ScannedPlugin | undefined>()
     for (const source of sources.sources) {
       const load = sources.scans[source.id]
-      if (load && load.status === 'ready') bySource.set(source.id, pluginsByFolder(scanPlugins(load.scan)))
+      if (load && load.status === 'ready') bySource.set(source.id, skillPluginFinder(scanPlugins(load.scan)))
     }
     return bySource
   }, [sources.scans, sources.sources])
@@ -364,12 +366,10 @@ export function SkillsCatalogue({
         <ConnectorRow
           surface="card"
           icon={
-            <ExtensionIcon
+            <SkillMark
               name={item.name}
               size={ROW_ICON_SIZE}
-              {...extensionIconProps(
-                skillArtwork(item, rowSource, ROW_ICON_SIZE, pluginsBySource.get(row.sourceId)?.get(item.plugin)),
-              )}
+              logo={extensionIconProps(skillArtwork(pluginsBySource.get(row.sourceId)?.(item.skillId)))}
             />
           }
           name={item.name}
@@ -614,6 +614,7 @@ export function SkillsCatalogue({
         key={`${openSource.id}::${opened.id}`}
         source={openSource}
         skill={opened}
+        plugin={pluginsBySource.get(openSource.id)?.(opened.id)}
         installed={sources.installedDirNames.has(skillDirName(opened.id))}
         installing={installing !== null}
         availability={deriveInstallAvailability(1)}

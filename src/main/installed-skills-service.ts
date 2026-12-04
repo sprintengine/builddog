@@ -12,6 +12,9 @@ import type {
   InstalledSkillsResult,
 } from '../shared/installed-skills'
 import { parseSkillFrontmatter } from '../shared/skills'
+import type { SkillPluginArtwork } from '../shared/electron-api'
+import { NO_SKILL_PLUGIN_ARTWORK, type SkillPluginArtworkLookup } from '../shared/skill-plugin-artwork'
+import { SKILL_PROVENANCE_FILE, parseSkillProvenance } from './skills/install'
 import { skillsDirFromTemplate } from '../shared/harness-map'
 import { parseCodexConfigTables } from './mcp-config-readers/codex'
 import { resolveClaudeConfigDir } from './claude-config-dir'
@@ -26,6 +29,12 @@ type Options = {
   trashItem: (path: string) => Promise<void>
   homeDir?: string
   env?: NodeJS.ProcessEnv
+  /**
+   * Where a skill's plugin artwork is looked up: a plugin's own skill by the
+   * plugin's name, a copy the app installed by its provenance marker. Without
+   * it every skill wears the glyph its name picks.
+   */
+  pluginArtwork?: () => Promise<SkillPluginArtworkLookup>
   /** Resolves the WSL side for a session that runs its CLI there. Windows only. */
   // `distro` is the machine's (`wsl:<distro>`); absent, the default distribution.
   probeWsl?: (distro?: string | null) => Promise<WslHome | null>
@@ -95,6 +104,23 @@ export function claudeReceiptRoots(
 }
 
 /** Discovery is independent of the catalogue and never installs anything. */
+/**
+ * The artwork a skill in `path` wears: a skill a CLI plugin brings, by the
+ * plugin's name in its receipt (`Plugin: name@marketplace`); a copy the app
+ * installed, by the source and path its marker names. Anything else, none.
+ */
+async function skillArtworkAt(
+  path: string,
+  origin: string,
+  artwork: SkillPluginArtworkLookup,
+): Promise<SkillPluginArtwork | undefined> {
+  const plugin = /^Plugin: ([^@\s]+)@/.exec(origin)?.[1]
+  if (plugin) return artwork.forPlugin(plugin)
+  const marker = await readFile(join(path, SKILL_PROVENANCE_FILE), 'utf8').catch(() => null)
+  const provenance = marker === null ? null : parseSkillProvenance(marker)
+  return provenance ? artwork.forCopy(provenance.sourceId, provenance.skillId) : undefined
+}
+
 export function createInstalledSkillsService(options: Options) {
   const hostHome = options.homeDir ?? homedir()
   const hostEnv = options.env ?? process.env
@@ -278,7 +304,10 @@ export function createInstalledSkillsService(options: Options) {
         return { ok: false, message: 'Choose an agent CLI and an absolute project folder.' }
       }
       const diagnostics: string[] = []
-      const roots = await rootsFor(input, diagnostics)
+      const [roots, artwork] = await Promise.all([
+        rootsFor(input, diagnostics),
+        (options.pluginArtwork?.() ?? Promise.resolve(NO_SKILL_PLUGIN_ARTWORK)).catch(() => NO_SKILL_PLUGIN_ARTWORK),
+      ])
       const skills: InstalledSkill[] = []
       await Promise.all(
         roots.map(async (root) => {
@@ -305,6 +334,7 @@ export function createInstalledSkillsService(options: Options) {
               // mutate the shared target; only a leaf symlink is safe to unlink.
               const sharedParent = (await realpath(dirname(path))) !== resolve(dirname(path))
               const removable = !root.managed && !sharedParent
+              const pluginArtwork = await skillArtworkAt(path, root.origin, artwork)
               skills.push({
                 id,
                 name: metadata.name || basename(path),
@@ -314,6 +344,7 @@ export function createInstalledSkillsService(options: Options) {
                 origin: root.origin,
                 linked: entry.isSymbolicLink(),
                 removable,
+                ...(pluginArtwork ? { pluginArtwork } : {}),
                 ...(!removable
                   ? {
                       removalNote: root.managed

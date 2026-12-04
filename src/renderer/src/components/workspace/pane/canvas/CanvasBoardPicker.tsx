@@ -112,7 +112,7 @@ function PlusGlyph({ className }: { className?: string }) {
 
 /** The plate every row wears: the pane kind's own mark in the kit's icon chip. */
 function BoardMark({ name }: { name: string }) {
-  return <ExtensionIcon name={name} size={32} mark={<CanvasGlyph className="text-[color:var(--icon-chip-ink)]" />} />
+  return <ExtensionIcon name={name} size={32} mark={<CanvasGlyph />} />
 }
 
 export function CanvasBoardPicker({

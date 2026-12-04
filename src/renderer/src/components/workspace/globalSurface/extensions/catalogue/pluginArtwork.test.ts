@@ -9,7 +9,8 @@
 import assert from 'node:assert/strict'
 
 import type { ScannedPlugin, SkillSource } from '../../../../../../../shared/skills'
-import { extensionIconProps, pluginArtwork, pluginsByFolder, skillArtwork, sourceArtwork } from './pluginArtwork'
+import { pluginsByFolder } from '../../../../../../../shared/skill-plugin-artwork'
+import { extensionIconProps, pluginArtwork, skillArtwork, sourceArtwork } from './pluginArtwork'
 import { test } from 'vitest'
 
 test('pluginArtwork', async () => {
@@ -131,18 +132,17 @@ test('pluginArtwork', async () => {
     })
   })
 
-  run('a skill takes its plugin’s picture, but never its letters', () => {
-    const inPlugin = plugin({ name: 'access', icon: '🦀' })
-    assert.deepEqual(skillArtwork({ name: 'telegram' }, source(), SIZE, inPlugin), { kind: 'glyph', glyph: '🦀' })
-    assert.deepEqual(
-      skillArtwork({ name: 'telegram' }, source({ kind: 'local', repo: '', path: '/tmp/x' }), SIZE, plugin()),
-      { kind: 'monogram', text: 'TE' },
-      'the plugin’s monogram is the PLUGIN’s name; the skill keeps its own',
-    )
-    assert.deepEqual(skillArtwork({ name: 'telegram' }, source(), SIZE), {
+  run('a skill takes its plugin’s glyph or picture, and nothing else', () => {
+    assert.deepEqual(skillArtwork(plugin({ name: 'access', icon: '🦀' })), { kind: 'glyph', glyph: '🦀' })
+    assert.deepEqual(skillArtwork(plugin({ logo: 'https://example.com/logo.png' })), {
       kind: 'image',
-      url: 'https://github.com/anthropics.png?size=72',
+      url: 'https://example.com/logo.png',
     })
+    // Neither the owner's avatar nor the plugin's letters: the skill wears its
+    // own glyph instead.
+    assert.equal(skillArtwork(plugin()), null, 'a plugin with no artwork of its own lends none')
+    assert.equal(skillArtwork(undefined), null)
+    assert.deepEqual(extensionIconProps(skillArtwork(undefined)), {})
   })
 
   run('a row with no plugin behind it still gets the account’s face', () => {

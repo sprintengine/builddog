@@ -1,7 +1,7 @@
 {
   "id": "door",
   "title": "Door",
-  "summary": "A full-window surface with its own row in the Extensions drawer.",
+  "summary": "A full-window surface with its own row on the Extensions page.",
   "requires": [],
   "permissions": [],
   "contributes": {

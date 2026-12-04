@@ -6,33 +6,32 @@ import type { AppNotification, DiagnosticLevel, DiagnosticLogEntry } from '../..
 const NOTIFICATION_STORAGE_KEY = 'sprintengine-notifications'
 const MAX_NOTIFICATIONS = 120
 
-// The rail sections whose badge counts something that is not a notification:
-// Extensions counts the hosted cards published since its home was last looked
-// at. Kept here rather than in appSettings because it is the same kind of fact
-// as `read` — what this person has seen — and it persists alongside it.
-type RailSeenSection = 'extensions'
-
 // Sources that no longer exist. A notification persisted before its source was
 // removed has nothing left to open and no rail section to be read from, so it is
-// dropped when the store loads rather than sitting in the bell forever. The
+// dropped when the store loads rather than sitting in the log forever. The
 // in-tree Sprint Engine published as `sprintengine` until it was removed
 // (2026-09-16), and Automations as `automations` until scheduled agents
 // replaced it (2026-09-30).
 const RETIRED_NOTIFICATION_SOURCES: ReadonlySet<string> = new Set(['sprintengine', 'automations'])
 
-// The bell is for what went wrong (owner ruling 2026-11-09): errors and
+// This window's log: what Settings ▸ Log lists, and what a failure toast is
+// told from (components/workspace/useFailureToasts.ts). It was the bell's list
+// until the bell was removed (owner, 2026-11-30); the store, its storage key and
+// its rows are unchanged, so nothing filed before then is lost.
+//
+// The log is for what went wrong (owner ruling 2026-11-09): errors and
 // warnings. A new model, an update being ready or a module's "done" are not
 // reports, and each has its own place to be found (a toast, the rail's update
 // glyph, a Settings badge). The one gate is here rather than at each poster, so
 // a poster added later, or a module's `notify`, cannot put routine news in the
 // list or under the badge.
-export function reachesBell(level: DiagnosticLevel): boolean {
+export function reachesLog(level: DiagnosticLevel): boolean {
   return level === 'error' || level === 'warning'
 }
 
 type PersistedNotificationState = Pick<
   NotificationStore,
-  'notifications' | 'sectionSeenAt' | 'dismissedUpdates' | 'filedModuleNotificationIds'
+  'notifications' | 'dismissedUpdates' | 'filedModuleNotificationIds'
 >
 
 // How many delivered module-notification ids are remembered. The main kernel
@@ -53,19 +52,23 @@ export function dropRetiredNotifications(notifications: unknown): AppNotificatio
       Boolean(notification) &&
       typeof notification === 'object' &&
       !RETIRED_NOTIFICATION_SOURCES.has(String((notification as { source?: unknown }).source)) &&
-      reachesBell((notification as { level?: unknown }).level as DiagnosticLevel),
+      reachesLog((notification as { level?: unknown }).level as DiagnosticLevel),
   )
 }
 
 // The persist `merge`: the stored state over the initial one, less any
-// notification from a retired source and any routine row saved before the bell
+// notification from a retired source and any routine row saved before the log
 // narrowed to errors and warnings, so an upgrade does not leave them behind.
 export function mergePersistedNotificationState<T extends PersistedNotificationState>(
   persisted: unknown,
   current: T,
 ): T {
   if (!persisted || typeof persisted !== 'object') return current
-  const stored = persisted as Partial<PersistedNotificationState>
+  // `sectionSeenAt` held when the catalogue's hosted cards were last seen. The
+  // cards left the catalogue (owner, 2026-12-04), so a saved stamp is dropped.
+  const { sectionSeenAt: _retired, ...stored } = persisted as Partial<PersistedNotificationState> & {
+    sectionSeenAt?: unknown
+  }
   return {
     ...current,
     ...stored,
@@ -81,19 +84,15 @@ export function mergePersistedNotificationState<T extends PersistedNotificationS
 
 interface NotificationStore {
   notifications: AppNotification[]
-  sectionSeenAt: Partial<Record<RailSeenSection, string>>
-  /** File one report. Null when its level does not reach the bell (`reachesBell`). */
+  /** File one report. Null when its level does not reach the log (`reachesLog`). */
   addNotification: (entry: DiagnosticLogEntry) => AppNotification | null
-  markRead: (id: string) => void
-  markAllRead: () => void
-  /** Opening a rail section reads everything its badge was counting. */
   /**
-   * Opening a drawer row reads the rows it was counting. The caller says which
+   * Opening a part of Extensions (Design, or a catalogue view) reads the rows
+   * it was counting. The caller says which
    * — the store does not know how news is attributed to rows, only that reading
    * is a flag flip over the ones the predicate picks.
    */
   markReadWhere: (predicate: (notification: AppNotification) => boolean) => void
-  markSectionSeen: (section: RailSeenSection, at: string) => void
   /**
    * The updates the person said "not now" to — a CLI's or the app's, one
    * version each (`cliUpdateKey` / `appUpdateKey` in settingsUpdateBadges.ts).
@@ -105,7 +104,7 @@ interface NotificationStore {
   dismissedUpdates: string[]
   dismissUpdate: (key: string) => void
   /**
-   * The module notifications this bell has already filed, by delivery id: a
+   * The module notifications this log has already filed, by delivery id: a
    * window hears a row live and may read it again from the kernel's backlog
    * as it boots, and a row the person cleared must not come back either way.
    */
@@ -113,7 +112,7 @@ interface NotificationStore {
   /**
    * File one delivered module notification, once. False when its delivery id
    * was filed before (live and again from the backlog, or cleared since) or
-   * its level does not reach the bell.
+   * its level does not reach the log.
    */
   fileModuleNotification: (deliveryId: string, entry: DiagnosticLogEntry) => boolean
   clearAll: () => void
@@ -123,12 +122,11 @@ export const useNotificationStore = create<NotificationStore>()(
   persist(
     immer((set) => ({
       notifications: [],
-      sectionSeenAt: {},
       dismissedUpdates: [],
       filedModuleNotificationIds: [],
 
       addNotification: (entry) => {
-        if (!reachesBell(entry.level)) return null
+        if (!reachesLog(entry.level)) return null
         const notification: AppNotification = {
           ...entry,
           read: false,
@@ -144,29 +142,11 @@ export const useNotificationStore = create<NotificationStore>()(
         return notification
       },
 
-      markRead: (id) =>
-        set((state) => {
-          const item = state.notifications.find((notification) => notification.id === id)
-          if (item) item.read = true
-        }),
-
-      markAllRead: () =>
-        set((state) => {
-          state.notifications.forEach((notification) => {
-            notification.read = true
-          })
-        }),
-
       markReadWhere: (predicate) =>
         set((state) => {
           for (const notification of state.notifications) {
             if (!notification.read && predicate(notification)) notification.read = true
           }
-        }),
-
-      markSectionSeen: (section, at) =>
-        set((state) => {
-          state.sectionSeenAt[section] = at
         }),
 
       dismissUpdate: (key) =>
@@ -179,7 +159,7 @@ export const useNotificationStore = create<NotificationStore>()(
         }),
 
       fileModuleNotification: (deliveryId, entry) => {
-        if (!reachesBell(entry.level)) return false
+        if (!reachesLog(entry.level)) return false
         let filed = false
         set((state) => {
           if (state.filedModuleNotificationIds.includes(deliveryId)) return
@@ -214,7 +194,7 @@ export const useNotificationStore = create<NotificationStore>()(
 
 // Another window dismissed an update: take its list, so its badges clear here
 // too and this window's next write does not put the dismissal back. Only the
-// dismissals — every window keeps its own copy of the bell as it always has.
+// dismissals — every window keeps its own copy of the log as it always has.
 export function dismissedUpdatesFromStorage(raw: string | null): string[] | null {
   if (!raw) return null
   try {

@@ -5,6 +5,7 @@ import { join } from 'node:path'
 import { PassThrough } from 'node:stream'
 import { expect, test, vi } from 'vitest'
 import {
+  codexMcpTools,
   CODEX_GOAL_TURN_WAIT_MS,
   CODEX_INTERRUPT_GRACE_MS,
   createCodexConversationProvider,
@@ -2160,6 +2161,17 @@ test('a Codex chat without the gateway, or outside a git checkout, is told nothi
   }
 })
 
+test("a Codex chat's developer instructions carry the knowledge base's one line, after Studio's own", async () => {
+  const f = fixture()
+  Object.assign(f.input, {
+    knowledgeBase: { instruction: 'A knowledge base is configured at /Users/dev/notes.', folder: '/Users/dev/notes' },
+  })
+  await runTurn(f, [])
+  expect(f.calls.find((call) => call.method === 'thread/start')?.params).toMatchObject({
+    developerInstructions: `${VISUALS_INSTRUCTION}\n\nA knowledge base is configured at /Users/dev/notes.`,
+  })
+})
+
 test('each Codex app-server holds its own gateway token for its chat, off its command line, until it ends', async () => {
   // A resumed chat, a fork and a restart after a preset change are each a new
   // app-server, so each is a new launch with a token of its own.
@@ -2747,4 +2759,18 @@ test('any other failed turn is said as Codex said it, without a probe', async ()
   await f.send()
   expect(f.events.at(-1)).toMatchObject({ type: 'turn_failed', payload: { message: 'The model is overloaded.' } })
   expect(probes).toBe(0)
+})
+
+test("a Codex server's tools carry the hints their server set, and a missing destructive hint is not read as one", () => {
+  expect(
+    codexMcpTools({
+      list_issues: { name: 'list_issues', description: 'List issues', annotations: { readOnlyHint: true } },
+      delete_issue: { name: 'delete_issue', annotations: { destructiveHint: true } },
+      create_issue: { description: 'Create an issue', inputSchema: {} },
+    }),
+  ).toEqual([
+    { name: 'list_issues', description: 'List issues', readOnly: true, destructive: false },
+    { name: 'delete_issue', description: '', readOnly: false, destructive: true },
+    { name: 'create_issue', description: 'Create an issue', readOnly: false, destructive: false },
+  ])
 })

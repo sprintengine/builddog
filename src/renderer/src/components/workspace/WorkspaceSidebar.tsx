@@ -1,7 +1,12 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { visitEnvironmentChat } from '../../studio/environmentChatRecords'
 import { askChatChange, askChatRest } from '../../studio/pendingChatChanges'
-import { environmentStudioAvailable, pairedConnectionOf, WINDOW_STUDIO_ROUTE } from '../../studio/environmentStudio'
+import {
+  environmentRouteAvailable,
+  environmentStudioAvailable,
+  pairedConnectionOf,
+  WINDOW_STUDIO_ROUTE,
+} from '../../studio/environmentStudio'
 import { pairedScheduledAgentAction } from '../../studio/pairedSchedules'
 import { ChatGlyph, NewChatIcon, RemoteMachineGlyph, ScheduleGlyph, resolveEnabledWorkspaceType } from '../AppIcons'
 import CliIcon from '../CliIcon'
@@ -11,6 +16,7 @@ import type { ConversationSessionSummary } from '../../../../shared/conversation
 import type { BranchPullRequest } from '../../../../shared/git/pull-request'
 import { conversationSummaryPhase } from '../../../../shared/conversation/phase'
 import { isProjectlessChatsRoot, projectlessScopeOf } from '../../../../shared/projectless-chats'
+import { comparablePath } from '../../../../shared/host-paths'
 import { copyToClipboardWithToast } from '../../utils/copyToClipboardWithToast'
 import {
   conversationFinishedAt,
@@ -80,7 +86,6 @@ import {
   WorkingMark,
 } from '../ui'
 import { Modal, ModalButton, ModalFooter, ModalHeader } from '../ui/Modal'
-import { ExtensionsRail } from './ExtensionsRail'
 import { useWorkspaceStore } from '../../store/workspaceStore'
 import { chatViewOfWorkspace, selectChatViewOfWorkspace } from '../../store/windowChatViews'
 import { selectChatListView } from '../../store/slices/settingsSlice'
@@ -242,13 +247,17 @@ import {
   type RowMachine,
 } from './sidebar/rowParts'
 import { TerminalLineView } from './sidebar/TerminalLineView'
+import { chatMenuTooltips } from './sidebar/chatMenuTooltips'
 import {
   FolderContextMenu,
   EnvironmentChatContextMenu,
   autoCompactSwitchOf,
   canRegenerateTitleOf,
+  localChatMoveUnavailable,
   workspaceTypeRowActions,
   type ChatMarkChange,
+  type ChatMoveOffer,
+  type ChatMoveProject,
 } from './sidebar/contextMenus'
 import { cancelNextMiddleButtonRelease } from '../../utils/middleButtonRelease'
 import { isImeKey } from '../../utils/imeKey'
@@ -502,7 +511,6 @@ function WorkspaceSidebar({
   // Which of the app rail's sections this column shows. The tree stays mounted
   // and hidden under Extensions (its folds and scroll offset are the
   // operator's), and both step aside while a door's rail owns the column.
-  const sidebarSection = useWorkspaceStore((s) => s.sidebarSection)
   // Scheduled agents have a section of their own at the foot of the list
   // (owner ruling 2026-09-30). Filed among their project's chats, a schedule
   // whose run was working read as a second agent beside the run's own chat,
@@ -552,8 +560,7 @@ function WorkspaceSidebar({
       })
       .catch(() => {})
   }, [])
-  const extensionsSection = sidebarSection === 'extensions'
-  const homeHidden = extensionsSection || Boolean(contextRailActive)
+  const homeHidden = Boolean(contextRailActive)
   const renameWorkspace = useWorkspaceStore((s) => s.renameWorkspace)
   const reorderWorkspaces = useWorkspaceStore((s) => s.reorderWorkspaces)
   const setWorkspaceHighlight = useWorkspaceStore((s) => s.setWorkspaceHighlight)
@@ -891,11 +898,6 @@ function WorkspaceSidebar({
     onUnseenDoneChange?.(unseenDoneIds)
   }, [unseenDoneIds, onUnseenDoneChange])
 
-  // Module-contributed top-nav doors used to be resolved here and handed to
-  // ExtensionsRail. They are resolved inside `useExtensionsDrawerRows` now: the
-  // memo here was keyed on module enablement alone, so a third-party module
-  // that finished loading after boot never appeared in the drawer even though
-  // the Extensions home — which uses the same resolver — listed it.
   const now = useRelativeNow()
 
   // A chat that has come to rest holds no terminals (owner ruling 2026-09-07).
@@ -1631,7 +1633,9 @@ function WorkspaceSidebar({
   // puts the row back as it was, with the machine's own words.
   const changeRemoteChat = useCallback(
     (target: RemoteChatTarget, change: MeshConversationChange, marks?: RemoteChatPending, onTaken?: () => void) => {
-      if (!environmentStudioAvailable()) return
+      // By the chat's route: this computer's own Studio is reached from a web
+      // tab too, where other environments are not (Move to project asks it).
+      if (!environmentRouteAvailable(target.route)) return
       const refused = (message: string) => {
         showToast({ tone: 'error', title: remoteChangeRefusedTitle(change, target.title), description: message })
       }
@@ -2058,6 +2062,64 @@ function WorkspaceSidebar({
       return project?.settled ? resolveProjectColor(projectColors, project.key) : null
     },
     [projectKeyByGroupKey, projectColors],
+  )
+
+  // Move to project's page: the projects of the chat's own machine, in the
+  // sidebar's order, each by its folder there and in its colour. This
+  // computer's are its project headers; another machine's, the projects its
+  // listed chats are in. A chat started without a project is not a project.
+  const localMoveProjects = useMemo(
+    (): ChatMoveProject[] =>
+      groups.flatMap((group) =>
+        group.remote || !group.fullPath || group.missing || isProjectlessChatsRoot(group.fullPath)
+          ? []
+          : [{ folder: group.fullPath, name: group.displayName, color: projectColorOf(group.key) }],
+      ),
+    [groups, projectColorOf],
+  )
+  const localMoveOffer = useCallback(
+    (workspace: Workspace): ChatMoveOffer => ({
+      projects: localMoveProjects,
+      current: groupByKey.get(keyOf(workspace))?.fullPath ?? null,
+      unavailable: localChatMoveUnavailable(workspace),
+    }),
+    [localMoveProjects, groupByKey, keyOf],
+  )
+  const remoteMoveOffer = useCallback(
+    (conversation: RemoteConversation): ChatMoveOffer | null => {
+      if (!conversation.manage.move) return null
+      const projects: ChatMoveProject[] = []
+      const seen = new Set<string>()
+      for (const other of drawnRemote) {
+        if (other.route !== conversation.route) continue
+        const folder = other.projectFolder ?? other.workspaceRoot
+        if (!folder || projectlessScopeOf(other.workspaceRoot) !== null || projectlessScopeOf(folder) !== null) continue
+        const comparable = comparablePath(folder)
+        if (seen.has(comparable)) continue
+        seen.add(comparable)
+        const groupKey = remoteGroupKeyOf(other)
+        projects.push({
+          folder,
+          name: groupByKey.get(groupKey)?.displayName ?? remoteProjectName(folder, other.machineName),
+          color: projectColorOf(groupKey),
+        })
+      }
+      const current = conversation.projectFolder ?? conversation.workspaceRoot
+      return {
+        projects,
+        current:
+          projects.find((project) => current && comparablePath(project.folder) === comparablePath(current))?.folder ??
+          null,
+        // A chat in a worktree there stays with it, as one here does.
+        unavailable: conversation.branch
+          ? {
+              hint: appCopy.workspace.sidebar.contextMenus.inAWorktree,
+              why: chatMenuTooltips.moveInWorktree(),
+            }
+          : null,
+      }
+    },
+    [drawnRemote, remoteGroupKeyOf, groupByKey, projectColorOf],
   )
 
   // A stream row's project line. The same header the tree would have filed the
@@ -4004,16 +4066,6 @@ function WorkspaceSidebar({
          * emptying the column for it would trade a problem it does not have for a
          * blank rail. */}
         {contextRail}
-        {/* The Extensions drawer (app shell, 2026-09-05): the ruled
-          product rows — Design, Plugins, Skills — followed by
-          installed module doors. The app rail's Extensions glyph shows it in
-          place of the tree, and it STAYS while the card region swaps: a door
-          that is one of its rows renders its own rail beside its canvas rather
-          than taking this column (`railPlacement: 'inline'`). A door whose rail
-          is a list of its own still swaps in.
-          Unmounted rather than hidden — unlike the tree it keeps no fold or
-          scroll state worth preserving across a section switch. */}
-        {extensionsSection && !contextRailActive ? <ExtensionsRail collapsed={sidebarCollapsed} /> : null}
         {/* `mb-2` where a hairline used to be (owner, 2026-09-07): the rule under
           New chat boxed the one control into a strip of its own, and the tree
           below it is separated by the space, not by a line — the same call
@@ -4021,7 +4073,7 @@ function WorkspaceSidebar({
         <div className={`mx-2 mb-2 mt-1 flex flex-col gap-1.5 ${homeHidden ? 'hidden' : ''}`}>
           {/* Home's one control above the tree: New chat, the one way in (owner,
             2026-09-04). The doors that used to share this band — Backlog,
-            Reviews — live under the app rail's Extensions glyph now, so the
+            Reviews — are on the Extensions page now, so the
             tree starts one row down. The row keeps the
             tab-extract drop target. */}
           <div className="flex items-stretch gap-px">
@@ -4244,6 +4296,28 @@ function WorkspaceSidebar({
             }
           })()}
           machineName={WINDOW_STUDIO_TARGET.name}
+          move={(() => {
+            const workspace = railWorkspaceById.get(contextMenu.workspaceId)
+            return workspace ? localMoveOffer(workspace) : null
+          })()}
+          onMove={(folder) => {
+            const workspace = railWorkspaceById.get(contextMenu.workspaceId)
+            setContextMenu(null)
+            if (!workspace) return
+            // Asked of this computer's own Studio, as another machine's chat is
+            // of that machine's: the row files under its new project once the
+            // move is made and the list says so.
+            changeRemoteChat(
+              {
+                key: workspace.id,
+                route: WINDOW_STUDIO_TARGET.route,
+                machineName: WINDOW_STUDIO_TARGET.name,
+                workspaceId: workspace.id,
+                title: workspace.name,
+              },
+              { kind: 'move', folder },
+            )
+          }}
           canSettle
           marks
           isDetachedWindow={isDetachedWindow}
@@ -4436,6 +4510,11 @@ function WorkspaceSidebar({
                 autoSettle={conversation.autoSettle}
                 now={now}
                 working={conversation.activity === 'working'}
+                move={remoteMoveOffer(conversation)}
+                onMove={(folder) => {
+                  setRemoteMenu(null)
+                  changeRemoteChat(target, { kind: 'move', folder })
+                }}
                 onClose={() => setRemoteMenu(null)}
                 onSelect={(action) => {
                   // Star, Auto-settle and the swatches keep the menu open to
@@ -5812,5 +5891,7 @@ function remoteChangeRefusedTitle(change: MeshConversationChange, title: string)
       return `${title}'s pull request is still watched`
     case 'delete':
       return `${title} was not deleted`
+    case 'move':
+      return `${title} was not moved`
   }
 }

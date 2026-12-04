@@ -27,8 +27,9 @@ persistent surface the request is also readable behind.
 The surface is **glass** (owner ruling 2026-09-04): `bg.surface-raised` at `glass.opacity` over a `backdrop-filter` of
 `glass.blur` and `glass.saturation`, a `border.default` hairline, and
 `shadow.toast` drawing the edge over whatever shows through — a 1px lit top
-edge (the button's light source) over a lifted drop, so the card reads as
-sitting on the page (owner ruling 2026-09-28). Where
+edge (the button's light source) over a deep, wide drop, so the card reads as
+floating above the page (owner ruling 2026-09-28, deepened 2026-12-03 when
+the old drop read as a flat card). Where
 `backdrop-filter` is unsupported the card is solid `bg.surface-raised`.
 
 The blur ban (`principles.md`, the modal and drawer specs) exists because a
@@ -77,8 +78,8 @@ Five tones, each deciding color, politeness, and persistence:
 | `--danger`  | ring with "×", `status.danger`       | `alert` / `assertive` | 10 s         |
 
 **Every tone leaves on its own** (owner ruling 2026-09-28, amending the
-earlier never-for-warn-and-danger). A toast is not the state: the
-notification bell and the surface behind each report keep what it said, so
+earlier never-for-warn-and-danger). A toast is not the state: Settings ▸ Log
+and the surface behind each report keep what it said, so
 a corner of stale cards is furniture, not safety. Warn and danger stay twice
 as long as a success, and hovering or focusing any toast holds its clock,
 restarting the full duration on leave, so nobody is raced while reading. A
@@ -93,7 +94,7 @@ and `.ds-toast-glyph` — the agent CLI's icon — in place of the tone's mark. 
 stays for one minute, not five seconds and not forever (owner ruling
 2026-09-18): long enough to reach for Update, short enough that an unasked-for
 notice does not sit in the corner until clicked. Missing it loses nothing — the
-bell and the Settings row carry the same news. Once Update is pressed the
+Settings row carries the same news. Once Update is pressed the
 toast becomes that update's report, and its buttons go with the question
 they answered. "Undo" in a toast is still an action on a timer racing its own
 dismissal and still belongs where the change is visible; a further consumer of
@@ -119,7 +120,7 @@ CLI-update toast it stays until answered: it appears once per version, and a
 prompt that times out while the person looks away is how an update ends up
 found by accident. Later is the dismissal, and loses nothing — a downloaded
 update installs at the next quit (except one that needs an administrator, which
-says so), and the bell row and the Settings version row still say it is ready.
+says so), and the Settings version row still says it is ready.
 
 **The busy action (2026-09-24).** When Restart to update is pressed, the toast
 turns into the Installing step before the app does anything else, and its one
@@ -149,7 +150,7 @@ It may carry one button, never primary: an extension's toast is a report with a
 way onward ("Skill installed in acme/app", **Open**), not a question the app is
 asking. It runs on its tone's own timer like every report, pressing the button
 takes the toast down first, and the SDK documents that anything the person must
-find again belongs in the bell, so missing one loses nothing.
+find again belongs in the log (`notify`), so missing one loses nothing.
 
 **The action row's fifth consumer (2026-10-17).** ⌘S in a composer sets the
 draft aside in the prompt stash and clears the box, and says so: "Prompt
@@ -183,6 +184,17 @@ the command to run by hand is), and a **Details** disclosure under the
 description holding the raw words (a command's output, a provider's message),
 so the title and the description stay one plain line each. A second fix is
 a sign the error belongs on the surface that failed, not in the corner.
+
+**The failure toast (2026-12-04).** The bell is gone (owner, 2026-11-30), so
+a failure says so here, within a second: every error that reaches the
+window's log (Settings ▸ Log) shows an error toast, its title and its line,
+the raw words under Details, Copy error, and one fix action, **Open the log**
+(ghost), which takes the toast down and opens the page. A repeat of the same
+failure replaces its toast in place. Two errors stay quiet: one about an
+agent of the chat on screen, which that chat already shows where it
+happened, and a first message that never reached its agent, whose own warn
+toast says where the message is kept. A warning goes to the log without a
+toast.
 
 One error has two (owner ruling 2026-12-03): **BuildDog server stopped**,
 which replaced the strip that used to run across the foot of the workspace.

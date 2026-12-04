@@ -39,6 +39,13 @@ export function useUsageReport(
   /** One machine to count (`UsageReportMachine.id`), or null for every one. */
   machine: string | null = null,
   api: UsageApi | null = windowChatStores(),
+  /**
+   * Whether to ask the paired machines now, as the dashboard does. A glance
+   * (the account menu's Usage row) counts what each of them answered last and
+   * leaves them alone, so opening a menu never sends a question to every
+   * paired machine.
+   */
+  askPeers = true,
 ): UsageReportState {
   const [answer, setAnswer] = useState<Answer | null>(() => lastAnswers.get(answerKey(range, machine)) ?? null)
   const [loading, setLoading] = useState(false)
@@ -108,8 +115,8 @@ export function useUsageReport(
   // A new range asks every machine; a new machine filter only counts again.
   useEffect(() => {
     setAnswer((shown) => lastAnswers.get(answerKey(range, machine)) ?? shown)
-    ask({ refresh: false, peers: askedRange.current !== range })
-  }, [ask, range, machine])
+    ask({ refresh: false, peers: askPeers && askedRange.current !== range })
+  }, [ask, range, machine, askPeers])
 
   return {
     answer,

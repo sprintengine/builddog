@@ -35,7 +35,7 @@ export type ChatActivity = {
 };
 
 /** The app's own MCP server: only its browser and canvas tools drive the desktop's tabs. */
-const STUDIO_SERVER = "sprintengine-studio";
+export const STUDIO_SERVER = "sprintengine-studio";
 
 /**
  * The tool's name with its server prefix taken off, for one of the app's own

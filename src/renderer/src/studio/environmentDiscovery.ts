@@ -2,6 +2,7 @@ import type { StudioClient } from '../../../../packages/client-runtime/src/publi
 import {
   STUDIO_AGENT_SETTINGS_CAPABILITY,
   STUDIO_CHAT_LIFECYCLE_CAPABILITY,
+  STUDIO_CHAT_MOVE_CAPABILITY,
   STUDIO_CHAT_ROWS_CAPABILITY,
   STUDIO_FILES_CAPABILITY,
   STUDIO_NEW_CHAT_FOLDER_CAPABILITY,
@@ -13,7 +14,11 @@ import type { AgentCliAvailabilityMap } from '../../../shared/workspace'
 import type { ConversationImageAttachment } from '../../../shared/conversation-runtime'
 import type { WorkspaceSkill } from '../../../shared/ipc/skills'
 import { asRecord } from '../../../shared/records'
-import { parseConversationWireHighlight } from '../../../../packages/conversation-protocol/src/public'
+import {
+  parseConversationWireHighlight,
+  readConversationSkillArtwork,
+} from '../../../../packages/conversation-protocol/src/public'
+import { readMcpTools } from '../../../../packages/conversation-timeline/src/chatMcp'
 import { TAILNET_SCOPE_STUDIO_SCOPES, TAILNET_SCOPES, type TailnetScope } from '../../../shared/tailnet'
 import type {
   MeshCreateConversationResult,
@@ -137,9 +142,9 @@ export type EnvironmentBrowse = {
   /**
    * What of its chats' records its Studio keeps for this one, as its welcome
    * says: `lifecycle` (`chat-lifecycle`), `unwatchPullRequest`
-   * (`pull-request-watch`). Absent from a browse that did not reach it.
+   * (`pull-request-watch`), `move` (`chat-move`). Absent from a browse that did not reach it.
    */
-  chatRecord?: { lifecycle: boolean; unwatchPullRequest: boolean }
+  chatRecord?: { lifecycle: boolean; unwatchPullRequest: boolean; move?: boolean }
   /** It starts a chat in a folder no workspace there names yet (`new-chat-folder`). */
   takesFolder: boolean
   /** What this desktop may do there, as its grant says now; empty from one not reached. */
@@ -228,6 +233,7 @@ function chatRecordOf(client: StudioClient): NonNullable<EnvironmentBrowse['chat
   return {
     lifecycle: client.supports(STUDIO_CHAT_LIFECYCLE_CAPABILITY),
     unwatchPullRequest: client.supports(STUDIO_PULL_REQUEST_WATCH_CAPABILITY),
+    move: client.supports(STUDIO_CHAT_LIFECYCLE_CAPABILITY) && client.supports(STUDIO_CHAT_MOVE_CAPABILITY),
   }
 }
 
@@ -281,11 +287,17 @@ export async function environmentWorkspaceCheckout(
   }
 }
 
-/** The skills, and with a CLI that CLI's MCP servers, a chat in one of that machine's projects can use. */
+/**
+ * The skills, and with a CLI that CLI's MCP servers, a chat in one of that
+ * machine's projects can use. With `agentId`, that machine reads them where
+ * that chat runs, its worktree when it has one; a machine from before that
+ * reads the project's folder.
+ */
 export async function environmentWorkspaceExtensions(
   target: EnvironmentTarget,
   workspaceId: string,
   cli?: string,
+  agentId?: string,
 ): Promise<MeshWorkspaceExtensionsResult> {
   if (!workspaceId)
     return {
@@ -300,7 +312,8 @@ export async function environmentWorkspaceExtensions(
       code: 'skills_unsupported',
       message: copy.studio.environmentDiscovery.canTTakeSkillsFrom(machineName),
     }),
-    (client) => client.rpc['workspaces.extensions']({ workspaceId, ...(cli ? { cli } : {}) }),
+    (client) =>
+      client.rpc['workspaces.extensions']({ workspaceId, ...(cli ? { cli } : {}), ...(agentId ? { agentId } : {}) }),
   )
   if (!answer.ok) return answer
   return { ok: true, extensions: readWorkspaceExtensions(answer.value as Record<string, unknown>) }
@@ -495,6 +508,8 @@ function readWorkspaceExtensions(value: Record<string, unknown>): WorkspaceExten
     if (!record || !id) return []
     const description = shortText(record.description)
     const sourceRepo = shortText(record.sourceRepo, 200)
+    // Its plugin's glyph or https picture, which that machine found for it.
+    const pluginArtwork = readConversationSkillArtwork(record.pluginArtwork)
     return [
       {
         id,
@@ -506,6 +521,7 @@ function readWorkspaceExtensions(value: Record<string, unknown>): WorkspaceExten
           ? record.installState
           : 'installed') as WorkspaceSkill['installState'],
         ...(sourceRepo && /^[\w.-]+\/[\w.-]+$/.test(sourceRepo) ? { sourceRepo } : {}),
+        ...(pluginArtwork ? { pluginArtwork } : {}),
       },
     ]
   })
@@ -515,6 +531,10 @@ function readWorkspaceExtensions(value: Record<string, unknown>): WorkspaceExten
       const id = shortText(record?.id, 200)
       if (!record || !id) return []
       const error = shortText(record.error)
+      // Its tools are that server's words passed on by that machine: read
+      // again here, cut to one line each, and absent when it sent none.
+      const tools = readMcpTools(record.tools)
+      const plugin = shortText(record.plugin, 200)
       return [
         {
           id,
@@ -528,6 +548,8 @@ function readWorkspaceExtensions(value: Record<string, unknown>): WorkspaceExten
           ...(typeof record.toolCount === 'number' && Number.isSafeInteger(record.toolCount) && record.toolCount >= 0
             ? { toolCount: record.toolCount }
             : {}),
+          ...(tools ? { tools } : {}),
+          ...(plugin ? { plugin } : {}),
         },
       ]
     },

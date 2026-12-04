@@ -8,7 +8,17 @@
  * unchanged.
  */
 import type { KnowledgeRootStatus } from './electron-api'
+import {
+  findProjectKnowledge,
+  knowledgeBaseOf,
+  knowledgeRelativeFolder,
+  normalizeProjectRootKey,
+  relativePathBetween,
+  type KnowledgeBaseSetting,
+  type ProjectKnowledgeValue,
+} from './knowledge-base'
 import { basename } from './paths'
+import { workspaceProjectRootOf } from './worktree-paths'
 
 /**
  * What a launch needs from the resolved knowledge folder: where it is, and the
@@ -54,6 +64,7 @@ export function knowledgeLaunchContext(status: KnowledgeRootStatus): KnowledgeLa
 
 export type ProjectKnowledgeConfig = {
   projectRoot: string
+  /** The knowledge folder relative to the project, for a terminal launch's host-context document. */
   relativeRoot: string
   inherited: boolean
 }
@@ -66,86 +77,38 @@ export type ProjectKnowledgeEntry = {
   projectRoot: string
   /** Final path segment of `projectRoot` (e.g. `sprintengine`). */
   name: string
-  /** Configured knowledge folder relative to `projectRoot`, or null when unconfigured. */
-  relativeRoot: string | null
+  /** Its knowledge base, or null when it has none. */
+  knowledgeBase: KnowledgeBaseSetting | null
   /** Number of open workspaces that resolve to this project. */
   workspaceCount: number
 }
 
-export function normalizeProjectRootKey(value: string | null | undefined): string | null {
-  if (typeof value !== 'string') return null
-  const normalized = value.trim().replace(/\\/g, '/').replace(/\/+$/u, '')
-  return normalized || null
-}
-
-function pathKey(value: string): string {
-  return value.replace(/\\/g, '/').replace(/\/+$/u, '').toLowerCase()
-}
-
-function isPathInsideOrEqual(parentPath: string, childPath: string): boolean {
-  const parent = pathKey(parentPath)
-  const child = pathKey(childPath)
-  return child === parent || child.startsWith(`${parent}/`)
-}
-
-export function resolveProjectKnowledgeConfig(
-  workspaceRoot: string | null | undefined,
-  projectKnowledgeRoots: Record<string, string | null> | null | undefined,
-): ProjectKnowledgeConfig | null {
-  const workspaceKey = normalizeProjectRootKey(workspaceRoot)
-  if (!workspaceKey) return null
-
-  let best: ProjectKnowledgeConfig | null = null
-  for (const [projectRoot, relativeRoot] of Object.entries(projectKnowledgeRoots ?? {})) {
-    const normalizedProjectRoot = normalizeProjectRootKey(projectRoot)
-    if (!normalizedProjectRoot || !relativeRoot || !isPathInsideOrEqual(normalizedProjectRoot, workspaceKey)) continue
-    if (!best || normalizedProjectRoot.length > best.projectRoot.length) {
-      best = {
-        projectRoot: normalizedProjectRoot,
-        relativeRoot,
-        inherited: pathKey(normalizedProjectRoot) !== pathKey(workspaceKey),
-      }
-    }
-  }
-
-  return best
-}
-
-function normalizePathParts(value: string): { drive: string | null; parts: string[] } {
-  const normalized = value.replace(/\\/g, '/').replace(/\/+$/u, '')
-  const driveMatch = normalized.match(/^([A-Za-z]:)\/(.*)$/)
-  if (driveMatch) {
-    return {
-      drive: driveMatch[1].toLowerCase(),
-      parts: driveMatch[2].split('/').filter(Boolean),
-    }
-  }
-  return {
-    drive: null,
-    parts: normalized.split('/').filter(Boolean),
-  }
-}
+export { normalizeProjectRootKey, relativePathBetween }
 
 /**
- * Path of `toPath` expressed relative to `fromPath` (POSIX separators).
- * Returns null when the two paths live on different Windows drives (no
- * relative path exists) and `.` when they are the same directory.
+ * The knowledge folder a terminal launch in `workspaceRoot` names, relative to
+ * its project: a folder kind's or a repository's local copy as well as a value
+ * kept before the kinds. An MCP server, or a folder no relative path reaches
+ * (another drive), names none.
  */
-export function relativePathBetween(fromPath: string, toPath: string): string | null {
-  const from = normalizePathParts(fromPath)
-  const to = normalizePathParts(toPath)
-  if (from.drive !== to.drive) return null
-
-  let common = 0
-  while (
-    common < from.parts.length &&
-    common < to.parts.length &&
-    from.parts[common].toLowerCase() === to.parts[common].toLowerCase()
-  ) {
-    common += 1
+export function resolveProjectKnowledgeConfig(
+  workspaceRoot: string | null | undefined,
+  projectKnowledgeRoots: Record<string, ProjectKnowledgeValue | null> | null | undefined,
+): ProjectKnowledgeConfig | null {
+  // A worktree's folder is not inside its repository, whose root the setting
+  // is kept under: looked up by the folder, then by the project it belongs to.
+  const found =
+    findProjectKnowledge(workspaceRoot, projectKnowledgeRoots) ??
+    findProjectKnowledge(workspaceProjectRootOf({ folderPath: workspaceRoot ?? null }), projectKnowledgeRoots)
+  const workspaceKey = normalizeProjectRootKey(workspaceRoot)
+  if (!found || !workspaceKey) return null
+  const relativeRoot = knowledgeRelativeFolder(found.projectRoot, found.value)
+  if (!relativeRoot || relativeRoot === '.') return null
+  return {
+    projectRoot: found.projectRoot,
+    relativeRoot,
+    inherited: found.projectRoot.toLowerCase() !== workspaceKey.toLowerCase(),
   }
-
-  return [...from.parts.slice(common).map(() => '..'), ...to.parts.slice(common)].join('/') || '.'
 }
 
 /**
@@ -155,21 +118,24 @@ export function relativePathBetween(fromPath: string, toPath: string): string | 
  * display name.
  */
 export function listOpenProjectKnowledge(
-  workspaces: ReadonlyArray<{ folderPath: string | null }>,
-  projectKnowledgeRoots: Record<string, string | null> | null | undefined,
+  workspaces: ReadonlyArray<{ folderPath: string | null; worktree?: { repoRoot?: string } | null }>,
+  projectKnowledgeRoots: Record<string, ProjectKnowledgeValue | null> | null | undefined,
 ): ProjectKnowledgeEntry[] {
   const byKey = new Map<string, ProjectKnowledgeEntry>()
 
   for (const workspace of workspaces) {
-    const config = resolveProjectKnowledgeConfig(workspace.folderPath, projectKnowledgeRoots)
-    const projectRoot = config?.projectRoot ?? normalizeProjectRootKey(workspace.folderPath)
+    // A worktree files under the repository it was cut from, as the setting does.
+    const folder = workspaceProjectRootOf(workspace) ?? workspace.folderPath
+    const found = findProjectKnowledge(folder, projectKnowledgeRoots)
+    const projectRoot = found?.projectRoot ?? normalizeProjectRootKey(folder)
     if (!projectRoot) continue
+    const knowledgeBase = found ? knowledgeBaseOf(found.projectRoot, found.value) : null
 
     const key = projectRoot.toLowerCase()
     const existing = byKey.get(key)
     if (existing) {
       existing.workspaceCount += 1
-      if (!existing.relativeRoot && config?.relativeRoot) existing.relativeRoot = config.relativeRoot
+      if (!existing.knowledgeBase && knowledgeBase) existing.knowledgeBase = knowledgeBase
       continue
     }
 
@@ -177,7 +143,7 @@ export function listOpenProjectKnowledge(
       key,
       projectRoot,
       name: basename(projectRoot),
-      relativeRoot: config?.relativeRoot ?? null,
+      knowledgeBase,
       workspaceCount: 1,
     })
   }

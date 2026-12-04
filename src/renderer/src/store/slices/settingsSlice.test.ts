@@ -4,7 +4,7 @@ import type { AppSettings, CliRuntimeSettings } from '../../../../shared/workspa
 import type { Workspace } from '../../../../shared/workspace'
 import { LEGACY_COMMAND_ID_ALIASES } from '../../commands/keybindings'
 import { useWorkspaceStore } from '../workspaceStore'
-import type { ChatListView, DiffViewMode, SettingsOverlayState, SidebarSection } from './settingsSlice'
+import type { ChatListView, DiffViewMode, SettingsOverlayState } from './settingsSlice'
 import {
   createSettingsSlice,
   DEFAULT_DIFF_OPENS_IN_WINDOW,
@@ -25,6 +25,8 @@ import {
   normalizeRecentWorkspaceFolders,
   normalizeNewChatAgentChoice,
   normalizeProjectColors,
+  SETTINGS_SURFACE_ID,
+  USAGE_SURFACE_ID,
 } from './settingsSlice'
 import { normalizeTextGenerationSettings } from '../../../../shared/text-generation/contract'
 import type { ProjectColorSetting } from '../../utils/projectColor'
@@ -329,11 +331,11 @@ test('settingsSlice', async () => {
     ],
     appSettings: defaultAppSettings(),
     settingsOverlay: { initialTab: null, checkForUpdatesRequestId: null } as SettingsOverlayState,
+    extensionsPage: { filter: 'all' as const, query: '' },
     automationsOverlay: { open: false, projectPath: null, runTarget: null },
     activeGlobalSurface: null as string | null,
     activeModalSurface: null as string | null,
     activeModalSurfaceWorkspaceId: null as string | null,
-    sidebarSection: 'home' as SidebarSection,
     chatListView: 'projects' as ChatListView,
     chatListViewOverride: null as ChatListView | null,
     sidebarCollapsed: false,
@@ -347,17 +349,16 @@ test('settingsSlice', async () => {
     agentConfigAdoptionResult: null,
   }
   const slice = createSettingsSlice((mutator) => mutator(carrier))
-  // Settings is a MODAL (doors→modals, 2026-09-01; a door before that): opening
-  // it floats the modal over whatever owns the card region, and what stays in
-  // `settingsOverlay` is only the REQUEST — which category, and whether an
-  // update check was asked for.
+  // Settings is a PAGE (owner, 2026-12-03; a modal from 2026-09-01): opening it
+  // routes the main area, and `settingsOverlay` holds the REQUEST — which
+  // section, and whether an update check was asked for.
   slice.openSettingsOverlay({ initialTab: 'integrations', checkForUpdates: true })
-  assert.equal(carrier.activeModalSurface, 'settings', 'settings opens as a modal')
-  assert.equal(carrier.activeGlobalSurface, null, 'settings never routes the card region')
+  assert.equal(carrier.activeGlobalSurface, SETTINGS_SURFACE_ID, 'settings opens as a page')
+  assert.equal(carrier.activeModalSurface, null, 'and not as a pop-up')
   assert.equal(carrier.settingsOverlay.initialTab, 'integrations')
   assert.equal(typeof carrier.settingsOverlay.checkForUpdatesRequestId, 'number')
   slice.closeSettingsOverlay()
-  assert.equal(carrier.activeModalSurface, null, 'closing settings closes the modal')
+  assert.equal(carrier.activeGlobalSurface, null, 'closing settings leaves the page')
   assert.deepEqual(carrier.settingsOverlay, { initialTab: null, checkForUpdatesRequestId: null })
 
   // An opener that knows which machine its news is about (a CLI update is This
@@ -403,37 +404,30 @@ test('settingsSlice', async () => {
   slice.setDiffView('side-by-side')
   assert.equal(carrier.diffView, 'side-by-side', 'and back')
 
-  // Closing settings never clears somebody ELSE's modal — and never touches a
-  // door: the two are independent layers.
+  // Closing settings never closes somebody ELSE's page or modal.
   carrier.activeModalSurface = 'notebooks'
   carrier.activeGlobalSurface = 'backlog'
   slice.closeSettingsOverlay()
   assert.equal(carrier.activeModalSurface, 'notebooks', 'another open modal survives a settings close')
-  assert.equal(carrier.activeGlobalSurface, 'backlog', 'an open door survives a settings close')
+  assert.equal(carrier.activeGlobalSurface, 'backlog', 'another open page survives a settings close')
   carrier.activeModalSurface = null
   carrier.activeGlobalSurface = null
 
-  // openExtensionsSurface opens the Extensions MODAL (owner ruling 2026-11-03;
-  // the Plugins door from 2026-09-05, a modal from 2026-09-01 until then). The
-  // caller can be inside the Settings modal (Settings → Extensions "Browse
-  // marketplace"): Extensions takes the modal's place, and the settings request
-  // it was carrying goes with it rather than surviving to re-open a category
-  // later. A modal routes nothing, so the door underneath and the sidebar
-  // section stay as they were.
-  carrier.activeModalSurface = 'settings'
-  carrier.activeGlobalSurface = 'backlog'
-  carrier.sidebarSection = 'home'
+  // openExtensionsSurface opens the plugins and skills catalogue as a page in
+  // the main area (owner, 2026-12-03: no pop-up windows). The caller can be on
+  // the Settings page (Settings ▸ Extensions "Browse marketplace"): the
+  // catalogue replaces the page, and its section stays in the request, so Back
+  // returns to it.
+  carrier.activeGlobalSurface = SETTINGS_SURFACE_ID
   carrier.settingsOverlay = { initialTab: 'modules', checkForUpdatesRequestId: null }
   slice.openExtensionsSurface()
-  assert.equal(carrier.activeModalSurface, 'extensions', 'Browse marketplace opens the Extensions modal')
-  assert.equal(carrier.activeGlobalSurface, 'backlog', 'over the door that was already open')
-  assert.equal(carrier.sidebarSection, 'home', 'and the sidebar is left where it was')
+  assert.equal(carrier.activeGlobalSurface, 'extensions', 'Browse marketplace opens the catalogue page')
+  assert.equal(carrier.activeModalSurface, null, 'and no pop-up')
   assert.equal('connectorsSurface' in carrier, false, 'the modal-era store flag is gone')
-  assert.equal(carrier.settingsOverlay.initialTab, null, 'the settings request does not outlive its modal')
+  assert.equal(carrier.settingsOverlay.initialTab, 'modules', 'the Settings request keeps its section for Back')
+  carrier.activeGlobalSurface = 'backlog'
   slice.openGlobalSurface('extensions')
-  assert.equal(carrier.activeModalSurface, 'extensions', 'the surface id opens the modal too, whoever asks')
-  assert.equal(carrier.activeGlobalSurface, 'backlog', 'and never lands in the card region')
-  slice.closeModalSurface()
+  assert.equal(carrier.activeGlobalSurface, 'extensions', 'the surface id opens the page, whoever asks')
   assert.equal(carrier.activeModalSurface, null)
   carrier.activeGlobalSurface = null
 
@@ -464,7 +458,8 @@ test('settingsSlice', async () => {
   )
   slice.openModalSurface('notebooks', { workspaceId: 'ws-7' })
   slice.openSettingsOverlay()
-  assert.equal(carrier.activeModalSurfaceWorkspaceId, null, "Settings is the app's, not a workspace's")
+  assert.equal(carrier.activeModalSurface, null, 'the Settings page closes the modal, as any page does')
+  assert.equal(carrier.activeModalSurfaceWorkspaceId, null, 'and the workspace it was opened from')
   slice.closeSettingsOverlay()
   slice.openModalSurface('notebooks', { workspaceId: 'ws-7' })
   slice.openGlobalSurface('backlog')
@@ -478,32 +473,13 @@ test('settingsSlice', async () => {
   slice.openGlobalSurface('backlog')
   assert.equal(carrier.activeGlobalSurface, 'backlog')
   assert.equal(carrier.activeModalSurface, null, 'a door open closes the modal over it')
-  slice.openModalSurface('settings')
+  slice.openModalSurface('notebooks')
   slice.openExtensionsSurface()
-  assert.equal(carrier.activeModalSurface, 'extensions', 'Extensions takes the place of the modal it was opened from')
+  assert.equal(carrier.activeModalSurface, null, 'the catalogue page closes the modal it was opened from')
+  assert.equal(carrier.activeGlobalSurface, 'extensions')
   slice.closeGlobalSurface()
   carrier.activeGlobalSurface = null
   carrier.activeModalSurface = null
-
-  // Which SECTION a door open moves the sidebar to is the Extensions drawer
-  // ruling (2026-09-05), and it is not "always Extensions" any more. A door that
-  // is one of the drawer's rows flips the section, so leaving it lands back
-  // on the drawer that opened it; Automations stands on the RAIL, so opening it
-  // leaves the section exactly where the operator had it — flipping there swapped
-  // the sidebar into a drawer nobody asked for and lit the Extensions glyph for a
-  // surface that is not one of its rows.
-  // (`extensions` itself opens as a modal since 2026-11-03, and moves nothing.)
-  for (const drawerDoor of ['design', 'extensions-home']) {
-    carrier.sidebarSection = 'home'
-    slice.openGlobalSurface(drawerDoor)
-    assert.equal(carrier.sidebarSection, 'extensions', `${drawerDoor} is a drawer door and moves the section`)
-  }
-  carrier.sidebarSection = 'home'
-  slice.openGlobalSurface('automations')
-  assert.equal(carrier.sidebarSection, 'home', 'Automations leaves the section alone — it stands on the rail')
-  slice.closeGlobalSurface()
-  carrier.activeGlobalSurface = null
-  carrier.sidebarSection = 'home'
 
   // The door-routed full-page surface (global-surfaces epic 1704) is a mount kind,
   // not an overlay: openGlobalSurface sets the active surface id, closeGlobalSurface
@@ -540,8 +516,8 @@ test('settingsSlice', async () => {
   assert.equal(carrier.workspacePaneWidth, 420, 'a non-finite width falls back to the default')
 
   // T3: the MCPs / Skill packs / Extensions settings tabs folded into the
-  // connectors surface — the Extensions MODAL since 2026-11-03 (the Plugins
-  // door from 2026-09-05, a modal from 2026-09-01, the Extensions door before that). A
+  // connectors surface, which is the catalogue page now (a modal from
+  // 2026-11-03 to 2026-12-03, a door before that). A
   // deep-link that once opened one of those tabs (by tab id, or the legacy
   // Extensions browse deep-link) must open the surface, not a settings overlay on
   // a tab that no longer exists.
@@ -551,9 +527,9 @@ test('settingsSlice', async () => {
     carrier.settingsOverlay = { initialTab: null, checkForUpdatesRequestId: null }
     consumePendingExtensionsSurfaceTarget()
     slice.openSettingsOverlay({ initialTab: foldedTab })
-    assert.equal(carrier.activeModalSurface, 'extensions', `${foldedTab} routes to the Extensions modal`)
-    assert.equal(carrier.activeGlobalSurface, null, `${foldedTab} routes no door into the card region`)
-    assert.equal(carrier.settingsOverlay.initialTab, null, `${foldedTab} leaves no dangling settings tab`)
+    assert.equal(carrier.activeGlobalSurface, 'extensions', `${foldedTab} routes to the catalogue page`)
+    assert.equal(carrier.activeModalSurface, null, `${foldedTab} opens no pop-up`)
+    assert.equal(carrier.settingsOverlay.initialTab, null, `${foldedTab} names no settings section`)
     // Skill packs are gone, so the tab that named them lands on Skills —
     // the surface's other deep-links land on the Plugins catalogue, which is
     // what `browse` used to mean before the views were named for themselves
@@ -871,6 +847,8 @@ test('settingsSlice', async () => {
     replyStreaming: 'live',
     agentCharacters: true,
     usageLimits: true,
+    chatPills: true,
+    composerTrayMinimised: false,
     quietProjectIcons: false,
     interfaceFont: '',
     codeFont: '',
@@ -898,6 +876,8 @@ test('settingsSlice', async () => {
     replyStreaming: 'live',
     agentCharacters: true,
     usageLimits: true,
+    chatPills: true,
+    composerTrayMinimised: false,
     quietProjectIcons: false,
     interfaceFont: '',
     codeFont: '',
@@ -915,6 +895,8 @@ test('settingsSlice', async () => {
       replyStreaming: 'live',
       agentCharacters: true,
       usageLimits: true,
+      chatPills: true,
+      composerTrayMinimised: false,
       quietProjectIcons: false,
       interfaceFont: '',
       codeFont: '',
@@ -934,6 +916,8 @@ test('settingsSlice', async () => {
       replyStreaming: 'live',
       agentCharacters: true,
       usageLimits: true,
+      chatPills: true,
+      composerTrayMinimised: false,
       quietProjectIcons: false,
       interfaceFont: '',
       codeFont: '',
@@ -1461,6 +1445,8 @@ test('a stored appearance from before the chat settings hydrates to the chat as 
     replyStreaming: 'live',
     agentCharacters: true,
     usageLimits: true,
+    chatPills: true,
+    composerTrayMinimised: false,
     quietProjectIcons: false,
     interfaceFont: '',
     codeFont: '',
@@ -1630,4 +1616,110 @@ test('a project icon is stored by folder, validated, and null returns it to dete
 
   setProjectIcon('/Users/dev/app', null)
   assert.equal(Object.hasOwn(icons(), key), false)
+})
+
+// Settings and Usage are pages, not pop-ups (owner, 2026-12-03).
+function pageCarrier() {
+  const carrier = {
+    workspaces: [] as Workspace[],
+    appSettings: defaultAppSettings(),
+    settingsOverlay: { initialTab: null, checkForUpdatesRequestId: null } as SettingsOverlayState,
+    extensionsPage: { filter: 'all' as const, query: '' },
+    activeGlobalSurface: null as string | null,
+    activeModalSurface: null as string | null,
+    activeModalSurfaceWorkspaceId: null as string | null,
+    chatListView: 'all' as ChatListView,
+    chatListViewOverride: null as ChatListView | null,
+    sidebarCollapsed: false,
+    sidebarWidth: 280,
+    workspacePaneWidth: 420,
+    workspacePaneMaximised: false,
+    openFilesInExternalWindow: true,
+    diffOpensInWindow: true,
+    diffView: 'side-by-side' as DiffViewMode,
+    checkCliVersions: true,
+    agentConfigAdoptionResult: null,
+  }
+  let writes = 0
+  const slice = createSettingsSlice((mutator) => {
+    writes += 1
+    mutator(carrier)
+  })
+  return { carrier, slice, writes: () => writes }
+}
+
+test('Settings opens as a page on the section its opener names, and keeps the section the person picks', () => {
+  const { carrier, slice } = pageCarrier()
+  slice.openSettingsOverlay({ initialTab: 'agents' })
+  assert.equal(carrier.activeGlobalSurface, SETTINGS_SURFACE_ID)
+  assert.equal(carrier.settingsOverlay.initialTab, 'agents', 'a deep link lands on its section')
+  slice.setSettingsSection('appearance')
+  assert.equal(carrier.settingsOverlay.initialTab, 'appearance', 'the section picked is written back for history')
+  assert.equal(carrier.activeGlobalSurface, SETTINGS_SURFACE_ID, 'picking a section keeps the page open')
+})
+
+test('the page and its section are written in one change', () => {
+  const { carrier, slice, writes } = pageCarrier()
+  carrier.activeGlobalSurface = 'design'
+  const before = writes()
+  slice.openSettingsOverlay({ initialTab: 'remote' })
+  assert.equal(writes() - before, 1, 'one store change, so no render shows the page on another section')
+  assert.equal(carrier.activeGlobalSurface, SETTINGS_SURFACE_ID)
+  assert.equal(carrier.settingsOverlay.initialTab, 'remote')
+})
+
+test('switching an MCP server off leaves sync as it was, and switching one on turns sync back on', () => {
+  const { carrier, slice } = pageCarrier()
+  carrier.appSettings.mcp = {
+    ...carrier.appSettings.mcp,
+    syncEnabled: false,
+    servers: {
+      playwright: {
+        id: 'playwright',
+        name: 'Playwright',
+        enabled: true,
+        transport: 'stdio',
+        command: 'npx',
+        clients: ['claude'],
+        scope: 'user',
+        source: 'custom',
+        riskLevel: 'local-command',
+      },
+    },
+  }
+  slice.setMcpServerEnabled('playwright', false)
+  assert.equal(carrier.appSettings.mcp?.servers.playwright?.enabled, false)
+  assert.equal(carrier.appSettings.mcp?.syncEnabled, false, 'switching one off is not asking for sync again')
+  slice.setMcpServerEnabled('playwright', true)
+  assert.equal(carrier.appSettings.mcp?.servers.playwright?.enabled, true)
+  assert.equal(carrier.appSettings.mcp?.syncEnabled, true, 'with sync off no launch would get the server')
+  slice.setMcpServerEnabled('nobody', true)
+  assert.deepEqual(Object.keys(carrier.appSettings.mcp?.servers ?? {}), ['playwright'], 'an unknown id adds nothing')
+})
+
+test('a plain open of Settings starts on General, with nothing left from an earlier request', () => {
+  const { carrier, slice } = pageCarrier()
+  slice.openSettingsOverlay({ initialTab: 'agents', checkForUpdates: true, agentsMachine: 'local' })
+  carrier.activeGlobalSurface = null // left by opening a chat, not by closing the page
+  slice.openGlobalSurface(SETTINGS_SURFACE_ID)
+  assert.deepEqual(carrier.settingsOverlay, { initialTab: null, checkForUpdatesRequestId: null })
+  // Opening it again while it shows (the rail glyph, the shortcut) keeps the
+  // section the person is on; a deep link still moves it.
+  slice.setSettingsSection('remote')
+  slice.openGlobalSurface(SETTINGS_SURFACE_ID)
+  assert.equal(carrier.settingsOverlay.initialTab, 'remote')
+  slice.openSettingsOverlay()
+  assert.equal(carrier.settingsOverlay.initialTab, 'remote', 'the glyph on an open page keeps its section')
+  slice.openSettingsOverlay({ initialTab: 'agents' })
+  assert.equal(carrier.settingsOverlay.initialTab, 'agents')
+})
+
+test('a modal request for Settings or Usage opens the page', () => {
+  const { carrier, slice } = pageCarrier()
+  slice.openModalSurface('usage')
+  assert.equal(carrier.activeGlobalSurface, USAGE_SURFACE_ID, 'Usage is a page')
+  assert.equal(carrier.activeModalSurface, null, 'and no pop-up opens')
+  slice.openModalSurface('settings')
+  assert.equal(carrier.activeGlobalSurface, SETTINGS_SURFACE_ID)
+  assert.equal(carrier.activeModalSurface, null)
 })

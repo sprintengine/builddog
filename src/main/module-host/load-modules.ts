@@ -134,7 +134,7 @@ export function loadMainModules(options: {
   launchErrors?: MainModuleLoadError[]
   /** Sends a module event to every open renderer window. */
   deliverModuleEvent?: (event: ModuleEventEnvelope) => void
-  /** Sends a module's bell row to every attached client (shared/modules/notifications.ts). */
+  /** Sends a module's log row to every attached client (shared/modules/notifications.ts). */
   deliverModuleNotification?: (notification: ModuleNotificationDelivery) => void
   /** Clock override for notification flood-bound tests. */
   now?: () => number

@@ -468,8 +468,7 @@ export const COMMAND_REGISTRY = [
     handlerPath: {
       kind: 'context-bound',
       owner: 'WorkspaceManager',
-      action:
-        'stepNavigationHistory(..., -1) -> setActiveWorkspaceForWindow | openGlobalSurface (per visited entry kind)',
+      action: 'stepNavigation(-1) -> showNavLocation: the page and its sidebar (windowNavigationHistory.ts)',
     },
   }),
   command({
@@ -481,8 +480,7 @@ export const COMMAND_REGISTRY = [
     handlerPath: {
       kind: 'context-bound',
       owner: 'WorkspaceManager',
-      action:
-        'stepNavigationHistory(..., 1) -> setActiveWorkspaceForWindow | openGlobalSurface (per visited entry kind)',
+      action: 'stepNavigation(1) -> showNavLocation: the page and its sidebar (windowNavigationHistory.ts)',
     },
   }),
   ...Array.from({ length: 9 }, (_, index) => {
@@ -763,7 +761,7 @@ export const COMMAND_REGISTRY = [
   // No Fleet command: the Fleet panel was retired on 2026-09-05.
   // Paired machines' sessions are rows in
   // the sidebar's Remote band; machine management is Settings → Remote and
-  // the account menu's Remote row (AccountSurfaces → RemotePopover).
+  // the account menu's Remote page (AccountSurfaces, RemotePopover).
   command({
     id: 'terminal.new',
     title: appCopy.commands.commandRegistry.openPlainTerminal,
@@ -843,14 +841,14 @@ export const COMMAND_REGISTRY = [
     availability: ['activeWorkspace', 'terminalActive'],
     handlerPath: { kind: 'workspace-manager', handler: 'stopActiveTerminal()' },
   }),
-  // The usage dashboard (cost and tokens per agent, and the plan limits), the
-  // same modal the chart glyph at the foot of the app rail opens. Unbound.
+  // The Usage page (cost and tokens per agent, and the plan limits), the same
+  // page the account menu's Usage row opens. Unbound.
   command({
     id: 'usage.show',
     title: appCopy.commands.commandRegistry.showUsage,
     category: 'settings',
     scopes: ['global'],
-    handlerPath: { kind: 'workspace-manager', handler: "openModalSurface('usage')" },
+    handlerPath: { kind: 'workspace-manager', handler: 'openGlobalSurface(USAGE_SURFACE_ID)' },
   }),
   // The performance diagnostics panel is a dev/diagnostics-only engineering
   // tool (process metrics, terminal/replay footprint, retention warnings).

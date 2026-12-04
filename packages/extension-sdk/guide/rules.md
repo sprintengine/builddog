@@ -144,13 +144,14 @@ its working mark. A little coloured circle is not one of them.
 **The top bar is dense.** One button, which runs a command or opens a door. A
 cluster belongs in the door.
 
-**A door's way in is its row.** Each door in extension.json has a row in the
-Extensions drawer. A top bar item, a bell row's `target` or
+**A door's way in is its row.** Each door in extension.json has a row on the
+Extensions page. A top bar item, a log row's `target` or
 `studio.openGlobalSurface(id)` opens it too.
 
-**Toast or bell?** A toast answers "did it work?" and leaves on its own; the
-bell (`notify` from the worker, severity `warning` or `error`) is for what went
-wrong and must be found again later. Don't toast what they need to act on next
+**Toast or log?** A toast answers "did it work?" and leaves on its own; the
+log (`notify` from the worker, severity `warning` or `error`, in Settings ▸
+Log) is for what went wrong and must be found again later. An `error` there
+shows a toast with Open the log as well. Don't toast what they need to act on next
 week, and don't notify for every click: an `info` notify files nothing.
 
 ## Agents and untrusted input

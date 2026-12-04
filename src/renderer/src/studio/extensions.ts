@@ -19,7 +19,6 @@ import {
   type ExtensionScaffoldCreateResult,
   type ExtensionScaffoldTarget,
   type ExtensionScaffoldTargetInput,
-  type HostedCardFeedReadResult,
   type HostedSourcesFeedReadResult,
   type MarketplacePluginRegistryInstallInput,
   type MarketplacePluginRegistryInstallResult,
@@ -42,7 +41,7 @@ import {
   type StudioPluginStatus,
   type ThirdPartyModuleListResult,
 } from '../../../../packages/studio-protocol/src/public'
-import { followWindowStudioPush, rereadOnReopen } from './windowStudioPush'
+import { followWindowStudioPush } from './windowStudioPush'
 import { windowStudioClient, windowStudioIsAnotherMachine } from './windowStudioClient'
 
 // The window's way to what its Studio is extended with: the marketplace and
@@ -78,10 +77,6 @@ export type ExtensionsApi = {
   extensionScaffoldHome(): Promise<string>
   extensionScaffoldTarget(input: ExtensionScaffoldTargetInput): Promise<ExtensionScaffoldTarget | null>
   extensionScaffoldCreate(input: ExtensionScaffoldCreateInput): Promise<ExtensionScaffoldCreateResult>
-  /** The Extensions home's cards as the Studio holds them; never waits on the network. */
-  hostedCardFeedGet(): Promise<HostedCardFeedReadResult>
-  /** Each read that changed the cards the Studio holds. */
-  onHostedCardFeedChanged(cb: (result: HostedCardFeedReadResult) => void): () => void
   hostedSourcesFeedGet(): Promise<HostedSourcesFeedReadResult>
   /** Every extension installed on the Studio, with its trust, origin and launch state. */
   listThirdPartyModules(): Promise<ThirdPartyModuleListResult>
@@ -190,15 +185,6 @@ export const extensionsApi: ExtensionsApi = {
       () => extensions('extensionScaffold.create', { ...input, commandId: commandId() }),
       (message) => ({ ok: false, code: 'io_error', message }),
     ),
-  hostedCardFeedGet: () => extensions('cardFeed.get', {}),
-  onHostedCardFeedChanged: (cb) =>
-    followWindowStudioPush({
-      topic: 'cardFeed.changed',
-      params: {},
-      capability: STUDIO_EXTENSIONS_CAPABILITY,
-      onPayload: cb,
-      reread: rereadOnReopen(() => extensions('cardFeed.get', {}), cb),
-    }),
   hostedSourcesFeedGet: () => extensions('sourcesFeed.get', {}),
   listThirdPartyModules: () => modules('extension.installed', {}),
   listStudioModules: async () => (await modules('extension.list', {})).modules,

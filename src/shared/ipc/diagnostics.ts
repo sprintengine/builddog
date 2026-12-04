@@ -31,8 +31,8 @@ export type DiagnosticLogInput = {
   sessionId?: string
   navigationTarget?: NotificationNavigationTarget
   /**
-   * The Extensions drawer row this news belongs to (`ExtensionsDrawerRowId`:
-   * design, plugins, skills), when the emitter
+   * The part of Extensions this news belongs to (`ExtensionsRowId`: design,
+   * plugins, skills), when the emitter
    * knows. Absent, the row is read off `source` (`extensionsRowOfNotification`).
    * A string rather than the row type because this shape is shared with the
    * main process and persists to localStorage; unknown values fall back to the

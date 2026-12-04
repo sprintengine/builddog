@@ -55,6 +55,7 @@ import { requestEnvironmentChatOpen } from '../workspace/otherMachines/environme
 import type { RemoteSessionOpenSpec } from '../workspace/otherMachines/remoteSessionsModel'
 import { WorktreesSettingsTab } from './WorktreesSettingsTab'
 import { ArtifactsSettingsTab } from './ArtifactsSettingsTab'
+import { LogSettingsTab } from './LogSettingsTab'
 import { AgentClisSection, AgentsMachineSwitcher, useAgentCliRuns } from './AgentClisSection'
 import { ConversationApprovalSettings } from './ConversationApprovalSettings'
 import { FollowUpBehaviorSetting } from './FollowUpBehaviorSetting'
@@ -85,6 +86,7 @@ import {
   type VersionControlRowView,
 } from './versionControlProviders'
 import { ProjectKnowledgeList } from './ProjectKnowledgeList'
+import { MODULE_SECTION_TAB_PREFIX, moduleSectionTabId, resolveInitialSettingsTab } from './settingsSections'
 import { DesignSystemSettings } from './DesignSystemSettings'
 import { orderInstalledPlugins } from '../workspace/newWorkspace/cliRuntimeOptions'
 import { AgentConfigAdoptionStatus } from '../onboarding/agentConfigAdoption'
@@ -107,6 +109,8 @@ import {
   SettledChatsSettingsIcon,
   WorktreesSettingsIcon,
   ArtifactsSettingsIcon,
+  LogSettingsIcon,
+  ChevronLeftIcon,
 } from '../AppIcons'
 import { AccountAvatar } from '../workspace/AccountAvatar'
 import { GlobalSurfaceShell } from '../workspace/globalSurface/GlobalSurfaceShell'
@@ -131,6 +135,11 @@ interface Props {
   checkForUpdatesRequestId?: number
   initialTab?: string | null
   /**
+   * The person moved to another section. The page writes it back to the store,
+   * so the window's history names the section and Back returns to it.
+   */
+  onTabChange?: (tabId: string, how?: { inPlace?: boolean }) => void
+  /**
    * Select this machine on the Agents tab — the opener's news is about it (a
    * CLI update is This PC's). A new `requestId` is a new request, so a panel
    * already open on another machine still moves.
@@ -138,13 +147,11 @@ interface Props {
   agentsMachineRequest?: { hostId: ExecutionHostId; requestId: number }
   /**
    * `'panel'` (default) wraps the content in `WorkspacePanel` chrome.
-   * `'overlay'` is how Settings actually opens (doors→modals, 2026-09-01): the
-   * shared surface-shell anatomy inside the host's Modal — the same bar, rail
-   * ground, and closing X as Plugins/Automations/Design.
-   * `'door'` is the door-era full-page mount (owner, 2026-07-30), kept for a
-   * host that routes the card region.
+   * `'door'` is how Settings opens: a page (owner, 2026-12-03), whose sections
+   * take the sidebar's column under a row back to the chats, and whose section
+   * fills the main area.
    */
-  chrome?: 'panel' | 'overlay' | 'door'
+  chrome?: 'panel' | 'door'
 }
 
 type GitHubTokenUiStatus = Awaited<ReturnType<typeof gitApi.getGitHubTokenStatus>>
@@ -169,6 +176,7 @@ type SettingsTabId =
   | 'knowledge'
   | 'design-system'
   | 'remote'
+  | 'log'
 
 // Line-weight rail glyph. Built-in tabs carry one from AppIcons; module sections
 // reuse their own contributed `moduleSection.icon` (same shape).
@@ -209,6 +217,9 @@ const settingsTabs: Array<{ id: SettingsTabId; label: string; icon: SettingsTabI
   // deep-link target (the Extensions drawer, a disabled door's explainer).
   { id: 'modules', label: appCopy.settings.settingsPanel.extensions, icon: ModulesSettingsIcon },
   { id: 'remote', label: appCopy.settings.settingsPanel.remote, icon: RemoteSettingsIcon },
+  // What went wrong, newest first: the errors and warnings the bell held until
+  // it was removed (owner, 2026-11-30). A failure's toast opens it.
+  { id: 'log', label: appCopy.settings.settingsPanel.log, icon: LogSettingsIcon },
 ]
 
 // Rail groups. Labels are internal keys only — the rail separates groups by
@@ -219,7 +230,7 @@ const settingsTabGroups: Array<{ label: string; ids: SettingsTabId[] }> = [
   { label: 'app', ids: ['general', 'profile', 'appearance', 'shortcuts', 'settled-chats'] },
   { label: 'agents', ids: ['agents', 'providers', 'machines', 'worktrees', 'artifacts'] },
   { label: 'workspace', ids: ['github', 'trackers', 'knowledge', 'design-system', 'modules'] },
-  { label: 'companion', ids: ['remote'] },
+  { label: 'companion', ids: ['remote', 'log'] },
 ]
 
 // A rail entry: a built-in tab, or a module-contributed section rendered after
@@ -235,12 +246,6 @@ type SettingsTabDescriptor = {
   // the section's page header (built-in tabs self-title and take no header).
   description?: string
   moduleSection?: RegisteredSettingsSection
-}
-
-const MODULE_SECTION_TAB_PREFIX = 'module-section:'
-
-function moduleSectionTabId(sectionId: string): string {
-  return `${MODULE_SECTION_TAB_PREFIX}${sectionId}`
 }
 
 function isSettingsTabId(value: unknown): value is SettingsTabId {
@@ -260,26 +265,9 @@ function isSettingsTabId(value: unknown): value is SettingsTabId {
     value === 'artifacts' ||
     value === 'knowledge' ||
     value === 'design-system' ||
-    value === 'remote'
+    value === 'remote' ||
+    value === 'log'
   )
-}
-
-// The 'updates' tab folded into 'general' (its content now renders as a section
-// on the General page). Map any legacy deep-link that named the old tab onto
-// its new home so bookmarked/menu routes still land correctly.
-//
-// 'telemetry' was listed here too until 2026-09-08. It named a tab
-// this app never shipped a route to — no menu item, no deep-link, no caller
-// anywhere in the tree — so it aliased nothing to nothing.
-function resolveInitialSettingsTab(initialTab: string | null | undefined): string | null {
-  if (initialTab === 'updates') return 'general'
-  // The Mobile tab paired a phone through the hosted relay, which was removed
-  // (owner ruling 2026-09-27). A phone pairs over the tailnet now, from Remote.
-  if (initialTab === 'mobile') return 'remote'
-  // Voice dictation was removed (2026-10-09). A persisted route to its tab, in
-  // either the built-in or the module-section spelling, lands on General.
-  if (initialTab === 'voice-dictation' || initialTab === moduleSectionTabId('voice-dictation')) return 'general'
-  return initialTab ?? null
 }
 
 // This module used to declare `INPUT_CLASS` and `ROW_INPUT_CLASS` — and so did
@@ -670,18 +658,23 @@ export default function SettingsPanel({
   checkForUpdatesOnOpen = false,
   checkForUpdatesRequestId,
   initialTab = null,
+  onTabChange,
   agentsMachineRequest,
   chrome = 'panel',
 }: Props) {
   const activeWorkspace = useWorkspaceStore((s) => selectActiveWorkspace(s) ?? null)
-  // The door chrome's back chevron. Closes by Settings' own route — the generic
-  // one clears the active surface but not the request that opened this door, so
-  // the next cog press would reopen on the tab you left rather than the one you
-  // asked for. Harmless in the other chromes, which never read it.
+  // The page's way out, the Chats row at the head of its sections. Closes by
+  // Settings' own route — the generic one clears the active surface but not the
+  // request that opened this page, so the next cog press would reopen on the
+  // section you left rather than the one you asked for. Harmless in the panel
+  // chrome, which never reads it.
   const doorBack = useSurfaceBackNav(onClose)
+  // The row says Chats, and leaving the page shows them: the sidebar lists
+  // the chats beside everything but Settings.
+  const backToChats = doorBack.onBack
   // Settled chats' Open: the chat becomes the active one and Settings gets out
   // of the way. `setActiveWorkspace` clears the routed surfaces itself; the
-  // explicit close is what clears the request that opened this modal, so the
+  // explicit close is what clears the request that opened this page, so the
   // next cog press does not reopen on this tab.
   const setActiveWorkspace = useWorkspaceStore((s) => s.setActiveWorkspace)
   const openSettledChat = useCallback(
@@ -758,6 +751,8 @@ export default function SettingsPanel({
   const setAppearanceUsageLimits = useWorkspaceStore((s) => s.setAppearanceUsageLimits)
   const quietProjectIcons = useWorkspaceStore((s) => s.appSettings.appearance.quietProjectIcons)
   const setAppearanceQuietProjectIcons = useWorkspaceStore((s) => s.setAppearanceQuietProjectIcons)
+  const chatPills = useWorkspaceStore((s) => s.appSettings.appearance.chatPills)
+  const setAppearanceChatPills = useWorkspaceStore((s) => s.setAppearanceChatPills)
   const isMac = window.api.platform === 'darwin'
   const chatListView = useWorkspaceStore((s) => s.chatListView)
   const sidebarWorkingSection = useWorkspaceStore((s) => s.appSettings.sidebarWorkingSection)
@@ -806,11 +801,27 @@ export default function SettingsPanel({
     return 'general'
   })
 
+  // The section the person (or a rule of the page) chose, said to the page's
+  // host as well, so the window's history holds it. A section that came IN as
+  // `initialTab` is not said back: the host already holds it.
+  const onTabChangeRef = useRef(onTabChange)
+  onTabChangeRef.current = onTabChange
+  // `inPlace` is for the arrow keys, where the selection follows focus: the
+  // host moves its history entry rather than adding a stop for each section
+  // passed. A click or Enter is a choice, and adds one.
+  const showSettingsTab = useCallback((tabId: string, how?: { inPlace?: boolean }) => {
+    setActiveSettingsTab(tabId)
+    onTabChangeRef.current?.(tabId, how)
+  }, [])
+
   useEffect(() => {
     const resolved = resolveInitialSettingsTab(initialTab)
     if (isSettingsTabId(resolved) || (typeof resolved === 'string' && resolved.startsWith(MODULE_SECTION_TAB_PREFIX))) {
       setActiveSettingsTab(resolved)
       window.requestAnimationFrame(() => tabRefs.current[resolved]?.focus())
+    } else if (resolved === null) {
+      // Back to a page that was opened plainly: its first section.
+      setActiveSettingsTab('general')
     }
   }, [initialTab])
 
@@ -851,8 +862,8 @@ export default function SettingsPanel({
     selectAgentsMachine(agentsMachineRequestHost)
     // A machine request is always about the Agents tab, even when the panel was
     // already open on the same `initialTab` and the person has since moved on.
-    setActiveSettingsTab('agents')
-  }, [agentsMachineRequestId, agentsMachineRequestHost, selectAgentsMachine])
+    showSettingsTab('agents')
+  }, [agentsMachineRequestId, agentsMachineRequestHost, selectAgentsMachine, showSettingsTab])
   const agentsCliIds = useMemo(() => installedPluginRows.map((plugin) => plugin.id), [installedPluginRows])
   // A WSL machine is probed only while its list is on screen: asking starts a
   // process inside the distribution.
@@ -888,7 +899,9 @@ export default function SettingsPanel({
 
   // If the active tab is no longer visible (e.g. the Mobile module was disabled
   // while its tab was active), fall back to the first visible tab so the panel
-  // body never goes blank on a hidden tab.
+  // body never goes blank on a hidden tab. The panel's own state only: written
+  // back, the swap would be a history entry of its own, and Back to the hidden
+  // section would swap and add it again, so Back could never leave Settings.
   useEffect(() => {
     if (!visibleSettingsTabs.some((tab) => tab.id === activeSettingsTab)) {
       setActiveSettingsTab(visibleSettingsTabs[0]?.id ?? 'general')
@@ -1084,10 +1097,6 @@ export default function SettingsPanel({
   const backgroundModeDescriptor = getSettingDescriptor('keep-running-in-background')
   const telemetryDescriptor = getSettingDescriptor('telemetry-enabled')
 
-  const selectSettingsTab = useCallback((tabId: string) => {
-    setActiveSettingsTab(tabId)
-  }, [])
-
   const onSettingsTabKeyDown = useCallback(
     (event: React.KeyboardEvent<HTMLButtonElement>, index: number) => {
       const keyToIndex: Record<string, number> = {
@@ -1102,10 +1111,10 @@ export default function SettingsPanel({
       if (nextIndex === undefined) return
       event.preventDefault()
       const nextTab = visibleSettingsTabs[nextIndex]
-      setActiveSettingsTab(nextTab.id)
+      showSettingsTab(nextTab.id, { inPlace: true })
       window.requestAnimationFrame(() => tabRefs.current[nextTab.id]?.focus())
     },
-    [visibleSettingsTabs],
+    [visibleSettingsTabs, showSettingsTab],
   )
 
   // Flat index into visibleSettingsTabs for roving focus; the grouped rail
@@ -1155,7 +1164,7 @@ export default function SettingsPanel({
                 tab={tab}
                 active={activeSettingsTab === tab.id}
                 badge={tab.id === 'general' ? updateBadges.general : tab.id === 'agents' ? updateBadges.agents : null}
-                onClick={() => selectSettingsTab(tab.id)}
+                onClick={() => showSettingsTab(tab.id)}
                 onKeyDown={(event) => onSettingsTabKeyDown(event, tabIndexById.get(tab.id) ?? 0)}
               />
             ))}
@@ -1278,6 +1287,11 @@ export default function SettingsPanel({
                 label={appCopy.settings.settingsPanel.showSubscriptionUsageLimits}
                 enabled={usageLimits}
                 onChange={setAppearanceUsageLimits}
+              />
+              <SettingToggle
+                label={appCopy.settings.settingsPanel.chatPills}
+                enabled={chatPills}
+                onChange={setAppearanceChatPills}
               />
               <SettingToggle
                 label={appCopy.settings.settingsPanel.quietProjectIcons}
@@ -1553,11 +1567,11 @@ export default function SettingsPanel({
         <MachinesSettingsTab
           onShowAgentClis={(id) => {
             selectAgentsMachine(id)
-            setActiveSettingsTab('agents')
+            showSettingsTab('agents')
             window.requestAnimationFrame(() => tabRefs.current.agents?.focus())
           }}
           onOpenRemoteSettings={() => {
-            setActiveSettingsTab('remote')
+            showSettingsTab('remote')
             window.requestAnimationFrame(() => tabRefs.current.remote?.focus())
           }}
         />
@@ -1622,6 +1636,8 @@ export default function SettingsPanel({
 
       {activeSettingsTab === 'modules' ? <ModulesSettingsTab /> : null}
 
+      {activeSettingsTab === 'log' ? <LogSettingsTab onLeave={onClose} /> : null}
+
       {activeSettingsTab === 'remote' ? (
         <>
           {/* The browsers paired with a web listener: only a web tab's server
@@ -1664,37 +1680,28 @@ export default function SettingsPanel({
   })
 
   if (chrome === 'door') {
-    // The door owns the bar (its name rides the app strip) and the rail column;
-    // this contributes the categories and the body, and nothing else. No Close
-    // control of its own: leaving is the bar's back chevron, Escape, or opening
-    // any other door — the one way out every door already has.
-    return (
-      <GlobalSurfaceShell
-        ariaLabel={appCopy.settings.settingsPanel.settings}
-        bar={barFor(activeTab.label)}
-        rail={sidebarNode}
-        onBack={doorBack.onBack}
-        canGoBack={doorBack.canGoBack}
-      >
-        <SettingsBarSlotContext.Provider value={barSlot}>
-          <ScrollArea className="h-full px-5 py-4 [scrollbar-gutter:stable]">{bodyContent}</ScrollArea>
-        </SettingsBarSlotContext.Provider>
-      </GlobalSurfaceShell>
+    // The page (owner, 2026-12-03). Its bar rides the window's top strip
+    // ("Settings › General"). Its sections take the sidebar's column under one
+    // row back to the chats, which is the page's way out. The bar draws no back
+    // chevron, so only one control on screen leaves the page; Escape and the
+    // window's Back leave it too. The section fills the main area with no frame
+    // around it.
+    const pageRail = (
+      <>
+        <div className="shrink-0 px-1 pt-2">
+          <RowButton density="nav" onClick={backToChats} className="text-body leading-5">
+            <ChevronLeftIcon className="icon-sm shrink-0 text-[color:var(--text-muted)]" />
+            <span className="min-w-0 truncate">{appCopy.settings.settingsPanel.chats}</span>
+          </RowButton>
+        </div>
+        {sidebarNode}
+      </>
     )
-  }
-
-  if (chrome === 'overlay') {
-    // The modal-host layout (doors→modals, 2026-09-01): the SAME shell anatomy
-    // the door branch above renders — one 36px title bar, the categories in
-    // the shell's raised-ground rail, the body beside it — so Settings inside
-    // the Modal reads identically to Plugins/Automations/Design. The host's
-    // ModalSurfaceChromeContext puts the closing X in the bar; the shell
-    // suppresses the chevron there, so no onBack is passed.
     return (
       <GlobalSurfaceShell
         ariaLabel={appCopy.settings.settingsPanel.settings}
         bar={barFor(activeTab.label)}
-        rail={sidebarNode}
+        rail={pageRail}
       >
         <SettingsBarSlotContext.Provider value={barSlot}>
           <ScrollArea className="h-full px-5 py-4 [scrollbar-gutter:stable]">{bodyContent}</ScrollArea>

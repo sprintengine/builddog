@@ -13,11 +13,11 @@ Pick the smallest surface and the lowest tier that do the job.
 | A palette entry that runs your code | `commands[]` without `action`, served by a worker method of the same name | `worker` | backlog-action |
 | An item in a Backlog item's menu | `menus[]` `where: "backlog.item"`, naming a contributed command | `declarative` (`worker` for your code) | backlog-action |
 | An item in a file's menu in the Files tree | `menus[]` `where: "file"` | as above | file-action |
-| An action on one of your own bell rows | `menus[]` `where: "notification"` | as above | — |
+| An action on one of your own log rows | `menus[]` `where: "notification"` | as above | — |
 | A button in the top bar | `topBarItems[]` with a `command` or a `door` | `declarative` | top-bar-item |
 | A tab in a workspace's pane | `panels[]` with an `entry` | `ui` | panel, blank |
 | A tab in a workspace's pane drawn with BuildDog's own controls (lists, forms, tables, trees) | `panels[]` with `"ui": "components"` and an `entry` whose default export is a component (the `components` topic) | `ui` | components |
-| A page of its own, with a row in the Extensions drawer | `doors[]` with an `entry` | `ui` | door |
+| A page of its own, with a row on the Extensions page | `doors[]` with an `entry` | `ui` | door |
 | Options in Settings | `settingsSections[]` with an `entry` | `ui` | settings-section |
 | An editor for files of a type (a form, a diagram, a binary format) | `customEditors[]` with an `entry` and its `extensions` or `filenames`; `workspace-files:read`, `:write` to save | `ui` | editor |
 | Tools agents call | `mcpTools[]`, served by the worker; `tools:contribute` | `worker` | mcp-tools |
@@ -37,7 +37,7 @@ door. A cluster of controls belongs in a door.
 
 | The idea needs… | API (`studio` in a surface, or the worker's) | Permission |
 | --- | --- | --- |
-| Tell the person something went wrong | worker: `studio.notify({ severity, title, target })` (the bell; `target` opens your door) | — |
+| Tell the person something went wrong | worker: `studio.notify({ severity, title, target })` (Settings ▸ Log, and a toast for an `error`; `target` opens your door) | — |
 | Say "done" | surface: `studio.toast({ tone, message })` (transient) | — |
 | Open one of your doors | surface: `studio.openGlobalSurface(id)` | — |
 | Reading or changing Backlog items | surface: `listBacklogItems`, `createBacklogItem`, `updateBacklogStatus`, …; worker: `getBacklogService(studio)` | `backlog:read` / `backlog:operate` |

@@ -103,7 +103,7 @@ whoever set the call off must hold, in the BuildDog protocol's permission names.
 | `storage:own` | Save its own data | `getModuleStorage`, `getModuleDataDir`; a surface's `storage.*` | `extension:read` to read, `extension:operate` to write |
 | `settings:own` | Read the values of its own Settings section | `getModuleAppState`, `watchModuleAppState`; a surface's `settings.get`, `settings.set` | `extension:read` to read, `extension:operate` to write |
 | `secrets:own` | Store API keys and send them to the sites it names | `getSecretsService` | `extension:operate` |
-| `notifications:show` | Show notifications in the bell | `notify` | `extension:operate` |
+| `notifications:show` | Show notifications in the log | `notify` | `extension:operate` |
 | `conversation:own` | Start chats of its own, drive them and read them | `getConversationService` | `conversation:create` to start, `conversation:operate` to drive, `conversation:read` to read |
 | `conversation:bypass` | Let its chats run without asking | `bypass` and `allowedTools` for its chats, `tools: 'auto'` for a companion | (the chat's ceiling, below) |
 | `chat:draft` | Open a chat with a drafted message | a surface's `chat.draft` | `conversation:create` |

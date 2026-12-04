@@ -50,7 +50,13 @@ import {
 import { TAILNET_UPLOADS_DIRNAME } from '../../main/automation/tailnet/tailnet-file-uploads'
 import { WEB_UPLOADS_DIRNAME } from '../web/web-uploads'
 import { attachmentImagesRoot } from '../../main/attachment-image-file'
-import { createConversationLaunchService, SUBAGENT_TASK_ORIGIN } from '../../main/conversation-launch-service'
+import {
+  conversationMcpServer,
+  createConversationLaunchService,
+  SUBAGENT_TASK_ORIGIN,
+} from '../../main/conversation-launch-service'
+import { samePath } from '../../shared/paths'
+import { workspaceProjectRootOf } from '../../shared/worktree-paths'
 import {
   createPendingFirstMessages,
   FIRST_MESSAGE_CLIENT_ID,
@@ -80,6 +86,14 @@ import { startedDependencyInstall } from '../../main/worktree-pool/dependency-in
 import { installGitHostResolver, withGitHost } from '../../main/git-run'
 import { createHostRegistry, installHostRegistry } from '../../main/hosts/host-registry'
 import { createAgentLaunchSettingsStore } from '../../main/launch-settings-store'
+import { createStudioKnowledgeBases } from '../agent-setup/knowledge-bases'
+import { createStudioNewChatMemory } from '../agent-setup/new-chat-memory'
+import {
+  ghCloneRepository,
+  ghListRepositories,
+  gitCloneRepository,
+  gitPullRepository,
+} from '../../main/knowledge-repositories'
 import { setWorktreeBranchPrefixReader } from '../../main/worktree-branch-prefix'
 import { readDiscoveredCliModelCatalogs } from '../../main/model-discovery/service'
 import { sharedModelManifest } from '../../main/model-discovery/model-manifest-client'
@@ -515,6 +529,35 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
   })
   const chatInvoker = (chat: { workspaceId: string; agentId: string }) =>
     hookInvokers.ofAgent(workspaceRegistry.getRecord(chat.workspaceId)?.agents[chat.agentId])
+  // Each project's knowledge base: set over the protocol by any client
+  // (`knowledgeBase.*`, served beside the agents' setup) and resolved here for
+  // every chat as it starts, whichever client started it.
+  const projectRootOfFolder = (folder: string) => {
+    // A folder no record names (a pooled worktree's slot) is filed by the
+    // worktree convention, as a record without its repository would be.
+    const record = workspaceRegistry.getRecords().find((entry) => samePath(entry.folderPath, folder))
+    return workspaceProjectRootOf(record ?? { folderPath: folder })
+  }
+  const knowledgeBases = createStudioKnowledgeBases({
+    settings: agentLaunchSettings,
+    dataDir: () => platform.paths.dataDir(),
+    projectRootOf: projectRootOfFolder,
+    projectRootOfChat: (workspaceId) => {
+      const record = workspaceRegistry.getRecord(workspaceId)
+      return record ? workspaceProjectRootOf(record) : null
+    },
+    mcpServer: conversationMcpServer,
+    ghClone: ghCloneRepository,
+    gitClone: gitCloneRepository,
+    gitPull: gitPullRepository,
+    ghRepositories: ghListRepositories,
+  })
+  agents.setup.knowledgeBases = knowledgeBases
+  // Where each project's New chat leaves its Worktree switch, for every client.
+  agents.setup.newChatMemory = createStudioNewChatMemory({
+    settings: agentLaunchSettings,
+    projectRootOf: projectRootOfFolder,
+  })
   const conversationRuntime = new ConversationRuntime({
     database,
     extensionHooks,
@@ -543,6 +586,7 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
     // Every session start and turn, whoever sent it, finds the chat's folder
     // where it should be first: a slot the pool gave back is brought back.
     prepareChatFolder: worktrees.prepareChatFolder,
+    knowledgeBaseFor: (chat) => knowledgeBases.forChat(chat),
   })
   conversationRuntime.startIdleSweep(powerActivity)
   // The turns the last run left open end now, in their chats' logs, rather
@@ -1263,6 +1307,9 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
     (commandLists ??= createConversationCommandsService({
       cliRuntimes: () => agentLaunchSettings.get().cliRuntimes,
       cache: createConversationCommandsDiskCache({ file: join(dataDir, CONVERSATION_COMMANDS_CACHE_FILE) }),
+      // Each skill wears its plugin's artwork, on this machine's lists and
+      // on what a paired machine and the phone read of a chat here.
+      decorate: (catalog) => agents.skills.skillArtwork.decorate(catalog),
     }))
   // `origin` is for Studio's own sends (a resume after a usage limit): they
   // are not the person writing, so each is recorded as Studio's and the chat

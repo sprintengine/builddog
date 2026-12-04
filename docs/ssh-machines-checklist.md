@@ -32,8 +32,9 @@ examples call it `build-box`, with a user `dev`.
 
 ## 2. A chat there
 
-1. New chat › the machine menu › build-box. Pick one of its projects, or
-   Another folder… and type the folder's full path on build-box; the agent
+1. New chat › the machine menu › build-box, which slides to the folders on
+   it. Pick one of its projects, or type the folder's full path on build-box
+   in the field at the top and press Enter; the agent
    menu lists only the CLIs installed there. Send a message.
    Expect: the chat runs, and the sidebar files it under that folder with the
    machine's name.

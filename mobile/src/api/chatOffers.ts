@@ -6,7 +6,10 @@ import {
   type ChatCapabilities,
 } from "../../../packages/client-runtime/src/public";
 import {
+  CONVERSATION_FORK_CAPABILITY,
+  CONVERSATION_HANDOFF_CAPABILITY,
   CONVERSATION_MESSAGE_IMAGES_CAPABILITY,
+  CONVERSATION_REWIND_CAPABILITY,
   CONVERSATION_PLANS_CAPABILITY,
   CONVERSATION_STOP_SUBAGENT_CAPABILITY,
   CONVERSATION_SUBAGENTS_CAPABILITY,
@@ -46,6 +49,14 @@ export type PhoneChatOffers = ChatCapabilities & {
   fileViews: boolean;
   /** Settle, Mark unread, Snooze and visit stamps: the Studio keeps its chats' rest (`chat-lifecycle`) and the grant reaches it. */
   manage: boolean;
+  /** A chat is handed off to a fresh session there (`conversation.handoff`): the "+" sheet's Hand off. */
+  handoff: boolean;
+  /** A chat is taken back to before one of its messages there (`conversation.rewind`): Rewind to…. */
+  rewind: boolean;
+  /** A chat is forked beside it there (`conversation.fork`): Fork from…. */
+  fork: boolean;
+  /** Move to project: the Studio moves its chats to another of its projects (`chat-move`) and the grant reaches it. */
+  move: boolean;
 };
 
 /** The phone's chat flags from a desktop's welcome; everything off before there is one. */
@@ -68,6 +79,10 @@ export function phoneChatOffers(welcome: Pick<StudioWelcomeFrame, "capabilities"
     subagents: follow && serves(CONVERSATION_SUBAGENTS_CAPABILITY),
     fileViews: follow && studioOffers(welcome!, "fileViews.read"),
     manage: !!welcome && studioOffers(welcome, "conversation.markUnread"),
+    handoff: chat.operate && serves(CONVERSATION_HANDOFF_CAPABILITY) && studioOffers(welcome!, "conversation.handoff"),
+    rewind: chat.operate && serves(CONVERSATION_REWIND_CAPABILITY) && studioOffers(welcome!, "conversation.rewind"),
+    fork: chat.operate && serves(CONVERSATION_FORK_CAPABILITY) && studioOffers(welcome!, "conversation.fork"),
+    move: !!welcome && studioOffers(welcome, "conversation.move"),
   };
 }
 

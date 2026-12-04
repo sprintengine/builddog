@@ -1,4 +1,5 @@
 import { STUDIO_PRODUCT_NAME } from '../../../shared/product-identity'
+import { copy } from '../../../shared/copy'
 import { randomBytes } from 'node:crypto'
 import type { Duplex } from 'node:stream'
 
@@ -526,10 +527,10 @@ export class SshEnvironment {
         const tree = this.deps.serverTree()
         if (!tree) {
           current.kill()
-          throw new StepError(
-            'failed',
-            'This build of BuildDog has no server to install (run npm run build:server:wsl in a checkout).',
-          )
+          // The fix is a developer's (a checkout that skipped the server build),
+          // so the person reads one line and the log keeps how to fix it.
+          this.log(`${label}: this build has no server to install (run npm run build:server:wsl in a checkout).`)
+          throw new StepError('failed', copy.server.noServerInBuild.ssh)
         }
         const assessed = assessProbe(probe, {
           label,

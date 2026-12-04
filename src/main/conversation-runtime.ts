@@ -3,6 +3,7 @@ import { failurePayload } from './providers/agent-failure-error'
 import { randomUUID } from 'node:crypto'
 import { readdir, stat } from 'fs/promises'
 import { basename, join } from 'node:path'
+import { homedir } from 'node:os'
 import {
   MAX_CONVERSATION_METADATA_BYTES,
   removeConversationStorage,
@@ -87,6 +88,7 @@ import {
 } from '../../packages/conversation-protocol/src/public'
 import { chatCliRuntimes } from '../shared/execution-host'
 import { inferConversationToolKind } from '../shared/conversation/toolKind'
+import { classifyKnowledgeStep, type KnowledgeStepMatch } from '../../packages/conversation-protocol/src/knowledgeSteps'
 import { isTurnlessSubagentStep, readSubagentStatus } from '../shared/conversation/subagents'
 import { readBackgroundTasks } from '../shared/conversation/backgroundTasks'
 import { applyFileActivityEvent } from '../shared/conversation/fileActivity'
@@ -157,7 +159,9 @@ import { ProviderSecretStore } from './secret-store'
 import { clampSuspendIdleAfterMs, DEFAULT_SUSPEND_IDLE_AFTER_MS } from './terminal-reap-policy'
 import type { TerminalRootInfo } from './workspace-memory'
 import type { PowerActivity } from './power-activity'
+import type { ChatKnowledgeBase } from '../server/agent-setup/knowledge-bases'
 import {
+  type ConversationKnowledgeBaseInput,
   type ConversationMessage,
   type ConversationProviderAdapter,
   type ConversationToolHooks,
@@ -244,6 +248,10 @@ type RuntimeSession = ConversationSessionSummary & {
   // The tool call that first spawned each agent the chat has seen, by task:
   // a provider started again resumes an agent in that lane.
   subagentLanes: Map<string, string>
+  // The knowledge base this session was told about, as its steps are matched
+  // against it: each read inside its folder, or call to its MCP server, is
+  // marked as the knowledge base's as it starts (`knowledge` on `tool_started`).
+  knowledge?: KnowledgeStepMatch
   workspaceRoot: string
   fileScope: string
   activeTurnId: string | null
@@ -412,6 +420,11 @@ export type ConversationRuntimeOptions = {
   // pool and the agent worktree cleanup never return or remove it while it
   // starts. The process's own unless given.
   worktreeLeases?: WorktreeLeases
+  // The knowledge base of the project a chat runs in, made ready for it
+  // (server/agent-setup/knowledge-bases.ts): asked as each session starts, so
+  // every chat, from whichever client, is told where it is. Left out, chats
+  // start without one.
+  knowledgeBaseFor?: (chat: { workspaceId: string; workspaceRoot: string }) => Promise<ChatKnowledgeBase | null>
   // Extensions' agent hooks (server/extensions/hooks/extension-hooks.ts), run
   // on a chat's tool calls as the chat's starter (`chatInvoker`).
   extensionHooks?: ExtensionHooks
@@ -589,6 +602,9 @@ export class ConversationRuntime {
   private readonly randomId: () => string
   private readonly resolveSkills: ConversationSkillsResolver
   private readonly prepareChatFolder: NonNullable<ConversationRuntimeOptions['prepareChatFolder']>
+  private readonly knowledgeBaseFor: ConversationRuntimeOptions['knowledgeBaseFor']
+  // The knowledge-base notices each chat has been told, by its transcript.
+  private readonly knowledgeNoticesSaid = new Set<string>()
   private readonly heldChatMode: ConversationRuntimeOptions['heldChatMode']
   private readonly subagentPresetCeiling: ConversationRuntimeOptions['subagentPresetCeiling']
   private readonly extensionHooks: ExtensionHooks | undefined
@@ -725,6 +741,7 @@ export class ConversationRuntime {
     this.chatInvoker = options.chatInvoker
     this.starterInvoker = options.starterInvoker
     this.prepareChatFolder = options.prepareChatFolder ?? (() => Promise.resolve({ ok: true }))
+    this.knowledgeBaseFor = options.knowledgeBaseFor
     this.worktreeLeases = options.worktreeLeases ?? worktreeLeases
     this.approvalRules = options.approvalRules ?? new ConversationApprovalRuleStore()
     this.attachmentStore = options.attachmentStore ?? new ConversationAttachmentStore()
@@ -969,6 +986,51 @@ export class ConversationRuntime {
     return null
   }
 
+  /**
+   * What a session starting now is given of its project's knowledge base: the
+   * line and folder its adapter hands the agent, the MCP server it starts
+   * with, and what the person is told when part of it cannot be had. Never
+   * throws: a knowledge base that cannot be read starts the chat without it.
+   */
+  private async chatKnowledge(
+    session: RuntimeSession,
+    adapter: ConversationProviderAdapter,
+  ): Promise<{
+    input?: ConversationKnowledgeBaseInput
+    mcpServer?: ConversationMcpServer
+    match?: KnowledgeStepMatch
+    notice?: string
+  }> {
+    if (!this.knowledgeBaseFor) return {}
+    const knowledge = await this.knowledgeBaseFor({
+      workspaceId: session.workspaceId,
+      workspaceRoot: session.workspaceRoot,
+    }).catch(() => null)
+    if (!knowledge?.instruction) return knowledge?.notice ? { notice: knowledge.notice } : {}
+    if (knowledge.mcpServer && !adapter.acceptsMcpServers)
+      return {
+        notice: copy.server.knowledgeBases.serverNotTaken(
+          knowledge.mcpServer.name || knowledge.mcpServer.id,
+          adapter.displayName ?? session.providerId,
+        ),
+      }
+    // A server the chat already runs with is not started twice.
+    const mcpServer =
+      knowledge.mcpServer && !(session.mcpServers ?? []).some((server) => server.id === knowledge.mcpServer!.id)
+        ? knowledge.mcpServer
+        : undefined
+    const server = knowledge.mcpServer
+    return {
+      input: { instruction: knowledge.instruction, ...(knowledge.folder ? { folder: knowledge.folder } : {}) },
+      ...(mcpServer ? { mcpServer } : {}),
+      match: {
+        ...(knowledge.folder ? { folder: knowledge.folder } : {}),
+        ...(server ? { server: { id: server.id, name: server.name || server.id } } : {}),
+      },
+      ...(knowledge.notice ? { notice: knowledge.notice } : {}),
+    }
+  }
+
   /** The newest session of a transcript that is not stopped. */
   private liveSessionFor(path: string): RuntimeSession | undefined {
     let live: RuntimeSession | undefined
@@ -1078,7 +1140,17 @@ export class ConversationRuntime {
       else if (!ADAPTERS_WITHOUT_FALLBACK_HISTORY.has(validation.adapter.id))
         fallbackHistory = completedHistory(previousTranscript)
     }
+    // The project's knowledge base: one line in the agent's standing
+    // instructions, its folder readable, its MCP server started with the
+    // chat. Made ready (a repository pulled) before the session is listed, so
+    // nothing adopts a session still waiting on it. One that is not there, or
+    // not reachable, never fails the start; the chat says so instead.
+    const knowledge = await this.chatKnowledge(session, validation.adapter)
     if (this.revertingScopes.has(fileScope)) return { ok: false, message: 'Workspace files are being reverted.' }
+    // What the session was told is what its steps are matched against: a
+    // knowledge base set since is the next session's.
+    if (knowledge.match) session.knowledge = knowledge.match
+    else delete session.knowledge
     this.sessions.set(sessionId, session)
 
     // Stateful providers resume their own durable session; the latest cursor
@@ -1091,6 +1163,8 @@ export class ConversationRuntime {
         session,
         validation.adapter.startSession({
           ...session,
+          ...(knowledge.input ? { knowledgeBase: knowledge.input } : {}),
+          ...(knowledge.mcpServer ? { mcpServers: [...(session.mcpServers ?? []), knowledge.mcpServer] } : {}),
           resumeSessionId: resume?.sessionId,
           ...(resume?.at ? { resumeSessionAt: resume.at } : {}),
           ...(resume?.seedFromHistory ? { seedFromHistory: true } : {}),
@@ -1150,6 +1224,15 @@ export class ConversationRuntime {
           this.eventForSession(session, 'session_updated', { permissionPreset: 'none', notice: fellBack }),
           {},
         )
+      // Said once a run of the app per chat: a chat that wakes from idle again
+      // and again, on a laptop that is offline, is not told it each time.
+      const noticeKey = knowledge.notice
+        ? `${this.transcriptPath(session.workspaceRoot, session.workspaceId, session.agentId)}\0${knowledge.notice}`
+        : null
+      if (knowledge.notice && noticeKey && !this.knowledgeNoticesSaid.has(noticeKey)) {
+        this.knowledgeNoticesSaid.add(noticeKey)
+        await this.emit(session, this.eventForSession(session, 'session_updated', { notice: knowledge.notice }), {})
+      }
       // Shells and monitors the transcript left running belonged to a process
       // that is gone, and so did its agents.
       if (session.backgroundTasks)
@@ -3166,6 +3249,7 @@ export class ConversationRuntime {
       createdAt: this.now(),
     }
     this.sequences.set(path, stamped.seq!)
+    if (stamped.type === 'tool_started' && session.knowledge) this.markKnowledgeStep(session, stamped)
     if (stamped.type === 'user_message' || (stamped.type === 'turn_started' && session.checkpointTurnSeq === null))
       session.checkpointTurnSeq = stamped.seq!
     if (stamped.type === 'tool_started')
@@ -3791,6 +3875,27 @@ export class ConversationRuntime {
     if (session.status === 'stopped') return true
     if (session.canceledTurnIds.has(eventTurnId)) return true
     return session.activeTurnId !== eventTurnId
+  }
+
+  /**
+   * Marks a step that is starting as the knowledge base's, where it is: a read
+   * of files inside its folder, or a call to its MCP server. Read against the
+   * folder the agent runs in and this machine's home, as the agent named it.
+   * A step reported again (its input filled in) is marked again.
+   */
+  private markKnowledgeStep(session: RuntimeSession, event: ConversationEvent): void {
+    const payload = event.payload ?? {}
+    const step = classifyKnowledgeStep(
+      {
+        name: String(payload.name ?? payload.tool ?? ''),
+        kind: payload.kind as import('../shared/conversation-runtime').ConversationToolKind | undefined,
+        input: payload.input as ConversationJsonValue | undefined,
+        ...(typeof payload.serverName === 'string' ? { serverName: payload.serverName } : {}),
+      },
+      session.knowledge!,
+      { cwd: session.workspaceRoot, home: homedir() },
+    )
+    if (step) event.payload = { ...payload, knowledge: step }
   }
 
   private eventForSession(

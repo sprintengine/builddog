@@ -30,6 +30,7 @@ import {
   type ConversationAgentNotice,
   type ConversationAttachedFile,
   type ConversationStudioMessageReason,
+  type ConversationKnowledgeStep,
   type PresentableTool,
 } from './protocol.js'
 
@@ -43,6 +44,8 @@ export type RowTool = PresentableTool & {
   startedAt?: number
   /** The agent lane this call ran inside, when an agent made it. */
   parentToolUseId?: string
+  /** The step used the chat's knowledge base, as the machine that ran it marked it. */
+  knowledge?: ConversationKnowledgeStep
 }
 
 /** One agent the chat spawned: its Task/Agent call, and everything reported about it since. */
@@ -299,6 +302,7 @@ function buildRowTool(tool: TranscriptToolEntry): RowTool {
     ...(tool.subagentType ? { subagentType: tool.subagentType } : {}),
     ...(tool.displayTitle ? { displayTitle: tool.displayTitle } : {}),
     ...(tool.serverName ? { serverName: tool.serverName } : {}),
+    ...(tool.knowledge ? { knowledge: tool.knowledge } : {}),
   }
 }
 
@@ -412,6 +416,9 @@ export function deriveConversationRows(
       toolGroup = { kind: 'tools', id: `tools:${tool.id}`, tools: [step], turn }
       rows.push(toolGroup)
     }
+    // A workflow's agents are read on its board, not laid out under its call:
+    // a workflow of twenty agents would otherwise be twenty cards here.
+    if (tool.name === 'Workflow') return
     // Calls nested under a call that is not an agent are its turn's steps.
     for (const child of tool.children ?? []) placeStep(child, turn)
   }

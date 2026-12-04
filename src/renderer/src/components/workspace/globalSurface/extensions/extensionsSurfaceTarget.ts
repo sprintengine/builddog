@@ -1,4 +1,4 @@
-// The deep-link latch for the Extensions door. The
+// The deep-link latch for the plugins and skills catalogue. The
 // `openExtensionsSurface({ view })` callers — the command palette, Settings →
 // Modules, and the agent "Manage skills" footers — mean "open the door and land
 // on this row", but the door may open a tick before the surface mounts and
@@ -10,22 +10,22 @@
 // Pure (a module-level ref + window CustomEvent, no store, no React) so entry
 // points can import it without pulling the door bundle into their graph.
 
-// The drawer rows this surface contributes (Extensions drawer ruling,
-// 2026-09-05): the ids the module registers as its `views` and the surface
-// publishes while it is showing one (surfaceView.ts). Kept here, in the leaf
-// both the eager module registration and the lazy surface already import, so
-// the row a person clicks and the row that lights are named by one constant.
+// The plugins and skills catalogue's two views: the ids the module registers
+// as its `views` and the surface publishes while it is showing one
+// (surfaceView.ts). Kept here, in the leaf that both the eager module
+// registration and the lazy surface already import, so that the place a link
+// opens and the place the history names are one constant.
 //
 // Two views since 2026-09-25 (owner ruling): Agent CLIs left the door for
 // Settings ▸ Agents, which already listed every CLI per machine with its
 // install, update and command override — two lists of one thing is one too
 // many, and the Settings one is the one that knows which machine it is about.
-export const EXTENSIONS_DRAWER_VIEWS = {
+export const CATALOGUE_VIEWS = {
   plugins: 'plugins',
   skills: 'skills',
 } as const
 
-export type ExtensionsDrawerView = (typeof EXTENSIONS_DRAWER_VIEWS)[keyof typeof EXTENSIONS_DRAWER_VIEWS]
+export type CatalogueView = (typeof CATALOGUE_VIEWS)[keyof typeof CATALOGUE_VIEWS]
 
 /**
  * Where a deep link lands: one of the door's real views, optionally on its
@@ -40,7 +40,7 @@ export type ExtensionsDrawerView = (typeof EXTENSIONS_DRAWER_VIEWS)[keyof typeof
  * of them rather than another place.
  */
 export type ExtensionsSurfaceTarget = {
-  view: ExtensionsDrawerView
+  view: CatalogueView
   /** Land on the Installed tab — what "Manage skills" means. */
   installed?: boolean
   /**
@@ -56,7 +56,7 @@ export type ExtensionsSurfaceTarget = {
 
 const EXTENSIONS_SURFACE_TARGET_EVENT = 'sprintengine:extensions-surface-target'
 
-const VIEWS: readonly string[] = Object.values(EXTENSIONS_DRAWER_VIEWS)
+const VIEWS: readonly string[] = Object.values(CATALOGUE_VIEWS)
 
 // The newest pending target. A second dispatch before the surface drains
 // supersedes the first — the latest "open this" wins.

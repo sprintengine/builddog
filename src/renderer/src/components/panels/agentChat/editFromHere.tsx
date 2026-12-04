@@ -54,11 +54,53 @@ export function EditFromHereAction(props: EditFromHereProps) {
 }
 
 function EditFromHereButton({ entry, running, canRestoreFiles, onRestoreDraft, className }: EditFromHereProps) {
+  const edit = useEditFromHere()
+  return (
+    <Tooltip
+      content={
+        running
+          ? copy.panels.agentChat.editFromHere.stopTheRunningTurnTo
+          : copy.panels.agentChat.editFromHere.goBackToBeforeThis
+      }
+    >
+      <span className={className}>
+        <GhostButton
+          size="inline"
+          disabled={running || edit.pending}
+          onClick={() => void edit.run(entry, { running, canRestoreFiles, onRestoreDraft })}
+        >
+          {edit.pending ? 'Preparing…' : 'Edit from here'}
+        </GhostButton>
+      </span>
+    </Tooltip>
+  )
+}
+
+/**
+ * The rewind behind "Edit from here", for any door to it (the message's own
+ * button, the "+" menu's Rewind to…): the dialog that asks, with the files a
+ * restore would put back; the conversation going back; the message returning
+ * to the composer; then the files, if asked. Reads the chat, its transport and
+ * the dialog from where it is rendered, so it works the same for a chat on a
+ * paired machine.
+ */
+type EditFromHereOptions = {
+  running: boolean
+  canRestoreFiles: boolean
+  onRestoreDraft: (draft: EditFromHereDraft) => void
+  /** Reached from the "+" menu's Rewind to…: the dialog says rewind, the word the person chose. */
+  asRewind?: boolean
+}
+
+export function useEditFromHere(): {
+  pending: boolean
+  run: (entry: UserEntry, options: EditFromHereOptions) => Promise<void>
+} {
   const context = useConversationLinkContext()
   const transport = useConversationTransport()
   const dialog = useConfirmDialog()
   const [pending, setPending] = useState(false)
-  async function editFromHere() {
+  async function run(entry: UserEntry, { running, canRestoreFiles, onRestoreDraft, asRewind }: EditFromHereOptions) {
     const turnSeq = entry.seq
     if (!context?.agentId || running || pending || turnSeq === undefined || !transport.rewind) return
     setPending(true)
@@ -79,9 +121,13 @@ function EditFromHereButton({ entry, running, canRestoreFiles, onRestoreDraft, c
       }
       const choice = { restoreFiles: false }
       const accepted = await dialog.confirm({
-        title: copy.panels.agentChat.editFromHere.editFromHere,
+        title: asRewind
+          ? copy.panels.agentChat.chatActions.rewindDialogTitle
+          : copy.panels.agentChat.editFromHere.editFromHere,
         tone: 'danger',
-        confirmLabel: copy.panels.agentChat.editFromHere.editFromHere2,
+        confirmLabel: asRewind
+          ? copy.panels.agentChat.chatActions.rewindConfirm
+          : copy.panels.agentChat.editFromHere.editFromHere2,
         body: <EditFromHereBody files={files} onRestoreFilesChange={(value) => (choice.restoreFiles = value)} />,
       })
       if (!accepted) return
@@ -112,21 +158,7 @@ function EditFromHereButton({ entry, running, canRestoreFiles, onRestoreDraft, c
       setPending(false)
     }
   }
-  return (
-    <Tooltip
-      content={
-        running
-          ? copy.panels.agentChat.editFromHere.stopTheRunningTurnTo
-          : copy.panels.agentChat.editFromHere.goBackToBeforeThis
-      }
-    >
-      <span className={className}>
-        <GhostButton size="inline" disabled={running || pending} onClick={() => void editFromHere()}>
-          {pending ? 'Preparing…' : 'Edit from here'}
-        </GhostButton>
-      </span>
-    </Tooltip>
-  )
+  return { pending, run }
 }
 
 // Put back the files the dialog listed, from the turn's checkpoint. The

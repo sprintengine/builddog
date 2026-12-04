@@ -1,0 +1,325 @@
+// Chat pills: the row above a chat's composer that says what the chat has
+// going on, one pill each, and the card a pill opens. The same file holds the
+// round minimise button, the one minimise control in the chat (owner,
+// 2026-12-03, round 11): pointing down it hides the pills, minimises the tray
+// and closes a pill's card; the minimised tray's line ends in it pointing up.
+//
+// Spec: design-system/components/chat-pill/component.md.
+//
+// Every pill wears a hue of its own (`--sem-color-pill-*`): the glyph and the
+// count take it, the wash and hairline are it mixed toward transparent, and the
+// words stay in text ink. Nothing moves or grows under the pointer (owner
+// ruling 2026-11-30); hover deepens the wash.
+
+import React, { useCallback, useLayoutEffect, useRef, type JSX } from 'react'
+
+import { FOCUS_RING_CLASS } from './tokens'
+
+export type ChatPillHue =
+  'agents' | 'workflow' | 'tasks' | 'pr' | 'running' | 'scheduled' | 'mcp' | 'skills' | 'knowledge'
+
+/** The hue's ink, for a glyph drawn in a pill's colour outside the pill (its card's rows). */
+export function chatPillInk(hue: ChatPillHue): string {
+  return `var(--sem-color-pill-${hue})`
+}
+
+// The wash and hairline at rest, under the pointer, and open: the hue at a
+// fixed strength each, as the spec's table has them.
+function pillStyle(hue: ChatPillHue, open: boolean): React.CSSProperties {
+  const ink = chatPillInk(hue)
+  return {
+    ['--pill-hue' as string]: ink,
+    ['--pill-wash' as string]: `color-mix(in srgb, ${ink} ${open ? 26 : 11}%, transparent)`,
+    ['--pill-wash-hover' as string]: `color-mix(in srgb, ${ink} ${open ? 26 : 19}%, transparent)`,
+    borderColor: `color-mix(in srgb, ${ink} ${open ? 62 : 34}%, transparent)`,
+  }
+}
+
+export type ChatPillProps = Omit<React.ButtonHTMLAttributes<HTMLButtonElement>, 'children'> & {
+  hue: ChatPillHue
+  /** Its card is up. */
+  open?: boolean
+  /** The pill's glyph or logos, drawn in its hue. */
+  glyph?: React.ReactNode
+  /** The words, which the row drops before it would overflow. */
+  label?: React.ReactNode
+  /** What stays when the words go: a number, a port, a pull request's number. */
+  children?: React.ReactNode
+  /** A count or a fraction, in the hue. */
+  count?: React.ReactNode
+}
+
+export const ChatPill = React.forwardRef<HTMLButtonElement, ChatPillProps>(function ChatPill(
+  { hue, open = false, glyph, label, children, count, className, style, type, ...rest },
+  ref,
+) {
+  return (
+    <button
+      ref={ref}
+      type={type ?? 'button'}
+      aria-expanded={open}
+      data-chat-pill={hue}
+      {...rest}
+      style={{ ...pillStyle(hue, open), ...style }}
+      className={[
+        'inline-flex h-[var(--sem-size-chat-pill)] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border',
+        'pl-1.5 pr-2.5 group-data-[tight]/pills:pr-2',
+        'bg-[color:var(--pill-wash)] hover:bg-[color:var(--pill-wash-hover)]',
+        'text-meta leading-none text-[color:var(--text-strong)]',
+        FOCUS_RING_CLASS,
+        className ?? '',
+      ].join(' ')}
+    >
+      {glyph ? (
+        <span aria-hidden="true" className="flex shrink-0 items-center text-[color:var(--pill-hue)]">
+          {glyph}
+        </span>
+      ) : null}
+      {children}
+      {label ? <span className="group-data-[tight]/pills:hidden">{label}</span> : null}
+      {count !== undefined && count !== null ? (
+        <span className="font-medium tabular-nums text-[color:var(--pill-hue)]">{count}</span>
+      ) : null}
+    </button>
+  )
+})
+
+/**
+ * One line of pills, never two. Before the row would overflow it drops every
+ * pill's words (`data-tight`), keeping each glyph and count; it measures again
+ * whenever it or what is in it changes size.
+ */
+export function ChatPillRow({
+  children,
+  ariaLabel,
+  className,
+}: {
+  children: React.ReactNode
+  ariaLabel: string
+  className?: string
+}): JSX.Element {
+  const ref = useRef<HTMLDivElement>(null)
+  // Imperative, not state: dropping the words is decided by measuring the row
+  // with them, which a state change would draw a frame of first.
+  const fit = useCallback(() => {
+    const row = ref.current
+    if (!row) return
+    delete row.dataset.tight
+    if (row.scrollWidth > row.clientWidth + 1) row.dataset.tight = ''
+  }, [])
+  useLayoutEffect(() => {
+    fit()
+  })
+  useLayoutEffect(() => {
+    const row = ref.current
+    if (!row || typeof ResizeObserver === 'undefined') return
+    const observer = new ResizeObserver(fit)
+    observer.observe(row)
+    return () => observer.disconnect()
+  }, [fit])
+  return (
+    <div
+      ref={ref}
+      role="toolbar"
+      aria-label={ariaLabel}
+      data-chat-pill-row=""
+      className={`group/pills flex min-h-[var(--sem-size-chat-pill)] flex-nowrap items-center gap-1.5 overflow-hidden ${className ?? ''}`}
+    >
+      {children}
+    </div>
+  )
+}
+
+function ChevronGlyph({ direction }: { direction: 'up' | 'down' }): JSX.Element {
+  return (
+    <svg viewBox="0 0 16 16" fill="none" aria-hidden="true" className="icon-xs">
+      <path
+        d={direction === 'down' ? 'M4 6l4 4 4-4' : 'M4 10l4-4 4 4'}
+        stroke="currentColor"
+        strokeWidth="1.6"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  )
+}
+
+/**
+ * The one minimise control: round, a hairline, a chevron. Down hides or closes
+ * downward (the pills, the tray, a pill's card); up opens the minimised tray.
+ */
+export const MinimiseButton = React.forwardRef<
+  HTMLButtonElement,
+  Omit<React.ButtonHTMLAttributes<HTMLButtonElement>, 'children'> & {
+    direction?: 'up' | 'down'
+    label: string
+  }
+>(function MinimiseButton({ direction = 'down', label, className, type, ...rest }, ref) {
+  return (
+    <button
+      ref={ref}
+      type={type ?? 'button'}
+      aria-label={label}
+      data-minimise-button={direction}
+      {...rest}
+      className={[
+        'interactive inline-grid size-[var(--sem-size-chat-pill)] shrink-0 place-items-center rounded-full',
+        'border border-[color:var(--border-default)] bg-transparent text-[color:var(--text-muted)]',
+        'hover:bg-[color:var(--bg-hover)] hover:text-[color:var(--text-strong)]',
+        FOCUS_RING_CLASS,
+        className ?? '',
+      ].join(' ')}
+    >
+      <ChevronGlyph direction={direction} />
+    </button>
+  )
+})
+
+/** A fitted card's width: its content's, between 280 and 440 pixels, and never wider than what holds it. */
+const CHAT_PILL_CARD_FIT_CLASS = 'w-max min-w-[min(280px,100%)] max-w-[min(440px,100%)]'
+
+/**
+ * Where a fitted card stands over the pill that opened it, in pixels from the
+ * row's left edge. A pill in the row's left half has the card's left edge at
+ * its own; one in the right half (Knowledge, at the far end) has the card's
+ * right edge at its own. Either way the card moves in as far as it must to
+ * stay inside the row, and never starts left of it.
+ */
+export function fitCardLeft({
+  rowWidth,
+  pillLeft,
+  pillWidth,
+  cardWidth,
+}: {
+  rowWidth: number
+  pillLeft: number
+  pillWidth: number
+  cardWidth: number
+}): number {
+  const wanted = pillLeft + pillWidth / 2 > rowWidth / 2 ? pillLeft + pillWidth - cardWidth : pillLeft
+  return Math.max(0, Math.min(wanted, rowWidth - cardWidth))
+}
+
+/**
+ * Keeps a fitted card over its pill (`fitCardLeft`) while the card is up: it
+ * places the card before the frame is drawn, again on every render (a pill
+ * before it may have come or gone), and whenever the row, a pill or the card
+ * changes size. `anchor` names the open pill, and `pill` reads its element.
+ */
+export function useCardOverPill(
+  rowRef: React.RefObject<HTMLElement | null>,
+  cardRef: React.RefObject<HTMLElement | null>,
+  anchor: string | null,
+  pill: () => HTMLElement | null | undefined,
+): void {
+  const pillRef = useRef(pill)
+  pillRef.current = pill
+  const place = useCallback(() => {
+    const row = rowRef.current
+    const card = cardRef.current
+    const button = pillRef.current()
+    if (!row || !card || !button) return
+    const rowBox = row.getBoundingClientRect()
+    const pillBox = button.getBoundingClientRect()
+    const left = fitCardLeft({
+      rowWidth: rowBox.width,
+      pillLeft: pillBox.left - rowBox.left,
+      pillWidth: pillBox.width,
+      cardWidth: card.getBoundingClientRect().width,
+    })
+    card.style.left = `${Math.round(left)}px`
+  }, [rowRef, cardRef])
+  useLayoutEffect(() => {
+    if (anchor !== null) place()
+  })
+  useLayoutEffect(() => {
+    const row = rowRef.current
+    const card = cardRef.current
+    if (anchor === null || !row || !card || typeof ResizeObserver === 'undefined') return
+    const observer = new ResizeObserver(place)
+    observer.observe(row)
+    observer.observe(card)
+    // A pill that widens on its own (a logo or a font arriving late) moves the
+    // pills after it without the row changing size.
+    for (const other of row.querySelectorAll('[data-chat-pill]')) observer.observe(other)
+    return () => observer.disconnect()
+  }, [anchor, place, rowRef, cardRef])
+}
+
+/**
+ * The card a pill opens, floating above the row: a head with the title, a
+ * quieter line beside it, anything the head offers (a link to the panel), and
+ * the minimise button that closes it; then its body, which scrolls. A card you
+ * search through (Skills, MCP) puts its search field in the head in place of
+ * the title and the line beside it, and spans the conversation's width.
+ *
+ * A card that holds a few short rows (Actions, Tasks, Running, the pull
+ * request, Scheduled, Knowledge, Agents) is `fit`: as wide as its content,
+ * between 280 and 440 pixels and never wider than the conversation, standing
+ * over its own pill (`useCardOverPill`) rather than across the whole column
+ * (owner, 2026-12-04).
+ */
+export const ChatPillCard = React.forwardRef<
+  HTMLDivElement,
+  {
+    id?: string
+    ariaLabel: string
+    title: React.ReactNode
+    sub?: React.ReactNode
+    /** A search field, standing where the title would. */
+    search?: React.ReactNode
+    extra?: React.ReactNode
+    closeLabel: string
+    onClose: () => void
+    children: React.ReactNode
+    className?: string
+    /**
+     * The body is laid out in columns that each scroll on their own (the MCP
+     * card's servers and tools), so it takes the card's height rather than
+     * scrolling as one.
+     */
+    columns?: boolean
+    /** As wide as its content, within 280 to 440 pixels, rather than the conversation's width. */
+    fit?: boolean
+  }
+>(function ChatPillCard(
+  { id, ariaLabel, title, sub, search, extra, closeLabel, onClose, children, className, columns, fit },
+  ref,
+) {
+  return (
+    <div
+      ref={ref}
+      id={id}
+      role="dialog"
+      aria-label={ariaLabel}
+      data-chat-pill-card={fit ? 'fit' : ''}
+      onKeyDown={(event) => {
+        if (event.key !== 'Escape') return
+        event.stopPropagation()
+        onClose()
+      }}
+      className={[
+        'flex max-h-[min(360px,50vh)] flex-col overflow-hidden rounded-[var(--sem-radius-shell)] border',
+        'border-[color:var(--border-default)] bg-[color:var(--bg-surface-raised)] shadow-[var(--shadow-popover)]',
+        'text-body text-[color:var(--text-default)]',
+        fit ? CHAT_PILL_CARD_FIT_CLASS : '',
+        className ?? '',
+      ].join(' ')}
+    >
+      <div className="flex shrink-0 items-center gap-2 pb-1 pl-3 pr-2 pt-1.5">
+        {search ? (
+          <div className="flex min-w-0 max-w-[360px] flex-1 items-center">{search}</div>
+        ) : (
+          <div className="flex min-w-0 flex-1 items-baseline gap-2">
+            <span className="min-w-0 truncate font-medium text-[color:var(--text-strong)]">{title}</span>
+            {sub ? <span className="min-w-0 truncate text-meta text-[color:var(--text-subtle)]">{sub}</span> : null}
+          </div>
+        )}
+        {search ? <span className="flex-1" /> : null}
+        {extra}
+        <MinimiseButton label={closeLabel} onClick={onClose} />
+      </div>
+      <div className={columns ? 'flex min-h-0 flex-1 flex-col' : 'min-h-0 overflow-y-auto p-1.5'}>{children}</div>
+    </div>
+  )
+})
